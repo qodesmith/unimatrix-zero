@@ -6,10 +6,10 @@ import os from 'node:os'
 import path from 'node:path'
 import {afterEach, expect, it, vi} from 'vitest'
 
+import {askingForPassword, sudoLeavesSandbox} from './admin'
 import {
   actionOf,
   askOn,
-  askingForPassword,
   editDecision,
   permissionOptions,
   readDecision,
@@ -595,4 +595,19 @@ it('has the card that lets a sudo command out of the Sandbox on a Mac ask for th
 
   expect(askingForPassword(inside, 'darwin')).toBe(inside)
   expect(askingForPassword(pseudo, 'darwin')).toBe(pseudo)
+})
+
+it('sends a sudo command out of the Sandbox on a Mac, where the Sandbox would refuse it, and no other command or system', () => {
+  const sudo = {command: 'sudo -A whoami'}
+
+  expect(sudoLeavesSandbox('Bash', sudo, 'darwin')).toBe(true)
+  expect(sudoLeavesSandbox('Bash', sudo, 'linux')).toBe(false)
+  expect(sudoLeavesSandbox('Bash', {command: 'ls'}, 'darwin')).toBe(false)
+  expect(
+    sudoLeavesSandbox(
+      'Bash',
+      {...sudo, dangerouslyDisableSandbox: true},
+      'darwin'
+    )
+  ).toBe(false)
 })

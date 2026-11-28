@@ -29,6 +29,7 @@ import os from 'node:os'
 import path from 'node:path'
 import {z} from 'zod'
 
+import {askingForPassword, leftSandbox, sudoLeavesSandbox} from './admin'
 import {projectKeyOf} from './transcripts'
 
 export interface SessionApprovals {
@@ -111,23 +112,6 @@ function hostIn(toolName: string, input: ToolInput) {
   return toolName === 'WebFetch' ? hostOf(input.url) : null
 }
 
-/**
- * On a Mac a `sudo` only runs once let out of the Sandbox, so that card asks
- * for the password too and the user answers once (ADR 0029).
- */
-export function askingForPassword(
-  action: ApprovalAction,
-  platform: NodeJS.Platform
-): ApprovalAction {
-  const asks =
-    platform === 'darwin' &&
-    action.kind === 'command' &&
-    action.outsideSandbox &&
-    /\bsudo\b/u.test(action.command)
-
-  return asks ? {...action, asksAdminPassword: true} : action
-}
-
 export function actionOf(
   toolName: string,
   given: ToolInput,
@@ -193,11 +177,13 @@ export function askOn(
       return {behavior: 'deny', message: NO_HOST}
     }
 
+    const leaves = sudoLeavesSandbox(toolName, parsed, process.platform)
+
     const allowed =
       approvals !== null &&
       (await approvals.ask({
         action: askingForPassword(
-          actionOf(toolName, parsed, treeFolder),
+          actionOf(toolName, leaves ? leftSandbox(parsed) : parsed, treeFolder),
           process.platform
         ),
         ...placeOf(toolName, toolUseID, agentID),
@@ -205,7 +191,7 @@ export function askOn(
       }))
 
     return allowed
-      ? {behavior: 'allow', updatedInput: input}
+      ? {behavior: 'allow', updatedInput: leaves ? leftSandbox(input) : input}
       : {behavior: 'deny', message: DENIED}
   }
 }

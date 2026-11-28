@@ -84,3 +84,12 @@ it('tells the AI never to ask for the password itself, wherever a command can ru
     )
   }
 })
+
+it('tells Claude under a Sandbox mode on a Mac to run sudo outside the Sandbox from the start, and says nothing of it under Full access', () => {
+  expect(adminLinesFor('darwin', 'claude', 'supervised')).toMatch(
+    /Sandbox blocks `sudo`.*outside the Sandbox from the start/
+  )
+  expect(adminLinesFor('darwin', 'claude', 'full-access')).not.toContain(
+    'Sandbox'
+  )
+})
