@@ -2,6 +2,12 @@ import {z} from 'zod'
 
 export type CheckStatus = 'passed' | 'failed' | 'not run'
 
+/**
+ * `not needed` is a check left out on purpose, which passes only when no pin
+ * moved.
+ */
+export type LiveCheckStatus = CheckStatus | 'not needed'
+
 const VERDICTS = ['holds', 'stale', 'not reviewed', 'not needed'] as const
 
 export interface Review {
@@ -18,7 +24,9 @@ export interface Result {
   head: string | null
   pinChanges: string[]
   gatedFiles: string[]
-  checks: {id: string; status: CheckStatus}[]
+  checks: {id: string; status: LiveCheckStatus}[]
+  /** Null for a run of every live test. */
+  narrowed: {ran: string[]; notNeeded: number} | null
   retried: string[]
   reviews: Review[]
   whyKept: string | null
@@ -30,12 +38,18 @@ const MARKER = /<!-- provider-checks (\{.*?\}) -->/
 const Marker = z.object({head: z.string(), passed: z.boolean()})
 
 export function passed(result: Result) {
+  const pinMoved = result.pinChanges.length > 0
+
   return (
-    result.checks.every(check => check.status === 'passed') &&
+    result.checks.every(
+      check =>
+        check.status === 'passed' ||
+        (check.status === 'not needed' && !pinMoved)
+    ) &&
     result.reviews.every(
       review =>
         review.verdict === 'holds' ||
-        (review.verdict === 'not needed' && result.pinChanges.length === 0)
+        (review.verdict === 'not needed' && !pinMoved)
     ) &&
     result.whyKept === null &&
     result.everydayTests === 'passed'
@@ -66,6 +80,19 @@ function escaped(text: string) {
   return text.replaceAll('|', String.raw`\|`).replaceAll('\n', ' ')
 }
 
+function listed(name: string) {
+  return `- ${name.replaceAll('<', '&lt;')}`
+}
+
+function recordingsLine(result: Result) {
+  if (result.whyKept !== null)
+    return `kept the old ones, since ${result.whyKept}`
+
+  return result.narrowed
+    ? 're-recorded, those of the live tests that ran'
+    : 're-recorded'
+}
+
 export function renderResult(result: Result) {
   const marker = result.head
     ? [
@@ -90,7 +117,15 @@ export function renderResult(result: Result) {
         ]
       : []),
     '',
-    `**Recordings:** ${result.whyKept === null ? 're-recorded' : `kept the old ones, since ${result.whyKept}`}`,
+    `**Recordings:** ${recordingsLine(result)}`,
+    ...(result.narrowed
+      ? [
+          '',
+          `**Live tests:** ${result.narrowed.ran.length} ran, ${result.narrowed.notNeeded} not needed: no pin moved`,
+          '',
+          ...result.narrowed.ran.map(listed),
+        ]
+      : []),
     '',
     `**Everyday tests:** ${result.everydayTests}`,
     '',
@@ -98,13 +133,17 @@ export function renderResult(result: Result) {
     '',
     '| Entry | Live check |',
     '| --- | --- |',
-    ...result.checks.map(check => `| \`${check.id}\` | ${check.status} |`),
+    ...result.checks.flatMap(check =>
+      check.status === 'not needed'
+        ? []
+        : [`| \`${check.id}\` | ${check.status} |`]
+    ),
     ...(result.retried.length > 0
       ? [
           '',
           `**Passed on a retry:** ${result.retried.length}`,
           '',
-          ...result.retried.map(title => `- ${title.replaceAll('<', '&lt;')}`),
+          ...result.retried.map(listed),
         ]
       : []),
     '',

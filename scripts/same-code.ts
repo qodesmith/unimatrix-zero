@@ -24,7 +24,11 @@ export function isCode(file: string) {
   return PARSED.has(path.extname(file))
 }
 
-function treeOf(file: string, source: string) {
+/**
+ * A file's syntax tree as JSON, with its types erased and its positions
+ * dropped, beside its directive comments. Null for a file that doesn't parse.
+ */
+export function treeOf(file: string, source: string) {
   const {comments} = parseSync(file, source)
 
   // `onlyRemoveTypeImports` keeps an import the code never uses, as

@@ -19,6 +19,7 @@ function result(head: string | null, change: Partial<Result> = {}): Result {
       {id: 'synthetic-marker', verdict: 'holds', reason: ''},
       {id: 'cut-short-replies', verdict: 'holds', reason: ''},
     ],
+    narrowed: null,
     retried: [],
     gatedFiles: [],
     whyKept: null,
@@ -213,6 +214,40 @@ describe('the provider-checks gate on a PR it holds', () => {
   it('fails on a review not needed when a pin moved', async () => {
     const bump = renderResult(
       result(HEAD, {...noPinMoved, pinChanges: ['claude 2.1.307 → 2.1.322']})
+    )
+
+    expect(await verdict([OWNER, bump])).toBe(false)
+  })
+
+  it('passes on a run of only the changed live tests when no pin moved, naming the tests that ran, counting the rest as not needed and listing only the checks they made', async () => {
+    const narrowed = result(HEAD, {
+      pinChanges: [],
+      checks: [
+        {id: 'synthetic-marker', status: 'not needed'},
+        {id: 'prompt-uuid', status: 'passed'},
+      ],
+      narrowed: {ran: ['[dep:prompt-uuid] stores <synthetic>'], notNeeded: 72},
+    })
+
+    const body = renderResult(narrowed)
+
+    expect(await verdict([OWNER, body])).toBe(true)
+    expect(body).toContain(
+      '**Live tests:** 1 ran, 72 not needed: no pin moved\n\n- [dep:prompt-uuid] stores &lt;synthetic>\n'
+    )
+    expect(body).toContain(
+      '**Recordings:** re-recorded, those of the live tests that ran\n'
+    )
+    expect(body).toContain('**Live checks:** 1 not needed, 1 passed\n')
+    expect(body).toContain('| `prompt-uuid` | passed |')
+    expect(body).not.toContain('| `synthetic-marker` |')
+    expect(passing).not.toContain('**Live tests:**')
+    expect(passing).toContain('**Recordings:** re-recorded\n')
+  })
+
+  it('fails on a live check not needed when a pin moved', async () => {
+    const bump = renderResult(
+      result(HEAD, {checks: [{id: 'synthetic-marker', status: 'not needed'}]})
     )
 
     expect(await verdict([OWNER, bump])).toBe(false)

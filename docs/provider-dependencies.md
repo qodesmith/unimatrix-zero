@@ -30,8 +30,8 @@ A live check is a test whose name carries `[dep:<id>]` (one test can carry sever
 
 Live checks need the maintainer's signed-in account, so they never run in CI. They use the checkout's own dev data: run `bun run dev` in the checkout to be checked and connect Claude and ChatGPT, so it holds the pinned builds and both sign-ins. Then, on the maintainer's machine, `bun run provider-checks`:
 
-1. Runs every `[dep:]` live check and every `[records]` live test with `UZ_RECORD=yes`, so each test that writes a recording rewrites it from the pinned builds. A live test that fails runs once more, and the result names each one that passed only on that retry. A retried `[records]` test's recordings all come from the try that passed: a recorder writes a file only while no later recorder has claimed it (`claimRecordings` in `test-recordings`), and the retry's recorder claims its files when it is created, so a vendor program the first try left running writes nothing when it exits.
-2. Commits no recordings when a live test fails or a recording wasn't rewritten in the run, and says why; what the run did rewrite stays in the checkout, uncommitted. Otherwise, on a clean checkout of the PR's head, it commits the new recordings, when the run changed any.
+1. Runs the `[dep:]` live checks and the `[records]` live tests with `UZ_RECORD=yes`, so each test that writes a recording rewrites it from the pinned builds. [Which live tests a run runs](#which-live-tests-a-run-runs) says which. A live test that fails runs once more, and the result names each one that passed only on that retry. A retried `[records]` test's recordings all come from the try that passed: a recorder writes a file only while no later recorder has claimed it (`claimRecordings` in `test-recordings`), and the retry's recorder claims its files when it is created, so a vendor program the first try left running writes nothing when it exits.
+2. Commits no recordings when a live test fails or a recording that a test in the run writes, or one the PR changes, wasn't rewritten, and says why; what the run did rewrite stays in the checkout, uncommitted. Otherwise, on a clean checkout of the PR's head, it commits the new recordings, when the run changed any.
 3. Has an agent on the maintainer's own `claude` login read entries against the current code and the pinned builds, and report the ones that no longer hold on either side. [Which entries a run reviews](#which-entries-a-run-reviews) says which.
 4. Runs the everyday tests against the recordings the run left.
 5. Posts the results in one comment on the open PR that CI's gate holds, tied to a commit. When it committed recordings, that is the new commit, which it pushes once the comment is up. Otherwise it is the PR's head, and it re-runs that PR's gate. With more than one such PR open, pass `--pr <n>`. With none open, or when the checkout isn't a clean copy of the PR's head, it prints the results, posts and commits nothing, and says why.
@@ -47,9 +47,9 @@ A change to a TypeScript or JavaScript file's comments, layout or types alone co
 - an `import` that becomes an `import type` or the reverse, since only the first loads its module;
 - any change to a generated Codex protocol type, since the Codex live test compares the file's text.
 
-`bun run provider-checks` doesn't apply this: it still takes such a PR as one to run for.
+`bun run provider-checks` doesn't apply this when it looks for the PR to run for: it still takes such a PR as one. Its run then finds no live test changed in that file.
 
-CI's "Provider checks on a vendor bump or a live test change" job keeps such a PR red until a passing result of the repo owner's covers its current head commit (below): every check passed, no reviewed entry is stale, every recording was re-recorded and the everyday tests passed. Every other PR passes that job.
+CI's "Provider checks on a vendor bump or a live test change" job keeps such a PR red until a passing result of the repo owner's covers its current head commit (below): every check the run made passed, no reviewed entry is stale, every recording its live tests write, and every recording the PR changes, was re-recorded and the everyday tests passed. A check or a review the run left out as `not needed` passes only when the PR moves no pin. Every other PR passes that job.
 
 With no result for the head commit, the owner's newest result carries over when it passed, its commit is still in the PR's history, and nothing changed since then needs a new run. These changes do:
 
@@ -62,6 +62,23 @@ With no result for the head commit, the owner's newest result carries over when 
 Every other change carries the result over: docs, replay tests, the app's UI code, scripts outside a live test's imports, the root `package.json`, CI config. The job names the result it carried over, or each file that needs the new run and why. While the fakes and the recorders share modules, a change to `app/provider-host/src/modules/test-recordings/main.ts`, the fakes' shared script, still needs one.
 
 Entries the vendor's servers can change (`upgrade + drift`) are checked only when the run happens; run it by hand at any time to catch drift between releases.
+
+### Which live tests a run runs
+
+A live test shows what the pinned builds do with what the test sends, so it is due when a pin moves or the test itself changes. Here a live test is one that carries `[dep:]` or `[records]`: a run never runs the others.
+
+- **A bump PR:** every live test, whatever else the PR changes.
+- **A PR that moves no pin:** only the live tests it adds or changes, compared with the PR's merge base (`scripts/live-test-selection.ts`):
+  - a test that is new, moved into another `describe`, or whose call differs: its title, its body, its time limit or the condition it runs under. Comments, layout and types don't count, as above;
+  - every test in a live test file that changed anywhere outside a test, such as an import or a helper the tests share, and every test in a new file;
+  - every `[records]` test in the module of a recorder (`recording.ts`) the PR changes;
+  - the `[records]` tests that name a recording the PR changes, in that recording's module.
+
+  The result names the tests that ran and counts the rest as `not needed`, with each live check none of them carries. Only the recordings those tests name, and every recording the PR changes, must be rewritten: a hand edit to a recording no test names still fails the run.
+
+- **A run with no PR to post on:** every live test. That covers a run with no such PR open, and one from a checkout that isn't a clean copy of the PR's head.
+
+A change to code a live test imports from another file, such as a driver, puts no live test up to run in a PR that moves no pin: those tests wait for the next bump PR. When such a change could alter what a live test sends or reads, run `bun run provider-checks --all`: it runs every live test on any PR, and its result counts none as `not needed`.
 
 ### Which entries a run reviews
 

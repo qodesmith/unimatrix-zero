@@ -1,21 +1,41 @@
+import type {LiveTest} from './live-test-selection.ts'
 import type {CheckStatus} from './provider-checks-result.ts'
 
 import {z} from 'zod'
 
+import {TAGGED} from './live-test-selection.ts'
 import {tagsIn} from './provider-dependencies.ts'
 
+const REGEX_SYNTAX = /[$()*+.?[\\\]^{|}]/g
+
 /**
- * Retrying a test that records is safe only while its recorder uses
- * `claimRecordings`.
+ * Vitest matches `-t` against the titles joined by ` > `, and its JSON report
+ * joins them with spaces in `fullName`.
  */
-export function liveTestArgs(report: string) {
+function fullNameOf(test: LiveTest, separator: ' > ' | ' ') {
+  return [...test.describes, test.title].join(separator)
+}
+
+function titlePattern(picked: LiveTest[]) {
+  const names = picked.map(test =>
+    fullNameOf(test, ' > ').replaceAll(REGEX_SYNTAX, String.raw`\$&`)
+  )
+
+  return `^(?:${names.join('|')})$`
+}
+
+/**
+ * `picked` is null for a run of every live test. Retrying a test that records
+ * is safe only while its recorder uses `claimRecordings`.
+ */
+export function liveTestArgs(report: string, picked: LiveTest[] | null) {
   return [
     'run',
-    '.live.test.ts',
+    ...(picked ? new Set(picked.map(test => test.file)) : ['.live.test.ts']),
     '--project',
     'node',
     '-t',
-    String.raw`\[records\]|\[dep:`,
+    picked ? titlePattern(picked) : TAGGED.source,
     '--retry',
     '1',
     '--reporter=default',
@@ -30,6 +50,7 @@ export const VitestReport = z.looseObject({
       assertionResults: z.array(
         z.looseObject({
           title: z.string(),
+          fullName: z.string(),
           status: z.string(),
           failureMessages: z.array(z.string()).optional(),
         })
@@ -38,7 +59,7 @@ export const VitestReport = z.looseObject({
   ),
 })
 
-type LiveTest = z.infer<
+type Reported = z.infer<
   typeof VitestReport
 >['testResults'][number]['assertionResults'][number]
 
@@ -50,7 +71,18 @@ function statusOf(outcomes: string[]): CheckStatus {
     : 'not run'
 }
 
-export function liveOutcome(ids: string[], tests: LiveTest[]) {
+/**
+ * Vitest reports a test the run filtered out as skipped, so only a picked
+ * test counts toward an id.
+ */
+export function liveOutcome(
+  ids: string[],
+  reported: Reported[],
+  picked: LiveTest[] | null
+) {
+  const names = picked && new Set(picked.map(test => fullNameOf(test, ' ')))
+  const needed = picked && new Set(picked.flatMap(test => tagsIn(test.title)))
+  const tests = reported.filter(test => names?.has(test.fullName) ?? true)
   const outcomes = new Map<string, string[]>()
 
   for (const test of tests) {
@@ -60,11 +92,22 @@ export function liveOutcome(ids: string[], tests: LiveTest[]) {
   }
 
   return {
-    checks: ids.map(id => ({id, status: statusOf(outcomes.get(id) ?? [])})),
+    checks: ids.map(id => ({
+      id,
+      status:
+        needed && !needed.has(id)
+          ? ('not needed' as const)
+          : statusOf(outcomes.get(id) ?? []),
+    })),
+    ran: tests.flatMap(test =>
+      test.status === 'passed' || test.status === 'failed'
+        ? [test.fullName]
+        : []
+    ),
     failed: tests.some(test => test.status === 'failed'),
     retried: tests.flatMap(test =>
       test.status === 'passed' && (test.failureMessages ?? []).length > 0
-        ? [test.title]
+        ? [test.fullName]
         : []
     ),
   }
