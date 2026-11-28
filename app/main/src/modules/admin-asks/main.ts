@@ -25,7 +25,9 @@ interface Waiting {
 
 /** Where a command starts, as the provider host's `admin-password` reads it. */
 const STARTS = /(?:^|[;&|(){}\n])[^\S\n]*$/u
-const ENDS = /^(?:$|[\s;&|)])/u
+
+/** Where the call ends: spaces, then the end, an operator or a redirect. */
+const ENDS = /^[^\S\n]*(?:$|[;&|)}\n]|\d*[<>])/u
 
 /** Newlines stay: they start a command. */
 function unquoted(command: string) {

@@ -202,6 +202,7 @@ it('answers a uz-admin call the allowed command starts, past one it only names',
   for (const allowed of [
     'echo uz-admin ifconfig; uz-admin ifconfig',
     'echo hi\nuz-admin ifconfig',
+    'uz-admin ifconfig > /tmp/out',
   ]) {
     const {asks} = setup()
 
@@ -218,6 +219,7 @@ it('keeps a held password from a command the user didn’t allow, which gets a c
   for (const allowed of [
     'uz-admin whoami',
     'uz-admin ifconfig-all',
+    'uz-admin ifconfig -a',
     'echo ifconfig',
     'xuz-admin ifconfig',
     'echo uz-admin ifconfig',
