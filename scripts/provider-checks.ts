@@ -237,14 +237,21 @@ async function recordings() {
 async function whyKept(
   since: number,
   failed: boolean,
-  picked: LiveTest[] | null
+  narrowed: {picked: LiveTest[]; changed: string[]} | null
 ) {
   if (failed) return 'a live test failed'
 
   const all = await recordings()
 
   const missed = unrewritten(
-    (picked ? recordingsOf(picked, all) : all).map(file => ({
+    (narrowed
+      ? recordingsOf({
+          tests: narrowed.picked,
+          recordings: all,
+          changed: narrowed.changed,
+        })
+      : all
+    ).map(file => ({
       file,
       modified: fs.statSync(path.join(root, file)).mtimeMs,
     })),
@@ -333,7 +340,7 @@ async function changedLiveTests(pull: Gated) {
     `Running ${picked.length} of the ${total} live tests: the ones #${pull.number} adds or changes.`
   )
 
-  return {picked, total}
+  return {picked, total, changed: pull.files}
 }
 
 async function reviewAll(entries: Entry[], builds: Builds) {
@@ -414,7 +421,7 @@ const live = entries.flatMap(entry =>
 
 const since = Date.now()
 const {checks, failed, retried, ran} = await runLiveChecks(live, env, picked)
-const kept = await whyKept(since, failed, picked)
+const kept = await whyKept(since, failed, changed)
 const committed = postTo && kept === null ? await commitRecordings() : null
 
 const result = {

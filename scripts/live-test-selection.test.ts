@@ -205,15 +205,16 @@ describe('the recordings the tests that ran must have rewritten', () => {
     })
 
     expect(
-      recordingsOf(
-        picked.filter(test => test.title.includes('warm')),
-        [
+      recordingsOf({
+        tests: picked.filter(test => test.title.includes('warm')),
+        recordings: [
           'app/host/src/modules/claude-driver/recordings/warm.ndjson',
           'app/host/src/modules/claude-driver/recordings/resumed.ndjson',
           'app/host/src/modules/claude-driver/recordings/developer.ndjson',
           'app/host/src/modules/codex-driver/recordings/warm.ndjson',
-        ]
-      )
+        ],
+        changed: [],
+      })
     ).toEqual([
       'app/host/src/modules/claude-driver/recordings/warm.ndjson',
       'app/host/src/modules/claude-driver/recordings/resumed.ndjson',
@@ -237,11 +238,34 @@ describe('the recordings the tests that ran must have rewritten', () => {
     expect(
       picked.map(test => ({
         title: test.title,
-        rewrites: recordingsOf([test], [shared]),
+        rewrites: recordingsOf({
+          tests: [test],
+          recordings: [shared],
+          changed: [],
+        }),
       }))
     ).toEqual([
       {title: '[records] [dep:warm] continues warm', rewrites: [shared]},
       {title: '[dep:stopped] stops a Reply', rewrites: []},
     ])
+  })
+
+  it('include every one the PR changed, though no test names it, and none the PR deleted', () => {
+    const unnamed =
+      'app/host/src/modules/claude-driver/recordings/unnamed.ndjson'
+
+    const deleted =
+      'app/host/src/modules/claude-driver/recordings/deleted.ndjson'
+
+    expect(
+      recordingsOf({
+        tests: [],
+        recordings: [
+          unnamed,
+          'app/host/src/modules/claude-driver/recordings/warm.ndjson',
+        ],
+        changed: [unnamed, deleted],
+      })
+    ).toEqual([unnamed])
   })
 })

@@ -185,9 +185,20 @@ function rewrites(test: LiveTest, recording: string) {
   )
 }
 
-export function recordingsOf(tests: LiveTest[], recordings: string[]) {
-  return recordings.filter(recording =>
-    tests.some(test => rewrites(test, recording))
+/**
+ * The recordings a narrowed run must rewrite: the ones its tests name, and
+ * every one the PR changed, since a hand edit no test names would otherwise
+ * pass.
+ */
+export function recordingsOf(input: {
+  tests: LiveTest[]
+  recordings: string[]
+  changed: string[]
+}) {
+  return input.recordings.filter(
+    recording =>
+      input.changed.includes(recording) ||
+      input.tests.some(test => rewrites(test, recording))
   )
 }
 

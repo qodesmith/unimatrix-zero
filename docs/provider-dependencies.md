@@ -74,7 +74,7 @@ A live test shows what the pinned builds do with what the test sends, so it is d
   - every `[records]` test in the module of a recorder (`recording.ts`) the PR changes;
   - the `[records]` tests that name a recording the PR changes, in that recording's module.
 
-  The result names the tests that ran and counts the rest as `not needed`, with each live check none of them carries. Only the recordings those tests name must be rewritten.
+  The result names the tests that ran and counts the rest as `not needed`, with each live check none of them carries. Only the recordings those tests name, and every recording the PR changes, must be rewritten: a hand edit to a recording no test names still fails the run.
 
 - **A run with no PR to post on:** every live test. That covers a run with no such PR open, and one from a checkout that isn't a clean copy of the PR's head.
 
