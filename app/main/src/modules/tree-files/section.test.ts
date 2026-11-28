@@ -69,8 +69,10 @@ it('tells the AI on macOS and Linux that sudo fails, alone or inside a script, a
   }
 })
 
-it('tells the AI on Windows that Windows asks next, and nothing about sudo or a password typed in the app', () => {
+it('tells the AI on Windows that Windows asks next, that a program outside Windows’ own folders needs its full path, and nothing about sudo or a password typed in the app', () => {
   const lines = adminLinesFor('win32')
+
+  expect(lines).toMatch(/only in Windows’ own folders.*by its full path/)
 
   expect(lines).toMatch(/then Windows asks them to allow it/)
   expect(lines).not.toContain('sudo')

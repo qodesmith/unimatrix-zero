@@ -40,6 +40,7 @@ const REQUEST = {
   treeId,
   replyId,
   command: 'ifconfig',
+  args: ['ifconfig'],
   asksPassword: true,
 }
 
@@ -203,6 +204,7 @@ it('answers a uz-admin call the allowed command starts, past one it only names',
     'echo uz-admin ifconfig; uz-admin ifconfig',
     'echo hi\nuz-admin ifconfig',
     'uz-admin ifconfig > /tmp/out',
+    'uz-admin "ifconfig"',
   ]) {
     const {asks} = setup()
 
@@ -223,6 +225,7 @@ it('keeps a held password from a command the user didn’t allow, which gets a c
     'echo ifconfig',
     'xuz-admin ifconfig',
     'echo uz-admin ifconfig',
+    'uz-admin echo "x; uz-admin ifconfig"',
   ]) {
     const {asks, published} = setup()
 
@@ -231,4 +234,18 @@ it('keeps a held password from a command the user didn’t allow, which gets a c
 
     expect(published).toMatchObject([{type: 'ADMIN_ASK_REQUESTED'}])
   }
+})
+
+it('tells one quoted argument from two words, as sh does', async () => {
+  const {asks, published} = setup()
+  const twoWords = {...REQUEST, command: 'rm a b', args: ['rm', 'a', 'b']}
+
+  asks.hold(replyId, held('uz-admin rm "a b"', 'hunter2'))
+  void asks.ask(twoWords)
+
+  expect(published).toMatchObject([{type: 'ADMIN_ASK_REQUESTED'}])
+
+  await expect(
+    asks.ask({...REQUEST, command: 'rm "a b"', args: ['rm', 'a b']})
+  ).resolves.toEqual({allowed: true, password: 'hunter2'})
 })

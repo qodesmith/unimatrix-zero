@@ -1,6 +1,8 @@
 import type {Command} from '@uz/contract/commands'
 import type {AppEvent} from '@uz/contract/events'
 
+import {adminCalls} from '@uz/contract/admin-calls'
+
 type Answer = Extract<Command, {type: 'reply.answer-admin-ask'}>
 
 export type AdminAskResult =
@@ -13,6 +15,8 @@ export type AdminAskRequest = Pick<
   Requested,
   'treeId' | 'replyId' | 'command' | 'asksPassword' | 'again'
 > & {
+  /** The words the call was given, which a held password must match. */
+  args: readonly string[]
   /** Aborts when the command that asked is gone, which takes its card away. */
   gone?: AbortSignal
 }
@@ -23,42 +27,13 @@ interface Waiting {
   settle: (result: AdminAskResult) => void
 }
 
-/** Where a command starts, as the provider host's `admin-password` reads it. */
-const STARTS = /(?:^|[;&|(){}\n])[^\S\n]*$/u
-
-/** Where the call ends: spaces, then the end, an operator or a redirect. */
-const ENDS = /^[^\S\n]*(?:$|[;&|)}\n]|\d*[<>])/u
-
-/** Newlines stay: they start a command. */
-function unquoted(command: string) {
-  return command
-    .replaceAll(/['"\\]/gu, '')
-    .replaceAll(/[^\S\n]+/gu, ' ')
-    .trim()
-}
-
-/**
- * Whether the command the user allowed runs `uz-admin` with exactly `asked`.
- * The card names `asked` with quotes of its own, so they are left out of both.
- */
-function holdsCall(command: string, asked: string) {
-  const text = unquoted(command)
-  const call = unquoted(`uz-admin ${asked}`)
-
-  for (
-    let at = text.indexOf(call);
-    at !== -1;
-    at = text.indexOf(call, at + 1)
-  ) {
-    if (
-      STARTS.test(text.slice(0, at)) &&
-      ENDS.test(text.slice(at + call.length))
-    ) {
-      return true
-    }
-  }
-
-  return false
+/** Whether the command the user allowed runs `uz-admin` with exactly `args`. */
+function holdsCall(command: string, args: readonly string[]) {
+  return adminCalls(command).some(
+    call =>
+      call.length === args.length &&
+      call.every((word, index) => word === args[index])
+  )
 }
 
 interface Held {
@@ -79,10 +54,10 @@ export function createAdminAsks({publish, newId}: AdminAskDeps) {
   const held = new Map<string, Held>()
 
   /** Only for a first ask by a `uz-admin` call the allowed command holds. */
-  function takeHeld({replyId, command, asksPassword, again}: AdminAskRequest) {
+  function takeHeld({replyId, args, asksPassword, again}: AdminAskRequest) {
     const given = held.get(replyId)
 
-    if (!given || !asksPassword || !holdsCall(given.command, command)) {
+    if (!given || !asksPassword || !holdsCall(given.command, args)) {
       return undefined
     }
 

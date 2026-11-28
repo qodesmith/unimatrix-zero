@@ -59,6 +59,17 @@ func runElevated(args []string) int {
 	defer conn.Close()
 
 	return elevated(conn, args[1], func(args []string, cwd string, stdout, stderr io.Writer) (int, error) {
+		path, err := machinePath()
+		if err != nil {
+			return 0, fmt.Errorf("couldn't read Windows' own PATH: %w", err)
+		}
+
+		// The command and what it starts look programs up there alone, so the
+		// card's `net` is never a program of that name the AI put on PATH.
+		if err := os.Setenv("PATH", path); err != nil {
+			return 0, err
+		}
+
 		return runCommand(args, cwd, stdout, stderr, func(cmd *exec.Cmd) {
 			cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: createNoWindow}
 		})

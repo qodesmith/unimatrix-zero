@@ -207,6 +207,10 @@ _Avoid_: Permission prompt, confirmation dialog, tool approval
 The question a Reply pauses on when a command the AI runs asks for admin rights, which give it full control of the computer: it names the command and has no Always allow, and on macOS and Linux it takes the computer's password for that one command, never kept, while on Windows, Windows' own prompt follows it. It comes up in every **Permission mode** except where that command's **Approval card** has already taken the password, under Supervised on macOS and Linux, and once answered (Allow or Deny) it collapses into a chip with the outcome.
 _Avoid_: Password prompt, sudo dialog, elevation prompt
 
+**Admin ask**:
+One `uz-admin` call waiting for the user's answer: an **Admin card** shows it, again after a wrong password, unless the password that call's **Approval card** took answers it first. It ends when the user allows or denies it, or when the command that asked is gone.
+_Avoid_: Admin request, elevation request
+
 **Reviewer**:
 The Provider's own AI that, under the Auto Permission mode, decides in the user's place whether the AI may do something that would otherwise need an Approval card. Its decision shows in the Reply as a chip with its reason, and the user cannot overrule it there.
 _Avoid_: Guardian, classifier, auto-review

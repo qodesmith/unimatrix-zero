@@ -23,12 +23,19 @@ it('has the card for a command that runs uz-admin ask for the password too, on m
   }
 })
 
-it('asks for no password on Windows, for a command that only mentions uz-admin, or for a card that isn’t a command', () => {
+it('asks for no password on Windows, for a command that only mentions uz-admin, even inside quotes, or for a card that isn’t a command', () => {
   const admin = {kind: 'command', command: 'uz-admin whoami'} as const
   const mention = {kind: 'command', command: 'grep uz-admin notes.txt'} as const
+
+  const quoted = {
+    kind: 'command',
+    command: 'echo "x; uz-admin whoami"',
+  } as const
+
   const host = {kind: 'host', host: 'example.com'} as const
 
   expect(askingForPassword(admin, 'win32')).toBe(admin)
   expect(askingForPassword(mention, 'darwin')).toBe(mention)
+  expect(askingForPassword(quoted, 'darwin')).toBe(quoted)
   expect(askingForPassword(host, 'darwin')).toBe(host)
 })

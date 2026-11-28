@@ -166,8 +166,11 @@ describe.skipIf(process.platform === 'win32')('uz-admin', () => {
     expect(runs).toEqual([])
   })
 
-  it('asks again after a wrong password, three times in all, then fails the command', async () => {
-    ran = () => ({started: false, said: 'Sorry, try again.'})
+  it('asks again after a wrong password, three times in all, then fails the command with what sudo said, its prompt left out', async () => {
+    ran = () => ({
+      started: false,
+      said: '[sudo] password for sam: Sorry, try again.',
+    })
 
     const asking = client(['whoami'])
 
@@ -182,7 +185,10 @@ describe.skipIf(process.platform === 'win32')('uz-admin', () => {
     const result = await asking.result()
 
     expect(result.code).toBe(1)
-    expect(result.stderr).toContain('the password wasn’t right')
+    expect(result.stderr).toContain(
+      'sudo didn’t take the password, so the command didn’t run. It said: Sorry, try again.'
+    )
+    expect(result.stderr).not.toContain('[sudo]')
     expect(runs.map(run => run.password)).toEqual(['one', 'two', 'three'])
     expect(cards).toHaveLength(3)
   })

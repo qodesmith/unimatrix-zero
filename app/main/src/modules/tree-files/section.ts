@@ -28,7 +28,7 @@ function adminLines(platform: NodeJS.Platform) {
   const how = `To run a command that needs admin rights, write it as \`${ADMIN_COMMAND} <command>\`. The app shows the user a card naming the command,`
 
   if (platform === 'win32') {
-    return `${how} then Windows asks them to allow it, and the command’s output comes back to you. Don’t ask for admin rights any other way. ${WAIT_FOR_THE_USER} ${ASKS_EACH_TIME}`
+    return `${how} then Windows asks them to allow it, and the command’s output comes back to you. Don’t ask for admin rights any other way. The command finds programs only in Windows’ own folders, so give one installed anywhere else, such as \`winget\`, by its full path. ${WAIT_FOR_THE_USER} ${ASKS_EACH_TIME}`
   }
 
   return `${how} they type their computer’s password there, and the command’s output comes back to you. \`sudo\` fails here, and so does a script that runs \`sudo\` inside itself: run each of its admin steps through \`${ADMIN_COMMAND}\` instead. The command gets no input, so give it the flag that answers its questions, such as \`-y\`. ${WAIT_FOR_THE_USER} ${ASKS_EACH_TIME}`

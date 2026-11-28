@@ -9,8 +9,12 @@ import {SUDO} from './as-admin'
 import {ASK_FILES, isAsk} from './client'
 import {CLOSED, DENIED, NO_REPLY, shownCommand} from './shared'
 
-const WRONG_PASSWORD =
-  'uz-admin: the password wasn’t right, so the command didn’t run.'
+/** `sudo`'s and `sudo-rs`'s password prompts, which say nothing of why. */
+const PROMPT = /\[sudo[^\]]*\][^:]*:\s*/gu
+
+function wrongPassword(said: string) {
+  return `uz-admin: sudo didn’t take the password, so the command didn’t run. It said: ${said.replaceAll(PROMPT, '').trim()} Tell the user in plain words.`
+}
 
 const NOT_AN_ADMIN =
   'uz-admin: this user account can’t use sudo, so admin commands can’t run on this computer. Tell the user in plain words.'
@@ -140,10 +144,13 @@ export function createUnixAdmin(deps: UnixAdminDeps) {
 
     if (!reply) return {code: 1, message: NO_REPLY}
 
+    let said = ''
+
     for (let tries = 0; tries < PASSWORD_TRIES; tries++) {
       const result = await deps.ask({
         ...reply,
         command: shownCommand(args),
+        args,
         asksPassword: true,
         ...(tries > 0 && {again: true}),
         gone,
@@ -171,9 +178,11 @@ export function createUnixAdmin(deps: UnixAdminDeps) {
       if ('failed' in ran) return {code: 1, message: cantStart(ran.failed)}
 
       if (REFUSED.test(ran.said)) return {code: 1, message: NOT_AN_ADMIN}
+
+      ;({said} = ran)
     }
 
-    return {code: 1, message: WRONG_PASSWORD}
+    return {code: 1, message: wrongPassword(said)}
   }
 
   async function serve(name: string) {

@@ -148,6 +148,7 @@ export function createWindowsAdmin(deps: WindowsAdminDeps) {
     const result = await deps.ask({
       ...reply,
       command: shownCommand(ask.args),
+      args: ask.args,
       asksPassword: false,
       gone: gone.signal,
     })

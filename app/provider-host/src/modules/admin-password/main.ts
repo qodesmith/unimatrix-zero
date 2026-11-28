@@ -1,10 +1,6 @@
 import type {ApprovalAction} from '@uz/contract/permissions'
 
-/**
- * `uz-admin` where a command starts, so `grep uz-admin notes.txt` is left
- * alone.
- */
-const ADMIN = /(?:^|[;&|(){}\n])\s*uz-admin\s/u
+import {adminCalls} from '@uz/contract/admin-calls'
 
 /**
  * A command that runs `uz-admin` already has a card under Supervised, so that
@@ -18,7 +14,7 @@ export function askingForPassword(
   const asks =
     platform !== 'win32' &&
     action.kind === 'command' &&
-    ADMIN.test(action.command)
+    adminCalls(action.command).length > 0
 
   return asks ? {...action, asksAdminPassword: true} : action
 }

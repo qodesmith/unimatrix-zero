@@ -634,6 +634,7 @@ describe('Reply commands', () => {
         treeId: tree.id,
         replyId: reply.id,
         command: 'whoami',
+        args: ['whoami'],
         asksPassword: true,
       })
     ).resolves.toEqual({allowed: true, password: 'hunter2'})
