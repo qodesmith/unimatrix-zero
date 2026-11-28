@@ -17,6 +17,10 @@ const NOT_AN_ADMIN =
 
 const NO_SUDO = `uz-admin: this computer has no sudo at ${SUDO}, so admin commands can’t run here. Tell the user in plain words.`
 
+function cantStart(reason: string) {
+  return `uz-admin: the app couldn’t start the command in its folder (${reason}), so it didn’t run. Tell the user in plain words.`
+}
+
 /**
  * How `sudo` and Ubuntu's `sudo-rs` refuse an account that may not use them.
  * Not anchored to a line's start: it can follow the password prompt.
@@ -163,6 +167,8 @@ export function createUnixAdmin(deps: UnixAdminDeps) {
       if (ran.started) return {code: ran.exit}
 
       if ('missing' in ran) return {code: 1, message: NO_SUDO}
+
+      if ('failed' in ran) return {code: 1, message: cantStart(ran.failed)}
 
       if (REFUSED.test(ran.said)) return {code: 1, message: NOT_AN_ADMIN}
     }

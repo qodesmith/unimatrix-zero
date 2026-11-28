@@ -142,7 +142,7 @@ export const ReplyAnswerApprovalCommand = z.strictObject({
   adminPassword: z.string().min(1).optional(),
 })
 
-/** The only command that carries a password. Never log or store it. */
+/** Carries the password. Never log or store it. */
 export const ReplyAnswerAdminAskCommand = z.strictObject({
   type: z.literal('reply.answer-admin-ask'),
   treeId: z.uuid(),

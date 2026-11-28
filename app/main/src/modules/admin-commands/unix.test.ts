@@ -238,6 +238,23 @@ describe.skipIf(process.platform === 'win32')('uz-admin', () => {
     expect(cards).toHaveLength(1)
   })
 
+  it('says why, and doesn’t ask again, when sudo couldn’t start', async () => {
+    ran = () => ({started: false, failed: 'ENOENT'})
+
+    const asking = client(['whoami'])
+
+    ;(await cardNumber(1)).answer(allow('hunter2'))
+
+    const result = await asking.result()
+
+    expect(result.code).toBe(1)
+    expect(result.stderr).toContain(
+      'couldn’t start the command in its folder (ENOENT)'
+    )
+    expect(result.stderr).not.toContain('no sudo')
+    expect(cards).toHaveLength(1)
+  })
+
   it('fails a command it can’t place in a Reply, with no card', async () => {
     const result = await client(['whoami'], base).result()
 

@@ -43,12 +43,12 @@ function adminSection(platform: NodeJS.Platform) {
 export function withAppSections(
   systemPrompt: string,
   treeFolder: string,
-  platform?: NodeJS.Platform
+  platform: NodeJS.Platform
 ) {
   const sections = [
     filesSection(treeFolder),
     USER_SECTION,
-    ...(platform ? [adminSection(platform)] : []),
+    adminSection(platform),
   ].join('\n\n')
 
   return systemPrompt === '' ? sections : `${systemPrompt}\n\n${sections}`

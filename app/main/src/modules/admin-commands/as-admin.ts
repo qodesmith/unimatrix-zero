@@ -1,6 +1,7 @@
 import type {Writable} from 'node:stream'
 
 import {spawn} from 'node:child_process'
+import fs from 'node:fs'
 
 /**
  * Run as root, once `sudo` has taken the password. It prints the mark, so the
@@ -30,6 +31,8 @@ export type AdminRunResult =
   /** What `sudo` printed before it gave up. */
   | {started: false; said: string}
   | {started: false; missing: true}
+  /** Why `sudo` couldn't start, such as `ENOENT` for a folder that's gone. */
+  | {started: false; failed: string}
 
 function environment({HOME, USER, LOGNAME, LANG}: NodeJS.ProcessEnv) {
   return {PATH: SYSTEM_PATH, HOME, USER, LOGNAME, LANG}
@@ -54,8 +57,12 @@ export async function runAsAdmin(
     let before = Buffer.alloc(0)
     let started = false
 
-    child.on('error', () => {
-      resolve({started: false, missing: true})
+    child.on('error', (error: NodeJS.ErrnoException) => {
+      resolve(
+        fs.existsSync(sudo)
+          ? {started: false, failed: error.code ?? error.message}
+          : {started: false, missing: true}
+      )
     })
 
     child.stdin.on('error', () => {

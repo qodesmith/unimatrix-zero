@@ -6,7 +6,7 @@ const folder =
   '/Users/someone/Library/Application Support/Unimatrix Zero/trees/019a2b3c-4d5e-7f60-8a9b-0c1d2e3f4a5b'
 
 it('puts the app’s sections under the System prompt, naming the Tree’s folder and that edits elsewhere are not versioned and shared by every branch', () => {
-  const sent = withAppSections('Answer in French.', folder)
+  const sent = withAppSections('Answer in French.', folder, 'darwin')
 
   expect(sent.startsWith('Answer in French.\n\n# Your files')).toBe(true)
   expect(sent).toContain(`your working folder, ${folder}.`)
@@ -16,7 +16,7 @@ it('puts the app’s sections under the System prompt, naming the Tree’s folde
 
 it('tells the AI, whatever the System prompt, that the user may have no terminal, to keep their name out of commits, and not to promise work after a sign-in elsewhere', () => {
   for (const systemPrompt of ['', 'Answer in French.']) {
-    const sent = withAppSections(systemPrompt, folder)
+    const sent = withAppSections(systemPrompt, folder, 'darwin')
 
     expect(sent).toMatch(
       /may not be a developer.*no terminal.*step they can take without a terminal/s
@@ -26,11 +26,12 @@ it('tells the AI, whatever the System prompt, that the user may have no terminal
   }
 })
 
-it('is the whole of what is sent when there is no System prompt, well under 400 tokens at three characters to a token', () => {
-  const sent = withAppSections('', folder)
+it('starts with the files section when there is no System prompt, and keeps the sections before the admin one well under 400 tokens at three characters to a token', () => {
+  const sent = withAppSections('', folder, 'darwin')
+  const beforeAdmin = sent.slice(0, sent.indexOf('# Admin commands'))
 
   expect(sent.startsWith('# Your files')).toBe(true)
-  expect(sent.length / 3).toBeLessThan(400)
+  expect(beforeAdmin.length / 3).toBeLessThan(400)
 })
 
 function adminLinesFor(platform: NodeJS.Platform) {
@@ -74,8 +75,4 @@ it('tells the AI on Windows that Windows asks next, and nothing about sudo or a 
   expect(lines).toMatch(/then Windows asks them to allow it/)
   expect(lines).not.toContain('sudo')
   expect(lines).not.toContain('type their computer’s password')
-})
-
-it('sends no admin section when no system is named', () => {
-  expect(withAppSections('', folder)).not.toContain('# Admin commands')
 })

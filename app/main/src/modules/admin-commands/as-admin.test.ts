@@ -50,13 +50,17 @@ function sink() {
   return {stream, text: () => text}
 }
 
-async function run(sudo: string, args: string[], password = 'right') {
+async function run(
+  sudo: string,
+  args: string[],
+  {password = 'right', cwd = folder} = {}
+) {
   const stdout = sink()
   const stderr = sink()
 
   const result = await runAsAdmin(sudo, {
     args,
-    cwd: folder,
+    cwd,
     password,
     mark: MARK,
     stdout: stdout.stream,
@@ -104,7 +108,7 @@ describe.skipIf(process.platform === 'win32')('running as admin', () => {
     const ran = await run(
       fakeSudo('asks'),
       ['touch', path.join(folder, 'ran')],
-      'wrong'
+      {password: 'wrong'}
     )
 
     expect(ran.result).toEqual({
@@ -116,7 +120,7 @@ describe.skipIf(process.platform === 'win32')('running as admin', () => {
   })
 
   it('gives the command no input, so one that reads can’t get a password sudo never took', async () => {
-    const ran = await run(fakeSudo('open'), ['cat'], 'hunter2')
+    const ran = await run(fakeSudo('open'), ['cat'], {password: 'hunter2'})
 
     expect(ran.result).toEqual({started: true, exit: 0})
     expect(ran.stdout).toBe('')
@@ -126,5 +130,13 @@ describe.skipIf(process.platform === 'win32')('running as admin', () => {
     const ran = await run(path.join(folder, 'no-sudo'), ['true'])
 
     expect(ran.result).toEqual({started: false, missing: true})
+  })
+
+  it('reports why it couldn’t start, not a missing sudo, when the folder is gone', async () => {
+    const ran = await run(fakeSudo('asks'), ['true'], {
+      cwd: path.join(folder, 'gone'),
+    })
+
+    expect(ran.result).toEqual({started: false, failed: 'ENOENT'})
   })
 })
