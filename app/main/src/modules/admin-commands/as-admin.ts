@@ -10,6 +10,8 @@ import {spawn} from 'node:child_process'
  */
 const WRAPPER = 'mark=$1; shift; printf %s "$mark" >&2; exec "$@" </dev/null'
 
+export const SUDO = '/usr/bin/sudo'
+
 /** No folder a user can write to: the card names a program, not its path. */
 const SYSTEM_PATH = '/usr/sbin:/usr/bin:/sbin:/bin'
 
@@ -25,8 +27,9 @@ export interface AdminRun {
 
 export type AdminRunResult =
   | {started: true; exit: number}
-  /** `said` is what `sudo` printed, or why it never ran. */
+  /** What `sudo` printed before it gave up. */
   | {started: false; said: string}
+  | {started: false; missing: true}
 
 function environment({HOME, USER, LOGNAME, LANG}: NodeJS.ProcessEnv) {
   return {PATH: SYSTEM_PATH, HOME, USER, LOGNAME, LANG}
@@ -51,8 +54,8 @@ export async function runAsAdmin(
     let before = Buffer.alloc(0)
     let started = false
 
-    child.on('error', error => {
-      resolve({started: false, said: error.message})
+    child.on('error', () => {
+      resolve({started: false, missing: true})
     })
 
     child.stdin.on('error', () => {

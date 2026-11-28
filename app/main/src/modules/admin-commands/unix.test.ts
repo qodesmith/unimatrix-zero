@@ -202,11 +202,30 @@ describe.skipIf(process.platform === 'win32')('uz-admin', () => {
     expect(cards).toHaveLength(2)
   })
 
-  it('says so, and doesn’t ask again, for an account that can’t use sudo', async () => {
-    ran = () => ({
-      started: false,
-      said: 'sam is not in the sudoers file.',
-    })
+  it.each([
+    '[sudo] password for sam: sam is not in the sudoers file.',
+    "[sudo] password for sam: Sorry, user sam is not allowed to execute '/bin/sh' as root on mac.",
+    "sudo: I'm sorry sam. I'm afraid I can't do that",
+    'sudo: Sorry, user sam may not run /bin/sh on ubuntu.',
+  ])(
+    'says so, and doesn’t ask again, for an account that can’t use sudo: %s',
+    async said => {
+      ran = () => ({started: false, said})
+
+      const asking = client(['whoami'])
+
+      ;(await cardNumber(1)).answer(allow('hunter2'))
+
+      const result = await asking.result()
+
+      expect(result.code).toBe(1)
+      expect(result.stderr).toContain('can’t use sudo')
+      expect(cards).toHaveLength(1)
+    }
+  )
+
+  it('says so, and doesn’t ask again, where the computer has no sudo', async () => {
+    ran = () => ({started: false, missing: true})
 
     const asking = client(['whoami'])
 
@@ -215,7 +234,7 @@ describe.skipIf(process.platform === 'win32')('uz-admin', () => {
     const result = await asking.result()
 
     expect(result.code).toBe(1)
-    expect(result.stderr).toContain('can’t use sudo')
+    expect(result.stderr).toContain('has no sudo at /usr/bin/sudo')
     expect(cards).toHaveLength(1)
   })
 

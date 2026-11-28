@@ -208,8 +208,8 @@ export function createTurns({
     streaming: () => inFlight.streaming(),
 
     waitingApprovals: () => inFlight.waitingApprovals(),
-    waitingAction: ({treeId, replyId, approvalId}: CardAnswer) =>
-      inFlight.waitingApproval(treeId, replyId, approvalId)?.action ?? null,
+    waitingApproval: ({treeId, replyId, approvalId}: CardAnswer) =>
+      inFlight.waitingApproval(treeId, replyId, approvalId),
 
     lastModel: () => lastModel(db),
 

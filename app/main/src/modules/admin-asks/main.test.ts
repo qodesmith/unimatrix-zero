@@ -19,6 +19,10 @@ function setup() {
   return {asks, published}
 }
 
+function held(command: string, password: string, toolCallId?: string) {
+  return {command, password, toolCallId}
+}
+
 function answerOf(
   askId: string,
   decision: {answer: 'deny'} | {answer: 'allow'; password: string | null}
@@ -127,7 +131,7 @@ it('says a wrong password was given before, when the same command asks again', (
 
 it('answers the first ask of a Reply with the password held from its Approval card, raising no second card', async () => {
   const {asks, published} = setup()
-  asks.hold(replyId, 'cd /tmp && uz-admin "ifconfig"', 'hunter2')
+  asks.hold(replyId, held('cd /tmp && uz-admin "ifconfig"', 'hunter2'))
 
   await expect(asks.ask(REQUEST)).resolves.toEqual({
     allowed: true,
@@ -141,7 +145,7 @@ it('answers the first ask of a Reply with the password held from its Approval ca
 
 it('raises the card when the held password was wrong, and never tries it twice', () => {
   const {asks, published} = setup()
-  asks.hold(replyId, 'cd /tmp && uz-admin "ifconfig"', 'wrong')
+  asks.hold(replyId, held('cd /tmp && uz-admin "ifconfig"', 'wrong'))
   void asks.ask({...REQUEST, again: true})
 
   expect(published).toMatchObject([{type: 'ADMIN_ASK_REQUESTED', again: true}])
@@ -153,12 +157,15 @@ it('raises the card when the held password was wrong, and never tries it twice',
 it('drops a held password once the command it was given for ends, or the Reply does', () => {
   const {asks, published} = setup()
 
-  asks.hold(replyId, 'cd /tmp && uz-admin "ifconfig"', 'hunter2')
-  asks.commandEnded(replyId)
+  asks.hold(
+    replyId,
+    held('cd /tmp && uz-admin "ifconfig"', 'hunter2', 'call-1')
+  )
+  asks.commandEnded(replyId, 'call-1')
   void asks.ask(REQUEST)
   expect(published).toHaveLength(1)
 
-  asks.hold(replyId, 'cd /tmp && uz-admin "ifconfig"', 'hunter2')
+  asks.hold(replyId, held('cd /tmp && uz-admin "ifconfig"', 'hunter2'))
   asks.replyEnded(replyId)
   void asks.ask(REQUEST)
   expect(
@@ -166,15 +173,58 @@ it('drops a held password once the command it was given for ends, or the Reply d
   ).toHaveLength(2)
 })
 
+it('keeps a held password past another command of the Reply ending', async () => {
+  const {asks} = setup()
+
+  asks.hold(
+    replyId,
+    held('cd /tmp && uz-admin "ifconfig"', 'hunter2', 'call-1')
+  )
+  asks.commandEnded(replyId, 'call-2')
+
+  await expect(asks.ask(REQUEST)).resolves.toEqual({
+    allowed: true,
+    password: 'hunter2',
+  })
+})
+
+it('drops a held password with no tool call once any command of the Reply ends', () => {
+  const {asks, published} = setup()
+
+  asks.hold(replyId, held('cd /tmp && uz-admin "ifconfig"', 'hunter2'))
+  asks.commandEnded(replyId, 'call-2')
+  void asks.ask(REQUEST)
+
+  expect(published).toMatchObject([{type: 'ADMIN_ASK_REQUESTED'}])
+})
+
+it('answers a uz-admin call the allowed command starts, past one it only names', async () => {
+  for (const allowed of [
+    'echo uz-admin ifconfig; uz-admin ifconfig',
+    'echo hi\nuz-admin ifconfig',
+  ]) {
+    const {asks} = setup()
+
+    asks.hold(replyId, held(allowed, 'hunter2'))
+
+    await expect(asks.ask(REQUEST)).resolves.toEqual({
+      allowed: true,
+      password: 'hunter2',
+    })
+  }
+})
+
 it('keeps a held password from a command the user didn’t allow, which gets a card of its own', () => {
   for (const allowed of [
     'uz-admin whoami',
     'uz-admin ifconfig-all',
     'echo ifconfig',
+    'xuz-admin ifconfig',
+    'echo uz-admin ifconfig',
   ]) {
     const {asks, published} = setup()
 
-    asks.hold(replyId, allowed, 'hunter2')
+    asks.hold(replyId, held(allowed, 'hunter2'))
     void asks.ask(REQUEST)
 
     expect(published).toMatchObject([{type: 'ADMIN_ASK_REQUESTED'}])

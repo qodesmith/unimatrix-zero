@@ -5,8 +5,9 @@ import fs from 'node:fs'
 import net from 'node:net'
 import path from 'node:path'
 
+import {SUDO} from './as-admin'
 import {ASK_FILES, isAsk} from './client'
-import {DENIED, NO_REPLY, shownCommand} from './shared'
+import {CLOSED, DENIED, NO_REPLY, shownCommand} from './shared'
 
 const WRONG_PASSWORD =
   'uz-admin: the password wasn’t right, so the command didn’t run.'
@@ -14,7 +15,13 @@ const WRONG_PASSWORD =
 const NOT_AN_ADMIN =
   'uz-admin: this user account can’t use sudo, so admin commands can’t run on this computer. Tell the user in plain words.'
 
-const CLOSED = 'uz-admin: Unimatrix Zero closed before the command finished.'
+const NO_SUDO = `uz-admin: this computer has no sudo at ${SUDO}, so admin commands can’t run here. Tell the user in plain words.`
+
+/**
+ * How `sudo` and Ubuntu's `sudo-rs` refuse an account that may not use them.
+ * Not anchored to a line's start: it can follow the password prompt.
+ */
+const REFUSED = /sudoers|Sorry, user |I'm afraid I can't do that/u
 
 /** As many as `sudo` itself gives. */
 const PASSWORD_TRIES = 3
@@ -155,8 +162,9 @@ export function createUnixAdmin(deps: UnixAdminDeps) {
 
       if (ran.started) return {code: ran.exit}
 
-      // `sudo` names its rules file when the account isn't allowed at all.
-      if (ran.said.includes('sudoers')) return {code: 1, message: NOT_AN_ADMIN}
+      if ('missing' in ran) return {code: 1, message: NO_SUDO}
+
+      if (REFUSED.test(ran.said)) return {code: 1, message: NOT_AN_ADMIN}
     }
 
     return {code: 1, message: WRONG_PASSWORD}

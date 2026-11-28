@@ -6,7 +6,6 @@ import os from 'node:os'
 import path from 'node:path'
 import {afterEach, beforeEach, expect, it} from 'vitest'
 
-import {shownCommand} from './shared'
 import {createWindowsAdmin} from './windows'
 
 const REPLY = {treeId: 'tree', replyId: 'reply'}
@@ -226,10 +225,4 @@ it('fails a command the app can’t place in a Reply, with no card', async () =>
     {exit: 1, message: expect.stringContaining('could not tell')},
   ])
   expect(cards).toEqual([])
-})
-
-it('names the command on the card as the AI wrote it, quoting an argument with a space', () => {
-  expect(shownCommand(['net', 'user', 'Sam Smith', '/add'])).toBe(
-    'net user "Sam Smith" /add'
-  )
 })

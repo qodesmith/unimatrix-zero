@@ -23,10 +23,15 @@ interface Waiting {
   settle: (result: AdminAskResult) => void
 }
 
+/** Where a command starts, as the provider host's `admin-password` reads it. */
+const STARTS = /(?:^|[;&|(){}\n])[^\S\n]*$/u
+const ENDS = /^(?:$|[\s;&|)])/u
+
+/** Newlines stay: they start a command. */
 function unquoted(command: string) {
   return command
     .replaceAll(/['"\\]/gu, '')
-    .replaceAll(/\s+/gu, ' ')
+    .replaceAll(/[^\S\n]+/gu, ' ')
     .trim()
 }
 
@@ -37,9 +42,28 @@ function unquoted(command: string) {
 function holdsCall(command: string, asked: string) {
   const text = unquoted(command)
   const call = unquoted(`uz-admin ${asked}`)
-  const at = text.indexOf(call)
 
-  return at !== -1 && /^(?:$|[\s;&|)])/u.test(text.slice(at + call.length))
+  for (
+    let at = text.indexOf(call);
+    at !== -1;
+    at = text.indexOf(call, at + 1)
+  ) {
+    if (
+      STARTS.test(text.slice(0, at)) &&
+      ENDS.test(text.slice(at + call.length))
+    ) {
+      return true
+    }
+  }
+
+  return false
+}
+
+interface Held {
+  command: string
+  password: string
+  /** The command's tool call. A Subagent's card has none. */
+  toolCallId: string | undefined
 }
 
 interface AdminAskDeps {
@@ -49,23 +73,22 @@ interface AdminAskDeps {
 
 type Requested = Extract<AppEvent, {type: 'SNAPSHOT'}>['adminAsks'][number]
 
-/** The password lives in a Waiting's closure only until `answer` hands it on. */
 export function createAdminAsks({publish, newId}: AdminAskDeps) {
   const waiting = new Map<string, Waiting>()
   /** By Reply: a password given on the Approval card of a `uz-admin` command. */
-  const held = new Map<string, {command: string; password: string}>()
+  const held = new Map<string, Held>()
 
   /** Only for a first ask by a `uz-admin` call the allowed command holds. */
   function takeHeld({replyId, command, asksPassword, again}: AdminAskRequest) {
-    const paid = held.get(replyId)
+    const given = held.get(replyId)
 
-    if (!paid || !asksPassword || !holdsCall(paid.command, command)) {
+    if (!given || !asksPassword || !holdsCall(given.command, command)) {
       return undefined
     }
 
     held.delete(replyId)
 
-    return again ? undefined : paid.password
+    return again ? undefined : given.password
   }
 
   function requested({request, askId}: Waiting): Requested {
@@ -134,16 +157,20 @@ export function createAdminAsks({publish, newId}: AdminAskDeps) {
      * Held until that command's `uz-admin` asks, which is longer than a
      * password typed on the Admin card is (ADR 0029).
      */
-    hold(replyId: string, command: string, password: string) {
-      held.set(replyId, {command, password})
+    hold(replyId: string, given: Held) {
+      held.set(replyId, given)
     },
 
     /**
-     * A command of the Reply ended, so a held password has nothing left to
-     * answer.
+     * The held password goes once its command ends. With no tool call to tell
+     * that command by, any of the Reply's ending drops it.
      */
-    commandEnded(replyId: string) {
-      held.delete(replyId)
+    commandEnded(replyId: string, toolCallId: string | undefined) {
+      const given = held.get(replyId)
+
+      if (given?.toolCallId === undefined || given.toolCallId === toolCallId) {
+        held.delete(replyId)
+      }
     },
 
     replyEnded(replyId: string) {

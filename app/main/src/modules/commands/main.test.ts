@@ -599,7 +599,7 @@ describe('Reply commands', () => {
     })
   })
 
-  it('keeps a password given on an Approval card from the host, and gives it to that Reply’s first uz-admin with no second card', async () => {
+  it('keeps a password given on an Approval card from the host, and gives it to that Reply’s first uz-admin with no second card, while another command ends', async () => {
     const tree = await createTree()
     const {reply} = await sendPrompt(tree.id, null)
     deps.turns.hostEvent('claude', {
@@ -607,6 +607,7 @@ describe('Reply commands', () => {
       treeId: tree.id,
       replyId: reply.id,
       approvalId: 'a1',
+      toolCallId: 'call-1',
       action: {
         kind: 'command',
         command: 'uz-admin whoami',
@@ -627,6 +628,7 @@ describe('Reply commands', () => {
     })
 
     expect(JSON.stringify([hostCommands, published])).not.toContain('hunter2')
+    deps.adminAsks.commandEnded(reply.id, 'call-2')
     await expect(
       deps.adminAsks.ask({
         treeId: tree.id,

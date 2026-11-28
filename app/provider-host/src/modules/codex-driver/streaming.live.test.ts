@@ -21,7 +21,7 @@ import {heldIdle} from '#modules/test-idle/main'
 import {PATH_PROBE, markedPathFolder} from '#modules/test-path-folder/main'
 import {listenLocally, startProxy} from '#modules/test-proxy/main'
 import {fakeStore} from '#modules/test-store/main'
-import {withGitLast} from '#modules/vendor-environment/main'
+import {withFolderLast} from '#modules/vendor-environment/main'
 import {isReplyEvent} from '@uz/contract/host'
 import {DEFAULT_TREE_TOOLS} from '@uz/contract/tools'
 import {NEW_REPLY, foldReplyEvent} from '@uz/contract/turns'
@@ -2345,7 +2345,7 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
 
       const {reply, closed} = codedReplies(folder, home, {
         platform: 'linux',
-        env: withGitLast(process.env, last),
+        env: withFolderLast(process.env, last),
       })
 
       const login =

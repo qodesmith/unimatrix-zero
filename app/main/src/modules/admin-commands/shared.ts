@@ -5,11 +5,26 @@ export const NO_REPLY =
 
 export const DENIED = 'uz-admin: the user said no on the card.'
 
-/** The command as the card names it. */
+export const CLOSED =
+  'uz-admin: Unimatrix Zero closed before the command finished.'
+
+/** Characters that draw nothing, or reorder the text around them. */
+const HIDDEN = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu
+
+const QUOTED = /[\s"\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u
+
+function shownArg(arg: string) {
+  if (!QUOTED.test(arg)) return arg
+
+  return JSON.stringify(arg).replaceAll(
+    HIDDEN,
+    hidden => `\\u{${hidden.codePointAt(0)?.toString(16)}}`
+  )
+}
+
+/** The command as the card names it, so the card shows what runs. */
 export function shownCommand(args: string[]) {
-  return args
-    .map(arg => (/[\s"]/.test(arg) ? JSON.stringify(arg) : arg))
-    .join(' ')
+  return args.map(shownArg).join(' ')
 }
 
 function isInside(folder: string, inner: string) {

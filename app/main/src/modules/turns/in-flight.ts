@@ -234,7 +234,13 @@ export function createInFlight(
       const asked =
         entry?.reply.treeId === treeId && entry.approvals.get(approvalId)
 
-      return asked ? {provider: entry.provider, action: asked.action} : null
+      return asked
+        ? {
+            provider: entry.provider,
+            action: asked.action,
+            toolCallId: asked.toolCallId,
+          }
+        : null
     },
 
     fail(replyId: string, failure: RunFailure) {

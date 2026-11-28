@@ -122,9 +122,9 @@ describe.skipIf(process.platform === 'win32')('running as admin', () => {
     expect(ran.stdout).toBe('')
   })
 
-  it('reports that nothing started where there is no sudo', async () => {
+  it('reports that sudo is missing where there is none', async () => {
     const ran = await run(path.join(folder, 'no-sudo'), ['true'])
 
-    expect(ran.result).toMatchObject({started: false})
+    expect(ran.result).toEqual({started: false, missing: true})
   })
 })

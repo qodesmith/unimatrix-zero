@@ -801,7 +801,7 @@ An entry that goes stale on the app side in a PR that moves no pin and leaves th
 - **Changed by:** upgrade + drift. The Model decides how it runs a command.
 - **Check:** none: the Model's words vary from run to run, so one live run proves little. Runs by hand are in [#320](https://github.com/qodesmith/unimatrix-zero/issues/320).
 
-### On a Mac, a command inside the Sandbox reaches the app through the temp folder
+### On macOS and Linux, a command inside the Sandbox reaches the app through the temp folder
 
 - **Id:** `sandboxed-command-asks-through-temp-folder`
 - **Kind:** D
@@ -810,7 +810,7 @@ An entry that goes stale on the app side in a PR that moves no pin and leaves th
 - **App side:** `uz-admin` on macOS and Linux asks through a folder of named pipes that `admin-commands` in main watches, in that temp folder, so an admin command asks from inside the Sandbox and the app, outside it, runs `sudo` (ADR 0029).
 - **User would see:** under a Sandbox mode, an admin command fails with "Unimatrix Zero isn't running" and no card.
 - **Changed by:** upgrade
-- **Check:** none: needs a Reply under Supervised that answers an Approval card, which no live test does yet. Run by hand on a Mac under Supervised, with a stand-in for the app, on `claude` (Sonnet 4.6) and Codex (GPT-6.1 Terra): each command reached it from inside the Sandbox on the ordinary command card, and got its output and exit code back ([#320](https://github.com/qodesmith/unimatrix-zero/issues/320)).
+- **Check:** none: needs a Reply under Supervised that answers an Approval card, which no live test does yet. Run by hand on a Mac under Supervised, with a stand-in for the app, on `claude` (Sonnet 4.6) and Codex (GPT-6.1 Terra): each command reached it from inside the Sandbox on the ordinary command card, and got its output and exit code back ([#320](https://github.com/qodesmith/unimatrix-zero/issues/320)). Linux is unverified: no run has tried it inside `claude`'s bubblewrap Sandbox or Codex's.
 
 ### `claude` keeps a folder added last to `PATH`
 

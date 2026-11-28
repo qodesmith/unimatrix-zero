@@ -1,6 +1,8 @@
 import {quoted, writeScript} from '#modules/git-wrapper/main'
 import path from 'node:path'
 
+import {CLOSED} from './shared'
+
 const ASK = /^ask\.[A-Za-z0-9]+$/
 
 /** Whether `name`, in the asks folder, is an ask the client has finished. */
@@ -53,7 +55,7 @@ while IFS= read -r code && [ -z "$code" ]; do :; done <"$ask/${ASK_FILES.exit}"
 wait
 
 if [ -z "$code" ]; then
-  echo 'uz-admin: Unimatrix Zero closed before the command finished.' >&2
+  echo ${quoted(CLOSED)} >&2
   exit 1
 fi
 

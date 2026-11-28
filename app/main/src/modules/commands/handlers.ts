@@ -181,20 +181,26 @@ export const handlers: Handlers = {
 
   'reply.answer-approval': (command, {turns, adminAsks}) => {
     const {replyId, answer, adminPassword} = command
-    const action = turns.waitingAction(command)
+    const waiting = turns.waitingApproval(command)
+    const action = waiting?.action
 
-    // Before the answer goes out: the command may reach `sudo` at once.
+    // Before the answer goes out: the command may reach `uz-admin` at once,
+    // which asks main for the password.
     if (
       adminPassword !== undefined &&
       answer !== 'deny' &&
       action?.kind === 'command' &&
       action.asksAdminPassword
     ) {
-      adminAsks.hold(replyId, action.command, adminPassword)
+      adminAsks.hold(replyId, {
+        command: action.command,
+        password: adminPassword,
+        toolCallId: waiting?.toolCallId,
+      })
     }
 
     if (!turns.answerApproval(command)) {
-      adminAsks.commandEnded(replyId)
+      adminAsks.commandEnded(replyId, waiting?.toolCallId)
 
       throw new NotFoundError('That Approval card is no longer waiting.')
     }
