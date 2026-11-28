@@ -182,9 +182,7 @@ function AskingCard({
 
 const ALLOWED = 'border-transparent bg-success/10 text-success'
 
-function AnsweredChip({card}: {card: CardItem}) {
-  const allowed = card.answer !== 'deny'
-
+export function AnswerChip({allowed, what}: {allowed: boolean; what: string}) {
   return (
     <div className="flex items-center gap-2 text-xs text-muted-foreground">
       <Badge
@@ -193,8 +191,17 @@ function AnsweredChip({card}: {card: CardItem}) {
       >
         {allowed ? '✓ allowed' : '✕ denied'}
       </Badge>
-      <span className="truncate">{whatItDoes(card.action)}</span>
+      <span className="truncate">{what}</span>
     </div>
+  )
+}
+
+function AnsweredChip({card}: {card: CardItem}) {
+  return (
+    <AnswerChip
+      allowed={card.answer !== 'deny'}
+      what={whatItDoes(card.action)}
+    />
   )
 }
 

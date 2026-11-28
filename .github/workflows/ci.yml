@@ -158,6 +158,12 @@ jobs:
       - name: Build git.exe
         working-directory: shell
         run: bun run build:git-exe
+      - name: Test the uz-admin.exe's Go code
+        working-directory: shell/admin-exe
+        run: go test ./...
+      - name: Build uz-admin.exe
+        working-directory: shell
+        run: bun run build:admin-exe
       # For this step alone, after every step that needs the runner's own git.
       - name: Run the tests with Git for Windows off PATH
         shell: pwsh

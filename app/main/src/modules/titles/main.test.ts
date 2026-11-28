@@ -64,6 +64,7 @@ beforeEach(() => {
     snapshotsBefore: () => null,
     compactionSettingsFor: () => ({auto: true, threshold: null}),
     permissionMode: () => 'full-access',
+    platform: 'darwin',
     sandboxFolders: {hiddenFolders: [], treesFolder: '/trees'},
     listedModels: () => [],
     attachmentsDir: '/attachments',

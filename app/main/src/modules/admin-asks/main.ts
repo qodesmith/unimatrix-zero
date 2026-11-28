@@ -12,15 +12,15 @@ export interface AdminAskRequest {
   replyId: string
   command: string
   asksPassword: boolean
-  /** Windows: one card at a time, since two UAC prompts look the same. */
-  serial?: boolean
+  again?: boolean
+  /** Aborts when the command that asked is gone, which takes its card away. */
+  gone?: AbortSignal
 }
 
 interface Waiting {
   request: AdminAskRequest
   askId: string
   settle: (result: AdminAskResult) => void
-  shown: boolean
 }
 
 export interface AdminAskDeps {
@@ -42,49 +42,33 @@ export function createAdminAsks({publish, newId}: AdminAskDeps) {
       askId,
       command: request.command,
       asksPassword: request.asksPassword,
-    }
-  }
-
-  function showNext() {
-    const blocked = [...waiting.values()].some(
-      ({request, shown}) => request.serial && shown
-    )
-
-    for (const entry of waiting.values()) {
-      if (entry.shown) continue
-
-      if (entry.request.serial && blocked) return
-
-      entry.shown = true
-      publish(requested(entry))
-
-      if (entry.request.serial) return
+      ...(request.again && {again: true}),
     }
   }
 
   function finish(entry: Waiting, result: AdminAskResult) {
-    waiting.delete(entry.askId)
+    if (!waiting.delete(entry.askId)) return
+
     entry.settle(result)
-
-    if (entry.shown) {
-      publish({
-        type: 'ADMIN_ASK_RESOLVED',
-        treeId: entry.request.treeId,
-        replyId: entry.request.replyId,
-        askId: entry.askId,
-        answer: result.allowed ? 'allowed' : 'denied',
-      })
-    }
-
-    showNext()
+    publish({
+      type: 'ADMIN_ASK_RESOLVED',
+      treeId: entry.request.treeId,
+      replyId: entry.request.replyId,
+      askId: entry.askId,
+      answer: result.allowed ? 'allowed' : 'denied',
+    })
   }
 
   return {
     async ask(request: AdminAskRequest): Promise<AdminAskResult> {
       return await new Promise<AdminAskResult>(resolve => {
-        const askId = newId()
-        waiting.set(askId, {request, askId, settle: resolve, shown: false})
-        showNext()
+        const entry = {request, askId: newId(), settle: resolve}
+
+        waiting.set(entry.askId, entry)
+        publish(requested(entry))
+        request.gone?.addEventListener('abort', () => {
+          finish(entry, {allowed: false})
+        })
       })
     },
 
@@ -92,8 +76,7 @@ export function createAdminAsks({publish, newId}: AdminAskDeps) {
       const entry = waiting.get(askId)
 
       if (
-        !entry?.shown ||
-        entry.request.treeId !== treeId ||
+        entry?.request.treeId !== treeId ||
         entry.request.replyId !== replyId
       ) {
         return false
@@ -116,10 +99,7 @@ export function createAdminAsks({publish, newId}: AdminAskDeps) {
     },
 
     waiting(): Requested[] {
-      return waiting
-        .values()
-        .flatMap(entry => (entry.shown ? [requested(entry)] : []))
-        .toArray()
+      return waiting.values().map(requested).toArray()
     },
   }
 }

@@ -90,6 +90,7 @@ beforeEach(() => {
       snapshotsBefore: () => null,
       compactionSettingsFor: () => ({auto: true, threshold: null}),
       permissionMode: () => 'supervised',
+      platform: 'darwin',
       sandboxFolders: {hiddenFolders: [], treesFolder: '/trees'},
       listedModels: () => [],
       attachmentsDir,

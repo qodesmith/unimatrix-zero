@@ -81,6 +81,7 @@ function launch() {
     snapshotsBefore: () => null,
     compactionSettingsFor: () => compactionSettings,
     permissionMode: () => permissionMode,
+    platform: 'darwin',
     sandboxFolders: {
       hiddenFolders: ['/providers', '/tree-stores'],
       treesFolder: '/trees',

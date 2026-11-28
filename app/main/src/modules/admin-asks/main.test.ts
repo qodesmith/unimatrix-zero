@@ -39,10 +39,6 @@ const REQUEST = {
   asksPassword: true,
 }
 
-function requestedCount(published: AppEvent[]) {
-  return published.filter(({type}) => type === 'ADMIN_ASK_REQUESTED').length
-}
-
 it('puts the card in the Reply, naming the command and whether it wants a password', () => {
   const {asks, published} = setup()
   void asks.ask(REQUEST)
@@ -107,16 +103,24 @@ it('fails every ask of a Reply that ends, so no card waits on a command that is 
   })
 })
 
-it('shows a serial ask only once the one before it is answered, so two UAC prompts never look alike', async () => {
+it('takes the card away, as denied, once the command that asked is gone', async () => {
   const {asks, published} = setup()
-  const serial = {...REQUEST, asksPassword: false, serial: true}
-  const first = asks.ask(serial)
-  void asks.ask(serial)
+  const gone = new AbortController()
+  const result = asks.ask({...REQUEST, gone: gone.signal})
 
-  expect(requestedCount(published)).toBe(1)
+  gone.abort()
 
-  asks.answer(answerOf('ask-1', {answer: 'allow', password: null}))
-  await first
+  await expect(result).resolves.toEqual({allowed: false})
+  expect(published.at(-1)).toMatchObject({
+    type: 'ADMIN_ASK_RESOLVED',
+    answer: 'denied',
+  })
+  expect(asks.waiting()).toEqual([])
+})
 
-  expect(requestedCount(published)).toBe(2)
+it('says a wrong password was given before, when the same command asks again', () => {
+  const {asks, published} = setup()
+  void asks.ask({...REQUEST, again: true})
+
+  expect(published).toMatchObject([{again: true}])
 })

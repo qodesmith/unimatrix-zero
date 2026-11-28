@@ -401,14 +401,15 @@ it('keeps answered cards and decided reviews once the Reply finishes, dropping t
 
 function snapshotOf(
   replies: Extract<AppEvent, {type: 'SNAPSHOT'}>['replies'],
-  approvals: Extract<AppEvent, {type: 'SNAPSHOT'}>['approvals']
+  approvals: Extract<AppEvent, {type: 'SNAPSHOT'}>['approvals'],
+  adminAsks: Extract<AppEvent, {type: 'SNAPSHOT'}>['adminAsks'] = []
 ): AppEvent {
   return {
     type: 'SNAPSHOT',
     app: {version: '0.0.0'},
     replies,
     approvals,
-    adminAsks: [],
+    adminAsks,
     providers: [],
     models: {claude: [], chatgpt: []},
     lastModel: null,
@@ -535,4 +536,155 @@ it('starts the cards, reviews and Subagents over on a Retry, but not on a Subage
 
   expect(live.store.state.approvals[ids.replyId]).toBeUndefined()
   expect(live.store.state.subagents[ids.replyId]).toBeUndefined()
+})
+
+function adminAsked(askId: string, asksPassword = true) {
+  return {
+    ...ids,
+    type: 'ADMIN_ASK_REQUESTED',
+    askId,
+    command: 'sudo -A dscacheutil -flushcache',
+    asksPassword,
+  } as const
+}
+
+function adminAsksAfter(events: AppEvent[]) {
+  const live = createReplay()
+
+  live.replay(events)
+
+  return live.store.state.adminAsks[ids.replyId] ?? []
+}
+
+it('puts an admin ask where the Reply had got to, and records whether it was allowed or denied', () => {
+  const asks = adminAsksAfter([
+    {...ids, type: 'RUN_STARTED'},
+    {...ids, type: 'TEXT_DELTA', delta: 'Flushing the cache.'},
+    {...ids, type: 'TOOL_CALL_START', toolCallId: 'tool-1', toolName: 'Bash'},
+    adminAsked('ask-1'),
+    adminAsked('ask-2', false),
+    adminAsked('ask-3'),
+    {...ids, type: 'ADMIN_ASK_RESOLVED', askId: 'ask-1', answer: 'allowed'},
+    {...ids, type: 'ADMIN_ASK_RESOLVED', askId: 'ask-2', answer: 'denied'},
+  ])
+
+  expect(asks).toEqual([
+    {
+      id: 'ask-1',
+      command: 'sudo -A dscacheutil -flushcache',
+      asksPassword: true,
+      again: false,
+      beforePart: 2,
+      arrivedAt: 1400,
+      answer: 'allowed',
+    },
+    {
+      id: 'ask-2',
+      command: 'sudo -A dscacheutil -flushcache',
+      asksPassword: false,
+      again: false,
+      beforePart: 2,
+      arrivedAt: 1500,
+      answer: 'denied',
+    },
+    {
+      id: 'ask-3',
+      command: 'sudo -A dscacheutil -flushcache',
+      asksPassword: true,
+      again: false,
+      beforePart: 2,
+      arrivedAt: 1600,
+      answer: null,
+    },
+  ])
+})
+
+it('keeps answered admin asks once the Reply finishes, dropping those still open', () => {
+  const asks = adminAsksAfter([
+    {...ids, type: 'RUN_STARTED'},
+    adminAsked('answered'),
+    {...ids, type: 'ADMIN_ASK_RESOLVED', askId: 'answered', answer: 'denied'},
+    adminAsked('waiting'),
+    {...ids, type: 'RUN_FINISHED', status: 'stopped'},
+  ])
+
+  expect(asks.map(({id}) => id)).toEqual(['answered'])
+})
+
+it('shows the admin asks still waiting to a window that opens while they wait, after what the Reply has so far', () => {
+  const live = createReplay()
+
+  live.replay([
+    snapshotOf(
+      [
+        {
+          ...ids,
+          status: 'streaming',
+          content: [{type: 'text', text: 'Flushing the cache.'}],
+          contextSize: null,
+          contextWindow: null,
+          failure: null,
+          compacted: false,
+          rebuilt: false,
+        },
+      ],
+      [],
+      [adminAsked('waiting', false)]
+    ),
+  ])
+
+  expect(live.store.state.adminAsks[ids.replyId]).toEqual([
+    {
+      id: 'waiting',
+      command: 'sudo -A dscacheutil -flushcache',
+      asksPassword: false,
+      again: false,
+      beforePart: 1,
+      arrivedAt: 1100,
+      answer: null,
+    },
+  ])
+})
+
+it('keeps answered admin asks through a new snapshot, drops open ones it no longer lists, and shows each waiting one once', () => {
+  const live = createReplay()
+
+  live.replay([
+    {...ids, type: 'RUN_STARTED'},
+    adminAsked('answered'),
+    {...ids, type: 'ADMIN_ASK_RESOLVED', askId: 'answered', answer: 'allowed'},
+    adminAsked('gone'),
+    adminAsked('waiting'),
+  ])
+
+  const kept = live.store.state.replies[ids.replyId]
+
+  if (!kept) throw new Error('The Reply is not streaming')
+
+  live.replay([snapshotOf([kept], [], [adminAsked('waiting')])])
+
+  expect(live.store.state.adminAsks[ids.replyId]?.map(({id}) => id)).toEqual([
+    'answered',
+    'waiting',
+  ])
+})
+
+it('starts the admin asks over on a Retry, but not on a Subagent’s start', () => {
+  const live = createReplay()
+
+  live.replay([
+    {...ids, type: 'RUN_STARTED'},
+    adminAsked('ask-1'),
+    {...ids, type: 'ADMIN_ASK_RESOLVED', askId: 'ask-1', answer: 'allowed'},
+    {...ids, type: 'RUN_STARTED', subagentId: 'subagent-1'},
+  ])
+
+  expect(live.store.state.adminAsks[ids.replyId]).toHaveLength(1)
+
+  live.replay([
+    {...ids, type: 'RUN_FINISHED', status: 'failed'},
+    {...ids, type: 'RUN_STARTED'},
+  ])
+
+  expect(live.store.state.adminAsks[ids.replyId]).toBeUndefined()
 })

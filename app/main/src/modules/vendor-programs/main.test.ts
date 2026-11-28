@@ -147,3 +147,20 @@ it('names no git folder on a Mac, or for a machine the manifest has no git for',
     signInRequestFor('claude', {userData, platform: 'darwin', arch: 'arm64'})
   ).not.toHaveProperty('gitFolder')
 })
+
+it('names the sudo helper and the launch’s token on macOS and Linux, and neither on Windows, which has no sudo to ask', () => {
+  const machine = {userData, arch: 'arm64', adminToken: 'token'}
+
+  for (const platform of ['darwin', 'linux'] as const) {
+    expect(signInRequestFor('claude', {...machine, platform}).adminAsk).toEqual(
+      {
+        askpass: path.join(userData, 'admin-asks', 'askpass'),
+        token: 'token',
+      }
+    )
+  }
+
+  expect(
+    signInRequestFor('claude', {...machine, platform: 'win32'})
+  ).not.toHaveProperty('adminAsk')
+})

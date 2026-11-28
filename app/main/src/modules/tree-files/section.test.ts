@@ -32,3 +32,55 @@ it('is the whole of what is sent when there is no System prompt, well under 400 
   expect(sent.startsWith('# Your files')).toBe(true)
   expect(sent.length / 3).toBeLessThan(400)
 })
+
+function adminLinesFor(
+  platform: NodeJS.Platform,
+  provider: 'claude' | 'chatgpt',
+  permissionMode: 'full-access' | 'supervised'
+) {
+  const sent = withAppSections('', folder, {platform, provider, permissionMode})
+
+  return sent.slice(sent.indexOf('# Admin commands'))
+}
+
+it('tells the AI on a Mac to write `sudo -A`, the only form that reaches the card', () => {
+  for (const provider of ['claude', 'chatgpt'] as const) {
+    expect(adminLinesFor('darwin', provider, 'full-access')).toContain(
+      '`sudo -A <command>`'
+    )
+  }
+
+  expect(adminLinesFor('darwin', 'claude', 'supervised')).toContain(
+    '`sudo -A <command>`'
+  )
+})
+
+it('tells the AI on Linux to write plain `sudo`, and what to say when it can’t ask', () => {
+  const lines = adminLinesFor('linux', 'claude', 'full-access')
+
+  expect(lines).toContain('`sudo <command>`')
+  expect(lines).not.toContain('sudo -A')
+  expect(lines).toMatch(/needs a terminal.*tell the user so in plain words/)
+})
+
+it('tells the AI on Windows to go through the app’s own program', () => {
+  const lines = adminLinesFor('win32', 'chatgpt', 'supervised')
+
+  expect(lines).toContain('`uz-admin <command>`')
+  expect(lines).not.toContain('sudo')
+})
+
+it('tells ChatGPT under a Sandbox mode on a Mac that sudo is blocked, and to point the user at Full access', () => {
+  const lines = adminLinesFor('darwin', 'chatgpt', 'supervised')
+
+  expect(lines).not.toContain('sudo -A')
+  expect(lines).toMatch(/can’t run in this conversation.*Full access/)
+})
+
+it('tells the AI never to ask for the password itself, wherever a command can run', () => {
+  for (const platform of ['darwin', 'linux', 'win32'] as const) {
+    expect(adminLinesFor(platform, 'claude', 'full-access')).toContain(
+      'Never ask the user for a password yourself.'
+    )
+  }
+})

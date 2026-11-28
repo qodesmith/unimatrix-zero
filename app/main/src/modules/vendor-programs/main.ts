@@ -3,6 +3,7 @@ import type {Manifest, VendorProgram} from '@uz/contract/manifest'
 import type {ProviderId} from '@uz/contract/providers'
 import type {ProgramTarget} from '@uz/vendor-program'
 
+import {askpassFile} from '#modules/admin-commands/main'
 import {ManifestSchema, PlatformSchema} from '@uz/contract/manifest'
 import path from 'node:path'
 import {z} from 'zod'
@@ -16,6 +17,8 @@ export interface Machine {
   platform: NodeJS.Platform
   arch: string
   glibcVersion?: string
+  /** Made at each launch; set where `sudo` exists. */
+  adminToken?: string
 }
 
 const ProcessReportSchema = z.object({
@@ -82,6 +85,24 @@ export function gitFolderFor(
     : null
 }
 
+/** Windows: where the app puts `uz-admin.exe` for the AI's commands to run. */
+export function adminFolderFor({userData, platform}: Machine) {
+  return platform === 'win32' ? path.join(userData, 'admin') : null
+}
+
+export function adminAsksFolderOf(userData: string) {
+  return path.join(userData, 'admin-asks')
+}
+
+function adminAskFor({userData, platform, adminToken}: Machine) {
+  if (platform === 'win32' || adminToken === undefined) return undefined
+
+  return {
+    askpass: askpassFile(adminAsksFolderOf(userData)),
+    token: adminToken,
+  }
+}
+
 export function providersFolderOf(userData: string) {
   return path.join(userData, 'providers')
 }
@@ -94,11 +115,15 @@ export function signInRequestFor(
   const {userData, platform} = machine
   const developerDir = developerFolderFor(machine)
   const gitFolder = gitFolderFor(machine, manifest)
+  const adminAsk = adminAskFor(machine)
+  const adminFolder = adminFolderFor(machine)
 
   const folders = {
     configDir: path.join(providersFolderOf(userData), provider),
     ...(developerDir && {developerDir}),
     ...(gitFolder && {gitFolder}),
+    ...(adminAsk && {adminAsk}),
+    ...(adminFolder && {adminFolder}),
   }
 
   const name = PROGRAMS[provider]

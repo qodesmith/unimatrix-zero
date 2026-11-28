@@ -71,6 +71,7 @@ export interface TurnsDeps {
   ) => Promise<void> | null
   compactionSettingsFor: (provider: ProviderId) => CompactionSettings
   permissionMode: () => PermissionMode
+  platform: NodeJS.Platform
   sandboxFolders: Pick<ReplyRequest, 'hiddenFolders' | 'treesFolder'>
   listedModels: ListedModels
   attachmentsDir: string
@@ -101,6 +102,7 @@ export function createTurns({
   snapshotsBefore,
   compactionSettingsFor,
   permissionMode,
+  platform,
   sandboxFolders,
   listedModels,
   attachmentsDir,
@@ -257,7 +259,11 @@ export function createTurns({
           treeId,
           replyId: reply.id,
           model,
-          systemPrompt: withAppSections(systemPrompt.text, treeFolder),
+          systemPrompt: withAppSections(systemPrompt.text, treeFolder, {
+            platform,
+            provider,
+            permissionMode: permissionMode(),
+          }),
           prompt: {text, attachments, messageId: randomUUID()},
           vendorProgram: vendorProgramFor(provider),
           treeFolder,
@@ -323,7 +329,11 @@ export function createTurns({
           treeId,
           replyId,
           model,
-          systemPrompt: withAppSections(systemPrompt.text, treeFolder),
+          systemPrompt: withAppSections(systemPrompt.text, treeFolder, {
+            platform,
+            provider,
+            permissionMode: permissionMode(),
+          }),
           prompt: {text, attachments, messageId: randomUUID()},
           vendorProgram: vendorProgramFor(provider),
           treeFolder,

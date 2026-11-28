@@ -182,3 +182,19 @@ it.skipIf(process.platform === 'win32')(
     ).toBeUndefined()
   }
 )
+
+it('points sudo at the app’s helper and passes the token, and changes nothing where the app has no helper', async () => {
+  const adminAsk = {
+    askpass: '/data/unimatrix-zero/admin-asks/askpass',
+    token: 't',
+  }
+
+  const env = await withAppFolders(base, {adminAsk}, async () => true)
+
+  expect(env).toStrictEqual({
+    ...base,
+    SUDO_ASKPASS: adminAsk.askpass,
+    UZ_ADMIN_TOKEN: 't',
+  })
+  expect(await withAppFolders(base, {}, async () => true)).toBe(base)
+})

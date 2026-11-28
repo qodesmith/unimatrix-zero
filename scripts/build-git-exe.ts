@@ -2,12 +2,7 @@ import {spawnSync} from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 
-const root = path.resolve(import.meta.dirname, '..')
-const source = path.join(root, 'shell/git-exe')
-
-// Not `shell/dist`, which the shell's own build empties.
-const out = path.join(source, 'dist')
-
+const PROGRAMS = {'git-exe': 'git.exe', 'admin-exe': 'uz-admin.exe'}
 const GOARCH = {'win32-x64': 'amd64', 'win32-arm64': 'arm64'}
 
 function fail(message: string): never {
@@ -15,12 +10,28 @@ function fail(message: string): never {
   process.exit(1)
 }
 
+function isProgram(name: string): name is keyof typeof PROGRAMS {
+  return Object.hasOwn(PROGRAMS, name)
+}
+
+const folder = process.argv[2] ?? 'git-exe'
+
+if (!isProgram(folder)) {
+  fail(`No program is built from shell/${folder}.`)
+}
+
+const root = path.resolve(import.meta.dirname, '..')
+const source = path.join(root, 'shell', folder)
+
+// Not `shell/dist`, which the shell's own build empties.
+const out = path.join(source, 'dist')
+
 const pinned = /^go (\S+)$/m.exec(
   fs.readFileSync(path.join(source, 'go.mod'), 'utf8')
 )?.[1]
 
 if (pinned === undefined) {
-  fail('shell/git-exe/go.mod names no Go version.')
+  fail(`shell/${folder}/go.mod names no Go version.`)
 }
 
 const install = `Install Go ${pinned} from https://go.dev/dl/ and put its bin folder on PATH.`
@@ -43,12 +54,12 @@ const version = spawnSync(go, ['env', 'GOVERSION'], {
 
 if (version !== `go${pinned}`) {
   fail(
-    `go is ${version || 'some other version'}, but shell/git-exe/go.mod names ${pinned}. ${install}`
+    `go is ${version || 'some other version'}, but shell/${folder}/go.mod names ${pinned}. ${install}`
   )
 }
 
 for (const [target, arch] of Object.entries(GOARCH)) {
-  const file = path.join(out, target, 'git.exe')
+  const file = path.join(out, target, PROGRAMS[folder])
 
   const {status} = spawnSync(
     go,

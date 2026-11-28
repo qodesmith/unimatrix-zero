@@ -4,6 +4,7 @@ import type {AppEvent} from '@uz/contract/events'
 import type {BrowserWindow} from 'electron'
 
 import {createAdminAsks} from '#modules/admin-asks/main'
+import {replyRunningAt, startAdminCommands} from '#modules/admin-commands/main'
 import {
   hmrOrigin,
   originOf,
@@ -53,6 +54,8 @@ import {
 import {createTreeRows, createTrees} from '#modules/trees/main'
 import {createTurns} from '#modules/turns/main'
 import {
+  adminAsksFolderOf,
+  adminFolderFor,
   developerFolderFor,
   gitFolderFor,
   gitTargetFor,
@@ -107,6 +110,11 @@ const GIT_NEWS = {
  * main must read them from its resources.
  */
 const gitExes = path.join(import.meta.dirname, '../../../shell/git-exe/dist')
+
+const adminExes = path.join(
+  import.meta.dirname,
+  '../../../shell/admin-exe/dist'
+)
 
 // Electron's default opens a modal dialog that main waits behind.
 process.on('uncaughtException', error => {
@@ -225,7 +233,27 @@ function openWindow(db: Database) {
     platform: process.platform,
     arch: process.arch,
     glibcVersion: readGlibcVersion(),
+    ...(process.platform !== 'win32' && {adminToken: randomUUID()}),
   }
+
+  const adminFolder = adminFolderFor(machine)
+
+  // Before any host starts, so the first admin command finds the app ready.
+  const adminCommands = startAdminCommands({
+    platform: machine.platform,
+    arch: machine.arch,
+    asks:
+      machine.adminToken === undefined
+        ? null
+        : {
+            folder: adminAsksFolderOf(machine.userData),
+            token: machine.adminToken,
+          },
+    windows: adminFolder ? {folder: adminFolder, builds: adminExes} : null,
+    ask: async request => adminAsks.ask(request),
+    replyAt: folder =>
+      replyRunningAt(turns.streaming(), treeFiles.folderFor, folder),
+  })
 
   const gitTarget = gitTargetFor(machine)
   const developerFolder = developerFolderFor(machine)
@@ -300,6 +328,7 @@ function openWindow(db: Database) {
     compactionSettingsFor: provider =>
       compactionSettingsFor(settings.read(), provider),
     permissionMode: () => (dev?.supervised ? 'supervised' : 'full-access'),
+    platform: process.platform,
     sandboxFolders: {
       hiddenFolders: [
         providersFolderOf(machine.userData),
@@ -317,6 +346,7 @@ function openWindow(db: Database) {
         connections.markNeedsAppUpdate(finished.provider, finished.model)
       }
 
+      adminAsks.replyEnded(finished.replyId)
       treeRows.replyFinished(finished)
       void treeFiles.replyFinished(finished)
       void titles.replyFinished(finished)
@@ -346,6 +376,7 @@ function openWindow(db: Database) {
   app.on('will-quit', () => {
     hosts.stopAll()
     turns.quitting()
+    adminCommands.stop()
   })
 
   connections.startConnected()

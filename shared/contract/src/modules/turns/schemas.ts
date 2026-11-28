@@ -240,6 +240,8 @@ export const AdminAskRequestedEvent = z.strictObject({
   askId: z.string(),
   command: z.string(),
   asksPassword: z.boolean(),
+  /** Set when the password given for this command before was wrong. */
+  again: z.boolean().optional(),
 })
 
 export const AdminAskResolvedEvent = z.strictObject({

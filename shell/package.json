@@ -4,7 +4,8 @@
   "type": "module",
   "scripts": {
     "build": "vite build",
-    "build:git-exe": "bun run ../scripts/build-git-exe.ts"
+    "build:git-exe": "bun run ../scripts/build-git-exe.ts",
+    "build:admin-exe": "bun run ../scripts/build-git-exe.ts admin-exe"
   },
   "devDependencies": {
     "@uz/tooling": "workspace:*",
