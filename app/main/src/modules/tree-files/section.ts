@@ -21,7 +21,6 @@ const ADMIN_COMMAND = 'uz-admin'
 const ASKS_EACH_TIME =
   'Each one asks again, and a No fails the command: don’t run it again unless the user asks. Never ask the user for a password yourself.'
 
-/** Codex ended its Reply about a minute into a wait for the user. */
 const WAIT_FOR_THE_USER =
   'The user may take a few minutes to answer. Give the command a timeout of at least five minutes, and while it is still running keep waiting for it: don’t end your reply or run it again.'
 

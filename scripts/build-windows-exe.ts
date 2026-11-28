@@ -14,10 +14,10 @@ function isProgram(name: string): name is keyof typeof PROGRAMS {
   return Object.hasOwn(PROGRAMS, name)
 }
 
-const folder = process.argv[2] ?? 'git-exe'
+const [, , folder] = process.argv
 
-if (!isProgram(folder)) {
-  fail(`No program is built from shell/${folder}.`)
+if (folder === undefined || !isProgram(folder)) {
+  fail(`Name the program to build: ${Object.keys(PROGRAMS).join(' or ')}.`)
 }
 
 const root = path.resolve(import.meta.dirname, '..')

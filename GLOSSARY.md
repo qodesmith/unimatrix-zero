@@ -212,7 +212,7 @@ The Provider's own AI that, under the Auto Permission mode, decides in the user'
 _Avoid_: Guardian, classifier, auto-review
 
 **Permission mode**:
-The live AI Setting that decides what the AI may do without asking, from the next Reply. A Tree may use its own mode; every other Tree follows the global one. The modes are _Full access_ (the default: nothing asks but an Admin card, and there is no Sandbox), _Auto_ (the Reviewer decides instead of the user), _Auto-accept edits_ (edits to the Tree's files go ahead and other edits ask; commands run inside the Sandbox without asking, and leaving it asks) and _Supervised_ (every edit asks, and so does every command except read-only ones). Reading a file never asks.
+The live AI Setting that decides what the AI may do without asking, from the next Reply. A Tree may use its own mode; every other Tree follows the global one. The modes are _Full access_ (the default: nothing asks but an **Admin card**, and there is no Sandbox), _Auto_ (the Reviewer decides instead of the user), _Auto-accept edits_ (edits to the Tree's files go ahead and other edits ask; commands run inside the Sandbox without asking, and leaving it asks) and _Supervised_ (every edit asks, and so does every command except read-only ones). Reading a file never asks.
 _Avoid_: YOLO, bypass permissions, permission level, capability tier
 
 **Export**:

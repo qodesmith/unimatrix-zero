@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "build": "vite build",
-    "build:git-exe": "bun run ../scripts/build-windows-exe.ts",
+    "build:git-exe": "bun run ../scripts/build-windows-exe.ts git-exe",
     "build:admin-exe": "bun run ../scripts/build-windows-exe.ts admin-exe"
   },
   "devDependencies": {
