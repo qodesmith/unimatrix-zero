@@ -112,7 +112,7 @@ export function createTurns({
 }: TurnsDeps) {
   const inFlight = createInFlight(db, publish, onReplyFinished)
 
-  function sent(text: string, folder: string) {
+  function systemPromptFor(text: string, folder: string) {
     return withAppSections(text, folder, platform)
   }
 
@@ -265,7 +265,7 @@ export function createTurns({
           treeId,
           replyId: reply.id,
           model,
-          systemPrompt: sent(systemPrompt.text, treeFolder),
+          systemPrompt: systemPromptFor(systemPrompt.text, treeFolder),
           prompt: {text, attachments, messageId: randomUUID()},
           vendorProgram: vendorProgramFor(provider),
           treeFolder,
@@ -331,7 +331,7 @@ export function createTurns({
           treeId,
           replyId,
           model,
-          systemPrompt: sent(systemPrompt.text, treeFolder),
+          systemPrompt: systemPromptFor(systemPrompt.text, treeFolder),
           prompt: {text, attachments, messageId: randomUUID()},
           vendorProgram: vendorProgramFor(provider),
           treeFolder,
