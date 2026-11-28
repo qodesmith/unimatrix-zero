@@ -183,14 +183,17 @@ describe('a changed recorder or recording', () => {
   })
 
   it('runs every test that records in a file that names the recording outside any test', () => {
-    const shared = source([WARM, STOPPED], "'shared.ndjson'")
+    const shared = source([WARM, STOPPED, MAC_ONLY], "'shared.ndjson'")
 
     expect(
       ran(
         ['app/host/src/modules/claude-driver/recordings/shared.ndjson'],
         [{file: CLAUDE, before: shared, after: shared}]
       )
-    ).toEqual([{file: CLAUDE, title: '[records] [dep:warm] continues warm'}])
+    ).toEqual([
+      {file: CLAUDE, title: '[records] [dep:warm] continues warm'},
+      {file: CLAUDE, title: '[records] reaches the developer folder'},
+    ])
   })
 })
 
