@@ -69,7 +69,7 @@ A live test shows what the pinned builds do with what the test sends, so it is d
 
 - **A bump PR:** every live test, whatever else the PR changes.
 - **A PR that moves no pin:** only the live tests it adds or changes, compared with the PR's merge base (`scripts/live-test-selection.ts`):
-  - a test that is new, or whose call differs: its title, its body, its time limit or the condition it runs under. Comments, layout and types don't count, as above;
+  - a test that is new, moved into another `describe`, or whose call differs: its title, its body, its time limit or the condition it runs under. Comments, layout and types don't count, as above;
   - every test in a live test file that changed anywhere outside a test, such as an import or a helper the tests share, and every test in a new file;
   - every `[records]` test in the module of a recorder (`recording.ts`) the PR changes;
   - the `[records]` tests that name a recording the PR changes, in that recording's module.

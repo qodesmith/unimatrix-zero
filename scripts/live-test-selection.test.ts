@@ -18,6 +18,14 @@ ${tests.join('\n\n')}
 `
 }
 
+function twoDescribes(first: string[], second: string[]) {
+  return `${source(first)}
+describe('a live Provider nobody signed in to', () => {
+${second.join('\n\n')}
+})
+`
+}
+
 const WARM = `  it('[records] [dep:warm] continues warm', async () => {
     expect(await reply(['warm.ndjson', 'resumed.ndjson'])).toBe(word())
   }, 180_000)`
@@ -83,6 +91,15 @@ describe('the live tests a PR that moves no pin runs', () => {
     ])
   })
 
+  it('are a test moved into another `describe`, and no other', () => {
+    expect(
+      titlesOf(
+        twoDescribes([WARM, MAC_ONLY, UNTAGGED], [STOPPED]),
+        twoDescribes([WARM, STOPPED, MAC_ONLY, UNTAGGED], [])
+      )
+    ).toEqual(['[dep:stopped] stops a Reply'])
+  })
+
   it('leave out a changed test that carries no tag', () => {
     expect(titlesOf(BASE.replace("'forgotten'", "'gone'"))).toEqual([])
   })
@@ -100,13 +117,21 @@ describe('the live tests a PR that moves no pin runs', () => {
     expect(titlesOf(BASE, null)).toEqual(all)
   })
 
-  it('refuses a live test file where a test’s title isn’t a plain string, but reads such a file at the base', () => {
+  it('refuses a live test file where a test’s or a `describe`’s title isn’t a plain string, but reads such a file at the base', () => {
     const computed =
       "  it('[dep:computed] ' + word(), () => {\n    expect(1).toBe(1)\n  })"
 
-    expect(() => titlesOf(source([STOPPED, computed]))).toThrow(
-      `${CLAUDE} has a test whose title isn't a plain string`
-    )
+    const refused = `${CLAUDE} has a test or a \`describe\` whose title isn't a plain string`
+
+    expect(() => titlesOf(source([STOPPED, computed]))).toThrow(refused)
+    expect(() =>
+      titlesOf(
+        source([STOPPED]).replace(
+          "describe('a live Provider'",
+          'describe(word()'
+        )
+      )
+    ).toThrow(refused)
     expect(titlesOf(source([STOPPED]), source([STOPPED, computed]))).toEqual([
       '[dep:stopped] stops a Reply',
     ])
@@ -189,6 +214,31 @@ describe('the recordings the tests that ran must have rewritten', () => {
     ).toEqual([
       'app/host/src/modules/claude-driver/recordings/warm.ndjson',
       'app/host/src/modules/claude-driver/recordings/resumed.ndjson',
+    ])
+  })
+
+  it('include one that the test’s file names outside any test, when the test records', () => {
+    const {picked} = pickLiveTests({
+      liveTests: [
+        {
+          file: CLAUDE,
+          before: null,
+          after: source([WARM, STOPPED], "'shared.ndjson'"),
+        },
+      ],
+      changed: [],
+    })
+
+    const shared = 'app/host/src/modules/claude-driver/recordings/shared.ndjson'
+
+    expect(
+      picked.map(test => ({
+        title: test.title,
+        rewrites: recordingsOf([test], [shared]),
+      }))
+    ).toEqual([
+      {title: '[records] [dep:warm] continues warm', rewrites: [shared]},
+      {title: '[dep:stopped] stops a Reply', rewrites: []},
     ])
   })
 })

@@ -20,7 +20,7 @@ const Call = z.looseObject({
   callee: z.unknown(),
 })
 
-const TestStatement = z.looseObject({
+const CallStatement = z.looseObject({
   type: z.literal('ExpressionStatement'),
   expression: z.looseObject({
     type: z.literal('CallExpression'),
@@ -33,10 +33,16 @@ const Title = z.looseObject({type: z.literal('Literal'), value: z.string()})
 
 const Nodes = z.array(z.unknown())
 
+const Fields = z.record(z.string(), z.unknown())
+
 export interface LiveTest {
   file: string
+  /** Outermost first. */
+  describes: string[]
   title: string
   code: string
+  /** The code of the test's file outside any test. */
+  shared: string
 }
 
 interface LiveTestFile {
@@ -45,100 +51,144 @@ interface LiveTestFile {
   after: string
 }
 
+const KINDS = new Map<string, 'test' | 'describe'>([
+  ['it', 'test'],
+  ['test', 'test'],
+  ['describe', 'describe'],
+  ['suite', 'describe'],
+])
+
 // oxlint-disable-next-line anti-slop/no-unknown-parameters -- a callee is any node of a parsed file
-function firstNameIn(callee: unknown): string | null {
+function rootNameOf(callee: unknown): string | null {
   const named = Named.safeParse(callee)
 
   if (named.success) return named.data.name
 
   const member = Member.safeParse(callee)
 
-  if (member.success) return firstNameIn(member.data.object)
+  if (member.success) return rootNameOf(member.data.object)
 
   const call = Call.safeParse(callee)
 
-  return call.success ? firstNameIn(call.data.callee) : null
+  return call.success ? rootNameOf(call.data.callee) : null
 }
 
 // oxlint-disable-next-line anti-slop/no-unknown-parameters -- a statement is any node of a parsed file
-function testIn(statement: unknown) {
-  const test = TestStatement.safeParse(statement)
+function blockIn(statement: unknown) {
+  const call = CallStatement.safeParse(statement)
 
-  if (!test.success) return null
+  if (!call.success) return null
 
-  // `it`, for `it(…)`, `it.skip(…)` and `it.skipIf(…)(…)` alike.
-  const called = firstNameIn(test.data.expression.callee)
+  const kind = KINDS.get(rootNameOf(call.data.expression.callee) ?? '')
 
-  if (called !== 'it' && called !== 'test') return null
+  if (kind === undefined) return null
 
-  const title = Title.safeParse(test.data.expression.arguments[0])
+  const title = Title.safeParse(call.data.expression.arguments[0])
 
-  return {title: title.success ? title.data.value : null}
+  return {kind, title: title.success ? title.data.value : null}
 }
 
 /**
- * A file's tests, and the rest of its code with them taken out. A test whose
- * title isn't a plain string stays in the rest and is counted in `untitled`.
+ * A file's tests, and the rest of its code with them taken out. A test or a
+ * `describe` whose title isn't a plain string stays in the rest and is counted
+ * in `untitled`.
  */
 function partsOf(file: string, source: string) {
   const tree = treeOf(file, source)
 
   if (tree === null) return null
 
-  const tests: LiveTest[] = []
+  const tests: Omit<LiveTest, 'shared'>[] = []
   let untitled = 0
 
-  // oxlint-disable-next-line anti-slop/no-unknown-parameters -- JSON.stringify hands its replacer every value in the tree
-  const rest = JSON.stringify(JSON.parse(tree), (_key, value: unknown) => {
+  // oxlint-disable-next-line anti-slop/no-unknown-parameters -- a value is any node of a parsed file
+  function textWithoutTests(value: unknown, describes: string[]): string {
     const nodes = Nodes.safeParse(value)
 
-    if (!nodes.success) return value
+    if (nodes.success) {
+      const kept = nodes.data.flatMap(node => {
+        const block = blockIn(node)
 
-    return nodes.data.filter(node => {
-      const test = testIn(node)
+        if (block?.title === null) untitled += 1
 
-      if (test === null) return true
+        if (block?.kind === 'test' && block.title !== null) {
+          tests.push({
+            file,
+            describes,
+            title: block.title,
+            code: JSON.stringify(node),
+          })
 
-      if (test.title === null) {
-        untitled += 1
+          return []
+        }
 
-        return true
-      }
+        return [
+          textWithoutTests(
+            node,
+            block?.kind === 'describe' && block.title !== null
+              ? [...describes, block.title]
+              : describes
+          ),
+        ]
+      })
 
-      tests.push({file, title: test.title, code: JSON.stringify(node)})
+      return `[${kept.join(',')}]`
+    }
 
-      return false
-    })
-  })
+    const fields = Fields.safeParse(value)
 
-  return {tests, rest, untitled}
+    if (!fields.success) return JSON.stringify(value)
+
+    const kept = Object.entries(fields.data).map(
+      ([key, field]) =>
+        `${JSON.stringify(key)}:${textWithoutTests(field, describes)}`
+    )
+
+    return `{${kept.join(',')}}`
+  }
+
+  const shared = textWithoutTests(JSON.parse(tree), [])
+
+  return {
+    tests: tests.map(test => Object.assign(test, {shared})),
+    shared,
+    untitled,
+  }
+}
+
+function identityOf(test: LiveTest) {
+  return JSON.stringify([test.describes, test.code])
 }
 
 function changedIn(
   {file, before}: LiveTestFile,
-  head: {tests: LiveTest[]; rest: string}
+  head: {tests: LiveTest[]; shared: string}
 ) {
   const base = before === null ? null : partsOf(file, before)
 
-  if (base?.rest !== head.rest) return head.tests
+  if (base?.shared !== head.shared) return head.tests
 
-  const unchanged = new Set(base.tests.map(test => test.code))
+  const unchanged = new Set(base.tests.map(identityOf))
 
-  return head.tests.filter(test => !unchanged.has(test.code))
+  return head.tests.filter(test => !unchanged.has(identityOf(test)))
 }
 
 function names(code: string, recording: string) {
   return code.includes(JSON.stringify(path.posix.basename(recording)))
 }
 
-/** The recordings a test in `tests` names, each in the test's own module. */
+function rewrites(test: LiveTest, recording: string) {
+  if (path.posix.dirname(test.file) !== moduleOf(recording)) return false
+
+  return (
+    names(test.code, recording) ||
+    (test.title.includes(RECORDS) && names(test.shared, recording))
+  )
+}
+
 export function recordingsOf(tests: LiveTest[], recordings: string[]) {
   return recordings.filter(recording =>
-    tests.some(
-      test =>
-        path.posix.dirname(test.file) === moduleOf(recording) &&
-        names(test.code, recording)
-    )
+    tests.some(test => rewrites(test, recording))
   )
 }
 
@@ -155,11 +205,11 @@ export function pickLiveTests(input: {
 
     if (head === null) throw new Error(`${liveTest.file} doesn't parse.`)
 
-    // A run picks a test by its title, so it would leave this one out and
-    // still pass.
+    // A run picks a test by its title and its `describe`s' titles, so it would
+    // leave this one out and still pass.
     if (head.untitled > 0) {
       throw new Error(
-        `${liveTest.file} has a test whose title isn't a plain string. Give it one, so a run can pick it.`
+        `${liveTest.file} has a test or a \`describe\` whose title isn't a plain string. Give it one, so a run can pick its tests.`
       )
     }
 
@@ -172,11 +222,9 @@ export function pickLiveTests(input: {
         return path.posix.dirname(file) === module ? recorded : []
       }
 
-      if (!isRecording(file) || moduleOf(file) !== module) return []
-
-      return names(head.rest, file)
-        ? recorded
-        : recorded.filter(test => names(test.code, file))
+      return isRecording(file)
+        ? recorded.filter(test => rewrites(test, file))
+        : []
     })
 
     const picked = new Set([...changedIn(liveTest, head), ...touched])

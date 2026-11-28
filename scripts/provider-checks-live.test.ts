@@ -24,10 +24,22 @@ describe('the live run of provider-checks', () => {
     ])
   })
 
-  it('runs only the files and the titles of the tests picked, read as plain text, when given them', () => {
+  it('runs only the files and the full names of the tests picked, read as plain text, when given them', () => {
     const picked = liveTestArgs('/tmp/report.json', [
-      {file: 'a/claude.live.test.ts', title: '[dep:a] asks (once)', code: ''},
-      {file: 'a/claude.live.test.ts', title: '[records] stops', code: ''},
+      {
+        file: 'a/claude.live.test.ts',
+        describes: ['a live Claude'],
+        title: '[dep:a] asks (once)',
+        code: '',
+        shared: '',
+      },
+      {
+        file: 'a/claude.live.test.ts',
+        describes: ['a live Claude', 'signed in'],
+        title: '[records] stops',
+        code: '',
+        shared: '',
+      },
     ])
 
     const named = new RegExp(picked[picked.indexOf('-t') + 1] ?? '^$')
@@ -38,15 +50,17 @@ describe('the live run of provider-checks', () => {
     ])
     expect(
       [
-        'a live Claude [dep:a] asks (once)',
-        'a live Claude [records] stops',
-        'a live Claude [dep:b] asks twice',
-        'a live Claude [records] continues',
-        'a live Claude [records] stops and resumes',
+        'a live Claude > [dep:a] asks (once)',
+        'a live Claude > signed in > [records] stops',
+        'a live ChatGPT > [dep:a] asks (once)',
+        'a live Claude > [records] stops',
+        'a live Claude > [dep:b] asks twice',
+        'a live Claude > [records] continues',
+        'a live Claude > signed in > [records] stops and resumes',
       ].filter(name => named.test(name))
     ).toEqual([
-      'a live Claude [dep:a] asks (once)',
-      'a live Claude [records] stops',
+      'a live Claude > [dep:a] asks (once)',
+      'a live Claude > signed in > [records] stops',
     ])
   })
 
@@ -60,14 +74,28 @@ describe('the live run of provider-checks', () => {
 
 describe('the outcome of the live tests', () => {
   const tests = [
-    {title: '[dep:steady] [dep:shared] a', status: 'passed'},
+    {
+      title: '[dep:steady] [dep:shared] a',
+      fullName: 'A [dep:steady] [dep:shared] a',
+      status: 'passed',
+    },
     {
       title: '[dep:flaky] b',
+      fullName: 'A [dep:flaky] b',
       status: 'passed',
       failureMessages: ['AssertionError: the first try'],
     },
-    {title: '[dep:shared] c', status: 'failed', failureMessages: ['no']},
-    {title: '[dep:skipped] d', status: 'skipped'},
+    {
+      title: '[dep:shared] c',
+      fullName: 'A [dep:shared] c',
+      status: 'failed',
+      failureMessages: ['no'],
+    },
+    {
+      title: '[dep:skipped] d',
+      fullName: 'A [dep:skipped] d',
+      status: 'skipped',
+    },
   ]
 
   it('gives each id the worst status of the tests tagged with it, and not run to one no test ran for', () => {
@@ -88,12 +116,19 @@ describe('the outcome of the live tests', () => {
 
   it('with tests picked, gives an id the status of the picked tests alone, counts an id none carries as not needed, and names the picked tests that ran', () => {
     const picked = [
-      {file: 'a.live.test.ts', title: '[dep:steady] [dep:shared] a', code: ''},
-      {file: 'a.live.test.ts', title: '[dep:skipped] d', code: ''},
-    ]
+      '[dep:steady] [dep:shared] a',
+      '[dep:shared] c',
+      '[dep:skipped] d',
+    ].map(title => ({
+      file: 'a.live.test.ts',
+      describes: ['A'],
+      title,
+      code: '',
+      shared: '',
+    }))
 
     const filtered = tests.map(test =>
-      test.title === picked[0]?.title ? test : {...test, status: 'skipped'}
+      test.title === '[dep:flaky] b' ? {...test, status: 'skipped'} : test
     )
 
     expect(
@@ -101,17 +136,38 @@ describe('the outcome of the live tests', () => {
     ).toMatchObject({
       checks: [
         {id: 'steady', status: 'passed'},
-        {id: 'shared', status: 'passed'},
+        {id: 'shared', status: 'failed'},
         {id: 'flaky', status: 'not needed'},
         {id: 'skipped', status: 'not run'},
       ],
-      ran: ['[dep:steady] [dep:shared] a'],
+      ran: ['[dep:steady] [dep:shared] a', '[dep:shared] c'],
     })
-    expect(liveOutcome([], tests, null).ran).toEqual([
-      '[dep:steady] [dep:shared] a',
-      '[dep:flaky] b',
-      '[dep:shared] c',
-    ])
+  })
+
+  it('with tests picked, leaves out a test in another `describe` that shares a picked test’s title', () => {
+    const picked = [
+      {
+        file: 'a.live.test.ts',
+        describes: ['A'],
+        title: '[dep:steady] [dep:shared] a',
+        code: '',
+        shared: '',
+      },
+    ]
+
+    const twin = {
+      title: '[dep:steady] [dep:shared] a',
+      fullName: 'B [dep:steady] [dep:shared] a',
+      status: 'failed',
+    }
+
+    expect(
+      liveOutcome(['steady'], [...tests.slice(0, 1), twin], picked)
+    ).toMatchObject({
+      checks: [{id: 'steady', status: 'passed'}],
+      ran: ['[dep:steady] [dep:shared] a'],
+      failed: false,
+    })
   })
 
   it('names the tests that passed only on a retry, and fails only with a failed test', () => {

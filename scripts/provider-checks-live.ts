@@ -8,13 +8,20 @@ import {tagsIn} from './provider-dependencies.ts'
 
 const REGEX_SYNTAX = /[$()*+.?[\\\]^{|}]/g
 
-/** Matches the end of a test's full name, which starts with its `describe`. */
+/**
+ * Vitest matches `-t` against the titles joined by ` > `, and its JSON report
+ * joins them with spaces in `fullName`.
+ */
+function fullNameOf(test: LiveTest, separator: ' > ' | ' ') {
+  return [...test.describes, test.title].join(separator)
+}
+
 function titlePattern(picked: LiveTest[]) {
-  const titles = picked.map(test =>
-    test.title.replaceAll(REGEX_SYNTAX, String.raw`\$&`)
+  const names = picked.map(test =>
+    fullNameOf(test, ' > ').replaceAll(REGEX_SYNTAX, String.raw`\$&`)
   )
 
-  return `(?:${titles.join('|')})$`
+  return `^(?:${names.join('|')})$`
 }
 
 /**
@@ -43,6 +50,7 @@ export const VitestReport = z.looseObject({
       assertionResults: z.array(
         z.looseObject({
           title: z.string(),
+          fullName: z.string(),
           status: z.string(),
           failureMessages: z.array(z.string()).optional(),
         })
@@ -72,9 +80,9 @@ export function liveOutcome(
   reported: Reported[],
   picked: LiveTest[] | null
 ) {
-  const titles = picked && new Set(picked.map(test => test.title))
+  const names = picked && new Set(picked.map(test => fullNameOf(test, ' ')))
   const needed = picked && new Set(picked.flatMap(test => tagsIn(test.title)))
-  const tests = reported.filter(test => titles?.has(test.title) ?? true)
+  const tests = reported.filter(test => names?.has(test.fullName) ?? true)
   const outcomes = new Map<string, string[]>()
 
   for (const test of tests) {
