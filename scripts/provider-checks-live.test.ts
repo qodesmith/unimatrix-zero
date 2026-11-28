@@ -127,9 +127,16 @@ describe('the outcome of the live tests', () => {
       outsideTests: '',
     }))
 
-    const filtered = tests.map(test =>
-      test.title === '[dep:flaky] b' ? {...test, status: 'skipped'} : test
-    )
+    const filtered = [
+      ...tests.map(test =>
+        test.title === '[dep:flaky] b' ? {...test, status: 'skipped'} : test
+      ),
+      {
+        title: '[dep:steady] e',
+        fullName: 'A [dep:steady] e',
+        status: 'skipped',
+      },
+    ]
 
     expect(
       liveOutcome(['steady', 'shared', 'flaky', 'skipped'], filtered, picked)
