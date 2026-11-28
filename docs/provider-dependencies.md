@@ -839,11 +839,11 @@ An entry that goes stale on the app side in a PR that moves no pin and leaves th
 - **Id:** `claude-let-out-command-reaches-sudo`
 - **Kind:** D
 - **Provider:** Claude
-- **Relies on:** a `Bash` call with `dangerouslyDisableSandbox`, once allowed, runs with no Sandbox at all, so its `sudo -A` starts and calls the helper as under Full access. The AI retries a `sudo` the Sandbox refused in that form.
-- **App side:** `claude-driver` marks that Approval card when its command names `sudo`, the card then carries the password field, and main holds the password for that Reply's next `sudo` ask, so the user answers one card (ADR 0029).
+- **Relies on:** a `Bash` call with `dangerouslyDisableSandbox`, once allowed, runs with no Sandbox at all, so its `sudo -A` starts and calls the helper as under Full access. `claude` honors the setting when the app's answer to the permission request adds it to the call's input (`updatedInput`), which the Agent SDK documents only as "the input to run with".
+- **App side:** the AI runs `sudo` inside the Sandbox and doesn't ask to leave it, so `claude-driver` asks about a `Bash` command that names `sudo` as one that leaves the Sandbox, and allows it with the setting added. That Approval card carries the password field, and main holds the password for that Reply's next `sudo` ask, so the user answers one card (ADR 0029).
 - **User would see:** the password typed on the Approval card goes unused: the command fails as it does inside the Sandbox, or a second card asks for the password again.
 - **Changed by:** upgrade
-- **Check:** none: needs a Reply under Supervised and the user's real password. The maintainer saw the let-out `sudo` reach a helper in #318 with `claude` 2.1.307. The one-card path itself has not run live.
+- **Check:** none: needs a Reply under Supervised that answers an Approval card, which no live test does yet. Run by hand on a Mac with `claude` 2.1.307 (Sonnet 4.6): one card with the password field came up for `sudo -A whoami`, and a wrong password typed there reached `sudo`, which asked again on the admin card ([#320](https://github.com/qodesmith/unimatrix-zero/issues/320)). A right password there has not been tried.
 
 ### `claude` keeps a folder added last to `PATH`
 

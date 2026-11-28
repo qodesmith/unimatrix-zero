@@ -42,16 +42,9 @@ function sudoIsBlocked({platform, provider, permissionMode}: AdminSetting) {
   )
 }
 
-/** `claude` on a Mac: inside the Sandbox `sudo` never starts (ADR 0029). */
-function outsideSandbox({permissionMode}: AdminSetting) {
-  return permissionMode === 'full-access'
-    ? ''
-    : 'The Sandbox blocks `sudo`, so ask to run that command outside the Sandbox from the start: don’t try it inside first. '
-}
-
 function adminLines(setting: AdminSetting) {
   if (sudoIsBlocked(setting)) {
-    return 'A command that needs admin rights can’t run in this conversation: `sudo` is blocked here, so don’t try it. Tell the user in plain words that the fix needs admin rights, and that switching this conversation’s Permission mode to Full access lets you do it.'
+    return 'A command that needs admin rights can’t run in this conversation: `sudo` is blocked here, so don’t try it. Always tell the user both things in plain words: the fix needs admin rights, and they can switch this conversation’s Permission mode to Full access so you can run it.'
   }
 
   if (setting.platform === 'win32') {
@@ -59,7 +52,7 @@ function adminLines(setting: AdminSetting) {
   }
 
   if (setting.platform === 'darwin') {
-    return `To run a command that needs admin rights, write it as \`sudo -A <command>\`. The app shows the user a card naming the command, and they type their computer’s password there. Plain \`sudo\` fails here, for lack of a terminal. ${outsideSandbox(setting)}${ASKS_EACH_TIME}`
+    return `To run a command that needs admin rights, write it as \`sudo -A <command>\`. The app shows the user a card naming the command, and they type their computer’s password there. Plain \`sudo\` fails here, for lack of a terminal. ${ASKS_EACH_TIME}`
   }
 
   return `To run a command that needs admin rights, write it as \`sudo <command>\`. The app shows the user a card naming the command, and they type their computer’s password there. If \`sudo\` says it needs a terminal, admin commands can’t run on this computer: tell the user so in plain words. ${ASKS_EACH_TIME}`
