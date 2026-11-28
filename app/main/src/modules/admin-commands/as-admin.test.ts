@@ -126,6 +126,23 @@ describe.skipIf(process.platform === 'win32')('running as admin', () => {
     expect(ran.stdout).toBe('')
   })
 
+  it('runs the command to its end when the client stops reading its output', async () => {
+    const gone = new PassThrough()
+
+    gone.destroy()
+
+    const result = await runAsAdmin(fakeSudo('asks'), {
+      args: ['sh', '-c', 'head -c 1048576 /dev/zero'],
+      cwd: folder,
+      password: 'right',
+      mark: MARK,
+      stdout: gone,
+      stderr: sink().stream,
+    })
+
+    expect(result).toEqual({started: true, exit: 0})
+  })
+
   it('reports that sudo is missing where there is none', async () => {
     const ran = await run(path.join(folder, 'no-sudo'), ['true'])
 

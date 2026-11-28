@@ -69,7 +69,11 @@ export async function runAsAdmin(
       // `sudo` may end without reading: its exit says what happened.
     })
     child.stdin.end(`${password}\n`)
-    child.stdout.pipe(stdout, {end: false})
+    // Not `pipe`: it pauses on a client that's gone, and a root command then
+    // hangs on a full pipe (ADR 0029).
+    child.stdout.on('data', (chunk: Buffer) => {
+      stdout.write(chunk)
+    })
 
     child.stderr.on('data', (chunk: Buffer) => {
       if (started) {

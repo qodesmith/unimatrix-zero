@@ -1,5 +1,7 @@
 import type {ReplyEvent, StreamingReply} from '@uz/contract/turns'
 
+import {isRetry, withoutReply} from './live-approvals'
+
 type AdminAskRequested = Extract<ReplyEvent, {type: 'ADMIN_ASK_REQUESTED'}>
 
 type AdminAskResolved = Extract<ReplyEvent, {type: 'ADMIN_ASK_RESOLVED'}>
@@ -68,11 +70,7 @@ export function adminAsksAfter(
 ): AdminAsksByReply {
   const {replyId} = event
 
-  if (event.type === 'RUN_STARTED' && event.subagentId === undefined) {
-    return Object.fromEntries(
-      Object.entries(asks).filter(([id]) => id !== replyId)
-    )
-  }
+  if (isRetry(event)) return withoutReply(asks, replyId)
 
   const items = asks[replyId] ?? []
   const next = foldItems(items, event, partsSoFar, now)

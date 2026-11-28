@@ -7,12 +7,12 @@ export type AdminAskResult =
   | {allowed: true; password: string | null}
   | {allowed: false}
 
-export interface AdminAskRequest {
-  treeId: string
-  replyId: string
-  command: string
-  asksPassword: boolean
-  again?: boolean
+type Requested = Extract<AppEvent, {type: 'SNAPSHOT'}>['adminAsks'][number]
+
+export type AdminAskRequest = Pick<
+  Requested,
+  'treeId' | 'replyId' | 'command' | 'asksPassword' | 'again'
+> & {
   /** Aborts when the command that asked is gone, which takes its card away. */
   gone?: AbortSignal
 }
@@ -70,8 +70,6 @@ interface AdminAskDeps {
   publish: (event: AppEvent) => void
   newId: () => string
 }
-
-type Requested = Extract<AppEvent, {type: 'SNAPSHOT'}>['adminAsks'][number]
 
 export function createAdminAsks({publish, newId}: AdminAskDeps) {
   const waiting = new Map<string, Waiting>()
