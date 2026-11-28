@@ -21,14 +21,18 @@ const ADMIN_COMMAND = 'uz-admin'
 const ASKS_EACH_TIME =
   'Each one asks again, and a No fails the command: don’t run it again unless the user asks. Never ask the user for a password yourself.'
 
+/** Codex ended its Reply about a minute into a wait for the user. */
+const WAIT_FOR_THE_USER =
+  'The user may take a few minutes to answer. Give the command a timeout of at least five minutes, and while it is still running keep waiting for it: don’t end your reply or run it again.'
+
 function adminLines(platform: NodeJS.Platform) {
   const how = `To run a command that needs admin rights, write it as \`${ADMIN_COMMAND} <command>\`. The app shows the user a card naming the command,`
 
   if (platform === 'win32') {
-    return `${how} then Windows asks them to allow it, and the command’s output comes back to you. Don’t ask for admin rights any other way. ${ASKS_EACH_TIME}`
+    return `${how} then Windows asks them to allow it, and the command’s output comes back to you. Don’t ask for admin rights any other way. ${WAIT_FOR_THE_USER} ${ASKS_EACH_TIME}`
   }
 
-  return `${how} they type their computer’s password there, and the command’s output comes back to you. \`sudo\` fails here, and so does a script that runs \`sudo\` inside itself: run each of its admin steps through \`${ADMIN_COMMAND}\` instead. The command gets no input, so give it the flag that answers its questions, such as \`-y\`. ${ASKS_EACH_TIME}`
+  return `${how} they type their computer’s password there, and the command’s output comes back to you. \`sudo\` fails here, and so does a script that runs \`sudo\` inside itself: run each of its admin steps through \`${ADMIN_COMMAND}\` instead. The command gets no input, so give it the flag that answers its questions, such as \`-y\`. ${WAIT_FOR_THE_USER} ${ASKS_EACH_TIME}`
 }
 
 /** A Provider dependency on the Model (`admin-commands-go-through-the-card`). */

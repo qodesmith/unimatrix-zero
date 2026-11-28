@@ -795,9 +795,9 @@ An entry that goes stale on the app side in a PR that moves no pin and leaves th
 - **Id:** `admin-commands-go-through-the-card`
 - **Kind:** D
 - **Provider:** both
-- **Relies on:** the Model follows the app's lines on admin commands: it writes `uz-admin <command>` on every system, never plain `sudo`. It doesn't ask the user for a password itself, doesn't run a denied command again unasked, and runs the admin steps of a script that calls `sudo` one by one through `uz-admin`.
+- **Relies on:** the Model follows the app's lines on admin commands: it writes `uz-admin <command>` on every system, never plain `sudo`. It doesn't ask the user for a password itself, doesn't run a denied command again unasked, and runs the admin steps of a script that calls `sudo` one by one through `uz-admin`. It waits for the command while the user answers the card and the system's prompt, with a timeout of at least five minutes, and doesn't end its Reply first.
 - **App side:** `tree-files` adds these lines, under the user's section, to what every Tree sends after the vendor's own prompt. `sudo` has no terminal in a command the AI runs, so it fails with no card, and `uz-admin` is the one route to the Admin card (ADR 0029). Codex keeps a thread's first System prompt, so a ChatGPT Tree made before these lines has none of them.
-- **User would see:** an admin command that fails for lack of a terminal with no card, the AI asking for the password in the conversation, or Terminal steps in place of the fix.
+- **User would see:** an admin command that fails for lack of a terminal with no card, the AI asking for the password in the conversation, or Terminal steps in place of the fix, or a Reply that ends while the card or UAC still waits, so the command's output reaches nobody. Before the waiting line, Codex (GPT-6.1 Terra) ended two Replies on Windows about a minute into a UAC prompt.
 - **Changed by:** upgrade + drift. The Model decides how it runs a command.
 - **Check:** none: the Model's words vary from run to run, so one live run proves little. Runs by hand are in [#320](https://github.com/qodesmith/unimatrix-zero/issues/320).
 
@@ -843,7 +843,7 @@ An entry that goes stale on the app side in a PR that moves no pin and leaves th
 - **App side:** on Windows, `claude-driver` names `PowerShell` among `claude`'s tools, and `vendor-environment` puts the folder holding the app's own `git.exe` last on the `PATH` of `claude` and Codex (ADR 0026), then the folder holding `uz-admin.exe`, which the AI runs for an admin command (ADR 0029).
 - **User would see:** on a PC with no Git Bash, a Claude Reply that can run no command at all. On a PC with no `git`, the AI's `git` fails with "not recognized". An admin command fails the same way, with no card.
 - **Changed by:** upgrade
-- **Check:** none: needs a signed-in Windows PC, which the maintainer's machine is not. The maintainer tested it by hand on Windows 11 under Full access, with `claude` 2.1.307 and Codex 0.163.0: the results are in [#278](https://github.com/qodesmith/unimatrix-zero/issues/278#issuecomment-7078343644). The other Permission modes are untested.
+- **Check:** none: needs a signed-in Windows PC, which the maintainer's machine is not. The maintainer tested it by hand on Windows 11 under Full access, with `claude` 2.1.307 and Codex 0.163.0: the results are in [#278](https://github.com/qodesmith/unimatrix-zero/issues/278#issuecomment-7078343644). With the same builds on Windows 11 on ARM, both found `uz-admin` by name under Full access and Supervised, for an administrator and for a standard user ([#320](https://github.com/qodesmith/unimatrix-zero/issues/320)). No Sandbox was on in those runs.
 
 ### A new session's setup tokens
 

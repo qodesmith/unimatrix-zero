@@ -49,6 +49,15 @@ it('tells the AI on every system to go through the app’s own program, never to
   }
 })
 
+it('tells the AI on every system to keep waiting while the user answers, since a Reply that ends first leaves the command with nobody to hear it', () => {
+  for (const platform of ['darwin', 'linux', 'win32'] as const) {
+    const lines = adminLinesFor(platform)
+
+    expect(lines).toMatch(/timeout of at least five minutes/)
+    expect(lines).toMatch(/keep waiting for it: don’t end your reply/)
+  }
+})
+
 it('tells the AI on macOS and Linux that sudo fails, alone or inside a script, and that the command gets no input', () => {
   for (const platform of ['darwin', 'linux'] as const) {
     const lines = adminLinesFor(platform)
