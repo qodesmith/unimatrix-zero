@@ -2584,6 +2584,35 @@ describe.skipIf(!program || !configDir)('a live Claude', () => {
     await live.done()
   }, 180_000)
 
+  it('[dep:refused-resume-no-init] refuses to resume a made-up session, asked for another word, without ever sending init', async () => {
+    const live = liveDriver([])
+
+    await failedOn(
+      live,
+      live.request('Reply with the single word OCHRE.', {
+        type: 'continue',
+        sessionId: crypto.randomUUID(),
+        messageId: crypto.randomUUID(),
+      })
+    )
+
+    const lines = linesOf(live.printed)
+
+    expect(lines).toContainEqual(
+      expect.objectContaining({
+        type: 'result',
+        errors: [
+          expect.stringMatching(/^No conversation found with session ID/),
+        ],
+      })
+    )
+    expect(
+      lines.filter(line => line.type === 'system' && line.subtype === 'init')
+    ).toEqual([])
+
+    await live.done()
+  }, 180_000)
+
   it('[dep:sdk-session-store-alpha] leaves a Reply unrecorded when the app’s copy refuses every entry', async () => {
     const live = liveDriver([], {}, {append: 'The store is full.'})
 
