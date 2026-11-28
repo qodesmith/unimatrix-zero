@@ -24,6 +24,31 @@ describe('the live run of provider-checks', () => {
     ])
   })
 
+  it('runs only the files and the titles of the tests picked, read as plain text, when given them', () => {
+    const picked = liveTestArgs('/tmp/report.json', [
+      {file: 'a/claude.live.test.ts', title: '[dep:a] asks (once)', code: ''},
+      {file: 'a/claude.live.test.ts', title: '[records] stops', code: ''},
+    ])
+
+    const named = new RegExp(picked[picked.indexOf('-t') + 1] ?? '^$')
+
+    expect(picked.slice(0, picked.indexOf('--project'))).toEqual([
+      'run',
+      'a/claude.live.test.ts',
+    ])
+    expect(
+      [
+        'a live Claude [dep:a] asks (once)',
+        'a live Claude [records] stops',
+        'a live Claude [dep:b] asks twice',
+        'a live Claude [records] continues',
+      ].filter(name => named.test(name))
+    ).toEqual([
+      'a live Claude [dep:a] asks (once)',
+      'a live Claude [records] stops',
+    ])
+  })
+
   it('runs a failed test once more', () => {
     expect(args.slice(args.indexOf('--retry')).slice(0, 2)).toEqual([
       '--retry',
@@ -54,6 +79,25 @@ describe('the outcome of the live tests', () => {
       {id: 'shared', status: 'failed'},
       {id: 'skipped', status: 'not run'},
       {id: 'untagged', status: 'not run'},
+    ])
+  })
+
+  it('counts an id as not needed when tests were picked and none carries it, and names the tests that ran', () => {
+    const picked = [{file: 'a.live.test.ts', title: '[dep:steady] a', code: ''}]
+
+    expect(
+      liveOutcome(['steady', 'flaky', 'skipped'], tests.slice(0, 1), picked)
+    ).toMatchObject({
+      checks: [
+        {id: 'steady', status: 'passed'},
+        {id: 'flaky', status: 'not needed'},
+        {id: 'skipped', status: 'not needed'},
+      ],
+    })
+    expect(liveOutcome([], tests).ran).toEqual([
+      '[dep:steady] [dep:shared] a',
+      '[dep:flaky] b',
+      '[dep:shared] c',
     ])
   })
 

@@ -25,9 +25,13 @@ export function isLiveTest(file: string) {
   return LIVE_TEST.test(file)
 }
 
+export function isRecorder(file: string) {
+  return RECORDER.test(file)
+}
+
 export function gatedFiles(files: string[]) {
   return files.filter(
-    file => isRecording(file) || isLiveTest(file) || RECORDER.test(file)
+    file => isRecording(file) || isLiveTest(file) || isRecorder(file)
   )
 }
 

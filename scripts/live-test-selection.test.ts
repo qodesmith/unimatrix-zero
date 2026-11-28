@@ -1,0 +1,175 @@
+import {describe, expect, it} from 'vitest'
+
+import {recordingsOf, selectLiveTests} from './live-test-selection.ts'
+
+const CLAUDE = 'app/host/src/modules/claude-driver/streaming.live.test.ts'
+const CODEX = 'app/host/src/modules/codex-driver/streaming.live.test.ts'
+
+function source(tests: string[], helper = "'TEAL'") {
+  return `import {describe, expect, it} from 'vitest'
+
+function word() {
+  return ${helper}
+}
+
+describe('a live Provider', () => {
+${tests.join('\n\n')}
+})
+`
+}
+
+const WARM = `  it('[records] [dep:warm] continues warm', async () => {
+    expect(await reply(['warm.ndjson', 'resumed.ndjson'])).toBe(word())
+  }, 180_000)`
+
+const STOPPED = `  it('[dep:stopped] stops a Reply', async () => {
+    expect(await reply([])).toBe('stopped')
+  })`
+
+const MAC_ONLY = `  it.runIf(process.platform === 'darwin')(
+    '[records] reaches the developer folder',
+    async () => {
+      expect(await reply(['developer.ndjson'])).toBe('yes')
+    }
+  )`
+
+const UNTAGGED = `  it('forgets a failed Prompt', async () => {
+    expect(await reply([])).toBe('forgotten')
+  })`
+
+const BASE = source([WARM, STOPPED, MAC_ONLY, UNTAGGED])
+
+function titlesOf(after: string, before: string | null = BASE) {
+  return selectLiveTests({
+    liveTests: [{file: CLAUDE, before, after}],
+    changed: [],
+  }).selected.map(test => test.title)
+}
+
+describe('the live tests a PR that moves no pin runs', () => {
+  it('are none when the file holds the same code, whatever its comments, layout and types', () => {
+    expect(
+      titlesOf(
+        BASE.replace(
+          'async () => {',
+          'async (): Promise<void> => {\n    // why'
+        )
+      )
+    ).toEqual([])
+  })
+
+  it('are the tagged test the PR adds and no other', () => {
+    const added = `  it('[dep:added] reaches a command', async () => {
+    expect(await reply([])).toBe('reached')
+  })`
+
+    expect(
+      titlesOf(source([WARM, added, STOPPED, MAC_ONLY, UNTAGGED]))
+    ).toEqual(['[dep:added] reaches a command'])
+  })
+
+  it('are the test whose body, time limit or run condition changed', () => {
+    expect(titlesOf(BASE.replace("'stopped'", "'aborted'"))).toEqual([
+      '[dep:stopped] stops a Reply',
+    ])
+    expect(titlesOf(BASE.replace('180_000', '240_000'))).toEqual([
+      '[records] [dep:warm] continues warm',
+    ])
+    expect(titlesOf(BASE.replace("'darwin'", "'linux'"))).toEqual([
+      '[records] reaches the developer folder',
+    ])
+  })
+
+  it('leave out a changed test that carries no tag', () => {
+    expect(titlesOf(BASE.replace("'forgotten'", "'gone'"))).toEqual([])
+  })
+
+  it('are every tagged test in a file that changed outside any test, or that is new', () => {
+    const all = [
+      '[records] [dep:warm] continues warm',
+      '[dep:stopped] stops a Reply',
+      '[records] reaches the developer folder',
+    ]
+
+    expect(
+      titlesOf(source([WARM, STOPPED, MAC_ONLY, UNTAGGED], "'OTTER'"))
+    ).toEqual(all)
+    expect(titlesOf(BASE, null)).toEqual(all)
+  })
+
+  it('counts every tagged test at the head, in changed files and unchanged ones', () => {
+    expect(
+      selectLiveTests({
+        liveTests: [
+          {file: CLAUDE, before: BASE, after: BASE},
+          {file: CODEX, before: null, after: source([STOPPED, UNTAGGED])},
+        ],
+        changed: [],
+      })
+    ).toMatchObject({
+      selected: [{file: CODEX, title: '[dep:stopped] stops a Reply'}],
+      total: 4,
+    })
+  })
+})
+
+describe('a changed recorder or recording', () => {
+  const liveTests = [
+    {file: CLAUDE, before: BASE, after: BASE},
+    {file: CODEX, before: BASE, after: BASE},
+  ]
+
+  function ran(changed: string[], files = liveTests) {
+    return selectLiveTests({liveTests: files, changed}).selected.map(
+      ({file, title}) => ({file, title})
+    )
+  }
+
+  it('runs the tests that record in the recorder’s module', () => {
+    expect(ran(['app/host/src/modules/codex-driver/recording.ts'])).toEqual([
+      {file: CODEX, title: '[records] [dep:warm] continues warm'},
+      {file: CODEX, title: '[records] reaches the developer folder'},
+    ])
+  })
+
+  it('runs the test in its module that names the recording', () => {
+    expect(
+      ran(['app/host/src/modules/claude-driver/recordings/resumed.ndjson'])
+    ).toEqual([{file: CLAUDE, title: '[records] [dep:warm] continues warm'}])
+  })
+
+  it('runs every test that records in a file that names the recording outside any test', () => {
+    const shared = source([WARM, STOPPED], "'shared.ndjson'")
+
+    expect(
+      ran(
+        ['app/host/src/modules/claude-driver/recordings/shared.ndjson'],
+        [{file: CLAUDE, before: shared, after: shared}]
+      )
+    ).toEqual([{file: CLAUDE, title: '[records] [dep:warm] continues warm'}])
+  })
+})
+
+describe('the recordings the tests that ran must have rewritten', () => {
+  it('are the ones in a test’s module that the test names', () => {
+    const {selected} = selectLiveTests({
+      liveTests: [{file: CLAUDE, before: null, after: BASE}],
+      changed: [],
+    })
+
+    expect(
+      recordingsOf(
+        selected.filter(test => test.title.includes('warm')),
+        [
+          'app/host/src/modules/claude-driver/recordings/warm.ndjson',
+          'app/host/src/modules/claude-driver/recordings/resumed.ndjson',
+          'app/host/src/modules/claude-driver/recordings/developer.ndjson',
+          'app/host/src/modules/codex-driver/recordings/warm.ndjson',
+        ]
+      )
+    ).toEqual([
+      'app/host/src/modules/claude-driver/recordings/warm.ndjson',
+      'app/host/src/modules/claude-driver/recordings/resumed.ndjson',
+    ])
+  })
+})

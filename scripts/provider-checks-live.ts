@@ -1,21 +1,31 @@
-import type {CheckStatus} from './provider-checks-result.ts'
+import type {LiveTest} from './live-test-selection.ts'
+import type {LiveCheckStatus} from './provider-checks-result.ts'
 
 import {z} from 'zod'
 
+import {TAGGED} from './live-test-selection.ts'
 import {tagsIn} from './provider-dependencies.ts'
 
+const REGEX_SYNTAX = /[$()*+.?[\\\]^{|}]/g
+
+function named(picked: LiveTest[]) {
+  return picked
+    .map(test => test.title.replaceAll(REGEX_SYNTAX, String.raw`\$&`))
+    .join('|')
+}
+
 /**
- * Retrying a test that records is safe only while its recorder uses
- * `claimRecordings`.
+ * Every tagged live test, or only the ones picked. Retrying a test that
+ * records is safe only while its recorder uses `claimRecordings`.
  */
-export function liveTestArgs(report: string) {
+export function liveTestArgs(report: string, picked: LiveTest[] | null = null) {
   return [
     'run',
-    '.live.test.ts',
+    ...(picked ? new Set(picked.map(test => test.file)) : ['.live.test.ts']),
     '--project',
     'node',
     '-t',
-    String.raw`\[records\]|\[dep:`,
+    picked ? named(picked) : TAGGED.source,
     '--retry',
     '1',
     '--reporter=default',
@@ -38,11 +48,11 @@ export const VitestReport = z.looseObject({
   ),
 })
 
-type LiveTest = z.infer<
+type Ran = z.infer<
   typeof VitestReport
 >['testResults'][number]['assertionResults'][number]
 
-function statusOf(outcomes: string[]): CheckStatus {
+function statusOf(outcomes: string[]): LiveCheckStatus {
   if (outcomes.includes('failed')) return 'failed'
 
   return outcomes.length > 0 && outcomes.every(outcome => outcome === 'passed')
@@ -50,7 +60,13 @@ function statusOf(outcomes: string[]): CheckStatus {
     : 'not run'
 }
 
-export function liveOutcome(ids: string[], tests: LiveTest[]) {
+/** `picked` is null for a run of every live test. */
+export function liveOutcome(
+  ids: string[],
+  tests: Ran[],
+  picked: LiveTest[] | null = null
+) {
+  const needed = picked && new Set(picked.flatMap(test => tagsIn(test.title)))
   const outcomes = new Map<string, string[]>()
 
   for (const test of tests) {
@@ -60,7 +76,16 @@ export function liveOutcome(ids: string[], tests: LiveTest[]) {
   }
 
   return {
-    checks: ids.map(id => ({id, status: statusOf(outcomes.get(id) ?? [])})),
+    checks: ids.map(id => ({
+      id,
+      status:
+        needed && !needed.has(id)
+          ? ('not needed' as const)
+          : statusOf(outcomes.get(id) ?? []),
+    })),
+    ran: tests.flatMap(test =>
+      test.status === 'passed' || test.status === 'failed' ? [test.title] : []
+    ),
     failed: tests.some(test => test.status === 'failed'),
     retried: tests.flatMap(test =>
       test.status === 'passed' && (test.failureMessages ?? []).length > 0

@@ -1,3 +1,4 @@
+import type {LiveTest} from './live-test-selection.ts'
 import type {CheckStatus} from './provider-checks-result.ts'
 import type {Entry} from './provider-dependencies.ts'
 import type {Builds} from './provider-review.ts'
@@ -11,6 +12,7 @@ import {parseArgs} from 'node:util'
 import {z} from 'zod'
 
 import {devUserData} from './dev-data.ts'
+import {recordingsOf, selectLiveTests} from './live-test-selection.ts'
 import {mapLimited} from './map-limited.ts'
 import {
   VitestReport,
@@ -24,6 +26,7 @@ import {review} from './provider-review.ts'
 import {
   filesIn,
   gatedChangesOf,
+  isLiveTest,
   isRecording,
   unrewritten,
 } from './recordings.ts'
@@ -196,11 +199,17 @@ async function isCleanAt(head: string) {
   return current === head && !dirty
 }
 
-async function runLiveChecks(ids: string[], env: Record<string, string>) {
+async function runLiveChecks(
+  ids: string[],
+  env: Record<string, string>,
+  picked: LiveTest[] | null
+) {
+  if (picked?.length === 0) return liveOutcome(ids, [], picked)
+
   const report = path.join(os.tmpdir(), `uz-provider-checks-${Date.now()}.json`)
 
   const exitCode = await Bun.spawn(
-    ['bun', 'run', 'scripts/vitest.ts', ...liveTestArgs(report)],
+    ['bun', 'run', 'scripts/vitest.ts', ...liveTestArgs(report, picked)],
     {
       cwd: root,
       env: {...process.env, ...env, UZ_RECORD: 'yes'},
@@ -214,7 +223,8 @@ async function runLiveChecks(ids: string[], env: Record<string, string>) {
 
   const outcome = liveOutcome(
     ids,
-    VitestReport.parse(ran).testResults.flatMap(file => file.assertionResults)
+    VitestReport.parse(ran).testResults.flatMap(file => file.assertionResults),
+    picked
   )
 
   return {...outcome, failed: outcome.failed || exitCode !== 0}
@@ -224,11 +234,17 @@ async function recordings() {
   return (await filesIn(root)).filter(isRecording)
 }
 
-async function whyKept(since: number, failed: boolean) {
+async function whyKept(
+  since: number,
+  failed: boolean,
+  picked: LiveTest[] | null
+) {
   if (failed) return 'a live test failed'
 
+  const all = await recordings()
+
   const missed = unrewritten(
-    (await recordings()).map(file => ({
+    (picked ? recordingsOf(picked, all) : all).map(file => ({
       file,
       modified: fs.statSync(path.join(root, file)).mtimeMs,
     })),
@@ -270,7 +286,7 @@ async function runEverydayTests(): Promise<CheckStatus> {
   return exitCode === 0 ? 'passed' : 'failed'
 }
 
-async function baseListOf(pull: Gated) {
+async function mergeBaseOf(pull: Gated) {
   const mergeBase = await $`git merge-base HEAD ${pull.base}`
     .cwd(root)
     .nothrow()
@@ -282,7 +298,37 @@ async function baseListOf(pull: Gated) {
     )
   }
 
-  return $`git show ${`${mergeBase.text().trim()}:${LIST}`}`.cwd(root).text()
+  return mergeBase.text().trim()
+}
+
+async function textAt(commit: string, file: string) {
+  const shown = await $`git show ${`${commit}:${file}`}`
+    .cwd(root)
+    .nothrow()
+    .quiet()
+
+  return shown.exitCode === 0 ? shown.text() : null
+}
+
+async function liveTestsToRun(pull: Gated, mergeBase: string) {
+  const files = (await filesIn(root)).filter(isLiveTest)
+
+  const {selected, total} = selectLiveTests({
+    liveTests: await Promise.all(
+      files.map(async file => ({
+        file,
+        before: await textAt(mergeBase, file),
+        after: readText(file),
+      }))
+    ),
+    changed: pull.files,
+  })
+
+  console.log(
+    `Running ${selected.length} of the ${total} live tests: the ones #${pull.number} adds or changes.`
+  )
+
+  return {picked: selected, total}
 }
 
 async function reviewAll(entries: Entry[], builds: Builds) {
@@ -339,21 +385,32 @@ const postTo = pull && (await isCleanAt(pull.head)) ? pull : null
 const list = readText(LIST)
 const entries = entriesOf(list)
 
-const toReview = pull
-  ? entriesToReview({
-      pinMoved: pull.pinChanges.length > 0,
-      baseList: await baseListOf(pull),
-      headList: list,
-    })
-  : entries
+const mergeBase = pull && (await mergeBaseOf(pull))
+const pinMoved = pull !== null && pull.pinChanges.length > 0
+
+const toReview =
+  pull && mergeBase !== null
+    ? entriesToReview({
+        pinMoved,
+        baseList: (await textAt(mergeBase, LIST)) ?? '',
+        headList: list,
+      })
+    : entries
+
+const narrowed =
+  pull && mergeBase !== null && !pinMoved
+    ? await liveTestsToRun(pull, mergeBase)
+    : null
+
+const picked = narrowed?.picked ?? null
 
 const live = entries.flatMap(entry =>
   liveCheckOf(entry) === entry.id ? [entry.id] : []
 )
 
 const since = Date.now()
-const {checks, failed, retried} = await runLiveChecks(live, env)
-const kept = await whyKept(since, failed)
+const {checks, failed, retried, ran} = await runLiveChecks(live, env, picked)
+const kept = await whyKept(since, failed, picked)
 const committed = postTo && kept === null ? await commitRecordings() : null
 
 const result = {
@@ -361,6 +418,10 @@ const result = {
   pinChanges: postTo?.pinChanges ?? [],
   gatedFiles: postTo?.files ?? [],
   checks,
+  narrowed: narrowed && {
+    ran,
+    notNeeded: Math.max(0, narrowed.total - ran.length),
+  },
   retried,
   reviews: reviewsOf(entries, await reviewAll(toReview, builds)),
   whyKept: kept,
