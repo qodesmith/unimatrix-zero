@@ -124,3 +124,44 @@ it('says a wrong password was given before, when the same command asks again', (
 
   expect(published).toMatchObject([{again: true}])
 })
+
+it('answers the first ask of a Reply with the password held from its Approval card, raising no second card', async () => {
+  const {asks, published} = setup()
+  asks.hold(replyId, 'hunter2')
+
+  await expect(asks.ask(REQUEST)).resolves.toEqual({
+    allowed: true,
+    password: 'hunter2',
+  })
+  expect(published).toEqual([])
+
+  void asks.ask(REQUEST)
+  expect(published).toHaveLength(1)
+})
+
+it('raises the card when the held password was wrong, and never tries it twice', () => {
+  const {asks, published} = setup()
+  asks.hold(replyId, 'wrong')
+  void asks.ask({...REQUEST, again: true})
+
+  expect(published).toMatchObject([{type: 'ADMIN_ASK_REQUESTED', again: true}])
+
+  void asks.ask(REQUEST)
+  expect(published).toHaveLength(2)
+})
+
+it('drops a held password once the command it was given for ends, or the Reply does', () => {
+  const {asks, published} = setup()
+
+  asks.hold(replyId, 'hunter2')
+  asks.commandEnded(replyId)
+  void asks.ask(REQUEST)
+  expect(published).toHaveLength(1)
+
+  asks.hold(replyId, 'hunter2')
+  asks.replyEnded(replyId)
+  void asks.ask(REQUEST)
+  expect(
+    published.filter(({type}) => type === 'ADMIN_ASK_REQUESTED')
+  ).toHaveLength(2)
+})

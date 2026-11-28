@@ -599,6 +599,44 @@ describe('Reply commands', () => {
     })
   })
 
+  it('keeps a password given on an Approval card from the host, and gives it to that Reply’s first sudo with no second card', async () => {
+    const tree = await createTree()
+    const {reply} = await sendPrompt(tree.id, null)
+    deps.turns.hostEvent('claude', {
+      type: 'APPROVAL_REQUESTED',
+      treeId: tree.id,
+      replyId: reply.id,
+      approvalId: 'a1',
+      action: {
+        kind: 'command',
+        command: 'sudo -A whoami',
+        outsideSandbox: true,
+        asksAdminPassword: true,
+      },
+    })
+    hostCommands = []
+    published = []
+
+    await send({
+      type: 'reply.answer-approval',
+      treeId: tree.id,
+      replyId: reply.id,
+      approvalId: 'a1',
+      answer: 'allow-once',
+      adminPassword: 'hunter2',
+    })
+
+    expect(JSON.stringify([hostCommands, published])).not.toContain('hunter2')
+    await expect(
+      deps.adminAsks.ask({
+        treeId: tree.id,
+        replyId: reply.id,
+        command: 'sudo -A whoami',
+        asksPassword: true,
+      })
+    ).resolves.toEqual({allowed: true, password: 'hunter2'})
+  })
+
   it('answers an approval card, keeping Always allow for the Tree’s later Replies, and answers not-found for one no longer waiting', async () => {
     const tree = await createTree()
     const {reply} = await sendPrompt(tree.id, null)

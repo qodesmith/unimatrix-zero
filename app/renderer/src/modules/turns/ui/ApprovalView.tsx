@@ -23,6 +23,7 @@ import {ChevronRightIcon} from 'lucide-react'
 import {useState} from 'react'
 
 import {useSubagentDescription} from '../use-live-reply'
+import {PasswordField} from './PasswordField'
 
 function landsOutsideTree(action: ApprovalAction) {
   return !(action.kind === 'edit' && action.inTreeFiles)
@@ -119,8 +120,14 @@ function AskingCard({
   const command = useCommand()
   // Stays held once main takes the answer, until APPROVAL_RESOLVED replaces the card.
   const [answering, setAnswering] = useState(false)
+  const asksPassword = action.kind === 'command' && action.asksAdminPassword
+  // The only place the password is kept, and only until it is sent.
+  const [password, setPassword] = useState('')
 
   async function answer(chosen: ApprovalAnswer) {
+    const adminPassword = asksPassword && chosen !== 'deny' ? password : null
+
+    setPassword('')
     setAnswering(true)
 
     const taken = await command.run({
@@ -129,6 +136,7 @@ function AskingCard({
       replyId,
       approvalId: card.id,
       answer: chosen,
+      ...(adminPassword !== null && {adminPassword}),
     })
 
     if (!taken) setAnswering(false)
@@ -155,6 +163,19 @@ function AskingCard({
       <CardContent className="flex flex-col gap-2">
         <CommandText action={action} />
         <WhatItReaches action={action} />
+        {asksPassword && (
+          <>
+            <p className="text-xs text-muted-foreground">
+              It asks for full control of your computer, so it could change or
+              delete anything on it.
+            </p>
+            <PasswordField
+              value={password}
+              disabled={answering}
+              onChange={setPassword}
+            />
+          </>
+        )}
         {landsOutsideTree(action) && (
           <p className="text-xs text-muted-foreground">
             This happens outside the conversation, so other Branches will see it
@@ -169,7 +190,9 @@ function AskingCard({
             key={one}
             size="sm"
             variant={BUTTON_VARIANT[one]}
-            disabled={answering}
+            disabled={
+              answering || (asksPassword && one !== 'deny' && password === '')
+            }
             onClick={() => void answer(one)}
           >
             {label}

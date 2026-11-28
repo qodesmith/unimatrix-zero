@@ -111,6 +111,23 @@ function hostIn(toolName: string, input: ToolInput) {
   return toolName === 'WebFetch' ? hostOf(input.url) : null
 }
 
+/**
+ * On a Mac a `sudo` only runs once let out of the Sandbox, so that card asks
+ * for the password too and the user answers once (ADR 0029).
+ */
+export function askingForPassword(
+  action: ApprovalAction,
+  platform: NodeJS.Platform
+): ApprovalAction {
+  const asks =
+    platform === 'darwin' &&
+    action.kind === 'command' &&
+    action.outsideSandbox &&
+    /\bsudo\b/u.test(action.command)
+
+  return asks ? {...action, asksAdminPassword: true} : action
+}
+
 export function actionOf(
   toolName: string,
   given: ToolInput,
@@ -179,7 +196,10 @@ export function askOn(
     const allowed =
       approvals !== null &&
       (await approvals.ask({
-        action: actionOf(toolName, parsed, treeFolder),
+        action: askingForPassword(
+          actionOf(toolName, parsed, treeFolder),
+          process.platform
+        ),
         ...placeOf(toolName, toolUseID, agentID),
         signal,
       }))

@@ -138,6 +138,8 @@ export const ReplyAnswerApprovalCommand = z.strictObject({
   replyId: z.uuid(),
   approvalId: z.string(),
   answer: ApprovalAnswerSchema,
+  /** For a card that asked for it. Never log or store it. */
+  adminPassword: z.string().min(1).optional(),
 })
 
 /** The only command that carries a password. Never log or store it. */

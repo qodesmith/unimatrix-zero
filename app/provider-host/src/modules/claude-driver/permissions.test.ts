@@ -9,6 +9,7 @@ import {afterEach, expect, it, vi} from 'vitest'
 import {
   actionOf,
   askOn,
+  askingForPassword,
   editDecision,
   permissionOptions,
   readDecision,
@@ -574,4 +575,24 @@ it('under Supervised, has claude refuse an edit into another Tree before it asks
   expect(await hookAnswer('Write', path.join(tree, 'a.txt'))).toEqual([
     {hookSpecificOutput: {hookEventName: 'PreToolUse'}},
   ])
+})
+
+it('has the card that lets a sudo command out of the Sandbox on a Mac ask for the password too, and no other card', () => {
+  const sudo = {
+    kind: 'command',
+    command: 'cd /tmp && sudo -A whoami',
+    outsideSandbox: true,
+  } as const
+
+  expect(askingForPassword(sudo, 'darwin')).toEqual({
+    ...sudo,
+    asksAdminPassword: true,
+  })
+  expect(askingForPassword(sudo, 'linux')).toBe(sudo)
+
+  const inside = {kind: 'command', command: 'sudo -A whoami'} as const
+  const pseudo = {...sudo, command: 'echo pseudocode'}
+
+  expect(askingForPassword(inside, 'darwin')).toBe(inside)
+  expect(askingForPassword(pseudo, 'darwin')).toBe(pseudo)
 })

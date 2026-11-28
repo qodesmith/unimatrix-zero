@@ -179,8 +179,17 @@ export const handlers: Handlers = {
     return {}
   },
 
-  'reply.answer-approval': (command, {turns}) => {
+  'reply.answer-approval': (command, {turns, adminAsks}) => {
+    const {replyId, answer, adminPassword} = command
+
+    // Before the answer goes out: the command may reach `sudo` at once.
+    if (adminPassword !== undefined && answer !== 'deny') {
+      adminAsks.hold(replyId, adminPassword)
+    }
+
     if (!turns.answerApproval(command)) {
+      adminAsks.commandEnded(replyId)
+
       throw new NotFoundError('That Approval card is no longer waiting.')
     }
 

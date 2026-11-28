@@ -10,11 +10,10 @@ import {
   CardHeader,
   CardTitle,
 } from '#shadcn/ui/card'
-import {Field, FieldDescription, FieldLabel} from '#shadcn/ui/field'
-import {Input} from '#shadcn/ui/input'
 import {useId, useState} from 'react'
 
 import {AnswerChip} from './ApprovalView'
+import {PasswordField} from './PasswordField'
 
 type Decision = Extract<Command, {type: 'reply.answer-admin-ask'}>['decision']
 
@@ -30,7 +29,6 @@ function AskingCard({
   const {command: adminCommand, asksPassword} = ask
   const command = useCommand()
   const formId = useId()
-  const fieldId = useId()
   // The only place the password is kept, and only until it is sent.
   const [password, setPassword] = useState('')
   // Stays held once main takes the answer, until ADMIN_ASK_RESOLVED replaces the card.
@@ -89,23 +87,11 @@ function AskingCard({
             </p>
           )}
           {asksPassword ? (
-            <Field className="gap-1.5">
-              <FieldLabel htmlFor={fieldId}>
-                Your computer’s password
-              </FieldLabel>
-              <Input
-                id={fieldId}
-                type="password"
-                autoComplete="off"
-                value={password}
-                disabled={answering}
-                onChange={event => setPassword(event.target.value)}
-              />
-              <FieldDescription className="text-xs">
-                The one you use to sign in to this computer. It’s used for this
-                one command and never saved.
-              </FieldDescription>
-            </Field>
+            <PasswordField
+              value={password}
+              disabled={answering}
+              onChange={setPassword}
+            />
           ) : (
             <>
               <p className="text-xs text-muted-foreground">

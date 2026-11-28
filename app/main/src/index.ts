@@ -208,7 +208,11 @@ function openWindow(db: Database) {
 
   const hosts = createProviderHosts({
     spawn: utilityHost(hostsDist, dev?.fakeProvider ? ['--fake'] : []),
-    onReplyEvent: (provider, event) => turns.hostEvent(provider, event),
+    onReplyEvent: (provider, event) => {
+      if (event.type === 'TOOL_RESULT') adminAsks.commandEnded(event.replyId)
+
+      turns.hostEvent(provider, event)
+    },
     onPromptRecorded: (provider, recorded) =>
       turns.hostPromptRecorded(provider, recorded),
     onPromptDropped: (provider, dropped) =>

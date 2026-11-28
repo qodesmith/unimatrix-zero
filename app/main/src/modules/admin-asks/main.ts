@@ -33,6 +33,19 @@ type Requested = Extract<AppEvent, {type: 'SNAPSHOT'}>['adminAsks'][number]
 /** The password lives in a Waiting's closure only until `answer` hands it on. */
 export function createAdminAsks({publish, newId}: AdminAskDeps) {
   const waiting = new Map<string, Waiting>()
+  /**
+   * By Reply: a password given on the card that let its command out of the
+   * Sandbox.
+   */
+  const held = new Map<string, string>()
+
+  function takeHeld({replyId, asksPassword, again}: AdminAskRequest) {
+    const password = asksPassword && !again ? held.get(replyId) : undefined
+
+    held.delete(replyId)
+
+    return password
+  }
 
   function requested({request, askId}: Waiting): Requested {
     return {
@@ -61,6 +74,10 @@ export function createAdminAsks({publish, newId}: AdminAskDeps) {
 
   return {
     async ask(request: AdminAskRequest): Promise<AdminAskResult> {
+      const password = takeHeld(request)
+
+      if (password !== undefined) return {allowed: true, password}
+
       return await new Promise<AdminAskResult>(resolve => {
         const entry = {request, askId: newId(), settle: resolve}
 
@@ -92,7 +109,25 @@ export function createAdminAsks({publish, newId}: AdminAskDeps) {
       return true
     },
 
+    /**
+     * Held until that command's `sudo` asks, which is longer than a password
+     * typed on the admin card is (ADR 0029).
+     */
+    hold(replyId: string, password: string) {
+      held.set(replyId, password)
+    },
+
+    /**
+     * A command of the Reply ended, so a held password has nothing left to
+     * answer.
+     */
+    commandEnded(replyId: string) {
+      held.delete(replyId)
+    },
+
     replyEnded(replyId: string) {
+      held.delete(replyId)
+
       for (const entry of waiting.values()) {
         if (entry.request.replyId === replyId) finish(entry, {allowed: false})
       }
