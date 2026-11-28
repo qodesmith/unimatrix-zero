@@ -23,7 +23,19 @@ interface Waiting {
   settle: (result: AdminAskResult) => void
 }
 
-export interface AdminAskDeps {
+function unquoted(command: string) {
+  return command
+    .replaceAll(/['"\\]/gu, '')
+    .replaceAll(/\s+/gu, ' ')
+    .trim()
+}
+
+/** `ps` gives a `sudo` call with its quotes gone, so they are left out of both. */
+function holdsCall(command: string, sudoCall: string) {
+  return unquoted(command).includes(unquoted(sudoCall))
+}
+
+interface AdminAskDeps {
   publish: (event: AppEvent) => void
   newId: () => string
 }
@@ -37,14 +49,19 @@ export function createAdminAsks({publish, newId}: AdminAskDeps) {
    * By Reply: a password given on the card that let its command out of the
    * Sandbox.
    */
-  const held = new Map<string, string>()
+  const held = new Map<string, {command: string; password: string}>()
 
-  function takeHeld({replyId, asksPassword, again}: AdminAskRequest) {
-    const password = asksPassword && !again ? held.get(replyId) : undefined
+  /** Only for a first ask by a `sudo` call the allowed command holds. */
+  function takeHeld({replyId, command, asksPassword, again}: AdminAskRequest) {
+    const paid = held.get(replyId)
+
+    if (!paid || !asksPassword || !holdsCall(paid.command, command)) {
+      return undefined
+    }
 
     held.delete(replyId)
 
-    return password
+    return again ? undefined : paid.password
   }
 
   function requested({request, askId}: Waiting): Requested {
@@ -113,8 +130,8 @@ export function createAdminAsks({publish, newId}: AdminAskDeps) {
      * Held until that command's `sudo` asks, which is longer than a password
      * typed on the admin card is (ADR 0029).
      */
-    hold(replyId: string, password: string) {
-      held.set(replyId, password)
+    hold(replyId: string, command: string, password: string) {
+      held.set(replyId, {command, password})
     },
 
     /**

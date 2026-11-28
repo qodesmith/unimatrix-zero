@@ -181,10 +181,16 @@ export const handlers: Handlers = {
 
   'reply.answer-approval': (command, {turns, adminAsks}) => {
     const {replyId, answer, adminPassword} = command
+    const action = turns.waitingAction(command)
 
     // Before the answer goes out: the command may reach `sudo` at once.
-    if (adminPassword !== undefined && answer !== 'deny') {
-      adminAsks.hold(replyId, adminPassword)
+    if (
+      adminPassword !== undefined &&
+      answer !== 'deny' &&
+      action?.kind === 'command' &&
+      action.asksAdminPassword
+    ) {
+      adminAsks.hold(replyId, action.command, adminPassword)
     }
 
     if (!turns.answerApproval(command)) {
@@ -198,7 +204,7 @@ export const handlers: Handlers = {
 
   'reply.answer-admin-ask': (command, {adminAsks}) => {
     if (!adminAsks.answer(command)) {
-      throw new NotFoundError('That admin card is no longer waiting.')
+      throw new NotFoundError('That Admin card is no longer waiting.')
     }
 
     return {}

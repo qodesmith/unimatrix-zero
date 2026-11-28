@@ -18,10 +18,10 @@ const USER_SECTION = [
   'Don’t promise to do something yourself once the user signs in elsewhere, such as in GitHub Desktop: the git you run may not see that sign-in.',
 ].join('\n\n')
 
-/** The program the AI runs on Windows; `admin-commands` writes it. */
-export const WINDOWS_ADMIN_COMMAND = 'uz-admin'
+/** The program the AI runs on Windows, which `admin-commands` puts on `PATH`. */
+const WINDOWS_ADMIN_COMMAND = 'uz-admin'
 
-export interface AdminSetting {
+interface AdminSetting {
   platform: NodeJS.Platform
   provider: ProviderId
   permissionMode: PermissionMode

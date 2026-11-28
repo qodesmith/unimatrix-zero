@@ -1,7 +1,6 @@
 import type {AdminCommandsDeps} from './sudo'
 
 import {randomUUID} from 'node:crypto'
-import path from 'node:path'
 
 import {
   commandLineOf,
@@ -11,7 +10,6 @@ import {
 } from './processes'
 import {createAdminCommands} from './sudo'
 import {
-  WINDOWS_ADMIN_PROGRAM,
   createWindowsAdmin,
   elevateHelper,
   shippedAdminExe,
@@ -44,6 +42,7 @@ function startSudoHelper({asks, ask, replyAt}: AdminStart) {
     isRunning,
     forget: forgetSudoPassword,
     wait,
+    now: Date.now,
   })
 
   commands.start()
@@ -55,16 +54,19 @@ function startWindowsHelper({windows, arch, ask, replyAt}: AdminStart) {
   if (!windows) return null
 
   const pipe = String.raw`\\.\pipe\uz-admin-${randomUUID()}`
-  const program = path.join(windows.folder, WINDOWS_ADMIN_PROGRAM)
+  // The copy the AI's commands run sits where they can replace it, so UAC is
+  // asked for the one the app shipped.
+  const shipped = shippedAdminExe(windows.builds, arch)
 
-  writeWindowsAdmin(windows.folder, shippedAdminExe(windows.builds, arch), pipe)
+  writeWindowsAdmin(windows.folder, shipped, pipe)
 
   const admin = createWindowsAdmin({
     ask,
     replyAt,
     pipe,
-    elevate: async nonce => elevateHelper(program, pipe, nonce),
+    elevate: async nonce => elevateHelper(shipped, pipe, nonce),
     newNonce: randomUUID,
+    wait,
   })
 
   admin.start().catch((error: Error) => {

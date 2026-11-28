@@ -203,12 +203,16 @@ _Avoid_: Tree settings, Tree properties, Tree's panel
 The question a Reply pauses on when the AI wants to do something the Permission mode or the Tree does not let it do on its own, such as run a command, edit a file, or reach a host. Once answered (Allow once, Always allow in this Tree, or Deny) it collapses into a chip with the outcome; approval history is not stored, and an Always allow holds for every Branch of the Tree.
 _Avoid_: Permission prompt, confirmation dialog, tool approval
 
+**Admin card**:
+The question a Reply pauses on when a command the AI runs asks for admin rights, which give it full control of the computer. It names the command. On macOS and Linux it asks for the computer's password, which goes to that one command and is never kept; on Windows, Windows' own prompt follows it. It asks in every Permission mode and has no Always allow, and once answered (Allow or Deny) it collapses into a chip with the outcome.
+_Avoid_: Password prompt, sudo dialog, elevation prompt
+
 **Reviewer**:
 The Provider's own AI that, under the Auto Permission mode, decides in the user's place whether the AI may do something that would otherwise need an Approval card. Its decision shows in the Reply as a chip with its reason, and the user cannot overrule it there.
 _Avoid_: Guardian, classifier, auto-review
 
 **Permission mode**:
-The live AI Setting that decides what the AI may do without asking, from the next Reply. A Tree may use its own mode; every other Tree follows the global one. The modes are _Full access_ (the default: nothing asks and there is no Sandbox), _Auto_ (the Reviewer decides instead of the user), _Auto-accept edits_ (edits to the Tree's files go ahead and other edits ask; commands run inside the Sandbox without asking, and leaving it asks) and _Supervised_ (every edit asks, and so does every command except read-only ones). Reading a file never asks.
+The live AI Setting that decides what the AI may do without asking, from the next Reply. A Tree may use its own mode; every other Tree follows the global one. The modes are _Full access_ (the default: nothing asks but an Admin card, and there is no Sandbox), _Auto_ (the Reviewer decides instead of the user), _Auto-accept edits_ (edits to the Tree's files go ahead and other edits ask; commands run inside the Sandbox without asking, and leaving it asks) and _Supervised_ (every edit asks, and so does every command except read-only ones). Reading a file never asks.
 _Avoid_: YOLO, bypass permissions, permission level, capability tier
 
 **Export**:

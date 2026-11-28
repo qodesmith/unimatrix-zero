@@ -5,7 +5,7 @@ export interface ProcessInfo {
   parentPid: number
   /** The effective user: 0 for a program running as root. */
   userId: number
-  /** Its name as `ps` gives it, which is no file path on either system. */
+  /** As `ps` gives it: for `sudo`, its name alone on either system. */
   program: string
 }
 

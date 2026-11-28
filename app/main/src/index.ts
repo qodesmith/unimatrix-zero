@@ -242,7 +242,6 @@ function openWindow(db: Database) {
 
   const adminFolder = adminFolderFor(machine)
 
-  // Before any host starts, so the first admin command finds the app ready.
   const adminCommands = startAdminCommands({
     arch: machine.arch,
     asks:

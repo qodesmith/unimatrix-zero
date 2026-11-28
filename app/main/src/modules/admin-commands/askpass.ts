@@ -28,7 +28,7 @@ export function askerOf(name: string) {
  * into place, so the app never reads half of one. The answer comes through a
  * pipe, so the password never rests in a file.
  */
-export function askpassScript(folder: string) {
+function askpassScript(folder: string) {
   return `#!/bin/sh
 # Written by Unimatrix Zero at every launch. Changes made here are lost.
 dir=${quoted(folder)}

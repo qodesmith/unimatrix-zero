@@ -112,6 +112,12 @@ export function createTurns({
 }: TurnsDeps) {
   const inFlight = createInFlight(db, publish, onReplyFinished)
 
+  function sent(text: string, folder: string, provider: ProviderId) {
+    const admin = {platform, provider, permissionMode: permissionMode()}
+
+    return withAppSections(text, folder, admin)
+  }
+
   db.update(schema.replies)
     .set({status: 'interrupted'})
     .where(eq(schema.replies.status, 'streaming'))
@@ -204,6 +210,8 @@ export function createTurns({
     streaming: () => inFlight.streaming(),
 
     waitingApprovals: () => inFlight.waitingApprovals(),
+    waitingAction: ({treeId, replyId, approvalId}: CardAnswer) =>
+      inFlight.waitingApproval(treeId, replyId, approvalId)?.action ?? null,
 
     lastModel: () => lastModel(db),
 
@@ -259,11 +267,7 @@ export function createTurns({
           treeId,
           replyId: reply.id,
           model,
-          systemPrompt: withAppSections(systemPrompt.text, treeFolder, {
-            platform,
-            provider,
-            permissionMode: permissionMode(),
-          }),
+          systemPrompt: sent(systemPrompt.text, treeFolder, provider),
           prompt: {text, attachments, messageId: randomUUID()},
           vendorProgram: vendorProgramFor(provider),
           treeFolder,
@@ -329,11 +333,7 @@ export function createTurns({
           treeId,
           replyId,
           model,
-          systemPrompt: withAppSections(systemPrompt.text, treeFolder, {
-            platform,
-            provider,
-            permissionMode: permissionMode(),
-          }),
+          systemPrompt: sent(systemPrompt.text, treeFolder, provider),
           prompt: {text, attachments, messageId: randomUUID()},
           vendorProgram: vendorProgramFor(provider),
           treeFolder,

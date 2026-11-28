@@ -53,7 +53,7 @@ function AskingCard({
     <Card
       size="sm"
       role="group"
-      aria-label="Admin command card"
+      aria-label="Admin card"
       // Inset: the Reply's scroll box clips a ring drawn outside the card.
       className="ring-0 inset-ring inset-ring-primary/50"
     >

@@ -27,9 +27,9 @@ export interface AdminCommandsDeps {
   inspect: (pid: number) => Promise<ProcessInfo | null>
   commandLineOf: (pid: number) => Promise<string | null>
   isRunning: (pid: number) => boolean
-  /** `sudo -K`. */
   forget: () => Promise<void>
   wait: (ms: number) => Promise<void>
+  now: () => number
 }
 
 // oxlint-disable-next-line no-bitwise -- open(2) flags are a bit field
@@ -93,10 +93,10 @@ export function createAdminCommands(deps: AdminCommandsDeps) {
   }
 
   function isWatched(pid: number, until: number) {
-    return !stopped && isRunning(pid) && Date.now() < until
+    return !stopped && isRunning(pid) && deps.now() < until
   }
 
-  async function whenGone(pid: number, until = Date.now() + REMEMBERED_MS) {
+  async function whenGone(pid: number, until = deps.now() + REMEMBERED_MS) {
     while (isWatched(pid, until)) {
       await wait(POLL_MS)
     }
@@ -199,7 +199,6 @@ export function createAdminCommands(deps: AdminCommandsDeps) {
   }
 
   return {
-    /** Before any host starts, so the first command finds the helper. */
     start() {
       fs.rmSync(folder, {recursive: true, force: true})
       fs.mkdirSync(folder, {recursive: true, mode: 0o700})

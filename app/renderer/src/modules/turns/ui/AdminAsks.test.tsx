@@ -174,7 +174,7 @@ function resolved(answer: 'allowed' | 'denied'): AppEvent {
 type Screen = Awaited<ReturnType<typeof renderReply>>
 
 function card(screen: Screen) {
-  return screen.getByRole('group', {name: 'Admin command card'})
+  return screen.getByRole('group', {name: 'Admin card'})
 }
 
 function answersSent() {

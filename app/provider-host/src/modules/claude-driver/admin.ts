@@ -1,6 +1,7 @@
 import type {ApprovalAction} from '@uz/contract/permissions'
 
-const SUDO = /\bsudo\b/u
+/** `sudo` where a command starts, so `grep sudo notes.txt` is left alone. */
+const SUDO = /(?:^|[;&|(){}\n])\s*sudo\s/u
 
 /**
  * On a Mac a `sudo` only runs once let out of the Sandbox, so that card asks

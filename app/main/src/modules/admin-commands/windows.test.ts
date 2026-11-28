@@ -20,6 +20,10 @@ let pipe: string
 let cards: Card[]
 let elevated: string[]
 let uac: 'yes' | 'no' | 'never-starts'
+let placed: string[]
+
+/** One per allowed command: called, it ends the wait for its elevated helper. */
+let givingUp: (() => void)[]
 let admin: ReturnType<typeof createWindowsAdmin>
 
 /** A socket file stands in for the named pipe, which only Windows has. */
@@ -63,6 +67,8 @@ beforeEach(async () => {
   pipe = pipeName()
   cards = []
   elevated = []
+  placed = []
+  givingUp = []
   uac = 'yes'
 
   admin = createWindowsAdmin({
@@ -74,7 +80,11 @@ beforeEach(async () => {
           resolve({allowed: false})
         })
       }),
-    replyAt: folder => (folder === 'nowhere' ? null : REPLY),
+    replyAt: folder => {
+      placed.push(folder)
+
+      return folder === 'nowhere' ? null : REPLY
+    },
     elevate: async nonce => {
       elevated.push(nonce)
 
@@ -83,7 +93,10 @@ beforeEach(async () => {
       return uac !== 'no'
     },
     newNonce: () => `nonce-${elevated.length + 1}`,
-    startsWithinMs: 50,
+    wait: async () =>
+      new Promise(resolve => {
+        givingUp.push(resolve)
+      }),
   })
 
   await admin.start()
@@ -94,6 +107,11 @@ afterEach(() => {
 })
 
 const ASK = {role: 'ask', cwd: String.raw`C:\tree`, args: ['net', 'session']}
+
+async function giveUpOnHelper(count: number) {
+  await expect.poll(() => givingUp).toHaveLength(count)
+  givingUp[count - 1]?.()
+}
 
 async function cardNumber(count: number) {
   await expect.poll(() => cards).toHaveLength(count)
@@ -158,6 +176,7 @@ it('fails the command when the elevated helper never calls back', async () => {
   const asker = await connect(ASK)
 
   ;(await cardNumber(1))?.answer(ALLOW)
+  await giveUpOnHelper(1)
 
   await expect(linesOf(asker)).resolves.toEqual([
     {exit: 1, message: expect.stringContaining('never started')},
@@ -177,13 +196,12 @@ it('shows the second card only once the first card’s UAC prompt is answered, s
   const second = await connect({...ASK, args: ['whoami']})
   const card = await cardNumber(1)
 
-  // Past the second ask's arrival: it is queued, not lost.
-  await new Promise(resolve => {
-    setTimeout(resolve, 20)
-  })
+  // Both asks have arrived, so without the queue both cards would be up.
+  await expect.poll(() => placed).toHaveLength(2)
   expect(cards).toHaveLength(1)
 
   card?.answer(ALLOW)
+  await giveUpOnHelper(1)
   await linesOf(first)
 
   expect((await cardNumber(2))?.request.command).toBe('whoami')

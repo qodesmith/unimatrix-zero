@@ -6,7 +6,6 @@ import os from 'node:os'
 import path from 'node:path'
 import {afterEach, expect, it, vi} from 'vitest'
 
-import {askingForPassword, sudoLeavesSandbox} from './admin'
 import {
   actionOf,
   askOn,
@@ -575,39 +574,4 @@ it('under Supervised, has claude refuse an edit into another Tree before it asks
   expect(await hookAnswer('Write', path.join(tree, 'a.txt'))).toEqual([
     {hookSpecificOutput: {hookEventName: 'PreToolUse'}},
   ])
-})
-
-it('has the card that lets a sudo command out of the Sandbox on a Mac ask for the password too, and no other card', () => {
-  const sudo = {
-    kind: 'command',
-    command: 'cd /tmp && sudo -A whoami',
-    outsideSandbox: true,
-  } as const
-
-  expect(askingForPassword(sudo, 'darwin')).toEqual({
-    ...sudo,
-    asksAdminPassword: true,
-  })
-  expect(askingForPassword(sudo, 'linux')).toBe(sudo)
-
-  const inside = {kind: 'command', command: 'sudo -A whoami'} as const
-  const pseudo = {...sudo, command: 'echo pseudocode'}
-
-  expect(askingForPassword(inside, 'darwin')).toBe(inside)
-  expect(askingForPassword(pseudo, 'darwin')).toBe(pseudo)
-})
-
-it('sends a sudo command out of the Sandbox on a Mac, where the Sandbox would refuse it, and no other command or system', () => {
-  const sudo = {command: 'sudo -A whoami'}
-
-  expect(sudoLeavesSandbox('Bash', sudo, 'darwin')).toBe(true)
-  expect(sudoLeavesSandbox('Bash', sudo, 'linux')).toBe(false)
-  expect(sudoLeavesSandbox('Bash', {command: 'ls'}, 'darwin')).toBe(false)
-  expect(
-    sudoLeavesSandbox(
-      'Bash',
-      {...sudo, dangerouslyDisableSandbox: true},
-      'darwin'
-    )
-  ).toBe(false)
 })

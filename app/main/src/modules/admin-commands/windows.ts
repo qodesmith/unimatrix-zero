@@ -7,7 +7,7 @@ import net from 'node:net'
 import path from 'node:path'
 import {z} from 'zod'
 
-export const WINDOWS_ADMIN_PROGRAM = 'uz-admin.exe'
+const WINDOWS_ADMIN_PROGRAM = 'uz-admin.exe'
 
 const NO_REPLY =
   'uz-admin: Unimatrix Zero could not tell which conversation asked for admin rights. Run the command from the working folder.'
@@ -33,15 +33,20 @@ const FirstLineSchema = z.discriminatedUnion('role', [
 
 type Ask = Extract<z.infer<typeof FirstLineSchema>, {role: 'ask'}>
 
+interface PlacedReply {
+  treeId: string
+  replyId: string
+}
+
 export interface WindowsAdminDeps {
   /** Its random name is the secret: only a command the AI runs is told it. */
   pipe: string
   ask: AdminAsks['ask']
-  replyAt: (folder: string) => {treeId: string; replyId: string} | null
+  replyAt: (folder: string) => PlacedReply | null
   /** Brings up UAC for the helper. False when Windows gave no admin rights. */
   elevate: (nonce: string) => Promise<boolean>
   newNonce: () => string
-  startsWithinMs?: number
+  wait: (ms: number) => Promise<void>
 }
 
 interface Waiting {
@@ -99,9 +104,17 @@ export function createWindowsAdmin(deps: WindowsAdminDeps) {
     first: z.infer<typeof FirstLineSchema> | null
   ) {
     if (first?.role === 'ask') {
+      const reply = deps.replyAt(first.cwd)
+
+      if (!reply) {
+        fail(socket, NO_REPLY)
+
+        return
+      }
+
       // Two UAC prompts look the same, so one card and its prompt at a time.
       queue = queue
-        .then(async () => serve(socket, first))
+        .then(async () => serve(socket, first, reply))
         .catch(() => {
           socket.destroy()
         })
@@ -128,16 +141,13 @@ export function createWindowsAdmin(deps: WindowsAdminDeps) {
     })
   }
 
-  async function serve(asker: net.Socket, ask: Ask) {
+  async function giveUpOn(nonce: string) {
+    await deps.wait(STARTS_WITHIN_MS)
+    waiting.get(nonce)?.started(false)
+  }
+
+  async function serve(asker: net.Socket, ask: Ask, reply: PlacedReply) {
     if (asker.destroyed) return
-
-    const reply = deps.replyAt(ask.cwd)
-
-    if (!reply) {
-      fail(asker, NO_REPLY)
-
-      return
-    }
 
     const gone = new AbortController()
 
@@ -173,16 +183,12 @@ export function createWindowsAdmin(deps: WindowsAdminDeps) {
       return
     }
 
-    const timer = setTimeout(() => {
-      waiting.get(nonce)?.started(false)
-    }, deps.startsWithinMs ?? STARTS_WITHIN_MS)
+    void giveUpOn(nonce)
 
     if (!(await started)) {
       waiting.delete(nonce)
       fail(asker, NEVER_STARTED)
     }
-
-    clearTimeout(timer)
   }
 
   return {
@@ -248,7 +254,7 @@ export function writeWindowsAdmin(
   }
 }
 
-/** Folder names match what `scripts/build-admin-exe.ts` writes. */
+/** Folder names match what `bun run build:admin-exe` writes. */
 export function shippedAdminExe(builds: string, arch: string) {
   return path.join(builds, `win32-${arch}`, WINDOWS_ADMIN_PROGRAM)
 }
