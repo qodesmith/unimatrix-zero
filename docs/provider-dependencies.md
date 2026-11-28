@@ -78,7 +78,7 @@ A live test shows what the pinned builds do with what the test sends, so it is d
 
 - **A run with no PR to post on:** every live test. That covers a run with no such PR open, and one from a checkout that isn't a clean copy of the PR's head.
 
-A change to code a live test imports from another file, such as a driver, puts no live test up to run in a PR that moves no pin: those tests wait for the next bump PR.
+A change to code a live test imports from another file, such as a driver, puts no live test up to run in a PR that moves no pin: those tests wait for the next bump PR. When such a change could alter what a live test sends or reads, run `bun run provider-checks --all`: it runs every live test on any PR, and its result counts none as `not needed`.
 
 ### Which entries a run reviews
 

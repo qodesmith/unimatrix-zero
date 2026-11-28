@@ -377,7 +377,10 @@ async function rerunGate(repo: string, pull: Gated) {
   console.log(`Re-running "${GATE_JOB}" on #${pull.number}.`)
 }
 
-const {values} = parseArgs({options: {pr: {type: 'string'}}})
+const {values} = parseArgs({
+  options: {pr: {type: 'string'}, all: {type: 'boolean'}},
+})
+
 const {builds, env} = liveBuilds()
 
 const repo = (
@@ -399,7 +402,9 @@ const toReview = pull
   : entries
 
 const changed =
-  postTo?.pinChanges.length === 0 ? await changedLiveTests(postTo) : null
+  !values.all && postTo?.pinChanges.length === 0
+    ? await changedLiveTests(postTo)
+    : null
 
 const picked = changed?.picked ?? null
 
