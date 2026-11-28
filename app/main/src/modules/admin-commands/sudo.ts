@@ -21,7 +21,6 @@ const HELPER_OPENS_TRIES = 100
 export interface AdminCommandsDeps {
   folder: string
   token: string
-  platform: NodeJS.Platform
   ask: AdminAsks['ask']
   /** The Reply whose command runs in `folder`, when the app can tell. */
   replyAt: (folder: string) => {treeId: string; replyId: string} | null
@@ -132,7 +131,7 @@ export function createAdminCommands(deps: AdminCommandsDeps) {
     const helper = await deps.inspect(pid)
     const sudo = helper && (await deps.inspect(helper.parentPid))
 
-    return helper && sudo && isSystemSudo(sudo, deps.platform)
+    return helper && sudo && isSystemSudo(sudo)
       ? {pid: helper.parentPid, shellPid: sudo.parentPid}
       : null
   }

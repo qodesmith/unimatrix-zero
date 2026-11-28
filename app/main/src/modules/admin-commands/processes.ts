@@ -5,7 +5,7 @@ export interface ProcessInfo {
   parentPid: number
   /** The effective user: 0 for a program running as root. */
   userId: number
-  /** The program's file on macOS; on Linux only its name. */
+  /** Its name as `ps` gives it, which is no file path on either system. */
   program: string
 }
 
@@ -53,15 +53,8 @@ export async function commandLineOf(pid: number) {
  * A program the AI puts first on `PATH` runs as the user. Only the system's
  * own `sudo` runs as root before any password is given.
  */
-export function isSystemSudo(
-  {userId, program}: ProcessInfo,
-  platform: NodeJS.Platform
-) {
-  if (userId !== 0) return false
-
-  return platform === 'darwin'
-    ? program === '/usr/bin/sudo'
-    : path.basename(program) === 'sudo'
+export function isSystemSudo({userId, program}: ProcessInfo) {
+  return userId === 0 && path.basename(program) === 'sudo'
 }
 
 /** A root program answers `EPERM`, which still means it runs. */

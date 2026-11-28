@@ -240,7 +240,6 @@ function openWindow(db: Database) {
 
   // Before any host starts, so the first admin command finds the app ready.
   const adminCommands = startAdminCommands({
-    platform: machine.platform,
     arch: machine.arch,
     asks:
       machine.adminToken === undefined

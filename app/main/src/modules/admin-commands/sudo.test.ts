@@ -56,7 +56,6 @@ beforeEach(() => {
   const commands = createAdminCommands({
     folder,
     token: TOKEN,
-    platform: 'darwin',
     ask: async request => {
       state.asks.push(request)
 

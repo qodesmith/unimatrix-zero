@@ -19,7 +19,6 @@ import {
 } from './windows'
 
 export interface AdminStart extends Pick<AdminCommandsDeps, 'ask' | 'replyAt'> {
-  platform: NodeJS.Platform
   arch: string
   /** MacOS and Linux: where the `sudo` helper and its asks live. */
   asks: {folder: string; token: string} | null
@@ -33,12 +32,11 @@ async function wait(ms: number) {
   })
 }
 
-function startSudoHelper({asks, platform, ask, replyAt}: AdminStart) {
+function startSudoHelper({asks, ask, replyAt}: AdminStart) {
   if (!asks) return null
 
   const commands = createAdminCommands({
     ...asks,
-    platform,
     ask,
     replyAt,
     inspect: inspectProcess,
