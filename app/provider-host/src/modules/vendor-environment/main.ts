@@ -96,12 +96,12 @@ export async function loginShellPath(base: NodeJS.ProcessEnv) {
   })
 }
 
-/** Last, so the user's own `git` wins (ADR 0026). */
-export function withGitLast(
+/** Last, so the user's own program of the same name wins (ADR 0026). */
+export function withFolderLast(
   base: NodeJS.ProcessEnv,
-  gitFolder: string | undefined
+  folder: string | undefined
 ) {
-  if (!gitFolder) return base
+  if (!folder) return base
 
   // A copy of a Windows environment holds it as `Path`.
   const name =
@@ -111,17 +111,24 @@ export function withGitLast(
 
   return {
     ...base,
-    [name]: own ? `${own}${path.delimiter}${gitFolder}` : gitFolder,
+    [name]: own ? `${own}${path.delimiter}${folder}` : folder,
   }
 }
 
 export async function withAppFolders(
   base: NodeJS.ProcessEnv,
-  {developerDir, gitFolder}: Pick<SignInRequest, 'developerDir' | 'gitFolder'>,
+  {
+    developerDir,
+    gitFolder,
+    adminFolder,
+  }: Pick<SignInRequest, 'developerDir' | 'gitFolder' | 'adminFolder'>,
   hasDeveloperTools: typeof macHasDeveloperTools
 ) {
-  return withGitLast(
+  const withGit = withFolderLast(
     await withDeveloperDir(base, developerDir, hasDeveloperTools),
     gitFolder
   )
+
+  // Last as well: it holds one program, with a name nothing else uses.
+  return withFolderLast(withGit, adminFolder)
 }

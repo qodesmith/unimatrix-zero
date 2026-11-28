@@ -3,6 +3,7 @@ import {expect, it, vi} from 'vitest'
 
 import {
   DEV_MANIFEST,
+  adminAsksFolderOf,
   gitFolderFor,
   gitTargetFor,
   needsNewerLinux,
@@ -26,6 +27,7 @@ it('puts the exact Claude build under userData, beside its own configuration and
     },
     configDir: path.join(userData, 'providers', 'claude'),
     developerDir: path.join(userData, 'developer'),
+    adminFolder: path.join(userData, 'admin'),
   })
 })
 
@@ -63,6 +65,7 @@ it('puts the Codex folder for ChatGPT under userData, beside its own configurati
     },
     configDir: path.join(userData, 'providers', 'chatgpt'),
     gitFolder: path.join(userData, 'git'),
+    adminFolder: path.join(userData, 'admin'),
   })
 })
 
@@ -146,4 +149,22 @@ it('names no git folder on a Mac, or for a machine the manifest has no git for',
   expect(
     signInRequestFor('claude', {userData, platform: 'darwin', arch: 'arm64'})
   ).not.toHaveProperty('gitFolder')
+})
+
+it('names the folder that holds uz-admin on every system', () => {
+  for (const platform of ['darwin', 'linux', 'win32'] as const) {
+    expect(
+      signInRequestFor('claude', {userData, arch: 'arm64', platform})
+        .adminFolder
+    ).toBe(path.join(userData, 'admin'))
+  }
+})
+
+it('keeps uz-admin’s asks in the temp folder, apart for each user and each copy of the app’s data', () => {
+  const temp = path.join('/tmp')
+  const asks = adminAsksFolderOf(userData, temp, 501)
+
+  expect(path.dirname(asks)).toBe(temp)
+  expect(adminAsksFolderOf(userData, temp, 502)).not.toBe(asks)
+  expect(adminAsksFolderOf(`${userData}-dev`, temp, 501)).not.toBe(asks)
 })

@@ -3,6 +3,7 @@ import type {AppEvent} from '@uz/contract/events'
 import type {HostCommand} from '@uz/contract/host'
 import type {TreeTools} from '@uz/contract/tools'
 
+import {createAdminAsks} from '#modules/admin-asks/main'
 import {createAttachments} from '#modules/attachments/main'
 import {createConnections} from '#modules/connections/main'
 import {openDatabase} from '#modules/database/main'
@@ -76,6 +77,7 @@ beforeEach(() => {
   deps = {
     now,
     trees,
+    adminAsks: createAdminAsks({publish, newId: () => crypto.randomUUID()}),
     turns: createTurns({
       db,
       publish,
@@ -88,6 +90,7 @@ beforeEach(() => {
       snapshotsBefore: () => null,
       compactionSettingsFor: () => ({auto: true, threshold: null}),
       permissionMode: () => 'supervised',
+      platform: 'darwin',
       sandboxFolders: {hiddenFolders: [], treesFolder: '/trees'},
       listedModels: () => [],
       attachmentsDir,
@@ -594,6 +597,47 @@ describe('Reply commands', () => {
         message: 'That Reply isn’t being written.',
       },
     })
+  })
+
+  it('keeps a password given on an Approval card from the host, and gives it to that Reply’s first uz-admin with no second card, while another command ends', async () => {
+    const tree = await createTree()
+    const {reply} = await sendPrompt(tree.id, null)
+    deps.turns.hostEvent('claude', {
+      type: 'APPROVAL_REQUESTED',
+      treeId: tree.id,
+      replyId: reply.id,
+      approvalId: 'a1',
+      toolCallId: 'call-1',
+      action: {
+        kind: 'command',
+        command: 'uz-admin whoami',
+        outsideSandbox: true,
+        asksAdminPassword: true,
+      },
+    })
+    hostCommands = []
+    published = []
+
+    await send({
+      type: 'reply.answer-approval',
+      treeId: tree.id,
+      replyId: reply.id,
+      approvalId: 'a1',
+      answer: 'allow-once',
+      adminPassword: 'hunter2',
+    })
+
+    expect(JSON.stringify([hostCommands, published])).not.toContain('hunter2')
+    deps.adminAsks.commandEnded(reply.id, 'call-2')
+    await expect(
+      deps.adminAsks.ask({
+        treeId: tree.id,
+        replyId: reply.id,
+        command: 'whoami',
+        args: ['whoami'],
+        asksPassword: true,
+      })
+    ).resolves.toEqual({allowed: true, password: 'hunter2'})
   })
 
   it('answers an approval card, keeping Always allow for the Tree’s later Replies, and answers not-found for one no longer waiting', async () => {

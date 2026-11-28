@@ -46,6 +46,8 @@ export const SignInRequestSchema = z.strictObject({
   developerDir: z.string().min(1).optional(),
   /** Windows and Linux: goes last on `PATH`, so the user's own `git` wins. */
   gitFolder: z.string().min(1).optional(),
+  /** Holds `uz-admin`, and goes last on `PATH` (ADR 0029). */
+  adminFolder: z.string().min(1).optional(),
 })
 
 export type SignInRequest = z.infer<typeof SignInRequestSchema>

@@ -18,7 +18,7 @@ import {heldIdle} from '#modules/test-idle/main'
 import {PATH_PROBE, markedPathFolder} from '#modules/test-path-folder/main'
 import {listenLocally, startProxy} from '#modules/test-proxy/main'
 import {fakeStore} from '#modules/test-store/main'
-import {withGitLast} from '#modules/vendor-environment/main'
+import {withFolderLast} from '#modules/vendor-environment/main'
 import {query} from '@anthropic-ai/claude-agent-sdk'
 import {isReplyEvent} from '@uz/contract/host'
 import {DEFAULT_TREE_TOOLS} from '@uz/contract/tools'
@@ -1771,7 +1771,7 @@ describe.skipIf(!program || !configDir)('a live Claude', () => {
     async () => {
       const marker = `uz-path-${crypto.randomUUID()}`
       const folder = markedPathFolder(marker)
-      const live = liveDriver([], {}, {}, withGitLast(process.env, folder))
+      const live = liveDriver([], {}, {}, withFolderLast(process.env, folder))
 
       try {
         const {events} = await live.reply(

@@ -40,11 +40,11 @@ function isOpen(item: ApprovalItem) {
   return item.kind === 'card' ? item.answer === null : item.decision === null
 }
 
-function isRetry(event: ReplyEvent) {
+export function isRetry(event: ReplyEvent) {
   return event.type === 'RUN_STARTED' && event.subagentId === undefined
 }
 
-function withoutReply<T>(byReply: Record<string, T>, replyId: string) {
+export function withoutReply<T>(byReply: Record<string, T>, replyId: string) {
   if (!(replyId in byReply)) return byReply
 
   return Object.fromEntries(

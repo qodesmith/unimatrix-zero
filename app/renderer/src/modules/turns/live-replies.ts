@@ -1,3 +1,4 @@
+import type {AdminAsksByReply} from './live-admin-asks'
 import type {ApprovalsByReply, SubagentsByReply} from './live-approvals'
 import type {ReplyRunEvent, ReplyRunState} from './reply-run/machine'
 import type {QueryClient} from '@tanstack/react-query'
@@ -7,6 +8,7 @@ import type {ReplyEvent, StreamingReply} from '@uz/contract/turns'
 import {Store} from '@tanstack/react-store'
 import {NEW_REPLY, foldReplyEvent} from '@uz/contract/turns'
 
+import {adminAsksAfter, adminAsksFromSnapshot} from './live-admin-asks'
 import {
   approvalsAfter,
   approvalsFromSnapshot,
@@ -28,6 +30,7 @@ interface LiveState {
   runs: Record<string, ReplyRunState>
   waiting: Record<string, Wait>
   approvals: ApprovalsByReply
+  adminAsks: AdminAsksByReply
   subagents: SubagentsByReply
 }
 
@@ -42,6 +45,7 @@ export function createReplyStore(): ReplyStore {
     runs: {},
     waiting: {},
     approvals: {},
+    adminAsks: {},
     subagents: {},
   })
 }
@@ -200,6 +204,12 @@ export function applyLiveEvent(
         event.replies,
         now()
       ),
+      adminAsks: adminAsksFromSnapshot(
+        state.adminAsks,
+        event.adminAsks,
+        event.replies,
+        now()
+      ),
     }))
     void queryClient.invalidateQueries({queryKey: ['turns']})
 
@@ -228,6 +238,12 @@ export function applyLiveEvent(
     runs: runsAfter(rest.runs, event),
     waiting: waitingAfter(rest.waiting, event),
     approvals: approvalsAfter(rest.approvals, event, current.content, at),
+    adminAsks: adminAsksAfter(
+      rest.adminAsks,
+      event,
+      current.content.length,
+      at
+    ),
     subagents: subagentsAfter(rest.subagents, event),
   }
 
@@ -245,6 +261,7 @@ export function applyLiveEvent(
     after.runs !== rest.runs ||
     after.waiting !== rest.waiting ||
     after.approvals !== rest.approvals ||
+    after.adminAsks !== rest.adminAsks ||
     after.subagents !== rest.subagents
 
   if (changed || othersChanged) {

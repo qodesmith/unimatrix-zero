@@ -8,7 +8,7 @@ import {
   macHasDeveloperTools,
   withAppFolders,
   withDeveloperDir,
-  withGitLast,
+  withFolderLast,
 } from './main'
 
 const base = {PATH: '/usr/bin', HOME: '/Users/sam'}
@@ -120,7 +120,7 @@ it.runIf(process.platform === 'darwin')(
 it('puts the folder of the app’s own git last on PATH, after every folder of the user’s', () => {
   const gitFolder = path.join('/data', 'unimatrix-zero', 'git')
 
-  expect(withGitLast(base, gitFolder)).toStrictEqual({
+  expect(withFolderLast(base, gitFolder)).toStrictEqual({
     ...base,
     PATH: `/usr/bin${path.delimiter}${gitFolder}`,
   })
@@ -130,14 +130,14 @@ it('adds to the Path a Windows environment holds, and to no second variable', ()
   const windows = {Path: String.raw`C:\Windows\System32`, HOME: base.HOME}
   const gitFolder = String.raw`C:\data\vendor\git\cmd`
 
-  expect(withGitLast(windows, gitFolder)).toStrictEqual({
+  expect(withFolderLast(windows, gitFolder)).toStrictEqual({
     ...windows,
     Path: `${windows.Path}${path.delimiter}${gitFolder}`,
   })
 })
 
 it('leaves PATH alone where main names no folder, as on a Mac', () => {
-  expect(withGitLast(base, undefined)).toBe(base)
+  expect(withFolderLast(base, undefined)).toBe(base)
 })
 
 const ownGitSetting = {
@@ -182,3 +182,20 @@ it.skipIf(process.platform === 'win32')(
     ).toBeUndefined()
   }
 )
+
+it('puts the folder that holds uz-admin last on PATH, after the app’s git, and changes nothing with neither', async () => {
+  const gitFolder = '/data/unimatrix-zero/git'
+  const adminFolder = '/data/unimatrix-zero/admin'
+
+  const env = await withAppFolders(
+    base,
+    {gitFolder, adminFolder},
+    async () => true
+  )
+
+  expect(env).toStrictEqual({
+    ...base,
+    PATH: ['/usr/bin', gitFolder, adminFolder].join(path.delimiter),
+  })
+  expect(await withAppFolders(base, {}, async () => true)).toBe(base)
+})

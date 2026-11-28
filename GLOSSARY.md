@@ -200,15 +200,23 @@ The one place where a Tree's own values are shown and changed: its System prompt
 _Avoid_: Tree settings, Tree properties, Tree's panel
 
 **Approval card**:
-The question a Reply pauses on when the AI wants to do something the Permission mode or the Tree does not let it do on its own, such as run a command, edit a file, or reach a host. Once answered (Allow once, Always allow in this Tree, or Deny) it collapses into a chip with the outcome; approval history is not stored, and an Always allow holds for every Branch of the Tree.
+The question a Reply pauses on when the AI wants to do something the Permission mode or the Tree does not let it do on its own, such as run a command, edit a file, or reach a host; for a command that asks for admin rights on macOS and Linux, it also takes the password the **Admin card** would. Once answered (Allow once, Always allow in this Tree, or Deny) it collapses into a chip with the outcome; approval history is not stored, and an Always allow holds for every Branch of the Tree.
 _Avoid_: Permission prompt, confirmation dialog, tool approval
+
+**Admin card**:
+The question a Reply pauses on when a command the AI runs asks for admin rights, which give it full control of the computer: it names the command and has no Always allow, and on macOS and Linux it takes the computer's password for that one command, never kept, while on Windows, Windows' own prompt follows it. It comes up in every **Permission mode** except where that command's **Approval card** has already taken the password, under Supervised on macOS and Linux, and once answered (Allow or Deny) it collapses into a chip with the outcome.
+_Avoid_: Password prompt, sudo dialog, elevation prompt
+
+**Admin ask**:
+One `uz-admin` call waiting for the user's answer: an **Admin card** shows it, again after a wrong password, unless the password that call's **Approval card** took answers it first. It ends when the user allows or denies it, or when the command that asked is gone.
+_Avoid_: Admin request, elevation request
 
 **Reviewer**:
 The Provider's own AI that, under the Auto Permission mode, decides in the user's place whether the AI may do something that would otherwise need an Approval card. Its decision shows in the Reply as a chip with its reason, and the user cannot overrule it there.
 _Avoid_: Guardian, classifier, auto-review
 
 **Permission mode**:
-The live AI Setting that decides what the AI may do without asking, from the next Reply. A Tree may use its own mode; every other Tree follows the global one. The modes are _Full access_ (the default: nothing asks and there is no Sandbox), _Auto_ (the Reviewer decides instead of the user), _Auto-accept edits_ (edits to the Tree's files go ahead and other edits ask; commands run inside the Sandbox without asking, and leaving it asks) and _Supervised_ (every edit asks, and so does every command except read-only ones). Reading a file never asks.
+The live AI Setting that decides what the AI may do without asking, from the next Reply. A Tree may use its own mode; every other Tree follows the global one. The modes are _Full access_ (the default: nothing asks but an **Admin card**, and there is no Sandbox), _Auto_ (the Reviewer decides instead of the user), _Auto-accept edits_ (edits to the Tree's files go ahead and other edits ask; commands run inside the Sandbox without asking, and leaving it asks) and _Supervised_ (every edit asks, and so does every command except read-only ones). Reading a file never asks.
 _Avoid_: YOLO, bypass permissions, permission level, capability tier
 
 **Export**:

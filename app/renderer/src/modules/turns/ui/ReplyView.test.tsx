@@ -83,6 +83,7 @@ function fakeMain() {
         app: {version: '0.0.0'},
         replies: [],
         approvals: [],
+        adminAsks: [],
         providers: [
           {provider: 'claude', status: 'ready', account: null},
           {provider: 'chatgpt', status: 'not-connected', account: null},

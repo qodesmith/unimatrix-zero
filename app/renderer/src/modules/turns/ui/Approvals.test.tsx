@@ -76,6 +76,7 @@ function fakeMain() {
         app: {version: '0.0.0'},
         replies: [],
         approvals: [],
+        adminAsks: [],
         providers: [
           {provider: 'claude', status: 'ready', account: null},
           {provider: 'chatgpt', status: 'not-connected', account: null},
@@ -435,3 +436,62 @@ it.each([
     expect(screen.getByRole('button', {name: /allow/i}).query()).toBeNull()
   }
 )
+
+it('asks for the computer’s password on the card for a command that runs uz-admin, and sends it with Allow alone', async () => {
+  const screen = await renderReply(
+    asked({
+      kind: 'command',
+      command: 'uz-admin whoami',
+      outsideSandbox: true,
+      asksAdminPassword: true,
+    })
+  )
+
+  const field = card(screen).getByLabelText('Your computer’s password')
+  const allow = card(screen).getByRole('button', {name: 'Allow once'})
+
+  await expect.element(field).toHaveAttribute('type', 'password')
+  await expect.element(allow).toBeDisabled()
+  await expect
+    .element(card(screen).getByRole('button', {name: 'Deny'}))
+    .toBeEnabled()
+
+  await field.fill('hunter2')
+  await allow.click()
+
+  expect(sent.at(-1)).toMatchObject({
+    type: 'reply.answer-approval',
+    answer: 'allow-once',
+    adminPassword: 'hunter2',
+  })
+  await expect.element(field).toHaveValue('')
+})
+
+it('sends no password with Deny, and shows no password field on a card that didn’t ask for one', async () => {
+  const screen = await renderReply(
+    asked({
+      kind: 'command',
+      command: 'uz-admin whoami',
+      outsideSandbox: true,
+      asksAdminPassword: true,
+    })
+  )
+
+  await card(screen).getByLabelText('Your computer’s password').fill('hunter2')
+  await card(screen).getByRole('button', {name: 'Deny'}).click()
+
+  expect(sent.at(-1)).toMatchObject({answer: 'deny'})
+  expect(sent.at(-1)).not.toHaveProperty('adminPassword')
+
+  main.publish({
+    ...ids,
+    type: 'APPROVAL_REQUESTED',
+    approvalId: 'approval-2',
+    action: {kind: 'command', command: 'ls', outsideSandbox: true},
+  })
+
+  await expect.element(screen.getByText('ls', {exact: true})).toBeVisible()
+  expect(screen.getByLabelText('Your computer’s password').all()).toHaveLength(
+    1
+  )
+})

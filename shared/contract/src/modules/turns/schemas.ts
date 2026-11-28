@@ -190,6 +190,11 @@ export const ApprovalActionSchema = z.discriminatedUnion('kind', [
     command: z.string(),
     outsideSandbox: z.literal(true).optional(),
     credentialsDenied: z.literal(true).optional(),
+    /**
+     * The card carries the password field for the `sudo` the app runs for the
+     * command's `uz-admin` call (ADR 0029).
+     */
+    asksAdminPassword: z.literal(true).optional(),
   }),
   z.strictObject({
     kind: z.literal('host'),
@@ -227,6 +232,28 @@ export const ApprovalResolvedEvent = z.strictObject({
   type: z.literal('APPROVAL_RESOLVED'),
   approvalId: z.string(),
   answer: ApprovalAnswerSchema,
+})
+
+/**
+ * An admin command's card. `asksPassword` is true on macOS and Linux, where
+ * the card carries a password field, and false on Windows, where UAC asks
+ * next. The password never appears in an event.
+ */
+export const AdminAskRequestedEvent = z.strictObject({
+  ...replyEvent,
+  type: z.literal('ADMIN_ASK_REQUESTED'),
+  askId: z.string(),
+  command: z.string(),
+  asksPassword: z.boolean(),
+  /** Set when the password given for this command before was wrong. */
+  again: z.boolean().optional(),
+})
+
+export const AdminAskResolvedEvent = z.strictObject({
+  ...replyEvent,
+  type: z.literal('ADMIN_ASK_RESOLVED'),
+  askId: z.string(),
+  answer: z.enum(['allowed', 'denied']),
 })
 
 export const ReviewStartedEvent = z.strictObject({
@@ -314,6 +341,8 @@ export const ReplyEventSchema = z.discriminatedUnion('type', [
   ToolResultEvent,
   ApprovalRequestedEvent,
   ApprovalResolvedEvent,
+  AdminAskRequestedEvent,
+  AdminAskResolvedEvent,
   ReviewStartedEvent,
   ReviewFinishedEvent,
   SubagentStartedEvent,

@@ -11,6 +11,7 @@ import {SettingsSchema} from '#modules/settings/main'
 import {SystemPromptLibrarySchema} from '#modules/system-prompts/main'
 import {TreeSchema} from '#modules/trees/main'
 import {
+  AdminAskRequestedEvent,
   ApprovalRequestedEvent,
   FilesChangedEvent,
   ReplyEventSchema,
@@ -23,6 +24,7 @@ export const SnapshotEvent = z.strictObject({
   app: z.strictObject({version: z.string()}),
   replies: z.array(StreamingReplySchema),
   approvals: z.array(ApprovalRequestedEvent),
+  adminAsks: z.array(AdminAskRequestedEvent),
   providers: z.array(ProviderStatusSchema),
   models: z.record(ProviderIdSchema, z.array(ModelSchema)),
   lastModel: ModelChoiceSchema.nullable(),

@@ -1,0 +1,90 @@
+import type {UnixAdminDeps} from './unix'
+
+import {randomUUID} from 'node:crypto'
+
+import {SUDO, runAsAdmin} from './as-admin'
+import {writeUnixClient} from './client'
+import {createUnixAdmin} from './unix'
+import {
+  createWindowsAdmin,
+  elevateHelper,
+  shippedAdminExe,
+  writeWindowsAdmin,
+} from './windows'
+
+export interface AdminStart extends Pick<UnixAdminDeps, 'ask' | 'replyAt'> {
+  arch: string
+  /** Where `uz-admin` goes, for the AI's commands to run. */
+  folder: string
+  system:
+    | {asks: string}
+    /** The builds `uz-admin.exe` is copied from. */
+    | {windows: {builds: string}}
+}
+
+async function wait(ms: number) {
+  return new Promise<void>(resolve => {
+    setTimeout(resolve, ms)
+  })
+}
+
+function startUnix({folder, ask, replyAt}: AdminStart, asks: string) {
+  const admin = createUnixAdmin({
+    asks,
+    ask,
+    replyAt,
+    run: async run => runAsAdmin(SUDO, run),
+    newMark: randomUUID,
+    wait,
+  })
+
+  try {
+    admin.start()
+    writeUnixClient(folder, asks)
+  } catch (error) {
+    process.stderr.write(`uz-admin can't reach the app: ${String(error)}\n`)
+  }
+
+  return admin
+}
+
+function startWindows(
+  {folder, arch, ask, replyAt}: AdminStart,
+  builds: string
+) {
+  const pipe = String.raw`\\.\pipe\uz-admin-${randomUUID()}`
+  // The copy the AI's commands run sits where they can replace it, so UAC is
+  // asked for the one the app shipped.
+  const shipped = shippedAdminExe(builds, arch)
+
+  writeWindowsAdmin(folder, shipped, pipe)
+
+  const admin = createWindowsAdmin({
+    ask,
+    replyAt,
+    pipe,
+    elevate: async nonce => elevateHelper(shipped, pipe, nonce),
+    newNonce: randomUUID,
+    wait,
+  })
+
+  admin.start().catch((error: Error) => {
+    process.stderr.write(`uz-admin can't reach the app: ${error.message}\n`)
+  })
+
+  return admin
+}
+
+/** Before any host starts, so the first admin command finds the app ready. */
+export function startAdminCommands(start: AdminStart) {
+  const admin =
+    'asks' in start.system
+      ? startUnix(start, start.system.asks)
+      : startWindows(start, start.system.windows.builds)
+
+  return {
+    stop() {
+      admin.stop()
+    },
+  }
+}

@@ -273,6 +273,7 @@ export function fakeMain(saved: Saved = {}) {
             | 'snapshots.download-again'
             | 'image.load'
             | 'tree.set-tools'
+            | 'reply.answer-admin-ask'
         }
       | {type: `system-prompt.${string}`}
       | TreeFileCommand
@@ -415,6 +416,15 @@ export function fakeMain(saved: Saved = {}) {
 
       if (command.type === 'tree.set-tools') return setTools(command)
 
+      if (command.type === 'reply.answer-admin-ask') {
+        const {decision, ...ask} = command
+        const outcome = decision.answer === 'allow' ? 'allowed' : 'denied'
+
+        publish({...ask, type: 'ADMIN_ASK_RESOLVED', answer: outcome})
+
+        return {ok: true, value: {}}
+      }
+
       if (isTreeFileCommand(command)) return answerTreeFile(command)
 
       if (command.type === 'image.load') {
@@ -438,6 +448,7 @@ export function fakeMain(saved: Saved = {}) {
         app: {version: '0.0.0'},
         replies: saved.streaming ?? [],
         approvals: [],
+        adminAsks: [],
         providers: [
           saved.firstLaunch
             ? {provider: 'claude', status: 'not-connected', account: null}

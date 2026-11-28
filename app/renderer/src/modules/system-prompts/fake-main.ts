@@ -109,6 +109,7 @@ export function fakeMain(saved: Saved = {}) {
         app: {version: '0.0.0'},
         replies: [],
         approvals: [],
+        adminAsks: [],
         providers: [],
         models: {claude: [], chatgpt: []},
         lastModel: null,

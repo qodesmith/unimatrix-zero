@@ -62,6 +62,15 @@ export function useApprovals(replyId: string) {
   )
 }
 
+const NO_ADMIN_ASKS: never[] = []
+
+export function useAdminAsks(replyId: string) {
+  return useSelector(
+    useReplyStore(),
+    state => state.adminAsks[replyId] ?? NO_ADMIN_ASKS
+  )
+}
+
 export function useSubagentDescription(
   replyId: string,
   subagentId: string | null
@@ -74,9 +83,11 @@ export function useSubagentDescription(
 }
 
 export function useAwaitingAnswer(replyId: string) {
-  return useSelector(useReplyStore(), state =>
-    (state.approvals[replyId] ?? []).some(
-      item => item.kind === 'card' && item.answer === null
-    )
+  return useSelector(
+    useReplyStore(),
+    state =>
+      (state.approvals[replyId] ?? []).some(
+        item => item.kind === 'card' && item.answer === null
+      ) || (state.adminAsks[replyId] ?? []).some(ask => ask.answer === null)
   )
 }

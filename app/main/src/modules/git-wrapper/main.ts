@@ -59,7 +59,7 @@ export function writeScript(file: string, script: string) {
   fs.renameSync(writing, file)
 }
 
-/** Folder names match what `scripts/build-git-exe.ts` writes. */
+/** Folder names match what `scripts/build-windows-exe.ts` writes. */
 export function shippedGitExe(builds: string, arch: string) {
   return path.join(builds, `win32-${arch}`, 'git.exe')
 }

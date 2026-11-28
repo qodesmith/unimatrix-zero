@@ -202,3 +202,34 @@ it('ignores an answer to a card it never showed', () => {
 
   expect(events).toEqual([])
 })
+
+it('has the card for a uz-admin command ask for the password too, where the app takes one, and still grants the command as written', async () => {
+  const admin: ApprovalAction = {kind: 'command', command: 'uz-admin whoami'}
+
+  for (const [platform, asks] of [
+    ['darwin', true],
+    ['win32', false],
+  ] as const) {
+    const approvals = createApprovals(platform)
+    const events: ApprovalEvent[] = []
+
+    const reply = approvals.forReply(replyIn(TREE), event => {
+      events.push(event)
+    })
+
+    const asked = reply.ask({action: admin})
+    const [request] = events
+
+    expect(request?.type === 'APPROVAL_REQUESTED' && request.action).toEqual(
+      asks ? {...admin, asksAdminPassword: true} : admin
+    )
+
+    approvals.answer(
+      request?.type === 'APPROVAL_REQUESTED' ? request.approvalId : '',
+      'always-allow'
+    )
+    await asked
+
+    await expect(reply.ask({action: admin})).resolves.toBe(true)
+  }
+})

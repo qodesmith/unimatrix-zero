@@ -3,6 +3,8 @@ import type {GitNews} from '#modules/git-program/main'
 import type {AppEvent} from '@uz/contract/events'
 import type {BrowserWindow} from 'electron'
 
+import {createAdminAsks} from '#modules/admin-asks/main'
+import {replyRunningAt, startAdminCommands} from '#modules/admin-commands/main'
 import {
   hmrOrigin,
   originOf,
@@ -52,6 +54,8 @@ import {
 import {createTreeRows, createTrees} from '#modules/trees/main'
 import {createTurns} from '#modules/turns/main'
 import {
+  adminAsksFolderOf,
+  adminFolderFor,
   developerFolderFor,
   gitFolderFor,
   gitTargetFor,
@@ -71,6 +75,8 @@ import {
 import {compactionSettingsFor} from '@uz/contract/settings'
 import {getProgramReady, programOf} from '@uz/vendor-program'
 import {app, dialog, ipcMain, protocol, session} from 'electron'
+import {randomUUID} from 'node:crypto'
+import os from 'node:os'
 import path from 'node:path'
 
 const dev = readDevRun(process.env)
@@ -105,6 +111,11 @@ const GIT_NEWS = {
  * main must read them from its resources.
  */
 const gitExes = path.join(import.meta.dirname, '../../../shell/git-exe/dist')
+
+const adminExes = path.join(
+  import.meta.dirname,
+  '../../../shell/admin-exe/dist'
+)
 
 // Electron's default opens a modal dialog that main waits behind.
 process.on('uncaughtException', error => {
@@ -161,12 +172,18 @@ function openWindow(db: Database) {
     app: {version: app.getVersion()},
     replies: turns.streaming(),
     approvals: turns.waitingApprovals(),
+    adminAsks: adminAsks.waiting(),
     ...connections.snapshot(),
     lastModel: turns.lastModel(),
     settings: settings.read(),
     systemPrompts: systemPrompts.list(),
     layout: layout.read(),
   }))
+
+  const adminAsks = createAdminAsks({
+    publish: hub.publish,
+    newId: randomUUID,
+  })
 
   const sessions = createSessions(db, (provider, sessionId, uuids) =>
     turns.hostSessionAppended(provider, sessionId, uuids)
@@ -192,7 +209,13 @@ function openWindow(db: Database) {
 
   const hosts = createProviderHosts({
     spawn: utilityHost(hostsDist, dev?.fakeProvider ? ['--fake'] : []),
-    onReplyEvent: (provider, event) => turns.hostEvent(provider, event),
+    onReplyEvent: (provider, event) => {
+      if (event.type === 'TOOL_RESULT') {
+        adminAsks.commandEnded(event.replyId, event.toolCallId)
+      }
+
+      turns.hostEvent(provider, event)
+    },
     onPromptRecorded: (provider, recorded) =>
       turns.hostPromptRecorded(provider, recorded),
     onPromptDropped: (provider, dropped) =>
@@ -218,6 +241,24 @@ function openWindow(db: Database) {
     arch: process.arch,
     glibcVersion: readGlibcVersion(),
   }
+
+  const adminCommands = startAdminCommands({
+    arch: machine.arch,
+    folder: adminFolderFor(machine),
+    system:
+      process.platform === 'win32'
+        ? {windows: {builds: adminExes}}
+        : {
+            asks: adminAsksFolderOf(
+              machine.userData,
+              os.tmpdir(),
+              os.userInfo().uid
+            ),
+          },
+    ask: async request => adminAsks.ask(request),
+    replyAt: folder =>
+      replyRunningAt(turns.streaming(), treeFiles.folderFor, folder),
+  })
 
   const gitTarget = gitTargetFor(machine)
   const developerFolder = developerFolderFor(machine)
@@ -292,6 +333,7 @@ function openWindow(db: Database) {
     compactionSettingsFor: provider =>
       compactionSettingsFor(settings.read(), provider),
     permissionMode: () => (dev?.supervised ? 'supervised' : 'full-access'),
+    platform: process.platform,
     sandboxFolders: {
       hiddenFolders: [
         providersFolderOf(machine.userData),
@@ -309,6 +351,7 @@ function openWindow(db: Database) {
         connections.markNeedsAppUpdate(finished.provider, finished.model)
       }
 
+      adminAsks.replyEnded(finished.replyId)
       treeRows.replyFinished(finished)
       void treeFiles.replyFinished(finished)
       void titles.replyFinished(finished)
@@ -338,6 +381,7 @@ function openWindow(db: Database) {
   app.on('will-quit', () => {
     hosts.stopAll()
     turns.quitting()
+    adminCommands.stop()
   })
 
   connections.startConnected()
@@ -349,6 +393,7 @@ function openWindow(db: Database) {
       now: () => new Date(),
       trees,
       turns,
+      adminAsks,
       treeFiles,
       connections,
       attachments,

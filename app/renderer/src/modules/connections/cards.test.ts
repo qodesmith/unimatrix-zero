@@ -20,6 +20,7 @@ const snapshot: AppEvent = {
   app: {version: '1.0.0'},
   replies: [],
   approvals: [],
+  adminAsks: [],
   providers: [
     {provider: 'claude', status: 'not-connected', account: null},
     {provider: 'chatgpt', status: 'not-connected', account: null},

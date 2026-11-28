@@ -1,3 +1,4 @@
+import type {AdminAsks} from '#modules/admin-asks/main'
 import type {Attachments} from '#modules/attachments/main'
 import type {Connections} from '#modules/connections/main'
 import type {LayoutStore} from '#modules/layout/main'
@@ -15,6 +16,7 @@ export interface HandlerDeps {
   now: () => Date
   trees: Trees
   turns: Turns
+  adminAsks: AdminAsks
   treeFiles: Pick<
     TreeFiles,
     | 'withChangedFiles'
@@ -177,9 +179,38 @@ export const handlers: Handlers = {
     return {}
   },
 
-  'reply.answer-approval': (command, {turns}) => {
+  'reply.answer-approval': (command, {turns, adminAsks}) => {
+    const {replyId, answer, adminPassword} = command
+    const waiting = turns.waitingApproval(command)
+    const action = waiting?.action
+
+    // Before the answer goes out: the command may reach `uz-admin` at once,
+    // which asks main for the password.
+    if (
+      adminPassword !== undefined &&
+      answer !== 'deny' &&
+      action?.kind === 'command' &&
+      action.asksAdminPassword
+    ) {
+      adminAsks.hold(replyId, {
+        command: action.command,
+        password: adminPassword,
+        toolCallId: waiting?.toolCallId,
+      })
+    }
+
     if (!turns.answerApproval(command)) {
+      adminAsks.commandEnded(replyId, waiting?.toolCallId)
+
       throw new NotFoundError('That Approval card is no longer waiting.')
+    }
+
+    return {}
+  },
+
+  'reply.answer-admin-ask': (command, {adminAsks}) => {
+    if (!adminAsks.answer(command)) {
+      throw new NotFoundError('That Admin card is no longer waiting.')
     }
 
     return {}

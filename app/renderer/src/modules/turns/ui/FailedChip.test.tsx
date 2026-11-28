@@ -73,6 +73,7 @@ function fakeMain(claude: ProviderStatus['status'] = 'ready') {
         app: {version: '0.0.0'},
         replies: [],
         approvals: [],
+        adminAsks: [],
         providers: [
           {provider: 'claude', status: claude, account: null},
           {provider: 'chatgpt', status: 'not-connected', account: null},

@@ -1,3 +1,4 @@
+import type {AdminAskItem} from '../live-admin-asks'
 import type {ApprovalItem} from '../live-approvals'
 import type {ThinkingBlock, Wait} from '../live-replies'
 import type {Reply, ReplyPart, ReplyStatus} from '@uz/contract/turns'
@@ -26,6 +27,7 @@ import {ChevronRightIcon} from 'lucide-react'
 import {Fragment} from 'react'
 
 import {
+  useAdminAsks,
   useApprovals,
   useAwaitingAnswer,
   useReply,
@@ -33,6 +35,7 @@ import {
   useWaiting,
 } from '../use-live-reply'
 import {useOnline} from '../use-online'
+import {AdminAskView} from './AdminAskView'
 import {ApprovalView} from './ApprovalView'
 import {ChangedFiles} from './ChangedFiles'
 
@@ -41,11 +44,13 @@ type ToolCall = Extract<ReplyPart, {type: 'tool-call'}>
 type Aside =
   | {kind: 'thinking'; at: number; key: string; block: ThinkingBlock}
   | {kind: 'approval'; at: number; key: string; item: ApprovalItem}
+  | {kind: 'admin-ask'; at: number; key: string; ask: AdminAskItem}
 
 function asidesBefore(
   part: number,
   blocks: ThinkingBlock[],
-  approvals: ApprovalItem[]
+  approvals: ApprovalItem[],
+  adminAsks: AdminAskItem[]
 ): Aside[] {
   return [
     ...blocks.flatMap((block, index): Aside[] =>
@@ -72,28 +77,47 @@ function asidesBefore(
           ]
         : []
     ),
+    ...adminAsks.flatMap((ask): Aside[] =>
+      ask.beforePart === part
+        ? [
+            {
+              kind: 'admin-ask',
+              at: ask.arrivedAt,
+              key: `admin-ask-${ask.id}`,
+              ask,
+            },
+          ]
+        : []
+    ),
   ].toSorted((a, b) => a.at - b.at)
+}
+
+function AsideView({reply, aside}: {reply: Reply; aside: Aside}) {
+  const at = {treeId: reply.treeId, replyId: reply.id}
+
+  switch (aside.kind) {
+    case 'thinking':
+      return <ThinkingBlockView block={aside.block} />
+    case 'approval':
+      return <ApprovalView {...at} item={aside.item} />
+    case 'admin-ask':
+      return <AdminAskView {...at} ask={aside.ask} />
+    default:
+      throw new Error('Unknown aside.')
+  }
 }
 
 export function ReplyView({reply}: {reply: Reply}) {
   const blocks = useThinking(reply.id)
   const approvals = useApprovals(reply.id)
+  const adminAsks = useAdminAsks(reply.id)
   const {status, content, compacted, rebuilt} = useReply(reply)
   const streaming = status === 'streaming'
 
   function asidesAt(part: number) {
-    return asidesBefore(part, blocks, approvals).map(aside =>
-      aside.kind === 'thinking' ? (
-        <ThinkingBlockView key={aside.key} block={aside.block} />
-      ) : (
-        <ApprovalView
-          key={aside.key}
-          treeId={reply.treeId}
-          replyId={reply.id}
-          item={aside.item}
-        />
-      )
-    )
+    return asidesBefore(part, blocks, approvals, adminAsks).map(aside => (
+      <AsideView key={aside.key} reply={reply} aside={aside} />
+    ))
   }
 
   return (
