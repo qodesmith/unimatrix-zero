@@ -3,6 +3,7 @@ import type {GitNews} from '#modules/git-program/main'
 import type {AppEvent} from '@uz/contract/events'
 import type {BrowserWindow} from 'electron'
 
+import {createAdminAsks} from '#modules/admin-asks/main'
 import {
   hmrOrigin,
   originOf,
@@ -71,6 +72,7 @@ import {
 import {compactionSettingsFor} from '@uz/contract/settings'
 import {getProgramReady, programOf} from '@uz/vendor-program'
 import {app, dialog, ipcMain, protocol, session} from 'electron'
+import {randomUUID} from 'node:crypto'
 import path from 'node:path'
 
 const dev = readDevRun(process.env)
@@ -161,12 +163,18 @@ function openWindow(db: Database) {
     app: {version: app.getVersion()},
     replies: turns.streaming(),
     approvals: turns.waitingApprovals(),
+    adminAsks: adminAsks.waiting(),
     ...connections.snapshot(),
     lastModel: turns.lastModel(),
     settings: settings.read(),
     systemPrompts: systemPrompts.list(),
     layout: layout.read(),
   }))
+
+  const adminAsks = createAdminAsks({
+    publish: hub.publish,
+    newId: randomUUID,
+  })
 
   const sessions = createSessions(db, (provider, sessionId, uuids) =>
     turns.hostSessionAppended(provider, sessionId, uuids)
@@ -349,6 +357,7 @@ function openWindow(db: Database) {
       now: () => new Date(),
       trees,
       turns,
+      adminAsks,
       treeFiles,
       connections,
       attachments,

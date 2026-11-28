@@ -1,0 +1,122 @@
+import type {AppEvent} from '@uz/contract/events'
+
+import {expect, it} from 'vitest'
+
+import {createAdminAsks} from './main'
+
+const treeId = '11111111-1111-4111-8111-111111111111'
+const replyId = '22222222-2222-4222-8222-222222222222'
+
+function setup() {
+  const published: AppEvent[] = []
+  let next = 0
+
+  const asks = createAdminAsks({
+    publish: event => published.push(event),
+    newId: () => `ask-${++next}`,
+  })
+
+  return {asks, published}
+}
+
+function answerOf(
+  askId: string,
+  decision: {answer: 'deny'} | {answer: 'allow'; password: string | null}
+) {
+  return {
+    type: 'reply.answer-admin-ask',
+    treeId,
+    replyId,
+    askId,
+    decision,
+  } as const
+}
+
+const REQUEST = {
+  treeId,
+  replyId,
+  command: 'sudo ifconfig',
+  asksPassword: true,
+}
+
+function requestedCount(published: AppEvent[]) {
+  return published.filter(({type}) => type === 'ADMIN_ASK_REQUESTED').length
+}
+
+it('puts the card in the Reply, naming the command and whether it wants a password', () => {
+  const {asks, published} = setup()
+  void asks.ask(REQUEST)
+
+  expect(published).toEqual([
+    {
+      type: 'ADMIN_ASK_REQUESTED',
+      treeId,
+      replyId,
+      askId: 'ask-1',
+      command: 'sudo ifconfig',
+      asksPassword: true,
+    },
+  ])
+  expect(asks.waiting()).toHaveLength(1)
+})
+
+it('hands the password to the one waiting ask, and says nothing of it in any event', async () => {
+  const {asks, published} = setup()
+  const result = asks.ask(REQUEST)
+
+  expect(
+    asks.answer(answerOf('ask-1', {answer: 'allow', password: 'hunter2'}))
+  ).toBe(true)
+
+  await expect(result).resolves.toEqual({allowed: true, password: 'hunter2'})
+  expect(JSON.stringify(published)).not.toContain('hunter2')
+  expect(published.at(-1)).toMatchObject({
+    type: 'ADMIN_ASK_RESOLVED',
+    answer: 'allowed',
+  })
+  expect(asks.waiting()).toEqual([])
+})
+
+it('fails the ask on Deny', async () => {
+  const {asks} = setup()
+  const result = asks.ask(REQUEST)
+
+  asks.answer(answerOf('ask-1', {answer: 'deny'}))
+
+  await expect(result).resolves.toEqual({allowed: false})
+})
+
+it('answers false to a card that is gone, so a second answer changes nothing', () => {
+  const {asks} = setup()
+  void asks.ask(REQUEST)
+
+  expect(asks.answer(answerOf('ask-1', {answer: 'deny'}))).toBe(true)
+  expect(asks.answer(answerOf('ask-1', {answer: 'deny'}))).toBe(false)
+})
+
+it('fails every ask of a Reply that ends, so no card waits on a command that is gone', async () => {
+  const {asks, published} = setup()
+  const result = asks.ask(REQUEST)
+
+  asks.replyEnded(replyId)
+
+  await expect(result).resolves.toEqual({allowed: false})
+  expect(published.at(-1)).toMatchObject({
+    type: 'ADMIN_ASK_RESOLVED',
+    answer: 'denied',
+  })
+})
+
+it('shows a serial ask only once the one before it is answered, so two UAC prompts never look alike', async () => {
+  const {asks, published} = setup()
+  const serial = {...REQUEST, asksPassword: false, serial: true}
+  const first = asks.ask(serial)
+  void asks.ask(serial)
+
+  expect(requestedCount(published)).toBe(1)
+
+  asks.answer(answerOf('ask-1', {answer: 'allow', password: null}))
+  await first
+
+  expect(requestedCount(published)).toBe(2)
+})

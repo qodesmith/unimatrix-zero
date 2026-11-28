@@ -140,6 +140,21 @@ export const ReplyAnswerApprovalCommand = z.strictObject({
   answer: ApprovalAnswerSchema,
 })
 
+/** The only command that carries a password. Never log or store it. */
+export const ReplyAnswerAdminAskCommand = z.strictObject({
+  type: z.literal('reply.answer-admin-ask'),
+  treeId: z.uuid(),
+  replyId: z.uuid(),
+  askId: z.string(),
+  decision: z.discriminatedUnion('answer', [
+    z.strictObject({answer: z.literal('deny')}),
+    z.strictObject({
+      answer: z.literal('allow'),
+      password: z.string().nullable(),
+    }),
+  ]),
+})
+
 export const ReplyRetryCommand = z.strictObject({
   type: z.literal('reply.retry'),
   treeId: z.uuid(),
@@ -321,6 +336,7 @@ export const CommandSchema = z.discriminatedUnion('type', [
   ReplyStopCommand,
   ReplyRetryCommand,
   ReplyAnswerApprovalCommand,
+  ReplyAnswerAdminAskCommand,
   ProviderConnectCommand,
   SignInOpenPageCommand,
   SignInCodeCommand,
@@ -361,6 +377,7 @@ const resultSchemas = {
   'reply.stop': Done,
   'reply.retry': ReplyRetryResult,
   'reply.answer-approval': Done,
+  'reply.answer-admin-ask': Done,
   'provider.connect': Done,
   'sign-in.open-page': Done,
   'sign-in.code': Done,

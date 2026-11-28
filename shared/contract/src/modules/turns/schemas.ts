@@ -229,6 +229,26 @@ export const ApprovalResolvedEvent = z.strictObject({
   answer: ApprovalAnswerSchema,
 })
 
+/**
+ * An admin command's card. `asksPassword` is true on macOS and Linux, where
+ * the card carries a password field, and false on Windows, where UAC asks
+ * next. The password never appears in an event.
+ */
+export const AdminAskRequestedEvent = z.strictObject({
+  ...replyEvent,
+  type: z.literal('ADMIN_ASK_REQUESTED'),
+  askId: z.string(),
+  command: z.string(),
+  asksPassword: z.boolean(),
+})
+
+export const AdminAskResolvedEvent = z.strictObject({
+  ...replyEvent,
+  type: z.literal('ADMIN_ASK_RESOLVED'),
+  askId: z.string(),
+  answer: z.enum(['allowed', 'denied']),
+})
+
 export const ReviewStartedEvent = z.strictObject({
   ...replyEvent,
   type: z.literal('REVIEW_STARTED'),
@@ -314,6 +334,8 @@ export const ReplyEventSchema = z.discriminatedUnion('type', [
   ToolResultEvent,
   ApprovalRequestedEvent,
   ApprovalResolvedEvent,
+  AdminAskRequestedEvent,
+  AdminAskResolvedEvent,
   ReviewStartedEvent,
   ReviewFinishedEvent,
   SubagentStartedEvent,

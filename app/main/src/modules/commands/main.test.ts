@@ -3,6 +3,7 @@ import type {AppEvent} from '@uz/contract/events'
 import type {HostCommand} from '@uz/contract/host'
 import type {TreeTools} from '@uz/contract/tools'
 
+import {createAdminAsks} from '#modules/admin-asks/main'
 import {createAttachments} from '#modules/attachments/main'
 import {createConnections} from '#modules/connections/main'
 import {openDatabase} from '#modules/database/main'
@@ -76,6 +77,7 @@ beforeEach(() => {
   deps = {
     now,
     trees,
+    adminAsks: createAdminAsks({publish, newId: () => crypto.randomUUID()}),
     turns: createTurns({
       db,
       publish,

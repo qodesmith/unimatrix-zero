@@ -1,3 +1,4 @@
+import type {AdminAsks} from '#modules/admin-asks/main'
 import type {Attachments} from '#modules/attachments/main'
 import type {Connections} from '#modules/connections/main'
 import type {LayoutStore} from '#modules/layout/main'
@@ -15,6 +16,7 @@ export interface HandlerDeps {
   now: () => Date
   trees: Trees
   turns: Turns
+  adminAsks: AdminAsks
   treeFiles: Pick<
     TreeFiles,
     | 'withChangedFiles'
@@ -180,6 +182,14 @@ export const handlers: Handlers = {
   'reply.answer-approval': (command, {turns}) => {
     if (!turns.answerApproval(command)) {
       throw new NotFoundError('That Approval card is no longer waiting.')
+    }
+
+    return {}
+  },
+
+  'reply.answer-admin-ask': (command, {adminAsks}) => {
+    if (!adminAsks.answer(command)) {
+      throw new NotFoundError('That admin card is no longer waiting.')
     }
 
     return {}
