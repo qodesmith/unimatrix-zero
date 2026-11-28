@@ -1338,7 +1338,7 @@ describe.skipIf(!program || !configDir)('a live Claude', () => {
     } finally {
       fs.rmSync(tree, {recursive: true, force: true})
     }
-  }, 300_000)
+  }, 300_001)
 
   it('[records] [dep:claude-supervised-asks] under Supervised, a Stop while a card waits ends the Reply stopped, and the Write never happens', async () => {
     const live = liveDriver(['stopped-asking.ndjson'])
