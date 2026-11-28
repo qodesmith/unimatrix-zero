@@ -37,9 +37,6 @@ export const SessionRefSchema = z.strictObject({
 
 export type SessionRef = z.infer<typeof SessionRefSchema>
 
-/** Tells the app's `sudo` helper that a command the AI ran is asking. */
-export const ADMIN_TOKEN_VARIABLE = 'UZ_ADMIN_TOKEN'
-
 export const SignInRequestSchema = z.strictObject({
   /** Null when the manifest names none; only the fake driver accepts that. */
   program: z
@@ -49,12 +46,8 @@ export const SignInRequestSchema = z.strictObject({
   developerDir: z.string().min(1).optional(),
   /** Windows and Linux: goes last on `PATH`, so the user's own `git` wins. */
   gitFolder: z.string().min(1).optional(),
-  /** Windows: holds `uz-admin.exe`, and goes last on `PATH` (ADR 0029). */
+  /** Holds `uz-admin`, and goes last on `PATH` (ADR 0029). */
   adminFolder: z.string().min(1).optional(),
-  /** MacOS and Linux: what lets `sudo` ask the user on a card (ADR 0029). */
-  adminAsk: z
-    .strictObject({askpass: z.string().min(1), token: z.string().min(1)})
-    .optional(),
 })
 
 export type SignInRequest = z.infer<typeof SignInRequestSchema>

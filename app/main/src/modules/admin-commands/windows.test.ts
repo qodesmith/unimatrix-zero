@@ -6,7 +6,8 @@ import os from 'node:os'
 import path from 'node:path'
 import {afterEach, beforeEach, expect, it} from 'vitest'
 
-import {createWindowsAdmin, shownCommand} from './windows'
+import {shownCommand} from './shared'
+import {createWindowsAdmin} from './windows'
 
 const REPLY = {treeId: 'tree', replyId: 'reply'}
 const ALLOW: AdminAskResult = {allowed: true, password: null}

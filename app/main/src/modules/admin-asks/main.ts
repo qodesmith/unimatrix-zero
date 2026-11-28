@@ -30,9 +30,16 @@ function unquoted(command: string) {
     .trim()
 }
 
-/** `ps` gives a `sudo` call with its quotes gone, so they are left out of both. */
-function holdsCall(command: string, sudoCall: string) {
-  return unquoted(command).includes(unquoted(sudoCall))
+/**
+ * Whether the command the user allowed runs `uz-admin` with exactly `asked`.
+ * The card names `asked` with quotes of its own, so they are left out of both.
+ */
+function holdsCall(command: string, asked: string) {
+  const text = unquoted(command)
+  const call = unquoted(`uz-admin ${asked}`)
+  const at = text.indexOf(call)
+
+  return at !== -1 && /^(?:$|[\s;&|)])/u.test(text.slice(at + call.length))
 }
 
 interface AdminAskDeps {
@@ -45,13 +52,10 @@ type Requested = Extract<AppEvent, {type: 'SNAPSHOT'}>['adminAsks'][number]
 /** The password lives in a Waiting's closure only until `answer` hands it on. */
 export function createAdminAsks({publish, newId}: AdminAskDeps) {
   const waiting = new Map<string, Waiting>()
-  /**
-   * By Reply: a password given on the card that let its command out of the
-   * Sandbox.
-   */
+  /** By Reply: a password given on the Approval card of a `uz-admin` command. */
   const held = new Map<string, {command: string; password: string}>()
 
-  /** Only for a first ask by a `sudo` call the allowed command holds. */
+  /** Only for a first ask by a `uz-admin` call the allowed command holds. */
   function takeHeld({replyId, command, asksPassword, again}: AdminAskRequest) {
     const paid = held.get(replyId)
 
@@ -127,8 +131,8 @@ export function createAdminAsks({publish, newId}: AdminAskDeps) {
     },
 
     /**
-     * Held until that command's `sudo` asks, which is longer than a password
-     * typed on the admin card is (ADR 0029).
+     * Held until that command's `uz-admin` asks, which is longer than a
+     * password typed on the Admin card is (ADR 0029).
      */
     hold(replyId: string, command: string, password: string) {
       held.set(replyId, {command, password})

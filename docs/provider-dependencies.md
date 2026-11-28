@@ -790,60 +790,27 @@ An entry that goes stale on the app side in a PR that moves no pin and leaves th
 - **Changed by:** upgrade
 - **Check:** `[dep:developer-dir-reaches-commands]` in `claude-driver` and `codex-driver`, on a Mac: with a developer folder named in the host's environment, `/usr/bin/git --version` run by the AI prints that folder's `xcrun` output. Full access only: the other Permission modes have no check until the app runs a Reply under them. That a stub honors `DEVELOPER_DIR` on a Mac with no developer tools at all is Apple's behavior, and CI's "A Mac with no developer tools" job checks it.
 
-### The `sudo` helper reaches the AI's commands
-
-- **Id:** `sudo-helper-reaches-commands`
-- **Kind:** D
-- **Provider:** both
-- **Relies on:** `SUDO_ASKPASS` and `UZ_ADMIN_TOKEN`, set in the environment the vendor program starts with, are in the environment of each command the AI runs. This is the route `DEVELOPER_DIR` takes (`developer-dir-reaches-commands`), but a vendor can filter variables by name, and Codex's `shell_environment_policy` can drop names that hold `TOKEN`.
-- **App side:** on macOS and Linux, `vendor-environment` adds both to the environment `claude-driver` and `codex-driver` start the vendor program with. `sudo` then runs the app's helper, which asks the app, and `admin-commands` in main raises the card for a helper that holds the token (ADR 0029).
-- **User would see:** an admin command fails with "a terminal is required" or "no password was provided", and no card appears.
-- **Changed by:** upgrade
-- **Check:** `[dep:sudo-helper-reaches-commands]` in `claude-driver` and `codex-driver`, on a Mac or Linux: with both variables in the host's environment, `echo "$SUDO_ASKPASS $UZ_ADMIN_TOKEN"` run by the AI prints them. Full access only: the other Permission modes have no check until the app runs a Reply under them.
-
 ### The AI runs an admin command the way the card needs
 
 - **Id:** `admin-commands-go-through-the-card`
 - **Kind:** D
 - **Provider:** both
-- **Relies on:** the Model follows the app's lines on admin commands: `sudo -A <command>` on a Mac, plain `sudo` on Linux, `uz-admin <command>` on Windows. It doesn't ask the user for a password itself, and doesn't run a denied command again unasked. Under a Sandbox mode on ChatGPT on a Mac, it tells the user to switch to Full access instead of trying.
-- **App side:** `tree-files` adds these lines, under the user's section, to what every Tree sends after the vendor's own prompt. On a Mac, plain `sudo` never calls the helper, so only `sudo -A` reaches the card (ADR 0029). Codex keeps a thread's first System prompt, so a ChatGPT Tree made before these lines has none of them.
+- **Relies on:** the Model follows the app's lines on admin commands: it writes `uz-admin <command>` on every system, never plain `sudo`. It doesn't ask the user for a password itself, doesn't run a denied command again unasked, and runs the admin steps of a script that calls `sudo` one by one through `uz-admin`.
+- **App side:** `tree-files` adds these lines, under the user's section, to what every Tree sends after the vendor's own prompt. `sudo` has no terminal in a command the AI runs, so it fails with no card, and `uz-admin` is the one route to the Admin card (ADR 0029). Codex keeps a thread's first System prompt, so a ChatGPT Tree made before these lines has none of them.
 - **User would see:** an admin command that fails for lack of a terminal with no card, the AI asking for the password in the conversation, or Terminal steps in place of the fix.
 - **Changed by:** upgrade + drift. The Model decides how it runs a command.
-- **Check:** none: the Model's words vary from run to run, so one live run proves little. The maintainer ran "Run the whoami command with admin rights" once on each Provider on a Mac under Full access, with `claude` 2.1.307 and Codex 0.163.0: both wrote `sudo -A whoami` and reported `root` ([#320](https://github.com/qodesmith/unimatrix-zero/issues/320)). Linux, Windows and the Sandbox modes are untested.
+- **Check:** none: the Model's words vary from run to run, so one live run proves little. Runs by hand are in [#320](https://github.com/qodesmith/unimatrix-zero/issues/320).
 
-### Each command's `sudo` asks again
+### On a Mac, a command inside the Sandbox reaches the app through the temp folder
 
-- **Id:** `each-command-asks-sudo-again`
+- **Id:** `sandboxed-command-asks-through-temp-folder`
 - **Kind:** D
 - **Provider:** both
-- **Relies on:** each vendor program starts a command so that its `sudo` shares no remembered password with a command still running: `claude` in a new shell per command, Codex in a way that asked again in every run of [#318](https://github.com/qodesmith/unimatrix-zero/issues/318) although the parent process was the app-server each time. Neither vendor documents it.
-- **App side:** `admin-commands` runs `sudo -K` when the `sudo` an Allow answered ends, and again when the shell that ran it ends, so a command that starts after that asks again whatever the vendor does. Only a command that runs while an allowed one still does leans on the vendor (ADR 0029).
-- **User would see:** nothing. An admin command the AI runs alongside an allowed one would run with admin rights and no card.
+- **Relies on:** a command inside the vendor's Sandbox can make a folder, files and named pipes in the temp folder the vendor program started with, and read and write them, although it can reach no socket. On `claude` that folder is writable because the app names it in the Sandbox's settings, and the command's own `TMPDIR` is another folder. On Codex the permission profile keeps the temp folders writable.
+- **App side:** `uz-admin` on macOS and Linux asks through a folder of named pipes that `admin-commands` in main watches, in that temp folder, so an admin command asks from inside the Sandbox and the app, outside it, runs `sudo` (ADR 0029).
+- **User would see:** under a Sandbox mode, an admin command fails with "Unimatrix Zero isn't running" and no card.
 - **Changed by:** upgrade
-- **Check:** none: needs the user's real password typed on a card. The maintainer's runs in #318 are the evidence, with `claude` 2.1.307 and Codex 0.163.0.
-
-### On a Mac, a command Codex lets out of the Sandbox can't run `sudo`
-
-- **Id:** `codex-let-out-command-cant-sudo`
-- **Kind:** W
-- **Provider:** ChatGPT
-- **Relies on:** under the app's permission profile, a command Codex lets out of the Sandbox runs in a new Sandbox that keeps the denied folders (ADR 0018), and `sudo` is refused there: `operation not permitted: sudo`.
-- **App side:** under a Sandbox mode on ChatGPT on a Mac, `tree-files` tells the AI that admin commands can't run and to point the user at Full access, and no card is built for that case (ADR 0029).
-- **User would see:** once Codex lets `sudo` run there, nothing worse than today: the AI still says to switch to Full access when it no longer has to.
-- **Changed by:** upgrade
-- **Check:** none: needs a Reply under Supervised that answers an Approval card, which no live test does yet. The maintainer saw the refusal in #318 with Codex 0.163.0.
-
-### On a Mac, a command `claude` lets out of the Sandbox reaches the `sudo` helper
-
-- **Id:** `claude-let-out-command-reaches-sudo`
-- **Kind:** D
-- **Provider:** Claude
-- **Relies on:** a `Bash` call with `dangerouslyDisableSandbox`, once allowed, runs with no Sandbox at all, so its `sudo -A` starts and calls the helper as under Full access. `claude` honors the setting when the app's answer to the permission request adds it to the call's input (`updatedInput`), which the Agent SDK documents only as "the input to run with".
-- **App side:** the AI runs `sudo` inside the Sandbox and doesn't ask to leave it, so `claude-driver` asks about a `Bash` command that names `sudo` as one that leaves the Sandbox, and allows it with the setting added. That Approval card carries the password field, and main holds the password for that Reply's next `sudo` ask, so the user answers one card (ADR 0029).
-- **User would see:** the password typed on the Approval card goes unused: the command fails as it does inside the Sandbox, or a second card asks for the password again.
-- **Changed by:** upgrade
-- **Check:** none: needs a Reply under Supervised that answers an Approval card, which no live test does yet. Run by hand on a Mac with `claude` 2.1.307 (Sonnet 4.6): one card with the password field came up for `sudo -A whoami`, and a wrong password typed there reached `sudo`, which asked again on the admin card ([#320](https://github.com/qodesmith/unimatrix-zero/issues/320)). A right password there has not been tried.
+- **Check:** none: needs a Reply under Supervised that answers an Approval card, which no live test does yet. Run by hand on a Mac under Supervised, with a stand-in for the app, on `claude` (Sonnet 4.6) and Codex (GPT-6.1 Terra): each command reached it from inside the Sandbox on the ordinary command card, and got its output and exit code back ([#320](https://github.com/qodesmith/unimatrix-zero/issues/320)).
 
 ### `claude` keeps a folder added last to `PATH`
 
@@ -851,8 +818,8 @@ An entry that goes stale on the app side in a PR that moves no pin and leaves th
 - **Kind:** D
 - **Provider:** Claude
 - **Relies on:** a folder added last to the `PATH` `claude` starts with is still on the `PATH` of each command the AI runs, and still last. `claude` gets it through the Agent SDK's `Options.env`. Anthropic doesn't document which `PATH` a command runs with.
-- **App side:** on Windows and Linux, `vendor-environment` puts the folder of the app's own `git` last on the `PATH` `claude-driver` starts `claude` with, so a `git` the AI runs is the app's own where the machine has no other (ADR 0026).
-- **User would see:** on a PC or a Linux machine with no `git`, the AI's `git` fails with "not recognized" or "command not found". If the folder moved ahead of the user's own, a developer's `git` would be replaced by the app's.
+- **App side:** on Windows and Linux, `vendor-environment` puts the folder of the app's own `git` last on the `PATH` `claude-driver` starts `claude` with, so a `git` the AI runs is the app's own where the machine has no other (ADR 0026). On every system it then puts the folder holding `uz-admin`, which the AI runs for an admin command (ADR 0029).
+- **User would see:** on a PC or a Linux machine with no `git`, the AI's `git` fails with "not recognized" or "command not found". If the folder moved ahead of the user's own, a developer's `git` would be replaced by the app's. An admin command fails with "command not found", and no card.
 - **Changed by:** upgrade
 - **Check:** `[dep:claude-keeps-path]` in `claude-driver`, on a Mac or Linux: with a folder added last to the host's `PATH`, a program the AI runs by name is found there, and prints that folder as the last on its `PATH`. Full access only: the other Permission modes have no check until the app runs a Reply under them.
 
@@ -862,8 +829,8 @@ An entry that goes stale on the app side in a PR that moves no pin and leaves th
 - **Kind:** D
 - **Provider:** ChatGPT
 - **Relies on:** started with `-c allow_login_shell=false`, Codex runs each command in a shell that is not a login shell, so the system's and the user's profile don't run, and a folder added last to the `PATH` the app-server starts with is still last on the command's. Without the setting, Codex runs `/bin/bash -lc` on Linux, and Debian's `/etc/profile` sets `PATH` outright. Codex puts folders of its own first either way.
-- **App side:** on Linux, `codex-driver` starts the app-server with the setting and with the `PATH` the user's login shell sets, read once per launch, and `vendor-environment` puts the folder of the app's own `git` last on it (ADR 0026). On a Mac the setting is left out: the login shell is how Codex finds the user's own tools.
-- **User would see:** on a Linux machine with no `git`, Debian among them, the AI's `git` fails with "command not found".
+- **App side:** on Linux, `codex-driver` starts the app-server with the setting and with the `PATH` the user's login shell sets, read once per launch, and `vendor-environment` puts the folder of the app's own `git` last on it (ADR 0026), then the folder holding `uz-admin` (ADR 0029). On a Mac the setting is left out: the login shell is how Codex finds the user's own tools, and the folder holding `uz-admin` stays on `PATH` only while the user's profile adds to `PATH` and doesn't replace it.
+- **User would see:** on a Linux machine with no `git`, Debian among them, the AI's `git` fails with "command not found", and so does an admin command, with no card.
 - **Changed by:** upgrade
 - **Check:** `[dep:codex-no-login-shell]` in `codex-driver`, on a Mac or Linux: started with the setting and a folder added last to its `PATH`, Codex runs a program by name from that folder, which prints it as the last on its `PATH`, in a shell that reports it is no login shell. `[dep:self-updates-off]` checks the pinned build still holds the setting's name. Full access only: the other Permission modes have no check until the app runs a Reply under them.
 

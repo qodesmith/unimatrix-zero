@@ -543,7 +543,7 @@ function adminAsked(askId: string, asksPassword = true) {
     ...ids,
     type: 'ADMIN_ASK_REQUESTED',
     askId,
-    command: 'sudo -A dscacheutil -flushcache',
+    command: 'dscacheutil -flushcache',
     asksPassword,
   } as const
 }
@@ -571,7 +571,7 @@ it('puts an admin ask where the Reply had got to, and records whether it was all
   expect(asks).toEqual([
     {
       id: 'ask-1',
-      command: 'sudo -A dscacheutil -flushcache',
+      command: 'dscacheutil -flushcache',
       asksPassword: true,
       again: false,
       beforePart: 2,
@@ -580,7 +580,7 @@ it('puts an admin ask where the Reply had got to, and records whether it was all
     },
     {
       id: 'ask-2',
-      command: 'sudo -A dscacheutil -flushcache',
+      command: 'dscacheutil -flushcache',
       asksPassword: false,
       again: false,
       beforePart: 2,
@@ -589,7 +589,7 @@ it('puts an admin ask where the Reply had got to, and records whether it was all
     },
     {
       id: 'ask-3',
-      command: 'sudo -A dscacheutil -flushcache',
+      command: 'dscacheutil -flushcache',
       asksPassword: true,
       again: false,
       beforePart: 2,
@@ -636,7 +636,7 @@ it('shows the admin asks still waiting to a window that opens while they wait, a
   expect(live.store.state.adminAsks[ids.replyId]).toEqual([
     {
       id: 'waiting',
-      command: 'sudo -A dscacheutil -flushcache',
+      command: 'dscacheutil -flushcache',
       asksPassword: false,
       again: false,
       beforePart: 1,

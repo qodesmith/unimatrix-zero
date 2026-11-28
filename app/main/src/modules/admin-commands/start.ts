@@ -1,14 +1,10 @@
-import type {AdminCommandsDeps} from './sudo'
+import type {UnixAdminDeps} from './unix'
 
 import {randomUUID} from 'node:crypto'
 
-import {
-  commandLineOf,
-  forgetSudoPassword,
-  inspectProcess,
-  isRunning,
-} from './processes'
-import {createAdminCommands} from './sudo'
+import {runAsAdmin} from './as-admin'
+import {writeUnixClient} from './client'
+import {createUnixAdmin} from './unix'
 import {
   createWindowsAdmin,
   elevateHelper,
@@ -16,12 +12,16 @@ import {
   writeWindowsAdmin,
 } from './windows'
 
-export interface AdminStart extends Pick<AdminCommandsDeps, 'ask' | 'replyAt'> {
+const SUDO = '/usr/bin/sudo'
+
+export interface AdminStart extends Pick<UnixAdminDeps, 'ask' | 'replyAt'> {
   arch: string
-  /** MacOS and Linux: where the `sudo` helper and its asks live. */
-  asks: {folder: string; token: string} | null
-  /** Windows: where `uz-admin.exe` goes, and the builds it is copied from. */
-  windows: {folder: string; builds: string} | null
+  /** Where `uz-admin` goes, for the AI's commands to run. */
+  folder: string
+  system:
+    | {asks: string}
+    /** The builds `uz-admin.exe` is copied from. */
+    | {windows: {builds: string}}
 }
 
 async function wait(ms: number) {
@@ -30,35 +30,36 @@ async function wait(ms: number) {
   })
 }
 
-function startSudoHelper({asks, ask, replyAt}: AdminStart) {
-  if (!asks) return null
-
-  const commands = createAdminCommands({
-    ...asks,
+function startUnix({folder, ask, replyAt}: AdminStart, asks: string) {
+  const admin = createUnixAdmin({
+    asks,
     ask,
     replyAt,
-    inspect: inspectProcess,
-    commandLineOf,
-    isRunning,
-    forget: forgetSudoPassword,
+    run: async run => runAsAdmin(SUDO, run),
+    newMark: randomUUID,
     wait,
-    now: Date.now,
   })
 
-  commands.start()
+  try {
+    admin.start()
+    writeUnixClient(folder, asks)
+  } catch (error) {
+    process.stderr.write(`uz-admin can't reach the app: ${String(error)}\n`)
+  }
 
-  return commands
+  return admin
 }
 
-function startWindowsHelper({windows, arch, ask, replyAt}: AdminStart) {
-  if (!windows) return null
-
+function startWindows(
+  {folder, arch, ask, replyAt}: AdminStart,
+  builds: string
+) {
   const pipe = String.raw`\\.\pipe\uz-admin-${randomUUID()}`
   // The copy the AI's commands run sits where they can replace it, so UAC is
   // asked for the one the app shipped.
-  const shipped = shippedAdminExe(windows.builds, arch)
+  const shipped = shippedAdminExe(builds, arch)
 
-  writeWindowsAdmin(windows.folder, shipped, pipe)
+  writeWindowsAdmin(folder, shipped, pipe)
 
   const admin = createWindowsAdmin({
     ask,
@@ -78,13 +79,14 @@ function startWindowsHelper({windows, arch, ask, replyAt}: AdminStart) {
 
 /** Before any host starts, so the first admin command finds the app ready. */
 export function startAdminCommands(start: AdminStart) {
-  const sudo = startSudoHelper(start)
-  const windows = startWindowsHelper(start)
+  const admin =
+    'asks' in start.system
+      ? startUnix(start, start.system.asks)
+      : startWindows(start, start.system.windows.builds)
 
   return {
     stop() {
-      void sudo?.stop()
-      windows?.stop()
+      admin.stop()
     },
   }
 }

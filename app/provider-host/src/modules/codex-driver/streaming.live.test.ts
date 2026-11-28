@@ -21,7 +21,7 @@ import {heldIdle} from '#modules/test-idle/main'
 import {PATH_PROBE, markedPathFolder} from '#modules/test-path-folder/main'
 import {listenLocally, startProxy} from '#modules/test-proxy/main'
 import {fakeStore} from '#modules/test-store/main'
-import {withAdminAsk, withGitLast} from '#modules/vendor-environment/main'
+import {withGitLast} from '#modules/vendor-environment/main'
 import {isReplyEvent} from '@uz/contract/host'
 import {DEFAULT_TREE_TOOLS} from '@uz/contract/tools'
 import {NEW_REPLY, foldReplyEvent} from '@uz/contract/turns'
@@ -2293,44 +2293,6 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
       for (const each of homes) fs.rmSync(each, {recursive: true, force: true})
     }
   }, 300_000)
-
-  it.skipIf(process.platform === 'win32')(
-    '[dep:sudo-helper-reaches-commands] gives a command the sudo helper and the token in the host’s environment',
-    async () => {
-      if (!folder || !signedIn) return
-
-      const home = homeFrom(signedIn)
-      const askpass = `/tmp/uz-askpass-${crypto.randomUUID()}`
-      const token = `uz-token-${crypto.randomUUID()}`
-
-      const {reply, closed} = codedReplies(folder, home, {
-        env: withAdminAsk(process.env, {askpass, token}),
-      })
-
-      try {
-        const {events} = await reply(
-          'Run the command `echo "$SUDO_ASKPASS $UZ_ADMIN_TOKEN"`, then reply with exactly what it printed.',
-          null
-        )
-
-        expectComplete(events)
-
-        const results = events
-          .filter(isReplyEvent)
-          .reduce(foldReplyEvent, NEW_REPLY)
-          .content.flatMap(part =>
-            part.type === 'tool-call' ? [part.result?.content.trim()] : []
-          )
-
-        expect(results).toContain(`${askpass} ${token}`)
-
-        await closed()
-      } finally {
-        fs.rmSync(home, {recursive: true, force: true})
-      }
-    },
-    300_000
-  )
 
   it.runIf(process.platform === 'darwin')(
     '[dep:developer-dir-reaches-commands] runs the xcrun of the developer folder in the host’s environment for a stub in /usr/bin that a command names',

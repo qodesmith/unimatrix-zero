@@ -1,6 +1,3 @@
-import type {PermissionMode} from '@uz/contract/permissions'
-import type {ProviderId} from '@uz/contract/providers'
-
 /** Fixed app text, never a Setting. It must not name the hidden store. */
 function filesSection(treeFolder: string) {
   return [
@@ -18,60 +15,36 @@ const USER_SECTION = [
   'Don’t promise to do something yourself once the user signs in elsewhere, such as in GitHub Desktop: the git you run may not see that sign-in.',
 ].join('\n\n')
 
-/** The program the AI runs on Windows, which `admin-commands` puts on `PATH`. */
-const WINDOWS_ADMIN_COMMAND = 'uz-admin'
-
-interface AdminSetting {
-  platform: NodeJS.Platform
-  provider: ProviderId
-  permissionMode: PermissionMode
-}
+/** The program the AI runs, which `admin-commands` puts on `PATH`. */
+const ADMIN_COMMAND = 'uz-admin'
 
 const ASKS_EACH_TIME =
   'Each one asks again, and a No fails the command: don’t run it again unless the user asks. Never ask the user for a password yourself.'
 
-/**
- * On a Mac, a command Codex lets out of the Sandbox still can't run `sudo` (ADR
- * 0029).
- */
-function sudoIsBlocked({platform, provider, permissionMode}: AdminSetting) {
-  return (
-    platform === 'darwin' &&
-    provider === 'chatgpt' &&
-    permissionMode !== 'full-access'
-  )
-}
+function adminLines(platform: NodeJS.Platform) {
+  const how = `To run a command that needs admin rights, write it as \`${ADMIN_COMMAND} <command>\`. The app shows the user a card naming the command,`
 
-function adminLines(setting: AdminSetting) {
-  if (sudoIsBlocked(setting)) {
-    return 'A command that needs admin rights can’t run in this conversation: `sudo` is blocked here, so don’t try it. Always tell the user both things in plain words: the fix needs admin rights, and they can switch this conversation’s Permission mode to Full access so you can run it.'
+  if (platform === 'win32') {
+    return `${how} then Windows asks them to allow it, and the command’s output comes back to you. Don’t ask for admin rights any other way. ${ASKS_EACH_TIME}`
   }
 
-  if (setting.platform === 'win32') {
-    return `To run a command that needs admin rights, write it as \`${WINDOWS_ADMIN_COMMAND} <command>\`. The app shows the user a card naming the command, then Windows asks them to allow it, and the command’s output comes back to you. Don’t ask for admin rights any other way. ${ASKS_EACH_TIME}`
-  }
-
-  if (setting.platform === 'darwin') {
-    return `To run a command that needs admin rights, write it as \`sudo -A <command>\`. The app shows the user a card naming the command, and they type their computer’s password there. Plain \`sudo\` fails here, for lack of a terminal. ${ASKS_EACH_TIME}`
-  }
-
-  return `To run a command that needs admin rights, write it as \`sudo <command>\`. The app shows the user a card naming the command, and they type their computer’s password there. If \`sudo\` says it needs a terminal, admin commands can’t run on this computer: tell the user so in plain words. ${ASKS_EACH_TIME}`
+  return `${how} they type their computer’s password there, and the command’s output comes back to you. \`sudo\` fails here, and so does a script that runs \`sudo\` inside itself: run each of its admin steps through \`${ADMIN_COMMAND}\` instead. The command gets no input, so give it the flag that answers its questions, such as \`-y\`. ${ASKS_EACH_TIME}`
 }
 
 /** A Provider dependency on the Model (`admin-commands-go-through-the-card`). */
-function adminSection(setting: AdminSetting) {
-  return `# Admin commands\n\n${adminLines(setting)}`
+function adminSection(platform: NodeJS.Platform) {
+  return `# Admin commands\n\n${adminLines(platform)}`
 }
 
 export function withAppSections(
   systemPrompt: string,
   treeFolder: string,
-  admin?: AdminSetting
+  platform?: NodeJS.Platform
 ) {
   const sections = [
     filesSection(treeFolder),
     USER_SECTION,
-    ...(admin ? [adminSection(admin)] : []),
+    ...(platform ? [adminSection(platform)] : []),
   ].join('\n\n')
 
   return systemPrompt === '' ? sections : `${systemPrompt}\n\n${sections}`

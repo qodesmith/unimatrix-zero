@@ -3,7 +3,6 @@ import type {Manifest, VendorProgram} from '@uz/contract/manifest'
 import type {ProviderId} from '@uz/contract/providers'
 import type {ProgramTarget} from '@uz/vendor-program'
 
-import {askpassFile} from '#modules/admin-commands/main'
 import {ManifestSchema, PlatformSchema} from '@uz/contract/manifest'
 import path from 'node:path'
 import {z} from 'zod'
@@ -17,8 +16,6 @@ export interface Machine {
   platform: NodeJS.Platform
   arch: string
   glibcVersion?: string
-  /** Made at each launch; set where `sudo` exists. */
-  adminToken?: string
 }
 
 const ProcessReportSchema = z.object({
@@ -85,22 +82,18 @@ export function gitFolderFor(
     : null
 }
 
-/** Windows: where the app puts `uz-admin.exe` for the AI's commands to run. */
-export function adminFolderFor({userData, platform}: Machine) {
-  return platform === 'win32' ? path.join(userData, 'admin') : null
+/** Where the app puts `uz-admin` for the AI's commands to run. */
+export function adminFolderFor({userData}: Machine) {
+  return path.join(userData, 'admin')
 }
 
-export function adminAsksFolderOf(userData: string) {
-  return path.join(userData, 'admin-asks')
-}
-
-function adminAskFor({userData, platform, adminToken}: Machine) {
-  if (platform === 'win32' || adminToken === undefined) return undefined
-
-  return {
-    askpass: askpassFile(adminAsksFolderOf(userData)),
-    token: adminToken,
-  }
+/**
+ * MacOS and Linux: where `uz-admin` leaves its asks. In the temp folder, which
+ * a command inside either vendor's Sandbox can write to (ADR 0018), and named
+ * for the user and this app's data, so two copies of the app don't share it.
+ */
+export function adminAsksFolderOf(userData: string, temp: string, uid: number) {
+  return path.join(temp, `uz-admin-${uid}-${path.basename(userData)}`)
 }
 
 export function providersFolderOf(userData: string) {
@@ -115,15 +108,13 @@ export function signInRequestFor(
   const {userData, platform} = machine
   const developerDir = developerFolderFor(machine)
   const gitFolder = gitFolderFor(machine, manifest)
-  const adminAsk = adminAskFor(machine)
   const adminFolder = adminFolderFor(machine)
 
   const folders = {
     configDir: path.join(providersFolderOf(userData), provider),
     ...(developerDir && {developerDir}),
     ...(gitFolder && {gitFolder}),
-    ...(adminAsk && {adminAsk}),
-    ...(adminFolder && {adminFolder}),
+    adminFolder,
   }
 
   const name = PROGRAMS[provider]

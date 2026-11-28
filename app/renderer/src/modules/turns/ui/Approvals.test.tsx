@@ -437,11 +437,11 @@ it.each([
   }
 )
 
-it('asks for the computer’s password on the card that lets a sudo command out of the Sandbox, and sends it with Allow alone', async () => {
+it('asks for the computer’s password on the card for a command that runs uz-admin, and sends it with Allow alone', async () => {
   const screen = await renderReply(
     asked({
       kind: 'command',
-      command: 'sudo -A whoami',
+      command: 'uz-admin whoami',
       outsideSandbox: true,
       asksAdminPassword: true,
     })
@@ -471,7 +471,7 @@ it('sends no password with Deny, and shows no password field on a card that didn
   const screen = await renderReply(
     asked({
       kind: 'command',
-      command: 'sudo -A whoami',
+      command: 'uz-admin whoami',
       outsideSandbox: true,
       asksAdminPassword: true,
     })

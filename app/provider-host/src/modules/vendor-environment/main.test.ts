@@ -183,18 +183,19 @@ it.skipIf(process.platform === 'win32')(
   }
 )
 
-it('points sudo at the app’s helper and passes the token, and changes nothing where the app has no helper', async () => {
-  const adminAsk = {
-    askpass: '/data/unimatrix-zero/admin-asks/askpass',
-    token: 't',
-  }
+it('puts the folder that holds uz-admin last on PATH, after the app’s git, and changes nothing with neither', async () => {
+  const gitFolder = '/data/unimatrix-zero/git'
+  const adminFolder = '/data/unimatrix-zero/admin'
 
-  const env = await withAppFolders(base, {adminAsk}, async () => true)
+  const env = await withAppFolders(
+    base,
+    {gitFolder, adminFolder},
+    async () => true
+  )
 
   expect(env).toStrictEqual({
     ...base,
-    SUDO_ASKPASS: adminAsk.askpass,
-    UZ_ADMIN_TOKEN: 't',
+    PATH: ['/usr/bin', gitFolder, adminFolder].join(path.delimiter),
   })
   expect(await withAppFolders(base, {}, async () => true)).toBe(base)
 })

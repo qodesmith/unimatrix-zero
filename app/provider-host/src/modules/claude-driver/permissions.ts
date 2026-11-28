@@ -29,7 +29,6 @@ import os from 'node:os'
 import path from 'node:path'
 import {z} from 'zod'
 
-import {askingForPassword, leftSandbox, sudoLeavesSandbox} from './admin'
 import {projectKeyOf} from './transcripts'
 
 export interface SessionApprovals {
@@ -177,21 +176,16 @@ export function askOn(
       return {behavior: 'deny', message: NO_HOST}
     }
 
-    const leaves = sudoLeavesSandbox(toolName, parsed, process.platform)
-
     const allowed =
       approvals !== null &&
       (await approvals.ask({
-        action: askingForPassword(
-          actionOf(toolName, leaves ? leftSandbox(parsed) : parsed, treeFolder),
-          process.platform
-        ),
+        action: actionOf(toolName, parsed, treeFolder),
         ...placeOf(toolName, toolUseID, agentID),
         signal,
       }))
 
     return allowed
-      ? {behavior: 'allow', updatedInput: leaves ? leftSandbox(input) : input}
+      ? {behavior: 'allow', updatedInput: input}
       : {behavior: 'deny', message: DENIED}
   }
 }

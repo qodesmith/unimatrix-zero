@@ -599,7 +599,7 @@ describe('Reply commands', () => {
     })
   })
 
-  it('keeps a password given on an Approval card from the host, and gives it to that Reply’s first sudo with no second card', async () => {
+  it('keeps a password given on an Approval card from the host, and gives it to that Reply’s first uz-admin with no second card', async () => {
     const tree = await createTree()
     const {reply} = await sendPrompt(tree.id, null)
     deps.turns.hostEvent('claude', {
@@ -609,7 +609,7 @@ describe('Reply commands', () => {
       approvalId: 'a1',
       action: {
         kind: 'command',
-        command: 'sudo -A whoami',
+        command: 'uz-admin whoami',
         outsideSandbox: true,
         asksAdminPassword: true,
       },
@@ -631,7 +631,7 @@ describe('Reply commands', () => {
       deps.adminAsks.ask({
         treeId: tree.id,
         replyId: reply.id,
-        command: 'sudo -A whoami',
+        command: 'whoami',
         asksPassword: true,
       })
     ).resolves.toEqual({allowed: true, password: 'hunter2'})

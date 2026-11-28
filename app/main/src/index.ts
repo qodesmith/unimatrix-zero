@@ -76,6 +76,7 @@ import {compactionSettingsFor} from '@uz/contract/settings'
 import {getProgramReady, programOf} from '@uz/vendor-program'
 import {app, dialog, ipcMain, protocol, session} from 'electron'
 import {randomUUID} from 'node:crypto'
+import os from 'node:os'
 import path from 'node:path'
 
 const dev = readDevRun(process.env)
@@ -237,21 +238,21 @@ function openWindow(db: Database) {
     platform: process.platform,
     arch: process.arch,
     glibcVersion: readGlibcVersion(),
-    ...(process.platform !== 'win32' && {adminToken: randomUUID()}),
   }
-
-  const adminFolder = adminFolderFor(machine)
 
   const adminCommands = startAdminCommands({
     arch: machine.arch,
-    asks:
-      machine.adminToken === undefined
-        ? null
+    folder: adminFolderFor(machine),
+    system:
+      process.platform === 'win32'
+        ? {windows: {builds: adminExes}}
         : {
-            folder: adminAsksFolderOf(machine.userData),
-            token: machine.adminToken,
+            asks: adminAsksFolderOf(
+              machine.userData,
+              os.tmpdir(),
+              os.userInfo().uid
+            ),
           },
-    windows: adminFolder ? {folder: adminFolder, builds: adminExes} : null,
     ask: async request => adminAsks.ask(request),
     replyAt: folder =>
       replyRunningAt(turns.streaming(), treeFiles.folderFor, folder),

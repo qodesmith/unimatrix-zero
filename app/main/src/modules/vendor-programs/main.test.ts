@@ -3,6 +3,7 @@ import {expect, it, vi} from 'vitest'
 
 import {
   DEV_MANIFEST,
+  adminAsksFolderOf,
   gitFolderFor,
   gitTargetFor,
   needsNewerLinux,
@@ -26,6 +27,7 @@ it('puts the exact Claude build under userData, beside its own configuration and
     },
     configDir: path.join(userData, 'providers', 'claude'),
     developerDir: path.join(userData, 'developer'),
+    adminFolder: path.join(userData, 'admin'),
   })
 })
 
@@ -63,6 +65,7 @@ it('puts the Codex folder for ChatGPT under userData, beside its own configurati
     },
     configDir: path.join(userData, 'providers', 'chatgpt'),
     gitFolder: path.join(userData, 'git'),
+    adminFolder: path.join(userData, 'admin'),
   })
 })
 
@@ -148,19 +151,19 @@ it('names no git folder on a Mac, or for a machine the manifest has no git for',
   ).not.toHaveProperty('gitFolder')
 })
 
-it('names the sudo helper and the launch’s token on macOS and Linux, and neither on Windows, which has no sudo to ask', () => {
-  const machine = {userData, arch: 'arm64', adminToken: 'token'}
-
-  for (const platform of ['darwin', 'linux'] as const) {
-    expect(signInRequestFor('claude', {...machine, platform}).adminAsk).toEqual(
-      {
-        askpass: path.join(userData, 'admin-asks', 'askpass'),
-        token: 'token',
-      }
-    )
+it('names the folder that holds uz-admin on every system', () => {
+  for (const platform of ['darwin', 'linux', 'win32'] as const) {
+    expect(
+      signInRequestFor('claude', {userData, arch: 'arm64', platform})
+        .adminFolder
+    ).toBe(path.join(userData, 'admin'))
   }
+})
 
-  expect(
-    signInRequestFor('claude', {...machine, platform: 'win32'})
-  ).not.toHaveProperty('adminAsk')
+it('keeps uz-admin’s asks in the temp folder, apart for each user and each copy of the app’s data', () => {
+  const asks = adminAsksFolderOf(userData, '/tmp', 501)
+
+  expect(path.dirname(asks)).toBe('/tmp')
+  expect(adminAsksFolderOf(userData, '/tmp', 502)).not.toBe(asks)
+  expect(adminAsksFolderOf(`${userData}-dev`, '/tmp', 501)).not.toBe(asks)
 })

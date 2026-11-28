@@ -112,10 +112,8 @@ export function createTurns({
 }: TurnsDeps) {
   const inFlight = createInFlight(db, publish, onReplyFinished)
 
-  function sent(text: string, folder: string, provider: ProviderId) {
-    const admin = {platform, provider, permissionMode: permissionMode()}
-
-    return withAppSections(text, folder, admin)
+  function sent(text: string, folder: string) {
+    return withAppSections(text, folder, platform)
   }
 
   db.update(schema.replies)
@@ -267,7 +265,7 @@ export function createTurns({
           treeId,
           replyId: reply.id,
           model,
-          systemPrompt: sent(systemPrompt.text, treeFolder, provider),
+          systemPrompt: sent(systemPrompt.text, treeFolder),
           prompt: {text, attachments, messageId: randomUUID()},
           vendorProgram: vendorProgramFor(provider),
           treeFolder,
@@ -333,7 +331,7 @@ export function createTurns({
           treeId,
           replyId,
           model,
-          systemPrompt: sent(systemPrompt.text, treeFolder, provider),
+          systemPrompt: sent(systemPrompt.text, treeFolder),
           prompt: {text, attachments, messageId: randomUUID()},
           vendorProgram: vendorProgramFor(provider),
           treeFolder,

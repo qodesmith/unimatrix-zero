@@ -18,7 +18,7 @@ import {heldIdle} from '#modules/test-idle/main'
 import {PATH_PROBE, markedPathFolder} from '#modules/test-path-folder/main'
 import {listenLocally, startProxy} from '#modules/test-proxy/main'
 import {fakeStore} from '#modules/test-store/main'
-import {withAdminAsk, withGitLast} from '#modules/vendor-environment/main'
+import {withGitLast} from '#modules/vendor-environment/main'
 import {query} from '@anthropic-ai/claude-agent-sdk'
 import {isReplyEvent} from '@uz/contract/host'
 import {DEFAULT_TREE_TOOLS} from '@uz/contract/tools'
@@ -1731,33 +1731,6 @@ describe.skipIf(!program || !configDir)('a live Claude', () => {
       fs.rmSync(moved, {recursive: true, force: true})
     }
   }, 300_000)
-
-  it.skipIf(process.platform === 'win32')(
-    '[dep:sudo-helper-reaches-commands] gives a command the sudo helper and the token in the host’s environment',
-    async () => {
-      const askpass = `/tmp/uz-askpass-${crypto.randomUUID()}`
-      const token = `uz-token-${crypto.randomUUID()}`
-
-      const live = liveDriver(
-        [],
-        {},
-        {},
-        withAdminAsk(process.env, {askpass, token})
-      )
-
-      const {events} = await live.reply(
-        'Run `echo "$SUDO_ASKPASS $UZ_ADMIN_TOKEN"` with Bash, then reply with exactly what it printed.',
-        null
-      )
-
-      expect(
-        toolCallsIn(events).map(call => call.result?.content.trim())
-      ).toContain(`${askpass} ${token}`)
-
-      await live.done()
-    },
-    300_000
-  )
 
   it.runIf(process.platform === 'darwin')(
     '[dep:developer-dir-reaches-commands] runs the xcrun of the developer folder in the host’s environment for a stub in /usr/bin that a command names',

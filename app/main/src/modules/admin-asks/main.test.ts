@@ -35,7 +35,7 @@ function answerOf(
 const REQUEST = {
   treeId,
   replyId,
-  command: 'sudo ifconfig',
+  command: 'ifconfig',
   asksPassword: true,
 }
 
@@ -49,7 +49,7 @@ it('puts the card in the Reply, naming the command and whether it wants a passwo
       treeId,
       replyId,
       askId: 'ask-1',
-      command: 'sudo ifconfig',
+      command: 'ifconfig',
       asksPassword: true,
     },
   ])
@@ -127,7 +127,7 @@ it('says a wrong password was given before, when the same command asks again', (
 
 it('answers the first ask of a Reply with the password held from its Approval card, raising no second card', async () => {
   const {asks, published} = setup()
-  asks.hold(replyId, 'cd /tmp && sudo "ifconfig"', 'hunter2')
+  asks.hold(replyId, 'cd /tmp && uz-admin "ifconfig"', 'hunter2')
 
   await expect(asks.ask(REQUEST)).resolves.toEqual({
     allowed: true,
@@ -141,7 +141,7 @@ it('answers the first ask of a Reply with the password held from its Approval ca
 
 it('raises the card when the held password was wrong, and never tries it twice', () => {
   const {asks, published} = setup()
-  asks.hold(replyId, 'cd /tmp && sudo "ifconfig"', 'wrong')
+  asks.hold(replyId, 'cd /tmp && uz-admin "ifconfig"', 'wrong')
   void asks.ask({...REQUEST, again: true})
 
   expect(published).toMatchObject([{type: 'ADMIN_ASK_REQUESTED', again: true}])
@@ -153,12 +153,12 @@ it('raises the card when the held password was wrong, and never tries it twice',
 it('drops a held password once the command it was given for ends, or the Reply does', () => {
   const {asks, published} = setup()
 
-  asks.hold(replyId, 'cd /tmp && sudo "ifconfig"', 'hunter2')
+  asks.hold(replyId, 'cd /tmp && uz-admin "ifconfig"', 'hunter2')
   asks.commandEnded(replyId)
   void asks.ask(REQUEST)
   expect(published).toHaveLength(1)
 
-  asks.hold(replyId, 'cd /tmp && sudo "ifconfig"', 'hunter2')
+  asks.hold(replyId, 'cd /tmp && uz-admin "ifconfig"', 'hunter2')
   asks.replyEnded(replyId)
   void asks.ask(REQUEST)
   expect(
@@ -166,10 +166,17 @@ it('drops a held password once the command it was given for ends, or the Reply d
   ).toHaveLength(2)
 })
 
-it('keeps a held password from another command’s sudo, which gets a card of its own', () => {
-  const {asks, published} = setup()
-  asks.hold(replyId, 'sudo -A whoami', 'hunter2')
-  void asks.ask(REQUEST)
+it('keeps a held password from a command the user didn’t allow, which gets a card of its own', () => {
+  for (const allowed of [
+    'uz-admin whoami',
+    'uz-admin ifconfig-all',
+    'echo ifconfig',
+  ]) {
+    const {asks, published} = setup()
 
-  expect(published).toMatchObject([{type: 'ADMIN_ASK_REQUESTED'}])
+    asks.hold(replyId, allowed, 'hunter2')
+    void asks.ask(REQUEST)
+
+    expect(published).toMatchObject([{type: 'ADMIN_ASK_REQUESTED'}])
+  }
 })

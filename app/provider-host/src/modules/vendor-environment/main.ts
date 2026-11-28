@@ -1,6 +1,5 @@
 import type {SignInRequest} from '@uz/contract/host'
 
-import {ADMIN_TOKEN_VARIABLE} from '@uz/contract/host'
 import {execFile} from 'node:child_process'
 import fs from 'node:fs/promises'
 import path from 'node:path'
@@ -116,31 +115,13 @@ export function withGitLast(
   }
 }
 
-/** `sudo` reads `SUDO_ASKPASS` alone, so git and ssh ask as before (ADR 0029). */
-export function withAdminAsk(
-  base: NodeJS.ProcessEnv,
-  adminAsk: SignInRequest['adminAsk']
-) {
-  if (!adminAsk) return base
-
-  return {
-    ...base,
-    SUDO_ASKPASS: adminAsk.askpass,
-    [ADMIN_TOKEN_VARIABLE]: adminAsk.token,
-  }
-}
-
 export async function withAppFolders(
   base: NodeJS.ProcessEnv,
   {
     developerDir,
     gitFolder,
-    adminAsk,
     adminFolder,
-  }: Pick<
-    SignInRequest,
-    'developerDir' | 'gitFolder' | 'adminAsk' | 'adminFolder'
-  >,
+  }: Pick<SignInRequest, 'developerDir' | 'gitFolder' | 'adminFolder'>,
   hasDeveloperTools: typeof macHasDeveloperTools
 ) {
   const withGit = withGitLast(
@@ -149,5 +130,5 @@ export async function withAppFolders(
   )
 
   // Last as well: it holds one program, with a name nothing else uses.
-  return withAdminAsk(withGitLast(withGit, adminFolder), adminAsk)
+  return withGitLast(withGit, adminFolder)
 }

@@ -7,12 +7,9 @@ import net from 'node:net'
 import path from 'node:path'
 import {z} from 'zod'
 
+import {DENIED, NO_REPLY, shownCommand} from './shared'
+
 const WINDOWS_ADMIN_PROGRAM = 'uz-admin.exe'
-
-const NO_REPLY =
-  'uz-admin: Unimatrix Zero could not tell which conversation asked for admin rights. Run the command from the working folder.'
-
-const DENIED = 'uz-admin: the user said no on the card.'
 
 const NOT_ELEVATED =
   'uz-admin: Windows did not give admin rights. The user said no, or no administrator allowed it.'
@@ -53,13 +50,6 @@ interface Waiting {
   ask: Ask
   asker: net.Socket
   started: (runner: boolean) => void
-}
-
-/** The command as the card names it. */
-export function shownCommand(args: string[]) {
-  return args
-    .map(arg => (/[\s"]/.test(arg) ? JSON.stringify(arg) : arg))
-    .join(' ')
 }
 
 function parseFirstLine(line: string) {

@@ -2,6 +2,7 @@ import type {ReplyRequest} from '@uz/contract/host'
 import type {ApprovalAction, ApprovalGrant} from '@uz/contract/permissions'
 import type {ApprovalAnswer, ReplyEvent} from '@uz/contract/turns'
 
+import {askingForPassword} from '#modules/admin-password/main'
 import {isInTreeFolder} from '#modules/tree-folder/main'
 import {grantsFor, sameGrant, withGrants} from '@uz/contract/permissions'
 import {randomUUID} from 'node:crypto'
@@ -51,7 +52,7 @@ function isGranted(
  * The cards waiting in one Provider host. An always-allow holds at once for
  * the Tree's other Replies here; main sends it with the Tree's later ones.
  */
-export function createApprovals() {
+export function createApprovals(platform = process.platform) {
   const waiting = new Map<string, (answer: ApprovalAnswer) => void>()
   const allowedInTree = new Map<string, ApprovalGrant[]>()
 
@@ -97,7 +98,7 @@ export function createApprovals() {
           type: 'APPROVAL_REQUESTED',
           approvalId,
           ...(toolCallId ? {toolCallId} : {}),
-          action,
+          action: askingForPassword(action, platform),
         })
 
         const answer = await answerTo(approvalId, signal)

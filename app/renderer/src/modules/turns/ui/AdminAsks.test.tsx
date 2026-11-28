@@ -23,7 +23,7 @@ const treeId = '01a16096-00ad-7d3b-8205-6b76ddc26ce0'
 const replyId = '01a16096-00b0-7d3b-8205-6b76ddc26ce0'
 const ids = {treeId, replyId}
 
-const COMMAND = 'sudo -A dscacheutil -flushcache'
+const COMMAND = 'dscacheutil -flushcache'
 const PASSWORD_LABEL = 'Your computer’s password'
 
 const reply: Reply = {
@@ -220,7 +220,7 @@ it('says the last password was wrong on the card that asks again, and not on a f
     ...ids,
     type: 'ADMIN_ASK_REQUESTED',
     askId: 'ask-2',
-    command: 'sudo -A reboot',
+    command: 'reboot',
     asksPassword: true,
     again: true,
   })
@@ -228,7 +228,7 @@ it('says the last password was wrong on the card that asks again, and not on a f
   await expect.element(screen.getByText(WRONG)).toBeVisible()
   expect(screen.getByText(WRONG).all()).toHaveLength(1)
   expect(
-    card(screen).filter({hasText: 'sudo -A reboot'}).getByText(WRONG).all()
+    card(screen).filter({hasText: 'reboot'}).getByText(WRONG).all()
   ).toHaveLength(1)
 })
 
