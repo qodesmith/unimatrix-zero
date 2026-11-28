@@ -41,8 +41,7 @@ export interface LiveTest {
   describes: string[]
   title: string
   code: string
-  /** The code of the test's file outside any test. */
-  shared: string
+  outsideTests: string
 }
 
 interface LiveTestFile {
@@ -98,7 +97,7 @@ function partsOf(file: string, source: string) {
 
   if (tree === null) return null
 
-  const tests: Omit<LiveTest, 'shared'>[] = []
+  const tests: Omit<LiveTest, 'outsideTests'>[] = []
   let untitled = 0
 
   // oxlint-disable-next-line anti-slop/no-unknown-parameters -- a value is any node of a parsed file
@@ -147,11 +146,11 @@ function partsOf(file: string, source: string) {
     return `{${kept.join(',')}}`
   }
 
-  const shared = textWithoutTests(JSON.parse(tree), [])
+  const outsideTests = textWithoutTests(JSON.parse(tree), [])
 
   return {
-    tests: tests.map(test => Object.assign(test, {shared})),
-    shared,
+    tests: tests.map(test => Object.assign(test, {outsideTests})),
+    outsideTests,
     untitled,
   }
 }
@@ -162,11 +161,11 @@ function identityOf(test: LiveTest) {
 
 function changedIn(
   {file, before}: LiveTestFile,
-  head: {tests: LiveTest[]; shared: string}
+  head: {tests: LiveTest[]; outsideTests: string}
 ) {
   const base = before === null ? null : partsOf(file, before)
 
-  if (base?.shared !== head.shared) return head.tests
+  if (base?.outsideTests !== head.outsideTests) return head.tests
 
   const unchanged = new Set(base.tests.map(identityOf))
 
@@ -182,7 +181,7 @@ function rewrites(test: LiveTest, recording: string) {
 
   return (
     names(test.code, recording) ||
-    (test.title.includes(RECORDS) && names(test.shared, recording))
+    (test.title.includes(RECORDS) && names(test.outsideTests, recording))
   )
 }
 

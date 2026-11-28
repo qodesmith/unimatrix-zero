@@ -80,8 +80,8 @@ function escaped(text: string) {
   return text.replaceAll('|', String.raw`\|`).replaceAll('\n', ' ')
 }
 
-function listed(title: string) {
-  return `- ${title.replaceAll('<', '&lt;')}`
+function listed(name: string) {
+  return `- ${name.replaceAll('<', '&lt;')}`
 }
 
 function recordingsLine(result: Result) {

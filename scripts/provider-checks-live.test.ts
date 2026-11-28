@@ -31,14 +31,14 @@ describe('the live run of provider-checks', () => {
         describes: ['a live Claude'],
         title: '[dep:a] asks (once)',
         code: '',
-        shared: '',
+        outsideTests: '',
       },
       {
         file: 'a/claude.live.test.ts',
         describes: ['a live Claude', 'signed in'],
         title: '[records] stops',
         code: '',
-        shared: '',
+        outsideTests: '',
       },
     ])
 
@@ -124,7 +124,7 @@ describe('the outcome of the live tests', () => {
       describes: ['A'],
       title,
       code: '',
-      shared: '',
+      outsideTests: '',
     }))
 
     const filtered = tests.map(test =>
@@ -140,7 +140,7 @@ describe('the outcome of the live tests', () => {
         {id: 'flaky', status: 'not needed'},
         {id: 'skipped', status: 'not run'},
       ],
-      ran: ['[dep:steady] [dep:shared] a', '[dep:shared] c'],
+      ran: ['A [dep:steady] [dep:shared] a', 'A [dep:shared] c'],
     })
   })
 
@@ -151,7 +151,7 @@ describe('the outcome of the live tests', () => {
         describes: ['A'],
         title: '[dep:steady] [dep:shared] a',
         code: '',
-        shared: '',
+        outsideTests: '',
       },
     ]
 
@@ -165,14 +165,14 @@ describe('the outcome of the live tests', () => {
       liveOutcome(['steady'], [...tests.slice(0, 1), twin], picked)
     ).toMatchObject({
       checks: [{id: 'steady', status: 'passed'}],
-      ran: ['[dep:steady] [dep:shared] a'],
+      ran: ['A [dep:steady] [dep:shared] a'],
       failed: false,
     })
   })
 
   it('names the tests that passed only on a retry, and fails only with a failed test', () => {
     expect(liveOutcome([], tests, null)).toMatchObject({
-      retried: ['[dep:flaky] b'],
+      retried: ['A [dep:flaky] b'],
       failed: true,
     })
     expect(liveOutcome([], tests.slice(0, 2), null).failed).toBe(false)

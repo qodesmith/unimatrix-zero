@@ -100,12 +100,14 @@ export function liveOutcome(
           : statusOf(outcomes.get(id) ?? []),
     })),
     ran: tests.flatMap(test =>
-      test.status === 'passed' || test.status === 'failed' ? [test.title] : []
+      test.status === 'passed' || test.status === 'failed'
+        ? [test.fullName]
+        : []
     ),
     failed: tests.some(test => test.status === 'failed'),
     retried: tests.flatMap(test =>
       test.status === 'passed' && (test.failureMessages ?? []).length > 0
-        ? [test.title]
+        ? [test.fullName]
         : []
     ),
   }
