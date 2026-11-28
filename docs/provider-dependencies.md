@@ -790,6 +790,61 @@ An entry that goes stale on the app side in a PR that moves no pin and leaves th
 - **Changed by:** upgrade
 - **Check:** `[dep:developer-dir-reaches-commands]` in `claude-driver` and `codex-driver`, on a Mac: with a developer folder named in the host's environment, `/usr/bin/git --version` run by the AI prints that folder's `xcrun` output. Full access only: the other Permission modes have no check until the app runs a Reply under them. That a stub honors `DEVELOPER_DIR` on a Mac with no developer tools at all is Apple's behavior, and CI's "A Mac with no developer tools" job checks it.
 
+### The `sudo` helper reaches the AI's commands
+
+- **Id:** `sudo-helper-reaches-commands`
+- **Kind:** D
+- **Provider:** both
+- **Relies on:** `SUDO_ASKPASS` and `UZ_ADMIN_TOKEN`, set in the environment the vendor program starts with, are in the environment of each command the AI runs. This is the route `DEVELOPER_DIR` takes (`developer-dir-reaches-commands`), but a vendor can filter variables by name, and Codex's `shell_environment_policy` can drop names that hold `TOKEN`.
+- **App side:** on macOS and Linux, `vendor-environment` adds both to the environment `claude-driver` and `codex-driver` start the vendor program with. `sudo` then runs the app's helper, which asks the app, and `admin-commands` in main raises the card for a helper that holds the token (ADR 0029).
+- **User would see:** an admin command fails with "a terminal is required" or "no password was provided", and no card appears.
+- **Changed by:** upgrade
+- **Check:** `[dep:sudo-helper-reaches-commands]` in `claude-driver` and `codex-driver`, on a Mac or Linux: with both variables in the host's environment, `echo "$SUDO_ASKPASS $UZ_ADMIN_TOKEN"` run by the AI prints them. Full access only: the other Permission modes have no check until the app runs a Reply under them.
+
+### The AI runs an admin command the way the card needs
+
+- **Id:** `admin-commands-go-through-the-card`
+- **Kind:** D
+- **Provider:** both
+- **Relies on:** the Model follows the app's lines on admin commands: `sudo -A <command>` on a Mac, plain `sudo` on Linux, `uz-admin <command>` on Windows. It doesn't ask the user for a password itself, and doesn't run a denied command again unasked. Under a Sandbox mode on ChatGPT on a Mac, it tells the user to switch to Full access instead of trying.
+- **App side:** `tree-files` adds these lines, under the user's section, to what every Tree sends after the vendor's own prompt. On a Mac, plain `sudo` never calls the helper, so only `sudo -A` reaches the card (ADR 0029). Codex keeps a thread's first System prompt, so a ChatGPT Tree made before these lines has none of them.
+- **User would see:** an admin command that fails for lack of a terminal with no card, the AI asking for the password in the conversation, or Terminal steps in place of the fix.
+- **Changed by:** upgrade + drift. The Model decides how it runs a command.
+- **Check:** none: the Model's words vary from run to run, so one live run proves little. The maintainer ran "Run the whoami command with admin rights" once on each Provider on a Mac under Full access, with `claude` 2.1.307 and Codex 0.163.0: both wrote `sudo -A whoami` and reported `root` ([#320](https://github.com/qodesmith/unimatrix-zero/issues/320)). Linux, Windows and the Sandbox modes are untested.
+
+### Each command's `sudo` asks again
+
+- **Id:** `each-command-asks-sudo-again`
+- **Kind:** D
+- **Provider:** both
+- **Relies on:** each vendor program starts a command so that its `sudo` shares no remembered password with a command still running: `claude` in a new shell per command, Codex in a way that asked again in every run of [#318](https://github.com/qodesmith/unimatrix-zero/issues/318) although the parent process was the app-server each time. Neither vendor documents it.
+- **App side:** `admin-commands` runs `sudo -K` when the `sudo` an Allow answered ends, and again when the shell that ran it ends, so a command that starts after that asks again whatever the vendor does. Only a command that runs while an allowed one still does leans on the vendor (ADR 0029).
+- **User would see:** nothing. An admin command the AI runs alongside an allowed one would run with admin rights and no card.
+- **Changed by:** upgrade
+- **Check:** none: needs the user's real password typed on a card. The maintainer's runs in #318 are the evidence, with `claude` 2.1.307 and Codex 0.163.0.
+
+### On a Mac, a command Codex lets out of the Sandbox can't run `sudo`
+
+- **Id:** `codex-let-out-command-cant-sudo`
+- **Kind:** W
+- **Provider:** ChatGPT
+- **Relies on:** under the app's permission profile, a command Codex lets out of the Sandbox runs in a new Sandbox that keeps the denied folders (ADR 0018), and `sudo` is refused there: `operation not permitted: sudo`.
+- **App side:** under a Sandbox mode on ChatGPT on a Mac, `tree-files` tells the AI that admin commands can't run and to point the user at Full access, and no card is built for that case (ADR 0029).
+- **User would see:** once Codex lets `sudo` run there, nothing worse than today: the AI still says to switch to Full access when it no longer has to.
+- **Changed by:** upgrade
+- **Check:** none: needs a Reply under Supervised that answers an Approval card, which no live test does yet. The maintainer saw the refusal in #318 with Codex 0.163.0.
+
+### On a Mac, a command `claude` lets out of the Sandbox reaches the `sudo` helper
+
+- **Id:** `claude-let-out-command-reaches-sudo`
+- **Kind:** D
+- **Provider:** Claude
+- **Relies on:** a `Bash` call with `dangerouslyDisableSandbox`, once allowed, runs with no Sandbox at all, so its `sudo -A` starts and calls the helper as under Full access. The AI retries a `sudo` the Sandbox refused in that form.
+- **App side:** `claude-driver` marks that Approval card when its command names `sudo`, the card then carries the password field, and main holds the password for that Reply's next `sudo` ask, so the user answers one card (ADR 0029).
+- **User would see:** the password typed on the Approval card goes unused: the command fails as it does inside the Sandbox, or a second card asks for the password again.
+- **Changed by:** upgrade
+- **Check:** none: needs a Reply under Supervised and the user's real password. The maintainer saw the let-out `sudo` reach a helper in #318 with `claude` 2.1.307. The one-card path itself has not run live.
+
 ### `claude` keeps a folder added last to `PATH`
 
 - **Id:** `claude-keeps-path`
@@ -818,8 +873,8 @@ An entry that goes stale on the app side in a PR that moves no pin and leaves th
 - **Kind:** D
 - **Provider:** both
 - **Relies on:** on Windows, `claude` runs commands through its `PowerShell` tool once the tool is named, and offers no `Bash` on a PC with no Git Bash. Codex runs each command as `powershell.exe -Command`, with no login shell. Both keep a folder added last to the `PATH` they started with, after two folders Codex puts first.
-- **App side:** on Windows, `claude-driver` names `PowerShell` among `claude`'s tools, and `vendor-environment` puts the folder holding the app's own `git.exe` last on the `PATH` of `claude` and Codex (ADR 0026).
-- **User would see:** on a PC with no Git Bash, a Claude Reply that can run no command at all. On a PC with no `git`, the AI's `git` fails with "not recognized".
+- **App side:** on Windows, `claude-driver` names `PowerShell` among `claude`'s tools, and `vendor-environment` puts the folder holding the app's own `git.exe` last on the `PATH` of `claude` and Codex (ADR 0026), then the folder holding `uz-admin.exe`, which the AI runs for an admin command (ADR 0029).
+- **User would see:** on a PC with no Git Bash, a Claude Reply that can run no command at all. On a PC with no `git`, the AI's `git` fails with "not recognized". An admin command fails the same way, with no card.
 - **Changed by:** upgrade
 - **Check:** none: needs a signed-in Windows PC, which the maintainer's machine is not. The maintainer tested it by hand on Windows 11 under Full access, with `claude` 2.1.307 and Codex 0.163.0: the results are in [#278](https://github.com/qodesmith/unimatrix-zero/issues/278#issuecomment-7078343644). The other Permission modes are untested.
 
