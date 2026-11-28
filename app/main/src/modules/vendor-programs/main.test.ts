@@ -161,9 +161,10 @@ it('names the folder that holds uz-admin on every system', () => {
 })
 
 it('keeps uz-admin’s asks in the temp folder, apart for each user and each copy of the app’s data', () => {
-  const asks = adminAsksFolderOf(userData, '/tmp', 501)
+  const temp = path.join('/tmp')
+  const asks = adminAsksFolderOf(userData, temp, 501)
 
-  expect(path.dirname(asks)).toBe('/tmp')
-  expect(adminAsksFolderOf(userData, '/tmp', 502)).not.toBe(asks)
-  expect(adminAsksFolderOf(`${userData}-dev`, '/tmp', 501)).not.toBe(asks)
+  expect(path.dirname(asks)).toBe(temp)
+  expect(adminAsksFolderOf(userData, temp, 502)).not.toBe(asks)
+  expect(adminAsksFolderOf(`${userData}-dev`, temp, 501)).not.toBe(asks)
 })
