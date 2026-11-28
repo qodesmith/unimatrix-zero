@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest'
 
-import {recordingsOf, selectLiveTests} from './live-test-selection.ts'
+import {pickLiveTests, recordingsOf} from './live-test-selection.ts'
 
 const CLAUDE = 'app/host/src/modules/claude-driver/streaming.live.test.ts'
 const CODEX = 'app/host/src/modules/codex-driver/streaming.live.test.ts'
@@ -40,10 +40,10 @@ const UNTAGGED = `  it('forgets a failed Prompt', async () => {
 const BASE = source([WARM, STOPPED, MAC_ONLY, UNTAGGED])
 
 function titlesOf(after: string, before: string | null = BASE) {
-  return selectLiveTests({
+  return pickLiveTests({
     liveTests: [{file: CLAUDE, before, after}],
     changed: [],
-  }).selected.map(test => test.title)
+  }).picked.map(test => test.title)
 }
 
 describe('the live tests a PR that moves no pin runs', () => {
@@ -68,7 +68,10 @@ describe('the live tests a PR that moves no pin runs', () => {
     ).toEqual(['[dep:added] reaches a command'])
   })
 
-  it('are the test whose body, time limit or run condition changed', () => {
+  it('are the test whose title, body, time limit or run condition changed', () => {
+    expect(titlesOf(BASE.replace('stops a Reply', 'ends a Reply'))).toEqual([
+      '[dep:stopped] ends a Reply',
+    ])
     expect(titlesOf(BASE.replace("'stopped'", "'aborted'"))).toEqual([
       '[dep:stopped] stops a Reply',
     ])
@@ -97,9 +100,25 @@ describe('the live tests a PR that moves no pin runs', () => {
     expect(titlesOf(BASE, null)).toEqual(all)
   })
 
+  it('are every tagged test in a file where a test with no plain title changed', () => {
+    const computed =
+      "  it('[dep:computed] ' + word(), () => {\n    expect(1).toBe(1)\n  })"
+
+    expect(
+      titlesOf(
+        source([STOPPED, computed.replace('toBe(1)', 'toBe(2)')]),
+        source([STOPPED, computed])
+      )
+    ).toEqual(['[dep:stopped] stops a Reply'])
+  })
+
+  it('refuses a live test file that doesn’t parse', () => {
+    expect(() => titlesOf('describe(')).toThrow(CLAUDE)
+  })
+
   it('counts every tagged test at the head, in changed files and unchanged ones', () => {
     expect(
-      selectLiveTests({
+      pickLiveTests({
         liveTests: [
           {file: CLAUDE, before: BASE, after: BASE},
           {file: CODEX, before: null, after: source([STOPPED, UNTAGGED])},
@@ -107,7 +126,7 @@ describe('the live tests a PR that moves no pin runs', () => {
         changed: [],
       })
     ).toMatchObject({
-      selected: [{file: CODEX, title: '[dep:stopped] stops a Reply'}],
+      picked: [{file: CODEX, title: '[dep:stopped] stops a Reply'}],
       total: 4,
     })
   })
@@ -120,7 +139,7 @@ describe('a changed recorder or recording', () => {
   ]
 
   function ran(changed: string[], files = liveTests) {
-    return selectLiveTests({liveTests: files, changed}).selected.map(
+    return pickLiveTests({liveTests: files, changed}).picked.map(
       ({file, title}) => ({file, title})
     )
   }
@@ -152,14 +171,14 @@ describe('a changed recorder or recording', () => {
 
 describe('the recordings the tests that ran must have rewritten', () => {
   it('are the ones in a test’s module that the test names', () => {
-    const {selected} = selectLiveTests({
+    const {picked} = pickLiveTests({
       liveTests: [{file: CLAUDE, before: null, after: BASE}],
       changed: [],
     })
 
     expect(
       recordingsOf(
-        selected.filter(test => test.title.includes('warm')),
+        picked.filter(test => test.title.includes('warm')),
         [
           'app/host/src/modules/claude-driver/recordings/warm.ndjson',
           'app/host/src/modules/claude-driver/recordings/resumed.ndjson',

@@ -3,7 +3,7 @@ import {describe, expect, it} from 'vitest'
 import {liveOutcome, liveTestArgs} from './provider-checks-live.ts'
 
 describe('the live run of provider-checks', () => {
-  const args = liveTestArgs('/tmp/report.json')
+  const args = liveTestArgs('/tmp/report.json', null)
 
   it('takes each live check and each test that records, tagged with an id or not, and skips an untagged test', () => {
     const tagged = new RegExp(args[args.indexOf('-t') + 1] ?? '^$')
@@ -42,6 +42,7 @@ describe('the live run of provider-checks', () => {
         'a live Claude [records] stops',
         'a live Claude [dep:b] asks twice',
         'a live Claude [records] continues',
+        'a live Claude [records] stops and resumes',
       ].filter(name => named.test(name))
     ).toEqual([
       'a live Claude [dep:a] asks (once)',
@@ -71,8 +72,11 @@ describe('the outcome of the live tests', () => {
 
   it('gives each id the worst status of the tests tagged with it, and not run to one no test ran for', () => {
     expect(
-      liveOutcome(['steady', 'flaky', 'shared', 'skipped', 'untagged'], tests)
-        .checks
+      liveOutcome(
+        ['steady', 'flaky', 'shared', 'skipped', 'untagged'],
+        tests,
+        null
+      ).checks
     ).toEqual([
       {id: 'steady', status: 'passed'},
       {id: 'flaky', status: 'passed'},
@@ -82,19 +86,28 @@ describe('the outcome of the live tests', () => {
     ])
   })
 
-  it('counts an id as not needed when tests were picked and none carries it, and names the tests that ran', () => {
-    const picked = [{file: 'a.live.test.ts', title: '[dep:steady] a', code: ''}]
+  it('with tests picked, gives an id the status of the picked tests alone, counts an id none carries as not needed, and names the picked tests that ran', () => {
+    const picked = [
+      {file: 'a.live.test.ts', title: '[dep:steady] [dep:shared] a', code: ''},
+      {file: 'a.live.test.ts', title: '[dep:skipped] d', code: ''},
+    ]
+
+    const filtered = tests.map(test =>
+      test.title === picked[0]?.title ? test : {...test, status: 'skipped'}
+    )
 
     expect(
-      liveOutcome(['steady', 'flaky', 'skipped'], tests.slice(0, 1), picked)
+      liveOutcome(['steady', 'shared', 'flaky', 'skipped'], filtered, picked)
     ).toMatchObject({
       checks: [
         {id: 'steady', status: 'passed'},
+        {id: 'shared', status: 'passed'},
         {id: 'flaky', status: 'not needed'},
-        {id: 'skipped', status: 'not needed'},
+        {id: 'skipped', status: 'not run'},
       ],
+      ran: ['[dep:steady] [dep:shared] a'],
     })
-    expect(liveOutcome([], tests).ran).toEqual([
+    expect(liveOutcome([], tests, null).ran).toEqual([
       '[dep:steady] [dep:shared] a',
       '[dep:flaky] b',
       '[dep:shared] c',
@@ -102,10 +115,10 @@ describe('the outcome of the live tests', () => {
   })
 
   it('names the tests that passed only on a retry, and fails only with a failed test', () => {
-    expect(liveOutcome([], tests)).toMatchObject({
+    expect(liveOutcome([], tests, null)).toMatchObject({
       retried: ['[dep:flaky] b'],
       failed: true,
     })
-    expect(liveOutcome([], tests.slice(0, 2)).failed).toBe(false)
+    expect(liveOutcome([], tests.slice(0, 2), null).failed).toBe(false)
   })
 })

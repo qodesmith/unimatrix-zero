@@ -47,7 +47,7 @@ function buildOf(text: string) {
   }
 }
 
-function moduleOf(recording: string) {
+export function moduleOf(recording: string) {
   return path.posix.dirname(path.posix.dirname(recording))
 }
 

@@ -8,24 +8,27 @@ import {tagsIn} from './provider-dependencies.ts'
 
 const REGEX_SYNTAX = /[$()*+.?[\\\]^{|}]/g
 
-function named(picked: LiveTest[]) {
-  return picked
-    .map(test => test.title.replaceAll(REGEX_SYNTAX, String.raw`\$&`))
-    .join('|')
+/** Matches the end of a test's full name, which starts with its `describe`. */
+function titlePattern(picked: LiveTest[]) {
+  const titles = picked.map(test =>
+    test.title.replaceAll(REGEX_SYNTAX, String.raw`\$&`)
+  )
+
+  return `(?:${titles.join('|')})$`
 }
 
 /**
- * Every tagged live test, or only the ones picked. Retrying a test that
- * records is safe only while its recorder uses `claimRecordings`.
+ * `picked` is null for a run of every live test. Retrying a test that records
+ * is safe only while its recorder uses `claimRecordings`.
  */
-export function liveTestArgs(report: string, picked: LiveTest[] | null = null) {
+export function liveTestArgs(report: string, picked: LiveTest[] | null) {
   return [
     'run',
     ...(picked ? new Set(picked.map(test => test.file)) : ['.live.test.ts']),
     '--project',
     'node',
     '-t',
-    picked ? named(picked) : TAGGED.source,
+    picked ? titlePattern(picked) : TAGGED.source,
     '--retry',
     '1',
     '--reporter=default',
@@ -48,7 +51,7 @@ export const VitestReport = z.looseObject({
   ),
 })
 
-type Ran = z.infer<
+type Reported = z.infer<
   typeof VitestReport
 >['testResults'][number]['assertionResults'][number]
 
@@ -60,13 +63,18 @@ function statusOf(outcomes: string[]): LiveCheckStatus {
     : 'not run'
 }
 
-/** `picked` is null for a run of every live test. */
+/**
+ * Vitest reports a test the run filtered out as skipped, so only a picked
+ * test counts toward an id.
+ */
 export function liveOutcome(
   ids: string[],
-  tests: Ran[],
-  picked: LiveTest[] | null = null
+  reported: Reported[],
+  picked: LiveTest[] | null
 ) {
+  const titles = picked && new Set(picked.map(test => test.title))
   const needed = picked && new Set(picked.flatMap(test => tagsIn(test.title)))
+  const tests = reported.filter(test => titles?.has(test.title) ?? true)
   const outcomes = new Map<string, string[]>()
 
   for (const test of tests) {

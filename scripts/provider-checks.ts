@@ -12,7 +12,7 @@ import {parseArgs} from 'node:util'
 import {z} from 'zod'
 
 import {devUserData} from './dev-data.ts'
-import {recordingsOf, selectLiveTests} from './live-test-selection.ts'
+import {pickLiveTests, recordingsOf} from './live-test-selection.ts'
 import {mapLimited} from './map-limited.ts'
 import {
   VitestReport,
@@ -301,6 +301,10 @@ async function mergeBaseOf(pull: Gated) {
   return mergeBase.text().trim()
 }
 
+async function baseListOf(pull: Gated) {
+  return $`git show ${`${await mergeBaseOf(pull)}:${LIST}`}`.cwd(root).text()
+}
+
 async function textAt(commit: string, file: string) {
   const shown = await $`git show ${`${commit}:${file}`}`
     .cwd(root)
@@ -310,10 +314,11 @@ async function textAt(commit: string, file: string) {
   return shown.exitCode === 0 ? shown.text() : null
 }
 
-async function liveTestsToRun(pull: Gated, mergeBase: string) {
+async function changedLiveTests(pull: Gated) {
+  const mergeBase = await mergeBaseOf(pull)
   const files = (await filesIn(root)).filter(isLiveTest)
 
-  const {selected, total} = selectLiveTests({
+  const {picked, total} = pickLiveTests({
     liveTests: await Promise.all(
       files.map(async file => ({
         file,
@@ -325,10 +330,10 @@ async function liveTestsToRun(pull: Gated, mergeBase: string) {
   })
 
   console.log(
-    `Running ${selected.length} of the ${total} live tests: the ones #${pull.number} adds or changes.`
+    `Running ${picked.length} of the ${total} live tests: the ones #${pull.number} adds or changes.`
   )
 
-  return {picked: selected, total}
+  return {picked, total}
 }
 
 async function reviewAll(entries: Entry[], builds: Builds) {
@@ -385,24 +390,18 @@ const postTo = pull && (await isCleanAt(pull.head)) ? pull : null
 const list = readText(LIST)
 const entries = entriesOf(list)
 
-const mergeBase = pull && (await mergeBaseOf(pull))
-const pinMoved = pull !== null && pull.pinChanges.length > 0
+const toReview = pull
+  ? entriesToReview({
+      pinMoved: pull.pinChanges.length > 0,
+      baseList: await baseListOf(pull),
+      headList: list,
+    })
+  : entries
 
-const toReview =
-  pull && mergeBase !== null
-    ? entriesToReview({
-        pinMoved,
-        baseList: (await textAt(mergeBase, LIST)) ?? '',
-        headList: list,
-      })
-    : entries
+const changed =
+  postTo?.pinChanges.length === 0 ? await changedLiveTests(postTo) : null
 
-const narrowed =
-  pull && mergeBase !== null && !pinMoved
-    ? await liveTestsToRun(pull, mergeBase)
-    : null
-
-const picked = narrowed?.picked ?? null
+const picked = changed?.picked ?? null
 
 const live = entries.flatMap(entry =>
   liveCheckOf(entry) === entry.id ? [entry.id] : []
@@ -418,10 +417,7 @@ const result = {
   pinChanges: postTo?.pinChanges ?? [],
   gatedFiles: postTo?.files ?? [],
   checks,
-  narrowed: narrowed && {
-    ran,
-    notNeeded: Math.max(0, narrowed.total - ran.length),
-  },
+  narrowed: changed && {ran, notNeeded: changed.total - ran.length},
   retried,
   reviews: reviewsOf(entries, await reviewAll(toReview, builds)),
   whyKept: kept,

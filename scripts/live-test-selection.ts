@@ -1,7 +1,7 @@
 import path from 'node:path'
 import {z} from 'zod'
 
-import {isRecorder, isRecording} from './recordings.ts'
+import {isRecorder, isRecording, moduleOf} from './recordings.ts'
 import {treeOf} from './same-code.ts'
 
 export const TAGGED = /\[records\]|\[dep:/
@@ -32,7 +32,7 @@ const TestStatement = z.looseObject({
   }),
 })
 
-const Items = z.array(z.unknown())
+const Nodes = z.array(z.unknown())
 
 export interface LiveTest {
   file: string
@@ -46,20 +46,19 @@ interface LiveTestFile {
   after: string
 }
 
-/** `it`, for `it(…)`, `it.skip(…)` and `it.skipIf(…)(…)` alike. */
 // oxlint-disable-next-line anti-slop/no-unknown-parameters -- a callee is any node of a parsed file
-function rootOf(callee: unknown): string | null {
+function firstNameIn(callee: unknown): string | null {
   const named = Named.safeParse(callee)
 
   if (named.success) return named.data.name
 
   const member = Member.safeParse(callee)
 
-  if (member.success) return rootOf(member.data.object)
+  if (member.success) return firstNameIn(member.data.object)
 
   const call = Call.safeParse(callee)
 
-  return call.success ? rootOf(call.data.callee) : null
+  return call.success ? firstNameIn(call.data.callee) : null
 }
 
 // oxlint-disable-next-line anti-slop/no-unknown-parameters -- a statement is any node of a parsed file
@@ -68,17 +67,17 @@ function titleOf(statement: unknown) {
 
   if (!test.success) return null
 
-  const root = rootOf(test.data.expression.callee)
+  // `it`, for `it(…)`, `it.skip(…)` and `it.skipIf(…)(…)` alike.
+  const called = firstNameIn(test.data.expression.callee)
 
-  return root === 'it' || root === 'test'
+  return called === 'it' || called === 'test'
     ? test.data.expression.arguments[0].value
     : null
 }
 
 /**
- * A file's tests, and the rest of its code with them taken out. A test this
- * can't tell apart, such as one whose title isn't a plain string, stays in
- * the rest.
+ * A file's tests, and the rest of its code with them taken out. A test whose
+ * title isn't a plain string stays in the rest.
  */
 function partsOf(file: string, source: string) {
   const tree = treeOf(file, source)
@@ -89,16 +88,16 @@ function partsOf(file: string, source: string) {
 
   // oxlint-disable-next-line anti-slop/no-unknown-parameters -- JSON.stringify hands its replacer every value in the tree
   const rest = JSON.stringify(JSON.parse(tree), (_key, value: unknown) => {
-    const items = Items.safeParse(value)
+    const nodes = Nodes.safeParse(value)
 
-    if (!items.success) return value
+    if (!nodes.success) return value
 
-    return items.data.filter(item => {
-      const title = titleOf(item)
+    return nodes.data.filter(node => {
+      const title = titleOf(node)
 
       if (title === null) return true
 
-      tests.push({file, title, code: JSON.stringify(item)})
+      tests.push({file, title, code: JSON.stringify(node)})
 
       return false
     })
@@ -107,19 +106,17 @@ function partsOf(file: string, source: string) {
   return {tests, rest}
 }
 
-function changedIn({file, before, after}: LiveTestFile, tests: LiveTest[]) {
-  const was = before === null ? null : partsOf(file, before)
-  const now = partsOf(file, after)
+function changedIn(
+  {file, before}: LiveTestFile,
+  head: {tests: LiveTest[]; rest: string}
+) {
+  const base = before === null ? null : partsOf(file, before)
 
-  if (was === null || was.rest !== now?.rest) return tests
+  if (base?.rest !== head.rest) return head.tests
 
-  const known = new Set(was.tests.map(test => `${test.title}\n${test.code}`))
+  const unchanged = new Set(base.tests.map(test => test.code))
 
-  return tests.filter(test => !known.has(`${test.title}\n${test.code}`))
-}
-
-function moduleOf(recording: string) {
-  return path.posix.dirname(path.posix.dirname(recording))
+  return head.tests.filter(test => !unchanged.has(test.code))
 }
 
 function names(code: string, recording: string) {
@@ -137,18 +134,17 @@ export function recordingsOf(tests: LiveTest[], recordings: string[]) {
   )
 }
 
-/**
- * The live tests a PR that moves no pin runs: each tagged test it adds or
- * changes, every tagged test in a file it changes outside any test, and each
- * test that records through a recorder, or into a recording, it changes.
- */
-export function selectLiveTests(input: {
+/** `docs/provider-dependencies.md`, section Which live tests a run runs. */
+export function pickLiveTests(input: {
   liveTests: LiveTestFile[]
   changed: string[]
 }) {
   const files = input.liveTests.map(liveTest => {
-    const parts = partsOf(liveTest.file, liveTest.after)
-    const tests = (parts?.tests ?? []).filter(test => TAGGED.test(test.title))
+    const head = partsOf(liveTest.file, liveTest.after)
+
+    if (head === null) throw new Error(`${liveTest.file} doesn't parse.`)
+
+    const tests = head.tests.filter(test => TAGGED.test(test.title))
     const recorded = tests.filter(test => test.title.includes(RECORDS))
     const module = path.posix.dirname(liveTest.file)
 
@@ -159,18 +155,18 @@ export function selectLiveTests(input: {
 
       if (!isRecording(file) || moduleOf(file) !== module) return []
 
-      return names(parts?.rest ?? '', file)
+      return names(head.rest, file)
         ? recorded
         : recorded.filter(test => names(test.code, file))
     })
 
-    const selected = new Set([...changedIn(liveTest, tests), ...touched])
+    const picked = new Set([...changedIn(liveTest, head), ...touched])
 
-    return {tests, selected: tests.filter(test => selected.has(test))}
+    return {tests, picked: tests.filter(test => picked.has(test))}
   })
 
   return {
-    selected: files.flatMap(file => file.selected),
+    picked: files.flatMap(file => file.picked),
     total: files.reduce((sum, file) => sum + file.tests.length, 0),
   }
 }

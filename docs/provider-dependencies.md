@@ -76,7 +76,7 @@ A live test shows what the pinned builds do with what the test sends, so it is d
 
   The result names the tests that ran and counts the rest as `not needed`, with each live check none of them carries. Only the recordings those tests name must be rewritten.
 
-- **A run with no PR to post on:** every live test.
+- **A run with no PR to post on:** every live test. That covers a run with no such PR open, and one from a checkout that isn't a clean copy of the PR's head.
 
 A change to code a live test imports from another file, such as a driver, puts no live test up to run in a PR that moves no pin: those tests wait for the next bump PR.
 
