@@ -1,5 +1,5 @@
 import type {LiveTest} from './live-test-selection.ts'
-import type {LiveCheckStatus} from './provider-checks-result.ts'
+import type {CheckStatus} from './provider-checks-result.ts'
 
 import {z} from 'zod'
 
@@ -55,7 +55,7 @@ type Reported = z.infer<
   typeof VitestReport
 >['testResults'][number]['assertionResults'][number]
 
-function statusOf(outcomes: string[]): LiveCheckStatus {
+function statusOf(outcomes: string[]): CheckStatus {
   if (outcomes.includes('failed')) return 'failed'
 
   return outcomes.length > 0 && outcomes.every(outcome => outcome === 'passed')

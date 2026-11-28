@@ -100,16 +100,16 @@ describe('the live tests a PR that moves no pin runs', () => {
     expect(titlesOf(BASE, null)).toEqual(all)
   })
 
-  it('are every tagged test in a file where a test with no plain title changed', () => {
+  it('refuses a live test file where a test’s title isn’t a plain string, but reads such a file at the base', () => {
     const computed =
       "  it('[dep:computed] ' + word(), () => {\n    expect(1).toBe(1)\n  })"
 
-    expect(
-      titlesOf(
-        source([STOPPED, computed.replace('toBe(1)', 'toBe(2)')]),
-        source([STOPPED, computed])
-      )
-    ).toEqual(['[dep:stopped] stops a Reply'])
+    expect(() => titlesOf(source([STOPPED, computed]))).toThrow(
+      `${CLAUDE} has a test whose title isn't a plain string`
+    )
+    expect(titlesOf(source([STOPPED]), source([STOPPED, computed]))).toEqual([
+      '[dep:stopped] stops a Reply',
+    ])
   })
 
   it('refuses a live test file that doesn’t parse', () => {

@@ -422,7 +422,7 @@ const result = {
   pinChanges: postTo?.pinChanges ?? [],
   gatedFiles: postTo?.files ?? [],
   checks,
-  narrowed: changed && {ran, notNeeded: changed.total - ran.length},
+  narrowed: changed && {ran, notNeeded: changed.total - changed.picked.length},
   retried,
   reviews: reviewsOf(entries, await reviewAll(toReview, builds)),
   whyKept: kept,
