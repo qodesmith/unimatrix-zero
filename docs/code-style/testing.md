@@ -20,6 +20,8 @@
 - Every assertion needs a break that turns it red. An assertion no break reaches is dead, even inside a test that other assertions keep honest.
 - Each clause of a test's name is a claim, and each claim gets an assertion that goes red when it is false.
 - Note which other tests go red on the same break. If one already does, extend that test instead of adding another.
+- Give each case one seam when you agree the seams with `/tdd`: a case the outer seam already reaches is tested there alone.
+- Once the last test is in, run every break against the whole file. Each test keeps its place with a break that turns it alone red. Fold a test without one into the test that covers it, or delete it: a wider test written late often covers the narrow ones written before it.
 - Name each break in the PR body: what you changed, and which test went red.
 
 ## Control every source of nondeterminism a test asserts on

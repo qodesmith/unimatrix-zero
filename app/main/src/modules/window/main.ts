@@ -1,9 +1,10 @@
 import type {ThemeMode} from '@uz/contract/settings'
 import type {Session, WebContents, WebPreferences} from 'electron'
 
-import {BrowserWindow, Menu, nativeTheme, shell} from 'electron'
+import {BrowserWindow, Menu, clipboard, nativeTheme, shell} from 'electron'
 
 import {isAppUrl} from './app-url'
+import {offerContextMenu} from './context-menu'
 import {isOpenableExternally} from './link-rule'
 import {menuTemplate} from './menu'
 
@@ -59,6 +60,11 @@ export function createWindow({
 
   lockNavigation(window.webContents, url)
   lockWebRtc(window.webContents)
+  offerContextMenu(
+    window.webContents,
+    items => Menu.buildFromTemplate(items).popup({window}),
+    async text => clipboard.writeText(text)
+  )
   showWhenReady(window, process.platform)
   void window.loadURL(url)
 

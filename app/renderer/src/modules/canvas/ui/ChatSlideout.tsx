@@ -14,6 +14,7 @@ import {useCanvas} from '../canvas-context'
 import {filePreviewOpen} from '../dialog-open'
 import {EMPTY_DRAFT} from '../drafts'
 import {pathTo} from '../tree'
+import {CopyButton, ReplyCopyButton} from './CopyButton'
 import {PromptInput} from './PromptInput'
 import {SentAttachments} from './SentAttachments'
 import {TooltipButton} from './TooltipButton'
@@ -217,6 +218,9 @@ export function ChatSlideout({
   )
 }
 
+const CHAT_COPY =
+  'size-6 text-muted-foreground opacity-0 transition-opacity group-hover/message:opacity-100 focus-visible:opacity-100'
+
 function ChatTurn({turnId, threadEnd}: {turnId: string; threadEnd?: Reply}) {
   const {index} = useCanvas()
   const prompt = index.promptById.get(turnId)
@@ -233,6 +237,10 @@ function ChatPrompt({prompt, threadEnd}: {prompt: Prompt; threadEnd?: Reply}) {
       <MessageContent>
         <Bubble variant="prompt" align="end" className="max-w-[85%]">
           <BubbleContent className="rounded-2xl rounded-br-md px-3.5 whitespace-pre-wrap">
+            <CopyButton
+              text={prompt.text}
+              className={cn(CHAT_COPY, 'float-right -mt-0.5 -mr-2 ml-2')}
+            />
             <SentAttachments
               prompt={prompt}
               threadEnd={threadEnd}
@@ -260,8 +268,15 @@ function ChatReply({reply}: {reply: Reply}) {
               '*:data-[slot=bubble-content]:border-primary/50'
           )}
         >
+          <ReplyCopyButton
+            reply={reply}
+            className={cn(CHAT_COPY, 'absolute top-1.5 right-1.5')}
+          />
           <BubbleContent className="w-full rounded-2xl rounded-bl-md px-3.5">
             <ReplyView reply={reply} />
+            <footer className="-mr-2 flex justify-end empty:hidden">
+              <ReplyCopyButton reply={reply} className={CHAT_COPY} />
+            </footer>
           </BubbleContent>
         </Bubble>
       </MessageContent>

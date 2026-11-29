@@ -1416,6 +1416,52 @@ it('keeps the text at the canvas’s top edge where it is as Show less caps a Re
   expect(capped?.bottom).toBeGreaterThanOrEqual(line.bottom)
 })
 
+function wideBoxIn(turnText: string) {
+  return [...nodeOf(turnText).element().querySelectorAll('*')].find(
+    element =>
+      getComputedStyle(element).overflowX === 'auto' &&
+      element.scrollWidth > element.clientWidth
+  )
+}
+
+async function wheelOver(element: Element, deltaX: number, deltaY: number) {
+  element.dispatchEvent(
+    new WheelEvent('wheel', {deltaX, deltaY, bubbles: true, cancelable: true})
+  )
+
+  return settledViewport()
+}
+
+it('gives a sideways wheel over a wide table in a Reply to the table, and pans the canvas once the table is at its end or the wheel runs down it', async () => {
+  clock = 0
+  await renderCanvas({
+    prompts: [prompt(1, null, 'Short')],
+    replies: [
+      reply(
+        11,
+        1,
+        `Wide table\n\n| ${'Wide '.repeat(60)}|\n| --- |\n| ${'cell'.repeat(300)} |`
+      ),
+    ],
+    settings: {limitTurnHeight: false},
+  })
+
+  await expect.poll(viewport).not.toContain('translate(0px, 0px)')
+  await expect.poll(() => wideBoxIn('Wide table')).toBeDefined()
+  const before = await settledViewport()
+  const box = wideBoxIn('Wide table')
+
+  if (!box) throw new Error('No wide box was drawn')
+
+  expect(await wheelOver(box, 200, 0)).toBe(before)
+
+  const down = await wheelOver(box, 0, 200)
+  expect(down).not.toBe(before)
+
+  box.scrollLeft = box.scrollWidth
+  expect(await wheelOver(box, 200, 0)).not.toBe(down)
+})
+
 it('lets long Turns take their full height when the Setting is off', async () => {
   clock = 0
   await renderCanvas({
@@ -3819,4 +3865,201 @@ it('cancels a delete with Esc rather than stopping the Active Thread’s streami
   await expect.element(confirmation()).not.toBeInTheDocument()
 
   expect(main.sent.some(command => command.type === 'reply.stop')).toBe(false)
+})
+
+function fakeClipboard() {
+  const written: string[] = []
+
+  const writeText = vi
+    .spyOn(navigator.clipboard, 'writeText')
+    .mockImplementation(async text => {
+      written.push(text)
+    })
+
+  onTestFinished(() => writeText.mockRestore())
+
+  return written
+}
+
+function turnBox(inside: Locator) {
+  const box = inside.element().closest('[data-turn]')
+
+  if (!box) throw new Error('Not inside a Turn')
+
+  return page.elementLocator(box)
+}
+
+function copyIn(turnText: string, name = 'Copy') {
+  return turnBox(canvas().getByText(turnText)).getByRole('button', {
+    name,
+    exact: true,
+  })
+}
+
+function opacitiesOfCopy(turnText: string) {
+  return copyIn(turnText)
+    .elements()
+    .map(icon => getComputedStyle(icon).opacity)
+}
+
+function treeWithToolCall(): Saved {
+  clock = 0
+
+  return {
+    prompts: [prompt(1, null, '  Line one\n\n  Line two  ')],
+    replies: [
+      {
+        ...reply(11, 1, ''),
+        content: [
+          {type: 'text', text: 'First part'},
+          {
+            type: 'tool-call',
+            toolCallId: 'call-1',
+            toolName: 'read_file',
+            args: '{}',
+            result: {content: 'file body', isError: false},
+          },
+          {type: 'text', text: '```js\nconst a = 1\n```'},
+        ],
+      },
+    ],
+  }
+}
+
+it('copies a Prompt’s text exactly as sent and a Reply’s text without its tool calls from the icon at the Reply’s top or bottom, each icon turning to Copied and back', async () => {
+  const written = fakeClipboard()
+  await renderCanvas(treeWithToolCall())
+  await expect.element(page.getByText('First part')).toBeVisible()
+
+  await canvas().getByText('Line one Line two').hover()
+  await copyIn('Line one Line two').click()
+  await expect
+    .element(copyIn('Line one Line two', 'Copied'))
+    .toBeInTheDocument()
+
+  await canvas().getByText('First part').hover()
+  await copyIn('First part').first().click()
+  await expect.element(copyIn('First part', 'Copied')).toBeInTheDocument()
+  await copyIn('First part').click()
+  await expect.element(copyIn('First part').nth(1)).toBeInTheDocument()
+
+  await expect
+    .poll(() => written)
+    .toEqual([
+      '  Line one\n\n  Line two  ',
+      'First part\n\n```js\nconst a = 1\n```',
+      'First part\n\n```js\nconst a = 1\n```',
+    ])
+})
+
+it('shows a Prompt’s and a Reply’s copy icons only while the pointer is over that one, in both orientations', async () => {
+  await renderCanvas(forkedTree())
+  await expect.element(page.getByText('Reply five')).toBeVisible()
+
+  for (const orientation of ['Vertical', 'Horizontal']) {
+    await page.getByRole('button', {name: orientation}).click()
+    await hoverAway()
+    await expect.poll(() => opacitiesOfCopy('Prompt two')).toEqual(['0'])
+    await expect.poll(() => opacitiesOfCopy('Reply two')).toEqual(['0', '0'])
+
+    await canvas().getByText('Prompt two').hover()
+    await expect.poll(() => opacitiesOfCopy('Prompt two')).toEqual(['1'])
+    expect(opacitiesOfCopy('Reply two')).toEqual(['0', '0'])
+
+    await canvas().getByText('Reply two').hover()
+    await expect.poll(() => opacitiesOfCopy('Reply two')).toEqual(['1', '1'])
+    await expect.poll(() => opacitiesOfCopy('Prompt two')).toEqual(['0'])
+  }
+})
+
+it('offers no copy icon on a streaming Reply, and once it stops copies the text it got', async () => {
+  const written = fakeClipboard()
+  const {main} = await renderCanvas(endingIn('streaming', ''))
+  const ids = {treeId, replyId: uuid(12)}
+  await expect.element(page.getByText('Writing…')).toBeVisible()
+
+  main.publish({...ids, type: 'RUN_STARTED'})
+  main.publish({...ids, type: 'TEXT_DELTA', delta: 'So far'})
+  await expect.element(canvas().getByText('So far')).toBeVisible()
+  expect(copyIn('So far').query()).toBeNull()
+
+  finishStopped(main, uuid(12))
+  await expect.element(canvas().getByText('Stopped')).toBeVisible()
+  await canvas().getByText('So far').hover()
+  await copyIn('So far').first().click()
+
+  await expect.poll(() => written).toEqual(['So far'])
+})
+
+it('offers no copy icon on a Prompt of only files or a Reply of only tool calls', async () => {
+  clock = 0
+  const saved = withAttachments(treeWithToolCall(), 1)
+
+  saved.prompts = saved.prompts.map(one => ({...one, text: ''}))
+  saved.replies = saved.replies.map(one => ({
+    ...one,
+    content: one.content.filter(part => part.type === 'tool-call'),
+  }))
+
+  await renderCanvas(saved)
+  await expect.element(attachedFile('shot.png')).toBeVisible()
+  await expect
+    .element(canvas().getByRole('group', {name: 'Tool call read_file'}))
+    .toBeVisible()
+
+  expect(
+    turnBox(attachedFile('shot.png'))
+      .getByRole('button', {name: 'Copy', exact: true})
+      .query()
+  ).toBeNull()
+  expect(
+    turnBox(canvas().getByRole('group', {name: 'Tool call read_file'}))
+      .getByRole('button', {name: 'Copy', exact: true})
+      .query()
+  ).toBeNull()
+})
+
+function chatCopiesIn(turnText: string) {
+  const turn = slideout()
+    .getByText(turnText)
+    .element()
+    .closest('[data-chat-turn]')
+
+  if (!turn) throw new Error(`${turnText} is not in the slideout`)
+
+  return page
+    .elementLocator(turn)
+    .getByRole('button', {name: 'Copy', exact: true})
+}
+
+function chatOpacitiesOfCopy(turnText: string) {
+  return chatCopiesIn(turnText)
+    .elements()
+    .map(icon => getComputedStyle(icon).opacity)
+}
+
+it('copies a Prompt in the slideout from one icon and a Reply from icons at its top and bottom, each shown while the pointer is over its own Turn', async () => {
+  const written = fakeClipboard()
+  await renderCanvas(forkedTree())
+  await expect.element(page.getByText('Reply five')).toBeVisible()
+  await openChatAt('Reply two')
+  await expect.element(slideout()).toBeVisible()
+
+  await slideoutInput().hover()
+  await expect.poll(() => chatOpacitiesOfCopy('Prompt two')).toEqual(['0'])
+  await expect.poll(() => chatOpacitiesOfCopy('Reply two')).toEqual(['0', '0'])
+
+  await slideout().getByText('Prompt two').hover()
+  await expect.poll(() => chatOpacitiesOfCopy('Prompt two')).toEqual(['1'])
+  expect(chatOpacitiesOfCopy('Reply two')).toEqual(['0', '0'])
+  await chatCopiesIn('Prompt two').click()
+
+  await slideout().getByText('Reply two').hover()
+  await expect.poll(() => chatOpacitiesOfCopy('Reply two')).toEqual(['1', '1'])
+  await chatCopiesIn('Reply two').first().click()
+  await chatCopiesIn('Reply two').last().click()
+
+  await expect
+    .poll(() => written)
+    .toEqual(['Prompt two', 'Reply two', 'Reply two'])
 })

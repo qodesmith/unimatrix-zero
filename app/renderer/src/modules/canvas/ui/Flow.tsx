@@ -24,6 +24,7 @@ import {
 
 import {layoutCanvas, startZoom} from '../canvas-layout'
 import {useFollow} from '../follow'
+import {letInnerScroll} from '../inner-scroll'
 import {useReducedMotion} from '../reduced-motion'
 import {slideMs} from '../slide'
 import {isFork} from '../tree'
@@ -169,6 +170,12 @@ export function Flow({
     setLaidOutFor(orientation)
     setSwitchingTo(reducedMotion ? null : orientation)
   }
+
+  useEffect(() => {
+    const element = pane.current
+
+    return element ? letInnerScroll(element) : undefined
+  }, [])
 
   useEffect(() => {
     const element = pane.current
