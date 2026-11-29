@@ -93,7 +93,7 @@ beforeEach(() => {
       platform: 'darwin',
       sandboxFolders: {hiddenFolders: [], treesFolder: '/trees'},
       listedModels: () => [],
-      attachmentsDir,
+      attachmentDirs: {dir: attachmentsDir, treesDir: '/tree-attachments'},
       now,
       onTurnsChanged: rows.turnsChanged,
       onReplyFinished: rows.replyFinished,

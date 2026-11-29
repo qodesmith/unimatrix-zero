@@ -62,6 +62,10 @@ function setUp(
       permissionMode: 'supervised',
       hiddenFolders: ['/app/data'],
       treesFolder: '/trees',
+      attachmentFolders: {
+        own: '/tree-attachments/own',
+        all: '/tree-attachments',
+      },
       grants,
     }),
     threadId: THREAD,
@@ -220,12 +224,14 @@ it('runs a read with no card, but asks before one that would leave the Sandbox',
   ])
 })
 
-it('declines with no card a change to another Tree’s files or an app folder, a move into one and a change that also reaches one, and asks about one in this Tree or elsewhere outside it', async () => {
+it('declines with no card a change to another Tree’s files, an app folder or an attachment, this Tree’s own too, a move into one and a change that also reaches one, and asks about one in this Tree or elsewhere outside it', async () => {
   const codex = setUp()
 
   const declined = [
     codex.edit([{path: '/trees/two/a.txt'}]),
     codex.edit([{path: '/app/data/backups/a.sqlite'}]),
+    codex.edit([{path: '/tree-attachments/own/sha/memo.txt'}]),
+    codex.edit([{path: '/tree-attachments/two/sha/memo.txt'}]),
     codex.edit([{path: '/trees/one/a.txt', movedTo: '/trees/two/a.txt'}]),
     codex.edit([{path: '/trees/one/a.txt'}, {path: '/trees/two/b.txt'}]),
   ]

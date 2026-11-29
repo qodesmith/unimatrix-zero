@@ -31,6 +31,7 @@ const JPEG_SHA256 =
 
 let folder: string
 let dir: string
+let treeDir: string
 let db: Database
 let dropped: Map<string, string>
 let attachments: ReturnType<typeof createAttachments>
@@ -40,6 +41,7 @@ let extractorOutput: () => Promise<ExtractionResult>
 beforeEach(() => {
   folder = fs.mkdtempSync(path.join(os.tmpdir(), 'uz-attachments-'))
   dir = path.join(folder, 'attachments')
+  treeDir = path.join(folder, 'tree-attachments', 'tree-1')
   db = openDatabase({file: ':memory:', migrationsFolder})
   dropped = new Map()
   extracted = []
@@ -671,7 +673,7 @@ describe('an Extraction', () => {
   async function hostOf(provider: 'claude' | 'chatgpt') {
     const attachment = await paste('report.pdf', PDF)
 
-    const [ofPrompt] = hostAttachments(db, dir, provider, [
+    const [ofPrompt] = hostAttachments(db, {dir, treeDir}, provider, [
       promptOf([attachment.id]),
     ])
 
@@ -679,23 +681,39 @@ describe('an Extraction', () => {
   }
 
   describe('for a Provider host', () => {
-    it('gives the extracted files’ paths beside the original’s', async () => {
+    it('gives the extracted files’ paths beside the original’s, each a link in the Tree’s folder to the kept file', async () => {
       extractorOutput = async () => readPdf('Hello')
 
-      expect(await hostOf('chatgpt')).toEqual({
+      const linkedFolder = path.join(
+        treeDir,
+        path.relative(dir, extractedFolder())
+      )
+
+      const host = await hostOf('chatgpt')
+
+      expect(host).toEqual({
         name: 'report.pdf',
-        path: path.join(dir, PDF_SHA256, 'report.pdf'),
+        path: path.join(treeDir, PDF_SHA256, 'report.pdf'),
         folder: false,
         inline: null,
         extraction: {
-          text: path.join(extractedFolder(), 'text.txt'),
+          text: path.join(linkedFolder, 'text.txt'),
           pageImages: [
-            {page: 2, path: path.join(extractedFolder(), 'page-2.jpg')},
-            {page: 5, path: path.join(extractedFolder(), 'page-5.jpg')},
+            {page: 2, path: path.join(linkedFolder, 'page-2.jpg')},
+            {page: 5, path: path.join(linkedFolder, 'page-5.jpg')},
           ],
           imagesStopped: true,
         },
       })
+      expect(
+        ['text.txt', 'page-2.jpg', 'page-5.jpg'].map(
+          name => fs.statSync(path.join(linkedFolder, name)).ino
+        )
+      ).toEqual(
+        ['text.txt', 'page-2.jpg', 'page-5.jpg'].map(
+          name => fs.statSync(path.join(extractedFolder(), name)).ino
+        )
+      )
     })
 
     it('gives no text path for an Extraction with no text', async () => {

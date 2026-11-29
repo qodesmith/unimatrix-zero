@@ -190,6 +190,12 @@ function openWindow(db: Database) {
   )
 
   const attachmentsDir = path.join(app.getPath('userData'), 'attachments')
+
+  const treeAttachmentsDir = path.join(
+    app.getPath('userData'),
+    'tree-attachments'
+  )
+
   const droppedFiles = createDroppedFiles()
 
   const openExtraction = extractionWindows(
@@ -339,11 +345,12 @@ function openWindow(db: Database) {
         providersFolderOf(machine.userData),
         storesFolderOf(machine.userData),
         dataFolderOf(machine.userData),
+        attachmentsDir,
       ],
       treesFolder: treesFolderOf(machine.userData),
     },
     listedModels: provider => connections.models(provider),
-    attachmentsDir,
+    attachmentDirs: {dir: attachmentsDir, treesDir: treeAttachmentsDir},
     now: () => new Date(),
     onTurnsChanged: treeRows.turnsChanged,
     onReplyFinished: finished => {

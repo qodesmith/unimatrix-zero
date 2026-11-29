@@ -3,6 +3,7 @@ import type {HostAttachment} from '@uz/contract/attachments'
 import type {
   PromptRecorded,
   ReplyRecorded,
+  ReplyRequest,
   ReplySession,
   SessionRef,
   SignInRequest,
@@ -280,18 +281,30 @@ async function setUp(
       inTree?: string
       hiddenFolders?: string[]
       treesFolder?: string
+      attachmentFolders?: ReplyRequest['attachmentFolders']
     } = {}
   ) {
-    const {permissionMode, grants, answer, inTree, hiddenFolders, treesFolder} =
-      {
-        permissionMode: 'full-access',
-        grants: [],
-        answer: 'allow-once',
-        inTree: treeId,
-        hiddenFolders: [],
-        treesFolder: '/trees',
-        ...asking,
-      } satisfies typeof asking
+    const {
+      permissionMode,
+      grants,
+      answer,
+      inTree,
+      hiddenFolders,
+      treesFolder,
+      attachmentFolders,
+    } = {
+      permissionMode: 'full-access',
+      grants: [],
+      answer: 'allow-once',
+      inTree: treeId,
+      hiddenFolders: [],
+      treesFolder: '/trees',
+      attachmentFolders: {
+        own: '/tree-attachments/own',
+        all: '/tree-attachments',
+      },
+      ...asking,
+    } satisfies typeof asking
 
     const replyId = crypto.randomUUID()
     const events: Streamed[] = []
@@ -313,6 +326,7 @@ async function setUp(
       permissionMode,
       hiddenFolders,
       treesFolder,
+      attachmentFolders,
       grants,
     })) {
       events.push(event)
@@ -1914,7 +1928,7 @@ it('starts, resumes and forks every thread under Supervised in the Tree’s fold
   )
 })
 
-it('under Supervised, denies each other Tree’s folder rather than the folder of every Tree, and resumes the thread with a Tree made since its last Reply denied too', async () => {
+it('under Supervised, denies each other Tree’s folder, and its folder of attachments, rather than the folder of every Tree’s, and resumes the thread with a Tree made since its last Reply denied too', async () => {
   const trees = folder('uz-codex-trees-')
   const own = path.join(trees, 'own')
   const other = path.join(trees, 'other')
@@ -1927,9 +1941,16 @@ it('under Supervised, denies each other Tree’s folder rather than the folder o
     skip: RECORDED_UNDER_FULL_ACCESS,
   })
 
+  const attached = folder('uz-codex-attached-')
+  const ownAttached = path.join(attached, 'own')
+  const otherAttached = path.join(attached, 'other')
+  const newerAttached = path.join(attached, 'newer')
+  fs.mkdirSync(otherAttached)
+
   const supervised = {
     permissionMode: 'supervised' as const,
     treesFolder: trees,
+    attachmentFolders: {own: ownAttached, all: attached},
   }
 
   const first = await codex.reply(
@@ -1945,6 +1966,8 @@ it('under Supervised, denies each other Tree’s folder rather than the folder o
   )
 
   fs.mkdirSync(newer)
+  fs.mkdirSync(ownAttached)
+  fs.mkdirSync(newerAttached)
 
   await codex.reply(
     'Reply with the single word HERON.',
@@ -1963,17 +1986,20 @@ it('under Supervised, denies each other Tree’s folder rather than the folder o
   expect(
     report?.threadConfigs.map(config =>
       Object.entries(Profile.parse(config).permissions.uz.filesystem).filter(
-        ([entry]) => entry.startsWith(trees)
+        ([entry]) => entry.startsWith(trees) || entry.startsWith(attached)
       )
     )
   ).toEqual([
     [
       [other, 'deny'],
+      [otherAttached, 'deny'],
       [own, 'write'],
     ],
     [
       [newer, 'deny'],
       [other, 'deny'],
+      [newerAttached, 'deny'],
+      [otherAttached, 'deny'],
       [own, 'write'],
     ],
   ])

@@ -58,11 +58,26 @@ export function isHidden(
   return hiddenFolders.some(folder => isAtOrUnder(folder, absolute))
 }
 
+/**
+ * Closed to edits. Every attachment is: its link shares its bytes with the
+ * store and with each other Tree that holds it.
+ */
 export function isOffLimits(
-  folders: {treeFolder: string; treesFolder: string; hiddenFolders: string[]},
+  folders: {
+    treeFolder: string
+    treesFolder: string
+    hiddenFolders: string[]
+    attachmentFolders: {all: string}
+  },
   file: string
 ) {
-  return isInAnotherTree(folders, file) || isHidden(folders, file)
+  const absolute = path.resolve(folders.treeFolder, file)
+
+  return (
+    isInAnotherTree(folders, absolute) ||
+    isHidden(folders, absolute) ||
+    isAtOrUnder(folders.attachmentFolders.all, absolute)
+  )
 }
 
 export function holdsEveryTree(
@@ -81,6 +96,22 @@ export function holdsHiddenFolder(
   return hiddenFolders.some(hidden => isAtOrUnder(searched, hidden))
 }
 
+function namesIn(folder: string) {
+  try {
+    return fs.readdirSync(folder)
+  } catch (error) {
+    if (error instanceof Error && 'code' in error && error.code === 'ENOENT') {
+      return []
+    }
+
+    throw error
+  }
+}
+
+/**
+ * A folder not made yet holds no other Tree's: attachments have none until the
+ * first is sent.
+ */
 export function otherTreeFolders({
   treeFolder,
   treesFolder,
@@ -92,8 +123,7 @@ export function otherTreeFolders({
 
   if (names === null) return [treesFolder]
 
-  return fs
-    .readdirSync(treesFolder)
+  return namesIn(treesFolder)
     .filter(name => name !== names[0])
     .toSorted()
     .map(name => path.join(treesFolder, name))

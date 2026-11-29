@@ -78,7 +78,10 @@ function launch() {
     platform: 'darwin',
     sandboxFolders: {hiddenFolders: [], treesFolder: '/trees'},
     listedModels: () => [],
-    attachmentsDir: path.join(userData, 'attachments'),
+    attachmentDirs: {
+      dir: path.join(userData, 'attachments'),
+      treesDir: '/tree-attachments',
+    },
     now: () => new Date(),
     onTurnsChanged: () => undefined,
     onReplyFinished: finished =>

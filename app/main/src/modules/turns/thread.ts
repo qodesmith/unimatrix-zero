@@ -8,6 +8,7 @@ import {replyLabel} from '@uz/contract/host'
 import {concreteId, modelName} from '@uz/contract/providers'
 import {ReplyPartSchema} from '@uz/contract/turns'
 import {and, eq} from 'drizzle-orm'
+import path from 'node:path'
 import {z} from 'zod'
 
 const {prompts, replies} = schema
@@ -76,19 +77,23 @@ export function threadTo(
 interface Sending {
   provider: ProviderId
   promptId: string
-  attachmentsDir: string
+  treeId: string
+  attachmentDirs: {dir: string; treesDir: string}
 }
 
 /**
  * One plan over the whole Thread and the new Prompt: a hand-over gets the new
- * Provider's rules, and Claude's media budget counts every earlier Prompt.
+ * Provider's rules, and Claude's media budget counts every earlier Prompt. The
+ * paths are links in the Tree's own folder, which the host is told of.
  */
 export function withAttachments(
   db: Database,
   {thread, promptIds}: WalkedThread,
-  {provider, promptId, attachmentsDir}: Sending
+  {provider, promptId, treeId, attachmentDirs: {dir, treesDir}}: Sending
 ) {
-  const planned = hostAttachments(db, attachmentsDir, provider, [
+  const treeDir = path.join(treesDir, treeId)
+
+  const planned = hostAttachments(db, {dir, treeDir}, provider, [
     ...promptIds,
     promptId,
   ])
@@ -99,5 +104,6 @@ export function withAttachments(
       attachments: planned[at] ?? [],
     })),
     attachments: planned.at(-1) ?? [],
+    attachmentFolders: {own: treeDir, all: treesDir},
   }
 }

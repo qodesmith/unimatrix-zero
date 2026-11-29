@@ -130,6 +130,14 @@ export const ReplyRequestSchema = z.strictObject({
   permissionMode: PermissionModeSchema,
   hiddenFolders: z.array(z.string().min(1)),
   treesFolder: z.string().min(1),
+  /**
+   * Hard links to the attachments each Tree's Prompts name: `own` is this
+   * Tree's folder under `all`.
+   */
+  attachmentFolders: z.strictObject({
+    own: z.string().min(1),
+    all: z.string().min(1),
+  }),
   grants: z.array(ApprovalGrantSchema),
 })
 

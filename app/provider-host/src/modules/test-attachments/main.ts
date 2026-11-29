@@ -219,3 +219,41 @@ export function fileHolding(
     extraction: null,
   }
 }
+
+/**
+ * The store and each Tree's links as main lays them out: `shared.txt` is
+ * attached in both Trees, `theirs.txt` in the other Tree alone.
+ */
+export function linkedAttachments(root: string) {
+  const store = path.join(root, 'attachments')
+  const all = path.join(root, 'tree-attachments')
+  const own = path.join(all, 'one')
+  const other = path.join(all, 'two')
+
+  function link(tree: string, sha: string, name: string, text?: string) {
+    const kept = path.join(store, sha, name)
+    const linked = path.join(tree, sha, name)
+    fs.mkdirSync(path.dirname(kept), {recursive: true})
+    fs.mkdirSync(path.dirname(linked), {recursive: true})
+
+    if (text !== undefined) fs.writeFileSync(kept, text)
+
+    fs.linkSync(kept, linked)
+
+    return {kept, linked}
+  }
+
+  const shared = link(own, 'aa', 'shared.txt', 'HERON\n')
+  const sharedThere = link(other, 'aa', 'shared.txt')
+  const theirs = link(other, 'bb', 'theirs.txt', 'PLOVER\n')
+
+  return {
+    store,
+    folders: {own, all},
+    other,
+    shared: shared.linked,
+    sharedThere: sharedThere.linked,
+    theirs: theirs.linked,
+    keptTheirs: theirs.kept,
+  }
+}

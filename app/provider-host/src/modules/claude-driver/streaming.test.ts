@@ -236,6 +236,7 @@ async function setUp(
     permissionMode?: PermissionMode
     hiddenFolders?: string[]
     treesFolder?: string
+    attachmentFolders?: ReplyRequest['attachmentFolders']
     grants?: ApprovalGrant[]
     answers?: (ApprovalAnswer | 'stop')[]
   }
@@ -299,6 +300,10 @@ async function setUp(
       permissionMode: 'full-access',
       hiddenFolders: [],
       treesFolder: '/trees',
+      attachmentFolders: {
+        own: '/tree-attachments/own',
+        all: '/tree-attachments',
+      },
       grants: [],
       ...given,
     })) {
@@ -2475,6 +2480,10 @@ it('runs claude under Supervised inside the Sandbox: it writes only in the Treeâ
     permissionMode: 'supervised',
     hiddenFolders: [claude.configDir, '/app/tree-stores', '/app/data'],
     treesFolder: '/app/trees',
+    attachmentFolders: {
+      own: '/app/tree-attachments/one',
+      all: '/app/tree-attachments',
+    },
   })
   const [options] = claude.queried
 
@@ -2498,6 +2507,7 @@ it('runs claude under Supervised inside the Sandbox: it writes only in the Treeâ
       ],
       denyRead: [
         '/app/trees',
+        '/app/tree-attachments',
         path.join(home, '.ssh'),
         path.join(home, '.aws'),
         path.join(home, '.config', 'gh'),
@@ -2508,7 +2518,7 @@ it('runs claude under Supervised inside the Sandbox: it writes only in the Treeâ
         '/app/tree-stores',
         '/app/data',
       ],
-      allowRead: [claude.treeFolder],
+      allowRead: [claude.treeFolder, '/app/tree-attachments/one'],
     },
   })
   expect(options?.settings).toMatchObject({

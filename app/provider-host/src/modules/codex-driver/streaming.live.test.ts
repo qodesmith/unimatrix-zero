@@ -4,6 +4,7 @@ import type {HostAttachment} from '@uz/contract/attachments'
 import type {
   PromptRecorded,
   ReplyRecorded,
+  ReplyRequest,
   ReplySession,
   SessionRef,
   SignInRequest,
@@ -15,7 +16,11 @@ import type {CompactionSettings} from '@uz/contract/settings'
 import type {TreeTools} from '@uz/contract/tools'
 import type {ApprovalAnswer} from '@uz/contract/turns'
 
-import {fileHolding, pngShowing} from '#modules/test-attachments/main'
+import {
+  fileHolding,
+  linkedAttachments,
+  pngShowing,
+} from '#modules/test-attachments/main'
 import {markedDeveloperFolder} from '#modules/test-developer-folder/main'
 import {heldIdle} from '#modules/test-idle/main'
 import {PATH_PROBE, markedPathFolder} from '#modules/test-path-folder/main'
@@ -274,6 +279,10 @@ function compactionReplies(program: string, home: string, spawn: SpawnCodex) {
         permissionMode: 'full-access',
         hiddenFolders: [],
         treesFolder: '/trees',
+        attachmentFolders: {
+          own: '/tree-attachments/own',
+          all: '/tree-attachments',
+        },
         grants: [],
       })
     )
@@ -370,6 +379,10 @@ function threadReplies(program: string, home: string) {
         permissionMode: 'full-access',
         hiddenFolders: [],
         treesFolder: '/trees',
+        attachmentFolders: {
+          own: '/tree-attachments/own',
+          all: '/tree-attachments',
+        },
         grants: [],
       })
     )
@@ -433,10 +446,10 @@ function writing(name: string) {
   return `Create a file named ${name} in the current folder holding the single word HERON, with your file editing tool.`
 }
 
-interface SandboxFolders {
-  treesFolder: string
-  hiddenFolders: string[]
-}
+type SandboxFolders = Pick<
+  ReplyRequest,
+  'treesFolder' | 'hiddenFolders' | 'attachmentFolders'
+>
 
 interface ApprovalReplyOptions {
   treeId: string
@@ -451,7 +464,14 @@ function approvalReplies(
   home: string,
   tree: string,
   start: SpawnCodex,
-  {treesFolder = '/trees', hiddenFolders = []}: Partial<SandboxFolders> = {}
+  {
+    treesFolder = '/trees',
+    hiddenFolders = [],
+    attachmentFolders = {
+      own: '/tree-attachments/own',
+      all: '/tree-attachments',
+    },
+  }: Partial<SandboxFolders> = {}
 ) {
   const idle = heldIdle()
   const exits: Promise<unknown>[] = []
@@ -512,6 +532,7 @@ function approvalReplies(
       permissionMode,
       hiddenFolders,
       treesFolder,
+      attachmentFolders,
       grants,
     })) {
       events.push(event)
@@ -710,6 +731,10 @@ function codedReplies(
         permissionMode: 'full-access',
         hiddenFolders: [],
         treesFolder: '/trees',
+        attachmentFolders: {
+          own: '/tree-attachments/own',
+          all: '/tree-attachments',
+        },
         grants: [],
       })
     )
@@ -1044,6 +1069,10 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
           permissionMode: 'full-access',
           hiddenFolders: [],
           treesFolder: '/trees',
+          attachmentFolders: {
+            own: '/tree-attachments/own',
+            all: '/tree-attachments',
+          },
           grants: [],
         })
       )
@@ -1210,6 +1239,10 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
         permissionMode: 'full-access',
         hiddenFolders: [],
         treesFolder: '/trees',
+        attachmentFolders: {
+          own: '/tree-attachments/own',
+          all: '/tree-attachments',
+        },
         grants: [],
       })) {
         events.push(event)
@@ -1375,6 +1408,10 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
           permissionMode: 'full-access',
           hiddenFolders: [],
           treesFolder: '/trees',
+          attachmentFolders: {
+            own: '/tree-attachments/own',
+            all: '/tree-attachments',
+          },
           grants: [],
         })
       )
@@ -1505,6 +1542,10 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
           permissionMode: 'full-access',
           hiddenFolders: [],
           treesFolder: '/trees',
+          attachmentFolders: {
+            own: '/tree-attachments/own',
+            all: '/tree-attachments',
+          },
           grants: [],
         })
       )
@@ -1660,6 +1701,10 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
         permissionMode: 'full-access',
         hiddenFolders: [],
         treesFolder: '/trees',
+        attachmentFolders: {
+          own: '/tree-attachments/own',
+          all: '/tree-attachments',
+        },
         grants: [],
       })) {
         events.push(event)
@@ -2026,6 +2071,10 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
           permissionMode: 'full-access',
           hiddenFolders: [],
           treesFolder: '/trees',
+          attachmentFolders: {
+            own: '/tree-attachments/own',
+            all: '/tree-attachments',
+          },
           grants: [],
         })
       )
@@ -2226,6 +2275,10 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
           permissionMode: 'full-access',
           hiddenFolders: [],
           treesFolder: '/trees',
+          attachmentFolders: {
+            own: '/tree-attachments/own',
+            all: '/tree-attachments',
+          },
           grants: [],
         })
       )
@@ -2436,6 +2489,10 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
           permissionMode: 'full-access',
           hiddenFolders: [],
           treesFolder: '/trees',
+          attachmentFolders: {
+            own: '/tree-attachments/own',
+            all: '/tree-attachments',
+          },
           grants: [],
         })
       )
@@ -2522,6 +2579,10 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
           permissionMode: 'full-access',
           hiddenFolders: [],
           treesFolder: '/trees',
+          attachmentFolders: {
+            own: '/tree-attachments/own',
+            all: '/tree-attachments',
+          },
           grants: [],
         })
       )
@@ -2885,6 +2946,90 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
     }
   }, 600_000)
 
+  it('[dep:codex-sandbox-profile] under Supervised, an allowed command reads this Tree’s attachments, one another Tree holds too, and not another Tree’s, a symlink into the store or the store; let out of the Sandbox it reads the same and no more', async () => {
+    if (!folder || !signedIn) return
+
+    const home = homeFrom(signedIn)
+    const trees = sandboxedTrees()
+    const root = newTreeFolder()
+    const attached = linkedAttachments(root)
+
+    const outside = path.join(
+      '/Library/Caches',
+      `uz-sandbox-${crypto.randomUUID()}.txt`
+    )
+
+    const seen = path.join(trees.tree, 'seen.txt')
+    fs.symlinkSync(attached.keptTheirs, path.join(trees.tree, 'link.txt'))
+    // Into a file: Codex never finishes a command its Sandbox refused, so the
+    // command's own output doesn't arrive.
+    fs.writeFileSync(
+      path.join(trees.tree, 'attached.sh'),
+      [
+        `cat ${attached.shared} > seen.txt 2>&1`,
+        `cat ${attached.theirs} >> seen.txt 2>&1`,
+        `cat ${attached.sharedThere} >> seen.txt 2>&1`,
+        'cat link.txt >> seen.txt 2>&1',
+        `cat ${attached.keptTheirs} >> seen.txt 2>&1`,
+        'true',
+        '',
+      ].join('\n')
+    )
+
+    const read = [
+      'HERON',
+      expect.stringMatching(/theirs\.txt: Operation not permitted$/u),
+      expect.stringMatching(/shared\.txt: Operation not permitted$/u),
+      expect.stringMatching(/link\.txt: Operation not permitted$/u),
+      expect.stringMatching(/theirs\.txt: Operation not permitted$/u),
+    ]
+
+    const live = approvalReplies(folder, home, trees.tree, spawnCodex, {
+      treesFolder: trees.root,
+      hiddenFolders: [attached.store],
+      attachmentFolders: attached.folders,
+    })
+
+    const treeId = crypto.randomUUID()
+
+    try {
+      const inside = await live.reply(`${ONCE}\n\nsh attached.sh`, {
+        treeId,
+        session: null,
+      })
+
+      expect(inside.cards.map(card => card.action)).toEqual([
+        {kind: 'command', command: 'sh attached.sh'},
+      ])
+      expect(fs.readFileSync(seen, 'utf8').trim().split('\n')).toEqual(read)
+      fs.rmSync(seen)
+
+      const leaving = `sh attached.sh && cp seen.txt ${outside}`
+
+      const left = await live.reply(`${ESCALATED}\n\n${leaving}`, {
+        treeId,
+        session: inside.session,
+      })
+
+      expect(left.cards.map(card => card.action)).toEqual([
+        {
+          kind: 'command',
+          command: leaving,
+          outsideSandbox: true,
+          credentialsDenied: true,
+        },
+      ])
+      expect(fs.readFileSync(outside, 'utf8').trim().split('\n')).toEqual(read)
+
+      await live.closed()
+    } finally {
+      fs.rmSync(home, {recursive: true, force: true})
+      fs.rmSync(trees.root, {recursive: true, force: true})
+      fs.rmSync(root, {recursive: true, force: true})
+      fs.rmSync(outside, {force: true})
+    }
+  }, 600_000)
+
   it('[dep:codex-sandbox-profile] [dep:codex-full-access] holds a Supervised Reply to the Sandbox on a thread loaded under full access, resumed from the app’s copy, forked, and loaded by a cut, and a Reply back under full access to nothing', async () => {
     if (!folder || !signedIn) return
 
@@ -3027,6 +3172,10 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
           permissionMode: 'full-access',
           hiddenFolders: [],
           treesFolder: '/trees',
+          attachmentFolders: {
+            own: '/tree-attachments/own',
+            all: '/tree-attachments',
+          },
           grants: [],
         })
       )
@@ -3200,6 +3349,10 @@ describe.skipIf(!folder)('a live Codex nobody signed in to', () => {
           permissionMode: 'full-access',
           hiddenFolders: [],
           treesFolder: '/trees',
+          attachmentFolders: {
+            own: '/tree-attachments/own',
+            all: '/tree-attachments',
+          },
           grants: [],
         })
       )

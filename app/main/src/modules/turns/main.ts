@@ -74,7 +74,8 @@ export interface TurnsDeps {
   platform: NodeJS.Platform
   sandboxFolders: Pick<ReplyRequest, 'hiddenFolders' | 'treesFolder'>
   listedModels: ListedModels
-  attachmentsDir: string
+  /** `treesDir` holds one folder of links per Tree, into the store at `dir`. */
+  attachmentDirs: {dir: string; treesDir: string}
   now: () => Date
   onTurnsChanged: (treeId: string) => void
   onReplyFinished: (finished: FinishedReply) => void
@@ -105,7 +106,7 @@ export function createTurns({
   platform,
   sandboxFolders,
   listedModels,
-  attachmentsDir,
+  attachmentDirs,
   now,
   onTurnsChanged,
   onReplyFinished,
@@ -253,11 +254,11 @@ export function createTurns({
         replacing: failed,
       })
 
-      const {thread, attachments} = withAttachments(db, walked, {
-        provider,
-        promptId: prompt.id,
-        attachmentsDir,
-      })
+      const {thread, attachments, attachmentFolders} = withAttachments(
+        db,
+        walked,
+        {provider, promptId: prompt.id, treeId, attachmentDirs}
+      )
 
       const started = startOnHost(
         provider,
@@ -280,6 +281,7 @@ export function createTurns({
           tools: treeTools(db, treeId),
           permissionMode: permissionMode(),
           ...sandboxFolders,
+          attachmentFolders,
           grants: treeGrants(db, treeId),
         },
         parentReplyId
@@ -309,7 +311,7 @@ export function createTurns({
         throw new Error(`Connect ${PROVIDER_NAMES[provider]} to retry.`)
       }
 
-      const {thread, attachments} = withAttachments(
+      const {thread, attachments, attachmentFolders} = withAttachments(
         db,
         threadTo(
           db,
@@ -318,7 +320,7 @@ export function createTurns({
           {provider, model},
           listedModels
         ),
-        {provider, promptId, attachmentsDir}
+        {provider, promptId, treeId, attachmentDirs}
       )
 
       const treeFolder = treeFolderFor(treeId)
@@ -346,6 +348,7 @@ export function createTurns({
           tools: treeTools(db, treeId),
           permissionMode: permissionMode(),
           ...sandboxFolders,
+          attachmentFolders,
           grants: treeGrants(db, treeId),
         },
         recovered.parentReplyId

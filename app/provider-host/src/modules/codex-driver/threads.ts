@@ -24,6 +24,7 @@ type Configured = Pick<
   | 'treeFolder'
   | 'treesFolder'
   | 'hiddenFolders'
+  | 'attachmentFolders'
 >
 
 export function isSandboxed(
@@ -41,7 +42,7 @@ const PROFILE = 'uz'
  * (ADR 0018). `:workspace` writes in `cwd` and temp, with the network off.
  */
 function sandboxProfile(
-  {treeFolder, treesFolder, hiddenFolders}: Configured,
+  {treeFolder, treesFolder, hiddenFolders, attachmentFolders}: Configured,
   home: string
 ) {
   const denied = [
@@ -50,6 +51,10 @@ function sandboxProfile(
     // A command the user lets out of the Sandbox keeps only the denied
     // folders, so denying the folder of every Tree would hide this one too.
     ...otherTreeFolders({treeFolder, treesFolder}),
+    ...otherTreeFolders({
+      treeFolder: attachmentFolders.own,
+      treesFolder: attachmentFolders.all,
+    }),
   ]
 
   const writable = [treeFolder, ...packageCaches(home)]

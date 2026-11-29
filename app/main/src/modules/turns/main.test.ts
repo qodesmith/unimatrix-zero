@@ -48,6 +48,7 @@ let listedModels: Record<ProviderId, Model[]>
 let turns: ReturnType<typeof createTurns>
 let treeId: string
 let attachmentsDir: string
+let treeAttachmentsDir: string
 
 const hosts: ReplyHosts = {
   ready: provider => hostReady && (provider === 'claude' || chatgptConnected),
@@ -87,7 +88,7 @@ function launch() {
       treesFolder: '/trees',
     },
     listedModels: provider => listedModels[provider],
-    attachmentsDir,
+    attachmentDirs: {dir: attachmentsDir, treesDir: treeAttachmentsDir},
     now: () => clock,
     onTurnsChanged: () => undefined,
     onReplyFinished: reply => finished.push(reply),
@@ -112,6 +113,7 @@ beforeEach(() => {
   folderMade = true
   listedModels = {claude: [], chatgpt: []}
   attachmentsDir = fs.mkdtempSync(path.join(os.tmpdir(), 'uz-turns-'))
+  treeAttachmentsDir = fs.mkdtempSync(path.join(os.tmpdir(), 'uz-turns-'))
   turns = launch()
   treeId = createTrees(db).create(createdAt, '', DEFAULT_TREE_TOOLS).id
 })
@@ -119,6 +121,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers()
   fs.rmSync(attachmentsDir, {recursive: true, force: true})
+  fs.rmSync(treeAttachmentsDir, {recursive: true, force: true})
 })
 
 function sendPrompt(parentReplyId: string | null, text = 'Hi') {
@@ -291,6 +294,10 @@ describe('sending the root Prompt', () => {
           permissionMode: 'full-access',
           hiddenFolders: ['/providers', '/tree-stores'],
           treesFolder: '/trees',
+          attachmentFolders: {
+            own: path.join(treeAttachmentsDir, treeId),
+            all: treeAttachmentsDir,
+          },
           grants: [],
         },
       },
@@ -1051,6 +1058,10 @@ describe('a Prompt answering a Reply', () => {
           permissionMode: 'full-access',
           hiddenFolders: ['/providers', '/tree-stores'],
           treesFolder: '/trees',
+          attachmentFolders: {
+            own: path.join(treeAttachmentsDir, treeId),
+            all: treeAttachmentsDir,
+          },
           grants: [],
         },
       },
@@ -1556,8 +1567,16 @@ function sentWithPrompts() {
   return requests().map(request => request.prompt.attachments)
 }
 
-function keptPdf(name: string) {
-  return path.join(attachmentsDir, PDF_SHA256, name)
+function linksDir() {
+  return path.join(treeAttachmentsDir, treeId)
+}
+
+function linkedPdf(name: string) {
+  return path.join(linksDir(), PDF_SHA256, name)
+}
+
+function linkedPng(name: string) {
+  return path.join(linksDir(), PNG_SHA256, name)
 }
 
 function keptPng(name: string) {
@@ -1641,14 +1660,14 @@ describe('a Prompt with attachments', () => {
       [
         {
           name: 'report.pdf',
-          path: keptPdf('report.pdf'),
+          path: linkedPdf('report.pdf'),
           folder: false,
           inline: {type: 'pdf'},
           extraction: null,
         },
         {
           name: 'chart.png',
-          path: keptPng('chart.png'),
+          path: linkedPng('chart.png'),
           folder: false,
           inline: {
             type: 'image',
@@ -1659,7 +1678,7 @@ describe('a Prompt with attachments', () => {
         },
         {
           name: 'data.bin',
-          path: path.join(attachmentsDir, BINARY_SHA256, 'data.bin'),
+          path: path.join(linksDir(), BINARY_SHA256, 'data.bin'),
           folder: false,
           inline: null,
           extraction: null,
@@ -1677,7 +1696,7 @@ describe('a Prompt with attachments', () => {
       [
         {
           name: 'photo.png',
-          path: keptPng('photo.png'),
+          path: linkedPng('photo.png'),
           folder: false,
           inline: {
             type: 'image',
@@ -1761,6 +1780,61 @@ describe('a Prompt with attachments', () => {
     expect(requests()).toHaveLength(1)
   })
 
+  it('gives the Model’s paths as hard links in a folder of the Tree’s own, the same under Supervised, and names that folder and the one holding every Tree’s to the host', async () => {
+    const pdf = await attach('report.pdf', PDF)
+
+    const {reply} = sendWith(null, [pdf.id])
+    record(reply.id)
+    finish(reply.id)
+    permissionMode = 'supervised'
+    sendWith(reply.id, [pdf.id])
+
+    const sent = requests()
+
+    expect(sent.map(request => request.prompt.attachments[0]?.path)).toEqual([
+      linkedPdf('report.pdf'),
+      linkedPdf('report.pdf'),
+    ])
+    expect(sent.map(request => request.attachmentFolders)).toEqual(
+      [1, 2].map(() => ({own: linksDir(), all: treeAttachmentsDir}))
+    )
+    expect(fs.statSync(linkedPdf('report.pdf')).ino).toBe(
+      fs.statSync(path.join(attachmentsDir, PDF_SHA256, 'report.pdf')).ino
+    )
+  })
+
+  it('links an attachment two Trees hold into each Tree’s folder', async () => {
+    const pdf = await attach('report.pdf', PDF)
+    const first = treeId
+    sendWith(null, [pdf.id])
+    treeId = createTrees(db).create(createdAt, '', DEFAULT_TREE_TOOLS).id
+    sendWith(null, [pdf.id])
+
+    const paths = requests().map(request => request.prompt.attachments[0]?.path)
+
+    expect(paths).toEqual([
+      path.join(treeAttachmentsDir, first, PDF_SHA256, 'report.pdf'),
+      linkedPdf('report.pdf'),
+    ])
+    expect(paths.map(linked => fs.readFileSync(linked ?? '', 'utf8'))).toEqual([
+      '%PDF-1.7\n',
+      '%PDF-1.7\n',
+    ])
+  })
+
+  it('makes the links of every earlier Prompt in the Thread again before a Reply, for a Tree that has none', async () => {
+    const pdf = await attach('report.pdf', PDF)
+    const first = answered([pdf.id])
+    fs.rmSync(treeAttachmentsDir, {recursive: true})
+
+    sendWith(first, [])
+
+    expect(requests()[0]?.thread[0]?.attachments[0]?.path).toBe(
+      linkedPdf('report.pdf')
+    )
+    expect(fs.readFileSync(linkedPdf('report.pdf'), 'utf8')).toBe('%PDF-1.7\n')
+  })
+
   it('gives the host the same attachments again on a Retry', async () => {
     const pdf = await attach('report.pdf', PDF)
     const {reply} = sendWith(null, [pdf.id])
@@ -1773,7 +1847,7 @@ describe('a Prompt with attachments', () => {
       [
         {
           name: 'report.pdf',
-          path: keptPdf('report.pdf'),
+          path: linkedPdf('report.pdf'),
           folder: false,
           inline: {type: 'pdf'},
           extraction: null,
@@ -1808,8 +1882,8 @@ describe('a Prompt with attachments', () => {
         prompt: [],
         thread: [
           [
-            {path: keptPdf('report.pdf'), inline: {type: 'pdf'}},
-            {path: keptPng('chart.png'), inline: inlinePng},
+            {path: linkedPdf('report.pdf'), inline: {type: 'pdf'}},
+            {path: linkedPng('chart.png'), inline: inlinePng},
           ],
         ],
       },
@@ -1818,8 +1892,8 @@ describe('a Prompt with attachments', () => {
         prompt: [],
         thread: [
           [
-            {path: keptPdf('report.pdf'), inline: null},
-            {path: keptPng('chart.png'), inline: inlinePng},
+            {path: linkedPdf('report.pdf'), inline: null},
+            {path: linkedPng('chart.png'), inline: inlinePng},
           ],
         ],
       },
@@ -1870,7 +1944,7 @@ describe('a Prompt with attachments', () => {
 
     expect(request?.thread.map(turn => turn.attachments)).toMatchObject([
       [
-        {name: 'old.pdf', path: keptPdf('old.pdf'), inline: null},
+        {name: 'old.pdf', path: linkedPdf('old.pdf'), inline: null},
         {name: 'chart.png', inline: {type: 'image'}},
       ],
     ])
@@ -2012,6 +2086,10 @@ describe('retrying a Reply', () => {
           permissionMode: 'full-access',
           hiddenFolders: ['/providers', '/tree-stores'],
           treesFolder: '/trees',
+          attachmentFolders: {
+            own: path.join(treeAttachmentsDir, treeId),
+            all: treeAttachmentsDir,
+          },
           grants: [],
         },
       },

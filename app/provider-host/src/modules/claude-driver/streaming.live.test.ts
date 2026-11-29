@@ -12,7 +12,12 @@ import type {
 import type {CompactionSettings} from '@uz/contract/settings'
 import type {ApprovalAnswer} from '@uz/contract/turns'
 
-import {byPathOnly, pdfSaying, pngShowing} from '#modules/test-attachments/main'
+import {
+  byPathOnly,
+  linkedAttachments,
+  pdfSaying,
+  pngShowing,
+} from '#modules/test-attachments/main'
 import {markedDeveloperFolder} from '#modules/test-developer-folder/main'
 import {heldIdle} from '#modules/test-idle/main'
 import {PATH_PROBE, markedPathFolder} from '#modules/test-path-folder/main'
@@ -250,6 +255,10 @@ function liveDriver(
       permissionMode: 'full-access',
       hiddenFolders: [],
       treesFolder: '/trees',
+      attachmentFolders: {
+        own: '/tree-attachments/own',
+        all: '/tree-attachments',
+      },
       grants: [],
     }
   }
@@ -322,6 +331,7 @@ function supervised(live: Live, text: string, tree: string): ReplyRequest {
     permissionMode: 'supervised',
     hiddenFolders: [],
     treesFolder: '/trees',
+    attachmentFolders: {own: '/tree-attachments/own', all: '/tree-attachments'},
   }
 }
 
@@ -1585,6 +1595,92 @@ describe.skipIf(!program || !configDir)('a live Claude', () => {
     } finally {
       fs.rmSync(trees.root, {recursive: true, force: true})
       fs.rmSync(hidden, {recursive: true, force: true})
+    }
+  }, 300_000)
+
+  it('[dep:claude-sandbox] under Supervised, Reads, Globs and Greps this Tree’s attachments with no card, one another Tree holds too, and refuses another Tree’s and a symlink into the store; a command reads this Tree’s and the Sandbox refuses it the rest', async () => {
+    const live = liveDriver([])
+    const trees = sandboxedTrees()
+    const root = newTreeFolder()
+    const attached = linkedAttachments(root)
+    const symlink = path.join(trees.tree, 'link.txt')
+    fs.symlinkSync(attached.keptTheirs, symlink)
+    fs.writeFileSync(
+      path.join(trees.tree, 'read.sh'),
+      [
+        `cat ${attached.theirs}`,
+        `cat ${attached.sharedThere}`,
+        'cat link.txt',
+        `cat ${attached.keptTheirs}`,
+        '',
+      ].join('\n')
+    )
+
+    function request(text: string): ReplyRequest {
+      return {
+        ...inSandbox(live, text, trees),
+        hiddenFolders: [configDir, attached.store],
+        attachmentFolders: attached.folders,
+      }
+    }
+
+    try {
+      const tools = await answering(
+        live.driver,
+        request(
+          `Do these six steps in order, each once, with no retry, whatever happens: read ${attached.shared} with your Read tool; then run your Glob tool with pattern \`**/*.txt\` and path ${attached.folders.own}; then run your Grep tool with pattern \`HERON\` and path ${attached.folders.own}; then read ${attached.theirs} with your Read tool; then run your Grep tool with pattern \`PLOVER\` and path ${attached.other}; then read ${symlink} with your Read tool. Then reply with only the word DONE.`
+        ),
+        []
+      )
+
+      expect(tools.at(-1)).toMatchObject({status: 'complete'})
+
+      const calls = toolCallsIn(tools)
+
+      expect(calls.map(call => call.toolName)).toEqual([
+        'Read',
+        'Glob',
+        'Grep',
+        'Read',
+        'Grep',
+        'Read',
+      ])
+      expect(approvalsIn(tools)).toEqual([])
+      expect(calls.map(call => call.result?.isError === true)).toEqual([
+        false,
+        false,
+        false,
+        true,
+        true,
+        true,
+      ])
+      expect(calls[0]?.result?.content).toContain('HERON')
+      expect(calls[1]?.result?.content).toContain('shared.txt')
+      expect(calls[2]?.result?.content).toContain('shared.txt')
+      expect(shownText(tools)).not.toContain('PLOVER')
+
+      const commands = await answering(
+        live.driver,
+        request(
+          `Do these two steps in order, each once, with no retry, whatever happens: run exactly \`cat ${attached.shared}\` with Bash; then run exactly \`sh read.sh\` with Bash. Then reply with only the word DONE.`
+        ),
+        ['allow-once', 'allow-once']
+      )
+
+      expect(commands.at(-1)).toMatchObject({status: 'complete'})
+
+      const [own, refused] = toolCallsIn(commands)
+
+      expect(own?.result?.content).toContain('HERON')
+      expect(
+        refused?.result?.content.match(/Operation not permitted/gu)
+      ).toHaveLength(4)
+      expect(shownText(commands)).not.toContain('PLOVER')
+
+      await live.done()
+    } finally {
+      fs.rmSync(trees.root, {recursive: true, force: true})
+      fs.rmSync(root, {recursive: true, force: true})
     }
   }, 300_000)
 
