@@ -132,6 +132,7 @@ export function createTurnAsking({
   const offLimitsChanges = new Set<string>()
   const mcpCalls = new Map<string, {server: string; tool: string}>()
   const waiting = new Map<ApprovalRequest['id'], AbortController>()
+  const unansweredEdits = new Set<string>()
 
   const cards = approvals.forReply(request, event =>
     push({method: 'shown', event})
@@ -231,10 +232,20 @@ export function createTurnAsking({
       asked.method === 'item/commandExecution/requestApproval' &&
       onlyReads(asked.params)
 
+    const edit =
+      asked.method === 'item/fileChange/requestApproval'
+        ? asked.params.itemId
+        : null
+
+    if (edit !== null) unansweredEdits.add(edit)
+
     const allowed = reads || (await ask(asked))
 
-    if (allowed !== null)
-      server.respond(asked.id, approvalAnswer(asked, allowed))
+    if (allowed === null) return
+
+    server.respond(asked.id, approvalAnswer(asked, allowed))
+
+    if (edit !== null) unansweredEdits.delete(edit)
   }
 
   function started(item: Item) {
@@ -293,6 +304,11 @@ export function createTurnAsking({
 
         if (mcp.success) mcpCalls.delete(mcp.data.id)
       }
+    },
+
+    /** Codex writes an edit it asked about only once it's answered. */
+    unansweredEdits() {
+      return [...unansweredEdits]
     },
 
     close() {

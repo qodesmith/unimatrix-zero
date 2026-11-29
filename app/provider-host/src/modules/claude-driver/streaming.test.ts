@@ -2741,6 +2741,7 @@ it('under Supervised, ends a Reply stopped while a card waits as stopped, answer
     NO_DECISION,
     expect.objectContaining({behavior: 'deny'}),
   ])
+  expect(toolCallsOf(events).map(call => call.result?.isError)).toEqual([true])
   expect(events.at(-1)).toMatchObject({status: 'stopped'})
 })
 

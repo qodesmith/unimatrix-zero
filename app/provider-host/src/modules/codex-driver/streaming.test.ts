@@ -2191,7 +2191,7 @@ it('declines a file write the card denies, and the Reply goes on', async () => {
   })
 })
 
-it('drops the card of a Reply stopped while it waits, answering Codex nothing', async () => {
+it('drops the card of a Reply stopped while it waits, answering Codex nothing, and fails its edit, which never ran', async () => {
   const codex = await setUp(['approvals.ndjson'])
   const replies = await approvalReplies(codex, 4)
   const stopped = replies[3] ?? []
@@ -2200,6 +2200,11 @@ it('drops the card of a Reply stopped while it waits, answering Codex nothing', 
   expect(cardsIn(stopped).map(event => event.type)).toEqual([
     'APPROVAL_REQUESTED',
   ])
+  expect(
+    shown(stopped).content.flatMap(part =>
+      part.type === 'tool-call' ? [part.result?.isError] : []
+    )
+  ).toEqual([true])
   expect(stopped.at(-1)).toMatchObject({status: 'stopped'})
 
   if (card) await codex.driver.answerApproval(card.approvalId, 'allow-once')

@@ -59,6 +59,8 @@ const UNFINISHED = {
   fileChange: 'This edit didn’t finish.',
 } as const satisfies Record<ToolItem['type'], string>
 
+const NEVER_ALLOWED = 'This edit was never allowed, so it changed nothing.'
+
 type AccountNotification = Extract<Notification, {method: `account/${string}`}>
 
 function aboutTheAccount(
@@ -226,7 +228,8 @@ export function createReplyMapper(ids: ReplyIds, treeFolder: string) {
   /**
    * Codex sends no `item/completed` for a command its Sandbox refused, and the
    * turn still completes. A tool call left open in a stopped or failed turn
-   * stays open, which the app shows as cut off.
+   * stays open, which the app shows as cut off, unless it's an edit that was
+   * `neverAllowed`.
    */
   function failUnfinished(turn: CodexTurn): ContentEvent[] {
     if (turn.status !== 'completed') return []
@@ -310,6 +313,26 @@ export function createReplyMapper(ids: ReplyIds, treeFolder: string) {
           ? {...tokens, contextWindow: modelContextWindow}
           : tokens,
       ]
+    },
+
+    /**
+     * Codex sends no `item/completed` for an edit whose approval request a
+     * Stop dropped. A cut-off edit may have changed its files; this one didn't.
+     */
+    neverAllowed(edits: string[]): ContentEvent[] {
+      return edits.flatMap(toolCallId => {
+        if (!unfinished.delete(toolCallId)) return []
+
+        return [
+          {
+            ...ids,
+            type: 'TOOL_RESULT' as const,
+            toolCallId,
+            content: NEVER_ALLOWED,
+            isError: true,
+          },
+        ]
+      })
     },
 
     finished(turn: CodexTurn, resetsAt?: number): RunFinished {
