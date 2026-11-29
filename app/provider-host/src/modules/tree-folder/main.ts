@@ -113,7 +113,7 @@ export function isInAnotherBranch(folders: BranchFolders, file: string) {
   )
 }
 
-export function isInAnotherTreesCopy(folders: BranchFolders, file: string) {
+function isInAnotherTreesCopy(folders: BranchFolders, file: string) {
   const absolute = path.resolve(folders.treeFolder, file)
 
   return workingCopySplits(folders).some(split =>

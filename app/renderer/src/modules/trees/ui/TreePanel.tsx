@@ -10,6 +10,7 @@ import {
   SheetTitle,
 } from '#shadcn/ui/sheet'
 
+import {TreeSetupCommand} from './TreeSetupCommand'
 import {TreeTitle} from './TreeTitle'
 
 interface TreePanelProps {
@@ -35,6 +36,11 @@ export function TreePanel({tree, open, onOpenChange}: TreePanelProps) {
             systemPrompt={tree.systemPrompt}
           />
           <TreeToolsSection treeId={tree.id} tools={tree.tools} />
+          <TreeSetupCommand
+            key={tree.setupCommand}
+            treeId={tree.id}
+            setupCommand={tree.setupCommand}
+          />
         </div>
       </SheetContent>
     </Sheet>

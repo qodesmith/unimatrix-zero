@@ -1,4 +1,4 @@
-import type {ProviderId} from '@uz/contract/providers'
+import type {ModelChoice, ProviderId} from '@uz/contract/providers'
 import type {Prompt, Reply} from '@uz/contract/turns'
 
 import {expect, it} from 'vitest'
@@ -7,6 +7,7 @@ import {
   RE_READ_NOTE_FROM,
   SETUP_TOKENS,
   contextSizeAt,
+  forksAt,
   reReadNote,
 } from './re-read'
 import {indexTurns} from './tree'
@@ -77,6 +78,7 @@ it('says how much of the Thread another Provider will re-read, Context size and 
       context: onClaude(size),
       to: GPT,
       systemPromptId: TREE_PROMPT,
+      forking: false,
     })
   ).toBe(
     'Switching to ChatGPT will re-read ~48k tokens of this conversation (uses more of your limit).'
@@ -91,6 +93,7 @@ function chatgptToClaude(threadTokens: number) {
     context: {provider: 'chatgpt', size},
     to: CLAUDE,
     systemPromptId: TREE_PROMPT,
+    forking: false,
   })
 }
 
@@ -113,6 +116,7 @@ it('shows from about 20k tokens, setup included, and not below', () => {
       context: onClaude(below),
       to: GPT,
       systemPromptId: TREE_PROMPT,
+      forking: false,
     })
   ).toBeNull()
   expect(
@@ -121,6 +125,7 @@ it('shows from about 20k tokens, setup included, and not below', () => {
       context: onClaude(from),
       to: GPT,
       systemPromptId: TREE_PROMPT,
+      forking: false,
     })
   ).not.toBeNull()
 })
@@ -128,7 +133,7 @@ it('shows from about 20k tokens, setup included, and not below', () => {
 it('says nothing on the Thread’s own Provider and System prompt, at the root, or with no Context size to go by', () => {
   const reply = claudeReply(100_000)
   const context = onClaude(100_000)
-  const unchanged = {systemPromptId: TREE_PROMPT}
+  const unchanged = {systemPromptId: TREE_PROMPT, forking: false}
 
   expect(
     reReadNote({attachedTo: reply, context, to: CLAUDE, ...unchanged})
@@ -151,6 +156,7 @@ it('says how much of the Thread a changed System prompt will re-read, the Contex
       context: onClaude(47_600),
       to: CLAUDE,
       systemPromptId: EDITED_PROMPT,
+      forking: false,
     })
   ).toBe(
     'The new System prompt will re-read ~48k tokens of this conversation (uses more of your limit).'
@@ -163,6 +169,7 @@ function onEdited(size: number) {
     context: onClaude(size),
     to: CLAUDE,
     systemPromptId: EDITED_PROMPT,
+    forking: false,
   })
 }
 
@@ -180,6 +187,7 @@ it('names the switch of Provider when the System prompt changed too', () => {
       context: onClaude(size),
       to: GPT,
       systemPromptId: EDITED_PROMPT,
+      forking: false,
     })
   ).toBe(
     'Switching to ChatGPT will re-read ~48k tokens of this conversation (uses more of your limit).'
@@ -209,4 +217,76 @@ it('has no Context size when no Reply on the Thread has one', () => {
   const index = indexTurns({prompts: [root.prompt], replies: [root.reply]})
 
   expect(contextSizeAt(index, root.reply)).toBeNull()
+})
+
+function forkAt(size: number, child: Reply['status'] | 'none') {
+  const parent = exchange(null, size)
+  const answered = exchange(parent.reply.id, null)
+
+  const children =
+    child === 'none'
+      ? []
+      : [{...answered, reply: {...answered.reply, status: child}}]
+
+  const index = indexTurns({
+    prompts: [parent.prompt, ...children.map(({prompt}) => prompt)],
+    replies: [parent.reply, ...children.map(({reply}) => reply)],
+  })
+
+  return {index, reply: parent.reply}
+}
+
+function branching(
+  size: number,
+  child: Reply['status'] | 'none' = 'complete',
+  to: ModelChoice = CLAUDE
+) {
+  const {index, reply} = forkAt(size, child)
+
+  return reReadNote({
+    attachedTo: reply,
+    context: onClaude(size),
+    to,
+    systemPromptId: TREE_PROMPT,
+    forking: forksAt(index, reply),
+  })
+}
+
+it('says how much of the Thread branching into a new Working copy will re-read, from about 20k tokens and not below', () => {
+  expect(branching(47_600)).toBe(
+    'Branching here will re-read ~48k tokens of this conversation (uses more of your limit).'
+  )
+  expect(branching(RE_READ_NOTE_FROM)).toBe(
+    'Branching here will re-read ~20k tokens of this conversation (uses more of your limit).'
+  )
+  expect(branching(RE_READ_NOTE_FROM - 1)).toBeNull()
+})
+
+it('says nothing about branching from a Reply with no answer yet, or whose only answer failed', () => {
+  expect(branching(47_600, 'none')).toBeNull()
+  expect(branching(47_600, 'failed')).toBeNull()
+})
+
+it('names the switch of Provider when branching too', () => {
+  const size = 47_600 - SETUP_TOKENS.chatgpt + SETUP_TOKENS.claude
+
+  expect(branching(size, 'complete', GPT)).toBe(
+    'Switching to ChatGPT will re-read ~48k tokens of this conversation (uses more of your limit).'
+  )
+})
+
+it('names the new System prompt when branching too', () => {
+  const {index, reply} = forkAt(47_600, 'complete')
+
+  expect(
+    reReadNote({
+      attachedTo: reply,
+      context: onClaude(47_600),
+      to: CLAUDE,
+      systemPromptId: EDITED_PROMPT,
+      forking: forksAt(index, reply),
+    })
+  ).toBe(
+    'The new System prompt will re-read ~48k tokens of this conversation (uses more of your limit).'
+  )
 })

@@ -4,7 +4,7 @@ import type {Reply} from '@uz/contract/turns'
 
 import {PROVIDER_NAMES} from '@uz/contract/providers'
 
-import {previousReply} from './tree'
+import {branchesOf, previousReply} from './tree'
 
 export const RE_READ_NOTE_FROM = 20_000
 
@@ -39,29 +39,45 @@ export function contextSizeAt(
   return null
 }
 
+/**
+ * A Prompt sent here makes a Fork with its own new Working copy, unless every
+ * answer already here failed: sending then replaces them in their folder.
+ */
+export function forksAt(index: TreeIndex, reply: Reply | null) {
+  if (!reply) return false
+
+  return branchesOf(index, reply.id).some(
+    prompt => index.replyByPrompt.get(prompt.id)?.status !== 'failed'
+  )
+}
+
 interface ReReadInput {
   attachedTo: Reply | null
   context: MeasuredContext | null
   to: ModelChoice | null
   systemPromptId: string
+  forking: boolean
 }
 
 /**
  * What the Input says before a Prompt that re-reads the Thread cold, or null:
- * a Thread going to another Provider, or under another System prompt, rebuilds
- * its session from the Thread.
+ * a Thread going to another Provider, under another System prompt, or into a
+ * Fork's new Working copy rebuilds its session from the Thread. The note names
+ * the first of those causes.
  */
 export function reReadNote({
   attachedTo,
   context,
   to,
   systemPromptId,
+  forking,
 }: ReReadInput) {
   if (!attachedTo || !to || !context) return null
 
   const switching = to.provider !== attachedTo.provider
+  const newSystemPrompt = systemPromptId !== attachedTo.systemPromptId
 
-  if (!switching && systemPromptId === attachedTo.systemPromptId) return null
+  if (!switching && !newSystemPrompt && !forking) return null
 
   const tokens =
     context.size - SETUP_TOKENS[context.provider] + SETUP_TOKENS[to.provider]
@@ -72,7 +88,9 @@ export function reReadNote({
 
   const cause = switching
     ? `Switching to ${PROVIDER_NAMES[to.provider]}`
-    : 'The new System prompt'
+    : newSystemPrompt
+      ? 'The new System prompt'
+      : 'Branching here'
 
   return `${cause} will re-read ~${thousands}k tokens of this conversation (uses more of your limit).`
 }

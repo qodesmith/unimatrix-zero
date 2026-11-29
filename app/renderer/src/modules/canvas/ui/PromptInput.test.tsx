@@ -467,6 +467,30 @@ it('says above the Input how much of a long Thread the Tree’s new System promp
     )
 })
 
+it('says above the Input of an answered Reply how much of a long Thread branching will re-read', async () => {
+  const attachedTo = sized(49_000)
+
+  await renderInput({
+    attachedTo,
+    prompts: [
+      {
+        id: crypto.randomUUID(),
+        treeId,
+        parentReplyId: attachedTo.id,
+        text: 'An earlier branch',
+        attachments: [],
+        createdAt,
+      },
+    ],
+  })
+
+  await expect
+    .element(page.getByRole('note'))
+    .toHaveTextContent(
+      'Branching here will re-read ~49k tokens of this conversation (uses more of your limit).'
+    )
+})
+
 it('says nothing when the Thread is short', async () => {
   await renderInput({attachedTo: sized(1000)})
   await picker().click()

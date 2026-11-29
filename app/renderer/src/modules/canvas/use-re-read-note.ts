@@ -5,7 +5,7 @@ import {useSettings} from '#modules/settings/main'
 import {use} from 'react'
 
 import {CanvasContext} from './canvas-context'
-import {contextSizeAt, reReadNote} from './re-read'
+import {contextSizeAt, forksAt, reReadNote} from './re-read'
 
 export function useReReadNote(
   attachedTo: Reply | null,
@@ -21,5 +21,6 @@ export function useReReadNote(
     context: contextSizeAt(canvas.index, attachedTo),
     to,
     systemPromptId: canvas.systemPromptId,
+    forking: forksAt(canvas.index, attachedTo),
   })
 }

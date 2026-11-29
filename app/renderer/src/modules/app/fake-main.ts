@@ -69,6 +69,7 @@ export function savedTree(fields: Partial<Tree> = {}): Tree {
     unseenFailure: false,
     systemPrompt: {id: crypto.randomUUID(), text: ''},
     tools: DEFAULT_TREE_TOOLS,
+    setupCommand: null,
     ...fields,
   }
 }
@@ -143,18 +144,16 @@ export function fakeMain(saved: Saved = {}) {
     return tree
   }
 
-  function setTools({
-    treeId,
-    changes,
-  }: Extract<Command, {type: 'tree.set-tools'}>): CommandOutcome<CommandType> {
+  function changeTree(
+    treeId: string,
+    edit: (tree: Tree) => Tree
+  ): CommandOutcome<CommandType> {
     const index = trees.findIndex(tree => tree.id === treeId)
     const found = trees[index]
 
     if (!found) return {ok: false, error: {code: 'not-found', message: 'Gone'}}
 
-    const tools = {...found.tools, ...changes}
-
-    return {ok: true, value: change(index, {...found, tools})}
+    return {ok: true, value: change(index, edit(found))}
   }
 
   const snapshots = saved.snapshots ?? {}
@@ -273,6 +272,7 @@ export function fakeMain(saved: Saved = {}) {
             | 'snapshots.download-again'
             | 'image.load'
             | 'tree.set-tools'
+            | 'tree.set-setup-command'
             | 'reply.answer-admin-ask'
         }
       | {type: `system-prompt.${string}`}
@@ -414,7 +414,20 @@ export function fakeMain(saved: Saved = {}) {
         return {ok: true, value: {}}
       }
 
-      if (command.type === 'tree.set-tools') return setTools(command)
+      if (command.type === 'tree.set-tools') {
+        const {changes} = command
+
+        return changeTree(command.treeId, tree => ({
+          ...tree,
+          tools: {...tree.tools, ...changes},
+        }))
+      }
+
+      if (command.type === 'tree.set-setup-command') {
+        const setupCommand = command.command.trim() || null
+
+        return changeTree(command.treeId, tree => ({...tree, setupCommand}))
+      }
 
       if (command.type === 'reply.answer-admin-ask') {
         const {decision, ...ask} = command

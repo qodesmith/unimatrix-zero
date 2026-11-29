@@ -399,7 +399,7 @@ export function editDecision(
  * Branches apart: an edit into another Branch's files is refused there too.
  * A command can still reach them.
  */
-export function fullAccessEditDecision(
+function fullAccessEditDecision(
   toolName: string,
   input: ToolInput,
   folders: SandboxFolders
