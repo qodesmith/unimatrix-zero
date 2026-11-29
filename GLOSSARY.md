@@ -47,7 +47,7 @@ A folder bundling Skills and MCP servers, added in Settings. The app uses only t
 _Avoid_: Extension, add-on, package
 
 **Tree's files**:
-The files the AI creates and edits in a Tree, kept as they stood at every Reply, so each Branch has its own. Every Tree has them: they live in the Tree's own folder in the app, which appears only once the AI first writes a file, or in a Linked folder. A file anywhere else on disk is outside them.
+The files the AI creates and edits in a Tree, kept as they stood at every Reply, so each Branch has its own. Every Tree has them: they live in each Thread's Working copy in the app, or in a Linked folder. A file anywhere else on disk is outside them.
 _Avoid_: Workspace, project, plain Tree (every Tree has files)
 
 **Linked folder**:

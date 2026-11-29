@@ -1,7 +1,7 @@
 import type {Database} from '#modules/database/main'
 import type {Desktop} from './desktop'
 import type {Git} from './git'
-import type {WorkingFolder} from './section'
+import type {WorkingCopyNotes} from './section'
 import type {SnapshotPair, VersionedFolder} from './store'
 import type {Claim, WorkingCopyRow, Writer} from './working-copies'
 import type {AppEvent} from '@uz/contract/events'
@@ -12,6 +12,7 @@ import {and, eq, isNull, ne} from 'drizzle-orm'
 import fs from 'node:fs'
 import path from 'node:path'
 
+import {GitMissingError, errorOf, fillFailure} from './failures'
 import {createSnapshotFiles} from './files'
 import {
   branchFoldersOf,
@@ -35,7 +36,9 @@ import {
 
 export type {Desktop} from './desktop'
 
-export type {WorkingFolder} from './section'
+export type {Claim} from './working-copies'
+
+export type {WorkingCopyNotes} from './section'
 
 export {clearCopies} from './location'
 
@@ -60,18 +63,11 @@ export interface TreeFilesDeps {
 export interface ClaimedWorkingCopy {
   id: string
   folder: string
-  /** Rejects when the folder could not be filled; a value when nothing waits. */
-  ready: Promise<WorkingFolder> | WorkingFolder
-}
-
-class GitMissingError extends Error {
-  override message =
-    'The Tree’s files can’t be read until the app’s git is in place.'
-}
-
-// oxlint-disable-next-line anti-slop/no-unknown-parameters -- what a `catch` gives
-function errorOf(caught: unknown) {
-  return caught instanceof Error ? caught : new Error(String(caught))
+  /**
+   * Rejects, with a message for the user, when the folder could not be
+   * filled; a value when nothing waits.
+   */
+  ready: Promise<WorkingCopyNotes> | WorkingCopyNotes
 }
 
 export type TreeFiles = ReturnType<typeof createTreeFiles>
@@ -110,13 +106,15 @@ export function createTreeFiles({
     return path.join(storesFolderOf(userData), `${treeId}.git`)
   }
 
-  function versioned(row: WorkingCopyRow): VersionedFolder {
-    const store = storeOf(row.treeId)
+  function indexOf(treeId: string, id: string) {
+    return path.join(storeOf(treeId), 'uz-indexes', id)
+  }
 
+  function versioned(row: WorkingCopyRow): VersionedFolder {
     return {
-      store,
+      store: storeOf(row.treeId),
       folder: folderOf(userData, row),
-      index: path.join(store, 'uz-indexes', row.id),
+      index: indexOf(row.treeId, row.id),
     }
   }
 
@@ -255,13 +253,13 @@ export function createTreeFiles({
   function readyToReuse(
     row: WorkingCopyRow,
     parentReplyId: string | null
-  ): Promise<WorkingFolder> | WorkingFolder {
+  ): Promise<WorkingCopyNotes> | WorkingCopyNotes {
     const waiting = snapshotsBefore(row, parentReplyId)
 
     return waiting ? waiting.then(() => notesOf(row)) : notesOf(row)
   }
 
-  function notesOf(row: WorkingCopyRow): WorkingFolder {
+  function notesOf(row: WorkingCopyRow): WorkingCopyNotes {
     const folder = folderOf(userData, row)
 
     return {
@@ -327,6 +325,18 @@ export function createTreeFiles({
     return notesOf({...row, missingFiles, setupFailure})
   }
 
+  async function filled(row: WorkingCopyRow, parentReplyId: string | null) {
+    try {
+      return await fill(row, parentReplyId)
+    } catch (caught) {
+      const error = errorOf(caught)
+
+      report(error)
+
+      throw fillFailure(error)
+    }
+  }
+
   /**
    * Its folders go once the rows are saved. A folder that can't be removed
    * only takes up space.
@@ -336,9 +346,7 @@ export function createTreeFiles({
 
     setImmediate(() => {
       for (const row of gone) {
-        fs.rmSync(path.join(storeOf(treeId), 'uz-indexes', row.id), {
-          force: true,
-        })
+        fs.rmSync(indexOf(treeId, row.id), {force: true})
         removeWorkingCopy(userData, row.folder).catch(caught => {
           report(errorOf(caught))
         })
@@ -347,13 +355,13 @@ export function createTreeFiles({
   }
 
   function claimIn(tx: Writer, claim: Claim) {
-    const {row, made} = claimRows(tx, userData, claim)
+    const {row, made, first} = claimRows(tx, userData, claim)
     const folder = folderOf(userData, row)
 
     removeGone(tx, claim.treeId)
     fs.mkdirSync(folder, {recursive: true, mode: 0o700})
 
-    return {row, made, folder}
+    return {row, made, first, folder}
   }
 
   /** Null once no Working copy holds the Reply. */
@@ -369,13 +377,13 @@ export function createTreeFiles({
    * Reply is saved, before it starts.
    */
   function claimWorkingCopy(claim: Claim, tx?: Writer): ClaimedWorkingCopy {
-    const {row, made, folder} = tx
+    const {row, made, first, folder} = tx
       ? claimIn(tx, claim)
       : db.transaction(own => claimIn(own, claim))
 
     const ready =
-      made && row.folder !== `trees/${row.treeId}`
-        ? fill(row, claim.parentReplyId)
+      made && !first
+        ? filled(row, claim.parentReplyId)
         : readyToReuse(row, claim.parentReplyId)
 
     return {id: row.id, folder, ready}

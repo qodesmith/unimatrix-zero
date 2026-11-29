@@ -1,5 +1,5 @@
 /** What the files section says of one Working copy. */
-export interface WorkingFolder {
+export interface WorkingCopyNotes {
   folder: string
   /** The Tree's first Working copy, and the folder that holds its others. */
   branches: {first: string; others: string}
@@ -10,7 +10,7 @@ export interface WorkingFolder {
 
 const MISSING_NAMED = 4
 
-function branchesLine({folder, branches}: WorkingFolder) {
+function branchesLine({folder, branches}: WorkingCopyNotes) {
   const places =
     folder === branches.first
       ? `the folders inside ${branches.others}`
@@ -31,7 +31,7 @@ function setupLine(failure: string) {
 }
 
 /** Fixed app text, never a Setting. It must not name the hidden store. */
-function filesSection(working: WorkingFolder) {
+function filesSection(working: WorkingCopyNotes) {
   return [
     '# Your files',
     `Keep the files you create and edit in your working folder, ${working.folder}. The app saves that folder as it stands when each of your replies ends, so the user can go back to the files of any reply.`,
@@ -76,7 +76,7 @@ function adminSection(platform: NodeJS.Platform) {
 
 export function withAppSections(
   systemPrompt: string,
-  working: WorkingFolder,
+  working: WorkingCopyNotes,
   platform: NodeJS.Platform
 ) {
   const sections = [

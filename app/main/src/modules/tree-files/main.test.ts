@@ -686,6 +686,32 @@ describe('a Working copy per Thread', () => {
     expect(readAll(folderOf(again))).toEqual({'a.txt': 'one'})
   })
 
+  it('fails a new Branch whose folder can’t be filled in plain words, and reports what went wrong', async () => {
+    const first = send(null)
+    aiWrites(first, 'a.txt', 'one')
+    await finish(first)
+    await finish(await sentFrom(first))
+
+    gitProgram = path.join(userData, 'vendor', 'git', 'gone', 'git')
+    const branched = send(first)
+
+    await expect
+      .poll(
+        () =>
+          turns.list(treeId).replies.find(reply => reply.id === branched)
+            ?.failure
+      )
+      .toEqual({
+        code: 'working-copy-failed',
+        message: 'This Branch’s files couldn’t be set up. Retry to try again.',
+      })
+    expect(failures[0]).toMatchObject({
+      code: 'ENOENT',
+      cmd: expect.stringContaining(' read-tree '),
+    })
+    expect(startOf(branched)).toBeNull()
+  })
+
   it('runs the Tree’s Setup command in each new Branch’s folder, never in the Tree’s first, and tells the AI when it failed', async () => {
     setUpWith('echo ran > setup.txt && pwd >> setup.txt')
 

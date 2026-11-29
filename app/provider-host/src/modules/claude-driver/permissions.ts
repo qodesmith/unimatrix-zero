@@ -272,16 +272,12 @@ function keysOf(folder: string) {
  * the key of every Working copy of this Tree counts.
  */
 function isThisTreesKey(folders: SandboxFolders, key: string) {
-  const [first, others] = workingCopySplits(folders).map(
-    split => split.treeFolder
-  )
+  const [first, others] = workingCopySplits(folders)
 
   return (
-    [...keysOf(folders.treeFolder), ...(first ? keysOf(first) : [])].includes(
+    [...keysOf(folders.treeFolder), ...keysOf(first.treeFolder)].includes(
       key
-    ) ||
-    (others !== undefined &&
-      keysOf(others).some(prefix => key.startsWith(`${prefix}-`)))
+    ) || keysOf(others.treeFolder).some(prefix => key.startsWith(`${prefix}-`))
   )
 }
 

@@ -58,6 +58,11 @@ export function isHidden(
   return hiddenFolders.some(folder => isAtOrUnder(folder, absolute))
 }
 
+interface TreeSplit {
+  treeFolder: string
+  treesFolder: string
+}
+
 /** Where a Reply's Working copy is, and where its Tree's others can be. */
 export interface BranchFolders {
   treeId: string
@@ -90,7 +95,9 @@ function firstOf({
  * A Tree's own folder under each folder that holds every Tree's: its first
  * Working copy, and the folder of its others.
  */
-export function workingCopySplits(folders: BranchFolders) {
+export function workingCopySplits(
+  folders: BranchFolders
+): [first: TreeSplit, others: TreeSplit] {
   const {treeId, treesFolder, workingCopiesFolder} = folders
 
   return [

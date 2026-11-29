@@ -1,5 +1,8 @@
 import type {Database} from '#modules/database/main'
-import type {ClaimedWorkingCopy, WorkingFolder} from '#modules/tree-files/main'
+import type {
+  ClaimedWorkingCopy,
+  WorkingCopyNotes,
+} from '#modules/tree-files/main'
 import type {createInFlight} from './in-flight'
 import type {ReplyHosts} from './main'
 import type {ReplyRequest} from '@uz/contract/host'
@@ -47,7 +50,7 @@ export function createStarting({
     provider: ProviderId,
     request: Unsent,
     text: string,
-    working: WorkingFolder
+    working: WorkingCopyNotes
   ) {
     sendToHost(provider, {
       ...request,
@@ -60,14 +63,14 @@ export function createStarting({
     request: Unsent,
     {systemPromptText, copy}: Waiting
   ) {
-    let working: WorkingFolder
+    let working: WorkingCopyNotes
 
     try {
       working = await copy.ready
     } catch (error: unknown) {
       inFlight.fail(request.replyId, {
         code: 'working-copy-failed',
-        message: `This Branch’s files couldn’t be set up: ${error instanceof Error ? error.message : String(error)}`,
+        message: error instanceof Error ? error.message : String(error),
       })
 
       return

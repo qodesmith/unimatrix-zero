@@ -1,5 +1,5 @@
 import type {Database} from '#modules/database/main'
-import type {ClaimedWorkingCopy} from '#modules/tree-files/main'
+import type {Claim, ClaimedWorkingCopy} from '#modules/tree-files/main'
 import type {Continuation} from './continuation'
 import type {FinishedReply} from './in-flight'
 import type {Writer} from './rows'
@@ -69,12 +69,7 @@ export interface TurnsDeps {
    * Snapshot being taken or a folder still being filled.
    */
   workingCopyFor: (
-    claim: {
-      treeId: string
-      replyId: string
-      parentReplyId: string | null
-      replaced: string[]
-    },
+    claim: Claim,
     /** The transaction that saves the Reply, so a folder not made saves nothing. */
     tx?: Writer
   ) => ClaimedWorkingCopy

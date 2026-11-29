@@ -127,7 +127,7 @@ export function claimWorkingCopy(tx: Writer, userData: string, claim: Claim) {
     .where(eq(replies.id, replyId))
     .run()
 
-  return {row: {...row, headReplyId: replyId}, made: found === null}
+  return {row: {...row, headReplyId: replyId}, made: found === null, first}
 }
 
 export function saveNotes(

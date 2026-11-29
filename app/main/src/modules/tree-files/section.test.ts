@@ -1,4 +1,4 @@
-import type {WorkingFolder} from './section'
+import type {WorkingCopyNotes} from './section'
 
 import {expect, it} from 'vitest'
 
@@ -12,14 +12,14 @@ const branches = {
   others: `${userData}/working-copies/${treeId}`,
 }
 
-const first: WorkingFolder = {
+const first: WorkingCopyNotes = {
   folder: branches.first,
   branches,
   missing: [],
   setupFailure: null,
 }
 
-const later: WorkingFolder = {
+const later: WorkingCopyNotes = {
   ...first,
   folder: `${branches.others}/3f9a01bc`,
 }

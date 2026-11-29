@@ -1,5 +1,6 @@
 import type {Cloner} from './clone'
 import type {Git} from './git'
+import type {VersionedFolder} from './store'
 
 import {randomUUID} from 'node:crypto'
 import fs from 'node:fs'
@@ -23,7 +24,7 @@ function entriesOf(output: string) {
  */
 async function leftOut(
   git: Git,
-  {store, folder, index}: {store: string; folder: string; index: string}
+  {store, folder, index}: VersionedFolder
 ): Promise<string[]> {
   const checkout = {folder, index}
 

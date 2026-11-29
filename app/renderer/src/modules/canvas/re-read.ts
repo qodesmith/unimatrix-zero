@@ -60,10 +60,9 @@ interface ReReadInput {
 }
 
 /**
- * What the Input says before a Prompt that re-reads the Thread cold, or null:
- * a Thread going to another Provider, under another System prompt, or into a
- * Fork's new Working copy rebuilds its session from the Thread. The note names
- * the first of those causes.
+ * What the Input says before a Prompt that starts the Thread cold, or null: a
+ * Thread going to another Provider, under another System prompt, or into a
+ * Fork's new Working copy. The note names the first of those causes.
  */
 export function reReadNote({
   attachedTo,
