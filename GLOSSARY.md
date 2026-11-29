@@ -200,7 +200,7 @@ A Tree's own list of what the AI may use there: web search, Subagents, each MCP 
 _Avoid_: Tool settings, capabilities, permissions panel
 
 **Tree panel**:
-The one place where a Tree's own values are shown and changed: its System prompt, its Tools panel, its own Permission mode and its "Always allow in this Tree" grants.
+The one place where a Tree's own values are shown and changed: its System prompt, its Tools panel, its own Permission mode, its "Always allow in this Tree" grants and its Setup command.
 _Avoid_: Tree settings, Tree properties, Tree's panel
 
 **Approval card**:

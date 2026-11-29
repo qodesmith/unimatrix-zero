@@ -52,7 +52,11 @@ function removeLeftovers({index}: Checkout) {
 }
 
 /** Git lists a nested repository as its path and a slash, never its files. */
-async function ownRepositories(git: Git, store: string, checkout: Checkout) {
+export async function ownRepositories(
+  git: Git,
+  store: string,
+  checkout: Checkout
+) {
   const untracked = await git({store, checkout}, [
     'ls-files',
     '--others',

@@ -1,4 +1,5 @@
 import type {Database} from '#modules/database/main'
+import type {SnapshotPair} from './store'
 
 import {schema} from '#modules/database/main'
 import {eq} from 'drizzle-orm'
@@ -17,6 +18,19 @@ export function parentSnapshots(rows: SnapshotRow[]) {
 
     return above?.snapshotCommit ?? null
   }
+}
+
+/** Each Reply whose Snapshot differs from the one above it. */
+export function snapshotPairs(rows: SnapshotRow[]): SnapshotPair[] {
+  const parentOf = parentSnapshots(rows)
+
+  return rows.flatMap(({replyId, snapshotCommit}) => {
+    const from = parentOf(replyId)
+
+    return snapshotCommit === null || snapshotCommit === from
+      ? []
+      : [{replyId, from, to: snapshotCommit}]
+  })
 }
 
 export function snapshotRows(db: Database, treeId: string) {

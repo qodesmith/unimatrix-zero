@@ -2,7 +2,7 @@ import type {Database} from '#modules/database/main'
 import type {Desktop} from './desktop'
 import type {Git} from './git'
 import type {WorkingCopyNotes} from './section'
-import type {SnapshotPair, VersionedFolder} from './store'
+import type {VersionedFolder} from './store'
 import type {Claim, WorkingCopyRow, Writer} from './working-copies'
 import type {AppEvent} from '@uz/contract/events'
 import type {Reply} from '@uz/contract/turns'
@@ -24,7 +24,12 @@ import {
 import {createGit, createGitBlobs} from './git'
 import {bringLeftOut} from './ignored'
 import {runSetup} from './setup'
-import {parentSnapshots, setupCommandOf, snapshotRows} from './snapshot-rows'
+import {
+  parentSnapshots,
+  setupCommandOf,
+  snapshotPairs,
+  snapshotRows,
+} from './snapshot-rows'
 import {changedFiles, checkOut, storeExists, takeSnapshot} from './store'
 import {
   claimWorkingCopy as claimRows,
@@ -134,13 +139,14 @@ export function createTreeFiles({
   /**
    * Only the Working copy that held the Reply's files when the Snapshot was
    * queued can save them: a Reply that runs there next waits for the queue.
+   * One whose fill failed holds only part of them.
    */
   async function snapshot(
     treeId: string,
     replyId: string,
     row: WorkingCopyRow | null
   ) {
-    if (!row) {
+    if (!row?.filled) {
       save(replyId, {noSnapshot: 'failed'})
 
       return
@@ -328,7 +334,10 @@ export function createTreeFiles({
     return notesOf({...row, missingFiles, setupFailure})
   }
 
-  async function filled(row: WorkingCopyRow, parentReplyId: string | null) {
+  async function fillReporting(
+    row: WorkingCopyRow,
+    parentReplyId: string | null
+  ) {
     try {
       return await fill(row, parentReplyId)
     } catch (caught) {
@@ -371,11 +380,11 @@ export function createTreeFiles({
     return {row, folder}
   }
 
-  /** Null once no Working copy holds the Reply. */
+  /** Null once no Working copy holds the Reply, or until its copy is filled. */
   function folderOfReply(treeId: string, replyId: string) {
     const row = holding(db, treeId, replyId)
 
-    return row && folderOf(userData, row)
+    return row?.filled ? folderOf(userData, row) : null
   }
 
   /**
@@ -390,7 +399,7 @@ export function createTreeFiles({
 
     const ready = row.filled
       ? readyToReuse(row, claim.parentReplyId)
-      : filled(row, claim.parentReplyId)
+      : fillReporting(row, claim.parentReplyId)
 
     return {id: row.id, folder, ready}
   }
@@ -461,18 +470,7 @@ export function createTreeFiles({
 
       if (!storeExists(store)) return listed
 
-      const rows = snapshotRows(db, treeId)
-      const parentOf = parentSnapshots(rows)
-
-      const pairs = rows.flatMap(
-        ({replyId, snapshotCommit}): SnapshotPair[] => {
-          const from = parentOf(replyId)
-
-          return snapshotCommit === null || snapshotCommit === from
-            ? []
-            : [{replyId, from, to: snapshotCommit}]
-        }
-      )
+      const pairs = snapshotPairs(snapshotRows(db, treeId))
 
       try {
         const changed = await changedFiles(git, store, pairs)

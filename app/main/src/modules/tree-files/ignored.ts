@@ -7,6 +7,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 
 import {clonerFor, createCappedCopier} from './clone'
+import {ownRepositories} from './store'
 
 /** Rebuilt by macOS in every folder it shows. */
 const NEVER_BROUGHT = new Set(['.DS_Store'])
@@ -28,7 +29,7 @@ async function leftOut(
 ): Promise<string[]> {
   const checkout = {folder, index}
 
-  const [ignored, untracked] = await Promise.all([
+  const [ignored, repositories] = await Promise.all([
     git({store, checkout}, [
       'ls-files',
       '-z',
@@ -37,18 +38,10 @@ async function leftOut(
       '--exclude-standard',
       '--directory',
     ]),
-    git({store, checkout}, [
-      'ls-files',
-      '-z',
-      '--others',
-      '--exclude-standard',
-    ]),
+    ownRepositories(git, store, checkout).then(entries =>
+      entries.map(entry => entry.slice(0, -1))
+    ),
   ])
-
-  const repositories = untracked
-    .split('\0')
-    .filter(entry => entry.endsWith('/'))
-    .map(entry => entry.slice(0, -1))
 
   const inside = await Promise.all(
     repositories.map(async repository => {

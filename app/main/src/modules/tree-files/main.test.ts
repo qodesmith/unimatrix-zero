@@ -737,6 +737,30 @@ describe('a Working copy per Thread', () => {
     expect(readAll(folderOf(branched))).toEqual({'a.txt': 'one'})
   })
 
+  it.skipIf(process.platform === 'win32')(
+    'takes no Snapshot of a new Branch whose folder git couldn’t fill, and has none of its files on disk',
+    async () => {
+      const first = send(null)
+      aiWrites(first, 'a.txt', 'one')
+      await finish(first)
+      await finish(await sentFrom(first))
+
+      const failingReadTree = path.join(userData, 'failing-read-tree')
+      fs.writeFileSync(
+        failingReadTree,
+        `#!/bin/sh\nfor arg; do [ "$arg" = read-tree ] && exit 1; done\nexec "${String(gitProgram)}" "$@"\n`,
+        {mode: 0o755}
+      )
+      gitProgram = failingReadTree
+      const branched = send(first)
+
+      await expect
+        .poll(() => savedSnapshot(branched)?.noSnapshot)
+        .toBe('failed')
+      expect((await treeFiles.listFiles(treeId, branched))?.onDisk).toBe(false)
+    }
+  )
+
   it('runs the Tree’s Setup command in each new Branch’s folder, never in the Tree’s first, and tells the AI when it failed', async () => {
     setUpWith('echo ran > setup.txt && pwd >> setup.txt')
 

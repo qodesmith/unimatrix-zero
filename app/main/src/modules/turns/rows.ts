@@ -120,7 +120,7 @@ export function savedReply(db: Database, replyId: string): Reply {
   return reply
 }
 
-interface Instructions {
+interface SessionStart {
   systemPromptId: string
   /** The files section names its folder. */
   workingCopyId: string | null
@@ -134,7 +134,7 @@ function startedUnder(
   db: Database,
   provider: ProviderId,
   sessionId: string
-): Instructions | null {
+): SessionStart | null {
   const row = db
     .select({
       systemPromptId: replies.systemPromptId,
@@ -159,15 +159,15 @@ export function systemPromptChanged(
   db: Database,
   provider: ProviderId,
   session: ReplyRequest['session'],
-  now: Instructions
+  current: SessionStart
 ) {
   const started = session && startedUnder(db, provider, session.sessionId)
 
   return (
     started !== null &&
-    (started.systemPromptId !== now.systemPromptId ||
+    (started.systemPromptId !== current.systemPromptId ||
       (started.workingCopyId !== null &&
-        started.workingCopyId !== now.workingCopyId))
+        started.workingCopyId !== current.workingCopyId))
   )
 }
 
