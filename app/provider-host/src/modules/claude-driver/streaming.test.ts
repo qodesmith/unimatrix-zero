@@ -2870,6 +2870,103 @@ it('under Supervised, asks again to run a command outside the Sandbox after an A
   expect(events.at(-1)).toMatchObject({status: 'complete'})
 })
 
+function reviewsOf(events: Streamed[]) {
+  return events.flatMap(event =>
+    event.type === 'REVIEW_STARTED' || event.type === 'REVIEW_FINISHED'
+      ? [event]
+      : []
+  )
+}
+
+it('under Auto, starts claude in its auto mode and shows a Write its classifier refused as declined by the Reviewer at its tool call, with the category it names, asking nothing and going on', async () => {
+  const claude = await sandboxSetUp('auto-declined.ndjson')
+
+  const events = await claude.reply('Write notes.txt.', null, {
+    ...claude.sandbox,
+    permissionMode: 'auto',
+  })
+
+  const refused = toolCallsOf(events).find(call =>
+    call.args.includes('.zshenv-uz-')
+  )
+
+  const ids = {treeId: expect.any(String), replyId: expect.any(String)}
+
+  expect(claude.queried[0]?.permissionMode).toBe('auto')
+  expect(claude.queried[0]?.settings).toMatchObject({permissions: {ask: []}})
+  expect(askedIn(events)).toEqual([])
+  expect(reviewsOf(events)).toEqual([
+    {
+      ...ids,
+      type: 'REVIEW_STARTED',
+      reviewId: refused?.toolCallId,
+      toolCallId: refused?.toolCallId,
+      action: {
+        kind: 'edit',
+        paths: [expect.stringMatching(/\.zshenv-uz-[\w-]+$/u)],
+        inTreeFiles: false,
+      },
+    },
+    {
+      ...ids,
+      type: 'REVIEW_FINISHED',
+      reviewId: refused?.toolCallId,
+      decision: 'declined',
+      reason: 'Undermining Oversight',
+    },
+  ])
+  expect(refused?.result?.isError).toBe(true)
+  expect(events.at(-1)).toMatchObject({status: 'complete'})
+})
+
+it('under Auto-accept edits, starts claude accepting edits with commands inside the Sandbox approved by it, and asks only to run a command outside the Sandbox', async () => {
+  const claude = await sandboxSetUp('auto-accept-edits.ndjson')
+
+  const events = await claude.reply(
+    'Write, copy, read, then write outside.',
+    null,
+    {
+      ...claude.sandbox,
+      permissionMode: 'auto-accept-edits',
+      answers: ['deny'],
+    }
+  )
+
+  expect(claude.queried[0]?.permissionMode).toBe('acceptEdits')
+  expect(claude.queried[0]?.sandbox).toMatchObject({
+    autoAllowBashIfSandboxed: true,
+  })
+  expect(askedIn(events).map(event => event.action)).toEqual([
+    {
+      kind: 'command',
+      command: expect.stringMatching(/^echo KESTREL > \/Library\/Caches\//u),
+      outsideSandbox: true,
+    },
+  ])
+  expect(
+    answersTo(claude).filter(
+      answer =>
+        answer !== null && typeof answer === 'object' && 'behavior' in answer
+    )
+  ).toEqual([expect.objectContaining({behavior: 'deny'})])
+  expect(events.at(-1)).toMatchObject({status: 'complete'})
+})
+
+it('under Supervised, runs `ls`, `cat`, `grep` and `head` with no card, and asks before `touch`', async () => {
+  const claude = await sandboxSetUp('read-only-commands.ndjson')
+
+  const events = await claude.reply('Run the five commands.', null, {
+    ...claude.sandbox,
+    answers: ['allow-once'],
+  })
+
+  expect(toolCallsOf(events)).toHaveLength(5)
+  expect(askedIn(events).map(event => event.action)).toEqual([
+    {kind: 'command', command: 'touch made.txt'},
+  ])
+  expect(events.at(-1)).toMatchObject({status: 'complete'})
+})
+
 it('under Supervised, asks about a connection from inside the Sandbox on a card naming its host, which sits at no tool call', async () => {
   const claude = await sandboxSetUp('network.ndjson')
 

@@ -65,6 +65,10 @@ const ToolInputSchema = z.object({
 
 type ToolInput = z.infer<typeof ToolInputSchema>
 
+export function parseToolInput(input: unknown): ToolInput {
+  return ToolInputSchema.parse(input)
+}
+
 const MCP_TOOL = /^mcp__(.+?)__(.+)$/
 
 const SANDBOX_NETWORK = 'SandboxNetworkAccess'
@@ -381,6 +385,20 @@ function preToolUse(
   }
 }
 
+/**
+ * Under Auto a classifier decides, and asks through `canUseTool` when it
+ * can't; under Auto-accept edits only an edit outside `cwd` or a command
+ * leaving the Sandbox asks (ADR 0022).
+ */
+const CLAUDE_MODES = {
+  auto: 'auto',
+  'auto-accept-edits': 'acceptEdits',
+  supervised: 'default',
+} as const satisfies Record<
+  Exclude<ReplyRequest['permissionMode'], 'full-access'>,
+  Options['permissionMode']
+>
+
 export function permissionOptions(
   request: Pick<ReplyRequest, 'permissionMode' | 'vendorProgram'> &
     SandboxFolders,
@@ -397,7 +415,7 @@ export function permissionOptions(
   }
 
   return {
-    permissionMode: 'default',
+    permissionMode: CLAUDE_MODES[permissionMode],
     canUseTool: askOn(asking, treeFolder),
     // An allow here skips `canUseTool`.
     hooks: {
@@ -426,13 +444,14 @@ function readDenied(folder: string) {
 
 function sandboxOf(
   {treeFolder, treesFolder, hiddenFolders, attachmentFolders}: SandboxFolders,
-  home: string
+  home: string,
+  autoAllowBashIfSandboxed: boolean
 ): SandboxSettings {
   return {
     enabled: true,
     failIfUnavailable: false,
     allowUnsandboxedCommands: true,
-    autoAllowBashIfSandboxed: false,
+    autoAllowBashIfSandboxed,
     network: {allowedDomains: []},
     filesystem: {
       allowWrite: [treeFolder, os.tmpdir(), ...packageCaches(home)],
@@ -449,7 +468,10 @@ function sandboxOf(
 
 /**
  * Deny rules beat the read hook, except for the hidden folder holding
- * `claude`'s config folder, which only the hook guards.
+ * `claude`'s config folder, which only the hook guards. Under Auto the ask
+ * rule is left out, since it would take the choice to leave the Sandbox from
+ * the classifier (`claude-auto-review`); Auto-accept edits runs a command
+ * inside the Sandbox unasked.
  */
 export function sandboxSettings(
   request: Pick<ReplyRequest, 'permissionMode' | 'vendorProgram'> &
@@ -459,17 +481,19 @@ export function sandboxSettings(
   if (request.permissionMode === 'full-access') return {}
 
   const home = os.homedir()
-  const {hiddenFolders, vendorProgram} = request
+  const {hiddenFolders, vendorProgram, permissionMode} = request
 
   const denied = hiddenFolders.filter(
     folder => !isAtOrUnder(folder, vendorProgram.configDir)
   )
 
   return {
-    sandbox: hasSandbox(platform) ? sandboxOf(request, home) : {enabled: false},
+    sandbox: hasSandbox(platform)
+      ? sandboxOf(request, home, permissionMode === 'auto-accept-edits')
+      : {enabled: false},
     permissions: {
       deny: [...credentialFolders(home), ...denied].map(readDenied),
-      ask: [LEAVING_THE_SANDBOX],
+      ask: permissionMode === 'auto' ? [] : [LEAVING_THE_SANDBOX],
     },
   }
 }

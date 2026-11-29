@@ -659,3 +659,99 @@ it('under Supervised, has claude refuse an edit into another Tree before it asks
     {hookSpecificOutput: {hookEventName: 'PreToolUse'}},
   ])
 })
+
+const LEAVING = 'Bash(dangerouslyDisableSandbox:true)'
+
+it.each([
+  ['auto', 'auto', false, []],
+  ['auto-accept-edits', 'acceptEdits', true, [LEAVING]],
+  ['supervised', 'default', false, [LEAVING]],
+] as const)(
+  'under %s, starts claude in its %s mode with the Sandbox on, approving commands inside it itself: %s, the ask rules %j, and the hooks and cards kept',
+  (mode, claudeMode, autoAllowed, ask) => {
+    const {folders} = trees()
+
+    const request = {
+      permissionMode: mode,
+      ...folders,
+      vendorProgram: {program: null, configDir: folders.configDir},
+    }
+
+    const options = permissionOptions(request, {current: null})
+    const {sandbox, permissions} = sandboxSettings(request, 'darwin')
+
+    expect(options.permissionMode).toBe(claudeMode)
+    expect(options.canUseTool).toBeTypeOf('function')
+    expect(options.hooks?.PreToolUse?.map(({matcher}) => matcher)).toEqual([
+      'Read|Glob|Grep',
+      'Write|Edit|NotebookEdit',
+    ])
+    expect(sandbox).toMatchObject({
+      enabled: true,
+      autoAllowBashIfSandboxed: autoAllowed,
+      allowUnsandboxedCommands: true,
+    })
+    expect(permissions?.ask).toEqual(ask)
+  }
+)
+
+it('under Full access, starts claude bypassing every permission, with no Sandbox, no card and no hook', () => {
+  const {folders} = trees()
+
+  const request = {
+    permissionMode: 'full-access' as const,
+    ...folders,
+    vendorProgram: {program: null, configDir: folders.configDir},
+  }
+
+  expect(permissionOptions(request, {current: null})).toEqual({
+    permissionMode: 'bypassPermissions',
+    allowDangerouslySkipPermissions: true,
+  })
+  expect(sandboxSettings(request, 'darwin')).toEqual({})
+})
+
+it('under Auto, brings a call the classifier hands over to the usual card, at its tool call', async () => {
+  const {folders, tree} = trees()
+  const events: ApprovalEvent[] = []
+  const approvals = createApprovals()
+
+  const asking = {
+    current: approvals.forReply(
+      {treeId: 't', replyId: 'r', grants: [], treeFolder: tree},
+      event => {
+        events.push(event)
+
+        if (event.type === 'APPROVAL_REQUESTED') {
+          // Once the card waits for its answer.
+          queueMicrotask(() => approvals.answer(event.approvalId, 'allow-once'))
+        }
+      }
+    ),
+  }
+
+  const {canUseTool} = permissionOptions(
+    {
+      permissionMode: 'auto',
+      ...folders,
+      vendorProgram: {program: null, configDir: folders.configDir},
+    },
+    asking
+  )
+
+  const answer = await canUseTool?.(
+    'Bash',
+    {command: 'git push --force'},
+    {signal: new AbortController().signal, toolUseID: 'u', requestId: 'q'}
+  )
+
+  expect(answer).toMatchObject({behavior: 'allow'})
+  expect(events.map(event => event.type)).toEqual([
+    'APPROVAL_REQUESTED',
+    'APPROVAL_RESOLVED',
+  ])
+  expect(events[0]).toMatchObject({
+    toolCallId: 'u',
+    action: {kind: 'command', command: 'git push --force'},
+  })
+})
