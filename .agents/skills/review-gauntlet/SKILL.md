@@ -9,7 +9,15 @@ You are the **orchestrator** of a gauntlet: up to N **rounds** of review → ver
 
 Every agent you launch uses `subagent_type: "general-purpose"`. Never `fork`: a fork inherits this conversation, and with it every earlier report.
 
-The gauntlet is **quiet**. Between setup and the final report, the only thing you say to the user is one line when a round ends, in the form `Round K: 3 changes, 2 open calls, 4 dropped, commit <sha>`. Reviews, verified lists and implementer replies go to files, never to the user.
+The gauntlet is **quiet**. Between setup and the final report, the only thing you say to the user is a three-line summary when a round ends, the duration taken from step 2's timing command:
+
+```
+Round K:
+- 3 changes, 2 open calls, 4 dropped, commit <sha>
+- 12 min 32 sec
+```
+
+Reviews, verified lists and implementer replies go to files, never to the user.
 
 ## 1. Set up
 
@@ -26,11 +34,18 @@ The gauntlet is **quiet**. Between setup and the final report, the only thing yo
    ```
 
    Use this JSON form because the text form splits the issue when its output is piped: `gh issue view <n> --comments` prints the comments alone. If there's no spec beyond an empty PR body, ask the user for one now. This is the only question the gauntlet asks, so the rounds can run unattended.
-7. Create `$GAUNTLET/change-log.md` and `$GAUNTLET/open-calls.md`, both empty.
+7. Create `$GAUNTLET/change-log.md`, `$GAUNTLET/open-calls.md` and `$GAUNTLET/timings.txt`, all empty.
 
 ## 2. Run each round
 
-Round K runs from 1 to N.
+Round K runs from 1 to N. Each round is timed. Its first action is `date +%s > $GAUNTLET/round-K.start`. Its last, whether it ends after Implement or on a `NONE` from Verify, is:
+
+```sh
+echo "K $(( $(date +%s) - $(cat $GAUNTLET/round-K.start) ))" >> $GAUNTLET/timings.txt
+awk -v s="$(tail -1 $GAUNTLET/timings.txt | cut -d' ' -f2)" 'BEGIN { printf "%d min %d sec\n", s/60, s%60 }'
+```
+
+The `awk` line prints the round's duration for its summary.
 
 ### Review
 
@@ -56,7 +71,7 @@ Launch a fresh agent with this prompt, filling in the paths and the diff command
 >
 > `## Dropped`: the findings that are noise: wrong once checked against the code, already handled in the current code, or a preference no documented standard backs. One line each, the finding and why it drops, citing the `file:line` that shows it. If there are none, the section's whole body is exactly `NONE`.
 
-Write the reply verbatim to `$GAUNTLET/round-K-verified.md`. Write the `## Changes` section alone to `$GAUNTLET/round-K-changes.md`, and the `## Open calls` section alone over `$GAUNTLET/open-calls.md`, replacing what was there. `## Dropped` stays in `round-K-verified.md` only: no later agent reads it, so a finding dropped this round is judged fresh if a later review raises it again. If `## Changes` is `NONE`, the gauntlet is done: go to step 3.
+Write the reply verbatim to `$GAUNTLET/round-K-verified.md`. Write the `## Changes` section alone to `$GAUNTLET/round-K-changes.md`, and the `## Open calls` section alone over `$GAUNTLET/open-calls.md`, replacing what was there. `## Dropped` stays in `round-K-verified.md` only: no later agent reads it, so a finding dropped this round is judged fresh if a later review raises it again. If `## Changes` is `NONE`, the gauntlet is done: record the round's time, then go to step 3.
 
 ### Implement
 
@@ -68,7 +83,7 @@ Launch a fresh agent with this prompt:
 >
 > Reply with each item's number, `done` or `skipped` plus the reason, and the commit SHA.
 
-Add each item to `$GAUNTLET/change-log.md` as one line, `Round K #n done|skipped: <file>: <change in a few words> because <reason> (<sha>)`. A skipped item is a disagreement between two agents, so also append it to `$GAUNTLET/open-calls.md` as `<file:line>: <the change>, implementer skipped: <reason> (since round K)` for the next verifier to settle. Say the round's one line to the user and start the next round.
+Add each item to `$GAUNTLET/change-log.md` as one line, `Round K #n done|skipped: <file>: <change in a few words> because <reason> (<sha>)`. A skipped item is a disagreement between two agents, so also append it to `$GAUNTLET/open-calls.md` as `<file:line>: <the change>, implementer skipped: <reason> (since round K)` for the next verifier to settle. Record the round's time, say the round's summary to the user and start the next round.
 
 ## 3. Report
 
@@ -88,4 +103,13 @@ Needs a human:
 
 Commits: git log --oneline <START>..HEAD, one per line
 Reports: $GAUNTLET
+
+Stats:
+<the output of the command below, verbatim>
+```
+
+The Stats bullets come from this command, which lines up the columns. Paste its output as is, spacing included:
+
+```sh
+awk '{ r[NR]=$1; s[NR]=$2; t+=$2 } END { w=length("Round " r[NR]); m=length(int(t/60)); if (m<2) m=2; for (i=1; i<=NR; i++) printf "- %-*s: %*d min %2d sec\n", w, "Round " r[i], m, s[i]/60, s[i]%60; printf "- %-*s: %*d min %2d sec\n", w, "Total", m, t/60, t%60 }' $GAUNTLET/timings.txt
 ```
