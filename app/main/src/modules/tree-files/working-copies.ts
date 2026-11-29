@@ -6,7 +6,7 @@ import {randomBytes} from 'node:crypto'
 
 import {newFolderName} from './folder'
 
-const {workingCopies, replies} = schema
+const {workingCopies, replies, trees} = schema
 
 export type WorkingCopyRow = typeof workingCopies.$inferSelect
 
@@ -140,6 +140,16 @@ export function saveFilled(
     .set({...notes, filled: true})
     .where(eq(workingCopies.id, id))
     .run()
+}
+
+export function setupCommandOf(db: Database, treeId: string) {
+  return (
+    db
+      .select({command: trees.setupCommand})
+      .from(trees)
+      .where(eq(trees.id, treeId))
+      .get()?.command ?? null
+  )
 }
 
 /** The rows of Working copies whose last Reply is gone, now removed. */

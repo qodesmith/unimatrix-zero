@@ -71,6 +71,17 @@ function stopAll(platform: NodeJS.Platform, shell: ChildProcess) {
   }
 }
 
+/** Calls `stop` once the Setup command has run too long; returns a cancel. */
+type WhenTooLong = (stop: () => void) => () => void
+
+function afterTimeout(stop: () => void) {
+  const timer = setTimeout(stop, SETUP_TIMEOUT_MS)
+
+  return () => {
+    clearTimeout(timer)
+  }
+}
+
 /**
  * The Tree's Setup command is the user's own, so it runs outside the
  * Sandbox (ADR 0018). Resolves to why it failed, or null.
@@ -79,7 +90,7 @@ export async function runSetup(
   platform: NodeJS.Platform,
   command: string,
   folder: string,
-  timeoutMs = SETUP_TIMEOUT_MS
+  whenTooLong: WhenTooLong = afterTimeout
 ): Promise<string | null> {
   const {program, args} = shellFor(platform, command)
 
@@ -94,14 +105,14 @@ export async function runSetup(
   const stderr = lastOf(shell.stderr)
   let timedOut = false
 
-  const timer = setTimeout(() => {
+  const cancel = whenTooLong(() => {
     timedOut = true
     stopAll(platform, shell)
-  }, timeoutMs)
+  })
 
   return new Promise(resolve => {
     function failed(how: string) {
-      clearTimeout(timer)
+      cancel()
 
       const said = tail(`${stderr()}\n${stdout()}`)
 
@@ -114,9 +125,9 @@ export async function runSetup(
 
     shell.once('close', code => {
       if (timedOut) {
-        failed(`stopped after ${String(timeoutMs / 60_000)} minutes`)
+        failed(`stopped after ${String(SETUP_TIMEOUT_MS / 60_000)} minutes`)
       } else if (code === 0) {
-        clearTimeout(timer)
+        cancel()
         resolve(null)
       } else {
         failed(`exit code ${String(code ?? 'unknown')}`)

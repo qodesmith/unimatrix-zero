@@ -40,7 +40,7 @@ export function contextSizeAt(
 }
 
 /**
- * A Prompt sent here makes a Fork with its own new Working copy, unless every
+ * A Prompt sent here starts a new Branch in its own Working copy, unless every
  * answer already here failed: sending then replaces them in their folder.
  */
 export function forksAt(index: TreeIndex, reply: Reply | null) {
@@ -62,7 +62,7 @@ interface ReReadInput {
 /**
  * What the Input says before a Prompt that starts the Thread cold, or null: a
  * Thread going to another Provider, under another System prompt, or into a
- * Fork's new Working copy. The note names the first of those causes.
+ * new Branch's Working copy. The note names the first of those causes.
  */
 export function reReadNote({
   attachedTo,

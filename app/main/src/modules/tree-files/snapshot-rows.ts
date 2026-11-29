@@ -4,7 +4,7 @@ import type {SnapshotPair} from './store'
 import {schema} from '#modules/database/main'
 import {eq} from 'drizzle-orm'
 
-const {prompts, replies, trees} = schema
+const {prompts, replies} = schema
 
 export function parentSnapshots(rows: SnapshotRow[]) {
   const byId = new Map(rows.map(row => [row.replyId, row]))
@@ -47,13 +47,3 @@ export function snapshotRows(db: Database, treeId: string) {
 }
 
 export type SnapshotRow = ReturnType<typeof snapshotRows>[number]
-
-export function setupCommandOf(db: Database, treeId: string) {
-  return (
-    db
-      .select({command: trees.setupCommand})
-      .from(trees)
-      .where(eq(trees.id, treeId))
-      .get()?.command ?? null
-  )
-}

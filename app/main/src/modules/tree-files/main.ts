@@ -24,18 +24,14 @@ import {
 import {createGit, createGitBlobs} from './git'
 import {bringLeftOut} from './ignored'
 import {runSetup} from './setup'
-import {
-  parentSnapshots,
-  setupCommandOf,
-  snapshotPairs,
-  snapshotRows,
-} from './snapshot-rows'
+import {parentSnapshots, snapshotPairs, snapshotRows} from './snapshot-rows'
 import {changedFiles, checkOut, storeExists, takeSnapshot} from './store'
 import {
   claimWorkingCopy as claimRows,
   holding,
   removeHeadless,
   saveFilled,
+  setupCommandOf,
   sourceOf,
 } from './working-copies'
 
