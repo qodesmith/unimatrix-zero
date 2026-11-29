@@ -96,7 +96,7 @@ export function ContextSize({
       <Badge
         variant="secondary"
         aria-label={`Context size ${formatTokens(contextSize)}`}
-        className="cursor-default rounded-md bg-muted px-1.5 font-mono text-[0.6875rem] text-muted-foreground"
+        className="cursor-default rounded-md bg-muted px-1.5 font-mono text-2xs text-muted-foreground"
       >
         {formatTokens(contextSize)} ctx
       </Badge>

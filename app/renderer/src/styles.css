@@ -18,6 +18,10 @@
 }
 
 @theme {
+  --text-2xs: 0.6875rem;
+}
+
+@theme {
   --ease-slide: var(--ease-out);
   --transition-duration-slide: 400ms;
 }
