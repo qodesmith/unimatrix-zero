@@ -10,6 +10,8 @@ import {
 import {isAtOrUnder} from '#modules/tree-folder/main'
 import os from 'node:os'
 
+import {SANDBOXED_MODES} from './modes'
+
 /**
  * Even a Bash allow rule then brings the retry outside the Sandbox to
  * `canUseTool`, where no grant for the command covers it (ADR 0018).
@@ -47,10 +49,7 @@ function sandboxOf(
 
 /**
  * Deny rules beat the read hook, except for the hidden folder holding
- * `claude`'s config folder, which only the hook guards. Under Auto the ask
- * rule is left out, since it would take the choice to leave the Sandbox from
- * the classifier (`claude-auto-review`); Auto-accept edits runs a command
- * inside the Sandbox unasked.
+ * `claude`'s config folder, which only the hook guards.
  */
 export function sandboxSettings(
   request: Pick<ReplyRequest, 'permissionMode' | 'vendorProgram'> &
@@ -60,7 +59,8 @@ export function sandboxSettings(
   if (request.permissionMode === 'full-access') return {}
 
   const home = os.homedir()
-  const {hiddenFolders, vendorProgram, permissionMode} = request
+  const {hiddenFolders, vendorProgram} = request
+  const mode = SANDBOXED_MODES[request.permissionMode]
 
   const denied = hiddenFolders.filter(
     folder => !isAtOrUnder(folder, vendorProgram.configDir)
@@ -68,11 +68,11 @@ export function sandboxSettings(
 
   return {
     sandbox: hasSandbox(platform)
-      ? sandboxOf(request, home, permissionMode === 'auto-accept-edits')
+      ? sandboxOf(request, home, mode.autoAllowBashIfSandboxed)
       : {enabled: false},
     permissions: {
       deny: [...credentialFolders(home), ...denied].map(readDenied),
-      ask: permissionMode === 'auto' ? [] : [LEAVING_THE_SANDBOX],
+      ask: mode.asksToLeave ? [LEAVING_THE_SANDBOX] : [],
     },
   }
 }

@@ -22,6 +22,7 @@ import os from 'node:os'
 import path from 'node:path'
 import {z} from 'zod'
 
+import {SANDBOXED_MODES} from './modes'
 import {projectKeyOf} from './transcripts'
 
 export interface SessionApprovals {
@@ -374,20 +375,6 @@ function preToolUse(
   }
 }
 
-/**
- * Under Auto a classifier decides, and asks through `canUseTool` when it
- * can't; under Auto-accept edits only an edit outside `cwd` or a command
- * leaving the Sandbox asks (ADR 0022).
- */
-const CLAUDE_MODES = {
-  auto: 'auto',
-  'auto-accept-edits': 'acceptEdits',
-  supervised: 'default',
-} as const satisfies Record<
-  Exclude<ReplyRequest['permissionMode'], 'full-access'>,
-  Options['permissionMode']
->
-
 export function permissionOptions(
   request: Pick<ReplyRequest, 'permissionMode' | 'vendorProgram'> &
     SandboxFolders,
@@ -404,7 +391,8 @@ export function permissionOptions(
   }
 
   return {
-    permissionMode: CLAUDE_MODES[permissionMode],
+    // Under Auto, a call the Reviewer can't decide comes to `canUseTool` too.
+    permissionMode: SANDBOXED_MODES[permissionMode].permissionMode,
     canUseTool: askOn(asking, treeFolder),
     // An allow here skips `canUseTool`.
     hooks: {

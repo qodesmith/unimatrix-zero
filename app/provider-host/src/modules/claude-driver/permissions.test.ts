@@ -711,7 +711,7 @@ it('under Full access, starts claude bypassing every permission, with no Sandbox
   expect(sandboxSettings(request, 'darwin')).toEqual({})
 })
 
-it('under Auto, brings a call the classifier hands over to the usual card, at its tool call', async () => {
+it('under Auto, brings a call the Reviewer hands over to the usual card, at its tool call', async () => {
   const {folders, tree} = trees()
   const events: ApprovalEvent[] = []
   const approvals = createApprovals()

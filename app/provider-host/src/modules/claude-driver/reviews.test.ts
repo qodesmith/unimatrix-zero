@@ -10,10 +10,10 @@ import {createClaudeReviews} from './reviews'
 
 const ids = {treeId: 't', replyId: 'r'}
 
-function writing(id: string, filePath: string, parent: string | null = null) {
+function writing(id: string, filePath: string) {
   return fromPartial<SDKMessage>({
     type: 'assistant',
-    parent_tool_use_id: parent,
+    parent_tool_use_id: null,
     message: {
       content: [
         {type: 'tool_use', id, name: 'Write', input: {file_path: filePath}},
@@ -35,7 +35,7 @@ function denied(fields: Partial<SDKPermissionDeniedMessage>) {
   })
 }
 
-it('shows a refusal by the classifier as declined by the Reviewer at its tool call, with the category it names, and says nothing of a call it lets through', () => {
+it('shows a refusal by Claude’s Reviewer as declined by the Reviewer at its tool call, with the category it names, and says nothing of a call it lets through', () => {
   const reviews = createClaudeReviews({...ids, treeFolder: '/tree'})
 
   expect(reviews.seen(writing('w', '/home/.zshenv'))).toEqual([])
@@ -57,7 +57,7 @@ it('shows a refusal by the classifier as declined by the Reviewer at its tool ca
   ])
 })
 
-it('reads a classifier that can’t be reached as one that didn’t answer, and a refusal with no reason by its message', () => {
+it('reads a Reviewer that can’t be reached as one that didn’t answer, and a refusal with no reason by its message', () => {
   const reviews = createClaudeReviews({...ids, treeFolder: '/tree'})
   reviews.seen(writing('w', '/tree/a.txt'))
 

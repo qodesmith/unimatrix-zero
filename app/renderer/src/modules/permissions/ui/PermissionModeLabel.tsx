@@ -4,7 +4,6 @@ import {ShieldIcon} from 'lucide-react'
 
 import {MODE_NAMES} from '../modes'
 
-/** Sits beside the Input, as the Model picker does, and opens Settings. */
 export function PermissionModeLabel() {
   const {permissionMode} = useSettings()
   const sheet = useSettingsSheet()

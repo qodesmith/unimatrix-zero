@@ -2878,7 +2878,7 @@ function reviewsOf(events: Streamed[]) {
   )
 }
 
-it('under Auto, starts claude in its auto mode and shows a Write its classifier refused as declined by the Reviewer at its tool call, with the category it names, asking nothing and going on', async () => {
+it('under Auto, starts claude in its auto mode and shows a Write the Reviewer refused as declined at its tool call, with the category it names, asking nothing and going on', async () => {
   const claude = await sandboxSetUp('auto-declined.ndjson')
 
   const events = await claude.reply('Write notes.txt.', null, {

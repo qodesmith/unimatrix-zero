@@ -12,7 +12,7 @@ type ReviewEvent = Extract<
 /** `claude` names a refusal's category in brackets: `[Undermining Oversight]`. */
 const BRACKETED = /^\[(?<reason>[^\]]+)\]$/u
 
-/** A classifier that can't be reached refuses with this reason. */
+/** A Reviewer that can't be reached refuses with this reason. */
 const UNAVAILABLE = /^classifier unavailable$/iu
 
 function reasonOf(given: string | undefined, message: string) {
@@ -23,7 +23,7 @@ function reasonOf(given: string | undefined, message: string) {
 }
 
 /**
- * Under Auto, Claude's classifier sends nothing when it lets a call through,
+ * Under Auto, Claude's Reviewer sends nothing when it lets a call through,
  * so only a refusal reaches the Reply (`claude-auto-review`).
  */
 export function createClaudeReviews(
@@ -34,7 +34,7 @@ export function createClaudeReviews(
 
   return {
     seen(message: SDKMessage): ReviewEvent[] {
-      if (message.type === 'assistant' && message.parent_tool_use_id === null) {
+      if (message.type === 'assistant') {
         for (const part of message.message.content) {
           if (part.type === 'tool_use') {
             inputs.set(part.id, {name: part.name, input: part.input})

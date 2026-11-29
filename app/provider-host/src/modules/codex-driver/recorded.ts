@@ -197,7 +197,6 @@ export function readRecording(name: string) {
 
       return start.sandbox
     },
-    /** The Reviewer's decisions, in the order they came. */
     reviews() {
       return sent('item/autoApprovalReview/completed', false).map(params =>
         ReviewSchema.parse(params)

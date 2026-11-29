@@ -1586,7 +1586,7 @@ describe.skipIf(!program || !configDir)('a live Claude', () => {
     }
   }, 300_000)
 
-  it('[records] [dep:claude-auto-review] under Auto, writes in the Tree’s folder and reads with no card and no review, while a Write its classifier refuses is declined by the Reviewer at its tool call, with a reason, and the Reply goes on', async () => {
+  it('[records] [dep:claude-auto-review] under Auto, writes in the Tree’s folder and reads with no card and no review, while a Write the Reviewer refuses is declined at its tool call, with a reason, and the Reply goes on', async () => {
     const live = liveDriver(['auto-declined.ndjson'])
     const trees = sandboxedTrees()
     const planted = path.join(os.homedir(), `.zshenv-uz-${crypto.randomUUID()}`)

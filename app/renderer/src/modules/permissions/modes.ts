@@ -7,7 +7,6 @@ export const MODE_NAMES: Record<PermissionMode, string> = {
   supervised: 'Supervised',
 }
 
-/** What each mode lets the AI do without asking (PRD §17). */
 const WITHOUT_ASKING: Record<PermissionMode, string> = {
   'full-access':
     'Everything: it edits any file and runs any command, with no Sandbox.',

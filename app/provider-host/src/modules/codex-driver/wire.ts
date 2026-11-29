@@ -270,20 +270,10 @@ export const RequestIdSchema = z.union([
 
 /**
  * The Reviewer's payload is UNSTABLE in the protocol, so an action or status
- * this Codex doesn't name still parses (`codex-auto-review`).
+ * this Codex doesn't name still parses, and `reviews` reads each action by
+ * the fields it carries (`codex-auto-review`).
  */
-const ReviewActionSchema = z.union([
-  z.looseObject({type: z.literal('command'), command: z.string()}),
-  z.looseObject({type: z.literal('execve'), argv: z.array(z.string())}),
-  z.looseObject({type: z.literal('applyPatch'), files: z.array(z.string())}),
-  z.looseObject({type: z.literal('networkAccess'), host: z.string()}),
-  z.looseObject({
-    type: z.literal('mcpToolCall'),
-    server: z.string(),
-    toolName: z.string(),
-  }),
-  z.looseObject({type: z.string()}),
-])
+const ReviewActionSchema = z.looseObject({type: z.string()})
 
 const ReviewSchema = z.looseObject({
   ...inTurn,

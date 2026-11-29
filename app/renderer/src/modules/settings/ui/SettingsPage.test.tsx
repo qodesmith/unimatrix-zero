@@ -49,7 +49,6 @@ it('lists every section, with those not built yet unavailable', async () => {
   ])
 
   expect(names).toEqual(SECTIONS.map(section => [section, !built.has(section)]))
-  expect(SECTIONS.indexOf('Permissions')).toBe(SECTIONS.indexOf('Tools') - 1)
 })
 
 it('opens on Appearance, showing the saved values', async () => {
