@@ -51,7 +51,7 @@ export function replyOptions(
   return {
     pathToClaudeCodeExecutable: programPath,
     env: claudeReplyEnvironment(env, request.vendorProgram.configDir),
-    cwd: request.treeFolder,
+    cwd: request.workingCopy,
     settingSources: [],
     settings: {
       autoMemoryEnabled: false,

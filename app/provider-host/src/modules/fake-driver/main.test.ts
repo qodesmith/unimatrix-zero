@@ -13,7 +13,7 @@ const request = {
   model: 'fake',
   systemPrompt: '',
   vendorProgram: {program: null, configDir: '/claude'},
-  treeFolder: '/tree',
+  workingCopy: '/tree',
   session: null,
   thread: [],
   compactionSettings: {auto: true, threshold: null},

@@ -30,7 +30,7 @@ function sandboxOf(
   autoAllowBashIfSandboxed: boolean
 ): SandboxSettings {
   const {
-    treeFolder,
+    workingCopy,
     treesFolder,
     workingCopiesFolder,
     hiddenFolders,
@@ -44,7 +44,7 @@ function sandboxOf(
     autoAllowBashIfSandboxed,
     network: {allowedDomains: []},
     filesystem: {
-      allowWrite: [treeFolder, os.tmpdir(), ...packageCaches(home)],
+      allowWrite: [workingCopy, os.tmpdir(), ...packageCaches(home)],
       denyRead: [
         treesFolder,
         workingCopiesFolder,
@@ -53,7 +53,7 @@ function sandboxOf(
         ...hiddenFolders,
       ],
       allowRead: [
-        ...workingCopySplits(folders).map(split => split.treeFolder),
+        ...workingCopySplits(folders).map(split => split.own),
         attachmentFolders.own,
       ],
     },

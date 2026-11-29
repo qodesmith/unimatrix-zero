@@ -371,8 +371,8 @@ export function createCodexReplies(deps: CodexRepliesDeps) {
         await server.request('turn/interrupt', {threadId: thread.id, turnId})
       })
 
-      const mapper = createReplyMapper(ids, request.treeFolder)
-      const reviews = createTurnReviews({ids, treeFolder: request.treeFolder})
+      const mapper = createReplyMapper(ids, request.workingCopy)
+      const reviews = createTurnReviews({ids, workingCopy: request.workingCopy})
 
       for (;;) {
         const notification = await inbox.next()

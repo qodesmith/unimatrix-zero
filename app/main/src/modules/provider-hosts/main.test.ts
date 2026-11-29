@@ -307,7 +307,7 @@ it('sends commands to the Provider’s host', () => {
       systemPrompt: '',
       prompt: {text: 'Hi', attachments: [], messageId: crypto.randomUUID()},
       vendorProgram: {program: null, configDir: '/claude'},
-      treeFolder: '/tree',
+      workingCopy: '/tree',
       session: null,
       thread: [],
       compactionSettings: {auto: true, threshold: null},

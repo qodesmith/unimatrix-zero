@@ -38,7 +38,7 @@ function denied(fields: Partial<SDKPermissionDeniedMessage>) {
 }
 
 it('shows a refusal by Claude’s Reviewer as declined by the Reviewer at its tool call, with the category it names, and says nothing of a call it lets through', () => {
-  const reviews = createClaudeReviews({...ids, treeFolder: '/tree'})
+  const reviews = createClaudeReviews({...ids, workingCopy: '/tree'})
   const zshenv = path.join(os.homedir(), '.zshenv')
 
   expect(reviews.seen(writing('w', zshenv))).toEqual([])
@@ -61,7 +61,7 @@ it('shows a refusal by Claude’s Reviewer as declined by the Reviewer at its to
 })
 
 it('reads a Reviewer that can’t be reached as one that didn’t answer, and a refusal with no reason by its message', () => {
-  const reviews = createClaudeReviews({...ids, treeFolder: '/tree'})
+  const reviews = createClaudeReviews({...ids, workingCopy: '/tree'})
   reviews.seen(writing('w', '/tree/a.txt'))
 
   expect(
@@ -76,7 +76,7 @@ it('reads a Reviewer that can’t be reached as one that didn’t answer, and a 
 })
 
 it('leaves a refusal by a rule, a hook or the mode, and a Subagent’s, to the Reply', () => {
-  const reviews = createClaudeReviews({...ids, treeFolder: '/tree'})
+  const reviews = createClaudeReviews({...ids, workingCopy: '/tree'})
 
   expect(reviews.seen(denied({decision_reason_type: 'rule'}))).toEqual([])
   expect(reviews.seen(denied({agent_id: 'sub'}))).toEqual([])

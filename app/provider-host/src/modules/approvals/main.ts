@@ -3,7 +3,7 @@ import type {ApprovalAction, ApprovalGrant} from '@uz/contract/permissions'
 import type {ApprovalAnswer, ReplyEvent} from '@uz/contract/turns'
 
 import {askingForPassword} from '#modules/admin-password/main'
-import {isInTreeFolder} from '#modules/tree-folder/main'
+import {isInWorkingCopy} from '#modules/tree-folder/main'
 import {grantsFor, sameGrant, withGrants} from '@uz/contract/permissions'
 import {randomUUID} from 'node:crypto'
 
@@ -25,13 +25,13 @@ export interface ReplyApprovals {
 
 type ReplyOf = Pick<
   ReplyRequest,
-  'treeId' | 'replyId' | 'grants' | 'treeFolder'
+  'treeId' | 'replyId' | 'grants' | 'workingCopy'
 >
 
 function isGranted(
   grants: ApprovalGrant[],
   action: ApprovalAction,
-  treeFolder: string
+  workingCopy: string
 ) {
   function has(wanted: ApprovalGrant) {
     return grants.some(grant => sameGrant(grant, wanted))
@@ -44,7 +44,7 @@ function isGranted(
   return action.paths.every(
     path =>
       has({kind: 'edit', path}) ||
-      (editsInTree && isInTreeFolder(treeFolder, path))
+      (editsInTree && isInWorkingCopy(workingCopy, path))
   )
 }
 
@@ -75,14 +75,14 @@ export function createApprovals(platform = process.platform) {
   }
 
   function forReply(
-    {treeId, replyId, grants, treeFolder}: ReplyOf,
+    {treeId, replyId, grants, workingCopy}: ReplyOf,
     emit: (event: ApprovalEvent) => void
   ): ReplyApprovals {
     function granted(action: ApprovalAction) {
       return isGranted(
         [...grants, ...(allowedInTree.get(treeId) ?? [])],
         action,
-        treeFolder
+        workingCopy
       )
     }
 

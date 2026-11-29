@@ -4,7 +4,7 @@ import type {ReplyRequest} from '@uz/contract/host'
 import type {ReplyEvent} from '@uz/contract/turns'
 
 import {codexFailureOf, isBusyStatus} from '#modules/failures/main'
-import {isInTreeFolder} from '#modules/tree-folder/main'
+import {isInWorkingCopy} from '#modules/tree-folder/main'
 
 import {
   AgentMessageItemSchema,
@@ -88,7 +88,7 @@ export function turnOf(notification: Notification) {
  * A finished message's text replaces what streamed. Reasoning is shown, never
  * kept. A tool call ends the tracked text part.
  */
-export function createReplyMapper(ids: ReplyIds, treeFolder: string) {
+export function createReplyMapper(ids: ReplyIds, workingCopy: string) {
   let shown = ''
   const toolCalls = new Set<string>()
   const unfinished = new Map<string, ToolItem['type']>()
@@ -162,7 +162,7 @@ export function createReplyMapper(ids: ReplyIds, treeFolder: string) {
     if (item.type !== 'fileChange') return []
 
     const paths = pathsReached(item.changes).filter(
-      file => !isInTreeFolder(treeFolder, file)
+      file => !isInWorkingCopy(workingCopy, file)
     )
 
     if (paths.length === 0) return []

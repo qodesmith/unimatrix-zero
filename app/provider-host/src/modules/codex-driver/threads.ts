@@ -22,7 +22,7 @@ type Configured = Pick<
   | 'tools'
   | 'permissionMode'
   | 'treeId'
-  | 'treeFolder'
+  | 'workingCopy'
   | 'treesFolder'
   | 'workingCopiesFolder'
   | 'hiddenFolders'
@@ -44,7 +44,7 @@ const PROFILE = 'uz'
  * (ADR 0018). `:workspace` writes in `cwd` and temp, with the network off.
  */
 function sandboxProfile(request: Configured, home: string) {
-  const {treeFolder, hiddenFolders, attachmentFolders} = request
+  const {workingCopy, hiddenFolders, attachmentFolders} = request
 
   // Other Branches' Working copies stay readable, and only this one writable.
   const denied = [
@@ -53,13 +53,10 @@ function sandboxProfile(request: Configured, home: string) {
     // A command the user lets out of the Sandbox keeps only the denied
     // folders, so denying the folder of every Tree would hide this one too.
     ...workingCopySplits(request).flatMap(split => otherTreeFolders(split)),
-    ...otherTreeFolders({
-      treeFolder: attachmentFolders.own,
-      treesFolder: attachmentFolders.all,
-    }),
+    ...otherTreeFolders(attachmentFolders),
   ]
 
-  const writable = [treeFolder, ...packageCaches(home)]
+  const writable = [workingCopy, ...packageCaches(home)]
 
   return {
     default_permissions: PROFILE,

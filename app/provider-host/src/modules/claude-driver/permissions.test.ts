@@ -25,7 +25,7 @@ afterEach(() => {
   }
 })
 
-function treeFolder() {
+function tempFolder() {
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'uz-tree-'))
   made.push(folder)
 
@@ -33,13 +33,13 @@ function treeFolder() {
 }
 
 function trees() {
-  const treesFolder = treeFolder()
+  const treesFolder = tempFolder()
   const tree = path.join(treesFolder, 'one')
   const other = path.join(treesFolder, 'two')
-  const workingCopiesFolder = treeFolder()
+  const workingCopiesFolder = tempFolder()
   const branch = path.join(workingCopiesFolder, 'one', 'b1')
   const otherBranch = path.join(workingCopiesFolder, 'two', 'b2')
-  const attached = treeFolder()
+  const attached = tempFolder()
   const ownAttached = path.join(attached, 'one')
   const otherAttached = path.join(attached, 'two')
   fs.mkdirSync(tree)
@@ -52,12 +52,12 @@ function trees() {
   return {
     folders: {
       treeId: 'one',
-      treeFolder: tree,
+      workingCopy: tree,
       treesFolder,
       workingCopiesFolder,
       hiddenFolders: [],
       attachmentFolders: {own: ownAttached, all: attached},
-      configDir: treeFolder(),
+      configDir: tempFolder(),
     },
     treesFolder,
     tree,
@@ -74,7 +74,7 @@ function trees() {
 const CANT_BE_READ = 'This path is in a folder that can’t be read from here.'
 
 it('asks about an edit in the Tree’s files by its full path, a relative one too, and one through the real path of the folder', () => {
-  const tree = treeFolder()
+  const tree = tempFolder()
   const real = fs.realpathSync(tree)
 
   expect(actionOf('Write', {file_path: 'notes.txt'}, tree)).toEqual({
@@ -91,7 +91,7 @@ it('asks about an edit in the Tree’s files by its full path, a relative one to
 })
 
 it('asks about an edit outside the Tree’s files as one other Branches will see', () => {
-  const tree = treeFolder()
+  const tree = tempFolder()
   const zshrc = path.join(os.homedir(), '.zshrc')
 
   expect(actionOf('Write', {file_path: zshrc}, tree)).toEqual({
@@ -105,8 +105,8 @@ it('asks about an edit outside the Tree’s files as one other Branches will see
 })
 
 it('asks about an edit by a `~` path, or one with a space before it, as the file `claude` would write', () => {
-  const tree = treeFolder()
-  const home = treeFolder()
+  const tree = tempFolder()
+  const home = tempFolder()
   vi.spyOn(os, 'homedir').mockReturnValue(home)
 
   expect(actionOf('Write', {file_path: '~/.zshrc'}, tree)).toEqual({
@@ -124,7 +124,7 @@ it('asks about an edit by a `~` path, or one with a space before it, as the file
 })
 
 it('asks about a command, a host, an MCP tool and any other tool by what each names', () => {
-  const tree = treeFolder()
+  const tree = tempFolder()
 
   expect(actionOf('Bash', {command: 'touch made.txt'}, tree)).toEqual({
     kind: 'command',
@@ -149,7 +149,7 @@ it('asks about a command, a host, an MCP tool and any other tool by what each na
 })
 
 it('asks about the retry of a command outside the Sandbox as that form alone, and about the Sandbox’s network prompt by its host', () => {
-  const tree = treeFolder()
+  const tree = tempFolder()
 
   expect(
     actionOf(
@@ -175,14 +175,14 @@ it('asks about the retry of a command outside the Sandbox as that form alone, an
 })
 
 it('denies the Sandbox’s network prompt that names no host, with no card and no grant, and still asks about one that names a host', async () => {
-  const tree = treeFolder()
+  const tree = tempFolder()
   const approvals = createApprovals()
   const events: ApprovalEvent[] = []
 
   const canUseTool = askOn(
     {
       current: approvals.forReply(
-        {treeId: 'tree-1', replyId: 'reply-1', grants: [], treeFolder: tree},
+        {treeId: 'tree-1', replyId: 'reply-1', grants: [], workingCopy: tree},
         event => {
           events.push(event)
         }
@@ -232,7 +232,7 @@ it('denies the Sandbox’s network prompt that names no host, with no card and n
 
 it('refuses a Read, a Glob and a Grep of another Tree’s files, by a relative path and a Glob pattern too, and lets through one of this Tree’s files or outside every Tree', () => {
   const {folders, tree, other} = trees()
-  const beside = treeFolder()
+  const beside = tempFolder()
 
   function decided(toolName: string, input: Record<string, string>) {
     return readDecision(toolName, input, folders).permissionDecision
@@ -389,11 +389,11 @@ it('refuses a Glob and a Grep that start at or above the folder of every Tree’
 
 function withConfig() {
   const {folders, tree, other} = trees()
-  const providers = path.join(treeFolder(), 'providers')
+  const providers = path.join(tempFolder(), 'providers')
   const configDir = path.join(providers, 'claude')
   const projects = path.join(configDir, 'projects')
   const saved = path.join(projects, projectKeyOf(tree), 'session-1')
-  const stores = treeFolder()
+  const stores = tempFolder()
   fs.mkdirSync(path.join(saved, 'tool-results'), {recursive: true})
   fs.mkdirSync(path.join(projects, projectKeyOf(other), 'session-2'), {
     recursive: true,
@@ -439,7 +439,7 @@ it('lets through a Read of a tool’s output that claude saved in another of thi
   }
 
   expect([
-    decided(path.join(own, 'a.txt'), {...folders, treeFolder: branch}),
+    decided(path.join(own, 'a.txt'), {...folders, workingCopy: branch}),
     decided(path.join(fromBranch, 'a.txt'), folders),
     decided(path.join(otherTrees, 'a.txt'), folders),
   ]).toEqual(['allow', 'allow', 'deny'])
@@ -478,7 +478,7 @@ it.runIf(fs.existsSync(os.tmpdir().toUpperCase()))(
       readDecision(
         'Read',
         {file_path: output},
-        {...folders, treeFolder: folders.treeFolder.toUpperCase()}
+        {...folders, workingCopy: folders.workingCopy.toUpperCase()}
       ).permissionDecision
     ).toBe('allow')
   }
@@ -555,7 +555,7 @@ const CHANGED_ELSEWHERE =
 
 function hidden() {
   const {folders, ...paths} = trees()
-  const appFolder = treeFolder()
+  const appFolder = tempFolder()
 
   return {
     folders: {...folders, hiddenFolders: [appFolder]},
@@ -617,7 +617,7 @@ it('refuses a Write, an Edit and a NotebookEdit into an attachment, this Tree’
 
 it('leaves an edit in this Tree’s files, outside every Tree or in a credential folder to its card', () => {
   const {folders, tree} = hidden()
-  const beside = treeFolder()
+  const beside = tempFolder()
 
   function decided(toolName: string, input: Record<string, string>) {
     return editDecision(toolName, input, folders)
@@ -666,7 +666,7 @@ function refusal(own: string) {
 
 it('refuses a Write, an Edit and a NotebookEdit into another Branch’s Working copy from either kind of folder, naming the AI’s own, and leaves its own to its card', () => {
   const {folders, tree, branch, workingCopiesFolder} = trees()
-  const later = {...folders, treeFolder: branch}
+  const later = {...folders, workingCopy: branch}
   const sibling = path.join(workingCopiesFolder, 'one', 'b9')
 
   expect([
@@ -690,7 +690,7 @@ it('refuses a Write, an Edit and a NotebookEdit into another Branch’s Working 
 
 it('lets through a Read, a Glob and a Grep of another Branch’s Working copy, and refuses one of another Tree’s or one that starts above every Tree’s', () => {
   const {folders, tree, branch, otherBranch, workingCopiesFolder} = trees()
-  const later = {...folders, treeFolder: branch}
+  const later = {...folders, workingCopy: branch}
 
   function decided(
     toolName: string,
@@ -815,7 +815,7 @@ it('under Auto, brings a call the Reviewer hands over to the usual card, at its 
 
   const asking = {
     current: approvals.forReply(
-      {treeId: 't', replyId: 'r', grants: [], treeFolder: tree},
+      {treeId: 't', replyId: 'r', grants: [], workingCopy: tree},
       event => {
         events.push(event)
 

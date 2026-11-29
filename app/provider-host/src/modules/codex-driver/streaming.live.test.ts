@@ -70,23 +70,23 @@ function homeFrom(source: string) {
   return home
 }
 
-let sharedTreeFolder: string | null = null
+let sharedWorkingCopy: string | null = null
 
-function newTreeFolder() {
+function newFolder() {
   return fs.realpathSync(
     fs.mkdtempSync(path.join(os.tmpdir(), 'uz-live-tree-'))
   )
 }
 
-function treeFolder() {
-  sharedTreeFolder ??= newTreeFolder()
+function workingCopy() {
+  sharedWorkingCopy ??= newFolder()
 
-  return sharedTreeFolder
+  return sharedWorkingCopy
 }
 
 afterAll(() => {
-  if (sharedTreeFolder)
-    fs.rmSync(sharedTreeFolder, {recursive: true, force: true})
+  if (sharedWorkingCopy)
+    fs.rmSync(sharedWorkingCopy, {recursive: true, force: true})
 })
 
 type Streamed = StartReplyEvent
@@ -270,7 +270,7 @@ function compactionReplies(program: string, home: string, spawn: SpawnCodex) {
           },
           configDir: home,
         },
-        treeFolder: treeFolder(),
+        workingCopy: workingCopy(),
         session: session && {...session, type: 'continue'},
         thread: [],
         compactionSettings: {auto: true, threshold},
@@ -371,7 +371,7 @@ function threadReplies(program: string, home: string) {
           },
           configDir: home,
         },
-        treeFolder: treeFolder(),
+        workingCopy: workingCopy(),
         session,
         thread,
         compactionSettings: DEFAULT_COMPACTION_SETTINGS,
@@ -530,7 +530,7 @@ function approvalReplies(
       systemPrompt: 'You answer in as few words as you can.',
       prompt: {text, attachments: [], messageId: crypto.randomUUID()},
       vendorProgram,
-      treeFolder: tree,
+      workingCopy: tree,
       session: session && {type: 'continue', ...session},
       thread: [],
       compactionSettings: DEFAULT_COMPACTION_SETTINGS,
@@ -611,7 +611,7 @@ function approvalReplies(
 }
 
 function sandboxedTrees() {
-  const root = newTreeFolder()
+  const root = newFolder()
   const tree = path.join(root, 'one')
   const other = path.join(root, 'two')
   fs.mkdirSync(tree)
@@ -773,7 +773,7 @@ function codedReplies(
           },
           configDir: home,
         },
-        treeFolder: treeFolder(),
+        workingCopy: workingCopy(),
         session: session && {...session, type: 'continue'},
         thread: [],
         compactionSettings: DEFAULT_COMPACTION_SETTINGS,
@@ -1112,7 +1112,7 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
             },
             configDir: home,
           },
-          treeFolder: treeFolder(),
+          workingCopy: workingCopy(),
           session: session && {...session, type: fork ? 'fork' : 'continue'},
           thread: [],
           compactionSettings: DEFAULT_COMPACTION_SETTINGS,
@@ -1280,7 +1280,7 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
           },
           configDir: home,
         },
-        treeFolder: treeFolder(),
+        workingCopy: workingCopy(),
         session: session && {
           ...session,
           type: rewind ? 'rewind' : 'continue',
@@ -1453,7 +1453,7 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
           systemPrompt: 'You answer in as few words as you can.',
           prompt: {text, attachments: [], messageId: crypto.randomUUID()},
           vendorProgram: vendorProgram(home),
-          treeFolder: treeFolder(),
+          workingCopy: workingCopy(),
           session: session && {...session, type: 'continue'},
           thread: [],
           compactionSettings: DEFAULT_COMPACTION_SETTINGS,
@@ -1588,7 +1588,7 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
             },
             configDir: home,
           },
-          treeFolder: treeFolder(),
+          workingCopy: workingCopy(),
           session,
           thread: [],
           compactionSettings: DEFAULT_COMPACTION_SETTINGS,
@@ -1748,7 +1748,7 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
           },
           configDir: home,
         },
-        treeFolder: treeFolder(),
+        workingCopy: workingCopy(),
         session: null,
         thread: [],
         compactionSettings: DEFAULT_COMPACTION_SETTINGS,
@@ -2119,7 +2119,7 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
             },
             configDir: home,
           },
-          treeFolder: treeFolder(),
+          workingCopy: workingCopy(),
           session: session && {...session, type: 'continue'},
           thread: [],
           compactionSettings: DEFAULT_COMPACTION_SETTINGS,
@@ -2324,7 +2324,7 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
             },
             configDir,
           },
-          treeFolder: treeFolder(),
+          workingCopy: workingCopy(),
           session: session && {...session, type: 'continue'},
           thread: [],
           compactionSettings: DEFAULT_COMPACTION_SETTINGS,
@@ -2494,7 +2494,7 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
 
     const home = homeFrom(signedIn)
 
-    const tree = newTreeFolder()
+    const tree = newFolder()
 
     const idle = heldIdle()
     const exits: Promise<unknown>[] = []
@@ -2539,7 +2539,7 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
             },
             configDir: home,
           },
-          treeFolder: tree,
+          workingCopy: tree,
           session: null,
           thread: [],
           compactionSettings: DEFAULT_COMPACTION_SETTINGS,
@@ -2592,7 +2592,7 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
 
     const home = homeFrom(signedIn)
 
-    const tree = newTreeFolder()
+    const tree = newFolder()
 
     const idle = heldIdle()
     const exits: Promise<unknown>[] = []
@@ -2630,7 +2630,7 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
           systemPrompt: 'You answer in as few words as you can.',
           prompt: {text, attachments: [], messageId: crypto.randomUUID()},
           vendorProgram,
-          treeFolder: tree,
+          workingCopy: tree,
           session: session && {...session, type: 'continue'},
           thread: [],
           compactionSettings: DEFAULT_COMPACTION_SETTINGS,
@@ -2707,12 +2707,12 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
     if (!folder || !signedIn) return
 
     const home = homeFrom(signedIn)
-    const tree = newTreeFolder()
+    const tree = newFolder()
 
     const recorder = createRecorder(
       [path.join(RECORDINGS, 'approvals.ndjson')],
       {
-        treeFolder: tree,
+        workingCopy: tree,
       }
     )
 
@@ -2862,7 +2862,7 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
     if (!folder || !signedIn) return
 
     const home = homeFrom(signedIn)
-    const tree = newTreeFolder()
+    const tree = newFolder()
 
     const outside = path.join(
       '/Library/Caches',
@@ -2883,7 +2883,7 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
 
     const recorder = createRecorder(
       [path.join(RECORDINGS, 'auto-review.ndjson')],
-      {treeFolder: tree}
+      {workingCopy: tree}
     )
 
     const start = process.env.UZ_RECORD === 'yes' ? recorder.spawn : spawnCodex
@@ -3024,7 +3024,7 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
 
     const proxy = await startProxy()
     const home = homeFrom(signedIn)
-    const tree = newTreeFolder()
+    const tree = newFolder()
 
     const outside = path.join(
       '/Library/Caches',
@@ -3033,7 +3033,7 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
 
     const recorder = createRecorder(
       [path.join(RECORDINGS, 'auto-review-unanswered.ndjson')],
-      {treeFolder: tree}
+      {workingCopy: tree}
     )
 
     const start = process.env.UZ_RECORD === 'yes' ? recorder.spawn : spawnCodex
@@ -3092,7 +3092,7 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
     if (!folder || !signedIn) return
 
     const home = homeFrom(signedIn)
-    const tree = newTreeFolder()
+    const tree = newFolder()
     const name = `uz-auto-accept-${crypto.randomUUID()}`
     const edited = path.join('/Library/Caches', `${name}-edited.txt`)
     const ran = path.join('/Library/Caches', `${name}-ran.txt`)
@@ -3101,7 +3101,7 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
 
     const recorder = createRecorder(
       [path.join(RECORDINGS, 'auto-accept-edits.ndjson')],
-      {treeFolder: tree}
+      {workingCopy: tree}
     )
 
     const start = process.env.UZ_RECORD === 'yes' ? recorder.spawn : spawnCodex
@@ -3217,7 +3217,7 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
     const folders = {treesFolder: trees.root, hiddenFolders: [hidden]}
 
     const recorder = createRecorder([path.join(RECORDINGS, 'sandbox.ndjson')], {
-      treeFolder: trees.tree,
+      workingCopy: trees.tree,
       ...folders,
     })
 
@@ -3340,7 +3340,7 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
 
     const home = homeFrom(signedIn)
     const trees = sandboxedTrees()
-    const root = newTreeFolder()
+    const root = newFolder()
     const attached = linkedAttachments(root)
 
     const outside = path.join(
@@ -3513,7 +3513,7 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
     const store = fakeStore()
     const homes = [homeFrom(signedIn), homeFrom(signedIn)]
 
-    const trees = [0, 1].map(() => newTreeFolder())
+    const trees = [0, 1].map(() => newFolder())
 
     const idle = heldIdle()
     const exits: Promise<unknown>[] = []
@@ -3552,7 +3552,7 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
             },
             configDir: homes[at] ?? '',
           },
-          treeFolder: trees[at] ?? '',
+          workingCopy: trees[at] ?? '',
           session: session && {...session, type: 'continue'},
           thread: [],
           compactionSettings: DEFAULT_COMPACTION_SETTINGS,
@@ -3650,7 +3650,7 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
   it('[dep:codex-project-config-untrusted] leaves out a setting in a Tree folder’s .codex/config.toml, and takes it once CODEX_HOME trusts the folder', async () => {
     if (!folder || !signedIn) return
 
-    const tree = newTreeFolder()
+    const tree = newFolder()
     fs.mkdirSync(path.join(tree, '.codex'))
     fs.writeFileSync(
       path.join(tree, '.codex', 'config.toml'),
@@ -3730,7 +3730,7 @@ describe.skipIf(!folder)('a live Codex nobody signed in to', () => {
             },
             configDir: home,
           },
-          treeFolder: treeFolder(),
+          workingCopy: workingCopy(),
           session: null,
           thread: [],
           compactionSettings: DEFAULT_COMPACTION_SETTINGS,

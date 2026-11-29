@@ -106,7 +106,7 @@ export function createClaudeReplies(deps: ClaudeRepliesDeps) {
 
     return resume
       ? storeFor(request).loadFiles({
-          projectKey: projectKeyOf(request.treeFolder),
+          projectKey: projectKeyOf(request.workingCopy),
           sessionId: resume,
         })
       : []
@@ -155,7 +155,7 @@ export function createClaudeReplies(deps: ClaudeRepliesDeps) {
     program: NonNullable<ReplyRequest['vendorProgram']['program']>
   ): Live {
     const {configDir} = request.vendorProgram
-    const projectKey = projectKeyOf(request.treeFolder)
+    const projectKey = projectKeyOf(request.workingCopy)
     const {resume, fork, upTo} = resumption(request.session, restore)
     let activeConfigDir = configDir
     const appCopy = storeFor(request)
@@ -404,7 +404,7 @@ export function createClaudeReplies(deps: ClaudeRepliesDeps) {
   ): AsyncGenerator<ContentEvent, Ending> {
     const {treeId, replyId} = request
     const ids = {treeId, replyId}
-    const mapper = createReplyMapper(ids, request.treeFolder)
+    const mapper = createReplyMapper(ids, request.workingCopy)
     const answered = yield* answer(request, mapper, run)
 
     if (answered.session === null) return silentEnding(ids, answered.outcome)

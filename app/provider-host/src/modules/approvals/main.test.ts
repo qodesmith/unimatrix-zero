@@ -17,7 +17,7 @@ const WRITE: ApprovalAction = {
 const COMMAND: ApprovalAction = {kind: 'command', command: 'touch made.txt'}
 
 function replyIn(treeId: string, replyId = 'reply-1') {
-  return {treeId, replyId, grants: [], treeFolder: '/tree'}
+  return {treeId, replyId, grants: [], workingCopy: '/tree'}
 }
 
 function setUp() {

@@ -53,7 +53,7 @@ it('under Supervised, writes only in a later Working copy, leaves this Tree’s 
       tools: DEFAULT_TREE_TOOLS,
       permissionMode: 'supervised',
       treeId: 'own',
-      treeFolder: branch,
+      workingCopy: branch,
       treesFolder,
       workingCopiesFolder,
       hiddenFolders: [],

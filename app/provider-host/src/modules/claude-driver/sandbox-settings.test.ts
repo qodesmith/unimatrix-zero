@@ -31,7 +31,7 @@ function trees() {
 
   return {
     treeId: 'one',
-    treeFolder: tree,
+    workingCopy: tree,
     treesFolder,
     workingCopiesFolder,
     hiddenFolders: [],
@@ -110,7 +110,7 @@ it('from a later Working copy, lets commands write only there and read this Tree
     {
       permissionMode: 'auto-accept-edits',
       ...folders,
-      treeFolder: branch,
+      workingCopy: branch,
       vendorProgram: {program: null, configDir: folders.configDir},
     },
     'darwin'

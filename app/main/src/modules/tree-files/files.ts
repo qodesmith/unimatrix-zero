@@ -17,7 +17,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 
 import {listSnapshot} from './listing'
-import {createCopies, hasExecuteBit, inTreeFolder} from './location'
+import {createCopies, hasExecuteBit, inWorkingCopy} from './location'
 import {openWith, reveal} from './opening'
 import {SAMPLE_BYTES, isLinkMode, mediaTypeOf, previewOf} from './preview'
 
@@ -158,7 +158,7 @@ export function createSnapshotFiles(context: FilesContext) {
       locate: async () => {
         if (!onDisk) return {file: await copyOf(file), executable: false}
 
-        const {file: real, stat} = inTreeFolder(folderOf(file), file.path)
+        const {file: real, stat} = inWorkingCopy(folderOf(file), file.path)
 
         return {file: real, executable: hasExecuteBit(stat)}
       },
@@ -187,7 +187,7 @@ export function createSnapshotFiles(context: FilesContext) {
 
   function modifiedOf(file: Known) {
     try {
-      const {stat} = inTreeFolder(folderOf(file), file.path)
+      const {stat} = inWorkingCopy(folderOf(file), file.path)
 
       return stat.mtime.toISOString()
     } catch {

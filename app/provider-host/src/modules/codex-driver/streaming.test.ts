@@ -194,13 +194,13 @@ async function setUp(
     store = fakeStore(),
     platform = 'darwin',
     readLoginShellPath = async () => undefined,
-    treeFolder = folder('uz-codex-tree-'),
+    workingCopy = folder('uz-codex-tree-'),
     ...behavior
   }: {
     store?: ReturnType<typeof fakeStore>
     platform?: NodeJS.Platform
     readLoginShellPath?: () => Promise<string | undefined>
-    treeFolder?: string
+    workingCopy?: string
   } & FakeCodexOptions = {}
 ) {
   const fake = await replayCodex()
@@ -235,7 +235,7 @@ async function setUp(
           path.isAbsolute(name) ? name : path.join(RECORDINGS, name)
         ),
         reports,
-        {treeFolder, ...behavior}
+        {workingCopy, ...behavior}
       ),
     },
     whenIdle: idle.whenIdle,
@@ -323,7 +323,7 @@ async function setUp(
       systemPrompt: SYSTEM_PROMPT,
       prompt: {text, attachments, messageId: crypto.randomUUID()},
       vendorProgram,
-      treeFolder,
+      workingCopy,
       session: session && {type: 'continue', ...session},
       thread,
       compactionSettings,
@@ -402,7 +402,7 @@ async function setUp(
 
   return {
     configDir,
-    treeFolder,
+    workingCopy,
     store,
     driver,
     vendorProgram,
@@ -1860,9 +1860,9 @@ it('starts, resumes and forks every thread in the Tree’s folder with full acce
   expect(
     [opened, resumed, forked].map(codex => codex.reports()[0]?.threadAccess)
   ).toEqual([
-    [{cwd: opened.treeFolder, ...fullAccess}],
-    [{cwd: resumed.treeFolder, ...fullAccess}],
-    [{cwd: forked.treeFolder, ...fullAccess}],
+    [{cwd: opened.workingCopy, ...fullAccess}],
+    [{cwd: resumed.workingCopy, ...fullAccess}],
+    [{cwd: forked.workingCopy, ...fullAccess}],
   ])
 })
 
@@ -1898,7 +1898,7 @@ it('starts, resumes and forks every thread under Supervised in the Tree’s fold
 
     expect(report?.threadAccess).toStrictEqual([
       {
-        cwd: codex.treeFolder,
+        cwd: codex.workingCopy,
         approvalPolicy: 'untrusted',
         approvalsReviewer: 'user',
       },
@@ -1920,7 +1920,7 @@ it('starts, resumes and forks every thread under Supervised in the Tree’s fold
               '/app/providers': 'deny',
               '/app/tree-stores': 'deny',
               '/app/trees': 'deny',
-              [codex.treeFolder]: 'write',
+              [codex.workingCopy]: 'write',
               [path.join(home, '.bun', 'install', 'cache')]: 'write',
               [path.join(home, '.npm')]: 'write',
               [path.join(home, 'Library', 'pnpm', 'store')]: 'write',
@@ -1937,7 +1937,7 @@ it('starts, resumes and forks every thread under Supervised in the Tree’s fold
 
   expect(opened.reports()[0]?.turnAccess).toStrictEqual(
     [1, 2].map(() => ({
-      cwd: opened.treeFolder,
+      cwd: opened.workingCopy,
       approvalPolicy: 'untrusted',
       approvalsReviewer: 'user',
     }))
@@ -1953,7 +1953,7 @@ it('under Supervised, denies each other Tree’s folder, and its folder of attac
   fs.mkdirSync(other)
 
   const codex = await setUp(['compaction-settings.ndjson'], {
-    treeFolder: own,
+    workingCopy: own,
     skip: RECORDED_UNDER_FULL_ACCESS,
   })
 
@@ -2041,7 +2041,7 @@ it('where the Sandbox can’t run, starts a Supervised thread in workspace-write
 
   expect(report?.threadAccess).toEqual([
     {
-      cwd: codex.treeFolder,
+      cwd: codex.workingCopy,
       sandbox: 'workspace-write',
       approvalPolicy: 'untrusted',
       approvalsReviewer: 'user',
@@ -2051,10 +2051,10 @@ it('where the Sandbox can’t run, starts a Supervised thread in workspace-write
   expect(report?.methods).not.toContain('thread/resume')
   expect(report?.turnAccess).toEqual([
     {
-      cwd: codex.treeFolder,
+      cwd: codex.workingCopy,
       sandboxPolicy: {
         type: 'workspaceWrite',
-        writableRoots: [codex.treeFolder],
+        writableRoots: [codex.workingCopy],
         networkAccess: false,
         excludeTmpdirEnvVar: false,
         excludeSlashTmp: false,
@@ -2063,7 +2063,7 @@ it('where the Sandbox can’t run, starts a Supervised thread in workspace-write
       approvalsReviewer: 'user',
     },
     {
-      cwd: codex.treeFolder,
+      cwd: codex.workingCopy,
       sandboxPolicy: {type: 'dangerFullAccess'},
       approvalPolicy: 'never',
     },
@@ -2146,7 +2146,7 @@ it('under Supervised, shows a card for a file write in the Tree’s folder at it
       action: {
         kind: 'edit',
         // The recording was made on a Mac, so on Windows its path mixes separators.
-        paths: [`${codex.treeFolder}/allowed.txt`],
+        paths: [`${codex.workingCopy}/allowed.txt`],
         inTreeFiles: true,
       },
     },
@@ -2374,19 +2374,19 @@ it('unsubscribes a loaded thread and resumes it on the permission profile for a 
     'thread/resume',
   ])
   expect(report?.threadAccess).toStrictEqual([
-    {cwd: codex.treeFolder, ...fullAccess},
+    {cwd: codex.workingCopy, ...fullAccess},
     ...[1, 2].map(() => ({
-      cwd: codex.treeFolder,
+      cwd: codex.workingCopy,
       approvalPolicy: 'untrusted',
       approvalsReviewer: 'user',
     })),
-    {cwd: codex.treeFolder, ...fullAccess},
+    {cwd: codex.workingCopy, ...fullAccess},
   ])
   expect(
     report?.threadConfigs.map(config => config?.default_permissions)
   ).toEqual([undefined, 'uz', 'uz', undefined])
   expect(report?.turnAccess.at(-1)).toEqual({
-    cwd: codex.treeFolder,
+    cwd: codex.workingCopy,
     sandboxPolicy: {type: 'dangerFullAccess'},
     approvalPolicy: 'never',
   })
@@ -2574,7 +2574,7 @@ it('under Auto, reviews no read and asks the app nothing, names the Reviewer on 
   expect(report?.answers).toEqual([{id: 0, result: {decision: 'accept'}}])
   expect(report?.threadAccess).toStrictEqual([
     {
-      cwd: codex.treeFolder,
+      cwd: codex.workingCopy,
       approvalPolicy: 'on-request',
       approvalsReviewer: 'auto_review',
     },
@@ -2598,7 +2598,7 @@ const LEAVING = SANDBOX.commandRequest(1).parsed
 async function sandboxSetUp() {
   const {otherTrees, hiddenFolders: recordedHidden} = SANDBOX.sandboxFolders()
   const treesFolder = folder('uz-codex-trees-')
-  const treeFolder = path.join(treesFolder, 'own')
+  const workingCopy = path.join(treesFolder, 'own')
   const hiddenFolders = recordedHidden.map(() => folder('uz-codex-hidden-'))
 
   for (const name of ['own', ...otherTrees]) {
@@ -2606,7 +2606,7 @@ async function sandboxSetUp() {
   }
 
   const codex = await setUp(['sandbox.ndjson'], {
-    treeFolder,
+    workingCopy,
     standIns: [
       [treesFolder, TREES_FOLDER_STAND_IN],
       ...hiddenFolders.map((hidden, at): [string, string] => [
@@ -2779,7 +2779,7 @@ it('under Auto-accept edits, shows no card for a read, a write in the Tree’s f
   expect(toolCallsOf(inside)[0]?.result).toMatchObject({isError: false})
   expect(report?.threadAccess).toStrictEqual([
     {
-      cwd: codex.treeFolder,
+      cwd: codex.workingCopy,
       approvalPolicy: 'on-request',
       approvalsReviewer: 'user',
     },
@@ -2887,7 +2887,7 @@ it('starts a Reply in a thread only once a cut of it has finished, in the Tree�
   expect(report?.threadConfigs).toEqual([{}, DEFAULT_TOOLS_OFF])
   expect(report?.turnAccess).toEqual([
     {
-      cwd: codex.treeFolder,
+      cwd: codex.workingCopy,
       sandboxPolicy: {type: 'dangerFullAccess'},
       approvalPolicy: 'never',
     },

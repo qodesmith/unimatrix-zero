@@ -13,10 +13,10 @@ const OUTSIDE_REFUSED =
 const GONE = 'That file is no longer in the Tree’s folder.'
 
 /**
- * The file at `filePath` in the Tree's folder, refused when it is a link or
+ * The file at `filePath` in a Working copy, refused when it is a link or
  * leads outside the folder by any link on the way: the AI can make links.
  */
-export function inTreeFolder(folder: string, filePath: string) {
+export function inWorkingCopy(folder: string, filePath: string) {
   const root = fs.realpathSync(folder)
   const file = path.join(folder, ...filePath.split('/'))
   let real: string

@@ -37,18 +37,18 @@ function escaped(folder: string) {
 }
 
 interface Recorded {
-  treeFolder?: string
+  workingCopy?: string
   treesFolder?: string
   hiddenFolders?: string[]
 }
 
-function sandboxOf({treeFolder, treesFolder, hiddenFolders = []}: Recorded) {
-  if (treeFolder === undefined || treesFolder === undefined) return {}
+function sandboxOf({workingCopy, treesFolder, hiddenFolders = []}: Recorded) {
+  if (workingCopy === undefined || treesFolder === undefined) return {}
 
   return {
     sandbox: {
-      otherTrees: otherTreeFolders({treeFolder, treesFolder}).map(other =>
-        path.relative(treesFolder, other)
+      otherTrees: otherTreeFolders({own: workingCopy, all: treesFolder}).map(
+        other => path.relative(treesFolder, other)
       ),
       hiddenFolders,
     },
@@ -58,10 +58,10 @@ function sandboxOf({treeFolder, treesFolder, hiddenFolders = []}: Recorded) {
 function scrub(
   lines: RecordedLine[],
   codexHome: string,
-  {treeFolder, treesFolder}: Recorded
+  {workingCopy, treesFolder}: Recorded
 ) {
   const homes = escaped(codexHome)
-  const trees = treeFolder === undefined ? [] : escaped(treeFolder)
+  const trees = workingCopy === undefined ? [] : escaped(workingCopy)
   const roots = treesFolder === undefined ? [] : escaped(treesFolder)
 
   return lines

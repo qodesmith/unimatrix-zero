@@ -120,8 +120,7 @@ export const ReplyRequestSchema = z.strictObject({
     messageId: z.uuid().pipe(UuidPartsSchema),
   }),
   vendorProgram: SignInRequestSchema,
-  /** The Thread's Working copy, where the Reply runs. */
-  treeFolder: z.string().min(1),
+  workingCopy: z.string().min(1),
   session: ReplySessionSchema.nullable(),
   thread: ThreadSchema,
   compactionSettings: CompactionSettingsSchema,

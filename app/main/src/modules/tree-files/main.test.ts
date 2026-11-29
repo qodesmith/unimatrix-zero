@@ -141,7 +141,7 @@ function folderOf(replyId: string) {
 
   if (!started) throw new Error('It never started')
 
-  return started.request.treeFolder
+  return started.request.workingCopy
 }
 
 async function whenStarted(replyId: string) {

@@ -3,7 +3,7 @@ import type {Notification, ReviewAction} from './wire'
 import type {ApprovalAction} from '@uz/contract/permissions'
 import type {ReplyEvent} from '@uz/contract/turns'
 
-import {isInTreeFolder} from '#modules/tree-folder/main'
+import {isInWorkingCopy} from '#modules/tree-folder/main'
 import {z} from 'zod'
 
 import {unwrapped} from './asking'
@@ -36,7 +36,7 @@ const NetworkSchema = z.looseObject({host: z.string().min(1)})
 const McpToolSchema = z.looseObject({server: z.string(), toolName: z.string()})
 
 /** The payload is UNSTABLE, so an action is read by the fields it carries. */
-function actionOf(action: ReviewAction, treeFolder: string): ApprovalAction {
+function actionOf(action: ReviewAction, workingCopy: string): ApprovalAction {
   const command = CommandSchema.safeParse(action)
 
   if (command.success) {
@@ -56,7 +56,7 @@ function actionOf(action: ReviewAction, treeFolder: string): ApprovalAction {
       kind: 'edit',
       paths: patch.data.files,
       inTreeFiles: patch.data.files.every(file =>
-        isInTreeFolder(treeFolder, file)
+        isInWorkingCopy(workingCopy, file)
       ),
     }
   }
@@ -78,11 +78,11 @@ function actionOf(action: ReviewAction, treeFolder: string): ApprovalAction {
 
 interface TurnReviewsOptions {
   ids: {treeId: string; replyId: string}
-  treeFolder: string
+  workingCopy: string
 }
 
 /** Codex's Reviewer, under Auto, as the Reply's review events. */
-export function createTurnReviews({ids, treeFolder}: TurnReviewsOptions) {
+export function createTurnReviews({ids, workingCopy}: TurnReviewsOptions) {
   const open = new Set<string>()
 
   return {
@@ -97,7 +97,7 @@ export function createTurnReviews({ids, treeFolder}: TurnReviewsOptions) {
             type: 'REVIEW_STARTED',
             reviewId,
             ...(targetItemId === null ? {} : {toolCallId: targetItemId}),
-            action: actionOf(action, treeFolder),
+            action: actionOf(action, workingCopy),
           },
         ]
       }

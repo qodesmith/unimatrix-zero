@@ -53,7 +53,7 @@ function setUp(
         messageId: '01a16096-00ad-7d3b-8205-6b76ddc26ce2',
       },
       vendorProgram: {program: null, configDir: '/config'},
-      treeFolder: '/trees/one',
+      workingCopy: '/trees/one',
       session: null,
       thread: [],
       compactionSettings: {auto: true, threshold: null},

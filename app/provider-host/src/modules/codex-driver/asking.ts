@@ -4,7 +4,7 @@ import type {ApprovalRequest} from './approval-wire'
 import type {Item, Notification} from './wire'
 import type {ReplyRequest} from '@uz/contract/host'
 
-import {isInTreeFolder, isOffLimits} from '#modules/tree-folder/main'
+import {isInWorkingCopy, isOffLimits} from '#modules/tree-folder/main'
 import {z} from 'zod'
 
 import {READ_ACTIONS, approvalAnswer} from './approval-wire'
@@ -171,7 +171,7 @@ export function createTurnAsking({
         kind: 'edit',
         paths: [first, ...rest],
         inTreeFiles: paths.every(file =>
-          isInTreeFolder(request.treeFolder, file)
+          isInWorkingCopy(request.workingCopy, file)
         ),
       },
       ...linked(itemId),

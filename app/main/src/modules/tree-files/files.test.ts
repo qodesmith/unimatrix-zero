@@ -124,7 +124,7 @@ function folder() {
 
   if (started?.type !== 'reply.start') throw new Error('Nothing started')
 
-  return started.request.treeFolder
+  return started.request.workingCopy
 }
 
 async function send(parentReplyId: string | null) {

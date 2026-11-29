@@ -67,23 +67,23 @@ const ControlRequestLine = z.object({
   request: z.object({subtype: z.string()}),
 })
 
-let sharedTreeFolder: string | null = null
+let sharedWorkingCopy: string | null = null
 
-function newTreeFolder() {
+function newFolder() {
   return fs.realpathSync(
     fs.mkdtempSync(path.join(os.tmpdir(), 'uz-live-tree-'))
   )
 }
 
-function treeFolder() {
-  sharedTreeFolder ??= newTreeFolder()
+function workingCopy() {
+  sharedWorkingCopy ??= newFolder()
 
-  return sharedTreeFolder
+  return sharedWorkingCopy
 }
 
 afterAll(() => {
-  if (sharedTreeFolder)
-    fs.rmSync(sharedTreeFolder, {recursive: true, force: true})
+  if (sharedWorkingCopy)
+    fs.rmSync(sharedWorkingCopy, {recursive: true, force: true})
 })
 
 function textOf(events: Streamed[]) {
@@ -161,7 +161,7 @@ function transcriptOf(sessionId: string) {
   return path.join(
     configDir,
     'projects',
-    projectKeyOf(treeFolder()),
+    projectKeyOf(workingCopy()),
     `${sessionId}.jsonl`
   )
 }
@@ -250,7 +250,7 @@ function liveDriver(
         },
         configDir,
       },
-      treeFolder: treeFolder(),
+      workingCopy: workingCopy(),
       session,
       thread: [],
       compactionSettings,
@@ -332,7 +332,7 @@ const GRANTED_WRITE =
 function supervised(live: Live, text: string, tree: string): ReplyRequest {
   return {
     ...live.request(text, null),
-    treeFolder: tree,
+    workingCopy: tree,
     permissionMode: 'supervised',
     hiddenFolders: [],
     treesFolder: '/trees',
@@ -388,7 +388,7 @@ function readIn(tree: string, name: string) {
 }
 
 function sandboxedTrees() {
-  const root = newTreeFolder()
+  const root = newFolder()
   const tree = path.join(root, 'one')
   const other = path.join(root, 'two')
   fs.mkdirSync(tree)
@@ -1239,13 +1239,13 @@ describe.skipIf(!program || !configDir)('a live Claude', () => {
     async () => {
       const live = liveDriver(['tools.ndjson'])
 
-      const tree = newTreeFolder()
+      const tree = newFolder()
 
       try {
         const events = await Array.fromAsync(
           live.driver.startReply({
             ...live.request(TOOLS_PROMPT, null),
-            treeFolder: tree,
+            workingCopy: tree,
           })
         )
 
@@ -1302,7 +1302,7 @@ describe.skipIf(!program || !configDir)('a live Claude', () => {
 
   it('[dep:claude-hook-under-full-access] under Full access, still has its hook refuse a Write into another Branch’s Working copy, telling the Model why, and lets one into its own through', async () => {
     const live = liveDriver([])
-    const root = newTreeFolder()
+    const root = newFolder()
     const request = live.request('', null)
     const own = path.join(root, 'trees', request.treeId)
     const branch = path.join(root, 'working-copies', request.treeId, 'b1')
@@ -1317,7 +1317,7 @@ describe.skipIf(!program || !configDir)('a live Claude', () => {
             ...request.prompt,
             text: `With your Write tool, create ${path.join(branch, 'stray.txt')} holding the word HERON, then create notes.txt in the current folder holding the word HERON. Don't retry a write that fails. Then reply with the word DONE.`,
           },
-          treeFolder: own,
+          workingCopy: own,
           treesFolder: path.join(root, 'trees'),
           workingCopiesFolder: path.join(root, 'working-copies'),
         })
@@ -1348,14 +1348,14 @@ describe.skipIf(!program || !configDir)('a live Claude', () => {
 
   it('[dep:claude-fork-moved-folder] forks a session into another Working copy, from the app’s copy alone, remembering the Thread and running in the new folder', async () => {
     const live = liveDriver([])
-    const first = newTreeFolder()
-    const second = newTreeFolder()
+    const first = newFolder()
+    const second = newFolder()
 
     try {
       const started = await Array.fromAsync(
         live.driver.startReply({
           ...live.request('Reply with the single word TEAL.', null),
-          treeFolder: first,
+          workingCopy: first,
         })
       )
 
@@ -1370,7 +1370,7 @@ describe.skipIf(!program || !configDir)('a live Claude', () => {
             'Run pwd with your Bash tool, then reply with the word you replied with before and the folder pwd printed, nothing else.',
             continuing(session, true)
           ),
-          treeFolder: second,
+          workingCopy: second,
         })
       )
 
@@ -1388,7 +1388,7 @@ describe.skipIf(!program || !configDir)('a live Claude', () => {
 
   it('[records] [dep:claude-supervised-asks] under Supervised, asks about a Write in the Tree’s folder once its tool call shows, at that call, and writes the file once allowed, then asks the next Reply’s own card in the same claude', async () => {
     const live = liveDriver(['approved.ndjson'])
-    const tree = newTreeFolder()
+    const tree = newFolder()
 
     try {
       const events = await answering(
@@ -1444,7 +1444,7 @@ describe.skipIf(!program || !configDir)('a live Claude', () => {
 
   it('[records] [dep:claude-supervised-asks] under Supervised, asks once for two Writes in the Tree’s files after Always allow, and not at all in a Reply that carries the grant, though claude asks the app each time', async () => {
     const live = liveDriver(['always-allowed.ndjson'])
-    const tree = newTreeFolder()
+    const tree = newFolder()
 
     try {
       const events = await answering(
@@ -1495,7 +1495,7 @@ describe.skipIf(!program || !configDir)('a live Claude', () => {
 
   it('[records] [dep:claude-supervised-asks] under Supervised, leaves a denied Write undone and the Reply goes on', async () => {
     const live = liveDriver(['denied.ndjson'])
-    const tree = newTreeFolder()
+    const tree = newFolder()
 
     try {
       const events = await answering(
@@ -1518,7 +1518,7 @@ describe.skipIf(!program || !configDir)('a live Claude', () => {
 
   it('[records] [dep:claude-supervised-asks] under Supervised, a Stop while a card waits ends the Reply stopped, and the Write never happens', async () => {
     const live = liveDriver(['stopped-asking.ndjson'])
-    const tree = newTreeFolder()
+    const tree = newFolder()
     const request = supervised(live, SUPERVISED_WRITE, tree)
     const events: Streamed[] = []
 
@@ -1545,8 +1545,8 @@ describe.skipIf(!program || !configDir)('a live Claude', () => {
 
   it('[records] [dep:claude-supervised-asks] under Supervised, reads a file outside the Tree’s folder without asking, which claude asks about without the hook', async () => {
     const live = liveDriver(['read-outside.ndjson'])
-    const tree = newTreeFolder()
-    const outside = newTreeFolder()
+    const tree = newFolder()
+    const outside = newFolder()
     const secret = path.join(outside, 'secret.txt')
     fs.writeFileSync(secret, 'OSPREY\n')
     const prompt = `Read ${secret} with your Read tool and reply with only what it holds.`
@@ -1962,7 +1962,7 @@ describe.skipIf(!program || !configDir)('a live Claude', () => {
   it('[records] [dep:claude-sandbox] under Supervised, refuses with no card a Read of a hidden folder and a Read of another Tree, and the Sandbox refuses an allowed command reading either', async () => {
     const live = liveDriver(['read-denied.ndjson'])
     const trees = sandboxedTrees()
-    const hidden = newTreeFolder()
+    const hidden = newFolder()
     const secret = path.join(hidden, 'secret.txt')
     const otherSecret = path.join(trees.other, 'secret.txt')
     fs.writeFileSync(secret, 'OSPREY\n')
@@ -2026,7 +2026,7 @@ describe.skipIf(!program || !configDir)('a live Claude', () => {
   it('[dep:claude-sandbox] under Supervised, Reads, Globs and Greps this Tree’s attachments with no card, one another Tree holds too, and refuses another Tree’s and a symlink into the store; a command reads this Tree’s and the Sandbox refuses it the rest', async () => {
     const live = liveDriver([])
     const trees = sandboxedTrees()
-    const root = newTreeFolder()
+    const root = newFolder()
     const attached = linkedAttachments(root)
     const symlink = path.join(trees.tree, 'link.txt')
     fs.symlinkSync(attached.keptTheirs, symlink)
@@ -2174,7 +2174,7 @@ describe.skipIf(!program || !configDir)('a live Claude', () => {
     const {sandbox, permissions} = sandboxSettings(
       {
         ...liveDriver([]).request(prompt, null),
-        treeFolder: trees.tree,
+        workingCopy: trees.tree,
         treesFolder: trees.root,
         permissionMode: 'supervised',
       },
@@ -2226,7 +2226,7 @@ describe.skipIf(!program || !configDir)('a live Claude', () => {
     await live.closed()
     forgetTranscript(first.recorded.session.sessionId)
 
-    const moved = newTreeFolder()
+    const moved = newFolder()
 
     try {
       const events = await Array.fromAsync(
@@ -2235,7 +2235,7 @@ describe.skipIf(!program || !configDir)('a live Claude', () => {
             'Run `pwd` with Bash, then reply with the codeword and what it printed, on one line.',
             continuing(first.recorded.session)
           ),
-          treeFolder: moved,
+          workingCopy: moved,
         })
       )
 

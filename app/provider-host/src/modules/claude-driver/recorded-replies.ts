@@ -252,7 +252,7 @@ export function recordedModels(name: string) {
   throw new Error(`${name} lists no Models`)
 }
 
-export function recordedTreeFolder(name: string) {
+export function recordedWorkingCopy(name: string) {
   const [start] = readRecording(name)
 
   if (start?.kind !== 'start' || !start.cwd) {

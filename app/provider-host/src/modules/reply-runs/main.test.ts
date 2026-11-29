@@ -17,7 +17,7 @@ const request: ReplyRequest = {
   systemPrompt: '',
   prompt: {text: 'Hello', attachments: [], messageId: crypto.randomUUID()},
   vendorProgram: {program: null, configDir: '/config'},
-  treeFolder: '/tree',
+  workingCopy: '/tree',
   session: null,
   thread: [],
   compactionSettings: {auto: true, threshold: null},

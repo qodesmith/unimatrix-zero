@@ -44,7 +44,7 @@ export async function recordFakeReply(): Promise<ReplyEvent[]> {
       messageId: crypto.randomUUID(),
     },
     vendorProgram: {program: null, configDir: '/fake'},
-    treeFolder: '/fake-tree',
+    workingCopy: '/fake-tree',
     session: null,
     thread: [],
     compactionSettings: {auto: true, threshold: null},

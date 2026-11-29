@@ -46,7 +46,7 @@ export interface FakeCodexOptions {
   exitAt?: string
   exits?: number
   keepRunningOnRefusal?: boolean
-  treeFolder?: string
+  workingCopy?: string
   standIns?: [string, string][]
   skip?: SkippedSetting<CodexSetting>[]
 }
@@ -123,7 +123,7 @@ const reportFile = path.join(reports, run + '.json')
 const home = process.env.CODEX_HOME
 const standIn = ${JSON.stringify(CODEX_HOME_STAND_IN)}
 const treeStandIn = ${JSON.stringify(TREE_FOLDER_STAND_IN)}
-let treeFolder = null
+let workingCopy = null
 const vendorVariables = Object.keys(process.env).filter(name => /^(OPENAI|CODEX|ANTHROPIC|CLAUDE)_/i.test(name))
 const report = {args: process.argv.slice(2), home, cwd: process.cwd(), vendorVariables, methods: [], answers: [], prompts: [], inputs: [], threadModels: [], threadConfigs: [], threadInstructions: [], threadAccess: [], turnModels: [], turnAccess: [], modelLists: [], resumedFrom: [], contexts: [], injected: [], changed: null, forkedThrough: null, interrupted: null, reverted: null, ended: null}
 
@@ -139,7 +139,7 @@ ${SETTINGS_CHECK}
 const THREAD_SETTINGS = ${JSON.stringify(THREAD_SETTINGS)}
 const SETTINGS = {'thread/start': THREAD_SETTINGS, 'thread/resume': THREAD_SETTINGS, 'thread/fork': THREAD_SETTINGS, 'turn/start': ${JSON.stringify(TURN_SETTINGS)}}
 const recordedTree = steps.find(step => step.kind === 'in' && step.message.method in SETTINGS)?.message.params.cwd
-const standIns = [[home, standIn], [options.treeFolder, recordedTree], ...(options.standIns ?? []), ...options.machine]
+const standIns = [[home, standIn], [options.workingCopy, recordedTree], ...(options.standIns ?? []), ...options.machine]
 
 function rollouts() {
   const sessions = path.join(home, 'sessions')
@@ -190,9 +190,9 @@ function write(message) {
   if (exitsHere(message.method)) end('exited', 1)
   if ('id' in message && ('result' in message || 'error' in message)) message = {...message, id: ids.get(message.id)}
   let text = JSON.stringify(message).replaceAll(standIn, JSON.stringify(home).slice(1, -1))
-  if (treeFolder) {
+  if (workingCopy) {
     for (const recorded of new Set([treeStandIn, recordedTree])) {
-      if (recorded) text = text.replaceAll(recorded, JSON.stringify(treeFolder).slice(1, -1))
+      if (recorded) text = text.replaceAll(recorded, JSON.stringify(workingCopy).slice(1, -1))
     }
   }
   message = JSON.parse(text)
@@ -246,7 +246,7 @@ process.stdin.on('data', chunk => {
       continue
     }
     report.methods.push(message.method)
-    if (['thread/start', 'thread/resume', 'thread/fork', 'turn/start'].includes(message.method)) treeFolder = message.params.cwd ?? treeFolder
+    if (['thread/start', 'thread/resume', 'thread/fork', 'turn/start'].includes(message.method)) workingCopy = message.params.cwd ?? workingCopy
     if (exitsHere(message.method)) end('exited', 1)
     if (message.method === 'thread/resume' || message.method === 'thread/fork') {
       const rollout = rolloutOf(message.params.threadId)
