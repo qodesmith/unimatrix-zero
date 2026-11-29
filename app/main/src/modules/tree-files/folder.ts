@@ -21,8 +21,8 @@ export function folderOf(userData: string, {folder}: {folder: string}) {
 /** Where another Branch's Working copy can be, whichever it is. */
 export function branchFoldersOf(userData: string, treeId: string) {
   return {
-    treeFolder: path.join(treesFolderOf(userData), treeId),
-    workingCopies: path.join(workingCopiesFolderOf(userData), treeId),
+    first: path.join(treesFolderOf(userData), treeId),
+    others: path.join(workingCopiesFolderOf(userData), treeId),
   }
 }
 

@@ -66,8 +66,8 @@ beforeEach(() => {
       ready: {
         folder: `/trees/${id}`,
         branches: {
-          treeFolder: `/trees/${id}`,
-          workingCopies: `/working-copies/${id}`,
+          first: `/trees/${id}`,
+          others: `/working-copies/${id}`,
         },
         missing: [],
         setupFailure: null,

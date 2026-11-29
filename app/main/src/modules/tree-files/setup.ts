@@ -56,7 +56,7 @@ export async function runSetup(
         }
 
         const how = error.killed
-          ? 'stopped after 10 minutes'
+          ? `stopped after ${String(SETUP_TIMEOUT_MS / 60_000)} minutes`
           : `exit code ${String(error.code ?? 'unknown')}`
 
         const said = tail(`${stderr}\n${stdout}`)

@@ -59,11 +59,11 @@ The Tree's files as they stood when one Reply finished, or when a User edit was 
 _Avoid_: Checkpoint, commit, version
 
 **Working copy**:
-A folder on disk holding one Thread's current files, where the AI works for that Thread. A Linked folder is always the Working copy of exactly one Thread, called "the Thread in the folder". A Fork's new Branch gets its own, made from the files of the Reply it answers on its first Prompt; the AI may read another Branch's Working copy but never writes in it.
+A folder on disk holding one Thread's current files, where the AI works for that Thread. A Linked folder is always the Working copy of exactly one Thread, called "the Thread in the folder". A new Branch gets its own on its first Prompt, made from the files of the Reply it answers; the AI may read another Branch's but never writes there.
 _Avoid_: Worktree, sandbox
 
 **Setup command**:
-A Tree's own command, the user's and never the AI's, that the app runs outside the Sandbox in each new Working copy made for a Fork, before the AI starts there, to bring back what the Tree's files leave out, such as `node_modules`.
+A Tree's own command, the user's and never the AI's, run outside the Sandbox in each new Working copy but the Tree's first, to bring back what the Tree's files leave out, such as `node_modules`.
 _Avoid_: Install script, hook
 
 **User edit**:

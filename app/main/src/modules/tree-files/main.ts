@@ -364,8 +364,8 @@ export function createTreeFiles({
   }
 
   /**
-   * A Thread goes on in its own Working copy; a Fork, a Retry whose copy
-   * moved on and the Tree's first Prompt get a new one. Call it once the
+   * A Thread goes on in its own Working copy; a new Branch, a Retry whose
+   * copy moved on and the Tree's first Prompt get a new one. Call it once the
    * Reply is saved, before it starts.
    */
   function claimWorkingCopy(claim: Claim, tx?: Writer): ClaimedWorkingCopy {
@@ -391,11 +391,7 @@ export function createTreeFiles({
     git,
     blobs: () => createGitBlobs(program(), process.env),
     storeOf,
-    folderHolding: (treeId, replyId) => {
-      const row = holding(db, treeId, replyId)
-
-      return row && folderOf(userData, row)
-    },
+    folderHolding: folderOfReply,
     settled: async treeId => snapshotting.get(treeId),
     snapshotAbove: (treeId, replyId) =>
       parentSnapshots(snapshotRows(db, treeId))(replyId),

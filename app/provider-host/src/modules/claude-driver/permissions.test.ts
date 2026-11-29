@@ -795,13 +795,7 @@ it('under Full access, starts claude bypassing every permission with no card, an
     'Write|Edit|NotebookEdit',
   ])
   expect(await hookAnswer('Edit', path.join(branch, 'a.txt'))).toEqual([
-    {
-      hookSpecificOutput: {
-        hookEventName: 'PreToolUse',
-        permissionDecision: 'deny',
-        permissionDecisionReason: `This path is in another branch’s working folder, which you may read but never change. Write only in your own, ${tree}.`,
-      },
-    },
+    {hookSpecificOutput: {hookEventName: 'PreToolUse', ...refusal(tree)}},
   ])
   expect(await hookAnswer('Write', path.join(other, 'a.txt'))).toEqual(
     noDecision

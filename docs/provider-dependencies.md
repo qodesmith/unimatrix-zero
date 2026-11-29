@@ -287,8 +287,8 @@ An entry that goes stale on the app side in a PR that moves no pin and leaves th
 - **Kind:** D
 - **Provider:** Claude
 - **Relies on:** `resume` with `forkSession: true` loads a session from the SDK's session store, and runs the new session in the `cwd` it is given, though the session ran in another: the SDK writes the transcript it loads under the project folder of the new `cwd`.
-- **App side:** `claude-driver` forks a Thread's session into the Fork's own Working copy, a folder the session never ran in (`tree-files` in main).
-- **User would see:** a Fork that forgets the Thread above it, fails to start, or runs in another Branch's folder.
+- **App side:** `claude-driver` forks a Thread's session into the new Branch's own Working copy, a folder the session never ran in (`tree-files` in main).
+- **User would see:** a new Branch that forgets the Thread above it, fails to start, or runs in another Branch's folder.
 - **Changed by:** upgrade
 - **Check:** `[dep:claude-fork-moved-folder]` in `claude-driver`: a session started in one folder forks into another from the app's copy alone, remembers what it was told and runs `pwd` there.
 
@@ -600,7 +600,7 @@ An entry that goes stale on the app side in a PR that moves no pin and leaves th
 - **Kind:** D
 - **Provider:** ChatGPT
 - **Relies on:** a `cwd` given to `thread/resume` wins over the one the thread's rollout recorded, and nothing in the rollout's old `cwd` fails the resume.
-- **App side:** `codex-driver` resumes every thread in its Thread's Working copy, including threads Codex started in its config folder before each Tree had a folder of its own. A Fork into a new Working copy never resumes: it starts a new thread (`codex-instructions-on-resume`).
+- **App side:** `codex-driver` resumes every thread in its Thread's Working copy, including threads Codex started in its config folder before each Tree had a folder of its own. A new Branch in a new Working copy never resumes: it starts a new thread (`codex-instructions-on-resume`).
 - **User would see:** every Thread from before the change rebuilt from the Thread on its next Reply, a cold Turn, instead of resumed.
 - **Changed by:** upgrade
 - **Check:** `[dep:codex-resume-moved-folder]` in `codex-driver`: a thread started in one folder resumes from the app's copy alone in another, remembers what it was told, and runs `pwd` there.
@@ -611,7 +611,7 @@ An entry that goes stale on the app side in a PR that moves no pin and leaves th
 - **Kind:** D/W
 - **Provider:** ChatGPT
 - **Relies on:** Codex writes `developerInstructions` into a thread's history when the thread starts, and a new thread follows them. No later `thread/resume` or `thread/fork` changes them: not on a loaded thread, not after `thread/unsubscribe`, and not on an app-server that loads the thread fresh (Codex 0.163.0, checked in [#79](https://github.com/qodesmith/unimatrix-zero/issues/79)).
-- **App side:** `codex-driver` starts a new thread from the Thread, a cold Turn, when the System prompt differs from the one the session started under, which main reads from the session's first Reply. Main counts a session that started in another Working copy as changed too, since the files section names the folder: a Fork into a new Working copy is a cold Turn on ChatGPT.
+- **App side:** `codex-driver` starts a new thread from the Thread, a cold Turn, when the System prompt differs from the one the session started under, which main reads from the session's first Reply. Main counts a session that started in another Working copy as changed too, since the files section names the folder: branching into a new Working copy is a cold Turn on ChatGPT.
 - **User would see:** a changed System prompt that a continued Thread ignores.
 - **Changed by:** upgrade
 - **Check:** `[dep:codex-instructions-on-resume]` in `codex-driver`: a Thread follows a changed System prompt from its next Reply, on a thread still loaded and on one resumed from the app's copy alone. The same test resumes a thread from the app's copy under new instructions, with main's flag unset, and expects the old ones.

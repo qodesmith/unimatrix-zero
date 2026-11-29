@@ -1,8 +1,8 @@
 /** What the files section says of one Working copy. */
 export interface WorkingFolder {
   folder: string
-  /** The two places another Branch's Working copy can be. */
-  branches: {treeFolder: string; workingCopies: string}
+  /** The Tree's first Working copy, and the folder that holds its others. */
+  branches: {first: string; others: string}
   /** Ignored files its Branch had and it didn't get. */
   missing: string[]
   setupFailure: string | null
@@ -12,9 +12,9 @@ const MISSING_NAMED = 4
 
 function branchesLine({folder, branches}: WorkingFolder) {
   const places =
-    folder === branches.treeFolder
-      ? `the folders inside ${branches.workingCopies}`
-      : `${branches.treeFolder} and the others inside ${branches.workingCopies}`
+    folder === branches.first
+      ? `the folders inside ${branches.others}`
+      : `${branches.first} and the others inside ${branches.others}`
 
   return `Other branches of this conversation have their own folders: ${places}. Read them to combine work, but write only in yours.`
 }

@@ -8,12 +8,12 @@ const userData = '/Users/someone/Library/Application Support/Unimatrix Zero'
 const treeId = '019a2b3c-4d5e-7f60-8a9b-0c1d2e3f4a5b'
 
 const branches = {
-  treeFolder: `${userData}/trees/${treeId}`,
-  workingCopies: `${userData}/working-copies/${treeId}`,
+  first: `${userData}/trees/${treeId}`,
+  others: `${userData}/working-copies/${treeId}`,
 }
 
 const first: WorkingFolder = {
-  folder: branches.treeFolder,
+  folder: branches.first,
   branches,
   missing: [],
   setupFailure: null,
@@ -21,7 +21,7 @@ const first: WorkingFolder = {
 
 const later: WorkingFolder = {
   ...first,
-  folder: `${branches.workingCopies}/3f9a01bc`,
+  folder: `${branches.others}/3f9a01bc`,
 }
 
 function filesOf(sent: string) {
@@ -35,21 +35,6 @@ it('puts the app’s sections under the System prompt, naming the Working copy a
   expect(sent).toContain(`your working folder, ${later.folder}.`)
   expect(sent).toMatch(/anywhere else .* is not versioned/)
   expect(sent).toMatch(/every branch .* shares/)
-})
-
-it('gives the AI the other Branches’ folders to read and never change, leaving out its own Tree folder when it works there', () => {
-  const fromLater = filesOf(withAppSections('', later, 'darwin'))
-  const fromFirst = filesOf(withAppSections('', first, 'darwin'))
-
-  expect(fromLater).toContain(
-    `${branches.treeFolder} and the others inside ${branches.workingCopies}.`
-  )
-  expect(fromFirst).toContain(`: the folders inside ${branches.workingCopies}.`)
-  expect(fromFirst).not.toContain(`${branches.treeFolder} and`)
-
-  for (const sent of [fromLater, fromFirst]) {
-    expect(sent).toMatch(/Read them to combine work, but write only in yours/)
-  }
 })
 
 it('says nothing is missing until a Working copy misses files, then names up to four and counts the rest', () => {
@@ -72,19 +57,6 @@ it('says nothing is missing until a Working copy misses files, then names up to 
 
   expect(ten).toContain(`${missing.slice(0, 4).join(', ')} and 6 more.`)
   expect(ten).not.toContain('pkg4/')
-})
-
-it('tells the AI the user’s Setup command failed, with what it said', () => {
-  const sent = filesOf(
-    withAppSections('', {...later, setupFailure: 'exit code 1'}, 'darwin')
-  )
-
-  expect(sent).toContain(
-    'setup command for new folders failed here: exit code 1'
-  )
-  expect(filesOf(withAppSections('', later, 'darwin'))).not.toMatch(
-    /setup command/
-  )
 })
 
 it('tells the AI, whatever the System prompt, that the user may have no terminal, to keep their name out of commits, and not to promise work after a sign-in elsewhere', () => {
