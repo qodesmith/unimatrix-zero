@@ -17,6 +17,7 @@ import {TrashIcon} from 'lucide-react'
 
 import {useCanvas} from '../canvas-context'
 import {usePromptDelete} from '../prompt-delete/use-prompt-delete'
+import {CopyButton} from './CopyButton'
 import {TooltipButton} from './TooltipButton'
 
 interface ConfirmationProps {
@@ -95,7 +96,7 @@ function DeleteControl({label, idle, onClick, children}: DeleteControlProps) {
     <div
       data-delete
       className={cn(
-        'absolute top-1 right-1 z-10 transition-opacity',
+        'transition-opacity',
         idle &&
           'opacity-0 group-hover/prompt:opacity-100 focus-within:opacity-100'
       )}
@@ -154,7 +155,8 @@ interface PromptBoxProps {
 
 export function PromptBox({promptId, className, children}: PromptBoxProps) {
   const {index} = useCanvas()
-  const isRoot = index.promptById.get(promptId)?.parentReplyId === null
+  const prompt = index.promptById.get(promptId)
+  const isRoot = prompt?.parentReplyId === null
 
   return (
     <div
@@ -162,7 +164,13 @@ export function PromptBox({promptId, className, children}: PromptBoxProps) {
       className={cn('group/prompt relative', className)}
     >
       {children}
-      {isRoot ? <TreeDelete /> : <PromptDelete promptId={promptId} />}
+      <div className="absolute top-1 right-1 z-10 flex gap-1">
+        <CopyButton
+          text={prompt?.text ?? ''}
+          className="size-6 bg-card text-muted-foreground opacity-0 shadow-sm transition-opacity group-hover/prompt:opacity-100 focus-visible:opacity-100"
+        />
+        {isRoot ? <TreeDelete /> : <PromptDelete promptId={promptId} />}
+      </div>
     </div>
   )
 }

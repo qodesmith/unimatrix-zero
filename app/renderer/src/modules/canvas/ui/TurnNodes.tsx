@@ -1,35 +1,23 @@
 import type {CanvasLayoutNode} from '../canvas-layout'
 import type {Prompt, Reply} from '@uz/contract/turns'
 import type {Node, NodeProps} from '@xyflow/react'
-import type {Ref} from 'react'
 
 import {useSettings} from '#modules/settings/main'
-import {
-  FailedChip,
-  ReplyView,
-  useAwaitingAnswer,
-  useReply,
-} from '#modules/turns/main'
-import {Badge} from '#shadcn/ui/badge'
+import {FailedChip, useReply} from '#modules/turns/main'
 import {Card} from '#shadcn/ui/card'
 import {Handle, Position} from '@xyflow/react'
 import {cn} from 'cn'
-import {ChevronRightIcon} from 'lucide-react'
 import {useEffect, useRef, useState} from 'react'
 
 import {useCanvas} from '../canvas-context'
 import {TURN_WIDTH} from '../canvas-layout'
 import {EMPTY_DRAFT, holdsPrompt} from '../drafts'
-import {mediaBudgetUseOf} from '../media-budget'
-import {branchesOf, isFork, previousReply} from '../tree'
 import {CappedText} from './CappedText'
-import {ContextMeter, ContextSize} from './ContextSize'
-import {FoldedStack, ForkPill} from './ForkPill'
+import {FoldedStack} from './ForkPill'
 import {PromptBox} from './PromptBox'
 import {PromptInput} from './PromptInput'
+import {ReplyBody} from './ReplyBody'
 import {SentAttachments} from './SentAttachments'
-import {StopButton} from './StopButton'
-import {TooltipButton} from './TooltipButton'
 
 export type Stem = 'none' | 'plain' | 'on-thread'
 
@@ -60,95 +48,6 @@ function PromptText({prompt}: {prompt: Prompt}) {
         </CappedText>
       )}
     </>
-  )
-}
-
-function ReplyBody({reply}: {reply: Reply}) {
-  const {
-    index,
-    limitTurnHeight,
-    contextSizeMeter,
-    expandedTurnIds,
-    toggleExpanded,
-  } = useCanvas()
-
-  const {status, contextSize, contextWindow} = useReply(reply)
-  const awaitingAnswer = useAwaitingAnswer(reply.id)
-  const previous = previousReply(index, reply)
-  const bottomChatButton = useRef<HTMLButtonElement>(null)
-
-  return (
-    <>
-      <header className="flex items-center gap-1 pt-2 pr-2 pl-3.5">
-        {contextSize !== null && (
-          <ContextSize
-            contextSize={contextSize}
-            previousContextSize={previous ? previous.contextSize : 0}
-            contextWindow={contextWindow}
-            mediaBudgetUse={mediaBudgetUseOf(index, reply)}
-          />
-        )}
-        {awaitingAnswer && <Badge>Waiting for you</Badge>}
-        <OpenChatButton replyId={reply.id} className="ml-auto" />
-      </header>
-      <CappedText
-        limit={limitTurnHeight}
-        maxHeightClass="max-h-72"
-        expanded={expandedTurnIds.has(reply.id)}
-        onToggle={() => toggleExpanded(reply.id)}
-        streaming={status === 'streaming'}
-        trailing={
-          <>
-            {isFork(index, reply.id) && (
-              <ForkPill
-                replyId={reply.id}
-                branches={branchesOf(index, reply.id).length}
-              />
-            )}
-            {status === 'streaming' && (
-              <StopButton
-                treeId={reply.treeId}
-                replyId={reply.id}
-                className="size-6 text-muted-foreground"
-                onGoneWithFocus={() =>
-                  bottomChatButton.current?.focus({preventScroll: true})
-                }
-              />
-            )}
-            <OpenChatButton ref={bottomChatButton} replyId={reply.id} />
-          </>
-        }
-        className="px-3.5 py-2"
-      >
-        <ReplyView reply={reply} />
-      </CappedText>
-      {contextSizeMeter && contextSize !== null && contextWindow !== null && (
-        <ContextMeter contextSize={contextSize} contextWindow={contextWindow} />
-      )}
-    </>
-  )
-}
-
-function OpenChatButton({
-  replyId,
-  className,
-  ref,
-}: {
-  replyId: string
-  className?: string
-  ref?: Ref<HTMLButtonElement>
-}) {
-  const {openChat} = useCanvas()
-
-  return (
-    <TooltipButton
-      ref={ref}
-      label="Open in Chat mode"
-      className={cn('size-6 text-muted-foreground', className)}
-      onClick={() => openChat(replyId)}
-    >
-      <ChevronRightIcon />
-    </TooltipButton>
   )
 }
 
@@ -321,7 +220,10 @@ function ReplyTurn({reply, joined}: {reply: Reply; joined: boolean}) {
   return (
     <div className="relative">
       <FoldedStack replyId={reply.id} />
-      <Card data-turn={reply.id} className={replyFrame(status, joined)}>
+      <Card
+        data-turn={reply.id}
+        className={cn('group/reply', replyFrame(status, joined))}
+      >
         <ReplyBody reply={reply} />
       </Card>
     </div>
@@ -381,7 +283,7 @@ function ExchangeTurns({
           <PromptText prompt={prompt} />
         </PromptBox>
         {reply && (
-          <div data-turn={reply.id} className="relative">
+          <div data-turn={reply.id} className="group/reply relative">
             <ReplyBody reply={reply} />
           </div>
         )}

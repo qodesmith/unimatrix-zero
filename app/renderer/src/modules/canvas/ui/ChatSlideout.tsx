@@ -3,7 +3,7 @@ import type {Ref} from 'react'
 
 import {FailedChip, ReplyView, useReply} from '#modules/turns/main'
 import {Bubble, BubbleContent} from '#shadcn/ui/bubble'
-import {Message, MessageContent} from '#shadcn/ui/message'
+import {Message, MessageContent, MessageFooter} from '#shadcn/ui/message'
 import {Sheet, SheetContent} from '#shadcn/ui/sheet'
 import {cn} from 'cn'
 import {Maximize2Icon, Minimize2Icon, XIcon} from 'lucide-react'
@@ -14,6 +14,7 @@ import {useCanvas} from '../canvas-context'
 import {filePreviewOpen} from '../dialog-open'
 import {EMPTY_DRAFT} from '../drafts'
 import {pathTo} from '../tree'
+import {CopyButton, ReplyCopyButton} from './CopyButton'
 import {PromptInput} from './PromptInput'
 import {SentAttachments} from './SentAttachments'
 import {TooltipButton} from './TooltipButton'
@@ -217,6 +218,11 @@ export function ChatSlideout({
   )
 }
 
+const CHAT_FOOTER = '-mt-2 px-1 empty:hidden'
+
+const CHAT_COPY =
+  'size-6 text-muted-foreground opacity-0 transition-opacity group-hover/message:opacity-100 focus-visible:opacity-100'
+
 function ChatTurn({turnId, threadEnd}: {turnId: string; threadEnd?: Reply}) {
   const {index} = useCanvas()
   const prompt = index.promptById.get(turnId)
@@ -241,6 +247,9 @@ function ChatPrompt({prompt, threadEnd}: {prompt: Prompt; threadEnd?: Reply}) {
             {prompt.text}
           </BubbleContent>
         </Bubble>
+        <MessageFooter className={CHAT_FOOTER}>
+          <CopyButton text={prompt.text} className={CHAT_COPY} />
+        </MessageFooter>
       </MessageContent>
     </Message>
   )
@@ -264,6 +273,9 @@ function ChatReply({reply}: {reply: Reply}) {
             <ReplyView reply={reply} />
           </BubbleContent>
         </Bubble>
+        <MessageFooter className={CHAT_FOOTER}>
+          <ReplyCopyButton reply={reply} className={CHAT_COPY} />
+        </MessageFooter>
       </MessageContent>
     </Message>
   )
