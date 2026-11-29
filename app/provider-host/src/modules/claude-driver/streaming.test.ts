@@ -2965,10 +2965,14 @@ it('marks not versioned only a Write outside the Tree’s files: not a Write ins
     ['Write', undefined],
     ['Read', undefined],
   ])
-  expect(marksOf(commands).filter(([, marked]) => marked)).toEqual([])
   expect(
-    toolCallsOf(commands).filter(call => call.args.includes('/Library/Caches/'))
-  ).not.toEqual([])
+    toolCallsOf(commands)
+      .filter(call => call.args.includes('/Library/Caches/'))
+      .map(call => [call.toolName, call.notVersioned])
+  ).toEqual([
+    ['Bash', undefined],
+    ['Bash', undefined],
+  ])
 })
 
 it('under Auto, shows a Write the Reviewer gave no verdict on as unanswered at its tool call, with no reason, and its Write as failed, asking nothing and going on', async () => {

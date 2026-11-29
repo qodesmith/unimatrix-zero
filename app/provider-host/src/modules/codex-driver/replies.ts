@@ -156,8 +156,7 @@ export function createReplyMapper(ids: ReplyIds, treeFolder: string) {
     return [{...ids, type: 'TEXT_REPLACE', text: shown}]
   }
 
-  /** No Snapshot holds a file outside the Tree's files (ADR 0022). */
-  function notVersioned(item: ToolItem): ContentEvent[] {
+  function editsNotVersioned(item: ToolItem): ContentEvent[] {
     if (item.type !== 'fileChange') return []
 
     const paths = pathsReached(item.changes).filter(
@@ -189,7 +188,7 @@ export function createReplyMapper(ids: ReplyIds, treeFolder: string) {
         toolCallId: item.id,
         delta: JSON.stringify(argsOf(item)),
       },
-      ...notVersioned(item),
+      ...editsNotVersioned(item),
     ]
   }
 

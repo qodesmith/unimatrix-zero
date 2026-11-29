@@ -47,7 +47,7 @@ function ChangedFileChip({file: {path, change, size}, onOpen}: ChipProps) {
       </AttachmentMedia>
       <AttachmentContent>
         <AttachmentTitle className={cn(deleted && 'line-through')}>
-          {path.split('/').at(-1)}
+          {fileName(path)}
         </AttachmentTitle>
         <AttachmentDescription>
           {size === null ? verb : `${verb} · ${formatSize(size)}`}

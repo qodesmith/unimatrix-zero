@@ -260,10 +260,7 @@ export function createReplyMapper(ids: ReplyIds, treeFolder: string) {
     )
   }
 
-  /**
-   * No Snapshot holds a file outside the Tree's files (ADR 0022). A streamed
-   * call's input is whole only here, in its finished message.
-   */
+  /** A streamed call's input is whole only here, in its finished message. */
   function editsNotVersioned(content: AssistantPart[]): ContentEvent[] {
     return content.flatMap(part => {
       if (part.type !== 'tool_use' || !toolCalls.has(part.id)) return []
