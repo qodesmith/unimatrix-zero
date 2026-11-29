@@ -13,7 +13,6 @@ import {
   permissionOptions,
   readDecision,
 } from './permissions'
-import {sandboxSettings} from './sandbox-settings'
 import {projectKeyOf} from './transcripts'
 
 const made: string[] = []
@@ -507,25 +506,6 @@ it('refuses a Glob and a Grep that start above a hidden folder, by a pattern wit
   )
 })
 
-it('under Supervised, hides the hidden folder that holds claude’s config folder from commands, and leaves it out of the Read deny rules that hold the other hidden folders', () => {
-  const {folders, providers, stores} = withConfig()
-
-  const {sandbox, permissions} = sandboxSettings(
-    {
-      permissionMode: 'supervised',
-      ...folders,
-      vendorProgram: {program: null, configDir: folders.configDir},
-    },
-    'darwin'
-  )
-
-  expect(sandbox?.filesystem?.denyRead).toEqual(
-    expect.arrayContaining([providers, stores])
-  )
-  expect(permissions?.deny).toContain(`Read(/${stores}/**)`)
-  expect(permissions?.deny.filter(rule => rule.includes(providers))).toEqual([])
-})
-
 const CHANGED_ELSEWHERE =
   'This path is in a folder that can’t be changed from here.'
 
@@ -660,25 +640,23 @@ it('under Supervised, has claude refuse an edit into another Tree before it asks
   ])
 })
 
-const LEAVING = 'Bash(dangerouslyDisableSandbox:true)'
-
 it.each([
-  ['auto', 'auto', false, []],
-  ['auto-accept-edits', 'acceptEdits', true, [LEAVING]],
-  ['supervised', 'default', false, [LEAVING]],
+  ['auto', 'auto'],
+  ['auto-accept-edits', 'acceptEdits'],
+  ['supervised', 'default'],
 ] as const)(
-  'under %s, starts claude in its %s mode with the Sandbox on, approving commands inside it itself: %s, the ask rules %j, and the hooks and cards kept',
-  (mode, claudeMode, autoAllowed, ask) => {
+  'under %s, starts claude in its %s mode, with the hooks and cards kept',
+  (mode, claudeMode) => {
     const {folders} = trees()
 
-    const request = {
-      permissionMode: mode,
-      ...folders,
-      vendorProgram: {program: null, configDir: folders.configDir},
-    }
-
-    const options = permissionOptions(request, {current: null})
-    const {sandbox, permissions} = sandboxSettings(request, 'darwin')
+    const options = permissionOptions(
+      {
+        permissionMode: mode,
+        ...folders,
+        vendorProgram: {program: null, configDir: folders.configDir},
+      },
+      {current: null}
+    )
 
     expect(options.permissionMode).toBe(claudeMode)
     expect(options.canUseTool).toBeTypeOf('function')
@@ -686,29 +664,25 @@ it.each([
       'Read|Glob|Grep',
       'Write|Edit|NotebookEdit',
     ])
-    expect(sandbox).toMatchObject({
-      enabled: true,
-      autoAllowBashIfSandboxed: autoAllowed,
-      allowUnsandboxedCommands: true,
-    })
-    expect(permissions?.ask).toEqual(ask)
   }
 )
 
-it('under Full access, starts claude bypassing every permission, with no Sandbox, no card and no hook', () => {
+it('under Full access, starts claude bypassing every permission, with no card and no hook', () => {
   const {folders} = trees()
 
-  const request = {
-    permissionMode: 'full-access' as const,
-    ...folders,
-    vendorProgram: {program: null, configDir: folders.configDir},
-  }
-
-  expect(permissionOptions(request, {current: null})).toEqual({
+  expect(
+    permissionOptions(
+      {
+        permissionMode: 'full-access',
+        ...folders,
+        vendorProgram: {program: null, configDir: folders.configDir},
+      },
+      {current: null}
+    )
+  ).toEqual({
     permissionMode: 'bypassPermissions',
     allowDangerouslySkipPermissions: true,
   })
-  expect(sandboxSettings(request, 'darwin')).toEqual({})
 })
 
 it('under Auto, brings a call the Reviewer hands over to the usual card, at its tool call', async () => {

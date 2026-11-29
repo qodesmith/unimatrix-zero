@@ -2976,7 +2976,19 @@ it('under Supervised, runs `ls`, `cat`, `grep` and `head` with no card, and asks
     answers: ['allow-once'],
   })
 
-  expect(toolCallsOf(events)).toHaveLength(5)
+  expect(
+    toolCallsOf(events).map(
+      call =>
+        z.looseObject({command: z.string()}).parse(JSON.parse(call.args))
+          .command
+    )
+  ).toEqual([
+    'ls',
+    'cat notes.txt',
+    'grep HERON notes.txt',
+    'head -n 1 notes.txt',
+    'touch made.txt',
+  ])
   expect(askedIn(events).map(event => event.action)).toEqual([
     {kind: 'command', command: 'touch made.txt'},
   ])

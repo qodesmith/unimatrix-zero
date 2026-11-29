@@ -87,40 +87,38 @@ export function ChoiceOptions<T extends number | string>({
       value={value}
       onValueChange={onChange}
     >
-      {options.map(option => (
-        <Field
-          key={option.value}
-          orientation="horizontal"
-          className={cn(inline && 'w-auto gap-2')}
-        >
-          <RadioGroupItem
-            id={`${optionId}-${option.value}`}
-            value={option.value}
-            aria-describedby={
-              option.description === undefined
-                ? undefined
-                : `${optionId}-${option.value}-description`
-            }
-          />
-          {option.description === undefined ? (
-            <FieldLabel
-              htmlFor={`${optionId}-${option.value}`}
-              className="font-normal"
-            >
-              {option.label}
-            </FieldLabel>
-          ) : (
-            <FieldContent className="gap-0.5">
-              <FieldLabel htmlFor={`${optionId}-${option.value}`}>
+      {options.map(option => {
+        const id = `${optionId}-${option.value}`
+        const descriptionId = `${id}-description`
+
+        return (
+          <Field
+            key={option.value}
+            orientation="horizontal"
+            className={cn(inline && 'w-auto gap-2')}
+          >
+            <RadioGroupItem
+              id={id}
+              value={option.value}
+              aria-describedby={
+                option.description === undefined ? undefined : descriptionId
+              }
+            />
+            {option.description === undefined ? (
+              <FieldLabel htmlFor={id} className="font-normal">
                 {option.label}
               </FieldLabel>
-              <FieldDescription id={`${optionId}-${option.value}-description`}>
-                {option.description}
-              </FieldDescription>
-            </FieldContent>
-          )}
-        </Field>
-      ))}
+            ) : (
+              <FieldContent className="gap-0.5">
+                <FieldLabel htmlFor={id}>{option.label}</FieldLabel>
+                <FieldDescription id={descriptionId}>
+                  {option.description}
+                </FieldDescription>
+              </FieldContent>
+            )}
+          </Field>
+        )
+      })}
     </RadioGroup>
   )
 }
