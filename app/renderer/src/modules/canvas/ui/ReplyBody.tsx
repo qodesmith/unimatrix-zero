@@ -93,7 +93,7 @@ export function ReplyBody({reply}: {reply: Reply}) {
             <OpenChatButton ref={bottomChatButton} replyId={reply.id} />
           </>
         }
-        className="px-3.5 py-2"
+        className="isolate px-3.5 py-2"
       >
         <ReplyView reply={reply} writtenBy={false} />
       </CappedText>

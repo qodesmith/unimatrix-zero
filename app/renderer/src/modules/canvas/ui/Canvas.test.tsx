@@ -2150,6 +2150,36 @@ it('slides the Context size drawer a short way in as it opens and out as it clos
   expectShortFadingSlide(drawer.element())
 })
 
+it('draws the open Context size drawer and its blur over everything the Reply renders', async () => {
+  clock = 0
+  await renderCanvas({
+    prompts: [prompt(1, null, 'Prompt one')],
+    replies: [
+      {
+        ...reply(11, 1, '```mermaid\nflowchart LR\n  A --> B\n```'),
+        contextSize: 10_000,
+      },
+    ],
+  })
+
+  const zoomIn = page
+    .getByRole('article', {name: 'Reply'})
+    .getByRole('button', {name: 'Zoom in'})
+
+  await expect.element(zoomIn).toBeInTheDocument()
+
+  await page.getByRole('button', {name: 'Context size details'}).click()
+  await expect
+    .element(page.getByRole('complementary', {name: 'Context size details'}))
+    .toBeVisible()
+
+  const {left, top, width, height} = zoomIn.element().getBoundingClientRect()
+  const onTop = document.elementFromPoint(left + width / 2, top + height / 2)
+
+  expect(onTop?.closest('[data-turn]')).not.toBeNull()
+  expect(zoomIn.element().contains(onTop)).toBe(false)
+})
+
 it('widens the slideout to full screen and back with a transition rather than a jump', async () => {
   await renderCanvas(forkedTree())
   await expect.element(page.getByText('Reply five')).toBeVisible()
