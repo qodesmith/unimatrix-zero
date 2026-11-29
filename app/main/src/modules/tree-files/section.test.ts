@@ -16,6 +16,8 @@ const first: WorkingCopyNotes = {
   folder: branches.first,
   branches,
   missing: [],
+  missingUnknown: false,
+  olderSnapshot: false,
   setupFailure: null,
 }
 

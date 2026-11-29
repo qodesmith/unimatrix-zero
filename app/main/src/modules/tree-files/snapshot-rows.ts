@@ -47,3 +47,44 @@ export function snapshotRows(db: Database, treeId: string) {
 }
 
 export type SnapshotRow = ReturnType<typeof snapshotRows>[number]
+
+export function missesSnapshot(db: Database, replyId: string) {
+  const row = db
+    .select({
+      status: replies.status,
+      snapshotCommit: replies.snapshotCommit,
+      noSnapshot: replies.noSnapshot,
+    })
+    .from(replies)
+    .where(eq(replies.id, replyId))
+    .get()
+
+  return (
+    row !== undefined &&
+    row.status !== 'streaming' &&
+    row.snapshotCommit === null &&
+    row.noSnapshot !== 'no-files'
+  )
+}
+
+/**
+ * The Snapshot a new Working copy starts from: its parent Reply's, or the
+ * nearest one above when the parent's failed.
+ */
+export function snapshotToFill(
+  db: Database,
+  treeId: string,
+  parentReplyId: string
+) {
+  const own = db
+    .select({commit: replies.snapshotCommit, noSnapshot: replies.noSnapshot})
+    .from(replies)
+    .where(eq(replies.id, parentReplyId))
+    .get()
+
+  return {
+    commit:
+      own?.commit ?? parentSnapshots(snapshotRows(db, treeId))(parentReplyId),
+    older: !own?.commit && own?.noSnapshot !== 'no-files',
+  }
+}

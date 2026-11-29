@@ -70,6 +70,8 @@ beforeEach(() => {
           others: `/working-copies/${id}`,
         },
         missing: [],
+        missingUnknown: false,
+        olderSnapshot: false,
         setupFailure: null,
       },
     }),

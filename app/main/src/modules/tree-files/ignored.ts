@@ -85,29 +85,23 @@ async function bring(
   return false
 }
 
+export async function leftOutOf(git: Git, versioned: VersionedFolder) {
+  fs.mkdirSync(path.dirname(versioned.index), {recursive: true})
+
+  return leftOut(git, versioned)
+}
+
 /**
- * Brings the files a Snapshot leaves out from the Working copy `from` into the
- * new one `to`, and returns the ones it left behind.
+ * Brings the files a Snapshot leaves out from the Working copy `source` into
+ * the new one `to`, and returns the ones it left behind.
  */
 export async function bringLeftOut(
   git: Git,
-  {
-    store,
-    index,
-    from,
-    to,
-    platform,
-  }: {
-    store: string
-    index: string
-    from: string
-    to: string
-    platform: NodeJS.Platform
-  }
+  source: VersionedFolder,
+  {to, platform}: {to: string; platform: NodeJS.Platform}
 ): Promise<string[]> {
-  fs.mkdirSync(path.dirname(index), {recursive: true})
-
-  const entries = await leftOut(git, {store, folder: from, index})
+  const from = source.folder
+  const entries = await leftOutOf(git, source)
 
   if (entries.length === 0) return []
 

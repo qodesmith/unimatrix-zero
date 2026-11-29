@@ -630,7 +630,7 @@ describe('a Working copy per Thread', () => {
     expect((await treeFiles.listFiles(treeId, second))?.onDisk).toBe(true)
   })
 
-  it('brings the files a Snapshot leaves out into a new Branch’s folder, and names none to the AI once they all came', async () => {
+  it('brings the files a Snapshot leaves out into a new Branch’s folder, and tells the AI nothing is missing once they all came', async () => {
     const first = send(null)
     aiWrites(first, '.gitignore', 'secrets/\n')
     aiWrites(first, 'node_modules/left-pad/index.js', 'pad')
@@ -645,7 +645,9 @@ describe('a Working copy per Thread', () => {
       'node_modules/left-pad/index.js': 'pad',
       'secrets/.env': 'KEY=1',
     })
-    expect(systemPromptOf(branched)).not.toMatch(/didn’t come/)
+    expect(systemPromptOf(branched)).not.toMatch(
+      /didn’t come|may not have come|earlier reply’s files/
+    )
   })
 
   it.skipIf(process.platform === 'win32')(
@@ -670,7 +672,92 @@ describe('a Working copy per Thread', () => {
     }
   )
 
-  it('tells each Branch’s AI where the other Branches’ folders are', async () => {
+  it('tells a new Branch’s AI that left-out files may not have come once the folder of the Reply it answers went with a deleted leaf, and keeps telling its Thread', async () => {
+    const first = send(null)
+    await finish(first)
+    await finish(await sentFrom(first))
+    const branched = await sentFrom(first)
+    aiWrites(branched, 'node_modules/left-pad/index.js', 'pad')
+    await finish(branched)
+    const leaf = await sentFrom(branched)
+    await finish(leaf)
+    turns.deletePrompt(treeId, promptOf(leaf))
+
+    const again = await sentFrom(branched)
+
+    expect(fs.existsSync(path.join(folderOf(again), 'node_modules'))).toBe(
+      false
+    )
+    expect(systemPromptOf(again)).toMatch(/may not have come/)
+
+    await finish(again)
+
+    expect(systemPromptOf(await sentFrom(again))).toBe(systemPromptOf(again))
+  })
+
+  it.skipIf(process.platform === 'win32')(
+    'tells a new Branch’s AI that left-out files may not have come when git can’t list them, and reports why',
+    async () => {
+      const first = send(null)
+      aiWrites(first, 'node_modules/left-pad/index.js', 'pad')
+      await finish(first)
+      await finish(await sentFrom(first))
+
+      const failingListing = path.join(userData, 'failing-listing')
+      fs.writeFileSync(
+        failingListing,
+        `#!/bin/sh\nfor arg; do [ "$arg" = --directory ] && exit 1; done\nexec "${String(gitProgram)}" "$@"\n`,
+        {mode: 0o755}
+      )
+      gitProgram = failingListing
+      const branched = await sentFrom(first)
+
+      expect(systemPromptOf(branched)).toMatch(/may not have come/)
+      expect(failures).toMatchObject([
+        {cmd: expect.stringContaining('--directory')},
+      ])
+    }
+  )
+
+  it('fills a new Branch from an earlier Snapshot when the one of the Reply it answers failed, and tells its AI so', async () => {
+    const first = send(null)
+    aiWrites(first, 'a.txt', 'one')
+    await finish(first)
+
+    const program = gitProgram
+    gitProgram = null
+    const second = await sentFrom(first)
+    aiWrites(second, 'b.txt', 'two')
+    await finish(second)
+    await finish(await sentFrom(second))
+    gitProgram = program
+
+    const branched = await sentFrom(second)
+
+    expect(readAll(folderOf(branched))).toEqual({'a.txt': 'one'})
+    expect(systemPromptOf(branched)).toMatch(/earlier reply’s files/)
+  })
+
+  it('brings no left-out files into a new Branch from a folder a Reply is writing in, names each to its AI, and brings them once that Reply ends', async () => {
+    const first = send(null)
+    aiWrites(first, 'node_modules/left-pad/index.js', 'pad')
+    await finish(first)
+    const writing = await sentFrom(first)
+
+    const branched = await sentFrom(first)
+
+    expect(readAll(folderOf(branched))).toEqual({})
+    expect(systemPromptOf(branched)).toContain('didn’t come: node_modules.')
+
+    await finish(writing)
+    const later = await sentFrom(first)
+
+    expect(readAll(folderOf(later))).toEqual({
+      'node_modules/left-pad/index.js': 'pad',
+    })
+  })
+
+  it('tells each Branch’s AI where the other Branches’ folders are, and nothing of missing files while the Tree has none', async () => {
     const first = send(null)
     await finish(first)
     const second = await sentFrom(first)
@@ -684,6 +771,9 @@ describe('a Working copy per Thread', () => {
       `${trees} and the others inside ${copies}.`
     )
     expect(systemPromptOf(second)).toContain(`: the folders inside ${copies}.`)
+    expect(systemPromptOf(branched)).not.toMatch(
+      /didn’t come|may not have come|earlier reply’s files/
+    )
   })
 
   it('deletes a Working copy with the leaf of its Thread and keeps the others, and the next Branch there gets a new one', async () => {

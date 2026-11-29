@@ -47,6 +47,22 @@ export function sourceOf(db: Database, replyId: string | null) {
   return db.select().from(workingCopies).where(eq(workingCopies.id, id)).get()
 }
 
+/** A Reply runs there from when it is saved until it finishes. */
+export function replyRunningIn(db: Database, workingCopyId: string) {
+  return (
+    db
+      .select({id: replies.id})
+      .from(replies)
+      .where(
+        and(
+          eq(replies.workingCopyId, workingCopyId),
+          eq(replies.status, 'streaming')
+        )
+      )
+      .get() !== undefined
+  )
+}
+
 export interface Claim {
   treeId: string
   replyId: string
@@ -137,7 +153,10 @@ export function claimWorkingCopy(tx: Writer, userData: string, claim: Claim) {
 export function saveFilled(
   db: Database,
   id: string,
-  notes: Pick<WorkingCopyRow, 'missingFiles' | 'setupFailure'>
+  notes: Pick<
+    WorkingCopyRow,
+    'missingFiles' | 'missingUnknown' | 'olderSnapshot' | 'setupFailure'
+  >
 ) {
   db.update(workingCopies)
     .set({...notes, filled: true})

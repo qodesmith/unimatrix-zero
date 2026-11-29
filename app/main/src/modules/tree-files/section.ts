@@ -4,6 +4,8 @@ export interface WorkingCopyNotes {
   /** The Tree's first Working copy, and the folder that holds its others. */
   branches: {first: string; others: string}
   missing: string[]
+  missingUnknown: boolean
+  olderSnapshot: boolean
   setupFailure: string | null
 }
 
@@ -25,6 +27,12 @@ function missingLine(missing: string[]) {
   return `Your folder was made from saved files, so these didn’t come: ${named}${more > 0 ? ` and ${String(more)} more` : ''}. Reinstall or rebuild them if you need them.`
 }
 
+const MISSING_UNKNOWN_LINE =
+  'Your folder was made from saved files, so files those leave out, such as node_modules or .env, may not have come. Reinstall or rebuild them if you need them.'
+
+const OLDER_SNAPSHOT_LINE =
+  'When this branch started, the app couldn’t save the files of the reply it branched from, so your folder was made from an earlier reply’s files, if any.'
+
 function setupLine(failure: string) {
   return `The user’s setup command for new folders failed here: ${failure}`
 }
@@ -36,7 +44,9 @@ function filesSection(working: WorkingCopyNotes) {
     `Keep the files you create and edit in your working folder, ${working.folder}. The app saves that folder as it stands when each of your replies ends, so the user can go back to the files of any reply.`,
     'A file you change anywhere else on this computer is not versioned: no reply’s saved files hold the change, going back to an earlier reply does not undo it, and every branch of the conversation shares the one file.',
     branchesLine(working),
+    ...(working.olderSnapshot ? [OLDER_SNAPSHOT_LINE] : []),
     ...(working.missing.length > 0 ? [missingLine(working.missing)] : []),
+    ...(working.missingUnknown ? [MISSING_UNKNOWN_LINE] : []),
     ...(working.setupFailure === null ? [] : [setupLine(working.setupFailure)]),
   ].join('\n\n')
 }

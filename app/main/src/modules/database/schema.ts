@@ -184,6 +184,14 @@ export const workingCopies = sqliteTable('working_copies', {
     .notNull()
     .default([])
     .$type<string[]>(),
+  /** Left-out files may not have come, and which is unknown. */
+  missingUnknown: integer('missing_unknown', {mode: 'boolean'})
+    .notNull()
+    .default(false),
+  /** Filled from a Snapshot older than the one of the Reply it branched from. */
+  olderSnapshot: integer('older_snapshot', {mode: 'boolean'})
+    .notNull()
+    .default(false),
   setupFailure: text('setup_failure'),
   /** False until its files are in, so its next Reply fills it again. */
   filled: integer('filled', {mode: 'boolean'}).notNull().default(true),
