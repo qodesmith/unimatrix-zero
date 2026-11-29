@@ -64,6 +64,7 @@ export default defineConfig({
     emptyOutDir: true,
     target: chromeTarget,
     sourcemap: true,
+    chunkSizeWarningLimit: 2600,
   },
   test: {
     name: 'renderer',
