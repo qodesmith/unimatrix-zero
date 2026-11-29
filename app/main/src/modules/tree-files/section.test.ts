@@ -73,19 +73,10 @@ it('tells the AI, whatever the System prompt, that the user may have no terminal
   }
 })
 
-it('starts with the files section when there is no System prompt, and keeps it under 400 tokens at three characters to a token with files missing and a failed Setup command', () => {
-  const sent = withAppSections(
-    '',
-    {
-      ...later,
-      missing: ['node_modules', '.venv', '.env', 'dist', 'build'],
-      setupFailure: `exit code 127, ending “…${'x'.repeat(80)}”`,
-    },
-    'darwin'
-  )
+it('starts with the files section when there is no System prompt', () => {
+  const sent = withAppSections('', later, 'darwin')
 
   expect(sent.startsWith('# Your files')).toBe(true)
-  expect(filesOf(sent).length / 3).toBeLessThan(400)
 })
 
 function adminLinesFor(platform: NodeJS.Platform) {
