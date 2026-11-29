@@ -146,6 +146,23 @@ const recording = options.recordings[run]
 const lines = fs.readFileSync(recording, 'utf8')
   .split('\\n').filter(Boolean).map(line => JSON.parse(line))
 const [start, ...steps] = lines
+
+// claude writes a turn's last lines on its own, and the SDK, with a hook or
+// canUseTool, closes the input only once they come. A recording can hold them
+// after the next Prompt, which a test that ends sooner never sends.
+function endsLastTurn(step, prompt) {
+  const message = step?.kind === 'out' ? step.message : null
+  return (message?.type === 'command_lifecycle' && message.command_uuid !== prompt.uuid) ||
+    (message?.type === 'system' && message.subtype === 'session_state_changed' && message.state === 'idle')
+}
+for (let index = 0; index < steps.length; index++) {
+  const step = steps[index]
+  if (step.kind !== 'in' || step.message.type !== 'user') continue
+  let after = index + 1
+  while (endsLastTurn(steps[after], step.message)) after++
+  steps.splice(index, after - index, ...steps.slice(index + 1, after), step)
+  index = after - 1
+}
 const projectKey = fs.realpathSync(process.cwd()).replace(/[^a-zA-Z0-9]/g, '-')
 const projects = path.join(configDir, 'projects', projectKey)
 const recordedProjects = path.join(start.configDir, 'projects', start.projectKey)

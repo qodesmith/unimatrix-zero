@@ -28,6 +28,7 @@ import {
   byPathOnly,
 } from '#modules/test-attachments/main'
 import {heldIdle} from '#modules/test-idle/main'
+import {RECORDED_TREE_ID} from '#modules/test-recordings/main'
 import {fakeStore} from '#modules/test-store/main'
 import {explainingLabels} from '#modules/thread-replay/main'
 import {query} from '@anthropic-ai/claude-agent-sdk'
@@ -222,7 +223,7 @@ async function setUp(
     whenSilent: silence.whenIdle,
   })
 
-  const treeId = crypto.randomUUID()
+  const treeId = RECORDED_TREE_ID
 
   interface ReplyOptions {
     stopAfterDeltas?: number
@@ -2510,6 +2511,7 @@ it('runs claude under Supervised inside the Sandbox: it writes only in the Treeâ
       ],
       denyRead: [
         '/app/trees',
+        '/app/working-copies',
         '/app/tree-attachments',
         path.join(home, '.ssh'),
         path.join(home, '.aws'),
@@ -2521,7 +2523,11 @@ it('runs claude under Supervised inside the Sandbox: it writes only in the Treeâ
         '/app/tree-stores',
         '/app/data',
       ],
-      allowRead: [claude.workingCopy, '/app/tree-attachments/one'],
+      allowRead: [
+        claude.workingCopy,
+        path.join('/app/working-copies', RECORDED_TREE_ID),
+        '/app/tree-attachments/one',
+      ],
     },
   })
   expect(options?.settings).toMatchObject({

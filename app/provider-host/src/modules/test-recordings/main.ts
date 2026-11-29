@@ -19,6 +19,12 @@ const TEMP_FOLDER_STAND_IN = '/temp-folder'
 
 export const HOME_STAND_IN = '/Users/sam'
 
+/**
+ * The Tree a recording live test writes in, so a replay sends the same folder
+ * of its Tree's other Working copies.
+ */
+export const RECORDED_TREE_ID = '11111111-1111-4111-8111-111111111111'
+
 const claims = new Map<string, symbol>()
 
 /**

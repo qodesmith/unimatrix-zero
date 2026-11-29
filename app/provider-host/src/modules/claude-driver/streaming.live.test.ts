@@ -22,6 +22,7 @@ import {markedDeveloperFolder} from '#modules/test-developer-folder/main'
 import {heldIdle} from '#modules/test-idle/main'
 import {PATH_PROBE, markedPathFolder} from '#modules/test-path-folder/main'
 import {listenLocally, startProxy} from '#modules/test-proxy/main'
+import {RECORDED_TREE_ID} from '#modules/test-recordings/main'
 import {fakeStore} from '#modules/test-store/main'
 import {withFolderLast} from '#modules/vendor-environment/main'
 import {query} from '@anthropic-ai/claude-agent-sdk'
@@ -231,7 +232,7 @@ function liveDriver(
     await Promise.all(exits)
   }
 
-  const treeId = crypto.randomUUID()
+  const treeId = RECORDED_TREE_ID
 
   function request(
     text: string,
