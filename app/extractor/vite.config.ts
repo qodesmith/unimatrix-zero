@@ -37,6 +37,7 @@ export default defineConfig({
     emptyOutDir: true,
     target: chromeTarget,
     sourcemap: true,
+    chunkSizeWarningLimit: Infinity,
   },
   optimizeDeps: {include: ['fflate', 'pdfjs-dist', 'zod']},
   test: {
