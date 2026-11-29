@@ -14,6 +14,7 @@ import {formatSize} from '@uz/contract/sizes'
 import {cn} from 'cn'
 import {FilePenIcon, FilePlusIcon, FileXIcon} from 'lucide-react'
 
+import {fileName} from '../file-name'
 import {notVersionedPaths} from '../not-versioned'
 import {NotVersionedMark} from './NotVersionedMark'
 
@@ -70,7 +71,7 @@ function NotVersionedChip({path}: {path: string}) {
         <FilePenIcon />
       </AttachmentMedia>
       <AttachmentContent>
-        <AttachmentTitle>{path.split(/[/\\]/u).at(-1)}</AttachmentTitle>
+        <AttachmentTitle>{fileName(path)}</AttachmentTitle>
         <AttachmentDescription>
           <NotVersionedMark />
         </AttachmentDescription>

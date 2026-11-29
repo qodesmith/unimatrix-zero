@@ -22,6 +22,7 @@ import {cn} from 'cn'
 import {ChevronRightIcon} from 'lucide-react'
 import {useState} from 'react'
 
+import {fileName} from '../file-name'
 import {useSubagentDescription} from '../use-live-reply'
 import {PasswordField} from './PasswordField'
 
@@ -32,10 +33,6 @@ function landsOutsideTree(action: ApprovalAction) {
 type CardItem = Extract<ApprovalItem, {kind: 'card'}>
 
 type ReviewItem = Extract<ApprovalItem, {kind: 'review'}>
-
-function fileName(path: string) {
-  return path.split(/[/\\]/u).findLast(segment => segment !== '') ?? path
-}
 
 function listed(names: string[]) {
   if (names.length < 3) return names.join(' and ')

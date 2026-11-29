@@ -343,7 +343,9 @@ it('marks an edit outside the Tree’s files not versioned on its tool call and 
     .getByRole('button', {name: /^Write/u})
     .element()
 
-  if (toolCall instanceof HTMLElement) toolCall.focus()
+  if (!(toolCall instanceof HTMLElement)) throw new Error('No tool call')
+
+  toolCall.focus()
 
   await userEvent.tab()
 

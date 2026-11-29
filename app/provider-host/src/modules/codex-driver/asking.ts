@@ -9,7 +9,7 @@ import {z} from 'zod'
 
 import {READ_ACTIONS, approvalAnswer} from './approval-wire'
 import {isSandboxed} from './threads'
-import {McpToolCallItemSchema, ToolItemSchema} from './wire'
+import {McpToolCallItemSchema, ToolItemSchema, pathsReached} from './wire'
 
 export type Received =
   | Notification
@@ -250,11 +250,7 @@ export function createTurnAsking({
           changes.map(change => change.path)
         )
 
-        const reached = changes.flatMap(({path, kind}) =>
-          kind.move_path ? [path, kind.move_path] : [path]
-        )
-
-        if (reached.some(file => isOffLimits(request, file))) {
+        if (pathsReached(changes).some(file => isOffLimits(request, file))) {
           offLimitsChanges.add(id)
         }
       }

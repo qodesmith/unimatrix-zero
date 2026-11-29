@@ -26,10 +26,7 @@ export const ToolCallPartSchema = z.strictObject({
   result: z
     .strictObject({content: z.string(), isError: z.boolean()})
     .nullable(),
-  /**
-   * The files this call edits outside the Tree's files, which no Snapshot
-   * holds (ADR 0022).
-   */
+  /** The files this call edits outside the Tree's files. */
   notVersioned: z.array(z.string().min(1)).min(1).optional(),
 })
 

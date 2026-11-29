@@ -10,6 +10,7 @@ import {
   AgentMessageItemSchema,
   CONTEXT_COMPACTION,
   ToolItemSchema,
+  pathsReached,
 } from './wire'
 
 type ReplyIds = Pick<ReplyRequest, 'treeId' | 'replyId'>
@@ -155,14 +156,13 @@ export function createReplyMapper(ids: ReplyIds, treeFolder: string) {
     return [{...ids, type: 'TEXT_REPLACE', text: shown}]
   }
 
+  /** No Snapshot holds a file outside the Tree's files (ADR 0022). */
   function notVersioned(item: ToolItem): ContentEvent[] {
     if (item.type !== 'fileChange') return []
 
-    const paths = item.changes
-      .flatMap(({path, kind}) =>
-        kind.move_path ? [path, kind.move_path] : [path]
-      )
-      .filter(file => !isInTreeFolder(treeFolder, file))
+    const paths = pathsReached(item.changes).filter(
+      file => !isInTreeFolder(treeFolder, file)
+    )
 
     if (paths.length === 0) return []
 
