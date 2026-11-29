@@ -2,7 +2,8 @@ import type {useTrees} from '#modules/trees/main'
 import type {ReactNode} from 'react'
 
 import {SidebarSections} from '#modules/layout/main'
-import {SettingsPage} from '#modules/settings/main'
+import {PermissionsSection} from '#modules/permissions/main'
+import {SettingsPage, useSettingsSheet} from '#modules/settings/main'
 import {SystemPromptsSection} from '#modules/system-prompts/main'
 import {ToolsSection} from '#modules/tools/main'
 import {FilesSection} from '#modules/tree-files/main'
@@ -25,6 +26,8 @@ interface AppSidebarProps {
 }
 
 export function AppSidebar({trees, connections}: AppSidebarProps) {
+  const sheet = useSettingsSheet()
+
   return (
     <>
       <SidebarHeader>
@@ -59,7 +62,7 @@ export function AppSidebar({trees, connections}: AppSidebarProps) {
       <SidebarFooter>
         <SidebarMenu>
           <SidebarMenuItem>
-            <Sheet>
+            <Sheet open={sheet.open} onOpenChange={sheet.setOpen}>
               <SheetTrigger render={<SidebarMenuButton />}>
                 <SettingsIcon />
                 <span>Settings</span>
@@ -71,6 +74,7 @@ export function AppSidebar({trees, connections}: AppSidebarProps) {
                 <SettingsPage
                   connections={connections}
                   systemPrompts={<SystemPromptsSection />}
+                  permissions={<PermissionsSection />}
                   tools={<ToolsSection />}
                 />
               </SheetContent>

@@ -2,6 +2,7 @@ export const SECTIONS = [
   'Appearance',
   'Chat',
   'System prompts',
+  'Permissions',
   'Tools',
   'Connections',
   'Storage',

@@ -4,7 +4,12 @@ import {z} from 'zod'
 
 export type {ApprovalAction} from '#modules/turns/main'
 
-export const PermissionModeSchema = z.enum(['full-access', 'supervised'])
+export const PermissionModeSchema = z.enum([
+  'full-access',
+  'auto',
+  'auto-accept-edits',
+  'supervised',
+])
 
 export type PermissionMode = z.infer<typeof PermissionModeSchema>
 

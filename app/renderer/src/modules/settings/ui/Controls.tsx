@@ -46,16 +46,18 @@ interface ChoiceProps<T extends number | string> extends Omit<
   'legendId' | 'inline'
 > {
   legend: string
+  reachNote?: string
 }
 
 export function Choice<T extends number | string>({
   legend,
+  reachNote,
   ...choice
 }: ChoiceProps<T>) {
   const legendId = useId()
 
   return (
-    <Group legend={legend} legendId={legendId}>
+    <Group legend={legend} legendId={legendId} reachNote={reachNote}>
       <ChoiceOptions legendId={legendId} {...choice} />
     </Group>
   )
@@ -64,7 +66,7 @@ export function Choice<T extends number | string>({
 interface ChoiceOptionsProps<T extends number | string> {
   legendId: string
   value: T
-  options: readonly {value: T; label: string}[]
+  options: readonly {value: T; label: string; description?: string}[]
   onChange: (value: T) => void
   inline?: boolean
 }
@@ -94,13 +96,29 @@ export function ChoiceOptions<T extends number | string>({
           <RadioGroupItem
             id={`${optionId}-${option.value}`}
             value={option.value}
+            aria-describedby={
+              option.description === undefined
+                ? undefined
+                : `${optionId}-${option.value}-description`
+            }
           />
-          <FieldLabel
-            htmlFor={`${optionId}-${option.value}`}
-            className="font-normal"
-          >
-            {option.label}
-          </FieldLabel>
+          {option.description === undefined ? (
+            <FieldLabel
+              htmlFor={`${optionId}-${option.value}`}
+              className="font-normal"
+            >
+              {option.label}
+            </FieldLabel>
+          ) : (
+            <FieldContent className="gap-0.5">
+              <FieldLabel htmlFor={`${optionId}-${option.value}`}>
+                {option.label}
+              </FieldLabel>
+              <FieldDescription id={`${optionId}-${option.value}-description`}>
+                {option.description}
+              </FieldDescription>
+            </FieldContent>
+          )}
         </Field>
       ))}
     </RadioGroup>
