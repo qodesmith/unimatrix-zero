@@ -304,6 +304,33 @@ it('says file history can’t work on a Linux too old for the app’s git, and n
   await expect.element(page.getByText(/newer version of Linux/)).toBeVisible()
 })
 
+it('names the Permission mode beside the Input, opens Settings → Permissions from it, and follows a change made there', async () => {
+  const main = fakeMain()
+  globalThis.window.uz = main
+  await renderApp()
+  await sidebarNewTree().click()
+
+  await page.getByRole('button', {name: 'Permission mode: Full access'}).click()
+
+  await expect
+    .element(settingsSheet().getByRole('heading', {name: 'Permissions'}))
+    .toBeVisible()
+  await expect
+    .element(settingsSheet().getByRole('radio', {name: 'Full access'}))
+    .toBeChecked()
+
+  await settingsSheet().getByRole('radio', {name: 'Supervised'}).click()
+  await settingsSheet().getByRole('button', {name: 'Close'}).click()
+
+  expect(main.sent).toContainEqual({
+    type: 'settings.update',
+    changes: {permissionMode: 'supervised'},
+  })
+  await expect
+    .element(page.getByRole('button', {name: 'Permission mode: Supervised'}))
+    .toBeVisible()
+})
+
 it('creates a Tree and opens it', async () => {
   globalThis.window.uz = fakeMain()
   await renderApp()

@@ -4,6 +4,7 @@ import type {ComponentProps, DragEvent, KeyboardEvent, Ref} from 'react'
 
 import {AttachmentList, useAttachmentAdds} from '#modules/attachments/main'
 import {ModelPicker, useModelPick} from '#modules/models/main'
+import {PermissionModeLabel} from '#modules/permissions/main'
 import {useSettings} from '#modules/settings/main'
 import {FieldError} from '#shadcn/ui/field'
 import {
@@ -244,6 +245,7 @@ export function PromptInput({
           </FieldError>
           <div className="ml-auto flex items-center gap-1">
             <AttachButton onPicked={adds.attach} />
+            <PermissionModeLabel />
             <ModelPicker pick={pick} onPick={model => updateDraft({model})} />
             {stopReplyId === undefined ? (
               <InputGroupButton

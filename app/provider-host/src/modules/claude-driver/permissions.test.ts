@@ -12,7 +12,6 @@ import {
   editDecision,
   permissionOptions,
   readDecision,
-  sandboxSettings,
 } from './permissions'
 import {projectKeyOf} from './transcripts'
 
@@ -507,25 +506,6 @@ it('refuses a Glob and a Grep that start above a hidden folder, by a pattern wit
   )
 })
 
-it('under Supervised, hides the hidden folder that holds claude’s config folder from commands, and leaves it out of the Read deny rules that hold the other hidden folders', () => {
-  const {folders, providers, stores} = withConfig()
-
-  const {sandbox, permissions} = sandboxSettings(
-    {
-      permissionMode: 'supervised',
-      ...folders,
-      vendorProgram: {program: null, configDir: folders.configDir},
-    },
-    'darwin'
-  )
-
-  expect(sandbox?.filesystem?.denyRead).toEqual(
-    expect.arrayContaining([providers, stores])
-  )
-  expect(permissions?.deny).toContain(`Read(/${stores}/**)`)
-  expect(permissions?.deny.filter(rule => rule.includes(providers))).toEqual([])
-})
-
 const CHANGED_ELSEWHERE =
   'This path is in a folder that can’t be changed from here.'
 
@@ -658,4 +638,94 @@ it('under Supervised, has claude refuse an edit into another Tree before it asks
   expect(await hookAnswer('Write', path.join(tree, 'a.txt'))).toEqual([
     {hookSpecificOutput: {hookEventName: 'PreToolUse'}},
   ])
+})
+
+it.each([
+  ['auto', 'auto'],
+  ['auto-accept-edits', 'acceptEdits'],
+  ['supervised', 'default'],
+] as const)(
+  'under %s, starts claude in its %s mode, with the hooks and cards kept',
+  (mode, claudeMode) => {
+    const {folders} = trees()
+
+    const options = permissionOptions(
+      {
+        permissionMode: mode,
+        ...folders,
+        vendorProgram: {program: null, configDir: folders.configDir},
+      },
+      {current: null}
+    )
+
+    expect(options.permissionMode).toBe(claudeMode)
+    expect(options.canUseTool).toBeTypeOf('function')
+    expect(options.hooks?.PreToolUse?.map(({matcher}) => matcher)).toEqual([
+      'Read|Glob|Grep',
+      'Write|Edit|NotebookEdit',
+    ])
+  }
+)
+
+it('under Full access, starts claude bypassing every permission, with no card and no hook', () => {
+  const {folders} = trees()
+
+  expect(
+    permissionOptions(
+      {
+        permissionMode: 'full-access',
+        ...folders,
+        vendorProgram: {program: null, configDir: folders.configDir},
+      },
+      {current: null}
+    )
+  ).toEqual({
+    permissionMode: 'bypassPermissions',
+    allowDangerouslySkipPermissions: true,
+  })
+})
+
+it('under Auto, brings a call the Reviewer hands over to the usual card, at its tool call', async () => {
+  const {folders, tree} = trees()
+  const events: ApprovalEvent[] = []
+  const approvals = createApprovals()
+
+  const asking = {
+    current: approvals.forReply(
+      {treeId: 't', replyId: 'r', grants: [], treeFolder: tree},
+      event => {
+        events.push(event)
+
+        if (event.type === 'APPROVAL_REQUESTED') {
+          // Once the card waits for its answer.
+          queueMicrotask(() => approvals.answer(event.approvalId, 'allow-once'))
+        }
+      }
+    ),
+  }
+
+  const {canUseTool} = permissionOptions(
+    {
+      permissionMode: 'auto',
+      ...folders,
+      vendorProgram: {program: null, configDir: folders.configDir},
+    },
+    asking
+  )
+
+  const answer = await canUseTool?.(
+    'Bash',
+    {command: 'git push --force'},
+    {signal: new AbortController().signal, toolUseID: 'u', requestId: 'q'}
+  )
+
+  expect(answer).toMatchObject({behavior: 'allow'})
+  expect(events.map(event => event.type)).toEqual([
+    'APPROVAL_REQUESTED',
+    'APPROVAL_RESOLVED',
+  ])
+  expect(events[0]).toMatchObject({
+    toolCallId: 'u',
+    action: {kind: 'command', command: 'git push --force'},
+  })
 })

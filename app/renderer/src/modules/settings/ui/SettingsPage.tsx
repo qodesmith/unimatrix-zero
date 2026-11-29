@@ -12,28 +12,32 @@ import {
   SidebarMenuItem,
   SidebarProvider,
 } from '#shadcn/ui/sidebar'
-import {useState} from 'react'
 
+import {useSettingsSheet} from '../settings-sheet'
 import {AppearanceSection, ChatSection} from './Sections'
 import {SECTIONS} from './settings-sections'
 
 interface SettingsPageProps {
   connections: ReactNode
   systemPrompts: ReactNode
+  permissions: ReactNode
   tools: ReactNode
 }
 
 export function SettingsPage({
   connections,
   systemPrompts,
+  permissions,
   tools,
 }: SettingsPageProps) {
-  const [openSection, setOpenSection] = useState<Section>('Appearance')
+  const sheet = useSettingsSheet()
+  const openSection = sheet.section
 
   const content: Partial<Record<Section, ReactNode>> = {
     Appearance: <AppearanceSection />,
     Chat: <ChatSection />,
     'System prompts': systemPrompts,
+    Permissions: permissions,
     Tools: tools,
     Connections: connections,
   }
@@ -60,7 +64,7 @@ export function SettingsPage({
                           section === openSection ? 'page' : undefined
                         }
                         disabled={content[section] === undefined}
-                        onClick={() => setOpenSection(section)}
+                        onClick={() => sheet.choose(section)}
                       >
                         <span>{section}</span>
                       </SidebarMenuButton>

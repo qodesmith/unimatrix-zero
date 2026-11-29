@@ -30,6 +30,7 @@ import {replyOptions} from './options'
 import {sessionLost} from './outcome'
 import {createReplyMapper} from './replies'
 import {contentOf, cutAt, resumption, servedThrough} from './resumption'
+import {createClaudeReviews} from './reviews'
 import {openSession} from './session'
 import {
   appSessionStore,
@@ -226,6 +227,7 @@ export function createClaudeReplies(deps: ClaudeRepliesDeps) {
     let heard = false
     let unstoppable: (() => void) | null = null
     const feed = createApprovalFeed()
+    const reviews = createClaudeReviews(request)
 
     session.asking.current = deps.approvals.forReply(request, feed.emit)
 
@@ -254,6 +256,7 @@ export function createClaudeReplies(deps: ClaudeRepliesDeps) {
           if (fed.message.type === 'result') return {result: fed.message}
 
           yield* mapper.map(fed.message)
+          yield* reviews.seen(fed.message)
         }
       }
 

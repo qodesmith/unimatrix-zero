@@ -32,6 +32,7 @@ import {limitLifts} from './rate-limits'
 import {openThread, resumeForCut, settingsOf, turnAccessOf} from './rebuild'
 import {createReplyMapper, turnOf} from './replies'
 import {requestRevert} from './revert'
+import {createTurnReviews} from './reviews'
 import {folderOf, readRollouts, rolloutAt, writeRolloutsBack} from './rollouts'
 import {configOf, loadThread} from './threads'
 
@@ -371,6 +372,7 @@ export function createCodexReplies(deps: CodexRepliesDeps) {
       })
 
       const mapper = createReplyMapper(ids)
+      const reviews = createTurnReviews({ids, treeFolder: request.treeFolder})
 
       for (;;) {
         const notification = await inbox.next()
@@ -390,6 +392,14 @@ export function createCodexReplies(deps: CodexRepliesDeps) {
         if (turnOf(notification) !== turnId) continue
 
         asking.seen(notification)
+        yield* reviews.seen(notification)
+
+        if (notification.method === 'turn/completed') {
+          yield* reviews.ended(
+            notification.params.turn.status === 'interrupted'
+          )
+        }
+
         yield* mapper.map(notification)
 
         if (notification.method !== 'turn/completed') continue

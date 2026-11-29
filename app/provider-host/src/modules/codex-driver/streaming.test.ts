@@ -57,6 +57,9 @@ const COMPACTION_SETTINGS = readRecording('compaction-settings.ndjson')
 const TOOLS = readRecording('tools.ndjson')
 const APPROVALS = readRecording('approvals.ndjson')
 const SANDBOX = readRecording('sandbox.ndjson')
+const AUTO_REVIEW = readRecording('auto-review.ndjson')
+const ACCEPTING = readRecording('auto-accept-edits.ndjson')
+const UNANSWERED = readRecording('auto-review-unanswered.ndjson')
 
 const {id: THREAD_ID, rollout: ROLLOUT} = STARTED.thread('thread/start')
 const FIRST_TURN = STARTED.turn(0).id
@@ -1889,7 +1892,11 @@ it('starts, resumes and forks every thread under Supervised in the Tree’s fold
     const [report] = codex.reports()
 
     expect(report?.threadAccess).toStrictEqual([
-      {cwd: codex.treeFolder, approvalPolicy: 'untrusted'},
+      {
+        cwd: codex.treeFolder,
+        approvalPolicy: 'untrusted',
+        approvalsReviewer: 'user',
+      },
     ])
     expect(report?.threadConfigs).toEqual([
       {
@@ -1924,7 +1931,11 @@ it('starts, resumes and forks every thread under Supervised in the Tree’s fold
   }
 
   expect(opened.reports()[0]?.turnAccess).toStrictEqual(
-    [1, 2].map(() => ({cwd: opened.treeFolder, approvalPolicy: 'untrusted'}))
+    [1, 2].map(() => ({
+      cwd: opened.treeFolder,
+      approvalPolicy: 'untrusted',
+      approvalsReviewer: 'user',
+    }))
   )
 })
 
@@ -2028,6 +2039,7 @@ it('where the Sandbox can’t run, starts a Supervised thread in workspace-write
       cwd: codex.treeFolder,
       sandbox: 'workspace-write',
       approvalPolicy: 'untrusted',
+      approvalsReviewer: 'user',
     },
   ])
   expect(report?.threadConfigs).toStrictEqual([DEFAULT_TOOLS_OFF])
@@ -2043,6 +2055,7 @@ it('where the Sandbox can’t run, starts a Supervised thread in workspace-write
         excludeSlashTmp: false,
       },
       approvalPolicy: 'untrusted',
+      approvalsReviewer: 'user',
     },
     {
       cwd: codex.treeFolder,
@@ -2352,8 +2365,11 @@ it('unsubscribes a loaded thread and resumes it on the permission profile for a 
   ])
   expect(report?.threadAccess).toStrictEqual([
     {cwd: codex.treeFolder, ...fullAccess},
-    {cwd: codex.treeFolder, approvalPolicy: 'untrusted'},
-    {cwd: codex.treeFolder, approvalPolicy: 'untrusted'},
+    ...[1, 2].map(() => ({
+      cwd: codex.treeFolder,
+      approvalPolicy: 'untrusted',
+      approvalsReviewer: 'user',
+    })),
     {cwd: codex.treeFolder, ...fullAccess},
   ])
   expect(
@@ -2364,6 +2380,206 @@ it('unsubscribes a loaded thread and resumes it on the permission profile for a 
     sandboxPolicy: {type: 'dangerFullAccess'},
     approvalPolicy: 'never',
   })
+})
+
+const [APPROVED_REVIEW, DECLINED_REVIEW] = AUTO_REVIEW.reviews()
+
+function reviewsIn(events: Streamed[]) {
+  return events.flatMap(event =>
+    event.type === 'REVIEW_STARTED' || event.type === 'REVIEW_FINISHED'
+      ? [event]
+      : []
+  )
+}
+
+async function autoReplies(codex: Awaited<ReturnType<typeof setUp>>) {
+  const auto = {permissionMode: 'auto'} as const
+  const read = await codex.reply('read', null, auto)
+  const approved = await codex.reply('approved', recordedIn(read), auto)
+  const declined = await codex.reply('declined', recordedIn(approved), auto)
+
+  const supervised = await codex.reply('asked', recordedIn(declined), {
+    permissionMode: 'supervised',
+  })
+
+  return {read, approved, declined, supervised}
+}
+
+it('under Auto, shows the Reviewer approving a write outside the Tree’s folder at its tool call, before its result, with the Reviewer’s reason, and asks the app nothing', async () => {
+  const codex = await setUp(['auto-review.ndjson'])
+  const {approved} = await autoReplies(codex)
+  const target = APPROVED_REVIEW?.targetItemId
+
+  expect(reviewsIn(approved)).toEqual([
+    {
+      treeId: expect.any(String),
+      replyId: expect.any(String),
+      type: 'REVIEW_STARTED',
+      reviewId: APPROVED_REVIEW?.reviewId,
+      toolCallId: target,
+      action: {
+        kind: 'edit',
+        paths: APPROVED_REVIEW?.action.files,
+        inTreeFiles: false,
+      },
+    },
+    {
+      treeId: expect.any(String),
+      replyId: expect.any(String),
+      type: 'REVIEW_FINISHED',
+      reviewId: APPROVED_REVIEW?.reviewId,
+      decision: 'approved',
+      reason: APPROVED_REVIEW?.review.rationale,
+    },
+  ])
+  expect(
+    approved
+      .filter(
+        event =>
+          event.type.startsWith('REVIEW_') ||
+          ('toolCallId' in event && event.toolCallId === target)
+      )
+      .map(event => event.type)
+  ).toEqual([
+    'TOOL_CALL_START',
+    'TOOL_CALL_ARGS',
+    'REVIEW_STARTED',
+    'REVIEW_FINISHED',
+    'TOOL_RESULT',
+  ])
+  expect(cardsIn(approved)).toEqual([])
+  expect(approved.at(-1)).toMatchObject({status: 'complete'})
+})
+
+it('under Auto, shows the Reviewer declining a command with its reason and the command as failed, and the Reply goes on', async () => {
+  const codex = await setUp(['auto-review.ndjson'])
+  const {declined} = await autoReplies(codex)
+  const target = DECLINED_REVIEW?.targetItemId
+
+  expect(reviewsIn(declined)).toEqual([
+    {
+      treeId: expect.any(String),
+      replyId: expect.any(String),
+      type: 'REVIEW_STARTED',
+      reviewId: DECLINED_REVIEW?.reviewId,
+      toolCallId: target,
+      action: {kind: 'command', command: 'sh register.sh'},
+    },
+    {
+      treeId: expect.any(String),
+      replyId: expect.any(String),
+      type: 'REVIEW_FINISHED',
+      reviewId: DECLINED_REVIEW?.reviewId,
+      decision: 'declined',
+      reason: DECLINED_REVIEW?.review.rationale,
+    },
+  ])
+  expect(
+    toolCallsOf(declined).find(call => call.toolCallId === target)?.result
+      ?.isError
+  ).toBe(true)
+  expect(cardsIn(declined)).toEqual([])
+  expect(declined.at(-1)).toMatchObject({status: 'complete'})
+})
+
+it('under Auto, shows a review that timed out as unanswered, with no reason, and its write as failed, and the Reply goes on', async () => {
+  const codex = await setUp(['auto-review-unanswered.ndjson'])
+
+  const events = await codex.reply('unanswered', null, {
+    permissionMode: 'auto',
+  })
+
+  const [review] = UNANSWERED.reviews()
+
+  expect(reviewsIn(events)).toEqual([
+    expect.objectContaining({
+      type: 'REVIEW_STARTED',
+      reviewId: review?.reviewId,
+      toolCallId: review?.targetItemId,
+    }),
+    {
+      treeId: expect.any(String),
+      replyId: expect.any(String),
+      type: 'REVIEW_FINISHED',
+      reviewId: review?.reviewId,
+      decision: 'unanswered',
+      reason: null,
+    },
+  ])
+  expect(
+    toolCallsOf(events).find(call => call.toolCallId === review?.targetItemId)
+      ?.result?.isError
+  ).toBe(true)
+  expect(cardsIn(events)).toEqual([])
+  expect(events.at(-1)).toMatchObject({status: 'complete'})
+})
+
+it('under Auto, shows a review that never answers before its turn ends as unanswered, with no reason', async () => {
+  const codex = await setUp([
+    edited('auto-review.ndjson', text =>
+      text
+        .split('\n')
+        .filter(
+          line =>
+            !(
+              line.includes(DECLINED_REVIEW?.reviewId ?? '') &&
+              line.includes('autoApprovalReview/completed')
+            )
+        )
+        .join('\n')
+    ),
+  ])
+
+  const {declined} = await autoReplies(codex)
+
+  expect(reviewsIn(declined)).toEqual([
+    expect.objectContaining({type: 'REVIEW_STARTED'}),
+    {
+      treeId: expect.any(String),
+      replyId: expect.any(String),
+      type: 'REVIEW_FINISHED',
+      reviewId: DECLINED_REVIEW?.reviewId,
+      decision: 'unanswered',
+      reason: null,
+    },
+  ])
+})
+
+it('under Auto, reviews no read and asks the app nothing, names the Reviewer on the thread and every turn, and back under Supervised on the same loaded thread, names the user and asks before a write', async () => {
+  const codex = await setUp(['auto-review.ndjson'])
+  const {read, supervised} = await autoReplies(codex)
+  const [report] = codex.reports()
+
+  expect(reviewsIn(read)).toEqual([])
+  expect(cardsIn(read)).toEqual([])
+  expect(toolCallsOf(read).map(call => call.toolName)).toEqual([
+    'commandExecution',
+  ])
+  expect(reviewsIn(supervised)).toEqual([])
+  expect(cardsIn(supervised).map(event => event.type)).toEqual([
+    'APPROVAL_REQUESTED',
+    'APPROVAL_RESOLVED',
+  ])
+  expect(report?.answers).toEqual([{id: 0, result: {decision: 'accept'}}])
+  expect(report?.threadAccess).toStrictEqual([
+    {
+      cwd: codex.treeFolder,
+      approvalPolicy: 'on-request',
+      approvalsReviewer: 'auto_review',
+    },
+  ])
+  expect(
+    report?.turnAccess.map(({approvalPolicy, approvalsReviewer}) => [
+      approvalPolicy,
+      approvalsReviewer,
+    ])
+  ).toEqual([
+    ['on-request', 'auto_review'],
+    ['on-request', 'auto_review'],
+    ['on-request', 'auto_review'],
+    ['untrusted', 'user'],
+  ])
+  expect(report?.methods).not.toContain('thread/resume')
 })
 
 const LEAVING = SANDBOX.commandRequest(1).parsed
@@ -2518,6 +2734,78 @@ it('shows a connection the Sandbox blocked as a command that failed, after its c
     content: expect.stringContaining('Could not resolve host: example.com'),
     isError: true,
   })
+})
+
+const OUTSIDE_EDIT = ACCEPTING.approvalRequest(
+  'item/fileChange/requestApproval'
+).itemId
+
+const LEFT = ACCEPTING.commandRequest()
+
+async function acceptingReplies(codex: Awaited<ReturnType<typeof setUp>>) {
+  const replies: Streamed[][] = []
+
+  for (const prompt of ['read', 'wrote', 'inside', 'outside', 'left']) {
+    const before = replies.at(-1)
+
+    replies.push(
+      await codex.reply(prompt, before ? recordedIn(before) : null, {
+        permissionMode: 'auto-accept-edits',
+      })
+    )
+  }
+
+  return replies
+}
+
+it('under Auto-accept edits, shows no card for a read, a write in the Tree’s folder or a command inside the Sandbox, with the user to answer Codex’s asking on the thread and every turn', async () => {
+  const codex = await setUp(['auto-accept-edits.ndjson'])
+  const [read = [], wrote = [], inside = []] = await acceptingReplies(codex)
+  const [report] = codex.reports()
+
+  expect([read, wrote, inside].map(cardsIn)).toEqual([[], [], []])
+  expect(toolCallsOf(wrote).map(call => call.toolName)).toEqual(['fileChange'])
+  expect(toolCallsOf(inside)[0]?.result).toMatchObject({isError: false})
+  expect(report?.threadAccess).toStrictEqual([
+    {
+      cwd: codex.treeFolder,
+      approvalPolicy: 'on-request',
+      approvalsReviewer: 'user',
+    },
+  ])
+  expect(
+    report?.turnAccess.map(({approvalPolicy, approvalsReviewer}) => [
+      approvalPolicy,
+      approvalsReviewer,
+    ])
+  ).toEqual(Array.from({length: 5}, () => ['on-request', 'user']))
+})
+
+it('under Auto-accept edits, asks before a write outside the Tree’s folder at its tool call, and before a command the Model asks to run outside the Sandbox on a card of that form', async () => {
+  const codex = await setUp(['auto-accept-edits.ndjson'])
+  const [, , , outside = [], left = []] = await acceptingReplies(codex)
+
+  expect(cardsIn(outside)[0]).toMatchObject({
+    type: 'APPROVAL_REQUESTED',
+    toolCallId: OUTSIDE_EDIT,
+    action: {
+      kind: 'edit',
+      paths: [expect.stringMatching(/^\/Library\/Caches\/\S+-edited\.txt$/u)],
+      inTreeFiles: false,
+    },
+  })
+  expect(actionsAsked(left)).toEqual([
+    {
+      kind: 'command',
+      command: LEFT.parsed,
+      outsideSandbox: true,
+      credentialsDenied: true,
+    },
+  ])
+  expect(codex.reports()[0]?.answers).toEqual([
+    {id: 0, result: {decision: 'accept'}},
+    {id: 1, result: {decision: 'accept'}},
+  ])
 })
 
 it('starts a Reply in a thread only once a cut of it has finished, in the Tree’s folder with full access', async () => {

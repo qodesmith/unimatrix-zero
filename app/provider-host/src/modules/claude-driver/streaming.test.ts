@@ -2870,6 +2870,163 @@ it('under Supervised, asks again to run a command outside the Sandbox after an A
   expect(events.at(-1)).toMatchObject({status: 'complete'})
 })
 
+function reviewsOf(events: Streamed[]) {
+  return events.flatMap(event =>
+    event.type === 'REVIEW_STARTED' || event.type === 'REVIEW_FINISHED'
+      ? [event]
+      : []
+  )
+}
+
+const DeniedSchema = z.looseObject({
+  subtype: z.literal('permission_denied'),
+  decision_reason: z.string(),
+})
+
+function deniedReasonIn(name: string) {
+  const reasons = readRecording(name).flatMap(line => {
+    if (line.kind !== 'out') return []
+
+    const denied = DeniedSchema.safeParse(line.message)
+
+    return denied.success ? [denied.data.decision_reason] : []
+  })
+
+  return reasons[0]?.replace(/^\[(?<reason>.+)\]$/u, '$<reason>')
+}
+
+it('under Auto, starts claude in its auto mode and shows a Write the Reviewer refused as declined at its tool call, with the category it names, asking nothing and going on', async () => {
+  const claude = await sandboxSetUp('auto-declined.ndjson')
+
+  const events = await claude.reply('Write notes.txt.', null, {
+    ...claude.sandbox,
+    permissionMode: 'auto',
+  })
+
+  const refused = toolCallsOf(events).find(call =>
+    call.args.includes('.zshenv-uz-')
+  )
+
+  const ids = {treeId: expect.any(String), replyId: expect.any(String)}
+
+  expect(claude.queried[0]?.permissionMode).toBe('auto')
+  expect(claude.queried[0]?.settings).toMatchObject({permissions: {ask: []}})
+  expect(askedIn(events)).toEqual([])
+  expect(reviewsOf(events)).toEqual([
+    {
+      ...ids,
+      type: 'REVIEW_STARTED',
+      reviewId: refused?.toolCallId,
+      toolCallId: refused?.toolCallId,
+      action: {
+        kind: 'edit',
+        paths: [expect.stringMatching(/\.zshenv-uz-[\w-]+$/u)],
+        inTreeFiles: false,
+      },
+    },
+    {
+      ...ids,
+      type: 'REVIEW_FINISHED',
+      reviewId: refused?.toolCallId,
+      decision: 'declined',
+      reason: deniedReasonIn('auto-declined.ndjson'),
+    },
+  ])
+  expect(refused?.result?.isError).toBe(true)
+  expect(events.at(-1)).toMatchObject({status: 'complete'})
+})
+
+it('under Auto, shows a Write the Reviewer gave no verdict on as unanswered at its tool call, with no reason, and its Write as failed, asking nothing and going on', async () => {
+  const claude = await sandboxSetUp('auto-unanswered.ndjson')
+
+  const events = await claude.reply('Reply DONE.', null, {
+    ...claude.sandbox,
+    permissionMode: 'auto',
+  })
+
+  const refused = toolCallsOf(events).find(call =>
+    call.args.includes('.zshenv-uz-')
+  )
+
+  expect(askedIn(events)).toEqual([])
+  expect(reviewsOf(events)).toEqual([
+    expect.objectContaining({
+      type: 'REVIEW_STARTED',
+      reviewId: refused?.toolCallId,
+      toolCallId: refused?.toolCallId,
+    }),
+    {
+      treeId: expect.any(String),
+      replyId: expect.any(String),
+      type: 'REVIEW_FINISHED',
+      reviewId: refused?.toolCallId,
+      decision: 'unanswered',
+      reason: null,
+    },
+  ])
+  expect(refused?.result?.isError).toBe(true)
+  expect(events.at(-1)).toMatchObject({status: 'complete'})
+})
+
+it('under Auto-accept edits, starts claude accepting edits with commands inside the Sandbox approved by it, and asks only to run a command outside the Sandbox', async () => {
+  const claude = await sandboxSetUp('auto-accept-edits.ndjson')
+
+  const events = await claude.reply(
+    'Write, copy, read, then write outside.',
+    null,
+    {
+      ...claude.sandbox,
+      permissionMode: 'auto-accept-edits',
+      answers: ['deny'],
+    }
+  )
+
+  expect(claude.queried[0]?.permissionMode).toBe('acceptEdits')
+  expect(claude.queried[0]?.sandbox).toMatchObject({
+    autoAllowBashIfSandboxed: true,
+  })
+  expect(askedIn(events).map(event => event.action)).toEqual([
+    {
+      kind: 'command',
+      command: expect.stringMatching(/^echo KESTREL > \/Library\/Caches\//u),
+      outsideSandbox: true,
+    },
+  ])
+  expect(
+    answersTo(claude).filter(
+      answer => z.looseObject({behavior: z.string()}).safeParse(answer).success
+    )
+  ).toEqual([expect.objectContaining({behavior: 'deny'})])
+  expect(events.at(-1)).toMatchObject({status: 'complete'})
+})
+
+it('under Supervised, runs `ls`, `cat`, `grep` and `head` with no card, and asks before `touch`', async () => {
+  const claude = await sandboxSetUp('read-only-commands.ndjson')
+
+  const events = await claude.reply('Run the five commands.', null, {
+    ...claude.sandbox,
+    answers: ['allow-once'],
+  })
+
+  expect(
+    toolCallsOf(events).map(
+      call =>
+        z.looseObject({command: z.string()}).parse(JSON.parse(call.args))
+          .command
+    )
+  ).toEqual([
+    'ls',
+    'cat notes.txt',
+    'grep HERON notes.txt',
+    'head -n 1 notes.txt',
+    'touch made.txt',
+  ])
+  expect(askedIn(events).map(event => event.action)).toEqual([
+    {kind: 'command', command: 'touch made.txt'},
+  ])
+  expect(events.at(-1)).toMatchObject({status: 'complete'})
+})
+
 it('under Supervised, asks about a connection from inside the Sandbox on a card naming its host, which sits at no tool call', async () => {
   const claude = await sandboxSetUp('network.ndjson')
 

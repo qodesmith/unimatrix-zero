@@ -340,7 +340,7 @@ function openWindow(db: Database) {
     snapshotsBefore: treeFiles.snapshotsBefore,
     compactionSettingsFor: provider =>
       compactionSettingsFor(settings.read(), provider),
-    permissionMode: () => (dev?.supervised ? 'supervised' : 'full-access'),
+    permissionMode: () => settings.read().permissionMode,
     platform: process.platform,
     sandboxFolders: {
       hiddenFolders: [

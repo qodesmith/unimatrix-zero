@@ -4,7 +4,6 @@ export interface DevRun {
   vitePort: number
   scriptNonce: string
   fakeProvider: boolean
-  supervised: boolean
 }
 
 /** `__UZ_DEV__` is false in production, so no packaged main reads these. */
@@ -21,6 +20,5 @@ export function readDevRun(env: NodeJS.ProcessEnv): DevRun | null {
     vitePort,
     scriptNonce,
     fakeProvider: env.UZ_DEV_FAKE === '1',
-    supervised: env.UZ_DEV_SUPERVISED === '1',
   }
 }

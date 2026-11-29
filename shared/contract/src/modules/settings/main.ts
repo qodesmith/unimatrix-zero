@@ -1,5 +1,6 @@
 import type {ProviderId} from '#modules/providers/main'
 
+import {PermissionModeSchema} from '#modules/permissions/main'
 import {SystemPromptEntryIdSchema} from '#modules/system-prompts/main'
 import {DEFAULT_TREE_TOOLS, TreeToolsSchema} from '#modules/tools/main'
 import {z} from 'zod'
@@ -35,9 +36,10 @@ function thresholdSchema({min, max}: CompactionThresholdRange) {
 }
 
 /**
- * The Compaction Settings reach every Thread from its next Reply, and no Tree
- * has its own; the default System prompt and the Tools defaults reach only
- * Trees created later; every other key never reaches the AI (ADR 0023).
+ * The Permission mode reaches every Tree from its next Reply; the Compaction
+ * Settings reach every Thread from its next Reply, and no Tree has its own; the
+ * default System prompt and the Tools defaults reach only Trees created later;
+ * every other key never reaches the AI (ADR 0023).
  */
 export const SettingsSchema = z.strictObject({
   themeMode: ThemeModeSchema,
@@ -57,6 +59,7 @@ export const SettingsSchema = z.strictObject({
   chatgptCompactionThreshold: thresholdSchema(COMPACTION_THRESHOLD.chatgpt),
   defaultSystemPromptId: SystemPromptEntryIdSchema,
   toolDefaults: TreeToolsSchema,
+  permissionMode: PermissionModeSchema,
 })
 
 export type Settings = z.infer<typeof SettingsSchema>
@@ -75,6 +78,7 @@ export const DEFAULT_SETTINGS: Settings = {
   chatgptCompactionThreshold: null,
   defaultSystemPromptId: 'default',
   toolDefaults: DEFAULT_TREE_TOOLS,
+  permissionMode: 'full-access',
 }
 
 export const SettingsUpdateSchema = SettingsSchema.partial()

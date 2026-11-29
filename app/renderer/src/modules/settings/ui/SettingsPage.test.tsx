@@ -18,6 +18,7 @@ async function renderSettings(saved: Partial<Settings> = {}) {
       <SettingsPage
         connections={<p>The Provider cards</p>}
         systemPrompts={<p>The library</p>}
+        permissions={<p>The Permission mode</p>}
         tools={<p>The Tools defaults</p>}
       />
     </SettingsProvider>
@@ -42,6 +43,7 @@ it('lists every section, with those not built yet unavailable', async () => {
     'Appearance',
     'Chat',
     'System prompts',
+    'Permissions',
     'Tools',
     'Connections',
   ])
