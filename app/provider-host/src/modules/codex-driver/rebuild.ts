@@ -34,9 +34,9 @@ type Asking = Pick<
 >
 
 /**
- * Who answers Codex's asking in each mode but Full access (ADR 0022). Every
- * turn names its Reviewer, since a turn's choice holds for its thread from
- * then on.
+ * Who answers Codex's asking in each mode (ADR 0022): no one under Full
+ * access. Every other turn names its Reviewer, since a turn's choice holds for
+ * its thread from then on.
  */
 function askingOf({permissionMode}: ReplyRequest): Asking {
   switch (permissionMode) {

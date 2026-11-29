@@ -30,14 +30,14 @@ export function createClaudeReviews(
   request: Pick<ReplyRequest, 'treeId' | 'replyId' | 'treeFolder'>
 ) {
   const ids = {treeId: request.treeId, replyId: request.replyId}
-  const inputs = new Map<string, {name: string; input: unknown}>()
+  const inputs = new Map<string, unknown>()
 
   return {
     seen(message: SDKMessage): ReviewEvent[] {
       if (message.type === 'assistant') {
         for (const part of message.message.content) {
           if (part.type === 'tool_use') {
-            inputs.set(part.id, {name: part.name, input: part.input})
+            inputs.set(part.id, part.input)
           }
         }
 
@@ -54,7 +54,6 @@ export function createClaudeReviews(
       }
 
       const {tool_use_id: toolCallId, tool_name: toolName} = message
-      const called = inputs.get(toolCallId)
 
       const reason = reasonOf(message.decision_reason, message.message)
       const unanswered = UNAVAILABLE.test(reason)
@@ -67,7 +66,7 @@ export function createClaudeReviews(
           toolCallId,
           action: actionOf(
             toolName,
-            ToolInputSchema.parse(called?.input ?? {}),
+            ToolInputSchema.parse(inputs.get(toolCallId) ?? {}),
             request.treeFolder
           ),
         },

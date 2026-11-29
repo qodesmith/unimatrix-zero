@@ -1,5 +1,7 @@
 import type {PermissionMode} from '@uz/contract/permissions'
 
+import {PermissionModeSchema} from '@uz/contract/permissions'
+
 export const MODE_NAMES: Record<PermissionMode, string> = {
   'full-access': 'Full access',
   auto: 'Auto',
@@ -13,12 +15,11 @@ const WITHOUT_ASKING: Record<PermissionMode, string> = {
   auto: 'Whatever the Reviewer, another AI, approves in your place. Commands run inside the Sandbox.',
   'auto-accept-edits':
     'Edits to the Tree’s files, and commands that stay inside the Sandbox.',
-  supervised: 'Reading files, and commands that only read, such as ls.',
+  supervised:
+    'Reading files, and commands that only read, such as listing a folder.',
 }
 
-export const MODES = (
-  ['full-access', 'auto', 'auto-accept-edits', 'supervised'] as const
-).map(mode => ({
+export const MODES = PermissionModeSchema.options.map(mode => ({
   value: mode,
   label: MODE_NAMES[mode],
   description: WITHOUT_ASKING[mode],

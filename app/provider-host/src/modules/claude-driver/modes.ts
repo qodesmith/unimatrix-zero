@@ -3,7 +3,6 @@ import type {PermissionMode} from '@uz/contract/permissions'
 
 interface SandboxedMode {
   permissionMode: Options['permissionMode']
-  /** Commands inside the Sandbox run without `canUseTool`. */
   autoAllowBashIfSandboxed: boolean
   /** The ask rule brings a command's retry outside the Sandbox to a card. */
   asksToLeave: boolean

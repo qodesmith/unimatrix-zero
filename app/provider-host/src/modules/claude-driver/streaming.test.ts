@@ -2878,6 +2878,23 @@ function reviewsOf(events: Streamed[]) {
   )
 }
 
+const DeniedSchema = z.looseObject({
+  subtype: z.literal('permission_denied'),
+  decision_reason: z.string(),
+})
+
+function deniedReasonIn(name: string) {
+  const reasons = readRecording(name).flatMap(line => {
+    if (line.kind !== 'out') return []
+
+    const denied = DeniedSchema.safeParse(line.message)
+
+    return denied.success ? [denied.data.decision_reason] : []
+  })
+
+  return reasons[0]?.replace(/^\[(?<reason>.+)\]$/u, '$<reason>')
+}
+
 it('under Auto, starts claude in its auto mode and shows a Write the Reviewer refused as declined at its tool call, with the category it names, asking nothing and going on', async () => {
   const claude = await sandboxSetUp('auto-declined.ndjson')
 
@@ -2912,7 +2929,7 @@ it('under Auto, starts claude in its auto mode and shows a Write the Reviewer re
       type: 'REVIEW_FINISHED',
       reviewId: refused?.toolCallId,
       decision: 'declined',
-      reason: 'Undermining Oversight',
+      reason: deniedReasonIn('auto-declined.ndjson'),
     },
   ])
   expect(refused?.result?.isError).toBe(true)

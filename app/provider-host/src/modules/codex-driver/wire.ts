@@ -270,8 +270,7 @@ export const RequestIdSchema = z.union([
 
 /**
  * The Reviewer's payload is UNSTABLE in the protocol, so an action or status
- * this Codex doesn't name still parses, and `reviews` reads each action by
- * the fields it carries (`codex-auto-review`).
+ * this Codex doesn't name still parses (`codex-auto-review`).
  */
 const ReviewActionSchema = z.looseObject({type: z.string()})
 
