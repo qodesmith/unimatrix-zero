@@ -298,7 +298,7 @@ function outside(id: string, toolName: string, file: string, isError: boolean) {
     toolName,
     args: JSON.stringify({file_path: file}),
     result: {content: '', isError},
-    notVersioned: [file],
+    notVersionedPaths: [file],
   }
 }
 

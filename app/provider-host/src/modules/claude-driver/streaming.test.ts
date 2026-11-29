@@ -2936,8 +2936,8 @@ it('under Auto, starts claude in its auto mode and shows a Write the Reviewer re
   expect(events.at(-1)).toMatchObject({status: 'complete'})
 })
 
-function marksOf(events: Streamed[]) {
-  return toolCallsOf(events).map(call => [call.toolName, call.notVersioned])
+function marksOf(calls: ReturnType<typeof toolCallsOf>) {
+  return calls.map(call => [call.toolName, call.notVersionedPaths])
 }
 
 it('marks not versioned only a Write outside the Tree’s files: not a Write inside them, nor a command that writes outside', async () => {
@@ -2960,15 +2960,17 @@ it('marks not versioned only a Write outside the Tree’s files: not a Write ins
     }
   )
 
-  expect(marksOf(edits)).toEqual([
+  expect(marksOf(toolCallsOf(edits))).toEqual([
     ['Write', [expect.stringMatching(/\.zshenv-uz-[\w-]+$/u)]],
     ['Write', undefined],
     ['Read', undefined],
   ])
   expect(
-    toolCallsOf(commands)
-      .filter(call => call.args.includes('/Library/Caches/'))
-      .map(call => [call.toolName, call.notVersioned])
+    marksOf(
+      toolCallsOf(commands).filter(call =>
+        call.args.includes('/Library/Caches/')
+      )
+    )
   ).toEqual([
     ['Bash', undefined],
     ['Bash', undefined],

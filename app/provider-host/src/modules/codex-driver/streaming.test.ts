@@ -2783,7 +2783,10 @@ it('under Auto-accept edits, shows no card for a read, a write in the Tree’s f
 })
 
 function marksOf(events: Streamed[]) {
-  return toolCallsOf(events).map(call => [call.toolName, call.notVersioned])
+  return toolCallsOf(events).map(call => [
+    call.toolName,
+    call.notVersionedPaths,
+  ])
 }
 
 it('marks not versioned only an edit outside the Tree’s files: not an edit inside them, nor a command that writes outside', async () => {

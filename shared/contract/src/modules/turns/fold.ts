@@ -107,7 +107,7 @@ function foldContent(content: ReplyPart[], event: ContentEvent): ReplyPart[] {
   if (event.type === 'TOOL_CALL_NOT_VERSIONED') {
     return withToolCall(content, event.toolCallId, part => ({
       ...part,
-      notVersioned: event.paths,
+      notVersionedPaths: event.paths,
     }))
   }
 

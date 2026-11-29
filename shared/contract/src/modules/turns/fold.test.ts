@@ -125,7 +125,7 @@ it('marks only the tool call an event names as not versioned, with the files it 
       toolName: 'Write',
       args: '',
       result: {content: 'ok', isError: false},
-      notVersioned: ['/home/sam/.zshrc'],
+      notVersionedPaths: ['/home/sam/.zshrc'],
     },
   ])
 })

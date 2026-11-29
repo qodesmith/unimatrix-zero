@@ -26,8 +26,7 @@ export const ToolCallPartSchema = z.strictObject({
   result: z
     .strictObject({content: z.string(), isError: z.boolean()})
     .nullable(),
-  /** The files this call edits outside the Tree's files. */
-  notVersioned: z.array(z.string().min(1)).min(1).optional(),
+  notVersionedPaths: z.array(z.string().min(1)).min(1).optional(),
 })
 
 export const ReplyPartSchema = z.discriminatedUnion('type', [
@@ -185,7 +184,7 @@ export const ToolCallNotVersionedEvent = z.strictObject({
   ...replyEvent,
   type: z.literal('TOOL_CALL_NOT_VERSIONED'),
   toolCallId: z.string(),
-  paths: ToolCallPartSchema.shape.notVersioned.unwrap(),
+  paths: ToolCallPartSchema.shape.notVersionedPaths.unwrap(),
 })
 
 export const ApprovalActionSchema = z.discriminatedUnion('kind', [
