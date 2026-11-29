@@ -3,7 +3,6 @@ export interface WorkingCopyNotes {
   folder: string
   /** The Tree's first Working copy, and the folder that holds its others. */
   branches: {first: string; others: string}
-  /** Ignored files its Branch had and it didn't get. */
   missing: string[]
   setupFailure: string | null
 }

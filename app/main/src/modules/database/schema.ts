@@ -176,7 +176,10 @@ export const workingCopies = sqliteTable('working_copies', {
   /** Relative to `userData`, with `/` between names. */
   folder: text('folder').notNull(),
   headReplyId: text('head_reply_id'),
-  /** Ignored files the folder it was made from had and it didn't get. */
+  /**
+   * Ignored files the folder it was made from had and it didn't get, taken
+   * after the Tree's Setup command ran there.
+   */
   missingFiles: text('missing_files', {mode: 'json'})
     .notNull()
     .default([])

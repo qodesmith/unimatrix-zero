@@ -142,7 +142,6 @@ export function createTrees(db: Database) {
       )
     },
 
-    /** An empty command takes it away. */
     setSetupCommand(id: string, command: string): Tree | null {
       return updated(
         db

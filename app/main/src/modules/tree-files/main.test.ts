@@ -648,6 +648,28 @@ describe('a Working copy per Thread', () => {
     expect(systemPromptOf(branched)).not.toMatch(/didn’t come/)
   })
 
+  it.skipIf(process.platform === 'win32')(
+    'keeps a Thread’s System prompt the same once a file that didn’t come is made again',
+    async () => {
+      const first = send(null)
+      aiWrites(first, '.gitignore', 'locked.txt\n')
+      aiWrites(first, 'locked.txt', 'unreadable')
+      fs.chmodSync(path.join(folderOf(first), 'locked.txt'), 0o200)
+      await finish(first)
+      await finish(await sentFrom(first))
+
+      const branched = await sentFrom(first)
+
+      expect(systemPromptOf(branched)).toContain('didn’t come: locked.txt.')
+
+      aiWrites(branched, 'locked.txt', 'rebuilt')
+      await finish(branched)
+      const next = await sentFrom(branched)
+
+      expect(systemPromptOf(next)).toBe(systemPromptOf(branched))
+    }
+  )
+
   it('tells each Branch’s AI where the other Branches’ folders are', async () => {
     const first = send(null)
     await finish(first)

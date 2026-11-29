@@ -266,14 +266,10 @@ export function createTreeFiles({
   }
 
   function notesOf(row: WorkingCopyRow): WorkingCopyNotes {
-    const folder = folderOf(userData, row)
-
     return {
-      folder,
+      folder: folderOf(userData, row),
       branches: branchFoldersOf(userData, row.treeId),
-      missing: row.missingFiles.filter(
-        entry => !fs.existsSync(path.join(folder, ...entry.split('/')))
-      ),
+      missing: row.missingFiles,
       setupFailure: row.setupFailure,
     }
   }
@@ -319,13 +315,18 @@ export function createTreeFiles({
       if (commit) await checkOut(git, versioned(row), commit)
     })
 
-    const missingFiles = await leftOutBrought(row, parentReplyId)
+    const leftBehind = await leftOutBrought(row, parentReplyId)
     const command = setupCommandOf(db, row.treeId)
+    const folder = folderOf(userData, row)
 
     const setupFailure =
       command === null
         ? null
-        : await runSetup(desktop.platform, command, folderOf(userData, row))
+        : await runSetup(desktop.platform, command, folder)
+
+    const missingFiles = leftBehind.filter(
+      entry => !fs.existsSync(path.join(folder, ...entry.split('/')))
+    )
 
     saveFilled(db, row.id, {missingFiles, setupFailure})
 
