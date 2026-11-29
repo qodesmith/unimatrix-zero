@@ -1,4 +1,5 @@
 import type {MediaBudgetUse} from '@uz/contract/attachments'
+import type {KeyboardEvent} from 'react'
 
 import {Badge} from '#shadcn/ui/badge'
 import {Button} from '#shadcn/ui/button'
@@ -68,6 +69,14 @@ export function ContextSize({
     info.current?.focus()
   }
 
+  function closeOnEscape(event: KeyboardEvent) {
+    if (event.key !== 'Escape' || event.defaultPrevented) return
+
+    // Esc closes the drawer alone, not the slideout around it.
+    event.preventDefault()
+    close()
+  }
+
   return (
     <>
       <Button
@@ -78,6 +87,9 @@ export function ContextSize({
         aria-expanded={open}
         className="size-auto rounded-full border-0 text-muted-foreground hover:bg-transparent hover:text-foreground dark:hover:bg-transparent"
         onClick={() => setOpen(!open)}
+        onKeyDown={event => {
+          if (open) closeOnEscape(event)
+        }}
       >
         <InfoIcon className="size-3.5" />
       </Button>
@@ -99,6 +111,7 @@ export function ContextSize({
       <ContextSizeDrawer
         open={open}
         onClose={close}
+        onKeyDown={closeOnEscape}
         contextSize={contextSize}
         previousContextSize={previousContextSize}
         contextWindow={contextWindow}
@@ -112,11 +125,16 @@ export function ContextSize({
 function ContextSizeDrawer({
   open,
   onClose,
+  onKeyDown,
   contextSize,
   previousContextSize,
   contextWindow,
   mediaBudgetUse,
-}: ContextSizeProps & {open: boolean; onClose: () => void}) {
+}: ContextSizeProps & {
+  open: boolean
+  onClose: () => void
+  onKeyDown: (event: KeyboardEvent) => void
+}) {
   const added =
     previousContextSize === null ? null : contextSize - previousContextSize
 
@@ -127,9 +145,7 @@ function ContextSizeDrawer({
         'absolute inset-y-0 left-0 z-10 w-56 overflow-y-auto border-r border-border bg-popover text-popover-foreground transition-[translate,opacity,visibility] duration-slide ease-slide motion-reduce:transition-none',
         !open && 'invisible -translate-x-[2.5rem] opacity-0'
       )}
-      onKeyDown={event => {
-        if (event.key === 'Escape' && !event.defaultPrevented) onClose()
-      }}
+      onKeyDown={onKeyDown}
     >
       <div className="flex items-center justify-between border-b border-border py-1 pr-1 pl-3">
         <h3 className="text-xs text-muted-foreground">Context size</h3>

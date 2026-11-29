@@ -14,9 +14,9 @@ import {useCanvas} from '../canvas-context'
 import {filePreviewOpen} from '../dialog-open'
 import {EMPTY_DRAFT} from '../drafts'
 import {pathTo} from '../tree'
-import {ContextMeter} from './ContextSize'
 import {CopyButton, ReplyCopyButton} from './CopyButton'
 import {PromptInput} from './PromptInput'
+import {ReplyHeader} from './ReplyHeader'
 import {SentAttachments} from './SentAttachments'
 import {TooltipButton} from './TooltipButton'
 
@@ -269,14 +269,16 @@ function ChatReply({reply}: {reply: Reply}) {
               '*:data-[slot=bubble-content]:border-primary/50'
           )}
         >
-          <ReplyCopyButton
-            reply={reply}
-            className={cn(CHAT_COPY, 'absolute top-1.5 right-1.5')}
-          />
-          <BubbleContent className="w-full rounded-2xl rounded-bl-md px-3.5">
-            <ReplyView reply={reply} />
+          <BubbleContent className="relative w-full rounded-2xl rounded-bl-md px-3.5">
+            <ReplyHeader reply={reply} className="-mr-1.5 mb-2" />
+            <div className="isolate">
+              <ReplyView reply={reply} writtenBy={false} />
+            </div>
             <footer className="-mr-2 flex justify-end empty:hidden">
-              <ReplyCopyButton reply={reply} className={CHAT_COPY} />
+              <ReplyCopyButton
+                reply={reply}
+                className="size-6 text-muted-foreground"
+              />
             </footer>
           </BubbleContent>
         </Bubble>
@@ -293,7 +295,7 @@ interface ChatInputProps {
 }
 
 function ChatInput({ref, parentReplyId, onFocus, onSent}: ChatInputProps) {
-  const {treeId, index, drafts, setDraft, contextSizeMeter} = useCanvas()
+  const {treeId, index, drafts, setDraft} = useCanvas()
 
   const attached =
     parentReplyId === null ? null : index.replyById.get(parentReplyId)
@@ -319,15 +321,6 @@ function ChatInput({ref, parentReplyId, onFocus, onSent}: ChatInputProps) {
           onDraftChange={draft => setDraft(parentReplyId, draft)}
         />
       </div>
-      {contextSizeMeter &&
-        live &&
-        live.contextSize !== null &&
-        live.contextWindow !== null && (
-          <ContextMeter
-            contextSize={live.contextSize}
-            contextWindow={live.contextWindow}
-          />
-        )}
     </footer>
   )
 }

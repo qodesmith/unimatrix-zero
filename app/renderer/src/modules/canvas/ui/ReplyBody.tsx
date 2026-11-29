@@ -1,70 +1,32 @@
 import type {Reply} from '@uz/contract/turns'
 import type {Ref} from 'react'
 
-import {
-  ReplyView,
-  WrittenBy,
-  useAwaitingAnswer,
-  useReply,
-} from '#modules/turns/main'
-import {Badge} from '#shadcn/ui/badge'
+import {ReplyView, useReply} from '#modules/turns/main'
 import {cn} from 'cn'
 import {ChevronRightIcon} from 'lucide-react'
 import {useRef} from 'react'
 
 import {useCanvas} from '../canvas-context'
-import {mediaBudgetUseOf} from '../media-budget'
-import {branchesOf, isFork, previousReply} from '../tree'
+import {branchesOf, isFork} from '../tree'
 import {CappedText} from './CappedText'
-import {ContextMeter, ContextSize} from './ContextSize'
 import {ReplyCopyButton} from './CopyButton'
 import {ForkPill} from './ForkPill'
+import {ReplyHeader} from './ReplyHeader'
 import {StopButton} from './StopButton'
 import {TooltipButton} from './TooltipButton'
 
 const REPLY_COPY = 'size-6 text-muted-foreground'
 
 export function ReplyBody({reply}: {reply: Reply}) {
-  const {
-    index,
-    limitTurnHeight,
-    contextSizeMeter,
-    expandedTurnIds,
-    toggleExpanded,
-  } = useCanvas()
-
-  const {status, contextSize, contextWindow} = useReply(reply)
-  const awaitingAnswer = useAwaitingAnswer(reply.id)
-  const previous = previousReply(index, reply)
+  const {index, limitTurnHeight, expandedTurnIds, toggleExpanded} = useCanvas()
+  const {status} = useReply(reply)
   const bottomChatButton = useRef<HTMLButtonElement>(null)
 
   return (
     <>
-      <header className="flex items-center gap-1 pt-2 pr-2 pl-3.5">
-        {contextSize !== null && (
-          <>
-            <ContextSize
-              contextSize={contextSize}
-              previousContextSize={previous ? previous.contextSize : 0}
-              contextWindow={contextWindow}
-              mediaBudgetUse={mediaBudgetUseOf(index, reply)}
-            />
-            {contextSizeMeter && contextWindow !== null && (
-              <ContextMeter
-                contextSize={contextSize}
-                contextWindow={contextWindow}
-                className="mx-1 w-auto flex-1 overflow-hidden rounded-full"
-              />
-            )}
-          </>
-        )}
-        {awaitingAnswer && <Badge>Waiting for you</Badge>}
-        <div className="ml-auto flex items-center gap-1">
-          <WrittenBy reply={reply} />
-          <ReplyCopyButton reply={reply} className={REPLY_COPY} />
-          <OpenChatButton replyId={reply.id} />
-        </div>
-      </header>
+      <ReplyHeader reply={reply} className="pt-2 pr-2 pl-3.5">
+        <OpenChatButton replyId={reply.id} />
+      </ReplyHeader>
       <CappedText
         limit={limitTurnHeight}
         maxHeightClass="max-h-72"
