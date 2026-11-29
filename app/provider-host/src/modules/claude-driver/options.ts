@@ -7,7 +7,8 @@ import type {TreeTools} from '@uz/contract/tools'
 import {explainingLabels} from '#modules/thread-replay/main'
 
 import {claudeReplyEnvironment} from './environment'
-import {permissionOptions, sandboxSettings} from './permissions'
+import {permissionOptions} from './permissions'
+import {sandboxSettings} from './sandbox-settings'
 
 /**
  * Named one by one: Claude Code's preset adds tools that outlive the Reply or

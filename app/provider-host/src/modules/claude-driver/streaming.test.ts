@@ -2945,8 +2945,7 @@ it('under Auto-accept edits, starts claude accepting edits with commands inside 
   ])
   expect(
     answersTo(claude).filter(
-      answer =>
-        answer !== null && typeof answer === 'object' && 'behavior' in answer
+      answer => z.looseObject({behavior: z.string()}).safeParse(answer).success
     )
   ).toEqual([expect.objectContaining({behavior: 'deny'})])
   expect(events.at(-1)).toMatchObject({status: 'complete'})

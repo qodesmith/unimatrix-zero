@@ -2,7 +2,7 @@ import type {SDKMessage} from '@anthropic-ai/claude-agent-sdk'
 import type {ReplyRequest} from '@uz/contract/host'
 import type {ReplyEvent} from '@uz/contract/turns'
 
-import {actionOf, parseToolInput} from './permissions'
+import {ToolInputSchema, actionOf} from './permissions'
 
 type ReviewEvent = Extract<
   ReplyEvent,
@@ -16,7 +16,8 @@ const BRACKETED = /^\[(?<reason>[^\]]+)\]$/u
 const UNAVAILABLE = /^classifier unavailable$/iu
 
 function reasonOf(given: string | undefined, message: string) {
-  const reason = given?.trim() || message
+  const trimmed = given?.trim() ?? ''
+  const reason = trimmed === '' ? message : trimmed
 
   return BRACKETED.exec(reason)?.groups?.reason ?? reason
 }
@@ -66,7 +67,7 @@ export function createClaudeReviews(
           toolCallId,
           action: actionOf(
             toolName,
-            parseToolInput(called?.input ?? {}),
+            ToolInputSchema.parse(called?.input ?? {}),
             request.treeFolder
           ),
         },

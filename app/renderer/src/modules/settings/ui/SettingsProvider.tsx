@@ -3,7 +3,7 @@ import type {ReactNode} from 'react'
 import {bridge} from '#modules/bridge/main'
 import {useEffect, useState} from 'react'
 
-import {createSettingsSheetStore, SettingsSheetContext} from '../settings-sheet'
+import {SettingsSheetContext, createSettingsSheetStore} from '../settings-sheet'
 import {applySettingsEvent, createSettingsStore} from '../settings-store'
 import {SettingsStoreContext} from '../use-settings'
 

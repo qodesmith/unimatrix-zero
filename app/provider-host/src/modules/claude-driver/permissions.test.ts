@@ -12,8 +12,8 @@ import {
   editDecision,
   permissionOptions,
   readDecision,
-  sandboxSettings,
 } from './permissions'
+import {sandboxSettings} from './sandbox-settings'
 import {projectKeyOf} from './transcripts'
 
 const made: string[] = []

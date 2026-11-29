@@ -30,13 +30,13 @@ export function useSettingsSheet() {
 
   return {
     ...sheet,
-    setOpen(open: boolean) {
+    setOpen: (open: boolean) => {
       store.setState(current => ({...current, open}))
     },
-    choose(section: Section) {
+    choose: (section: Section) => {
       store.setState(current => ({...current, section}))
     },
-    show(section: Section) {
+    show: (section: Section) => {
       store.setState(() => ({open: true, section}))
     },
   }

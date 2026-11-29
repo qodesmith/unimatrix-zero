@@ -42,9 +42,9 @@ import {planOf, readAccount} from './account'
 import {claudeEnvironment, claudeReplyEnvironment} from './environment'
 import {createClaudeDriver, spawnClaude} from './main'
 import {runClaudeOneShot} from './one-shot'
-import {sandboxSettings} from './permissions'
 import {createRecorder} from './recording'
 import {RECORDINGS} from './replay'
+import {sandboxSettings} from './sandbox-settings'
 import {projectKeyOf} from './transcripts'
 
 const program = process.env.UZ_LIVE_CLAUDE_PROGRAM ?? ''
@@ -458,10 +458,10 @@ function deniedLinesIn(live: Live) {
     const {
       uuid: _uuid,
       session_id: _session,
-      ...shape
+      ...denial
     } = z.looseObject({uuid: z.unknown(), session_id: z.unknown()}).parse(json)
 
-    return [shape]
+    return [denial]
   })
 }
 

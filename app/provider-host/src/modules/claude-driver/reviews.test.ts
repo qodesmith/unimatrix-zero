@@ -1,4 +1,7 @@
-import type {SDKMessage} from '@anthropic-ai/claude-agent-sdk'
+import type {
+  SDKMessage,
+  SDKPermissionDeniedMessage,
+} from '@anthropic-ai/claude-agent-sdk'
 
 import {fromPartial} from '@total-typescript/shoehorn'
 import {expect, it} from 'vitest'
@@ -19,7 +22,7 @@ function writing(id: string, filePath: string, parent: string | null = null) {
   })
 }
 
-function denied(fields: Record<string, unknown>) {
+function denied(fields: Partial<SDKPermissionDeniedMessage>) {
   return fromPartial<SDKMessage>({
     type: 'system',
     subtype: 'permission_denied',

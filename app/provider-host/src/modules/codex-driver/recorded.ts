@@ -48,6 +48,16 @@ const CommandRequestSchema = z.looseObject({
   commandActions: z.tuple([z.looseObject({command: z.string()})]),
 })
 
+const ReviewSchema = z.looseObject({
+  reviewId: z.string(),
+  targetItemId: z.string().nullable(),
+  review: z.looseObject({status: z.string(), rationale: z.string().nullable()}),
+  action: z.looseObject({
+    type: z.string(),
+    files: z.array(z.string()).optional(),
+  }),
+})
+
 const RateLimitsSchema = z.looseObject({
   rateLimits: z.looseObject({
     primary: z.looseObject({resetsAt: z.number()}),
@@ -186,6 +196,12 @@ export function readRecording(name: string) {
       }
 
       return start.sandbox
+    },
+    /** The Reviewer's decisions, in the order they came. */
+    reviews() {
+      return sent('item/autoApprovalReview/completed', false).map(params =>
+        ReviewSchema.parse(params)
+      )
     },
     rateLimits() {
       return RateLimitsSchema.parse(

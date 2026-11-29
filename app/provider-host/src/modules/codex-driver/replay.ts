@@ -264,15 +264,15 @@ process.stdin.on('data', chunk => {
       report.threadModels.push(message.params.model ?? null)
       report.threadConfigs.push(message.params.config ?? null)
       report.threadInstructions.push(message.params.developerInstructions ?? null)
-      const {cwd, sandbox, approvalPolicy} = message.params
-      report.threadAccess.push({cwd, sandbox, approvalPolicy})
+      const {cwd, sandbox, approvalPolicy, approvalsReviewer} = message.params
+      report.threadAccess.push({cwd, sandbox, approvalPolicy, approvalsReviewer})
     }
     if (message.method === 'turn/start') {
       report.prompts.push(message.params.input.find(item => item.type === 'text')?.text ?? '')
       report.inputs.push(message.params.input)
       report.turnModels.push(message.params.model)
-      const {cwd, sandboxPolicy, approvalPolicy} = message.params
-      report.turnAccess.push({cwd, sandboxPolicy, approvalPolicy})
+      const {cwd, sandboxPolicy, approvalPolicy, approvalsReviewer} = message.params
+      report.turnAccess.push({cwd, sandboxPolicy, approvalPolicy, approvalsReviewer})
       const rollout = rolloutOf(message.params.threadId)
       report.contexts.push(rollout ? historyOf(rollout).map(line => line.id) : [])
     }

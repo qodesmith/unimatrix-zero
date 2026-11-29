@@ -4,6 +4,7 @@ import type {ApprovalAction} from '@uz/contract/permissions'
 import type {ReplyEvent} from '@uz/contract/turns'
 
 import {isInTreeFolder} from '#modules/tree-folder/main'
+import {z} from 'zod'
 
 import {unwrapped} from './asking'
 
@@ -24,39 +25,52 @@ const DECISIONS = new Map<string, Decision>([
   ['timedOut', 'unanswered'],
 ] satisfies [GuardianApprovalReviewStatus, Decision][])
 
+const CommandSchema = z.looseObject({command: z.string()})
+
+const ExecveSchema = z.looseObject({argv: z.array(z.string())})
+
+const PatchSchema = z.looseObject({files: z.tuple([z.string()], z.string())})
+
+const NetworkSchema = z.looseObject({host: z.string().min(1)})
+
+const McpToolSchema = z.looseObject({server: z.string(), toolName: z.string()})
+
+/** The payload is UNSTABLE, so an action is read by the fields it carries. */
 function actionOf(action: ReviewAction, treeFolder: string): ApprovalAction {
-  if ('command' in action && typeof action.command === 'string') {
-    return {kind: 'command', command: unwrapped(action.command)}
+  const command = CommandSchema.safeParse(action)
+
+  if (command.success) {
+    return {kind: 'command', command: unwrapped(command.data.command)}
   }
 
-  if ('argv' in action && Array.isArray(action.argv)) {
-    return {kind: 'command', command: action.argv.join(' ')}
+  const execve = ExecveSchema.safeParse(action)
+
+  if (execve.success) {
+    return {kind: 'command', command: execve.data.argv.join(' ')}
   }
 
-  if ('files' in action && Array.isArray(action.files)) {
-    const [first, ...rest] = action.files
+  const patch = PatchSchema.safeParse(action)
 
-    if (first !== undefined) {
-      return {
-        kind: 'edit',
-        paths: [first, ...rest],
-        inTreeFiles: action.files.every(file =>
-          isInTreeFolder(treeFolder, file)
-        ),
-      }
-    }
-  }
-
-  if ('host' in action && typeof action.host === 'string' && action.host) {
-    return {kind: 'host', host: action.host, fromCommand: true}
-  }
-
-  if ('toolName' in action && 'server' in action) {
+  if (patch.success) {
     return {
-      kind: 'mcp-tool',
-      server: String(action.server),
-      tool: String(action.toolName),
+      kind: 'edit',
+      paths: patch.data.files,
+      inTreeFiles: patch.data.files.every(file =>
+        isInTreeFolder(treeFolder, file)
+      ),
     }
+  }
+
+  const network = NetworkSchema.safeParse(action)
+
+  if (network.success) {
+    return {kind: 'host', host: network.data.host, fromCommand: true}
+  }
+
+  const mcp = McpToolSchema.safeParse(action)
+
+  if (mcp.success) {
+    return {kind: 'mcp-tool', server: mcp.data.server, tool: mcp.data.toolName}
   }
 
   return {kind: 'tool', name: action.type}
@@ -116,7 +130,8 @@ export function createTurnReviews({ids, treeFolder}: TurnReviewsOptions) {
       open.clear()
 
       return unanswered.map(reviewId => ({
-        ...ids,
+        treeId: ids.treeId,
+        replyId: ids.replyId,
         type: 'REVIEW_FINISHED',
         reviewId,
         decision: 'unanswered',
