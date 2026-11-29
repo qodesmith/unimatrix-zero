@@ -17,6 +17,9 @@ import {ForkPill} from './ForkPill'
 import {StopButton} from './StopButton'
 import {TooltipButton} from './TooltipButton'
 
+const REPLY_COPY =
+  'size-6 text-muted-foreground opacity-0 transition-opacity group-hover/reply:opacity-100 focus-visible:opacity-100'
+
 export function ReplyBody({reply}: {reply: Reply}) {
   const {
     index,
@@ -44,10 +47,7 @@ export function ReplyBody({reply}: {reply: Reply}) {
         )}
         {awaitingAnswer && <Badge>Waiting for you</Badge>}
         <div className="ml-auto flex items-center gap-1">
-          <ReplyCopyButton
-            reply={reply}
-            className="size-6 text-muted-foreground opacity-0 transition-opacity group-hover/reply:opacity-100 focus-visible:opacity-100"
-          />
+          <ReplyCopyButton reply={reply} className={REPLY_COPY} />
           <OpenChatButton replyId={reply.id} />
         </div>
       </header>
@@ -75,6 +75,7 @@ export function ReplyBody({reply}: {reply: Reply}) {
                 }
               />
             )}
+            <ReplyCopyButton reply={reply} className={REPLY_COPY} />
             <OpenChatButton ref={bottomChatButton} replyId={reply.id} />
           </>
         }
