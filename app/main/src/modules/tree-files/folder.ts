@@ -58,3 +58,7 @@ export async function removeWorkingCopy(userData: string, folder: string) {
   fs.renameSync(from, aside)
   await fs.promises.rm(aside, {recursive: true, force: true})
 }
+
+export function isEmpty(folder: string) {
+  return !fs.existsSync(folder) || fs.readdirSync(folder).length === 0
+}

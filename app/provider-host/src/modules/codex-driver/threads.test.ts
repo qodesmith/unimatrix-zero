@@ -19,6 +19,7 @@ function madeFolder() {
   const folder = fs.realpathSync(
     fs.mkdtempSync(path.join(os.tmpdir(), 'uz-codex-threads-'))
   )
+
   made.push(folder)
 
   return folder

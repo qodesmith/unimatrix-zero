@@ -8,13 +8,13 @@ const OUTPUT_KEPT = 80
 function shellFor(platform: NodeJS.Platform, command: string) {
   if (platform === 'win32') {
     return {
-      program: process.env['ComSpec'] ?? 'cmd.exe',
+      program: process.env.ComSpec ?? 'cmd.exe',
       args: ['/d', '/s', '/c', command],
     }
   }
 
   return {
-    program: process.env['SHELL'] ?? '/bin/sh',
+    program: process.env.SHELL ?? '/bin/sh',
     args: ['-l', '-c', command],
   }
 }

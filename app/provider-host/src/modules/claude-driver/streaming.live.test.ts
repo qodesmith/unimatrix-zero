@@ -1358,6 +1358,7 @@ describe.skipIf(!program || !configDir)('a live Claude', () => {
           treeFolder: first,
         })
       )
+
       const {session} = recordedIn(started)
 
       await live.closed()

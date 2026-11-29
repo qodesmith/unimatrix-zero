@@ -16,15 +16,17 @@ import {createSnapshotFiles} from './files'
 import {
   branchFoldersOf,
   folderOf,
+  isEmpty,
   removeWorkingCopy,
   storesFolderOf,
 } from './folder'
 import {createGit, createGitBlobs} from './git'
 import {bringLeftOut} from './ignored'
 import {runSetup} from './setup'
+import {parentSnapshots, setupCommandOf, snapshotRows} from './snapshot-rows'
 import {changedFiles, checkOut, storeExists, takeSnapshot} from './store'
 import {
-  claimWorkingCopy,
+  claimWorkingCopy as claimRows,
   holding,
   removeHeadless,
   saveNotes,
@@ -41,7 +43,7 @@ export {withAppSections} from './section'
 
 export {storesFolderOf, treesFolderOf, workingCopiesFolderOf} from './folder'
 
-const {prompts, replies, trees} = schema
+const {replies} = schema
 
 export interface TreeFilesDeps {
   db: Database
@@ -67,43 +69,9 @@ class GitMissingError extends Error {
     'The Tree’s files can’t be read until the app’s git is in place.'
 }
 
-function parentSnapshots(rows: SnapshotRow[]) {
-  const byId = new Map(rows.map(row => [row.replyId, row]))
-
-  return (replyId: string): string | null => {
-    let above = byId.get(byId.get(replyId)?.parentReplyId ?? '')
-
-    while (above?.snapshotCommit === null) {
-      above = byId.get(above.parentReplyId ?? '')
-    }
-
-    return above?.snapshotCommit ?? null
-  }
-}
-
-function snapshotRows(db: Database, treeId: string) {
-  return db
-    .select({
-      replyId: replies.id,
-      parentReplyId: prompts.parentReplyId,
-      snapshotCommit: replies.snapshotCommit,
-    })
-    .from(replies)
-    .innerJoin(prompts, eq(prompts.id, replies.promptId))
-    .where(eq(replies.treeId, treeId))
-    .all()
-}
-
-type SnapshotRow = ReturnType<typeof snapshotRows>[number]
-
-function setupCommandOf(db: Database, treeId: string) {
-  return (
-    db
-      .select({command: trees.setupCommand})
-      .from(trees)
-      .where(eq(trees.id, treeId))
-      .get()?.command ?? null
-  )
+// oxlint-disable-next-line anti-slop/no-unknown-parameters -- what a `catch` gives
+function errorOf(caught: unknown) {
+  return caught instanceof Error ? caught : new Error(String(caught))
 }
 
 export type TreeFiles = ReturnType<typeof createTreeFiles>
@@ -131,9 +99,9 @@ export function createTreeFiles({
     return createGit(program(), process.env)(...call)
   }
 
-  function report(error: unknown) {
+  function report(error: Error) {
     if (error instanceof GitMissingError) onWaitingForGit()
-    else onFailure(error instanceof Error ? error : new Error(String(error)))
+    else onFailure(error)
   }
 
   const snapshotting = new Map<string, Promise<void>>()
@@ -163,10 +131,6 @@ export function createTreeFiles({
       .where(and(eq(replies.id, replyId), ne(replies.status, 'streaming')))
       .returning({id: replies.id})
       .get()
-  }
-
-  function isEmpty(folder: string) {
-    return !fs.existsSync(folder) || fs.readdirSync(folder).length === 0
   }
 
   /**
@@ -227,7 +191,7 @@ export function createTreeFiles({
         )
         .run()
 
-      report(error)
+      report(errorOf(error))
     }
   }
 
@@ -288,7 +252,10 @@ export function createTreeFiles({
   }
 
   /** The Tree's first Working copy starts empty, with nothing to wait for. */
-  function readyToReuse(row: WorkingCopyRow, parentReplyId: string | null) {
+  function readyToReuse(
+    row: WorkingCopyRow,
+    parentReplyId: string | null
+  ): Promise<WorkingFolder> | WorkingFolder {
     const waiting = snapshotsBefore(row, parentReplyId)
 
     return waiting ? waiting.then(() => notesOf(row)) : notesOf(row)
@@ -324,7 +291,7 @@ export function createTreeFiles({
         platform: desktop.platform,
       })
     } catch (error) {
-      report(error)
+      report(errorOf(error))
 
       return []
     }
@@ -372,19 +339,51 @@ export function createTreeFiles({
         fs.rmSync(path.join(storeOf(treeId), 'uz-indexes', row.id), {
           force: true,
         })
-        removeWorkingCopy(userData, row.folder).catch(report)
+        removeWorkingCopy(userData, row.folder).catch(caught => {
+          report(errorOf(caught))
+        })
       }
     })
   }
 
   function claimIn(tx: Writer, claim: Claim) {
-    const {row, made} = claimWorkingCopy(tx, userData, claim)
+    const {row, made} = claimRows(tx, userData, claim)
     const folder = folderOf(userData, row)
 
     removeGone(tx, claim.treeId)
     fs.mkdirSync(folder, {recursive: true, mode: 0o700})
 
     return {row, made, folder}
+  }
+
+  /** Null once no Working copy holds the Reply. */
+  function folderOfReply(treeId: string, replyId: string) {
+    const row = holding(db, treeId, replyId)
+
+    return row && folderOf(userData, row)
+  }
+
+  /**
+   * A Thread goes on in its own Working copy; a Fork, a Retry whose copy
+   * moved on and the Tree's first Prompt get a new one. Call it once the
+   * Reply is saved, before it starts.
+   */
+  function claimWorkingCopy(claim: Claim, tx?: Writer): ClaimedWorkingCopy {
+    const {row, made, folder} = tx
+      ? claimIn(tx, claim)
+      : db.transaction(own => claimIn(own, claim))
+
+    const ready =
+      made && row.folder !== `trees/${row.treeId}`
+        ? fill(row, claim.parentReplyId)
+        : readyToReuse(row, claim.parentReplyId)
+
+    return {id: row.id, folder, ready}
+  }
+
+  /** After Turns are deleted: their Working copies go with their leaves. */
+  function repliesDeleted(treeId: string) {
+    removeGone(db, treeId)
   }
 
   const files = createSnapshotFiles({
@@ -406,36 +405,9 @@ export function createTreeFiles({
 
   return {
     ...files,
-
-    /** Null once no Working copy holds the Reply. */
-    folderOfReply(treeId: string, replyId: string) {
-      const row = holding(db, treeId, replyId)
-
-      return row && folderOf(userData, row)
-    },
-
-    /**
-     * A Thread goes on in its own Working copy; a Fork, a Retry whose copy
-     * moved on and the Tree's first Prompt get a new one. Call it once the
-     * Reply is saved, before it starts.
-     */
-    claimWorkingCopy(claim: Claim, tx?: Writer): ClaimedWorkingCopy {
-      const {row, made, folder} = tx
-        ? claimIn(tx, claim)
-        : db.transaction(own => claimIn(own, claim))
-
-      const ready =
-        made && row.folder !== `trees/${row.treeId}`
-          ? fill(row, claim.parentReplyId)
-          : readyToReuse(row, claim.parentReplyId)
-
-      return {id: row.id, folder, ready}
-    },
-
-    /** After Turns are deleted: their Working copies go with their leaves. */
-    repliesDeleted(treeId: string) {
-      removeGone(db, treeId)
-    },
+    folderOfReply,
+    claimWorkingCopy,
+    repliesDeleted,
 
     async replyFinished({treeId, replyId}: {treeId: string; replyId: string}) {
       const row = holding(db, treeId, replyId)
@@ -500,7 +472,7 @@ export function createTreeFiles({
           files: changed.get(reply.id) ?? [],
         }))
       } catch (error) {
-        report(error)
+        report(errorOf(error))
 
         return listed
       }

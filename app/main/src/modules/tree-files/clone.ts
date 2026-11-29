@@ -29,11 +29,11 @@ async function isApfs(folder: string) {
     return found?.[1] && found[2] ? [{at: found[1], type: found[2]}] : []
   })
 
-  const holding = mounts
+  const [holding] = mounts
     .filter(
       ({at}) => real === at || real.startsWith(at === '/' ? '/' : `${at}/`)
     )
-    .toSorted((a, b) => b.at.length - a.at.length)[0]
+    .toSorted((a, b) => b.at.length - a.at.length)
 
   return holding?.type === 'apfs'
 }

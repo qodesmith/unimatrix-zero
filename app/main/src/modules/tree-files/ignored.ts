@@ -57,10 +57,9 @@ async function leftOut(
         index: `${index}.${randomUUID()}`,
       })
 
-      return [
-        `${repository}/.git`,
-        ...nested.map(entry => path.posix.join(repository, entry)),
-      ]
+      return [`${repository}/.git`].concat(
+        nested.map(entry => path.posix.join(repository, entry))
+      )
     })
   )
 

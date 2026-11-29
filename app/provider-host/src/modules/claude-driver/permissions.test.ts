@@ -415,12 +415,14 @@ it('lets through a Read of a tool’s output that claude saved in another of thi
   const {folders, projects, tree} = withConfig()
   const branch = path.join(folders.workingCopiesFolder, 'one', 'b1')
   const own = path.join(projects, projectKeyOf(tree), 's', 'tool-results')
+
   const fromBranch = path.join(
     projects,
     projectKeyOf(branch),
     's',
     'tool-results'
   )
+
   const otherTrees = path.join(
     projects,
     projectKeyOf(path.join(folders.workingCopiesFolder, 'two', 'b2')),
@@ -655,17 +657,17 @@ function hooksAnswering(hooks: ReturnType<typeof permissionOptions>['hooks']) {
     )
 }
 
+function refusal(own: string) {
+  return {
+    permissionDecision: 'deny',
+    permissionDecisionReason: `This path is in another branch’s working folder, which you may read but never change. Write only in your own, ${own}.`,
+  }
+}
+
 it('refuses a Write, an Edit and a NotebookEdit into another Branch’s Working copy from either kind of folder, naming the AI’s own, and leaves its own to its card', () => {
   const {folders, tree, branch, workingCopiesFolder} = trees()
   const later = {...folders, treeFolder: branch}
   const sibling = path.join(workingCopiesFolder, 'one', 'b9')
-
-  function refusal(own: string) {
-    return {
-      permissionDecision: 'deny',
-      permissionDecisionReason: `This path is in another branch’s working folder, which you may read but never change. Write only in your own, ${own}.`,
-    }
-  }
 
   expect([
     editDecision('Write', {file_path: path.join(branch, 'a.txt')}, folders),

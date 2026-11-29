@@ -1,5 +1,5 @@
 import type {Database} from '#modules/database/main'
-import type {ClaimedWorkingCopy, WorkingFolder} from '#modules/tree-files/main'
+import type {ClaimedWorkingCopy} from '#modules/tree-files/main'
 import type {Continuation} from './continuation'
 import type {FinishedReply} from './in-flight'
 import type {Writer} from './rows'
@@ -22,7 +22,6 @@ import type {Reply, ReplyEvent} from '@uz/contract/turns'
 
 import {refuseTooManyImages} from '#modules/attachments/main'
 import {schema} from '#modules/database/main'
-import {withAppSections} from '#modules/tree-files/main'
 import {grantsFor, withGrants} from '@uz/contract/permissions'
 import {PROVIDER_NAMES} from '@uz/contract/providers'
 import {eq} from 'drizzle-orm'
@@ -43,12 +42,12 @@ import {
   listTurns,
   resetReply,
   saveGrants,
-  savedReply,
   systemPromptChanged,
   treeGrants,
   treeSystemPrompt,
   treeTools,
 } from './rows'
+import {createStarting} from './starting'
 import {threadTo, withAttachments} from './thread'
 
 export {PARTIAL_SAVE_MS} from './in-flight'
@@ -127,75 +126,12 @@ export function createTurns({
   const inFlight = createInFlight(db, publish, onReplyFinished)
   const hiddenFolders = [...sandboxFolders.hiddenFolders, attachmentDirs.store]
 
-  function systemPromptFor(text: string, working: WorkingFolder) {
-    return withAppSections(text, working, platform)
-  }
-
   db.update(schema.replies)
     .set({status: 'interrupted'})
     .where(eq(schema.replies.status, 'streaming'))
     .run()
 
-  function sendToHost(provider: ProviderId, request: ReplyRequest) {
-    try {
-      hosts.send(provider, {type: 'reply.start', request})
-    } catch {
-      inFlight.fail(request.replyId, {
-        code: 'host-unreachable',
-        message: `${PROVIDER_NAMES[provider]} could not be reached.`,
-      })
-    }
-  }
-
-  async function sendAfter(
-    provider: ProviderId,
-    request: Omit<ReplyRequest, 'systemPrompt'>,
-    {
-      systemPromptText,
-      copy,
-    }: {systemPromptText: string; copy: ClaimedWorkingCopy}
-  ) {
-    let working: WorkingFolder
-
-    try {
-      working = await copy.ready
-    } catch (error: unknown) {
-      inFlight.fail(request.replyId, {
-        code: 'working-copy-failed',
-        message: `This Branch’s files couldn’t be set up: ${error instanceof Error ? error.message : String(error)}`,
-      })
-
-      return
-    }
-
-    if (inFlight.writer(request.treeId, request.replyId)) {
-      sendToHost(provider, {
-        ...request,
-        systemPrompt: systemPromptFor(systemPromptText, working),
-      })
-    }
-  }
-
-  /** The request waits for the Working copy, whose files section it sends. */
-  function startOnHost(
-    provider: ProviderId,
-    request: Omit<ReplyRequest, 'systemPrompt'>,
-    waiting: {systemPromptText: string; copy: ClaimedWorkingCopy}
-  ): Reply {
-    const {ready} = waiting.copy
-
-    inFlight.track(provider, request)
-
-    if (ready instanceof Promise) void sendAfter(provider, request, waiting)
-    else {
-      sendToHost(provider, {
-        ...request,
-        systemPrompt: systemPromptFor(waiting.systemPromptText, ready),
-      })
-    }
-
-    return savedReply(db, request.replyId)
-  }
+  const {startOnHost} = createStarting({db, hosts, inFlight, platform})
 
   function promptRecorded(provider: ProviderId, recorded: PromptRecorded) {
     inFlight.recordPrompt(provider, recorded)

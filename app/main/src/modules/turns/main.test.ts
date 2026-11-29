@@ -44,6 +44,7 @@ let compactionSettings: CompactionSettings
 let clock: Date
 let hostReachable: boolean
 let folderMade: boolean
+let workingCopyId: string | null
 let listedModels: Record<ProviderId, Model[]>
 let turns: ReturnType<typeof createTurns>
 let treeId: string
@@ -74,11 +75,18 @@ function launch() {
     },
     hosts,
     vendorProgramFor: () => vendorProgram,
-    workingCopyFor: ({treeId: id}) => {
+    workingCopyFor: ({treeId: id, replyId}, tx = db) => {
       if (!folderMade) throw new Error('ENOSPC: no space left on device')
 
+      const copyId = workingCopyId ?? id
+
+      tx.update(schema.replies)
+        .set({workingCopyId: copyId})
+        .where(eq(schema.replies.id, replyId))
+        .run()
+
       return {
-        id,
+        id: copyId,
         folder: `/trees/${id}`,
         ready: {
           folder: `/trees/${id}`,
@@ -124,6 +132,7 @@ beforeEach(() => {
   clock = createdAt
   hostReachable = true
   folderMade = true
+  workingCopyId = null
   listedModels = {claude: [], chatgpt: []}
   attachmentsDir = fs.mkdtempSync(path.join(os.tmpdir(), 'uz-turns-'))
   treeAttachmentsDir = fs.mkdtempSync(path.join(os.tmpdir(), 'uz-turns-'))
@@ -1213,6 +1222,28 @@ function recordIn(replyId: string, sessionId: string) {
 }
 
 describe('a changed System prompt', () => {
+  it('tells the host the session started in another Working copy, whose folder the System prompt named, and nothing for a Thread that goes on in its own', () => {
+    const root = savedRoot()
+
+    function flagsSending(text: string) {
+      hostCommands = []
+
+      if (
+        !turns.sendPrompt({model: picked, treeId, parentReplyId: root, text})
+      ) {
+        throw new Error('The Reply it answers is gone')
+      }
+
+      return requests().map(request => request.systemPromptChanged)
+    }
+
+    const goesOn = flagsSending('And then?')
+    workingCopyId = crypto.randomUUID()
+    const forked = flagsSending('Or else?')
+
+    expect([...goesOn, ...forked]).toEqual([false, true])
+  })
+
   it('tells the host the session started under another one, until a Reply runs in a new session', () => {
     const root = savedRoot()
     createTrees(db).setSystemPrompt(treeId, 'Answer in French.')
