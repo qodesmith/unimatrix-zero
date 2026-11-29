@@ -1416,6 +1416,52 @@ it('keeps the text at the canvas’s top edge where it is as Show less caps a Re
   expect(capped?.bottom).toBeGreaterThanOrEqual(line.bottom)
 })
 
+function wideBoxIn(turnText: string) {
+  return [...nodeOf(turnText).element().querySelectorAll('*')].find(
+    element =>
+      getComputedStyle(element).overflowX === 'auto' &&
+      element.scrollWidth > element.clientWidth
+  )
+}
+
+async function wheelOver(element: Element, deltaX: number, deltaY: number) {
+  element.dispatchEvent(
+    new WheelEvent('wheel', {deltaX, deltaY, bubbles: true, cancelable: true})
+  )
+
+  return settledViewport()
+}
+
+it('gives a sideways wheel over a wide table in a Reply to the table, and pans the canvas once the table is at its end or the wheel runs down it', async () => {
+  clock = 0
+  await renderCanvas({
+    prompts: [prompt(1, null, 'Short')],
+    replies: [
+      reply(
+        11,
+        1,
+        `Wide table\n\n| ${'Wide '.repeat(60)}|\n| --- |\n| ${'cell'.repeat(300)} |`
+      ),
+    ],
+    settings: {limitTurnHeight: false},
+  })
+
+  await expect.poll(viewport).not.toContain('translate(0px, 0px)')
+  await expect.poll(() => wideBoxIn('Wide table')).toBeDefined()
+  const before = await settledViewport()
+  const box = wideBoxIn('Wide table')
+
+  if (!box) throw new Error('No wide box was drawn')
+
+  expect(await wheelOver(box, 200, 0)).toBe(before)
+
+  const down = await wheelOver(box, 0, 200)
+  expect(down).not.toBe(before)
+
+  box.scrollLeft = box.scrollWidth
+  expect(await wheelOver(box, 200, 0)).not.toBe(down)
+})
+
 it('lets long Turns take their full height when the Setting is off', async () => {
   clock = 0
   await renderCanvas({
