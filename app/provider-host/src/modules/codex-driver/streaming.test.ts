@@ -2191,7 +2191,7 @@ it('declines a file write the card denies, and the Reply goes on', async () => {
   })
 })
 
-it('drops the card of a Reply stopped while it waits, answering Codex nothing', async () => {
+it('drops the card of a Reply stopped while it waits, answering Codex nothing, and fails its edit, which never ran', async () => {
   const codex = await setUp(['approvals.ndjson'])
   const replies = await approvalReplies(codex, 4)
   const stopped = replies[3] ?? []
@@ -2200,6 +2200,11 @@ it('drops the card of a Reply stopped while it waits, answering Codex nothing', 
   expect(cardsIn(stopped).map(event => event.type)).toEqual([
     'APPROVAL_REQUESTED',
   ])
+  expect(
+    shown(stopped).content.flatMap(part =>
+      part.type === 'tool-call' ? [part.result?.isError] : []
+    )
+  ).toEqual([true])
   expect(stopped.at(-1)).toMatchObject({status: 'stopped'})
 
   if (card) await codex.driver.answerApproval(card.approvalId, 'allow-once')
@@ -2443,6 +2448,7 @@ it('under Auto, shows the Reviewer approving a write outside the Tree’s folder
   ).toEqual([
     'TOOL_CALL_START',
     'TOOL_CALL_ARGS',
+    'TOOL_CALL_NOT_VERSIONED',
     'REVIEW_STARTED',
     'REVIEW_FINISHED',
     'TOOL_RESULT',
@@ -2779,6 +2785,30 @@ it('under Auto-accept edits, shows no card for a read, a write in the Tree’s f
       approvalsReviewer,
     ])
   ).toEqual(Array.from({length: 5}, () => ['on-request', 'user']))
+})
+
+function marksOf(events: Streamed[]) {
+  return toolCallsOf(events).map(call => [
+    call.toolName,
+    call.notVersionedPaths,
+  ])
+}
+
+it('marks not versioned only an edit outside the Tree’s files: not an edit inside them, nor a command that writes outside', async () => {
+  const codex = await setUp(['auto-accept-edits.ndjson'])
+
+  const [, wrote = [], , outside = [], left = []] =
+    await acceptingReplies(codex)
+
+  expect(marksOf(wrote)).toEqual([['fileChange', undefined]])
+  expect(marksOf(outside)).toEqual([
+    [
+      'fileChange',
+      [expect.stringMatching(/^\/Library\/Caches\/\S+-edited\.txt$/u)],
+    ],
+  ])
+  expect(marksOf(left)).toEqual([['commandExecution', undefined]])
+  expect(toolCallsOf(left)[0]?.args).toContain('/Library/Caches/')
 })
 
 it('under Auto-accept edits, asks before a write outside the Tree’s folder at its tool call, and before a command the Model asks to run outside the Sandbox on a card of that form', async () => {

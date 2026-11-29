@@ -371,7 +371,7 @@ export function createCodexReplies(deps: CodexRepliesDeps) {
         await server.request('turn/interrupt', {threadId: thread.id, turnId})
       })
 
-      const mapper = createReplyMapper(ids)
+      const mapper = createReplyMapper(ids, request.treeFolder)
       const reviews = createTurnReviews({ids, treeFolder: request.treeFolder})
 
       for (;;) {
@@ -398,6 +398,7 @@ export function createCodexReplies(deps: CodexRepliesDeps) {
           yield* reviews.ended(
             notification.params.turn.status === 'interrupted'
           )
+          yield* mapper.neverAllowed(asking.unansweredEdits())
         }
 
         yield* mapper.map(notification)

@@ -246,6 +246,19 @@ An entry that goes stale on the app side in a PR that moves no pin and leaves th
 - **Changed by:** upgrade
 - **Check:** `[dep:project-key-copy]` in `claude-driver`: `claude` writes the session under the key the app computes for the Tree's folder, and the app's copy holds it under the configuration folder's. A path long enough to be hashed has no check.
 
+### An edit names its paths, and fails when it never ran
+
+- **Id:** `not-versioned-edit-paths`
+- **Kind:** D
+- **Provider:** both
+- **Relies on:** in every Permission mode, a file tool's call names each path it writes before it runs, and a call that changed nothing ends as failed.
+  - Claude: a Write or Edit carries `file_path`, and a NotebookEdit `notebook_path`, whole only in the call's finished `assistant` message. `claude` trims the path, expands `~` and resolves it against `cwd`. A call that is denied or fails gets a `tool_result` with `is_error: true`, and so does one whose `canUseTool` request a Stop cancels.
+  - Codex: the `fileChange` item that `item/started` sends lists every change's `path`, and a move's `kind.move_path`. A change that is declined or fails completes with a `status` other than `completed`. Codex writes a change it asked about only once the request is answered, and sends no `item/completed` for one whose request a Stop dropped.
+- **App side:** each driver's Reply mapper marks an edit not versioned when a path it names lies outside the Tree's folder, and the window drops the mark from an edit that failed. `codex-driver` fails an edit itself when its approval request was never answered.
+- **User would see:** an edit outside the Tree's folder with no mark, so it looks as if a Snapshot holds it. Or a mark on an edit that never ran, so the Reply says a file changed when none did.
+- **Changed by:** upgrade
+- **Check:** none: the replay tests in `claude-driver` and `codex-driver` cover it from recordings their live tests rewrite: an edit inside and one outside the Tree's folder, and an edit stopped at its card.
+
 ### Claude Code's tools under full access
 
 - **Id:** `claude-tools-full-access`
@@ -606,7 +619,7 @@ An entry that goes stale on the app side in a PR that moves no pin and leaves th
   - drops a waiting request on `turn/interrupt` and sends `serverRequest/resolved` for it, after `turn/completed`. It sends one after each answered request too.
   - asks an MCP tool's approval as `mcpServer/elicitation/request` with `_meta.codex_approval_kind: 'mcp_tool_call'`, naming the server but not the call, and takes `{action: 'accept' | 'decline'}`.
   - applies a turn's `approvalPolicy` and `sandboxPolicy` to its thread from then on. The profile is in the thread's `config`, so a loaded thread changes to or from it by a resume (`codex-tool-switches`).
-- **App side:** `codex-driver` runs Supervised Replies this way and answers each approval request of the Reply's thread itself: a command Codex parsed into reads alone at once, anything else from the approval card or a grant of the Tree (`approvals`). A request with a `reason` always asks, on the card for a command that would run outside the Sandbox, unless a grant given on that card covers it. A card and a grant name a command without its shell, so a grant from Claude holds on Codex; a command of any other shape stays as Codex sent it. It reads an edit's paths from the file change item, links the card to the tool call by `itemId`, and gives an MCP tool's approval to the oldest unfinished call of that server. It never answers `acceptForSession`, since the app keeps the grants. A card still waiting when the turn ends is dropped.
+- **App side:** `codex-driver` runs Supervised Replies this way and answers each approval request of the Reply's thread itself: a command Codex parsed into reads alone at once, anything else from the approval card or a grant of the Tree (`approvals`). A request with a `reason` always asks, on the card for a command that would run outside the Sandbox, unless a grant given on that card covers it. A card and a grant name a command without its shell, so a grant from Claude holds on Codex; a command of any other shape stays as Codex sent it. It reads an edit's paths from the file change item for the card (`not-versioned-edit-paths`). It links the card to the tool call by `itemId` and gives an MCP tool's approval to the oldest unfinished call of that server. It never answers `acceptForSession`, since the app keeps the grants. A card still waiting when the turn ends is dropped.
 - **User would see:** under Supervised, a write or a command that runs without asking, a Reply that stalls, a card for every `ls` or `cat`, a command that leaves the Sandbox on a plain card, a card that shows the shell around a command, an Always allow from Claude that Codex asks again for, a card that names no file or sits at the wrong tool call, or a card left after a Stop.
 - **Changed by:** upgrade
 - **Check:** `[dep:codex-approval-requests]` in `codex-driver`: under Supervised, on a thread first loaded under full access, a file write in the Tree's folder asks at its file change and is written once allowed; `ls` asks with `listFiles` alone, wrapped in a shell, and runs with no card; a denied write leaves no file and the Reply completes; a Stop drops the waiting request; an Always allow, and a grant a new Tree's request carries, answer the next writes. A request's `reason` is checked by `codex-sandbox-profile`. MCP tool approvals have no live check: the app gives Codex no MCP servers of its own, and the remote plugins' connectors need an account that has some connected.

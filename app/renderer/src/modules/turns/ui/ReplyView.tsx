@@ -26,6 +26,7 @@ import {cn} from 'cn'
 import {ChevronRightIcon} from 'lucide-react'
 import {Fragment} from 'react'
 
+import {notVersionedPaths} from '../not-versioned'
 import {
   useAdminAsks,
   useApprovals,
@@ -38,6 +39,7 @@ import {useOnline} from '../use-online'
 import {AdminAskView} from './AdminAskView'
 import {ApprovalView} from './ApprovalView'
 import {ChangedFiles} from './ChangedFiles'
+import {NotVersionedMark} from './NotVersionedMark'
 
 type ToolCall = Extract<ReplyPart, {type: 'tool-call'}>
 
@@ -148,7 +150,7 @@ export function ReplyView({reply}: {reply: Reply}) {
         </Fragment>
       ))}
       {asidesAt(content.length)}
-      {!streaming && <ChangedFiles reply={reply} />}
+      {!streaming && <ChangedFiles reply={reply} content={content} />}
       {streaming && <StreamingLine replyId={reply.id} />}
       <StatusLine status={status} />
     </article>
@@ -278,15 +280,20 @@ function ToolCallView({part, streaming}: {part: ToolCall; streaming: boolean}) {
       className="w-auto max-w-full self-start text-xs"
     >
       <TraceCollapsible>
-        <TraceCollapsibleTrigger>
-          <TraceLine
-            status={TOOL_PROGRESS[progress].status}
-            className="text-xs"
-          >
-            <TraceTitle className="font-medium">{toolName}</TraceTitle>
-            <TraceDescription>{TOOL_PROGRESS[progress].label}</TraceDescription>
-          </TraceLine>
-        </TraceCollapsibleTrigger>
+        <div className="flex min-w-0 items-center gap-2 text-muted-foreground">
+          <TraceCollapsibleTrigger>
+            <TraceLine
+              status={TOOL_PROGRESS[progress].status}
+              className="text-xs"
+            >
+              <TraceTitle className="font-medium">{toolName}</TraceTitle>
+              <TraceDescription>
+                {TOOL_PROGRESS[progress].label}
+              </TraceDescription>
+            </TraceLine>
+          </TraceCollapsibleTrigger>
+          {notVersionedPaths(part).length > 0 && <NotVersionedMark />}
+        </div>
         <TraceCollapsibleContent>
           <dl className="flex flex-col gap-1">
             <dt>Arguments</dt>

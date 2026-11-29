@@ -2741,6 +2741,7 @@ it('under Supervised, ends a Reply stopped while a card waits as stopped, answer
     NO_DECISION,
     expect.objectContaining({behavior: 'deny'}),
   ])
+  expect(toolCallsOf(events).map(call => call.result?.isError)).toEqual([true])
   expect(events.at(-1)).toMatchObject({status: 'stopped'})
 })
 
@@ -2934,6 +2935,47 @@ it('under Auto, starts claude in its auto mode and shows a Write the Reviewer re
   ])
   expect(refused?.result?.isError).toBe(true)
   expect(events.at(-1)).toMatchObject({status: 'complete'})
+})
+
+function marksOf(calls: ReturnType<typeof toolCallsOf>) {
+  return calls.map(call => [call.toolName, call.notVersionedPaths])
+}
+
+it('marks not versioned only a Write outside the Tree’s files: not a Write inside them, nor a command that writes outside', async () => {
+  const editing = await sandboxSetUp('auto-declined.ndjson')
+
+  const edits = await editing.reply('Write notes.txt.', null, {
+    ...editing.sandbox,
+    permissionMode: 'auto',
+  })
+
+  const running = await sandboxSetUp('auto-accept-edits.ndjson')
+
+  const commands = await running.reply(
+    'Write, copy, read, then write outside.',
+    null,
+    {
+      ...running.sandbox,
+      permissionMode: 'auto-accept-edits',
+      answers: ['deny'],
+    }
+  )
+
+  expect(marksOf(toolCallsOf(edits))).toEqual([
+    ['Write', [expect.stringMatching(/\.zshenv-uz-[\w-]+$/u)]],
+    ['Write', undefined],
+    ['Read', undefined],
+  ])
+  expect(
+    marksOf(
+      toolCallsOf(commands).filter(call =>
+        call.args.includes('/Library/Caches/')
+      )
+    )
+  ).toEqual([
+    ['Bash', undefined],
+    ['Bash', undefined],
+  ])
 })
 
 it('under Auto, shows a Write the Reviewer gave no verdict on as unanswered at its tool call, with no reason, and its Write as failed, asking nothing and going on', async () => {

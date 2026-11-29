@@ -4,11 +4,13 @@ import type {ReplyRequest} from '@uz/contract/host'
 import type {ReplyEvent} from '@uz/contract/turns'
 
 import {codexFailureOf, isBusyStatus} from '#modules/failures/main'
+import {isInTreeFolder} from '#modules/tree-folder/main'
 
 import {
   AgentMessageItemSchema,
   CONTEXT_COMPACTION,
   ToolItemSchema,
+  pathsReached,
 } from './wire'
 
 type ReplyIds = Pick<ReplyRequest, 'treeId' | 'replyId'>
@@ -57,6 +59,8 @@ const UNFINISHED = {
   fileChange: 'This edit didn’t finish.',
 } as const satisfies Record<ToolItem['type'], string>
 
+const NEVER_ALLOWED = 'This edit was never allowed, so it changed nothing.'
+
 type AccountNotification = Extract<Notification, {method: `account/${string}`}>
 
 function aboutTheAccount(
@@ -84,7 +88,7 @@ export function turnOf(notification: Notification) {
  * A finished message's text replaces what streamed. Reasoning is shown, never
  * kept. A tool call ends the tracked text part.
  */
-export function createReplyMapper(ids: ReplyIds) {
+export function createReplyMapper(ids: ReplyIds, treeFolder: string) {
   let shown = ''
   const toolCalls = new Set<string>()
   const unfinished = new Map<string, ToolItem['type']>()
@@ -154,6 +158,20 @@ export function createReplyMapper(ids: ReplyIds) {
     return [{...ids, type: 'TEXT_REPLACE', text: shown}]
   }
 
+  function editsNotVersioned(item: ToolItem): ContentEvent[] {
+    if (item.type !== 'fileChange') return []
+
+    const paths = pathsReached(item.changes).filter(
+      file => !isInTreeFolder(treeFolder, file)
+    )
+
+    if (paths.length === 0) return []
+
+    return [
+      {...ids, type: 'TOOL_CALL_NOT_VERSIONED', toolCallId: item.id, paths},
+    ]
+  }
+
   function startToolCall(item: ToolItem): ContentEvent[] {
     toolCalls.add(item.id)
     shown = ''
@@ -172,6 +190,7 @@ export function createReplyMapper(ids: ReplyIds) {
         toolCallId: item.id,
         delta: JSON.stringify(argsOf(item)),
       },
+      ...editsNotVersioned(item),
     ]
   }
 
@@ -209,7 +228,8 @@ export function createReplyMapper(ids: ReplyIds) {
   /**
    * Codex sends no `item/completed` for a command its Sandbox refused, and the
    * turn still completes. A tool call left open in a stopped or failed turn
-   * stays open, which the app shows as cut off.
+   * stays open, which the app shows as cut off, unless it's an edit that was
+   * `neverAllowed`.
    */
   function failUnfinished(turn: CodexTurn): ContentEvent[] {
     if (turn.status !== 'completed') return []
@@ -293,6 +313,26 @@ export function createReplyMapper(ids: ReplyIds) {
           ? {...tokens, contextWindow: modelContextWindow}
           : tokens,
       ]
+    },
+
+    /**
+     * Codex sends no `item/completed` for an edit whose approval request a
+     * Stop dropped. A cut-off edit may have changed its files; this one didn't.
+     */
+    neverAllowed(edits: string[]): ContentEvent[] {
+      return edits.flatMap(toolCallId => {
+        if (!unfinished.delete(toolCallId)) return []
+
+        return [
+          {
+            ...ids,
+            type: 'TOOL_RESULT' as const,
+            toolCallId,
+            content: NEVER_ALLOWED,
+            isError: true,
+          },
+        ]
+      })
     },
 
     finished(turn: CodexTurn, resetsAt?: number): RunFinished {

@@ -404,7 +404,7 @@ export function createClaudeReplies(deps: ClaudeRepliesDeps) {
   ): AsyncGenerator<ContentEvent, Ending> {
     const {treeId, replyId} = request
     const ids = {treeId, replyId}
-    const mapper = createReplyMapper(ids)
+    const mapper = createReplyMapper(ids, request.treeFolder)
     const answered = yield* answer(request, mapper, run)
 
     if (answered.session === null) return silentEnding(ids, answered.outcome)

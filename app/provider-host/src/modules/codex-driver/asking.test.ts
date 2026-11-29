@@ -130,6 +130,7 @@ function setUp(
 
       return nextId
     },
+    unansweredEdits: () => asking.unansweredEdits(),
     cards: () =>
       shown.flatMap(event =>
         event.type === 'APPROVAL_REQUESTED' ? [event.action] : []
@@ -247,4 +248,18 @@ it('declines with no card a change to another Tree’s files, an app folder or a
     {kind: 'edit', paths: ['/trees/one/a.txt'], inTreeFiles: true},
     {kind: 'edit', paths: ['/elsewhere/notes.txt'], inTreeFiles: false},
   ])
+})
+
+it('names an edit as unanswered while its card waits, and no longer once it is answered', async () => {
+  const waiting = setUp()
+  const granted = setUp([{kind: 'edits-in-tree'}])
+
+  waiting.edit([{path: '/trees/one/notes.txt'}])
+  const id = granted.edit([{path: '/trees/one/notes.txt'}])
+
+  await expect
+    .poll(() => granted.responses)
+    .toEqual([{id, result: {decision: 'accept'}}])
+  expect(granted.unansweredEdits()).toEqual([])
+  expect(waiting.unansweredEdits()).toEqual([`item-${id}`])
 })

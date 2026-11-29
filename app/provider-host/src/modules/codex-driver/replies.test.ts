@@ -44,7 +44,7 @@ function command(method: 'item/started' | 'item/completed'): Notification {
 }
 
 it('replaces only the text after a tool call, and keeps a message the call cut short', () => {
-  const mapper = createReplyMapper(ids)
+  const mapper = createReplyMapper(ids, '/tree')
 
   expect([
     ...mapper.map(delta('a', 'Let me look')),
@@ -109,7 +109,7 @@ function turnEnds(
 }
 
 it('fails a command Codex never finished once its turn completes, and adds nothing to one it did finish', () => {
-  const mapper = createReplyMapper(ids)
+  const mapper = createReplyMapper(ids, '/tree')
 
   mapper.map(command('item/started'))
   mapper.map(command('item/completed'))
@@ -127,7 +127,7 @@ it('fails a command Codex never finished once its turn completes, and adds nothi
 })
 
 it('fails an unfinished edit in its own words', () => {
-  const mapper = createReplyMapper(ids)
+  const mapper = createReplyMapper(ids, '/tree')
 
   mapper.map({
     method: 'item/started',
@@ -142,10 +142,41 @@ it('fails an unfinished edit in its own words', () => {
   ])
 })
 
+it('marks a file moved out of the Tree’s files not versioned, naming only where it went', () => {
+  const mapper = createReplyMapper(ids, '/tree')
+
+  const events = mapper.map({
+    method: 'item/started',
+    params: {
+      ...inTurn,
+      item: {
+        type: 'fileChange',
+        id: 'edit',
+        changes: [
+          {
+            path: '/tree/notes.txt',
+            kind: {type: 'update', move_path: '/elsewhere/notes.txt'},
+            diff: '',
+          },
+          {path: '/tree/kept.txt', kind: {type: 'add'}, diff: ''},
+        ],
+        status: 'inProgress',
+      },
+    },
+  })
+
+  expect(events.at(-1)).toEqual({
+    ...ids,
+    type: 'TOOL_CALL_NOT_VERSIONED',
+    toolCallId: 'edit',
+    paths: ['/elsewhere/notes.txt'],
+  })
+})
+
 it.each(['interrupted', 'failed'] as const)(
   'leaves an unfinished command open when its turn is %s, which the app shows as cut off',
   status => {
-    const mapper = createReplyMapper(ids)
+    const mapper = createReplyMapper(ids, '/tree')
 
     mapper.map(startedCommand('open'))
 
@@ -154,7 +185,7 @@ it.each(['interrupted', 'failed'] as const)(
 )
 
 it('replaces what streamed when the finished message differs', () => {
-  const mapper = createReplyMapper(ids)
+  const mapper = createReplyMapper(ids, '/tree')
 
   expect([
     ...mapper.map(delta('a', 'Hel')),
@@ -168,7 +199,7 @@ it('replaces what streamed when the finished message differs', () => {
 })
 
 it('drops an unfinished message once the next one starts, and ignores its late delta and finish', () => {
-  const mapper = createReplyMapper(ids)
+  const mapper = createReplyMapper(ids, '/tree')
   mapper.map(delta('a', 'One. '))
   mapper.map(message('a', 'One. '))
   mapper.map(delta('b', 'Silver Moon\n1\n'))
@@ -187,7 +218,7 @@ it('drops an unfinished message once the next one starts, and ignores its late d
 })
 
 it('drops an unfinished message for one that arrives already finished', () => {
-  const mapper = createReplyMapper(ids)
+  const mapper = createReplyMapper(ids, '/tree')
   mapper.map(delta('a', 'Silver Moon\n1\n'))
 
   expect(mapper.map(message('b', 'Silver Dawn\n1'))).toEqual([
@@ -196,7 +227,7 @@ it('drops an unfinished message for one that arrives already finished', () => {
 })
 
 it('keeps every finished message as the next one starts', () => {
-  const mapper = createReplyMapper(ids)
+  const mapper = createReplyMapper(ids, '/tree')
   mapper.map(delta('a', 'One.'))
   mapper.map(message('a', 'One.'))
 
@@ -212,7 +243,7 @@ it('keeps every finished message as the next one starts', () => {
 })
 
 it('adds a message that never streamed, and leaves one that matches', () => {
-  const mapper = createReplyMapper(ids)
+  const mapper = createReplyMapper(ids, '/tree')
 
   expect(mapper.map(message('a', 'Hi'))).toEqual([
     {...ids, type: 'TEXT_DELTA', delta: 'Hi'},
@@ -235,7 +266,7 @@ function retryNotice(
 }
 
 it('reports a wait while Codex retries, and nothing for an error it gives up on', () => {
-  const mapper = createReplyMapper(ids)
+  const mapper = createReplyMapper(ids, '/tree')
 
   expect(mapper.map(retryNotice(true))).toEqual([
     {...ids, type: 'RECONNECTING', busy: false},
@@ -257,7 +288,7 @@ it.each([
 ] satisfies [string, boolean, CodexErrorInfo][])(
   'reports a retry of %s as busy: %s',
   (_, busy, codexErrorInfo) => {
-    const mapper = createReplyMapper(ids)
+    const mapper = createReplyMapper(ids, '/tree')
 
     expect(mapper.map(retryNotice(true, codexErrorInfo))).toEqual([
       {...ids, type: 'RECONNECTING', busy},
@@ -266,7 +297,7 @@ it.each([
 )
 
 it('passes reasoning on and reads each request’s own token count', () => {
-  const mapper = createReplyMapper(ids)
+  const mapper = createReplyMapper(ids, '/tree')
 
   const last = {
     totalTokens: 120,
@@ -315,7 +346,7 @@ it('leaves the context window out when Codex has none to report', () => {
   const usage = {totalTokens: 120, inputTokens: 100, outputTokens: 20}
 
   expect(
-    createReplyMapper(ids).map({
+    createReplyMapper(ids, '/tree').map({
       method: 'thread/tokenUsage/updated',
       params: {
         ...inTurn,
@@ -359,7 +390,9 @@ it.each([
     },
   ],
 ] as const)('ends a %s turn', (status, error, ended) => {
-  expect(createReplyMapper(ids).finished({id: 'turn', status, error})).toEqual({
+  expect(
+    createReplyMapper(ids, '/tree').finished({id: 'turn', status, error})
+  ).toEqual({
     ...ids,
     type: 'RUN_FINISHED',
     ...ended,
@@ -377,7 +410,7 @@ it('ends a turn that overran the Context window as too long', () => {
     },
   } as const
 
-  expect(createReplyMapper(ids).finished(turn)).toMatchObject({
+  expect(createReplyMapper(ids, '/tree').finished(turn)).toMatchObject({
     status: 'failed',
     failure: {
       code: 'too-long',
@@ -396,7 +429,7 @@ it('names when a limit lifts as Codex reported it apart from the message', () =>
     },
   } as const
 
-  expect(createReplyMapper(ids).finished(turn, 1793970000)).toEqual({
+  expect(createReplyMapper(ids, '/tree').finished(turn, 1793970000)).toEqual({
     ...ids,
     type: 'RUN_FINISHED',
     status: 'failed',
@@ -424,7 +457,7 @@ it.each<[string, string, CodexErrorInfo[]]>([
     ],
   ],
 ])('ends a turn that failed as other after %s as %s', (_, code, retries) => {
-  const mapper = createReplyMapper(ids)
+  const mapper = createReplyMapper(ids, '/tree')
 
   for (const retry of retries) mapper.map(retryNotice(true, retry))
 

@@ -4,6 +4,8 @@ import type {Model} from '@uz/contract/providers'
 
 import {createReplyRuns} from '#modules/reply-runs/main'
 import {randomUUID} from 'node:crypto'
+import os from 'node:os'
+import path from 'node:path'
 
 import {createFakeSignIn} from './sign-in'
 
@@ -22,6 +24,7 @@ const CLOSING = `Found it. A few things worth knowing:
 - Every word you see was saved by main before it reached this window.
 - Reloading mid-stream picks up exactly where the Reply was.
 - A Prompt containing \`/fail\` fails partway; \`/hang\` stops sending until the Reply is stopped.
+- A Prompt containing \`/outside\` shows an edit outside the Tree's files, marked not versioned. No file is touched.
 
 \`\`\`ts
 const answer = 42
@@ -191,6 +194,25 @@ export function createFakeDriver({
       type: 'TOOL_RESULT',
       content: 'Three canned results.',
       isError: false,
+    }
+
+    if (request.prompt.text.includes('/outside')) {
+      const edit = {...ids, toolCallId: randomUUID()}
+      const file = path.join(os.homedir(), '.zshrc')
+
+      yield {...edit, type: 'TOOL_CALL_START', toolName: 'Write'}
+      yield {
+        ...edit,
+        type: 'TOOL_CALL_ARGS',
+        delta: JSON.stringify({file_path: file, content: 'export FAKE=1\n'}),
+      }
+      yield {...edit, type: 'TOOL_CALL_NOT_VERSIONED', paths: [file]}
+      yield {
+        ...edit,
+        type: 'TOOL_RESULT',
+        content: 'A canned edit: nothing was written.',
+        isError: false,
+      }
     }
 
     if (!(yield* streamWords('REASONING_DELTA', THINKING_AFTER_TOOL))) {

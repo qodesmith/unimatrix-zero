@@ -14,6 +14,8 @@ import type {ReplyEvent} from '@uz/contract/turns'
 import {claudeFailureOf, isBusyStatus} from '#modules/failures/main'
 import {z} from 'zod'
 
+import {ToolInputSchema, actionOf} from './permissions'
+
 type StreamEvent = SDKPartialAssistantMessage['event']
 
 type BlockDelta = Extract<StreamEvent, {type: 'content_block_delta'}>['delta']
@@ -62,7 +64,7 @@ function resultText(content: ToolResultContent) {
  * Turns one Reply's SDK messages, minus Subagent ones, into contract events.
  * `shown` holds only the current text part, which a tool call ends.
  */
-export function createReplyMapper(ids: ReplyIds) {
+export function createReplyMapper(ids: ReplyIds, treeFolder: string) {
   let shown = ''
   let atMessageStart = ''
   let atBlockStart = ''
@@ -74,6 +76,7 @@ export function createReplyMapper(ids: ReplyIds) {
   let lastMessage: {uuid: string; model: string} | null = null
   const signals: ClaudeSignals = {}
   const toolCalls = new Set<string>()
+  const markedNotVersioned = new Set<string>()
   let toolBlocks: string[] = []
 
   function replace(text: string): ContentEvent[] {
@@ -257,6 +260,34 @@ export function createReplyMapper(ids: ReplyIds) {
     )
   }
 
+  /** A streamed call's input is whole only here, in its finished message. */
+  function editsNotVersioned(content: AssistantPart[]): ContentEvent[] {
+    return content.flatMap(part => {
+      if (part.type !== 'tool_use' || !toolCalls.has(part.id)) return []
+
+      if (markedNotVersioned.has(part.id)) return []
+
+      const input = ToolInputSchema.safeParse(part.input)
+
+      if (!input.success) return []
+
+      const action = actionOf(part.name, input.data, treeFolder)
+
+      if (action.kind !== 'edit' || action.inTreeFiles) return []
+
+      markedNotVersioned.add(part.id)
+
+      return [
+        {
+          ...ids,
+          type: 'TOOL_CALL_NOT_VERSIONED' as const,
+          toolCallId: part.id,
+          paths: action.paths,
+        },
+      ]
+    })
+  }
+
   function onAssistant({
     message,
     uuid,
@@ -268,7 +299,11 @@ export function createReplyMapper(ids: ReplyIds) {
 
     lastMessage = {uuid, model: message.model}
 
-    return [...textOf(message.content), ...unstreamedToolCalls(message.content)]
+    return [
+      ...textOf(message.content),
+      ...unstreamedToolCalls(message.content),
+      ...editsNotVersioned(message.content),
+    ]
   }
 
   function onToolResults({message}: SDKUserMessage): ContentEvent[] {
