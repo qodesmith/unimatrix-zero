@@ -70,13 +70,6 @@ export function ContextSize({
 
   return (
     <>
-      <Badge
-        variant="secondary"
-        aria-label={`Context size ${formatTokens(contextSize)}`}
-        className="cursor-default rounded-md bg-muted px-1.5 font-mono text-[0.6875rem] text-muted-foreground"
-      >
-        {formatTokens(contextSize)} ctx
-      </Badge>
       <Button
         ref={info}
         variant="ghost"
@@ -88,6 +81,13 @@ export function ContextSize({
       >
         <InfoIcon className="size-3.5" />
       </Button>
+      <Badge
+        variant="secondary"
+        aria-label={`Context size ${formatTokens(contextSize)}`}
+        className="cursor-default rounded-md bg-muted px-1.5 font-mono text-[0.6875rem] text-muted-foreground"
+      >
+        {formatTokens(contextSize)} ctx
+      </Badge>
       <div
         aria-hidden
         className={cn(
@@ -161,9 +161,14 @@ function ContextSizeDrawer({
 interface ContextMeterProps {
   contextSize: number
   contextWindow: number
+  className?: string
 }
 
-export function ContextMeter({contextSize, contextWindow}: ContextMeterProps) {
+export function ContextMeter({
+  contextSize,
+  contextWindow,
+  className,
+}: ContextMeterProps) {
   const percent = Math.min(100, (contextSize / contextWindow) * 100)
 
   return (
@@ -176,7 +181,7 @@ export function ContextMeter({contextSize, contextWindow}: ContextMeterProps) {
             aria-valuenow={contextSize}
             aria-valuemin={0}
             aria-valuemax={contextWindow}
-            className="h-1 w-full bg-muted"
+            className={cn('h-1 w-full bg-muted', className)}
           />
         }
       >

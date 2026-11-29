@@ -6,7 +6,7 @@ export {FailedChip} from './ui/FailedChip'
 
 export {LiveReplies} from './ui/LiveReplies'
 
-export {ReplyView} from './ui/ReplyView'
+export {ReplyView, WrittenBy} from './ui/ReplyView'
 
 export {replyText} from './reply-text'
 

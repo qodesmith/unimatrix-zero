@@ -4003,7 +4003,7 @@ it('copies a Prompt’s text exactly as sent and a Reply’s text without its to
     ])
 })
 
-it('shows a Prompt’s and a Reply’s copy icons only while the pointer is over that one, in both orientations', async () => {
+it('shows a Prompt’s copy icon only while the pointer is over it, and a Reply’s always, in both orientations', async () => {
   await renderCanvas(forkedTree())
   await expect.element(page.getByText('Reply five')).toBeVisible()
 
@@ -4011,15 +4011,14 @@ it('shows a Prompt’s and a Reply’s copy icons only while the pointer is over
     await page.getByRole('button', {name: orientation}).click()
     await hoverAway()
     await expect.poll(() => opacitiesOfCopy('Prompt two')).toEqual(['0'])
-    await expect.poll(() => opacitiesOfCopy('Reply two')).toEqual(['0', '0'])
+    expect(opacitiesOfCopy('Reply two')).toEqual(['1', '1'])
 
     await canvas().getByText('Prompt two').hover()
     await expect.poll(() => opacitiesOfCopy('Prompt two')).toEqual(['1'])
-    expect(opacitiesOfCopy('Reply two')).toEqual(['0', '0'])
 
     await canvas().getByText('Reply two').hover()
-    await expect.poll(() => opacitiesOfCopy('Reply two')).toEqual(['1', '1'])
     await expect.poll(() => opacitiesOfCopy('Prompt two')).toEqual(['0'])
+    expect(opacitiesOfCopy('Reply two')).toEqual(['1', '1'])
   }
 })
 

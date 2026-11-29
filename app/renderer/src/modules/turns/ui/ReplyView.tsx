@@ -109,7 +109,13 @@ function AsideView({reply, aside}: {reply: Reply; aside: Aside}) {
   }
 }
 
-export function ReplyView({reply}: {reply: Reply}) {
+export function ReplyView({
+  reply,
+  writtenBy = true,
+}: {
+  reply: Reply
+  writtenBy?: boolean
+}) {
   const blocks = useThinking(reply.id)
   const approvals = useApprovals(reply.id)
   const adminAsks = useAdminAsks(reply.id)
@@ -129,7 +135,7 @@ export function ReplyView({reply}: {reply: Reply}) {
       className="flex flex-col gap-2 text-sm"
     >
       {compacted && <CompactionMarker />}
-      <WrittenBy reply={reply} />
+      {writtenBy && <WrittenBy reply={reply} />}
       {rebuilt && (
         <span className="text-xs text-muted-foreground">
           Re-read the whole conversation to go on
@@ -170,7 +176,7 @@ function CompactionMarker() {
   )
 }
 
-function WrittenBy({reply}: {reply: Reply}) {
+export function WrittenBy({reply}: {reply: Reply}) {
   const name = useModelName(reply.provider, reply.model)
 
   return (
