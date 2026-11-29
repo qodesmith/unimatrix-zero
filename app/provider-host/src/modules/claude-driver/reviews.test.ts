@@ -4,6 +4,8 @@ import type {
 } from '@anthropic-ai/claude-agent-sdk'
 
 import {fromPartial} from '@total-typescript/shoehorn'
+import os from 'node:os'
+import path from 'node:path'
 import {expect, it} from 'vitest'
 
 import {createClaudeReviews} from './reviews'
@@ -37,15 +39,16 @@ function denied(fields: Partial<SDKPermissionDeniedMessage>) {
 
 it('shows a refusal by Claude’s Reviewer as declined by the Reviewer at its tool call, with the category it names, and says nothing of a call it lets through', () => {
   const reviews = createClaudeReviews({...ids, treeFolder: '/tree'})
+  const zshenv = path.join(os.homedir(), '.zshenv')
 
-  expect(reviews.seen(writing('w', '/home/.zshenv'))).toEqual([])
+  expect(reviews.seen(writing('w', zshenv))).toEqual([])
   expect(reviews.seen(denied({}))).toEqual([
     {
       ...ids,
       type: 'REVIEW_STARTED',
       reviewId: 'w',
       toolCallId: 'w',
-      action: {kind: 'edit', paths: ['/home/.zshenv'], inTreeFiles: false},
+      action: {kind: 'edit', paths: [zshenv], inTreeFiles: false},
     },
     {
       ...ids,
