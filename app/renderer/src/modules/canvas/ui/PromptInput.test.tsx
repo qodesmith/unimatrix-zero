@@ -1193,3 +1193,116 @@ it('sends main a smaller copy with an image too large to go inline, none with on
     null,
   ])
 })
+
+function promptField(index = 0) {
+  const field = page.getByRole('textbox', {name: 'Prompt'}).nth(index).element()
+
+  if (!(field instanceof HTMLTextAreaElement))
+    throw new Error('No Prompt field')
+
+  return field
+}
+
+function lines(count: number) {
+  return Array.from({length: count}, (_, index) => `Line ${index}`).join('\n')
+}
+
+it('grows the Prompt field with what is typed up to 40% of the window, then scrolls', async () => {
+  await renderInput()
+  const input = page.getByRole('textbox', {name: 'Prompt'})
+  const empty = promptField().offsetHeight
+
+  await input.fill(lines(6))
+  const six = promptField().offsetHeight
+  expect(six).toBeGreaterThan(empty)
+  expect(promptField().scrollHeight).toBe(promptField().clientHeight)
+
+  await input.fill(lines(200))
+  expect(promptField().offsetHeight).toBe(Math.round(window.innerHeight * 0.4))
+  expect(promptField().scrollHeight).toBeGreaterThan(promptField().clientHeight)
+})
+
+function dragFieldHandle(by: number, index = 0) {
+  const handle = page
+    .getByRole('separator', {name: 'Resize the Prompt field'})
+    .nth(index)
+    .element()
+
+  const {top} = handle.getBoundingClientRect()
+
+  function pointer(type: string, clientY: number) {
+    handle.dispatchEvent(
+      new PointerEvent(type, {bubbles: true, pointerId: 1, buttons: 1, clientY})
+    )
+  }
+
+  pointer('pointerdown', top)
+  pointer('pointermove', top + by)
+  pointer('pointerup', top + by)
+}
+
+it('makes the Prompt field taller by its handle, and still grows it past that with what is typed', async () => {
+  await renderInput()
+  const empty = promptField().offsetHeight
+
+  dragFieldHandle(100)
+  await expect.poll(() => promptField().offsetHeight).toBe(empty + 100)
+
+  await page.getByRole('textbox', {name: 'Prompt'}).fill(lines(12))
+  expect(promptField().offsetHeight).toBeGreaterThan(empty + 100)
+  expect(promptField().scrollHeight).toBe(promptField().clientHeight)
+})
+
+it('keeps the Prompt field at the height its handle set when that is shorter than what is typed, scrolling it', async () => {
+  await renderInput()
+  const input = page.getByRole('textbox', {name: 'Prompt'})
+
+  await input.fill(lines(12))
+  const grown = promptField().offsetHeight
+
+  dragFieldHandle(-100)
+  await expect.poll(() => promptField().offsetHeight).toBe(grown - 100)
+  expect(promptField().scrollHeight).toBeGreaterThan(promptField().clientHeight)
+
+  await input.fill(lines(14))
+  expect(promptField().offsetHeight).toBe(grown - 100)
+})
+
+it('sizes the Prompt field to what is typed again on a double-click of its handle', async () => {
+  await renderInput()
+  const empty = promptField().offsetHeight
+
+  dragFieldHandle(100)
+  await expect.poll(() => promptField().offsetHeight).toBe(empty + 100)
+
+  await page
+    .getByRole('separator', {name: 'Resize the Prompt field'})
+    .dblClick()
+  await expect.poll(() => promptField().offsetHeight).toBe(empty)
+})
+
+it('sizes the Prompt field to what is typed again once its Prompt is sent, and never gives its height to another Input', async () => {
+  await renderInput()
+  const main = await renderInput()
+  const empty = promptField(1).offsetHeight
+
+  dragFieldHandle(100, 1)
+  await expect.poll(() => promptField(1).offsetHeight).toBe(empty + 100)
+  expect(promptField(0).offsetHeight).toBe(empty)
+
+  await page.getByRole('textbox', {name: 'Prompt'}).nth(1).fill('Hello?')
+  await userEvent.keyboard('{Enter}')
+  await expect.poll(() => sentTexts(main)).toEqual(['Hello?'])
+  await expect.poll(() => promptField(1).offsetHeight).toBe(empty)
+})
+
+it('keeps sizing the Prompt field to what is typed after a click on its handle that drags nothing', async () => {
+  await renderInput()
+  const input = page.getByRole('textbox', {name: 'Prompt'})
+  const empty = promptField().offsetHeight
+
+  await input.fill(lines(12))
+  dragFieldHandle(0)
+  await input.fill('')
+  await expect.poll(() => promptField().offsetHeight).toBe(empty)
+})
