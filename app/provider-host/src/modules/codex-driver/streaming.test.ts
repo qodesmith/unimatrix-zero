@@ -284,6 +284,7 @@ async function setUp(
       inTree?: string
       hiddenFolders?: string[]
       treesFolder?: string
+      workingCopiesFolder?: string
       attachmentFolders?: ReplyRequest['attachmentFolders']
     } = {}
   ) {
@@ -294,6 +295,7 @@ async function setUp(
       inTree,
       hiddenFolders,
       treesFolder,
+      workingCopiesFolder,
       attachmentFolders,
     } = {
       permissionMode: 'full-access',
@@ -302,6 +304,7 @@ async function setUp(
       inTree: treeId,
       hiddenFolders: [],
       treesFolder: '/trees',
+      workingCopiesFolder: '/working-copies',
       attachmentFolders: {
         own: '/tree-attachments/own',
         all: '/tree-attachments',
@@ -329,6 +332,7 @@ async function setUp(
       permissionMode,
       hiddenFolders,
       treesFolder,
+      workingCopiesFolder,
       attachmentFolders,
       grants,
     })) {
@@ -1867,6 +1871,7 @@ it('starts, resumes and forks every thread under Supervised in the Tree’s fold
     permissionMode: 'supervised' as const,
     hiddenFolders: ['/app/providers', '/app/tree-stores'],
     treesFolder: '/app/trees',
+    workingCopiesFolder: '/app/working-copies',
   }
 
   const skip = RECORDED_UNDER_FULL_ACCESS

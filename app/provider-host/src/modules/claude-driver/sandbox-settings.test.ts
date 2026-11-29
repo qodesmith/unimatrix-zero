@@ -22,6 +22,7 @@ function madeFolder() {
 
 function trees() {
   const treesFolder = madeFolder()
+  const workingCopiesFolder = madeFolder()
   const attached = madeFolder()
   const tree = path.join(treesFolder, 'one')
   const ownAttached = path.join(attached, 'one')
@@ -29,8 +30,10 @@ function trees() {
   fs.mkdirSync(ownAttached)
 
   return {
+    treeId: 'one',
     treeFolder: tree,
     treesFolder,
+    workingCopiesFolder,
     hiddenFolders: [],
     attachmentFolders: {own: ownAttached, all: attached},
     configDir: madeFolder(),
@@ -97,6 +100,35 @@ it.each([
     expect(permissions?.ask).toEqual(ask)
   }
 )
+
+it('from a later Working copy, lets commands write only there and read this Tree’s other Branches, and hides every Tree’s Working copies but this Tree’s', () => {
+  const folders = trees()
+  const branch = path.join(folders.workingCopiesFolder, 'one', 'b1')
+  fs.mkdirSync(branch, {recursive: true})
+
+  const {sandbox} = sandboxSettings(
+    {
+      permissionMode: 'auto-accept-edits',
+      ...folders,
+      treeFolder: branch,
+      vendorProgram: {program: null, configDir: folders.configDir},
+    },
+    'darwin'
+  )
+
+  expect(sandbox?.filesystem?.allowWrite?.[0]).toBe(branch)
+  expect(sandbox?.filesystem?.allowWrite).not.toContain(
+    path.join(folders.treesFolder, 'one')
+  )
+  expect(sandbox?.filesystem?.allowRead).toEqual([
+    path.join(folders.treesFolder, 'one'),
+    path.join(folders.workingCopiesFolder, 'one'),
+    folders.attachmentFolders.own,
+  ])
+  expect(sandbox?.filesystem?.denyRead).toEqual(
+    expect.arrayContaining([folders.treesFolder, folders.workingCopiesFolder])
+  )
+})
 
 it('under Full access, sets no Sandbox and no permission rules', () => {
   const folders = trees()

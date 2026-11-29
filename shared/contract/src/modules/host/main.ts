@@ -120,6 +120,7 @@ export const ReplyRequestSchema = z.strictObject({
     messageId: z.uuid().pipe(UuidPartsSchema),
   }),
   vendorProgram: SignInRequestSchema,
+  /** The Thread's Working copy, where the Reply runs. */
   treeFolder: z.string().min(1),
   session: ReplySessionSchema.nullable(),
   thread: ThreadSchema,
@@ -129,7 +130,12 @@ export const ReplyRequestSchema = z.strictObject({
   tools: TreeToolsSchema,
   permissionMode: PermissionModeSchema,
   hiddenFolders: z.array(z.string().min(1)),
+  /**
+   * A Tree's first Working copy is `<treesFolder>/<treeId>`, and its others
+   * are inside `<workingCopiesFolder>/<treeId>`.
+   */
   treesFolder: z.string().min(1),
+  workingCopiesFolder: z.string().min(1),
   /**
    * Hard links to the attachments each Tree's Prompts name: `own` is this
    * Tree's folder under `all`.

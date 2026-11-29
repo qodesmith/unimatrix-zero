@@ -61,6 +61,7 @@ export const RunFailureSchema = z.strictObject({
     'too-long',
     'needs-app-update',
     'fake-failure',
+    'working-copy-failed',
   ]),
   message: z.string(),
   resetsAt: z.iso.datetime().optional(),

@@ -316,6 +316,7 @@ it('sends commands to the Provider’s host', () => {
       permissionMode: 'full-access',
       hiddenFolders: [],
       treesFolder: '/trees',
+      workingCopiesFolder: '/working-copies',
       attachmentFolders: {
         own: '/tree-attachments/own',
         all: '/tree-attachments',

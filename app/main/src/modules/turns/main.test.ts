@@ -74,18 +74,31 @@ function launch() {
     },
     hosts,
     vendorProgramFor: () => vendorProgram,
-    treeFolderFor: id => {
+    workingCopyFor: ({treeId: id}) => {
       if (!folderMade) throw new Error('ENOSPC: no space left on device')
 
-      return `/trees/${id}`
+      return {
+        id,
+        folder: `/trees/${id}`,
+        ready: {
+          folder: `/trees/${id}`,
+          branches: {
+            treeFolder: `/trees/${id}`,
+            workingCopies: `/working-copies/${id}`,
+          },
+          missing: [],
+          setupFailure: null,
+        },
+      }
     },
-    snapshotsBefore: () => null,
+    onRepliesDeleted: () => undefined,
     compactionSettingsFor: () => compactionSettings,
     permissionMode: () => permissionMode,
     platform: 'darwin',
     sandboxFolders: {
       hiddenFolders: ['/providers', '/tree-stores'],
       treesFolder: '/trees',
+      workingCopiesFolder: '/working-copies',
     },
     listedModels: provider => listedModels[provider],
     attachmentDirs: {store: attachmentsDir, links: treeAttachmentsDir},
@@ -294,6 +307,7 @@ describe('sending the root Prompt', () => {
           permissionMode: 'full-access',
           hiddenFolders: ['/providers', '/tree-stores', attachmentsDir],
           treesFolder: '/trees',
+          workingCopiesFolder: '/working-copies',
           attachmentFolders: {
             own: path.join(treeAttachmentsDir, treeId),
             all: treeAttachmentsDir,
@@ -1058,6 +1072,7 @@ describe('a Prompt answering a Reply', () => {
           permissionMode: 'full-access',
           hiddenFolders: ['/providers', '/tree-stores', attachmentsDir],
           treesFolder: '/trees',
+          workingCopiesFolder: '/working-copies',
           attachmentFolders: {
             own: path.join(treeAttachmentsDir, treeId),
             all: treeAttachmentsDir,
@@ -2096,6 +2111,7 @@ describe('retrying a Reply', () => {
           permissionMode: 'full-access',
           hiddenFolders: ['/providers', '/tree-stores', attachmentsDir],
           treesFolder: '/trees',
+          workingCopiesFolder: '/working-copies',
           attachmentFolders: {
             own: path.join(treeAttachmentsDir, treeId),
             all: treeAttachmentsDir,

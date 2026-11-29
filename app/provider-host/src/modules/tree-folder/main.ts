@@ -58,14 +58,75 @@ export function isHidden(
   return hiddenFolders.some(folder => isAtOrUnder(folder, absolute))
 }
 
+/** Where a Reply's Working copy is, and where its Tree's others can be. */
+export interface BranchFolders {
+  treeId: string
+  /** The Reply's own Working copy. */
+  treeFolder: string
+  treesFolder: string
+  workingCopiesFolder: string
+}
+
+/**
+ * Where the Tree's first Working copy is. A Working copy in neither folder
+ * claims none of the Trees' folder, so every Tree's first is hidden from it.
+ */
+function firstOf({
+  treeId,
+  treeFolder,
+  treesFolder,
+  workingCopiesFolder,
+}: BranchFolders) {
+  const [inTrees] = namesBelow(treesFolder, treeFolder) ?? []
+
+  if (inTrees !== undefined) return path.join(treesFolder, inTrees)
+
+  return isAtOrUnder(path.join(workingCopiesFolder, treeId), treeFolder)
+    ? path.join(treesFolder, treeId)
+    : treeFolder
+}
+
+/**
+ * A Tree's own folder under each folder that holds every Tree's: its first
+ * Working copy, and the folder of its others.
+ */
+export function workingCopySplits(folders: BranchFolders) {
+  const {treeId, treesFolder, workingCopiesFolder} = folders
+
+  return [
+    {treeFolder: firstOf(folders), treesFolder},
+    {
+      treeFolder: path.join(workingCopiesFolder, treeId),
+      treesFolder: workingCopiesFolder,
+    },
+  ]
+}
+
+/** Readable, so the AI can combine Branches, but never this Reply's to edit. */
+export function isInAnotherBranch(folders: BranchFolders, file: string) {
+  const absolute = path.resolve(folders.treeFolder, file)
+
+  return (
+    workingCopySplits(folders).some(split =>
+      isAtOrUnder(split.treeFolder, absolute)
+    ) && !isAtOrUnder(folders.treeFolder, absolute)
+  )
+}
+
+export function isInAnotherTreesCopy(folders: BranchFolders, file: string) {
+  const absolute = path.resolve(folders.treeFolder, file)
+
+  return workingCopySplits(folders).some(split =>
+    isInAnotherTree(split, absolute)
+  )
+}
+
 /**
  * Closed to edits. Every attachment is: its link shares its bytes with the
  * store and with each other Tree that holds it.
  */
 export function isOffLimits(
-  folders: {
-    treeFolder: string
-    treesFolder: string
+  folders: BranchFolders & {
     hiddenFolders: string[]
     attachmentFolders: {all: string}
   },
@@ -74,7 +135,8 @@ export function isOffLimits(
   const absolute = path.resolve(folders.treeFolder, file)
 
   return (
-    isInAnotherTree(folders, absolute) ||
+    isInAnotherTreesCopy(folders, absolute) ||
+    isInAnotherBranch(folders, absolute) ||
     isHidden(folders, absolute) ||
     isAtOrUnder(folders.attachmentFolders.all, absolute)
   )

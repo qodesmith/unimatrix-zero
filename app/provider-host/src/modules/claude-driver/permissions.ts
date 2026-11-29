@@ -12,12 +12,15 @@ import {
   holdsEveryTree,
   holdsHiddenFolder,
   isHidden,
+  isInAnotherBranch,
   isInAnotherTree,
   isInTreeFolder,
   isOffLimits,
   namesBelow,
   realPath,
+  workingCopySplits,
 } from '#modules/tree-folder/main'
+import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import {z} from 'zod'
@@ -42,6 +45,10 @@ const CANT_BE_READ = 'This path is in a folder that can’t be read from here.'
 
 const CHANGED_ELSEWHERE =
   'This path is in a folder that can’t be changed from here.'
+
+function anotherBranchRefusal(treeFolder: string) {
+  return `This path is in another branch’s working folder, which you may read but never change. Write only in your own, ${treeFolder}.`
+}
 
 const ABOVE_THE_TREES =
   'This search covers folders that can’t be read from here. Search a narrower folder.'
@@ -221,16 +228,23 @@ function searchRoots(toolName: string, input: ToolInput, treeFolder: string) {
 
 export type SandboxFolders = Pick<
   ReplyRequest,
-  'treeFolder' | 'treesFolder' | 'hiddenFolders' | 'attachmentFolders'
+  | 'treeId'
+  | 'treeFolder'
+  | 'treesFolder'
+  | 'workingCopiesFolder'
+  | 'hiddenFolders'
+  | 'attachmentFolders'
 >
 
 /**
- * Each Tree's attachments are split the way the Trees' folders are, so the
- * rules for another Tree's files hold for both.
+ * Each Tree's Working copies and attachments are split the way the Trees'
+ * folders are, so the rules for another Tree's files hold for all of them.
  */
-function perTree({treeFolder, treesFolder, attachmentFolders}: SandboxFolders) {
+function perTree(folders: SandboxFolders) {
+  const {attachmentFolders} = folders
+
   return [
-    {treeFolder, treesFolder},
+    ...workingCopySplits(folders),
     {treeFolder: attachmentFolders.own, treesFolder: attachmentFolders.all},
   ]
 }
@@ -247,26 +261,47 @@ function isInAnotherTreeOf(folders: SandboxFolders, target: string) {
 
 type ReadFolders = SandboxFolders & {configDir: string}
 
+function keysOf(folder: string) {
+  return fs.existsSync(folder)
+    ? [projectKeyOf(folder), projectKeyOf(realPath(folder))]
+    : []
+}
+
+/**
+ * A session forked from another Branch names that Branch's saved outputs, so
+ * the key of every Working copy of this Tree counts.
+ */
+function isThisTreesKey(folders: SandboxFolders, key: string) {
+  const [first, others] = workingCopySplits(folders).map(
+    split => split.treeFolder
+  )
+
+  return (
+    [...keysOf(folders.treeFolder), ...(first ? keysOf(first) : [])].includes(
+      key
+    ) ||
+    (others !== undefined &&
+      keysOf(others).some(prefix => key.startsWith(`${prefix}-`)))
+  )
+}
+
 /**
  * Oversized tool output lives under
  * `<configDir>/projects/<key>/<session>/tool-results/`; on Windows the key may
  * hold a short name like `RUNNER~1`.
  */
-function isSavedOutput({configDir, treeFolder}: ReadFolders, file: string) {
-  const keys = new Set([
-    projectKeyOf(treeFolder),
-    projectKeyOf(realPath(treeFolder)),
-  ])
+function isSavedOutput({configDir, ...folders}: ReadFolders, file: string) {
+  const [key, , folder] =
+    namesBelow(
+      path.join(configDir, 'projects'),
+      path.resolve(folders.treeFolder, file)
+    ) ?? []
 
-  return [...keys].some(key => {
-    const [, folder] =
-      namesBelow(
-        path.join(configDir, 'projects', key),
-        path.resolve(treeFolder, file)
-      ) ?? []
-
-    return folder === 'tool-results'
-  })
+  return (
+    folder === 'tool-results' &&
+    key !== undefined &&
+    isThisTreesKey(folders, key)
+  )
 }
 
 function hiddenRefusal(
@@ -331,25 +366,51 @@ type Decision = Pick<
   'permissionDecision' | 'permissionDecisionReason'
 >
 
+function editTarget(toolName: string, input: ToolInput) {
+  const {file_path: filePath, notebook_path: notebookPath} =
+    withPathsRead(input)
+
+  return toolName === 'NotebookEdit' ? notebookPath : filePath
+}
+
 /**
- * An edit into another Tree's files, an attachment or the app's folders is
- * refused, not carded (ADR 0018).
+ * An edit into another Tree's files, another Branch's, an attachment or the
+ * app's folders is refused, not carded (ADR 0018).
  */
 export function editDecision(
   toolName: string,
   input: ToolInput,
   folders: SandboxFolders
 ): Decision {
-  const {file_path: filePath, notebook_path: notebookPath} =
-    withPathsRead(input)
-
-  const target = toolName === 'NotebookEdit' ? notebookPath : filePath
+  const target = editTarget(toolName, input)
 
   if (target === undefined || !isOffLimits(folders, target)) return {}
 
   return {
     permissionDecision: 'deny',
-    permissionDecisionReason: CHANGED_ELSEWHERE,
+    permissionDecisionReason: isInAnotherBranch(folders, target)
+      ? anotherBranchRefusal(folders.treeFolder)
+      : CHANGED_ELSEWHERE,
+  }
+}
+
+/**
+ * Full access protects nothing of the user's, but the app keeps its own
+ * Branches apart: an edit into another Branch's files is refused there too.
+ * A command can still reach them.
+ */
+export function fullAccessEditDecision(
+  toolName: string,
+  input: ToolInput,
+  folders: SandboxFolders
+): Decision {
+  const target = editTarget(toolName, input)
+
+  if (target === undefined || !isInAnotherBranch(folders, target)) return {}
+
+  return {
+    permissionDecision: 'deny',
+    permissionDecisionReason: anotherBranchRefusal(folders.treeFolder),
   }
 }
 
@@ -387,6 +448,13 @@ export function permissionOptions(
     return {
       permissionMode: 'bypassPermissions',
       allowDangerouslySkipPermissions: true,
+      hooks: {
+        PreToolUse: [
+          preToolUse(EDITS, (toolName, input) =>
+            fullAccessEditDecision(toolName, input, request)
+          ),
+        ],
+      },
     }
   }
 

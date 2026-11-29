@@ -36,6 +36,9 @@ function trees() {
   const treesFolder = treeFolder()
   const tree = path.join(treesFolder, 'one')
   const other = path.join(treesFolder, 'two')
+  const workingCopiesFolder = treeFolder()
+  const branch = path.join(workingCopiesFolder, 'one', 'b1')
+  const otherBranch = path.join(workingCopiesFolder, 'two', 'b2')
   const attached = treeFolder()
   const ownAttached = path.join(attached, 'one')
   const otherAttached = path.join(attached, 'two')
@@ -43,11 +46,15 @@ function trees() {
   fs.mkdirSync(other)
   fs.mkdirSync(ownAttached)
   fs.mkdirSync(otherAttached)
+  fs.mkdirSync(branch, {recursive: true})
+  fs.mkdirSync(otherBranch, {recursive: true})
 
   return {
     folders: {
+      treeId: 'one',
       treeFolder: tree,
       treesFolder,
+      workingCopiesFolder,
       hiddenFolders: [],
       attachmentFolders: {own: ownAttached, all: attached},
       configDir: treeFolder(),
@@ -55,6 +62,9 @@ function trees() {
     treesFolder,
     tree,
     other,
+    workingCopiesFolder,
+    branch,
+    otherBranch,
     attached,
     ownAttached,
     otherAttached,
@@ -401,6 +411,38 @@ function withConfig() {
   }
 }
 
+it('lets through a Read of a tool’s output that claude saved in another of this Tree’s Working copies, which a forked session names, and refuses one saved for another Tree’s', () => {
+  const {folders, projects, tree} = withConfig()
+  const branch = path.join(folders.workingCopiesFolder, 'one', 'b1')
+  const own = path.join(projects, projectKeyOf(tree), 's', 'tool-results')
+  const fromBranch = path.join(
+    projects,
+    projectKeyOf(branch),
+    's',
+    'tool-results'
+  )
+  const otherTrees = path.join(
+    projects,
+    projectKeyOf(path.join(folders.workingCopiesFolder, 'two', 'b2')),
+    's',
+    'tool-results'
+  )
+
+  for (const folder of [own, fromBranch, otherTrees]) {
+    fs.mkdirSync(folder, {recursive: true})
+  }
+
+  function decided(file: string, given: typeof folders) {
+    return readDecision('Read', {file_path: file}, given).permissionDecision
+  }
+
+  expect([
+    decided(path.join(own, 'a.txt'), {...folders, treeFolder: branch}),
+    decided(path.join(fromBranch, 'a.txt'), folders),
+    decided(path.join(otherTrees, 'a.txt'), folders),
+  ]).toEqual(['allow', 'allow', 'deny'])
+})
+
 it('lets through a Read of a tool’s output that claude saved for this Tree, by a real, a `~` or a space-led path too, and a Glob or a Grep inside its folder', () => {
   const {folders, saved} = withConfig()
   const output = path.join(saved, 'tool-results', 'b1.txt')
@@ -589,6 +631,89 @@ it('leaves an edit in this Tree’s files, outside every Tree or in a credential
   ]).toEqual(Array.from({length: 6}, () => ({})))
 })
 
+function hooksAnswering(hooks: ReturnType<typeof permissionOptions>['hooks']) {
+  return async (toolName: string, filePath: string) =>
+    Promise.all(
+      (hooks?.PreToolUse ?? [])
+        .filter(({matcher}) => matcher?.split('|').includes(toolName))
+        .flatMap(matched => matched.hooks)
+        .map(async hook =>
+          hook(
+            {
+              hook_event_name: 'PreToolUse',
+              session_id: 's',
+              transcript_path: '/t',
+              cwd: '/',
+              tool_name: toolName,
+              tool_input: {file_path: filePath},
+              tool_use_id: 'u',
+            },
+            'u',
+            {signal: new AbortController().signal}
+          )
+        )
+    )
+}
+
+it('refuses a Write, an Edit and a NotebookEdit into another Branch’s Working copy from either kind of folder, naming the AI’s own, and leaves its own to its card', () => {
+  const {folders, tree, branch, workingCopiesFolder} = trees()
+  const later = {...folders, treeFolder: branch}
+  const sibling = path.join(workingCopiesFolder, 'one', 'b9')
+
+  function refusal(own: string) {
+    return {
+      permissionDecision: 'deny',
+      permissionDecisionReason: `This path is in another branch’s working folder, which you may read but never change. Write only in your own, ${own}.`,
+    }
+  }
+
+  expect([
+    editDecision('Write', {file_path: path.join(branch, 'a.txt')}, folders),
+    editDecision('Edit', {file_path: path.join(sibling, 'a.txt')}, folders),
+  ]).toEqual([refusal(tree), refusal(tree)])
+  expect([
+    editDecision('Write', {file_path: path.join(tree, 'a.txt')}, later),
+    editDecision(
+      'NotebookEdit',
+      {notebook_path: path.join(sibling, 'a.ipynb')},
+      later
+    ),
+    editDecision('Edit', {file_path: path.join('..', 'b9', 'a.txt')}, later),
+  ]).toEqual([refusal(branch), refusal(branch), refusal(branch)])
+  expect([
+    editDecision('Write', {file_path: 'a.txt'}, later),
+    editDecision('Edit', {file_path: path.join(branch, 'deep', 'a.md')}, later),
+  ]).toEqual([{}, {}])
+})
+
+it('lets through a Read, a Glob and a Grep of another Branch’s Working copy, and refuses one of another Tree’s or one that starts above every Tree’s', () => {
+  const {folders, tree, branch, otherBranch, workingCopiesFolder} = trees()
+  const later = {...folders, treeFolder: branch}
+
+  function decided(
+    toolName: string,
+    input: Record<string, string>,
+    given = later
+  ) {
+    return readDecision(toolName, input, given).permissionDecision
+  }
+
+  expect([
+    decided('Read', {file_path: path.join(tree, 'notes.txt')}),
+    decided('Glob', {pattern: '*.txt', path: tree}),
+    decided('Grep', {
+      pattern: 'PLOVER',
+      path: path.join(workingCopiesFolder, 'one'),
+    }),
+    decided('Read', {file_path: path.join(branch, 'a.txt')}, folders),
+  ]).toEqual(['allow', 'allow', 'allow', 'allow'])
+  expect([
+    decided('Read', {file_path: path.join(otherBranch, 'secret.txt')}),
+    decided('Read', {file_path: path.join(otherBranch, 'secret.txt')}, folders),
+    decided('Glob', {pattern: '*.txt', path: workingCopiesFolder}),
+  ]).toEqual(['deny', 'deny', 'deny'])
+})
+
 it('under Supervised, has claude refuse an edit into another Tree before it asks, and ask about one in this Tree', async () => {
   const {folders, other, tree} = hidden()
 
@@ -601,30 +726,7 @@ it('under Supervised, has claude refuse an edit into another Tree before it asks
     {current: null}
   )
 
-  async function hookAnswer(toolName: string, filePath: string) {
-    const answers = await Promise.all(
-      (hooks?.PreToolUse ?? [])
-        .filter(({matcher}) => matcher?.split('|').includes(toolName))
-        .flatMap(matched => matched.hooks)
-        .map(async hook =>
-          hook(
-            {
-              hook_event_name: 'PreToolUse',
-              session_id: 's',
-              transcript_path: '/t',
-              cwd: tree,
-              tool_name: toolName,
-              tool_input: {file_path: filePath},
-              tool_use_id: 'u',
-            },
-            'u',
-            {signal: new AbortController().signal}
-          )
-        )
-    )
-
-    return answers
-  }
+  const hookAnswer = hooksAnswering(hooks)
 
   expect(await hookAnswer('Write', path.join(other, 'a.txt'))).toEqual([
     {
@@ -667,22 +769,47 @@ it.each([
   }
 )
 
-it('under Full access, starts claude bypassing every permission, with no card and no hook', () => {
-  const {folders} = trees()
+it('under Full access, starts claude bypassing every permission with no card, and a hook that refuses only an edit into another Branch’s Working copy', async () => {
+  const {folders, tree, other, branch} = trees()
 
-  expect(
-    permissionOptions(
-      {
-        permissionMode: 'full-access',
-        ...folders,
-        vendorProgram: {program: null, configDir: folders.configDir},
-      },
-      {current: null}
-    )
-  ).toEqual({
+  const options = permissionOptions(
+    {
+      permissionMode: 'full-access',
+      ...folders,
+      vendorProgram: {program: null, configDir: folders.configDir},
+    },
+    {current: null}
+  )
+
+  const hookAnswer = hooksAnswering(options.hooks)
+  const noDecision = [{hookSpecificOutput: {hookEventName: 'PreToolUse'}}]
+
+  expect(options).toMatchObject({
     permissionMode: 'bypassPermissions',
     allowDangerouslySkipPermissions: true,
   })
+  expect(options.canUseTool).toBeUndefined()
+  expect(options.hooks?.PreToolUse?.map(({matcher}) => matcher)).toEqual([
+    'Write|Edit|NotebookEdit',
+  ])
+  expect(await hookAnswer('Edit', path.join(branch, 'a.txt'))).toEqual([
+    {
+      hookSpecificOutput: {
+        hookEventName: 'PreToolUse',
+        permissionDecision: 'deny',
+        permissionDecisionReason: `This path is in another branch’s working folder, which you may read but never change. Write only in your own, ${tree}.`,
+      },
+    },
+  ])
+  expect(await hookAnswer('Write', path.join(other, 'a.txt'))).toEqual(
+    noDecision
+  )
+  expect(await hookAnswer('Write', path.join(tree, 'a.txt'))).toEqual(
+    noDecision
+  )
+  expect(await hookAnswer('Write', path.join(os.homedir(), '.zshrc'))).toEqual(
+    noDecision
+  )
 })
 
 it('under Auto, brings a call the Reviewer hands over to the usual card, at its tool call', async () => {

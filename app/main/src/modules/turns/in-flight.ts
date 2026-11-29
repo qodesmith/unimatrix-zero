@@ -160,7 +160,12 @@ export function createInFlight(
   return {
     track(
       provider: ProviderId,
-      {treeId, replyId, model, prompt}: ReplyRequest
+      {
+        treeId,
+        replyId,
+        model,
+        prompt,
+      }: Pick<ReplyRequest, 'treeId' | 'replyId' | 'model' | 'prompt'>
     ) {
       entries.set(replyId, {
         provider,

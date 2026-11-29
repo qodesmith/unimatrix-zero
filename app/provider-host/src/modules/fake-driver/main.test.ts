@@ -22,6 +22,7 @@ const request = {
   permissionMode: 'full-access' as const,
   hiddenFolders: [],
   treesFolder: '/trees',
+  workingCopiesFolder: '/working-copies',
   attachmentFolders: {own: '/tree-attachments/own', all: '/tree-attachments'},
   grants: [],
 }

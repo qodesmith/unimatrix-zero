@@ -53,6 +53,8 @@ export const trees = sqliteTable('trees', {
   chatgptBuiltInSkills: toolSwitch('chatgpt_built_in_skills', false),
   chatgptRemotePlugins: toolSwitch('chatgpt_remote_plugins', false),
   approvalGrants: text('approval_grants', {mode: 'json'}).notNull().default([]),
+  /** The user's own, run outside the Sandbox in each new Working copy. */
+  setupCommand: text('setup_command'),
   createdAt: createdAt(),
 })
 
@@ -156,10 +158,33 @@ export const replies = sqliteTable(
     rebuilt: integer('rebuilt', {mode: 'boolean'}).notNull().default(false),
     snapshotCommit: text('snapshot_commit'),
     noSnapshot: text('no_snapshot', {enum: ['no-files', 'failed']}),
+    /** Kept after its Working copy is deleted. */
+    workingCopyId: text('working_copy_id'),
     createdAt: createdAt(),
   },
   table => [uniqueIndex('replies_prompt_id').on(table.promptId)]
 )
+
+/**
+ * One Thread's folder. It holds the files of `headReplyId`, the last Reply
+ * that ran in it, and goes when that Reply is deleted.
+ */
+export const workingCopies = sqliteTable('working_copies', {
+  id: id(),
+  treeId: text('tree_id')
+    .notNull()
+    .references(() => trees.id, {onDelete: 'cascade'}),
+  /** Relative to `userData`, with `/` between names. */
+  folder: text('folder').notNull(),
+  headReplyId: text('head_reply_id'),
+  /** Ignored files the folder it was made from had and it didn't get. */
+  missingFiles: text('missing_files', {mode: 'json'})
+    .notNull()
+    .default([])
+    .$type<string[]>(),
+  setupFailure: text('setup_failure'),
+  createdAt: createdAt(),
+})
 
 /** Keyed to the session, which keeps the Compaction after its Reply goes. */
 export const compactions = sqliteTable('compactions', {

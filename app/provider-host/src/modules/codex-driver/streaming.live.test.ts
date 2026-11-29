@@ -279,6 +279,7 @@ function compactionReplies(program: string, home: string, spawn: SpawnCodex) {
         permissionMode: 'full-access',
         hiddenFolders: [],
         treesFolder: '/trees',
+        workingCopiesFolder: '/working-copies',
         attachmentFolders: {
           own: '/tree-attachments/own',
           all: '/tree-attachments',
@@ -379,6 +380,7 @@ function threadReplies(program: string, home: string) {
         permissionMode: 'full-access',
         hiddenFolders: [],
         treesFolder: '/trees',
+        workingCopiesFolder: '/working-copies',
         attachmentFolders: {
           own: '/tree-attachments/own',
           all: '/tree-attachments',
@@ -448,7 +450,7 @@ function writing(name: string) {
 
 type SandboxFolders = Pick<
   ReplyRequest,
-  'treesFolder' | 'hiddenFolders' | 'attachmentFolders'
+  'treesFolder' | 'workingCopiesFolder' | 'hiddenFolders' | 'attachmentFolders'
 >
 
 interface ApprovalReplyOptions {
@@ -467,6 +469,7 @@ function approvalReplies(
   start: SpawnCodex,
   {
     treesFolder = '/trees',
+    workingCopiesFolder = '/working-copies',
     hiddenFolders = [],
     attachmentFolders = {
       own: '/tree-attachments/own',
@@ -536,6 +539,7 @@ function approvalReplies(
       permissionMode,
       hiddenFolders,
       treesFolder,
+      workingCopiesFolder,
       attachmentFolders,
       grants,
     })) {
@@ -778,6 +782,7 @@ function codedReplies(
         permissionMode: 'full-access',
         hiddenFolders: [],
         treesFolder: '/trees',
+        workingCopiesFolder: '/working-copies',
         attachmentFolders: {
           own: '/tree-attachments/own',
           all: '/tree-attachments',
@@ -1116,6 +1121,7 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
           permissionMode: 'full-access',
           hiddenFolders: [],
           treesFolder: '/trees',
+          workingCopiesFolder: '/working-copies',
           attachmentFolders: {
             own: '/tree-attachments/own',
             all: '/tree-attachments',
@@ -1286,6 +1292,7 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
         permissionMode: 'full-access',
         hiddenFolders: [],
         treesFolder: '/trees',
+        workingCopiesFolder: '/working-copies',
         attachmentFolders: {
           own: '/tree-attachments/own',
           all: '/tree-attachments',
@@ -1455,6 +1462,7 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
           permissionMode: 'full-access',
           hiddenFolders: [],
           treesFolder: '/trees',
+          workingCopiesFolder: '/working-copies',
           attachmentFolders: {
             own: '/tree-attachments/own',
             all: '/tree-attachments',
@@ -1589,6 +1597,7 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
           permissionMode: 'full-access',
           hiddenFolders: [],
           treesFolder: '/trees',
+          workingCopiesFolder: '/working-copies',
           attachmentFolders: {
             own: '/tree-attachments/own',
             all: '/tree-attachments',
@@ -1748,6 +1757,7 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
         permissionMode: 'full-access',
         hiddenFolders: [],
         treesFolder: '/trees',
+        workingCopiesFolder: '/working-copies',
         attachmentFolders: {
           own: '/tree-attachments/own',
           all: '/tree-attachments',
@@ -2118,6 +2128,7 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
           permissionMode: 'full-access',
           hiddenFolders: [],
           treesFolder: '/trees',
+          workingCopiesFolder: '/working-copies',
           attachmentFolders: {
             own: '/tree-attachments/own',
             all: '/tree-attachments',
@@ -2322,6 +2333,7 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
           permissionMode: 'full-access',
           hiddenFolders: [],
           treesFolder: '/trees',
+          workingCopiesFolder: '/working-copies',
           attachmentFolders: {
             own: '/tree-attachments/own',
             all: '/tree-attachments',
@@ -2536,6 +2548,7 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
           permissionMode: 'full-access',
           hiddenFolders: [],
           treesFolder: '/trees',
+          workingCopiesFolder: '/working-copies',
           attachmentFolders: {
             own: '/tree-attachments/own',
             all: '/tree-attachments',
@@ -2626,6 +2639,7 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
           permissionMode: 'full-access',
           hiddenFolders: [],
           treesFolder: '/trees',
+          workingCopiesFolder: '/working-copies',
           attachmentFolders: {
             own: '/tree-attachments/own',
             all: '/tree-attachments',
@@ -3547,6 +3561,7 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
           permissionMode: 'full-access',
           hiddenFolders: [],
           treesFolder: '/trees',
+          workingCopiesFolder: '/working-copies',
           attachmentFolders: {
             own: '/tree-attachments/own',
             all: '/tree-attachments',
@@ -3724,6 +3739,7 @@ describe.skipIf(!folder)('a live Codex nobody signed in to', () => {
           permissionMode: 'full-access',
           hiddenFolders: [],
           treesFolder: '/trees',
+          workingCopiesFolder: '/working-copies',
           attachmentFolders: {
             own: '/tree-attachments/own',
             all: '/tree-attachments',

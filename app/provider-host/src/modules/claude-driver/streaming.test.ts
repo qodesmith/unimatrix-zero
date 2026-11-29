@@ -236,6 +236,7 @@ async function setUp(
     permissionMode?: PermissionMode
     hiddenFolders?: string[]
     treesFolder?: string
+    workingCopiesFolder?: string
     attachmentFolders?: ReplyRequest['attachmentFolders']
     grants?: ApprovalGrant[]
     answers?: (ApprovalAnswer | 'stop')[]
@@ -300,6 +301,7 @@ async function setUp(
       permissionMode: 'full-access',
       hiddenFolders: [],
       treesFolder: '/trees',
+      workingCopiesFolder: '/working-copies',
       attachmentFolders: {
         own: '/tree-attachments/own',
         all: '/tree-attachments',
@@ -2480,6 +2482,7 @@ it('runs claude under Supervised inside the Sandbox: it writes only in the Treeâ
     permissionMode: 'supervised',
     hiddenFolders: [claude.configDir, '/app/tree-stores', '/app/data'],
     treesFolder: '/app/trees',
+    workingCopiesFolder: '/app/working-copies',
     attachmentFolders: {
       own: '/app/tree-attachments/one',
       all: '/app/tree-attachments',

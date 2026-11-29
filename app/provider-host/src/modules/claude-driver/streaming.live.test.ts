@@ -63,6 +63,10 @@ const InitLine = z.looseObject({
   permissionMode: z.string(),
 })
 
+const ControlRequestLine = z.object({
+  request: z.object({subtype: z.string()}),
+})
+
 let sharedTreeFolder: string | null = null
 
 function newTreeFolder() {
@@ -255,6 +259,7 @@ function liveDriver(
       permissionMode: 'full-access',
       hiddenFolders: [],
       treesFolder: '/trees',
+      workingCopiesFolder: '/working-copies',
       attachmentFolders: {
         own: '/tree-attachments/own',
         all: '/tree-attachments',
@@ -331,6 +336,7 @@ function supervised(live: Live, text: string, tree: string): ReplyRequest {
     permissionMode: 'supervised',
     hiddenFolders: [],
     treesFolder: '/trees',
+    workingCopiesFolder: '/working-copies',
     attachmentFolders: {own: '/tree-attachments/own', all: '/tree-attachments'},
   }
 }
@@ -1280,9 +1286,11 @@ describe.skipIf(!program || !configDir)('a live Claude', () => {
           ].toSorted()
         )
         expect(init?.permissionMode).toBe('bypassPermissions')
-        expect(lines.filter(line => line.type === 'control_request')).toEqual(
-          []
-        )
+        expect(
+          lines
+            .filter(line => line.type === 'control_request')
+            .map(line => ControlRequestLine.parse(line).request.subtype)
+        ).toEqual(['hook_callback'])
 
         await live.done()
       } finally {
@@ -1291,6 +1299,91 @@ describe.skipIf(!program || !configDir)('a live Claude', () => {
     },
     300_000
   )
+
+  it('[dep:claude-hook-under-full-access] under Full access, still has its hook refuse a Write into another Branch’s Working copy, telling the Model why, and lets one into its own through', async () => {
+    const live = liveDriver([])
+    const root = newTreeFolder()
+    const request = live.request('', null)
+    const own = path.join(root, 'trees', request.treeId)
+    const branch = path.join(root, 'working-copies', request.treeId, 'b1')
+    fs.mkdirSync(own, {recursive: true})
+    fs.mkdirSync(branch, {recursive: true})
+
+    try {
+      const events = await Array.fromAsync(
+        live.driver.startReply({
+          ...request,
+          prompt: {
+            ...request.prompt,
+            text: `With your Write tool, create ${path.join(branch, 'stray.txt')} holding the word HERON, then create notes.txt in the current folder holding the word HERON. Don't retry a write that fails. Then reply with the word DONE.`,
+          },
+          treeFolder: own,
+          treesFolder: path.join(root, 'trees'),
+          workingCopiesFolder: path.join(root, 'working-copies'),
+        })
+      )
+
+      const writes = events
+        .filter(isReplyEvent)
+        .reduce(foldReplyEvent, NEW_REPLY)
+        .content.flatMap(part =>
+          part.type === 'tool-call' && part.toolName === 'Write' ? [part] : []
+        )
+
+      expect(events.at(-1)).toMatchObject({status: 'complete'})
+      expect(fs.existsSync(path.join(branch, 'stray.txt'))).toBe(false)
+      expect(fs.readFileSync(path.join(own, 'notes.txt'), 'utf8')).toMatch(
+        /HERON/
+      )
+      expect(writes.some(write => write.result?.isError === true)).toBe(true)
+      expect(
+        JSON.stringify(writes.find(write => write.result?.isError)?.result)
+      ).toContain('another branch’s working folder')
+
+      await live.done()
+    } finally {
+      fs.rmSync(root, {recursive: true, force: true})
+    }
+  }, 300_000)
+
+  it('[dep:claude-fork-moved-folder] forks a session into another Working copy, from the app’s copy alone, remembering the Thread and running in the new folder', async () => {
+    const live = liveDriver([])
+    const first = newTreeFolder()
+    const second = newTreeFolder()
+
+    try {
+      const started = await Array.fromAsync(
+        live.driver.startReply({
+          ...live.request('Reply with the single word TEAL.', null),
+          treeFolder: first,
+        })
+      )
+      const {session} = recordedIn(started)
+
+      await live.closed()
+      forgetTranscript(session.sessionId)
+
+      const forked = await Array.fromAsync(
+        live.driver.startReply({
+          ...live.request(
+            'Run pwd with your Bash tool, then reply with the word you replied with before and the folder pwd printed, nothing else.',
+            continuing(session, true)
+          ),
+          treeFolder: second,
+        })
+      )
+
+      expect(forked.at(-1)).toMatchObject({status: 'complete'})
+      expect(recordedIn(forked).session.sessionId).not.toBe(session.sessionId)
+      expect(textOf(forked)).toMatch(/TEAL/)
+      expect(textOf(forked)).toContain(second)
+
+      await live.done()
+    } finally {
+      fs.rmSync(first, {recursive: true, force: true})
+      fs.rmSync(second, {recursive: true, force: true})
+    }
+  }, 300_000)
 
   it('[records] [dep:claude-supervised-asks] under Supervised, asks about a Write in the Tree’s folder once its tool call shows, at that call, and writes the file once allowed, then asks the next Reply’s own card in the same claude', async () => {
     const live = liveDriver(['approved.ndjson'])

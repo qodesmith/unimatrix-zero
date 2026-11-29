@@ -13,7 +13,7 @@ import {eq} from 'drizzle-orm'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import {afterEach, beforeEach, expect, inject, it} from 'vitest'
+import {afterEach, beforeEach, describe, expect, inject, it} from 'vitest'
 
 import {createTreeFiles} from './main'
 import {removeFolder} from './test-cleanup'
@@ -71,12 +71,16 @@ function launch() {
       send: (_provider, command) => hostCommands.push(command),
     },
     vendorProgramFor: () => ({program: null, configDir: '/config'}),
-    treeFolderFor: treeFiles.folderFor,
-    snapshotsBefore: treeFiles.snapshotsBefore,
+    workingCopyFor: treeFiles.claimWorkingCopy,
+    onRepliesDeleted: treeFiles.repliesDeleted,
     compactionSettingsFor: () => ({auto: true, threshold: null}),
     permissionMode: () => 'full-access',
     platform: 'darwin',
-    sandboxFolders: {hiddenFolders: [], treesFolder: '/trees'},
+    sandboxFolders: {
+      hiddenFolders: [],
+      treesFolder: '/trees',
+      workingCopiesFolder: '/working-copies',
+    },
     listedModels: () => [],
     attachmentDirs: {
       store: path.join(userData, 'attachments'),
@@ -513,4 +517,197 @@ it('never gives a Reply that ended while the Tree had no files the files a later
   await finish(fork)
 
   expect(await listed()).toMatchObject({[quiet]: []})
+})
+
+describe('a Working copy per Thread', () => {
+  function readAll(folder: string) {
+    return Object.fromEntries(
+      fs
+        .readdirSync(folder, {recursive: true, withFileTypes: true})
+        .filter(entry => entry.isFile())
+        .map(entry => {
+          const file = path.join(entry.parentPath, entry.name)
+
+          return [
+            path.relative(folder, file).split(path.sep).join('/'),
+            fs.readFileSync(file, 'utf8'),
+          ]
+        })
+    )
+  }
+
+  async function sent(parentReplyId: string) {
+    const replyId = send(parentReplyId)
+    await whenStarted(replyId)
+
+    return replyId
+  }
+
+  function systemPromptOf(replyId: string) {
+    return startOf(replyId)?.request.systemPrompt ?? ''
+  }
+
+  function setUpWith(command: string | null) {
+    db.update(schema.trees)
+      .set({setupCommand: command})
+      .where(eq(schema.trees.id, treeId))
+      .run()
+  }
+
+  function promptOf(replyId: string) {
+    const found = turns
+      .list(treeId)
+      .replies.find(reply => reply.id === replyId)?.promptId
+
+    if (!found) throw new Error('No Prompt')
+
+    return found
+  }
+
+  it('gives a Fork a new folder holding its Reply’s files, and keeps each Branch’s writes and Snapshots to itself', async () => {
+    const first = send(null)
+    aiWrites(first, 'a.txt', 'one')
+    await finish(first)
+
+    const second = await sent(first)
+    aiWrites(second, 'a.txt', 'two')
+    aiWrites(second, 'b.txt', 'second only')
+    await finish(second)
+
+    const fork = await sent(first)
+    aiWrites(fork, 'c.txt', 'fork only')
+    await finish(fork)
+
+    const third = await sent(second)
+    aiWrites(third, 'd.txt', 'third')
+    await finish(third)
+
+    expect(folderOf(second)).toBe(folderOf(first))
+    expect(folderOf(third)).toBe(folderOf(first))
+    expect(path.dirname(folderOf(fork))).toBe(
+      path.join(userData, 'working-copies', treeId)
+    )
+    expect(readAll(folderOf(fork))).toEqual({
+      'a.txt': 'one',
+      'c.txt': 'fork only',
+    })
+    expect(readAll(folderOf(third))).toEqual({
+      'a.txt': 'two',
+      'b.txt': 'second only',
+      'd.txt': 'third',
+    })
+    expect(await listed()).toEqual({
+      [first]: [{path: 'a.txt', change: 'created', size: 3}],
+      [second]: [
+        {path: 'a.txt', change: 'edited', size: 3},
+        {path: 'b.txt', change: 'created', size: 11},
+      ],
+      [fork]: [{path: 'c.txt', change: 'created', size: 9}],
+      [third]: [{path: 'd.txt', change: 'created', size: 5}],
+    })
+    expect(failures).toEqual([])
+  })
+
+  it('makes no folder for a Thread that goes on, and has a Reply’s files on disk only at the leaf of its Thread', async () => {
+    const first = send(null)
+    aiWrites(first, 'a.txt', 'one')
+    await finish(first)
+
+    const second = await sent(first)
+    await finish(second)
+
+    expect(inUserData()).toEqual(['tree-stores', 'trees'])
+    expect((await treeFiles.listFiles(treeId, first))?.onDisk).toBe(false)
+    expect((await treeFiles.listFiles(treeId, second))?.onDisk).toBe(true)
+
+    const fork = await sent(first)
+
+    expect((await treeFiles.listFiles(treeId, fork))?.onDisk).toBe(false)
+
+    await finish(fork)
+
+    expect((await treeFiles.listFiles(treeId, fork))?.onDisk).toBe(true)
+    expect((await treeFiles.listFiles(treeId, second))?.onDisk).toBe(true)
+  })
+
+  it('brings the files a Snapshot leaves out into a Fork’s folder, and names none to the AI once they all came', async () => {
+    const first = send(null)
+    aiWrites(first, '.gitignore', 'secrets/\n')
+    aiWrites(first, 'node_modules/left-pad/index.js', 'pad')
+    aiWrites(first, 'secrets/.env', 'KEY=1')
+    await finish(first)
+    await finish(await sent(first))
+
+    const fork = await sent(first)
+
+    expect(readAll(folderOf(fork))).toEqual({
+      '.gitignore': 'secrets/\n',
+      'node_modules/left-pad/index.js': 'pad',
+      'secrets/.env': 'KEY=1',
+    })
+    expect(systemPromptOf(fork)).not.toMatch(/didn’t come/)
+  })
+
+  it('tells each Branch’s AI where the other Branches’ folders are', async () => {
+    const first = send(null)
+    await finish(first)
+    const second = await sent(first)
+    await finish(second)
+    const fork = await sent(first)
+
+    const trees = path.join(userData, 'trees', treeId)
+    const copies = path.join(userData, 'working-copies', treeId)
+
+    expect(systemPromptOf(fork)).toContain(
+      `${trees} and the others inside ${copies}.`
+    )
+    expect(systemPromptOf(second)).toContain(`: the folders inside ${copies}.`)
+  })
+
+  it('deletes a Working copy with the leaf of its Thread and keeps the others, and the next Fork gets a new one', async () => {
+    const first = send(null)
+    aiWrites(first, 'a.txt', 'one')
+    await finish(first)
+    const second = await sent(first)
+    await finish(second)
+    const fork = await sent(first)
+    await finish(fork)
+    const forkFolder = folderOf(fork)
+
+    turns.deletePrompt(treeId, promptOf(fork))
+
+    await expect.poll(() => fs.existsSync(forkFolder)).toBe(false)
+    expect(fs.existsSync(folderOf(first))).toBe(true)
+    expect((await treeFiles.listFiles(treeId, second))?.onDisk).toBe(true)
+
+    const again = await sent(first)
+
+    expect(folderOf(again)).not.toBe(folderOf(first))
+    expect(readAll(folderOf(again))).toEqual({'a.txt': 'one'})
+  })
+
+  it('runs the Tree’s Setup command in each new Fork’s folder, never in the Tree’s first, and tells the AI when it failed', async () => {
+    setUpWith('echo ran > setup.txt && pwd >> setup.txt')
+
+    const first = send(null)
+    await finish(first)
+    const second = await sent(first)
+    await finish(second)
+    const fork = await sent(first)
+
+    expect(fs.existsSync(path.join(folderOf(first), 'setup.txt'))).toBe(false)
+    expect(
+      fs.readFileSync(path.join(folderOf(fork), 'setup.txt'), 'utf8')
+    ).toBe(`ran\n${fs.realpathSync(folderOf(fork))}\n`)
+    expect(systemPromptOf(fork)).not.toMatch(/setup command/)
+
+    setUpWith('echo no such tool >&2; exit 3')
+    await finish(fork)
+
+    const failing = await sent(first)
+
+    expect(systemPromptOf(failing)).toContain(
+      'setup command for new folders failed here: exit code 3, ending “no such tool”'
+    )
+  })
 })

@@ -1,9 +1,44 @@
+/** What the files section says of one Working copy. */
+export interface WorkingFolder {
+  folder: string
+  /** The two places another Branch's Working copy can be. */
+  branches: {treeFolder: string; workingCopies: string}
+  /** Ignored files its Branch had and it didn't get. */
+  missing: string[]
+  setupFailure: string | null
+}
+
+const MISSING_NAMED = 4
+
+function branchesLine({folder, branches}: WorkingFolder) {
+  const places =
+    folder === branches.treeFolder
+      ? `the folders inside ${branches.workingCopies}`
+      : `${branches.treeFolder} and the others inside ${branches.workingCopies}`
+
+  return `Other branches of this conversation have their own folders: ${places}. Read them to combine work, but write only in yours.`
+}
+
+function missingLine(missing: string[]) {
+  const named = missing.slice(0, MISSING_NAMED).join(', ')
+  const more = missing.length - MISSING_NAMED
+
+  return `Your folder was made from saved files, so these didn’t come: ${named}${more > 0 ? ` and ${String(more)} more` : ''}. Reinstall or rebuild them if you need them.`
+}
+
+function setupLine(failure: string) {
+  return `The user’s setup command for new folders failed here: ${failure}`
+}
+
 /** Fixed app text, never a Setting. It must not name the hidden store. */
-function filesSection(treeFolder: string) {
+function filesSection(working: WorkingFolder) {
   return [
     '# Your files',
-    `Keep the files you create and edit in your working folder, ${treeFolder}. The app saves that folder as it stands when each of your replies ends, so the user can go back to the files of any reply.`,
+    `Keep the files you create and edit in your working folder, ${working.folder}. The app saves that folder as it stands when each of your replies ends, so the user can go back to the files of any reply.`,
     'A file you change anywhere else on this computer is not versioned: no reply’s saved files hold the change, going back to an earlier reply does not undo it, and every branch of the conversation shares the one file.',
+    branchesLine(working),
+    ...(working.missing.length > 0 ? [missingLine(working.missing)] : []),
+    ...(working.setupFailure === null ? [] : [setupLine(working.setupFailure)]),
   ].join('\n\n')
 }
 
@@ -41,11 +76,11 @@ function adminSection(platform: NodeJS.Platform) {
 
 export function withAppSections(
   systemPrompt: string,
-  treeFolder: string,
+  working: WorkingFolder,
   platform: NodeJS.Platform
 ) {
   const sections = [
-    filesSection(treeFolder),
+    filesSection(working),
     USER_SECTION,
     adminSection(platform),
   ].join('\n\n')

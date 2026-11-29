@@ -83,6 +83,7 @@ const FAILURE_LINES: Record<
   'disk-full': () => 'Disk full',
   'host-unreachable': (_, name) => `${name} could not be reached`,
   'driver-error': ({message}) => message,
+  'working-copy-failed': ({message}) => message,
   'provider-error': ({message}) => message,
   'too-long': ({promptChars, maxPromptChars}) =>
     promptChars === undefined || maxPromptChars === undefined

@@ -50,6 +50,7 @@ import {
   createTreeFiles,
   storesFolderOf,
   treesFolderOf,
+  workingCopiesFolderOf,
 } from '#modules/tree-files/main'
 import {createTreeRows, createTrees} from '#modules/trees/main'
 import {createTurns} from '#modules/turns/main'
@@ -265,7 +266,7 @@ function openWindow(db: Database) {
           },
     ask: async request => adminAsks.ask(request),
     replyAt: folder =>
-      replyRunningAt(turns.streaming(), treeFiles.folderFor, folder),
+      replyRunningAt(turns.streaming(), treeFiles.folderOfReply, folder),
   })
 
   const gitTarget = gitTargetFor(machine)
@@ -336,8 +337,8 @@ function openWindow(db: Database) {
     publish: hub.publish,
     hosts,
     vendorProgramFor: provider => signInRequestFor(provider, machine),
-    treeFolderFor: treeFiles.folderFor,
-    snapshotsBefore: treeFiles.snapshotsBefore,
+    workingCopyFor: treeFiles.claimWorkingCopy,
+    onRepliesDeleted: treeFiles.repliesDeleted,
     compactionSettingsFor: provider =>
       compactionSettingsFor(settings.read(), provider),
     permissionMode: () => settings.read().permissionMode,
@@ -349,6 +350,7 @@ function openWindow(db: Database) {
         dataFolderOf(machine.userData),
       ],
       treesFolder: treesFolderOf(machine.userData),
+      workingCopiesFolder: workingCopiesFolderOf(machine.userData),
     },
     listedModels: provider => connections.models(provider),
     attachmentDirs: {store: attachmentsDir, links: treeAttachmentsDir},

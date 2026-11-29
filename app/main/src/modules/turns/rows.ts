@@ -120,17 +120,26 @@ export function savedReply(db: Database, replyId: string): Reply {
   return reply
 }
 
+interface Instructions {
+  systemPromptId: string
+  /** The files section names its folder. */
+  workingCopyId: string | null
+}
+
 /**
- * The System prompt a Provider session started under, as its first Reply ran
- * under it; null when no Reply names the session.
+ * What a Provider session started under, as its first Reply ran under it;
+ * null when no Reply names the session.
  */
 function startedUnder(
   db: Database,
   provider: ProviderId,
   sessionId: string
-): string | null {
+): Instructions | null {
   const row = db
-    .select({systemPromptId: replies.systemPromptId})
+    .select({
+      systemPromptId: replies.systemPromptId,
+      workingCopyId: replies.workingCopyId,
+    })
     .from(replies)
     .where(
       and(eq(replies.provider, provider), eq(replies.sessionId, sessionId))
@@ -139,18 +148,27 @@ function startedUnder(
     .limit(1)
     .get()
 
-  return row?.systemPromptId ?? null
+  return row ?? null
 }
 
+/**
+ * True too when the session started in another Working copy: the System
+ * prompt sent with it named that folder.
+ */
 export function systemPromptChanged(
   db: Database,
   provider: ProviderId,
   session: ReplyRequest['session'],
-  systemPromptId: string
+  now: Instructions
 ) {
   const started = session && startedUnder(db, provider, session.sessionId)
 
-  return started !== null && started !== systemPromptId
+  return (
+    started !== null &&
+    (started.systemPromptId !== now.systemPromptId ||
+      (started.workingCopyId !== null &&
+        started.workingCopyId !== now.workingCopyId))
+  )
 }
 
 export function treeSystemPrompt(db: Database, treeId: string) {
@@ -219,11 +237,13 @@ export interface NewExchange {
   replacing: Removal | null
 }
 
+export type Writer = Pick<Database, 'select' | 'insert' | 'update' | 'delete'>
+
 /** A `plan` that throws saves nothing: it runs inside the same transaction. */
 export function insertExchange<Planned>(
   db: Database,
   next: NewExchange,
-  plan: (tx: Pick<Database, 'select'>, promptId: string) => Planned
+  plan: (tx: Writer, ids: {promptId: string; replyId: string}) => Planned
 ): {prompt: Prompt; reply: Reply; planned: Planned} {
   const {treeId, parentReplyId, systemPromptId} = next
 
@@ -268,7 +288,7 @@ export function insertExchange<Planned>(
         attachmentsOf(tx, [prompt.id]).get(prompt.id) ?? []
       ),
       reply: toReply(reply, false),
-      planned: plan(tx, prompt.id),
+      planned: plan(tx, {promptId: prompt.id, replyId: reply.id}),
     }
   })
 }
