@@ -86,7 +86,7 @@ function shellWord(text: string) {
  * Codex runs a command in the user's shell, as `/bin/zsh -lc 'cat notes.txt'`.
  * Without the wrapper, a grant matches the same command from Claude.
  */
-function unwrapped(command: string) {
+export function unwrapped(command: string) {
   const script = SHELL_WRAPPED.exec(command)?.groups?.script
 
   return (script === undefined ? null : shellWord(script)) ?? command

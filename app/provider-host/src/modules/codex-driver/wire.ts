@@ -6,6 +6,7 @@ import type {AccountLoginCompletedNotification} from './protocol/v2/AccountLogin
 import type {AgentMessageDeltaNotification} from './protocol/v2/AgentMessageDeltaNotification'
 import type {CodexErrorInfo} from './protocol/v2/CodexErrorInfo'
 import type {ErrorNotification} from './protocol/v2/ErrorNotification'
+import type {ItemGuardianApprovalReviewCompletedNotification} from './protocol/v2/ItemGuardianApprovalReviewCompletedNotification'
 import type {LoginAccountResponse} from './protocol/v2/LoginAccountResponse'
 import type {Model as CodexModel} from './protocol/v2/Model'
 import type {ModelListResponse} from './protocol/v2/ModelListResponse'
@@ -267,7 +268,44 @@ export const RequestIdSchema = z.union([
   z.number(),
 ]) satisfies z.ZodType<RequestId>
 
+/**
+ * The Reviewer's payload is UNSTABLE in the protocol, so an action or status
+ * this Codex doesn't name still parses (`codex-auto-review`).
+ */
+const ReviewActionSchema = z.union([
+  z.looseObject({type: z.literal('command'), command: z.string()}),
+  z.looseObject({type: z.literal('execve'), argv: z.array(z.string())}),
+  z.looseObject({type: z.literal('applyPatch'), files: z.array(z.string())}),
+  z.looseObject({type: z.literal('networkAccess'), host: z.string()}),
+  z.looseObject({
+    type: z.literal('mcpToolCall'),
+    server: z.string(),
+    toolName: z.string(),
+  }),
+  z.looseObject({type: z.string()}),
+])
+
+const ReviewSchema = z.looseObject({
+  ...inTurn,
+  reviewId: z.string(),
+  targetItemId: z.string().nullable(),
+  review: z.looseObject({
+    status: z.string(),
+    rationale: z.string().nullable(),
+  }),
+  action: ReviewActionSchema,
+}) satisfies z.ZodType<
+  Pick<
+    ItemGuardianApprovalReviewCompletedNotification,
+    'threadId' | 'turnId' | 'reviewId' | 'targetItemId'
+  >
+>
+
+export type ReviewAction = z.infer<typeof ReviewActionSchema>
+
 export const NotificationSchema = z.discriminatedUnion('method', [
+  notification('item/autoApprovalReview/started', ReviewSchema),
+  notification('item/autoApprovalReview/completed', ReviewSchema),
   notification(
     'account/login/completed',
     z.looseObject({

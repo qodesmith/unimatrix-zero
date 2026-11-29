@@ -28,20 +28,46 @@ export interface Opened {
 
 export type Restored = Omit<Opened, 'replay' | 'rebuilt'>
 
+type Asking = Pick<
+  ParamsOf<'turn/start'>,
+  'approvalPolicy' | 'approvalsReviewer'
+>
+
 /**
- * Supervised asks before every command and edit, and the app answers the
- * asking (ADR 0022). Its Sandbox is the profile in the thread's `config`: a
- * `sandbox` here would replace the profile. Where the profile can't run yet,
- * `workspace-write` holds instead (ADR 0018).
+ * Who answers Codex's asking in each mode but Full access (ADR 0022). Every
+ * turn names its Reviewer, since a turn's choice holds for its thread from
+ * then on.
+ */
+function askingOf({permissionMode}: ReplyRequest): Asking {
+  switch (permissionMode) {
+    case 'full-access':
+      return {approvalPolicy: 'never'}
+    case 'auto':
+      return {approvalPolicy: 'on-request', approvalsReviewer: 'auto_review'}
+    case 'auto-accept-edits':
+      return {approvalPolicy: 'on-request', approvalsReviewer: 'user'}
+    case 'supervised':
+      return {approvalPolicy: 'untrusted', approvalsReviewer: 'user'}
+    default:
+      throw new Error('Unknown Permission mode.')
+  }
+}
+
+/**
+ * Every mode but Full access runs in the Sandbox: the profile in the thread's
+ * `config`, which a `sandbox` here would replace. Where the profile can't run
+ * yet, `workspace-write` holds instead (ADR 0018).
  */
 function threadAccessOf(request: ReplyRequest, platform: NodeJS.Platform) {
+  const asking = askingOf(request)
+
   if (request.permissionMode === 'full-access') {
-    return {sandbox: 'danger-full-access', approvalPolicy: 'never'} as const
+    return {sandbox: 'danger-full-access', ...asking} as const
   }
 
   return isSandboxed(request, platform)
-    ? ({approvalPolicy: 'untrusted'} as const)
-    : ({sandbox: 'workspace-write', approvalPolicy: 'untrusted'} as const)
+    ? asking
+    : ({sandbox: 'workspace-write', ...asking} as const)
 }
 
 function turnSandboxOf(
@@ -73,7 +99,7 @@ function turnSandboxOf(
 export function turnAccessOf(request: ReplyRequest, platform: NodeJS.Platform) {
   return {
     cwd: request.treeFolder,
-    approvalPolicy: threadAccessOf(request, platform).approvalPolicy,
+    ...askingOf(request),
     ...turnSandboxOf(request, platform),
   } satisfies Omit<ParamsOf<'turn/start'>, 'threadId' | 'input'>
 }
