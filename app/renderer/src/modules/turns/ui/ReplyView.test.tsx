@@ -15,6 +15,7 @@ import {DEFAULT_SETTINGS} from '@uz/contract/settings'
 import {PRESETS} from '@uz/contract/system-prompts'
 import {afterEach, beforeEach, expect, it, onTestFinished, vi} from 'vitest'
 import {render} from 'vitest-browser-react'
+import {userEvent} from 'vitest/browser'
 
 import recording from '../fake-reply.json'
 import {goOffline, goOnline} from '../go-offline'
@@ -288,6 +289,71 @@ it('lists the files a Reply changed as chips under its text, each with what happ
 
   expect(order[0]).toBe('All written down.')
   expect(order[1]).toContain('plan.md')
+})
+
+function outside(id: string, file: string, isError: boolean) {
+  return {
+    type: 'tool-call' as const,
+    toolCallId: id,
+    toolName: isError ? 'Edit' : 'Write',
+    args: JSON.stringify({file_path: file}),
+    result: {content: '', isError},
+    notVersioned: [file],
+  }
+}
+
+it('marks an edit outside the Tree’s files not versioned on its tool call and on a chip of its own, explains the mark on focus, and leaves a failed edit and a command unmarked', async () => {
+  const screen = await renderSaved({
+    status: 'complete',
+    content: [
+      outside('tool-1', '/Users/sam/.zshrc', false),
+      outside('tool-2', '/Users/sam/.profile', true),
+      {
+        type: 'tool-call',
+        toolCallId: 'tool-3',
+        toolName: 'Bash',
+        args: '{"command":"echo hi > /Users/sam/.bashrc"}',
+        result: {content: '', isError: false},
+      },
+    ],
+    files: [{path: 'notes.txt', change: 'created', size: 5}],
+  })
+
+  const chips = screen.getByRole('group', {name: 'Files changed'})
+
+  const chip = chips.getByRole('group', {
+    name: 'Not versioned /Users/sam/.zshrc',
+  })
+
+  await expect
+    .element(
+      screen
+        .getByRole('group', {name: 'Tool call Write'})
+        .getByRole('button', {name: 'Not versioned'})
+    )
+    .toBeVisible()
+  await expect.element(chip).toHaveTextContent('.zshrcNot versioned')
+  expect(
+    screen.getByRole('button', {name: 'Not versioned'}).elements()
+  ).toHaveLength(2)
+  expect(chips.getByRole('group').elements()).toHaveLength(2)
+
+  const toolCall = screen
+    .getByRole('group', {name: 'Tool call Write'})
+    .getByRole('button', {name: /^Write/u})
+    .element()
+
+  if (toolCall instanceof HTMLElement) toolCall.focus()
+
+  await userEvent.tab()
+
+  await expect
+    .element(
+      screen.getByText(
+        'Outside the Tree’s files: not saved with this Reply, and every Branch sees the change.'
+      )
+    )
+    .toBeVisible()
 })
 
 it('shows no chips on a Reply that changed no file, and adds them when main reports its files after it finishes', async () => {

@@ -26,6 +26,11 @@ export const ToolCallPartSchema = z.strictObject({
   result: z
     .strictObject({content: z.string(), isError: z.boolean()})
     .nullable(),
+  /**
+   * The files this call edits outside the Tree's files, which no Snapshot
+   * holds (ADR 0022).
+   */
+  notVersioned: z.array(z.string().min(1)).min(1).optional(),
 })
 
 export const ReplyPartSchema = z.discriminatedUnion('type', [
@@ -177,6 +182,13 @@ export const ToolResultEvent = z.strictObject({
   toolCallId: z.string(),
   content: z.string(),
   isError: z.boolean(),
+})
+
+export const ToolCallNotVersionedEvent = z.strictObject({
+  ...replyEvent,
+  type: z.literal('TOOL_CALL_NOT_VERSIONED'),
+  toolCallId: z.string(),
+  paths: ToolCallPartSchema.shape.notVersioned.unwrap(),
 })
 
 export const ApprovalActionSchema = z.discriminatedUnion('kind', [
@@ -339,6 +351,7 @@ export const ReplyEventSchema = z.discriminatedUnion('type', [
   ToolCallArgsEvent,
   ToolCallEndEvent,
   ToolResultEvent,
+  ToolCallNotVersionedEvent,
   ApprovalRequestedEvent,
   ApprovalResolvedEvent,
   AdminAskRequestedEvent,

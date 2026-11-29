@@ -2936,6 +2936,41 @@ it('under Auto, starts claude in its auto mode and shows a Write the Reviewer re
   expect(events.at(-1)).toMatchObject({status: 'complete'})
 })
 
+function marksOf(events: Streamed[]) {
+  return toolCallsOf(events).map(call => [call.toolName, call.notVersioned])
+}
+
+it('marks not versioned only a Write outside the Tree’s files: not a Write inside them, nor a command that writes outside', async () => {
+  const editing = await sandboxSetUp('auto-declined.ndjson')
+
+  const edits = await editing.reply('Write notes.txt.', null, {
+    ...editing.sandbox,
+    permissionMode: 'auto',
+  })
+
+  const running = await sandboxSetUp('auto-accept-edits.ndjson')
+
+  const commands = await running.reply(
+    'Write, copy, read, then write outside.',
+    null,
+    {
+      ...running.sandbox,
+      permissionMode: 'auto-accept-edits',
+      answers: ['deny'],
+    }
+  )
+
+  expect(marksOf(edits)).toEqual([
+    ['Write', [expect.stringMatching(/\.zshenv-uz-[\w-]+$/u)]],
+    ['Write', undefined],
+    ['Read', undefined],
+  ])
+  expect(marksOf(commands).filter(([, marked]) => marked)).toEqual([])
+  expect(
+    toolCallsOf(commands).filter(call => call.args.includes('/Library/Caches/'))
+  ).not.toEqual([])
+})
+
 it('under Auto, shows a Write the Reviewer gave no verdict on as unanswered at its tool call, with no reason, and its Write as failed, asking nothing and going on', async () => {
   const claude = await sandboxSetUp('auto-unanswered.ndjson')
 

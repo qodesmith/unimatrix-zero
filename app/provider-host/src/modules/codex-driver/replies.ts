@@ -4,6 +4,7 @@ import type {ReplyRequest} from '@uz/contract/host'
 import type {ReplyEvent} from '@uz/contract/turns'
 
 import {codexFailureOf, isBusyStatus} from '#modules/failures/main'
+import {isInTreeFolder} from '#modules/tree-folder/main'
 
 import {
   AgentMessageItemSchema,
@@ -84,7 +85,7 @@ export function turnOf(notification: Notification) {
  * A finished message's text replaces what streamed. Reasoning is shown, never
  * kept. A tool call ends the tracked text part.
  */
-export function createReplyMapper(ids: ReplyIds) {
+export function createReplyMapper(ids: ReplyIds, treeFolder: string) {
   let shown = ''
   const toolCalls = new Set<string>()
   const unfinished = new Map<string, ToolItem['type']>()
@@ -154,6 +155,22 @@ export function createReplyMapper(ids: ReplyIds) {
     return [{...ids, type: 'TEXT_REPLACE', text: shown}]
   }
 
+  function notVersioned(item: ToolItem): ContentEvent[] {
+    if (item.type !== 'fileChange') return []
+
+    const paths = item.changes
+      .flatMap(({path, kind}) =>
+        kind.move_path ? [path, kind.move_path] : [path]
+      )
+      .filter(file => !isInTreeFolder(treeFolder, file))
+
+    if (paths.length === 0) return []
+
+    return [
+      {...ids, type: 'TOOL_CALL_NOT_VERSIONED', toolCallId: item.id, paths},
+    ]
+  }
+
   function startToolCall(item: ToolItem): ContentEvent[] {
     toolCalls.add(item.id)
     shown = ''
@@ -172,6 +189,7 @@ export function createReplyMapper(ids: ReplyIds) {
         toolCallId: item.id,
         delta: JSON.stringify(argsOf(item)),
       },
+      ...notVersioned(item),
     ]
   }
 

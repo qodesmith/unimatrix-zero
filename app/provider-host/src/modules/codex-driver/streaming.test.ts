@@ -2443,6 +2443,7 @@ it('under Auto, shows the Reviewer approving a write outside the Tree’s folder
   ).toEqual([
     'TOOL_CALL_START',
     'TOOL_CALL_ARGS',
+    'TOOL_CALL_NOT_VERSIONED',
     'REVIEW_STARTED',
     'REVIEW_FINISHED',
     'TOOL_RESULT',
@@ -2779,6 +2780,27 @@ it('under Auto-accept edits, shows no card for a read, a write in the Tree’s f
       approvalsReviewer,
     ])
   ).toEqual(Array.from({length: 5}, () => ['on-request', 'user']))
+})
+
+function marksOf(events: Streamed[]) {
+  return toolCallsOf(events).map(call => [call.toolName, call.notVersioned])
+}
+
+it('marks not versioned only an edit outside the Tree’s files: not an edit inside them, nor a command that writes outside', async () => {
+  const codex = await setUp(['auto-accept-edits.ndjson'])
+
+  const [, wrote = [], , outside = [], left = []] =
+    await acceptingReplies(codex)
+
+  expect(marksOf(wrote)).toEqual([['fileChange', undefined]])
+  expect(marksOf(outside)).toEqual([
+    [
+      'fileChange',
+      [expect.stringMatching(/^\/Library\/Caches\/\S+-edited\.txt$/u)],
+    ],
+  ])
+  expect(marksOf(left)).toEqual([['commandExecution', undefined]])
+  expect(toolCallsOf(left)[0]?.args).toContain('/Library/Caches/')
 })
 
 it('under Auto-accept edits, asks before a write outside the Tree’s folder at its tool call, and before a command the Model asks to run outside the Sandbox on a card of that form', async () => {

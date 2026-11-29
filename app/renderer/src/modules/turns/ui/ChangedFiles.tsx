@@ -1,4 +1,4 @@
-import type {ChangedFile, Reply} from '@uz/contract/turns'
+import type {ChangedFile, Reply, ReplyPart} from '@uz/contract/turns'
 
 import {useOpenTreeFile} from '#modules/tree-files/main'
 import {
@@ -13,6 +13,9 @@ import {
 import {formatSize} from '@uz/contract/sizes'
 import {cn} from 'cn'
 import {FilePenIcon, FilePlusIcon, FileXIcon} from 'lucide-react'
+
+import {notVersionedPaths} from '../not-versioned'
+import {NotVersionedMark} from './NotVersionedMark'
 
 const CHANGES = {
   created: {verb: 'Created', Icon: FilePlusIcon},
@@ -53,11 +56,40 @@ function ChangedFileChip({file: {path, change, size}, onOpen}: ChipProps) {
   )
 }
 
-export function ChangedFiles({reply}: {reply: Reply}) {
+/** No Snapshot holds the file, so the chip opens nothing. */
+function NotVersionedChip({path}: {path: string}) {
+  return (
+    <Attachment
+      role="group"
+      aria-label={`Not versioned ${path}`}
+      title={path}
+      size="xs"
+      className="min-w-0"
+    >
+      <AttachmentMedia>
+        <FilePenIcon />
+      </AttachmentMedia>
+      <AttachmentContent>
+        <AttachmentTitle>{path.split(/[/\\]/u).at(-1)}</AttachmentTitle>
+        <AttachmentDescription>
+          <NotVersionedMark />
+        </AttachmentDescription>
+      </AttachmentContent>
+    </Attachment>
+  )
+}
+
+interface ChangedFilesProps {
+  reply: Reply
+  content: ReplyPart[]
+}
+
+export function ChangedFiles({reply, content}: ChangedFilesProps) {
   const open = useOpenTreeFile()
   const {files, treeId, id: replyId} = reply
+  const notVersioned = [...new Set(content.flatMap(notVersionedPaths))]
 
-  if (files.length === 0) return null
+  if (files.length === 0 && notVersioned.length === 0) return null
 
   return (
     <AttachmentGroup
@@ -71,6 +103,9 @@ export function ChangedFiles({reply}: {reply: Reply}) {
           file={file}
           onOpen={() => open({treeId, replyId, path: file.path})}
         />
+      ))}
+      {notVersioned.map(path => (
+        <NotVersionedChip key={path} path={path} />
       ))}
     </AttachmentGroup>
   )

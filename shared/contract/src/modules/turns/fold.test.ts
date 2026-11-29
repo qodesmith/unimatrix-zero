@@ -99,6 +99,37 @@ it('puts a tool call between the text around it', () => {
   ])
 })
 
+it('marks only the tool call an event names as not versioned, with the files it names', () => {
+  const reply = fold(
+    {type: 'TOOL_CALL_START', toolCallId: 't1', toolName: 'Write'},
+    {type: 'TOOL_CALL_START', toolCallId: 't2', toolName: 'Write'},
+    {
+      type: 'TOOL_CALL_NOT_VERSIONED',
+      toolCallId: 't2',
+      paths: ['/home/sam/.zshrc'],
+    },
+    {type: 'TOOL_RESULT', toolCallId: 't2', content: 'ok', isError: false}
+  )
+
+  expect(reply.content).toEqual([
+    {
+      type: 'tool-call',
+      toolCallId: 't1',
+      toolName: 'Write',
+      args: '',
+      result: null,
+    },
+    {
+      type: 'tool-call',
+      toolCallId: 't2',
+      toolName: 'Write',
+      args: '',
+      result: {content: 'ok', isError: false},
+      notVersioned: ['/home/sam/.zshrc'],
+    },
+  ])
+})
+
 it('takes the Context size the Provider reports and the final status', () => {
   expect(
     fold(

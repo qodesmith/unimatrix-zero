@@ -59,6 +59,7 @@ const CONTENT_EVENT_TYPES = [
   'TOOL_CALL_START',
   'TOOL_CALL_ARGS',
   'TOOL_RESULT',
+  'TOOL_CALL_NOT_VERSIONED',
 ] as const
 
 type ContentEvent = Extract<
@@ -100,6 +101,13 @@ function foldContent(content: ReplyPart[], event: ContentEvent): ReplyPart[] {
     return withToolCall(content, event.toolCallId, part => ({
       ...part,
       args: part.args + event.delta,
+    }))
+  }
+
+  if (event.type === 'TOOL_CALL_NOT_VERSIONED') {
+    return withToolCall(content, event.toolCallId, part => ({
+      ...part,
+      notVersioned: event.paths,
     }))
   }
 

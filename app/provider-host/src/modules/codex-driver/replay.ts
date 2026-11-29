@@ -190,7 +190,11 @@ function write(message) {
   if (exitsHere(message.method)) end('exited', 1)
   if ('id' in message && ('result' in message || 'error' in message)) message = {...message, id: ids.get(message.id)}
   let text = JSON.stringify(message).replaceAll(standIn, JSON.stringify(home).slice(1, -1))
-  if (treeFolder) text = text.replaceAll(treeStandIn, JSON.stringify(treeFolder).slice(1, -1))
+  if (treeFolder) {
+    for (const recorded of new Set([treeStandIn, recordedTree])) {
+      if (recorded) text = text.replaceAll(recorded, JSON.stringify(treeFolder).slice(1, -1))
+    }
+  }
   message = JSON.parse(text)
   const thread = message.result?.thread
   if (thread?.path && !fs.existsSync(thread.path)) {
