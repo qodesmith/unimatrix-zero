@@ -64,7 +64,6 @@ export default defineConfig({
     emptyOutDir: true,
     target: chromeTarget,
     sourcemap: true,
-    // In kB, just above the largest chunk today: only growth warns.
     chunkSizeWarningLimit: 2600,
   },
   test: {
