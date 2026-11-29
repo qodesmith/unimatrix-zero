@@ -220,10 +220,7 @@ export function fileHolding(
   }
 }
 
-/**
- * The store and each Tree's links as main lays them out: `shared.txt` is
- * attached in both Trees, `theirs.txt` in the other Tree alone.
- */
+/** The store and each Tree's links as main lays them out. */
 export function linkedAttachments(root: string) {
   const store = path.join(root, 'attachments')
   const all = path.join(root, 'tree-attachments')
