@@ -231,23 +231,26 @@ export function createTurns({
       const session = sessionOn(provider, {treeId, parentReplyId}, failed)
 
       const treeFolder = treeFolderFor(treeId)
+      const sending = {provider, treeId, attachmentDirs}
 
-      const {prompt, reply} = insertExchange(db, {
-        treeId,
-        parentReplyId,
-        text,
-        attachmentIds,
-        provider,
-        model,
-        systemPromptId: systemPrompt.id,
-        now: now(),
-        replacing: failed,
-      })
-
-      const {thread, attachments, attachmentFolders} = withAttachments(
+      const {
+        prompt,
+        reply,
+        planned: {thread, attachments, attachmentFolders},
+      } = insertExchange(
         db,
-        walked,
-        {provider, promptId: prompt.id, treeId, attachmentDirs}
+        {
+          treeId,
+          parentReplyId,
+          text,
+          attachmentIds,
+          provider,
+          model,
+          systemPromptId: systemPrompt.id,
+          now: now(),
+          replacing: failed,
+        },
+        (tx, promptId) => withAttachments(tx, walked, {...sending, promptId})
       )
 
       const started = startOnHost(

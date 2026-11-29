@@ -2,13 +2,12 @@ import type {Database} from '#modules/database/main'
 import type {Thread} from '@uz/contract/host'
 import type {Model, ModelChoice, ProviderId} from '@uz/contract/providers'
 
-import {hostAttachments} from '#modules/attachments/main'
+import {hostAttachments, treeLinksOf} from '#modules/attachments/main'
 import {schema} from '#modules/database/main'
 import {replyLabel} from '@uz/contract/host'
 import {concreteId, modelName} from '@uz/contract/providers'
 import {ReplyPartSchema} from '@uz/contract/turns'
 import {and, eq} from 'drizzle-orm'
-import path from 'node:path'
 import {z} from 'zod'
 
 const {prompts, replies} = schema
@@ -91,11 +90,11 @@ interface Sending {
  * Provider's rules, and Claude's media budget counts every earlier Prompt.
  */
 export function withAttachments(
-  db: Database,
+  db: Pick<Database, 'select'>,
   {thread, promptIds}: WalkedThread,
   {provider, promptId, treeId, attachmentDirs: {store, links}}: Sending
 ) {
-  const treeLinks = path.join(links, treeId)
+  const treeLinks = treeLinksOf(links, treeId)
 
   const planned = hostAttachments(db, {store, treeLinks}, provider, [
     ...promptIds,

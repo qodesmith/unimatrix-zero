@@ -49,6 +49,7 @@ beforeEach(() => {
   attachments = createAttachments({
     db,
     dir,
+    links: path.dirname(treeLinks),
     droppedPath: fileId => dropped.get(fileId) ?? null,
     extract: async bytes => {
       extracted.push(bytes)

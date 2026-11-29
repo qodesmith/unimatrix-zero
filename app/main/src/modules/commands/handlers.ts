@@ -32,7 +32,7 @@ export interface HandlerDeps {
     Connections,
     'connect' | 'openPage' | 'submitCode' | 'cancel'
   >
-  attachments: Pick<Attachments, 'add' | 'withMissingCopies'>
+  attachments: Pick<Attachments, 'add' | 'withMissingCopies' | 'makeTreeLinks'>
   images: RemoteImages
   settings: SettingsStore
   systemPrompts: SystemPrompts
@@ -86,12 +86,17 @@ function publishLibrary(
 export const handlers: Handlers = {
   'app.ping': ({nonce}, {now}) => ({nonce, receivedAt: now().toISOString()}),
 
-  'tree.create': (_command, {now, trees, systemPrompts, settings, publish}) => {
+  'tree.create': (
+    _command,
+    {now, trees, attachments, systemPrompts, settings, publish}
+  ) => {
     const tree = trees.create(
       now(),
       systemPrompts.defaultText(),
       settings.read().toolDefaults
     )
+
+    attachments.makeTreeLinks([tree.id])
 
     publish({type: 'TREE_CREATED', tree})
 

@@ -219,10 +219,12 @@ export interface NewExchange {
   replacing: Removal | null
 }
 
-export function insertExchange(
+/** A `plan` that throws saves nothing: it runs inside the same transaction. */
+export function insertExchange<Planned>(
   db: Database,
-  next: NewExchange
-): {prompt: Prompt; reply: Reply} {
+  next: NewExchange,
+  plan: (tx: Pick<Database, 'select'>, promptId: string) => Planned
+): {prompt: Prompt; reply: Reply; planned: Planned} {
   const {treeId, parentReplyId, systemPromptId} = next
 
   return db.transaction(tx => {
@@ -266,6 +268,7 @@ export function insertExchange(
         attachmentsOf(tx, [prompt.id]).get(prompt.id) ?? []
       ),
       reply: toReply(reply, false),
+      planned: plan(tx, prompt.id),
     }
   })
 }

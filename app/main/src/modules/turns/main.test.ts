@@ -1605,6 +1605,7 @@ describe('a Prompt with attachments', () => {
     attachments = createAttachments({
       db,
       dir: attachmentsDir,
+      links: treeAttachmentsDir,
       droppedPath: fileId => droppedPaths.get(fileId) ?? null,
       extract: async () => ({type: 'unsupported'}),
     })
@@ -1833,6 +1834,15 @@ describe('a Prompt with attachments', () => {
       linkedPdf('report.pdf')
     )
     expect(fs.readFileSync(linkedPdf('report.pdf'), 'utf8')).toBe('%PDF-1.7\n')
+  })
+
+  it('sends nothing and saves nothing when a link can’t be made, and says why', async () => {
+    const pdf = await attach('report.pdf', PDF)
+    fs.writeFileSync(linksDir(), '')
+
+    expect(() => sendWith(null, [pdf.id])).toThrow(linksDir())
+    expect(requests()).toEqual([])
+    expect(db.select().from(schema.prompts).all()).toEqual([])
   })
 
   it('gives the host the same attachments again on a Retry', async () => {

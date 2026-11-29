@@ -133,6 +133,7 @@ beforeEach(() => {
     attachments: createAttachments({
       db,
       dir: attachmentsDir,
+      links: `${attachmentsDir}-trees`,
       droppedPath: () => null,
       extract: async () => ({type: 'unsupported'}),
     }),
@@ -262,6 +263,14 @@ describe('Trees', () => {
       createdAt: '2026-10-19T12:00:00.000Z',
     })
     expect(published).toEqual([{type: 'TREE_CREATED', tree}])
+  })
+
+  it('makes the new Tree’s folder of attachment links at once, so another Tree’s Reply already hides it', async () => {
+    const tree = await createTree()
+
+    expect(
+      fs.statSync(path.join(`${attachmentsDir}-trees`, tree.id)).isDirectory()
+    ).toBe(true)
   })
 
   it('lists Trees newest first', async () => {

@@ -24,20 +24,31 @@ interface AttachmentDirs {
 /**
  * Hard-links a kept file into the Tree's folder, at the place it has in the
  * store, and returns the link's path: the store is hidden from the Sandbox
- * (ADR 0018). A link that can't be made leaves a path that doesn't open, as a
- * copy gone from the store does.
+ * (ADR 0018). A copy gone from the store leaves a path that doesn't open, and
+ * the Prompt shows the file missing; any other failure throws.
  */
 function linked({store, treeLinks}: AttachmentDirs, kept: string) {
   const link = path.join(treeLinks, path.relative(store, kept))
+  fs.mkdirSync(path.dirname(link), {recursive: true, mode: 0o700})
 
   try {
-    fs.mkdirSync(path.dirname(link), {recursive: true, mode: 0o700})
     fs.linkSync(kept, link)
-  } catch {
-    // Already linked, or nothing to link to.
+  } catch (error) {
+    const code = error instanceof Error && 'code' in error ? error.code : null
+
+    if (code !== 'EEXIST' && code !== 'ENOENT') throw error
   }
 
   return link
+}
+
+/** Made with the Tree, so Codex's profile names it before any Reply runs. */
+export function makeTreeLinks(links: string, treeId: string) {
+  fs.mkdirSync(treeLinksOf(links, treeId), {recursive: true, mode: 0o700})
+}
+
+export function treeLinksOf(links: string, treeId: string) {
+  return path.join(links, treeId)
 }
 
 function keptOriginal(dir: string, row: AttachmentRow) {
