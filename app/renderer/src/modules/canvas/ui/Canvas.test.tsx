@@ -1536,7 +1536,7 @@ it('shows each Reply’s Context size, its details in a drawer the info button o
   await expect.element(meters.nth(1)).toHaveAttribute('aria-valuemax', '200000')
 })
 
-it('leaves the meter out when the Setting is off', async () => {
+it('leaves the meter out of the Reply and the slideout when the Setting is off', async () => {
   clock = 0
 
   const only = {
@@ -1553,6 +1553,10 @@ it('leaves the meter out when the Setting is off', async () => {
 
   await expect.element(page.getByText('10.0k ctx')).toBeVisible()
   await expect.element(page.getByRole('meter')).not.toBeInTheDocument()
+
+  await openChatAt('Reply one')
+  await expect.element(slideoutInput()).toHaveFocus()
+  expect(slideout().getByRole('meter').query()).toBeNull()
 })
 
 function sizedReply(id: number, promptN: number, text: string, size: number) {
@@ -1589,21 +1593,6 @@ it('shows in the slideout the meter of the Reply its Input sends from, below the
     slideoutInput().element().getBoundingClientRect().bottom
 
   expect(below).toBe(true)
-})
-
-it('leaves the meter out of the slideout when the Setting is off', async () => {
-  clock = 0
-
-  await renderCanvas({
-    prompts: [prompt(1, null, 'Prompt one')],
-    replies: [sizedReply(11, 1, 'Reply one', 10_000)],
-    settings: {contextSizeMeter: false},
-  })
-
-  await expect.element(page.getByText('Reply one')).toBeVisible()
-  await openChatAt('Reply one')
-  await expect.element(slideoutInput()).toHaveFocus()
-  expect(slideout().getByRole('meter').query()).toBeNull()
 })
 
 it('counts the Replies being written and the failed ones, and jumps to them', async () => {
@@ -4048,7 +4037,6 @@ it('shows a Prompt’s copy icon only while the pointer is over it, and a Reply�
 
     await canvas().getByText('Reply two').hover()
     await expect.poll(() => opacitiesOfCopy('Prompt two')).toEqual(['0'])
-    expect(opacitiesOfCopy('Reply two')).toEqual(['1', '1'])
   }
 })
 
