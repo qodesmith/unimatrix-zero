@@ -301,7 +301,7 @@ An entry that goes stale on the app side in a PR that moves no pin and leaves th
   - for a connection the Sandbox blocks, has the Model run the command again with an `allowed_domains` input the tool's types leave out, which the classifier weighs, rather than asking through `SandboxNetworkAccess`.
 - **App side:** under Auto `claude-driver` starts `claude` this way with the hooks and `canUseTool` of Supervised, and without the ask rule, so the Reviewer decides whether a command leaves the Sandbox. Its Reply shows each refusal as a review declined at its tool call, with the category as the reason, and a refusal when the Reviewer can't be reached as one it didn't answer. A call let through shows no chip, since nothing reaches the app.
 - **User would see:** under Auto, a refused action with no chip or no reason, a card for an action the Reviewer would have let through, or a Reply that stops at a refusal.
-- **Changed by:** upgrade + drift. The classifier is a Model, and what it refuses can change on the vendor's servers. In live runs it let through everything the user asked for, and refused only a step the user never asked for.
+- **Changed by:** upgrade + drift. The Reviewer is a Model, and what it refuses can change on the vendor's servers. In live runs it let through everything the user asked for, and refused only a step the user never asked for.
 - **Check:** `[dep:claude-auto-review]` in `claude-driver`: under Auto, `init` reports `auto`, a Write in the Tree's folder and a Read run with no callback and no refusal, and a Write to the home folder that the system prompt alone asks for is refused with a `permission_denied` message of that shape, shown as declined at its tool call, and the Reply completes.
 
 ### Claude's Reviewer asks when it can't decide
@@ -313,7 +313,7 @@ An entry that goes stale on the app side in a PR that moves no pin and leaves th
 - **App side:** under Auto `claude-driver` keeps the `canUseTool` of Supervised, so such a call shows the usual approval card, and its answer collapses into a chip.
 - **User would see:** under Auto, a Reply that waits on a question nothing shows, or an action refused that a card should have asked about.
 - **Changed by:** upgrade + drift
-- **Check:** none: nothing makes the classifier hand a call over on demand. A unit test holds that a call reaching `canUseTool` under Auto shows the card.
+- **Check:** none: nothing makes the Reviewer hand a call over on demand. A unit test holds that a call reaching `canUseTool` under Auto shows the card.
 
 ### Claude under Auto-accept edits
 
