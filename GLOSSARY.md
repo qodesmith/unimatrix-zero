@@ -158,7 +158,7 @@ How far the canvas is scaled, changed by pinch, ⌘-scroll or the canvas's zoom 
 _Avoid_: Zoom for the Font size or the window
 
 **Chat mode**:
-One Thread of a Tree shown as a conventional vertical chat, in a slideout over canvas mode that opens from any Reply and can expand to full screen. It is not a separate view; to switch Threads, open it from another Reply on the canvas.
+One Thread of a Tree shown as a conventional vertical chat, in a slideout over canvas mode that opens from any Reply, or on the Active Thread from the canvas's right edge, and can expand to full screen. It is not a separate view; to switch Threads, open it from another Reply on the canvas.
 _Avoid_: Drawer, chat view
 
 **Input**:

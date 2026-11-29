@@ -45,7 +45,7 @@ export function CanvasControls({
   const still = useReducedMotion()
 
   return (
-    <div className="flex shrink-0 items-center gap-1 text-[0.6875rem]">
+    <div className="flex shrink-0 items-center gap-1 text-2xs">
       {(streaming.length > 0 || failed.length > 0) && (
         <div role="status" className="flex items-center gap-1">
           {streaming.length > 0 && (
@@ -138,7 +138,7 @@ export function CanvasControls({
             key={value}
             value={value}
             size="sm"
-            className="h-auto min-w-0 rounded-md! px-2 py-1 text-[0.6875rem] font-normal text-muted-foreground hover:bg-transparent aria-pressed:bg-card aria-pressed:text-card-foreground aria-pressed:shadow-sm"
+            className="h-auto min-w-0 rounded-md! px-2 py-1 text-2xs font-normal text-muted-foreground hover:bg-transparent aria-pressed:bg-card aria-pressed:text-card-foreground aria-pressed:shadow-sm"
           >
             {LABELS[value]}
           </ToggleGroupItem>
@@ -176,7 +176,7 @@ function JumpButton({label, title, ids, onJump, dotClass}: JumpButtonProps) {
           <Button
             variant="ghost"
             size="sm"
-            className="h-7 gap-1.5 px-2 text-[0.6875rem]"
+            className="h-7 gap-1.5 px-2 text-2xs"
             onClick={next}
           />
         }

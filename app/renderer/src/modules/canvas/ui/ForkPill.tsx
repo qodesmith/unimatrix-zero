@@ -34,7 +34,7 @@ export function ForkPill({
                 : undefined
             }
             className={cn(
-              'h-auto gap-1 rounded-full border-border py-0.5 pr-2.5 pl-1.5 text-[0.6875rem] font-normal',
+              'h-auto gap-1 rounded-full border-border py-0.5 pr-2.5 pl-1.5 text-2xs font-normal',
               folded
                 ? 'bg-muted font-medium text-foreground shadow-xs hover:bg-muted dark:hover:bg-muted'
                 : 'text-muted-foreground aria-expanded:bg-transparent aria-expanded:text-muted-foreground aria-expanded:hover:bg-muted aria-expanded:hover:text-foreground',

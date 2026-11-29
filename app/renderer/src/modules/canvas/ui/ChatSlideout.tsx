@@ -16,6 +16,7 @@ import {EMPTY_DRAFT} from '../drafts'
 import {pathTo} from '../tree'
 import {CopyButton, ReplyCopyButton} from './CopyButton'
 import {PromptInput} from './PromptInput'
+import {ReplyHeader} from './ReplyHeader'
 import {SentAttachments} from './SentAttachments'
 import {TooltipButton} from './TooltipButton'
 
@@ -268,14 +269,16 @@ function ChatReply({reply}: {reply: Reply}) {
               '*:data-[slot=bubble-content]:border-primary/50'
           )}
         >
-          <ReplyCopyButton
-            reply={reply}
-            className={cn(CHAT_COPY, 'absolute top-1.5 right-1.5')}
-          />
-          <BubbleContent className="w-full rounded-2xl rounded-bl-md px-3.5">
-            <ReplyView reply={reply} />
+          <BubbleContent className="relative w-full rounded-2xl rounded-bl-md px-3.5">
+            <ReplyHeader reply={reply} className="-mr-1.5 mb-2" />
+            <div className="isolate">
+              <ReplyView reply={reply} writtenBy={false} />
+            </div>
             <footer className="-mr-2 flex justify-end empty:hidden">
-              <ReplyCopyButton reply={reply} className={CHAT_COPY} />
+              <ReplyCopyButton
+                reply={reply}
+                className="size-6 text-muted-foreground"
+              />
             </footer>
           </BubbleContent>
         </Bubble>
@@ -297,11 +300,12 @@ function ChatInput({ref, parentReplyId, onFocus, onSent}: ChatInputProps) {
   const attached =
     parentReplyId === null ? null : index.replyById.get(parentReplyId)
 
-  const streaming = useReply(attached ?? null)?.status === 'streaming'
+  const live = useReply(attached ?? null)
+  const streaming = live?.status === 'streaming'
 
   return (
-    <footer className="shrink-0 border-t border-border px-4 py-3">
-      <div className="mx-auto max-w-180">
+    <footer className="shrink-0 border-t border-border">
+      <div className="mx-auto box-content max-w-180 px-4 py-3">
         <PromptInput
           key={parentReplyId ?? 'root'}
           ref={ref}
