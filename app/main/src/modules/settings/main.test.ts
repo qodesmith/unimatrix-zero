@@ -35,6 +35,7 @@ it('keeps a change across reopening and leaves the other Settings alone', () => 
       chatgptBuiltInSkills: true,
       chatgptRemotePlugins: true,
     },
+    permissionMode: 'supervised',
   } as const
 
   createSettings(db).update(others)
