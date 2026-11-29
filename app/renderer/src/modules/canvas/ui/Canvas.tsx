@@ -23,6 +23,7 @@ import {useEscapeStops} from '../escape-stops'
 import {replyInView} from '../reply-in-view'
 import {indexTurns, isEmpty, pathTo, previousReply} from '../tree'
 import {CanvasControls} from './CanvasControls'
+import {ChatRail} from './ChatRail'
 import {ChatSlideout} from './ChatSlideout'
 import {Flow} from './Flow'
 import {PromptInput} from './PromptInput'
@@ -428,6 +429,7 @@ function TreeCanvas({treeId, systemPromptId, heading, turns}: TreeCanvasProps) {
             showMap={showMap}
             onHover={setHoverTurnId}
           />
+          <ChatRail hidden={chatOpen} />
           {chatTurnId !== null && chatEnd && (
             <ChatSlideout
               container={frameBody}

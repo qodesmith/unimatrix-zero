@@ -1816,6 +1816,54 @@ it('switches the slideout to another Reply’s Thread with its Input focused, an
     .toEqual([edge(1, 11), edge(11, 2), edge(2, 12)].toSorted())
 })
 
+function chatRail() {
+  return page.getByRole('button', {
+    name: 'Open the Active Thread in Chat mode',
+  })
+}
+
+function chatRailChevronOpacity() {
+  const chevron = chatRail().element().querySelector('svg')?.parentElement
+
+  if (!chevron) throw new Error('The rail has no chevron')
+
+  return getComputedStyle(chevron).opacity
+}
+
+it('opens the slideout on the Active Thread from a rail down the canvas’s right edge, shown without a hover, out of the Tab order and gone while the slideout is open', async () => {
+  await renderCanvas(forkedTree())
+  await expect.element(page.getByText('Reply five')).toBeVisible()
+  await hoverAway()
+  await expect.poll(chatRailChevronOpacity).toBe('1')
+  await expect.element(chatRail()).toHaveAttribute('tabindex', '-1')
+
+  const rail = chatRail().element().getBoundingClientRect()
+  const pane = canvas().element().getBoundingClientRect()
+  expect(rail.right).toBe(pane.right)
+  expect(rail.height).toBe(pane.height)
+
+  await chatRail().click()
+  await expect
+    .poll(chatTurns)
+    .toEqual([
+      'Prompt one',
+      'Reply one',
+      'Prompt two',
+      'Reply two',
+      'Prompt five',
+      'Reply five',
+    ])
+  await expect.element(chatRail()).not.toBeInTheDocument()
+
+  await slideout().getByRole('button', {name: 'Close'}).click()
+  await expect.element(slideout()).not.toBeInTheDocument()
+  await clickInputUnder('Reply three')
+  await chatRail().click()
+  await expect
+    .poll(chatTurns)
+    .toEqual(['Prompt one', 'Reply one', 'Prompt three', 'Reply three'])
+})
+
 it('branches from the slideout into a Reply that already has a response, and follows the new Branch', async () => {
   const {main} = await renderCanvas(forkedTree())
   await expect.element(page.getByText('Reply five')).toBeVisible()
