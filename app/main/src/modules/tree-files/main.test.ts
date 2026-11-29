@@ -712,6 +712,31 @@ describe('a Working copy per Thread', () => {
     expect(startOf(branched)).toBeNull()
   })
 
+  it('fills a new Branch’s folder on its Retry once it couldn’t be filled', async () => {
+    const first = send(null)
+    aiWrites(first, 'a.txt', 'one')
+    await finish(first)
+    await finish(await sentFrom(first))
+
+    const git = gitProgram
+    gitProgram = path.join(userData, 'vendor', 'git', 'gone', 'git')
+    const branched = send(first)
+
+    await expect
+      .poll(
+        () =>
+          turns.list(treeId).replies.find(reply => reply.id === branched)
+            ?.status
+      )
+      .toBe('failed')
+
+    gitProgram = git
+    turns.retry(treeId, branched)
+    await whenStarted(branched)
+
+    expect(readAll(folderOf(branched))).toEqual({'a.txt': 'one'})
+  })
+
   it('runs the Tree’s Setup command in each new Branch’s folder, never in the Tree’s first, and tells the AI when it failed', async () => {
     setUpWith('echo ran > setup.txt && pwd >> setup.txt')
 

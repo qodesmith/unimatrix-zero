@@ -35,8 +35,7 @@ export interface FilesContext {
   git: Git
   blobs: () => GitBlobs
   storeOf: (treeId: string) => string
-  /** The Working copy that holds the Reply's files, or null. */
-  folderHolding: (treeId: string, replyId: string) => string | null
+  folderOfReply: (treeId: string, replyId: string) => string | null
   settled: (treeId: string) => Promise<void>
   /** Above the nearest Reply with a Snapshot, or null. */
   snapshotAbove: (treeId: string, replyId: string) => string | null
@@ -81,7 +80,7 @@ export function createSnapshotFiles(context: FilesContext) {
     return (
       reply !== undefined &&
       reply.status !== 'streaming' &&
-      context.folderHolding(treeId, replyId) !== null
+      context.folderOfReply(treeId, replyId) !== null
     )
   }
 
@@ -104,7 +103,7 @@ export function createSnapshotFiles(context: FilesContext) {
 
   /** Only called for a Reply `replyOnDisk` found on disk. */
   function folderOf(file: Known) {
-    const folder = context.folderHolding(file.treeId, file.replyId)
+    const folder = context.folderOfReply(file.treeId, file.replyId)
 
     if (folder === null) throw new Error(GONE_FROM_DISK)
 

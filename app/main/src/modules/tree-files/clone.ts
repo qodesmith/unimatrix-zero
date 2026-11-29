@@ -100,7 +100,7 @@ export async function clonerFor(
 function sizeOf(entry: string, budget: {bytes: number; files: number}) {
   const stat = fs.lstatSync(entry)
 
-  if (!stat.isDirectory()) return stat.size
+  if (!stat.isDirectory()) return stat.size > budget.bytes ? null : stat.size
 
   let bytes = 0
   let files = 0

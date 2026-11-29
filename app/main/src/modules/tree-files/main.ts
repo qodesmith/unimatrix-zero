@@ -30,7 +30,7 @@ import {
   claimWorkingCopy as claimRows,
   holding,
   removeHeadless,
-  saveNotes,
+  saveFilled,
   sourceOf,
 } from './working-copies'
 
@@ -249,7 +249,10 @@ export function createTreeFiles({
     return snapshotting.get(treeId) ?? null
   }
 
-  /** The Tree's first Working copy starts empty, with nothing to wait for. */
+  /**
+   * A reused Working copy waits for the Tree's Snapshots; the Tree's first
+   * starts empty.
+   */
   function readyToReuse(
     row: WorkingCopyRow,
     parentReplyId: string | null
@@ -320,7 +323,7 @@ export function createTreeFiles({
         ? null
         : await runSetup(desktop.platform, command, folderOf(userData, row))
 
-    saveNotes(db, row.id, {missingFiles, setupFailure})
+    saveFilled(db, row.id, {missingFiles, setupFailure})
 
     return notesOf({...row, missingFiles, setupFailure})
   }
@@ -354,14 +357,18 @@ export function createTreeFiles({
     })
   }
 
+  /** A fill that failed or was cut off is started again from an empty folder. */
   function claimIn(tx: Writer, claim: Claim) {
-    const {row, made, first} = claimRows(tx, userData, claim)
+    const row = claimRows(tx, userData, claim)
     const folder = folderOf(userData, row)
 
     removeGone(tx, claim.treeId)
+
+    if (!row.filled) fs.rmSync(folder, {recursive: true, force: true})
+
     fs.mkdirSync(folder, {recursive: true, mode: 0o700})
 
-    return {row, made, first, folder}
+    return {row, folder}
   }
 
   /** Null once no Working copy holds the Reply. */
@@ -377,14 +384,13 @@ export function createTreeFiles({
    * Reply is saved, before it starts.
    */
   function claimWorkingCopy(claim: Claim, tx?: Writer): ClaimedWorkingCopy {
-    const {row, made, first, folder} = tx
+    const {row, folder} = tx
       ? claimIn(tx, claim)
       : db.transaction(own => claimIn(own, claim))
 
-    const ready =
-      made && !first
-        ? filled(row, claim.parentReplyId)
-        : readyToReuse(row, claim.parentReplyId)
+    const ready = row.filled
+      ? readyToReuse(row, claim.parentReplyId)
+      : filled(row, claim.parentReplyId)
 
     return {id: row.id, folder, ready}
   }
@@ -399,7 +405,7 @@ export function createTreeFiles({
     git,
     blobs: () => createGitBlobs(program(), process.env),
     storeOf,
-    folderHolding: folderOfReply,
+    folderOfReply,
     settled: async treeId => snapshotting.get(treeId),
     snapshotAbove: (treeId, replyId) =>
       parentSnapshots(snapshotRows(db, treeId))(replyId),

@@ -108,6 +108,7 @@ export function claimWorkingCopy(tx: Writer, userData: string, claim: Claim) {
       .insert(workingCopies)
       .values({
         treeId,
+        filled: first,
         folder: first
           ? `trees/${treeId}`
           : newFolderName(userData, treeId, () =>
@@ -127,15 +128,18 @@ export function claimWorkingCopy(tx: Writer, userData: string, claim: Claim) {
     .where(eq(replies.id, replyId))
     .run()
 
-  return {row: {...row, headReplyId: replyId}, made: found === null, first}
+  return {...row, headReplyId: replyId}
 }
 
-export function saveNotes(
+export function saveFilled(
   db: Database,
   id: string,
   notes: Pick<WorkingCopyRow, 'missingFiles' | 'setupFailure'>
 ) {
-  db.update(workingCopies).set(notes).where(eq(workingCopies.id, id)).run()
+  db.update(workingCopies)
+    .set({...notes, filled: true})
+    .where(eq(workingCopies.id, id))
+    .run()
 }
 
 /** The rows of Working copies whose last Reply is gone, now removed. */

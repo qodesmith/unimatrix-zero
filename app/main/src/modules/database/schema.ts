@@ -53,7 +53,6 @@ export const trees = sqliteTable('trees', {
   chatgptBuiltInSkills: toolSwitch('chatgpt_built_in_skills', false),
   chatgptRemotePlugins: toolSwitch('chatgpt_remote_plugins', false),
   approvalGrants: text('approval_grants', {mode: 'json'}).notNull().default([]),
-  /** The user's own, run outside the Sandbox in each new Working copy. */
   setupCommand: text('setup_command'),
   createdAt: createdAt(),
 })
@@ -183,6 +182,8 @@ export const workingCopies = sqliteTable('working_copies', {
     .default([])
     .$type<string[]>(),
   setupFailure: text('setup_failure'),
+  /** False until its files are in, so its next Reply fills it again. */
+  filled: integer('filled', {mode: 'boolean'}).notNull().default(true),
   createdAt: createdAt(),
 })
 

@@ -1,3 +1,5 @@
+import type {ReplyRequest} from '@uz/contract/host'
+
 import fs from 'node:fs'
 import path from 'node:path'
 
@@ -64,13 +66,10 @@ interface TreeSplit {
 }
 
 /** Where a Reply's Working copy is, and where its Tree's others can be. */
-export interface BranchFolders {
-  treeId: string
-  /** The Reply's own Working copy. */
-  treeFolder: string
-  treesFolder: string
-  workingCopiesFolder: string
-}
+export type BranchFolders = Pick<
+  ReplyRequest,
+  'treeId' | 'treeFolder' | 'treesFolder' | 'workingCopiesFolder'
+>
 
 /**
  * Where the Tree's first Working copy is. A Working copy in neither folder

@@ -15,7 +15,6 @@ export const TreeSchema = z.strictObject({
   unseenFailure: z.boolean(),
   systemPrompt: TreeSystemPromptSchema,
   tools: TreeToolsSchema,
-  /** Run outside the Sandbox in each new Working copy; null for none. */
   setupCommand: z.string().max(SETUP_COMMAND_MAX_LENGTH).nullable(),
 })
 

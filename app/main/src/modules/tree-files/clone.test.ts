@@ -31,6 +31,10 @@ it('copies a small entry whole, and leaves a whole entry behind once it holds to
     path.join(from, 'big', 'blob'),
     Buffer.alloc(11 * 1024 * 1024)
   )
+  fs.writeFileSync(
+    path.join(from, 'big.sqlite'),
+    Buffer.alloc(11 * 1024 * 1024)
+  )
   fs.mkdirSync(path.join(from, 'many'))
 
   for (let at = 0; at <= 1000; at += 1) {
@@ -40,12 +44,12 @@ it('copies a small entry whole, and leaves a whole entry behind once it holds to
   const copy = createCappedCopier()
 
   const brought = await Promise.all(
-    ['small', '.env', 'big', 'many'].map(async name =>
+    ['small', '.env', 'big', 'big.sqlite', 'many'].map(async name =>
       copy(path.join(from, name), path.join(to, name))
     )
   )
 
-  expect(brought).toEqual([true, true, false, false])
+  expect(brought).toEqual([true, true, false, false, false])
   expect(fs.readFileSync(path.join(to, 'small', 'deep', 'a.txt'), 'utf8')).toBe(
     'a'
   )
