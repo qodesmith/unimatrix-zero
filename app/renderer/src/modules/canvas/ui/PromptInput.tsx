@@ -1,4 +1,5 @@
 import type {Draft} from '../drafts'
+import type {FieldSize} from './PromptField'
 import type {Attachment} from '@uz/contract/attachments'
 import type {ComponentProps, DragEvent, KeyboardEvent, Ref} from 'react'
 
@@ -11,7 +12,6 @@ import {
   InputGroup,
   InputGroupAddon,
   InputGroupButton,
-  InputGroupTextarea,
 } from '#shadcn/ui/input-group'
 import {
   ATTACHMENTS_PER_PROMPT,
@@ -26,6 +26,7 @@ import {EMPTY_DRAFT} from '../drafts'
 import {usePromptSend} from '../prompt-send/use-prompt-send'
 import {useReReadNote} from '../use-re-read-note'
 import {AttachButton} from './AttachButton'
+import {PromptField} from './PromptField'
 import {StopButton} from './StopButton'
 
 interface PromptInputProps {
@@ -110,6 +111,7 @@ export function PromptInput({
   const {sendKey} = useSettings()
   const form = useRef<HTMLFormElement>(null)
   const [ownDraft, setOwnDraft] = useState(EMPTY_DRAFT)
+  const [fieldSize, setFieldSize] = useState<FieldSize | null>(null)
   const current = kept ?? ownDraft
   const {text: draft, attachments, model: picked} = current
   const latest = useRef(current)
@@ -165,6 +167,7 @@ export function PromptInput({
           text: unsent(now.text, draft),
           attachments: withoutAttachments(now.attachments, attachmentIds),
         })
+        setFieldSize(null)
         onSent?.(replyId)
       },
     })
@@ -217,12 +220,12 @@ export function PromptInput({
           }
           onDismiss={adds.dismiss}
         />
-        <InputGroupTextarea
+        <PromptField
           ref={ref}
           aria-label="Prompt"
-          rows={2}
           placeholder={parentReplyId === null ? 'Ask anything' : 'Reply…'}
-          className="field-sizing-fixed min-h-0 px-3 text-sm md:text-sm"
+          size={fieldSize}
+          onResize={setFieldSize}
           value={draft}
           onFocus={onFocus}
           onChange={event => updateDraft({text: event.target.value})}
