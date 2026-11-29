@@ -93,12 +93,18 @@ export async function bringLeftOut(
   git: Git,
   {
     store,
+    index,
     from,
     to,
     platform,
-  }: {store: string; from: string; to: string; platform: NodeJS.Platform}
+  }: {
+    store: string
+    index: string
+    from: string
+    to: string
+    platform: NodeJS.Platform
+  }
 ): Promise<string[]> {
-  const index = path.join(store, 'uz-indexes', `left-out.${randomUUID()}`)
   fs.mkdirSync(path.dirname(index), {recursive: true})
 
   const entries = await leftOut(git, {store, folder: from, index})

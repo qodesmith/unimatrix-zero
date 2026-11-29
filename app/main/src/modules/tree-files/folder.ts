@@ -26,7 +26,6 @@ export function branchFoldersOf(userData: string, treeId: string) {
   }
 }
 
-/** Short, so `claude`'s project folder name for it is never cut. */
 export function newFolderName(
   userData: string,
   treeId: string,

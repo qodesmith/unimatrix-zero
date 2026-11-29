@@ -9,6 +9,7 @@ import type {Reply} from '@uz/contract/turns'
 
 import {schema} from '#modules/database/main'
 import {and, eq, isNull, ne} from 'drizzle-orm'
+import {randomUUID} from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 
@@ -73,7 +74,7 @@ export interface ClaimedWorkingCopy {
 
 export type TreeFiles = ReturnType<typeof createTreeFiles>
 
-/** The store of Snapshots beside the Tree's folder is never named to the AI. */
+/** The store of Snapshots beside the Working copies is never named to the AI. */
 export function createTreeFiles({
   db,
   userData,
@@ -289,6 +290,7 @@ export function createTreeFiles({
     try {
       return await bringLeftOut(git, {
         store,
+        index: indexOf(row.treeId, `left-out.${randomUUID()}`),
         from: folderOf(userData, source),
         to: folderOf(userData, row),
         platform: desktop.platform,

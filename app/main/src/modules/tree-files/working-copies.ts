@@ -111,8 +111,11 @@ export function claimWorkingCopy(tx: Writer, userData: string, claim: Claim) {
         filled: first,
         folder: first
           ? `trees/${treeId}`
-          : newFolderName(userData, treeId, () =>
-              randomBytes(4).toString('hex')
+          : newFolderName(
+              userData,
+              treeId,
+              // Short, so `claude`'s project folder name for it is never cut.
+              () => randomBytes(4).toString('hex')
             ),
       })
       .returning()
