@@ -1563,27 +1563,15 @@ function sizedReply(id: number, promptN: number, text: string, size: number) {
   }
 }
 
-function chatTurnOf(replyN: number) {
-  const turn = document.querySelector(`[data-chat-turn="${uuid(replyN)}"]`)
+function turnOf(where: 'data-turn' | 'data-chat-turn', replyN: number) {
+  const turn = document.querySelector(`[${where}="${uuid(replyN)}"]`)
 
-  if (!turn) throw new Error('The Turn is not in the slideout')
+  if (!turn) throw new Error(`No ${where} holds the Reply`)
 
   return turn
 }
 
-it('heads a Reply in the slideout with its Context size, meter and Model as on the canvas, with no button to open Chat mode', async () => {
-  clock = 0
-
-  await renderCanvas({
-    prompts: [prompt(1, null, 'Prompt one')],
-    replies: [sizedReply(11, 1, 'Reply one', 10_000)],
-  })
-
-  await expect.element(page.getByText('Reply one')).toBeVisible()
-  await openChatAt('Reply one')
-  await expect.element(slideout().getByText('Reply one')).toBeVisible()
-
-  const turn = chatTurnOf(11)
+function expectHeaded(turn: Element) {
   const header = turn.querySelector('header')
 
   expect(header?.textContent).toContain('10.0k ctx')
@@ -1593,6 +1581,25 @@ it('heads a Reply in the slideout with its Context size, meter and Model as on t
     '10000'
   )
   expect(turn.textContent.match(/Fake/g)).toHaveLength(1)
+}
+
+it('heads a Reply with its Context size, meter and Model, the Model shown once, on the canvas and in the slideout, where it has no button to open Chat mode', async () => {
+  clock = 0
+
+  await renderCanvas({
+    prompts: [prompt(1, null, 'Prompt one')],
+    replies: [sizedReply(11, 1, 'Reply one', 10_000)],
+  })
+
+  await expect.element(page.getByText('Reply one')).toBeVisible()
+  expectHeaded(turnOf('data-turn', 11))
+
+  await openChatAt('Reply one')
+  await expect.element(slideout().getByText('Reply one')).toBeVisible()
+
+  const turn = turnOf('data-chat-turn', 11)
+
+  expectHeaded(turn)
   expect(turn.querySelector('[aria-label="Open in Chat mode"]')).toBeNull()
 })
 
@@ -1830,12 +1837,30 @@ function chatRailChevronOpacity() {
   return getComputedStyle(chevron).opacity
 }
 
+async function tabStops() {
+  if (document.activeElement instanceof HTMLElement) {
+    document.activeElement.blur()
+  }
+
+  const stops: Element[] = []
+
+  for (let step = 0; step < 300; step++) {
+    await userEvent.keyboard('{Tab}')
+    const now = document.activeElement
+
+    if (!now || now === document.body || stops.includes(now)) break
+
+    stops.push(now)
+  }
+
+  return stops
+}
+
 it('opens the slideout on the Active Thread from a rail down the canvas’s right edge, shown without a hover, out of the Tab order and gone while the slideout is open', async () => {
   await renderCanvas(forkedTree())
   await expect.element(page.getByText('Reply five')).toBeVisible()
   await hoverAway()
   await expect.poll(chatRailChevronOpacity).toBe('1')
-  await expect.element(chatRail()).toHaveAttribute('tabindex', '-1')
 
   const rail = chatRail().element().getBoundingClientRect()
   const pane = canvas().element().getBoundingClientRect()
@@ -1857,6 +1882,8 @@ it('opens the slideout on the Active Thread from a rail down the canvas’s righ
 
   await slideout().getByRole('button', {name: 'Close'}).click()
   await expect.element(slideout()).not.toBeInTheDocument()
+  expect(await tabStops()).not.toContain(chatRail().element())
+
   await clickInputUnder('Reply three')
   await chatRail().click()
   await expect
@@ -2218,18 +2245,20 @@ async function expectDrawerOverDiagram(surface: Locator) {
   await expect.element(zoomIn).toBeInTheDocument()
 
   await surface.getByRole('button', {name: 'Context size details'}).click()
-  await expect
-    .element(surface.getByRole('complementary', {name: 'Context size details'}))
-    .toBeVisible()
+
+  const drawer = surface.getByRole('complementary', {
+    name: 'Context size details',
+  })
+
+  await expect.element(drawer).toBeVisible()
 
   const {left, top, width, height} = zoomIn.element().getBoundingClientRect()
   const onTop = document.elementFromPoint(left + width / 2, top + height / 2)
 
-  expect(onTop?.closest('[data-turn], [data-chat-turn]')).not.toBeNull()
-  expect(zoomIn.element().contains(onTop)).toBe(false)
+  expect(drawer.element().contains(onTop)).toBe(true)
 }
 
-it('draws the open Context size drawer and its blur over everything the Reply renders, on the canvas and in the slideout', async () => {
+it('draws the open Context size drawer over everything the Reply renders, on the canvas and in the slideout', async () => {
   clock = 0
   await renderCanvas({
     prompts: [prompt(1, null, 'Prompt one')],
