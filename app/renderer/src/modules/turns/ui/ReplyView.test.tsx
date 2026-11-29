@@ -291,11 +291,11 @@ it('lists the files a Reply changed as chips under its text, each with what happ
   expect(order[1]).toContain('plan.md')
 })
 
-function outside(id: string, file: string, isError: boolean) {
+function outside(id: string, toolName: string, file: string, isError: boolean) {
   return {
     type: 'tool-call' as const,
     toolCallId: id,
-    toolName: isError ? 'Edit' : 'Write',
+    toolName,
     args: JSON.stringify({file_path: file}),
     result: {content: '', isError},
     notVersioned: [file],
@@ -306,8 +306,8 @@ it('marks an edit outside the Tree’s files not versioned on its tool call and 
   const screen = await renderSaved({
     status: 'complete',
     content: [
-      outside('tool-1', '/Users/sam/.zshrc', false),
-      outside('tool-2', '/Users/sam/.profile', true),
+      outside('tool-1', 'Write', '/Users/sam/.zshrc', false),
+      outside('tool-2', 'Edit', '/Users/sam/.profile', true),
       {
         type: 'tool-call',
         toolCallId: 'tool-3',
