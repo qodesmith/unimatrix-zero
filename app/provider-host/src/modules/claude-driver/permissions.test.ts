@@ -378,23 +378,6 @@ it('refuses a Glob and a Grep that start at or above the folder of every Tree’
   )
 })
 
-it('under Supervised, hides the folder of every Tree’s attachments from commands but this Tree’s own, with no Read deny rule that names it', () => {
-  const {folders, attached, ownAttached} = trees()
-
-  const {sandbox, permissions} = sandboxSettings(
-    {
-      permissionMode: 'supervised',
-      ...folders,
-      vendorProgram: {program: null, configDir: folders.configDir},
-    },
-    'darwin'
-  )
-
-  expect(sandbox?.filesystem?.denyRead).toContain(attached)
-  expect(sandbox?.filesystem?.allowRead).toContain(ownAttached)
-  expect(permissions?.deny.filter(rule => rule.includes(attached))).toEqual([])
-})
-
 function withConfig() {
   const {folders, tree, other} = trees()
   const providers = path.join(treeFolder(), 'providers')

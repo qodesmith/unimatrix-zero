@@ -79,8 +79,8 @@ function launch() {
     sandboxFolders: {hiddenFolders: [], treesFolder: '/trees'},
     listedModels: () => [],
     attachmentDirs: {
-      dir: path.join(userData, 'attachments'),
-      treesDir: path.join(userData, 'tree-attachments'),
+      store: path.join(userData, 'attachments'),
+      links: path.join(userData, 'tree-attachments'),
     },
     now: () => new Date(),
     onTurnsChanged: () => undefined,

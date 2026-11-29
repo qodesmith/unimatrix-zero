@@ -94,8 +94,8 @@ beforeEach(() => {
       sandboxFolders: {hiddenFolders: [], treesFolder: '/trees'},
       listedModels: () => [],
       attachmentDirs: {
-        dir: attachmentsDir,
-        treesDir: `${attachmentsDir}-trees`,
+        store: attachmentsDir,
+        links: `${attachmentsDir}-trees`,
       },
       now,
       onTurnsChanged: rows.turnsChanged,

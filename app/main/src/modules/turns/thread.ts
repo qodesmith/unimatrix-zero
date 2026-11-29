@@ -74,26 +74,30 @@ export function threadTo(
   return {thread, promptIds}
 }
 
+export interface AttachmentDirs {
+  store: string
+  links: string
+}
+
 interface Sending {
   provider: ProviderId
   promptId: string
   treeId: string
-  attachmentDirs: {dir: string; treesDir: string}
+  attachmentDirs: AttachmentDirs
 }
 
 /**
  * One plan over the whole Thread and the new Prompt: a hand-over gets the new
- * Provider's rules, and Claude's media budget counts every earlier Prompt. The
- * paths are links in the Tree's own folder, which the host is told of.
+ * Provider's rules, and Claude's media budget counts every earlier Prompt.
  */
 export function withAttachments(
   db: Database,
   {thread, promptIds}: WalkedThread,
-  {provider, promptId, treeId, attachmentDirs: {dir, treesDir}}: Sending
+  {provider, promptId, treeId, attachmentDirs: {store, links}}: Sending
 ) {
-  const treeDir = path.join(treesDir, treeId)
+  const treeLinks = path.join(links, treeId)
 
-  const planned = hostAttachments(db, {dir, treeDir}, provider, [
+  const planned = hostAttachments(db, {store, treeLinks}, provider, [
     ...promptIds,
     promptId,
   ])
@@ -104,6 +108,6 @@ export function withAttachments(
       attachments: planned[at] ?? [],
     })),
     attachments: planned.at(-1) ?? [],
-    attachmentFolders: {own: treeDir, all: treesDir},
+    attachmentFolders: {own: treeLinks, all: links},
   }
 }

@@ -16,10 +16,9 @@ import {
 } from './originals'
 import {extractionOf, rowsOf} from './prompts'
 
-/** `dir` is the store every Tree shares, and `treeDir` one Tree's links into it. */
 interface AttachmentDirs {
-  dir: string
-  treeDir: string
+  store: string
+  treeLinks: string
 }
 
 /**
@@ -28,8 +27,8 @@ interface AttachmentDirs {
  * (ADR 0018). A link that can't be made leaves a path that doesn't open, as a
  * copy gone from the store does.
  */
-function linked({dir, treeDir}: AttachmentDirs, kept: string) {
-  const link = path.join(treeDir, path.relative(dir, kept))
+function linked({store, treeLinks}: AttachmentDirs, kept: string) {
+  const link = path.join(treeLinks, path.relative(store, kept))
 
   try {
     fs.mkdirSync(path.dirname(link), {recursive: true, mode: 0o700})
@@ -75,7 +74,7 @@ function extractedFiles(
     return null
   }
 
-  const folder = extractionPath(dirs.dir, row.sha256, extraction.version)
+  const folder = extractionPath(dirs.store, row.sha256, extraction.version)
 
   return {
     text: extraction.text
@@ -96,10 +95,10 @@ function toHost(
 ): HostAttachment {
   return {
     name: row.name,
-    path: row.folderPath ?? linked(dirs, keptOriginal(dirs.dir, row)),
+    path: row.folderPath ?? linked(dirs, keptOriginal(dirs.store, row)),
     folder: row.folderPath !== null,
     inline:
-      form === 'image' ? inlineImage(dirs.dir, row) : form && {type: form},
+      form === 'image' ? inlineImage(dirs.store, row) : form && {type: form},
     extraction: extractedFiles(dirs, row, form),
   }
 }

@@ -31,7 +31,7 @@ const JPEG_SHA256 =
 
 let folder: string
 let dir: string
-let treeDir: string
+let treeLinks: string
 let db: Database
 let dropped: Map<string, string>
 let attachments: ReturnType<typeof createAttachments>
@@ -41,7 +41,7 @@ let extractorOutput: () => Promise<ExtractionResult>
 beforeEach(() => {
   folder = fs.mkdtempSync(path.join(os.tmpdir(), 'uz-attachments-'))
   dir = path.join(folder, 'attachments')
-  treeDir = path.join(folder, 'tree-attachments', 'tree-1')
+  treeLinks = path.join(folder, 'tree-attachments', 'tree-1')
   db = openDatabase({file: ':memory:', migrationsFolder})
   dropped = new Map()
   extracted = []
@@ -673,7 +673,7 @@ describe('an Extraction', () => {
   async function hostOf(provider: 'claude' | 'chatgpt') {
     const attachment = await paste('report.pdf', PDF)
 
-    const [ofPrompt] = hostAttachments(db, {dir, treeDir}, provider, [
+    const [ofPrompt] = hostAttachments(db, {store: dir, treeLinks}, provider, [
       promptOf([attachment.id]),
     ])
 
@@ -685,7 +685,7 @@ describe('an Extraction', () => {
       extractorOutput = async () => readPdf('Hello')
 
       const linkedFolder = path.join(
-        treeDir,
+        treeLinks,
         path.relative(dir, extractedFolder())
       )
 
@@ -693,7 +693,7 @@ describe('an Extraction', () => {
 
       expect(host).toEqual({
         name: 'report.pdf',
-        path: path.join(treeDir, PDF_SHA256, 'report.pdf'),
+        path: path.join(treeLinks, PDF_SHA256, 'report.pdf'),
         folder: false,
         inline: null,
         extraction: {

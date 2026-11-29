@@ -345,12 +345,11 @@ function openWindow(db: Database) {
         providersFolderOf(machine.userData),
         storesFolderOf(machine.userData),
         dataFolderOf(machine.userData),
-        attachmentsDir,
       ],
       treesFolder: treesFolderOf(machine.userData),
     },
     listedModels: provider => connections.models(provider),
-    attachmentDirs: {dir: attachmentsDir, treesDir: treeAttachmentsDir},
+    attachmentDirs: {store: attachmentsDir, links: treeAttachmentsDir},
     now: () => new Date(),
     onTurnsChanged: treeRows.turnsChanged,
     onReplyFinished: finished => {

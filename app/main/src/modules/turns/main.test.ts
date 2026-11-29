@@ -88,7 +88,7 @@ function launch() {
       treesFolder: '/trees',
     },
     listedModels: provider => listedModels[provider],
-    attachmentDirs: {dir: attachmentsDir, treesDir: treeAttachmentsDir},
+    attachmentDirs: {store: attachmentsDir, links: treeAttachmentsDir},
     now: () => clock,
     onTurnsChanged: () => undefined,
     onReplyFinished: reply => finished.push(reply),
@@ -292,7 +292,7 @@ describe('sending the root Prompt', () => {
           systemPromptChanged: false,
           tools: DEFAULT_TREE_TOOLS,
           permissionMode: 'full-access',
-          hiddenFolders: ['/providers', '/tree-stores'],
+          hiddenFolders: ['/providers', '/tree-stores', attachmentsDir],
           treesFolder: '/trees',
           attachmentFolders: {
             own: path.join(treeAttachmentsDir, treeId),
@@ -1056,7 +1056,7 @@ describe('a Prompt answering a Reply', () => {
           systemPromptChanged: false,
           tools: DEFAULT_TREE_TOOLS,
           permissionMode: 'full-access',
-          hiddenFolders: ['/providers', '/tree-stores'],
+          hiddenFolders: ['/providers', '/tree-stores', attachmentsDir],
           treesFolder: '/trees',
           attachmentFolders: {
             own: path.join(treeAttachmentsDir, treeId),
@@ -2084,7 +2084,7 @@ describe('retrying a Reply', () => {
           systemPromptChanged: false,
           tools: DEFAULT_TREE_TOOLS,
           permissionMode: 'full-access',
-          hiddenFolders: ['/providers', '/tree-stores'],
+          hiddenFolders: ['/providers', '/tree-stores', attachmentsDir],
           treesFolder: '/trees',
           attachmentFolders: {
             own: path.join(treeAttachmentsDir, treeId),
