@@ -1,6 +1,7 @@
 import type {Database} from '#modules/database/main'
 import type {Removal} from './deletion'
 import type {Attachment} from '@uz/contract/attachments'
+import type {ReplyRequest} from '@uz/contract/host'
 import type {ApprovalGrant} from '@uz/contract/permissions'
 import type {ModelChoice, ProviderId} from '@uz/contract/providers'
 import type {TreeTools} from '@uz/contract/tools'
@@ -123,7 +124,7 @@ export function savedReply(db: Database, replyId: string): Reply {
  * The System prompt a Provider session started under, as its first Reply ran
  * under it; null when no Reply names the session.
  */
-export function startedUnder(
+function startedUnder(
   db: Database,
   provider: ProviderId,
   sessionId: string
@@ -139,6 +140,17 @@ export function startedUnder(
     .get()
 
   return row?.systemPromptId ?? null
+}
+
+export function systemPromptChanged(
+  db: Database,
+  provider: ProviderId,
+  session: ReplyRequest['session'],
+  systemPromptId: string
+) {
+  const started = session && startedUnder(db, provider, session.sessionId)
+
+  return started !== null && started !== systemPromptId
 }
 
 export function treeSystemPrompt(db: Database, treeId: string) {
@@ -207,10 +219,12 @@ export interface NewExchange {
   replacing: Removal | null
 }
 
-export function insertExchange(
+/** A `plan` that throws saves nothing: it runs inside the same transaction. */
+export function insertExchange<Planned>(
   db: Database,
-  next: NewExchange
-): {prompt: Prompt; reply: Reply} {
+  next: NewExchange,
+  plan: (tx: Pick<Database, 'select'>, promptId: string) => Planned
+): {prompt: Prompt; reply: Reply; planned: Planned} {
   const {treeId, parentReplyId, systemPromptId} = next
 
   return db.transaction(tx => {
@@ -254,6 +268,7 @@ export function insertExchange(
         attachmentsOf(tx, [prompt.id]).get(prompt.id) ?? []
       ),
       reply: toReply(reply, false),
+      planned: plan(tx, prompt.id),
     }
   })
 }

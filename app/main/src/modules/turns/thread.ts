@@ -2,7 +2,7 @@ import type {Database} from '#modules/database/main'
 import type {Thread} from '@uz/contract/host'
 import type {Model, ModelChoice, ProviderId} from '@uz/contract/providers'
 
-import {hostAttachments} from '#modules/attachments/main'
+import {hostAttachments, treeLinksOf} from '#modules/attachments/main'
 import {schema} from '#modules/database/main'
 import {replyLabel} from '@uz/contract/host'
 import {concreteId, modelName} from '@uz/contract/providers'
@@ -73,10 +73,16 @@ export function threadTo(
   return {thread, promptIds}
 }
 
+export interface AttachmentDirs {
+  store: string
+  links: string
+}
+
 interface Sending {
   provider: ProviderId
   promptId: string
-  attachmentsDir: string
+  treeId: string
+  attachmentDirs: AttachmentDirs
 }
 
 /**
@@ -84,11 +90,13 @@ interface Sending {
  * Provider's rules, and Claude's media budget counts every earlier Prompt.
  */
 export function withAttachments(
-  db: Database,
+  db: Pick<Database, 'select'>,
   {thread, promptIds}: WalkedThread,
-  {provider, promptId, attachmentsDir}: Sending
+  {provider, promptId, treeId, attachmentDirs: {store, links}}: Sending
 ) {
-  const planned = hostAttachments(db, attachmentsDir, provider, [
+  const treeLinks = treeLinksOf(links, treeId)
+
+  const planned = hostAttachments(db, {store, treeLinks}, provider, [
     ...promptIds,
     promptId,
   ])
@@ -99,5 +107,6 @@ export function withAttachments(
       attachments: planned[at] ?? [],
     })),
     attachments: planned.at(-1) ?? [],
+    attachmentFolders: {own: treeLinks, all: links},
   }
 }

@@ -1,7 +1,7 @@
 import type {Database} from '#modules/database/main'
 import type {Continuation} from './continuation'
 import type {FinishedReply} from './in-flight'
-import type {ListedModels} from './thread'
+import type {AttachmentDirs, ListedModels} from './thread'
 import type {Command, CommandResult} from '@uz/contract/commands'
 import type {AppEvent} from '@uz/contract/events'
 import type {
@@ -42,7 +42,7 @@ import {
   resetReply,
   saveGrants,
   savedReply,
-  startedUnder,
+  systemPromptChanged,
   treeGrants,
   treeSystemPrompt,
   treeTools,
@@ -74,7 +74,7 @@ export interface TurnsDeps {
   platform: NodeJS.Platform
   sandboxFolders: Pick<ReplyRequest, 'hiddenFolders' | 'treesFolder'>
   listedModels: ListedModels
-  attachmentsDir: string
+  attachmentDirs: AttachmentDirs
   now: () => Date
   onTurnsChanged: (treeId: string) => void
   onReplyFinished: (finished: FinishedReply) => void
@@ -105,12 +105,13 @@ export function createTurns({
   platform,
   sandboxFolders,
   listedModels,
-  attachmentsDir,
+  attachmentDirs,
   now,
   onTurnsChanged,
   onReplyFinished,
 }: TurnsDeps) {
   const inFlight = createInFlight(db, publish, onReplyFinished)
+  const hiddenFolders = [...sandboxFolders.hiddenFolders, attachmentDirs.store]
 
   function systemPromptFor(text: string, folder: string) {
     return withAppSections(text, folder, platform)
@@ -179,16 +180,6 @@ export function createTurns({
     return continued?.provider === provider ? continued.session : null
   }
 
-  function systemPromptChanged(
-    provider: ProviderId,
-    session: ReplyRequest['session'],
-    systemPromptId: string
-  ) {
-    const started = session && startedUnder(db, provider, session.sessionId)
-
-    return started !== null && started !== systemPromptId
-  }
-
   function refuseUnsendable(
     continued: Continuation | null,
     provider: ProviderId
@@ -240,24 +231,27 @@ export function createTurns({
       const session = sessionOn(provider, {treeId, parentReplyId}, failed)
 
       const treeFolder = treeFolderFor(treeId)
+      const sending = {provider, treeId, attachmentDirs}
 
-      const {prompt, reply} = insertExchange(db, {
-        treeId,
-        parentReplyId,
-        text,
-        attachmentIds,
-        provider,
-        model,
-        systemPromptId: systemPrompt.id,
-        now: now(),
-        replacing: failed,
-      })
-
-      const {thread, attachments} = withAttachments(db, walked, {
-        provider,
-        promptId: prompt.id,
-        attachmentsDir,
-      })
+      const {
+        prompt,
+        reply,
+        planned: {thread, attachments, attachmentFolders},
+      } = insertExchange(
+        db,
+        {
+          treeId,
+          parentReplyId,
+          text,
+          attachmentIds,
+          provider,
+          model,
+          systemPromptId: systemPrompt.id,
+          now: now(),
+          replacing: failed,
+        },
+        (tx, promptId) => withAttachments(tx, walked, {...sending, promptId})
+      )
 
       const started = startOnHost(
         provider,
@@ -273,6 +267,7 @@ export function createTurns({
           thread,
           compactionSettings: compactionSettingsFor(provider),
           systemPromptChanged: systemPromptChanged(
+            db,
             provider,
             session,
             systemPrompt.id
@@ -280,6 +275,8 @@ export function createTurns({
           tools: treeTools(db, treeId),
           permissionMode: permissionMode(),
           ...sandboxFolders,
+          hiddenFolders,
+          attachmentFolders,
           grants: treeGrants(db, treeId),
         },
         parentReplyId
@@ -309,7 +306,7 @@ export function createTurns({
         throw new Error(`Connect ${PROVIDER_NAMES[provider]} to retry.`)
       }
 
-      const {thread, attachments} = withAttachments(
+      const {thread, attachments, attachmentFolders} = withAttachments(
         db,
         threadTo(
           db,
@@ -318,7 +315,7 @@ export function createTurns({
           {provider, model},
           listedModels
         ),
-        {provider, promptId, attachmentsDir}
+        {provider, promptId, treeId, attachmentDirs}
       )
 
       const treeFolder = treeFolderFor(treeId)
@@ -339,6 +336,7 @@ export function createTurns({
           thread,
           compactionSettings: compactionSettingsFor(provider),
           systemPromptChanged: systemPromptChanged(
+            db,
             provider,
             session,
             systemPrompt.id
@@ -346,6 +344,8 @@ export function createTurns({
           tools: treeTools(db, treeId),
           permissionMode: permissionMode(),
           ...sandboxFolders,
+          hiddenFolders,
+          attachmentFolders,
           grants: treeGrants(db, treeId),
         },
         recovered.parentReplyId

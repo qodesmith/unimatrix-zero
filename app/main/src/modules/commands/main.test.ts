@@ -93,7 +93,10 @@ beforeEach(() => {
       platform: 'darwin',
       sandboxFolders: {hiddenFolders: [], treesFolder: '/trees'},
       listedModels: () => [],
-      attachmentsDir,
+      attachmentDirs: {
+        store: attachmentsDir,
+        links: `${attachmentsDir}-trees`,
+      },
       now,
       onTurnsChanged: rows.turnsChanged,
       onReplyFinished: rows.replyFinished,
@@ -130,6 +133,7 @@ beforeEach(() => {
     attachments: createAttachments({
       db,
       dir: attachmentsDir,
+      links: `${attachmentsDir}-trees`,
       droppedPath: () => null,
       extract: async () => ({type: 'unsupported'}),
     }),
@@ -152,6 +156,7 @@ beforeEach(() => {
 
 afterEach(() => {
   fs.rmSync(attachmentsDir, {recursive: true, force: true})
+  fs.rmSync(`${attachmentsDir}-trees`, {recursive: true, force: true})
 })
 
 function bytesOf(text: string) {
@@ -258,6 +263,14 @@ describe('Trees', () => {
       createdAt: '2026-10-19T12:00:00.000Z',
     })
     expect(published).toEqual([{type: 'TREE_CREATED', tree}])
+  })
+
+  it('makes the new Tree’s folder of attachment links at once, so another Tree’s Reply already hides it', async () => {
+    const tree = await createTree()
+
+    expect(
+      fs.statSync(path.join(`${attachmentsDir}-trees`, tree.id)).isDirectory()
+    ).toBe(true)
   })
 
   it('lists Trees newest first', async () => {

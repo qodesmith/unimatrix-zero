@@ -190,6 +190,12 @@ function openWindow(db: Database) {
   )
 
   const attachmentsDir = path.join(app.getPath('userData'), 'attachments')
+
+  const treeAttachmentsDir = path.join(
+    app.getPath('userData'),
+    'tree-attachments'
+  )
+
   const droppedFiles = createDroppedFiles()
 
   const openExtraction = extractionWindows(
@@ -200,11 +206,13 @@ function openWindow(db: Database) {
   const attachments = createAttachments({
     db,
     dir: attachmentsDir,
+    links: treeAttachmentsDir,
     droppedPath: droppedFiles.pathOf,
     extract: async bytes => runExtraction(bytes, openExtraction),
   })
 
   const trees = createTrees(db)
+  attachments.makeTreeLinks(trees.list().map(({id}) => id))
   const treeRows = createTreeRows(trees, hub.publish)
 
   const hosts = createProviderHosts({
@@ -343,7 +351,7 @@ function openWindow(db: Database) {
       treesFolder: treesFolderOf(machine.userData),
     },
     listedModels: provider => connections.models(provider),
-    attachmentsDir,
+    attachmentDirs: {store: attachmentsDir, links: treeAttachmentsDir},
     now: () => new Date(),
     onTurnsChanged: treeRows.turnsChanged,
     onReplyFinished: finished => {

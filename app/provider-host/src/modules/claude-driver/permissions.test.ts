@@ -37,19 +37,28 @@ function trees() {
   const treesFolder = treeFolder()
   const tree = path.join(treesFolder, 'one')
   const other = path.join(treesFolder, 'two')
+  const attached = treeFolder()
+  const ownAttached = path.join(attached, 'one')
+  const otherAttached = path.join(attached, 'two')
   fs.mkdirSync(tree)
   fs.mkdirSync(other)
+  fs.mkdirSync(ownAttached)
+  fs.mkdirSync(otherAttached)
 
   return {
     folders: {
       treeFolder: tree,
       treesFolder,
       hiddenFolders: [],
+      attachmentFolders: {own: ownAttached, all: attached},
       configDir: treeFolder(),
     },
     treesFolder,
     tree,
     other,
+    attached,
+    ownAttached,
+    otherAttached,
   }
 }
 
@@ -316,6 +325,59 @@ it('refuses a Glob and a Grep that start at or above the folder of every Tree, b
   )
 })
 
+it('refuses a Read, a Glob and a Grep of another Tree’s attachments, by a relative path, a Glob pattern and a symlink too, and lets through this Tree’s own', () => {
+  const {folders, tree, ownAttached, otherAttached} = trees()
+  const fromTree = path.relative(tree, otherAttached)
+  fs.symlinkSync(otherAttached, path.join(tree, 'theirs'))
+
+  function decided(toolName: string, input: Record<string, string>) {
+    return readDecision(toolName, input, folders)
+  }
+
+  expect([
+    decided('Read', {file_path: path.join(otherAttached, 'sha', 'memo.txt')}),
+    decided('Read', {file_path: path.join(fromTree, 'sha', 'memo.txt')}),
+    decided('Read', {file_path: path.join('theirs', 'sha', 'memo.txt')}),
+    decided('Glob', {pattern: '**', path: otherAttached}),
+    decided('Glob', {pattern: path.join(otherAttached, '**')}),
+    decided('Grep', {pattern: 'PLOVER', path: otherAttached}),
+  ]).toEqual(
+    Array.from({length: 6}, () => ({
+      permissionDecision: 'deny',
+      permissionDecisionReason: CANT_BE_READ,
+    }))
+  )
+
+  expect(
+    [
+      decided('Read', {file_path: path.join(ownAttached, 'sha', 'memo.txt')}),
+      decided('Glob', {pattern: '**', path: ownAttached}),
+      decided('Glob', {pattern: path.join(ownAttached, '**', '*.txt')}),
+      decided('Grep', {pattern: 'PLOVER', path: ownAttached}),
+    ].map(decision => decision.permissionDecision)
+  ).toEqual(Array.from({length: 4}, () => 'allow'))
+})
+
+it('refuses a Glob and a Grep that start at or above the folder of every Tree’s attachments, and tells the Model to search a narrower folder', () => {
+  const {folders, attached} = trees()
+
+  expect([
+    readDecision('Grep', {pattern: 'PLOVER', path: attached}, folders),
+    readDecision('Glob', {pattern: '**', path: attached}, folders),
+    readDecision('Glob', {pattern: path.join(attached, '*', '**')}, folders),
+    readDecision(
+      'Grep',
+      {pattern: 'PLOVER', path: path.dirname(attached)},
+      folders
+    ),
+  ]).toEqual(
+    Array.from({length: 4}, () => ({
+      permissionDecision: 'deny',
+      permissionDecisionReason: expect.stringContaining('narrower folder'),
+    }))
+  )
+})
+
 function withConfig() {
   const {folders, tree, other} = trees()
   const providers = path.join(treeFolder(), 'providers')
@@ -501,6 +563,28 @@ it('refuses a Write, an Edit and a NotebookEdit into another Tree’s files or o
     decided('Write', {file_path: ` ${fromHome}/a.txt`}),
   ]).toEqual(
     Array.from({length: 9}, () => ({
+      permissionDecision: 'deny',
+      permissionDecisionReason: CHANGED_ELSEWHERE,
+    }))
+  )
+})
+
+it('refuses a Write, an Edit and a NotebookEdit into an attachment, this Tree’s own too, and tells the Model the folder can’t be changed', () => {
+  const {folders, tree, ownAttached, otherAttached} = hidden()
+
+  function decided(toolName: string, input: Record<string, string>) {
+    return editDecision(toolName, input, folders)
+  }
+
+  expect([
+    decided('Write', {file_path: path.join(ownAttached, 'sha', 'memo.txt')}),
+    decided('Edit', {
+      file_path: path.join(path.relative(tree, ownAttached), 'memo.txt'),
+    }),
+    decided('Edit', {file_path: path.join(otherAttached, 'sha', 'memo.txt')}),
+    decided('NotebookEdit', {notebook_path: path.join(ownAttached, 'a.ipynb')}),
+  ]).toEqual(
+    Array.from({length: 4}, () => ({
       permissionDecision: 'deny',
       permissionDecisionReason: CHANGED_ELSEWHERE,
     }))

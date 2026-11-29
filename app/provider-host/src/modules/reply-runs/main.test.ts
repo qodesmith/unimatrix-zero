@@ -26,6 +26,7 @@ const request: ReplyRequest = {
   permissionMode: 'full-access',
   hiddenFolders: [],
   treesFolder: '/trees',
+  attachmentFolders: {own: '/tree-attachments/own', all: '/tree-attachments'},
   grants: [],
 }
 

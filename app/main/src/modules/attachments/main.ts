@@ -18,6 +18,7 @@ import {createHash} from 'node:crypto'
 import path from 'node:path'
 
 import {extractionFor} from './extractions'
+import {makeTreeLinks} from './host'
 import {sniffMediaType} from './media-type'
 import {safeName} from './names'
 import {
@@ -30,7 +31,7 @@ import {
 } from './originals'
 import {toAttachment} from './prompts'
 
-export {hostAttachments} from './host'
+export {hostAttachments, treeLinksOf} from './host'
 
 export {attachToPrompt, attachmentsOf, refuseTooManyImages} from './prompts'
 
@@ -41,6 +42,7 @@ export type AttachmentFile = AttachmentAdd['file']
 export interface AttachmentsDeps {
   db: Database
   dir: string
+  links: string
   droppedPath: (fileId: string) => string | null
   extract: Extractor
 }
@@ -80,6 +82,7 @@ function shrunkToKeep(mediaType: FileMediaType, bytes: Uint8Array | undefined) {
 export function createAttachments({
   db,
   dir,
+  links,
   droppedPath,
   extract,
 }: AttachmentsDeps) {
@@ -216,6 +219,10 @@ export function createAttachments({
             : attachment
         ),
       }))
+    },
+
+    makeTreeLinks(treeIds: string[]) {
+      for (const treeId of treeIds) makeTreeLinks(links, treeId)
     },
   }
 }

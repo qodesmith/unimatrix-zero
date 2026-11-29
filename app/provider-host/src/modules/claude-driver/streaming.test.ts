@@ -236,6 +236,7 @@ async function setUp(
     permissionMode?: PermissionMode
     hiddenFolders?: string[]
     treesFolder?: string
+    attachmentFolders?: ReplyRequest['attachmentFolders']
     grants?: ApprovalGrant[]
     answers?: (ApprovalAnswer | 'stop')[]
   }
@@ -299,6 +300,10 @@ async function setUp(
       permissionMode: 'full-access',
       hiddenFolders: [],
       treesFolder: '/trees',
+      attachmentFolders: {
+        own: '/tree-attachments/own',
+        all: '/tree-attachments',
+      },
       grants: [],
       ...given,
     })) {
@@ -2460,7 +2465,7 @@ it('runs claude under Supervised in its default mode, with no full access, askin
   expect(report?.args).not.toContain('--allow-dangerously-skip-permissions')
 })
 
-it('runs claude under Supervised inside the Sandbox: it writes only in the Tree’s folder, temp and the package caches, reads no credentials, other Tree or app folder, reaches no host, and asks before every command and before leaving the Sandbox, while the Read tool’s deny rules leave out claude’s config folder', async () => {
+it('runs claude under Supervised inside the Sandbox: it writes only in the Tree’s folder, temp and the package caches, reads no credentials, other Tree, app folder or another Tree’s attachments, reaches no host, and asks before every command and before leaving the Sandbox, while the Read tool’s deny rules leave out claude’s config folder', async () => {
   const claude = await setUp(
     ['read-outside.ndjson'],
     skipping(
@@ -2475,6 +2480,10 @@ it('runs claude under Supervised inside the Sandbox: it writes only in the Tree�
     permissionMode: 'supervised',
     hiddenFolders: [claude.configDir, '/app/tree-stores', '/app/data'],
     treesFolder: '/app/trees',
+    attachmentFolders: {
+      own: '/app/tree-attachments/one',
+      all: '/app/tree-attachments',
+    },
   })
   const [options] = claude.queried
 
@@ -2498,6 +2507,7 @@ it('runs claude under Supervised inside the Sandbox: it writes only in the Tree�
       ],
       denyRead: [
         '/app/trees',
+        '/app/tree-attachments',
         path.join(home, '.ssh'),
         path.join(home, '.aws'),
         path.join(home, '.config', 'gh'),
@@ -2508,7 +2518,7 @@ it('runs claude under Supervised inside the Sandbox: it writes only in the Tree�
         '/app/tree-stores',
         '/app/data',
       ],
-      allowRead: [claude.treeFolder],
+      allowRead: [claude.treeFolder, '/app/tree-attachments/one'],
     },
   })
   expect(options?.settings).toMatchObject({

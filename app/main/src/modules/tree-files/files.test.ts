@@ -94,7 +94,10 @@ beforeEach(() => {
     platform: 'darwin',
     sandboxFolders: {hiddenFolders: [], treesFolder: '/trees'},
     listedModels: () => [],
-    attachmentsDir: path.join(userData, 'attachments'),
+    attachmentDirs: {
+      store: path.join(userData, 'attachments'),
+      links: path.join(userData, 'tree-attachments'),
+    },
     now: () => new Date(),
     onTurnsChanged: () => undefined,
     onReplyFinished: finished =>

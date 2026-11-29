@@ -227,8 +227,29 @@ function searchRoots(toolName: string, input: ToolInput, treeFolder: string) {
 
 type SandboxFolders = Pick<
   ReplyRequest,
-  'treeFolder' | 'treesFolder' | 'hiddenFolders'
+  'treeFolder' | 'treesFolder' | 'hiddenFolders' | 'attachmentFolders'
 >
+
+/**
+ * Each Tree's attachments are split the way the Trees' folders are, so the
+ * rules for another Tree's files hold for both.
+ */
+function perTree({treeFolder, treesFolder, attachmentFolders}: SandboxFolders) {
+  return [
+    {treeFolder, treesFolder},
+    {treeFolder: attachmentFolders.own, treesFolder: attachmentFolders.all},
+  ]
+}
+
+function holdsEveryTreeOf(folders: SandboxFolders, root: string) {
+  return perTree(folders).some(split => holdsEveryTree(split, root))
+}
+
+function isInAnotherTreeOf(folders: SandboxFolders, target: string) {
+  const absolute = path.resolve(folders.treeFolder, target)
+
+  return perTree(folders).some(split => isInAnotherTree(split, absolute))
+}
 
 type ReadFolders = SandboxFolders & {configDir: string}
 
@@ -278,11 +299,13 @@ function refusal(toolName: string, input: ToolInput, folders: ReadFolders) {
   const {treeFolder} = folders
   const roots = searchRoots(toolName, input, treeFolder)
 
-  if (roots.some(root => holdsEveryTree(folders, root))) return ABOVE_THE_TREES
+  if (roots.some(root => holdsEveryTreeOf(folders, root))) {
+    return ABOVE_THE_TREES
+  }
 
   if (
     readTargets(toolName, input, treeFolder).some(target =>
-      isInAnotherTree(folders, target)
+      isInAnotherTreeOf(folders, target)
     )
   ) {
     return CANT_BE_READ
@@ -292,9 +315,10 @@ function refusal(toolName: string, input: ToolInput, folders: ReadFolders) {
 }
 
 /**
- * A Read deny rule can't hide the Trees' folder or `claude`'s config folder,
- * since a deny beats every allow and would hide this Tree's own files and saved
- * outputs; the hook refuses those reads instead (ADR 0018).
+ * A Read deny rule can't hide the Trees' folder, the folder of each Tree's
+ * attachments or `claude`'s config folder, since a deny beats every allow and
+ * would hide this Tree's own files, attachments and saved outputs; the hook
+ * refuses those reads instead (ADR 0018).
  */
 export function readDecision(
   toolName: string,
@@ -314,8 +338,8 @@ type Decision = Pick<
 >
 
 /**
- * An edit into another Tree's files or the app's folders is refused, not carded
- * (ADR 0018).
+ * An edit into another Tree's files, an attachment or the app's folders is
+ * refused, not carded (ADR 0018).
  */
 export function editDecision(
   toolName: string,
@@ -401,7 +425,7 @@ function readDenied(folder: string) {
 }
 
 function sandboxOf(
-  {treeFolder, treesFolder, hiddenFolders}: SandboxFolders,
+  {treeFolder, treesFolder, hiddenFolders, attachmentFolders}: SandboxFolders,
   home: string
 ): SandboxSettings {
   return {
@@ -412,8 +436,13 @@ function sandboxOf(
     network: {allowedDomains: []},
     filesystem: {
       allowWrite: [treeFolder, os.tmpdir(), ...packageCaches(home)],
-      denyRead: [treesFolder, ...credentialFolders(home), ...hiddenFolders],
-      allowRead: [treeFolder],
+      denyRead: [
+        treesFolder,
+        attachmentFolders.all,
+        ...credentialFolders(home),
+        ...hiddenFolders,
+      ],
+      allowRead: [treeFolder, attachmentFolders.own],
     },
   }
 }

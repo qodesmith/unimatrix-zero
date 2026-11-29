@@ -67,7 +67,7 @@ beforeEach(() => {
     platform: 'darwin',
     sandboxFolders: {hiddenFolders: [], treesFolder: '/trees'},
     listedModels: () => [],
-    attachmentsDir: '/attachments',
+    attachmentDirs: {store: '/attachments', links: '/tree-attachments'},
     now: () => new Date('2026-10-19T12:00:00.000Z'),
     onTurnsChanged: () => undefined,
     onReplyFinished: finished => pending.push(titles.replyFinished(finished)),
