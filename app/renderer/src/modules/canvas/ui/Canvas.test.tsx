@@ -1555,6 +1555,57 @@ it('leaves the meter out when the Setting is off', async () => {
   await expect.element(page.getByRole('meter')).not.toBeInTheDocument()
 })
 
+function sizedReply(id: number, promptN: number, text: string, size: number) {
+  return {
+    ...reply(id, promptN, text),
+    contextSize: size,
+    contextWindow: 200_000,
+  }
+}
+
+it('shows in the slideout the meter of the Reply its Input sends from, below the Input', async () => {
+  clock = 0
+
+  await renderCanvas({
+    prompts: [prompt(1, null, 'Prompt one'), prompt(2, 11, 'Prompt two')],
+    replies: [
+      sizedReply(11, 1, 'Reply one', 10_000),
+      sizedReply(12, 2, 'Reply two', 12_300),
+    ],
+  })
+
+  await expect.element(page.getByText('Reply two')).toBeVisible()
+  await openChatAt('Reply two')
+
+  const meter = slideout().getByRole('meter', {
+    name: 'Context size toward the Context window',
+  })
+
+  await expect.element(meter).toHaveAttribute('aria-valuenow', '12300')
+  await expect.element(meter).toHaveAttribute('aria-valuemax', '200000')
+
+  const below =
+    meter.element().getBoundingClientRect().top >=
+    slideoutInput().element().getBoundingClientRect().bottom
+
+  expect(below).toBe(true)
+})
+
+it('leaves the meter out of the slideout when the Setting is off', async () => {
+  clock = 0
+
+  await renderCanvas({
+    prompts: [prompt(1, null, 'Prompt one')],
+    replies: [sizedReply(11, 1, 'Reply one', 10_000)],
+    settings: {contextSizeMeter: false},
+  })
+
+  await expect.element(page.getByText('Reply one')).toBeVisible()
+  await openChatAt('Reply one')
+  await expect.element(slideoutInput()).toHaveFocus()
+  expect(slideout().getByRole('meter').query()).toBeNull()
+})
+
 it('counts the Replies being written and the failed ones, and jumps to them', async () => {
   clock = 0
 

@@ -74,7 +74,7 @@ export function AppearanceSection() {
       />
       <Toggle
         label="Context size meter"
-        description="A thin bar on each Reply showing how full its Context window is."
+        description="A thin bar on each Reply, and at the bottom of Chat mode, showing how full its Context window is."
         checked={settings.contextSizeMeter}
         onChange={contextSizeMeter => void update({contextSizeMeter})}
       />

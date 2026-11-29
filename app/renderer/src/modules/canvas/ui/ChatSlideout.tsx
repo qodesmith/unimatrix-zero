@@ -14,6 +14,7 @@ import {useCanvas} from '../canvas-context'
 import {filePreviewOpen} from '../dialog-open'
 import {EMPTY_DRAFT} from '../drafts'
 import {pathTo} from '../tree'
+import {ContextMeter} from './ContextSize'
 import {CopyButton, ReplyCopyButton} from './CopyButton'
 import {PromptInput} from './PromptInput'
 import {SentAttachments} from './SentAttachments'
@@ -292,16 +293,17 @@ interface ChatInputProps {
 }
 
 function ChatInput({ref, parentReplyId, onFocus, onSent}: ChatInputProps) {
-  const {treeId, index, drafts, setDraft} = useCanvas()
+  const {treeId, index, drafts, setDraft, contextSizeMeter} = useCanvas()
 
   const attached =
     parentReplyId === null ? null : index.replyById.get(parentReplyId)
 
-  const streaming = useReply(attached ?? null)?.status === 'streaming'
+  const live = useReply(attached ?? null)
+  const streaming = live?.status === 'streaming'
 
   return (
-    <footer className="shrink-0 border-t border-border px-4 py-3">
-      <div className="mx-auto max-w-180">
+    <footer className="shrink-0 border-t border-border">
+      <div className="mx-auto box-content max-w-180 px-4 py-3">
         <PromptInput
           key={parentReplyId ?? 'root'}
           ref={ref}
@@ -317,6 +319,15 @@ function ChatInput({ref, parentReplyId, onFocus, onSent}: ChatInputProps) {
           onDraftChange={draft => setDraft(parentReplyId, draft)}
         />
       </div>
+      {contextSizeMeter &&
+        live &&
+        live.contextSize !== null &&
+        live.contextWindow !== null && (
+          <ContextMeter
+            contextSize={live.contextSize}
+            contextWindow={live.contextWindow}
+          />
+        )}
     </footer>
   )
 }
