@@ -80,7 +80,7 @@ function launch() {
     listedModels: () => [],
     attachmentDirs: {
       dir: path.join(userData, 'attachments'),
-      treesDir: '/tree-attachments',
+      treesDir: path.join(userData, 'tree-attachments'),
     },
     now: () => new Date(),
     onTurnsChanged: () => undefined,

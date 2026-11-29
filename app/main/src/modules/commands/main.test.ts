@@ -93,7 +93,10 @@ beforeEach(() => {
       platform: 'darwin',
       sandboxFolders: {hiddenFolders: [], treesFolder: '/trees'},
       listedModels: () => [],
-      attachmentDirs: {dir: attachmentsDir, treesDir: '/tree-attachments'},
+      attachmentDirs: {
+        dir: attachmentsDir,
+        treesDir: `${attachmentsDir}-trees`,
+      },
       now,
       onTurnsChanged: rows.turnsChanged,
       onReplyFinished: rows.replyFinished,
@@ -152,6 +155,7 @@ beforeEach(() => {
 
 afterEach(() => {
   fs.rmSync(attachmentsDir, {recursive: true, force: true})
+  fs.rmSync(`${attachmentsDir}-trees`, {recursive: true, force: true})
 })
 
 function bytesOf(text: string) {
