@@ -72,7 +72,7 @@ it('under Supervised, hides the hidden folder that holds claude’s config folde
 const LEAVING = 'Bash(dangerouslyDisableSandbox:true)'
 
 it.each([
-  ['auto', false, []],
+  ['auto', true, []],
   ['auto-accept-edits', true, [LEAVING]],
   ['supervised', false, [LEAVING]],
 ] as const)(

@@ -2936,6 +2936,38 @@ it('under Auto, starts claude in its auto mode and shows a Write the Reviewer re
   expect(events.at(-1)).toMatchObject({status: 'complete'})
 })
 
+it('under Auto, shows a Write the Reviewer gave no verdict on as unanswered at its tool call, with no reason, and its Write as failed, asking nothing and going on', async () => {
+  const claude = await sandboxSetUp('auto-unanswered.ndjson')
+
+  const events = await claude.reply('Reply DONE.', null, {
+    ...claude.sandbox,
+    permissionMode: 'auto',
+  })
+
+  const refused = toolCallsOf(events).find(call =>
+    call.args.includes('.zshenv-uz-')
+  )
+
+  expect(askedIn(events)).toEqual([])
+  expect(reviewsOf(events)).toEqual([
+    expect.objectContaining({
+      type: 'REVIEW_STARTED',
+      reviewId: refused?.toolCallId,
+      toolCallId: refused?.toolCallId,
+    }),
+    {
+      treeId: expect.any(String),
+      replyId: expect.any(String),
+      type: 'REVIEW_FINISHED',
+      reviewId: refused?.toolCallId,
+      decision: 'unanswered',
+      reason: null,
+    },
+  ])
+  expect(refused?.result?.isError).toBe(true)
+  expect(events.at(-1)).toMatchObject({status: 'complete'})
+})
+
 it('under Auto-accept edits, starts claude accepting edits with commands inside the Sandbox approved by it, and asks only to run a command outside the Sandbox', async () => {
   const claude = await sandboxSetUp('auto-accept-edits.ndjson')
 
