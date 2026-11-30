@@ -11,6 +11,7 @@ import {afterEach, expect, it, onTestFinished, vi} from 'vitest'
 import {render} from 'vitest-browser-react'
 import {page} from 'vitest/browser'
 
+import {HIGHLIGHT_LIMIT_BYTES} from '../code-preview'
 import {fakeMain, fileDetails, replyId, treeId} from '../fake-main'
 import {PdfOpener} from '../pdf'
 import {TEXT_PREVIEW_BYTES} from '../preview-queries'
@@ -227,14 +228,72 @@ it('shows a TSV split by tabs', async () => {
     .toBeVisible()
 })
 
-it('shows text as it is, in a <pre>', async () => {
-  served('<b>not bold</b>\n')
-  await renderPreview(fileDetails('page.txt', {preview: 'text', size: 16}))
+it.each(['page.txt', 'LICENSE'])(
+  'shows %s, its language unknown, as it is, in a <pre>',
+  async name => {
+    served('<b>not bold</b>\n')
+    await renderPreview(fileDetails(name, {preview: 'text', size: 16}))
 
-  await expect
-    .element(panel().getByText('<b>not bold</b>'))
-    .toHaveProperty('tagName', 'PRE')
+    await expect
+      .element(panel().getByText('<b>not bold</b>'))
+      .toHaveProperty('tagName', 'PRE')
+  }
+)
+
+function code() {
+  return panel().element().querySelector<HTMLElement>('pre code')
+}
+
+function previewText() {
+  return panel().element().querySelector<HTMLElement>('pre')?.innerText
+}
+
+function colorsIn(element: Element | null) {
+  const spans = element?.querySelectorAll('span') ?? []
+
+  return new Set([...spans].map(span => getComputedStyle(span).color)).size
+}
+
+it.each(['src/main.ts', 'tools/run.py', 'lib.rs'])(
+  'highlights %s by its extension, below the note when its start is cut off',
+  async name => {
+    const text = 'const answer = 42\nfunction ask() {}'
+    served(`${text}\n${'x'.repeat(TEXT_PREVIEW_BYTES)}`)
+    await renderPreview(fileDetails(name, {size: TEXT_PREVIEW_BYTES * 4}))
+
+    await expect.poll(() => colorsIn(code())).toBeGreaterThan(1)
+    expect(previewText()).toBe(text)
+    const note = panel().getByText(/^Showing the first .* of 1 MiB\.$/)
+    await expect.element(note).toBeVisible()
+    const all = panel().element().textContent
+    expect(all.indexOf('Showing the first')).toBeLessThan(all.indexOf('const'))
+  }
+)
+
+it('shows a code file whole when it holds a longer run of backticks than a fence', async () => {
+  const text = 'const doc = `\n````\n```\n`\nlast()'
+  served(text)
+  await renderPreview(fileDetails('fences.ts', {size: text.length}))
+
+  await expect.poll(() => colorsIn(code())).toBeGreaterThan(1)
+  expect(previewText()).toBe(text)
 })
+
+it.each([
+  [HIGHLIGHT_LIMIT_BYTES, true],
+  [HIGHLIGHT_LIMIT_BYTES + 1, false],
+] as const)(
+  'given a code file whose start is %i bytes, highlights it: %s',
+  async (bytes, highlighted) => {
+    const text = 'let a = 1;\n'.repeat(bytes / 11 + 1).slice(0, bytes)
+    served(text)
+    await renderPreview(fileDetails('big.ts', {size: bytes}))
+
+    await expect.poll(previewText).toBe(text)
+    expect(code() !== null).toBe(highlighted)
+    await expect.poll(() => colorsIn(code()) > 1).toBe(highlighted)
+  }
+)
 
 it('shows a long file’s start up to its last whole line, and opens the rest', async () => {
   const line = 'x'.repeat(99)

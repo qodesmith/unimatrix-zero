@@ -17,6 +17,7 @@ import {
 } from '#shadcn/ui/table'
 import {formatSize} from '@uz/contract/sizes'
 
+import {codeMarkdown} from '../code-preview'
 import {parseDelimited} from '../csv'
 import {extensionOf} from '../file-kinds'
 import {useTextStart} from '../preview-queries'
@@ -78,12 +79,20 @@ function Body({kind, path, start}: BodyProps) {
       return <ReplyMarkdown text={start.text} streaming={false} />
     case 'csv':
       return <CsvTable text={start.text} path={path} />
-    case 'text':
+    case 'text': {
+      const markdown = codeMarkdown(path, start)
+
+      if (markdown !== null) {
+        return <ReplyMarkdown text={markdown} streaming={false} />
+      }
+
       return (
         <pre className="overflow-x-auto rounded-lg bg-muted p-3 font-mono text-xs leading-relaxed">
           {start.text}
         </pre>
       )
+    }
+
     default:
       throw new Error('Unknown text preview.')
   }
