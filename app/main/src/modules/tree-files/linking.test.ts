@@ -484,6 +484,7 @@ it.skipIf(process.platform === 'win32' || process.getuid?.() === 0)(
 
     const linking = workIn(empty, first)
 
+    // Checked every turn of the event loop: expect.poll's interval can miss the link before its move fails.
     while (linkedFolder() === null) {
       await new Promise(resolve => {
         setImmediate(resolve)
@@ -537,13 +538,22 @@ it('picks the folder with the user when none is given, and does nothing when the
   expect(linkedFolder()?.path).toBe(picked)
 })
 
+const APP_FOLDER =
+  'That folder holds Unimatrix Zero’s own files. Pick a folder of your own.'
+
+const NOT_A_FOLDER = 'That isn’t a folder Unimatrix Zero can open.'
+
 it.each([
-  ['a folder inside the app’s own data', () => newFolder('user-data/inside')],
-  ['the folder holding the app’s data', () => root],
-  ['a file', () => path.join(userProject(), 'README.md')],
-  ['a folder that is gone', () => path.join(root, 'gone')],
-])('refuses %s', async (_name, folder) => {
-  await expect(workIn(folder())).rejects.toThrow(/./u)
+  [
+    'a folder inside the app’s own data',
+    () => newFolder('user-data/inside'),
+    APP_FOLDER,
+  ],
+  ['the folder holding the app’s data', () => root, APP_FOLDER],
+  ['a file', () => path.join(userProject(), 'README.md'), NOT_A_FOLDER],
+  ['a folder that is gone', () => path.join(root, 'gone'), NOT_A_FOLDER],
+])('refuses %s', async (_name, folder, message) => {
+  await expect(workIn(folder())).rejects.toThrow(message)
   expect(linkedFolder()).toBeNull()
 })
 
@@ -640,7 +650,7 @@ it('refuses a folder with too many files after the excludes, counting none they 
   await expect(
     treeFiles.workInFolder({treeId: other, replyId: null, folder: tooLarge})
   ).rejects.toThrow(/more than 50,000 files/u)
-}, 60_000)
+})
 
 it('passes the folder’s own CLAUDE.md and AGENTS.md to the AI, never a parent folder’s', async () => {
   write(root, {'CLAUDE.md': 'PARENT-WORD'})
