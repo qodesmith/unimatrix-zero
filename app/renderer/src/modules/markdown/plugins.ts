@@ -1,3 +1,4 @@
+import type {BundledLanguage} from 'shiki/langs'
 import type {BundledTheme} from 'shiki/themes'
 import type {
   DiagramPlugin,
@@ -10,6 +11,7 @@ import {shikiThemes} from '#modules/theme/main'
 import {createCodePlugin} from '@streamdown/code'
 import rehypeKatex from 'rehype-katex'
 import remarkMath from 'remark-math'
+import {bundledLanguages} from 'shiki/langs'
 import {bundledThemes} from 'shiki/themes'
 import {defaultRehypePlugins} from 'streamdown'
 
@@ -23,6 +25,11 @@ function bundledTheme(name: string): BundledTheme {
   }
 
   return name
+}
+
+/** Shiki's names and aliases, which the code plugin matches a fence against. */
+export function isCodeLanguage(name: string): name is BundledLanguage {
+  return Object.hasOwn(bundledLanguages, name)
 }
 
 function codeThemes(): [BundledTheme, BundledTheme] {
