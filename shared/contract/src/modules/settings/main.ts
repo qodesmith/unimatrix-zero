@@ -15,6 +15,8 @@ export type ThemeMode = z.infer<typeof ThemeModeSchema>
 
 export const SendKeySchema = z.enum(['enter', 'mod-enter'])
 
+export const OpenFilesAsSchema = z.enum(['source', 'preview'])
+
 export const FONT_SIZE = {min: 12, max: 24, step: 2}
 
 export interface CompactionThresholdRange {
@@ -54,6 +56,7 @@ export const SettingsSchema = z.strictObject({
   sendKey: SendKeySchema,
   reReadNote: z.boolean(),
   escStopsReply: z.boolean(),
+  openFilesAs: OpenFilesAsSchema,
   claudeAutoCompaction: z.boolean(),
   claudeCompactionThreshold: thresholdSchema(COMPACTION_THRESHOLD.claude),
   chatgptCompactionThreshold: thresholdSchema(COMPACTION_THRESHOLD.chatgpt),
@@ -73,6 +76,7 @@ export const DEFAULT_SETTINGS: Settings = {
   sendKey: 'enter',
   reReadNote: true,
   escStopsReply: true,
+  openFilesAs: 'source',
   claudeAutoCompaction: true,
   claudeCompactionThreshold: null,
   chatgptCompactionThreshold: null,

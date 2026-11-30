@@ -1,6 +1,10 @@
 import type {Bridge} from '@uz/contract/bridge'
 import type {Command, CommandOutcome, CommandType} from '@uz/contract/commands'
+import type {AppEvent} from '@uz/contract/events'
+import type {Settings} from '@uz/contract/settings'
 import type {TreeFileDetails} from '@uz/contract/tree-files'
+
+import {DEFAULT_SETTINGS} from '@uz/contract/settings'
 
 export const treeId = '019ab3c0-5e1f-7000-8000-000000000001'
 
@@ -34,9 +38,16 @@ interface FakeMainOptions {
   onDisk?: boolean
   thumbnail?: string
   refuses?: string
+  settings?: Partial<Settings>
 }
 
-export function fakeMain({file, onDisk, thumbnail, refuses}: FakeMainOptions) {
+export function fakeMain({
+  file,
+  onDisk,
+  thumbnail,
+  refuses,
+  settings,
+}: FakeMainOptions) {
   const sent: Command[] = []
 
   const listed = {
@@ -75,7 +86,16 @@ export function fakeMain({file, onDisk, thumbnail, refuses}: FakeMainOptions) {
 
       return answer(command)
     }) as Bridge['send'],
-    subscribe: () => () => undefined,
+    subscribe: (listener: (event: AppEvent) => void) => {
+      if (settings) {
+        listener({
+          type: 'SETTINGS_CHANGED',
+          settings: {...DEFAULT_SETTINGS, ...settings},
+        })
+      }
+
+      return () => undefined
+    },
     registerDroppedFile: async () => ({ok: true, id: crypto.randomUUID()}),
   }
 

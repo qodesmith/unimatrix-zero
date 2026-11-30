@@ -1,18 +1,22 @@
+import type {Drawn} from '../file-kinds'
 import type {FileAt} from '../tree-files-store'
-import type {TextPreviewProps} from './TextPreview'
+import type {TextPreviewProps, TextView} from './TextPreview'
 import type {TreeFileDetails} from '@uz/contract/tree-files'
+import type {ReactElement} from 'react'
 
 import {Button} from '#shadcn/ui/button'
-import {ToggleGroup, ToggleGroupItem} from '#shadcn/ui/toggle-group'
 import {treeFileUrl} from '@uz/contract/tree-files'
 import {cn} from 'cn'
 import {useState} from 'react'
 
-import {baseName} from '../file-kinds'
+import {sourceLanguage} from '../code-preview'
+import {baseName, drawnOf} from '../file-kinds'
 import {useThumbnail} from '../preview-queries'
 import {FileCard} from './FileCard'
 import {PdfPreview} from './PdfPreview'
+import {SourceOrPreview} from './SourceOrPreview'
 import {TextPreview} from './TextPreview'
+import {ViewToggle} from './ViewToggle'
 
 type Fit = 'fit' | 'actual'
 
@@ -22,22 +26,15 @@ function ImagePreview({details}: {details: TreeFileDetails}) {
 
   return (
     <div className="flex flex-col gap-2">
-      <ToggleGroup
-        aria-label="Image size"
-        spacing={0}
-        value={[fit]}
-        onValueChange={([next]) => {
-          if (next === 'fit' || next === 'actual') setFit(next)
-        }}
-        className="self-start rounded-lg bg-muted p-0.5"
-      >
-        <ToggleGroupItem value="fit" size="sm" className="h-7 px-2 text-xs">
-          Fit
-        </ToggleGroupItem>
-        <ToggleGroupItem value="actual" size="sm" className="h-7 px-2 text-xs">
-          Actual size
-        </ToggleGroupItem>
-      </ToggleGroup>
+      <ViewToggle
+        label="Image size"
+        value={fit}
+        options={[
+          {value: 'fit', label: 'Fit'},
+          {value: 'actual', label: 'Actual size'},
+        ]}
+        onChange={setFit}
+      />
       <div className="overflow-auto">
         <img
           src={treeFileUrl(details.id)}
@@ -130,6 +127,50 @@ interface PreviewBodyProps {
   openers: PreviewOpeners
 }
 
+interface DrawnPreviewProps extends PreviewBodyProps {
+  drawn: Drawn
+}
+
+function drawnView(
+  drawn: Drawn,
+  details: TreeFileDetails,
+  text: (view: TextView) => ReactElement
+): ReactElement {
+  switch (drawn) {
+    case 'markdown':
+    case 'csv':
+      return text({kind: drawn})
+    case 'mermaid':
+      return text({kind: 'code', language: 'mermaid'})
+    case 'html':
+      return <HtmlPreview details={details} />
+    case 'svg':
+      return <ImagePreview details={details} />
+    default:
+      throw new Error('Unknown drawn view.')
+  }
+}
+
+function DrawnPreview({at, details, openers, drawn}: DrawnPreviewProps) {
+  function text(view: TextView) {
+    return (
+      <TextPreview
+        at={at}
+        details={details}
+        view={view}
+        onOpen={openers.open}
+      />
+    )
+  }
+
+  return (
+    <SourceOrPreview
+      source={text({kind: 'code', language: sourceLanguage(details)})}
+      preview={drawnView(drawn, details, text)}
+    />
+  )
+}
+
 export function PreviewBody({at, details, openers}: PreviewBodyProps) {
   if (details.link) {
     return (
@@ -148,6 +189,14 @@ export function PreviewBody({at, details, openers}: PreviewBodyProps) {
     return <FileCard details={details} note="Too large to preview here." />
   }
 
+  const drawn = drawnOf(details)
+
+  if (drawn) {
+    return (
+      <DrawnPreview at={at} details={details} openers={openers} drawn={drawn} />
+    )
+  }
+
   switch (details.preview) {
     case 'image':
       return <ImagePreview details={details} />
@@ -156,19 +205,19 @@ export function PreviewBody({at, details, openers}: PreviewBodyProps) {
       return <MediaPreview details={details} />
     case 'pdf':
       return <PdfPreview file={details} />
-    case 'markdown':
-    case 'csv':
     case 'text':
       return (
         <TextPreview
           at={at}
           details={details}
-          kind={details.preview}
+          view={{kind: 'code', language: sourceLanguage(details)}}
           onOpen={openers.open}
         />
       )
+    case 'markdown':
+    case 'csv':
     case 'html':
-      return <HtmlPreview details={details} />
+      throw new Error('A drawn file previews above.')
     case 'other':
       return details.quickLook ? (
         <OsCard at={at} details={details} onQuickLook={openers.quickLook} />

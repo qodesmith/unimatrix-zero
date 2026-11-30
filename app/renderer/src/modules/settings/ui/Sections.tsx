@@ -84,6 +84,15 @@ export function AppearanceSection() {
         checked={settings.limitTurnHeight}
         onChange={limitTurnHeight => void update({limitTurnHeight})}
       />
+      <Choice
+        legend="Open files as"
+        value={settings.openFilesAs}
+        options={[
+          {value: 'source', label: 'Source'},
+          {value: 'preview', label: 'Preview'},
+        ]}
+        onChange={openFilesAs => void update({openFilesAs})}
+      />
     </>
   )
 }
