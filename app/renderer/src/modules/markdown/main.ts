@@ -1,3 +1,3 @@
 export {ReplyMarkdown} from './ui/ReplyMarkdown'
 
-export {isCodeLanguage} from './plugins'
+export {codeFence} from './code-fence'
