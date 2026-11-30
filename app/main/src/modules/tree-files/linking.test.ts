@@ -452,6 +452,50 @@ it.skipIf(process.platform === 'win32' || process.getuid?.() === 0)(
   }
 )
 
+it.skipIf(process.platform === 'win32' || process.getuid?.() === 0)(
+  'fails a Prompt sent while its Thread’s files were being put in a folder that couldn’t take them',
+  async () => {
+    const {first} = await aiWritesFirst()
+    const next = send(first)
+    await started(next)
+    await finish(next)
+    const empty = newFolder('empty')
+    fs.chmodSync(empty, 0o555)
+
+    const linking = workIn(empty, first)
+
+    while (linkedFolder() === null) {
+      await new Promise(resolve => {
+        setImmediate(resolve)
+      })
+    }
+
+    const waiting = send(first)
+
+    try {
+      await expect(linking).rejects.toThrow(
+        'The Tree’s files couldn’t be put in that folder'
+      )
+    } finally {
+      fs.chmodSync(empty, 0o755)
+    }
+
+    await expect
+      .poll(
+        () =>
+          turns.list(treeId).replies.find(reply => reply.id === waiting)
+            ?.failure
+      )
+      .toEqual({
+        code: 'working-copy-failed',
+        message:
+          'The Tree’s files moved while this Reply waited for them. Retry to try again.',
+      })
+    expect(startOf(waiting)).toBeNull()
+    expect(linkedFolder()).toBeNull()
+  }
+)
+
 it('refuses a folder that isn’t empty for a Tree that has files, and changes nothing', async () => {
   const {workingCopy} = await aiWritesFirst()
   const project = userProject()

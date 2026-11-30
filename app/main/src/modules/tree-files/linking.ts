@@ -2,6 +2,7 @@ import type {Database} from '#modules/database/main'
 import type {Desktop} from './desktop'
 import type {Git} from './git'
 import type {WorkingCopyRow, Writer} from './working-copies'
+import type {Command} from '@uz/contract/commands'
 
 import {schema} from '#modules/database/main'
 import {and, desc, eq, isNotNull, ne} from 'drizzle-orm'
@@ -41,12 +42,12 @@ const TOO_MANY = `That folder has more than ${MOST_LINKED_FILES.toLocaleString('
 /** Rebuilt by macOS in every folder it shows. */
 const NEVER_COUNTED = new Set(['.DS_Store'])
 
-export interface LinkRequest {
-  treeId: string
-  /** Where the Thread to put in the folder ends; null for the newest Reply. */
-  replyId: string | null
-  folder: string
-}
+type WorkInFolderRequest = Omit<
+  Extract<Command, {type: 'tree.work-in-folder'}>,
+  'type'
+>
+
+type LinkRequest = WorkInFolderRequest & {folder: string}
 
 export interface LinkingDeps {
   db: Database
@@ -363,7 +364,19 @@ export function createLinking(deps: LinkingDeps) {
 
       const row = {id, folder: real, headReplyId, linkSnapshot}
 
-      saveLink(treeId, row, threadCopy)
+      try {
+        saveLink(treeId, row, threadCopy)
+      } catch (error) {
+        if (linkSnapshot !== null) {
+          await git({store: storeOf(treeId)}, [
+            'update-ref',
+            '-d',
+            `refs/uz/links/${id}`,
+          ])
+        }
+
+        throw error
+      }
 
       try {
         await bringFiles(treeId, row, {threadCopy, hasFiles})
@@ -382,9 +395,7 @@ export function createLinking(deps: LinkingDeps) {
      * "Work in a folder…", picking one with the user when `folder` is null.
      * Rejects with a message for the user.
      */
-    workInFolder: async (
-      request: Omit<LinkRequest, 'folder'> & {folder: string | null}
-    ) => {
+    workInFolder: async (request: WorkInFolderRequest) => {
       const folder =
         request.folder ?? (await deps.desktop.pickFolder('Work Here'))
 

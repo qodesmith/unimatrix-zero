@@ -304,7 +304,6 @@ async function treesOf(git: Git, store: string, commits: string[]) {
   return new Map(commits.map((commit, at) => [commit, trees[at] ?? '']))
 }
 
-/** Whether any of the Snapshots holds a file. */
 export async function anyHoldsFiles(
   git: Git,
   store: string,

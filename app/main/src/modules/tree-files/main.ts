@@ -9,12 +9,11 @@ import type {Reply} from '@uz/contract/turns'
 
 import {schema} from '#modules/database/main'
 import {and, eq, isNull, ne} from 'drizzle-orm'
-import {randomUUID} from 'node:crypto'
 import fs from 'node:fs'
-import path from 'node:path'
 
-import {GitMissingError, errorOf, fillFailure} from './failures'
+import {GitMissingError, errorOf} from './failures'
 import {createSnapshotFiles} from './files'
+import {createFilling} from './filling'
 import {
   folderOf,
   indexIn,
@@ -23,29 +22,22 @@ import {
   storeOfTree,
 } from './folder'
 import {createGit, createGitBlobs} from './git'
-import {bringLeftOut, leftOutOf} from './ignored'
 import {createLinking} from './linking'
 import {notesOf} from './notes'
 import {createTreeQueue} from './queue'
-import {runSetup} from './setup'
 import {
   changesFrom,
   missesSnapshot,
   snapshotPairs,
   snapshotRows,
-  snapshotToFill,
 } from './snapshot-rows'
-import {changedFiles, checkOut, storeExists, takeSnapshot} from './store'
+import {changedFiles, storeExists, takeSnapshot} from './store'
 import {
   claimWorkingCopy as claimRows,
   holding,
   linkedFolderOf,
   linkedHead,
   removeHeadless,
-  replyRunningIn,
-  saveFilled,
-  setupCommandOf,
-  sourceOf,
 } from './working-copies'
 
 export type {Desktop} from './desktop'
@@ -61,6 +53,9 @@ export {withAppSections} from './section'
 export {storesFolderOf, treesFolderOf, workingCopiesFolderOf} from './folder'
 
 const {replies} = schema
+
+const MOVED_WHILE_WAITING =
+  'The Tree’s files moved while this Reply waited for them. Retry to try again.'
 
 export interface TreeFilesDeps {
   db: Database
@@ -132,6 +127,16 @@ export function createTreeFiles({
       excludesFrom: linkedFolderOf(db, row.treeId),
     }
   }
+
+  const {fillReporting} = createFilling({
+    db,
+    userData,
+    desktop,
+    git,
+    queue,
+    report,
+    versioned,
+  })
 
   /** A Retry already running writes its own once it finishes. */
   function save(
@@ -232,104 +237,24 @@ export function createTreeFiles({
 
   /**
    * A reused Working copy waits for the Tree's Snapshots; the Tree's first
-   * starts empty.
+   * starts empty. A "Work in a folder…" that fails while the Reply waits
+   * takes the copy back from it.
    */
   function readyToReuse(
     row: WorkingCopyRow,
-    parentReplyId: string | null
+    claim: Claim
   ): Promise<WorkingCopyNotes> | WorkingCopyNotes {
-    const waiting = snapshotsBefore(row, parentReplyId)
+    const waiting = snapshotsBefore(row, claim.parentReplyId)
 
-    return waiting
-      ? waiting.then(() => notesOf(db, userData, row))
-      : notesOf(db, userData, row)
-  }
+    if (!waiting) return notesOf(db, userData, row)
 
-  /** The left-out files that didn't come, or null when they can't be named. */
-  async function leftOutBrought(
-    row: WorkingCopyRow,
-    parentReplyId: string | null
-  ): Promise<string[] | null> {
-    if (parentReplyId === null) return []
+    return waiting.then(() => {
+      if (holding(db, claim.treeId, claim.replyId)?.id !== row.id) {
+        throw new Error(MOVED_WHILE_WAITING)
+      }
 
-    const source = sourceOf(db, parentReplyId)
-    const store = storeOf(row.treeId)
-
-    if (!source) return null
-
-    if (source.id === row.id || !storeExists(store)) return []
-
-    const from = {
-      store,
-      index: indexOf(row.treeId, `left-out.${randomUUID()}`),
-      folder: folderOf(userData, source),
-      excludesFrom: linkedFolderOf(db, row.treeId),
-    }
-
-    try {
-      // Its files may be half written.
-      if (replyRunningIn(db, source.id)) return await leftOutOf(git, from)
-
-      return await bringLeftOut(git, from, {
-        to: folderOf(userData, row),
-        platform: desktop.platform,
-      })
-    } catch (error) {
-      report(errorOf(error))
-
-      return null
-    }
-  }
-
-  async function fill(row: WorkingCopyRow, parentReplyId: string | null) {
-    const olderSnapshot = await queue(row.treeId, async () => {
-      if (parentReplyId === null) return false
-
-      const {commit, older} = snapshotToFill(db, row.treeId, parentReplyId)
-
-      if (commit) await checkOut(git, versioned(row), commit)
-
-      return older
+      return notesOf(db, userData, row)
     })
-
-    const leftBehind = await leftOutBrought(row, parentReplyId)
-    const command = setupCommandOf(db, row.treeId)
-    const folder = folderOf(userData, row)
-
-    const setupFailure =
-      command === null
-        ? null
-        : await runSetup(desktop.platform, command, folder)
-
-    const missingFiles = (leftBehind ?? []).filter(
-      entry => !fs.existsSync(path.join(folder, ...entry.split('/')))
-    )
-
-    const notes = {
-      missingFiles,
-      missingUnknown: leftBehind === null,
-      olderSnapshot,
-      setupFailure,
-    }
-
-    saveFilled(db, row.id, notes)
-
-    return notesOf(db, userData, {...row, ...notes})
-  }
-
-  async function fillReporting(
-    row: WorkingCopyRow,
-    parentReplyId: string | null
-  ) {
-    try {
-      return await fill(row, parentReplyId)
-    } catch (caught) {
-      const error = errorOf(caught)
-
-      report(error)
-
-      throw fillFailure(error)
-    }
   }
 
   /**
@@ -387,7 +312,7 @@ export function createTreeFiles({
       : db.transaction(own => claimIn(own, claim))
 
     const ready = row.filled
-      ? readyToReuse(row, claim.parentReplyId)
+      ? readyToReuse(row, claim)
       : fillReporting(row, claim.parentReplyId)
 
     return {id: row.id, folder, ready}

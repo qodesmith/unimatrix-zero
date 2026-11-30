@@ -124,7 +124,6 @@ function linkedAwaiting(db: Reader, treeId: string) {
   )
 }
 
-/** The Reply's changes count from the folder as it was linked. */
 function countFromLinkSnapshot(
   tx: Writer,
   row: WorkingCopyRow,

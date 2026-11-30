@@ -52,7 +52,9 @@ export function AppSidebar({trees, connections}: AppSidebarProps) {
           files={{
             title: 'Files',
             actions: linkedFolder && <LinkedFolderPath folder={linkedFolder} />,
-            children: <FilesSection linked={linkedFolder !== undefined} />,
+            children: (
+              <FilesSection worksInFolder={linkedFolder !== undefined} />
+            ),
           }}
           usage={{title: 'Usage'}}
         />

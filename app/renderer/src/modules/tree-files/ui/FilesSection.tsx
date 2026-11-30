@@ -77,8 +77,11 @@ function Snapshot({treeId, replyId}: SnapshotProps) {
   )
 }
 
-/** `linked`: the open Tree works in a folder of the user's. */
-export function FilesSection({linked = false}: {linked?: boolean}) {
+export function FilesSection({
+  worksInFolder = false,
+}: {
+  worksInFolder?: boolean
+}) {
   const shown = useShownTreeFiles()
 
   if (!shown) return <Quiet>No Tree open.</Quiet>
@@ -86,7 +89,7 @@ export function FilesSection({linked = false}: {linked?: boolean}) {
   if (shown.replyId === null) {
     return (
       <Quiet>
-        {linked
+        {worksInFolder
           ? 'The folder’s files show here once you send a Prompt.'
           : 'No files yet.'}
       </Quiet>
