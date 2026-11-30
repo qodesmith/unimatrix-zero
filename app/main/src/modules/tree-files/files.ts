@@ -37,8 +37,8 @@ export interface FilesContext {
   storeOf: (treeId: string) => string
   folderOfReply: (treeId: string, replyId: string) => string | null
   settled: (treeId: string) => Promise<void>
-  /** What the Reply's changes count from, or null. */
-  snapshotAbove: (treeId: string, replyId: string) => string | null
+  /** Null with no Snapshot to count from. */
+  changesCountFrom: (treeId: string, replyId: string) => string | null
   /** Non-null while the Reply is the Linked folder's head. */
   linkedHead: (
     treeId: string,
@@ -105,7 +105,7 @@ export function createSnapshotFiles(context: FilesContext) {
       })
     }
 
-    const above = context.snapshotAbove(treeId, replyId)
+    const above = context.changesCountFrom(treeId, replyId)
     const commit = own ?? above
 
     if (commit === null) return []
@@ -290,7 +290,7 @@ export function createSnapshotFiles(context: FilesContext) {
       if (!reply) return null
 
       const commit =
-        reply.snapshotCommit ?? context.snapshotAbove(treeId, replyId)
+        reply.snapshotCommit ?? context.changesCountFrom(treeId, replyId)
 
       if (commit === null) throw new Error('This Turn has no files to save.')
 

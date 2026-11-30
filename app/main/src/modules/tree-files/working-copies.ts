@@ -125,7 +125,11 @@ function linkedAwaiting(db: Reader, treeId: string) {
 }
 
 /** The Reply's changes count from the folder as it was linked. */
-function takeLinkSnapshot(tx: Writer, row: WorkingCopyRow, replyId: string) {
+function countFromLinkSnapshot(
+  tx: Writer,
+  row: WorkingCopyRow,
+  replyId: string
+) {
   if (row.linkSnapshot === null) return
 
   tx.update(replies)
@@ -171,7 +175,7 @@ export function claimWorkingCopy(tx: Writer, userData: string, claim: Claim) {
       .returning()
       .get()
 
-  takeLinkSnapshot(tx, row, replyId)
+  countFromLinkSnapshot(tx, row, replyId)
 
   tx.update(workingCopies)
     .set({headReplyId: replyId})

@@ -156,7 +156,7 @@ function newFolder(name: string) {
 function userProject() {
   const folder = newFolder('project')
 
-  userGit(folder, 'init', '--quiet', '--initial-branch=main')
+  userGit(folder, 'init', '--quiet', '--template=', '--initial-branch=main')
   write(folder, {
     'README.md': 'Hello',
     'src/app.js': 'one',
@@ -400,14 +400,57 @@ it('moves the Tree’s files into an empty folder, one way, and the Thread goes 
   expect(await changedBy(next)).toEqual([{path: 'plan.md', change: 'edited'}])
 })
 
-it('moves a Tree’s files into a folder that doesn’t exist yet', async () => {
-  const {first} = await aiWritesFirst()
-  const made = path.join(root, 'new-folder')
-  fs.mkdirSync(made)
+it('keeps what the folder’s .git/info/exclude leaves out of a Branch’s Snapshots, though the Branch gets the file', async () => {
+  const project = userProject()
+  await workIn(project)
+  const first = send(null)
+  await started(first)
+  await finish(first)
+  const inFolder = send(first)
+  await started(inFolder)
+  await finish(inFolder)
 
-  expect(await workIn(made, first)).toBe('linked')
-  expect(fs.readdirSync(made)).toContain('plan.md')
+  const branch = send(first)
+  const {workingCopy} = await started(branch)
+  await finish(branch)
+
+  expect(workingCopy).not.toBe(project)
+  expect(fs.existsSync(path.join(workingCopy, 'secret.env'))).toBe(true)
+  expect(await filesOf(branch)).not.toContainEqual(
+    expect.objectContaining({path: 'secret.env'})
+  )
+  expect(await filesOf(branch)).toContainEqual(
+    expect.objectContaining({path: 'notes.txt'})
+  )
 })
+
+it.skipIf(process.platform === 'win32' || process.getuid?.() === 0)(
+  'leaves the Tree and its files as they were when its files can’t be moved',
+  async () => {
+    const {first, workingCopy} = await aiWritesFirst()
+    const empty = newFolder('empty')
+    fs.chmodSync(workingCopy, 0o555)
+
+    try {
+      await expect(workIn(empty)).rejects.toThrow(
+        'The Tree’s files couldn’t be put in that folder'
+      )
+    } finally {
+      fs.chmodSync(workingCopy, 0o755)
+    }
+
+    expect(linkedFolder()).toBeNull()
+    expect(fs.readdirSync(empty)).toEqual([])
+    expect(fs.readdirSync(workingCopy).toSorted()).toEqual([
+      'node_modules',
+      'plan.md',
+    ])
+
+    const next = send(first)
+
+    expect((await started(next)).workingCopy).toBe(workingCopy)
+  }
+)
 
 it('refuses a folder that isn’t empty for a Tree that has files, and changes nothing', async () => {
   const {workingCopy} = await aiWritesFirst()

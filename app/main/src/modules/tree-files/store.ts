@@ -140,12 +140,11 @@ interface Saved {
 /** Returns `parent` when nothing differs. */
 async function commitFolder(
   git: Git,
-  {store, folder, index}: VersionedFolder,
+  {store, ...checkout}: VersionedFolder,
   {ref, message, parent}: Saved
 ): Promise<string> {
+  const {index} = checkout
   await makeStore(git, store)
-
-  const checkout = {folder, index}
 
   fs.mkdirSync(path.dirname(index), {recursive: true})
   removeLeftovers(checkout)
@@ -236,11 +235,10 @@ export async function countFiles(
 /** Fills an empty Working copy with a Snapshot, leaving its index in step. */
 export async function checkOut(
   git: Git,
-  {store, folder, index}: VersionedFolder,
+  {store, ...checkout}: VersionedFolder,
   commit: string
 ) {
-  const checkout = {folder, index}
-
+  const {index} = checkout
   fs.mkdirSync(path.dirname(index), {recursive: true})
   removeLeftovers(checkout)
   await git({store, checkout}, ['read-tree', commit])
@@ -307,7 +305,11 @@ async function treesOf(git: Git, store: string, commits: string[]) {
 }
 
 /** Whether any of the Snapshots holds a file. */
-export async function holdFiles(git: Git, store: string, commits: string[]) {
+export async function anyHoldsFiles(
+  git: Git,
+  store: string,
+  commits: string[]
+) {
   if (commits.length === 0 || !storeExists(store)) return false
 
   const trees = await treesOf(git, store, commits)

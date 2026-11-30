@@ -25,9 +25,9 @@ function entriesOf(output: string) {
  */
 async function leftOut(
   git: Git,
-  {store, folder, index}: VersionedFolder
+  {store, ...checkout}: VersionedFolder
 ): Promise<string[]> {
-  const checkout = {folder, index}
+  const {folder, index} = checkout
 
   const [ignored, repositories] = await Promise.all([
     git({store, checkout}, [

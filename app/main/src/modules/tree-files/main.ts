@@ -39,6 +39,7 @@ import {changedFiles, checkOut, storeExists, takeSnapshot} from './store'
 import {
   claimWorkingCopy as claimRows,
   holding,
+  linkedFolderOf,
   linkedHead,
   removeHeadless,
   replyRunningIn,
@@ -128,6 +129,7 @@ export function createTreeFiles({
       store: storeOf(row.treeId),
       folder: folderOf(userData, row),
       index: indexOf(row.treeId, row.id),
+      excludesFrom: linkedFolderOf(db, row.treeId),
     }
   }
 
@@ -261,6 +263,7 @@ export function createTreeFiles({
       store,
       index: indexOf(row.treeId, `left-out.${randomUUID()}`),
       folder: folderOf(userData, source),
+      excludesFrom: linkedFolderOf(db, row.treeId),
     }
 
     try {
@@ -402,7 +405,7 @@ export function createTreeFiles({
     storeOf,
     folderOfReply,
     settled: async treeId => running(treeId) ?? undefined,
-    snapshotAbove: (treeId, replyId) =>
+    changesCountFrom: (treeId, replyId) =>
       changesFrom(snapshotRows(db, treeId))(replyId),
     linkedHead: (treeId, replyId) => linkedHead(db, treeId, replyId),
     tempDir,

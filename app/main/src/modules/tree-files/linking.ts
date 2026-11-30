@@ -9,10 +9,11 @@ import {randomUUIDv7} from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 
+import {errorOf} from './failures'
 import {folderOf, indexIn, removeWorkingCopy, storeOfTree} from './folder'
 import {createGit, createGitEntries} from './git'
 import {snapshotToFill} from './snapshot-rows'
-import {checkOut, countFiles, holdFiles, takeLinkSnapshot} from './store'
+import {anyHoldsFiles, checkOut, countFiles, takeLinkSnapshot} from './store'
 import {holding} from './working-copies'
 
 const {trees, replies, workingCopies} = schema
@@ -31,6 +32,9 @@ const ALREADY = 'This Tree already works in a folder.'
 
 const WRITING =
   'The AI is writing a Reply in this Tree. Try again once it finishes.'
+
+const NOT_MOVED =
+  'The Tree’s files couldn’t be put in that folder, so the Tree still works where it did. Try again, or pick another folder.'
 
 const TOO_MANY = `That folder has more than ${MOST_LINKED_FILES.toLocaleString('en-US')} files, too many for Unimatrix Zero to keep a copy of each Reply’s files. Pick a smaller folder, such as the folder of one project.`
 
@@ -109,7 +113,7 @@ function refuseBusy(db: Writer, treeId: string) {
   if (writing) throw new Error(WRITING)
 }
 
-function refuseTaken(db: Database, treeId: string, folder: string) {
+function refuseTaken(db: Writer, treeId: string, folder: string) {
   const linked = db
     .select({folder: trees.linkedFolder})
     .from(trees)
@@ -133,11 +137,16 @@ function newestReply(db: Database, treeId: string) {
   )
 }
 
-/** One entry at a time, so a failure part way leaves each whole somewhere. */
+/**
+ * One entry at a time, so a failure part way leaves each whole somewhere.
+ * Each folder keeps its own `.DS_Store`.
+ */
 async function moveInto(from: string, to: string) {
   if (!fs.existsSync(from)) return
 
   for (const name of fs.readdirSync(from)) {
+    if (NEVER_COUNTED.has(name)) continue
+
     const source = path.join(from, name)
     const target = path.join(to, name)
 
@@ -197,7 +206,7 @@ export function createLinking(deps: LinkingDeps) {
       .all()
       .flatMap(row => (row.commit === null ? [] : [row.commit]))
 
-    return holdFiles(git, storeOf(treeId), commits)
+    return anyHoldsFiles(git, storeOf(treeId), commits)
   }
 
   async function snapshotAsItIs(treeId: string, id: string, folder: string) {
@@ -224,23 +233,26 @@ export function createLinking(deps: LinkingDeps) {
   function saveLink(
     treeId: string,
     row: Pick<WorkingCopyRow, 'id' | 'folder' | 'headReplyId' | 'linkSnapshot'>,
-    held: WorkingCopyRow | null
+    threadCopy: WorkingCopyRow | null
   ) {
     db.transaction(tx => {
       refuseBusy(tx, treeId)
+      refuseTaken(tx, treeId, row.folder)
 
-      if (held && row.headReplyId !== null) {
+      if (threadCopy && row.headReplyId !== null) {
         const now = holding(tx, treeId, row.headReplyId)
 
-        if (now?.id !== held.id) throw new Error(WRITING)
+        if (now?.id !== threadCopy.id) throw new Error(WRITING)
       }
 
       tx.insert(workingCopies)
         .values({...row, treeId, linked: true, filled: true})
         .run()
 
-      if (held)
-        tx.delete(workingCopies).where(eq(workingCopies.id, held.id)).run()
+      if (threadCopy)
+        tx.delete(workingCopies)
+          .where(eq(workingCopies.id, threadCopy.id))
+          .run()
 
       tx.update(trees)
         .set({linkedFolder: row.folder})
@@ -256,13 +268,16 @@ export function createLinking(deps: LinkingDeps) {
   async function bringFiles(
     treeId: string,
     row: {id: string; folder: string; headReplyId: string | null},
-    {held, hasFiles}: {held: WorkingCopyRow | null; hasFiles: boolean}
+    {
+      threadCopy,
+      hasFiles,
+    }: {threadCopy: WorkingCopyRow | null; hasFiles: boolean}
   ) {
-    if (held) {
-      if (hasFiles) await moveInto(folderOf(userData, held), row.folder)
+    if (threadCopy) {
+      if (hasFiles) await moveInto(folderOf(userData, threadCopy), row.folder)
 
-      fs.rmSync(indexOf(treeId, held.id), {force: true})
-      removeWorkingCopy(userData, held.folder).catch(deps.report)
+      fs.rmSync(indexOf(treeId, threadCopy.id), {force: true})
+      removeWorkingCopy(userData, threadCopy.folder).catch(deps.report)
 
       return
     }
@@ -281,6 +296,42 @@ export function createLinking(deps: LinkingDeps) {
         },
         commit
       )
+    }
+  }
+
+  /** Puts the Tree back as it was before `saveLink`, its files included. */
+  async function undoLink(
+    treeId: string,
+    row: {id: string; folder: string},
+    {
+      threadCopy,
+      hasFiles,
+    }: {threadCopy: WorkingCopyRow | null; hasFiles: boolean}
+  ) {
+    db.transaction(tx => {
+      tx.delete(workingCopies).where(eq(workingCopies.id, row.id)).run()
+
+      if (threadCopy) tx.insert(workingCopies).values(threadCopy).run()
+
+      tx.update(trees)
+        .set({linkedFolder: null})
+        .where(eq(trees.id, treeId))
+        .run()
+    })
+
+    if (!hasFiles) return
+
+    if (threadCopy) {
+      await moveInto(row.folder, folderOf(userData, threadCopy))
+
+      return
+    }
+
+    // The folder held nothing before, so all but its own .DS_Store is ours.
+    for (const name of fs.readdirSync(row.folder)) {
+      if (!NEVER_COUNTED.has(name)) {
+        fs.rmSync(path.join(row.folder, name), {recursive: true, force: true})
+      }
     }
   }
 
@@ -304,7 +355,7 @@ export function createLinking(deps: LinkingDeps) {
       const id = randomUUIDv7()
       const headReplyId = replyId ?? newestReply(db, treeId)
 
-      const held =
+      const threadCopy =
         headReplyId === null ? null : holding(db, treeId, headReplyId)
 
       const linkSnapshot =
@@ -312,8 +363,15 @@ export function createLinking(deps: LinkingDeps) {
 
       const row = {id, folder: real, headReplyId, linkSnapshot}
 
-      saveLink(treeId, row, held)
-      await bringFiles(treeId, row, {held, hasFiles})
+      saveLink(treeId, row, threadCopy)
+
+      try {
+        await bringFiles(treeId, row, {threadCopy, hasFiles})
+      } catch (error) {
+        deps.report(errorOf(error))
+        await undoLink(treeId, row, {threadCopy, hasFiles})
+        throw new Error(NOT_MOVED, {cause: error})
+      }
 
       return 'linked' as const
     })

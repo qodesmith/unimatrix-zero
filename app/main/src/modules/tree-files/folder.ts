@@ -14,7 +14,6 @@ export function storesFolderOf(userData: string) {
   return path.join(userData, 'tree-stores')
 }
 
-/** A Linked folder's row holds its absolute path. */
 /** A Tree's hidden store of Snapshots. */
 export function storeOfTree(userData: string, treeId: string) {
   return path.join(storesFolderOf(userData), `${treeId}.git`)

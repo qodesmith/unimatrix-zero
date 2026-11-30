@@ -45,12 +45,18 @@ import {useId} from 'react'
 
 import {COULDNT_READ, FILE_MISSING, PATH_ONLY_NOW, modelUse} from '../model-use'
 
-function RemoveButton({label, onClick}: {label: string; onClick: () => void}) {
+function RemoveAction({label, onClick}: {label: string; onClick: () => void}) {
+  return (
+    <AttachmentAction aria-label={label} onClick={onClick}>
+      <XIcon />
+    </AttachmentAction>
+  )
+}
+
+function RemoveButton(props: {label: string; onClick: () => void}) {
   return (
     <AttachmentActions>
-      <AttachmentAction aria-label={label} onClick={onClick}>
-        <XIcon />
-      </AttachmentAction>
+      <RemoveAction {...props} />
     </AttachmentActions>
   )
 }
@@ -186,9 +192,7 @@ function FileAttachment({
             <WorkInFolderButton onClick={() => onWorkInFolder(folderPath)} />
           )}
           {onRemove && (
-            <AttachmentAction aria-label={`Remove ${name}`} onClick={onRemove}>
-              <XIcon />
-            </AttachmentAction>
+            <RemoveAction label={`Remove ${name}`} onClick={onRemove} />
           )}
         </AttachmentActions>
       )}

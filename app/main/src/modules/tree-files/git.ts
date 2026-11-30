@@ -14,6 +14,11 @@ const MAX_OUTPUT_BYTES = 256 * 1024 * 1024
 export interface Checkout {
   folder: string
   index: string
+  /**
+   * The folder whose `.git/info/exclude` applies when not `folder`'s own: a
+   * Branch's copy of the Linked folder has no `.git`.
+   */
+  excludesFrom?: string | null
 }
 
 interface GitTarget {
@@ -28,9 +33,10 @@ interface GitTarget {
 function excludesOf(checkout: Checkout | undefined) {
   if (!checkout) return NOTHING
 
-  const own = path.join(checkout.folder, '.git', 'info', 'exclude')
+  const repository = checkout.excludesFrom ?? checkout.folder
+  const file = path.join(repository, '.git', 'info', 'exclude')
 
-  return fs.statSync(own, {throwIfNoEntry: false})?.isFile() ? own : NOTHING
+  return fs.statSync(file, {throwIfNoEntry: false})?.isFile() ? file : NOTHING
 }
 
 /** `core.hooksPath` names the program file, which holds no hooks (ADR 0014). */
