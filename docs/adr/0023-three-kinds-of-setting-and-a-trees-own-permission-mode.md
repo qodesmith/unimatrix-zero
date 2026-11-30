@@ -25,7 +25,7 @@ The Permission mode is the first live AI Setting that allows a Tree its own valu
 ## Consequences
 
 - **Which kind each Setting is.**
-  - **Look and behavior:** the theme mode and the Theme, Font size, canvas orientation, "Limit height of long messages", the Context size meter, the send key, the re-read note, Esc stops a Reply, and update checks.
+  - **Look and behavior:** the theme mode and the Theme, Font size, canvas orientation, "Limit height of long messages", the Context size meter, "Open files as", the send key, the re-read note, Esc stops a Reply, and update checks.
   - **Defaults for new Trees:** the default System prompt, the Tools defaults, and each library entry's "On in new Trees".
   - **Live AI Settings:**
     - the Permission mode, which a Tree may override;
