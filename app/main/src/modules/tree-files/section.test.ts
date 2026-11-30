@@ -77,7 +77,7 @@ it('says files the saved files leave out may not have come only when a Working c
   )
 })
 
-it('says the setup command failed when the folder was made, only once it has failed', () => {
+it('says the Setup command failed when the folder was made, only once it has failed', () => {
   expect(filesOf(withAppSections('', later, 'darwin'))).not.toMatch(
     /setup command/
   )
