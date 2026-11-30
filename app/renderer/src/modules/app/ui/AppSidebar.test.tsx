@@ -808,6 +808,23 @@ describe('working in a folder', () => {
       .not.toBeInTheDocument()
   })
 
+  it('opens no dialog when the user cancels the picker, and lets them try again', async () => {
+    const main = fakeMain({trees: [savedTree({title: 'Draft'})]})
+
+    await renderApp(main)
+    await sidebar().getByRole('button', {name: 'Actions for Draft'}).click()
+    await page.getByRole('menuitem', {name: 'Work in a folder…'}).click()
+    await expect.poll(() => sentOf(main, 'tree.work-in-folder')).toHaveLength(1)
+
+    await sidebar().getByRole('button', {name: 'Actions for Draft'}).click()
+    const workInFolder = page.getByRole('menuitem', {name: 'Work in a folder…'})
+    await expect.element(workInFolder).toBeEnabled()
+    await expect.element(page.getByRole('alertdialog')).not.toBeInTheDocument()
+
+    await workInFolder.click()
+    await expect.poll(() => sentOf(main, 'tree.work-in-folder')).toHaveLength(2)
+  })
+
   it('shows main’s refusal in plain words, with nothing to pick', async () => {
     const main = fakeMain({trees: [savedTree({title: 'Draft'})]})
     globalThis.window.uz = {

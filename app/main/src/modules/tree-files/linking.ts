@@ -44,7 +44,7 @@ const NOT_MOVED =
   'The Tree’s files couldn’t be put in that folder, so the Tree still works where it did. Try again, or pick another folder.'
 
 const LEFT_BEHIND =
-  'The Tree’s files couldn’t be put in that folder, and some of them may still be in it.'
+  'The Tree’s files couldn’t be put in that folder, and some of them may still be in it. Try again with another empty folder, then move what’s left in this one into it.'
 
 const UNREADABLE =
   'Some files in that folder can’t be read, so Unimatrix Zero can’t keep a copy of them. Pick another folder.'

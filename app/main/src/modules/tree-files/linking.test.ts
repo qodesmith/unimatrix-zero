@@ -149,10 +149,6 @@ function newFolder(name: string) {
   return folder
 }
 
-/**
- * A repository with a commit, a staged edit, an unstaged edit, an untracked
- * file and files each ignore rule keeps out.
- */
 function userProject() {
   const folder = newFolder('project')
 
@@ -453,7 +449,7 @@ it.skipIf(process.platform === 'win32' || process.getuid?.() === 0)(
 
     try {
       await expect(workIn(empty)).rejects.toThrow(
-        'The Tree’s files couldn’t be put in that folder'
+        'The Tree’s files couldn’t be put in that folder, so the Tree still works where it did. Try again, or pick another folder.'
       )
     } finally {
       fs.chmodSync(workingCopy, 0o755)
@@ -495,7 +491,7 @@ it.skipIf(process.platform === 'win32' || process.getuid?.() === 0)(
 
     try {
       await expect(linking).rejects.toThrow(
-        'The Tree’s files couldn’t be put in that folder'
+        'The Tree’s files couldn’t be put in that folder, so the Tree still works where it did. Try again, or pick another folder.'
       )
     } finally {
       fs.chmodSync(empty, 0o755)

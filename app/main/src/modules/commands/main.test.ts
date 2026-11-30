@@ -48,9 +48,11 @@ let attachmentsDir: string
 
 let treeHasFiles: boolean
 let downloadsAgain: number
+let linkOutcome: 'linked' | 'canceled' | 'not-empty'
 
 beforeEach(() => {
   treeHasFiles = false
+  linkOutcome = 'canceled'
   downloadsAgain = 0
   const db = openDatabase({file: ':memory:', migrationsFolder})
   attachmentsDir = fs.mkdtempSync(path.join(os.tmpdir(), 'uz-commands-'))
@@ -136,7 +138,7 @@ beforeEach(() => {
       revealFile: async () => false,
       saveFileCopy: async () => null,
       thumbnail: async () => null,
-      workInFolder: async () => 'canceled' as const,
+      workInFolder: async () => linkOutcome,
     },
     connections: createConnections({
       db,
@@ -947,6 +949,40 @@ describe('the Tree’s files', () => {
         ok: false,
         error: {code: 'not-found', message: 'That Reply no longer exists.'},
       })
+    }
+  )
+})
+
+async function workIn(treeId: string) {
+  return send({
+    type: 'tree.work-in-folder',
+    treeId,
+    replyId: null,
+    folder: null,
+  })
+}
+
+describe('working in a folder', () => {
+  it('tells every window once the Tree works in the folder', async () => {
+    const tree = await createTree()
+    linkOutcome = 'linked'
+
+    expect(await workIn(tree.id)).toEqual({
+      ok: true,
+      value: {outcome: 'linked'},
+    })
+    expect(published.at(-1)).toEqual({type: 'TREE_CHANGED', tree})
+  })
+
+  it.each(['canceled', 'not-empty'] as const)(
+    'tells no window when the outcome is %s',
+    async outcome => {
+      const tree = await createTree()
+      linkOutcome = outcome
+      published = []
+
+      expect(await workIn(tree.id)).toEqual({ok: true, value: {outcome}})
+      expect(published).toEqual([])
     }
   )
 })
