@@ -26,17 +26,51 @@ interface GitTarget {
   checkout?: Checkout
 }
 
+function isFile(file: string) {
+  return fs.statSync(file, {throwIfNoEntry: false})?.isFile() ?? false
+}
+
+function firstLine(file: string) {
+  try {
+    return fs.readFileSync(file, 'utf8').split(/\r?\n/u, 1)[0]?.trim() ?? ''
+  } catch {
+    return ''
+  }
+}
+
+/**
+ * A git worktree's or a submodule's `.git` is a file naming its git folder,
+ * whose `commondir` names the folder it shares with the main repository.
+ */
+function gitFolderOf(repository: string) {
+  const dotGit = path.join(repository, '.git')
+
+  if (!isFile(dotGit)) return dotGit
+
+  const named = /^gitdir:\s*(?<to>.+)$/u.exec(firstLine(dotGit))?.groups?.to
+
+  if (named === undefined) return null
+
+  const own = path.resolve(repository, named)
+  const common = firstLine(path.join(own, 'commondir'))
+
+  return common === '' ? own : path.resolve(own, common)
+}
+
 /**
  * A repository's own excludes, which its `.git` keeps and the store can't
- * see; a `.git` file points elsewhere and is not followed.
+ * see. A parent folder's are never read.
  */
 function excludesOf(checkout: Checkout | undefined) {
   if (!checkout) return NOTHING
 
-  const repository = checkout.excludesFrom ?? checkout.folder
-  const file = path.join(repository, '.git', 'info', 'exclude')
+  const folder = gitFolderOf(checkout.excludesFrom ?? checkout.folder)
 
-  return fs.statSync(file, {throwIfNoEntry: false})?.isFile() ? file : NOTHING
+  if (folder === null) return NOTHING
+
+  const file = path.join(folder, 'info', 'exclude')
+
+  return isFile(file) ? file : NOTHING
 }
 
 /** `core.hooksPath` names the program file, which holds no hooks (ADR 0014). */

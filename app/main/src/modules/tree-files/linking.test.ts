@@ -218,7 +218,7 @@ function send(parentReplyId: string | null) {
 }
 
 function startOf(replyId: string) {
-  const command = hostCommands.find(
+  const command = hostCommands.findLast(
     sent => sent.type === 'reply.start' && sent.request.replyId === replyId
   )
 
@@ -377,6 +377,25 @@ it('takes a folder that isn’t a git repository, with the default excludes', as
   expect(await filesOf(first)).toEqual([{path: 'essay.md', change: null}])
 })
 
+it('leaves out what the .git/info/exclude of the repository a git worktree belongs to names', async () => {
+  const project = userProject()
+  const worktree = path.join(root, 'worktree')
+  userGit(project, 'worktree', 'add', '--quiet', '-b', 'side', worktree)
+  write(worktree, {'secret.env': 'excluded', 'kept.txt': 'kept'})
+
+  await workIn(worktree)
+  const first = send(null)
+  await started(first)
+
+  expect(await filesOf(first)).toEqual([
+    {path: '.gitignore', change: null},
+    {path: 'README.md', change: null},
+    {path: 'kept.txt', change: null},
+    {path: 'src/.gitignore', change: null},
+    {path: 'src/app.js', change: null},
+  ])
+})
+
 it('puts the Thread of a Tree with no files in the folder, and gives a new Branch its own Working copy', async () => {
   const first = send(null)
   const own = (await started(first)).workingCopy
@@ -411,6 +430,61 @@ it('puts the Thread of a Tree with no files in the folder, and gives a new Branc
   expect(forked.systemPrompt).toContain(`the user’s folder ${project}`)
 })
 
+it('gives a Branch beside the first Reply in the folder the folder’s files as linked, and counts its changes from them', async () => {
+  const first = send(null)
+  await started(first)
+  await finish(first)
+  const project = userProject()
+  await workIn(project, first)
+  const inFolder = send(first)
+  await started(inFolder)
+  write(project, {'notes.txt': 'the AI was here'})
+  await finish(inFolder)
+
+  const beside = send(first)
+  const {workingCopy} = await started(beside)
+  write(workingCopy, {'plan.md': 'A plan'})
+  await finish(beside)
+
+  expect(fs.readFileSync(path.join(workingCopy, 'notes.txt'), 'utf8')).toBe(
+    'untracked'
+  )
+  expect(await changedBy(beside)).toEqual([
+    {path: 'plan.md', change: 'created'},
+  ])
+})
+
+it('gives a Retry of the first Reply in the folder, once the Thread there moved on, the folder’s files as linked', async () => {
+  const project = userProject()
+  await workIn(project)
+  const first = send(null)
+  await started(first)
+  await finish(first, 'failed')
+  const next = send(first)
+  await started(next)
+  write(project, {'notes.txt': 'the AI was here'})
+  await finish(next)
+
+  turns.retry(treeId, first)
+  await expect
+    .poll(
+      () =>
+        hostCommands.filter(
+          sent => sent.type === 'reply.start' && sent.request.replyId === first
+        ).length
+    )
+    .toBe(2)
+  const {workingCopy} = await started(first)
+  write(workingCopy, {'plan.md': 'A plan'})
+  await finish(first)
+
+  expect(workingCopy).not.toBe(project)
+  expect(fs.readFileSync(path.join(workingCopy, 'notes.txt'), 'utf8')).toBe(
+    'untracked'
+  )
+  expect(await changedBy(first)).toEqual([{path: 'plan.md', change: 'created'}])
+})
+
 it('moves the Tree’s files into an empty folder, one way, and the Thread goes on there', async () => {
   const {first, workingCopy} = await aiWritesFirst()
   const empty = newFolder('empty')
@@ -426,6 +500,72 @@ it('moves the Tree’s files into an empty folder, one way, and the Thread goes 
 
   expect(await changedBy(next)).toEqual([{path: 'plan.md', change: 'edited'}])
 })
+
+function newRepository() {
+  const folder = newFolder('repository')
+  userGit(folder, 'init', '--quiet', '--initial-branch=main')
+
+  return {folder, git: () => bytesIn(path.join(folder, '.git'))}
+}
+
+it('moves the Tree’s files into a folder holding only a new git repository, and leaves its .git as it was', async () => {
+  const {first} = await aiWritesFirst()
+  const repository = newRepository()
+  const before = repository.git()
+
+  expect(await workIn(repository.folder)).toBe('linked')
+  expect(fs.readdirSync(repository.folder).toSorted()).toEqual([
+    '.git',
+    'node_modules',
+    'plan.md',
+  ])
+
+  const next = send(first)
+  expect((await started(next)).workingCopy).toBe(repository.folder)
+  await finish(next)
+
+  expect(repository.git()).toEqual(before)
+})
+
+it('refuses a folder holding only a new git repository for a Tree whose files hold a .git too, and changes nothing', async () => {
+  const {workingCopy} = await aiWritesFirst()
+  write(workingCopy, {'.git/HEAD': 'the AI’s own'})
+  const repository = newRepository()
+  const before = repository.git()
+
+  expect(await workIn(repository.folder)).toBe('not-empty')
+  expect(repository.git()).toEqual(before)
+  expect(fs.readFileSync(path.join(workingCopy, '.git/HEAD'), 'utf8')).toBe(
+    'the AI’s own'
+  )
+})
+
+it.skipIf(process.platform === 'win32' || process.getuid?.() === 0)(
+  'leaves a new git repository’s .git in its folder when the Tree’s files can’t all be moved there',
+  async () => {
+    const {workingCopy} = await aiWritesFirst()
+    write(workingCopy, {'locked/file.txt': 'x'})
+    fs.chmodSync(path.join(workingCopy, 'locked'), 0o555)
+    const repository = newRepository()
+    const before = repository.git()
+
+    try {
+      await expect(workIn(repository.folder)).rejects.toThrow(
+        'The Tree’s files couldn’t be put in that folder, so the Tree still works where it did. Try again, or pick another folder.'
+      )
+    } finally {
+      fs.chmodSync(path.join(workingCopy, 'locked'), 0o755)
+    }
+
+    expect(fs.readdirSync(repository.folder)).toEqual(['.git'])
+    expect(repository.git()).toEqual(before)
+    expect(fs.readdirSync(workingCopy).toSorted()).toEqual([
+      'locked',
+      'node_modules',
+      'plan.md',
+    ])
+  }
+)
 
 it('keeps what the folder’s .git/info/exclude leaves out of a Branch’s Snapshots, though the Branch gets the file', async () => {
   const project = userProject()
@@ -524,6 +664,30 @@ it.skipIf(process.platform === 'win32' || process.getuid?.() === 0)(
   }
 )
 
+it('fails a Prompt sent once the Linked folder is gone, saying how to go on, without making the folder again or reporting a fault', async () => {
+  const project = userProject()
+  await workIn(project)
+  const first = send(null)
+  await started(first)
+  await finish(first)
+  fs.renameSync(project, path.join(root, 'moved'))
+
+  const next = send(first)
+
+  await expect
+    .poll(
+      () => turns.list(treeId).replies.find(reply => reply.id === next)?.failure
+    )
+    .toEqual({
+      code: 'working-copy-failed',
+      message: `The folder ${project} is gone. Put it back, then Retry.`,
+    })
+  await Promise.all(snapshots)
+  expect(startOf(next)).toBeNull()
+  expect(fs.existsSync(project)).toBe(false)
+  expect(failures).toEqual([])
+})
+
 it('checks out the Snapshot of a Thread whose Reply no Working copy holds, and leaves the newer Reply’s Working copy as it was', async () => {
   const {first} = await aiWritesFirst()
   const next = send(first)
@@ -610,7 +774,7 @@ it.skipIf(process.platform === 'win32' || process.getuid?.() === 0)(
 
     try {
       await expect(workIn(project)).rejects.toThrow(
-        'Some files in that folder can’t be read, so Unimatrix Zero can’t keep a copy of them. Pick another folder.'
+        'Unimatrix Zero couldn’t keep a copy of that folder’s files. Try again, or pick another folder.'
       )
     } finally {
       fs.chmodSync(path.join(project, 'secret.txt'), 0o644)

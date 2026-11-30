@@ -46,13 +46,16 @@ const NOT_MOVED =
 const LEFT_BEHIND =
   'The Tree’s files couldn’t be put in that folder, and some of them may still be in it. Try again with another empty folder, then move what’s left in this one into it.'
 
-const UNREADABLE =
-  'Some files in that folder can’t be read, so Unimatrix Zero can’t keep a copy of them. Pick another folder.'
+const NOT_COPIED =
+  'Unimatrix Zero couldn’t keep a copy of that folder’s files. Try again, or pick another folder.'
 
 const TOO_MANY = `That folder has more than ${MOST_LINKED_FILES.toLocaleString('en-US')} files, too many for Unimatrix Zero to keep a copy of each Reply’s files. Pick a smaller folder, such as the folder of one project.`
 
-/** Rebuilt by macOS in every folder it shows. */
-const NEVER_COUNTED = new Set(['.DS_Store'])
+/** Rebuilt by macOS in every folder it shows; each folder keeps its own. */
+const MAC_FOLDER_FILE = '.DS_Store'
+
+/** A new repository's, which a folder holding no files may have. */
+const USERS_GIT = '.git'
 
 type WorkInFolderRequest = Omit<
   Extract<Command, {type: 'tree.work-in-folder'}>,
@@ -99,12 +102,28 @@ function overlaps(one: string, other: string) {
   return isAtOrUnder(one, other) || isAtOrUnder(other, one)
 }
 
-function holdsNothing(folder: string) {
-  return fs.readdirSync(folder).every(name => NEVER_COUNTED.has(name))
+function holdsNothingOrGone(folder: string) {
+  return (
+    !fs.existsSync(folder) ||
+    fs.readdirSync(folder).every(name => name === MAC_FOLDER_FILE)
+  )
 }
 
-function holdsNothingOrGone(folder: string) {
-  return !fs.existsSync(folder) || holdsNothing(folder)
+/**
+ * The entries of a folder that can take the Thread's files, each the
+ * folder's own; null when it holds files, or a `.git` the Thread's do too.
+ */
+function ownEntriesOf(folder: string, threadFolder: string | null) {
+  const entries = fs.readdirSync(folder)
+
+  const own = entries.every(
+    name =>
+      name === MAC_FOLDER_FILE ||
+      (name === USERS_GIT &&
+        !(threadFolder && fs.existsSync(path.join(threadFolder, name))))
+  )
+
+  return own ? new Set([MAC_FOLDER_FILE, ...entries]) : null
 }
 
 function refuseBusy(db: Writer, treeId: string) {
@@ -153,13 +172,17 @@ function newestReply(db: Database, treeId: string) {
 
 /**
  * One entry at a time, so a failure part way leaves each whole somewhere.
- * Each folder keeps its own `.DS_Store`.
+ * `kept` stays where it is.
  */
-async function moveInto(from: string, to: string) {
+async function moveInto(
+  from: string,
+  to: string,
+  kept: ReadonlySet<string> = new Set([MAC_FOLDER_FILE])
+) {
   if (!fs.existsSync(from)) return
 
   for (const name of fs.readdirSync(from)) {
-    if (NEVER_COUNTED.has(name)) continue
+    if (kept.has(name)) continue
 
     const source = path.join(from, name)
     const target = path.join(to, name)
@@ -246,7 +269,7 @@ export function createLinking(deps: LinkingDeps) {
       if (error instanceof GitMissingError) throw error
 
       deps.report(errorOf(error))
-      throw new Error(UNREADABLE, {cause: error})
+      throw new Error(NOT_COPIED, {cause: error})
     }
 
     fs.rmSync(checkout.index, {force: true})
@@ -322,14 +345,17 @@ export function createLinking(deps: LinkingDeps) {
     }
   }
 
-  /** Puts the Tree back as it was before `saveLink`, its files included. */
+  /**
+   * Puts the Tree back as it was before `saveLink`, its files included.
+   * `kept` is what the folder held before files were brought in, if any were.
+   */
   async function undoLink(
     treeId: string,
     row: {id: string; folder: string},
     {
       threadCopy,
-      hasFiles,
-    }: {threadCopy: WorkingCopyRow | null; hasFiles: boolean}
+      kept,
+    }: {threadCopy: WorkingCopyRow | null; kept: ReadonlySet<string> | null}
   ) {
     db.transaction(tx => {
       tx.delete(workingCopies).where(eq(workingCopies.id, row.id)).run()
@@ -344,17 +370,16 @@ export function createLinking(deps: LinkingDeps) {
 
     fs.rmSync(indexOf(treeId, row.id), {force: true})
 
-    if (!hasFiles) return
+    if (kept === null) return
 
     if (threadCopy) {
-      await moveInto(row.folder, folderOf(userData, threadCopy))
+      await moveInto(row.folder, folderOf(userData, threadCopy), kept)
 
       return
     }
 
-    // The folder held nothing before, so all but its own .DS_Store is ours.
     for (const name of fs.readdirSync(row.folder)) {
-      if (!NEVER_COUNTED.has(name)) {
+      if (!kept.has(name)) {
         fs.rmSync(path.join(row.folder, name), {recursive: true, force: true})
       }
     }
@@ -373,15 +398,20 @@ export function createLinking(deps: LinkingDeps) {
       refuseBusy(db, treeId)
 
       const hasFiles = await treeHasFiles(treeId)
-      const empty = holdsNothing(real)
-
-      if (hasFiles && !empty) return 'not-empty' as const
-
       const id = randomUUIDv7()
       const headReplyId = replyId ?? newestReply(db, treeId)
 
       const threadCopy =
         headReplyId === null ? null : holding(db, treeId, headReplyId)
+
+      const own = ownEntriesOf(
+        real,
+        threadCopy && folderOf(userData, threadCopy)
+      )
+
+      const empty = own !== null
+
+      if (hasFiles && !empty) return 'not-empty' as const
 
       const linkSnapshot =
         hasFiles || empty ? null : await snapshotAsItIs(treeId, id, real)
@@ -406,7 +436,10 @@ export function createLinking(deps: LinkingDeps) {
         deps.report(errorOf(error))
 
         try {
-          await undoLink(treeId, row, {threadCopy, hasFiles})
+          await undoLink(treeId, row, {
+            threadCopy,
+            kept: hasFiles ? own : null,
+          })
         } catch (undoError) {
           deps.report(errorOf(undoError))
           throw new Error(LEFT_BEHIND, {cause: undoError})

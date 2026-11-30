@@ -2,7 +2,7 @@ import type {Database} from '#modules/database/main'
 import type {Desktop} from './desktop'
 import type {Git} from './git'
 import type {VersionedFolder} from './store'
-import type {WorkingCopyRow} from './working-copies'
+import type {Claim, WorkingCopyRow} from './working-copies'
 
 import {randomUUID} from 'node:crypto'
 import fs from 'node:fs'
@@ -13,7 +13,7 @@ import {folderOf, indexIn, storeOfTree} from './folder'
 import {bringLeftOut, leftOutOf} from './ignored'
 import {notesOf} from './notes'
 import {runSetup} from './setup'
-import {snapshotToFill} from './snapshot-rows'
+import {snapshotToStart} from './snapshot-rows'
 import {checkOut, storeExists} from './store'
 import {
   linkedFolderOf,
@@ -90,18 +90,19 @@ export function createFilling({
     }
   }
 
-  async function fill(row: WorkingCopyRow, parentReplyId: string | null) {
+  async function fill(
+    row: WorkingCopyRow,
+    claim: Pick<Claim, 'replyId' | 'parentReplyId'>
+  ) {
     const olderSnapshot = await queue(row.treeId, async () => {
-      if (parentReplyId === null) return false
-
-      const {commit, older} = snapshotToFill(db, row.treeId, parentReplyId)
+      const {commit, older} = snapshotToStart(db, row.treeId, claim)
 
       if (commit) await checkOut(git, versioned(row), commit)
 
       return older
     })
 
-    const leftBehind = await leftOutBrought(row, parentReplyId)
+    const leftBehind = await leftOutBrought(row, claim.parentReplyId)
     const command = setupCommandOf(db, row.treeId)
     const folder = folderOf(userData, row)
 
@@ -128,10 +129,10 @@ export function createFilling({
 
   async function fillReporting(
     row: WorkingCopyRow,
-    parentReplyId: string | null
+    claim: Pick<Claim, 'replyId' | 'parentReplyId'>
   ) {
     try {
-      return await fill(row, parentReplyId)
+      return await fill(row, claim)
     } catch (caught) {
       const error = errorOf(caught)
 

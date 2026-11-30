@@ -57,6 +57,10 @@ const {replies} = schema
 const MOVED_WHILE_WAITING =
   'The Tree’s files moved while this Reply waited for them. Retry to try again.'
 
+function folderGone(folder: string) {
+  return `The folder ${folder} is gone. Put it back, then Retry.`
+}
+
 export interface TreeFilesDeps {
   db: Database
   userData: string
@@ -154,14 +158,15 @@ export function createTreeFiles({
   /**
    * Only the Working copy that held the Reply's files when the Snapshot was
    * queued can save them: a Reply that runs there next waits for the queue.
-   * One whose fill failed holds only part of them.
+   * One whose fill failed holds only part of them, and a Linked folder that
+   * is gone holds none.
    */
   async function snapshot(
     treeId: string,
     replyId: string,
     row: WorkingCopyRow | null
   ) {
-    if (!row?.filled) {
+    if (!row?.filled || (row.linked && !fs.existsSync(row.folder))) {
       save(replyId, {noSnapshot: 'failed'})
 
       return
@@ -278,20 +283,23 @@ export function createTreeFiles({
     })
   }
 
-  /** A fill that failed or was cut off is started again from an empty folder. */
+  /**
+   * A fill that failed or was cut off is started again from an empty folder.
+   * A Linked folder that is gone stays gone.
+   */
   function claimIn(tx: Writer, claim: Claim) {
     const row = claimRows(tx, userData, claim)
     const folder = folderOf(userData, row)
 
     removeGone(tx, claim.treeId)
 
-    if (!row.filled && !row.linked) {
-      fs.rmSync(folder, {recursive: true, force: true})
-    }
+    if (row.linked) return {row, folder, gone: !fs.existsSync(folder)}
+
+    if (!row.filled) fs.rmSync(folder, {recursive: true, force: true})
 
     fs.mkdirSync(folder, {recursive: true, mode: 0o700})
 
-    return {row, folder}
+    return {row, folder, gone: false}
   }
 
   /** Null once no Working copy holds the Reply, or until its copy is filled. */
@@ -307,13 +315,21 @@ export function createTreeFiles({
    * Reply is saved, before it starts.
    */
   function claimWorkingCopy(claim: Claim, tx?: Writer): ClaimedWorkingCopy {
-    const {row, folder} = tx
+    const {row, folder, gone} = tx
       ? claimIn(tx, claim)
       : db.transaction(own => claimIn(own, claim))
 
+    if (gone) {
+      return {
+        id: row.id,
+        folder,
+        ready: Promise.reject(new Error(folderGone(folder))),
+      }
+    }
+
     const ready = row.filled
       ? readyToReuse(row, claim)
-      : fillReporting(row, claim.parentReplyId)
+      : fillReporting(row, claim)
 
     return {id: row.id, folder, ready}
   }

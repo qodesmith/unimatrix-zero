@@ -1,12 +1,12 @@
 import type {Database} from '#modules/database/main'
 
 import {schema} from '#modules/database/main'
-import {and, eq, inArray, isNotNull, isNull} from 'drizzle-orm'
+import {and, eq, inArray, isNotNull, isNull, ne} from 'drizzle-orm'
 import {randomBytes} from 'node:crypto'
 
 import {newFolderName} from './folder'
 
-const {workingCopies, replies, trees} = schema
+const {workingCopies, prompts, replies, trees} = schema
 
 export type WorkingCopyRow = typeof workingCopies.$inferSelect
 
@@ -143,6 +143,35 @@ function countFromLinkSnapshot(
 }
 
 /**
+ * A Reply beside the first Reply in the Linked folder starts from the folder
+ * as it was linked, as that Reply did.
+ */
+function countFromSibling(tx: Writer, {treeId, replyId, parentReplyId}: Claim) {
+  const sibling = tx
+    .select({filesFrom: replies.filesFrom})
+    .from(replies)
+    .innerJoin(prompts, eq(prompts.id, replies.promptId))
+    .where(
+      and(
+        eq(replies.treeId, treeId),
+        ne(replies.id, replyId),
+        isNotNull(replies.filesFrom),
+        parentReplyId === null
+          ? isNull(prompts.parentReplyId)
+          : eq(prompts.parentReplyId, parentReplyId)
+      )
+    )
+    .get()
+
+  if (!sibling) return
+
+  tx.update(replies)
+    .set({filesFrom: sibling.filesFrom})
+    .where(and(eq(replies.id, replyId), isNull(replies.filesFrom)))
+    .run()
+}
+
+/**
  * Records which Working copy the Reply runs in, making the row of a new one.
  * A Tree's first is its own folder in `trees/`, or its Linked folder.
  */
@@ -154,6 +183,8 @@ export function claimWorkingCopy(tx: Writer, userData: string, claim: Claim) {
     (parentReplyId === null ? linkedAwaiting(tx, treeId) : null)
 
   const first = !found && parentReplyId === null && !hasWorkingCopy(tx, treeId)
+
+  if (!found) countFromSibling(tx, claim)
 
   const row =
     found ??

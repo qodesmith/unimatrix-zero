@@ -47,8 +47,8 @@ A folder bundling Skills and MCP servers, added in Settings. The app uses only t
 _Avoid_: Extension, add-on, package
 
 **Tree's files**:
-The files the AI creates and edits in a Tree, kept as they stood at every Reply, so each Branch has its own. Every Tree has them: they live in each Thread's Working copy in the app, or in a Linked folder. A file anywhere else on disk is outside them.
-_Avoid_: Workspace, project, plain Tree (every Tree has files)
+The files the AI creates and edits in a Tree, kept as they stood at every Reply, so each Branch has its own. Every Tree has them, though they start empty: a Tree that "has no files yet" is one whose files are empty. They live in each Thread's Working copy in the app, or in a Linked folder; a file anywhere else on disk is outside them.
+_Avoid_: Workspace, project, plain Tree (every Tree has files, empty or not)
 
 **Linked folder**:
 A folder of the user's that a Tree works in, chosen with "Work in a folder…": the Tree's files live there and the AI works there. It holds one Thread at a time, "the Thread in the folder"; the other Threads have Working copies in the app. A Tree can stop working in its Linked folder, which leaves the folder as it is. A _folder_, on its own, always means a real folder on disk; the sidebar's groups of Trees are Collections.
