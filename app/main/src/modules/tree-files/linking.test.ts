@@ -176,10 +176,21 @@ function userProject() {
   return folder
 }
 
-function entriesIn(folder: string) {
-  return fs
-    .readdirSync(folder, {recursive: true, encoding: 'utf8'})
-    .toSorted((a, b) => a.localeCompare(b))
+/** Each entry's path, mapped to its bytes; a folder's to `null`. */
+function bytesIn(folder: string) {
+  return Object.fromEntries(
+    fs
+      .readdirSync(folder, {recursive: true, encoding: 'utf8'})
+      .toSorted((a, b) => a.localeCompare(b))
+      .map(entry => {
+        const file = path.join(folder, entry)
+
+        return [
+          entry,
+          fs.statSync(file).isDirectory() ? null : fs.readFileSync(file),
+        ]
+      })
+  )
 }
 
 function gitState(folder: string) {
@@ -513,6 +524,25 @@ it.skipIf(process.platform === 'win32' || process.getuid?.() === 0)(
   }
 )
 
+it('checks out the Snapshot of a Thread whose Reply no Working copy holds, and leaves the newer Reply’s Working copy as it was', async () => {
+  const {first} = await aiWritesFirst()
+  const next = send(first)
+  const {workingCopy: nextCopy} = await started(next)
+  write(nextCopy, {'plan.md': 'A later plan'})
+  await finish(next)
+  const empty = newFolder('empty')
+
+  expect(await workIn(empty, first)).toBe('linked')
+  expect(fs.readFileSync(path.join(empty, 'plan.md'), 'utf8')).toBe('A plan')
+  expect(fs.readFileSync(path.join(nextCopy, 'plan.md'), 'utf8')).toBe(
+    'A later plan'
+  )
+
+  const again = send(first)
+
+  expect((await started(again)).workingCopy).toBe(empty)
+})
+
 it('refuses a folder that isn’t empty for a Tree that has files, and changes nothing', async () => {
   const {workingCopy} = await aiWritesFirst()
   const project = userProject()
@@ -681,7 +711,7 @@ it('keeps the folder, byte for byte, when the Thread in it is deleted', async ()
   const first = send(null)
   await started(first)
   await finish(first)
-  const before = entriesIn(project)
+  const before = bytesIn(project)
 
   const prompt = db
     .select({id: schema.replies.promptId})
@@ -696,6 +726,6 @@ it('keeps the folder, byte for byte, when the Thread in it is deleted', async ()
     setImmediate(resolve)
   })
 
-  expect(entriesIn(project)).toEqual(before)
+  expect(bytesIn(project)).toEqual(before)
   expect(linkedFolder()?.path).toBe(project)
 })

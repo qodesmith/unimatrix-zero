@@ -773,7 +773,7 @@ describe('working in a folder', () => {
   const notes = '/Users/sam/Documents/notes'
   const empty = '/Users/sam/Documents/empty'
 
-  it('picks a folder from the ⋯ menu, offers an empty one when the folder isn’t, and then shows the folder in the Files header and offers no second one', async () => {
+  it('picks a folder from the ⋯ menu, offers an empty one when the folder isn’t, and then shows the folder in the Files header, says its files show once a Prompt is sent, and offers no second one', async () => {
     const main = fakeMain({
       trees: [savedTree({title: 'Draft'})],
       pickedFolders: [notes, empty],
@@ -794,6 +794,13 @@ describe('working in a folder', () => {
 
     await expect.element(dialog).not.toBeInTheDocument()
     await expect.element(section('Files').getByText(empty)).toBeVisible()
+    await expect
+      .element(
+        section('Files').getByText(
+          'The folder’s files show here once you send a Prompt.'
+        )
+      )
+      .toBeVisible()
     expect(sentOf(main, 'tree.work-in-folder')).toMatchObject([
       {treeId: main.trees[0]?.id, folder: null},
       {treeId: main.trees[0]?.id, folder: null},
