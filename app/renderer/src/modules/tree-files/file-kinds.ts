@@ -68,3 +68,30 @@ export function iconOf(details: TreeFileDetails): LucideIcon {
     FileIcon
   )
 }
+
+export type Drawn = 'markdown' | 'csv' | 'html' | 'svg' | 'mermaid'
+
+const MERMAID_EXTENSIONS = new Set(['mermaid', 'mmd'])
+
+export function drawnOf({
+  path,
+  preview,
+}: Pick<TreeFileDetails, 'path' | 'preview'>): Drawn | null {
+  switch (preview) {
+    case 'markdown':
+    case 'csv':
+    case 'html':
+      return preview
+    case 'image':
+      return extensionOf(path) === 'svg' ? 'svg' : null
+    case 'text':
+      return MERMAID_EXTENSIONS.has(extensionOf(path)) ? 'mermaid' : null
+    case 'audio':
+    case 'video':
+    case 'pdf':
+    case 'other':
+      return null
+    default:
+      throw new Error('Unknown preview.')
+  }
+}

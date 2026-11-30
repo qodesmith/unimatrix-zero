@@ -65,34 +65,38 @@ function CsvTable({text, path}: {text: string; path: string}) {
   )
 }
 
-type TextKind = Extract<TreeFileDetails['preview'], 'markdown' | 'csv' | 'text'>
+export type TextView =
+  | {kind: 'markdown' | 'csv'}
+  | {kind: 'code'; language: string}
+
+function Code({language, start}: {language: string; start: TextStart}) {
+  const markdown = codeMarkdown(language, start)
+
+  if (markdown !== null) {
+    return <ReplyMarkdown text={markdown} streaming={false} />
+  }
+
+  return (
+    <pre className="overflow-x-auto rounded-lg bg-muted p-3 font-mono text-xs leading-relaxed">
+      {start.text}
+    </pre>
+  )
+}
 
 interface BodyProps {
-  kind: TextKind
+  view: TextView
   path: string
   start: TextStart
 }
 
-function Body({kind, path, start}: BodyProps) {
-  switch (kind) {
+function Body({view, path, start}: BodyProps) {
+  switch (view.kind) {
     case 'markdown':
       return <ReplyMarkdown text={start.text} streaming={false} />
     case 'csv':
       return <CsvTable text={start.text} path={path} />
-    case 'text': {
-      const markdown = codeMarkdown(path, start)
-
-      if (markdown !== null) {
-        return <ReplyMarkdown text={markdown} streaming={false} />
-      }
-
-      return (
-        <pre className="overflow-x-auto rounded-lg bg-muted p-3 font-mono text-xs leading-relaxed">
-          {start.text}
-        </pre>
-      )
-    }
-
+    case 'code':
+      return <Code language={view.language} start={start} />
     default:
       throw new Error('Unknown text preview.')
   }
@@ -101,11 +105,11 @@ function Body({kind, path, start}: BodyProps) {
 export interface TextPreviewProps {
   at: FileAt
   details: TreeFileDetails
-  kind: TextKind
+  view: TextView
   onOpen: (() => void) | null
 }
 
-export function TextPreview({at, details, kind, onOpen}: TextPreviewProps) {
+export function TextPreview({at, details, view, onOpen}: TextPreviewProps) {
   const start = useTextStart(at, details)
 
   if (start.isPending) return <Spinner />
@@ -133,7 +137,7 @@ export function TextPreview({at, details, kind, onOpen}: TextPreviewProps) {
   return (
     <div className="flex flex-col gap-3">
       {cut}
-      <Body kind={kind} path={details.path} start={start.data} />
+      <Body view={view} path={details.path} start={start.data} />
     </div>
   )
 }

@@ -27,6 +27,10 @@ async function renderSettings(saved: Partial<Settings> = {}) {
   return main
 }
 
+function openFilesAs() {
+  return page.getByRole('radiogroup', {name: 'Open files as'})
+}
+
 function sections() {
   return page.getByRole('navigation', {name: 'Settings sections'})
 }
@@ -57,6 +61,7 @@ it('opens on Appearance, showing the saved values', async () => {
     canvasOrientation: 'horizontal',
     contextSizeMeter: false,
     limitTurnHeight: false,
+    openFilesAs: 'preview',
   })
 
   await expect
@@ -72,6 +77,9 @@ it('opens on Appearance, showing the saved values', async () => {
   await expect
     .element(page.getByRole('switch', {name: /Limit height/}))
     .not.toBeChecked()
+  await expect
+    .element(openFilesAs().getByRole('radio', {name: 'Preview'}))
+    .toBeChecked()
 })
 
 it('saves each Appearance Setting as it is changed, and shows the change', async () => {
@@ -81,6 +89,7 @@ it('saves each Appearance Setting as it is changed, and shows the change', async
   await page.getByRole('radio', {name: 'Horizontal'}).click()
   await page.getByRole('switch', {name: /Context size meter/}).click()
   await page.getByRole('switch', {name: /Limit height/}).click()
+  await openFilesAs().getByRole('radio', {name: 'Preview'}).click()
 
   await expect
     .poll(() => main.sent)
@@ -89,6 +98,7 @@ it('saves each Appearance Setting as it is changed, and shows the change', async
       {type: 'settings.update', changes: {canvasOrientation: 'horizontal'}},
       {type: 'settings.update', changes: {contextSizeMeter: false}},
       {type: 'settings.update', changes: {limitTurnHeight: false}},
+      {type: 'settings.update', changes: {openFilesAs: 'preview'}},
     ])
   await expect.element(page.getByRole('radio', {name: 'Light'})).toBeChecked()
 })

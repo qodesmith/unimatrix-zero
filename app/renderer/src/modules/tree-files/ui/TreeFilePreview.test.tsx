@@ -3,6 +3,8 @@ import type {PdfFile} from '../pdf'
 import type {TreeFileDetails} from '@uz/contract/tree-files'
 import type {ReactNode} from 'react'
 
+import {SettingsProvider} from '#modules/settings/main'
+import {Button} from '#shadcn/ui/button'
 import {TooltipProvider} from '#shadcn/ui/tooltip'
 import {QueryClient, QueryClientProvider} from '@tanstack/react-query'
 import {treeFileUrl} from '@uz/contract/tree-files'
@@ -28,7 +30,9 @@ function Opened({path}: {path: string}) {
 
   useEffect(() => open({treeId, replyId, path}), [open, path])
 
-  return null
+  return (
+    <Button onClick={() => open({treeId, replyId, path})}>Open again</Button>
+  )
 }
 
 const openPdf = vi.fn<(url: string) => Promise<PdfFile>>()
@@ -36,15 +40,17 @@ const openPdf = vi.fn<(url: string) => Promise<PdfFile>>()
 function Providers({children}: {children: ReactNode}) {
   return (
     <QueryClientProvider client={new QueryClient()}>
-      <PdfOpener value={openPdf}>
-        <TreeFilesProvider>
-          <TooltipProvider>
-            <div style={{position: 'relative', height: '100vh'}}>
-              {children}
-            </div>
-          </TooltipProvider>
-        </TreeFilesProvider>
-      </PdfOpener>
+      <SettingsProvider>
+        <PdfOpener value={openPdf}>
+          <TreeFilesProvider>
+            <TooltipProvider>
+              <div style={{position: 'relative', height: '100vh'}}>
+                {children}
+              </div>
+            </TooltipProvider>
+          </TreeFilesProvider>
+        </PdfOpener>
+      </SettingsProvider>
     </QueryClientProvider>
   )
 }
@@ -100,13 +106,19 @@ function holdLoadErrors() {
   })
 }
 
+const opensOnPreview = {settings: {openFilesAs: 'preview'}} as const
+
+function viewToggle() {
+  return panel().getByRole('group', {name: 'Show the file as'})
+}
+
 function framesAndEmbeds() {
   return panel().element().querySelectorAll('iframe, embed, object')
 }
 
 it('shows an image, SVG too, only as an <img>, fit to the panel until asked for its actual size', async () => {
   const file = fileDetails('art/logo.svg', {preview: 'image'})
-  await renderPreview(file)
+  await renderPreview(file, opensOnPreview)
   const image = panel().getByRole('img', {name: 'logo.svg'})
 
   await expect.element(image).toHaveAttribute('src', treeFileUrl(file.id))
@@ -182,7 +194,7 @@ it('draws a PDF’s pages through pdf.js from the file’s bytes, never in a fra
 it('renders Markdown through the same pipeline as Replies, from the file’s start', async () => {
   const fetched = served('# Plan\n\nPack **light**.\n')
   const file = fileDetails('plan.md', {preview: 'markdown', size: 23})
-  await renderPreview(file)
+  await renderPreview(file, opensOnPreview)
 
   await expect
     .element(panel().getByRole('heading', {name: 'Plan', level: 1}))
@@ -201,7 +213,7 @@ it('renders Markdown through the same pipeline as Replies, from the file’s sta
 it('shows a CSV as a table, its quoted commas and newlines kept in their cells', async () => {
   served('name,city\n"Sam, Jr.","Lisbon\nPT"\nAna,Porto\n')
   const file = fileDetails('people.csv', {preview: 'csv', size: 43})
-  await renderPreview(file)
+  await renderPreview(file, opensOnPreview)
 
   const table = panel().getByRole('table')
   await expect
@@ -221,7 +233,10 @@ it('shows a CSV as a table, its quoted commas and newlines kept in their cells',
 
 it('shows a TSV split by tabs', async () => {
   served('a,1\tb\n')
-  await renderPreview(fileDetails('cols.tsv', {preview: 'csv', size: 6}))
+  await renderPreview(
+    fileDetails('cols.tsv', {preview: 'csv', size: 6}),
+    opensOnPreview
+  )
 
   await expect
     .element(panel().getByRole('columnheader', {name: 'a,1'}))
@@ -292,6 +307,97 @@ it.each([
   }
 )
 
+const FLOW = 'flowchart LR\n  A --> B'
+
+it.each([
+  ['plan.md', 'markdown', '# Plan\nPack **light**.'],
+  ['people.csv', 'csv', 'name,city,zip\nAna,Porto,4000'],
+  ['site/index.html', 'html', '<p class="lead">Hi</p>'],
+  ['art/logo.svg', 'image', '<svg width="8"><rect width="8" /></svg>'],
+  ['flow.mermaid', 'text', FLOW],
+  ['flow.mmd', 'text', FLOW],
+] as const)(
+  'opens %s on its Source, highlighted, with a Source / Preview toggle',
+  async (name, preview, text) => {
+    served(text)
+    await renderPreview(fileDetails(name, {preview, size: text.length}))
+
+    await expect
+      .element(viewToggle().getByRole('button', {name: 'Source'}))
+      .toHaveAttribute('aria-pressed', 'true')
+    await expect.poll(() => colorCount(codeBlock())).toBeGreaterThan(1)
+    await expect.poll(previewText).toBe(text)
+  }
+)
+
+it.each(['flow.mermaid', 'flow.mmd'])(
+  'draws %s as a diagram, and shows its Source as code, never a diagram',
+  async name => {
+    served(FLOW)
+    await renderPreview(
+      fileDetails(name, {preview: 'text', size: FLOW.length}),
+      opensOnPreview
+    )
+    const zoomIn = panel().getByRole('button', {name: 'Zoom in'})
+
+    await expect.element(zoomIn, {timeout: 15_000}).toBeInTheDocument()
+
+    await viewToggle().getByRole('button', {name: 'Source'}).click()
+
+    await expect.poll(() => colorCount(codeBlock())).toBeGreaterThan(1)
+    await expect.poll(previewText).toBe(FLOW)
+    expect(zoomIn.query()).toBeNull()
+  },
+  20_000
+)
+
+it('opens a file again on the Setting’s choice after its toggle was flipped', async () => {
+  const text = '# Plan'
+  served(text)
+  await renderPreview(
+    fileDetails('plan.md', {preview: 'markdown', size: text.length})
+  )
+  const heading = panel().getByRole('heading', {name: 'Plan', level: 1})
+
+  await viewToggle().getByRole('button', {name: 'Preview'}).click()
+  await expect.element(heading).toBeVisible()
+  await panel().getByRole('button', {name: 'Close preview'}).click()
+  await expect.element(panel()).not.toBeInTheDocument()
+  await page.getByRole('button', {name: 'Open again'}).click()
+
+  await expect.poll(previewText).toBe(text)
+  expect(heading.query()).toBeNull()
+})
+
+it('shows a Markdown file’s Source plain, below the cut-off note, when its start is past the highlight cap', async () => {
+  const line = `${'x'.repeat(99)}\n`
+  const start = line.repeat(HIGHLIGHT_LIMIT_BYTES / 100 + 1)
+  served(start)
+  await renderPreview(
+    fileDetails('long.md', {preview: 'markdown', size: TEXT_PREVIEW_BYTES * 4})
+  )
+
+  await expect.poll(previewText).toBe(start.slice(0, -1))
+  expect(codeBlock()).toBeNull()
+  const all = panel().element().textContent
+  expect(all).toMatch(/Showing the first .* of 1 MiB\./)
+  expect(all.indexOf('Showing the first')).toBeLessThan(all.indexOf('xxx'))
+})
+
+it.each([
+  ['src/main.ts', 'text', () => panel().getByText('const answer = 42')],
+  ['photo.png', 'image', () => panel().getByRole('img', {name: 'photo.png'})],
+] as const)(
+  'shows %s, which has no drawn view, with no Source / Preview toggle',
+  async (name, preview, shown) => {
+    served('const answer = 42')
+    await renderPreview(fileDetails(name, {preview}))
+
+    await expect.element(shown()).toBeVisible()
+    expect(viewToggle().query()).toBeNull()
+  }
+)
+
 it('shows a long file’s start up to its last whole line, and opens the rest', async () => {
   const line = 'x'.repeat(99)
   const lines = Math.ceil(TEXT_PREVIEW_BYTES / 100)
@@ -318,7 +424,7 @@ it('shows a long file’s start up to its last whole line, and opens the rest', 
 
 it('runs HTML in a frame that allows scripts and nothing more, with Open in browser beside it', async () => {
   const file = fileDetails('site/index.html', {preview: 'html'})
-  const {main} = await renderPreview(file)
+  const {main} = await renderPreview(file, opensOnPreview)
   await expect
     .poll(() => panel().element().querySelector('iframe'))
     .not.toBeNull()
