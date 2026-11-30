@@ -49,7 +49,9 @@ const desktop: Desktop = {
 
 beforeEach(() => {
   db = openDatabase({file: ':memory:', migrationsFolder})
-  root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'uz-linked-')))
+  root = fs.realpathSync.native(
+    fs.mkdtempSync(path.join(os.tmpdir(), 'uz-linked-'))
+  )
   userData = path.join(root, 'user-data')
   fs.mkdirSync(userData)
   hostCommands = []
