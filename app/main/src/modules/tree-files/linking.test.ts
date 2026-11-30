@@ -228,10 +228,13 @@ async function started(replyId: string) {
   return request
 }
 
-async function finish(replyId: string) {
+async function finish(
+  replyId: string,
+  status: 'complete' | 'failed' = 'complete'
+) {
   turns.hostEvent('claude', {
     type: 'RUN_FINISHED',
-    status: 'complete',
+    status,
     treeId,
     replyId,
   })
@@ -311,6 +314,23 @@ it('works in any folder, git or not, as it is, when the Tree has no files yet', 
   ])
   expect(linkedFolder()).toEqual({path: project, replyId: first})
   expect(failures).toEqual([])
+})
+
+it('lists only what the AI changed in the folder when its first Reply failed and a new Prompt replaced it', async () => {
+  const project = userProject()
+  await workIn(project)
+  const failed = send(null)
+  await started(failed)
+  await finish(failed, 'failed')
+
+  const first = send(null)
+  expect((await started(first)).workingCopy).toBe(project)
+  write(project, {'notes.txt': 'the AI was here'})
+  await finish(first)
+
+  expect(await changedBy(first)).toEqual([
+    {path: 'notes.txt', change: 'edited'},
+  ])
 })
 
 it('never touches the user’s staging area, branch or git status', async () => {

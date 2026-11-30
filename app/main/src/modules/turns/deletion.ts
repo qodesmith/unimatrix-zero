@@ -18,6 +18,11 @@ export interface Removal {
   cut: ReturnType<typeof cutBelow>
 }
 
+/** A replacing Reply counts its changes from where the failed one did. */
+export interface Replacement extends Removal {
+  filesFrom: string | null
+}
+
 export function removeTurns(tx: Writer, {promptIds, cut}: Removal) {
   if (cut) {
     tx.update(replies)
@@ -99,7 +104,11 @@ export function failedToReplace(
   parentReplyId: string | null
 ) {
   const failed = db
-    .select({promptId: prompts.id, replyId: replies.id})
+    .select({
+      promptId: prompts.id,
+      replyId: replies.id,
+      filesFrom: replies.filesFrom,
+    })
     .from(prompts)
     .innerJoin(replies, eq(replies.promptId, prompts.id))
     .where(
@@ -128,6 +137,7 @@ export function failedToReplace(
     promptId: first.promptId,
     provider: recovered?.provider ?? null,
     session: recovered?.session ?? null,
+    filesFrom: failed.find(row => row.filesFrom !== null)?.filesFrom ?? null,
     cut: cutBelow(
       db,
       treeId,

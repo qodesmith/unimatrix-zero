@@ -14,7 +14,6 @@ import {
 const NOT_EMPTY =
   'This Tree already has files, and that folder isn’t empty. The Tree’s files can move only into an empty folder, and two sets of files are never mixed.'
 
-/** Null while nothing is refused. */
 function refusalOf(state: WorkInFolderState) {
   switch (state.status) {
     case 'idle':

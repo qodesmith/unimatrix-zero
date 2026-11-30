@@ -82,7 +82,6 @@ function actionsFor({details, run}: FileActionsProps): ReactNode {
     )
   }
 
-  // In the user's own folder, their editor is the likely next step.
   return (
     <>
       {details.inLinkedFolder && editor}

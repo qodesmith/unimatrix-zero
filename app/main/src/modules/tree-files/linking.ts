@@ -320,6 +320,8 @@ export function createLinking(deps: LinkingDeps) {
         .run()
     })
 
+    fs.rmSync(indexOf(treeId, row.id), {force: true})
+
     if (!hasFiles) return
 
     if (threadCopy) {
@@ -367,6 +369,8 @@ export function createLinking(deps: LinkingDeps) {
       try {
         saveLink(treeId, row, threadCopy)
       } catch (error) {
+        fs.rmSync(indexOf(treeId, id), {force: true})
+
         if (linkSnapshot !== null) {
           await git({store: storeOf(treeId)}, [
             'update-ref',

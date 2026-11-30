@@ -1,5 +1,5 @@
 import type {Database} from '#modules/database/main'
-import type {Removal} from './deletion'
+import type {Replacement} from './deletion'
 import type {Attachment} from '@uz/contract/attachments'
 import type {ReplyRequest} from '@uz/contract/host'
 import type {ApprovalGrant} from '@uz/contract/permissions'
@@ -245,7 +245,7 @@ export interface NewExchange {
   model: string
   systemPromptId: string
   now: Date
-  replacing: Removal | null
+  replacing: Replacement | null
 }
 
 export type Writer = Pick<Database, 'select' | 'insert' | 'update' | 'delete'>
@@ -288,6 +288,7 @@ export function insertExchange<Planned>(
         model: next.model,
         ...NEW_REPLY_ROW,
         systemPromptId,
+        filesFrom: next.replacing?.filesFrom ?? null,
         createdAt: next.now,
       })
       .returning()
