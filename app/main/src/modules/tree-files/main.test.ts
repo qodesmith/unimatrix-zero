@@ -874,7 +874,8 @@ describe('a Working copy per Thread', () => {
   )
 
   it('runs the Tree’s Setup command in each new Branch’s folder, never in the Tree’s first, and tells the AI when it failed', async () => {
-    setUpWith('echo ran > setup.txt && pwd >> setup.txt')
+    const printFolder = process.platform === 'win32' ? 'cd' : 'pwd'
+    setUpWith(`echo ran> setup.txt && ${printFolder} >> setup.txt`)
 
     const first = send(null)
     await finish(first)
@@ -883,12 +884,18 @@ describe('a Working copy per Thread', () => {
     const branched = await sentFrom(first)
 
     expect(fs.existsSync(path.join(folderOf(first), 'setup.txt'))).toBe(false)
-    expect(
-      fs.readFileSync(path.join(folderOf(branched), 'setup.txt'), 'utf8')
-    ).toBe(`ran\n${fs.realpathSync(folderOf(branched))}\n`)
+
+    const [ran, ranIn] = fs
+      .readFileSync(path.join(folderOf(branched), 'setup.txt'), 'utf8')
+      .split(/\r?\n/)
+
+    expect(ran).toBe('ran')
+    expect(fs.realpathSync.native(ranIn ?? '')).toBe(
+      fs.realpathSync.native(folderOf(branched))
+    )
     expect(systemPromptOf(branched)).not.toMatch(/setup command/)
 
-    setUpWith('echo no such tool >&2; exit 3')
+    setUpWith('echo no such tool>&2 && exit 3')
     await finish(branched)
 
     const failing = await sentFrom(first)
