@@ -67,9 +67,17 @@ Launch a fresh agent with this prompt, filling in the paths and the diff command
 >
 > `## Changes`: everything that should change and has a clear fix: bugs, nits, and improvements that could wait but cost little to make now. "Small" and "local" describe a fix, they are not reasons to skip it. Numbered items, each `file:line`, the problem, the evidence you checked, and the fix. If there are none, the section's whole body is exactly `NONE`.
 >
-> `## Open calls`: the full updated list, kept entries and new ones, numbered, each `file:line`, the question in one line, the two defensible answers, and `(since round J)` with J the round it first appeared (this one is round K). A call makes this list only if both answers are defensible and the choice changes behavior, an interface, or a documented standard. If there are none, the section's whole body is exactly `NONE`.
+> `## Open calls`: the full updated list, kept entries and new ones. A call makes this list only if both answers are defensible and the choice changes behavior, an interface, or a documented standard. Pick the answer you'd take and say why. Write each entry in plain English that a reader who hasn't seen the diff follows, in this shape, with J the round it first appeared (this one is round K):
 >
-> `## Dropped`: the findings that are noise: wrong once checked against the code, already handled in the current code, or a preference no documented standard backs. One line each, the finding and why it drops, citing the `file:line` that shows it. If there are none, the section's whole body is exactly `NONE`.
+> ```
+> <n>. <file:line> (since round J)
+>    Problem: <what's wrong or undecided, in a sentence or two>
+>    Recommend: <the answer you pick> because <why>. Other answer: <the other defensible answer>.
+> ```
+>
+> If there are none, the section's whole body is exactly `NONE`.
+>
+> `## Dropped`: the findings that are noise: wrong once checked against the code, already handled in the current code, a preference no documented standard backs, or a PR body that lags the code. The PR body is rewritten from the final diff after the gauntlet, so a gap where the code is right and only the body is out of date drops here. One line each, the finding and why it drops, citing the `file:line` that shows it. If there are none, the section's whole body is exactly `NONE`.
 
 Write the reply verbatim to `$GAUNTLET/round-K-verified.md`. Write the `## Changes` section alone to `$GAUNTLET/round-K-changes.md`, and the `## Open calls` section alone over `$GAUNTLET/open-calls.md`, replacing what was there. `## Dropped` stays in `round-K-verified.md` only: no later agent reads it, so a finding dropped this round is judged fresh if a later review raises it again. If `## Changes` is `NONE`, the gauntlet is done: record the round's time, then go to step 3.
 
@@ -83,11 +91,19 @@ Launch a fresh agent with this prompt:
 >
 > Reply with each item's number, `done` or `skipped` plus the reason, and the commit SHA.
 
-Add each item to `$GAUNTLET/change-log.md` as one line, `Round K #n done|skipped: <file>: <change in a few words> because <reason> (<sha>)`. A skipped item is a disagreement between two agents, so also append it to `$GAUNTLET/open-calls.md` as `<file:line>: <the change>, implementer skipped: <reason> (since round K)` for the next verifier to settle. Record the round's time, say the round's summary to the user and start the next round.
+Add each item to `$GAUNTLET/change-log.md` as one line, `Round K #n done|skipped: <file>: <change in a few words> because <reason> (<sha>)`. A skipped item is a disagreement between two agents, so also append it to `$GAUNTLET/open-calls.md` for the next verifier to settle, in the open-calls shape, plain English:
+
+```
+<n>. <file:line> (since round K, implementer skipped)
+   Problem: <the problem the change item named>
+   Recommend: leave it because <the implementer's reason>. Other answer: <the change>.
+```
+
+Record the round's time, say the round's summary to the user and start the next round.
 
 ## 3. Report
 
-The report is short bullets, one line each, read from `change-log.md` and `open-calls.md`. Aggregate across rounds; the per-round story is in the files. If the gauntlet stopped in round K because `## Changes` was `NONE`, every skipped item from round K-1 is still in `open-calls.md` and belongs under **Needs a human**.
+The report is read from `change-log.md` and `open-calls.md`: one-line bullets, except **Needs a human**, which copies each `open-calls.md` entry verbatim, renumbered from 1. Aggregate across rounds; the per-round story is in the files. If the gauntlet stopped in round K because `## Changes` was `NONE`, every skipped item from round K-1 is still in `open-calls.md` and belongs under **Needs a human**.
 
 ```
 Stopped: <no changes left after round K of N | N rounds done>.
@@ -99,7 +115,12 @@ Skipped:
 - <file>: <change> because <reason>   (or: none)
 
 Needs a human:
-- <file:line>: <question>, <answer A> or <answer B> (since round J)   (or: none)
+1. <file:line> (since round J)
+   Problem: <what's wrong or undecided>
+   Recommend: <answer> because <why>. Other answer: <the other answer>.
+(or: none)
+
+PR body: rewrite it to cover these commits once they're pushed.   (omit when there are no commits)
 
 Commits: git log --oneline <START>..HEAD, one per line
 Reports: $GAUNTLET
