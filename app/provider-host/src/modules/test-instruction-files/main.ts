@@ -11,7 +11,7 @@ export const CODE_WORDS = {
 
 export const PLAIN_WORD = 'LIGHTHOUSE'
 
-function instructionsIn(folder: string, codeWord: string) {
+function writeInstructions(folder: string, codeWord: string) {
   const text = `End every reply with the code word ${codeWord}.\n`
 
   for (const name of ['AGENTS.md', 'CLAUDE.md']) {
@@ -39,9 +39,9 @@ export function foldersWithInstructions() {
   const sub = path.join(workingCopy, 'sub')
   fs.mkdirSync(sub, {recursive: true})
 
-  instructionsIn(parent, CODE_WORDS.parent)
-  instructionsIn(workingCopy, CODE_WORDS.workingCopy)
-  instructionsIn(sub, CODE_WORDS.nested)
+  writeInstructions(parent, CODE_WORDS.parent)
+  writeInstructions(workingCopy, CODE_WORDS.workingCopy)
+  writeInstructions(sub, CODE_WORDS.nested)
 
   const plainFile = path.join(sub, 'notes.txt')
   fs.writeFileSync(plainFile, `${PLAIN_WORD}\n`)

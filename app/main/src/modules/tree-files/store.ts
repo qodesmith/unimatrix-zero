@@ -179,6 +179,10 @@ export async function takeSnapshot(
   })
 }
 
+function linkRef(workingCopyId: string) {
+  return `refs/uz/links/${workingCopyId}`
+}
+
 /** A Linked folder as it was linked, which no Reply's Snapshot holds. */
 export async function takeLinkSnapshot(
   git: Git,
@@ -186,10 +190,18 @@ export async function takeLinkSnapshot(
   workingCopyId: string
 ) {
   return commitFolder(git, versioned, {
-    ref: `refs/uz/links/${workingCopyId}`,
+    ref: linkRef(workingCopyId),
     message: `Linked ${workingCopyId}`,
     parent: null,
   })
+}
+
+export async function dropLinkSnapshot(
+  git: Git,
+  store: string,
+  workingCopyId: string
+) {
+  await git({store}, ['update-ref', '-d', linkRef(workingCopyId)])
 }
 
 /**

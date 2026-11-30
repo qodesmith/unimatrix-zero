@@ -10,11 +10,17 @@ import {randomUUIDv7} from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 
-import {errorOf} from './failures'
+import {GitMissingError, errorOf} from './failures'
 import {folderOf, indexIn, removeWorkingCopy, storeOfTree} from './folder'
 import {createGit, createGitEntries} from './git'
 import {snapshotToFill} from './snapshot-rows'
-import {anyHoldsFiles, checkOut, countFiles, takeLinkSnapshot} from './store'
+import {
+  anyHoldsFiles,
+  checkOut,
+  countFiles,
+  dropLinkSnapshot,
+  takeLinkSnapshot,
+} from './store'
 import {holding} from './working-copies'
 
 const {trees, replies, workingCopies} = schema
@@ -36,6 +42,12 @@ const WRITING =
 
 const NOT_MOVED =
   'The Tree’s files couldn’t be put in that folder, so the Tree still works where it did. Try again, or pick another folder.'
+
+const LEFT_BEHIND =
+  'The Tree’s files couldn’t be put in that folder, and some of them may still be in it.'
+
+const UNREADABLE =
+  'Some files in that folder can’t be read, so Unimatrix Zero can’t keep a copy of them. Pick another folder.'
 
 const TOO_MANY = `That folder has more than ${MOST_LINKED_FILES.toLocaleString('en-US')} files, too many for Unimatrix Zero to keep a copy of each Reply’s files. Pick a smaller folder, such as the folder of one project.`
 
@@ -62,10 +74,11 @@ export interface LinkingDeps {
 function realFolder(folder: string) {
   try {
     const real = fs.realpathSync.native(folder)
+    fs.opendirSync(real).closeSync()
 
-    if (fs.statSync(real).isDirectory()) return real
+    return real
   } catch {
-    // Gone, or not ours to read: refused below either way.
+    // Gone, a file, or not ours to read: refused below either way.
   }
 
   throw new Error(NOT_A_FOLDER)
@@ -216,19 +229,28 @@ export function createLinking(deps: LinkingDeps) {
 
     fs.mkdirSync(path.dirname(checkout.index), {recursive: true})
 
-    const count = await countFiles(
-      {git, entries: createGitEntries(program(), process.env)},
-      store,
-      checkout,
-      MOST_LINKED_FILES
-    )
+    try {
+      const count = await countFiles(
+        {git, entries: createGitEntries(program(), process.env)},
+        store,
+        checkout,
+        MOST_LINKED_FILES
+      )
 
-    if (count > MOST_LINKED_FILES) {
+      if (count <= MOST_LINKED_FILES) {
+        return await takeLinkSnapshot(git, {store, ...checkout}, id)
+      }
+    } catch (error) {
       fs.rmSync(checkout.index, {force: true})
-      throw new Error(TOO_MANY)
+
+      if (error instanceof GitMissingError) throw error
+
+      deps.report(errorOf(error))
+      throw new Error(UNREADABLE, {cause: error})
     }
 
-    return takeLinkSnapshot(git, {store, ...checkout}, id)
+    fs.rmSync(checkout.index, {force: true})
+    throw new Error(TOO_MANY)
   }
 
   function saveLink(
@@ -372,11 +394,7 @@ export function createLinking(deps: LinkingDeps) {
         fs.rmSync(indexOf(treeId, id), {force: true})
 
         if (linkSnapshot !== null) {
-          await git({store: storeOf(treeId)}, [
-            'update-ref',
-            '-d',
-            `refs/uz/links/${id}`,
-          ])
+          await dropLinkSnapshot(git, storeOf(treeId), id)
         }
 
         throw error
@@ -386,7 +404,14 @@ export function createLinking(deps: LinkingDeps) {
         await bringFiles(treeId, row, {threadCopy, hasFiles})
       } catch (error) {
         deps.report(errorOf(error))
-        await undoLink(treeId, row, {threadCopy, hasFiles})
+
+        try {
+          await undoLink(treeId, row, {threadCopy, hasFiles})
+        } catch (undoError) {
+          deps.report(errorOf(undoError))
+          throw new Error(LEFT_BEHIND, {cause: undoError})
+        }
+
         throw new Error(NOT_MOVED, {cause: error})
       }
 

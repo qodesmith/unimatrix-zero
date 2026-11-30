@@ -55,7 +55,7 @@ A folder of the user's that a Tree works in, chosen with "Work in a folder…": 
 _Avoid_: Project, workspace, repo
 
 **Snapshot**:
-The Tree's files as they stood when one Reply finished, or when a User edit was recorded.
+The Tree's files as they stood when one Reply finished, when a User edit was recorded, or when the Tree began working in a Linked folder.
 _Avoid_: Checkpoint, commit, version
 
 **Working copy**:

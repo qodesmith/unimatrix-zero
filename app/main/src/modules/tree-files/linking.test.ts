@@ -14,7 +14,7 @@ import path from 'node:path'
 import {afterEach, beforeEach, expect, inject, it} from 'vitest'
 
 import {MOST_LINKED_FILES} from './linking'
-import {createTreeFiles} from './main'
+import {createTreeFiles, storesFolderOf} from './main'
 import {removeFolder} from './test-cleanup'
 
 const migrationsFolder = path.resolve(import.meta.dirname, '../../../drizzle')
@@ -546,6 +546,49 @@ it.each([
   await expect(workIn(folder())).rejects.toThrow(/./u)
   expect(linkedFolder()).toBeNull()
 })
+
+it.skipIf(process.platform === 'win32' || process.getuid?.() === 0)(
+  'refuses a folder the app can’t read',
+  async () => {
+    const locked = newFolder('locked')
+    fs.chmodSync(locked, 0o000)
+
+    try {
+      await expect(workIn(locked)).rejects.toThrow(
+        'That isn’t a folder Unimatrix Zero can open.'
+      )
+    } finally {
+      fs.chmodSync(locked, 0o755)
+    }
+
+    expect(linkedFolder()).toBeNull()
+  }
+)
+
+it.skipIf(process.platform === 'win32' || process.getuid?.() === 0)(
+  'refuses a folder holding a file the app can’t read, and keeps no index for it',
+  async () => {
+    const project = newFolder('project')
+    write(project, {'notes.txt': 'kept', 'secret.txt': 'locked'})
+    fs.chmodSync(path.join(project, 'secret.txt'), 0o000)
+
+    try {
+      await expect(workIn(project)).rejects.toThrow(
+        'Some files in that folder can’t be read, so Unimatrix Zero can’t keep a copy of them. Pick another folder.'
+      )
+    } finally {
+      fs.chmodSync(path.join(project, 'secret.txt'), 0o644)
+    }
+
+    expect(linkedFolder()).toBeNull()
+    expect(failures).toHaveLength(1)
+    expect(
+      fs.readdirSync(
+        path.join(storesFolderOf(userData), `${treeId}.git`, 'uz-indexes')
+      )
+    ).toEqual([])
+  }
+)
 
 it('refuses a folder another Tree works in, or one inside it', async () => {
   const project = userProject()
