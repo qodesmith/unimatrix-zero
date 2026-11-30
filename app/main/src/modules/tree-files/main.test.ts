@@ -902,7 +902,7 @@ describe('a Working copy per Thread', () => {
     const failing = await sentFrom(first)
 
     expect(systemPromptOf(failing)).toContain(
-      'setup command for new folders failed here: exit code 3, ending “no such tool”'
+      'When this folder was made, the user’s setup command for new folders failed: exit code 3, ending “no such tool”'
     )
   })
 })
