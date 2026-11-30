@@ -73,7 +73,6 @@ export type Drawn = 'markdown' | 'csv' | 'html' | 'svg' | 'mermaid'
 
 const MERMAID_EXTENSIONS = new Set(['mermaid', 'mmd'])
 
-/** `null` for a file with no drawn view beside its text. */
 export function drawnOf({
   path,
   preview,

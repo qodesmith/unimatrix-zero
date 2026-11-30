@@ -106,7 +106,7 @@ function holdLoadErrors() {
   })
 }
 
-const onPreview = {settings: {openFilesAs: 'preview'}} as const
+const opensOnPreview = {settings: {openFilesAs: 'preview'}} as const
 
 function viewToggle() {
   return panel().getByRole('group', {name: 'Show the file as'})
@@ -118,7 +118,7 @@ function framesAndEmbeds() {
 
 it('shows an image, SVG too, only as an <img>, fit to the panel until asked for its actual size', async () => {
   const file = fileDetails('art/logo.svg', {preview: 'image'})
-  await renderPreview(file, onPreview)
+  await renderPreview(file, opensOnPreview)
   const image = panel().getByRole('img', {name: 'logo.svg'})
 
   await expect.element(image).toHaveAttribute('src', treeFileUrl(file.id))
@@ -194,7 +194,7 @@ it('draws a PDF’s pages through pdf.js from the file’s bytes, never in a fra
 it('renders Markdown through the same pipeline as Replies, from the file’s start', async () => {
   const fetched = served('# Plan\n\nPack **light**.\n')
   const file = fileDetails('plan.md', {preview: 'markdown', size: 23})
-  await renderPreview(file, onPreview)
+  await renderPreview(file, opensOnPreview)
 
   await expect
     .element(panel().getByRole('heading', {name: 'Plan', level: 1}))
@@ -213,7 +213,7 @@ it('renders Markdown through the same pipeline as Replies, from the file’s sta
 it('shows a CSV as a table, its quoted commas and newlines kept in their cells', async () => {
   served('name,city\n"Sam, Jr.","Lisbon\nPT"\nAna,Porto\n')
   const file = fileDetails('people.csv', {preview: 'csv', size: 43})
-  await renderPreview(file, onPreview)
+  await renderPreview(file, opensOnPreview)
 
   const table = panel().getByRole('table')
   await expect
@@ -235,7 +235,7 @@ it('shows a TSV split by tabs', async () => {
   served('a,1\tb\n')
   await renderPreview(
     fileDetails('cols.tsv', {preview: 'csv', size: 6}),
-    onPreview
+    opensOnPreview
   )
 
   await expect
@@ -336,7 +336,7 @@ it.each(['flow.mermaid', 'flow.mmd'])(
     served(FLOW)
     await renderPreview(
       fileDetails(name, {preview: 'text', size: FLOW.length}),
-      onPreview
+      opensOnPreview
     )
     const zoomIn = panel().getByRole('button', {name: 'Zoom in'})
 
@@ -424,7 +424,7 @@ it('shows a long file’s start up to its last whole line, and opens the rest', 
 
 it('runs HTML in a frame that allows scripts and nothing more, with Open in browser beside it', async () => {
   const file = fileDetails('site/index.html', {preview: 'html'})
-  const {main} = await renderPreview(file, onPreview)
+  const {main} = await renderPreview(file, opensOnPreview)
   await expect
     .poll(() => panel().element().querySelector('iframe'))
     .not.toBeNull()

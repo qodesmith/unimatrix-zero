@@ -24,6 +24,7 @@ it('keeps a change across reopening and leaves the other Settings alone', () => 
     sendKey: 'mod-enter',
     reReadNote: false,
     escStopsReply: false,
+    openFilesAs: 'preview',
     claudeAutoCompaction: false,
     claudeCompactionThreshold: 150_000,
     chatgptCompactionThreshold: 50_000,
