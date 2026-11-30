@@ -69,7 +69,7 @@ it('names the Sandbox folders a live test gave it on the start line, each other 
   try {
     const codex = start(
       createRecorder([file], {
-        treeFolder: path.join(treesFolder, 'two'),
+        workingCopy: path.join(treesFolder, 'two'),
         treesFolder,
         hiddenFolders: [hidden],
       }),

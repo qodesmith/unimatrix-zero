@@ -13,7 +13,7 @@ import {eq} from 'drizzle-orm'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import {afterEach, beforeEach, expect, inject, it} from 'vitest'
+import {afterEach, beforeEach, describe, expect, inject, it} from 'vitest'
 
 import {createTreeFiles} from './main'
 import {removeFolder} from './test-cleanup'
@@ -71,12 +71,16 @@ function launch() {
       send: (_provider, command) => hostCommands.push(command),
     },
     vendorProgramFor: () => ({program: null, configDir: '/config'}),
-    treeFolderFor: treeFiles.folderFor,
-    snapshotsBefore: treeFiles.snapshotsBefore,
+    workingCopyFor: treeFiles.claimWorkingCopy,
+    onRepliesDeleted: treeFiles.repliesDeleted,
     compactionSettingsFor: () => ({auto: true, threshold: null}),
     permissionMode: () => 'full-access',
     platform: 'darwin',
-    sandboxFolders: {hiddenFolders: [], treesFolder: '/trees'},
+    sandboxFolders: {
+      hiddenFolders: [],
+      treesFolder: '/trees',
+      workingCopiesFolder: '/working-copies',
+    },
     listedModels: () => [],
     attachmentDirs: {
       store: path.join(userData, 'attachments'),
@@ -137,7 +141,7 @@ function folderOf(replyId: string) {
 
   if (!started) throw new Error('It never started')
 
-  return started.request.treeFolder
+  return started.request.workingCopy
 }
 
 async function whenStarted(replyId: string) {
@@ -508,9 +512,397 @@ it('never gives a Reply that ended while the Tree had no files the files a later
   aiWrites(writer, 'a.txt', 'one')
   await finish(writer)
 
-  const fork = send(quiet)
-  await whenStarted(fork)
-  await finish(fork)
+  const branched = send(quiet)
+  await whenStarted(branched)
+  await finish(branched)
 
   expect(await listed()).toMatchObject({[quiet]: []})
+})
+
+function readAll(folder: string) {
+  return Object.fromEntries(
+    fs
+      .readdirSync(folder, {recursive: true, withFileTypes: true})
+      .filter(entry => entry.isFile())
+      .map(entry => {
+        const file = path.join(entry.parentPath, entry.name)
+
+        return [
+          path.relative(folder, file).split(path.sep).join('/'),
+          fs.readFileSync(file, 'utf8'),
+        ]
+      })
+  )
+}
+
+async function sentFrom(parentReplyId: string) {
+  const replyId = send(parentReplyId)
+  await whenStarted(replyId)
+
+  return replyId
+}
+
+function systemPromptOf(replyId: string) {
+  return startOf(replyId)?.request.systemPrompt ?? ''
+}
+
+function setUpWith(command: string | null) {
+  db.update(schema.trees)
+    .set({setupCommand: command})
+    .where(eq(schema.trees.id, treeId))
+    .run()
+}
+
+function promptOf(replyId: string) {
+  const found = turns
+    .list(treeId)
+    .replies.find(reply => reply.id === replyId)?.promptId
+
+  if (!found) throw new Error('No Prompt')
+
+  return found
+}
+
+describe('a Working copy per Thread', () => {
+  it('gives a new Branch its own folder holding the files of the Reply it answers, and keeps each Branch’s writes and Snapshots to itself', async () => {
+    const first = send(null)
+    aiWrites(first, 'a.txt', 'one')
+    await finish(first)
+
+    const second = await sentFrom(first)
+    aiWrites(second, 'a.txt', 'two')
+    aiWrites(second, 'b.txt', 'second only')
+    await finish(second)
+
+    const branched = await sentFrom(first)
+    aiWrites(branched, 'c.txt', 'branched only')
+    await finish(branched)
+
+    const third = await sentFrom(second)
+    aiWrites(third, 'd.txt', 'third')
+    await finish(third)
+
+    expect(folderOf(second)).toBe(folderOf(first))
+    expect(folderOf(third)).toBe(folderOf(first))
+    expect(path.dirname(folderOf(branched))).toBe(
+      path.join(userData, 'working-copies', treeId)
+    )
+    expect(readAll(folderOf(branched))).toEqual({
+      'a.txt': 'one',
+      'c.txt': 'branched only',
+    })
+    expect(readAll(folderOf(third))).toEqual({
+      'a.txt': 'two',
+      'b.txt': 'second only',
+      'd.txt': 'third',
+    })
+    expect(await listed()).toEqual({
+      [first]: [{path: 'a.txt', change: 'created', size: 3}],
+      [second]: [
+        {path: 'a.txt', change: 'edited', size: 3},
+        {path: 'b.txt', change: 'created', size: 11},
+      ],
+      [branched]: [{path: 'c.txt', change: 'created', size: 13}],
+      [third]: [{path: 'd.txt', change: 'created', size: 5}],
+    })
+    expect(failures).toEqual([])
+  })
+
+  it('makes no folder for a Thread that goes on, and has a Reply’s files on disk only at the leaf of its Thread', async () => {
+    const first = send(null)
+    aiWrites(first, 'a.txt', 'one')
+    await finish(first)
+
+    const second = await sentFrom(first)
+    await finish(second)
+
+    expect(inUserData()).toEqual(['tree-stores', 'trees'])
+    expect((await treeFiles.listFiles(treeId, first))?.onDisk).toBe(false)
+    expect((await treeFiles.listFiles(treeId, second))?.onDisk).toBe(true)
+
+    const branched = await sentFrom(first)
+
+    expect((await treeFiles.listFiles(treeId, branched))?.onDisk).toBe(false)
+
+    await finish(branched)
+
+    expect((await treeFiles.listFiles(treeId, branched))?.onDisk).toBe(true)
+    expect((await treeFiles.listFiles(treeId, second))?.onDisk).toBe(true)
+  })
+
+  it('brings the files a Snapshot leaves out into a new Branch’s folder, and tells the AI nothing is missing once they all came', async () => {
+    const first = send(null)
+    aiWrites(first, '.gitignore', 'secrets/\n')
+    aiWrites(first, 'node_modules/left-pad/index.js', 'pad')
+    aiWrites(first, 'secrets/.env', 'KEY=1')
+    await finish(first)
+    await finish(await sentFrom(first))
+
+    const branched = await sentFrom(first)
+
+    expect(readAll(folderOf(branched))).toEqual({
+      '.gitignore': 'secrets/\n',
+      'node_modules/left-pad/index.js': 'pad',
+      'secrets/.env': 'KEY=1',
+    })
+    expect(systemPromptOf(branched)).not.toMatch(
+      /didn’t come|may not have come|earlier reply’s files/
+    )
+  })
+
+  it.skipIf(process.platform === 'win32')(
+    'keeps a Thread’s System prompt the same once a file that didn’t come is made again',
+    async () => {
+      const first = send(null)
+      aiWrites(first, '.gitignore', 'locked.txt\n')
+      aiWrites(first, 'locked.txt', 'unreadable')
+      fs.chmodSync(path.join(folderOf(first), 'locked.txt'), 0o200)
+      await finish(first)
+      await finish(await sentFrom(first))
+
+      const branched = await sentFrom(first)
+
+      expect(systemPromptOf(branched)).toContain('didn’t come: locked.txt.')
+
+      aiWrites(branched, 'locked.txt', 'rebuilt')
+      await finish(branched)
+      const next = await sentFrom(branched)
+
+      expect(systemPromptOf(next)).toBe(systemPromptOf(branched))
+    }
+  )
+
+  it('tells a new Branch’s AI that left-out files may not have come once the folder of the Reply it answers went with a deleted leaf, and keeps telling its Thread', async () => {
+    const first = send(null)
+    await finish(first)
+    await finish(await sentFrom(first))
+    const branched = await sentFrom(first)
+    aiWrites(branched, 'node_modules/left-pad/index.js', 'pad')
+    await finish(branched)
+    const leaf = await sentFrom(branched)
+    await finish(leaf)
+    turns.deletePrompt(treeId, promptOf(leaf))
+
+    const again = await sentFrom(branched)
+
+    expect(fs.existsSync(path.join(folderOf(again), 'node_modules'))).toBe(
+      false
+    )
+    expect(systemPromptOf(again)).toMatch(/may not have come/)
+
+    await finish(again)
+
+    expect(systemPromptOf(await sentFrom(again))).toBe(systemPromptOf(again))
+  })
+
+  it.skipIf(process.platform === 'win32')(
+    'tells a new Branch’s AI that left-out files may not have come when git can’t list them, and reports why',
+    async () => {
+      const first = send(null)
+      aiWrites(first, 'node_modules/left-pad/index.js', 'pad')
+      await finish(first)
+      await finish(await sentFrom(first))
+
+      const failingListing = path.join(userData, 'failing-listing')
+      fs.writeFileSync(
+        failingListing,
+        `#!/bin/sh\nfor arg; do [ "$arg" = --directory ] && exit 1; done\nexec "${String(gitProgram)}" "$@"\n`,
+        {mode: 0o755}
+      )
+      gitProgram = failingListing
+      const branched = await sentFrom(first)
+
+      expect(systemPromptOf(branched)).toMatch(/may not have come/)
+      expect(failures).toMatchObject([
+        {cmd: expect.stringContaining('--directory')},
+      ])
+    }
+  )
+
+  it('fills a new Branch from an earlier Snapshot when the one of the Reply it answers failed, and tells its AI so', async () => {
+    const first = send(null)
+    aiWrites(first, 'a.txt', 'one')
+    await finish(first)
+
+    const program = gitProgram
+    gitProgram = null
+    const second = await sentFrom(first)
+    aiWrites(second, 'b.txt', 'two')
+    await finish(second)
+    await finish(await sentFrom(second))
+    gitProgram = program
+
+    const branched = await sentFrom(second)
+
+    expect(readAll(folderOf(branched))).toEqual({'a.txt': 'one'})
+    expect(systemPromptOf(branched)).toMatch(/earlier reply’s files/)
+  })
+
+  it('brings no left-out files into a new Branch from a folder a Reply is writing in, names each to its AI, and brings them once that Reply ends', async () => {
+    const first = send(null)
+    aiWrites(first, 'node_modules/left-pad/index.js', 'pad')
+    await finish(first)
+    const writing = await sentFrom(first)
+
+    const branched = await sentFrom(first)
+
+    expect(readAll(folderOf(branched))).toEqual({})
+    expect(systemPromptOf(branched)).toContain('didn’t come: node_modules.')
+
+    await finish(writing)
+    const later = await sentFrom(first)
+
+    expect(readAll(folderOf(later))).toEqual({
+      'node_modules/left-pad/index.js': 'pad',
+    })
+  })
+
+  it('tells each Branch’s AI where the other Branches’ folders are, and nothing of missing files while the Tree has none', async () => {
+    const first = send(null)
+    await finish(first)
+    const second = await sentFrom(first)
+    await finish(second)
+    const branched = await sentFrom(first)
+
+    const trees = path.join(userData, 'trees', treeId)
+    const copies = path.join(userData, 'working-copies', treeId)
+
+    expect(systemPromptOf(branched)).toContain(
+      `${trees} and the others inside ${copies}.`
+    )
+    expect(systemPromptOf(second)).toContain(`: the folders inside ${copies}.`)
+    expect(systemPromptOf(branched)).not.toMatch(
+      /didn’t come|may not have come|earlier reply’s files/
+    )
+  })
+
+  it('deletes a Working copy with the leaf of its Thread and keeps the others, and the next Branch there gets a new one', async () => {
+    const first = send(null)
+    aiWrites(first, 'a.txt', 'one')
+    await finish(first)
+    const second = await sentFrom(first)
+    await finish(second)
+    const branched = await sentFrom(first)
+    await finish(branched)
+    const branchedFolder = folderOf(branched)
+
+    turns.deletePrompt(treeId, promptOf(branched))
+
+    await expect.poll(() => fs.existsSync(branchedFolder)).toBe(false)
+    expect(fs.existsSync(folderOf(first))).toBe(true)
+    expect((await treeFiles.listFiles(treeId, second))?.onDisk).toBe(true)
+
+    const again = await sentFrom(first)
+
+    expect(folderOf(again)).not.toBe(folderOf(first))
+    expect(readAll(folderOf(again))).toEqual({'a.txt': 'one'})
+  })
+
+  it('fails a new Branch whose folder can’t be filled in plain words, and reports what went wrong', async () => {
+    const first = send(null)
+    aiWrites(first, 'a.txt', 'one')
+    await finish(first)
+    await finish(await sentFrom(first))
+
+    gitProgram = path.join(userData, 'vendor', 'git', 'gone', 'git')
+    const branched = send(first)
+
+    await expect
+      .poll(
+        () =>
+          turns.list(treeId).replies.find(reply => reply.id === branched)
+            ?.failure
+      )
+      .toEqual({
+        code: 'working-copy-failed',
+        message: 'This Branch’s files couldn’t be set up. Retry to try again.',
+      })
+    expect(failures[0]).toMatchObject({
+      code: 'ENOENT',
+      cmd: expect.stringContaining(' read-tree '),
+    })
+    expect(startOf(branched)).toBeNull()
+  })
+
+  it('fills a new Branch’s folder on its Retry once it couldn’t be filled', async () => {
+    const first = send(null)
+    aiWrites(first, 'a.txt', 'one')
+    await finish(first)
+    await finish(await sentFrom(first))
+
+    const git = gitProgram
+    gitProgram = path.join(userData, 'vendor', 'git', 'gone', 'git')
+    const branched = send(first)
+
+    await expect
+      .poll(
+        () =>
+          turns.list(treeId).replies.find(reply => reply.id === branched)
+            ?.status
+      )
+      .toBe('failed')
+
+    gitProgram = git
+    turns.retry(treeId, branched)
+    await whenStarted(branched)
+
+    expect(readAll(folderOf(branched))).toEqual({'a.txt': 'one'})
+  })
+
+  it.skipIf(process.platform === 'win32')(
+    'takes no Snapshot of a new Branch whose folder git couldn’t fill, and has none of its files on disk',
+    async () => {
+      const first = send(null)
+      aiWrites(first, 'a.txt', 'one')
+      await finish(first)
+      await finish(await sentFrom(first))
+
+      const failingReadTree = path.join(userData, 'failing-read-tree')
+      fs.writeFileSync(
+        failingReadTree,
+        `#!/bin/sh\nfor arg; do [ "$arg" = read-tree ] && exit 1; done\nexec "${String(gitProgram)}" "$@"\n`,
+        {mode: 0o755}
+      )
+      gitProgram = failingReadTree
+      const branched = send(first)
+
+      await expect
+        .poll(() => savedSnapshot(branched)?.noSnapshot)
+        .toBe('failed')
+      expect((await treeFiles.listFiles(treeId, branched))?.onDisk).toBe(false)
+    }
+  )
+
+  it('runs the Tree’s Setup command in each new Branch’s folder, never in the Tree’s first, and tells the AI when it failed', async () => {
+    const printFolder = process.platform === 'win32' ? 'cd' : 'pwd'
+    setUpWith(`echo ran> setup.txt && ${printFolder} >> setup.txt`)
+
+    const first = send(null)
+    await finish(first)
+    const second = await sentFrom(first)
+    await finish(second)
+    const branched = await sentFrom(first)
+
+    expect(fs.existsSync(path.join(folderOf(first), 'setup.txt'))).toBe(false)
+
+    const [ran, ranIn] = fs
+      .readFileSync(path.join(folderOf(branched), 'setup.txt'), 'utf8')
+      .split(/\r?\n/)
+      .map(line => line.trimEnd())
+
+    expect(ran).toBe('ran')
+    expect(fs.realpathSync.native(ranIn ?? '')).toBe(
+      fs.realpathSync.native(folderOf(branched))
+    )
+    expect(systemPromptOf(branched)).not.toMatch(/setup command/)
+
+    setUpWith('echo no such tool>&2 && exit 3')
+    await finish(branched)
+
+    const failing = await sentFrom(first)
+
+    expect(systemPromptOf(failing)).toContain(
+      'setup command for new folders failed here: exit code 3, ending “no such tool”'
+    )
+  })
 })

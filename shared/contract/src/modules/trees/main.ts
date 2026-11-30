@@ -4,6 +4,8 @@ import {z} from 'zod'
 
 export const TREE_TITLE_MAX_LENGTH = 200
 
+export const SETUP_COMMAND_MAX_LENGTH = 2000
+
 export const TreeSchema = z.strictObject({
   id: z.uuid(),
   title: z.string().nullable(),
@@ -13,6 +15,7 @@ export const TreeSchema = z.strictObject({
   unseenFailure: z.boolean(),
   systemPrompt: TreeSystemPromptSchema,
   tools: TreeToolsSchema,
+  setupCommand: z.string().max(SETUP_COMMAND_MAX_LENGTH).nullable(),
 })
 
 export type Tree = z.infer<typeof TreeSchema>

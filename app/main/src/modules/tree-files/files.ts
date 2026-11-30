@@ -11,17 +11,20 @@ import type {
 } from '@uz/contract/tree-files'
 
 import {schema} from '#modules/database/main'
-import {and, desc, eq} from 'drizzle-orm'
+import {and, eq} from 'drizzle-orm'
 import {createHash, randomUUID} from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 
 import {listSnapshot} from './listing'
-import {createCopies, hasExecuteBit, inTreeFolder} from './location'
+import {createCopies, hasExecuteBit, inWorkingCopy} from './location'
 import {openWith, reveal} from './opening'
 import {SAMPLE_BYTES, isLinkMode, mediaTypeOf, previewOf} from './preview'
 
 const {replies} = schema
+
+const GONE_FROM_DISK =
+  'This Reply’s files are no longer in its folder. Open this version instead.'
 
 const FILE_MANAGERS: Partial<
   Record<NodeJS.Platform, TreeFileDetails['fileManager']>
@@ -32,7 +35,7 @@ export interface FilesContext {
   git: Git
   blobs: () => GitBlobs
   storeOf: (treeId: string) => string
-  folderFor: (treeId: string) => string
+  folderOfReply: (treeId: string, replyId: string) => string | null
   settled: (treeId: string) => Promise<void>
   /** Above the nearest Reply with a Snapshot, or null. */
   snapshotAbove: (treeId: string, replyId: string) => string | null
@@ -70,16 +73,15 @@ export function createSnapshotFiles(context: FilesContext) {
       .get()
   }
 
+  /** At the leaf of its Thread, its Working copy holds its files. */
   function replyOnDisk(treeId: string, replyId: string) {
-    const newest = db
-      .select({id: replies.id, status: replies.status})
-      .from(replies)
-      .where(eq(replies.treeId, treeId))
-      .orderBy(desc(replies.createdAt), desc(replies.id))
-      .limit(1)
-      .get()
+    const reply = replyOf(treeId, replyId)
 
-    return newest?.id === replyId && newest.status !== 'streaming'
+    return (
+      reply !== undefined &&
+      reply.status !== 'streaming' &&
+      context.folderOfReply(treeId, replyId) !== null
+    )
   }
 
   async function snapshotFiles(
@@ -97,6 +99,15 @@ export function createSnapshotFiles(context: FilesContext) {
       parent: above,
       own: own !== null,
     })
+  }
+
+  /** Only called for a Reply `replyOnDisk` found on disk. */
+  function folderOf(file: Known) {
+    const folder = context.folderOfReply(file.treeId, file.replyId)
+
+    if (folder === null) throw new Error(GONE_FROM_DISK)
+
+    return folder
   }
 
   function knownFile(id: TreeFileId) {
@@ -147,10 +158,7 @@ export function createSnapshotFiles(context: FilesContext) {
       locate: async () => {
         if (!onDisk) return {file: await copyOf(file), executable: false}
 
-        const {file: real, stat} = inTreeFolder(
-          context.folderFor(file.treeId),
-          file.path
-        )
+        const {file: real, stat} = inWorkingCopy(folderOf(file), file.path)
 
         return {file: real, executable: hasExecuteBit(stat)}
       },
@@ -179,7 +187,7 @@ export function createSnapshotFiles(context: FilesContext) {
 
   function modifiedOf(file: Known) {
     try {
-      const {stat} = inTreeFolder(context.folderFor(file.treeId), file.path)
+      const {stat} = inWorkingCopy(folderOf(file), file.path)
 
       return stat.mtime.toISOString()
     } catch {
@@ -207,7 +215,7 @@ export function createSnapshotFiles(context: FilesContext) {
       }
     },
 
-    /** For `uzfile://`: previews read the Snapshot, never the Tree's folder. */
+    /** For `uzfile://`: previews read the Snapshot, never a Working copy. */
     async servedFile(id: TreeFileId) {
       const file = knownFile(id)?.file
 

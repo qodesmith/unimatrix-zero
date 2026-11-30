@@ -87,12 +87,16 @@ beforeEach(() => {
       send: (_provider, command) => hostCommands.push(command),
     },
     vendorProgramFor: () => ({program: null, configDir: '/config'}),
-    treeFolderFor: treeFiles.folderFor,
-    snapshotsBefore: treeFiles.snapshotsBefore,
+    workingCopyFor: treeFiles.claimWorkingCopy,
+    onRepliesDeleted: treeFiles.repliesDeleted,
     compactionSettingsFor: () => ({auto: true, threshold: null}),
     permissionMode: () => 'full-access',
     platform: 'darwin',
-    sandboxFolders: {hiddenFolders: [], treesFolder: '/trees'},
+    sandboxFolders: {
+      hiddenFolders: [],
+      treesFolder: '/trees',
+      workingCopiesFolder: '/working-copies',
+    },
     listedModels: () => [],
     attachmentDirs: {
       store: path.join(userData, 'attachments'),
@@ -112,8 +116,15 @@ afterEach(() => {
   removeFolder(tempDir)
 })
 
+/** The Working copy of the Reply started last. */
 function folder() {
-  return treeFiles.folderFor(treeId)
+  const started = hostCommands.findLast(
+    command => command.type === 'reply.start'
+  )
+
+  if (started?.type !== 'reply.start') throw new Error('Nothing started')
+
+  return started.request.workingCopy
 }
 
 async function send(parentReplyId: string | null) {

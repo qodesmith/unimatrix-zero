@@ -53,7 +53,7 @@ function setUp(
         messageId: '01a16096-00ad-7d3b-8205-6b76ddc26ce2',
       },
       vendorProgram: {program: null, configDir: '/config'},
-      treeFolder: '/trees/one',
+      workingCopy: '/trees/one',
       session: null,
       thread: [],
       compactionSettings: {auto: true, threshold: null},
@@ -62,6 +62,7 @@ function setUp(
       permissionMode: 'supervised',
       hiddenFolders: ['/app/data'],
       treesFolder: '/trees',
+      workingCopiesFolder: '/working-copies',
       attachmentFolders: {
         own: '/tree-attachments/own',
         all: '/tree-attachments',
@@ -225,11 +226,15 @@ it('runs a read with no card, but asks before one that would leave the Sandbox',
   ])
 })
 
-it('declines with no card a change to another Tree’s files, an app folder or an attachment, this Tree’s own too, a move into one and a change that also reaches one, and asks about one in this Tree or elsewhere outside it', async () => {
+it('declines with no card a change to another Tree’s files, another Branch’s, an app folder or an attachment, this Tree’s own too, a move into one and a change that also reaches one, and asks about one in this Tree or elsewhere outside it', async () => {
   const codex = setUp()
 
   const declined = [
     codex.edit([{path: '/trees/two/a.txt'}]),
+    codex.edit([
+      {path: '/working-copies/01a16096-00ad-7d3b-8205-6b76ddc26ce0/b1/a.txt'},
+    ]),
+    codex.edit([{path: '/working-copies/two/b2/a.txt'}]),
     codex.edit([{path: '/app/data/backups/a.sqlite'}]),
     codex.edit([{path: '/tree-attachments/own/sha/memo.txt'}]),
     codex.edit([{path: '/tree-attachments/two/sha/memo.txt'}]),

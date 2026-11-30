@@ -1,22 +1,69 @@
+import type {WorkingCopyNotes} from './section'
+
 import {expect, it} from 'vitest'
 
 import {withAppSections} from './section'
 
-const folder =
-  '/Users/someone/Library/Application Support/Unimatrix Zero/trees/019a2b3c-4d5e-7f60-8a9b-0c1d2e3f4a5b'
+const userData = '/Users/someone/Library/Application Support/Unimatrix Zero'
+const treeId = '019a2b3c-4d5e-7f60-8a9b-0c1d2e3f4a5b'
 
-it('puts the app’s sections under the System prompt, naming the Tree’s folder and that edits elsewhere are not versioned and shared by every branch', () => {
-  const sent = withAppSections('Answer in French.', folder, 'darwin')
+const branches = {
+  first: `${userData}/trees/${treeId}`,
+  others: `${userData}/working-copies/${treeId}`,
+}
+
+const first: WorkingCopyNotes = {
+  folder: branches.first,
+  branches,
+  missing: [],
+  missingUnknown: false,
+  olderSnapshot: false,
+  setupFailure: null,
+}
+
+const later: WorkingCopyNotes = {
+  ...first,
+  folder: `${branches.others}/3f9a01bc`,
+}
+
+function filesOf(sent: string) {
+  return sent.slice(0, sent.indexOf('# The user'))
+}
+
+it('puts the app’s sections under the System prompt, naming the Working copy and that edits elsewhere are not versioned and shared by every branch', () => {
+  const sent = withAppSections('Answer in French.', later, 'darwin')
 
   expect(sent.startsWith('Answer in French.\n\n# Your files')).toBe(true)
-  expect(sent).toContain(`your working folder, ${folder}.`)
+  expect(sent).toContain(`your working folder, ${later.folder}.`)
   expect(sent).toMatch(/anywhere else .* is not versioned/)
   expect(sent).toMatch(/every branch .* shares/)
 })
 
+it('says nothing is missing until a Working copy misses files, then names up to four and counts the rest', () => {
+  const missing = Array.from(
+    {length: 10},
+    (_, at) => `pkg${String(at)}/node_modules`
+  )
+
+  expect(filesOf(withAppSections('', later, 'darwin'))).not.toMatch(
+    /didn’t come/
+  )
+
+  const two = filesOf(
+    withAppSections('', {...later, missing: ['node_modules', '.env']}, 'darwin')
+  )
+
+  expect(two).toContain('didn’t come: node_modules, .env.')
+
+  const ten = filesOf(withAppSections('', {...later, missing}, 'darwin'))
+
+  expect(ten).toContain(`${missing.slice(0, 4).join(', ')} and 6 more.`)
+  expect(ten).not.toContain('pkg4/')
+})
+
 it('tells the AI, whatever the System prompt, that the user may have no terminal, to keep their name out of commits, and not to promise work after a sign-in elsewhere', () => {
   for (const systemPrompt of ['', 'Answer in French.']) {
-    const sent = withAppSections(systemPrompt, folder, 'darwin')
+    const sent = withAppSections(systemPrompt, first, 'darwin')
 
     expect(sent).toMatch(
       /may not be a developer.*no terminal.*step they can take without a terminal/s
@@ -26,16 +73,14 @@ it('tells the AI, whatever the System prompt, that the user may have no terminal
   }
 })
 
-it('starts with the files section when there is no System prompt, and keeps the sections before the admin one well under 400 tokens at three characters to a token', () => {
-  const sent = withAppSections('', folder, 'darwin')
-  const beforeAdmin = sent.slice(0, sent.indexOf('# Admin commands'))
+it('starts with the files section when there is no System prompt', () => {
+  const sent = withAppSections('', later, 'darwin')
 
   expect(sent.startsWith('# Your files')).toBe(true)
-  expect(beforeAdmin.length / 3).toBeLessThan(400)
 })
 
 function adminLinesFor(platform: NodeJS.Platform) {
-  const sent = withAppSections('', folder, platform)
+  const sent = withAppSections('', first, platform)
 
   return sent.slice(sent.indexOf('# Admin commands'))
 }

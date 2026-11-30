@@ -19,7 +19,11 @@ import {
   TreeFileIdSchema,
   TreeFileSchema,
 } from '#modules/tree-files/main'
-import {TREE_TITLE_MAX_LENGTH, TreeSchema} from '#modules/trees/main'
+import {
+  SETUP_COMMAND_MAX_LENGTH,
+  TREE_TITLE_MAX_LENGTH,
+  TreeSchema,
+} from '#modules/trees/main'
 import {
   ApprovalAnswerSchema,
   PromptSchema,
@@ -69,6 +73,13 @@ export const TreeSetSystemPromptCommand = z.strictObject({
   type: z.literal('tree.set-system-prompt'),
   treeId: z.uuid(),
   text: SystemPromptTextSchema,
+})
+
+/** An empty command takes the Tree's Setup command away. */
+export const TreeSetSetupCommandCommand = z.strictObject({
+  type: z.literal('tree.set-setup-command'),
+  treeId: z.uuid(),
+  command: z.string().trim().max(SETUP_COMMAND_MAX_LENGTH),
 })
 
 export const TreeSetToolsCommand = z.strictObject({
@@ -333,6 +344,7 @@ export const CommandSchema = z.discriminatedUnion('type', [
   TreeTurnsCommand,
   TreeSetSystemPromptCommand,
   TreeSetToolsCommand,
+  TreeSetSetupCommandCommand,
   PromptSendCommand,
   PromptDeleteCommand,
   ReplyStopCommand,
@@ -374,6 +386,7 @@ const resultSchemas = {
   'tree.turns': TreeTurnsResult,
   'tree.set-system-prompt': TreeSchema,
   'tree.set-tools': TreeSchema,
+  'tree.set-setup-command': TreeSchema,
   'prompt.send': PromptSendResult,
   'prompt.delete': PromptDeleteResult,
   'reply.stop': Done,

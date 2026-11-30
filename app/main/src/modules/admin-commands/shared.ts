@@ -34,17 +34,19 @@ function isInside(folder: string, inner: string) {
 }
 
 /**
- * A command starts in its Tree's folder. One that moved elsewhere can still
- * be placed while a single Reply is streaming.
+ * A command starts in its Reply's Working copy. One that moved elsewhere can
+ * still be placed while a single Reply is streaming.
  */
-export function replyRunningAt<T extends {treeId: string}>(
+export function replyRunningAt<T extends {treeId: string; replyId: string}>(
   streaming: T[],
-  treeFolderFor: (treeId: string) => string,
+  folderOfReply: (treeId: string, replyId: string) => string | null,
   folder: string
 ) {
-  const here = streaming.filter(({treeId}) =>
-    isInside(treeFolderFor(treeId), folder)
-  )
+  const here = streaming.filter(({treeId, replyId}) => {
+    const working = folderOfReply(treeId, replyId)
+
+    return working !== null && isInside(working, folder)
+  })
 
   const [only, ...others] = here.length > 0 ? here : streaming
 

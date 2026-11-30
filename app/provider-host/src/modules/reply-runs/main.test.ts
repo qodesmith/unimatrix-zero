@@ -17,7 +17,7 @@ const request: ReplyRequest = {
   systemPrompt: '',
   prompt: {text: 'Hello', attachments: [], messageId: crypto.randomUUID()},
   vendorProgram: {program: null, configDir: '/config'},
-  treeFolder: '/tree',
+  workingCopy: '/tree',
   session: null,
   thread: [],
   compactionSettings: {auto: true, threshold: null},
@@ -26,6 +26,7 @@ const request: ReplyRequest = {
   permissionMode: 'full-access',
   hiddenFolders: [],
   treesFolder: '/trees',
+  workingCopiesFolder: '/working-copies',
   attachmentFolders: {own: '/tree-attachments/own', all: '/tree-attachments'},
   grants: [],
 }

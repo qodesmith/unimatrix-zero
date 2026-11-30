@@ -27,7 +27,7 @@ function reasonOf(given: string | undefined, message: string) {
  * so only a refusal reaches the Reply (`claude-auto-review`).
  */
 export function createClaudeReviews(
-  request: Pick<ReplyRequest, 'treeId' | 'replyId' | 'treeFolder'>
+  request: Pick<ReplyRequest, 'treeId' | 'replyId' | 'workingCopy'>
 ) {
   const ids = {treeId: request.treeId, replyId: request.replyId}
   const inputs = new Map<string, unknown>()
@@ -67,7 +67,7 @@ export function createClaudeReviews(
           action: actionOf(
             toolName,
             ToolInputSchema.parse(inputs.get(toolCallId) ?? {}),
-            request.treeFolder
+            request.workingCopy
           ),
         },
         {

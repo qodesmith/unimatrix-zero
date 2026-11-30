@@ -47,7 +47,7 @@ A folder bundling Skills and MCP servers, added in Settings. The app uses only t
 _Avoid_: Extension, add-on, package
 
 **Tree's files**:
-The files the AI creates and edits in a Tree, kept as they stood at every Reply, so each Branch has its own. Every Tree has them: they live in the Tree's own folder in the app, which appears only once the AI first writes a file, or in a Linked folder. A file anywhere else on disk is outside them.
+The files the AI creates and edits in a Tree, kept as they stood at every Reply, so each Branch has its own. Every Tree has them: they live in each Thread's Working copy in the app, or in a Linked folder. A file anywhere else on disk is outside them.
 _Avoid_: Workspace, project, plain Tree (every Tree has files)
 
 **Linked folder**:
@@ -61,6 +61,10 @@ _Avoid_: Checkpoint, commit, version
 **Working copy**:
 A folder on disk holding one Thread's current files, where the AI works for that Thread. A Linked folder is always the Working copy of exactly one Thread, called "the Thread in the folder".
 _Avoid_: Worktree, sandbox
+
+**Setup command**:
+A Tree's own command, the user's and never the AI's, that gives a new Working copy what the Tree's files leave out, such as `node_modules`.
+_Avoid_: Install script, hook
 
 **User edit**:
 Changes the user made by hand to the Tree's files between Replies, recorded as their own Snapshot.
@@ -196,7 +200,7 @@ A Tree's own list of what the AI may use there: web search, Subagents, each MCP 
 _Avoid_: Tool settings, capabilities, permissions panel
 
 **Tree panel**:
-The one place where a Tree's own values are shown and changed: its System prompt, its Tools panel, its own Permission mode and its "Always allow in this Tree" grants.
+The one place where a Tree's own values are shown and changed: its System prompt, its Tools panel, its own Permission mode, its "Always allow in this Tree" grants and its Setup command.
 _Avoid_: Tree settings, Tree properties, Tree's panel
 
 **Approval card**:

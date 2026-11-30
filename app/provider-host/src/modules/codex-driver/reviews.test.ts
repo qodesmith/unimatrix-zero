@@ -75,7 +75,7 @@ function finished(decision: string, reason: string | null) {
 }
 
 it('starts a review at its tool call, with the command it reviews out of its shell', () => {
-  const reviews = createTurnReviews({ids: IDS, treeFolder: TREE})
+  const reviews = createTurnReviews({ids: IDS, workingCopy: TREE})
 
   expect(reviews.seen(started())).toEqual([
     {
@@ -128,13 +128,13 @@ it.each([
     {kind: 'tool', name: 'somethingNew'},
   ],
 ])('shows the review of %s', (_, action, shown) => {
-  const reviews = createTurnReviews({ids: IDS, treeFolder: TREE})
+  const reviews = createTurnReviews({ids: IDS, workingCopy: TREE})
 
   expect(reviews.seen(started(action))).toMatchObject([{action: shown}])
 })
 
 it('shows a review of a connection, which has no tool call, as its host', () => {
-  const reviews = createTurnReviews({ids: IDS, treeFolder: TREE})
+  const reviews = createTurnReviews({ids: IDS, workingCopy: TREE})
 
   const [event] = reviews.seen(
     started(
@@ -164,7 +164,7 @@ it.each([
 ])(
   'finishes a review Codex says is %s, once, and nothing at the end of its turn',
   (status, shown) => {
-    const reviews = createTurnReviews({ids: IDS, treeFolder: TREE})
+    const reviews = createTurnReviews({ids: IDS, workingCopy: TREE})
     reviews.seen(started())
 
     expect(reviews.seen(completed(status))).toEqual([shown])
@@ -174,7 +174,7 @@ it.each([
 )
 
 it('finishes nothing for a review it never saw start', () => {
-  const reviews = createTurnReviews({ids: IDS, treeFolder: TREE})
+  const reviews = createTurnReviews({ids: IDS, workingCopy: TREE})
 
   expect(reviews.seen(completed('approved', 'review-2'))).toEqual([])
   expect(reviews.ended(false)).toEqual([])
@@ -183,7 +183,7 @@ it('finishes nothing for a review it never saw start', () => {
 it.each(['aborted', 'somethingNew'])(
   'leaves a review open when Codex says it is %s, and finishes it as unanswered once its turn completes',
   status => {
-    const reviews = createTurnReviews({ids: IDS, treeFolder: TREE})
+    const reviews = createTurnReviews({ids: IDS, workingCopy: TREE})
     reviews.seen(started())
 
     expect(reviews.seen(completed(status))).toEqual([])
@@ -192,7 +192,7 @@ it.each(['aborted', 'somethingNew'])(
 )
 
 it('drops a review still open when its turn is stopped', () => {
-  const reviews = createTurnReviews({ids: IDS, treeFolder: TREE})
+  const reviews = createTurnReviews({ids: IDS, workingCopy: TREE})
   reviews.seen(started())
   reviews.seen(completed('aborted'))
 

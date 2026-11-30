@@ -7,7 +7,7 @@ import {
   hasSandbox,
   packageCaches,
 } from '#modules/sandbox/main'
-import {isAtOrUnder} from '#modules/tree-folder/main'
+import {isAtOrUnder, workingCopySplits} from '#modules/tree-folder/main'
 import os from 'node:os'
 
 import {SANDBOXED_MODES} from './modes'
@@ -23,11 +23,20 @@ function readDenied(folder: string) {
   return `Read(/${folder}/**)`
 }
 
+/** Every Branch's Working copy can be read, so the AI can combine them. */
 function sandboxOf(
-  {treeFolder, treesFolder, hiddenFolders, attachmentFolders}: SandboxFolders,
+  folders: SandboxFolders,
   home: string,
   autoAllowBashIfSandboxed: boolean
 ): SandboxSettings {
+  const {
+    workingCopy,
+    treesFolder,
+    workingCopiesFolder,
+    hiddenFolders,
+    attachmentFolders,
+  } = folders
+
   return {
     enabled: true,
     failIfUnavailable: false,
@@ -35,14 +44,18 @@ function sandboxOf(
     autoAllowBashIfSandboxed,
     network: {allowedDomains: []},
     filesystem: {
-      allowWrite: [treeFolder, os.tmpdir(), ...packageCaches(home)],
+      allowWrite: [workingCopy, os.tmpdir(), ...packageCaches(home)],
       denyRead: [
         treesFolder,
+        workingCopiesFolder,
         attachmentFolders.all,
         ...credentialFolders(home),
         ...hiddenFolders,
       ],
-      allowRead: [treeFolder, attachmentFolders.own],
+      allowRead: [
+        ...workingCopySplits(folders).map(split => split.own),
+        attachmentFolders.own,
+      ],
     },
   }
 }

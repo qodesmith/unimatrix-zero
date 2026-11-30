@@ -28,6 +28,7 @@ import {
   byPathOnly,
 } from '#modules/test-attachments/main'
 import {heldIdle} from '#modules/test-idle/main'
+import {RECORDED_TREE_ID} from '#modules/test-recordings/main'
 import {fakeStore} from '#modules/test-store/main'
 import {explainingLabels} from '#modules/thread-replay/main'
 import {query} from '@anthropic-ai/claude-agent-sdk'
@@ -47,7 +48,7 @@ import {
   readRecording,
   recordedModels,
   recordedReply,
-  recordedTreeFolder,
+  recordedWorkingCopy,
 } from './recorded-replies'
 import {
   FakeClaudeRunSchema,
@@ -178,7 +179,7 @@ async function setUp(
   behavior: FakeClaudeOptions = {},
   store = fakeStore(),
   platform: NodeJS.Platform = 'darwin',
-  treeFolder = folder('uz-claude-tree-')
+  workingCopy = folder('uz-claude-tree-')
 ) {
   const fake = await replayClaude()
   cleanUps.push(fake.cleanUp)
@@ -189,14 +190,22 @@ async function setUp(
   const exits: Promise<unknown>[] = []
   const environments: NodeJS.ProcessEnv[] = []
   const queried: Options[] = []
+  const closedThroughSdk = {count: 0}
   const developerTools = {present: true}
 
   const driver = createClaudeDriver({
     store: store.client,
     query: params => {
       queried.push(params.options)
+      const running = query(params)
+      const close = running.close.bind(running)
 
-      return query(params)
+      running.close = () => {
+        closedThroughSdk.count += 1
+        close()
+      }
+
+      return running
     },
     spawn: options => {
       environments.push(options.env)
@@ -222,7 +231,7 @@ async function setUp(
     whenSilent: silence.whenIdle,
   })
 
-  const treeId = crypto.randomUUID()
+  const treeId = RECORDED_TREE_ID
 
   interface ReplyOptions {
     stopAfterDeltas?: number
@@ -236,6 +245,7 @@ async function setUp(
     permissionMode?: PermissionMode
     hiddenFolders?: string[]
     treesFolder?: string
+    workingCopiesFolder?: string
     attachmentFolders?: ReplyRequest['attachmentFolders']
     grants?: ApprovalGrant[]
     answers?: (ApprovalAnswer | 'stop')[]
@@ -291,7 +301,7 @@ async function setUp(
       systemPrompt: '',
       prompt: {text, attachments, messageId},
       vendorProgram,
-      treeFolder,
+      workingCopy,
       session: session && {type: 'continue', ...session},
       thread,
       compactionSettings,
@@ -300,6 +310,7 @@ async function setUp(
       permissionMode: 'full-access',
       hiddenFolders: [],
       treesFolder: '/trees',
+      workingCopiesFolder: '/working-copies',
       attachmentFolders: {
         own: '/tree-attachments/own',
         all: '/tree-attachments',
@@ -353,13 +364,14 @@ async function setUp(
     driver,
     vendorProgram,
     configDir,
-    treeFolder,
+    workingCopy,
     projectKey: projectKeyOf(configDir),
     store,
     reply,
     reports: reportsSoFar,
     environments,
     queried,
+    closedThroughSdk: () => closedThroughSdk.count,
     developerTools,
     allClosed,
     passSilence: silence.pass,
@@ -402,7 +414,7 @@ it('runs claude in the Treeâ€™s folder with full access, its tools for files, co
   await claude.reply(FIRST_PROMPT)
   const [report] = claude.reports()
 
-  expect(report?.cwd).toBe(claude.treeFolder)
+  expect(report?.cwd).toBe(claude.workingCopy)
   expect(report?.args).toEqual(
     expect.arrayContaining([
       '--tools=Bash,Read,Write,Edit,Glob,Grep,NotebookEdit,WebFetch,WebSearch',
@@ -1737,6 +1749,7 @@ it('ends a Reply stopped before its claude is heard at once, closing that claude
     'RUN_FINISHED',
   ])
   expect(stopped.at(-1)).toMatchObject({status: 'stopped'})
+  expect(claude.closedThroughSdk()).toBe(1)
 
   const next = await claude.reply(FIRST_PROMPT)
 
@@ -1764,6 +1777,7 @@ it('interrupts and closes a warm claude stopped before it is heard, and the Thre
   await claude.driver.stop(replyId)
 
   expect((await stopping).at(-1)).toMatchObject({status: 'stopped'})
+  expect(claude.closedThroughSdk()).toBe(1)
   await expect
     .poll(() => claude.reports()[0]?.silentRequests)
     .toContain('interrupt')
@@ -1795,6 +1809,7 @@ it('ends a Reply stopped while it waits for a stalled claude to close at once, s
   await claude.driver.stop(stalledId)
 
   expect((await stalling).at(-1)).toMatchObject({status: 'stopped'})
+  expect(claude.closedThroughSdk()).toBe(1)
 
   const waitingId = crypto.randomUUID()
   const waiting = claude.reply(SECOND_PROMPT, session, {replyId: waitingId})
@@ -1828,7 +1843,7 @@ it('ends a Reply stopped while it waits for a stalled claude to close at once, s
   expect(resumed?.runningAtStart).toEqual([])
 })
 
-it('fails a Reply as connection-lost when a warm claude says nothing in time, though the Prompt before it was still completing, and interrupts that claude', async () => {
+it('fails a Reply as connection-lost when a warm claude says nothing in time, though the Prompt before it was still completing, and interrupts and closes that claude', async () => {
   const claude = await setUp(['compacted.ndjson'], {
     silentFrom: {run: 0, prompt: 1},
     ...COMPACTED_EARLY,
@@ -1843,6 +1858,7 @@ it('fails a Reply as connection-lost when a warm claude says nothing in time, th
     status: 'failed',
     failure: {code: 'connection-lost'},
   })
+  expect(claude.closedThroughSdk()).toBe(1)
   await expect
     .poll(() => claude.reports()[0]?.silentRequests)
     .toContain('interrupt')
@@ -1884,6 +1900,7 @@ it('fails a Reply as connection-lost when its claude says nothing in time, closi
     status: 'failed',
     failure: {code: 'connection-lost'},
   })
+  expect(claude.closedThroughSdk()).toBe(1)
 
   const retry = await claude.reply(FIRST_PROMPT)
 
@@ -2126,6 +2143,15 @@ it('leaves deleted Turns for the next Prompt, which resumes at the Reply it answ
   expect(resumed?.resumedFrom).toEqual(
     expect.arrayContaining([deleted.messageId, SECOND_MESSAGE, THIRD_MESSAGE])
   )
+})
+
+it('closes a finished Replyâ€™s warm claude by ending its input, never through the SDK', async () => {
+  const claude = await setUp(['warm.ndjson'])
+
+  await claude.reply(FIRST_PROMPT)
+  await claude.allClosed()
+
+  expect(claude.closedThroughSdk()).toBe(0)
 })
 
 it('waits for the warm `claude` it closes to end before resuming that session at an earlier Reply', async () => {
@@ -2480,6 +2506,7 @@ it('runs claude under Supervised inside the Sandbox: it writes only in the Treeâ
     permissionMode: 'supervised',
     hiddenFolders: [claude.configDir, '/app/tree-stores', '/app/data'],
     treesFolder: '/app/trees',
+    workingCopiesFolder: '/app/working-copies',
     attachmentFolders: {
       own: '/app/tree-attachments/one',
       all: '/app/tree-attachments',
@@ -2495,7 +2522,7 @@ it('runs claude under Supervised inside the Sandbox: it writes only in the Treeâ
     network: {allowedDomains: []},
     filesystem: {
       allowWrite: [
-        claude.treeFolder,
+        claude.workingCopy,
         os.tmpdir(),
         path.join(home, '.bun', 'install', 'cache'),
         path.join(home, '.npm'),
@@ -2507,6 +2534,7 @@ it('runs claude under Supervised inside the Sandbox: it writes only in the Treeâ
       ],
       denyRead: [
         '/app/trees',
+        '/app/working-copies',
         '/app/tree-attachments',
         path.join(home, '.ssh'),
         path.join(home, '.aws'),
@@ -2518,7 +2546,11 @@ it('runs claude under Supervised inside the Sandbox: it writes only in the Treeâ
         '/app/tree-stores',
         '/app/data',
       ],
-      allowRead: [claude.treeFolder, '/app/tree-attachments/one'],
+      allowRead: [
+        claude.workingCopy,
+        path.join('/app/working-copies', RECORDED_TREE_ID),
+        '/app/tree-attachments/one',
+      ],
     },
   })
   expect(options?.settings).toMatchObject({
@@ -2575,14 +2607,14 @@ it('under Supervised, asks about a Write in the Treeâ€™s files at its tool call 
   )
 
   const asked = events.findIndex(event => event.type === 'APPROVAL_REQUESTED')
-  const notes = path.join(claude.treeFolder, 'notes.txt')
+  const notes = path.join(claude.workingCopy, 'notes.txt')
   const [recordedWrite] = recordedReply('approved.ndjson', 0).toolCalls
 
   // The recording was made on a Mac, so on Windows its path mixes separators.
   const asWritten = inFolder(
     'approved.ndjson',
     recordedWrite?.input,
-    claude.treeFolder
+    claude.workingCopy
   )
 
   expect(approvalsIn(events)).toEqual([
@@ -2782,11 +2814,11 @@ function toolCallsOf(events: Streamed[]) {
  * folder for each of `recordedHidden`, the other hidden folders it names.
  */
 async function sandboxSetUp(name: string, recordedHidden: string[] = []) {
-  const recordedTree = recordedTreeFolder(name)
+  const recordedTree = recordedWorkingCopy(name)
   const treesFolder = folder('uz-claude-trees-')
-  const treeFolder = path.join(treesFolder, path.posix.basename(recordedTree))
+  const workingCopy = path.join(treesFolder, path.posix.basename(recordedTree))
   const hidden = recordedHidden.map(() => folder('uz-claude-hidden-'))
-  fs.mkdirSync(treeFolder)
+  fs.mkdirSync(workingCopy)
 
   const claude = await setUp(
     [name],
@@ -2801,7 +2833,7 @@ async function sandboxSetUp(name: string, recordedHidden: string[] = []) {
     },
     fakeStore(),
     'darwin',
-    treeFolder
+    workingCopy
   )
 
   return {
@@ -2833,7 +2865,7 @@ it('under Supervised, asks about a command inside the Sandbox at its tool call, 
         command: inFolder(
           'sandboxed.ndjson',
           recordedBash?.input,
-          claude.treeFolder
+          claude.workingCopy
         )?.command,
       },
     }),
@@ -2859,7 +2891,7 @@ it('under Supervised, asks again to run a command outside the Sandbox after an A
 
   expect(first).toEqual({
     kind: 'command',
-    command: inFolder('left-sandbox.ndjson', inside?.input, claude.treeFolder)
+    command: inFolder('left-sandbox.ndjson', inside?.input, claude.workingCopy)
       ?.command,
   })
   expect(leaving).toEqual({...first, outsideSandbox: true})

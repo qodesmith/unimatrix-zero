@@ -52,7 +52,11 @@ function removeLeftovers({index}: Checkout) {
 }
 
 /** Git lists a nested repository as its path and a slash, never its files. */
-async function ownRepositories(git: Git, store: string, checkout: Checkout) {
+export async function ownRepositories(
+  git: Git,
+  store: string,
+  checkout: Checkout
+) {
   const untracked = await git({store, checkout}, [
     'ls-files',
     '--others',
@@ -153,6 +157,20 @@ export async function takeSnapshot(
   await git({store}, ['update-ref', `refs/uz/replies/${replyId}`, commit])
 
   return commit
+}
+
+/** Fills an empty Working copy with a Snapshot, leaving its index in step. */
+export async function checkOut(
+  git: Git,
+  {store, folder, index}: VersionedFolder,
+  commit: string
+) {
+  const checkout = {folder, index}
+
+  fs.mkdirSync(path.dirname(index), {recursive: true})
+  removeLeftovers(checkout)
+  await git({store, checkout}, ['read-tree', commit])
+  await git({store, checkout}, ['checkout-index', '--all'])
 }
 
 export interface SnapshotPair {

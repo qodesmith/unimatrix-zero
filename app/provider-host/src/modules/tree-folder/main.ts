@@ -1,3 +1,5 @@
+import type {ReplyRequest} from '@uz/contract/host'
+
 import fs from 'node:fs'
 import path from 'node:path'
 
@@ -29,33 +31,93 @@ export function isAtOrUnder(folder: string, file: string) {
   return namesBelow(folder, file) !== null
 }
 
-export function isInTreeFolder(treeFolder: string, file: string) {
-  const absolute = path.resolve(treeFolder, file)
+export function isInWorkingCopy(workingCopy: string, file: string) {
+  const absolute = path.resolve(workingCopy, file)
 
   return (
-    isAtOrUnder(treeFolder, absolute) &&
-    realPath(absolute) !== realPath(treeFolder)
+    isAtOrUnder(workingCopy, absolute) &&
+    realPath(absolute) !== realPath(workingCopy)
   )
 }
 
-export function isInAnotherTree(
-  {treeFolder, treesFolder}: {treeFolder: string; treesFolder: string},
-  file: string
-) {
-  const absolute = path.resolve(treeFolder, file)
+/** One Tree's folder, `own`, under `all`, which holds every Tree's. */
+interface TreeSplit {
+  own: string
+  all: string
+}
 
-  return (
-    isAtOrUnder(treesFolder, absolute) && !isAtOrUnder(treeFolder, absolute)
-  )
+export function isInAnotherTree({own, all}: TreeSplit, file: string) {
+  const absolute = path.resolve(own, file)
+
+  return isAtOrUnder(all, absolute) && !isAtOrUnder(own, absolute)
 }
 
 export function isHidden(
-  {treeFolder, hiddenFolders}: {treeFolder: string; hiddenFolders: string[]},
+  {workingCopy, hiddenFolders}: {workingCopy: string; hiddenFolders: string[]},
   file: string
 ) {
-  const absolute = path.resolve(treeFolder, file)
+  const absolute = path.resolve(workingCopy, file)
 
   return hiddenFolders.some(folder => isAtOrUnder(folder, absolute))
+}
+
+/** Where a Reply's Working copy is, and where its Tree's others can be. */
+export type BranchFolders = Pick<
+  ReplyRequest,
+  'treeId' | 'workingCopy' | 'treesFolder' | 'workingCopiesFolder'
+>
+
+/**
+ * Where the Tree's first Working copy is. A Working copy in neither folder
+ * claims none of the Trees' folder, so every Tree's first is hidden from it.
+ */
+function firstOf({
+  treeId,
+  workingCopy,
+  treesFolder,
+  workingCopiesFolder,
+}: BranchFolders) {
+  const [inTrees] = namesBelow(treesFolder, workingCopy) ?? []
+
+  if (inTrees !== undefined) return path.join(treesFolder, inTrees)
+
+  return isAtOrUnder(path.join(workingCopiesFolder, treeId), workingCopy)
+    ? path.join(treesFolder, treeId)
+    : workingCopy
+}
+
+/**
+ * A Tree's own folder under each folder that holds every Tree's: its first
+ * Working copy, and the folder of its others.
+ */
+export function workingCopySplits(
+  folders: BranchFolders
+): [first: TreeSplit, others: TreeSplit] {
+  const {treeId, treesFolder, workingCopiesFolder} = folders
+
+  return [
+    {own: firstOf(folders), all: treesFolder},
+    {own: path.join(workingCopiesFolder, treeId), all: workingCopiesFolder},
+  ]
+}
+
+/** Readable, so the AI can combine Branches, but never this Reply's to edit. */
+export function isInAnotherBranch(folders: BranchFolders, file: string) {
+  const absolute = path.resolve(folders.workingCopy, file)
+
+  return (
+    workingCopySplits(folders).some(split =>
+      isAtOrUnder(split.own, absolute)
+    ) && !isAtOrUnder(folders.workingCopy, absolute)
+  )
+}
+
+function isInAnotherTreesCopy(folders: BranchFolders, file: string) {
+  const absolute = path.resolve(folders.workingCopy, file)
+
+  return workingCopySplits(folders).some(split =>
+    isInAnotherTree(split, absolute)
+  )
 }
 
 /**
@@ -63,35 +125,31 @@ export function isHidden(
  * store and with each other Tree that holds it.
  */
 export function isOffLimits(
-  folders: {
-    treeFolder: string
-    treesFolder: string
+  folders: BranchFolders & {
     hiddenFolders: string[]
     attachmentFolders: {all: string}
   },
   file: string
 ) {
-  const absolute = path.resolve(folders.treeFolder, file)
+  const absolute = path.resolve(folders.workingCopy, file)
 
   return (
-    isInAnotherTree(folders, absolute) ||
+    isInAnotherTreesCopy(folders, absolute) ||
+    isInAnotherBranch(folders, absolute) ||
     isHidden(folders, absolute) ||
     isAtOrUnder(folders.attachmentFolders.all, absolute)
   )
 }
 
-export function holdsEveryTree(
-  {treeFolder, treesFolder}: {treeFolder: string; treesFolder: string},
-  folder: string
-) {
-  return isAtOrUnder(path.resolve(treeFolder, folder), treesFolder)
+export function holdsEveryTree({own, all}: TreeSplit, folder: string) {
+  return isAtOrUnder(path.resolve(own, folder), all)
 }
 
 export function holdsHiddenFolder(
-  {treeFolder, hiddenFolders}: {treeFolder: string; hiddenFolders: string[]},
+  {workingCopy, hiddenFolders}: {workingCopy: string; hiddenFolders: string[]},
   folder: string
 ) {
-  const searched = path.resolve(treeFolder, folder)
+  const searched = path.resolve(workingCopy, folder)
 
   return hiddenFolders.some(hidden => isAtOrUnder(searched, hidden))
 }
@@ -112,19 +170,13 @@ function namesIn(folder: string) {
  * A folder not made yet holds no other Tree's: attachments have none until the
  * first is sent.
  */
-export function otherTreeFolders({
-  treeFolder,
-  treesFolder,
-}: {
-  treeFolder: string
-  treesFolder: string
-}) {
-  const names = namesBelow(treesFolder, treeFolder)
+export function otherTreeFolders({own, all}: TreeSplit) {
+  const names = namesBelow(all, own)
 
-  if (names === null) return [treesFolder]
+  if (names === null) return [all]
 
-  return namesIn(treesFolder)
+  return namesIn(all)
     .filter(name => name !== names[0])
     .toSorted()
-    .map(name => path.join(treesFolder, name))
+    .map(name => path.join(all, name))
 }

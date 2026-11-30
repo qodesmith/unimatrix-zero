@@ -62,6 +62,7 @@ function toTree(row: TreeRow): Tree {
       chatgptBuiltInSkills: row.chatgptBuiltInSkills,
       chatgptRemotePlugins: row.chatgptRemotePlugins,
     },
+    setupCommand: row.setupCommand,
   }
 }
 
@@ -135,6 +136,17 @@ export function createTrees(db: Database) {
         db
           .update(trees)
           .set({systemPromptId: saveSystemPrompt(db, text)})
+          .where(eq(trees.id, id))
+          .returning({id: trees.id})
+          .get()
+      )
+    },
+
+    setSetupCommand(id: string, command: string): Tree | null {
+      return updated(
+        db
+          .update(trees)
+          .set({setupCommand: command === '' ? null : command})
           .where(eq(trees.id, id))
           .returning({id: trees.id})
           .get()

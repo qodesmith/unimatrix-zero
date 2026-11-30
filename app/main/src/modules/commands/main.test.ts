@@ -86,12 +86,30 @@ beforeEach(() => {
         send: sendToHost,
       },
       vendorProgramFor: () => ({program: null, configDir: '/claude'}),
-      treeFolderFor: id => `/trees/${id}`,
-      snapshotsBefore: () => null,
+      workingCopyFor: ({treeId: id}) => ({
+        id,
+        folder: `/trees/${id}`,
+        ready: {
+          folder: `/trees/${id}`,
+          branches: {
+            first: `/trees/${id}`,
+            others: `/working-copies/${id}`,
+          },
+          missing: [],
+          missingUnknown: false,
+          olderSnapshot: false,
+          setupFailure: null,
+        },
+      }),
+      onRepliesDeleted: () => undefined,
       compactionSettingsFor: () => ({auto: true, threshold: null}),
       permissionMode: () => 'supervised',
       platform: 'darwin',
-      sandboxFolders: {hiddenFolders: [], treesFolder: '/trees'},
+      sandboxFolders: {
+        hiddenFolders: [],
+        treesFolder: '/trees',
+        workingCopiesFolder: '/working-copies',
+      },
       listedModels: () => [],
       attachmentDirs: {
         store: attachmentsDir,
@@ -322,6 +340,34 @@ describe('Trees', () => {
     })
 
     expect(outcome).toMatchObject({ok: false, error: {code: 'invalid-command'}})
+  })
+
+  it('keeps a Tree’s Setup command trimmed, tells every window, and takes it away when it is blank', async () => {
+    const tree = await createTree()
+
+    const set = await send({
+      type: 'tree.set-setup-command',
+      treeId: tree.id,
+      command: '  bun install ',
+    })
+
+    expect(tree.setupCommand).toBeNull()
+    expect(set).toEqual({
+      ok: true,
+      value: {...tree, setupCommand: 'bun install'},
+    })
+    expect(published.at(-1)).toEqual({
+      type: 'TREE_CHANGED',
+      tree: {...tree, setupCommand: 'bun install'},
+    })
+
+    const cleared = await send({
+      type: 'tree.set-setup-command',
+      treeId: tree.id,
+      command: '  ',
+    })
+
+    expect(cleared).toEqual({ok: true, value: {...tree, setupCommand: null}})
   })
 })
 

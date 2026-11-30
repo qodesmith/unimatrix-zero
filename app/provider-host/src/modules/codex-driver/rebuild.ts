@@ -83,7 +83,7 @@ function turnSandboxOf(
     : {
         sandboxPolicy: {
           type: 'workspaceWrite',
-          writableRoots: [request.treeFolder],
+          writableRoots: [request.workingCopy],
           networkAccess: false,
           excludeTmpdirEnvVar: false,
           excludeSlashTmp: false,
@@ -98,7 +98,7 @@ function turnSandboxOf(
  */
 export function turnAccessOf(request: ReplyRequest, platform: NodeJS.Platform) {
   return {
-    cwd: request.treeFolder,
+    cwd: request.workingCopy,
     ...askingOf(request),
     ...turnSandboxOf(request, platform),
   } satisfies Omit<ParamsOf<'turn/start'>, 'threadId' | 'input'>
@@ -106,7 +106,7 @@ export function turnAccessOf(request: ReplyRequest, platform: NodeJS.Platform) {
 
 export function settingsOf(request: ReplyRequest, platform: NodeJS.Platform) {
   return {
-    cwd: request.treeFolder,
+    cwd: request.workingCopy,
     ...threadAccessOf(request, platform),
     model: request.model,
     developerInstructions:

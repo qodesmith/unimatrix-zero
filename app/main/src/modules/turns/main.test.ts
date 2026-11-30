@@ -44,6 +44,7 @@ let compactionSettings: CompactionSettings
 let clock: Date
 let hostReachable: boolean
 let folderMade: boolean
+let workingCopyId: string | null
 let listedModels: Record<ProviderId, Model[]>
 let turns: ReturnType<typeof createTurns>
 let treeId: string
@@ -74,18 +75,40 @@ function launch() {
     },
     hosts,
     vendorProgramFor: () => vendorProgram,
-    treeFolderFor: id => {
+    workingCopyFor: ({treeId: id, replyId}, tx = db) => {
       if (!folderMade) throw new Error('ENOSPC: no space left on device')
 
-      return `/trees/${id}`
+      const copyId = workingCopyId ?? id
+
+      tx.update(schema.replies)
+        .set({workingCopyId: copyId})
+        .where(eq(schema.replies.id, replyId))
+        .run()
+
+      return {
+        id: copyId,
+        folder: `/trees/${id}`,
+        ready: {
+          folder: `/trees/${id}`,
+          branches: {
+            first: `/trees/${id}`,
+            others: `/working-copies/${id}`,
+          },
+          missing: [],
+          missingUnknown: false,
+          olderSnapshot: false,
+          setupFailure: null,
+        },
+      }
     },
-    snapshotsBefore: () => null,
+    onRepliesDeleted: () => undefined,
     compactionSettingsFor: () => compactionSettings,
     permissionMode: () => permissionMode,
     platform: 'darwin',
     sandboxFolders: {
       hiddenFolders: ['/providers', '/tree-stores'],
       treesFolder: '/trees',
+      workingCopiesFolder: '/working-copies',
     },
     listedModels: provider => listedModels[provider],
     attachmentDirs: {store: attachmentsDir, links: treeAttachmentsDir},
@@ -111,6 +134,7 @@ beforeEach(() => {
   clock = createdAt
   hostReachable = true
   folderMade = true
+  workingCopyId = null
   listedModels = {claude: [], chatgpt: []}
   attachmentsDir = fs.mkdtempSync(path.join(os.tmpdir(), 'uz-turns-'))
   treeAttachmentsDir = fs.mkdtempSync(path.join(os.tmpdir(), 'uz-turns-'))
@@ -285,7 +309,7 @@ describe('sending the root Prompt', () => {
             messageId: expect.any(String),
           },
           vendorProgram,
-          treeFolder: `/trees/${treeId}`,
+          workingCopy: `/trees/${treeId}`,
           session: null,
           thread: [],
           compactionSettings: {auto: true, threshold: null},
@@ -294,6 +318,7 @@ describe('sending the root Prompt', () => {
           permissionMode: 'full-access',
           hiddenFolders: ['/providers', '/tree-stores', attachmentsDir],
           treesFolder: '/trees',
+          workingCopiesFolder: '/working-copies',
           attachmentFolders: {
             own: path.join(treeAttachmentsDir, treeId),
             all: treeAttachmentsDir,
@@ -1045,7 +1070,7 @@ describe('a Prompt answering a Reply', () => {
             messageId: expect.any(String),
           },
           vendorProgram,
-          treeFolder: `/trees/${treeId}`,
+          workingCopy: `/trees/${treeId}`,
           session: {
             sessionId: 's1',
             messageId: 'm1',
@@ -1058,6 +1083,7 @@ describe('a Prompt answering a Reply', () => {
           permissionMode: 'full-access',
           hiddenFolders: ['/providers', '/tree-stores', attachmentsDir],
           treesFolder: '/trees',
+          workingCopiesFolder: '/working-copies',
           attachmentFolders: {
             own: path.join(treeAttachmentsDir, treeId),
             all: treeAttachmentsDir,
@@ -1198,6 +1224,28 @@ function recordIn(replyId: string, sessionId: string) {
 }
 
 describe('a changed System prompt', () => {
+  it('tells the host the session started in another Working copy, whose folder the System prompt named, and nothing for a Thread that goes on in its own', () => {
+    const root = savedRoot()
+
+    function flagsSending(text: string) {
+      hostCommands = []
+
+      if (
+        !turns.sendPrompt({model: picked, treeId, parentReplyId: root, text})
+      ) {
+        throw new Error('The Reply it answers is gone')
+      }
+
+      return requests().map(request => request.systemPromptChanged)
+    }
+
+    const goesOn = flagsSending('And then?')
+    workingCopyId = crypto.randomUUID()
+    const forked = flagsSending('Or else?')
+
+    expect([...goesOn, ...forked]).toEqual([false, true])
+  })
+
   it('tells the host the session started under another one, until a Reply runs in a new session', () => {
     const root = savedRoot()
     createTrees(db).setSystemPrompt(treeId, 'Answer in French.')
@@ -2087,7 +2135,7 @@ describe('retrying a Reply', () => {
           systemPrompt: expect.stringContaining(`/trees/${treeId}`),
           prompt: {text: 'Hi', attachments: [], messageId: expect.any(String)},
           vendorProgram,
-          treeFolder: `/trees/${treeId}`,
+          workingCopy: `/trees/${treeId}`,
           session: null,
           thread: [],
           compactionSettings: {auto: true, threshold: null},
@@ -2096,6 +2144,7 @@ describe('retrying a Reply', () => {
           permissionMode: 'full-access',
           hiddenFolders: ['/providers', '/tree-stores', attachmentsDir],
           treesFolder: '/trees',
+          workingCopiesFolder: '/working-copies',
           attachmentFolders: {
             own: path.join(treeAttachmentsDir, treeId),
             all: treeAttachmentsDir,

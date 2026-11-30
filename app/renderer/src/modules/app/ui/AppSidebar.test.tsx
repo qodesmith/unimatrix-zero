@@ -262,17 +262,14 @@ describe('a Tree’s panel', () => {
     await renderApp(main)
 
     const panel = await openTreePanel('Trip')
+    const region = panel.getByRole('region', {name: 'System prompt'})
     const text = panel.getByRole('textbox', {name: 'System prompt'})
-    const save = panel.getByRole('button', {name: 'Save', exact: true})
+    const save = region.getByRole('button', {name: 'Save', exact: true})
 
     await expect.element(panel.getByText('Trip', {exact: true})).toBeVisible()
     await expect.element(text).toHaveValue(TRIP_PROMPT)
     await expect
-      .element(
-        panel
-          .getByRole('region', {name: 'System prompt'})
-          .getByText('Applies from this Tree’s next Reply.')
-      )
+      .element(region.getByText('Applies from this Tree’s next Reply.'))
       .toBeVisible()
     await expect.element(save).toBeDisabled()
 
@@ -332,8 +329,9 @@ describe('a Tree’s panel', () => {
     await renderApp(fakeMain({trees: [tree]}))
 
     const panel = await openTreePanel('Trip')
+    const region = panel.getByRole('region', {name: 'System prompt'})
     const text = panel.getByRole('textbox', {name: 'System prompt'})
-    const save = panel.getByRole('button', {name: 'Save', exact: true})
+    const save = region.getByRole('button', {name: 'Save', exact: true})
     const toLibrary = panel.getByRole('button', {name: 'Save to library…'})
 
     await text.fill('x'.repeat(SYSTEM_PROMPT_MAX_LENGTH + 1))
@@ -349,6 +347,61 @@ describe('a Tree’s panel', () => {
     await expect.element(panel.getByRole('status')).not.toBeInTheDocument()
     await expect.element(save).toBeEnabled()
     await expect.element(toLibrary).toBeEnabled()
+  })
+
+  it('shows its Setup command, saying when it runs, and saves an edit', async () => {
+    const tree = savedTree({title: 'Trip', setupCommand: 'npm install'})
+    const main = fakeMain({trees: [tree]})
+    await renderApp(main)
+
+    const panel = await openTreePanel('Trip')
+    const region = panel.getByRole('region', {name: 'Setup command'})
+    const command = region.getByRole('textbox', {name: 'Setup command'})
+    const save = region.getByRole('button', {name: 'Save', exact: true})
+
+    await expect.element(command).toHaveValue('npm install')
+    await expect
+      .element(
+        region.getByText(
+          'Runs in a new copy of this Tree’s files each time you branch, before the AI starts, outside the Sandbox. Use it to install what the copy needs, such as npm install.'
+        )
+      )
+      .toBeVisible()
+    await expect.element(save).toBeDisabled()
+
+    await command.fill(' npm install ')
+    await expect.element(save).toBeDisabled()
+
+    await command.fill(' bun install ')
+    await save.click()
+
+    await expect.element(command).toHaveValue('bun install')
+    await expect.element(save).toBeDisabled()
+    expect(sentOf(main, 'tree.set-setup-command')).toEqual([
+      {
+        type: 'tree.set-setup-command',
+        treeId: tree.id,
+        command: ' bun install ',
+      },
+    ])
+  })
+
+  it('clears its Setup command when saved empty', async () => {
+    const tree = savedTree({title: 'Trip', setupCommand: 'npm install'})
+    const main = fakeMain({trees: [tree]})
+    await renderApp(main)
+
+    const panel = await openTreePanel('Trip')
+    const region = panel.getByRole('region', {name: 'Setup command'})
+    const save = region.getByRole('button', {name: 'Save', exact: true})
+
+    await region.getByRole('textbox', {name: 'Setup command'}).fill('')
+    await save.click()
+
+    await expect.element(save).toBeDisabled()
+    expect(sentOf(main, 'tree.set-setup-command')).toEqual([
+      {type: 'tree.set-setup-command', treeId: tree.id, command: ''},
+    ])
   })
 
   it('follows its Tools changed elsewhere', async () => {

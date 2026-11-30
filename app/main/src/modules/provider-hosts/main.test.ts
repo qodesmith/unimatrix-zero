@@ -307,7 +307,7 @@ it('sends commands to the Provider’s host', () => {
       systemPrompt: '',
       prompt: {text: 'Hi', attachments: [], messageId: crypto.randomUUID()},
       vendorProgram: {program: null, configDir: '/claude'},
-      treeFolder: '/tree',
+      workingCopy: '/tree',
       session: null,
       thread: [],
       compactionSettings: {auto: true, threshold: null},
@@ -316,6 +316,7 @@ it('sends commands to the Provider’s host', () => {
       permissionMode: 'full-access',
       hiddenFolders: [],
       treesFolder: '/trees',
+      workingCopiesFolder: '/working-copies',
       attachmentFolders: {
         own: '/tree-attachments/own',
         all: '/tree-attachments',

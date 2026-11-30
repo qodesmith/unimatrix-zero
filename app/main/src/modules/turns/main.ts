@@ -1,6 +1,8 @@
 import type {Database} from '#modules/database/main'
+import type {Claim, ClaimedWorkingCopy} from '#modules/tree-files/main'
 import type {Continuation} from './continuation'
 import type {FinishedReply} from './in-flight'
+import type {Writer} from './rows'
 import type {AttachmentDirs, ListedModels} from './thread'
 import type {Command, CommandResult} from '@uz/contract/commands'
 import type {AppEvent} from '@uz/contract/events'
@@ -20,7 +22,6 @@ import type {Reply, ReplyEvent} from '@uz/contract/turns'
 
 import {refuseTooManyImages} from '#modules/attachments/main'
 import {schema} from '#modules/database/main'
-import {withAppSections} from '#modules/tree-files/main'
 import {grantsFor, withGrants} from '@uz/contract/permissions'
 import {PROVIDER_NAMES} from '@uz/contract/providers'
 import {eq} from 'drizzle-orm'
@@ -41,12 +42,12 @@ import {
   listTurns,
   resetReply,
   saveGrants,
-  savedReply,
   systemPromptChanged,
   treeGrants,
   treeSystemPrompt,
   treeTools,
 } from './rows'
+import {createStarting} from './starting'
 import {threadTo, withAttachments} from './thread'
 
 export {PARTIAL_SAVE_MS} from './in-flight'
@@ -63,16 +64,23 @@ export interface TurnsDeps {
   publish: (event: AppEvent) => void
   hosts: ReplyHosts
   vendorProgramFor: (provider: ProviderId) => SignInRequest
-  treeFolderFor: (treeId: string) => string
-  /** A Reply waits for this, so it never writes into a Snapshot being taken. */
-  snapshotsBefore: (
-    treeId: string,
-    parentReplyId: string | null
-  ) => Promise<void> | null
+  /**
+   * Where the Reply runs. It waits for `ready`, so it never writes into a
+   * Snapshot being taken or a folder still being filled.
+   */
+  workingCopyFor: (
+    claim: Claim,
+    /** The transaction that saves the Reply, so a folder not made saves nothing. */
+    tx?: Writer
+  ) => ClaimedWorkingCopy
+  onRepliesDeleted: (treeId: string) => void
   compactionSettingsFor: (provider: ProviderId) => CompactionSettings
   permissionMode: () => PermissionMode
   platform: NodeJS.Platform
-  sandboxFolders: Pick<ReplyRequest, 'hiddenFolders' | 'treesFolder'>
+  sandboxFolders: Pick<
+    ReplyRequest,
+    'hiddenFolders' | 'treesFolder' | 'workingCopiesFolder'
+  >
   listedModels: ListedModels
   attachmentDirs: AttachmentDirs
   now: () => Date
@@ -98,8 +106,8 @@ export function createTurns({
   publish,
   hosts,
   vendorProgramFor,
-  treeFolderFor,
-  snapshotsBefore,
+  workingCopyFor,
+  onRepliesDeleted,
   compactionSettingsFor,
   permissionMode,
   platform,
@@ -113,52 +121,12 @@ export function createTurns({
   const inFlight = createInFlight(db, publish, onReplyFinished)
   const hiddenFolders = [...sandboxFolders.hiddenFolders, attachmentDirs.store]
 
-  function systemPromptFor(text: string, folder: string) {
-    return withAppSections(text, folder, platform)
-  }
-
   db.update(schema.replies)
     .set({status: 'interrupted'})
     .where(eq(schema.replies.status, 'streaming'))
     .run()
 
-  function sendToHost(provider: ProviderId, request: ReplyRequest) {
-    try {
-      hosts.send(provider, {type: 'reply.start', request})
-    } catch {
-      inFlight.fail(request.replyId, {
-        code: 'host-unreachable',
-        message: `${PROVIDER_NAMES[provider]} could not be reached.`,
-      })
-    }
-  }
-
-  async function sendAfter(
-    snapshot: Promise<void>,
-    provider: ProviderId,
-    request: ReplyRequest
-  ) {
-    await snapshot
-
-    if (inFlight.writer(request.treeId, request.replyId)) {
-      sendToHost(provider, request)
-    }
-  }
-
-  function startOnHost(
-    provider: ProviderId,
-    request: ReplyRequest,
-    parentReplyId: string | null
-  ): Reply {
-    const snapshot = snapshotsBefore(request.treeId, parentReplyId)
-
-    inFlight.track(provider, request)
-
-    if (snapshot) void sendAfter(snapshot, provider, request)
-    else sendToHost(provider, request)
-
-    return savedReply(db, request.replyId)
-  }
+  const {startOnHost} = createStarting({db, hosts, inFlight, platform})
 
   function promptRecorded(provider: ProviderId, recorded: PromptRecorded) {
     inFlight.recordPrompt(provider, recorded)
@@ -230,13 +198,12 @@ export function createTurns({
       // Before insertExchange: once the Prompt is saved, the session forks.
       const session = sessionOn(provider, {treeId, parentReplyId}, failed)
 
-      const treeFolder = treeFolderFor(treeId)
       const sending = {provider, treeId, attachmentDirs}
 
       const {
         prompt,
         reply,
-        planned: {thread, attachments, attachmentFolders},
+        planned: {thread, attachments, attachmentFolders, copy},
       } = insertExchange(
         db,
         {
@@ -250,7 +217,18 @@ export function createTurns({
           now: now(),
           replacing: failed,
         },
-        (tx, promptId) => withAttachments(tx, walked, {...sending, promptId})
+        (tx, {promptId, replyId}) => ({
+          ...withAttachments(tx, walked, {...sending, promptId}),
+          copy: workingCopyFor(
+            {
+              treeId,
+              replyId,
+              parentReplyId,
+              replaced: failed?.replyIds ?? [],
+            },
+            tx
+          ),
+        })
       )
 
       const started = startOnHost(
@@ -259,19 +237,16 @@ export function createTurns({
           treeId,
           replyId: reply.id,
           model,
-          systemPrompt: systemPromptFor(systemPrompt.text, treeFolder),
           prompt: {text, attachments, messageId: randomUUID()},
           vendorProgram: vendorProgramFor(provider),
-          treeFolder,
+          workingCopy: copy.folder,
           session,
           thread,
           compactionSettings: compactionSettingsFor(provider),
-          systemPromptChanged: systemPromptChanged(
-            db,
-            provider,
-            session,
-            systemPrompt.id
-          ),
+          systemPromptChanged: systemPromptChanged(db, provider, session, {
+            systemPromptId: systemPrompt.id,
+            workingCopyId: copy.id,
+          }),
           tools: treeTools(db, treeId),
           permissionMode: permissionMode(),
           ...sandboxFolders,
@@ -279,7 +254,7 @@ export function createTurns({
           attachmentFolders,
           grants: treeGrants(db, treeId),
         },
-        parentReplyId
+        {systemPromptText: systemPrompt.text, copy}
       )
 
       onTurnsChanged(treeId)
@@ -318,7 +293,12 @@ export function createTurns({
         {provider, promptId, treeId, attachmentDirs}
       )
 
-      const treeFolder = treeFolderFor(treeId)
+      const copy = workingCopyFor({
+        treeId,
+        replyId,
+        parentReplyId: recovered.parentReplyId,
+        replaced: [replyId],
+      })
 
       resetReply(db, replyId)
 
@@ -328,19 +308,16 @@ export function createTurns({
           treeId,
           replyId,
           model,
-          systemPrompt: systemPromptFor(systemPrompt.text, treeFolder),
           prompt: {text, attachments, messageId: randomUUID()},
           vendorProgram: vendorProgramFor(provider),
-          treeFolder,
+          workingCopy: copy.folder,
           session,
           thread,
           compactionSettings: compactionSettingsFor(provider),
-          systemPromptChanged: systemPromptChanged(
-            db,
-            provider,
-            session,
-            systemPrompt.id
-          ),
+          systemPromptChanged: systemPromptChanged(db, provider, session, {
+            systemPromptId: systemPrompt.id,
+            workingCopyId: copy.id,
+          }),
           tools: treeTools(db, treeId),
           permissionMode: permissionMode(),
           ...sandboxFolders,
@@ -348,7 +325,7 @@ export function createTurns({
           attachmentFolders,
           grants: treeGrants(db, treeId),
         },
-        recovered.parentReplyId
+        {systemPromptText: systemPrompt.text, copy}
       )
     },
 
@@ -420,6 +397,7 @@ export function createTurns({
         }
       }
 
+      onRepliesDeleted(treeId)
       onTurnsChanged(treeId)
 
       return {promptIds, replyIds}

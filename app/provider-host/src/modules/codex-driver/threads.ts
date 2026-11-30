@@ -5,7 +5,7 @@ import {
   hasSandbox,
   packageCaches,
 } from '#modules/sandbox/main'
-import {otherTreeFolders} from '#modules/tree-folder/main'
+import {otherTreeFolders, workingCopySplits} from '#modules/tree-folder/main'
 import os from 'node:os'
 
 export interface LoadedThread {
@@ -21,8 +21,10 @@ type Configured = Pick<
   | 'compactionSettings'
   | 'tools'
   | 'permissionMode'
-  | 'treeFolder'
+  | 'treeId'
+  | 'workingCopy'
   | 'treesFolder'
+  | 'workingCopiesFolder'
   | 'hiddenFolders'
   | 'attachmentFolders'
 >
@@ -41,23 +43,20 @@ const PROFILE = 'uz'
  * a command again outside the Sandbox, unasked, once the Sandbox blocks it
  * (ADR 0018). `:workspace` writes in `cwd` and temp, with the network off.
  */
-function sandboxProfile(
-  {treeFolder, treesFolder, hiddenFolders, attachmentFolders}: Configured,
-  home: string
-) {
+function sandboxProfile(request: Configured, home: string) {
+  const {workingCopy, hiddenFolders, attachmentFolders} = request
+
+  // Other Branches' Working copies stay readable, and only this one writable.
   const denied = [
     ...credentialFolders(home),
     ...hiddenFolders,
     // A command the user lets out of the Sandbox keeps only the denied
     // folders, so denying the folder of every Tree would hide this one too.
-    ...otherTreeFolders({treeFolder, treesFolder}),
-    ...otherTreeFolders({
-      treeFolder: attachmentFolders.own,
-      treesFolder: attachmentFolders.all,
-    }),
+    ...workingCopySplits(request).flatMap(split => otherTreeFolders(split)),
+    ...otherTreeFolders(attachmentFolders),
   ]
 
-  const writable = [treeFolder, ...packageCaches(home)]
+  const writable = [workingCopy, ...packageCaches(home)]
 
   return {
     default_permissions: PROFILE,

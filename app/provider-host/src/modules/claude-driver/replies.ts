@@ -64,7 +64,7 @@ function resultText(content: ToolResultContent) {
  * Turns one Reply's SDK messages, minus Subagent ones, into contract events.
  * `shown` holds only the current text part, which a tool call ends.
  */
-export function createReplyMapper(ids: ReplyIds, treeFolder: string) {
+export function createReplyMapper(ids: ReplyIds, workingCopy: string) {
   let shown = ''
   let atMessageStart = ''
   let atBlockStart = ''
@@ -271,7 +271,7 @@ export function createReplyMapper(ids: ReplyIds, treeFolder: string) {
 
       if (!input.success) return []
 
-      const action = actionOf(part.name, input.data, treeFolder)
+      const action = actionOf(part.name, input.data, workingCopy)
 
       if (action.kind !== 'edit' || action.inTreeFiles) return []
 

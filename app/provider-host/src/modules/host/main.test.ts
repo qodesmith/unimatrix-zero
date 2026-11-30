@@ -15,7 +15,7 @@ const request = {
   systemPrompt: '',
   prompt: {text: 'Hi', attachments: [], messageId: crypto.randomUUID()},
   vendorProgram: {program: null, configDir: '/claude'},
-  treeFolder: '/tree',
+  workingCopy: '/tree',
   session: null,
   thread: [],
   compactionSettings: {auto: true, threshold: null},
@@ -24,6 +24,7 @@ const request = {
   permissionMode: 'full-access',
   hiddenFolders: [],
   treesFolder: '/trees',
+  workingCopiesFolder: '/working-copies',
   attachmentFolders: {own: '/tree-attachments/own', all: '/tree-attachments'},
   grants: [],
 }

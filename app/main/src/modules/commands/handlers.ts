@@ -129,6 +129,13 @@ export const handlers: Handlers = {
     return {}
   },
 
+  'tree.set-setup-command': ({treeId, command}, {trees, publish}) => {
+    const tree = found(trees.setSetupCommand(treeId, command))
+    publish({type: 'TREE_CHANGED', tree})
+
+    return tree
+  },
+
   'tree.set-system-prompt': ({treeId, text}, {trees, publish}) => {
     const tree = found(trees.setSystemPrompt(treeId, text))
     publish({type: 'TREE_CHANGED', tree})

@@ -1,0 +1,1 @@
+ALTER TABLE `working_copies` ADD `filled` integer DEFAULT true NOT NULL;

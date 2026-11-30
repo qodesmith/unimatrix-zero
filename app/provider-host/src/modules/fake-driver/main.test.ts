@@ -13,7 +13,7 @@ const request = {
   model: 'fake',
   systemPrompt: '',
   vendorProgram: {program: null, configDir: '/claude'},
-  treeFolder: '/tree',
+  workingCopy: '/tree',
   session: null,
   thread: [],
   compactionSettings: {auto: true, threshold: null},
@@ -22,6 +22,7 @@ const request = {
   permissionMode: 'full-access' as const,
   hiddenFolders: [],
   treesFolder: '/trees',
+  workingCopiesFolder: '/working-copies',
   attachmentFolders: {own: '/tree-attachments/own', all: '/tree-attachments'},
   grants: [],
 }

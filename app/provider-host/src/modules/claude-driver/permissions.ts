@@ -12,12 +12,15 @@ import {
   holdsEveryTree,
   holdsHiddenFolder,
   isHidden,
+  isInAnotherBranch,
   isInAnotherTree,
-  isInTreeFolder,
+  isInWorkingCopy,
   isOffLimits,
   namesBelow,
   realPath,
+  workingCopySplits,
 } from '#modules/tree-folder/main'
+import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import {z} from 'zod'
@@ -42,6 +45,10 @@ const CANT_BE_READ = 'This path is in a folder that can’t be read from here.'
 
 const CHANGED_ELSEWHERE =
   'This path is in a folder that can’t be changed from here.'
+
+function anotherBranchRefusal(workingCopy: string) {
+  return `This path is in another branch’s working folder, which you may read but never change. Write only in your own, ${workingCopy}.`
+}
 
 const ABOVE_THE_TREES =
   'This search covers folders that can’t be read from here. Search a narrower folder.'
@@ -85,13 +92,13 @@ function withPathsRead(input: ToolInput): ToolInput {
   }
 }
 
-function editOf(filePath: string, treeFolder: string): ApprovalAction {
-  const absolute = path.resolve(treeFolder, filePath)
+function editOf(filePath: string, workingCopy: string): ApprovalAction {
+  const absolute = path.resolve(workingCopy, filePath)
 
   return {
     kind: 'edit',
     paths: [absolute],
-    inTreeFiles: isInTreeFolder(treeFolder, absolute),
+    inTreeFiles: isInWorkingCopy(workingCopy, absolute),
   }
 }
 
@@ -108,7 +115,7 @@ function hostIn(toolName: string, input: ToolInput) {
 export function actionOf(
   toolName: string,
   given: ToolInput,
-  treeFolder: string
+  workingCopy: string
 ): ApprovalAction {
   const input = withPathsRead(given)
   const {file_path: filePath, notebook_path: notebookPath, command} = input
@@ -116,11 +123,11 @@ export function actionOf(
   const [, server, tool] = MCP_TOOL.exec(toolName) ?? []
 
   if ((toolName === 'Write' || toolName === 'Edit') && filePath) {
-    return editOf(filePath, treeFolder)
+    return editOf(filePath, workingCopy)
   }
 
   if (toolName === 'NotebookEdit' && notebookPath) {
-    return editOf(notebookPath, treeFolder)
+    return editOf(notebookPath, workingCopy)
   }
 
   if (
@@ -159,7 +166,7 @@ function placeOf(toolName: string, toolUseID: string, agentID?: string) {
  */
 export function askOn(
   asking: SessionApprovals,
-  treeFolder: string
+  workingCopy: string
 ): CanUseTool {
   return async (toolName, input, {signal, toolUseID, agentID}) => {
     const approvals = asking.current
@@ -173,7 +180,7 @@ export function askOn(
     const allowed =
       approvals !== null &&
       (await approvals.ask({
-        action: actionOf(toolName, parsed, treeFolder),
+        action: actionOf(toolName, parsed, workingCopy),
         ...placeOf(toolName, toolUseID, agentID),
         signal,
       }))
@@ -189,12 +196,12 @@ const HookInputSchema = z.object({
   tool_input: ToolInputSchema,
 })
 
-function readTargets(toolName: string, input: ToolInput, treeFolder: string) {
+function readTargets(toolName: string, input: ToolInput, workingCopy: string) {
   const {file_path: filePath, path: folder, pattern} = input
 
   const globbed =
     toolName === 'Glob' && pattern
-      ? [path.resolve(treeFolder, folder ?? '.', pattern)]
+      ? [path.resolve(workingCopy, folder ?? '.', pattern)]
       : []
 
   return [filePath, folder, ...globbed].filter(target => target !== undefined)
@@ -210,9 +217,9 @@ function globRoot(searched: string, pattern: string) {
     : path.dirname(path.resolve(searched, `${pattern.slice(0, wildcardAt)}_`))
 }
 
-function searchRoots(toolName: string, input: ToolInput, treeFolder: string) {
+function searchRoots(toolName: string, input: ToolInput, workingCopy: string) {
   const {path: folder, pattern} = input
-  const searched = path.resolve(treeFolder, folder ?? '.')
+  const searched = path.resolve(workingCopy, folder ?? '.')
 
   if (toolName === 'Grep') return [searched]
 
@@ -221,18 +228,20 @@ function searchRoots(toolName: string, input: ToolInput, treeFolder: string) {
 
 export type SandboxFolders = Pick<
   ReplyRequest,
-  'treeFolder' | 'treesFolder' | 'hiddenFolders' | 'attachmentFolders'
+  | 'treeId'
+  | 'workingCopy'
+  | 'treesFolder'
+  | 'workingCopiesFolder'
+  | 'hiddenFolders'
+  | 'attachmentFolders'
 >
 
 /**
- * Each Tree's attachments are split the way the Trees' folders are, so the
- * rules for another Tree's files hold for both.
+ * Each Tree's Working copies and attachments are split the way the Trees'
+ * folders are, so the rules for another Tree's files hold for all of them.
  */
-function perTree({treeFolder, treesFolder, attachmentFolders}: SandboxFolders) {
-  return [
-    {treeFolder, treesFolder},
-    {treeFolder: attachmentFolders.own, treesFolder: attachmentFolders.all},
-  ]
+function perTree(folders: SandboxFolders) {
+  return [...workingCopySplits(folders), folders.attachmentFolders]
 }
 
 function holdsEveryTreeOf(folders: SandboxFolders, root: string) {
@@ -240,33 +249,49 @@ function holdsEveryTreeOf(folders: SandboxFolders, root: string) {
 }
 
 function isInAnotherTreeOf(folders: SandboxFolders, target: string) {
-  const absolute = path.resolve(folders.treeFolder, target)
+  const absolute = path.resolve(folders.workingCopy, target)
 
   return perTree(folders).some(split => isInAnotherTree(split, absolute))
 }
 
 type ReadFolders = SandboxFolders & {configDir: string}
 
+function keysOf(folder: string) {
+  return fs.existsSync(folder)
+    ? [projectKeyOf(folder), projectKeyOf(realPath(folder))]
+    : []
+}
+
+/**
+ * A session forked from another Branch names that Branch's saved outputs, so
+ * the key of every Working copy of this Tree counts.
+ */
+function isThisTreesKey(folders: SandboxFolders, key: string) {
+  const [first, others] = workingCopySplits(folders)
+
+  return (
+    [...keysOf(folders.workingCopy), ...keysOf(first.own)].includes(key) ||
+    keysOf(others.own).some(prefix => key.startsWith(`${prefix}-`))
+  )
+}
+
 /**
  * Oversized tool output lives under
  * `<configDir>/projects/<key>/<session>/tool-results/`; on Windows the key may
  * hold a short name like `RUNNER~1`.
  */
-function isSavedOutput({configDir, treeFolder}: ReadFolders, file: string) {
-  const keys = new Set([
-    projectKeyOf(treeFolder),
-    projectKeyOf(realPath(treeFolder)),
-  ])
+function isSavedOutput({configDir, ...folders}: ReadFolders, file: string) {
+  const [key, , folder] =
+    namesBelow(
+      path.join(configDir, 'projects'),
+      path.resolve(folders.workingCopy, file)
+    ) ?? []
 
-  return [...keys].some(key => {
-    const [, folder] =
-      namesBelow(
-        path.join(configDir, 'projects', key),
-        path.resolve(treeFolder, file)
-      ) ?? []
-
-    return folder === 'tool-results'
-  })
+  return (
+    folder === 'tool-results' &&
+    key !== undefined &&
+    isThisTreesKey(folders, key)
+  )
 }
 
 function hiddenRefusal(
@@ -290,15 +315,15 @@ function hiddenRefusal(
 }
 
 function refusal(toolName: string, input: ToolInput, folders: ReadFolders) {
-  const {treeFolder} = folders
-  const roots = searchRoots(toolName, input, treeFolder)
+  const {workingCopy} = folders
+  const roots = searchRoots(toolName, input, workingCopy)
 
   if (roots.some(root => holdsEveryTreeOf(folders, root))) {
     return ABOVE_THE_TREES
   }
 
   if (
-    readTargets(toolName, input, treeFolder).some(target =>
+    readTargets(toolName, input, workingCopy).some(target =>
       isInAnotherTreeOf(folders, target)
     )
   ) {
@@ -331,25 +356,51 @@ type Decision = Pick<
   'permissionDecision' | 'permissionDecisionReason'
 >
 
+function editTarget(toolName: string, input: ToolInput) {
+  const {file_path: filePath, notebook_path: notebookPath} =
+    withPathsRead(input)
+
+  return toolName === 'NotebookEdit' ? notebookPath : filePath
+}
+
 /**
- * An edit into another Tree's files, an attachment or the app's folders is
- * refused, not carded (ADR 0018).
+ * An edit into another Tree's files, another Branch's, an attachment or the
+ * app's folders is refused, not carded (ADR 0018).
  */
 export function editDecision(
   toolName: string,
   input: ToolInput,
   folders: SandboxFolders
 ): Decision {
-  const {file_path: filePath, notebook_path: notebookPath} =
-    withPathsRead(input)
-
-  const target = toolName === 'NotebookEdit' ? notebookPath : filePath
+  const target = editTarget(toolName, input)
 
   if (target === undefined || !isOffLimits(folders, target)) return {}
 
   return {
     permissionDecision: 'deny',
-    permissionDecisionReason: CHANGED_ELSEWHERE,
+    permissionDecisionReason: isInAnotherBranch(folders, target)
+      ? anotherBranchRefusal(folders.workingCopy)
+      : CHANGED_ELSEWHERE,
+  }
+}
+
+/**
+ * Full access protects nothing of the user's, but the app keeps its own
+ * Branches apart: an edit into another Branch's files is refused there too.
+ * A command can still reach them.
+ */
+function fullAccessEditDecision(
+  toolName: string,
+  input: ToolInput,
+  folders: SandboxFolders
+): Decision {
+  const target = editTarget(toolName, input)
+
+  if (target === undefined || !isInAnotherBranch(folders, target)) return {}
+
+  return {
+    permissionDecision: 'deny',
+    permissionDecisionReason: anotherBranchRefusal(folders.workingCopy),
   }
 }
 
@@ -380,20 +431,27 @@ export function permissionOptions(
     SandboxFolders,
   asking: SessionApprovals
 ): Options {
-  const {permissionMode, treeFolder, vendorProgram} = request
+  const {permissionMode, workingCopy, vendorProgram} = request
   const folders = {...request, configDir: vendorProgram.configDir}
 
   if (permissionMode === 'full-access') {
     return {
       permissionMode: 'bypassPermissions',
       allowDangerouslySkipPermissions: true,
+      hooks: {
+        PreToolUse: [
+          preToolUse(EDITS, (toolName, input) =>
+            fullAccessEditDecision(toolName, input, request)
+          ),
+        ],
+      },
     }
   }
 
   return {
     // Under Auto, a call the Reviewer can't decide comes to `canUseTool` too.
     permissionMode: SANDBOXED_MODES[permissionMode].permissionMode,
-    canUseTool: askOn(asking, treeFolder),
+    canUseTool: askOn(asking, workingCopy),
     // An allow here skips `canUseTool`.
     hooks: {
       PreToolUse: [
