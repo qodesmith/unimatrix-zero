@@ -888,6 +888,7 @@ describe('a Working copy per Thread', () => {
     const [ran, ranIn] = fs
       .readFileSync(path.join(folderOf(branched), 'setup.txt'), 'utf8')
       .split(/\r?\n/)
+      .map(line => line.trimEnd())
 
     expect(ran).toBe('ran')
     expect(fs.realpathSync.native(ranIn ?? '')).toBe(
