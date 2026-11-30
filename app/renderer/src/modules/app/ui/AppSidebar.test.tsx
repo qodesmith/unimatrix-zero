@@ -1212,10 +1212,17 @@ async function openTreeOf(main: FakeMain, title: string) {
 }
 
 describe('the Files section', () => {
-  it('shows the Snapshot where the Active Thread ends, deleted files too, each colored by what that Reply did', async () => {
+  it('shows the Snapshot where the Active Thread ends, deleted files too, each colored by what that Reply did, with its folders closed', async () => {
     const tree = savedTree({title: 'Notes'})
     const main = fakeMain(savedThread(tree, earlier, latest))
     await openTreeOf(main, 'Notes')
+
+    await expect.poll(fileRows).toEqual([
+      ['notes.md', 'modified'],
+      ['old.txt', 'deleted'],
+      ['readme.txt', null],
+    ])
+    await fileRow('src/').click()
 
     await expect.poll(fileRows).toEqual([
       ['src/plan.txt', 'added'],
@@ -1237,6 +1244,8 @@ describe('the Files section', () => {
     const tree = savedTree({title: 'Notes'})
     const main = fakeMain(savedThread(tree, earlier, latest))
     await openTreeOf(main, 'Notes')
+    await expect.poll(fileRows).toHaveLength(3)
+    await fileRow('src/').click()
     await expect.poll(fileRows).toHaveLength(4)
 
     await turnNode('Reply one')
@@ -1344,7 +1353,7 @@ describe('the Files section', () => {
       files: latest.files,
     })
 
-    await expect.poll(fileRows).toHaveLength(4)
+    await expect.poll(fileRows).toHaveLength(3)
   })
 })
 
@@ -1353,7 +1362,7 @@ describe('a file’s preview', () => {
     const tree = savedTree({title: 'Notes'})
     const main = fakeMain(savedThread(tree, earlier, latest))
     await openTreeOf(main, 'Notes')
-    await expect.poll(fileRows).toHaveLength(4)
+    await expect.poll(fileRows).toHaveLength(3)
 
     await fileRow('readme.txt').click()
 
