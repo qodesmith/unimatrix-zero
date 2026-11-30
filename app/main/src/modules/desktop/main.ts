@@ -103,12 +103,12 @@ export function createDesktop(window: () => BrowserWindow | null): Desktop {
       return picked.canceled || !picked.filePath ? null : picked.filePath
     },
 
-    async pickFolder() {
+    async pickFolder(buttonLabel) {
       const parent = window()
 
       const options: Electron.OpenDialogOptions = {
         properties: ['openDirectory', 'createDirectory'],
-        buttonLabel: 'Save Here',
+        buttonLabel,
       }
 
       const picked = await (parent

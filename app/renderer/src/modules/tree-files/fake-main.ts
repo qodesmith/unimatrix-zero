@@ -20,6 +20,7 @@ export function fileDetails(
     notOpened: null,
     link: false,
     onDisk: true,
+    inLinkedFolder: false,
     editor: null,
     quickLook: false,
     fileManager: 'finder',

@@ -389,6 +389,29 @@ it('opens, reveals and edits a file in the Tree’s folder', async () => {
 })
 
 it.each([
+  {inLinkedFolder: false, first: 'Open in default app', last: 'Open in Cursor'},
+  {inLinkedFolder: true, first: 'Open in Cursor', last: 'Reveal in Finder'},
+])(
+  'offers Open in editor first only for a file in the user’s folder (in it: $inLinkedFolder)',
+  async ({inLinkedFolder, first, last}) => {
+    served('hello\n')
+    await renderPreview(
+      fileDetails('notes.txt', {editor: 'Cursor', inLinkedFolder})
+    )
+    await expect
+      .element(panel().getByRole('button', {name: 'Open in Cursor'}))
+      .toBeVisible()
+
+    const names = panel()
+      .getByRole('button', {name: /^(Open in|Reveal)/u})
+      .elements()
+      .map(button => button.textContent)
+
+    expect([names[0], names.at(-1)]).toEqual([first, last])
+  }
+)
+
+it.each([
   {fileManager: 'explorer', name: 'Show in File Explorer'},
   {fileManager: 'other', name: 'Show in folder'},
 ] as const)(

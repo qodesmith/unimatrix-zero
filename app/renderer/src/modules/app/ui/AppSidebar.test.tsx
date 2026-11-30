@@ -205,7 +205,7 @@ describe('renaming a Tree', () => {
     expect(sentOf(main, 'tree.rename')).toEqual([])
   })
 
-  it('renames it from its ⋯ menu, which holds Rename, Tree panel and Delete…', async () => {
+  it('renames it from its ⋯ menu, which holds Rename, Tree panel, Work in a folder… and Delete…', async () => {
     await renderApp(
       fakeMain({
         trees: [savedTree({title: 'Draft'}), savedTree({title: 'Other'})],
@@ -224,7 +224,7 @@ describe('renaming a Tree', () => {
         .getByRole('menuitem')
         .elements()
         .map(item => item.textContent)
-    ).toEqual(['Rename', 'Tree panel', 'Delete…'])
+    ).toEqual(['Rename', 'Tree panel', 'Work in a folder…', 'Delete…'])
 
     await menu.getByRole('menuitem', {name: 'Rename'}).click()
     await expect.element(menu).not.toBeInTheDocument()
@@ -766,6 +766,77 @@ describe('the sidebar’s width', () => {
     expect(layoutUpdates(main)).toEqual([
       {type: 'layout.update', changes: {sidebarWidth: 510}},
     ])
+  })
+})
+
+describe('working in a folder', () => {
+  const notes = '/Users/sam/Documents/notes'
+  const empty = '/Users/sam/Documents/empty'
+
+  it('picks a folder from the ⋯ menu, offers an empty one when the folder isn’t, and then shows the folder in the Files header and offers no second one', async () => {
+    const main = fakeMain({
+      trees: [savedTree({title: 'Draft'})],
+      pickedFolders: [notes, empty],
+      notEmptyFolders: [notes],
+    })
+
+    await renderApp(main)
+    await treeRow('Draft').click()
+
+    await sidebar().getByRole('button', {name: 'Actions for Draft'}).click()
+    await page.getByRole('menuitem', {name: 'Work in a folder…'}).click()
+
+    const dialog = page.getByRole('alertdialog')
+    await expect
+      .element(dialog.getByText(/that folder isn’t empty/u))
+      .toBeVisible()
+    await dialog.getByRole('button', {name: 'Pick an empty folder…'}).click()
+
+    await expect.element(dialog).not.toBeInTheDocument()
+    await expect.element(section('Files').getByText(empty)).toBeVisible()
+    expect(sentOf(main, 'tree.work-in-folder')).toMatchObject([
+      {treeId: main.trees[0]?.id, folder: null},
+      {treeId: main.trees[0]?.id, folder: null},
+    ])
+
+    await sidebar().getByRole('button', {name: 'Actions for Draft'}).click()
+    await expect
+      .element(page.getByRole('menuitem', {name: 'Delete…'}))
+      .toBeVisible()
+    await expect
+      .element(page.getByRole('menuitem', {name: 'Work in a folder…'}))
+      .not.toBeInTheDocument()
+  })
+
+  it('shows main’s refusal in plain words, with nothing to pick', async () => {
+    const main = fakeMain({trees: [savedTree({title: 'Draft'})]})
+    globalThis.window.uz = {
+      ...main,
+      send: (async (command: Command) =>
+        command.type === 'tree.work-in-folder'
+          ? {
+              ok: false,
+              error: {
+                code: 'handler-failed',
+                message: 'That folder has too many files.',
+              },
+            }
+          : main.send(command)) as Bridge['send'],
+    }
+    await render(<App />, {wrapper: FullHeight})
+
+    await sidebar().getByRole('button', {name: 'Actions for Draft'}).click()
+    await page.getByRole('menuitem', {name: 'Work in a folder…'}).click()
+
+    const dialog = page.getByRole('alertdialog')
+    await expect
+      .element(dialog.getByText('That folder has too many files.'))
+      .toBeVisible()
+    await expect
+      .element(dialog.getByRole('button', {name: 'Pick an empty folder…'}))
+      .not.toBeInTheDocument()
+    await dialog.getByRole('button', {name: 'OK'}).click()
+    await expect.element(dialog).not.toBeInTheDocument()
   })
 })
 

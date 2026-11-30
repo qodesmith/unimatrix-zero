@@ -1,0 +1,545 @@
+import type {Database} from '#modules/database/main'
+import type {Desktop} from './main'
+import type {HostCommand} from '@uz/contract/host'
+
+import {openDatabase, schema} from '#modules/database/main'
+import {createTrees} from '#modules/trees/main'
+import {createTurns} from '#modules/turns/main'
+import {DEFAULT_TREE_TOOLS} from '@uz/contract/tools'
+import {eq} from 'drizzle-orm'
+import {execFileSync} from 'node:child_process'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import {afterEach, beforeEach, expect, inject, it} from 'vitest'
+
+import {MOST_LINKED_FILES} from './linking'
+import {createTreeFiles} from './main'
+import {removeFolder} from './test-cleanup'
+
+const migrationsFolder = path.resolve(import.meta.dirname, '../../../drizzle')
+
+let db: Database
+let root: string
+let userData: string
+let hostCommands: HostCommand[]
+let snapshots: Promise<void>[]
+let failures: unknown[]
+let picked: string | null
+let treeFiles: ReturnType<typeof createTreeFiles>
+let turns: ReturnType<typeof createTurns>
+let treeId: string
+
+function unused(): never {
+  throw new Error('These tests open no file')
+}
+
+const desktop: Desktop = {
+  platform: process.platform,
+  editor: () => null,
+  openWithDefaultApp: unused,
+  openInBrowser: unused,
+  openInEditor: unused,
+  quickLook: unused,
+  reveal: unused,
+  pickSaveFile: unused,
+  pickFolder: async () => picked,
+  thumbnail: unused,
+}
+
+beforeEach(() => {
+  db = openDatabase({file: ':memory:', migrationsFolder})
+  root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'uz-linked-')))
+  userData = path.join(root, 'user-data')
+  fs.mkdirSync(userData)
+  hostCommands = []
+  snapshots = []
+  failures = []
+  picked = null
+
+  treeFiles = createTreeFiles({
+    db,
+    userData,
+    tempDir: path.join(root, 'no-copies'),
+    desktop,
+    publish: () => undefined,
+    onFailure: error => failures.push(error),
+    gitProgram: () => inject('gitProgram'),
+    onWaitingForGit: () => undefined,
+  })
+
+  turns = createTurns({
+    db,
+    publish: () => undefined,
+    hosts: {
+      ready: () => true,
+      send: (_provider, command) => hostCommands.push(command),
+    },
+    vendorProgramFor: () => ({program: null, configDir: '/config'}),
+    workingCopyFor: treeFiles.claimWorkingCopy,
+    onRepliesDeleted: treeFiles.repliesDeleted,
+    compactionSettingsFor: () => ({auto: true, threshold: null}),
+    permissionMode: () => 'full-access',
+    platform: 'darwin',
+    sandboxFolders: {
+      hiddenFolders: [],
+      treesFolder: path.join(userData, 'trees'),
+      workingCopiesFolder: path.join(userData, 'working-copies'),
+    },
+    listedModels: () => [],
+    attachmentDirs: {
+      store: path.join(userData, 'attachments'),
+      links: path.join(userData, 'tree-attachments'),
+    },
+    now: () => new Date(),
+    onTurnsChanged: () => undefined,
+    onReplyFinished: finished =>
+      snapshots.push(treeFiles.replyFinished(finished)),
+  })
+
+  treeId = createTrees(db).create(new Date(), '', DEFAULT_TREE_TOOLS).id
+})
+
+afterEach(() => {
+  removeFolder(root)
+})
+
+/** The user's own git, run as they would: never the app's store. */
+function userGit(folder: string, ...args: string[]) {
+  const program = inject('gitProgram')
+
+  return execFileSync(program, args, {
+    cwd: folder,
+    encoding: 'utf8',
+    env: {
+      PATH: process.env.PATH,
+      HOME: root,
+      GIT_CONFIG_NOSYSTEM: '1',
+      GIT_CONFIG_GLOBAL: '/dev/null',
+      GIT_AUTHOR_NAME: 'User',
+      GIT_AUTHOR_EMAIL: 'user@example.invalid',
+      GIT_COMMITTER_NAME: 'User',
+      GIT_COMMITTER_EMAIL: 'user@example.invalid',
+      ...(process.platform === 'win32'
+        ? {}
+        : {
+            GIT_EXEC_PATH: path.join(
+              path.dirname(program),
+              '..',
+              'libexec',
+              'git-core'
+            ),
+          }),
+    },
+  })
+}
+
+function write(folder: string, files: Record<string, string>) {
+  for (const [name, text] of Object.entries(files)) {
+    const file = path.join(folder, ...name.split('/'))
+    fs.mkdirSync(path.dirname(file), {recursive: true})
+    fs.writeFileSync(file, text)
+  }
+}
+
+function newFolder(name: string) {
+  const folder = path.join(root, name)
+  fs.mkdirSync(folder, {recursive: true})
+
+  return folder
+}
+
+/**
+ * A repository with a commit, a staged edit, an unstaged edit, an untracked
+ * file and files each ignore rule keeps out.
+ */
+function userProject() {
+  const folder = newFolder('project')
+
+  userGit(folder, 'init', '--quiet', '--initial-branch=main')
+  write(folder, {
+    'README.md': 'Hello',
+    'src/app.js': 'one',
+    'src/.gitignore': 'generated.js\n',
+    '.gitignore': '*.log\n',
+  })
+  userGit(folder, 'add', '--all')
+  userGit(folder, 'commit', '--quiet', '-m', 'First')
+  write(folder, {
+    'README.md': 'Hello, staged',
+    'src/app.js': 'two, not staged',
+    'notes.txt': 'untracked',
+    'src/generated.js': 'nested ignore',
+    'debug.log': 'root ignore',
+    'secret.env': 'excluded',
+    'node_modules/dep/index.js': 'default exclude',
+  })
+  userGit(folder, 'add', 'README.md')
+  write(folder, {'.git/info/exclude': 'secret.env\n'})
+
+  return folder
+}
+
+function entriesIn(folder: string) {
+  return fs
+    .readdirSync(folder, {recursive: true, encoding: 'utf8'})
+    .toSorted((a, b) => a.localeCompare(b))
+}
+
+function gitState(folder: string) {
+  return {
+    status: userGit(folder, 'status', '--porcelain=v2', '--branch'),
+    staged: userGit(folder, 'diff', '--cached', '--name-status'),
+    head: userGit(folder, 'rev-parse', 'HEAD'),
+    branches: userGit(folder, 'branch', '--list'),
+    refs: userGit(folder, 'for-each-ref'),
+    index: fs.readFileSync(path.join(folder, '.git', 'index')),
+  }
+}
+
+function send(parentReplyId: string | null) {
+  const sent = turns.sendPrompt({
+    model: {provider: 'claude', model: 'fake'},
+    treeId,
+    parentReplyId,
+    text: 'Hi',
+  })
+
+  if (!sent) throw new Error('The Reply it answers is gone')
+
+  return sent.reply.id
+}
+
+function startOf(replyId: string) {
+  const command = hostCommands.find(
+    sent => sent.type === 'reply.start' && sent.request.replyId === replyId
+  )
+
+  return command?.type === 'reply.start' ? command.request : null
+}
+
+async function started(replyId: string) {
+  await expect.poll(() => startOf(replyId)).not.toBeNull()
+
+  const request = startOf(replyId)
+
+  if (!request) throw new Error('It never started')
+
+  return request
+}
+
+async function finish(replyId: string) {
+  turns.hostEvent('claude', {
+    type: 'RUN_FINISHED',
+    status: 'complete',
+    treeId,
+    replyId,
+  })
+  await Promise.all(snapshots)
+}
+
+async function filesOf(replyId: string) {
+  const listed = await treeFiles.listFiles(treeId, replyId)
+
+  return listed?.files.map(({path: filePath, change}) => ({
+    path: filePath,
+    change,
+  }))
+}
+
+async function describedIn(replyId: string, filePath: string) {
+  const listed = await treeFiles.listFiles(treeId, replyId)
+  const file = listed?.files.find(one => one.path === filePath)
+
+  return file ? treeFiles.describeFile(file.id) : null
+}
+
+async function changedBy(replyId: string) {
+  const [reply] = await treeFiles.withChangedFiles(
+    treeId,
+    turns.list(treeId).replies.filter(one => one.id === replyId)
+  )
+
+  return reply?.files.map(({path: filePath, change}) => ({
+    path: filePath,
+    change,
+  }))
+}
+
+function linkedFolder() {
+  return createTrees(db).get(treeId)?.linkedFolder ?? null
+}
+
+async function workIn(folder: string | null, replyId: string | null = null) {
+  return treeFiles.workInFolder({treeId, replyId, folder})
+}
+
+async function aiWritesFirst() {
+  const first = send(null)
+  const {workingCopy} = await started(first)
+  write(workingCopy, {'plan.md': 'A plan', 'node_modules/x/index.js': 'x'})
+  await finish(first)
+
+  return {first, workingCopy}
+}
+
+it('works in any folder, git or not, as it is, when the Tree has no files yet', async () => {
+  const project = userProject()
+
+  expect(await workIn(project)).toBe('linked')
+  expect(linkedFolder()).toEqual({path: project, replyId: null})
+
+  const first = send(null)
+  const request = await started(first)
+
+  expect(request.workingCopy).toBe(project)
+  expect(request.linkedFolder).toBe(project)
+  expect(fs.existsSync(path.join(userData, 'trees', treeId))).toBe(false)
+  expect(await filesOf(first)).toEqual([
+    {path: '.gitignore', change: null},
+    {path: 'README.md', change: null},
+    {path: 'notes.txt', change: null},
+    {path: 'src/.gitignore', change: null},
+    {path: 'src/app.js', change: null},
+  ])
+
+  write(project, {'notes.txt': 'the AI was here'})
+  await finish(first)
+
+  expect(await changedBy(first)).toEqual([
+    {path: 'notes.txt', change: 'edited'},
+  ])
+  expect(linkedFolder()).toEqual({path: project, replyId: first})
+  expect(failures).toEqual([])
+})
+
+it('never touches the user’s staging area, branch or git status', async () => {
+  const project = userProject()
+  const before = gitState(project)
+
+  await workIn(project)
+  const first = send(null)
+  await started(first)
+  await finish(first)
+
+  expect(gitState(project)).toEqual(before)
+  expect(userGit(project, 'status', '--porcelain')).toBe(
+    [
+      'M  README.md',
+      ' M src/app.js',
+      '?? node_modules/',
+      '?? notes.txt',
+      '',
+    ].join('\n')
+  )
+})
+
+it('takes a folder that isn’t a git repository, with the default excludes', async () => {
+  const folder = newFolder('plain')
+  write(folder, {
+    'essay.md': 'Words',
+    'node_modules/dep/index.js': 'x',
+    '.venv/bin/python': 'x',
+    'dist/out.js': 'x',
+  })
+
+  await workIn(folder)
+  const first = send(null)
+  await started(first)
+
+  expect(await filesOf(first)).toEqual([{path: 'essay.md', change: null}])
+})
+
+it('puts the Thread of a Tree with no files in the folder, and gives a new Branch its own Working copy', async () => {
+  const first = send(null)
+  const own = (await started(first)).workingCopy
+  await finish(first)
+  const project = userProject()
+
+  expect(await workIn(project, first)).toBe('linked')
+  expect(fs.existsSync(own)).toBe(false)
+
+  const next = send(first)
+  expect((await started(next)).workingCopy).toBe(project)
+  write(project, {'plan.md': 'In the folder'})
+  await finish(next)
+
+  const fork = send(first)
+  const forked = await started(fork)
+  write(forked.workingCopy, {'plan.md': 'In a copy'})
+  await finish(fork)
+
+  expect(await describedIn(next, 'plan.md')).toMatchObject({
+    onDisk: true,
+    inLinkedFolder: true,
+  })
+  expect(await describedIn(fork, 'plan.md')).toMatchObject({
+    onDisk: true,
+    inLinkedFolder: false,
+  })
+
+  expect(forked.workingCopy).not.toBe(project)
+  expect(forked.workingCopy.startsWith(userData)).toBe(true)
+  expect(forked.linkedFolder).toBe(project)
+  expect(forked.systemPrompt).toContain(`the user’s folder ${project}`)
+})
+
+it('moves the Tree’s files into an empty folder, one way, and the Thread goes on there', async () => {
+  const {first, workingCopy} = await aiWritesFirst()
+  const empty = newFolder('empty')
+
+  expect(await workIn(empty)).toBe('linked')
+  expect(fs.readdirSync(empty).toSorted()).toEqual(['node_modules', 'plan.md'])
+  expect(fs.existsSync(workingCopy)).toBe(false)
+
+  const next = send(first)
+  expect((await started(next)).workingCopy).toBe(empty)
+  write(empty, {'plan.md': 'A better plan'})
+  await finish(next)
+
+  expect(await changedBy(next)).toEqual([{path: 'plan.md', change: 'edited'}])
+})
+
+it('moves a Tree’s files into a folder that doesn’t exist yet', async () => {
+  const {first} = await aiWritesFirst()
+  const made = path.join(root, 'new-folder')
+  fs.mkdirSync(made)
+
+  expect(await workIn(made, first)).toBe('linked')
+  expect(fs.readdirSync(made)).toContain('plan.md')
+})
+
+it('refuses a folder that isn’t empty for a Tree that has files, and changes nothing', async () => {
+  const {workingCopy} = await aiWritesFirst()
+  const project = userProject()
+  const before = fs.readdirSync(project).toSorted()
+
+  expect(await workIn(project)).toBe('not-empty')
+  expect(linkedFolder()).toBeNull()
+  expect(fs.readdirSync(project).toSorted()).toEqual(before)
+  expect(fs.readdirSync(workingCopy)).toContain('plan.md')
+})
+
+it('picks the folder with the user when none is given, and does nothing when they cancel', async () => {
+  expect(await workIn(null)).toBe('canceled')
+  expect(linkedFolder()).toBeNull()
+
+  picked = newFolder('picked')
+
+  expect(await workIn(null)).toBe('linked')
+  expect(linkedFolder()?.path).toBe(picked)
+})
+
+it.each([
+  ['a folder inside the app’s own data', () => newFolder('user-data/inside')],
+  ['the folder holding the app’s data', () => root],
+  ['a file', () => path.join(userProject(), 'README.md')],
+  ['a folder that is gone', () => path.join(root, 'gone')],
+])('refuses %s', async (_name, folder) => {
+  await expect(workIn(folder())).rejects.toThrow(/./u)
+  expect(linkedFolder()).toBeNull()
+})
+
+it('refuses a folder another Tree works in, or one inside it', async () => {
+  const project = userProject()
+  const other = createTrees(db).create(new Date(), '', DEFAULT_TREE_TOOLS).id
+  await treeFiles.workInFolder({treeId: other, replyId: null, folder: project})
+
+  await expect(workIn(path.join(project, 'src'))).rejects.toThrow(
+    'Another Tree already works in that folder. Pick another folder.'
+  )
+})
+
+it('refuses while a Reply is being written, and once the Tree works in a folder', async () => {
+  const first = send(null)
+  await started(first)
+
+  await expect(workIn(newFolder('a'))).rejects.toThrow(
+    'The AI is writing a Reply in this Tree. Try again once it finishes.'
+  )
+
+  await finish(first)
+  await workIn(newFolder('b'))
+
+  await expect(workIn(newFolder('c'))).rejects.toThrow(
+    'This Tree already works in a folder.'
+  )
+})
+
+it('refuses a folder with too many files after the excludes, counting none they leave out', async () => {
+  const large = newFolder('large')
+  const many = Array.from({length: MOST_LINKED_FILES + 1}, (_, at) => at)
+
+  fs.mkdirSync(path.join(large, 'node_modules'))
+
+  for (const at of many) {
+    fs.writeFileSync(path.join(large, 'node_modules', String(at)), '')
+  }
+
+  expect(await workIn(large)).toBe('linked')
+
+  const tooLarge = newFolder('too-large')
+  fs.mkdirSync(path.join(tooLarge, 'files'))
+
+  for (const at of many) {
+    fs.writeFileSync(path.join(tooLarge, 'files', String(at)), '')
+  }
+
+  const other = createTrees(db).create(new Date(), '', DEFAULT_TREE_TOOLS).id
+
+  await expect(
+    treeFiles.workInFolder({treeId: other, replyId: null, folder: tooLarge})
+  ).rejects.toThrow(/more than 50,000 files/u)
+}, 60_000)
+
+it('passes the folder’s own CLAUDE.md and AGENTS.md to the AI, never a parent folder’s', async () => {
+  write(root, {'CLAUDE.md': 'PARENT-WORD'})
+  const project = userProject()
+  write(project, {'CLAUDE.md': 'Use tabs.', 'AGENTS.md': 'Run the tests.'})
+
+  await workIn(project)
+  const first = send(null)
+  const {systemPrompt} = await started(first)
+
+  expect(systemPrompt).toContain(
+    '## CLAUDE.md\n\nUse tabs.\n\n## AGENTS.md\n\nRun the tests.'
+  )
+  expect(systemPrompt).not.toContain('PARENT-WORD')
+})
+
+it('passes one copy of instructions two files share', async () => {
+  const project = userProject()
+  write(project, {'AGENTS.md': 'Be brief.'})
+  fs.symlinkSync('AGENTS.md', path.join(project, 'CLAUDE.md'))
+
+  await workIn(project)
+  const first = send(null)
+  const {systemPrompt} = await started(first)
+
+  expect(systemPrompt).toContain('## CLAUDE.md and AGENTS.md\n\nBe brief.')
+})
+
+it('keeps the folder, byte for byte, when the Thread in it is deleted', async () => {
+  const project = userProject()
+  await workIn(project)
+  const first = send(null)
+  await started(first)
+  await finish(first)
+  const before = entriesIn(project)
+
+  const prompt = db
+    .select({id: schema.replies.promptId})
+    .from(schema.replies)
+    .where(eq(schema.replies.id, first))
+    .get()
+
+  if (!prompt) throw new Error('No Prompt')
+
+  turns.deletePrompt(treeId, prompt.id)
+  await new Promise(resolve => {
+    setImmediate(resolve)
+  })
+
+  expect(entriesIn(project)).toEqual(before)
+  expect(linkedFolder()?.path).toBe(project)
+})

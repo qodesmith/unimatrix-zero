@@ -1,6 +1,7 @@
 import type {Reply} from '@uz/contract/turns'
 import type {ReactNode} from 'react'
 
+import {ThreadInFolderBadge, useLinkedFolder} from '#modules/tree-files/main'
 import {WrittenBy, useAwaitingAnswer, useReply} from '#modules/turns/main'
 import {Badge} from '#shadcn/ui/badge'
 import {cn} from 'cn'
@@ -20,6 +21,7 @@ interface ReplyHeaderProps {
 /** Its Context size drawer covers the nearest positioned ancestor. */
 export function ReplyHeader({reply, className, children}: ReplyHeaderProps) {
   const {index, contextSizeMeter} = useCanvas()
+  const linkedFolder = useLinkedFolder()
   const {contextSize, contextWindow} = useReply(reply)
   const awaitingAnswer = useAwaitingAnswer(reply.id)
   const previous = previousReply(index, reply)
@@ -44,6 +46,9 @@ export function ReplyHeader({reply, className, children}: ReplyHeaderProps) {
         </>
       )}
       {awaitingAnswer && <Badge>Waiting for you</Badge>}
+      {linkedFolder?.replyId === reply.id && (
+        <ThreadInFolderBadge folder={linkedFolder.path} />
+      )}
       <div className="ml-auto flex items-center gap-1">
         <WrittenBy reply={reply} />
         <ReplyCopyButton

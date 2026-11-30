@@ -1,17 +1,18 @@
-/// <reference types="@vitest/browser-playwright" />
 import type {Attachment} from '@uz/contract/attachments'
 import type {Bridge} from '@uz/contract/bridge'
 import type {Command} from '@uz/contract/commands'
 import type {AppEvent} from '@uz/contract/events'
 import type {ProviderStatus} from '@uz/contract/providers'
 import type {Settings} from '@uz/contract/settings'
+/// <reference types="@vitest/browser-playwright" />
+import type {Tree} from '@uz/contract/trees'
 import type {Prompt, Reply} from '@uz/contract/turns'
 import type {ReactNode} from 'react'
 import type {Locator} from 'vitest/browser'
 
 import {ConnectionsProvider} from '#modules/connections/main'
 import {SettingsProvider} from '#modules/settings/main'
-import {TreeFilesProvider} from '#modules/tree-files/main'
+import {LinkedFolderContext, TreeFilesProvider} from '#modules/tree-files/main'
 import {LiveReplies} from '#modules/turns/main'
 import {QueryClient, QueryClientProvider} from '@tanstack/react-query'
 import {attachmentUrl} from '@uz/contract/attachments'
@@ -396,12 +397,17 @@ function Providers({children}: {children: ReactNode}) {
   )
 }
 
-async function renderCanvas(saved: Saved) {
+async function renderCanvas(
+  saved: Saved,
+  linkedFolder: Tree['linkedFolder'] = null
+) {
   const main = fakeMain(saved)
   globalThis.window.uz = main
 
   const screen = await render(
-    <Canvas treeId={treeId} systemPromptId={SYSTEM_PROMPT_ID} title="Tree" />,
+    <LinkedFolderContext value={linkedFolder}>
+      <Canvas treeId={treeId} systemPromptId={SYSTEM_PROMPT_ID} title="Tree" />
+    </LinkedFolderContext>,
     {
       wrapper: Providers,
     }
@@ -555,6 +561,20 @@ it('joins a Reply’s box to the Prompts under it with an unbroken line while it
 
   await page.getByText('Reply one').hover()
   await expect.poll(() => getComputedStyle(stem).opacity).toBe('0')
+})
+
+it('marks only the Reply where the Thread in the folder ends, with the folder’s name', async () => {
+  await renderCanvas(forkedTree(), {
+    path: '/Users/sam/Documents/notes',
+    replyId: uuid(14),
+  })
+  await expect.element(page.getByText('Reply four')).toBeVisible()
+
+  const marks = canvas().getByText('notes', {exact: true})
+
+  await expect.element(marks).toBeVisible()
+  expect(marks.elements()).toHaveLength(1)
+  expect(nodeOf('Reply four').element().contains(marks.element())).toBe(true)
 })
 
 it('shows the Active Thread’s Input, reveals another Reply’s on hover, and keeps one holding a draft', async () => {

@@ -7,6 +7,7 @@ import {AttachmentList, useAttachmentAdds} from '#modules/attachments/main'
 import {ModelPicker, useModelPick} from '#modules/models/main'
 import {PermissionModeLabel} from '#modules/permissions/main'
 import {useSettings} from '#modules/settings/main'
+import {WorkInFolderDialog} from '#modules/tree-files/main'
 import {FieldError} from '#shadcn/ui/field'
 import {
   InputGroup,
@@ -24,6 +25,7 @@ import {useEffect, useRef, useState} from 'react'
 import {useAttachedReply} from '../canvas-context'
 import {EMPTY_DRAFT} from '../drafts'
 import {usePromptSend} from '../prompt-send/use-prompt-send'
+import {useFolderChip} from '../use-folder-chip'
 import {useReReadNote} from '../use-re-read-note'
 import {AttachButton} from './AttachButton'
 import {PromptField} from './PromptField'
@@ -120,6 +122,7 @@ export function PromptInput({
   const {selected} = pick
 
   const reReadNote = useReReadNote(attachedTo, selected)
+  const folderChip = useFolderChip(treeId, parentReplyId)
 
   const adds = useAttachmentAdds(attachment =>
     updateDraft({attachments: [...latest.current.attachments, attachment]})
@@ -219,6 +222,7 @@ export function PromptInput({
             })
           }
           onDismiss={adds.dismiss}
+          onWorkInFolder={folderChip.onWorkInFolder}
         />
         <PromptField
           ref={ref}
@@ -273,6 +277,7 @@ export function PromptInput({
           <PickNotes pick={pick} />
         </InputGroupAddon>
       </InputGroup>
+      <WorkInFolderDialog {...folderChip.dialog} />
     </form>
   )
 }

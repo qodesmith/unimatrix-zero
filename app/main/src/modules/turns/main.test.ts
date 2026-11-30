@@ -98,6 +98,8 @@ function launch() {
           missingUnknown: false,
           olderSnapshot: false,
           setupFailure: null,
+          linkedFolder: null,
+          instructions: [],
         },
       }
     },

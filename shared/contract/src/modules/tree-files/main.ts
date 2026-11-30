@@ -36,6 +36,8 @@ export const TreeFileDetailsSchema = z.strictObject({
   notOpened: z.enum(['program', 'not-a-document']).nullable(),
   link: z.boolean(),
   onDisk: z.boolean(),
+  /** On disk in the Tree's Linked folder. */
+  inLinkedFolder: z.boolean(),
   editor: z.string().nullable(),
   quickLook: z.boolean(),
   fileManager: z.enum(['finder', 'explorer', 'other']),

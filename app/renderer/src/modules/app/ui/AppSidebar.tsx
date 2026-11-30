@@ -6,7 +6,7 @@ import {PermissionsSection} from '#modules/permissions/main'
 import {SettingsPage, useSettingsSheet} from '#modules/settings/main'
 import {SystemPromptsSection} from '#modules/system-prompts/main'
 import {ToolsSection} from '#modules/tools/main'
-import {FilesSection} from '#modules/tree-files/main'
+import {FilesSection, LinkedFolderPath} from '#modules/tree-files/main'
 import {NewTreeButton, TreeList} from '#modules/trees/main'
 import {Alert, AlertDescription} from '#shadcn/ui/alert'
 import {Sheet, SheetContent, SheetTrigger} from '#shadcn/ui/sheet'
@@ -27,6 +27,7 @@ interface AppSidebarProps {
 
 export function AppSidebar({trees, connections}: AppSidebarProps) {
   const sheet = useSettingsSheet()
+  const linkedFolder = trees.openTree?.linkedFolder?.path
 
   return (
     <>
@@ -48,7 +49,11 @@ export function AppSidebar({trees, connections}: AppSidebarProps) {
               />
             ),
           }}
-          files={{title: 'Files', children: <FilesSection />}}
+          files={{
+            title: 'Files',
+            actions: linkedFolder && <LinkedFolderPath folder={linkedFolder} />,
+            children: <FilesSection linked={linkedFolder !== undefined} />,
+          }}
           usage={{title: 'Usage'}}
         />
         {trees.error && (

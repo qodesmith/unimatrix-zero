@@ -88,6 +88,22 @@ export const TreeSetToolsCommand = z.strictObject({
   changes: TreeToolsSchema.partial(),
 })
 
+/**
+ * `folder` null asks the user to pick one. The Thread ending at `replyId`
+ * goes into it; null takes the Thread of the Tree's newest Reply.
+ */
+export const TreeWorkInFolderCommand = z.strictObject({
+  type: z.literal('tree.work-in-folder'),
+  treeId: z.uuid(),
+  replyId: z.uuid().nullable(),
+  folder: z.string().min(1).nullable(),
+})
+
+/** `not-empty`: the Tree has files, so only an empty folder can take them. */
+export const TreeWorkInFolderResult = z.strictObject({
+  outcome: z.enum(['linked', 'canceled', 'not-empty']),
+})
+
 export const TreeTurnsCommand = z.strictObject({
   type: z.literal('tree.turns'),
   treeId: z.uuid(),
@@ -345,6 +361,7 @@ export const CommandSchema = z.discriminatedUnion('type', [
   TreeSetSystemPromptCommand,
   TreeSetToolsCommand,
   TreeSetSetupCommandCommand,
+  TreeWorkInFolderCommand,
   PromptSendCommand,
   PromptDeleteCommand,
   ReplyStopCommand,
@@ -387,6 +404,7 @@ const resultSchemas = {
   'tree.set-system-prompt': TreeSchema,
   'tree.set-tools': TreeSchema,
   'tree.set-setup-command': TreeSchema,
+  'tree.work-in-folder': TreeWorkInFolderResult,
   'prompt.send': PromptSendResult,
   'prompt.delete': PromptDeleteResult,
   'reply.stop': Done,

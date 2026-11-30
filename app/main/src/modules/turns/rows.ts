@@ -184,6 +184,17 @@ export function treeSystemPrompt(db: Database, treeId: string) {
   return row
 }
 
+/** Absent with none, as a Reply's request leaves it out. */
+export function treeLinkedFolder(db: Database, treeId: string) {
+  const folder = db
+    .select({folder: trees.linkedFolder})
+    .from(trees)
+    .where(eq(trees.id, treeId))
+    .get()?.folder
+
+  return folder ? {linkedFolder: folder} : {}
+}
+
 export function treeTools(db: Database, treeId: string): TreeTools {
   const row = db
     .select({

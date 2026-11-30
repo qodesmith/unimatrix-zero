@@ -1,8 +1,14 @@
+import type {FolderInstructions} from './instructions'
+
 /** What the files section says of one Working copy. */
 export interface WorkingCopyNotes {
   folder: string
   /** The Tree's first Working copy, and the folder that holds its others. */
   branches: {first: string; others: string}
+  /** The Tree's Linked folder, which may be this Working copy. */
+  linkedFolder: string | null
+  /** The folder's own, read for a Tree with a Linked folder only. */
+  instructions: FolderInstructions[]
   missing: string[]
   missingUnknown: boolean
   olderSnapshot: boolean
@@ -11,13 +17,29 @@ export interface WorkingCopyNotes {
 
 const MISSING_NAMED = 4
 
-function branchesLine({folder, branches}: WorkingCopyNotes) {
-  const places =
+function branchesLine({folder, branches, linkedFolder}: WorkingCopyNotes) {
+  const inApp =
     folder === branches.first
       ? `the folders inside ${branches.others}`
       : `${branches.first} and the others inside ${branches.others}`
 
+  const places =
+    linkedFolder === null || linkedFolder === folder
+      ? inApp
+      : `the user’s folder ${linkedFolder}, ${inApp}`
+
   return `Other branches of this conversation have their own folders: ${places}. Read them to combine work, but write only in yours.`
+}
+
+function instructionsSection(instructions: FolderInstructions[]) {
+  return [
+    '# The folder’s instructions',
+    'Your working folder has its own instructions for working in it. Follow them as you would the user’s.',
+    ...instructions.map(
+      ({names, text, cut}) =>
+        `## ${names.join(' and ')}\n\n${text.trim()}${cut ? `\n\n(This is only the start of ${names[0] ?? 'the file'}: read it for the rest.)` : ''}`
+    ),
+  ].join('\n\n')
 }
 
 const REINSTALL =
@@ -92,6 +114,9 @@ export function withAppSections(
 ) {
   const sections = [
     filesSection(working),
+    ...(working.instructions.length > 0
+      ? [instructionsSection(working.instructions)]
+      : []),
     USER_SECTION,
     adminSection(platform),
   ].join('\n\n')

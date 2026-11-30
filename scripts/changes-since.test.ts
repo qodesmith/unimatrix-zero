@@ -46,7 +46,13 @@ describe('what a push since a result needs', () => {
             `${CODEX}/streaming.live.test.ts`,
           ],
         ],
-        [`${CLAUDE}/transcripts.ts`, [`${CLAUDE}/streaming.live.test.ts`]],
+        [
+          `${CLAUDE}/transcripts.ts`,
+          [
+            `${CLAUDE}/instruction-files.live.test.ts`,
+            `${CLAUDE}/streaming.live.test.ts`,
+          ],
+        ],
       ])
     )
 
@@ -66,7 +72,7 @@ describe('what a push since a result needs', () => {
       {file: 'shared/contract/package.json', why: 'a workspace package.json'},
       {
         file: `${CLAUDE}/transcripts.ts`,
-        why: `imported by ${CLAUDE}/streaming.live.test.ts`,
+        why: `imported by ${CLAUDE}/instruction-files.live.test.ts, ${CLAUDE}/streaming.live.test.ts`,
       },
     ])
   })
@@ -181,12 +187,25 @@ describe('the live tests a change reaches', () => {
       `${CODEX}/streaming.live.test.ts`,
     ]
 
+    const every = [
+      `${CLAUDE}/instruction-files.live.test.ts`,
+      `${CLAUDE}/streaming.live.test.ts`,
+      `${CODEX}/instruction-files.live.test.ts`,
+      `${CODEX}/streaming.live.test.ts`,
+    ]
+
     expect(reached).toEqual(
       new Map([
-        [`${CLAUDE}/transcripts.ts`, [`${CLAUDE}/streaming.live.test.ts`]],
+        [
+          `${CLAUDE}/transcripts.ts`,
+          [
+            `${CLAUDE}/instruction-files.live.test.ts`,
+            `${CLAUDE}/streaming.live.test.ts`,
+          ],
+        ],
         ['app/provider-host/src/modules/test-recordings/main.ts', both],
-        ['vitest.config.ts', both],
-        ['app/main/src/modules/git-program/test-setup.ts', both],
+        ['vitest.config.ts', every],
+        ['app/main/src/modules/git-program/test-setup.ts', every],
       ])
     )
   })

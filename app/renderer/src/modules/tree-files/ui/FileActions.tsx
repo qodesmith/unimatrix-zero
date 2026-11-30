@@ -82,12 +82,14 @@ function actionsFor({details, run}: FileActionsProps): ReactNode {
     )
   }
 
+  // In the user's own folder, their editor is the likely next step.
   return (
     <>
+      {details.inLinkedFolder && editor}
       {browser}
       <Action onClick={open('default-app')}>Open in default app</Action>
       <Action onClick={reveal}>{REVEAL[details.fileManager]}</Action>
-      {editor}
+      {!details.inLinkedFolder && editor}
     </>
   )
 }

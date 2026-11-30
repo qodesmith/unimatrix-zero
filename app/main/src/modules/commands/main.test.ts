@@ -99,6 +99,8 @@ beforeEach(() => {
           missingUnknown: false,
           olderSnapshot: false,
           setupFailure: null,
+          linkedFolder: null,
+          instructions: [],
         },
       }),
       onRepliesDeleted: () => undefined,
@@ -134,6 +136,7 @@ beforeEach(() => {
       revealFile: async () => false,
       saveFileCopy: async () => null,
       thumbnail: async () => null,
+      workInFolder: async () => 'canceled' as const,
     },
     connections: createConnections({
       db,

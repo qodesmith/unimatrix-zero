@@ -37,8 +37,13 @@ export interface FilesContext {
   storeOf: (treeId: string) => string
   folderOfReply: (treeId: string, replyId: string) => string | null
   settled: (treeId: string) => Promise<void>
-  /** Above the nearest Reply with a Snapshot, or null. */
+  /** What the Reply's changes count from, or null. */
   snapshotAbove: (treeId: string, replyId: string) => string | null
+  /** Non-null while the Reply is the Linked folder's head. */
+  linkedHead: (
+    treeId: string,
+    replyId: string
+  ) => {linkSnapshot: string | null} | null
   tempDir: string
   desktop: Desktop
 }
@@ -89,6 +94,17 @@ export function createSnapshotFiles(context: FilesContext) {
     replyId: string,
     own: string | null
   ) {
+    const linked = context.linkedHead(treeId, replyId)?.linkSnapshot
+
+    // Until a Reply runs there, the folder is shown as it was linked.
+    if (linked) {
+      return listSnapshot(git, context.storeOf(treeId), {
+        commit: linked,
+        parent: null,
+        own: false,
+      })
+    }
+
     const above = context.snapshotAbove(treeId, replyId)
     const commit = own ?? above
 
@@ -208,6 +224,8 @@ export function createSnapshotFiles(context: FilesContext) {
         ...asTreeFile(file),
         ...kind,
         onDisk,
+        inLinkedFolder:
+          onDisk && context.linkedHead(file.treeId, file.replyId) !== null,
         editor: onDisk && !kind.link ? context.desktop.editor() : null,
         quickLook: context.desktop.platform === 'darwin' && !kind.link,
         fileManager: FILE_MANAGERS[context.desktop.platform] ?? 'other',
@@ -276,7 +294,7 @@ export function createSnapshotFiles(context: FilesContext) {
 
       if (commit === null) throw new Error('This Turn has no files to save.')
 
-      const target = await context.desktop.pickFolder()
+      const target = await context.desktop.pickFolder('Save Here')
 
       if (target === null) return {saved: false}
 

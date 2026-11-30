@@ -1,11 +1,7 @@
+import type {FakeSnapshot, TreeFileCommand} from './fake-tree-files'
 import type {Attachment} from '@uz/contract/attachments'
 import type {Bridge} from '@uz/contract/bridge'
-import type {
-  Command,
-  CommandOutcome,
-  CommandResult,
-  CommandType,
-} from '@uz/contract/commands'
+import type {Command, CommandOutcome, CommandType} from '@uz/contract/commands'
 import type {AppEvent} from '@uz/contract/events'
 import type {Layout} from '@uz/contract/layout'
 import type {Model} from '@uz/contract/providers'
@@ -24,15 +20,11 @@ import {DEFAULT_SETTINGS} from '@uz/contract/settings'
 import {PRESETS, defaultEntry} from '@uz/contract/system-prompts'
 import {DEFAULT_TREE_TOOLS} from '@uz/contract/tools'
 
+import {fakeTreeFiles, isTreeFileCommand} from './fake-tree-files'
+
+export type {FakeSnapshot} from './fake-tree-files'
+
 type AttachmentAdd = Extract<Command, {type: 'attachment.add'}>
-
-type TreeFileCommand = Extract<Command, {type: `tree-file${string}`}>
-
-function isTreeFileCommand(command: Command): command is TreeFileCommand {
-  return command.type.startsWith('tree-file')
-}
-
-export type FakeSnapshot = CommandResult<'tree-files.list'>
 
 export function treeFile(
   path: string,
@@ -70,6 +62,7 @@ export function savedTree(fields: Partial<Tree> = {}): Tree {
     systemPrompt: {id: crypto.randomUUID(), text: ''},
     tools: DEFAULT_TREE_TOOLS,
     setupCommand: null,
+    linkedFolder: null,
     ...fields,
   }
 }
@@ -86,6 +79,10 @@ interface Saved {
   /** By Reply id; a Reply missing here has no files. */
   snapshots?: Record<string, FakeSnapshot>
   fileDetails?: Record<string, Partial<TreeFileDetails>>
+  /** What the folder picker gives, one pick each. */
+  pickedFolders?: string[]
+  /** Folders "Work in a folder…" finds not empty for a Tree with files. */
+  notEmptyFolders?: string[]
 }
 
 function mediaTypeOf(type = '') {
@@ -109,6 +106,7 @@ export function fakeMain(saved: Saved = {}) {
   const listeners = new Set<(event: AppEvent) => void>()
   const attachments = new Map<string, Attachment>()
   const dropped = new Map<string, File>()
+  const pickedFolders = [...(saved.pickedFolders ?? [])]
 
   function keep({file, shrunk}: AttachmentAdd) {
     const from = file.type === 'dropped' ? dropped.get(file.fileId) : null
@@ -157,64 +155,25 @@ export function fakeMain(saved: Saved = {}) {
   }
 
   const snapshots = saved.snapshots ?? {}
+  const answerTreeFile = fakeTreeFiles(snapshots, saved.fileDetails)
 
-  function describe(fileId: string): TreeFileDetails | null {
-    for (const snapshot of Object.values(snapshots)) {
-      const file = snapshot.files.find(one => one.id === fileId)
-
-      if (file) {
-        return {
-          ...file,
-          preview: 'text',
-          tooLarge: false,
-          notOpened: null,
-          link: false,
-          onDisk: snapshot.onDisk && file.change !== 'deleted',
-          editor: null,
-          quickLook: false,
-          fileManager: 'finder',
-          modified: null,
-          ...saved.fileDetails?.[fileId],
-        }
-      }
-    }
-
-    return null
-  }
-
-  function answerTreeFile(
-    command: TreeFileCommand
+  function workInFolder(
+    command: Extract<Command, {type: 'tree.work-in-folder'}>
   ): CommandOutcome<CommandType> {
-    if (command.type === 'tree-files.list') {
-      return {
-        ok: true,
-        value: snapshots[command.replyId] ?? {files: [], onDisk: true},
-      }
+    const folder = command.folder ?? pickedFolders.shift() ?? null
+
+    if (folder === null) return {ok: true, value: {outcome: 'canceled'}}
+
+    if (saved.notEmptyFolders?.includes(folder)) {
+      return {ok: true, value: {outcome: 'not-empty'}}
     }
 
-    if (command.type === 'tree-files.save-copy') {
-      return {ok: true, value: {saved: true}}
-    }
+    const linked = changeTree(command.treeId, tree => ({
+      ...tree,
+      linkedFolder: {path: folder, replyId: command.replyId},
+    }))
 
-    const details = describe(command.fileId)
-
-    if (!details) {
-      return {ok: false, error: {code: 'not-found', message: 'Gone'}}
-    }
-
-    switch (command.type) {
-      case 'tree-file.describe':
-        return {ok: true, value: details}
-      case 'tree-file.save-copy':
-        return {ok: true, value: {saved: true}}
-      case 'tree-file.thumbnail':
-        return {ok: true, value: {dataUrl: null}}
-      case 'tree-file.open':
-      case 'tree-file.reveal':
-        return {ok: true, value: {}}
-      default:
-        throw new Error('Unknown file command.')
-    }
+    return linked.ok ? {ok: true, value: {outcome: 'linked'}} : linked
   }
 
   function systemPrompts() {
@@ -274,6 +233,7 @@ export function fakeMain(saved: Saved = {}) {
             | 'tree.set-tools'
             | 'tree.set-setup-command'
             | 'reply.answer-admin-ask'
+            | 'tree.work-in-folder'
         }
       | {type: `system-prompt.${string}`}
       | TreeFileCommand
@@ -439,6 +399,8 @@ export function fakeMain(saved: Saved = {}) {
       }
 
       if (isTreeFileCommand(command)) return answerTreeFile(command)
+
+      if (command.type === 'tree.work-in-folder') return workInFolder(command)
 
       if (command.type === 'image.load') {
         return {ok: true, value: {dataUrl: 'data:image/png;base64,'}}

@@ -374,6 +374,17 @@ An entry that goes stale on the app side in a PR that moves no pin and leaves th
 - **Changed by:** upgrade
 - **Check:** `[dep:claude-tool-switches]` in `claude-driver`: a session resumed after the switches flip offers no web tools and offers `Skill`, which its first Reply did the other way round, and reports the account's connectors, which the first did not. A third Reply on the same session, with the connectors switched off again, reports none. The connectors half needs an account with a connector, as the maintainer's has.
 
+### No `CLAUDE.md` read by `claude`
+
+- **Id:** `claude-no-claude-md`
+- **Kind:** D
+- **Provider:** Claude
+- **Relies on:** with `settingSources: []`, `claude` sends the Model no `CLAUDE.md`: not the working folder's, not one in a folder above it, and not a nested one in a subfolder whose file the AI reads, which `claude` attaches after that tool call when `settingSources` holds `project` (`claude` 2.1.307).
+- **App side:** `claude-driver` sets `settingSources: []` for every Reply. The app reads the `CLAUDE.md` or `AGENTS.md` at the root of the Tree's folder itself and passes it in the System prompt (`tree-files`).
+- **User would see:** the folder's instructions followed twice, or a parent folder's instructions the user never chose.
+- **Changed by:** upgrade
+- **Check:** `[dep:claude-no-claude-md]` in `claude-driver`: through a stand-in that passes every request on to Anthropic's API, a Reply that reads a file in a subfolder sends the Model no code word from the `CLAUDE.md` files in the git repository above the Working copy, in the Working copy and in that subfolder, while a Reply with `settingSources: ['project']` sends all three.
+
 ### A session resumed in another folder
 
 - **Id:** `claude-resume-moved-folder`
@@ -593,6 +604,17 @@ An entry that goes stale on the app side in a PR that moves no pin and leaves th
 - **User would see:** Replies shaped by settings, hooks or instructions in a Tree's folder that the app never shows.
 - **Changed by:** upgrade
 - **Check:** `[dep:codex-project-config-untrusted]` in `codex-driver`: the app-server, started as the app starts it, leaves out a setting in a Tree folder's `.codex/config.toml`, and takes it once `CODEX_HOME` trusts the folder.
+
+### No `AGENTS.md` read by Codex
+
+- **Id:** `codex-no-project-docs`
+- **Kind:** D
+- **Provider:** ChatGPT
+- **Relies on:** with `project_doc_max_bytes=0`, Codex sends the Model no `AGENTS.md`. Without it, Codex walks from the thread's `cwd` up to the nearest folder holding `.git` and sends every `AGENTS.md` on the way (Codex 0.163.0).
+- **App side:** `codex-driver`'s environment sets `project_doc_max_bytes=0`. The app reads the `CLAUDE.md` or `AGENTS.md` at the root of the Tree's folder itself and passes it in the System prompt (`tree-files`).
+- **User would see:** the folder's instructions followed twice, or a parent folder's instructions the user never chose.
+- **Changed by:** upgrade
+- **Check:** `[dep:codex-no-project-docs]` in `codex-driver`: through a stand-in for OpenAI's API, a Reply in a Working copy inside a git repository sends the Model no code word from the `AGENTS.md` files in the Working copy and in the repository's root, and one from an app-server started without `project_doc_max_bytes=0` sends both.
 
 ### A thread resumed in another folder
 

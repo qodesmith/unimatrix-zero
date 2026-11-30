@@ -8,6 +8,6 @@ export interface Desktop {
   quickLook: (file: string, name: string) => void
   reveal: (file: string) => void
   pickSaveFile: (defaultName: string) => Promise<string | null>
-  pickFolder: () => Promise<string | null>
+  pickFolder: (buttonLabel: string) => Promise<string | null>
   thumbnail: (file: string) => Promise<string | null>
 }

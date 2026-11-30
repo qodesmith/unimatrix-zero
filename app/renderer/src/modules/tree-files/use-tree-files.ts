@@ -39,6 +39,13 @@ export function useShownTreeFiles() {
   return useSelector(useTreeFilesStore(), state => state.shown)
 }
 
+/** Where the Files section is in the Tree, or null while it shows another. */
+export function useShownReplyOf(treeId: string) {
+  const shown = useShownTreeFiles()
+
+  return shown?.treeId === treeId ? shown.replyId : null
+}
+
 export function usePreviewedFile() {
   return useSelector(useTreeFilesStore(), state => state.previewed)
 }

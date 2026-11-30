@@ -64,24 +64,33 @@ export function isHidden(
 /** Where a Reply's Working copy is, and where its Tree's others can be. */
 export type BranchFolders = Pick<
   ReplyRequest,
-  'treeId' | 'workingCopy' | 'treesFolder' | 'workingCopiesFolder'
+  | 'treeId'
+  | 'workingCopy'
+  | 'treesFolder'
+  | 'workingCopiesFolder'
+  | 'linkedFolder'
 >
 
+function isLinked({workingCopy, linkedFolder}: BranchFolders) {
+  return (
+    linkedFolder !== undefined &&
+    realPath(linkedFolder) === realPath(workingCopy)
+  )
+}
+
 /**
- * Where the Tree's first Working copy is. A Working copy in neither folder
- * claims none of the Trees' folder, so every Tree's first is hidden from it.
+ * Where the Tree's first Working copy is. Any other Working copy in neither
+ * folder claims none of the Trees' folder, so every Tree's first is hidden
+ * from it.
  */
-function firstOf({
-  treeId,
-  workingCopy,
-  treesFolder,
-  workingCopiesFolder,
-}: BranchFolders) {
+function firstOf(folders: BranchFolders) {
+  const {treeId, workingCopy, treesFolder, workingCopiesFolder} = folders
   const [inTrees] = namesBelow(treesFolder, workingCopy) ?? []
 
   if (inTrees !== undefined) return path.join(treesFolder, inTrees)
 
-  return isAtOrUnder(path.join(workingCopiesFolder, treeId), workingCopy)
+  return isLinked(folders) ||
+    isAtOrUnder(path.join(workingCopiesFolder, treeId), workingCopy)
     ? path.join(treesFolder, treeId)
     : workingCopy
 }
@@ -101,14 +110,22 @@ export function workingCopySplits(
   ]
 }
 
-/** Readable, so the AI can combine Branches, but never this Reply's to edit. */
+/**
+ * Readable, so the AI can combine Branches, but never this Reply's to edit.
+ * The Linked folder is another Branch's to every Reply that isn't in it.
+ */
 export function isInAnotherBranch(folders: BranchFolders, file: string) {
   const absolute = path.resolve(folders.workingCopy, file)
+  const {linkedFolder} = folders
+
+  const branches = [
+    ...workingCopySplits(folders).map(split => split.own),
+    ...(linkedFolder === undefined ? [] : [linkedFolder]),
+  ]
 
   return (
-    workingCopySplits(folders).some(split =>
-      isAtOrUnder(split.own, absolute)
-    ) && !isAtOrUnder(folders.workingCopy, absolute)
+    branches.some(folder => isAtOrUnder(folder, absolute)) &&
+    !isAtOrUnder(folders.workingCopy, absolute)
   )
 }
 

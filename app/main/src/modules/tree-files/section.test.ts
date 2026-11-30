@@ -19,6 +19,8 @@ const first: WorkingCopyNotes = {
   missingUnknown: false,
   olderSnapshot: false,
   setupFailure: null,
+  linkedFolder: null,
+  instructions: [],
 }
 
 const later: WorkingCopyNotes = {
