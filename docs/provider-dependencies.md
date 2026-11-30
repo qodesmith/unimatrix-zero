@@ -456,11 +456,11 @@ An entry that goes stale on the app side in a PR that moves no pin and leaves th
 - **Id:** `claude-exits-on-input-end`
 - **Kind:** D
 - **Provider:** Claude
-- **Relies on:** `claude` exits by itself soon after its input ends, saving a refreshed token on the way out, while the SDK would kill it about 2 seconds after closing.
-- **App side:** `claude-driver` closes its sessions, one-shots and account reads by ending input and waiting for `claude` to exit, and closes through the SDK only after a timeout.
-- **User would see:** a lost token refresh and a later sign-out, or every close taking the full timeout.
+- **Relies on:** `claude` exits by itself soon after its input ends, saving a refreshed token on the way out, while the SDK would kill it about 2 seconds after closing. With a hook or `canUseTool`, the SDK ends the input only once the run ends, after a `result` and the `idle` state, but its `close()` ends it at once, and `return()` waits on the same cleanup, up to those 2 seconds for `claude` to exit.
+- **App side:** `claude-driver` closes its sessions, one-shots and account reads by ending input and waiting for `claude` to exit, and closes through the SDK only after a timeout. A session whose `claude` is stopped, or says nothing in time, before it is heard closes through the SDK at once, and the next Reply on its session waits for that `claude` to exit.
+- **User would see:** a lost token refresh and a later sign-out, or every close taking the full timeout. If `close()` waited for the run to end, a stopped or silent `claude` would take the full timeout to close, and hold up the next Reply in its Thread.
 - **Changed by:** upgrade
-- **Check:** `[dep:claude-exits-on-input-end]` in `claude-driver`: an account read's `claude` exits by itself, not killed. Whether a refreshed token gets saved has no check.
+- **Check:** `[dep:claude-exits-on-input-end]` in `claude-driver`: an account read's `claude` exits by itself, not killed. Whether a refreshed token gets saved has no check. The SDK's `close()` ending a silent `claude`'s input at once is checked by `claude-driver`'s replay tests, which run the pinned SDK.
 
 ### Self-updates turned off
 

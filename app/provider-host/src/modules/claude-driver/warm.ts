@@ -35,6 +35,7 @@ export interface WarmSession {
   readonly tools: TreeTools
   readonly permissionMode: PermissionMode
   close(): Promise<void>
+  abort(): Promise<void>
 }
 
 interface WarmOptions {
@@ -66,9 +67,10 @@ export function createWarmSessions<Session extends WarmSession>({
     open.delete(session)
   }
 
-  function close(session: Session) {
+  function close(session: Session, how: 'close' | 'abort' = 'close') {
     forget(session)
-    const closed = session.close().catch(() => undefined)
+    const ending = how === 'abort' ? session.abort() : session.close()
+    const closed = ending.catch(() => undefined)
     const {sessionId} = session
 
     if (sessionId !== null) void track(sessionId, closed)
@@ -163,6 +165,11 @@ export function createWarmSessions<Session extends WarmSession>({
 
     drop(session: Session) {
       close(session)
+    },
+
+    /** Drops one whose `claude` went silent, stopping it at once. */
+    abort(session: Session) {
+      close(session, 'abort')
     },
 
     async closed(sessionId: string) {

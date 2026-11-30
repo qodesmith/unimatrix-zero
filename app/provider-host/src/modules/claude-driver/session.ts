@@ -65,6 +65,8 @@ export interface ClaudeSession {
   interrupt(): Promise<void>
   /** Waits for `claude` to exit by itself, to finish writing; else stops it. */
   close(): Promise<void>
+  /** Stops a `claude` that went silent at once, through the SDK. */
+  abort(): Promise<void>
   models(): Promise<ModelInfo[]>
 }
 
@@ -106,6 +108,13 @@ export function openSession(query: QueryFn, options: Options): ClaudeSession {
 
   async function drain() {
     while (!ended) await next()
+  }
+
+  async function abort() {
+    running.close()
+    // `close()` returns nothing to wait on. `return()` waits on the same
+    // cleanup, which gives `claude` 2 s to exit before the SDK kills it.
+    await running.return()
   }
 
   return {
@@ -166,7 +175,9 @@ export function openSession(query: QueryFn, options: Options): ClaudeSession {
 
       stuck.abort()
 
-      if (!finished) running.close()
+      if (!finished) await abort()
     },
+
+    abort,
   }
 }

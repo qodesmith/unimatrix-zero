@@ -190,14 +190,22 @@ async function setUp(
   const exits: Promise<unknown>[] = []
   const environments: NodeJS.ProcessEnv[] = []
   const queried: Options[] = []
+  const closedThroughSdk = {count: 0}
   const developerTools = {present: true}
 
   const driver = createClaudeDriver({
     store: store.client,
     query: params => {
       queried.push(params.options)
+      const running = query(params)
+      const close = running.close.bind(running)
 
-      return query(params)
+      running.close = () => {
+        closedThroughSdk.count += 1
+        close()
+      }
+
+      return running
     },
     spawn: options => {
       environments.push(options.env)
@@ -363,6 +371,7 @@ async function setUp(
     reports: reportsSoFar,
     environments,
     queried,
+    closedThroughSdk: () => closedThroughSdk.count,
     developerTools,
     allClosed,
     passSilence: silence.pass,
@@ -1740,6 +1749,7 @@ it('ends a Reply stopped before its claude is heard at once, closing that claude
     'RUN_FINISHED',
   ])
   expect(stopped.at(-1)).toMatchObject({status: 'stopped'})
+  expect(claude.closedThroughSdk()).toBe(1)
 
   const next = await claude.reply(FIRST_PROMPT)
 
@@ -1767,6 +1777,7 @@ it('interrupts and closes a warm claude stopped before it is heard, and the Thre
   await claude.driver.stop(replyId)
 
   expect((await stopping).at(-1)).toMatchObject({status: 'stopped'})
+  expect(claude.closedThroughSdk()).toBe(1)
   await expect
     .poll(() => claude.reports()[0]?.silentRequests)
     .toContain('interrupt')
@@ -1798,6 +1809,7 @@ it('ends a Reply stopped while it waits for a stalled claude to close at once, s
   await claude.driver.stop(stalledId)
 
   expect((await stalling).at(-1)).toMatchObject({status: 'stopped'})
+  expect(claude.closedThroughSdk()).toBe(1)
 
   const waitingId = crypto.randomUUID()
   const waiting = claude.reply(SECOND_PROMPT, session, {replyId: waitingId})
@@ -1831,7 +1843,7 @@ it('ends a Reply stopped while it waits for a stalled claude to close at once, s
   expect(resumed?.runningAtStart).toEqual([])
 })
 
-it('fails a Reply as connection-lost when a warm claude says nothing in time, though the Prompt before it was still completing, and interrupts that claude', async () => {
+it('fails a Reply as connection-lost when a warm claude says nothing in time, though the Prompt before it was still completing, and interrupts and closes that claude', async () => {
   const claude = await setUp(['compacted.ndjson'], {
     silentFrom: {run: 0, prompt: 1},
     ...COMPACTED_EARLY,
@@ -1846,6 +1858,7 @@ it('fails a Reply as connection-lost when a warm claude says nothing in time, th
     status: 'failed',
     failure: {code: 'connection-lost'},
   })
+  expect(claude.closedThroughSdk()).toBe(1)
   await expect
     .poll(() => claude.reports()[0]?.silentRequests)
     .toContain('interrupt')
@@ -1887,6 +1900,7 @@ it('fails a Reply as connection-lost when its claude says nothing in time, closi
     status: 'failed',
     failure: {code: 'connection-lost'},
   })
+  expect(claude.closedThroughSdk()).toBe(1)
 
   const retry = await claude.reply(FIRST_PROMPT)
 
@@ -2129,6 +2143,15 @@ it('leaves deleted Turns for the next Prompt, which resumes at the Reply it answ
   expect(resumed?.resumedFrom).toEqual(
     expect.arrayContaining([deleted.messageId, SECOND_MESSAGE, THIRD_MESSAGE])
   )
+})
+
+it('closes a finished Reply’s warm claude by ending its input, never through the SDK', async () => {
+  const claude = await setUp(['warm.ndjson'])
+
+  await claude.reply(FIRST_PROMPT)
+  await claude.allClosed()
+
+  expect(claude.closedThroughSdk()).toBe(0)
 })
 
 it('waits for the warm `claude` it closes to end before resuming that session at an earlier Reply', async () => {

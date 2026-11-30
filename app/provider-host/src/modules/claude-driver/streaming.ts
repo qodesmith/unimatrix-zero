@@ -412,7 +412,9 @@ export function createClaudeReplies(deps: ClaudeRepliesDeps) {
     const {session, outcome} = answered
 
     run.afterward(status => {
-      if (status === 'failed' || session.ended || 'silent' in outcome) {
+      if ('silent' in outcome) {
+        warm.abort(session)
+      } else if (status === 'failed' || session.ended) {
         warm.drop(session)
       } else {
         warm.release(session)

@@ -24,6 +24,9 @@ function session(sessionId: string, messageId: string, model = 'haiku') {
     async close() {
       this.closed = true
     },
+    async abort() {
+      this.closed = true
+    },
   }
 }
 
