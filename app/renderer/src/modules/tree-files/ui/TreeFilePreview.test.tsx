@@ -262,7 +262,7 @@ it.each(['src/main.ts', 'tools/run.py', 'lib.rs'])(
     await renderPreview(fileDetails(name, {size: TEXT_PREVIEW_BYTES * 4}))
 
     await expect.poll(() => colorsIn(code())).toBeGreaterThan(1)
-    expect(previewText()).toBe(text)
+    await expect.poll(previewText).toBe(text)
     const note = panel().getByText(/^Showing the first .* of 1 MiB\.$/)
     await expect.element(note).toBeVisible()
     const all = panel().element().textContent
@@ -276,7 +276,7 @@ it('shows a code file whole when it holds a longer run of backticks than a fence
   await renderPreview(fileDetails('fences.ts', {size: text.length}))
 
   await expect.poll(() => colorsIn(code())).toBeGreaterThan(1)
-  expect(previewText()).toBe(text)
+  await expect.poll(previewText).toBe(text)
 })
 
 it.each([
