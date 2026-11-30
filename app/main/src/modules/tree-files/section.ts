@@ -20,21 +20,23 @@ function branchesLine({folder, branches}: WorkingCopyNotes) {
   return `Other branches of this conversation have their own folders: ${places}. Read them to combine work, but write only in yours.`
 }
 
+const REINSTALL =
+  'If they’re still missing when you need them, reinstall or rebuild them.'
+
 function missingLine(missing: string[]) {
   const named = missing.slice(0, MISSING_NAMED).join(', ')
   const more = missing.length - MISSING_NAMED
 
-  return `Your folder was made from saved files, so these didn’t come: ${named}${more > 0 ? ` and ${String(more)} more` : ''}. Reinstall or rebuild them if you need them.`
+  return `Your folder was made from saved files, so these didn’t come: ${named}${more > 0 ? ` and ${String(more)} more` : ''}. ${REINSTALL}`
 }
 
-const MISSING_UNKNOWN_LINE =
-  'Your folder was made from saved files, so files those leave out, such as node_modules or .env, may not have come. Reinstall or rebuild them if you need them.'
+const MISSING_UNKNOWN_LINE = `Your folder was made from saved files, so files those leave out, such as node_modules or .env, may not have come. ${REINSTALL}`
 
 const OLDER_SNAPSHOT_LINE =
   'When this branch started, the app couldn’t save the files of the reply it branched from, so your folder was made from an earlier reply’s files, if any.'
 
 function setupLine(failure: string) {
-  return `The user’s setup command for new folders failed here: ${failure}`
+  return `When this folder was made, the user’s setup command for new folders failed: ${failure}`
 }
 
 /** Fixed app text, never a Setting. It must not name the hidden store. */

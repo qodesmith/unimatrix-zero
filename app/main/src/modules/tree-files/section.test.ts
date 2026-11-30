@@ -53,12 +53,46 @@ it('says nothing is missing until a Working copy misses files, then names up to 
     withAppSections('', {...later, missing: ['node_modules', '.env']}, 'darwin')
   )
 
-  expect(two).toContain('didn’t come: node_modules, .env.')
+  expect(two).toContain(
+    'Your folder was made from saved files, so these didn’t come: node_modules, .env. If they’re still missing when you need them, reinstall or rebuild them.'
+  )
 
   const ten = filesOf(withAppSections('', {...later, missing}, 'darwin'))
 
   expect(ten).toContain(`${missing.slice(0, 4).join(', ')} and 6 more.`)
   expect(ten).not.toContain('pkg4/')
+})
+
+it('says files the saved files leave out may not have come only when a Working copy can’t tell which, and to check before reinstalling', () => {
+  expect(filesOf(withAppSections('', later, 'darwin'))).not.toMatch(
+    /may not have come/
+  )
+
+  const unknown = filesOf(
+    withAppSections('', {...later, missingUnknown: true}, 'darwin')
+  )
+
+  expect(unknown).toContain(
+    'Your folder was made from saved files, so files those leave out, such as node_modules or .env, may not have come. If they’re still missing when you need them, reinstall or rebuild them.'
+  )
+})
+
+it('says the Setup command failed when the folder was made, only once it has failed', () => {
+  expect(filesOf(withAppSections('', later, 'darwin'))).not.toMatch(
+    /setup command/
+  )
+
+  const failed = filesOf(
+    withAppSections(
+      '',
+      {...later, setupFailure: 'exit code 3, ending “no such tool”'},
+      'darwin'
+    )
+  )
+
+  expect(failed).toContain(
+    'When this folder was made, the user’s setup command for new folders failed: exit code 3, ending “no such tool”'
+  )
 })
 
 it('tells the AI, whatever the System prompt, that the user may have no terminal, to keep their name out of commits, and not to promise work after a sign-in elsewhere', () => {
