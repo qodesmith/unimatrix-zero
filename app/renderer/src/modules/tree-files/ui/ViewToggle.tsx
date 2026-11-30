@@ -30,7 +30,7 @@ export function ViewToggle<T extends string>({
           key={option.value}
           value={option.value}
           size="sm"
-          className="h-7 px-2 text-xs"
+          className="h-7 px-2 text-xs text-muted-foreground group-data-[spacing=0]/toggle-group:rounded-md aria-pressed:bg-background aria-pressed:text-foreground aria-pressed:shadow-sm"
         >
           {option.label}
         </ToggleGroupItem>
