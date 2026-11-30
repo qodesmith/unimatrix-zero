@@ -59,7 +59,7 @@ The Tree's files as they stood when one Reply finished, when a User edit was rec
 _Avoid_: Checkpoint, commit, version
 
 **Working copy**:
-A folder on disk holding one Thread's current files, where the AI works for that Thread. A Linked folder is always the Working copy of exactly one Thread, called "the Thread in the folder".
+A folder on disk holding one Thread's current files, where the AI works for that Thread. A Linked folder is the Working copy of at most one Thread, called "the Thread in the folder": none until the first Prompt of a Tree linked with no Replies, and none once that Thread is deleted.
 _Avoid_: Worktree, sandbox
 
 **Setup command**:

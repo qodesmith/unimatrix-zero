@@ -11,11 +11,13 @@ import type {
   ProviderStatus,
 } from '@uz/contract/providers'
 import type {Settings} from '@uz/contract/settings'
+import type {Tree} from '@uz/contract/trees'
 import type {Prompt, Reply} from '@uz/contract/turns'
 import type {ReactNode} from 'react'
 
 import {ConnectionsProvider} from '#modules/connections/main'
 import {SettingsProvider} from '#modules/settings/main'
+import {LinkedFolderContext} from '#modules/tree-files/main'
 import {QueryClient, QueryClientProvider} from '@tanstack/react-query'
 import {fromPartial} from '@total-typescript/shoehorn'
 import {
@@ -100,6 +102,7 @@ interface Setup {
   reReadNote?: Settings['reReadNote']
   attachments?: Attachment[]
   systemPromptId?: string
+  linkedFolder?: Tree['linkedFolder']
 }
 
 interface Sends {
@@ -203,6 +206,10 @@ function fakeMain({
 
       if (command.type === 'attachment.add') return add(command)
 
+      if (command.type === 'tree.work-in-folder') {
+        return {ok: true, value: {outcome: 'linked'}}
+      }
+
       if (command.type !== 'prompt.send') return {ok: true, value: {}}
 
       if (sends.hold) {
@@ -295,6 +302,7 @@ async function renderInput(setup: Setup = {}) {
     prompts = [],
     attachments = [],
     systemPromptId = SYSTEM_PROMPT_ID,
+    linkedFolder = null,
   } = setup
 
   const canvas = fromPartial<CanvasState>({
@@ -307,7 +315,9 @@ async function renderInput(setup: Setup = {}) {
       <QueryClientProvider client={new QueryClient()}>
         <SettingsProvider>
           <ConnectionsProvider>
-            <CanvasContext value={canvas}>{children}</CanvasContext>
+            <LinkedFolderContext value={linkedFolder}>
+              <CanvasContext value={canvas}>{children}</CanvasContext>
+            </LinkedFolderContext>
           </ConnectionsProvider>
         </SettingsProvider>
       </QueryClientProvider>
@@ -1177,6 +1187,46 @@ it('shows a dropped folder as a chip with its name and path, with no size or thu
 
   await page.getByRole('button', {name: 'Remove project'}).click()
   await expect.element(chip).not.toBeInTheDocument()
+})
+
+it('puts the Thread the Input answers in a dropped folder from its chip', async () => {
+  const attachedTo = attachedReply('claude', 'opus-4-7')
+  const main = await renderInput({attachedTo})
+
+  main.files.folders.set('project', '/Users/sam/project')
+  drop([new File([], 'project', {type: ''})])
+  await expectAdded('project')
+
+  await attachedFile('project')
+    .getByRole('button', {name: 'Work in this folder'})
+    .click()
+
+  await expect
+    .poll(() => main.sent.filter(({type}) => type === 'tree.work-in-folder'))
+    .toEqual([
+      {
+        type: 'tree.work-in-folder',
+        treeId,
+        replyId: attachedTo.id,
+        folder: '/Users/sam/project',
+      },
+    ])
+})
+
+it('offers no "Work in this folder" on a dropped folder’s chip while the Tree works in a folder', async () => {
+  const main = await renderInput({
+    linkedFolder: {path: '/Users/sam/elsewhere', replyId: null},
+  })
+
+  main.files.folders.set('project', '/Users/sam/project')
+  drop([new File([], 'project', {type: ''})])
+  await expectAdded('project')
+
+  expect(
+    attachedFile('project')
+      .getByRole('button', {name: 'Work in this folder'})
+      .query()
+  ).toBeNull()
 })
 
 async function canvasImage(name: string, width: number, height: number) {
