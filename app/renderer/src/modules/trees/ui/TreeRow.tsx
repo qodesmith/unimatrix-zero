@@ -1,6 +1,11 @@
 import type {Tree} from '@uz/contract/trees'
 import type {KeyboardEvent} from 'react'
 
+import {
+  WorkInFolderDialog,
+  useShownReplyOf,
+  useWorkInFolder,
+} from '#modules/tree-files/main'
 import {useTreeStreaming} from '#modules/turns/main'
 import {
   DropdownMenu,
@@ -46,6 +51,8 @@ export function TreeRow({
   const detailsId = useId()
   const renameChosen = useRef(false)
   const {ask, dialog} = useTreeDelete(tree.id)
+  // The Thread the Files section follows; main takes the newest otherwise.
+  const workInFolder = useWorkInFolder(tree.id, useShownReplyOf(tree.id))
   const [panelOpen, setPanelOpen] = useState(false)
 
   function onKeyDown(event: KeyboardEvent) {
@@ -105,12 +112,21 @@ export function TreeRow({
           <DropdownMenuItem onClick={() => setPanelOpen(true)}>
             Tree panel
           </DropdownMenuItem>
+          {tree.linkedFolder === null && (
+            <DropdownMenuItem
+              disabled={workInFolder.linking}
+              onClick={() => workInFolder.start()}
+            >
+              Work in a folder…
+            </DropdownMenuItem>
+          )}
           <DropdownMenuItem variant="destructive" onClick={ask}>
             Delete…
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
-      <DeleteTreeDialog {...dialog} />
+      <DeleteTreeDialog {...dialog} linkedFolder={tree.linkedFolder !== null} />
+      <WorkInFolderDialog {...workInFolder.dialog} />
       <TreePanel tree={tree} open={panelOpen} onOpenChange={setPanelOpen} />
     </SidebarMenuItem>
   )

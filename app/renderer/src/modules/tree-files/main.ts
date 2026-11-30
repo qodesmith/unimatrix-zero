@@ -1,7 +1,19 @@
 export {FilesSection} from './ui/FilesSection'
 
+export {LinkedFolderPath, ThreadInFolderBadge} from './ui/LinkedFolder'
+
+export {WorkInFolderDialog} from './ui/WorkInFolderDialog'
+
+export {useWorkInFolder} from './work-in-folder/use-work-in-folder'
+
+export {LinkedFolderContext, useLinkedFolder} from './linked-folder'
+
 export {TreeFilePreview} from './ui/TreeFilePreview'
 
 export {TreeFilesProvider} from './ui/TreeFilesProvider'
 
-export {useOpenTreeFile, useShowTreeFiles} from './use-tree-files'
+export {
+  useOpenTreeFile,
+  useShowTreeFiles,
+  useShownReplyOf,
+} from './use-tree-files'

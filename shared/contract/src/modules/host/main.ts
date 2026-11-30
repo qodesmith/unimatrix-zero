@@ -136,6 +136,11 @@ export const ReplyRequestSchema = z.strictObject({
   treesFolder: z.string().min(1),
   workingCopiesFolder: z.string().min(1),
   /**
+   * The Tree's Linked folder, absent when it has none: another Branch's
+   * Working copy unless it is `workingCopy`.
+   */
+  linkedFolder: z.string().min(1).optional(),
+  /**
    * Hard links to the attachments each Tree's Prompts name: `own` is this
    * Tree's folder under `all`.
    */

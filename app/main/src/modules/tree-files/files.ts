@@ -37,8 +37,13 @@ export interface FilesContext {
   storeOf: (treeId: string) => string
   folderOfReply: (treeId: string, replyId: string) => string | null
   settled: (treeId: string) => Promise<void>
-  /** Above the nearest Reply with a Snapshot, or null. */
-  snapshotAbove: (treeId: string, replyId: string) => string | null
+  /** Null with no Snapshot to count from. */
+  changesCountFrom: (treeId: string, replyId: string) => string | null
+  /** Non-null while the Reply is the Linked folder's head. */
+  linkedHead: (
+    treeId: string,
+    replyId: string
+  ) => {linkSnapshot: string | null} | null
   tempDir: string
   desktop: Desktop
 }
@@ -89,7 +94,18 @@ export function createSnapshotFiles(context: FilesContext) {
     replyId: string,
     own: string | null
   ) {
-    const above = context.snapshotAbove(treeId, replyId)
+    const linked = context.linkedHead(treeId, replyId)?.linkSnapshot
+
+    // Until a Reply runs there, the folder is shown as it was linked.
+    if (linked) {
+      return listSnapshot(git, context.storeOf(treeId), {
+        commit: linked,
+        parent: null,
+        own: false,
+      })
+    }
+
+    const above = context.changesCountFrom(treeId, replyId)
     const commit = own ?? above
 
     if (commit === null) return []
@@ -208,6 +224,8 @@ export function createSnapshotFiles(context: FilesContext) {
         ...asTreeFile(file),
         ...kind,
         onDisk,
+        inLinkedFolder:
+          onDisk && context.linkedHead(file.treeId, file.replyId) !== null,
         editor: onDisk && !kind.link ? context.desktop.editor() : null,
         quickLook: context.desktop.platform === 'darwin' && !kind.link,
         fileManager: FILE_MANAGERS[context.desktop.platform] ?? 'other',
@@ -272,11 +290,11 @@ export function createSnapshotFiles(context: FilesContext) {
       if (!reply) return null
 
       const commit =
-        reply.snapshotCommit ?? context.snapshotAbove(treeId, replyId)
+        reply.snapshotCommit ?? context.changesCountFrom(treeId, replyId)
 
       if (commit === null) throw new Error('This Turn has no files to save.')
 
-      const target = await context.desktop.pickFolder()
+      const target = await context.desktop.pickFolder('Save Here')
 
       if (target === null) return {saved: false}
 

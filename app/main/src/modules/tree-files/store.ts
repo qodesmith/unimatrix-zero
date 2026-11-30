@@ -1,4 +1,4 @@
-import type {Checkout, Git} from './git'
+import type {Checkout, Git, GitEntries} from './git'
 import type {ChangedFile} from '@uz/contract/turns'
 
 import {randomUUID} from 'node:crypto'
@@ -28,6 +28,8 @@ export function storeExists(store: string) {
 }
 
 async function makeStore(git: Git, store: string) {
+  if (storeExists(store)) return
+
   fs.mkdirSync(store, {recursive: true, mode: 0o700})
   await git({store}, ['init', '--bare', '--quiet', '--template=', store])
   fs.mkdirSync(path.join(store, 'info'), {recursive: true})
@@ -129,15 +131,20 @@ async function treeOf(git: Git, store: string, checkout: Checkout) {
   }
 }
 
-/** Returns `parent` when nothing differs. */
-export async function takeSnapshot(
-  git: Git,
-  {store, folder, index}: VersionedFolder,
-  {replyId, parent}: {replyId: string; parent: string | null}
-): Promise<string> {
-  if (!storeExists(store)) await makeStore(git, store)
+interface Saved {
+  ref: string
+  message: string
+  parent: string | null
+}
 
-  const checkout = {folder, index}
+/** Returns `parent` when nothing differs. */
+async function commitFolder(
+  git: Git,
+  {store, ...checkout}: VersionedFolder,
+  {ref, message, parent}: Saved
+): Promise<string> {
+  const {index} = checkout
+  await makeStore(git, store)
 
   fs.mkdirSync(path.dirname(index), {recursive: true})
   removeLeftovers(checkout)
@@ -151,22 +158,99 @@ export async function takeSnapshot(
   if (parent && tree === parentTree) return parent
 
   const commit = oneLine(
-    await git({store}, ['commit-tree', tree, '-m', `Reply ${replyId}`])
+    await git({store}, ['commit-tree', tree, '-m', message])
   )
 
-  await git({store}, ['update-ref', `refs/uz/replies/${replyId}`, commit])
+  await git({store}, ['update-ref', ref, commit])
 
   return commit
+}
+
+/** Returns `parent` when nothing differs. */
+export async function takeSnapshot(
+  git: Git,
+  versioned: VersionedFolder,
+  {replyId, parent}: {replyId: string; parent: string | null}
+) {
+  return commitFolder(git, versioned, {
+    ref: `refs/uz/replies/${replyId}`,
+    message: `Reply ${replyId}`,
+    parent,
+  })
+}
+
+function linkRef(workingCopyId: string) {
+  return `refs/uz/links/${workingCopyId}`
+}
+
+/** A Linked folder as it was linked, which no Reply's Snapshot holds. */
+export async function takeLinkSnapshot(
+  git: Git,
+  versioned: VersionedFolder,
+  workingCopyId: string
+) {
+  return commitFolder(git, versioned, {
+    ref: linkRef(workingCopyId),
+    message: `Linked ${workingCopyId}`,
+    parent: null,
+  })
+}
+
+export async function dropLinkSnapshot(
+  git: Git,
+  store: string,
+  workingCopyId: string
+) {
+  await git({store}, ['update-ref', '-d', linkRef(workingCopyId)])
+}
+
+/**
+ * The files a Snapshot of `folder` would hold, counted up to one past `most`;
+ * a nested repository's count as its own. Makes the store, which holds the
+ * default excludes.
+ */
+export async function countFiles(
+  {git, entries}: {git: Git; entries: GitEntries},
+  store: string,
+  checkout: Checkout,
+  most: number
+): Promise<number> {
+  await makeStore(git, store)
+
+  const listed = await entries(
+    {store, checkout},
+    ['ls-files', '--others', '--exclude-standard', '-z'],
+    most
+  )
+
+  let count = 0
+
+  for (const entry of listed) {
+    if (count > most) break
+
+    count += entry.endsWith('/')
+      ? await countFiles(
+          {git, entries},
+          store,
+          {
+            folder: path.join(checkout.folder, entry),
+            index: `${checkout.index}.${randomUUID()}`,
+          },
+          most - count
+        )
+      : 1
+  }
+
+  return count
 }
 
 /** Fills an empty Working copy with a Snapshot, leaving its index in step. */
 export async function checkOut(
   git: Git,
-  {store, folder, index}: VersionedFolder,
+  {store, ...checkout}: VersionedFolder,
   commit: string
 ) {
-  const checkout = {folder, index}
-
+  const {index} = checkout
   fs.mkdirSync(path.dirname(index), {recursive: true})
   removeLeftovers(checkout)
   await git({store, checkout}, ['read-tree', commit])
@@ -230,6 +314,18 @@ async function treesOf(git: Git, store: string, commits: string[]) {
   const trees = output.split('\n')
 
   return new Map(commits.map((commit, at) => [commit, trees[at] ?? '']))
+}
+
+export async function anyHoldsFiles(
+  git: Git,
+  store: string,
+  commits: string[]
+) {
+  if (commits.length === 0 || !storeExists(store)) return false
+
+  const trees = await treesOf(git, store, commits)
+
+  return [...trees.values()].some(tree => tree !== EMPTY_TREE)
 }
 
 async function sizesOf(git: Git, store: string, blobs: string[]) {

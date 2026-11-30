@@ -9,38 +9,35 @@ import type {Reply} from '@uz/contract/turns'
 
 import {schema} from '#modules/database/main'
 import {and, eq, isNull, ne} from 'drizzle-orm'
-import {randomUUID} from 'node:crypto'
 import fs from 'node:fs'
-import path from 'node:path'
 
-import {GitMissingError, errorOf, fillFailure} from './failures'
+import {GitMissingError, errorOf} from './failures'
 import {createSnapshotFiles} from './files'
+import {createFilling} from './filling'
 import {
-  branchFoldersOf,
   folderOf,
+  indexIn,
   isEmpty,
   removeWorkingCopy,
-  storesFolderOf,
+  storeOfTree,
 } from './folder'
 import {createGit, createGitBlobs} from './git'
-import {bringLeftOut, leftOutOf} from './ignored'
-import {runSetup} from './setup'
+import {createLinking} from './linking'
+import {notesOf} from './notes'
+import {createTreeQueue} from './queue'
 import {
+  changesFrom,
   missesSnapshot,
-  parentSnapshots,
   snapshotPairs,
   snapshotRows,
-  snapshotToFill,
 } from './snapshot-rows'
-import {changedFiles, checkOut, storeExists, takeSnapshot} from './store'
+import {changedFiles, storeExists, takeSnapshot} from './store'
 import {
   claimWorkingCopy as claimRows,
   holding,
+  linkedFolderOf,
+  linkedHead,
   removeHeadless,
-  replyRunningIn,
-  saveFilled,
-  setupCommandOf,
-  sourceOf,
 } from './working-copies'
 
 export type {Desktop} from './desktop'
@@ -56,6 +53,13 @@ export {withAppSections} from './section'
 export {storesFolderOf, treesFolderOf, workingCopiesFolderOf} from './folder'
 
 const {replies} = schema
+
+const MOVED_WHILE_WAITING =
+  'The Tree’s files moved while this Reply waited for them. Retry to try again.'
+
+function folderGone(folder: string) {
+  return `The folder ${folder} is gone. Put it back, then Retry.`
+}
 
 export interface TreeFilesDeps {
   db: Database
@@ -109,14 +113,14 @@ export function createTreeFiles({
     else onFailure(error)
   }
 
-  const snapshotting = new Map<string, Promise<void>>()
+  const {queue, running} = createTreeQueue()
 
   function storeOf(treeId: string) {
-    return path.join(storesFolderOf(userData), `${treeId}.git`)
+    return storeOfTree(userData, treeId)
   }
 
   function indexOf(treeId: string, id: string) {
-    return path.join(storeOf(treeId), 'uz-indexes', id)
+    return indexIn(storeOf(treeId), id)
   }
 
   function versioned(row: WorkingCopyRow): VersionedFolder {
@@ -124,8 +128,19 @@ export function createTreeFiles({
       store: storeOf(row.treeId),
       folder: folderOf(userData, row),
       index: indexOf(row.treeId, row.id),
+      excludesFrom: linkedFolderOf(db, row.treeId),
     }
   }
+
+  const {fillReporting} = createFilling({
+    db,
+    userData,
+    desktop,
+    git,
+    queue,
+    report,
+    versioned,
+  })
 
   /** A Retry already running writes its own once it finishes. */
   function save(
@@ -143,14 +158,15 @@ export function createTreeFiles({
   /**
    * Only the Working copy that held the Reply's files when the Snapshot was
    * queued can save them: a Reply that runs there next waits for the queue.
-   * One whose fill failed holds only part of them.
+   * One whose fill failed holds only part of them, and a Linked folder that
+   * is gone holds none.
    */
   async function snapshot(
     treeId: string,
     replyId: string,
     row: WorkingCopyRow | null
   ) {
-    if (!row?.filled) {
+    if (!row?.filled || (row.linked && !fs.existsSync(row.folder))) {
       save(replyId, {noSnapshot: 'failed'})
 
       return
@@ -164,7 +180,7 @@ export function createTreeFiles({
       return
     }
 
-    const parent = parentSnapshots(snapshotRows(db, treeId))(replyId)
+    const parent = changesFrom(snapshotRows(db, treeId))(replyId)
     const commit = await takeSnapshot(git, copy, {replyId, parent})
     const saved = save(replyId, {snapshotCommit: commit, noSnapshot: null})
 
@@ -203,23 +219,6 @@ export function createTreeFiles({
     }
   }
 
-  /** Work that fails rejects its own promise and never the next work's. */
-  async function queue<T>(treeId: string, work: () => Promise<T>) {
-    const before = snapshotting.get(treeId) ?? Promise.resolve()
-    const taken = before.then(work)
-
-    const settled: Promise<void> = taken
-      .then(() => undefined)
-      .catch(() => undefined)
-      .finally(() => {
-        if (snapshotting.get(treeId) === settled) snapshotting.delete(treeId)
-      })
-
-    snapshotting.set(treeId, settled)
-
-    return taken
-  }
-
   /**
    * Settles once the Tree has no Snapshot in progress, first taking the
    * parent Reply's if it misses one. Never rejects.
@@ -238,117 +237,29 @@ export function createTreeFiles({
       })
     }
 
-    return snapshotting.get(treeId) ?? null
+    return running(treeId)
   }
 
   /**
    * A reused Working copy waits for the Tree's Snapshots; the Tree's first
-   * starts empty.
+   * starts empty. A "Work in a folder…" that fails while the Reply waits
+   * takes the copy back from it.
    */
   function readyToReuse(
     row: WorkingCopyRow,
-    parentReplyId: string | null
+    claim: Claim
   ): Promise<WorkingCopyNotes> | WorkingCopyNotes {
-    const waiting = snapshotsBefore(row, parentReplyId)
+    const waiting = snapshotsBefore(row, claim.parentReplyId)
 
-    return waiting ? waiting.then(() => notesOf(row)) : notesOf(row)
-  }
+    if (!waiting) return notesOf(db, userData, row)
 
-  function notesOf(row: WorkingCopyRow): WorkingCopyNotes {
-    return {
-      folder: folderOf(userData, row),
-      branches: branchFoldersOf(userData, row.treeId),
-      missing: row.missingFiles,
-      missingUnknown: row.missingUnknown,
-      olderSnapshot: row.olderSnapshot,
-      setupFailure: row.setupFailure,
-    }
-  }
+    return waiting.then(() => {
+      if (holding(db, claim.treeId, claim.replyId)?.id !== row.id) {
+        throw new Error(MOVED_WHILE_WAITING)
+      }
 
-  /** The left-out files that didn't come, or null when they can't be named. */
-  async function leftOutBrought(
-    row: WorkingCopyRow,
-    parentReplyId: string | null
-  ): Promise<string[] | null> {
-    if (parentReplyId === null) return []
-
-    const source = sourceOf(db, parentReplyId)
-    const store = storeOf(row.treeId)
-
-    if (!source) return null
-
-    if (source.id === row.id || !storeExists(store)) return []
-
-    const from = {
-      store,
-      index: indexOf(row.treeId, `left-out.${randomUUID()}`),
-      folder: folderOf(userData, source),
-    }
-
-    try {
-      // Its files may be half written.
-      if (replyRunningIn(db, source.id)) return await leftOutOf(git, from)
-
-      return await bringLeftOut(git, from, {
-        to: folderOf(userData, row),
-        platform: desktop.platform,
-      })
-    } catch (error) {
-      report(errorOf(error))
-
-      return null
-    }
-  }
-
-  async function fill(row: WorkingCopyRow, parentReplyId: string | null) {
-    const olderSnapshot = await queue(row.treeId, async () => {
-      if (parentReplyId === null) return false
-
-      const {commit, older} = snapshotToFill(db, row.treeId, parentReplyId)
-
-      if (commit) await checkOut(git, versioned(row), commit)
-
-      return older
+      return notesOf(db, userData, row)
     })
-
-    const leftBehind = await leftOutBrought(row, parentReplyId)
-    const command = setupCommandOf(db, row.treeId)
-    const folder = folderOf(userData, row)
-
-    const setupFailure =
-      command === null
-        ? null
-        : await runSetup(desktop.platform, command, folder)
-
-    const missingFiles = (leftBehind ?? []).filter(
-      entry => !fs.existsSync(path.join(folder, ...entry.split('/')))
-    )
-
-    const notes = {
-      missingFiles,
-      missingUnknown: leftBehind === null,
-      olderSnapshot,
-      setupFailure,
-    }
-
-    saveFilled(db, row.id, notes)
-
-    return notesOf({...row, ...notes})
-  }
-
-  async function fillReporting(
-    row: WorkingCopyRow,
-    parentReplyId: string | null
-  ) {
-    try {
-      return await fill(row, parentReplyId)
-    } catch (caught) {
-      const error = errorOf(caught)
-
-      report(error)
-
-      throw fillFailure(error)
-    }
   }
 
   /**
@@ -361,6 +272,10 @@ export function createTreeFiles({
     setImmediate(() => {
       for (const row of gone) {
         fs.rmSync(indexOf(treeId, row.id), {force: true})
+
+        // The user's own folder stays as it is.
+        if (row.linked) continue
+
         removeWorkingCopy(userData, row.folder).catch(caught => {
           report(errorOf(caught))
         })
@@ -368,18 +283,23 @@ export function createTreeFiles({
     })
   }
 
-  /** A fill that failed or was cut off is started again from an empty folder. */
+  /**
+   * A fill that failed or was cut off is started again from an empty folder.
+   * A Linked folder that is gone stays gone.
+   */
   function claimIn(tx: Writer, claim: Claim) {
     const row = claimRows(tx, userData, claim)
     const folder = folderOf(userData, row)
 
     removeGone(tx, claim.treeId)
 
+    if (row.linked) return {row, folder, gone: !fs.existsSync(folder)}
+
     if (!row.filled) fs.rmSync(folder, {recursive: true, force: true})
 
     fs.mkdirSync(folder, {recursive: true, mode: 0o700})
 
-    return {row, folder}
+    return {row, folder, gone: false}
   }
 
   /** Null once no Working copy holds the Reply, or until its copy is filled. */
@@ -395,13 +315,21 @@ export function createTreeFiles({
    * Reply is saved, before it starts.
    */
   function claimWorkingCopy(claim: Claim, tx?: Writer): ClaimedWorkingCopy {
-    const {row, folder} = tx
+    const {row, folder, gone} = tx
       ? claimIn(tx, claim)
       : db.transaction(own => claimIn(own, claim))
 
+    if (gone) {
+      return {
+        id: row.id,
+        folder,
+        ready: Promise.reject(new Error(folderGone(folder))),
+      }
+    }
+
     const ready = row.filled
-      ? readyToReuse(row, claim.parentReplyId)
-      : fillReporting(row, claim.parentReplyId)
+      ? readyToReuse(row, claim)
+      : fillReporting(row, claim)
 
     return {id: row.id, folder, ready}
   }
@@ -417,16 +345,27 @@ export function createTreeFiles({
     blobs: () => createGitBlobs(program(), process.env),
     storeOf,
     folderOfReply,
-    settled: async treeId => snapshotting.get(treeId),
-    snapshotAbove: (treeId, replyId) =>
-      parentSnapshots(snapshotRows(db, treeId))(replyId),
+    settled: async treeId => running(treeId) ?? undefined,
+    changesCountFrom: (treeId, replyId) =>
+      changesFrom(snapshotRows(db, treeId))(replyId),
+    linkedHead: (treeId, replyId) => linkedHead(db, treeId, replyId),
     tempDir,
     desktop,
+  })
+
+  const {workInFolder} = createLinking({
+    db,
+    userData,
+    desktop,
+    program,
+    queue,
+    report: caught => report(errorOf(caught)),
   })
 
   return {
     ...files,
     folderOfReply,
+    workInFolder,
     claimWorkingCopy,
     repliesDeleted,
 
@@ -466,7 +405,7 @@ export function createTreeFiles({
     },
 
     async withChangedFiles(treeId: string, listed: Reply[]): Promise<Reply[]> {
-      await snapshotting.get(treeId)
+      await running(treeId)
 
       const store = storeOf(treeId)
 

@@ -9,7 +9,7 @@ import {saveSystemPrompt} from '#modules/system-prompts/main'
 import {TREE_TITLE_MAX_LENGTH} from '@uz/contract/trees'
 import {and, desc, eq, getColumns, isNull, sql} from 'drizzle-orm'
 
-const {trees, prompts, systemPrompts} = schema
+const {trees, prompts, systemPrompts, workingCopies} = schema
 
 const rootText = sql<string | null>`(
   select ${prompts.text} from ${prompts}
@@ -24,9 +24,15 @@ const lastActiveAt = sql`coalesce(
   ${trees.createdAt}
 )`
 
+const folderReplyId = sql<string | null>`(
+  select ${workingCopies.headReplyId} from ${workingCopies}
+  where ${workingCopies.treeId} = ${trees.id} and ${workingCopies.linked}
+)`
+
 const rowFields = {
   ...getColumns(trees),
   rootText,
+  folderReplyId,
   systemPromptText: systemPrompts.text,
   lastActiveAt: lastActiveAt.mapWith(trees.createdAt),
 }
@@ -63,6 +69,10 @@ function toTree(row: TreeRow): Tree {
       chatgptRemotePlugins: row.chatgptRemotePlugins,
     },
     setupCommand: row.setupCommand,
+    linkedFolder:
+      row.linkedFolder === null
+        ? null
+        : {path: row.linkedFolder, replyId: row.folderReplyId},
   }
 }
 

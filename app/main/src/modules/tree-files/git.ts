@@ -11,28 +11,80 @@ const NOTHING = '/dev/null'
 
 const MAX_OUTPUT_BYTES = 256 * 1024 * 1024
 
+export interface Checkout {
+  folder: string
+  index: string
+  /**
+   * The folder whose `.git/info/exclude` applies when not `folder`'s own: a
+   * Branch's copy of the Linked folder has no `.git`.
+   */
+  excludesFrom?: string | null
+}
+
+interface GitTarget {
+  store: string
+  checkout?: Checkout
+}
+
+function isFile(file: string) {
+  return fs.statSync(file, {throwIfNoEntry: false})?.isFile() ?? false
+}
+
+function firstLine(file: string) {
+  try {
+    return fs.readFileSync(file, 'utf8').split(/\r?\n/u, 1)[0]?.trim() ?? ''
+  } catch {
+    return ''
+  }
+}
+
+/**
+ * A git worktree's or a submodule's `.git` is a file naming its git folder,
+ * whose `commondir` names the folder it shares with the main repository.
+ */
+function gitFolderOf(repository: string) {
+  const dotGit = path.join(repository, '.git')
+
+  if (!isFile(dotGit)) return dotGit
+
+  const named = /^gitdir:\s*(?<to>.+)$/u.exec(firstLine(dotGit))?.groups?.to
+
+  if (named === undefined) return null
+
+  const own = path.resolve(repository, named)
+  const common = firstLine(path.join(own, 'commondir'))
+
+  return common === '' ? own : path.resolve(own, common)
+}
+
+/**
+ * A repository's own excludes, which its `.git` keeps and the store can't
+ * see. A parent folder's are never read.
+ */
+function excludesOf(checkout: Checkout | undefined) {
+  if (!checkout) return NOTHING
+
+  const folder = gitFolderOf(checkout.excludesFrom ?? checkout.folder)
+
+  if (folder === null) return NOTHING
+
+  const file = path.join(folder, 'info', 'exclude')
+
+  return isFile(file) ? file : NOTHING
+}
+
 /** `core.hooksPath` names the program file, which holds no hooks (ADR 0014). */
-function isolation(program: string) {
+function isolation(program: string, checkout?: Checkout) {
   return [
     '-c',
     `core.hooksPath=${program}`,
     '-c',
     'core.fsmonitor=false',
     '-c',
-    `core.excludesFile=${NOTHING}`,
+    `core.excludesFile=${excludesOf(checkout)}`,
     '-c',
     `core.attributesFile=${NOTHING}`,
   ]
-}
-
-export interface Checkout {
-  folder: string
-  index: string
-}
-
-interface GitTarget {
-  store: string
-  checkout?: Checkout
 }
 
 /** Variables alone name the store, so no `.git` lands in a Working copy. */
@@ -91,7 +143,7 @@ export function createGit(program: string, env: NodeJS.ProcessEnv): Git {
     new Promise((resolve, reject) => {
       const child = execFile(
         program,
-        [...isolation(program), ...args],
+        [...isolation(program, target.checkout), ...args],
         {
           env: isolated(env, program, target),
           cwd: target.checkout?.folder,
@@ -116,17 +168,18 @@ export interface GitBlobs {
   start: (store: string, blob: string, bytes: number) => Promise<Buffer>
 }
 
-function catBlob(
+function spawned(
   program: string,
   env: NodeJS.ProcessEnv,
-  store: string,
-  blob: string
+  target: GitTarget,
+  args: string[]
 ) {
   const child = spawn(
     program,
-    [...isolation(program), 'cat-file', 'blob', blob],
+    [...isolation(program, target.checkout), ...args],
     {
-      env: isolated(env, program, {store}),
+      env: isolated(env, program, target),
+      cwd: target.checkout?.folder,
       stdio: ['ignore', 'pipe', 'pipe'],
       windowsHide: true,
     }
@@ -148,16 +201,20 @@ export function createGitBlobs(
   program: string,
   env: NodeJS.ProcessEnv
 ): GitBlobs {
+  function catBlob(store: string, blob: string) {
+    return spawned(program, env, {store}, ['cat-file', 'blob', blob])
+  }
+
   return {
     async write(store, blob, file) {
-      const cat = catBlob(program, env, store, blob)
+      const cat = catBlob(store, blob)
       await pipeline(cat.child.stdout, fs.createWriteStream(file))
 
       if ((await cat.exited) !== 0) throw new Error(cat.stderr())
     },
 
     async start(store, blob, bytes) {
-      const cat = catBlob(program, env, store, blob)
+      const cat = catBlob(store, blob)
       const chunks: Buffer[] = []
       let read = 0
 
@@ -177,5 +234,46 @@ export function createGitBlobs(
 
       return Buffer.concat(chunks).subarray(0, bytes)
     },
+  }
+}
+
+export type GitEntries = (
+  target: GitTarget,
+  args: string[],
+  most: number
+) => Promise<string[]>
+
+/**
+ * The NUL-separated entries a command prints, read up to one past `most`, so
+ * a folder of millions stops early.
+ */
+export function createGitEntries(
+  program: string,
+  env: NodeJS.ProcessEnv
+): GitEntries {
+  return async (target, args, most) => {
+    const run = spawned(program, env, target, args)
+    const entries: string[] = []
+    let rest = ''
+
+    // Keeps a name whose bytes span two chunks whole.
+    run.child.stdout.setEncoding('utf8')
+
+    for await (const chunk of run.child.stdout) {
+      const parts = `${rest}${String(chunk)}`.split('\0')
+      rest = parts.pop() ?? ''
+      entries.push(...parts)
+
+      if (entries.length > most) break
+    }
+
+    run.child.kill()
+    const code = await run.exited
+
+    if (entries.length > most) return entries.slice(0, most + 1)
+
+    if (code !== 0) throw new Error(run.stderr())
+
+    return rest === '' ? entries : [...entries, rest]
   }
 }

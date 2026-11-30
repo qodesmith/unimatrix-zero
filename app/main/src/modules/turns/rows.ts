@@ -1,5 +1,5 @@
 import type {Database} from '#modules/database/main'
-import type {Removal} from './deletion'
+import type {Replacement} from './deletion'
 import type {Attachment} from '@uz/contract/attachments'
 import type {ReplyRequest} from '@uz/contract/host'
 import type {ApprovalGrant} from '@uz/contract/permissions'
@@ -184,6 +184,17 @@ export function treeSystemPrompt(db: Database, treeId: string) {
   return row
 }
 
+/** Absent with none, as a Reply's request leaves it out. */
+export function treeLinkedFolder(db: Database, treeId: string) {
+  const folder = db
+    .select({folder: trees.linkedFolder})
+    .from(trees)
+    .where(eq(trees.id, treeId))
+    .get()?.folder
+
+  return folder ? {linkedFolder: folder} : {}
+}
+
 export function treeTools(db: Database, treeId: string): TreeTools {
   const row = db
     .select({
@@ -234,7 +245,7 @@ export interface NewExchange {
   model: string
   systemPromptId: string
   now: Date
-  replacing: Removal | null
+  replacing: Replacement | null
 }
 
 export type Writer = Pick<Database, 'select' | 'insert' | 'update' | 'delete'>
@@ -277,6 +288,7 @@ export function insertExchange<Planned>(
         model: next.model,
         ...NEW_REPLY_ROW,
         systemPromptId,
+        filesFrom: next.replacing?.filesFrom ?? null,
         createdAt: next.now,
       })
       .returning()

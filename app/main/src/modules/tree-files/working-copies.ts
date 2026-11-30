@@ -1,12 +1,12 @@
 import type {Database} from '#modules/database/main'
 
 import {schema} from '#modules/database/main'
-import {and, eq, inArray, isNotNull} from 'drizzle-orm'
+import {and, eq, inArray, isNotNull, isNull, ne} from 'drizzle-orm'
 import {randomBytes} from 'node:crypto'
 
 import {newFolderName} from './folder'
 
-const {workingCopies, replies, trees} = schema
+const {workingCopies, prompts, replies, trees} = schema
 
 export type WorkingCopyRow = typeof workingCopies.$inferSelect
 
@@ -14,7 +14,7 @@ type Reader = Pick<Database, 'select'>
 
 export type Writer = Pick<Database, 'select' | 'insert' | 'update' | 'delete'>
 
-export function holding(db: Database, treeId: string, replyId: string) {
+export function holding(db: Reader, treeId: string, replyId: string) {
   return (
     db
       .select()
@@ -107,16 +107,84 @@ function hasWorkingCopy(db: Reader, treeId: string) {
   )
 }
 
+/** A Linked folder no Thread is in yet: the Tree had no Reply when linked. */
+function linkedAwaiting(db: Reader, treeId: string) {
+  return (
+    db
+      .select()
+      .from(workingCopies)
+      .where(
+        and(
+          eq(workingCopies.treeId, treeId),
+          eq(workingCopies.linked, true),
+          isNull(workingCopies.headReplyId)
+        )
+      )
+      .get() ?? null
+  )
+}
+
+function countFromLinkSnapshot(
+  tx: Writer,
+  row: WorkingCopyRow,
+  replyId: string
+) {
+  if (row.linkSnapshot === null) return
+
+  tx.update(replies)
+    .set({filesFrom: row.linkSnapshot})
+    .where(eq(replies.id, replyId))
+    .run()
+
+  tx.update(workingCopies)
+    .set({linkSnapshot: null})
+    .where(eq(workingCopies.id, row.id))
+    .run()
+}
+
+/**
+ * A Reply beside the first Reply in the Linked folder starts from the folder
+ * as it was linked, as that Reply did.
+ */
+function countFromSibling(tx: Writer, {treeId, replyId, parentReplyId}: Claim) {
+  const sibling = tx
+    .select({filesFrom: replies.filesFrom})
+    .from(replies)
+    .innerJoin(prompts, eq(prompts.id, replies.promptId))
+    .where(
+      and(
+        eq(replies.treeId, treeId),
+        ne(replies.id, replyId),
+        isNotNull(replies.filesFrom),
+        parentReplyId === null
+          ? isNull(prompts.parentReplyId)
+          : eq(prompts.parentReplyId, parentReplyId)
+      )
+    )
+    .get()
+
+  if (!sibling) return
+
+  tx.update(replies)
+    .set({filesFrom: sibling.filesFrom})
+    .where(and(eq(replies.id, replyId), isNull(replies.filesFrom)))
+    .run()
+}
+
 /**
  * Records which Working copy the Reply runs in, making the row of a new one.
- * A Tree's first is its own folder in `trees/`.
+ * A Tree's first is its own folder in `trees/`, or its Linked folder.
  */
 export function claimWorkingCopy(tx: Writer, userData: string, claim: Claim) {
   const {treeId, replyId, parentReplyId} = claim
 
-  const found = reused(tx, claim)
+  const found =
+    reused(tx, claim) ??
+    (parentReplyId === null ? linkedAwaiting(tx, treeId) : null)
 
   const first = !found && parentReplyId === null && !hasWorkingCopy(tx, treeId)
+
+  if (!found) countFromSibling(tx, claim)
 
   const row =
     found ??
@@ -137,6 +205,8 @@ export function claimWorkingCopy(tx: Writer, userData: string, claim: Claim) {
       .returning()
       .get()
 
+  countFromLinkSnapshot(tx, row, replyId)
+
   tx.update(workingCopies)
     .set({headReplyId: replyId})
     .where(eq(workingCopies.id, row.id))
@@ -147,7 +217,7 @@ export function claimWorkingCopy(tx: Writer, userData: string, claim: Claim) {
     .where(eq(replies.id, replyId))
     .run()
 
-  return {...row, headReplyId: replyId}
+  return {...row, headReplyId: replyId, linkSnapshot: null}
 }
 
 export function saveFilled(
@@ -162,6 +232,23 @@ export function saveFilled(
     .set({...notes, filled: true})
     .where(eq(workingCopies.id, id))
     .run()
+}
+
+/** Non-null while the Reply is the Linked folder's head. */
+export function linkedHead(db: Reader, treeId: string, replyId: string) {
+  const row = holding(db, treeId, replyId)
+
+  return row?.linked ? {linkSnapshot: row.linkSnapshot} : null
+}
+
+export function linkedFolderOf(db: Database, treeId: string) {
+  return (
+    db
+      .select({folder: trees.linkedFolder})
+      .from(trees)
+      .where(eq(trees.id, treeId))
+      .get()?.folder ?? null
+  )
 }
 
 export function setupCommandOf(db: Database, treeId: string) {
@@ -180,6 +267,7 @@ export function removeHeadless(tx: Writer, treeId: string) {
     .select({
       id: workingCopies.id,
       folder: workingCopies.folder,
+      linked: workingCopies.linked,
       headReplyId: workingCopies.headReplyId,
     })
     .from(workingCopies)

@@ -25,6 +25,7 @@ type Configured = Pick<
   | 'workingCopy'
   | 'treesFolder'
   | 'workingCopiesFolder'
+  | 'linkedFolder'
   | 'hiddenFolders'
   | 'attachmentFolders'
 >

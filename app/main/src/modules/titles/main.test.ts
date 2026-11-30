@@ -73,6 +73,8 @@ beforeEach(() => {
         missingUnknown: false,
         olderSnapshot: false,
         setupFailure: null,
+        linkedFolder: null,
+        instructions: [],
       },
     }),
     onRepliesDeleted: () => undefined,

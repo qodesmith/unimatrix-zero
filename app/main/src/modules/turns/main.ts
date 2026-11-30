@@ -44,6 +44,7 @@ import {
   saveGrants,
   systemPromptChanged,
   treeGrants,
+  treeLinkedFolder,
   treeSystemPrompt,
   treeTools,
 } from './rows'
@@ -250,6 +251,7 @@ export function createTurns({
           tools: treeTools(db, treeId),
           permissionMode: permissionMode(),
           ...sandboxFolders,
+          ...treeLinkedFolder(db, treeId),
           hiddenFolders,
           attachmentFolders,
           grants: treeGrants(db, treeId),
@@ -321,6 +323,7 @@ export function createTurns({
           tools: treeTools(db, treeId),
           permissionMode: permissionMode(),
           ...sandboxFolders,
+          ...treeLinkedFolder(db, treeId),
           hiddenFolders,
           attachmentFolders,
           grants: treeGrants(db, treeId),

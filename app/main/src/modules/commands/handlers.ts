@@ -27,6 +27,7 @@ export interface HandlerDeps {
     | 'revealFile'
     | 'saveFileCopy'
     | 'thumbnail'
+    | 'workInFolder'
   >
   connections: Pick<
     Connections,
@@ -134,6 +135,21 @@ export const handlers: Handlers = {
     publish({type: 'TREE_CHANGED', tree})
 
     return tree
+  },
+
+  'tree.work-in-folder': async (
+    {treeId, replyId, folder},
+    {trees, treeFiles, publish}
+  ) => {
+    found(trees.get(treeId))
+
+    const outcome = await treeFiles.workInFolder({treeId, replyId, folder})
+
+    if (outcome === 'linked') {
+      publish({type: 'TREE_CHANGED', tree: found(trees.get(treeId))})
+    }
+
+    return {outcome}
   },
 
   'tree.set-system-prompt': ({treeId, text}, {trees, publish}) => {

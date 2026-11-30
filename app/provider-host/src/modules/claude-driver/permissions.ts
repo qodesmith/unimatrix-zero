@@ -232,6 +232,7 @@ export type SandboxFolders = Pick<
   | 'workingCopy'
   | 'treesFolder'
   | 'workingCopiesFolder'
+  | 'linkedFolder'
   | 'hiddenFolders'
   | 'attachmentFolders'
 >
@@ -269,9 +270,13 @@ function keysOf(folder: string) {
 function isThisTreesKey(folders: SandboxFolders, key: string) {
   const [first, others] = workingCopySplits(folders)
 
+  const linked =
+    folders.linkedFolder === undefined ? [] : keysOf(folders.linkedFolder)
+
   return (
-    [...keysOf(folders.workingCopy), ...keysOf(first.own)].includes(key) ||
-    keysOf(others.own).some(prefix => key.startsWith(`${prefix}-`))
+    [...keysOf(folders.workingCopy), ...keysOf(first.own), ...linked].includes(
+      key
+    ) || keysOf(others.own).some(prefix => key.startsWith(`${prefix}-`))
   )
 }
 

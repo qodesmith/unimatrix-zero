@@ -20,6 +20,7 @@ export function savedTree(fields: Partial<Tree> = {}): Tree {
     systemPrompt: {id: crypto.randomUUID(), text: ''},
     tools: DEFAULT_TREE_TOOLS,
     setupCommand: null,
+    linkedFolder: null,
     ...fields,
   }
 }

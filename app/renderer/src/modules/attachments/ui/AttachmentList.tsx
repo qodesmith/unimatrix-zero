@@ -38,18 +38,25 @@ import {
   FileSymlinkIcon,
   FileTextIcon,
   FolderIcon,
+  FolderInputIcon,
   XIcon,
 } from 'lucide-react'
 import {useId} from 'react'
 
 import {COULDNT_READ, FILE_MISSING, PATH_ONLY_NOW, modelUse} from '../model-use'
 
-function RemoveButton({label, onClick}: {label: string; onClick: () => void}) {
+function RemoveAction({label, onClick}: {label: string; onClick: () => void}) {
+  return (
+    <AttachmentAction aria-label={label} onClick={onClick}>
+      <XIcon />
+    </AttachmentAction>
+  )
+}
+
+function RemoveButton(props: {label: string; onClick: () => void}) {
   return (
     <AttachmentActions>
-      <AttachmentAction aria-label={label} onClick={onClick}>
-        <XIcon />
-      </AttachmentAction>
+      <RemoveAction {...props} />
     </AttachmentActions>
   )
 }
@@ -59,6 +66,8 @@ interface ShownProps {
   note: string | null
   pathOnly: boolean
   onRemove?: () => void
+  /** Offered on a folder's chip only. */
+  onWorkInFolder?: (folder: string) => void
 }
 
 function ImageAttachment({
@@ -127,10 +136,29 @@ const ICONS = {
   folder: FolderIcon,
 } satisfies Record<AttachmentKind, typeof FileIcon>
 
+function WorkInFolderButton({onClick}: {onClick: () => void}) {
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <AttachmentAction
+            aria-label="Work in this folder"
+            onClick={onClick}
+          />
+        }
+      >
+        <FolderInputIcon />
+      </TooltipTrigger>
+      <TooltipContent>Work in this folder</TooltipContent>
+    </Tooltip>
+  )
+}
+
 function FileAttachment({
   attachment: {name, mediaType, size, folderPath},
   note,
   onRemove,
+  onWorkInFolder,
 }: ShownProps) {
   const kind = attachmentKind(mediaType)
   const Icon = ICONS[kind]
@@ -157,7 +185,17 @@ function FileAttachment({
           </>
         )}
       </AttachmentContent>
-      {onRemove && <RemoveButton label={`Remove ${name}`} onClick={onRemove} />}
+      {(onRemove !== undefined ||
+        (folderPath !== null && onWorkInFolder !== undefined)) && (
+        <AttachmentActions>
+          {folderPath !== null && onWorkInFolder && (
+            <WorkInFolderButton onClick={() => onWorkInFolder(folderPath)} />
+          )}
+          {onRemove && (
+            <RemoveAction label={`Remove ${name}`} onClick={onRemove} />
+          )}
+        </AttachmentActions>
+      )}
     </Attachment>
   )
 }
@@ -217,6 +255,7 @@ interface AttachmentListProps {
   pending?: readonly PendingAdd[]
   onRemove?: (id: string) => void
   onDismiss?: (key: string) => void
+  onWorkInFolder?: (folder: string) => void
   className?: string
 }
 
@@ -230,6 +269,7 @@ export function AttachmentList({
   pending = NONE,
   onRemove,
   onDismiss,
+  onWorkInFolder,
   className,
 }: AttachmentListProps) {
   if (attachments.length === 0 && pending.length === 0) return null
@@ -259,6 +299,7 @@ export function AttachmentList({
             note={noteOf(attachment, isPathOnly, forms?.[at])}
             pathOnly={isPathOnly}
             onRemove={onRemove && (() => onRemove(attachment.id))}
+            onWorkInFolder={onWorkInFolder}
           />
         )
       })}

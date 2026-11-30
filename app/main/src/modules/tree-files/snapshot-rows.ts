@@ -6,7 +6,7 @@ import {eq} from 'drizzle-orm'
 
 const {prompts, replies} = schema
 
-export function parentSnapshots(rows: SnapshotRow[]) {
+function parentSnapshots(rows: SnapshotRow[]) {
   const byId = new Map(rows.map(row => [row.replyId, row]))
 
   return (replyId: string): string | null => {
@@ -20,12 +20,21 @@ export function parentSnapshots(rows: SnapshotRow[]) {
   }
 }
 
-/** Each Reply whose Snapshot differs from the one above it. */
-export function snapshotPairs(rows: SnapshotRow[]): SnapshotPair[] {
+/** What a Reply's changes count from: its `filesFrom`, or the one above. */
+export function changesFrom(rows: SnapshotRow[]) {
   const parentOf = parentSnapshots(rows)
+  const byId = new Map(rows.map(row => [row.replyId, row]))
+
+  return (replyId: string): string | null =>
+    byId.get(replyId)?.filesFrom ?? parentOf(replyId)
+}
+
+/** Each Reply whose Snapshot differs from the one its changes count from. */
+export function snapshotPairs(rows: SnapshotRow[]): SnapshotPair[] {
+  const before = changesFrom(rows)
 
   return rows.flatMap(({replyId, snapshotCommit}) => {
-    const from = parentOf(replyId)
+    const from = before(replyId)
 
     return snapshotCommit === null || snapshotCommit === from
       ? []
@@ -39,6 +48,7 @@ export function snapshotRows(db: Database, treeId: string) {
       replyId: replies.id,
       parentReplyId: prompts.parentReplyId,
       snapshotCommit: replies.snapshotCommit,
+      filesFrom: replies.filesFrom,
     })
     .from(replies)
     .innerJoin(prompts, eq(prompts.id, replies.promptId))
@@ -68,6 +78,28 @@ export function missesSnapshot(db: Database, replyId: string) {
 }
 
 /**
+ * The Snapshot a Working copy started for a Reply begins from: the one its
+ * changes count from when that isn't the one above it.
+ */
+export function snapshotToStart(
+  db: Database,
+  treeId: string,
+  {replyId, parentReplyId}: {replyId: string; parentReplyId: string | null}
+) {
+  const own = db
+    .select({filesFrom: replies.filesFrom})
+    .from(replies)
+    .where(eq(replies.id, replyId))
+    .get()
+
+  if (own?.filesFrom) return {commit: own.filesFrom, older: false}
+
+  if (parentReplyId === null) return {commit: null, older: false}
+
+  return snapshotToFill(db, treeId, parentReplyId)
+}
+
+/**
  * The Snapshot a new Working copy starts from: its parent Reply's, or the
  * nearest one above when the parent's failed.
  */
@@ -83,8 +115,7 @@ export function snapshotToFill(
     .get()
 
   return {
-    commit:
-      own?.commit ?? parentSnapshots(snapshotRows(db, treeId))(parentReplyId),
+    commit: own?.commit ?? changesFrom(snapshotRows(db, treeId))(parentReplyId),
     older: !own?.commit && own?.noSnapshot !== 'no-files',
   }
 }

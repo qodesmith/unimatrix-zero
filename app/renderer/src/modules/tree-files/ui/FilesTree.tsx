@@ -18,6 +18,20 @@ function gitStatusOf(files: readonly TreeFile[]): GitStatusEntry[] {
   )
 }
 
+function foldersOf(files: readonly TreeFile[]) {
+  const folders = new Set<string>()
+
+  for (const {path} of files) {
+    const parts = path.split('/')
+
+    for (let depth = 1; depth < parts.length; depth++) {
+      folders.add(`${parts.slice(0, depth).join('/')}/`)
+    }
+  }
+
+  return [...folders]
+}
+
 function clickedFile(event: Event) {
   for (const target of event.composedPath()) {
     if (
@@ -46,7 +60,7 @@ export function FilesTree({files, onOpen}: FilesTreeProps) {
   const {model} = useFileTree({
     paths: files.map(file => file.path),
     gitStatus: gitStatusOf(files),
-    initialExpansion: 'open',
+    initialExpansion: 'closed',
     density: 'compact',
     onSelectionChange: paths => {
       const path = paths.find(one => !one.endsWith('/'))
@@ -56,12 +70,31 @@ export function FilesTree({files, onOpen}: FilesTreeProps) {
   })
 
   const shown = useRef(files)
+  // Kept across Snapshots that lack a folder, so it is open again when it comes back.
+  const opened = useRef(new Set<string>())
 
   useEffect(() => {
     if (shown.current === files) return
 
+    for (const folder of foldersOf(shown.current)) {
+      const item = model.getItem(folder)
+
+      if (item && 'isExpanded' in item && item.isExpanded()) {
+        opened.current.add(folder)
+      } else {
+        opened.current.delete(folder)
+      }
+    }
+
     shown.current = files
-    model.resetPaths(files.map(file => file.path))
+    model.resetPaths(
+      files.map(file => file.path),
+      {
+        initialExpandedPaths: foldersOf(files).filter(folder =>
+          opened.current.has(folder)
+        ),
+      }
+    )
     model.setGitStatus(gitStatusOf(files))
   }, [model, files])
 

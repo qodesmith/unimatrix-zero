@@ -16,7 +16,11 @@ import {
   SettingsProvider,
 } from '#modules/settings/main'
 import {SystemPromptsProvider} from '#modules/system-prompts/main'
-import {TreeFilePreview, TreeFilesProvider} from '#modules/tree-files/main'
+import {
+  LinkedFolderContext,
+  TreeFilePreview,
+  TreeFilesProvider,
+} from '#modules/tree-files/main'
 import {NoTreeOpen, TreeTitle, useTrees} from '#modules/trees/main'
 import {LiveReplies} from '#modules/turns/main'
 import {SidebarInset} from '#shadcn/ui/sidebar'
@@ -101,13 +105,15 @@ function AppLayout() {
       >
         {openTree ? (
           <div className="min-h-0 flex-1">
-            <Canvas
-              key={openTree.id}
-              treeId={openTree.id}
-              systemPromptId={openTree.systemPrompt.id}
-              title={<TreeTitle tree={openTree} />}
-              sidebarToggle={<SidebarToggle />}
-            />
+            <LinkedFolderContext value={openTree.linkedFolder}>
+              <Canvas
+                key={openTree.id}
+                treeId={openTree.id}
+                systemPromptId={openTree.systemPrompt.id}
+                title={<TreeTitle tree={openTree} />}
+                sidebarToggle={<SidebarToggle />}
+              />
+            </LinkedFolderContext>
           </div>
         ) : (
           <>

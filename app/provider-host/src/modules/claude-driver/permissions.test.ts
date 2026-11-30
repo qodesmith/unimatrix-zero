@@ -688,6 +688,28 @@ it('refuses a Write, an Edit and a NotebookEdit into another Branch’s Working 
   ]).toEqual([{}, {}])
 })
 
+it('counts the Linked folder as another Branch’s to every Reply not in it, and lets the Reply in it read its Tree’s other Branches but never edit them', () => {
+  const {folders, tree, branch, other} = trees()
+  const linked = tempFolder()
+  const elsewhere = {...folders, workingCopy: branch, linkedFolder: linked}
+  const inFolder = {...folders, workingCopy: linked, linkedFolder: linked}
+
+  expect([
+    editDecision('Write', {file_path: path.join(linked, 'a.txt')}, elsewhere),
+    editDecision('Edit', {file_path: path.join(tree, 'a.txt')}, inFolder),
+    editDecision('Edit', {file_path: path.join(branch, 'a.txt')}, inFolder),
+  ]).toEqual([refusal(branch), refusal(linked), refusal(linked)])
+  expect([
+    editDecision('Write', {file_path: path.join(linked, 'a.txt')}, inFolder),
+    readDecision('Read', {file_path: path.join(linked, 'a.txt')}, elsewhere)
+      .permissionDecision,
+    readDecision('Read', {file_path: path.join(tree, 'a.txt')}, inFolder)
+      .permissionDecision,
+    readDecision('Read', {file_path: path.join(other, 'a.txt')}, inFolder)
+      .permissionDecision,
+  ]).toEqual([{}, 'allow', 'allow', 'deny'])
+})
+
 it('lets through a Read, a Glob and a Grep of another Branch’s Working copy, and refuses one of another Tree’s or one that starts above every Tree’s', () => {
   const {folders, tree, branch, otherBranch, workingCopiesFolder} = trees()
   const later = {...folders, workingCopy: branch}

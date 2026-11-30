@@ -54,6 +54,8 @@ export const trees = sqliteTable('trees', {
   chatgptRemotePlugins: toolSwitch('chatgpt_remote_plugins', false),
   approvalGrants: text('approval_grants', {mode: 'json'}).notNull().default([]),
   setupCommand: text('setup_command'),
+  /** The absolute path of the Tree's Linked folder. */
+  linkedFolder: text('linked_folder'),
   createdAt: createdAt(),
 })
 
@@ -159,6 +161,11 @@ export const replies = sqliteTable(
     noSnapshot: text('no_snapshot', {enum: ['no-files', 'failed']}),
     /** Kept after its Working copy is deleted. */
     workingCopyId: text('working_copy_id'),
+    /**
+     * The Snapshot its changed files count from when it isn't the one above
+     * it: the Linked folder's as it was linked.
+     */
+    filesFrom: text('files_from'),
     createdAt: createdAt(),
   },
   table => [uniqueIndex('replies_prompt_id').on(table.promptId)]
@@ -173,8 +180,15 @@ export const workingCopies = sqliteTable('working_copies', {
   treeId: text('tree_id')
     .notNull()
     .references(() => trees.id, {onDelete: 'cascade'}),
-  /** Relative to `userData`, with `/` between names. */
+  /**
+   * Relative to `userData`, with `/` between names; absolute for the Linked
+   * folder.
+   */
   folder: text('folder').notNull(),
+  /** The Tree's Linked folder, which the app never removes or fills. */
+  linked: integer('linked', {mode: 'boolean'}).notNull().default(false),
+  /** The Linked folder as it was linked, until a Reply runs there. */
+  linkSnapshot: text('link_snapshot'),
   headReplyId: text('head_reply_id'),
   /**
    * Ignored files the folder it was made from had and it didn't get, taken

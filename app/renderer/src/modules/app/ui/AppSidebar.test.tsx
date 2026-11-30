@@ -205,7 +205,7 @@ describe('renaming a Tree', () => {
     expect(sentOf(main, 'tree.rename')).toEqual([])
   })
 
-  it('renames it from its ⋯ menu, which holds Rename, Tree panel and Delete…', async () => {
+  it('renames it from its ⋯ menu, which holds Rename, Tree panel, Work in a folder… and Delete…', async () => {
     await renderApp(
       fakeMain({
         trees: [savedTree({title: 'Draft'}), savedTree({title: 'Other'})],
@@ -224,7 +224,7 @@ describe('renaming a Tree', () => {
         .getByRole('menuitem')
         .elements()
         .map(item => item.textContent)
-    ).toEqual(['Rename', 'Tree panel', 'Delete…'])
+    ).toEqual(['Rename', 'Tree panel', 'Work in a folder…', 'Delete…'])
 
     await menu.getByRole('menuitem', {name: 'Rename'}).click()
     await expect.element(menu).not.toBeInTheDocument()
@@ -769,6 +769,101 @@ describe('the sidebar’s width', () => {
   })
 })
 
+describe('working in a folder', () => {
+  const notes = '/Users/sam/Documents/notes'
+  const empty = '/Users/sam/Documents/empty'
+
+  it('picks a folder from the ⋯ menu, offers an empty one when the folder isn’t, and then shows the folder in the Files header, says its files show once a Prompt is sent, and offers no second one', async () => {
+    const main = fakeMain({
+      trees: [savedTree({title: 'Draft'})],
+      pickedFolders: [notes, empty],
+      notEmptyFolders: [notes],
+    })
+
+    await renderApp(main)
+    await treeRow('Draft').click()
+
+    await sidebar().getByRole('button', {name: 'Actions for Draft'}).click()
+    await page.getByRole('menuitem', {name: 'Work in a folder…'}).click()
+
+    const dialog = page.getByRole('alertdialog')
+    await expect
+      .element(dialog.getByText(/that folder isn’t empty/u))
+      .toBeVisible()
+    await dialog.getByRole('button', {name: 'Pick an empty folder…'}).click()
+
+    await expect.element(dialog).not.toBeInTheDocument()
+    await expect.element(section('Files').getByText(empty)).toBeVisible()
+    await expect
+      .element(
+        section('Files').getByText(
+          'The folder’s files show here once you send a Prompt.'
+        )
+      )
+      .toBeVisible()
+    expect(sentOf(main, 'tree.work-in-folder')).toMatchObject([
+      {treeId: main.trees[0]?.id, folder: null},
+      {treeId: main.trees[0]?.id, folder: null},
+    ])
+
+    await sidebar().getByRole('button', {name: 'Actions for Draft'}).click()
+    await expect
+      .element(page.getByRole('menuitem', {name: 'Delete…'}))
+      .toBeVisible()
+    await expect
+      .element(page.getByRole('menuitem', {name: 'Work in a folder…'}))
+      .not.toBeInTheDocument()
+  })
+
+  it('opens no dialog when the user cancels the picker, and lets them try again', async () => {
+    const main = fakeMain({trees: [savedTree({title: 'Draft'})]})
+
+    await renderApp(main)
+    await sidebar().getByRole('button', {name: 'Actions for Draft'}).click()
+    await page.getByRole('menuitem', {name: 'Work in a folder…'}).click()
+    await expect.poll(() => sentOf(main, 'tree.work-in-folder')).toHaveLength(1)
+
+    await sidebar().getByRole('button', {name: 'Actions for Draft'}).click()
+    const workInFolder = page.getByRole('menuitem', {name: 'Work in a folder…'})
+    await expect.element(workInFolder).toBeEnabled()
+    await expect.element(page.getByRole('alertdialog')).not.toBeInTheDocument()
+
+    await workInFolder.click()
+    await expect.poll(() => sentOf(main, 'tree.work-in-folder')).toHaveLength(2)
+  })
+
+  it('shows main’s refusal in plain words, with nothing to pick', async () => {
+    const main = fakeMain({trees: [savedTree({title: 'Draft'})]})
+    globalThis.window.uz = {
+      ...main,
+      send: (async (command: Command) =>
+        command.type === 'tree.work-in-folder'
+          ? {
+              ok: false,
+              error: {
+                code: 'handler-failed',
+                message: 'That folder has too many files.',
+              },
+            }
+          : main.send(command)) as Bridge['send'],
+    }
+    await render(<App />, {wrapper: FullHeight})
+
+    await sidebar().getByRole('button', {name: 'Actions for Draft'}).click()
+    await page.getByRole('menuitem', {name: 'Work in a folder…'}).click()
+
+    const dialog = page.getByRole('alertdialog')
+    await expect
+      .element(dialog.getByText('That folder has too many files.'))
+      .toBeVisible()
+    await expect
+      .element(dialog.getByRole('button', {name: 'Pick an empty folder…'}))
+      .not.toBeInTheDocument()
+    await dialog.getByRole('button', {name: 'OK'}).click()
+    await expect.element(dialog).not.toBeInTheDocument()
+  })
+})
+
 function section(name: 'Trees' | 'Files' | 'Usage') {
   return page.getByRole('region', {name})
 }
@@ -1141,10 +1236,17 @@ async function openTreeOf(main: FakeMain, title: string) {
 }
 
 describe('the Files section', () => {
-  it('shows the Snapshot where the Active Thread ends, deleted files too, each colored by what that Reply did', async () => {
+  it('shows the Snapshot where the Active Thread ends, deleted files too, each colored by what that Reply did, with its folders closed', async () => {
     const tree = savedTree({title: 'Notes'})
     const main = fakeMain(savedThread(tree, earlier, latest))
     await openTreeOf(main, 'Notes')
+
+    await expect.poll(fileRows).toEqual([
+      ['notes.md', 'modified'],
+      ['old.txt', 'deleted'],
+      ['readme.txt', null],
+    ])
+    await fileRow('src/').click()
 
     await expect.poll(fileRows).toEqual([
       ['src/plan.txt', 'added'],
@@ -1166,6 +1268,8 @@ describe('the Files section', () => {
     const tree = savedTree({title: 'Notes'})
     const main = fakeMain(savedThread(tree, earlier, latest))
     await openTreeOf(main, 'Notes')
+    await expect.poll(fileRows).toHaveLength(3)
+    await fileRow('src/').click()
     await expect.poll(fileRows).toHaveLength(4)
 
     await turnNode('Reply one')
@@ -1273,7 +1377,7 @@ describe('the Files section', () => {
       files: latest.files,
     })
 
-    await expect.poll(fileRows).toHaveLength(4)
+    await expect.poll(fileRows).toHaveLength(3)
   })
 })
 
@@ -1282,7 +1386,7 @@ describe('a file’s preview', () => {
     const tree = savedTree({title: 'Notes'})
     const main = fakeMain(savedThread(tree, earlier, latest))
     await openTreeOf(main, 'Notes')
-    await expect.poll(fileRows).toHaveLength(4)
+    await expect.poll(fileRows).toHaveLength(3)
 
     await fileRow('readme.txt').click()
 

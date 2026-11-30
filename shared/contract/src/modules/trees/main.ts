@@ -16,6 +16,13 @@ export const TreeSchema = z.strictObject({
   systemPrompt: TreeSystemPromptSchema,
   tools: TreeToolsSchema,
   setupCommand: z.string().max(SETUP_COMMAND_MAX_LENGTH).nullable(),
+  /**
+   * Where the Tree works, when the user picked a folder: `replyId` is where
+   * the Thread in the folder ends, null while no Thread is in it.
+   */
+  linkedFolder: z
+    .strictObject({path: z.string().min(1), replyId: z.uuid().nullable()})
+    .nullable(),
 })
 
 export type Tree = z.infer<typeof TreeSchema>
