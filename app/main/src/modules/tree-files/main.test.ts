@@ -1073,7 +1073,7 @@ async function filesAt(replyId: string) {
 }
 
 describe('the leaf’s folder as it is now', () => {
-  it('lists what the user changed by hand before any Prompt, keeps the Reply’s changes for the rest, and opens a file the user wrote', async () => {
+  it('lists what the user changed by hand before any Prompt, keeps the Reply’s changes for the rest, and describes a file the user wrote as on disk, with a preview', async () => {
     const first = send(null)
     aiWrites(first, 'a.txt', 'one')
     aiWrites(first, 'b.txt', 'two')
