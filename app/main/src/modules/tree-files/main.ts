@@ -77,7 +77,7 @@ export interface TreeFilesDeps {
 /** What a Reply is sent once its Working copy is ready. */
 export interface ReadyWorkingCopy {
   notes: WorkingCopyNotes
-  /** Its Prompt's: empty with none. */
+  /** The Prompt's User edit, recorded as it was sent. */
   userEdits: ChangedFile[]
 }
 
@@ -214,7 +214,7 @@ export function createTreeFiles({
     if (!saved || commit === parent) return
 
     const changed = await changedFiles(git, copy.store, [
-      {replyId, from: parent, to: commit},
+      {turnId: replyId, from: parent, to: commit},
     ])
 
     const files = changed.get(replyId)

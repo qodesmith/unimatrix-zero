@@ -6,9 +6,8 @@ import type {AppEvent} from '@uz/contract/events'
 import type {ChangedFile} from '@uz/contract/turns'
 
 import {schema} from '#modules/database/main'
-import {ChangedFileSchema} from '@uz/contract/turns'
+import {UserEditsSchema} from '@uz/contract/turns'
 import {eq} from 'drizzle-orm'
-import {z} from 'zod'
 
 import {errorOf} from './failures'
 import {isEmpty} from './folder'
@@ -16,8 +15,6 @@ import {changedFiles, takeUserEditSnapshot} from './store'
 import {holding} from './working-copies'
 
 const {prompts, replies} = schema
-
-const UserEditsSchema = z.array(ChangedFileSchema)
 
 interface UserEditsDeps {
   db: Database
@@ -40,10 +37,10 @@ function promptOf(db: Database, replyId: string) {
 }
 
 /**
- * The Snapshot the folder held as the Reply finished; undefined when it
+ * Null when the Reply finished with no files; undefined when its Snapshot
  * failed, since its writes can't be told from the user's.
  */
-function filesOf(db: Database, replyId: string) {
+function snapshotCommitOf(db: Database, replyId: string) {
   const row = db
     .select({commit: replies.snapshotCommit, noSnapshot: replies.noSnapshot})
     .from(replies)
@@ -93,7 +90,7 @@ export function createUserEdits({
     if (commit === from) return null
 
     const changed = await changedFiles(git, copy.store, [
-      {replyId: promptId, from, to: commit},
+      {turnId: promptId, from, to: commit},
     ])
 
     const files = changed.get(promptId)
@@ -112,7 +109,7 @@ export function createUserEdits({
       afterReply: string
     }
   ) {
-    const from = filesOf(db, afterReply)
+    const from = snapshotCommitOf(db, afterReply)
     const prompt = promptOf(db, replyId)
 
     if (from === undefined || !prompt) return

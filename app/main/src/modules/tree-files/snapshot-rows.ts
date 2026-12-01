@@ -38,7 +38,7 @@ export function snapshotPairs(rows: SnapshotRow[]): SnapshotPair[] {
 
     return snapshotCommit === null || snapshotCommit === from
       ? []
-      : [{replyId, from, to: snapshotCommit}]
+      : [{turnId: replyId, from, to: snapshotCommit}]
   })
 }
 

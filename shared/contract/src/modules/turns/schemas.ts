@@ -10,6 +10,8 @@ export const ChangedFileSchema = z.strictObject({
 
 export type ChangedFile = z.infer<typeof ChangedFileSchema>
 
+export const UserEditsSchema = z.array(ChangedFileSchema)
+
 export const PromptSchema = z.strictObject({
   id: z.uuid(),
   treeId: z.uuid(),
@@ -17,7 +19,7 @@ export const PromptSchema = z.strictObject({
   text: z.string(),
   attachments: z.array(AttachmentSchema),
   /** The User edit caught as the Prompt was sent: empty with none. */
-  userEdits: z.array(ChangedFileSchema),
+  userEdits: UserEditsSchema,
   createdAt: z.iso.datetime(),
 })
 

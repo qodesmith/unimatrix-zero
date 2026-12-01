@@ -12,10 +12,10 @@ import {attachToPrompt, attachmentsOf} from '#modules/attachments/main'
 import {schema} from '#modules/database/main'
 import {ApprovalGrantSchema} from '@uz/contract/permissions'
 import {
-  ChangedFileSchema,
   NEW_REPLY,
   ReplyPartSchema,
   RunFailureSchema,
+  UserEditsSchema,
 } from '@uz/contract/turns'
 import {and, asc, desc, eq, isNull} from 'drizzle-orm'
 import {z} from 'zod'
@@ -31,8 +31,6 @@ const ContentSchema = z.array(ReplyPartSchema)
 const FailureSchema = RunFailureSchema.nullable()
 
 const GrantsSchema = z.array(ApprovalGrantSchema)
-
-const UserEditsSchema = z.array(ChangedFileSchema)
 
 type PromptRow = typeof schema.prompts.$inferSelect
 

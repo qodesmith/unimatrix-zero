@@ -3,6 +3,7 @@ import type {AppEvent} from '@uz/contract/events'
 import type {ApprovalAction} from '@uz/contract/permissions'
 import type {Prompt, Reply} from '@uz/contract/turns'
 
+import {QueryObserver} from '@tanstack/react-query'
 import {DEFAULT_LAYOUT} from '@uz/contract/layout'
 import {DEFAULT_SETTINGS} from '@uz/contract/settings'
 import {PRESETS} from '@uz/contract/system-prompts'
@@ -180,6 +181,39 @@ it('gives a saved Prompt the files main says the user changed by hand before it,
     ],
     replies: [saved],
   })
+})
+
+it('keeps a Prompt’s User edit when a list of the Tree’s Turns fetched before main saved it comes back after', async () => {
+  const live = createReplay()
+  const key = turnsKey(ids.treeId)
+  const files = [{path: 'notes/plan.md', change: 'edited' as const, size: 6}]
+  const stale: Turns = {prompts: [prompt], replies: [saved]}
+  const fresh: Turns = {prompts: [{...prompt, userEdits: files}], replies: []}
+
+  const {promise: staleList, resolve: listStale} =
+    Promise.withResolvers<Turns>()
+
+  const lists = [staleList, Promise.resolve({...fresh, replies: [saved]})]
+
+  live.queryClient.setQueryData<Turns>(key, stale)
+
+  const observer = new QueryObserver<Turns>(live.queryClient, {
+    queryKey: key,
+    queryFn: async () => lists.shift() ?? staleList,
+  })
+
+  const unsubscribe = observer.subscribe(() => undefined)
+
+  await expect.poll(() => lists).toHaveLength(1)
+  live.replay([
+    {type: 'USER_EDITED', treeId: ids.treeId, promptId: prompt.id, files},
+  ])
+  listStale(stale)
+
+  await expect
+    .poll(() => live.queryClient.getQueryData<Turns>(key)?.prompts)
+    .toEqual(fresh.prompts)
+  unsubscribe()
 })
 
 it('starts a retried Reply over, dropping the thinking of its first run', () => {

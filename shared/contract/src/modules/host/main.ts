@@ -92,7 +92,6 @@ export const ThreadSchema = z.array(
   z.strictObject({
     prompt: z.string(),
     attachments: z.array(HostAttachmentSchema),
-    /** Absent with none. */
     userEdits: z.array(HostUserEditSchema).min(1).optional(),
     reply: z.array(ReplyPartSchema),
     label: z.string().min(1).nullable(),

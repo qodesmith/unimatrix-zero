@@ -282,7 +282,8 @@ export async function checkOut(
 }
 
 export interface SnapshotPair {
-  replyId: string
+  /** The Turn whose changes these are. */
+  turnId: string
   from: string | null
   to: string
 }
@@ -402,14 +403,14 @@ export async function changedFiles(
   ])
 
   return new Map(
-    pairs.flatMap(({replyId}, at) => {
+    pairs.flatMap(({turnId}, at) => {
       const files = (diffs[at] ?? []).map(({path: filePath, change, blob}) => ({
         path: filePath,
         change,
         size: change === 'deleted' ? null : (sizes.get(blob) ?? null),
       }))
 
-      return files.length > 0 ? [[replyId, files] as const] : []
+      return files.length > 0 ? [[turnId, files] as const] : []
     })
   )
 }

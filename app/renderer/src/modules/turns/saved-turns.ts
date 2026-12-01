@@ -89,6 +89,8 @@ export function addReportedFiles(
       ...saved,
       userEdits: event.files,
     }))
+    // The list fetched just after the send can predate it and land later.
+    void queryClient.invalidateQueries({queryKey: turnsKey(event.treeId)})
 
     return true
   }

@@ -7,15 +7,13 @@ import {hostAttachments, treeLinksOf} from '#modules/attachments/main'
 import {schema} from '#modules/database/main'
 import {replyLabel} from '@uz/contract/host'
 import {concreteId, modelName} from '@uz/contract/providers'
-import {ChangedFileSchema, ReplyPartSchema} from '@uz/contract/turns'
+import {ReplyPartSchema, UserEditsSchema} from '@uz/contract/turns'
 import {and, eq} from 'drizzle-orm'
 import {z} from 'zod'
 
 const {prompts, replies} = schema
 
 const ContentSchema = z.array(ReplyPartSchema)
-
-const UserEditsSchema = z.array(ChangedFileSchema)
 
 export type ListedModels = (provider: ProviderId) => Model[]
 
