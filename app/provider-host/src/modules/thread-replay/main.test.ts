@@ -270,3 +270,48 @@ it('reads each earlier file afresh, and tells the AI of each it can no longer re
     },
   ])
 })
+
+it('puts an earlier Prompt’s User edits line first inside its <prompt>, and keeps a Prompt that has nothing else', () => {
+  const [replay, ...rest] = replayed(
+    [
+      {
+        prompt: 'Tidy it.',
+        attachments: [project],
+        userEdits: [{path: 'notes.md', change: 'edited'}],
+        reply: [{type: 'text', text: 'Tidied.'}],
+        label: null,
+      },
+      {
+        prompt: '',
+        attachments: [],
+        userEdits: [{path: 'old.txt', change: 'deleted'}],
+        reply: [],
+        label: null,
+      },
+    ],
+    {text: 'Next.', attachments: []}
+  )
+
+  if (replay?.type !== 'text') throw new Error('The replay starts with a file')
+
+  const {text} = replay
+
+  expect(rest).toEqual([])
+  expect(text.slice(text.indexOf('\n<thread>') + 1)).toBe(
+    [
+      '<thread>',
+      '<prompt>',
+      '[Since your last reply, the user changed these files in your working folder: notes.md (edited). Read a file again before you change it.]',
+      '[Attached folder "project" is at: /work/project]',
+      'Tidy it.',
+      '</prompt>',
+      '<reply>\nTidied.\n</reply>',
+      '<prompt>',
+      '[Since your last reply, the user changed these files in your working folder: old.txt (deleted). Read a file again before you change it.]',
+      '</prompt>',
+      '</thread>',
+      '',
+      'Next.',
+    ].join('\n')
+  )
+})

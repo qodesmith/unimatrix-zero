@@ -1,5 +1,5 @@
 import type {HostAttachment, ImageMediaType} from '@uz/contract/attachments'
-import type {ReplyRequest} from '@uz/contract/host'
+import type {HostUserEdit, ReplyRequest} from '@uz/contract/host'
 
 import {PAGE_IMAGES_PER_PDF} from '@uz/contract/extraction'
 import {access, constants, readFile} from 'node:fs/promises'
@@ -27,7 +27,7 @@ export type ContentPart =
   | {type: 'image'; mediaType: ImageMediaType; base64: string}
   | {type: 'document'; name: string; base64: string}
 
-type Prompt = Pick<ReplyRequest['prompt'], 'text' | 'attachments'>
+type Prompt = Pick<ReplyRequest['prompt'], 'text' | 'attachments' | 'userEdits'>
 
 export function lines(...texts: string[]): Piece[] {
   return texts.map(text => ({type: 'text', text}))
@@ -105,10 +105,30 @@ function isText(part: {type: string}): part is Text {
   return part.type === 'text'
 }
 
-function withPromptText(attached: Piece[], {text, attachments}: Prompt) {
+function editLine({path, change}: HostUserEdit) {
+  return `${path} (${change})`
+}
+
+const USER_EDITS_NAMED = 10
+
+/** The files the user changed by hand in the Working copy before a Prompt. */
+export function userEditLines(userEdits: HostUserEdit[] = []): Piece[] {
+  if (userEdits.length === 0) return []
+
+  const named = userEdits.slice(0, USER_EDITS_NAMED).map(editLine).join(', ')
+  const more = userEdits.length - USER_EDITS_NAMED
+
+  return lines(
+    `[Since your last reply, the user changed these files in your working folder: ${named}${more > 0 ? ` and ${String(more)} more` : ''}. Read a file again before you change it.]`
+  )
+}
+
+function withPromptText(attached: Piece[], {text, userEdits}: Prompt) {
+  const before = [...userEditLines(userEdits), ...attached]
+
   return joinLines([
-    ...attached,
-    ...(text === '' && attachments.length > 0 ? [] : lines(text)),
+    ...before,
+    ...(text === '' && before.length > 0 ? [] : lines(text)),
   ])
 }
 

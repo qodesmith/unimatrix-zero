@@ -6,6 +6,7 @@ import {
   joinLines,
   lines,
   prompted,
+  userEditLines,
 } from '#modules/prompt-content/main'
 import {replyLabel} from '@uz/contract/host'
 
@@ -38,8 +39,12 @@ function tagged(tag: string, pieces: Piece[]) {
     : [...lines(`<${tag}>`), ...pieces, ...lines(`</${tag}>`)]
 }
 
-function promptPieces({prompt, attachments}: Exchange) {
-  return [...earlierFiles(attachments), ...(prompt === '' ? [] : lines(prompt))]
+function promptPieces({prompt, attachments, userEdits}: Exchange) {
+  return [
+    ...userEditLines(userEdits),
+    ...earlierFiles(attachments),
+    ...(prompt === '' ? [] : lines(prompt)),
+  ]
 }
 
 export function replayed(
