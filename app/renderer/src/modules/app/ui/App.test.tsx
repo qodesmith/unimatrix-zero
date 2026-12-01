@@ -113,6 +113,7 @@ it('opens Settings in a Sheet over the Tree, and closing it with the X shows the
     parentReplyId: null,
     text: 'Where to?',
     attachments: [],
+    userEdits: [],
     createdAt: receivedAt,
   }
 
@@ -415,6 +416,7 @@ it('shows a streaming Reply where it was after a reload, and keeps going', async
     parentReplyId: null,
     text: 'Tell me',
     attachments: [],
+    userEdits: [],
     createdAt: receivedAt,
   }
 

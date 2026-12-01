@@ -1,7 +1,7 @@
 import type {Turns} from './saved-turns'
 import type {AppEvent} from '@uz/contract/events'
 import type {ApprovalAction} from '@uz/contract/permissions'
-import type {Reply} from '@uz/contract/turns'
+import type {Prompt, Reply} from '@uz/contract/turns'
 
 import {DEFAULT_LAYOUT} from '@uz/contract/layout'
 import {DEFAULT_SETTINGS} from '@uz/contract/settings'
@@ -91,6 +91,16 @@ const saved: Reply = {
   createdAt: '2026-10-19T12:00:00.000Z',
 }
 
+const prompt: Prompt = {
+  id: 'prompt-1',
+  treeId: ids.treeId,
+  parentReplyId: null,
+  text: 'Hi',
+  attachments: [],
+  userEdits: [],
+  createdAt: '2026-10-19T12:00:00.000Z',
+}
+
 it('moves a failed Reply into the saved Turns with its text so far and why it failed', () => {
   const live = createReplay()
   const key = turnsKey(ids.treeId)
@@ -140,6 +150,36 @@ it('gives a finished Reply the files main says it changed, and streams no Reply 
     },
   ])
   expect(live.store.state.replies[ids.replyId]).toBeUndefined()
+})
+
+it('gives a saved Prompt the files main says the user changed by hand before it, leaving the Tree’s other Prompts as they were', () => {
+  const live = createReplay()
+  const key = turnsKey(ids.treeId)
+  const other = {...prompt, id: 'prompt-2'}
+
+  live.queryClient.setQueryData<Turns>(key, {
+    prompts: [prompt, other],
+    replies: [saved],
+  })
+  live.replay([
+    {
+      type: 'USER_EDITED',
+      treeId: ids.treeId,
+      promptId: prompt.id,
+      files: [{path: 'notes/plan.md', change: 'edited', size: 6}],
+    },
+  ])
+
+  expect(live.queryClient.getQueryData<Turns>(key)).toEqual({
+    prompts: [
+      {
+        ...prompt,
+        userEdits: [{path: 'notes/plan.md', change: 'edited', size: 6}],
+      },
+      other,
+    ],
+    replies: [saved],
+  })
 })
 
 it('starts a retried Reply over, dropping the thinking of its first run', () => {

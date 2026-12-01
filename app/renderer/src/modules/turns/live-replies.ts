@@ -15,7 +15,7 @@ import {
   subagentsAfter,
 } from './live-approvals'
 import {replyRunTransition} from './reply-run/machine'
-import {updateSavedReply, withProgress} from './saved-turns'
+import {addReportedFiles, updateSavedReply, withProgress} from './saved-turns'
 
 export interface ThinkingBlock {
   text: string
@@ -216,16 +216,7 @@ export function applyLiveEvent(
     return
   }
 
-  if (!('replyId' in event)) return
-
-  if (event.type === 'FILES_CHANGED') {
-    updateSavedReply(queryClient, event, saved => ({
-      ...saved,
-      files: event.files,
-    }))
-
-    return
-  }
+  if (addReportedFiles(queryClient, event) || !('replyId' in event)) return
 
   const {treeId, replyId} = event
   const {replies, ...rest} = store.state

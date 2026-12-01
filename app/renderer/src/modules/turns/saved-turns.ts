@@ -1,6 +1,7 @@
 import type {QueryClient} from '@tanstack/react-query'
 import type {CommandResult, TurnIds} from '@uz/contract/commands'
-import type {Reply, ReplyProgress} from '@uz/contract/turns'
+import type {AppEvent} from '@uz/contract/events'
+import type {Prompt, Reply, ReplyProgress} from '@uz/contract/turns'
 
 export type Turns = CommandResult<'tree.turns'>
 
@@ -47,6 +48,52 @@ export function updateSavedReply(
         }
       : turns
   )
+}
+
+function updateSavedPrompt(
+  queryClient: QueryClient,
+  {treeId, promptId}: {treeId: string; promptId: string},
+  update: (saved: Prompt) => Prompt
+) {
+  queryClient.setQueryData<Turns>(turnsKey(treeId), turns =>
+    turns
+      ? {
+          ...turns,
+          prompts: turns.prompts.map(saved =>
+            saved.id === promptId ? update(saved) : saved
+          ),
+        }
+      : turns
+  )
+}
+
+/**
+ * Main reports a saved Turn's files once it has recorded them: a Reply's after
+ * it finishes, a Prompt's User edit after it is sent.
+ */
+export function addReportedFiles(
+  queryClient: QueryClient,
+  event: AppEvent
+): event is Extract<AppEvent, {type: 'FILES_CHANGED' | 'USER_EDITED'}> {
+  if (event.type === 'FILES_CHANGED') {
+    updateSavedReply(queryClient, event, saved => ({
+      ...saved,
+      files: event.files,
+    }))
+
+    return true
+  }
+
+  if (event.type === 'USER_EDITED') {
+    updateSavedPrompt(queryClient, event, saved => ({
+      ...saved,
+      userEdits: event.files,
+    }))
+
+    return true
+  }
+
+  return false
 }
 
 function without(turns: Turns, {promptIds, replyIds}: TurnIds): Turns {
