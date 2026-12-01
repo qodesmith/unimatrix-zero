@@ -16,7 +16,7 @@ import {createHash, randomUUID} from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 
-import {listSnapshot} from './listing'
+import {listFolder, listSnapshot} from './listing'
 import {createCopies, hasExecuteBit, inWorkingCopy} from './location'
 import {openWith, reveal} from './opening'
 import {SAMPLE_BYTES, isLinkMode, mediaTypeOf, previewOf} from './preview'
@@ -36,6 +36,11 @@ export interface FilesContext {
   blobs: () => GitBlobs
   storeOf: (treeId: string) => string
   folderOfReply: (treeId: string, replyId: string) => string | null
+  /**
+   * The tree of the Reply's folder as it is now, taken in the Tree's queue;
+   * null when it has no files or a Working copy no longer holds the Reply.
+   */
+  folderNow: (treeId: string, replyId: string) => Promise<string | null>
   settled: (treeId: string) => Promise<void>
   /** Null with no Snapshot to count from. */
   changesCountFrom: (treeId: string, replyId: string) => string | null
@@ -72,7 +77,11 @@ export function createSnapshotFiles(context: FilesContext) {
 
   function replyOf(treeId: string, replyId: string) {
     return db
-      .select({status: replies.status, snapshotCommit: replies.snapshotCommit})
+      .select({
+        status: replies.status,
+        snapshotCommit: replies.snapshotCommit,
+        noSnapshot: replies.noSnapshot,
+      })
       .from(replies)
       .where(and(eq(replies.id, replyId), eq(replies.treeId, treeId)))
       .get()
@@ -115,6 +124,42 @@ export function createSnapshotFiles(context: FilesContext) {
       parent: above,
       own: own !== null,
     })
+  }
+
+  /**
+   * The Snapshot the folder held as the Reply finished; undefined when that
+   * is unknown.
+   */
+  function heldOnDisk(
+    treeId: string,
+    replyId: string,
+    reply: NonNullable<ReturnType<typeof replyOf>>
+  ) {
+    const linked = context.linkedHead(treeId, replyId)?.linkSnapshot
+
+    if (linked) return linked
+
+    if (reply.snapshotCommit) return reply.snapshotCommit
+
+    return reply.noSnapshot === 'no-files' ? null : undefined
+  }
+
+  /** At its Thread's leaf, the files are listed as the folder holds them now. */
+  async function filesOf(
+    treeId: string,
+    replyId: string,
+    reply: NonNullable<ReturnType<typeof replyOf>>
+  ) {
+    const listed = await snapshotFiles(treeId, replyId, reply.snapshotCommit)
+    const base = heldOnDisk(treeId, replyId, reply)
+
+    if (base === undefined || !replyOnDisk(treeId, replyId)) return listed
+
+    const tree = await context.folderNow(treeId, replyId)
+
+    if (tree === null) return listed
+
+    return listFolder(git, context.storeOf(treeId), {tree, base, listed})
   }
 
   /** Only called for a Reply `replyOnDisk` found on disk. */
@@ -333,7 +378,7 @@ export function createSnapshotFiles(context: FilesContext) {
 
       if (!reply) return null
 
-      const listed = await snapshotFiles(treeId, replyId, reply.snapshotCommit)
+      const listed = await filesOf(treeId, replyId, reply)
 
       const files = listed.map(file => {
         const entry = {...file, id: idOf(replyId, file.path), treeId, replyId}

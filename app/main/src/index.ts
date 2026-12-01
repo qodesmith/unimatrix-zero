@@ -392,6 +392,7 @@ function openWindow(db: Database) {
     hosts.stopAll()
     turns.quitting()
     adminCommands.stop()
+    treeFiles.stopWatching()
   })
 
   connections.startConnected()

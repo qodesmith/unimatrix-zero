@@ -11,7 +11,12 @@ import type {SQL} from 'drizzle-orm'
 import {attachToPrompt, attachmentsOf} from '#modules/attachments/main'
 import {schema} from '#modules/database/main'
 import {ApprovalGrantSchema} from '@uz/contract/permissions'
-import {NEW_REPLY, ReplyPartSchema, RunFailureSchema} from '@uz/contract/turns'
+import {
+  ChangedFileSchema,
+  NEW_REPLY,
+  ReplyPartSchema,
+  RunFailureSchema,
+} from '@uz/contract/turns'
 import {and, asc, desc, eq, isNull} from 'drizzle-orm'
 import {z} from 'zod'
 
@@ -27,6 +32,8 @@ const FailureSchema = RunFailureSchema.nullable()
 
 const GrantsSchema = z.array(ApprovalGrantSchema)
 
+const UserEditsSchema = z.array(ChangedFileSchema)
+
 type PromptRow = typeof schema.prompts.$inferSelect
 
 type ReplyRow = typeof schema.replies.$inferSelect
@@ -38,6 +45,7 @@ function toPrompt(row: PromptRow, attachments: Attachment[]): Prompt {
     parentReplyId: row.parentReplyId,
     text: row.text,
     attachments,
+    userEdits: UserEditsSchema.parse(row.userEdits),
     createdAt: row.createdAt.toISOString(),
   }
 }

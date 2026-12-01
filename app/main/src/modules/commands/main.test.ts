@@ -94,17 +94,20 @@ beforeEach(() => {
         id,
         folder: `/trees/${id}`,
         ready: {
-          folder: `/trees/${id}`,
-          branches: {
-            first: `/trees/${id}`,
-            others: `/working-copies/${id}`,
+          notes: {
+            folder: `/trees/${id}`,
+            branches: {
+              first: `/trees/${id}`,
+              others: `/working-copies/${id}`,
+            },
+            missing: [],
+            missingUnknown: false,
+            olderSnapshot: false,
+            setupFailure: null,
+            linkedFolder: null,
+            instructions: [],
           },
-          missing: [],
-          missingUnknown: false,
-          olderSnapshot: false,
-          setupFailure: null,
-          linkedFolder: null,
-          instructions: [],
+          userEdits: [],
         },
       }),
       onRepliesDeleted: () => undefined,
@@ -140,6 +143,7 @@ beforeEach(() => {
       revealFile: async () => false,
       saveFileCopy: async () => null,
       thumbnail: async () => null,
+      treeDeleted: () => undefined,
       workInFolder: async request => {
         linkRequests.push(request)
 

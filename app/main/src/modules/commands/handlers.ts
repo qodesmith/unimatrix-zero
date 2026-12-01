@@ -28,6 +28,7 @@ export interface HandlerDeps {
     | 'saveFileCopy'
     | 'thumbnail'
     | 'workInFolder'
+    | 'treeDeleted'
   >
   connections: Pick<
     Connections,
@@ -121,9 +122,10 @@ export const handlers: Handlers = {
     return tree
   },
 
-  'tree.delete': ({treeId}, {trees, turns, publish}) => {
+  'tree.delete': ({treeId}, {trees, turns, treeFiles, publish}) => {
     found(trees.get(treeId))
     turns.stopAll(treeId)
+    treeFiles.treeDeleted(treeId)
     trees.delete(treeId)
     publish({type: 'TREE_DELETED', treeId})
 

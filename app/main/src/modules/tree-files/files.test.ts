@@ -112,6 +112,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  treeFiles.stopWatching()
   removeFolder(userData)
   removeFolder(tempDir)
 })
@@ -510,18 +511,19 @@ function isReadOnly(file: string) {
 describe('serving a file to the window', () => {
   it('serves the bytes its Snapshot holds from a read-only copy in main’s own folder, never the Tree’s folder', async () => {
     const replyId = await replyWriting(null, {'photo.png': BINARY})
+    const {id} = await fileAt(replyId, 'photo.png')
     aiWrites('photo.png', 'changed since')
 
-    const served = await servedAt(replyId, 'photo.png')
+    const served = await treeFiles.servedFile(id)
 
     expect(served).toMatchObject({
       preview: 'image',
       mediaType: 'image/png',
       tooLarge: false,
     })
-    expect(served.path.startsWith(`${tempDir}${path.sep}`)).toBe(true)
-    expect(new Uint8Array(fs.readFileSync(served.path))).toEqual(BINARY)
-    expect(isReadOnly(served.path)).toBe(true)
+    expect(served?.path.startsWith(`${tempDir}${path.sep}`)).toBe(true)
+    expect(new Uint8Array(fs.readFileSync(served?.path ?? ''))).toEqual(BINARY)
+    expect(isReadOnly(served?.path ?? '')).toBe(true)
   })
 
   it('serves a deleted file as it was before the Reply deleted it', async () => {
@@ -758,16 +760,17 @@ describe('opening a file', () => {
 
   it('refuses a file whose real path leaves the Tree’s folder by a link made after its Snapshot', async () => {
     const replyId = await replyWriting(null, {'notes/a.txt': 'mine'})
+    const {id} = await fileAt(replyId, 'notes/a.txt')
     fs.rmSync(path.join(folder(), 'notes'), {recursive: true})
     fs.symlinkSync(outside('a.txt'), path.join(folder(), 'notes'))
 
-    await expect(open(replyId, 'notes/a.txt', 'default-app')).rejects.toThrow(
+    await expect(treeFiles.openFile(id, 'default-app')).rejects.toThrow(
       /outside the Tree’s folder/u
     )
-    await expect(open(replyId, 'notes/a.txt', 'editor')).rejects.toThrow(
+    await expect(treeFiles.openFile(id, 'editor')).rejects.toThrow(
       /outside the Tree’s folder/u
     )
-    await expect(reveal(replyId, 'notes/a.txt')).rejects.toThrow(
+    await expect(treeFiles.revealFile(id)).rejects.toThrow(
       /outside the Tree’s folder/u
     )
     expect(opened).toEqual([])
@@ -827,9 +830,10 @@ describe('opening a file', () => {
 
   it('tells the user a file is no longer in the Tree’s folder', async () => {
     const replyId = await replyWriting(null, {'a.txt': 'one'})
+    const {id} = await fileAt(replyId, 'a.txt')
     aiDeletes('a.txt')
 
-    await expect(open(replyId, 'a.txt', 'default-app')).rejects.toThrow(
+    await expect(treeFiles.openFile(id, 'default-app')).rejects.toThrow(
       'That file is no longer in the Tree’s folder.'
     )
   })
@@ -945,10 +949,9 @@ describe('the OS’s thumbnail', () => {
 
     const first = await replyWriting(null, {'a.key': 'then'})
     const second = await replyWriting(first, {'a.key': 'now'})
-    aiWrites('a.key', 'edited since')
-
     const earlier = await fileAt(first, 'a.key')
     const newest = await fileAt(second, 'a.key')
+    aiWrites('a.key', 'edited since')
 
     expect(await treeFiles.thumbnail(earlier.id)).toEqual({
       dataUrl: 'data:image/png;base64,AAAA',

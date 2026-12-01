@@ -68,7 +68,46 @@ export async function listSnapshot(
       : [{...entry, path: filePath, change: 'deleted' as const}]
   )
 
-  return [...kept, ...deleted].toSorted((a, b) =>
+  return byPath([...kept, ...deleted])
+}
+
+function byPath(files: ListedFile[]) {
+  return files.toSorted((a, b) =>
     a.path < b.path ? -1 : Number(a.path > b.path)
   )
+}
+
+/**
+ * The folder as `tree` holds it now, over the listing of the Snapshot `base`
+ * it held when the Reply finished: a file the user changed since shows the
+ * user's change, and every other the Reply's.
+ */
+export async function listFolder(
+  git: Git,
+  store: string,
+  {
+    tree,
+    base,
+    listed,
+  }: {tree: string; base: string | null; listed: ListedFile[]}
+): Promise<ListedFile[]> {
+  const now = await listSnapshot(git, store, {
+    commit: tree,
+    parent: base,
+    own: true,
+  })
+
+  if (now.every(file => file.change === null)) return listed
+
+  const before = new Map(listed.map(file => [file.path, file.change]))
+  const paths = new Set(now.map(file => file.path))
+
+  for (const file of now) file.change ??= before.get(file.path) ?? null
+
+  return byPath([
+    ...now,
+    ...listed.filter(
+      file => file.change === 'deleted' && !paths.has(file.path)
+    ),
+  ])
 }

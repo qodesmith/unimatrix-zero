@@ -1,7 +1,7 @@
 import type {Database} from '#modules/database/main'
 
 import {schema} from '#modules/database/main'
-import {and, eq, inArray, isNotNull, isNull, ne} from 'drizzle-orm'
+import {and, eq, inArray, isNotNull, isNull, ne, sql} from 'drizzle-orm'
 import {randomBytes} from 'node:crypto'
 
 import {newFolderName} from './folder'
@@ -144,7 +144,8 @@ function countFromLinkSnapshot(
 
 /**
  * A Reply beside the first Reply in the Linked folder starts from the folder
- * as it was linked, as that Reply did.
+ * as it was linked, as that Reply did. One whose Prompt has a User edit counts
+ * from it, which no other Branch holds.
  */
 function countFromSibling(tx: Writer, {treeId, replyId, parentReplyId}: Claim) {
   const sibling = tx
@@ -156,6 +157,7 @@ function countFromSibling(tx: Writer, {treeId, replyId, parentReplyId}: Claim) {
         eq(replies.treeId, treeId),
         ne(replies.id, replyId),
         isNotNull(replies.filesFrom),
+        sql`json_array_length(${prompts.userEdits}) = 0`,
         parentReplyId === null
           ? isNull(prompts.parentReplyId)
           : eq(prompts.parentReplyId, parentReplyId)
@@ -174,6 +176,7 @@ function countFromSibling(tx: Writer, {treeId, replyId, parentReplyId}: Claim) {
 /**
  * Records which Working copy the Reply runs in, making the row of a new one.
  * A Tree's first is its own folder in `trees/`, or its Linked folder.
+ * `afterReply` is the Reply whose files a Thread going on finds there.
  */
 export function claimWorkingCopy(tx: Writer, userData: string, claim: Claim) {
   const {treeId, replyId, parentReplyId} = claim
@@ -217,7 +220,25 @@ export function claimWorkingCopy(tx: Writer, userData: string, claim: Claim) {
     .where(eq(replies.id, replyId))
     .run()
 
-  return {...row, headReplyId: replyId, linkSnapshot: null}
+  return {
+    row: {...row, headReplyId: replyId, linkSnapshot: null},
+    afterReply: threadGoesOn(found, parentReplyId) ? parentReplyId : null,
+  }
+}
+
+/**
+ * The folder holds the parent Reply's files and whatever the user did to them
+ * since. A Linked folder no Reply ran in yet holds the user's own.
+ */
+function threadGoesOn(
+  found: WorkingCopyRow | null,
+  parentReplyId: string | null
+): parentReplyId is string {
+  return (
+    parentReplyId !== null &&
+    found?.headReplyId === parentReplyId &&
+    found.linkSnapshot === null
+  )
 }
 
 export function saveFilled(

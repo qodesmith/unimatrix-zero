@@ -5,7 +5,7 @@ import type {WorkingCopyNotes} from './section'
 import type {VersionedFolder} from './store'
 import type {Claim, WorkingCopyRow, Writer} from './working-copies'
 import type {AppEvent} from '@uz/contract/events'
-import type {Reply} from '@uz/contract/turns'
+import type {ChangedFile, Reply} from '@uz/contract/turns'
 
 import {schema} from '#modules/database/main'
 import {and, eq, isNull, ne} from 'drizzle-orm'
@@ -23,6 +23,7 @@ import {
 } from './folder'
 import {createGit, createGitBlobs} from './git'
 import {createLinking} from './linking'
+import {createLiveFolders} from './live-folders'
 import {notesOf} from './notes'
 import {createTreeQueue} from './queue'
 import {
@@ -32,6 +33,7 @@ import {
   snapshotRows,
 } from './snapshot-rows'
 import {changedFiles, storeExists, takeSnapshot} from './store'
+import {createUserEdits} from './user-edits'
 import {
   claimWorkingCopy as claimRows,
   holding,
@@ -72,6 +74,13 @@ export interface TreeFilesDeps {
   onWaitingForGit: () => void
 }
 
+/** What a Reply is sent once its Working copy is ready. */
+export interface ReadyWorkingCopy {
+  notes: WorkingCopyNotes
+  /** Its Prompt's: empty with none. */
+  userEdits: ChangedFile[]
+}
+
 /** Where a Reply runs, and what its files section says once it may start. */
 export interface ClaimedWorkingCopy {
   id: string
@@ -80,7 +89,7 @@ export interface ClaimedWorkingCopy {
    * Rejects, with a message for the user, when the folder could not be
    * filled; a value when nothing waits.
    */
-  ready: Promise<WorkingCopyNotes> | WorkingCopyNotes
+  ready: Promise<ReadyWorkingCopy> | ReadyWorkingCopy
 }
 
 export type TreeFiles = ReturnType<typeof createTreeFiles>
@@ -131,6 +140,24 @@ export function createTreeFiles({
       excludesFrom: linkedFolderOf(db, row.treeId),
     }
   }
+
+  const {userEditsBefore, userEditsOf} = createUserEdits({
+    db,
+    git,
+    queue,
+    versioned,
+    publish,
+    report,
+  })
+
+  const live = createLiveFolders({
+    db,
+    git,
+    queue,
+    versioned,
+    publish,
+    report,
+  })
 
   const {fillReporting} = createFilling({
     db,
@@ -240,25 +267,34 @@ export function createTreeFiles({
     return running(treeId)
   }
 
+  function readyIn(row: WorkingCopyRow, replyId: string): ReadyWorkingCopy {
+    return {notes: notesOf(db, userData, row), userEdits: userEditsOf(replyId)}
+  }
+
   /**
-   * A reused Working copy waits for the Tree's Snapshots; the Tree's first
-   * starts empty. A "Work in a folder…" that fails while the Reply waits
-   * takes the copy back from it.
+   * A reused Working copy waits for the Tree's Snapshots, and then for the
+   * one of what the user changed by hand; the Tree's first starts empty. A
+   * "Work in a folder…" that fails while the Reply waits takes the copy back
+   * from it.
    */
   function readyToReuse(
     row: WorkingCopyRow,
-    claim: Claim
-  ): Promise<WorkingCopyNotes> | WorkingCopyNotes {
-    const waiting = snapshotsBefore(row, claim.parentReplyId)
+    claim: Claim,
+    afterReply: string | null
+  ): Promise<ReadyWorkingCopy> | ReadyWorkingCopy {
+    const before = snapshotsBefore(row, claim.parentReplyId)
 
-    if (!waiting) return notesOf(db, userData, row)
+    const waiting =
+      afterReply === null ? before : userEditsBefore(row, claim, afterReply)
+
+    if (!waiting) return readyIn(row, claim.replyId)
 
     return waiting.then(() => {
       if (holding(db, claim.treeId, claim.replyId)?.id !== row.id) {
         throw new Error(MOVED_WHILE_WAITING)
       }
 
-      return notesOf(db, userData, row)
+      return readyIn(row, claim.replyId)
     })
   }
 
@@ -272,6 +308,7 @@ export function createTreeFiles({
     setImmediate(() => {
       for (const row of gone) {
         fs.rmSync(indexOf(treeId, row.id), {force: true})
+        live.forgetFolder(folderOf(userData, row))
 
         // The user's own folder stays as it is.
         if (row.linked) continue
@@ -288,18 +325,20 @@ export function createTreeFiles({
    * A Linked folder that is gone stays gone.
    */
   function claimIn(tx: Writer, claim: Claim) {
-    const row = claimRows(tx, userData, claim)
+    const {row, afterReply} = claimRows(tx, userData, claim)
     const folder = folderOf(userData, row)
 
     removeGone(tx, claim.treeId)
 
-    if (row.linked) return {row, folder, gone: !fs.existsSync(folder)}
+    if (row.linked) {
+      return {row, folder, afterReply, gone: !fs.existsSync(folder)}
+    }
 
     if (!row.filled) fs.rmSync(folder, {recursive: true, force: true})
 
     fs.mkdirSync(folder, {recursive: true, mode: 0o700})
 
-    return {row, folder, gone: false}
+    return {row, folder, afterReply, gone: false}
   }
 
   /** Null once no Working copy holds the Reply, or until its copy is filled. */
@@ -315,7 +354,7 @@ export function createTreeFiles({
    * Reply is saved, before it starts.
    */
   function claimWorkingCopy(claim: Claim, tx?: Writer): ClaimedWorkingCopy {
-    const {row, folder, gone} = tx
+    const {row, folder, afterReply, gone} = tx
       ? claimIn(tx, claim)
       : db.transaction(own => claimIn(own, claim))
 
@@ -328,8 +367,11 @@ export function createTreeFiles({
     }
 
     const ready = row.filled
-      ? readyToReuse(row, claim)
-      : fillReporting(row, claim)
+      ? readyToReuse(row, claim, afterReply)
+      : fillReporting(row, claim).then(notes => ({
+          notes,
+          userEdits: userEditsOf(claim.replyId),
+        }))
 
     return {id: row.id, folder, ready}
   }
@@ -345,6 +387,7 @@ export function createTreeFiles({
     blobs: () => createGitBlobs(program(), process.env),
     storeOf,
     folderOfReply,
+    folderNow: live.folderNow,
     settled: async treeId => running(treeId) ?? undefined,
     changesCountFrom: (treeId, replyId) =>
       changesFrom(snapshotRows(db, treeId))(replyId),
@@ -368,6 +411,9 @@ export function createTreeFiles({
     workInFolder,
     claimWorkingCopy,
     repliesDeleted,
+
+    treeDeleted: live.treeDeleted,
+    stopWatching: live.stopWatching,
 
     async replyFinished({treeId, replyId}: {treeId: string; replyId: string}) {
       const row = holding(db, treeId, replyId)

@@ -5,7 +5,7 @@ import {randomUUID} from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 
-const DEFAULT_EXCLUDES = [
+export const DEFAULT_EXCLUDES = [
   'node_modules/',
   '.venv/',
   'venv/',
@@ -137,20 +137,31 @@ interface Saved {
   parent: string | null
 }
 
-/** Returns `parent` when nothing differs. */
-async function commitFolder(
+/**
+ * The tree a Snapshot of the folder would hold now, staged in its own index;
+ * writes no commit or ref.
+ */
+export async function folderTree(
   git: Git,
-  {store, ...checkout}: VersionedFolder,
-  {ref, message, parent}: Saved
+  {store, ...checkout}: VersionedFolder
 ): Promise<string> {
-  const {index} = checkout
   await makeStore(git, store)
 
-  fs.mkdirSync(path.dirname(index), {recursive: true})
+  fs.mkdirSync(path.dirname(checkout.index), {recursive: true})
   removeLeftovers(checkout)
   await stage(git, store, checkout)
 
-  const tree = oneLine(await git({store, checkout}, ['write-tree']))
+  return oneLine(await git({store, checkout}, ['write-tree']))
+}
+
+/** Returns `parent` when nothing differs. */
+async function commitFolder(
+  git: Git,
+  versioned: VersionedFolder,
+  {ref, message, parent}: Saved
+): Promise<string> {
+  const {store} = versioned
+  const tree = await folderTree(git, versioned)
 
   const parentTree =
     parent && oneLine(await git({store}, ['rev-parse', `${parent}^{tree}`]))
@@ -175,6 +186,19 @@ export async function takeSnapshot(
   return commitFolder(git, versioned, {
     ref: `refs/uz/replies/${replyId}`,
     message: `Reply ${replyId}`,
+    parent,
+  })
+}
+
+/** Returns `parent` when nothing differs. */
+export async function takeUserEditSnapshot(
+  git: Git,
+  versioned: VersionedFolder,
+  {promptId, parent}: {promptId: string; parent: string | null}
+) {
+  return commitFolder(git, versioned, {
+    ref: `refs/uz/user-edits/${promptId}`,
+    message: `User edit ${promptId}`,
     parent,
   })
 }

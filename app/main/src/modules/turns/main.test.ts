@@ -89,17 +89,20 @@ function launch() {
         id: copyId,
         folder: `/trees/${id}`,
         ready: {
-          folder: `/trees/${id}`,
-          branches: {
-            first: `/trees/${id}`,
-            others: `/working-copies/${id}`,
+          notes: {
+            folder: `/trees/${id}`,
+            branches: {
+              first: `/trees/${id}`,
+              others: `/working-copies/${id}`,
+            },
+            missing: [],
+            missingUnknown: false,
+            olderSnapshot: false,
+            setupFailure: null,
+            linkedFolder: null,
+            instructions: [],
           },
-          missing: [],
-          missingUnknown: false,
-          olderSnapshot: false,
-          setupFailure: null,
-          linkedFolder: null,
-          instructions: [],
+          userEdits: [],
         },
       }
     },
@@ -1361,6 +1364,31 @@ describe('a Prompt sent on another Provider', () => {
         },
       ],
     })
+  })
+
+  it('gives the new Provider each earlier Prompt’s User edit with the Thread, without sizes, and none for a Prompt that had none', () => {
+    const root = savedRoot()
+    const edited = sendPrompt(root, 'Fix it.')
+    record(edited)
+    finish(edited)
+
+    const promptId = turns
+      .list(treeId)
+      .replies.find(reply => reply.id === edited)?.promptId
+
+    db.update(schema.prompts)
+      .set({userEdits: [{path: 'a.txt', change: 'edited', size: 3}]})
+      .where(eq(schema.prompts.id, promptId ?? ''))
+      .run()
+    hostCommands = []
+
+    turns.sendPrompt({model: GPT, treeId, parentReplyId: edited, text: 'More'})
+    const [request] = requests()
+
+    expect(request?.thread[0]).not.toHaveProperty('userEdits')
+    expect(request?.thread[1]?.userEdits).toEqual([
+      {path: 'a.txt', change: 'edited'},
+    ])
   })
 
   it('is refused while the new Provider isn’t ready, adding nothing to the Tree', () => {

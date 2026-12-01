@@ -76,6 +76,11 @@ export const prompts = sqliteTable('prompts', {
     {onDelete: 'cascade'}
   ),
   text: text('text').notNull(),
+  /** The User edit caught as the Prompt was sent. */
+  userEdits: text('user_edits', {mode: 'json'})
+    .notNull()
+    .default([])
+    .$type<unknown[]>(),
   createdAt: createdAt(),
 })
 

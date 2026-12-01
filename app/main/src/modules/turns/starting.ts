@@ -1,7 +1,7 @@
 import type {Database} from '#modules/database/main'
 import type {
   ClaimedWorkingCopy,
-  WorkingCopyNotes,
+  ReadyWorkingCopy,
 } from '#modules/tree-files/main'
 import type {createInFlight} from './in-flight'
 import type {ReplyHosts} from './main'
@@ -13,6 +13,7 @@ import {withAppSections} from '#modules/tree-files/main'
 import {PROVIDER_NAMES} from '@uz/contract/providers'
 
 import {savedReply} from './rows'
+import {hostUserEdits} from './thread'
 
 interface Waiting {
   systemPromptText: string
@@ -50,11 +51,12 @@ export function createStarting({
     provider: ProviderId,
     request: Unsent,
     text: string,
-    working: WorkingCopyNotes
+    {notes, userEdits}: ReadyWorkingCopy
   ) {
     sendToHost(provider, {
       ...request,
-      systemPrompt: withAppSections(text, working, platform),
+      prompt: {...request.prompt, ...hostUserEdits(userEdits)},
+      systemPrompt: withAppSections(text, notes, platform),
     })
   }
 
@@ -63,7 +65,7 @@ export function createStarting({
     request: Unsent,
     {systemPromptText, copy}: Waiting
   ) {
-    let working: WorkingCopyNotes
+    let working: ReadyWorkingCopy
 
     try {
       working = await copy.ready

@@ -110,7 +110,9 @@ beforeEach(() => {
   treeId = createTrees(db).create(new Date(), '', DEFAULT_TREE_TOOLS).id
 })
 
-afterEach(() => {
+afterEach(async () => {
+  await treeFiles.withChangedFiles(treeId, [])
+  treeFiles.stopWatching()
   removeFolder(userData)
 })
 
@@ -221,7 +223,7 @@ it('makes the hidden store with the AI’s first write, outside the Tree’s fol
   const quiet = send(null)
   await finish(quiet)
 
-  const replyId = send(quiet)
+  const replyId = await sentFrom(quiet)
   aiWrites(replyId, 'notes/plan.md', 'A plan')
   published = []
   await finish(replyId)
@@ -274,10 +276,10 @@ it('gives a Reply that changed nothing its parent’s Snapshot and no files, and
   aiWrites(first, 'b.txt', 'two')
   await finish(first)
 
-  const second = send(first)
+  const second = await sentFrom(first)
   await finish(second)
 
-  const third = send(second)
+  const third = await sentFrom(second)
   aiWrites(third, 'a.txt', 'one more')
   fs.rmSync(path.join(folderOf(third), 'b.txt'))
   published = []
@@ -508,7 +510,7 @@ it('never gives a Reply that ended while the Tree had no files the files a later
   const quiet = send(null)
   await finish(quiet)
 
-  const writer = send(quiet)
+  const writer = await sentFrom(quiet)
   aiWrites(writer, 'a.txt', 'one')
   await finish(writer)
 
@@ -904,5 +906,203 @@ describe('a Working copy per Thread', () => {
     expect(systemPromptOf(failing)).toContain(
       'When this folder was made, the user’s setup command for new folders failed: exit code 3, ending “no such tool”'
     )
+  })
+})
+
+function handWrites(replyId: string, name: string, text: string) {
+  fs.writeFileSync(path.join(folderOf(replyId), name), text)
+}
+
+function userEditsOf(replyId: string) {
+  const promptId = promptOf(replyId)
+
+  return turns.list(treeId).prompts.find(prompt => prompt.id === promptId)
+    ?.userEdits
+}
+
+function userEdited() {
+  return published.filter(event => event.type === 'USER_EDITED')
+}
+
+describe('User edits', () => {
+  it('sends the files the user wrote, edited and deleted by hand since the last Reply with the next Prompt, saves them on it, says so, and leaves them out of that Reply’s own changes', async () => {
+    const first = send(null)
+    aiWrites(first, 'a.txt', 'one')
+    aiWrites(first, 'b.txt', 'two')
+    await finish(first)
+
+    handWrites(first, 'a.txt', 'one, by hand')
+    handWrites(first, 'c.txt', 'new')
+    fs.rmSync(path.join(folderOf(first), 'b.txt'))
+
+    const second = await sentFrom(first)
+    aiWrites(second, 'd.txt', 'ai')
+    await finish(second)
+
+    const files = [
+      {path: 'a.txt', change: 'edited', size: 12},
+      {path: 'b.txt', change: 'deleted', size: null},
+      {path: 'c.txt', change: 'created', size: 3},
+    ]
+
+    expect(startOf(second)?.request.prompt.userEdits).toEqual([
+      {path: 'a.txt', change: 'edited'},
+      {path: 'b.txt', change: 'deleted'},
+      {path: 'c.txt', change: 'created'},
+    ])
+    expect(userEditsOf(second)).toEqual(files)
+    expect(userEdited()).toEqual([
+      {type: 'USER_EDITED', treeId, promptId: promptOf(second), files},
+    ])
+    expect(await listed()).toMatchObject({
+      [second]: [{path: 'd.txt', change: 'created', size: 2}],
+    })
+    expect(failures).toEqual([])
+  })
+
+  it('sends and saves no User edit with a Prompt after none, and says nothing', async () => {
+    const first = send(null)
+    aiWrites(first, 'a.txt', 'one')
+    await finish(first)
+
+    const second = await sentFrom(first)
+
+    expect(startOf(second)?.request.prompt).not.toHaveProperty('userEdits')
+    expect(userEditsOf(second)).toEqual([])
+    expect(userEdited()).toEqual([])
+  })
+
+  it('sends a Retry its Prompt’s User edit again, never counting the failed Reply’s writes as the user’s', async () => {
+    const first = send(null)
+    aiWrites(first, 'a.txt', 'one')
+    await finish(first)
+    handWrites(first, 'by-hand.txt', 'mine')
+
+    const second = await sentFrom(first)
+    aiWrites(second, 'half.txt', 'half')
+    await finish(second, 'failed')
+    hostCommands = []
+
+    turns.retry(treeId, second)
+    await whenStarted(second)
+    aiWrites(second, 'whole.txt', 'whole')
+    await finish(second)
+
+    expect(startOf(second)?.request.prompt.userEdits).toEqual([
+      {path: 'by-hand.txt', change: 'created'},
+    ])
+    expect(userEditsOf(second)).toEqual([
+      {path: 'by-hand.txt', change: 'created', size: 4},
+    ])
+    expect(userEdited()).toHaveLength(1)
+    expect(await listed()).toMatchObject({
+      [second]: [
+        {path: 'half.txt', change: 'created', size: 4},
+        {path: 'whole.txt', change: 'created', size: 5},
+      ],
+    })
+  })
+
+  it.skipIf(process.platform === 'win32')(
+    'starts the Reply with no User edit when it can’t be saved, and reports why',
+    async () => {
+      const first = send(null)
+      aiWrites(first, 'a.txt', 'one')
+      await finish(first)
+      handWrites(first, 'by-hand.txt', 'mine')
+
+      const failingUserEdit = path.join(userData, 'failing-user-edit')
+      fs.writeFileSync(
+        failingUserEdit,
+        `#!/bin/sh\nfor arg; do case "$arg" in "User edit "*) exit 1;; esac; done\nexec "${String(gitProgram)}" "$@"\n`,
+        {mode: 0o755}
+      )
+      gitProgram = failingUserEdit
+      const second = await sentFrom(first)
+
+      expect(startOf(second)?.request.prompt).not.toHaveProperty('userEdits')
+      expect(userEdited()).toEqual([])
+      expect(failures).toMatchObject([
+        {cmd: expect.stringContaining('User edit')},
+      ])
+    }
+  )
+
+  it('counts a new Branch’s files from the Reply it answers, never from a User edit made in another Branch', async () => {
+    const first = send(null)
+    aiWrites(first, 'a.txt', 'one')
+    await finish(first)
+    handWrites(first, 'by-hand.txt', 'mine')
+    await finish(await sentFrom(first))
+
+    const branched = await sentFrom(first)
+    await finish(branched)
+
+    expect(readAll(folderOf(branched))).toEqual({'a.txt': 'one'})
+    expect(await listed()).toMatchObject({[branched]: []})
+  })
+})
+
+async function filesAt(replyId: string) {
+  const list = await treeFiles.listFiles(treeId, replyId)
+
+  return list?.files.map(({path: filePath, change, size}) => ({
+    path: filePath,
+    change,
+    size,
+  }))
+}
+
+describe('the leaf’s folder as it is now', () => {
+  it('lists what the user changed by hand before any Prompt, keeps the Reply’s changes for the rest, and opens a file the user wrote', async () => {
+    const first = send(null)
+    aiWrites(first, 'a.txt', 'one')
+    aiWrites(first, 'b.txt', 'two')
+    aiWrites(first, 'c.txt', 'three')
+    await finish(first)
+
+    const second = await sentFrom(first)
+    aiWrites(second, 'b.txt', 'two more')
+    fs.rmSync(path.join(folderOf(second), 'c.txt'))
+    aiWrites(second, 'd.txt', 'four')
+    await finish(second)
+
+    handWrites(second, 'a.txt', 'one by hand')
+    handWrites(second, 'e.txt', 'five')
+    fs.rmSync(path.join(folderOf(second), 'd.txt'))
+
+    expect(await filesAt(second)).toEqual([
+      {path: 'a.txt', change: 'edited', size: 11},
+      {path: 'b.txt', change: 'edited', size: 8},
+      {path: 'c.txt', change: 'deleted', size: 5},
+      {path: 'd.txt', change: 'deleted', size: 4},
+      {path: 'e.txt', change: 'created', size: 4},
+    ])
+    expect(await filesAt(first)).toEqual([
+      {path: 'a.txt', change: 'created', size: 3},
+      {path: 'b.txt', change: 'created', size: 3},
+      {path: 'c.txt', change: 'created', size: 5},
+    ])
+
+    const listing = await treeFiles.listFiles(treeId, second)
+    const written = listing?.files.find(file => file.path === 'e.txt')
+
+    expect(
+      await treeFiles.describeFile(written?.id ?? '0'.repeat(32))
+    ).toMatchObject({path: 'e.txt', preview: 'text', onDisk: true})
+  })
+
+  it('says the folder changed after a write in the folder of a leaf whose files were listed', async () => {
+    const first = send(null)
+    aiWrites(first, 'a.txt', 'one')
+    await finish(first)
+
+    await treeFiles.listFiles(treeId, first)
+    published = []
+    handWrites(first, 'by-hand.txt', 'mine')
+
+    await expect
+      .poll(() => published)
+      .toContainEqual({type: 'FOLDER_CHANGED', treeId})
   })
 })
