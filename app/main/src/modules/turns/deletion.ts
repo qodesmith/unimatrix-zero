@@ -18,9 +18,13 @@ export interface Removal {
   cut: ReturnType<typeof cutBelow>
 }
 
-/** A replacing Reply counts its changes from where the failed one did. */
+/**
+ * A replacing Reply counts its changes from where the failed one did, and its
+ * Prompt keeps the User edit that point holds.
+ */
 export interface Replacement extends Removal {
   filesFrom: string | null
+  userEdits: unknown[]
 }
 
 export function removeTurns(tx: Writer, {promptIds, cut}: Removal) {
@@ -108,6 +112,7 @@ export function failedToReplace(
       promptId: prompts.id,
       replyId: replies.id,
       filesFrom: replies.filesFrom,
+      userEdits: prompts.userEdits,
     })
     .from(prompts)
     .innerJoin(replies, eq(replies.promptId, prompts.id))
@@ -130,6 +135,7 @@ export function failedToReplace(
   const removed = failed.map(row => below(db, row.promptId))
   const removedReplies = removed.flatMap(turns => turns.replies)
   const recovered = recovery(db, treeId, first.replyId)
+  const counted = failed.find(row => row.filesFrom !== null)
 
   return {
     promptIds: removed.flatMap(turns => turns.promptIds),
@@ -137,7 +143,8 @@ export function failedToReplace(
     promptId: first.promptId,
     provider: recovered?.provider ?? null,
     session: recovered?.session ?? null,
-    filesFrom: failed.find(row => row.filesFrom !== null)?.filesFrom ?? null,
+    filesFrom: counted?.filesFrom ?? null,
+    userEdits: counted?.userEdits ?? [],
     cut: cutBelow(
       db,
       treeId,

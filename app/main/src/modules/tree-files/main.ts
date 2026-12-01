@@ -46,8 +46,6 @@ export type {Desktop} from './desktop'
 
 export type {Claim} from './working-copies'
 
-export type {WorkingCopyNotes} from './section'
-
 export {clearCopies} from './location'
 
 export {withAppSections} from './section'

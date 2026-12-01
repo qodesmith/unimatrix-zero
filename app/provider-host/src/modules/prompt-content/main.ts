@@ -1,5 +1,5 @@
 import type {HostAttachment, ImageMediaType} from '@uz/contract/attachments'
-import type {HostUserEdit, ReplyRequest} from '@uz/contract/host'
+import type {HostChangedFile, ReplyRequest} from '@uz/contract/host'
 
 import {PAGE_IMAGES_PER_PDF} from '@uz/contract/extraction'
 import {access, constants, readFile} from 'node:fs/promises'
@@ -105,14 +105,14 @@ function isText(part: {type: string}): part is Text {
   return part.type === 'text'
 }
 
-function editLine({path, change}: HostUserEdit) {
+function editLine({path, change}: HostChangedFile) {
   return `${path} (${change})`
 }
 
 const USER_EDITS_NAMED = 10
 
 /** The files the user changed by hand in the Working copy before a Prompt. */
-export function userEditLines(userEdits: HostUserEdit[] = []): Piece[] {
+export function userEditLines(userEdits: HostChangedFile[] = []): Piece[] {
   if (userEdits.length === 0) return []
 
   const named = userEdits.slice(0, USER_EDITS_NAMED).map(editLine).join(', ')

@@ -84,15 +84,15 @@ export const ReplySessionSchema = z.discriminatedUnion('type', [
 export type ReplySession = z.infer<typeof ReplySessionSchema>
 
 /** What the AI is told of a file in a User edit. */
-export const HostUserEditSchema = ChangedFileSchema.omit({size: true})
+export const HostChangedFileSchema = ChangedFileSchema.omit({size: true})
 
-export type HostUserEdit = z.infer<typeof HostUserEditSchema>
+export type HostChangedFile = z.infer<typeof HostChangedFileSchema>
 
 export const ThreadSchema = z.array(
   z.strictObject({
     prompt: z.string(),
     attachments: z.array(HostAttachmentSchema),
-    userEdits: z.array(HostUserEditSchema).min(1).optional(),
+    userEdits: z.array(HostChangedFileSchema).min(1).optional(),
     reply: z.array(ReplyPartSchema),
     label: z.string().min(1).nullable(),
   })
@@ -128,7 +128,7 @@ export const ReplyRequestSchema = z.strictObject({
      * What the user changed by hand since the last Reply ran in the Working
      * copy; absent with none.
      */
-    userEdits: z.array(HostUserEditSchema).min(1).optional(),
+    userEdits: z.array(HostChangedFileSchema).min(1).optional(),
     messageId: z.uuid().pipe(UuidPartsSchema),
   }),
   vendorProgram: SignInRequestSchema,

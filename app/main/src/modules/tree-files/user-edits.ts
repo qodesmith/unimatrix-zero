@@ -61,15 +61,15 @@ export function createUserEdits({
   publish,
   report,
 }: UserEditsDeps) {
-  function save(replyId: string, promptId: string, from: UserEdit) {
+  function save(replyId: string, promptId: string, found: UserEdit) {
     db.transaction(tx => {
       tx.update(prompts)
-        .set({userEdits: from.files})
+        .set({userEdits: found.files})
         .where(eq(prompts.id, promptId))
         .run()
 
       tx.update(replies)
-        .set({filesFrom: from.commit})
+        .set({filesFrom: found.commit})
         .where(eq(replies.id, replyId))
         .run()
     })

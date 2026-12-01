@@ -1,5 +1,5 @@
 import type {Database} from '#modules/database/main'
-import type {HostUserEdit, Thread} from '@uz/contract/host'
+import type {HostChangedFile, Thread} from '@uz/contract/host'
 import type {Model, ModelChoice, ProviderId} from '@uz/contract/providers'
 import type {ChangedFile} from '@uz/contract/turns'
 
@@ -24,7 +24,7 @@ export interface WalkedThread {
 
 /** What the AI is told of a Prompt's User edit: absent with none. */
 export function hostUserEdits(files: ChangedFile[]): {
-  userEdits?: HostUserEdit[]
+  userEdits?: HostChangedFile[]
 } {
   return files.length > 0
     ? {userEdits: files.map(({path, change}) => ({path, change}))}

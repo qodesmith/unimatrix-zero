@@ -282,7 +282,6 @@ export async function checkOut(
 }
 
 export interface SnapshotPair {
-  /** The Turn whose changes these are. */
   turnId: string
   from: string | null
   to: string

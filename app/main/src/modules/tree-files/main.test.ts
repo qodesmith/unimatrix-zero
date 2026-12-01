@@ -1003,6 +1003,25 @@ describe('User edits', () => {
     })
   })
 
+  it('keeps the User edit on a new Prompt that replaces a failed one, and sends it again', async () => {
+    const first = send(null)
+    aiWrites(first, 'a.txt', 'one')
+    await finish(first)
+    handWrites(first, 'by-hand.txt', 'mine')
+
+    const failed = await sentFrom(first)
+    await finish(failed, 'failed')
+
+    const replacing = await sentFrom(first)
+
+    expect(startOf(replacing)?.request.prompt.userEdits).toEqual([
+      {path: 'by-hand.txt', change: 'created'},
+    ])
+    expect(userEditsOf(replacing)).toEqual([
+      {path: 'by-hand.txt', change: 'created', size: 4},
+    ])
+  })
+
   it.skipIf(process.platform === 'win32')(
     'starts the Reply with no User edit when it can’t be saved, and reports why',
     async () => {

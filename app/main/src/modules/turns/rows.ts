@@ -279,7 +279,13 @@ export function insertExchange<Planned>(
 
     const prompt = tx
       .insert(prompts)
-      .values({treeId, parentReplyId, text: next.text, createdAt: next.now})
+      .values({
+        treeId,
+        parentReplyId,
+        text: next.text,
+        userEdits: next.replacing?.userEdits ?? [],
+        createdAt: next.now,
+      })
       .returning()
       .get()
 
