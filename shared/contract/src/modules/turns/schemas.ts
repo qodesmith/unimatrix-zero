@@ -2,12 +2,22 @@ import {AttachmentSchema} from '#modules/attachments/main'
 import {ProviderIdSchema} from '#modules/providers/main'
 import {z} from 'zod'
 
+export const ChangedFileSchema = z.strictObject({
+  path: z.string().min(1),
+  change: z.enum(['created', 'edited', 'deleted']),
+  size: z.number().int().nonnegative().nullable(),
+})
+
+export type ChangedFile = z.infer<typeof ChangedFileSchema>
+
 export const PromptSchema = z.strictObject({
   id: z.uuid(),
   treeId: z.uuid(),
   parentReplyId: z.uuid().nullable(),
   text: z.string(),
   attachments: z.array(AttachmentSchema),
+  /** The User edit caught as the Prompt was sent: empty with none. */
+  userEdits: z.array(ChangedFileSchema),
   createdAt: z.iso.datetime(),
 })
 
@@ -70,14 +80,6 @@ export const RunFailureSchema = z.strictObject({
 })
 
 export type RunFailure = z.infer<typeof RunFailureSchema>
-
-export const ChangedFileSchema = z.strictObject({
-  path: z.string().min(1),
-  change: z.enum(['created', 'edited', 'deleted']),
-  size: z.number().int().nonnegative().nullable(),
-})
-
-export type ChangedFile = z.infer<typeof ChangedFileSchema>
 
 export const ReplyProgressSchema = z.strictObject({
   status: ReplyStatusSchema,
@@ -299,6 +301,19 @@ export const FilesChangedEvent = z.strictObject({
   ...replyIds,
   type: z.literal('FILES_CHANGED'),
   files: z.array(ChangedFileSchema).min(1),
+})
+
+export const UserEditedEvent = z.strictObject({
+  type: z.literal('USER_EDITED'),
+  treeId: z.uuid(),
+  promptId: z.uuid(),
+  files: z.array(ChangedFileSchema).min(1),
+})
+
+/** Something changed in a watched Working copy, by anyone. */
+export const FolderChangedEvent = z.strictObject({
+  type: z.literal('FOLDER_CHANGED'),
+  treeId: z.uuid(),
 })
 
 const tokenCount = z.number().int().nonnegative()

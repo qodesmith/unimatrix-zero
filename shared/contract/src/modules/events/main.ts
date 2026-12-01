@@ -14,8 +14,10 @@ import {
   AdminAskRequestedEvent,
   ApprovalRequestedEvent,
   FilesChangedEvent,
+  FolderChangedEvent,
   ReplyEventSchema,
   StreamingReplySchema,
+  UserEditedEvent,
 } from '#modules/turns/main'
 import {z} from 'zod'
 
@@ -96,6 +98,8 @@ export const EventSchema = z.discriminatedUnion('type', [
   LastModelChangedEvent,
   ReplyEventSchema,
   FilesChangedEvent,
+  UserEditedEvent,
+  FolderChangedEvent,
   SnapshotsWaitingEvent,
   SnapshotsDownloadFailedEvent,
   SnapshotsDownloadedEvent,
