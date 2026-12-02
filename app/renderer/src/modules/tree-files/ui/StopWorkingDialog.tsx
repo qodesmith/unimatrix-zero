@@ -37,7 +37,9 @@ export function StopWorkingDialog({
           <AlertDialogDescription>
             The folder stays exactly as it is. The Tree goes on with its own
             copy of the files, made from the files the app saved, so files the
-            app doesn’t save, such as node_modules, won’t be in it.
+            app doesn’t save, such as node_modules, won’t be in it. Changes you
+            made in the folder since the AI’s last Reply stay only in the
+            folder.
           </AlertDialogDescription>
         </AlertDialogHeader>
         {error !== null && (

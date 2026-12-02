@@ -23,7 +23,7 @@ import {
 } from './folder-rows'
 import {leftOutOf} from './ignored'
 import {heldAfter, snapshotToFill} from './snapshot-rows'
-import {switchTo, takeSwapSnapshot} from './swap-store'
+import {refuseOverwrites, switchTo, takeSwapSnapshot} from './swap-store'
 import {holding} from './working-copies'
 
 const {trees, workingCopies} = schema
@@ -314,6 +314,8 @@ export function createFolderSwaps({
     })
 
     const entering = await incomingFiles(treeId, replyId, incoming)
+
+    await refuseOverwrites(git, copy, {left, entering: entering.commit})
 
     const plan: Swap = {
       treeId,

@@ -1071,6 +1071,20 @@ describe('Put this Thread in the folder', () => {
     expect(bytesIn(project)).toEqual(inProject)
   })
 
+  it('refuses a Thread with a file where the folder has an ignored one, naming it, and changes nothing', async () => {
+    const {project, inFolder, fork, forkCopy} = await twoThreads()
+    write(forkCopy, {'secret.txt': 'The AI’s'})
+    write(project, {'.gitignore': 'secret.txt\n', 'secret.txt': 'The user’s'})
+    const inProject = bytesIn(project)
+
+    await expect(treeFiles.putThreadInFolder(treeId, fork)).rejects.toThrow(
+      'The folder has its own secret.txt, which the app doesn’t save'
+    )
+    expect(linkedFolder()?.replyId).toBe(inFolder)
+    expect(bytesIn(project)).toEqual(inProject)
+    expect(fs.existsSync(forkCopy)).toBe(true)
+  })
+
   it('refuses while the AI writes in the folder or in the incoming Thread, and changes nothing', async () => {
     const {project, inFolder, fork, forkCopy} = await twoThreads()
     const inProject = bytesIn(project)
