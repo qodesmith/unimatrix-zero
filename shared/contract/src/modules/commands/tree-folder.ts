@@ -34,7 +34,6 @@ const TreePutThreadInFolderCommand = z.strictObject({
   replyId: z.uuid(),
 })
 
-/** "Keep the folder in sync with the selected Thread". */
 const TreeSetFolderSyncCommand = z.strictObject({
   type: z.literal('tree.set-folder-sync'),
   treeId: z.uuid(),

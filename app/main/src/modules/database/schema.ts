@@ -56,7 +56,6 @@ export const trees = sqliteTable('trees', {
   setupCommand: text('setup_command'),
   /** The absolute path of the Tree's Linked folder. */
   linkedFolder: text('linked_folder'),
-  /** "Keep the folder in sync with the selected Thread". */
   syncFolder: integer('sync_folder', {mode: 'boolean'})
     .notNull()
     .default(false),

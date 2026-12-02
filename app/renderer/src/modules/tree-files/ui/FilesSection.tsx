@@ -58,8 +58,8 @@ function EarlierTurn({
 function Snapshot({
   treeId,
   replyId,
-  folderWaits,
-}: SnapshotProps & {folderWaits: boolean}) {
+  folderMayWait,
+}: SnapshotProps & {folderMayWait: boolean}) {
   const list = useTreeFileList(treeId, replyId, {keepLastShown: true})
   const open = useOpenTreeFile()
 
@@ -67,11 +67,11 @@ function Snapshot({
 
   if (list.isError) return <Refusal error={list.error.message} />
 
-  const {files, onDisk} = list.data
+  const {files, onDisk, endsThread} = list.data
 
   return (
     <div className="flex h-full flex-col">
-      {folderWaits && (
+      {folderMayWait && endsThread && (
         <Banner>
           <p>
             The folder switches to this Thread once the AI finishes its Reply.
@@ -130,7 +130,7 @@ export function FilesSection({
     <Snapshot
       treeId={shown.treeId}
       replyId={shown.replyId}
-      folderWaits={
+      folderMayWait={
         linkedFolder?.sync === true &&
         replyBeingWritten &&
         linkedFolder.replyId !== shown.replyId

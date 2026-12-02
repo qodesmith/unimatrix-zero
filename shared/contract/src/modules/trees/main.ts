@@ -18,8 +18,8 @@ export const TreeSchema = z.strictObject({
   setupCommand: z.string().max(SETUP_COMMAND_MAX_LENGTH).nullable(),
   /**
    * Where the Tree works, when the user picked a folder: `replyId` is where
-   * the Thread in the folder ends, null while no Thread is in it. `sync`
-   * keeps the folder in sync with the selected Thread.
+   * the Thread in the folder ends, null while no Thread is in it. `sync`:
+   * the folder follows the Thread the Files section shows.
    */
   linkedFolder: z
     .strictObject({

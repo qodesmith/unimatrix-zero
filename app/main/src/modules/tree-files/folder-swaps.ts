@@ -324,7 +324,7 @@ export function createFolderSwaps({
     return true
   }
 
-  /** The Thread ending at the Reply the user selects last, for each Tree. */
+  /** The Reply the Files section shows last, for each Tree. */
   const wanted = new Map<string, string>()
 
   /** Waits while a Reply is written in the Tree; `replyFinished` goes on. */

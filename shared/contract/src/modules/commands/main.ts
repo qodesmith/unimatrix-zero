@@ -276,6 +276,7 @@ export const TreeFilesListCommand = z.strictObject({
 export const TreeFilesListResult = z.strictObject({
   files: z.array(TreeFileSchema),
   onDisk: z.boolean(),
+  endsThread: z.boolean(),
 })
 
 /** Main watches the shown Reply's folder while it is a leaf on disk. */
