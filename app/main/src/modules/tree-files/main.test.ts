@@ -1120,23 +1120,38 @@ async function filesAt(replyId: string) {
   }))
 }
 
-/** Holds every staging of a folder until released, and counts them. */
+/**
+ * Holds each staging of a folder until released or the test ends, and counts
+ * them.
+ */
 function holdStaging() {
   const log = path.join(userData, 'stagings')
-  const release = path.join(userData, 'release-staging')
+  const released = path.join(userData, 'released')
   const holding = path.join(userData, 'holding-git')
   fs.writeFileSync(log, '')
   fs.writeFileSync(
     holding,
-    `#!/bin/sh\nfor arg; do\n  if [ "$arg" = write-tree ]; then\n    echo >> "${log}"\n    while [ ! -f "${release}" ]; do sleep 0.01; done\n  fi\ndone\nexec "${String(gitProgram)}" "$@"\n`,
+    `#!/bin/sh
+for arg; do
+  if [ "$arg" = write-tree ]; then
+    echo >> "${log}"
+    n=$(wc -l < "${log}" | tr -d ' ')
+    while [ ! -f "${released}-$n" ] && [ ! -f "${released}-all" ] && [ -d "${userData}" ]; do sleep 0.01; done
+  fi
+done
+exec "${String(gitProgram)}" "$@"
+`,
     {mode: 0o755}
   )
   gitProgram = holding
 
   return {
     started: () => fs.readFileSync(log, 'utf8').length,
-    release: () => {
-      fs.writeFileSync(release, '')
+    release: (nth: number) => {
+      fs.writeFileSync(`${released}-${nth}`, '')
+    },
+    releaseAll: () => {
+      fs.writeFileSync(`${released}-all`, '')
     },
   }
 }
@@ -1230,7 +1245,7 @@ describe('the leaf’s folder as it is now', () => {
   })
 
   it.skipIf(process.platform === 'win32')(
-    'stages the shown leaf’s folder once more for all the changes that come while it is staged',
+    'stages the shown leaf’s folder once more for all the changes that come while it is staged, as they go on coming',
     async () => {
       const first = send(null)
       aiWrites(first, 'a.txt', 'one')
@@ -1251,13 +1266,67 @@ describe('the leaf’s folder as it is now', () => {
       changesBy('three')
       changesBy('four')
       changesBy('five')
+      staging.release(1)
+      await expect.poll(staging.started).toBe(2)
+      handWrites(first, 'a.txt', 'six')
+      watched()[0]?.changed('a.txt')
       vi.useRealTimers()
-      staging.release()
+      staging.releaseAll()
 
       await expect
         .poll(() => published.filter(event => event.type === 'FOLDER_CHANGED'))
         .toHaveLength(4)
       expect(staging.started()).toBe(2)
+    }
+  )
+
+  it.skipIf(process.platform === 'win32')(
+    'stages the shown leaf’s folder again only after its watcher saw a change, or 10 s on, or while it isn’t watched',
+    async () => {
+      const first = send(null)
+      aiWrites(first, 'a.txt', 'one')
+      await finish(first)
+      await showLeaf(first)
+      const staging = holdStaging()
+      staging.releaseAll()
+      vi.useFakeTimers({toFake: ['performance']})
+
+      await filesAt(first)
+      await filesAt(first)
+
+      expect(staging.started()).toBe(1)
+
+      handWrites(first, 'a.txt', 'one more')
+      watched()[0]?.changed('a.txt')
+      await expect
+        .poll(() => published)
+        .toContainEqual({type: 'FOLDER_CHANGED', treeId})
+
+      expect(await filesAt(first)).toEqual([
+        {path: 'a.txt', change: 'edited', size: 8},
+      ])
+      expect(staging.started()).toBe(2)
+
+      vi.advanceTimersByTime(10_001)
+      await filesAt(first)
+
+      expect(staging.started()).toBe(3)
+
+      handWrites(first, 'a.txt', 'one again')
+      watched()[0]?.changed('a.txt')
+
+      expect(await filesAt(first)).toEqual([
+        {path: 'a.txt', change: 'edited', size: 9},
+      ])
+      expect(staging.started()).toBe(4)
+
+      treeFiles.showFiles(null)
+      await filesAt(first)
+      handWrites(first, 'a.txt', 'two')
+
+      expect(await filesAt(first)).toEqual([
+        {path: 'a.txt', change: 'edited', size: 3},
+      ])
     }
   )
 

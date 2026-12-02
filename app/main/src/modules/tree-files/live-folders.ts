@@ -13,6 +13,16 @@ import {folderTree, ignoredPaths, storeExists} from './store'
 import {createWatching} from './watching'
 import {holding} from './working-copies'
 
+/** Linux can drop a change without saying so; a list this old stages again. */
+const REUSE_MS = 10_000
+
+interface Staged {
+  key: string
+  changes: number
+  at: number
+  tree: string | null
+}
+
 interface LiveFoldersDeps {
   db: Database
   git: Git
@@ -57,6 +67,12 @@ export function createLiveFolders({
   let known: {tree: string | null} | null = null
 
   const waiting = new Map<string, Promise<string | null>>()
+
+  /**
+   * The watched leaf's last staging, still true while its watcher saw no
+   * change.
+   */
+  let staged: Staged | null = null
 
   function isShown(treeId: string, replyId: string) {
     return shown?.treeId === treeId && shown.replyId === replyId
@@ -119,13 +135,7 @@ export function createLiveFolders({
     })
   }
 
-  async function treeNow(treeId: string, replyId: string) {
-    const copy = leafCopy(treeId, replyId)
-
-    if (!copy) return null
-
-    if (isShown(treeId, replyId)) await watchLeaf(treeId, replyId, copy)
-
+  async function stage(copy: VersionedFolder) {
     if (!storeExists(copy.store) && isEmpty(copy.folder)) return null
 
     try {
@@ -135,6 +145,28 @@ export function createLiveFolders({
 
       return null
     }
+  }
+
+  async function treeNow(treeId: string, replyId: string, key: string) {
+    const copy = leafCopy(treeId, replyId)
+
+    if (!copy) return null
+
+    if (isShown(treeId, replyId)) await watchLeaf(treeId, replyId, copy)
+
+    const changes = watching.changes()
+    const at = performance.now()
+
+    const unchanged = staged?.key === key && staged.changes === changes
+
+    if (staged && unchanged && at - staged.at < REUSE_MS) return staged.tree
+
+    const watched = watching.watches(treeId, copy.folder)
+    const tree = await stage(copy)
+
+    staged = watched ? {key, changes, at, tree} : null
+
+    return tree
   }
 
   /**
@@ -151,7 +183,7 @@ export function createLiveFolders({
 
     const taken = queue(treeId, async () => {
       waiting.delete(key)
-      const tree = await treeNow(treeId, replyId)
+      const tree = await treeNow(treeId, replyId, key)
 
       if (isShown(treeId, replyId)) known = {tree}
 

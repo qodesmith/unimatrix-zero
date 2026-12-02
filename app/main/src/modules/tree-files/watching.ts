@@ -93,12 +93,16 @@ export function createWatching({
 }: WatchingDeps) {
   let watched: Watched | null = null
 
+  /** Goes up with each change seen, and each time watching stops. */
+  let changes = 0
+
   function stop() {
     if (!watched) return
 
     watched.stopTimer()
     watched.watcher.close()
     watched = null
+    changes += 1
   }
 
   /** A settled change, at the latest `MAX_WAIT_MS` after the first. */
@@ -134,7 +138,10 @@ export function createWatching({
     const watcher = watchFolder(folder, {
       ignored: isIgnored,
       changed: name => {
-        if (name === null || !isIgnored(name)) changedNow()
+        if (name !== null && isIgnored(name)) return
+
+        changes += 1
+        changedNow()
       },
     })
 
@@ -191,5 +198,5 @@ export function createWatching({
     if (watched?.folder === folder) stop()
   }
 
-  return {watch, ignore, watches, stop, forget}
+  return {watch, ignore, watches, changes: () => changes, stop, forget}
 }
