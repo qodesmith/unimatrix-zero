@@ -71,7 +71,6 @@ export interface TreeFilesDeps {
   onFailure: (error: Error) => void
   gitProgram: () => string | null
   onWaitingForGit: () => void
-  /** Watches a folder recursively, by default with `fs.watch`. */
   watchFolder?: WatchFolder
 }
 

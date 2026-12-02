@@ -1,4 +1,5 @@
 import fs from 'node:fs'
+import path from 'node:path'
 
 import {errorOf} from './failures'
 import {DEFAULT_EXCLUDES} from './store'
@@ -11,18 +12,41 @@ const MAX_WAIT_MS = 1000
 /** The user's own `.git` changes with every `git status`, and no file with it. */
 const UNWATCHED = new Set([
   '.git',
-  ...DEFAULT_EXCLUDES.map(entry => entry.replace(/\/$/u, '')),
+  ...DEFAULT_EXCLUDES.filter(entry => !entry.endsWith('/')),
 ])
 
+/** Git matches these to a folder only. */
+const UNWATCHED_FOLDERS = new Set(
+  DEFAULT_EXCLUDES.filter(entry => entry.endsWith('/')).map(entry =>
+    entry.slice(0, -1)
+  )
+)
+
+function isFolder(folder: string, parts: readonly string[]) {
+  const stats = fs.statSync(path.join(folder, ...parts), {
+    throwIfNoEntry: false,
+  })
+
+  return stats?.isDirectory() ?? false
+}
+
 /** The watcher names a path with the platform's separator, git with a slash. */
-function ignoring(paths: ReadonlySet<string>) {
+function ignoring(folder: string, paths: ReadonlySet<string>) {
   return (name: string) => {
+    const parts = name.split(/[\\/]/u)
     let prefix: string | null = null
 
-    for (const part of name.split(/[\\/]/u)) {
+    for (const [index, part] of parts.entries()) {
       prefix = prefix === null ? part : `${prefix}/${part}`
 
       if (UNWATCHED.has(part) || paths.has(prefix)) return true
+
+      if (
+        UNWATCHED_FOLDERS.has(part) &&
+        (index < parts.length - 1 || isFolder(folder, parts))
+      ) {
+        return true
+      }
     }
 
     return false
@@ -44,7 +68,10 @@ export interface FolderWatcher {
 }
 
 export interface FolderEvents {
-  /** On Linux, which watches each folder on its own, one ignored is never. */
+  /**
+   * On Linux a folder this ignores is never watched; elsewhere it only filters
+   * events.
+   */
   ignored: (name: string) => boolean
   changed: (name: string | null) => void
 }
@@ -132,7 +159,7 @@ export function createWatching({
 
   function start(treeId: string, folder: string, ignored: ReadonlySet<string>) {
     const {changedNow, stopTimer} = settling(treeId)
-    const isIgnored = ignoring(ignored)
+    const isIgnored = ignoring(folder, ignored)
 
     // Linux's watcher still reports a folder it watched before it was ignored.
     const watcher = watchFolder(folder, {

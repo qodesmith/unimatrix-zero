@@ -6,6 +6,21 @@ import {eq} from 'drizzle-orm'
 
 const {prompts, replies} = schema
 
+type Reply = typeof replies.$inferSelect
+
+/**
+ * What the folder held as a Reply finished: its Snapshot, null when it
+ * finished with no files, undefined when that is unknown.
+ */
+export function heldAfter({
+  snapshotCommit,
+  noSnapshot,
+}: Pick<Reply, 'snapshotCommit' | 'noSnapshot'>) {
+  if (snapshotCommit) return snapshotCommit
+
+  return noSnapshot === 'no-files' ? null : undefined
+}
+
 function parentSnapshots(rows: SnapshotRow[]) {
   const byId = new Map(rows.map(row => [row.replyId, row]))
 

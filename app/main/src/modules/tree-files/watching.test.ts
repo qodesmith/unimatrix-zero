@@ -1,7 +1,17 @@
 import type {FolderEvents, FolderWatcher} from './watching'
 
+import fs from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
-import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from 'vitest'
 
 import {DEFAULT_EXCLUDES} from './store'
 import {createWatching} from './watching'
@@ -113,9 +123,17 @@ describe('watching a folder', () => {
     expect(called).toEqual(['tree'])
   })
 
-  it('leaves out .git, a default exclude and what git ignores at any depth, with either separator, and watches again once what git ignores changed', () => {
+  it('leaves out .git, a default exclude and what git ignores at any depth, with either separator, keeps a file named as a folder-only exclude, and watches again once what git ignores changed', () => {
+    const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'uz-watching-'))
+    onTestFinished(() => {
+      fs.rmSync(folder, {recursive: true, force: true})
+    })
+    fs.mkdirSync(path.join(folder, 'node_modules'))
+    fs.mkdirSync(path.join(folder, 'src', '.venv'), {recursive: true})
+    fs.mkdirSync(path.join(folder, 'scripts'))
+    fs.writeFileSync(path.join(folder, 'scripts', 'build'), '')
     const watched = watching()
-    watched.watch('tree', '/folder', ['coverage/', 'logs/today.log'])
+    watched.watch('tree', folder, ['coverage/', 'logs/today.log'])
     const [first] = watchers
 
     expect(
@@ -125,6 +143,7 @@ describe('watching a folder', () => {
         'node_modules',
         'src/node_modules/a/b.js',
         'src\\.venv',
+        'scripts/build',
         'coverage',
         'coverage\\lcov.info',
         'logs/today.log',
@@ -143,18 +162,14 @@ describe('watching a folder', () => {
       'logs/today.log',
     ])
 
-    watched.ignore('other', '/folder', ['.turbo/'])
-    watched.ignore('tree', '/folder', ['logs/today.log', 'coverage/'])
+    watched.ignore('other', folder, ['.turbo/'])
+    watched.ignore('tree', folder, ['logs/today.log', 'coverage/'])
 
     expect(watchers).toHaveLength(1)
 
-    watched.ignore('tree', '/folder', [
-      'coverage/',
-      'logs/today.log',
-      '.turbo/',
-    ])
+    watched.ignore('tree', folder, ['coverage/', 'logs/today.log', '.turbo/'])
 
-    expect(open()).toEqual(['/folder'])
+    expect(open()).toEqual([folder])
     expect(first?.closed).toBe(true)
     expect(watchers[1]?.ignored('.turbo/cache')).toBe(true)
   })

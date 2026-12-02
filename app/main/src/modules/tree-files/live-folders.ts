@@ -3,6 +3,7 @@ import type {Git} from './git'
 import type {VersionedFolder} from './store'
 import type {WatchFolder} from './watching'
 import type {WorkingCopyRow} from './working-copies'
+import type {Command} from '@uz/contract/commands'
 import type {AppEvent} from '@uz/contract/events'
 
 import fs from 'node:fs'
@@ -33,10 +34,9 @@ interface LiveFoldersDeps {
   watchFolder: WatchFolder | undefined
 }
 
-export interface ShownReply {
-  treeId: string
-  replyId: string
-}
+type ShownReply = NonNullable<
+  Extract<Command, {type: 'tree-files.show'}>['shown']
+>
 
 /**
  * A leaf Reply's folder as it is now, watched while the file tree shows that

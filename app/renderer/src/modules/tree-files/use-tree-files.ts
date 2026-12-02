@@ -1,4 +1,5 @@
 import type {FileAt, TreeFilesStore} from './tree-files-store'
+import type {Command} from '@uz/contract/commands'
 
 import {bridge} from '#modules/bridge/main'
 import {keepPreviousData, useQuery} from '@tanstack/react-query'
@@ -17,7 +18,9 @@ function useTreeFilesStore() {
   return store
 }
 
-function sendShown(shown: {treeId: string; replyId: string} | null) {
+function sendShown(
+  shown: Extract<Command, {type: 'tree-files.show'}>['shown']
+) {
   void bridge().send({type: 'tree-files.show', shown})
 }
 

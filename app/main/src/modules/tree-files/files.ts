@@ -20,6 +20,7 @@ import {listFolder, listSnapshot} from './listing'
 import {createCopies, hasExecuteBit, inWorkingCopy} from './location'
 import {openWith, reveal} from './opening'
 import {SAMPLE_BYTES, isLinkMode, mediaTypeOf, previewOf} from './preview'
+import {heldAfter} from './snapshot-rows'
 
 const {replies} = schema
 
@@ -126,10 +127,6 @@ export function createSnapshotFiles(context: FilesContext) {
     })
   }
 
-  /**
-   * The Snapshot the folder held as the Reply finished; undefined when that
-   * is unknown.
-   */
   function heldOnDisk(
     treeId: string,
     replyId: string,
@@ -139,9 +136,7 @@ export function createSnapshotFiles(context: FilesContext) {
 
     if (linked) return linked
 
-    if (reply.snapshotCommit) return reply.snapshotCommit
-
-    return reply.noSnapshot === 'no-files' ? null : undefined
+    return heldAfter(reply)
   }
 
   /** At its Thread's leaf, the files are listed as the folder holds them now. */

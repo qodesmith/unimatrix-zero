@@ -11,6 +11,7 @@ import {eq} from 'drizzle-orm'
 
 import {errorOf} from './failures'
 import {isEmpty} from './folder'
+import {heldAfter} from './snapshot-rows'
 import {changedFiles, takeUserEditSnapshot} from './store'
 import {holding} from './working-copies'
 
@@ -36,20 +37,17 @@ function promptOf(db: Database, replyId: string) {
   )
 }
 
-/**
- * Null when the Reply finished with no files; undefined when its Snapshot
- * failed, since its writes can't be told from the user's.
- */
 function snapshotCommitOf(db: Database, replyId: string) {
   const row = db
-    .select({commit: replies.snapshotCommit, noSnapshot: replies.noSnapshot})
+    .select({
+      snapshotCommit: replies.snapshotCommit,
+      noSnapshot: replies.noSnapshot,
+    })
     .from(replies)
     .where(eq(replies.id, replyId))
     .get()
 
-  if (row?.commit) return row.commit
-
-  return row?.noSnapshot === 'no-files' ? null : undefined
+  return row ? heldAfter(row) : undefined
 }
 
 /** What the user changed by hand in a Working copy between two Replies. */
@@ -112,6 +110,7 @@ export function createUserEdits({
     const from = snapshotCommitOf(db, afterReply)
     const prompt = promptOf(db, replyId)
 
+    // A failed Snapshot's writes can't be told from the user's.
     if (from === undefined || !prompt) return
 
     try {
