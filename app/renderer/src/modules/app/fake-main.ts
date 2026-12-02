@@ -1,3 +1,4 @@
+import type {LinkedFolderCommand} from './fake-linked-folder'
 import type {FakeSnapshot, TreeFileCommand} from './fake-tree-files'
 import type {Attachment} from '@uz/contract/attachments'
 import type {Bridge} from '@uz/contract/bridge'
@@ -20,6 +21,7 @@ import {DEFAULT_SETTINGS} from '@uz/contract/settings'
 import {PRESETS, defaultEntry} from '@uz/contract/system-prompts'
 import {DEFAULT_TREE_TOOLS} from '@uz/contract/tools'
 
+import {fakeLinkedFolder, isLinkedFolderCommand} from './fake-linked-folder'
 import {fakeTreeFiles, isTreeFileCommand} from './fake-tree-files'
 
 export type {FakeSnapshot} from './fake-tree-files'
@@ -81,7 +83,7 @@ interface Saved {
   fileDetails?: Record<string, Partial<TreeFileDetails>>
   /** What the folder picker gives, one pick each. */
   pickedFolders?: string[]
-  /** Folders "Work in a folder…" finds not empty for a Tree with files. */
+  /** Folders that aren't empty, which no folder command takes. */
   notEmptyFolders?: string[]
 }
 
@@ -157,24 +159,11 @@ export function fakeMain(saved: Saved = {}) {
   const snapshots = saved.snapshots ?? {}
   const answerTreeFile = fakeTreeFiles(snapshots, saved.fileDetails)
 
-  function workInFolder(
-    command: Extract<Command, {type: 'tree.work-in-folder'}>
-  ): CommandOutcome<CommandType> {
-    const folder = command.folder ?? pickedFolders.shift() ?? null
-
-    if (folder === null) return {ok: true, value: {outcome: 'canceled'}}
-
-    if (saved.notEmptyFolders?.includes(folder)) {
-      return {ok: true, value: {outcome: 'not-empty'}}
-    }
-
-    const linked = changeTree(command.treeId, tree => ({
-      ...tree,
-      linkedFolder: {path: folder, replyId: command.replyId},
-    }))
-
-    return linked.ok ? {ok: true, value: {outcome: 'linked'}} : linked
-  }
+  const answerLinkedFolder = fakeLinkedFolder({
+    pickedFolders,
+    notEmptyFolders: saved.notEmptyFolders ?? [],
+    changeTree,
+  })
 
   function systemPrompts() {
     return {entries: library.map(entry => ({...entry}))}
@@ -233,10 +222,10 @@ export function fakeMain(saved: Saved = {}) {
             | 'tree.set-tools'
             | 'tree.set-setup-command'
             | 'reply.answer-admin-ask'
-            | 'tree.work-in-folder'
         }
       | {type: `system-prompt.${string}`}
       | TreeFileCommand
+      | LinkedFolderCommand
     >
   ): CommandOutcome<CommandType> {
     if ('provider' in command) return {ok: true, value: {}}
@@ -401,7 +390,7 @@ export function fakeMain(saved: Saved = {}) {
 
       if (isTreeFileCommand(command)) return answerTreeFile(command)
 
-      if (command.type === 'tree.work-in-folder') return workInFolder(command)
+      if (isLinkedFolderCommand(command)) return answerLinkedFolder(command)
 
       if (command.type === 'image.load') {
         return {ok: true, value: {dataUrl: 'data:image/png;base64,'}}

@@ -1,3 +1,6 @@
+import type {Tree} from '@uz/contract/trees'
+import type {ReactNode} from 'react'
+
 import {Refusal, useCommand} from '#modules/bridge/main'
 import {Button} from '#shadcn/ui/button'
 
@@ -10,6 +13,14 @@ import {FilesTree} from './FilesTree'
 
 function Quiet({children}: {children: string}) {
   return <p className="px-4 py-3 text-xs text-muted-foreground">{children}</p>
+}
+
+function Banner({children}: {children: ReactNode}) {
+  return (
+    <div className="mx-2 mb-1 flex flex-col gap-1 rounded-md bg-muted px-2 py-1.5 text-xs text-muted-foreground">
+      {children}
+    </div>
+  )
 }
 
 interface SnapshotProps {
@@ -25,7 +36,7 @@ function EarlierTurn({
   const {error, run} = useCommand()
 
   return (
-    <div className="mx-2 mb-1 flex flex-col gap-1 rounded-md bg-muted px-2 py-1.5 text-xs text-muted-foreground">
+    <Banner>
       <p>These files are as they were at an earlier Turn.</p>
       {saves && (
         <Button
@@ -40,11 +51,15 @@ function EarlierTurn({
         </Button>
       )}
       <Refusal error={error} />
-    </div>
+    </Banner>
   )
 }
 
-function Snapshot({treeId, replyId}: SnapshotProps) {
+function Snapshot({
+  treeId,
+  replyId,
+  folderWaits,
+}: SnapshotProps & {folderWaits: boolean}) {
   const list = useTreeFileList(treeId, replyId, {keepLastShown: true})
   const open = useOpenTreeFile()
 
@@ -56,6 +71,13 @@ function Snapshot({treeId, replyId}: SnapshotProps) {
 
   return (
     <div className="flex h-full flex-col">
+      {folderWaits && (
+        <Banner>
+          <p>
+            The folder switches to this Thread once the AI finishes its Reply.
+          </p>
+        </Banner>
+      )}
       {!onDisk && (
         <EarlierTurn
           treeId={treeId}
@@ -77,11 +99,21 @@ function Snapshot({treeId, replyId}: SnapshotProps) {
   )
 }
 
+interface FilesSectionProps {
+  /** The open Tree's. */
+  linkedFolder?: Tree['linkedFolder']
+  /** Whether the AI is writing a Reply in the open Tree. */
+  replyBeingWritten?: boolean
+}
+
+/**
+ * With sync on, main switches the folder to the shown Thread only once the
+ * Reply being written finishes, so a note explains the wait.
+ */
 export function FilesSection({
-  worksInFolder = false,
-}: {
-  worksInFolder?: boolean
-}) {
+  linkedFolder = null,
+  replyBeingWritten = false,
+}: FilesSectionProps) {
   const shown = useShownTreeFiles()
 
   if (!shown) return <Quiet>No Tree open.</Quiet>
@@ -89,12 +121,22 @@ export function FilesSection({
   if (shown.replyId === null) {
     return (
       <Quiet>
-        {worksInFolder
+        {linkedFolder
           ? 'The folder’s files show here once you send a Prompt.'
           : 'No files yet.'}
       </Quiet>
     )
   }
 
-  return <Snapshot treeId={shown.treeId} replyId={shown.replyId} />
+  return (
+    <Snapshot
+      treeId={shown.treeId}
+      replyId={shown.replyId}
+      folderWaits={
+        linkedFolder?.sync === true &&
+        replyBeingWritten &&
+        linkedFolder.replyId !== shown.replyId
+      }
+    />
+  )
 }

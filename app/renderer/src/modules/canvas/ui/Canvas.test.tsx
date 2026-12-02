@@ -569,6 +569,7 @@ it('marks only the Reply where the Thread in the folder ends, with the folder’
   await renderCanvas(forkedTree(), {
     path: '/Users/sam/Documents/notes',
     replyId: uuid(14),
+    sync: false,
   })
   await expect.element(page.getByText('Reply four')).toBeVisible()
 

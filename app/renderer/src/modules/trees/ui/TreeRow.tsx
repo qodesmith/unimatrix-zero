@@ -52,7 +52,10 @@ export function TreeRow({
   const renameChosen = useRef(false)
   const {ask, dialog} = useTreeDelete(tree.id)
   // The Thread the Files section follows; main takes the newest otherwise.
-  const workInFolder = useWorkInFolder(tree.id, useShownReplyOf(tree.id))
+  const shownReply = useShownReplyOf(tree.id)
+  const workInFolder = useWorkInFolder(tree.id, shownReply)
+  const moveFiles = useWorkInFolder(tree.id, shownReply, {move: true})
+  const linking = workInFolder.linking || moveFiles.linking
   const [panelOpen, setPanelOpen] = useState(false)
 
   function onKeyDown(event: KeyboardEvent) {
@@ -113,12 +116,20 @@ export function TreeRow({
             Tree panel
           </DropdownMenuItem>
           {tree.linkedFolder === null && (
-            <DropdownMenuItem
-              disabled={workInFolder.linking}
-              onClick={() => workInFolder.start()}
-            >
-              Work in a folder…
-            </DropdownMenuItem>
+            <>
+              <DropdownMenuItem
+                disabled={linking}
+                onClick={() => workInFolder.start()}
+              >
+                Work in a folder…
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                disabled={linking}
+                onClick={() => moveFiles.start()}
+              >
+                Move the Tree’s files to a folder…
+              </DropdownMenuItem>
+            </>
           )}
           <DropdownMenuItem variant="destructive" onClick={ask}>
             Delete…
@@ -127,6 +138,7 @@ export function TreeRow({
       </DropdownMenu>
       <DeleteTreeDialog {...dialog} linkedFolder={tree.linkedFolder !== null} />
       <WorkInFolderDialog {...workInFolder.dialog} />
+      <WorkInFolderDialog {...moveFiles.dialog} />
       <TreePanel tree={tree} open={panelOpen} onOpenChange={setPanelOpen} />
     </SidebarMenuItem>
   )

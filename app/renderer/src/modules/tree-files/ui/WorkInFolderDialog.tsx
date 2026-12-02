@@ -14,13 +14,16 @@ import {
 const NOT_EMPTY =
   'This Tree already has files, and that folder isn’t empty. The Tree’s files can move only into an empty folder, and two sets of files are never mixed.'
 
-function refusalOf(state: WorkInFolderState) {
+const MOVE_NOT_EMPTY =
+  'That folder isn’t empty. The Tree’s files move only into a new or empty folder, so two sets of files are never mixed.'
+
+function refusalOf(state: WorkInFolderState, move: boolean) {
   switch (state.status) {
     case 'idle':
     case 'linking':
       return null
     case 'not-empty':
-      return {message: NOT_EMPTY, pickEmpty: true}
+      return {message: move ? MOVE_NOT_EMPTY : NOT_EMPTY, pickEmpty: true}
     case 'refused':
       return {message: state.error, pickEmpty: false}
     default:
@@ -30,16 +33,19 @@ function refusalOf(state: WorkInFolderState) {
 
 interface WorkInFolderDialogProps {
   state: WorkInFolderState
+  /** "Move the Tree's files to a folder…", which takes only an empty one. */
+  move?: boolean
   onPickEmpty: () => void
   onDismiss: () => void
 }
 
 export function WorkInFolderDialog({
   state,
+  move = false,
   onPickEmpty,
   onDismiss,
 }: WorkInFolderDialogProps) {
-  const refusal = refusalOf(state)
+  const refusal = refusalOf(state, move)
 
   return (
     <AlertDialog
@@ -50,7 +56,11 @@ export function WorkInFolderDialog({
     >
       <AlertDialogContent size="sm">
         <AlertDialogHeader>
-          <AlertDialogTitle>Can’t work in that folder</AlertDialogTitle>
+          <AlertDialogTitle>
+            {move
+              ? 'Can’t move the Tree’s files there'
+              : 'Can’t work in that folder'}
+          </AlertDialogTitle>
           <AlertDialogDescription>{refusal?.message}</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>

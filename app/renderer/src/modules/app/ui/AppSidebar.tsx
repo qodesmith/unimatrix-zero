@@ -1,4 +1,5 @@
 import type {useTrees} from '#modules/trees/main'
+import type {Tree} from '@uz/contract/trees'
 import type {ReactNode} from 'react'
 
 import {SidebarSections} from '#modules/layout/main'
@@ -6,8 +7,13 @@ import {PermissionsSection} from '#modules/permissions/main'
 import {SettingsPage, useSettingsSheet} from '#modules/settings/main'
 import {SystemPromptsSection} from '#modules/system-prompts/main'
 import {ToolsSection} from '#modules/tools/main'
-import {FilesSection, LinkedFolderPath} from '#modules/tree-files/main'
+import {
+  FilesSection,
+  FolderActions,
+  LinkedFolderPath,
+} from '#modules/tree-files/main'
 import {NewTreeButton, TreeList} from '#modules/trees/main'
+import {useTreeStreaming} from '#modules/turns/main'
 import {Alert, AlertDescription} from '#shadcn/ui/alert'
 import {Sheet, SheetContent, SheetTrigger} from '#shadcn/ui/sheet'
 import {
@@ -27,7 +33,7 @@ interface AppSidebarProps {
 
 export function AppSidebar({trees, connections}: AppSidebarProps) {
   const sheet = useSettingsSheet()
-  const linkedFolder = trees.openTree?.linkedFolder?.path
+  const {openTree} = trees
 
   return (
     <>
@@ -51,9 +57,19 @@ export function AppSidebar({trees, connections}: AppSidebarProps) {
           }}
           files={{
             title: 'Files',
-            actions: linkedFolder && <LinkedFolderPath folder={linkedFolder} />,
-            children: (
-              <FilesSection worksInFolder={linkedFolder !== undefined} />
+            actions: openTree?.linkedFolder && (
+              <>
+                <LinkedFolderPath folder={openTree.linkedFolder.path} />
+                <FolderActions
+                  treeId={openTree.id}
+                  linkedFolder={openTree.linkedFolder}
+                />
+              </>
+            ),
+            children: openTree ? (
+              <OpenTreeFiles tree={openTree} />
+            ) : (
+              <FilesSection />
             ),
           }}
           usage={{title: 'Usage'}}
@@ -90,5 +106,14 @@ export function AppSidebar({trees, connections}: AppSidebarProps) {
         </SidebarMenu>
       </SidebarFooter>
     </>
+  )
+}
+
+function OpenTreeFiles({tree}: {tree: Tree}) {
+  return (
+    <FilesSection
+      linkedFolder={tree.linkedFolder}
+      replyBeingWritten={useTreeStreaming(tree.id)}
+    />
   )
 }
