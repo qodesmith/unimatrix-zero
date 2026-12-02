@@ -49,7 +49,8 @@ export function writeCommit(
   fs.mkdirSync(folder, {recursive: true})
   // Git's own prefix, so `git gc` clears one the app quit before renaming.
   const temporary = path.join(folder, `tmp_obj_${randomUUID()}`)
-  fs.writeFileSync(temporary, deflateSync(object), {mode: 0o444})
+  // Read-only only once in place: Windows won't delete a read-only file.
+  fs.writeFileSync(temporary, deflateSync(object))
 
   try {
     fs.renameSync(temporary, file)
@@ -57,7 +58,11 @@ export function writeCommit(
     fs.rmSync(temporary, {force: true})
 
     if (!fs.existsSync(file)) throw error
+
+    return id
   }
+
+  fs.chmodSync(file, 0o444)
 
   return id
 }

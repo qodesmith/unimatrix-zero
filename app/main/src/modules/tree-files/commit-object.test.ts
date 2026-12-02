@@ -120,3 +120,21 @@ it.each([
     expect(writeCommit(store, {tree, message}, at(0))).toBe(theirs)
   }
 )
+
+it('leaves no temporary file behind when another writer put the same commit in place first', async () => {
+  const tree = await emptyTree('sha1')
+  const theirs = gitsCommit(tree, 'User edit p-1', '+0000')
+
+  vi.spyOn(fs, 'renameSync').mockImplementationOnce((from, to) => {
+    fs.copyFileSync(from, to)
+    fs.chmodSync(to, 0o444)
+    throw Object.assign(new Error('EPERM'), {code: 'EPERM'})
+  })
+
+  expect(writeCommit(store, {tree, message: 'User edit p-1'}, at(0))).toBe(
+    theirs
+  )
+  expect(
+    fs.readdirSync(path.join(store, 'objects', theirs.slice(0, 2)))
+  ).toEqual([theirs.slice(2)])
+})
