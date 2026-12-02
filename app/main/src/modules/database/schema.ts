@@ -196,7 +196,9 @@ export const workingCopies = sqliteTable('working_copies', {
   linked: integer('linked', {mode: 'boolean'}).notNull().default(false),
   /**
    * The Linked folder as it was linked, until a Reply runs there. A Thread
-   * that left the folder before a Reply ran there keeps it, as it left.
+   * that leaves the folder with no Snapshot to count its hand edits from,
+   * because no Reply ran there yet or its last Reply's Snapshot failed, keeps
+   * the folder here as it left, and its next Reply starts from it.
    */
   linkSnapshot: text('link_snapshot'),
   /**
