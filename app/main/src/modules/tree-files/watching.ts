@@ -15,34 +15,55 @@ function unwatched(name: string | null) {
   return name?.split(path.sep).some(part => UNWATCHED.has(part)) === true
 }
 
+export interface FolderWatcher {
+  close: () => void
+  on: (event: 'error', listener: () => void) => void
+}
+
+/** Throws at once on a folder that is gone, or on Linux's watch limits. */
+export type WatchFolder = (
+  folder: string,
+  changed: (name: string | null) => void
+) => FolderWatcher
+
+function watchRecursive(
+  folder: string,
+  changed: (name: string | null) => void
+): FolderWatcher {
+  return fs.watch(folder, {recursive: true}, (_event, name) => {
+    changed(name)
+  })
+}
+
 interface Watched {
+  treeId: string
   folder: string
-  watcher: fs.FSWatcher
+  watcher: FolderWatcher
   stopTimer: () => void
 }
 
 /**
- * One watched Working copy per Tree, only to keep the UI live: a watcher that
- * fails closes, and Snapshots never rely on it.
+ * At most one watched folder, only to keep the UI live: a watcher that fails
+ * closes, and Snapshots never rely on it.
  */
-export function createWatching(changed: (treeId: string) => void) {
-  const watched = new Map<string, Watched>()
+export function createWatching(
+  changed: (treeId: string) => void,
+  watchFolder: WatchFolder = watchRecursive
+) {
+  let watched: Watched | null = null
 
-  function stop(treeId: string) {
-    const entry = watched.get(treeId)
+  function stop() {
+    if (!watched) return
 
-    if (!entry) return
-
-    entry.stopTimer()
-    entry.watcher.close()
-    watched.delete(treeId)
+    watched.stopTimer()
+    watched.watcher.close()
+    watched = null
   }
 
   function start(treeId: string, folder: string) {
     let timer: NodeJS.Timeout | undefined
 
-    // Throws at once on a folder that is gone, or on Linux's watch limits.
-    const watcher = fs.watch(folder, {recursive: true}, (_event, name) => {
+    const watcher = watchFolder(folder, name => {
       if (unwatched(name)) return
 
       clearTimeout(timer)
@@ -52,6 +73,7 @@ export function createWatching(changed: (treeId: string) => void) {
     })
 
     const entry: Watched = {
+      treeId,
       folder,
       watcher,
       stopTimer: () => {
@@ -60,17 +82,17 @@ export function createWatching(changed: (treeId: string) => void) {
     }
 
     watcher.on('error', () => {
-      if (watched.get(treeId) === entry) stop(treeId)
+      if (watched === entry) stop()
     })
 
-    watched.set(treeId, entry)
+    watched = entry
   }
 
-  /** Replaces the folder watched for the Tree. */
+  /** Stops watching any other folder. */
   function watch(treeId: string, folder: string) {
-    if (watched.get(treeId)?.folder === folder) return
+    if (watched?.treeId === treeId && watched.folder === folder) return
 
-    stop(treeId)
+    stop()
 
     try {
       start(treeId, folder)
@@ -81,14 +103,8 @@ export function createWatching(changed: (treeId: string) => void) {
 
   /** After the Working copy's folder was removed. */
   function forget(folder: string) {
-    for (const [treeId, entry] of watched) {
-      if (entry.folder === folder) stop(treeId)
-    }
+    if (watched?.folder === folder) stop()
   }
 
-  function stopAll() {
-    for (const treeId of watched.keys()) stop(treeId)
-  }
-
-  return {watch, stop, forget, stopAll}
+  return {watch, stop, forget}
 }

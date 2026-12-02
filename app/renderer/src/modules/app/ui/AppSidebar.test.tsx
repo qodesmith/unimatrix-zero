@@ -1265,6 +1265,30 @@ describe('the Files section', () => {
       .not.toBeInTheDocument()
   })
 
+  it('tells main the Reply it shows, and none once a Tree with no Reply opens', async () => {
+    const tree = savedTree({title: 'Notes'})
+    const empty = savedTree({title: 'Empty'})
+    const saved = savedThread(tree, earlier, latest)
+    const main = fakeMain({...saved, trees: [tree, empty]})
+    await openTreeOf(main, 'Notes')
+
+    await expect
+      .poll(() => sentOf(main, 'tree-files.show').at(-1))
+      .toEqual({
+        type: 'tree-files.show',
+        shown: {treeId: tree.id, replyId: main.replies[1]?.id},
+      })
+
+    await treeRow('Empty').click()
+
+    await expect
+      .poll(() => sentOf(main, 'tree-files.show').at(-1))
+      .toEqual({
+        type: 'tree-files.show',
+        shown: null,
+      })
+  })
+
   it('follows the Reply the chat slideout opens at, then the leaf whose Input takes focus, keeping its folders open', async () => {
     const tree = savedTree({title: 'Notes'})
     const main = fakeMain(savedThread(tree, earlier, latest))

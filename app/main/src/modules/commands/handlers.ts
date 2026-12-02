@@ -28,6 +28,7 @@ export interface HandlerDeps {
     | 'saveFileCopy'
     | 'thumbnail'
     | 'workInFolder'
+    | 'showFiles'
     | 'treeDeleted'
   >
   connections: Pick<
@@ -347,6 +348,12 @@ export const handlers: Handlers = {
     found(trees.get(treeId))
 
     return replyFound(await treeFiles.saveFilesCopy(treeId, replyId))
+  },
+
+  'tree-files.show': ({shown}, {treeFiles}) => {
+    treeFiles.showFiles(shown)
+
+    return {}
   },
 
   'tree-file.describe': async ({fileId}, {treeFiles}) =>

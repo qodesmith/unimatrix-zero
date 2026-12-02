@@ -1,5 +1,6 @@
 import type {Database} from '#modules/database/main'
 import type {Desktop} from './main'
+import type {FolderWatcher} from './watching'
 import type {AppEvent} from '@uz/contract/events'
 import type {HostCommand} from '@uz/contract/host'
 import type {ProviderId} from '@uz/contract/providers'
@@ -31,6 +32,45 @@ let snapshots: Promise<void>[]
 let treeFiles: ReturnType<typeof createTreeFiles>
 let turns: ReturnType<typeof createTurns>
 let treeId: string
+let watchers: FakeWatcher[]
+
+interface FakeWatcher {
+  folder: string
+  changed: (name: string | null) => void
+  fail: () => void
+  closed: boolean
+}
+
+function watchFolder(
+  folder: string,
+  changed: (name: string | null) => void
+): FolderWatcher {
+  const watcher: FakeWatcher = {
+    folder,
+    changed,
+    fail: () => undefined,
+    closed: false,
+  }
+
+  watchers.push(watcher)
+
+  return {
+    close: () => {
+      watcher.closed = true
+    },
+    on: (_event, failed) => {
+      watcher.fail = failed
+    },
+  }
+}
+
+function watched() {
+  return watchers.filter(watcher => !watcher.closed)
+}
+
+function watchedFolders() {
+  return watched().map(({folder}) => folder)
+}
 
 function unused(): never {
   throw new Error('These tests open no file')
@@ -61,6 +101,7 @@ function launch() {
     onWaitingForGit: () => {
       waitedForGit += 1
     },
+    watchFolder,
   })
 
   turns = createTurns({
@@ -104,6 +145,7 @@ beforeEach(() => {
   waitedForGit = 0
   hostCommands = []
   snapshots = []
+  watchers = []
 
   launch()
 
@@ -1072,6 +1114,11 @@ async function filesAt(replyId: string) {
   }))
 }
 
+async function showLeaf(replyId: string) {
+  treeFiles.showFiles({treeId, replyId})
+  await expect.poll(watchedFolders).toEqual([folderOf(replyId)])
+}
+
 describe('the leaf’s folder as it is now', () => {
   it('lists what the user changed by hand before any Prompt, keeps the Reply’s changes for the rest, and describes a file the user wrote as on disk, with a preview', async () => {
     const first = send(null)
@@ -1111,17 +1158,57 @@ describe('the leaf’s folder as it is now', () => {
     ).toMatchObject({path: 'e.txt', preview: 'text', onDisk: true})
   })
 
-  it('says the folder changed after a write in the folder of a leaf whose files were listed', async () => {
+  it('watches the folder of the leaf the file tree shows, and says the folder changed after a write in it', async () => {
     const first = send(null)
     aiWrites(first, 'a.txt', 'one')
     await finish(first)
 
-    await treeFiles.listFiles(treeId, first)
+    await showLeaf(first)
     published = []
-    handWrites(first, 'by-hand.txt', 'mine')
+    watched()[0]?.changed('by-hand.txt')
 
     await expect
       .poll(() => published)
       .toContainEqual({type: 'FOLDER_CHANGED', treeId})
+  })
+
+  it('watches nothing while the file tree shows an earlier Turn, none, or a deleted Tree, even as the leaf is listed', async () => {
+    const first = send(null)
+    aiWrites(first, 'a.txt', 'one')
+    await finish(first)
+    const second = await sentFrom(first)
+    await finish(second)
+
+    await showLeaf(second)
+    treeFiles.showFiles({treeId, replyId: first})
+    await filesAt(second)
+
+    expect(watchedFolders()).toEqual([])
+
+    await showLeaf(second)
+    treeFiles.showFiles(null)
+
+    expect(watchedFolders()).toEqual([])
+
+    await showLeaf(second)
+    treeFiles.treeDeleted(treeId)
+    await filesAt(second)
+
+    expect(watchedFolders()).toEqual([])
+  })
+
+  it('watches the shown leaf again when its files are listed after its watcher failed', async () => {
+    const first = send(null)
+    aiWrites(first, 'a.txt', 'one')
+    await finish(first)
+    await showLeaf(first)
+
+    watched()[0]?.fail()
+
+    expect(watchedFolders()).toEqual([])
+
+    await filesAt(first)
+
+    expect(watchedFolders()).toEqual([folderOf(first)])
   })
 })

@@ -50,11 +50,15 @@ let treeHasFiles: boolean
 let downloadsAgain: number
 let linkOutcome: 'linked' | 'canceled' | 'not-empty'
 let linkRequests: unknown[]
+let shownFiles: unknown[]
+let unwatchedTrees: string[]
 
 beforeEach(() => {
   treeHasFiles = false
   linkOutcome = 'canceled'
   linkRequests = []
+  shownFiles = []
+  unwatchedTrees = []
   downloadsAgain = 0
   const db = openDatabase({file: ':memory:', migrationsFolder})
   attachmentsDir = fs.mkdtempSync(path.join(os.tmpdir(), 'uz-commands-'))
@@ -143,7 +147,12 @@ beforeEach(() => {
       revealFile: async () => false,
       saveFileCopy: async () => null,
       thumbnail: async () => null,
-      treeDeleted: () => undefined,
+      showFiles: shown => {
+        shownFiles.push(shown)
+      },
+      treeDeleted: treeId => {
+        unwatchedTrees.push(treeId)
+      },
       workInFolder: async request => {
         linkRequests.push(request)
 
@@ -519,7 +528,7 @@ describe('a Tree’s row', () => {
 })
 
 describe('deleting a Tree', () => {
-  it('deletes it with its Turns and tells every window', async () => {
+  it('deletes it with its Turns, stops watching its folder and tells every window', async () => {
     const tree = await createTree()
     const root = await sendPrompt(tree.id, null)
     answer(tree.id, root.reply.id)
@@ -532,6 +541,7 @@ describe('deleting a Tree', () => {
     expect(published.at(-1)).toEqual({type: 'TREE_DELETED', treeId: tree.id})
     expect(await listed()).toEqual([])
     expect(deps.turns.list(tree.id)).toEqual({prompts: [], replies: []})
+    expect(unwatchedTrees).toEqual([tree.id])
   })
 
   it('ends each Reply streaming in it, asks its host to stop, and deletes it at once', async () => {
@@ -937,6 +947,20 @@ describe('the Tree’s files', () => {
       })
     }
   )
+
+  it('hands the Reply the file tree shows, or none, on to tree files', async () => {
+    const shown = {treeId: crypto.randomUUID(), replyId: crypto.randomUUID()}
+
+    expect(await send({type: 'tree-files.show', shown})).toEqual({
+      ok: true,
+      value: {},
+    })
+    expect(await send({type: 'tree-files.show', shown: null})).toEqual({
+      ok: true,
+      value: {},
+    })
+    expect(shownFiles).toEqual([shown, null])
+  })
 
   it.each(['tree-files.list', 'tree-files.save-copy'] as const)(
     'answers not-found for %s of a Tree or a Reply that doesn’t exist',

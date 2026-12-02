@@ -3,6 +3,7 @@ import type {Desktop} from './desktop'
 import type {Git} from './git'
 import type {WorkingCopyNotes} from './section'
 import type {VersionedFolder} from './store'
+import type {WatchFolder} from './watching'
 import type {Claim, WorkingCopyRow, Writer} from './working-copies'
 import type {AppEvent} from '@uz/contract/events'
 import type {ChangedFile, Reply} from '@uz/contract/turns'
@@ -70,6 +71,8 @@ export interface TreeFilesDeps {
   onFailure: (error: Error) => void
   gitProgram: () => string | null
   onWaitingForGit: () => void
+  /** Watches a folder recursively, by default with `fs.watch`. */
+  watchFolder?: WatchFolder
 }
 
 /** What a Reply is sent once its Working copy is ready. */
@@ -102,6 +105,7 @@ export function createTreeFiles({
   onFailure,
   gitProgram,
   onWaitingForGit,
+  watchFolder,
 }: TreeFilesDeps) {
   function program() {
     const found = gitProgram()
@@ -155,6 +159,7 @@ export function createTreeFiles({
     versioned,
     publish,
     report,
+    watchFolder,
   })
 
   const {fillReporting} = createFilling({
@@ -410,6 +415,7 @@ export function createTreeFiles({
     claimWorkingCopy,
     repliesDeleted,
 
+    showFiles: live.show,
     treeDeleted: live.treeDeleted,
     stopWatching: live.stopWatching,
 
