@@ -63,3 +63,25 @@ it.each([2, 3, 4])(
     ])
   }
 )
+
+it('throws on a nested repository whose name is not UTF-8, as no replaced name would take it out of the index', async () => {
+  const store = path.join(root, 'store.git')
+
+  const target = {
+    store,
+    checkout: {folder: root, index: path.join(root, 'index')},
+  }
+
+  const git = createGit(inject('gitProgram'), process.env)
+
+  await git({store}, ['init', '--bare', '--quiet', '--template=', store])
+  await git(
+    target,
+    ['update-index', '--add', '--index-info'],
+    `160000 ${COMMIT}\t"vendor/\\377"\n`
+  )
+
+  expect(() => gitlinksIn(target.checkout.index, BLOB.length / 2)).toThrow(
+    TypeError
+  )
+})

@@ -8,6 +8,7 @@ const GITLINK = 0o160000
 const FIXED_FIELDS = 40
 const EXTENDED = 0x4000
 const NAME_LENGTH = 0x0fff
+const STRICT_UTF8 = new TextDecoder('utf-8', {fatal: true})
 
 /** Version 4 names: the bytes of the last name to drop before the suffix. */
 function varint(data: Buffer, start: number) {
@@ -84,7 +85,7 @@ export function gitlinksIn(index: string, hashBytes: number): string[] {
     const nameAt = at + FIXED_FIELDS + hashBytes + 2 + extended
     const {name, next} = nameOf(data, {at, nameAt, flags, version, last})
 
-    if ((mode & MODE_TYPE) === GITLINK) gitlinks.push(name.toString('utf8'))
+    if ((mode & MODE_TYPE) === GITLINK) gitlinks.push(STRICT_UTF8.decode(name))
 
     last = name
     at = next

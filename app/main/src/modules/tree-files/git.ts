@@ -120,15 +120,15 @@ function isolated(
   }
 }
 
-/**
- * The Windows build's `cmd\git.exe` is a launcher that starts the build's own
- * `git.exe`, a second process at ~15 ms each. The AI's commands keep
- * the launcher, which puts the build's other programs on `PATH`.
- */
 const WINDOWS_OWN_GITS = ['clangarm64', 'ucrt64'].map(folder =>
   path.join(folder, 'bin', 'git.exe')
 )
 
+/**
+ * The Windows build's `cmd\git.exe` is a launcher that starts the build's own
+ * `git.exe` as a second process. The AI's commands keep the launcher, which
+ * puts the build's other programs on `PATH` (ADR 0024).
+ */
 export function withoutLauncher(program: string, platform = process.platform) {
   if (platform !== 'win32') return program
 

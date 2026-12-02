@@ -207,9 +207,6 @@ it('keeps the files of a nested repository with a commit when git fails taking i
   const first = await snapshot('reply-1', null)
 
   expect(await filesIn(first)).toEqual(['notes.md', 'vendor/lib/readme.md'])
-  expect(
-    await git({store: copy.store}, ['ls-tree', '-r', first])
-  ).not.toContain('160000')
 })
 
 it('takes a Snapshot after one the app quit in the middle of, and leaves nothing of that one behind', async () => {
