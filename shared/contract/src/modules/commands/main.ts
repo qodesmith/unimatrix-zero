@@ -290,6 +290,12 @@ export const TreeFilesListResult = z.strictObject({
   onDisk: z.boolean(),
 })
 
+/** Main watches the shown Reply's folder while it is a leaf on disk. */
+export const TreeFilesShowCommand = z.strictObject({
+  type: z.literal('tree-files.show'),
+  shown: z.strictObject({treeId: z.uuid(), replyId: z.uuid()}).nullable(),
+})
+
 export const TreeFilesSaveCopyCommand = z.strictObject({
   type: z.literal('tree-files.save-copy'),
   treeId: z.uuid(),
@@ -382,6 +388,7 @@ export const CommandSchema = z.discriminatedUnion('type', [
   SnapshotsDownloadAgainCommand,
   TreeFilesListCommand,
   TreeFilesSaveCopyCommand,
+  TreeFilesShowCommand,
   TreeFileDescribeCommand,
   TreeFileOpenCommand,
   TreeFileRevealCommand,
@@ -425,6 +432,7 @@ const resultSchemas = {
   'snapshots.download-again': Done,
   'tree-files.list': TreeFilesListResult,
   'tree-files.save-copy': SavedResult,
+  'tree-files.show': Done,
   'tree-file.describe': TreeFileDetailsSchema,
   'tree-file.open': Done,
   'tree-file.reveal': Done,

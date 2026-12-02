@@ -1,5 +1,6 @@
 import type {Database} from '#modules/database/main'
 import type {Desktop} from './main'
+import type {FolderEvents, FolderWatcher} from './watching'
 import type {AppEvent} from '@uz/contract/events'
 import type {HostCommand} from '@uz/contract/host'
 import type {ProviderId} from '@uz/contract/providers'
@@ -10,10 +11,11 @@ import {createTrees} from '#modules/trees/main'
 import {createTurns} from '#modules/turns/main'
 import {DEFAULT_TREE_TOOLS} from '@uz/contract/tools'
 import {eq} from 'drizzle-orm'
+import {execFileSync} from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import {afterEach, beforeEach, describe, expect, inject, it} from 'vitest'
+import {afterEach, beforeEach, describe, expect, inject, it, vi} from 'vitest'
 
 import {createTreeFiles} from './main'
 import {removeFolder} from './test-cleanup'
@@ -31,6 +33,47 @@ let snapshots: Promise<void>[]
 let treeFiles: ReturnType<typeof createTreeFiles>
 let turns: ReturnType<typeof createTurns>
 let treeId: string
+let watchers: FakeWatcher[]
+
+interface FakeWatcher {
+  folder: string
+  ignored: (name: string) => boolean
+  changed: (name: string | null) => void
+  fail: (error: Error) => void
+  closed: boolean
+}
+
+function watchFolder(
+  folder: string,
+  {ignored, changed}: FolderEvents
+): FolderWatcher {
+  const watcher: FakeWatcher = {
+    folder,
+    ignored,
+    changed,
+    fail: () => undefined,
+    closed: false,
+  }
+
+  watchers.push(watcher)
+
+  return {
+    close: () => {
+      watcher.closed = true
+    },
+    on: (_event, failed) => {
+      watcher.fail = failed
+    },
+  }
+}
+
+function watched() {
+  return watchers.filter(watcher => !watcher.closed)
+}
+
+function watchedFolders() {
+  return watched().map(({folder}) => folder)
+}
 
 function unused(): never {
   throw new Error('These tests open no file')
@@ -61,6 +104,7 @@ function launch() {
     onWaitingForGit: () => {
       waitedForGit += 1
     },
+    watchFolder,
   })
 
   turns = createTurns({
@@ -104,13 +148,17 @@ beforeEach(() => {
   waitedForGit = 0
   hostCommands = []
   snapshots = []
+  watchers = []
 
   launch()
 
   treeId = createTrees(db).create(new Date(), '', DEFAULT_TREE_TOOLS).id
 })
 
-afterEach(() => {
+afterEach(async () => {
+  vi.useRealTimers()
+  await treeFiles.withChangedFiles(treeId, [])
+  treeFiles.stopWatching()
   removeFolder(userData)
 })
 
@@ -221,7 +269,7 @@ it('makes the hidden store with the AI’s first write, outside the Tree’s fol
   const quiet = send(null)
   await finish(quiet)
 
-  const replyId = send(quiet)
+  const replyId = await sentFrom(quiet)
   aiWrites(replyId, 'notes/plan.md', 'A plan')
   published = []
   await finish(replyId)
@@ -274,10 +322,10 @@ it('gives a Reply that changed nothing its parent’s Snapshot and no files, and
   aiWrites(first, 'b.txt', 'two')
   await finish(first)
 
-  const second = send(first)
+  const second = await sentFrom(first)
   await finish(second)
 
-  const third = send(second)
+  const third = await sentFrom(second)
   aiWrites(third, 'a.txt', 'one more')
   fs.rmSync(path.join(folderOf(third), 'b.txt'))
   published = []
@@ -508,7 +556,7 @@ it('never gives a Reply that ended while the Tree had no files the files a later
   const quiet = send(null)
   await finish(quiet)
 
-  const writer = send(quiet)
+  const writer = await sentFrom(quiet)
   aiWrites(writer, 'a.txt', 'one')
   await finish(writer)
 
@@ -561,6 +609,17 @@ function promptOf(replyId: string) {
   if (!found) throw new Error('No Prompt')
 
   return found
+}
+
+/** Fails git's listing of what it ignores. */
+function failIgnoredListing() {
+  const failingListing = path.join(userData, 'failing-listing')
+  fs.writeFileSync(
+    failingListing,
+    `#!/bin/sh\nfor arg; do [ "$arg" = --directory ] && exit 1; done\nexec "${String(gitProgram)}" "$@"\n`,
+    {mode: 0o755}
+  )
+  gitProgram = failingListing
 }
 
 describe('a Working copy per Thread', () => {
@@ -703,13 +762,7 @@ describe('a Working copy per Thread', () => {
       await finish(first)
       await finish(await sentFrom(first))
 
-      const failingListing = path.join(userData, 'failing-listing')
-      fs.writeFileSync(
-        failingListing,
-        `#!/bin/sh\nfor arg; do [ "$arg" = --directory ] && exit 1; done\nexec "${String(gitProgram)}" "$@"\n`,
-        {mode: 0o755}
-      )
-      gitProgram = failingListing
+      failIgnoredListing()
       const branched = await sentFrom(first)
 
       expect(systemPromptOf(branched)).toMatch(/may not have come/)
@@ -905,4 +958,535 @@ describe('a Working copy per Thread', () => {
       'When this folder was made, the user’s setup command for new folders failed: exit code 3, ending “no such tool”'
     )
   })
+})
+
+function handWrites(replyId: string, name: string, text: string) {
+  const file = path.join(folderOf(replyId), name)
+  fs.mkdirSync(path.dirname(file), {recursive: true})
+  fs.writeFileSync(file, text)
+}
+
+function userEditOf(replyId: string) {
+  const promptId = promptOf(replyId)
+
+  return turns.list(treeId).prompts.find(prompt => prompt.id === promptId)
+    ?.userEdit
+}
+
+function userEdited() {
+  return published.filter(event => event.type === 'USER_EDITED')
+}
+
+describe('User edits', () => {
+  it('sends the files the user wrote, edited and deleted by hand since the last Reply with the next Prompt, saves them on it, says so, and leaves them out of that Reply’s own changes', async () => {
+    const first = send(null)
+    aiWrites(first, 'a.txt', 'one')
+    aiWrites(first, 'b.txt', 'two')
+    await finish(first)
+
+    handWrites(first, 'a.txt', 'one, by hand')
+    handWrites(first, 'c.txt', 'new')
+    fs.rmSync(path.join(folderOf(first), 'b.txt'))
+
+    const second = await sentFrom(first)
+    aiWrites(second, 'd.txt', 'ai')
+    await finish(second)
+
+    const files = [
+      {path: 'a.txt', change: 'edited', size: 12},
+      {path: 'b.txt', change: 'deleted', size: null},
+      {path: 'c.txt', change: 'created', size: 3},
+    ]
+
+    expect(startOf(second)?.request.prompt.userEdit).toEqual([
+      {path: 'a.txt', change: 'edited'},
+      {path: 'b.txt', change: 'deleted'},
+      {path: 'c.txt', change: 'created'},
+    ])
+    expect(userEditOf(second)).toEqual(files)
+    expect(userEdited()).toEqual([
+      {type: 'USER_EDITED', treeId, promptId: promptOf(second), files},
+    ])
+    expect(await listed()).toMatchObject({
+      [second]: [{path: 'd.txt', change: 'created', size: 2}],
+    })
+    expect(failures).toEqual([])
+  })
+
+  it('sends and saves no User edit with a Prompt after none, and says nothing', async () => {
+    const first = send(null)
+    aiWrites(first, 'a.txt', 'one')
+    await finish(first)
+
+    const second = await sentFrom(first)
+
+    expect(startOf(second)?.request.prompt).not.toHaveProperty('userEdit')
+    expect(userEditOf(second)).toEqual([])
+    expect(userEdited()).toEqual([])
+  })
+
+  it('sends a Retry its Prompt’s User edit again, never counting the failed Reply’s writes as the user’s', async () => {
+    const first = send(null)
+    aiWrites(first, 'a.txt', 'one')
+    await finish(first)
+    handWrites(first, 'by-hand.txt', 'mine')
+
+    const second = await sentFrom(first)
+    aiWrites(second, 'half.txt', 'half')
+    await finish(second, 'failed')
+    hostCommands = []
+
+    turns.retry(treeId, second)
+    await whenStarted(second)
+    aiWrites(second, 'whole.txt', 'whole')
+    await finish(second)
+
+    expect(startOf(second)?.request.prompt.userEdit).toEqual([
+      {path: 'by-hand.txt', change: 'created'},
+    ])
+    expect(userEditOf(second)).toEqual([
+      {path: 'by-hand.txt', change: 'created', size: 4},
+    ])
+    expect(userEdited()).toHaveLength(1)
+    expect(await listed()).toMatchObject({
+      [second]: [
+        {path: 'half.txt', change: 'created', size: 4},
+        {path: 'whole.txt', change: 'created', size: 5},
+      ],
+    })
+  })
+
+  it('keeps the User edit on a new Prompt that replaces a failed one, and sends it again', async () => {
+    const first = send(null)
+    aiWrites(first, 'a.txt', 'one')
+    await finish(first)
+    handWrites(first, 'by-hand.txt', 'mine')
+
+    const failed = await sentFrom(first)
+    await finish(failed, 'failed')
+
+    const replacing = await sentFrom(first)
+
+    expect(startOf(replacing)?.request.prompt.userEdit).toEqual([
+      {path: 'by-hand.txt', change: 'created'},
+    ])
+    expect(userEditOf(replacing)).toEqual([
+      {path: 'by-hand.txt', change: 'created', size: 4},
+    ])
+  })
+
+  it('tells a new Prompt that replaces a failed one what the user changed since that Reply, joined to the User edit it kept, and still counts the failed Reply’s writes in its Reply’s changes', async () => {
+    const first = send(null)
+    aiWrites(first, 'a.txt', 'one')
+    aiWrites(first, 'b.txt', 'two')
+    await finish(first)
+    handWrites(first, 'by-hand.txt', 'mine')
+    handWrites(first, 'gone.txt', 'soon')
+
+    const failed = await sentFrom(first)
+    aiWrites(failed, 'half.txt', 'half')
+    await finish(failed, 'failed')
+
+    handWrites(failed, 'by-hand.txt', 'mine, again')
+    handWrites(failed, 'after.txt', 'later')
+    fs.rmSync(path.join(folderOf(failed), 'gone.txt'))
+    fs.rmSync(path.join(folderOf(failed), 'b.txt'))
+
+    const replacing = await sentFrom(first)
+    aiWrites(replacing, 'whole.txt', 'whole')
+    await finish(replacing)
+
+    const files = [
+      {path: 'after.txt', change: 'created', size: 5},
+      {path: 'b.txt', change: 'deleted', size: null},
+      {path: 'by-hand.txt', change: 'created', size: 11},
+    ]
+
+    expect(startOf(replacing)?.request.prompt.userEdit).toEqual([
+      {path: 'after.txt', change: 'created'},
+      {path: 'b.txt', change: 'deleted'},
+      {path: 'by-hand.txt', change: 'created'},
+    ])
+    expect(userEditOf(replacing)).toEqual(files)
+    expect(userEdited().at(-1)).toEqual({
+      type: 'USER_EDITED',
+      treeId,
+      promptId: promptOf(replacing),
+      files,
+    })
+    expect(await listed()).toMatchObject({
+      [replacing]: [
+        {path: 'after.txt', change: 'created'},
+        {path: 'b.txt', change: 'deleted'},
+        {path: 'by-hand.txt', change: 'edited'},
+        {path: 'gone.txt', change: 'deleted'},
+        {path: 'half.txt', change: 'created'},
+        {path: 'whole.txt', change: 'created'},
+      ],
+    })
+    expect(failures).toEqual([])
+  })
+
+  it.skipIf(process.platform === 'win32')(
+    'starts the Reply with no User edit when it can’t be saved, and reports why',
+    async () => {
+      const first = send(null)
+      aiWrites(first, 'a.txt', 'one')
+      await finish(first)
+      handWrites(first, 'by-hand.txt', 'mine')
+
+      const failingUserEdit = path.join(userData, 'failing-user-edit')
+      fs.writeFileSync(
+        failingUserEdit,
+        `#!/bin/sh\nfor arg; do case "$arg" in "User edit "*) exit 1;; esac; done\nexec "${String(gitProgram)}" "$@"\n`,
+        {mode: 0o755}
+      )
+      gitProgram = failingUserEdit
+      const second = await sentFrom(first)
+
+      expect(startOf(second)?.request.prompt).not.toHaveProperty('userEdit')
+      expect(userEdited()).toEqual([])
+      expect(failures).toMatchObject([
+        {cmd: expect.stringContaining('User edit')},
+      ])
+    }
+  )
+
+  it('counts a new Branch’s files from the Reply it answers, never from a User edit made in another Branch', async () => {
+    const first = send(null)
+    aiWrites(first, 'a.txt', 'one')
+    await finish(first)
+    handWrites(first, 'by-hand.txt', 'mine')
+    await finish(await sentFrom(first))
+
+    const branched = await sentFrom(first)
+    await finish(branched)
+
+    expect(readAll(folderOf(branched))).toEqual({'a.txt': 'one'})
+    expect(await listed()).toMatchObject({[branched]: []})
+  })
+})
+
+async function filesAt(replyId: string) {
+  const list = await treeFiles.listFiles(treeId, replyId)
+
+  return list?.files.map(({path: filePath, change, size}) => ({
+    path: filePath,
+    change,
+    size,
+  }))
+}
+
+/**
+ * Holds each staging of a folder until released or the test ends, and counts
+ * them.
+ */
+function holdStaging() {
+  const log = path.join(userData, 'stagings')
+  const released = path.join(userData, 'released')
+  const holding = path.join(userData, 'holding-git')
+  fs.writeFileSync(log, '')
+  fs.writeFileSync(
+    holding,
+    `#!/bin/sh
+for arg; do
+  if [ "$arg" = write-tree ]; then
+    echo >> "${log}"
+    n=$(wc -l < "${log}" | tr -d ' ')
+    while [ ! -f "${released}-$n" ] && [ ! -f "${released}-all" ] && [ -d "${userData}" ]; do sleep 0.01; done
+  fi
+done
+exec "${String(gitProgram)}" "$@"
+`,
+    {mode: 0o755}
+  )
+  gitProgram = holding
+
+  return {
+    started: () => fs.readFileSync(log, 'utf8').length,
+    release: (nth: number) => {
+      fs.writeFileSync(`${released}-${nth}`, '')
+    },
+    releaseAll: () => {
+      fs.writeFileSync(`${released}-all`, '')
+    },
+  }
+}
+
+async function showLeaf(replyId: string) {
+  treeFiles.showFiles({treeId, replyId})
+  await expect.poll(watchedFolders).toEqual([folderOf(replyId)])
+}
+
+describe('the leaf’s folder as it is now', () => {
+  it('lists what the user changed by hand before any Prompt, keeps the Reply’s changes for the rest, and describes a file the user wrote as on disk, with a preview', async () => {
+    const first = send(null)
+    aiWrites(first, 'a.txt', 'one')
+    aiWrites(first, 'b.txt', 'two')
+    aiWrites(first, 'c.txt', 'three')
+    await finish(first)
+
+    const second = await sentFrom(first)
+    aiWrites(second, 'b.txt', 'two more')
+    fs.rmSync(path.join(folderOf(second), 'c.txt'))
+    aiWrites(second, 'd.txt', 'four')
+    await finish(second)
+
+    handWrites(second, 'a.txt', 'one by hand')
+    handWrites(second, 'e.txt', 'five')
+    fs.rmSync(path.join(folderOf(second), 'd.txt'))
+
+    expect(await filesAt(second)).toEqual([
+      {path: 'a.txt', change: 'edited', size: 11},
+      {path: 'b.txt', change: 'edited', size: 8},
+      {path: 'c.txt', change: 'deleted', size: 5},
+      {path: 'd.txt', change: 'deleted', size: 4},
+      {path: 'e.txt', change: 'created', size: 4},
+    ])
+    expect(await filesAt(first)).toEqual([
+      {path: 'a.txt', change: 'created', size: 3},
+      {path: 'b.txt', change: 'created', size: 3},
+      {path: 'c.txt', change: 'created', size: 5},
+    ])
+
+    const listing = await treeFiles.listFiles(treeId, second)
+    const written = listing?.files.find(file => file.path === 'e.txt')
+
+    expect(
+      await treeFiles.describeFile(written?.id ?? '0'.repeat(32))
+    ).toMatchObject({path: 'e.txt', preview: 'text', onDisk: true})
+  })
+
+  it('watches the shown leaf’s folder without what git ignores, a nested repository’s included, says it changed only once git sees a change, and stops watching a folder git began ignoring', async () => {
+    const first = send(null)
+    aiWrites(first, 'a.txt', 'one')
+    aiWrites(first, '.gitignore', 'coverage/\nout/\n')
+    await finish(first)
+    handWrites(first, 'coverage/lcov.info', 'covered')
+    execFileSync(String(gitProgram), [
+      'init',
+      '--quiet',
+      path.join(folderOf(first), 'vendor', 'lib'),
+    ])
+    handWrites(first, 'vendor/lib/.gitignore', 'tmp/\n')
+    handWrites(first, 'vendor/lib/tmp/lib.o', 'built')
+
+    await showLeaf(first)
+    await filesAt(first)
+    const [watcher] = watched()
+
+    expect(
+      [
+        'coverage/lcov.info',
+        'build/app.js',
+        'vendor/lib/tmp/lib.o',
+        'vendor/lib/lib.c',
+        'out/app.js',
+        'a.txt',
+      ].filter(name => watcher?.ignored(name) === true)
+    ).toEqual(['coverage/lcov.info', 'build/app.js', 'vendor/lib/tmp/lib.o'])
+
+    published = []
+    handWrites(first, 'out/app.js', 'built')
+    watcher?.changed(path.join('out', 'app.js'))
+
+    await expect.poll(() => watched()[0]?.ignored('out/app.js')).toBe(true)
+    expect(published).toEqual([])
+
+    handWrites(first, 'a.txt', 'one by hand')
+    watched()[0]?.changed('a.txt')
+
+    await expect
+      .poll(() => published)
+      .toEqual([{type: 'FOLDER_CHANGED', treeId}])
+  })
+
+  it.skipIf(process.platform === 'win32')(
+    'keeps the shown leaf’s watcher, skipping what git ignored, when git can’t list what it ignores again, and reports why',
+    async () => {
+      const first = send(null)
+      aiWrites(first, 'a.txt', 'one')
+      aiWrites(first, '.gitignore', 'coverage/\nout/\n')
+      await finish(first)
+      handWrites(first, 'coverage/lcov.info', 'covered')
+      await showLeaf(first)
+      await filesAt(first)
+      const [watcher] = watched()
+
+      failIgnoredListing()
+      handWrites(first, 'out/app.js', 'built')
+      watcher?.changed(path.join('out', 'app.js'))
+
+      await expect
+        .poll(() => failures)
+        .toMatchObject([{cmd: expect.stringContaining('--directory')}])
+      await filesAt(first)
+
+      expect(watched()).toEqual([watcher])
+    }
+  )
+
+  it.skipIf(process.platform === 'win32')(
+    'stages the shown leaf’s folder once more for all the changes that come while it is staged, as they go on coming',
+    async () => {
+      const first = send(null)
+      aiWrites(first, 'a.txt', 'one')
+      await finish(first)
+      await showLeaf(first)
+      await filesAt(first)
+      const staging = holdStaging()
+      vi.useFakeTimers({toFake: ['setTimeout', 'clearTimeout', 'Date']})
+
+      function changesBy(text: string) {
+        handWrites(first, 'a.txt', text)
+        watched()[0]?.changed('a.txt')
+        vi.advanceTimersByTime(250)
+      }
+
+      changesBy('two')
+      await expect.poll(staging.started).toBe(1)
+      changesBy('three')
+      changesBy('four')
+      changesBy('five')
+      staging.release(1)
+      await expect.poll(staging.started).toBe(2)
+      handWrites(first, 'a.txt', 'six')
+      watched()[0]?.changed('a.txt')
+      vi.useRealTimers()
+      staging.releaseAll()
+
+      await expect
+        .poll(() => published.filter(event => event.type === 'FOLDER_CHANGED'))
+        .toHaveLength(4)
+      expect(staging.started()).toBe(2)
+    }
+  )
+
+  it.skipIf(process.platform === 'win32')(
+    'stages the shown leaf’s folder again only after its watcher saw a change, or 10 s on, or while it isn’t watched',
+    async () => {
+      const first = send(null)
+      aiWrites(first, 'a.txt', 'one')
+      await finish(first)
+      await showLeaf(first)
+      const staging = holdStaging()
+      staging.releaseAll()
+      vi.useFakeTimers({toFake: ['performance']})
+
+      await filesAt(first)
+      await filesAt(first)
+
+      expect(staging.started()).toBe(1)
+
+      handWrites(first, 'a.txt', 'one more')
+      watched()[0]?.changed('a.txt')
+      await expect
+        .poll(() => published)
+        .toContainEqual({type: 'FOLDER_CHANGED', treeId})
+
+      expect(await filesAt(first)).toEqual([
+        {path: 'a.txt', change: 'edited', size: 8},
+      ])
+      expect(staging.started()).toBe(2)
+
+      vi.advanceTimersByTime(10_001)
+      await filesAt(first)
+
+      expect(staging.started()).toBe(3)
+
+      handWrites(first, 'a.txt', 'one again')
+      watched()[0]?.changed('a.txt')
+
+      expect(await filesAt(first)).toEqual([
+        {path: 'a.txt', change: 'edited', size: 9},
+      ])
+      expect(staging.started()).toBe(4)
+
+      treeFiles.showFiles(null)
+      await filesAt(first)
+      handWrites(first, 'a.txt', 'two')
+
+      expect(await filesAt(first)).toEqual([
+        {path: 'a.txt', change: 'edited', size: 3},
+      ])
+    }
+  )
+
+  it('watches nothing while the file tree shows an earlier Turn, none, or a deleted Tree, even as the leaf is listed', async () => {
+    const first = send(null)
+    aiWrites(first, 'a.txt', 'one')
+    await finish(first)
+    const second = await sentFrom(first)
+    await finish(second)
+
+    await showLeaf(second)
+    treeFiles.showFiles({treeId, replyId: first})
+    await filesAt(second)
+
+    expect(watchedFolders()).toEqual([])
+
+    await showLeaf(second)
+    treeFiles.showFiles(null)
+
+    expect(watchedFolders()).toEqual([])
+
+    await showLeaf(second)
+    treeFiles.treeDeleted(treeId)
+    await filesAt(second)
+
+    expect(watchedFolders()).toEqual([])
+  })
+
+  it('reports why the shown leaf’s watcher failed, and watches it again when its files are listed', async () => {
+    const first = send(null)
+    aiWrites(first, 'a.txt', 'one')
+    await finish(first)
+    await showLeaf(first)
+
+    watched()[0]?.fail(new Error('EMFILE'))
+
+    expect(watchedFolders()).toEqual([])
+    expect(failures).toMatchObject([
+      {message: 'Watching the folder failed: EMFILE'},
+    ])
+
+    await filesAt(first)
+
+    expect(watchedFolders()).toEqual([folderOf(first)])
+  })
+
+  it.skipIf(process.platform === 'win32')(
+    'watches no leaf while a Reply runs in its folder, stages none of its writes, and watches it once its Snapshot is listed',
+    async () => {
+      const first = send(null)
+      aiWrites(first, 'a.txt', 'one')
+      await finish(first, 'failed')
+      await showLeaf(first)
+      const staging = holdStaging()
+      staging.releaseAll()
+
+      turns.retry(treeId, first)
+      aiWrites(first, 'a.txt', 'one more')
+      watched()[0]?.changed('a.txt')
+
+      await expect.poll(watchedFolders).toEqual([])
+      expect(staging.started()).toBe(0)
+
+      await finish(first)
+      const second = await sentFrom(first)
+      treeFiles.showFiles({treeId, replyId: second})
+      const before = staging.started()
+      aiWrites(second, 'b.txt', 'two')
+      await filesAt(second)
+
+      expect(watchedFolders()).toEqual([])
+      expect(staging.started()).toBe(before)
+      expect(published).not.toContainEqual({type: 'FOLDER_CHANGED', treeId})
+
+      await finish(second)
+      await filesAt(second)
+
+      expect(watchedFolders()).toEqual([folderOf(second)])
+    }
+  )
 })

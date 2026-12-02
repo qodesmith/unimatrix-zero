@@ -1,4 +1,4 @@
-import type {ChangedFile, Reply, ReplyPart} from '@uz/contract/turns'
+import type {ChangedFile, Prompt, Reply, ReplyPart} from '@uz/contract/turns'
 
 import {useOpenTreeFile} from '#modules/tree-files/main'
 import {
@@ -13,6 +13,7 @@ import {
 import {formatSize} from '@uz/contract/sizes'
 import {cn} from 'cn'
 import {FilePenIcon, FilePlusIcon, FileXIcon} from 'lucide-react'
+import {useId} from 'react'
 
 import {fileName} from '../file-name'
 import {notVersionedPaths} from '../not-versioned'
@@ -26,7 +27,7 @@ const CHANGES = {
 
 interface ChipProps {
   file: ChangedFile
-  onOpen: () => void
+  onOpen?: () => void
 }
 
 function ChangedFileChip({file: {path, change, size}, onOpen}: ChipProps) {
@@ -41,7 +42,9 @@ function ChangedFileChip({file: {path, change, size}, onOpen}: ChipProps) {
       size="xs"
       className={cn('min-w-0', deleted && 'opacity-60')}
     >
-      <AttachmentTrigger aria-label={`Open ${path}`} onClick={onOpen} />
+      {onOpen && (
+        <AttachmentTrigger aria-label={`Open ${path}`} onClick={onOpen} />
+      )}
       <AttachmentMedia>
         <Icon />
       </AttachmentMedia>
@@ -109,5 +112,35 @@ export function ChangedFiles({reply, content}: ChangedFilesProps) {
         <NotVersionedChip key={path} path={path} />
       ))}
     </AttachmentGroup>
+  )
+}
+
+/** No chip opens its file: that takes the User edit's own Snapshot. */
+export function UserEdit({
+  prompt,
+  className,
+}: {
+  prompt: Prompt
+  className?: string
+}) {
+  const labelId = useId()
+
+  if (prompt.userEdit.length === 0) return null
+
+  return (
+    <div
+      role="group"
+      aria-labelledby={labelId}
+      className={cn('flex flex-col gap-1', className)}
+    >
+      <span id={labelId} className="text-xs font-medium text-muted-foreground">
+        Edited by you
+      </span>
+      <AttachmentGroup className="flex-wrap gap-1.5 overflow-visible py-0">
+        {prompt.userEdit.map(file => (
+          <ChangedFileChip key={file.path} file={file} />
+        ))}
+      </AttachmentGroup>
+    </div>
   )
 }

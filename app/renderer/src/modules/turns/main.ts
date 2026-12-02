@@ -2,6 +2,8 @@ export type {Turns} from './saved-turns'
 
 export type {DeleteOutcome, SendOutcome} from './use-turns'
 
+export {UserEdit} from './ui/ChangedFiles'
+
 export {FailedChip} from './ui/FailedChip'
 
 export {LiveReplies} from './ui/LiveReplies'

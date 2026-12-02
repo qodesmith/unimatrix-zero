@@ -310,7 +310,7 @@ function openWindow(db: Database) {
     desktop: createDesktop(() => appWindow),
     publish: hub.publish,
     onFailure: ({message}) => {
-      process.stderr.write(`A Snapshot failed: ${message}\n`)
+      process.stderr.write(`The Tree’s files: ${message}\n`)
     },
     gitProgram: gitProgram.program,
     onWaitingForGit: () => gitProgram.snapshotWaited(),
@@ -392,6 +392,7 @@ function openWindow(db: Database) {
     hosts.stopAll()
     turns.quitting()
     adminCommands.stop()
+    treeFiles.stopWatching()
   })
 
   connections.startConnected()

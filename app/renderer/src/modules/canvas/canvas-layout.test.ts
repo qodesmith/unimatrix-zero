@@ -20,6 +20,7 @@ function prompt(id: string, parentReplyId: string | null): Prompt {
     parentReplyId,
     text: id,
     attachments: [],
+    userEdit: [],
     createdAt: at(++clock),
   }
 }

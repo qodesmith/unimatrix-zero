@@ -1,10 +1,11 @@
 import type {Database} from '#modules/database/main'
 
 import {schema} from '#modules/database/main'
-import {and, eq, inArray, isNotNull, isNull, ne} from 'drizzle-orm'
+import {and, eq, inArray, isNotNull, isNull, ne, sql} from 'drizzle-orm'
 import {randomBytes} from 'node:crypto'
 
 import {newFolderName} from './folder'
+import {heldAfter} from './snapshot-rows'
 
 const {workingCopies, prompts, replies, trees} = schema
 
@@ -69,6 +70,11 @@ export interface Claim {
   parentReplyId: string | null
   /** Replies the Prompt replaces, or the one a Retry runs again. */
   replaced: string[]
+  /** The Snapshots of the Replies a Prompt replaces, read before they go. */
+  replacedSnapshots?: Pick<
+    typeof replies.$inferSelect,
+    'id' | 'snapshotCommit' | 'noSnapshot'
+  >[]
 }
 
 /** A Thread goes on in the Working copy that holds the Reply it answers. */
@@ -144,7 +150,8 @@ function countFromLinkSnapshot(
 
 /**
  * A Reply beside the first Reply in the Linked folder starts from the folder
- * as it was linked, as that Reply did.
+ * as it was linked, as that Reply did. One whose Prompt has a User edit counts
+ * from it, which no other Branch holds.
  */
 function countFromSibling(tx: Writer, {treeId, replyId, parentReplyId}: Claim) {
   const sibling = tx
@@ -156,6 +163,7 @@ function countFromSibling(tx: Writer, {treeId, replyId, parentReplyId}: Claim) {
         eq(replies.treeId, treeId),
         ne(replies.id, replyId),
         isNotNull(replies.filesFrom),
+        sql`json_array_length(${prompts.userEdit}) = 0`,
         parentReplyId === null
           ? isNull(prompts.parentReplyId)
           : eq(prompts.parentReplyId, parentReplyId)
@@ -170,6 +178,15 @@ function countFromSibling(tx: Writer, {treeId, replyId, parentReplyId}: Claim) {
     .where(and(eq(replies.id, replyId), isNull(replies.filesFrom)))
     .run()
 }
+
+/**
+ * What the Working copy held before the user could change it by hand: the
+ * Reply a Thread goes on from, or what a failed Reply it replaces left. A
+ * Reply replacing a failed one counts its changes from where that one did.
+ */
+export type AfterReply =
+  | {replacing: false; replyId: string}
+  | {replacing: true; held: string | null}
 
 /**
  * Records which Working copy the Reply runs in, making the row of a new one.
@@ -217,7 +234,31 @@ export function claimWorkingCopy(tx: Writer, userData: string, claim: Claim) {
     .where(eq(replies.id, replyId))
     .run()
 
-  return {...row, headReplyId: replyId, linkSnapshot: null}
+  return {
+    row: {...row, headReplyId: replyId, linkSnapshot: null},
+    afterReply: afterReplyIn(found, claim),
+  }
+}
+
+/**
+ * The folder holds the head Reply's files and whatever the user did to them
+ * since. A Linked folder no Reply ran in yet holds the user's own, and a
+ * Retry's own failed writes can't be told from the user's.
+ */
+function afterReplyIn(
+  found: WorkingCopyRow | null,
+  {parentReplyId, replacedSnapshots = []}: Claim
+): AfterReply | null {
+  if (!found?.headReplyId || found.linkSnapshot !== null) return null
+
+  const head = found.headReplyId
+
+  if (head === parentReplyId) return {replacing: false, replyId: head}
+
+  const failed = replacedSnapshots.find(row => row.id === head)
+  const held = failed && heldAfter(failed)
+
+  return held === undefined ? null : {replacing: true, held}
 }
 
 export function saveFilled(

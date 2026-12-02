@@ -53,6 +53,7 @@ function prompt(n: number, parent: number | null, text: string): Prompt {
     parentReplyId: parent === null ? null : uuid(parent),
     text,
     attachments: [],
+    userEdit: [],
     createdAt: at(++clock),
   }
 }
@@ -260,6 +261,7 @@ function fakeMain(saved: Saved) {
           parentReplyId: command.parentReplyId,
           text: command.text,
           attachments: attachmentsOf(command.attachmentIds),
+          userEdit: [],
           createdAt,
         }
 
@@ -2904,6 +2906,45 @@ it('shows a Prompt’s images as thumbnails and its other files as chips, on the
     )
     .toBeVisible()
   expect(attachedFile('notes.pdf').elements()).toHaveLength(2)
+})
+
+it('lists above a Prompt’s text the files the user changed by hand before sending it, each with what happened to it, and no such row on a Prompt with none', async () => {
+  const saved = forkedTree()
+  const edited = saved.prompts.find(one => one.id === uuid(1))
+
+  if (!edited) throw new Error('No Prompt one')
+
+  edited.userEdit = [
+    {path: 'notes/plan.md', change: 'created', size: 1200},
+    {path: 'src/app.ts', change: 'edited', size: 64},
+    {path: 'old.txt', change: 'deleted', size: null},
+  ]
+
+  await renderCanvas(saved)
+  await expect.element(page.getByText('Reply five')).toBeVisible()
+
+  const edits = nodeOf('Prompt one').getByRole('group', {
+    name: 'Edited by you',
+  })
+
+  await expect.element(edits.getByText('Edited by you')).toBeVisible()
+  await expect
+    .element(edits.getByRole('group', {name: 'Created notes/plan.md'}))
+    .toHaveTextContent('plan.mdCreated · 1.2 KiB')
+  await expect
+    .element(edits.getByRole('group', {name: 'Edited src/app.ts'}))
+    .toHaveTextContent('app.tsEdited · 64 bytes')
+  await expect
+    .element(edits.getByRole('group', {name: 'Deleted old.txt'}))
+    .toHaveTextContent('old.txtDeleted')
+  expect(edits.getByRole('button').elements()).toHaveLength(0)
+
+  expect(nodeOf('Prompt one').element().textContent).toMatch(
+    /Edited by you.*Prompt one/u
+  )
+  expect(
+    page.getByRole('group', {name: 'Edited by you'}).elements()
+  ).toHaveLength(1)
 })
 
 const MIB = 1024 * 1024

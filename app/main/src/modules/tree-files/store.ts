@@ -5,7 +5,7 @@ import {randomUUID} from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 
-const DEFAULT_EXCLUDES = [
+export const DEFAULT_EXCLUDES = [
   'node_modules/',
   '.venv/',
   'venv/',
@@ -67,6 +67,38 @@ export async function ownRepositories(
   ])
 
   return untracked.split('\0').filter(entry => entry.endsWith('/'))
+}
+
+/**
+ * What git leaves out of the folder, a folder as its path and a slash, a
+ * nested repository's own ignores included.
+ */
+export async function ignoredPaths(
+  git: Git,
+  {store, ...checkout}: VersionedFolder
+): Promise<string[]> {
+  const listed = await git({store, checkout}, [
+    'ls-files',
+    '--others',
+    '--ignored',
+    '--exclude-standard',
+    '--directory',
+    '-z',
+  ])
+
+  const nested = await Promise.all(
+    (await ownRepositories(git, store, checkout)).map(async repository => {
+      const inside = await ignoredPaths(git, {
+        store,
+        folder: path.join(checkout.folder, repository),
+        index: `${checkout.index}.${randomUUID()}`,
+      })
+
+      return inside.map(entry => `${repository}${entry}`)
+    })
+  )
+
+  return [...listed.split('\0').filter(entry => entry !== ''), ...nested.flat()]
 }
 
 /** `git add` never drops a file already in the index. */
@@ -137,20 +169,31 @@ interface Saved {
   parent: string | null
 }
 
-/** Returns `parent` when nothing differs. */
-async function commitFolder(
+/**
+ * The tree a Snapshot of the folder would hold now, staged in its own index;
+ * writes no commit or ref.
+ */
+export async function folderTree(
   git: Git,
-  {store, ...checkout}: VersionedFolder,
-  {ref, message, parent}: Saved
+  {store, ...checkout}: VersionedFolder
 ): Promise<string> {
-  const {index} = checkout
   await makeStore(git, store)
 
-  fs.mkdirSync(path.dirname(index), {recursive: true})
+  fs.mkdirSync(path.dirname(checkout.index), {recursive: true})
   removeLeftovers(checkout)
   await stage(git, store, checkout)
 
-  const tree = oneLine(await git({store, checkout}, ['write-tree']))
+  return oneLine(await git({store, checkout}, ['write-tree']))
+}
+
+/** Returns `parent` when nothing differs. */
+async function commitFolder(
+  git: Git,
+  versioned: VersionedFolder,
+  {ref, message, parent}: Saved
+): Promise<string> {
+  const {store} = versioned
+  const tree = await folderTree(git, versioned)
 
   const parentTree =
     parent && oneLine(await git({store}, ['rev-parse', `${parent}^{tree}`]))
@@ -175,6 +218,19 @@ export async function takeSnapshot(
   return commitFolder(git, versioned, {
     ref: `refs/uz/replies/${replyId}`,
     message: `Reply ${replyId}`,
+    parent,
+  })
+}
+
+/** Returns `parent` when nothing differs. */
+export async function takeUserEditSnapshot(
+  git: Git,
+  versioned: VersionedFolder,
+  {promptId, parent}: {promptId: string; parent: string | null}
+) {
+  return commitFolder(git, versioned, {
+    ref: `refs/uz/user-edits/${promptId}`,
+    message: `User edit ${promptId}`,
     parent,
   })
 }
@@ -258,7 +314,7 @@ export async function checkOut(
 }
 
 export interface SnapshotPair {
-  replyId: string
+  turnId: string
   from: string | null
   to: string
 }
@@ -378,14 +434,14 @@ export async function changedFiles(
   ])
 
   return new Map(
-    pairs.flatMap(({replyId}, at) => {
+    pairs.flatMap(({turnId}, at) => {
       const files = (diffs[at] ?? []).map(({path: filePath, change, blob}) => ({
         path: filePath,
         change,
         size: change === 'deleted' ? null : (sizes.get(blob) ?? null),
       }))
 
-      return files.length > 0 ? [[replyId, files] as const] : []
+      return files.length > 0 ? [[turnId, files] as const] : []
     })
   )
 }

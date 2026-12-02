@@ -3088,7 +3088,13 @@ const HANDED_OVER: Thread = [
     ],
     label: '[Reply written by Haiku 5.5]',
   },
-  {prompt: 'Still there?', attachments: [], reply: [], label: null},
+  {
+    prompt: 'Still there?',
+    attachments: [],
+    userEdit: [{path: 'notes.md', change: 'edited'}],
+    reply: [],
+    label: null,
+  },
 ]
 
 function injecting() {
@@ -3187,7 +3193,12 @@ it('takes over a Thread Claude wrote: a new thread holding each Turn as a messag
     {
       type: 'message',
       role: 'user',
-      content: [{type: 'input_text', text: 'Still there?'}],
+      content: [
+        {
+          type: 'input_text',
+          text: '[Since your last reply, the user changed these files in your working folder: notes.md (edited). Read a file again before you change it.]\nStill there?',
+        },
+      ],
     },
   ])
 

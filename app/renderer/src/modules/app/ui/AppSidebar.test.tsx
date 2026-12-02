@@ -1132,6 +1132,7 @@ function savedThread(tree: Tree, ...turns: SavedTurn[]) {
       parentReplyId: replies.at(-1)?.id ?? null,
       text: `Prompt ${nth + 1}`,
       attachments: [],
+      userEdit: [],
       createdAt,
     }
 
@@ -1264,6 +1265,30 @@ describe('the Files section', () => {
       .not.toBeInTheDocument()
   })
 
+  it('tells main the Reply it shows, and none once a Tree with no Reply opens', async () => {
+    const tree = savedTree({title: 'Notes'})
+    const empty = savedTree({title: 'Empty'})
+    const saved = savedThread(tree, earlier, latest)
+    const main = fakeMain({...saved, trees: [tree, empty]})
+    await openTreeOf(main, 'Notes')
+
+    await expect
+      .poll(() => sentOf(main, 'tree-files.show').at(-1))
+      .toEqual({
+        type: 'tree-files.show',
+        shown: {treeId: tree.id, replyId: main.replies[1]?.id},
+      })
+
+    await treeRow('Empty').click()
+
+    await expect
+      .poll(() => sentOf(main, 'tree-files.show').at(-1))
+      .toEqual({
+        type: 'tree-files.show',
+        shown: null,
+      })
+  })
+
   it('follows the Reply the chat slideout opens at, then the leaf whose Input takes focus, keeping its folders open', async () => {
     const tree = savedTree({title: 'Notes'})
     const main = fakeMain(savedThread(tree, earlier, latest))
@@ -1378,6 +1403,25 @@ describe('the Files section', () => {
     })
 
     await expect.poll(fileRows).toHaveLength(3)
+  })
+
+  it('shows a file the user added by hand once main says the Tree’s folder changed', async () => {
+    const tree = savedTree({title: 'Notes'})
+    const main = fakeMain(savedThread(tree, latest))
+    await openTreeOf(main, 'Notes')
+    await expect.poll(fileRows).toHaveLength(3)
+
+    const [reply] = main.replies
+
+    if (!reply) throw new Error('No Reply')
+
+    main.snapshots[reply.id] = {
+      ...latest.snapshot,
+      files: [...latest.snapshot.files, treeFile('todo.txt')],
+    }
+    main.publish({type: 'FOLDER_CHANGED', treeId: tree.id})
+
+    await expect.poll(fileRows).toContainEqual(['todo.txt', null])
   })
 })
 

@@ -1,12 +1,13 @@
 import type {Database} from '#modules/database/main'
-import type {Thread} from '@uz/contract/host'
+import type {HostChangedFile, Thread} from '@uz/contract/host'
 import type {Model, ModelChoice, ProviderId} from '@uz/contract/providers'
+import type {ChangedFile} from '@uz/contract/turns'
 
 import {hostAttachments, treeLinksOf} from '#modules/attachments/main'
 import {schema} from '#modules/database/main'
 import {replyLabel} from '@uz/contract/host'
 import {concreteId, modelName} from '@uz/contract/providers'
-import {ReplyPartSchema} from '@uz/contract/turns'
+import {ReplyPartSchema, UserEditSchema} from '@uz/contract/turns'
 import {and, eq} from 'drizzle-orm'
 import {z} from 'zod'
 
@@ -19,6 +20,15 @@ export type ListedModels = (provider: ProviderId) => Model[]
 export interface WalkedThread {
   thread: Thread
   promptIds: string[]
+}
+
+/** What the AI is told of a Prompt's User edit: absent with none. */
+export function hostUserEdit(files: ChangedFile[]): {
+  userEdit?: HostChangedFile[]
+} {
+  return files.length > 0
+    ? {userEdit: files.map(({path, change}) => ({path, change}))}
+    : {}
 }
 
 function labelFor({provider, model}: ModelChoice, listed: ListedModels) {
@@ -45,6 +55,7 @@ export function threadTo(
         content: replies.content,
         promptId: prompts.id,
         prompt: prompts.text,
+        userEdit: prompts.userEdit,
         parentReplyId: prompts.parentReplyId,
       })
       .from(replies)
@@ -63,6 +74,7 @@ export function threadTo(
     thread.unshift({
       prompt: row.prompt,
       attachments: [],
+      ...hostUserEdit(UserEditSchema.parse(row.userEdit)),
       reply: ContentSchema.parse(row.content),
       label: own ? null : labelFor({provider, model}, listed),
     })

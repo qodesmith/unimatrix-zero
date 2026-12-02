@@ -103,6 +103,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  treeFiles.stopWatching()
   removeFolder(root)
 })
 

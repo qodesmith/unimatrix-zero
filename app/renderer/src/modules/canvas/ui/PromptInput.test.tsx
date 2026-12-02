@@ -233,6 +233,7 @@ function fakeMain({
         attachments: (command.attachmentIds ?? []).flatMap(
           id => attachments.get(id) ?? []
         ),
+        userEdit: [],
         createdAt,
       }
 
@@ -489,6 +490,7 @@ it('says above the Input of an answered Reply how much of a long Thread branchin
         parentReplyId: attachedTo.id,
         text: 'An earlier branch',
         attachments: [],
+        userEdit: [],
         createdAt,
       },
     ],

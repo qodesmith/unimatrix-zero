@@ -30,11 +30,12 @@ const CHANGES_SNAPSHOTS: ReadonlySet<AppEvent['type']> = new Set([
   'RUN_STARTED',
   'RUN_FINISHED',
   'FILES_CHANGED',
+  'FOLDER_CHANGED',
 ])
 
 /**
- * A starting or finished Reply changes the Tree's folder or Snapshot, so every
- * list may be stale.
+ * A starting or finished Reply, or a change on disk, changes the Tree's folder
+ * or Snapshot, so every list may be stale.
  */
 export function refetchAfter(queryClient: QueryClient, event: AppEvent) {
   if (event.type === 'SNAPSHOT') {

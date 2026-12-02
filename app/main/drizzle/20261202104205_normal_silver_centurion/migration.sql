@@ -1,0 +1,1 @@
+ALTER TABLE `prompts` ADD `user_edit` text DEFAULT '[]' NOT NULL;

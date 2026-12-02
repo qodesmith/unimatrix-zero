@@ -60,6 +60,8 @@ export function fakeTreeFiles(
       return {ok: true, value: {saved: true}}
     }
 
+    if (command.type === 'tree-files.show') return {ok: true, value: {}}
+
     const details = describe(command.fileId)
 
     if (!details) {

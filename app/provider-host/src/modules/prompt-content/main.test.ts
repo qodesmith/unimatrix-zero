@@ -163,3 +163,88 @@ describe('an Extraction’s path lines', () => {
     ])
   })
 })
+
+describe('a Prompt’s User edits', () => {
+  it('get one line before the attachment lines, naming each file and its change', async () => {
+    const content = await readContent(
+      prompted({
+        text: 'Sum it up.',
+        attachments: [{...extracted, extraction: null}],
+        userEdit: [
+          {path: 'notes.md', change: 'edited'},
+          {path: 'drafts/new.txt', change: 'created'},
+          {path: 'old.txt', change: 'deleted'},
+        ],
+      })
+    )
+
+    expect(content).toEqual([
+      {
+        type: 'text',
+        text: [
+          '[Since your last reply, the user changed these files in your working folder: notes.md (edited), drafts/new.txt (created), old.txt (deleted). Read a file again before you change it.]',
+          EXTRACTED_LINES[0],
+          'Sum it up.',
+        ].join('\n'),
+      },
+    ])
+  })
+
+  it('name the first 10 files and count the rest', async () => {
+    const edited = Array.from({length: 12}, (_, index) => ({
+      path: `file-${String(index + 1)}.md`,
+      change: 'edited' as const,
+    }))
+
+    const content = await readContent(
+      prompted({text: 'Go on.', attachments: [], userEdit: edited})
+    )
+
+    expect(content).toEqual([
+      {
+        type: 'text',
+        text: [
+          '[Since your last reply, the user changed these files in your working folder: file-1.md (edited), file-2.md (edited), file-3.md (edited), file-4.md (edited), file-5.md (edited), file-6.md (edited), file-7.md (edited), file-8.md (edited), file-9.md (edited), file-10.md (edited) and 2 more. Read a file again before you change it.]',
+          'Go on.',
+        ].join('\n'),
+      },
+    ])
+  })
+
+  it('send their line alone from a Prompt with no text and no attachments', async () => {
+    const content = await readContent(
+      prompted({
+        text: '',
+        attachments: [],
+        userEdit: [{path: 'notes.md', change: 'edited'}],
+      })
+    )
+
+    expect(content).toEqual([
+      {
+        type: 'text',
+        text: '[Since your last reply, the user changed these files in your working folder: notes.md (edited). Read a file again before you change it.]',
+      },
+    ])
+  })
+
+  it('keep their line in an earlier Prompt', async () => {
+    const content = await readContent(
+      earlierPrompted({
+        text: 'Before.',
+        attachments: [],
+        userEdit: [{path: 'old.txt', change: 'deleted'}],
+      })
+    )
+
+    expect(content).toEqual([
+      {
+        type: 'text',
+        text: [
+          '[Since your last reply, the user changed these files in your working folder: old.txt (deleted). Read a file again before you change it.]',
+          'Before.',
+        ].join('\n'),
+      },
+    ])
+  })
+})

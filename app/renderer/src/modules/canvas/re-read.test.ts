@@ -33,6 +33,7 @@ function exchange(
     parentReplyId,
     text: 'Hi',
     attachments: [],
+    userEdit: [],
     createdAt,
   }
 

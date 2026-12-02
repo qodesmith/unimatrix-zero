@@ -141,6 +141,7 @@ async function itemsOf(thread: Thread) {
             earlierPrompted({
               text: exchange.prompt,
               attachments: exchange.attachments,
+              userEdit: exchange.userEdit,
             })
           )
         ),

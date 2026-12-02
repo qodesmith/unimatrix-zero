@@ -104,9 +104,9 @@ it('lists what each Reply created, edited and deleted, with the size it left eac
   const second = await snapshot('reply-2', first)
 
   const changed = await changedFiles(git, copy.store, [
-    {replyId: 'reply-1', from: null, to: first},
-    {replyId: 'unchanged', from: first, to: first},
-    {replyId: 'reply-2', from: first, to: second},
+    {turnId: 'reply-1', from: null, to: first},
+    {turnId: 'unchanged', from: first, to: first},
+    {turnId: 'reply-2', from: first, to: second},
   ])
 
   expect(changed.get('reply-1')).toEqual([
@@ -134,7 +134,7 @@ it.skipIf(process.platform === 'win32')(
     const second = await snapshot('reply-2', first)
 
     const changed = await changedFiles(git, copy.store, [
-      {replyId: 'reply-2', from: first, to: second},
+      {turnId: 'reply-2', from: first, to: second},
     ])
 
     expect(changed.get('reply-2')).toEqual([
@@ -182,7 +182,7 @@ it('keeps the files of a folder that is a git repository of its own, with a comm
   expect(
     (
       await changedFiles(git, copy.store, [
-        {replyId: 'reply-2', from: first, to: second},
+        {turnId: 'reply-2', from: first, to: second},
       ])
     ).get('reply-2')
   ).toEqual([
@@ -296,7 +296,7 @@ it('reads no global or system config, takes no git variable from the app’s own
   const second = await snapshot('reply-2', first)
 
   const changed = await changedFiles(git, copy.store, [
-    {replyId: 'reply-2', from: first, to: second},
+    {turnId: 'reply-2', from: first, to: second},
   ])
 
   expect(changed.get('reply-2')).toEqual([

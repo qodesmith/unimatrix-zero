@@ -18,6 +18,7 @@ import {CompactionSettingsSchema} from '#modules/settings/main'
 import {TreeToolsSchema} from '#modules/tools/main'
 import {
   ApprovalAnswerSchema,
+  ChangedFileSchema,
   ReplyEventSchema,
   ReplyPartSchema,
 } from '#modules/turns/main'
@@ -82,10 +83,16 @@ export const ReplySessionSchema = z.discriminatedUnion('type', [
 
 export type ReplySession = z.infer<typeof ReplySessionSchema>
 
+/** What the AI is told of a file in a User edit. */
+export const HostChangedFileSchema = ChangedFileSchema.omit({size: true})
+
+export type HostChangedFile = z.infer<typeof HostChangedFileSchema>
+
 export const ThreadSchema = z.array(
   z.strictObject({
     prompt: z.string(),
     attachments: z.array(HostAttachmentSchema),
+    userEdit: z.array(HostChangedFileSchema).min(1).optional(),
     reply: z.array(ReplyPartSchema),
     label: z.string().min(1).nullable(),
   })
@@ -117,6 +124,11 @@ export const ReplyRequestSchema = z.strictObject({
   prompt: z.strictObject({
     text: z.string(),
     attachments: z.array(HostAttachmentSchema),
+    /**
+     * What the user changed by hand since the last Reply ran in the Working
+     * copy; absent with none.
+     */
+    userEdit: z.array(HostChangedFileSchema).min(1).optional(),
     messageId: z.uuid().pipe(UuidPartsSchema),
   }),
   vendorProgram: SignInRequestSchema,

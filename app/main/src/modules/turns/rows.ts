@@ -11,7 +11,12 @@ import type {SQL} from 'drizzle-orm'
 import {attachToPrompt, attachmentsOf} from '#modules/attachments/main'
 import {schema} from '#modules/database/main'
 import {ApprovalGrantSchema} from '@uz/contract/permissions'
-import {NEW_REPLY, ReplyPartSchema, RunFailureSchema} from '@uz/contract/turns'
+import {
+  NEW_REPLY,
+  ReplyPartSchema,
+  RunFailureSchema,
+  UserEditSchema,
+} from '@uz/contract/turns'
 import {and, asc, desc, eq, isNull} from 'drizzle-orm'
 import {z} from 'zod'
 
@@ -38,6 +43,7 @@ function toPrompt(row: PromptRow, attachments: Attachment[]): Prompt {
     parentReplyId: row.parentReplyId,
     text: row.text,
     attachments,
+    userEdit: UserEditSchema.parse(row.userEdit),
     createdAt: row.createdAt.toISOString(),
   }
 }
@@ -273,7 +279,13 @@ export function insertExchange<Planned>(
 
     const prompt = tx
       .insert(prompts)
-      .values({treeId, parentReplyId, text: next.text, createdAt: next.now})
+      .values({
+        treeId,
+        parentReplyId,
+        text: next.text,
+        userEdit: next.replacing?.userEdit ?? [],
+        createdAt: next.now,
+      })
       .returning()
       .get()
 
