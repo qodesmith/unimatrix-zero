@@ -1673,6 +1673,9 @@ describe('the folder a Tree works in', () => {
       replyId: crypto.randomUUID(),
       delta: 'Hi',
     })
+    await expect
+      .element(treeRow('Notes'))
+      .toHaveAccessibleDescription(/Writing a Reply/)
 
     await expect
       .element(

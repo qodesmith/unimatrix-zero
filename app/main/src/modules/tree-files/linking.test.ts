@@ -899,10 +899,6 @@ it('keeps the folder, byte for byte, when the Thread in it is deleted', async ()
   expect(linkedFolder()?.path).toBe(project)
 })
 
-/**
- * The Tree's files move into `project`, where the AI writes `a.txt`; a Fork
- * of the first Reply writes `b.txt` and its own `plan.md` in a Working copy.
- */
 async function twoThreads() {
   const {first} = await aiWritesFirst()
   const project = newFolder('project')
