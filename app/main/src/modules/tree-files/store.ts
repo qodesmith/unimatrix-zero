@@ -5,6 +5,9 @@ import {randomUUID} from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 
+import {writeCommit} from './commit-object'
+import {takeOutGitlinks} from './gitlinks'
+
 export const DEFAULT_EXCLUDES = [
   'node_modules/',
   '.venv/',
@@ -77,17 +80,20 @@ export async function ignoredPaths(
   git: Git,
   {store, ...checkout}: VersionedFolder
 ): Promise<string[]> {
-  const listed = await git({store, checkout}, [
-    'ls-files',
-    '--others',
-    '--ignored',
-    '--exclude-standard',
-    '--directory',
-    '-z',
+  const [listed, repositories] = await Promise.all([
+    git({store, checkout}, [
+      'ls-files',
+      '--others',
+      '--ignored',
+      '--exclude-standard',
+      '--directory',
+      '-z',
+    ]),
+    ownRepositories(git, store, checkout),
   ])
 
   const nested = await Promise.all(
-    (await ownRepositories(git, store, checkout)).map(async repository => {
+    repositories.map(async repository => {
       const inside = await ignoredPaths(git, {
         store,
         folder: path.join(checkout.folder, repository),
@@ -139,7 +145,11 @@ async function untrackIgnored(
  * Git stores a nested repository as an empty entry, so its files go into the
  * index once.
  */
-async function stage(git: Git, store: string, checkout: Checkout) {
+async function stageWithOwnRepositories(
+  git: Git,
+  store: string,
+  checkout: Checkout
+) {
   for (const repository of await ownRepositories(git, store, checkout)) {
     const tree = await treeOf(git, store, {
       folder: path.join(checkout.folder, repository),
@@ -153,11 +163,33 @@ async function stage(git: Git, store: string, checkout: Checkout) {
   await git({store, checkout}, ['add', '--all', '--', '.'])
 }
 
+/**
+ * `git add` refuses a nested repository with no commit, and stores one with a
+ * commit as a gitlink, taken out again here (ADR 0030).
+ */
+async function stagedTree(git: Git, store: string, checkout: Checkout) {
+  const target = {store, checkout}
+  let added = false
+
+  try {
+    await git(target, ['add', '--all', '--', '.'])
+    added = true
+    const tree = oneLine(await git(target, ['write-tree']))
+
+    if (!(await takeOutGitlinks(git, target, tree.length / 2))) return tree
+  } catch {
+    // A gitlink left in the index hides its repository from `ownRepositories`.
+    if (added) fs.rmSync(checkout.index, {force: true})
+  }
+
+  await stageWithOwnRepositories(git, store, checkout)
+
+  return oneLine(await git(target, ['write-tree']))
+}
+
 async function treeOf(git: Git, store: string, checkout: Checkout) {
   try {
-    await stage(git, store, checkout)
-
-    return oneLine(await git({store, checkout}, ['write-tree']))
+    return await stagedTree(git, store, checkout)
   } finally {
     fs.rmSync(checkout.index, {force: true})
   }
@@ -181,9 +213,8 @@ export async function folderTree(
 
   fs.mkdirSync(path.dirname(checkout.index), {recursive: true})
   removeLeftovers(checkout)
-  await stage(git, store, checkout)
 
-  return oneLine(await git({store, checkout}, ['write-tree']))
+  return stagedTree(git, store, checkout)
 }
 
 /** Returns `parent` when nothing differs. */
@@ -193,17 +224,18 @@ async function commitFolder(
   {ref, message, parent}: Saved
 ): Promise<string> {
   const {store} = versioned
+
+  const parentTree = parent
+    ? git({store}, ['rev-parse', `${parent}^{tree}`]).then(oneLine)
+    : null
+
+  // Its failure waits for staging, so `git add` is never left running.
+  void parentTree?.catch(() => undefined)
   const tree = await folderTree(git, versioned)
 
-  const parentTree =
-    parent && oneLine(await git({store}, ['rev-parse', `${parent}^{tree}`]))
+  if (parent && tree === (await parentTree)) return parent
 
-  if (parent && tree === parentTree) return parent
-
-  const commit = oneLine(
-    await git({store}, ['commit-tree', tree, '-m', message])
-  )
-
+  const commit = writeCommit(store, {tree, message})
   await git({store}, ['update-ref', ref, commit])
 
   return commit

@@ -192,6 +192,23 @@ it('keeps the files of a folder that is a git repository of its own, with a comm
   ])
 })
 
+it('keeps the files of a nested repository with a commit when git fails taking it out of the index', async () => {
+  const ownGit = git
+  git = async (target, args, input) => {
+    if (args[0] === 'update-index') throw new Error('update-index failed')
+
+    return ownGit(target, args, input)
+  }
+
+  write('notes.md', 'mine')
+  write('vendor/lib/readme.md', 'theirs')
+  await ownRepository('vendor/lib', {commit: true})
+
+  const first = await snapshot('reply-1', null)
+
+  expect(await filesIn(first)).toEqual(['notes.md', 'vendor/lib/readme.md'])
+})
+
 it('takes a Snapshot after one the app quit in the middle of, and leaves nothing of that one behind', async () => {
   write('notes.md', 'first')
   const first = await snapshot('reply-1', null)

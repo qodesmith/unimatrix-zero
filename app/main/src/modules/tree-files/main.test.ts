@@ -1138,7 +1138,7 @@ describe('User edits', () => {
       const failingUserEdit = path.join(userData, 'failing-user-edit')
       fs.writeFileSync(
         failingUserEdit,
-        `#!/bin/sh\nfor arg; do case "$arg" in "User edit "*) exit 1;; esac; done\nexec "${String(gitProgram)}" "$@"\n`,
+        `#!/bin/sh\nfor arg; do case "$arg" in refs/uz/user-edits/*) exit 1;; esac; done\nexec "${String(gitProgram)}" "$@"\n`,
         {mode: 0o755}
       )
       gitProgram = failingUserEdit
@@ -1147,7 +1147,7 @@ describe('User edits', () => {
       expect(startOf(second)?.request.prompt).not.toHaveProperty('userEdit')
       expect(userEdited()).toEqual([])
       expect(failures).toMatchObject([
-        {cmd: expect.stringContaining('User edit')},
+        {cmd: expect.stringContaining('refs/uz/user-edits/')},
       ])
     }
   )
