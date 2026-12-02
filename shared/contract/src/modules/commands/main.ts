@@ -99,9 +99,39 @@ export const TreeWorkInFolderCommand = z.strictObject({
   folder: z.string().min(1).nullable(),
 })
 
-/** `not-empty`: the Tree has files, so only an empty folder can take them. */
+/**
+ * "Move the Tree's files to a folder…": "Work in a folder…" taking only a new
+ * or empty folder, whatever the Tree holds.
+ */
+export const TreeMoveFilesToFolderCommand = z.strictObject({
+  type: z.literal('tree.move-files-to-folder'),
+  treeId: z.uuid(),
+  replyId: z.uuid().nullable(),
+  folder: z.string().min(1).nullable(),
+})
+
+/** `not-empty`: only an empty folder can take the Tree's files. */
 export const TreeWorkInFolderResult = z.strictObject({
   outcome: z.enum(['linked', 'canceled', 'not-empty']),
+})
+
+/** The Thread ending at `replyId` takes the Linked folder from the one in it. */
+export const TreePutThreadInFolderCommand = z.strictObject({
+  type: z.literal('tree.put-thread-in-folder'),
+  treeId: z.uuid(),
+  replyId: z.uuid(),
+})
+
+/** "Keep the folder in sync with the selected Thread". */
+export const TreeSetFolderSyncCommand = z.strictObject({
+  type: z.literal('tree.set-folder-sync'),
+  treeId: z.uuid(),
+  sync: z.boolean(),
+})
+
+export const TreeStopWorkingInFolderCommand = z.strictObject({
+  type: z.literal('tree.stop-working-in-folder'),
+  treeId: z.uuid(),
 })
 
 export const TreeTurnsCommand = z.strictObject({
@@ -368,6 +398,10 @@ export const CommandSchema = z.discriminatedUnion('type', [
   TreeSetToolsCommand,
   TreeSetSetupCommandCommand,
   TreeWorkInFolderCommand,
+  TreeMoveFilesToFolderCommand,
+  TreePutThreadInFolderCommand,
+  TreeSetFolderSyncCommand,
+  TreeStopWorkingInFolderCommand,
   PromptSendCommand,
   PromptDeleteCommand,
   ReplyStopCommand,
@@ -412,6 +446,10 @@ const resultSchemas = {
   'tree.set-tools': TreeSchema,
   'tree.set-setup-command': TreeSchema,
   'tree.work-in-folder': TreeWorkInFolderResult,
+  'tree.move-files-to-folder': TreeWorkInFolderResult,
+  'tree.put-thread-in-folder': Done,
+  'tree.set-folder-sync': TreeSchema,
+  'tree.stop-working-in-folder': Done,
   'prompt.send': PromptSendResult,
   'prompt.delete': PromptDeleteResult,
   'reply.stop': Done,
