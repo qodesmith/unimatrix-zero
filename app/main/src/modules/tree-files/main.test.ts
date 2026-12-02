@@ -1372,4 +1372,36 @@ describe('the leaf’s folder as it is now', () => {
 
     expect(watchedFolders()).toEqual([folderOf(first)])
   })
+
+  it('watches no leaf while a Reply runs in its folder, stages none of its writes, and watches it once its Snapshot is listed', async () => {
+    const first = send(null)
+    aiWrites(first, 'a.txt', 'one')
+    await finish(first, 'failed')
+    await showLeaf(first)
+    const staging = holdStaging()
+    staging.releaseAll()
+
+    turns.retry(treeId, first)
+    aiWrites(first, 'a.txt', 'one more')
+    watched()[0]?.changed('a.txt')
+
+    await expect.poll(watchedFolders).toEqual([])
+    expect(staging.started()).toBe(0)
+
+    await finish(first)
+    const second = await sentFrom(first)
+    treeFiles.showFiles({treeId, replyId: second})
+    const before = staging.started()
+    aiWrites(second, 'b.txt', 'two')
+    await filesAt(second)
+
+    expect(watchedFolders()).toEqual([])
+    expect(staging.started()).toBe(before)
+    expect(published).not.toContainEqual({type: 'FOLDER_CHANGED', treeId})
+
+    await finish(second)
+    await filesAt(second)
+
+    expect(watchedFolders()).toEqual([folderOf(second)])
+  })
 })

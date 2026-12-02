@@ -12,7 +12,7 @@ import {errorOf} from './failures'
 import {isEmpty} from './folder'
 import {folderTree, ignoredPaths, storeExists} from './store'
 import {createWatching} from './watching'
-import {holding} from './working-copies'
+import {holding, replyRunningIn} from './working-copies'
 
 /** Linux can drop a change without saying so; a list this old stages again. */
 const REUSE_MS = 10_000
@@ -78,11 +78,18 @@ export function createLiveFolders({
     return shown?.treeId === treeId && shown.replyId === replyId
   }
 
-  /** Null unless a Working copy holds the Reply at its leaf, on disk. */
+  /**
+   * Null unless a Working copy holds the Reply at its leaf, on disk, with no
+   * Reply running there: the file tree shows none of a running Reply's folder.
+   */
   function leafCopy(treeId: string, replyId: string) {
     const row = holding(db, treeId, replyId)
 
-    if (!row?.filled || (row.linked && !fs.existsSync(row.folder))) {
+    if (
+      !row?.filled ||
+      replyRunningIn(db, row.id) ||
+      (row.linked && !fs.existsSync(row.folder))
+    ) {
       return null
     }
 
@@ -209,6 +216,14 @@ export function createLiveFolders({
     if (shown?.treeId !== treeId) return
 
     const {replyId} = shown
+
+    // A Retry runs in the watched folder; listing its Snapshot watches it again.
+    if (!leafCopy(treeId, replyId)) {
+      watching.stop()
+
+      return
+    }
+
     const before = known
     const tree = await folderNow(treeId, replyId)
 

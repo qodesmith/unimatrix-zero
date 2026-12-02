@@ -6,7 +6,7 @@ import {eq} from 'drizzle-orm'
 
 const {prompts, replies} = schema
 
-type Reply = typeof replies.$inferSelect
+type ReplyRow = typeof replies.$inferSelect
 
 /**
  * What the folder held as a Reply finished: its Snapshot, null when it
@@ -15,7 +15,7 @@ type Reply = typeof replies.$inferSelect
 export function heldAfter({
   snapshotCommit,
   noSnapshot,
-}: Pick<Reply, 'snapshotCommit' | 'noSnapshot'>) {
+}: Pick<ReplyRow, 'snapshotCommit' | 'noSnapshot'>) {
   if (snapshotCommit) return snapshotCommit
 
   return noSnapshot === 'no-files' ? null : undefined
