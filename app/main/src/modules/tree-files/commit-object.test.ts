@@ -22,14 +22,22 @@ afterEach(() => {
 })
 
 it.each([
-  {offsetMinutes: 330, zone: '+0530'},
-  {offsetMinutes: -210, zone: '-0330'},
-  {offsetMinutes: 0, zone: '+0000'},
+  {offsetMinutes: 330, zone: '+0530', objectFormat: 'sha1'},
+  {offsetMinutes: -210, zone: '-0330', objectFormat: 'sha1'},
+  {offsetMinutes: 0, zone: '+0000', objectFormat: 'sha1'},
+  {offsetMinutes: 0, zone: '+0000', objectFormat: 'sha256'},
 ])(
-  'writes the commit `git commit-tree` would, at $zone, where git reads it',
-  async ({offsetMinutes, zone}) => {
+  'writes the commit `git commit-tree` would, in a $objectFormat store at $zone, where git reads it',
+  async ({offsetMinutes, zone, objectFormat}) => {
     const git = createGit(inject('gitProgram'), process.env)
-    await git({store}, ['init', '--bare', '--quiet', '--template=', store])
+    await git({store}, [
+      'init',
+      '--bare',
+      '--quiet',
+      '--template=',
+      `--object-format=${objectFormat}`,
+      store,
+    ])
 
     const tree = (
       await git({store}, ['hash-object', '-t', 'tree', '-w', '--stdin'], '')

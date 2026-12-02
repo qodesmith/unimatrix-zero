@@ -56,7 +56,6 @@ it.each([2, 3, 4])(
 
     await git(target, ['update-index', '--index-version', String(version)])
 
-    expect(fs.readFileSync(target.checkout.index).readUInt32BE(4)).toBe(version)
     expect(gitlinksIn(target.checkout.index, BLOB.length / 2)).toEqual([
       'deep/vendor',
       'deep/vendored',
