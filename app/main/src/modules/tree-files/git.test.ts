@@ -1,8 +1,31 @@
+import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import {expect, inject, it} from 'vitest'
 
-import {createGit} from './git'
+import {createGit, ownGit} from './git'
+import {removeFolder} from './test-cleanup'
+
+it.each(['clangarm64', 'ucrt64'])(
+  'starts the Windows build’s own git in %s rather than its launcher, and the program it was given elsewhere',
+  folder => {
+    const build = fs.mkdtempSync(path.join(os.tmpdir(), 'uz-git-build-'))
+    const launcher = path.join(build, 'cmd', 'git.exe')
+    const own = path.join(build, folder, 'bin', 'git.exe')
+
+    for (const file of [launcher, own]) {
+      fs.mkdirSync(path.dirname(file), {recursive: true})
+      fs.writeFileSync(file, '')
+    }
+
+    try {
+      expect(ownGit(launcher, 'win32')).toBe(own)
+      expect(ownGit(launcher, 'darwin')).toBe(launcher)
+    } finally {
+      removeFolder(build)
+    }
+  }
+)
 
 it('runs the sub-programs of the app’s own git from inside its own folder', async () => {
   const program = inject('gitProgram')

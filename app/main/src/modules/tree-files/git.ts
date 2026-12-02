@@ -11,6 +11,11 @@ const NOTHING = '/dev/null'
 
 const MAX_OUTPUT_BYTES = 256 * 1024 * 1024
 
+export const IDENTITY = {
+  name: 'Unimatrix Zero',
+  email: 'snapshots@unimatrix-zero.invalid',
+}
+
 export interface Checkout {
   folder: string
   index: string
@@ -108,11 +113,30 @@ function isolated(
     GIT_CONFIG_NOSYSTEM: '1',
     GIT_CONFIG_GLOBAL: NOTHING,
     GIT_TERMINAL_PROMPT: '0',
-    GIT_AUTHOR_NAME: 'Unimatrix Zero',
-    GIT_AUTHOR_EMAIL: 'snapshots@unimatrix-zero.invalid',
-    GIT_COMMITTER_NAME: 'Unimatrix Zero',
-    GIT_COMMITTER_EMAIL: 'snapshots@unimatrix-zero.invalid',
+    GIT_AUTHOR_NAME: IDENTITY.name,
+    GIT_AUTHOR_EMAIL: IDENTITY.email,
+    GIT_COMMITTER_NAME: IDENTITY.name,
+    GIT_COMMITTER_EMAIL: IDENTITY.email,
   }
+}
+
+/**
+ * The Windows build's `cmd\git.exe` is a launcher that starts the build's own
+ * `git.exe`, a second process at ~15 ms each (#351). The AI's commands keep
+ * the launcher, which puts the build's other programs on `PATH`.
+ */
+const WINDOWS_OWN_GITS = ['clangarm64', 'ucrt64'].map(folder =>
+  path.join(folder, 'bin', 'git.exe')
+)
+
+export function ownGit(program: string, platform = process.platform) {
+  if (platform !== 'win32') return program
+
+  const build = path.dirname(path.dirname(program))
+
+  return (
+    WINDOWS_OWN_GITS.map(own => path.join(build, own)).find(isFile) ?? program
+  )
 }
 
 /**
@@ -139,10 +163,12 @@ export type Git = (
 ) => Promise<string>
 
 export function createGit(program: string, env: NodeJS.ProcessEnv): Git {
+  const own = ownGit(program)
+
   return async (target, args, input) =>
     new Promise((resolve, reject) => {
       const child = execFile(
-        program,
+        own,
         [...isolation(program, target.checkout), ...args],
         {
           env: isolated(env, program, target),
@@ -175,7 +201,7 @@ function spawned(
   args: string[]
 ) {
   const child = spawn(
-    program,
+    ownGit(program),
     [...isolation(program, target.checkout), ...args],
     {
       env: isolated(env, program, target),
