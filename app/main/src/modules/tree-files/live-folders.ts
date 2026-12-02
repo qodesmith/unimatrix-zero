@@ -9,7 +9,7 @@ import fs from 'node:fs'
 
 import {errorOf} from './failures'
 import {isEmpty} from './folder'
-import {folderTree, storeExists} from './store'
+import {folderTree, ignoredPaths, storeExists} from './store'
 import {createWatching} from './watching'
 import {holding} from './working-copies'
 
@@ -41,11 +41,22 @@ export function createLiveFolders({
   report,
   watchFolder,
 }: LiveFoldersDeps) {
-  const watching = createWatching(treeId => {
-    publish({type: 'FOLDER_CHANGED', treeId})
-  }, watchFolder)
+  const watching = createWatching({
+    changed: treeId => {
+      recheck(treeId).catch(caught => {
+        report(errorOf(caught))
+      })
+    },
+    failed: report,
+    watchFolder,
+  })
 
   let shown: ShownReply | null = null
+
+  /** The shown leaf's folder as last staged, null when not yet. */
+  let known: {tree: string | null} | null = null
+
+  const waiting = new Map<string, Promise<string | null>>()
 
   function isShown(treeId: string, replyId: string) {
     return shown?.treeId === treeId && shown.replyId === replyId
@@ -62,49 +73,120 @@ export function createLiveFolders({
     return versioned(row)
   }
 
+  /** Before the store's first Snapshot, only the default excludes. */
+  async function ignoredIn(copy: VersionedFolder) {
+    if (!storeExists(copy.store)) return []
+
+    try {
+      return await ignoredPaths(git, copy)
+    } catch (error) {
+      report(errorOf(error))
+
+      return []
+    }
+  }
+
+  async function watchLeaf(
+    treeId: string,
+    replyId: string,
+    copy: VersionedFolder
+  ) {
+    if (watching.watches(treeId, copy.folder)) return
+
+    const ignored = await ignoredIn(copy)
+
+    if (isShown(treeId, replyId)) watching.watch(treeId, copy.folder, ignored)
+  }
+
   /** Null when no file tree shows. */
   function show(next: ShownReply | null) {
     if (next && isShown(next.treeId, next.replyId)) return
 
     shown = next
+    known = null
     watching.stop()
 
     if (!next) return
 
     queue(next.treeId, async () => {
-      if (!isShown(next.treeId, next.replyId)) return
+      const copy = isShown(next.treeId, next.replyId)
+        ? leafCopy(next.treeId, next.replyId)
+        : null
 
-      const copy = leafCopy(next.treeId, next.replyId)
-
-      if (copy) watching.watch(next.treeId, copy.folder)
+      if (copy) await watchLeaf(next.treeId, next.replyId, copy)
     }).catch(caught => {
       report(errorOf(caught))
     })
   }
 
+  async function treeNow(treeId: string, replyId: string) {
+    const copy = leafCopy(treeId, replyId)
+
+    if (!copy) return null
+
+    if (isShown(treeId, replyId)) await watchLeaf(treeId, replyId, copy)
+
+    if (!storeExists(copy.store) && isEmpty(copy.folder)) return null
+
+    try {
+      return await folderTree(git, copy)
+    } catch (error) {
+      report(errorOf(error))
+
+      return null
+    }
+  }
+
   /**
    * Taken in the Tree's queue, so never while a Snapshot stages the same
    * index. One that fails is reported, and the files are listed as last saved.
-   * Starts watching the folder while the file tree shows the Reply.
+   * Starts watching the folder while the file tree shows the Reply. Every call
+   * that comes while a staging waits in the queue shares it.
    */
   async function folderNow(treeId: string, replyId: string) {
-    return queue(treeId, async () => {
-      const copy = leafCopy(treeId, replyId)
+    const key = `${treeId}/${replyId}`
+    const next = waiting.get(key)
 
-      if (!copy) return null
+    if (next) return next
 
-      if (isShown(treeId, replyId)) watching.watch(treeId, copy.folder)
+    const taken = queue(treeId, async () => {
+      waiting.delete(key)
+      const tree = await treeNow(treeId, replyId)
 
-      if (!storeExists(copy.store) && isEmpty(copy.folder)) return null
+      if (isShown(treeId, replyId)) known = {tree}
 
-      try {
-        return await folderTree(git, copy)
-      } catch (error) {
-        report(errorOf(error))
-
-        return null
-      }
+      return tree
     })
+
+    waiting.set(key, taken)
+
+    return taken
+  }
+
+  /** A change git doesn't stage is in what it ignores, maybe only now. */
+  async function ignoreAgain(treeId: string, replyId: string) {
+    await queue(treeId, async () => {
+      const copy = isShown(treeId, replyId) ? leafCopy(treeId, replyId) : null
+
+      if (copy) watching.ignore(treeId, copy.folder, await ignoredIn(copy))
+    })
+  }
+
+  /** Says the folder changed only when its staged tree did. */
+  async function recheck(treeId: string) {
+    if (shown?.treeId !== treeId) return
+
+    const {replyId} = shown
+    const before = known
+    const tree = await folderNow(treeId, replyId)
+
+    if (!isShown(treeId, replyId)) return
+
+    if (before === null || before.tree !== tree) {
+      publish({type: 'FOLDER_CHANGED', treeId})
+    } else {
+      await ignoreAgain(treeId, replyId)
+    }
   }
 
   return {

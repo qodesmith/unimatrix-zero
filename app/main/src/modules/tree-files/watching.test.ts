@@ -1,4 +1,4 @@
-import type {FolderWatcher} from './watching'
+import type {FolderEvents, FolderWatcher} from './watching'
 
 import path from 'node:path'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
@@ -8,18 +8,27 @@ import {createWatching} from './watching'
 
 interface FakeWatcher {
   folder: string
+  ignored: (name: string) => boolean
   changed: (name: string | null) => void
+  fail: (error: Error) => void
   closed: boolean
 }
 
 let watchers: FakeWatcher[]
 let called: string[]
+let failures: string[]
 
 function fakeWatch(
   folder: string,
-  changed: (name: string | null) => void
+  {ignored, changed}: FolderEvents
 ): FolderWatcher {
-  const watcher: FakeWatcher = {folder, changed, closed: false}
+  const watcher: FakeWatcher = {
+    folder,
+    ignored,
+    changed,
+    fail: () => undefined,
+    closed: false,
+  }
 
   watchers.push(watcher)
 
@@ -27,7 +36,9 @@ function fakeWatch(
     close: () => {
       watcher.closed = true
     },
-    on: () => undefined,
+    on: (_event, failed) => {
+      watcher.fail = failed
+    },
   }
 }
 
@@ -41,13 +52,18 @@ function change(name: string) {
   }
 }
 
-function watching() {
-  return createWatching(treeId => called.push(treeId), fakeWatch)
+function watching(watchFolder = fakeWatch) {
+  return createWatching({
+    changed: treeId => called.push(treeId),
+    failed: ({message}) => failures.push(message),
+    watchFolder,
+  })
 }
 
 beforeEach(() => {
   watchers = []
   called = []
+  failures = []
 })
 
 afterEach(() => {
@@ -58,7 +74,7 @@ describe('watching a folder', () => {
   it('says so once a burst of changes settles, and never for one under .git or a default exclude', () => {
     vi.useFakeTimers()
     const watched = watching()
-    watched.watch('tree', '/folder')
+    watched.watch('tree', '/folder', [])
 
     change(path.join('.git', 'index'))
 
@@ -79,11 +95,75 @@ describe('watching a folder', () => {
     expect(called).toEqual(['tree'])
   })
 
+  it('says so within a second while changes never stop', () => {
+    vi.useFakeTimers()
+    const watched = watching()
+    watched.watch('tree', '/folder', [])
+
+    for (let tick = 0; tick < 9; tick += 1) {
+      change('a.txt')
+      vi.advanceTimersByTime(100)
+    }
+
+    expect(called).toEqual([])
+
+    change('a.txt')
+    vi.advanceTimersByTime(100)
+
+    expect(called).toEqual(['tree'])
+  })
+
+  it('leaves out .git, a default exclude and what git ignores at any depth, with either separator, and watches again once what git ignores changed', () => {
+    const watched = watching()
+    watched.watch('tree', '/folder', ['coverage/', 'logs/today.log'])
+    const [first] = watchers
+
+    expect(
+      [
+        '.git',
+        path.join('.git', 'index'),
+        'node_modules',
+        'src/node_modules/a/b.js',
+        'src\\.venv',
+        'coverage',
+        'coverage\\lcov.info',
+        'logs/today.log',
+        'logs/yesterday.log',
+        'src/coverage',
+        'a.txt',
+      ].filter(name => first?.ignored(name) === true)
+    ).toEqual([
+      '.git',
+      path.join('.git', 'index'),
+      'node_modules',
+      'src/node_modules/a/b.js',
+      'src\\.venv',
+      'coverage',
+      'coverage\\lcov.info',
+      'logs/today.log',
+    ])
+
+    watched.ignore('other', '/folder', ['.turbo/'])
+    watched.ignore('tree', '/folder', ['logs/today.log', 'coverage/'])
+
+    expect(watchers).toHaveLength(1)
+
+    watched.ignore('tree', '/folder', [
+      'coverage/',
+      'logs/today.log',
+      '.turbo/',
+    ])
+
+    expect(open()).toEqual(['/folder'])
+    expect(first?.closed).toBe(true)
+    expect(watchers[1]?.ignored('.turbo/cache')).toBe(true)
+  })
+
   it('watches one folder at a time, and stops on the folder it forgets before its change settles', () => {
     vi.useFakeTimers()
     const watched = watching()
-    watched.watch('first', '/one')
-    watched.watch('second', '/two')
+    watched.watch('first', '/one', [])
+    watched.watch('second', '/two', [])
 
     expect(open()).toEqual(['/two'])
 
@@ -99,16 +179,23 @@ describe('watching a folder', () => {
     expect(called).toEqual([])
   })
 
-  it('watches nothing when the folder can’t be watched', () => {
-    const watched = createWatching(
-      () => undefined,
-      () => {
-        throw new Error('ENOSPC')
-      }
-    )
+  it('watches nothing and reports why when the folder can’t be watched, or its watcher fails', () => {
+    const watched = watching(() => {
+      throw new Error('ENOSPC')
+    })
 
     expect(() => {
-      watched.watch('tree', '/gone')
+      watched.watch('tree', '/gone', [])
     }).not.toThrow()
+
+    const failing = watching()
+    failing.watch('tree', '/folder', [])
+    watchers[0]?.fail(new Error('EMFILE'))
+
+    expect(open()).toEqual([])
+    expect(failures).toEqual([
+      'Watching the folder failed: ENOSPC',
+      'Watching the folder failed: EMFILE',
+    ])
   })
 })

@@ -69,6 +69,38 @@ export async function ownRepositories(
   return untracked.split('\0').filter(entry => entry.endsWith('/'))
 }
 
+/**
+ * What git leaves out of the folder, a folder as its path and a slash, a
+ * nested repository's own ignores included.
+ */
+export async function ignoredPaths(
+  git: Git,
+  {store, ...checkout}: VersionedFolder
+): Promise<string[]> {
+  const listed = await git({store, checkout}, [
+    'ls-files',
+    '--others',
+    '--ignored',
+    '--exclude-standard',
+    '--directory',
+    '-z',
+  ])
+
+  const nested = await Promise.all(
+    (await ownRepositories(git, store, checkout)).map(async repository => {
+      const inside = await ignoredPaths(git, {
+        store,
+        folder: path.join(checkout.folder, repository),
+        index: `${checkout.index}.${randomUUID()}`,
+      })
+
+      return inside.map(entry => `${repository}${entry}`)
+    })
+  )
+
+  return [...listed.split('\0').filter(entry => entry !== ''), ...nested.flat()]
+}
+
 /** `git add` never drops a file already in the index. */
 async function untrackIgnored(
   git: Git,

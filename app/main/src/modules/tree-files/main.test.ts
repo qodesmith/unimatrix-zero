@@ -1,6 +1,6 @@
 import type {Database} from '#modules/database/main'
 import type {Desktop} from './main'
-import type {FolderWatcher} from './watching'
+import type {FolderEvents, FolderWatcher} from './watching'
 import type {AppEvent} from '@uz/contract/events'
 import type {HostCommand} from '@uz/contract/host'
 import type {ProviderId} from '@uz/contract/providers'
@@ -11,10 +11,11 @@ import {createTrees} from '#modules/trees/main'
 import {createTurns} from '#modules/turns/main'
 import {DEFAULT_TREE_TOOLS} from '@uz/contract/tools'
 import {eq} from 'drizzle-orm'
+import {execFileSync} from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import {afterEach, beforeEach, describe, expect, inject, it} from 'vitest'
+import {afterEach, beforeEach, describe, expect, inject, it, vi} from 'vitest'
 
 import {createTreeFiles} from './main'
 import {removeFolder} from './test-cleanup'
@@ -36,17 +37,19 @@ let watchers: FakeWatcher[]
 
 interface FakeWatcher {
   folder: string
+  ignored: (name: string) => boolean
   changed: (name: string | null) => void
-  fail: () => void
+  fail: (error: Error) => void
   closed: boolean
 }
 
 function watchFolder(
   folder: string,
-  changed: (name: string | null) => void
+  {ignored, changed}: FolderEvents
 ): FolderWatcher {
   const watcher: FakeWatcher = {
     folder,
+    ignored,
     changed,
     fail: () => undefined,
     closed: false,
@@ -153,6 +156,7 @@ beforeEach(() => {
 })
 
 afterEach(async () => {
+  vi.useRealTimers()
   await treeFiles.withChangedFiles(treeId, [])
   treeFiles.stopWatching()
   removeFolder(userData)
@@ -952,7 +956,9 @@ describe('a Working copy per Thread', () => {
 })
 
 function handWrites(replyId: string, name: string, text: string) {
-  fs.writeFileSync(path.join(folderOf(replyId), name), text)
+  const file = path.join(folderOf(replyId), name)
+  fs.mkdirSync(path.dirname(file), {recursive: true})
+  fs.writeFileSync(file, text)
 }
 
 function userEditOf(replyId: string) {
@@ -1114,6 +1120,27 @@ async function filesAt(replyId: string) {
   }))
 }
 
+/** Holds every staging of a folder until released, and counts them. */
+function holdStaging() {
+  const log = path.join(userData, 'stagings')
+  const release = path.join(userData, 'release-staging')
+  const holding = path.join(userData, 'holding-git')
+  fs.writeFileSync(log, '')
+  fs.writeFileSync(
+    holding,
+    `#!/bin/sh\nfor arg; do\n  if [ "$arg" = write-tree ]; then\n    echo >> "${log}"\n    while [ ! -f "${release}" ]; do sleep 0.01; done\n  fi\ndone\nexec "${String(gitProgram)}" "$@"\n`,
+    {mode: 0o755}
+  )
+  gitProgram = holding
+
+  return {
+    started: () => fs.readFileSync(log, 'utf8').length,
+    release: () => {
+      fs.writeFileSync(release, '')
+    },
+  }
+}
+
 async function showLeaf(replyId: string) {
   treeFiles.showFiles({treeId, replyId})
   await expect.poll(watchedFolders).toEqual([folderOf(replyId)])
@@ -1158,19 +1185,81 @@ describe('the leaf’s folder as it is now', () => {
     ).toMatchObject({path: 'e.txt', preview: 'text', onDisk: true})
   })
 
-  it('watches the folder of the leaf the file tree shows, and says the folder changed after a write in it', async () => {
+  it('watches the shown leaf’s folder without what git ignores, a nested repository’s included, says it changed only once git sees a change, and stops watching a folder git began ignoring', async () => {
     const first = send(null)
     aiWrites(first, 'a.txt', 'one')
+    aiWrites(first, '.gitignore', 'coverage/\nout/\n')
     await finish(first)
+    handWrites(first, 'coverage/lcov.info', 'covered')
+    execFileSync(String(gitProgram), [
+      'init',
+      '--quiet',
+      path.join(folderOf(first), 'vendor', 'lib'),
+    ])
+    handWrites(first, 'vendor/lib/.gitignore', 'tmp/\n')
+    handWrites(first, 'vendor/lib/tmp/lib.o', 'built')
 
     await showLeaf(first)
+    await filesAt(first)
+    const [watcher] = watched()
+
+    expect(
+      [
+        'coverage/lcov.info',
+        'build/app.js',
+        'vendor/lib/tmp/lib.o',
+        'vendor/lib/lib.c',
+        'out/app.js',
+        'a.txt',
+      ].filter(name => watcher?.ignored(name) === true)
+    ).toEqual(['coverage/lcov.info', 'build/app.js', 'vendor/lib/tmp/lib.o'])
+
     published = []
-    watched()[0]?.changed('by-hand.txt')
+    handWrites(first, 'out/app.js', 'built')
+    watcher?.changed(path.join('out', 'app.js'))
+
+    await expect.poll(() => watched()[0]?.ignored('out/app.js')).toBe(true)
+    expect(published).toEqual([])
+
+    handWrites(first, 'a.txt', 'one by hand')
+    watched()[0]?.changed('a.txt')
 
     await expect
       .poll(() => published)
-      .toContainEqual({type: 'FOLDER_CHANGED', treeId})
+      .toEqual([{type: 'FOLDER_CHANGED', treeId}])
   })
+
+  it.skipIf(process.platform === 'win32')(
+    'stages the shown leaf’s folder once more for all the changes that come while it is staged',
+    async () => {
+      const first = send(null)
+      aiWrites(first, 'a.txt', 'one')
+      await finish(first)
+      await showLeaf(first)
+      await filesAt(first)
+      const staging = holdStaging()
+      vi.useFakeTimers({toFake: ['setTimeout', 'clearTimeout', 'Date']})
+
+      function changesBy(text: string) {
+        handWrites(first, 'a.txt', text)
+        watched()[0]?.changed('a.txt')
+        vi.advanceTimersByTime(250)
+      }
+
+      changesBy('two')
+      await expect.poll(staging.started).toBe(1)
+      changesBy('three')
+      changesBy('four')
+      changesBy('five')
+      vi.useRealTimers()
+      staging.release()
+
+      await expect
+        .poll(() => published.filter(event => event.type === 'FOLDER_CHANGED'))
+        .toHaveLength(4)
+      expect(staging.started()).toBe(2)
+    }
+  )
 
   it('watches nothing while the file tree shows an earlier Turn, none, or a deleted Tree, even as the leaf is listed', async () => {
     const first = send(null)
@@ -1197,15 +1286,18 @@ describe('the leaf’s folder as it is now', () => {
     expect(watchedFolders()).toEqual([])
   })
 
-  it('watches the shown leaf again when its files are listed after its watcher failed', async () => {
+  it('reports why the shown leaf’s watcher failed, and watches it again when its files are listed', async () => {
     const first = send(null)
     aiWrites(first, 'a.txt', 'one')
     await finish(first)
     await showLeaf(first)
 
-    watched()[0]?.fail()
+    watched()[0]?.fail(new Error('EMFILE'))
 
     expect(watchedFolders()).toEqual([])
+    expect(failures).toMatchObject([
+      {message: 'Watching the folder failed: EMFILE'},
+    ])
 
     await filesAt(first)
 
