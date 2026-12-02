@@ -195,21 +195,17 @@ export interface GitBlobs {
 }
 
 function spawned(
-  program: string,
+  {program, own}: Record<'program' | 'own', string>,
   env: NodeJS.ProcessEnv,
   target: GitTarget,
   args: string[]
 ) {
-  const child = spawn(
-    withoutLauncher(program),
-    [...isolation(program, target.checkout), ...args],
-    {
-      env: isolated(env, program, target),
-      cwd: target.checkout?.folder,
-      stdio: ['ignore', 'pipe', 'pipe'],
-      windowsHide: true,
-    }
-  )
+  const child = spawn(own, [...isolation(program, target.checkout), ...args], {
+    env: isolated(env, program, target),
+    cwd: target.checkout?.folder,
+    stdio: ['ignore', 'pipe', 'pipe'],
+    windowsHide: true,
+  })
 
   const stderr: Buffer[] = []
   child.stderr.on('data', (chunk: Buffer) => stderr.push(chunk))
@@ -227,8 +223,10 @@ export function createGitBlobs(
   program: string,
   env: NodeJS.ProcessEnv
 ): GitBlobs {
+  const own = withoutLauncher(program)
+
   function catBlob(store: string, blob: string) {
-    return spawned(program, env, {store}, ['cat-file', 'blob', blob])
+    return spawned({program, own}, env, {store}, ['cat-file', 'blob', blob])
   }
 
   return {
@@ -277,8 +275,10 @@ export function createGitEntries(
   program: string,
   env: NodeJS.ProcessEnv
 ): GitEntries {
+  const own = withoutLauncher(program)
+
   return async (target, args, most) => {
-    const run = spawned(program, env, target, args)
+    const run = spawned({program, own}, env, target, args)
     const entries: string[] = []
     let rest = ''
 

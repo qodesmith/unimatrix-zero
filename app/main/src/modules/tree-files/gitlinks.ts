@@ -24,7 +24,6 @@ function varint(data: Buffer, start: number) {
   return {value, at}
 }
 
-/** The entry's name, and where the next entry starts. */
 function nameOf(
   data: Buffer,
   {
@@ -44,7 +43,7 @@ function nameOf(
       data.subarray(strip.at, end),
     ])
 
-    return {name, next: end + 1}
+    return {name, nextAt: end + 1}
   }
 
   const length =
@@ -55,7 +54,7 @@ function nameOf(
   // Versions 2 and 3 pad each entry with 1 to 8 NULs to a multiple of 8.
   return {
     name: data.subarray(nameAt, nameAt + length),
-    next: at + ((nameAt - at + length + 8) & ~7),
+    nextAt: at + ((nameAt - at + length + 8) & ~7),
   }
 }
 
@@ -83,12 +82,12 @@ export function gitlinksIn(index: string, hashBytes: number): string[] {
     const flags = data.readUInt16BE(at + FIXED_FIELDS + hashBytes)
     const extended = version >= 3 && flags & EXTENDED ? 2 : 0
     const nameAt = at + FIXED_FIELDS + hashBytes + 2 + extended
-    const {name, next} = nameOf(data, {at, nameAt, flags, version, last})
+    const {name, nextAt} = nameOf(data, {at, nameAt, flags, version, last})
 
     if ((mode & MODE_TYPE) === GITLINK) gitlinks.push(STRICT_UTF8.decode(name))
 
     last = name
-    at = next
+    at = nextAt
   }
 
   return gitlinks
