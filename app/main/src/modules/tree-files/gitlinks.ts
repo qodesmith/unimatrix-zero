@@ -61,11 +61,17 @@ function nameOf(
 /**
  * The nested repositories `git add` put in the index as one entry each, as it
  * does a folder whose own `.git` has a commit. Reads the index file itself,
- * since asking git costs a process (#351).
+ * since asking git costs a process.
  */
 export function gitlinksIn(index: string, hashBytes: number): string[] {
   const data = fs.readFileSync(index)
   const version = data.readUInt32BE(4)
+
+  // The caller stages the slow way on a throw.
+  if (data.toString('latin1', 0, 4) !== 'DIRC' || version < 2 || version > 4) {
+    throw new Error(`Unreadable index: ${index}`)
+  }
+
   const count = data.readUInt32BE(8)
   const gitlinks: string[] = []
   let at = 12

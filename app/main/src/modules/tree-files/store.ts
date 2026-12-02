@@ -145,7 +145,7 @@ async function untrackIgnored(
  * Git stores a nested repository as an empty entry, so its files go into the
  * index once.
  */
-async function stageOwnRepositories(
+async function stageWithOwnRepositories(
   git: Git,
   store: string,
   checkout: Checkout
@@ -164,7 +164,7 @@ async function stageOwnRepositories(
 }
 
 /**
- * Each git process costs ~70 ms on Windows (#351), so `ownRepositories` runs
+ * Each git process costs ~70 ms on Windows, so `ownRepositories` runs
  * only for a nested repository the index doesn't hold yet: `git add` refuses
  * one with no commit, and stores one with a commit as a gitlink, taken out
  * again here.
@@ -181,7 +181,7 @@ async function stagedTree(git: Git, store: string, checkout: Checkout) {
     // Any other failure repeats below, where it is thrown.
   }
 
-  await stageOwnRepositories(git, store, checkout)
+  await stageWithOwnRepositories(git, store, checkout)
 
   return oneLine(await git(target, ['write-tree']))
 }
@@ -224,12 +224,15 @@ async function commitFolder(
 ): Promise<string> {
   const {store} = versioned
 
-  const [tree, parentTree] = await Promise.all([
-    folderTree(git, versioned),
-    parent && git({store}, ['rev-parse', `${parent}^{tree}`]).then(oneLine),
-  ])
+  const parentTree = parent
+    ? git({store}, ['rev-parse', `${parent}^{tree}`]).then(oneLine)
+    : null
 
-  if (parent && tree === parentTree) return parent
+  // Its failure waits for staging, so `git add` is never left running.
+  void parentTree?.catch(() => undefined)
+  const tree = await folderTree(git, versioned)
+
+  if (parent && tree === (await parentTree)) return parent
 
   const commit = writeCommit(store, {tree, message})
   await git({store}, ['update-ref', ref, commit])

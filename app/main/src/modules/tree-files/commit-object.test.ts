@@ -2,9 +2,9 @@ import {execFileSync} from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import {afterEach, beforeEach, expect, inject, it} from 'vitest'
+import {afterEach, beforeEach, expect, inject, it, vi} from 'vitest'
 
-import {writeCommit} from './commit-object'
+import {commitTimeOf, writeCommit} from './commit-object'
 import {IDENTITY, createGit} from './git'
 import {removeFolder} from './test-cleanup'
 
@@ -19,6 +19,16 @@ beforeEach(() => {
 
 afterEach(() => {
   removeFolder(path.dirname(store))
+})
+
+it('dates a commit in the computer’s own zone, east of UTC as plus', () => {
+  const date = new Date(1_764_675_000_500)
+  vi.spyOn(date, 'getTimezoneOffset').mockReturnValue(-330)
+
+  expect(commitTimeOf(date)).toEqual({
+    seconds: 1_764_675_000,
+    offsetMinutes: 330,
+  })
 })
 
 it.each([

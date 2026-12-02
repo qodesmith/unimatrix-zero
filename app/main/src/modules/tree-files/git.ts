@@ -122,14 +122,14 @@ function isolated(
 
 /**
  * The Windows build's `cmd\git.exe` is a launcher that starts the build's own
- * `git.exe`, a second process at ~15 ms each (#351). The AI's commands keep
+ * `git.exe`, a second process at ~15 ms each. The AI's commands keep
  * the launcher, which puts the build's other programs on `PATH`.
  */
 const WINDOWS_OWN_GITS = ['clangarm64', 'ucrt64'].map(folder =>
   path.join(folder, 'bin', 'git.exe')
 )
 
-export function ownGit(program: string, platform = process.platform) {
+export function withoutLauncher(program: string, platform = process.platform) {
   if (platform !== 'win32') return program
 
   const build = path.dirname(path.dirname(program))
@@ -163,7 +163,7 @@ export type Git = (
 ) => Promise<string>
 
 export function createGit(program: string, env: NodeJS.ProcessEnv): Git {
-  const own = ownGit(program)
+  const own = withoutLauncher(program)
 
   return async (target, args, input) =>
     new Promise((resolve, reject) => {
@@ -201,7 +201,7 @@ function spawned(
   args: string[]
 ) {
   const child = spawn(
-    ownGit(program),
+    withoutLauncher(program),
     [...isolation(program, target.checkout), ...args],
     {
       env: isolated(env, program, target),

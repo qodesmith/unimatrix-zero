@@ -3,11 +3,11 @@ import os from 'node:os'
 import path from 'node:path'
 import {expect, inject, it} from 'vitest'
 
-import {createGit, ownGit} from './git'
+import {createGit, withoutLauncher} from './git'
 import {removeFolder} from './test-cleanup'
 
 it.each(['clangarm64', 'ucrt64'])(
-  'starts the Windows build’s own git in %s rather than its launcher, and the program it was given elsewhere',
+  'picks the Windows build’s own git in %s over its launcher, and keeps the program it was given elsewhere',
   folder => {
     const build = fs.mkdtempSync(path.join(os.tmpdir(), 'uz-git-build-'))
     const launcher = path.join(build, 'cmd', 'git.exe')
@@ -19,8 +19,8 @@ it.each(['clangarm64', 'ucrt64'])(
     }
 
     try {
-      expect(ownGit(launcher, 'win32')).toBe(own)
-      expect(ownGit(launcher, 'darwin')).toBe(launcher)
+      expect(withoutLauncher(launcher, 'win32')).toBe(own)
+      expect(withoutLauncher(launcher, 'darwin')).toBe(launcher)
     } finally {
       removeFolder(build)
     }
