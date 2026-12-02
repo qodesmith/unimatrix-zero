@@ -1372,9 +1372,12 @@ describe('the Files section', () => {
 
   it('says files at an earlier Turn are as they were then, and saves a copy of them', async () => {
     const tree = savedTree({title: 'Notes'})
-    const later = {...latest, snapshot: {...latest.snapshot, onDisk: false}}
-    const main = fakeMain(savedThread(tree, earlier, later))
+    const main = fakeMain(savedThread(tree, earlier, latest))
     await openTreeOf(main, 'Notes')
+    await turnNode('Reply one')
+      .getByRole('button', {name: 'Open in Chat mode'})
+      .first()
+      .click()
 
     await expect
       .element(
@@ -1389,7 +1392,7 @@ describe('the Files section', () => {
       {
         type: 'tree-files.save-copy',
         treeId: tree.id,
-        replyId: main.replies[1]?.id,
+        replyId: main.replies[0]?.id,
       },
     ])
   })
@@ -1401,14 +1404,13 @@ describe('the Files section', () => {
     'offers no Save a copy… for an earlier Turn with %s',
     async (_case, files) => {
       const tree = savedTree({title: 'Notes'})
-
-      const later = {
-        ...latest,
-        snapshot: {onDisk: false, endsThread: true, files},
-      }
-
-      const main = fakeMain(savedThread(tree, earlier, later))
+      const first = {...earlier, snapshot: {...earlier.snapshot, files}}
+      const main = fakeMain(savedThread(tree, first, latest))
       await openTreeOf(main, 'Notes')
+      await turnNode('Reply one')
+        .getByRole('button', {name: 'Open in Chat mode'})
+        .first()
+        .click()
 
       await expect
         .element(
@@ -1686,6 +1688,59 @@ describe('the folder a Tree works in', () => {
         )
       )
       .not.toBeInTheDocument()
+  })
+
+  it('says a Thread swapped out of the folder still has its last Reply’s files, not an earlier Turn’s, and only that once the folder waits to switch back to it', async () => {
+    const main = fakeMain(workingInFolder({sync: true}))
+    await openTreeOf(main, 'Notes')
+    const [tree] = main.trees
+    const [, leaf] = main.replies
+
+    if (!tree?.linkedFolder || !leaf) throw new Error('No folder')
+
+    const swappedOut = {...tree.linkedFolder, replyId: crypto.randomUUID()}
+    main.snapshots[leaf.id] = {...latest.snapshot, onDisk: false}
+    main.publish({
+      type: 'TREE_CHANGED',
+      tree: {...tree, linkedFolder: swappedOut},
+    })
+    main.publish({type: 'FOLDER_CHANGED', treeId: tree.id})
+
+    const lastReply = filesSection().getByText(
+      'This Thread’s files are as its last Reply left them.',
+      {exact: false}
+    )
+
+    const madeAgain = filesSection().getByText(
+      'Its own folder is made again when you send a Prompt from it.',
+      {exact: false}
+    )
+
+    await expect.element(lastReply).toBeVisible()
+    await expect.element(madeAgain).toBeVisible()
+    await expect
+      .element(filesSection().getByText('earlier Turn', {exact: false}))
+      .not.toBeInTheDocument()
+    await expect
+      .element(filesSection().getByRole('button', {name: 'Save a copy…'}))
+      .toBeVisible()
+
+    main.publish({
+      type: 'TEXT_DELTA',
+      treeId: tree.id,
+      replyId: crypto.randomUUID(),
+      delta: 'Hi',
+    })
+
+    await expect
+      .element(
+        filesSection().getByText(
+          'The folder switches to this Thread once the AI finishes its Reply.'
+        )
+      )
+      .toBeVisible()
+    await expect.element(lastReply).toBeVisible()
+    await expect.element(madeAgain).not.toBeInTheDocument()
   })
 
   it('stops working in the folder once the user confirms, saying the folder stays as it is and the Tree goes on with its saved files', async () => {

@@ -66,7 +66,10 @@ interface Swap {
   treeId: string
   replyId: string
   linked: WorkingCopyRow | null
-  /** The new Linked folder row, when the folder had none. */
+  /**
+   * The Linked folder row's id: `linked`'s, or a new one when the folder had
+   * none.
+   */
   linkedId: string
   incoming: WorkingCopyRow | null
   linkSnapshot: string | null

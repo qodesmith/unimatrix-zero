@@ -28,16 +28,28 @@ interface SnapshotProps {
   replyId: string
 }
 
-function EarlierTurn({
+/** A Thread the folder will switch to gets no folder of its own. */
+function notOnDiskText(endsThread: boolean, folderWaits: boolean) {
+  if (!endsThread) return 'These files are as they were at an earlier Turn.'
+
+  const lastReply = 'This Thread’s files are as its last Reply left them.'
+
+  return folderWaits
+    ? lastReply
+    : `${lastReply} Its own folder is made again when you send a Prompt from it.`
+}
+
+function NotOnDisk({
   treeId,
   replyId,
   saves,
-}: SnapshotProps & {saves: boolean}) {
+  children,
+}: SnapshotProps & {saves: boolean; children: string}) {
   const {error, run} = useCommand()
 
   return (
     <Banner>
-      <p>These files are as they were at an earlier Turn.</p>
+      <p>{children}</p>
       {saves && (
         <Button
           variant="outline"
@@ -68,10 +80,11 @@ function Snapshot({
   if (list.isError) return <Refusal error={list.error.message} />
 
   const {files, onDisk, endsThread} = list.data
+  const folderWaits = folderMayWait && endsThread
 
   return (
     <div className="flex h-full flex-col">
-      {folderMayWait && endsThread && (
+      {folderWaits && (
         <Banner>
           <p>
             The folder switches to this Thread once the AI finishes its Reply.
@@ -79,11 +92,13 @@ function Snapshot({
         </Banner>
       )}
       {!onDisk && (
-        <EarlierTurn
+        <NotOnDisk
           treeId={treeId}
           replyId={replyId}
           saves={files.some(file => file.change !== 'deleted')}
-        />
+        >
+          {notOnDiskText(endsThread, folderWaits)}
+        </NotOnDisk>
       )}
       {files.length === 0 ? (
         <Quiet>No files yet.</Quiet>
