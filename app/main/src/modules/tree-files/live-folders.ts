@@ -96,7 +96,10 @@ export function createLiveFolders({
     return versioned(row)
   }
 
-  /** Before the store's first Snapshot, only the default excludes. */
+  /**
+   * Before the store's first Snapshot, only the default excludes. Null when git
+   * can't list them.
+   */
   async function ignoredIn(copy: VersionedFolder) {
     if (!storeExists(copy.store)) return []
 
@@ -105,7 +108,7 @@ export function createLiveFolders({
     } catch (error) {
       report(errorOf(error))
 
-      return []
+      return null
     }
   }
 
@@ -116,7 +119,7 @@ export function createLiveFolders({
   ) {
     if (watching.watches(treeId, copy.folder)) return
 
-    const ignored = await ignoredIn(copy)
+    const ignored = (await ignoredIn(copy)) ?? []
 
     if (isShown(treeId, replyId)) watching.watch(treeId, copy.folder, ignored)
   }
@@ -202,12 +205,17 @@ export function createLiveFolders({
     return taken
   }
 
-  /** A change git doesn't stage is in what it ignores, maybe only now. */
+  /**
+   * A change git doesn't stage is in what it ignores, maybe only now. While git
+   * can't list that, the watcher keeps skipping what it skipped.
+   */
   async function ignoreAgain(treeId: string, replyId: string) {
     await queue(treeId, async () => {
       const copy = isShown(treeId, replyId) ? leafCopy(treeId, replyId) : null
 
-      if (copy) watching.ignore(treeId, copy.folder, await ignoredIn(copy))
+      const ignored = copy ? await ignoredIn(copy) : null
+
+      if (copy && ignored) watching.ignore(treeId, copy.folder, ignored)
     })
   }
 

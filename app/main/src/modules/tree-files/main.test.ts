@@ -611,6 +611,17 @@ function promptOf(replyId: string) {
   return found
 }
 
+/** Fails git's listing of what it ignores. */
+function failIgnoredListing() {
+  const failingListing = path.join(userData, 'failing-listing')
+  fs.writeFileSync(
+    failingListing,
+    `#!/bin/sh\nfor arg; do [ "$arg" = --directory ] && exit 1; done\nexec "${String(gitProgram)}" "$@"\n`,
+    {mode: 0o755}
+  )
+  gitProgram = failingListing
+}
+
 describe('a Working copy per Thread', () => {
   it('gives a new Branch its own folder holding the files of the Reply it answers, and keeps each Branch’s writes and Snapshots to itself', async () => {
     const first = send(null)
@@ -751,13 +762,7 @@ describe('a Working copy per Thread', () => {
       await finish(first)
       await finish(await sentFrom(first))
 
-      const failingListing = path.join(userData, 'failing-listing')
-      fs.writeFileSync(
-        failingListing,
-        `#!/bin/sh\nfor arg; do [ "$arg" = --directory ] && exit 1; done\nexec "${String(gitProgram)}" "$@"\n`,
-        {mode: 0o755}
-      )
-      gitProgram = failingListing
+      failIgnoredListing()
       const branched = await sentFrom(first)
 
       expect(systemPromptOf(branched)).toMatch(/may not have come/)
@@ -1243,6 +1248,31 @@ describe('the leaf’s folder as it is now', () => {
       .poll(() => published)
       .toEqual([{type: 'FOLDER_CHANGED', treeId}])
   })
+
+  it.skipIf(process.platform === 'win32')(
+    'keeps the shown leaf’s watcher, skipping what git ignored, when git can’t list what it ignores again, and reports why',
+    async () => {
+      const first = send(null)
+      aiWrites(first, 'a.txt', 'one')
+      aiWrites(first, '.gitignore', 'coverage/\nout/\n')
+      await finish(first)
+      handWrites(first, 'coverage/lcov.info', 'covered')
+      await showLeaf(first)
+      await filesAt(first)
+      const [watcher] = watched()
+
+      failIgnoredListing()
+      handWrites(first, 'out/app.js', 'built')
+      watcher?.changed(path.join('out', 'app.js'))
+
+      await expect
+        .poll(() => failures)
+        .toMatchObject([{cmd: expect.stringContaining('--directory')}])
+      await filesAt(first)
+
+      expect(watched()).toEqual([watcher])
+    }
+  )
 
   it.skipIf(process.platform === 'win32')(
     'stages the shown leaf’s folder once more for all the changes that come while it is staged, as they go on coming',

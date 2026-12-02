@@ -103,9 +103,7 @@ export function createUserEdits({
       treeId,
       replyId,
       afterReply,
-    }: Omit<Claim, 'parentReplyId' | 'replaced'> & {
-      afterReply: string
-    }
+    }: Pick<Claim, 'treeId' | 'replyId'> & {afterReply: string}
   ) {
     const from = snapshotCommitOf(db, afterReply)
     const prompt = promptOf(db, replyId)
