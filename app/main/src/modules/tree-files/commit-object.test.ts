@@ -69,7 +69,7 @@ function gitsCommit(tree: string, message: string, zone: string) {
     .toString()
     .trim()
 
-  fs.rmSync(path.join(store, 'objects', id.slice(0, 2)), {recursive: true})
+  removeFolder(path.join(store, 'objects', id.slice(0, 2)))
 
   return id
 }
