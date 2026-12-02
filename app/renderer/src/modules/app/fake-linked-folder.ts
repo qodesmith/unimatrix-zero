@@ -1,28 +1,21 @@
 import type {Command, CommandOutcome, CommandType} from '@uz/contract/commands'
 import type {Tree} from '@uz/contract/trees'
 
-export type LinkedFolderCommand = Extract<
-  Command,
-  {
-    type:
-      | 'tree.work-in-folder'
-      | 'tree.move-files-to-folder'
-      | 'tree.put-thread-in-folder'
-      | 'tree.set-folder-sync'
-      | 'tree.stop-working-in-folder'
-  }
->
+import {TREE_FOLDER_COMMANDS} from '@uz/contract/commands'
+
+type LinkedFolderType =
+  (typeof TREE_FOLDER_COMMANDS)[number]['shape']['type']['value']
+
+export type LinkedFolderCommand = Extract<Command, {type: LinkedFolderType}>
+
+const LINKED_FOLDER_TYPES = new Set<CommandType>(
+  TREE_FOLDER_COMMANDS.map(schema => schema.shape.type.value)
+)
 
 export function isLinkedFolderCommand(
   command: Command
 ): command is LinkedFolderCommand {
-  return [
-    'tree.work-in-folder',
-    'tree.move-files-to-folder',
-    'tree.put-thread-in-folder',
-    'tree.set-folder-sync',
-    'tree.stop-working-in-folder',
-  ].includes(command.type)
+  return LINKED_FOLDER_TYPES.has(command.type)
 }
 
 interface FakeLinkedFolderInput {

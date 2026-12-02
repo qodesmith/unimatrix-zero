@@ -33,6 +33,8 @@ import {z} from 'zod'
 
 import {TREE_FOLDER_COMMANDS, TreeWorkInFolderResult} from './tree-folder'
 
+export {TREE_FOLDER_COMMANDS} from './tree-folder'
+
 export const AppPingCommand = z.strictObject({
   type: z.literal('app.ping'),
   nonce: z.string().min(1),

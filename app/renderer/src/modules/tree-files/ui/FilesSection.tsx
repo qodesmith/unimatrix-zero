@@ -100,9 +100,7 @@ function Snapshot({
 }
 
 interface FilesSectionProps {
-  /** The open Tree's. */
   linkedFolder?: Tree['linkedFolder']
-  /** Whether the AI is writing a Reply in the open Tree. */
   replyBeingWritten?: boolean
 }
 

@@ -916,7 +916,7 @@ async function twoThreads() {
   write(forkCopy, {'b.txt': 'B', 'plan.md': 'B plan'})
   await finish(fork)
 
-  return {project, inFolder, fork, forkCopy}
+  return {first, project, inFolder, fork, forkCopy}
 }
 
 function textsIn(folder: string) {
@@ -1007,6 +1007,17 @@ describe('Put this Thread in the folder', () => {
     ])
   })
 
+  it('refuses an earlier Turn, and changes nothing', async () => {
+    const {first, project, inFolder} = await twoThreads()
+    const inProject = bytesIn(project)
+
+    await expect(treeFiles.putThreadInFolder(treeId, first)).rejects.toThrow(
+      'That is an earlier Turn of a Thread.'
+    )
+    expect(linkedFolder()?.replyId).toBe(inFolder)
+    expect(bytesIn(project)).toEqual(inProject)
+  })
+
   it('refuses while the AI writes in the folder or in the incoming Thread, and changes nothing', async () => {
     const {project, inFolder, fork, forkCopy} = await twoThreads()
     const inProject = bytesIn(project)
@@ -1060,6 +1071,19 @@ describe('Keep the folder in sync with the selected Thread', () => {
 
     await expect.poll(() => linkedFolder()?.replyId).toBe(next)
     expect(textsIn(project)['a.txt']).toBe('A')
+    expect(failures).toEqual([])
+  })
+
+  it('leaves the folder as it is while the file tree shows an earlier Turn', async () => {
+    const {first, project, inFolder} = await twoThreads()
+    const inProject = bytesIn(project)
+    treeFiles.setFolderSync(treeId, true)
+
+    treeFiles.showFiles({treeId, replyId: first})
+    await treeFiles.withChangedFiles(treeId, [])
+
+    expect(linkedFolder()?.replyId).toBe(inFolder)
+    expect(bytesIn(project)).toEqual(inProject)
     expect(failures).toEqual([])
   })
 })

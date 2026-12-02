@@ -1479,10 +1479,6 @@ describe('the Files section', () => {
 
 const FOLDER = '/Users/sam/Documents/notes'
 
-/**
- * The folder holds the Thread ending at Reply one; the Files section shows
- * Reply two.
- */
 function workingInFolder(fields: {sync?: boolean} = {}) {
   const saved = savedThread(savedTree({title: 'Notes'}), earlier, latest)
   const [tree] = saved.trees
@@ -1500,6 +1496,12 @@ function workingInFolder(fields: {sync?: boolean} = {}) {
 
 function folderActions() {
   return filesSection().getByRole('button', {name: 'Folder actions'})
+}
+
+function stopWorking() {
+  return filesSection().getByRole('button', {
+    name: 'Stop working in this folder…',
+  })
 }
 
 function putThread() {
@@ -1634,10 +1636,7 @@ describe('the folder a Tree works in', () => {
     const main = fakeMain(workingInFolder())
     await openTreeOf(main, 'Notes')
 
-    await folderActions().click()
-    await page
-      .getByRole('menuitem', {name: 'Stop working in this folder…'})
-      .click()
+    await stopWorking().click()
     const dialog = page.getByRole('alertdialog')
     await expect
       .element(dialog)
@@ -1648,10 +1647,7 @@ describe('the folder a Tree works in', () => {
     await expect.element(dialog).not.toBeInTheDocument()
     expect(sentOf(main, 'tree.stop-working-in-folder')).toEqual([])
 
-    await folderActions().click()
-    await page
-      .getByRole('menuitem', {name: 'Stop working in this folder…'})
-      .click()
+    await stopWorking().click()
     await dialog
       .getByRole('button', {name: 'Stop working in this folder'})
       .click()
@@ -1679,10 +1675,7 @@ describe('the folder a Tree works in', () => {
     await render(<App />, {wrapper: FullHeight})
     await treeRow('Notes').click()
 
-    await folderActions().click()
-    await page
-      .getByRole('menuitem', {name: 'Stop working in this folder…'})
-      .click()
+    await stopWorking().click()
     const dialog = page.getByRole('alertdialog')
     await dialog
       .getByRole('button', {name: 'Stop working in this folder'})

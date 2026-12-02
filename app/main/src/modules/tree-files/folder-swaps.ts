@@ -4,28 +4,34 @@ import type {VersionedFolder} from './store'
 import type {WorkingCopyRow, Writer} from './working-copies'
 
 import {schema} from '#modules/database/main'
-import {and, eq} from 'drizzle-orm'
-import {randomBytes, randomUUID, randomUUIDv7} from 'node:crypto'
+import {eq} from 'drizzle-orm'
+import {randomUUID, randomUUIDv7} from 'node:crypto'
 import fs from 'node:fs'
 
 import {errorOf} from './failures'
+import {folderOf, indexIn, removeWorkingCopy, storeOfTree} from './folder'
 import {
-  folderOf,
-  indexIn,
-  newFolderName,
-  removeWorkingCopy,
-  storeOfTree,
-} from './folder'
+  endsThread,
+  folderHeld,
+  folderOrRefuse,
+  linkedFolderIn,
+  linkedRow,
+  newCopyFolder,
+  replyRow,
+  runningIn,
+  writingIn,
+} from './folder-rows'
 import {leftOutOf} from './ignored'
 import {heldAfter, snapshotToFill} from './snapshot-rows'
 import {switchTo, takeSwapSnapshot} from './swap-store'
 import {holding} from './working-copies'
 
-const {trees, replies, workingCopies} = schema
-
-const NOT_LINKED = 'This Tree doesn’t work in a folder.'
+const {trees, workingCopies} = schema
 
 const NO_REPLY = 'That Reply no longer exists.'
+
+const EARLIER_TURN =
+  'That is an earlier Turn of a Thread. Select the last Reply of the Thread you want in the folder.'
 
 const WRITING =
   'The AI is writing a Reply in one of these Threads. Try again once it finishes.'
@@ -53,77 +59,6 @@ interface FolderSwapsDeps {
   forgetFolder: (folder: string) => void
   /** After sync moves the folder to another Thread. */
   onFolderChanged: (treeId: string) => void
-}
-
-type Reader = Pick<Database, 'select'>
-
-function linkedRow(db: Reader, treeId: string) {
-  return (
-    db
-      .select()
-      .from(workingCopies)
-      .where(
-        and(eq(workingCopies.treeId, treeId), eq(workingCopies.linked, true))
-      )
-      .get() ?? null
-  )
-}
-
-function linkedFolderIn(db: Reader, treeId: string) {
-  return (
-    db
-      .select({folder: trees.linkedFolder, sync: trees.syncFolder})
-      .from(trees)
-      .where(eq(trees.id, treeId))
-      .get() ?? null
-  )
-}
-
-function runningIn(db: Reader, row: WorkingCopyRow | null) {
-  if (!row) return false
-
-  return (
-    db
-      .select({id: replies.id})
-      .from(replies)
-      .where(
-        and(eq(replies.workingCopyId, row.id), eq(replies.status, 'streaming'))
-      )
-      .get() !== undefined
-  )
-}
-
-function writingIn(db: Reader, treeId: string) {
-  return (
-    db
-      .select({id: replies.id})
-      .from(replies)
-      .where(and(eq(replies.treeId, treeId), eq(replies.status, 'streaming')))
-      .get() !== undefined
-  )
-}
-
-function replyRow(db: Reader, treeId: string, replyId: string) {
-  return (
-    db
-      .select({
-        snapshotCommit: replies.snapshotCommit,
-        noSnapshot: replies.noSnapshot,
-      })
-      .from(replies)
-      .where(and(eq(replies.id, replyId), eq(replies.treeId, treeId)))
-      .get() ?? null
-  )
-}
-
-/** What the folder held when its Thread's last Reply finished, if known. */
-function folderHeld(db: Reader, linked: WorkingCopyRow) {
-  if (linked.linkSnapshot !== null) return linked.linkSnapshot
-
-  const head = linked.headReplyId
-  const row = head === null ? null : replyRow(db, linked.treeId, head)
-
-  return row ? heldAfter(row) : undefined
 }
 
 /** What a swap changes in the rows, kept to put them back. */
@@ -237,9 +172,7 @@ export function createFolderSwaps({
     return {
       id,
       treeId: linked.treeId,
-      folder: newFolderName(userData, linked.treeId, () =>
-        randomBytes(4).toString('hex')
-      ),
+      folder: newCopyFolder(userData, linked.treeId),
       headReplyId: linked.headReplyId,
       filled: false,
       linkSnapshot: asLinked ? left : null,
@@ -280,8 +213,23 @@ export function createFolderSwaps({
     })
   }
 
+  /**
+   * Only while no Prompt took the rows since: a Reply then runs where they
+   * now say, and its Working copy is filled again.
+   */
   function undoSwap(swap: Swap) {
     db.transaction(tx => {
+      const leaving = swap.leaving?.id
+        ? holding(tx, swap.treeId, swap.leaving.headReplyId ?? '')
+        : null
+
+      if (
+        linkedRow(tx, swap.treeId)?.headReplyId !== swap.replyId ||
+        (leaving?.id ?? null) !== (swap.leaving?.id ?? null)
+      ) {
+        return
+      }
+
       if (swap.leaving?.id) {
         tx.delete(workingCopies)
           .where(eq(workingCopies.id, swap.leaving.id))
@@ -296,9 +244,12 @@ export function createFolderSwaps({
     })
   }
 
-  /** The incoming Thread's own Working copy goes once its files are in. */
+  /**
+   * The incoming Thread's own Working copy goes once its files are in, with
+   * whatever part of it a failed fill left.
+   */
   function removeIncoming(treeId: string, incoming: WorkingCopyRow | null) {
-    if (!incoming?.filled || incoming.linked) return
+    if (!incoming || incoming.linked) return
 
     fs.rmSync(indexOf(treeId, incoming.id), {force: true})
     forgetFolder(folderOf(userData, incoming))
@@ -307,17 +258,25 @@ export function createFolderSwaps({
     })
   }
 
+  async function switchBack(copy: VersionedFolder, left: string) {
+    try {
+      await switchTo(git, copy, left)
+    } catch (error) {
+      report(errorOf(error))
+    }
+  }
+
   /** Returns false when the Thread already is in the folder. */
   async function putIn(treeId: string, replyId: string) {
-    const folder = linkedFolderIn(db, treeId)?.folder ?? null
-
-    if (folder === null) throw new Error(NOT_LINKED)
+    const folder = folderOrRefuse(db, treeId)
 
     if (!replyRow(db, treeId, replyId)) throw new Error(NO_REPLY)
 
     const linked = linkedRow(db, treeId)
 
     if (linked?.headReplyId === replyId) return false
+
+    if (!endsThread(db, treeId, replyId)) throw new Error(EARLIER_TURN)
 
     const incoming = holding(db, treeId, replyId)
 
@@ -356,7 +315,7 @@ export function createFolderSwaps({
     } catch (error) {
       report(errorOf(error))
       undoSwap(plan)
-      await switchTo(git, copy, left)
+      await switchBack(copy, left)
       throw new Error(NOT_PUT, {cause: error})
     }
 
@@ -372,24 +331,27 @@ export function createFolderSwaps({
   function catchUp(treeId: string) {
     const replyId = wanted.get(treeId)
 
-    if (replyId === undefined || !linkedFolderIn(db, treeId)?.sync) return
-
-    if (linkedRow(db, treeId)?.headReplyId === replyId) return
-
-    if (writingIn(db, treeId)) return
+    if (replyId === undefined || !follows(treeId, replyId)) return
 
     void follow(treeId, replyId)
   }
 
+  /** Viewing an earlier Turn never touches the folder. */
+  function follows(treeId: string, replyId: string) {
+    return (
+      wanted.get(treeId) === replyId &&
+      linkedFolderIn(db, treeId)?.sync === true &&
+      linkedRow(db, treeId)?.headReplyId !== replyId &&
+      !writingIn(db, treeId) &&
+      endsThread(db, treeId, replyId)
+    )
+  }
+
   async function follow(treeId: string, replyId: string) {
     try {
-      const moved = await queue(treeId, async () => {
-        if (wanted.get(treeId) !== replyId || writingIn(db, treeId)) {
-          return false
-        }
-
-        return putIn(treeId, replyId)
-      })
+      const moved = await queue(treeId, async () =>
+        follows(treeId, replyId) ? putIn(treeId, replyId) : false
+      )
 
       if (moved) onFolderChanged(treeId)
     } catch (error) {
@@ -412,10 +374,7 @@ export function createFolderSwaps({
   }
 
   async function stop(treeId: string) {
-    const folder = linkedFolderIn(db, treeId)?.folder ?? null
-
-    if (folder === null) throw new Error(NOT_LINKED)
-
+    const folder = folderOrRefuse(db, treeId)
     const linked = linkedRow(db, treeId)
 
     if (runningIn(db, linked)) throw new Error(WRITING_IN_FOLDER)
@@ -442,9 +401,7 @@ export function createFolderSwaps({
         .set({
           linked: false,
           filled: false,
-          folder: newFolderName(userData, treeId, () =>
-            randomBytes(4).toString('hex')
-          ),
+          folder: newCopyFolder(userData, treeId),
           missingFiles: missing ?? [],
           missingUnknown: missing === null,
         })
@@ -467,10 +424,7 @@ export function createFolderSwaps({
       queue(treeId, async () => stop(treeId)),
 
     setFolderSync: (treeId: string, sync: boolean) => {
-      if ((linkedFolderIn(db, treeId)?.folder ?? null) === null) {
-        throw new Error(NOT_LINKED)
-      }
-
+      folderOrRefuse(db, treeId)
       db.update(trees).set({syncFolder: sync}).where(eq(trees.id, treeId)).run()
 
       if (sync) catchUp(treeId)

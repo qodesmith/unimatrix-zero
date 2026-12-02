@@ -114,7 +114,7 @@ export function createFilling({
         ? null
         : await runSetup(desktop.platform, command, folder)
 
-    // A copy rebuilt when the Tree stopped working in its folder names its own.
+    // Rebuilt when the Tree stopped working in its folder: it names the ignored files the folder had.
     const missingFiles = [
       ...new Set([...row.missingFiles, ...(leftBehind ?? [])]),
     ].filter(entry => !fs.existsSync(path.join(folder, ...entry.split('/'))))

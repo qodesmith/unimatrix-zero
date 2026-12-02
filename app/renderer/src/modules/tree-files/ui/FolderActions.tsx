@@ -17,10 +17,10 @@ import {
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '#shadcn/ui/dropdown-menu'
-import {EllipsisVerticalIcon} from 'lucide-react'
+import {Tooltip, TooltipContent, TooltipTrigger} from '#shadcn/ui/tooltip'
+import {EllipsisVerticalIcon, FolderXIcon} from 'lucide-react'
 import {useState} from 'react'
 
 import {useStopWorkingInFolder} from '../stop-working-in-folder/use-stop-working-in-folder'
@@ -80,12 +80,24 @@ export function FolderActions({treeId, linkedFolder}: FolderActionsProps) {
           >
             Keep the folder in sync with the selected Thread
           </DropdownMenuCheckboxItem>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem onClick={stop.ask}>
-            Stop working in this folder…
-          </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
+      <Tooltip>
+        <TooltipTrigger
+          render={
+            <Button
+              variant="ghost"
+              size="icon-xs"
+              className="shrink-0"
+              aria-label="Stop working in this folder…"
+              onClick={stop.ask}
+            />
+          }
+        >
+          <FolderXIcon />
+        </TooltipTrigger>
+        <TooltipContent>Stop working in this folder…</TooltipContent>
+      </Tooltip>
       <StopWorkingDialog {...stop.dialog} />
       <AlertDialog
         open={refusal !== null}

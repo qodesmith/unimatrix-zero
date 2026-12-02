@@ -77,16 +77,16 @@ export function createUserEdits({
     })
   }
 
-  /** `taken`: the folder as its Thread left the Linked folder. */
+  /** `handEdits`: the folder as its Thread left the Linked folder. */
   async function takeUserEdit(
     copy: VersionedFolder,
     promptId: string,
-    {from, taken}: {from: string | null; taken: string | null}
+    {from, handEdits}: {from: string | null; handEdits: string | null}
   ): Promise<UserEdit | null> {
-    if (taken === null && from === null && isEmpty(copy.folder)) return null
+    if (handEdits === null && from === null && isEmpty(copy.folder)) return null
 
     const commit =
-      taken ??
+      handEdits ??
       (await takeUserEditSnapshot(git, copy, {
         promptId,
         parent: from,
@@ -113,10 +113,10 @@ export function createUserEdits({
       treeId,
       replyId,
       afterReply,
-      taken,
+      handEdits,
     }: Pick<Claim, 'treeId' | 'replyId'> & {
       afterReply: AfterReply
-      taken: string | null
+      handEdits: string | null
     }
   ) {
     const from = afterReply.replacing
@@ -129,7 +129,7 @@ export function createUserEdits({
     if (from === undefined || !prompt) return
 
     try {
-      const found = await takeUserEdit(copy, prompt.id, {from, taken})
+      const found = await takeUserEdit(copy, prompt.id, {from, handEdits})
 
       if (!found) return
 
@@ -166,7 +166,7 @@ export function createUserEdits({
         treeId,
         replyId,
         afterReply,
-        taken: row.handEdits,
+        handEdits: row.handEdits,
       })
     })
   }
