@@ -27,8 +27,11 @@ export function writeCommit(
   const seconds = Math.floor(now.getTime() / 1000)
   const who = `${IDENTITY.name} <${IDENTITY.email}> ${seconds} ${zone(now)}`
 
+  // Git ends a non-empty message with one newline, unless it has one.
+  const ending = message === '' || message.endsWith('\n') ? '' : '\n'
+
   const body = Buffer.from(
-    `tree ${tree}\nauthor ${who}\ncommitter ${who}\n\n${message}\n`
+    `tree ${tree}\nauthor ${who}\ncommitter ${who}\n\n${message}${ending}`
   )
 
   const object = Buffer.concat([Buffer.from(`commit ${body.length}\0`), body])
