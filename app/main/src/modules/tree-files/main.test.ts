@@ -1075,6 +1075,58 @@ describe('User edits', () => {
     ])
   })
 
+  it('tells a new Prompt that replaces a failed one what the user changed since that Reply, joined to the User edit it kept, and still counts the failed Reply’s writes in its Reply’s changes', async () => {
+    const first = send(null)
+    aiWrites(first, 'a.txt', 'one')
+    aiWrites(first, 'b.txt', 'two')
+    await finish(first)
+    handWrites(first, 'by-hand.txt', 'mine')
+    handWrites(first, 'gone.txt', 'soon')
+
+    const failed = await sentFrom(first)
+    aiWrites(failed, 'half.txt', 'half')
+    await finish(failed, 'failed')
+
+    handWrites(failed, 'by-hand.txt', 'mine, again')
+    handWrites(failed, 'after.txt', 'later')
+    fs.rmSync(path.join(folderOf(failed), 'gone.txt'))
+    fs.rmSync(path.join(folderOf(failed), 'b.txt'))
+
+    const replacing = await sentFrom(first)
+    aiWrites(replacing, 'whole.txt', 'whole')
+    await finish(replacing)
+
+    const files = [
+      {path: 'after.txt', change: 'created', size: 5},
+      {path: 'b.txt', change: 'deleted', size: null},
+      {path: 'by-hand.txt', change: 'created', size: 11},
+    ]
+
+    expect(startOf(replacing)?.request.prompt.userEdit).toEqual([
+      {path: 'after.txt', change: 'created'},
+      {path: 'b.txt', change: 'deleted'},
+      {path: 'by-hand.txt', change: 'created'},
+    ])
+    expect(userEditOf(replacing)).toEqual(files)
+    expect(userEdited().at(-1)).toEqual({
+      type: 'USER_EDITED',
+      treeId,
+      promptId: promptOf(replacing),
+      files,
+    })
+    expect(await listed()).toMatchObject({
+      [replacing]: [
+        {path: 'after.txt', change: 'created'},
+        {path: 'b.txt', change: 'deleted'},
+        {path: 'by-hand.txt', change: 'edited'},
+        {path: 'gone.txt', change: 'deleted'},
+        {path: 'half.txt', change: 'created'},
+        {path: 'whole.txt', change: 'created'},
+      ],
+    })
+    expect(failures).toEqual([])
+  })
+
   it.skipIf(process.platform === 'win32')(
     'starts the Reply with no User edit when it can’t be saved, and reports why',
     async () => {

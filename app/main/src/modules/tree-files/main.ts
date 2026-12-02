@@ -4,7 +4,7 @@ import type {Git} from './git'
 import type {WorkingCopyNotes} from './section'
 import type {VersionedFolder} from './store'
 import type {WatchFolder} from './watching'
-import type {Claim, WorkingCopyRow, Writer} from './working-copies'
+import type {AfterReply, Claim, WorkingCopyRow, Writer} from './working-copies'
 import type {AppEvent} from '@uz/contract/events'
 import type {ChangedFile, Reply} from '@uz/contract/turns'
 
@@ -282,7 +282,7 @@ export function createTreeFiles({
   function readyToReuse(
     row: WorkingCopyRow,
     claim: Claim,
-    afterReply: string | null
+    afterReply: AfterReply | null
   ): Promise<ReadyWorkingCopy> | ReadyWorkingCopy {
     const before = snapshotsBefore(row, claim.parentReplyId)
 

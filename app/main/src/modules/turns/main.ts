@@ -226,6 +226,7 @@ export function createTurns({
               replyId,
               parentReplyId,
               replaced: failed?.replyIds ?? [],
+              replacedSnapshots: failed?.snapshots,
             },
             tx
           ),

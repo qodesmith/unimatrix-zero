@@ -5,6 +5,7 @@ import {and, eq, inArray, isNotNull, isNull, ne, sql} from 'drizzle-orm'
 import {randomBytes} from 'node:crypto'
 
 import {newFolderName} from './folder'
+import {heldAfter} from './snapshot-rows'
 
 const {workingCopies, prompts, replies, trees} = schema
 
@@ -69,6 +70,11 @@ export interface Claim {
   parentReplyId: string | null
   /** Replies the Prompt replaces, or the one a Retry runs again. */
   replaced: string[]
+  /** The Snapshots of the Replies a Prompt replaces, read before they go. */
+  replacedSnapshots?: Pick<
+    typeof replies.$inferSelect,
+    'id' | 'snapshotCommit' | 'noSnapshot'
+  >[]
 }
 
 /** A Thread goes on in the Working copy that holds the Reply it answers. */
@@ -174,9 +180,17 @@ function countFromSibling(tx: Writer, {treeId, replyId, parentReplyId}: Claim) {
 }
 
 /**
+ * What the Working copy held before the user could change it by hand: the
+ * Reply a Thread goes on from, or what a failed Reply it replaces left. A
+ * Reply replacing a failed one counts its changes from where that one did.
+ */
+export type AfterReply =
+  | {replacing: false; replyId: string}
+  | {replacing: true; held: string | null}
+
+/**
  * Records which Working copy the Reply runs in, making the row of a new one.
  * A Tree's first is its own folder in `trees/`, or its Linked folder.
- * `afterReply` is the Reply whose files a Thread going on finds there.
  */
 export function claimWorkingCopy(tx: Writer, userData: string, claim: Claim) {
   const {treeId, replyId, parentReplyId} = claim
@@ -222,23 +236,29 @@ export function claimWorkingCopy(tx: Writer, userData: string, claim: Claim) {
 
   return {
     row: {...row, headReplyId: replyId, linkSnapshot: null},
-    afterReply: threadGoesOn(found, parentReplyId) ? parentReplyId : null,
+    afterReply: afterReplyIn(found, claim),
   }
 }
 
 /**
- * The folder holds the parent Reply's files and whatever the user did to them
- * since. A Linked folder no Reply ran in yet holds the user's own.
+ * The folder holds the head Reply's files and whatever the user did to them
+ * since. A Linked folder no Reply ran in yet holds the user's own, and a
+ * Retry's own failed writes can't be told from the user's.
  */
-function threadGoesOn(
+function afterReplyIn(
   found: WorkingCopyRow | null,
-  parentReplyId: string | null
-): parentReplyId is string {
-  return (
-    parentReplyId !== null &&
-    found?.headReplyId === parentReplyId &&
-    found.linkSnapshot === null
-  )
+  {parentReplyId, replacedSnapshots = []}: Claim
+): AfterReply | null {
+  if (!found?.headReplyId || found.linkSnapshot !== null) return null
+
+  const head = found.headReplyId
+
+  if (head === parentReplyId) return {replacing: false, replyId: head}
+
+  const failed = replacedSnapshots.find(row => row.id === head)
+  const held = failed && heldAfter(failed)
+
+  return held === undefined ? null : {replacing: true, held}
 }
 
 export function saveFilled(

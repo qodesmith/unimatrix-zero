@@ -145,6 +145,11 @@ export function failedToReplace(
     session: recovered?.session ?? null,
     filesFrom: counted?.filesFrom ?? null,
     userEdit: counted?.userEdit ?? [],
+    snapshots: removedReplies.map(({id, snapshotCommit, noSnapshot}) => ({
+      id,
+      snapshotCommit,
+      noSnapshot,
+    })),
     cut: cutBelow(
       db,
       treeId,
