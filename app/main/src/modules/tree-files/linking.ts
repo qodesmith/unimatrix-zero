@@ -385,7 +385,6 @@ export function createLinking(deps: LinkingDeps) {
     }
   }
 
-  /** `emptyOnly`: "Move the Tree's files to a folder…". */
   async function link(
     {treeId, replyId, folder}: LinkRequest,
     emptyOnly: boolean

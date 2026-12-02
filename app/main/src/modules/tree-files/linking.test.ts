@@ -25,6 +25,7 @@ let userData: string
 let hostCommands: HostCommand[]
 let snapshots: Promise<void>[]
 let failures: unknown[]
+let gitProgram: string
 let picked: string | null
 let treeFiles: ReturnType<typeof createTreeFiles>
 let turns: ReturnType<typeof createTurns>
@@ -58,6 +59,7 @@ beforeEach(() => {
   snapshots = []
   failures = []
   picked = null
+  gitProgram = inject('gitProgram')
 
   treeFiles = createTreeFiles({
     db,
@@ -66,7 +68,7 @@ beforeEach(() => {
     desktop,
     publish: () => undefined,
     onFailure: error => failures.push(error),
-    gitProgram: () => inject('gitProgram'),
+    gitProgram: () => gitProgram,
     onWaitingForGit: () => undefined,
   })
 
@@ -932,6 +934,35 @@ function changesOf(files: {path: string; change: string}[] | undefined) {
   return files?.map(({path: filePath, change}) => ({path: filePath, change}))
 }
 
+/** Holds the first swap's switch of the folder's files, then fails it. */
+function holdSwitch() {
+  const held = path.join(userData, 'switch-held')
+  const failed = path.join(userData, 'switch-failed')
+  const holding = path.join(userData, 'holding-git')
+  fs.writeFileSync(
+    holding,
+    `#!/bin/sh
+for arg; do
+  if [ "$arg" = --reset ] && [ ! -f "${held}" ]; then
+    : > "${held}"
+    while [ ! -f "${failed}" ] && [ -d "${userData}" ]; do sleep 0.01; done
+    exit 1
+  fi
+done
+exec "${gitProgram}" "$@"
+`,
+    {mode: 0o755}
+  )
+  gitProgram = holding
+
+  return {
+    held: () => fs.existsSync(held),
+    fail: () => {
+      fs.writeFileSync(failed, '')
+    },
+  }
+}
+
 describe('Put this Thread in the folder', () => {
   it('snapshots the folder, replaces its files with the Thread’s, keeps what Snapshots leave out, and the Thread’s Working copy goes', async () => {
     const {project, inFolder, fork, forkCopy} = await twoThreads()
@@ -1006,6 +1037,32 @@ describe('Put this Thread in the folder', () => {
       {path: 'b.txt', change: 'edited'},
     ])
   })
+
+  it.skipIf(process.platform === 'win32')(
+    'puts the Thread’s files in the folder still when they fail to go in once a Prompt from it took the folder, and its Working copy goes',
+    async () => {
+      const {project, fork, forkCopy} = await twoThreads()
+      const switching = holdSwitch()
+
+      const putting = treeFiles.putThreadInFolder(treeId, fork)
+      await expect.poll(switching.held).toBe(true)
+      const next = send(fork)
+      switching.fail()
+
+      await expect(putting).resolves.toBeUndefined()
+
+      const request = await started(next)
+
+      expect(request.workingCopy).toBe(project)
+      expect(textsIn(project)).toMatchObject({
+        'b.txt': 'B',
+        'plan.md': 'B plan',
+      })
+      expect(textsIn(project)).not.toHaveProperty('a.txt')
+      expect(request.prompt.userEdit).toBeUndefined()
+      expect(fs.existsSync(forkCopy)).toBe(false)
+    }
+  )
 
   it('refuses an earlier Turn, and changes nothing', async () => {
     const {first, project, inFolder} = await twoThreads()

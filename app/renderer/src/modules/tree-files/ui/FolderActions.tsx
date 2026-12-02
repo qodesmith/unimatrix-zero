@@ -32,7 +32,6 @@ interface FolderActionsProps {
   linkedFolder: NonNullable<Tree['linkedFolder']>
 }
 
-/** The Linked folder's menu in the Files header. */
 export function FolderActions({treeId, linkedFolder}: FolderActionsProps) {
   const shownReply = useShownReplyOf(treeId)
   const stop = useStopWorkingInFolder(treeId)

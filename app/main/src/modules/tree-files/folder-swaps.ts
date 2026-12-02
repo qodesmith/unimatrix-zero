@@ -44,6 +44,9 @@ const MOVED = 'The folder changed Thread meanwhile. Try again.'
 const NOT_PUT =
   'The Thread couldn’t be put in the folder, so the folder holds the Thread it did. Try again.'
 
+const PART_PUT =
+  'The Thread is in the folder, but some of its files couldn’t be written there.'
+
 function folderGone(folder: string) {
   return `The folder ${folder} is gone. Put it back, then try again.`
 }
@@ -218,10 +221,10 @@ export function createFolderSwaps({
 
   /**
    * Only while no Prompt took the rows since: a Reply then runs where they
-   * now say, and its Working copy is filled again.
+   * now say, and its Working copy is filled again. Returns whether it did.
    */
   function undoSwap(swap: Swap) {
-    db.transaction(tx => {
+    return db.transaction(tx => {
       const leaving = swap.leaving?.id
         ? holding(tx, swap.treeId, swap.leaving.headReplyId ?? '')
         : null
@@ -230,7 +233,7 @@ export function createFolderSwaps({
         linkedRow(tx, swap.treeId)?.headReplyId !== swap.replyId ||
         (leaving?.id ?? null) !== (swap.leaving?.id ?? null)
       ) {
-        return
+        return false
       }
 
       if (swap.leaving?.id) {
@@ -244,6 +247,8 @@ export function createFolderSwaps({
       if (swap.linked) tx.insert(workingCopies).values(swap.linked).run()
 
       if (swap.incoming) tx.insert(workingCopies).values(swap.incoming).run()
+
+      return true
     })
   }
 
@@ -266,6 +271,15 @@ export function createFolderSwaps({
       await switchTo(git, copy, left)
     } catch (error) {
       report(errorOf(error))
+    }
+  }
+
+  async function switchAgain(copy: VersionedFolder, entering: string | null) {
+    try {
+      await switchTo(git, copy, entering)
+    } catch (error) {
+      report(errorOf(error))
+      throw new Error(PART_PUT, {cause: error})
     }
   }
 
@@ -317,9 +331,17 @@ export function createFolderSwaps({
       await switchTo(git, copy, entering.commit)
     } catch (error) {
       report(errorOf(error))
-      undoSwap(plan)
-      await switchBack(copy, left)
-      throw new Error(NOT_PUT, {cause: error})
+
+      if (undoSwap(plan)) {
+        await switchBack(copy, left)
+        throw new Error(NOT_PUT, {cause: error})
+      }
+
+      // A Prompt took the rows meanwhile, and its Reply starts in the folder.
+      removeIncoming(treeId, incoming)
+      await switchAgain(copy, entering.commit)
+
+      return true
     }
 
     removeIncoming(treeId, incoming)
