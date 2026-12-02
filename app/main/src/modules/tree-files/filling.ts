@@ -95,7 +95,10 @@ export function createFilling({
     claim: Pick<Claim, 'replyId' | 'parentReplyId'>
   ) {
     const olderSnapshot = await queue(row.treeId, async () => {
-      const {commit, older} = snapshotToStart(db, row.treeId, claim)
+      const {commit, older} =
+        row.handEdits === null
+          ? snapshotToStart(db, row.treeId, claim)
+          : {commit: row.handEdits, older: false}
 
       if (commit) await checkOut(git, versioned(row), commit)
 
@@ -111,13 +114,14 @@ export function createFilling({
         ? null
         : await runSetup(desktop.platform, command, folder)
 
-    const missingFiles = (leftBehind ?? []).filter(
-      entry => !fs.existsSync(path.join(folder, ...entry.split('/')))
-    )
+    // A copy rebuilt when the Tree stopped working in its folder names its own.
+    const missingFiles = [
+      ...new Set([...row.missingFiles, ...(leftBehind ?? [])]),
+    ].filter(entry => !fs.existsSync(path.join(folder, ...entry.split('/'))))
 
     const notes = {
       missingFiles,
-      missingUnknown: leftBehind === null,
+      missingUnknown: leftBehind === null || row.missingUnknown,
       olderSnapshot,
       setupFailure,
     }

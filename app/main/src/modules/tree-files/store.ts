@@ -20,7 +20,7 @@ export const DEFAULT_EXCLUDES = [
   '.DS_Store',
 ]
 
-const EMPTY_TREE = '4b825dc642cb6eb9a060e54bf8d69288fbee4904'
+export const EMPTY_TREE = '4b825dc642cb6eb9a060e54bf8d69288fbee4904'
 
 export interface VersionedFolder extends Checkout {
   store: string
@@ -218,7 +218,7 @@ export async function folderTree(
 }
 
 /** Returns `parent` when nothing differs. */
-async function commitFolder(
+export async function commitFolder(
   git: Git,
   versioned: VersionedFolder,
   {ref, message, parent}: Saved

@@ -314,6 +314,7 @@ function openWindow(db: Database) {
     },
     gitProgram: gitProgram.program,
     onWaitingForGit: () => gitProgram.snapshotWaited(),
+    onFolderChanged: treeRows.turnsChanged,
   })
 
   serveFiles(protocol, {
