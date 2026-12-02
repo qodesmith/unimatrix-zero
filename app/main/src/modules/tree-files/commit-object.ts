@@ -17,7 +17,7 @@ function zone(date: Date) {
 
 /**
  * What `git commit-tree <tree> -m <message>` writes, without a git process
- * (ADR 0024). `update-ref` checks it is there before naming it.
+ * (ADR 0030). `update-ref` checks it is there before naming it.
  */
 export function writeCommit(
   store: string,

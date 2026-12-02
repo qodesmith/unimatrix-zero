@@ -165,7 +165,7 @@ async function stageWithOwnRepositories(
 
 /**
  * `git add` refuses a nested repository with no commit, and stores one with a
- * commit as a gitlink, taken out again here (ADR 0024).
+ * commit as a gitlink, taken out again here (ADR 0030).
  */
 async function stagedTree(git: Git, store: string, checkout: Checkout) {
   const target = {store, checkout}

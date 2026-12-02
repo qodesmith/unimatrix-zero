@@ -61,7 +61,7 @@ function nameOf(
 /**
  * The nested repositories `git add` put in the index as one entry each, as it
  * does a folder whose own `.git` has a commit. Reads the index file itself
- * (ADR 0024).
+ * (ADR 0030).
  */
 export function gitlinksIn(index: string, hashBytes: number): string[] {
   const data = fs.readFileSync(index)

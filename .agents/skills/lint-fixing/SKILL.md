@@ -25,4 +25,10 @@ When the code is right and the rule is wrong for it, such as a real I/O boundary
 // oxlint-disable-next-line anti-slop/no-unknown-parameters -- the IPC boundary: CommandSchema parses it below
 ```
 
+When one rule fires on several lines of a file for the same reason, disable it once on the file's first line instead, with that reason:
+
+```ts
+/* oxlint-disable no-bitwise -- the index file's entries hold bit fields */
+```
+
 A disable comment that stops suppressing anything fails the lint run, so delete it with the code it covered.
