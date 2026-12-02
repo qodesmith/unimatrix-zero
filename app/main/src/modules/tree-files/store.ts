@@ -164,21 +164,22 @@ async function stageWithOwnRepositories(
 }
 
 /**
- * Each git process costs ~70 ms on Windows, so `ownRepositories` runs
- * only for a nested repository the index doesn't hold yet: `git add` refuses
- * one with no commit, and stores one with a commit as a gitlink, taken out
- * again here.
+ * `git add` refuses a nested repository with no commit, and stores one with a
+ * commit as a gitlink, taken out again here (ADR 0024).
  */
 async function stagedTree(git: Git, store: string, checkout: Checkout) {
   const target = {store, checkout}
+  let added = false
 
   try {
     await git(target, ['add', '--all', '--', '.'])
+    added = true
     const tree = oneLine(await git(target, ['write-tree']))
 
     if (!(await takeOutGitlinks(git, target, tree.length / 2))) return tree
   } catch {
-    // Any other failure repeats below, where it is thrown.
+    // A gitlink left in the index hides its repository from the slow way.
+    if (added) fs.rmSync(checkout.index, {force: true})
   }
 
   await stageWithOwnRepositories(git, store, checkout)

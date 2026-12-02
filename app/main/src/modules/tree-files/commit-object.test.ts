@@ -53,7 +53,13 @@ it.each([
       ['commit-tree', tree, '-m', 'User edit p-1'],
       {
         env: {
-          ...process.env,
+          ...Object.fromEntries(
+            Object.entries(process.env).filter(
+              ([name]) => !name.startsWith('GIT_')
+            )
+          ),
+          GIT_CONFIG_NOSYSTEM: '1',
+          GIT_CONFIG_GLOBAL: '/dev/null',
           GIT_DIR: store,
           GIT_AUTHOR_NAME: IDENTITY.name,
           GIT_AUTHOR_EMAIL: IDENTITY.email,

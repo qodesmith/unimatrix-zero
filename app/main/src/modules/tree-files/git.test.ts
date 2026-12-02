@@ -27,6 +27,17 @@ it.each(['clangarm64', 'ucrt64'])(
   }
 )
 
+it.runIf(process.platform === 'win32')(
+  'finds the Windows build’s own git beside the launcher it was given',
+  () => {
+    const program = inject('gitProgram')
+    const own = withoutLauncher(program)
+
+    expect(own).not.toBe(program)
+    expect(fs.statSync(own).isFile()).toBe(true)
+  }
+)
+
 it('runs the sub-programs of the app’s own git from inside its own folder', async () => {
   const program = inject('gitProgram')
   const build = path.resolve(program, '..', '..').toLowerCase()

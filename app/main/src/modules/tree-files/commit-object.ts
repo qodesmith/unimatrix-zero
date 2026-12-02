@@ -27,9 +27,8 @@ function zone(offsetMinutes: number) {
 }
 
 /**
- * What `git commit-tree <tree> -m <message>` writes, written without a git
- * process, which costs ~70 ms on Windows. `update-ref` checks it is
- * there before naming it.
+ * What `git commit-tree <tree> -m <message>` writes, without a git process
+ * (ADR 0024). `update-ref` checks it is there before naming it.
  */
 export function writeCommit(
   store: string,
