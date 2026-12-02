@@ -23,7 +23,7 @@ function varint(data: Buffer, start: number) {
   return {value, at}
 }
 
-/** Where the entry's name ends, and the next entry starts. */
+/** The entry's name, and where the next entry starts. */
 function nameOf(
   data: Buffer,
   {
@@ -67,7 +67,7 @@ export function gitlinksIn(index: string, hashBytes: number): string[] {
   const data = fs.readFileSync(index)
   const version = data.readUInt32BE(4)
 
-  // The caller stages the slow way on a throw.
+  // On a throw, the caller falls back to asking `git`.
   if (data.toString('latin1', 0, 4) !== 'DIRC' || version < 2 || version > 4) {
     throw new Error(`Unreadable index: ${index}`)
   }

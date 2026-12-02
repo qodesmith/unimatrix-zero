@@ -178,7 +178,7 @@ async function stagedTree(git: Git, store: string, checkout: Checkout) {
 
     if (!(await takeOutGitlinks(git, target, tree.length / 2))) return tree
   } catch {
-    // A gitlink left in the index hides its repository from the slow way.
+    // A gitlink left in the index hides its repository from `ownRepositories`.
     if (added) fs.rmSync(checkout.index, {force: true})
   }
 

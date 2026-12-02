@@ -5,20 +5,9 @@ import {deflateSync} from 'node:zlib'
 
 import {IDENTITY} from './git'
 
-export interface CommitTime {
-  seconds: number
-  /** East of UTC, as `Date` gives it negated. */
-  offsetMinutes: number
-}
-
-export function commitTimeOf(date: Date): CommitTime {
-  return {
-    seconds: Math.floor(date.getTime() / 1000),
-    offsetMinutes: -date.getTimezoneOffset(),
-  }
-}
-
-function zone(offsetMinutes: number) {
+function zone(date: Date) {
+  // `Date` gives the offset west of UTC; git writes it east.
+  const offsetMinutes = -date.getTimezoneOffset()
   const sign = offsetMinutes < 0 ? '-' : '+'
   const minutes = Math.abs(offsetMinutes)
   const hours = String(Math.floor(minutes / 60)).padStart(2, '0')
@@ -33,9 +22,10 @@ function zone(offsetMinutes: number) {
 export function writeCommit(
   store: string,
   {tree, message}: {tree: string; message: string},
-  time = commitTimeOf(new Date())
+  now = new Date()
 ): string {
-  const who = `${IDENTITY.name} <${IDENTITY.email}> ${time.seconds} ${zone(time.offsetMinutes)}`
+  const seconds = Math.floor(now.getTime() / 1000)
+  const who = `${IDENTITY.name} <${IDENTITY.email}> ${seconds} ${zone(now)}`
 
   const body = Buffer.from(
     `tree ${tree}\nauthor ${who}\ncommitter ${who}\n\n${message}\n`

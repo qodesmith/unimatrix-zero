@@ -4,7 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 import {afterEach, beforeEach, expect, inject, it, vi} from 'vitest'
 
-import {commitTimeOf, writeCommit} from './commit-object'
+import {writeCommit} from './commit-object'
 import {IDENTITY, createGit} from './git'
 import {removeFolder} from './test-cleanup'
 
@@ -19,16 +19,6 @@ beforeEach(() => {
 
 afterEach(() => {
   removeFolder(path.dirname(store))
-})
-
-it('dates a commit in the computer’s own zone, east of UTC as plus', () => {
-  const date = new Date(1_764_675_000_500)
-  vi.spyOn(date, 'getTimezoneOffset').mockReturnValue(-330)
-
-  expect(commitTimeOf(date)).toEqual({
-    seconds: 1_764_675_000,
-    offsetMinutes: 330,
-  })
 })
 
 it.each([
@@ -77,11 +67,10 @@ it.each([
       recursive: true,
     })
 
-    const ours = writeCommit(
-      store,
-      {tree, message: 'User edit p-1'},
-      {seconds, offsetMinutes}
-    )
+    const now = new Date(seconds * 1000)
+    vi.spyOn(now, 'getTimezoneOffset').mockReturnValue(-offsetMinutes)
+
+    const ours = writeCommit(store, {tree, message: 'User edit p-1'}, now)
 
     expect(ours).toBe(theirs)
     expect(
