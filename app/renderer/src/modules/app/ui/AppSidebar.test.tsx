@@ -1132,7 +1132,7 @@ function savedThread(tree: Tree, ...turns: SavedTurn[]) {
       parentReplyId: replies.at(-1)?.id ?? null,
       text: `Prompt ${nth + 1}`,
       attachments: [],
-      userEdits: [],
+      userEdit: [],
       createdAt,
     }
 

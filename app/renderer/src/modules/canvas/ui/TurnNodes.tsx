@@ -3,7 +3,7 @@ import type {Prompt, Reply} from '@uz/contract/turns'
 import type {Node, NodeProps} from '@xyflow/react'
 
 import {useSettings} from '#modules/settings/main'
-import {FailedChip, UserEdits, useReply} from '#modules/turns/main'
+import {FailedChip, UserEdit, useReply} from '#modules/turns/main'
 import {Card} from '#shadcn/ui/card'
 import {Handle, Position} from '@xyflow/react'
 import {cn} from 'cn'
@@ -33,7 +33,7 @@ function PromptText({prompt}: {prompt: Prompt}) {
 
   return (
     <>
-      <UserEdits
+      <UserEdit
         prompt={prompt}
         className={cn(
           (prompt.attachments.length > 0 || prompt.text !== '') && 'mb-2'

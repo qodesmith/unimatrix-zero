@@ -76,7 +76,7 @@ export const prompts = sqliteTable('prompts', {
     {onDelete: 'cascade'}
   ),
   text: text('text').notNull(),
-  userEdits: text('user_edits', {mode: 'json'})
+  userEdit: text('user_edit', {mode: 'json'})
     .notNull()
     .default([])
     .$type<unknown[]>(),

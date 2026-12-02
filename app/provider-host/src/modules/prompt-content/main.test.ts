@@ -170,7 +170,7 @@ describe('a Prompt’s User edits', () => {
       prompted({
         text: 'Sum it up.',
         attachments: [{...extracted, extraction: null}],
-        userEdits: [
+        userEdit: [
           {path: 'notes.md', change: 'edited'},
           {path: 'drafts/new.txt', change: 'created'},
           {path: 'old.txt', change: 'deleted'},
@@ -197,7 +197,7 @@ describe('a Prompt’s User edits', () => {
     }))
 
     const content = await readContent(
-      prompted({text: 'Go on.', attachments: [], userEdits: edited})
+      prompted({text: 'Go on.', attachments: [], userEdit: edited})
     )
 
     expect(content).toEqual([
@@ -216,7 +216,7 @@ describe('a Prompt’s User edits', () => {
       prompted({
         text: '',
         attachments: [],
-        userEdits: [{path: 'notes.md', change: 'edited'}],
+        userEdit: [{path: 'notes.md', change: 'edited'}],
       })
     )
 
@@ -233,7 +233,7 @@ describe('a Prompt’s User edits', () => {
       earlierPrompted({
         text: 'Before.',
         attachments: [],
-        userEdits: [{path: 'old.txt', change: 'deleted'}],
+        userEdit: [{path: 'old.txt', change: 'deleted'}],
       })
     )
 

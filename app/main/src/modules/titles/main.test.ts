@@ -77,7 +77,7 @@ beforeEach(() => {
           linkedFolder: null,
           instructions: [],
         },
-        userEdits: [],
+        userEdit: [],
       },
     }),
     onRepliesDeleted: () => undefined,

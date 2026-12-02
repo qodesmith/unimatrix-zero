@@ -98,7 +98,7 @@ const prompt: Prompt = {
   parentReplyId: null,
   text: 'Hi',
   attachments: [],
-  userEdits: [],
+  userEdit: [],
   createdAt: '2026-10-19T12:00:00.000Z',
 }
 
@@ -175,7 +175,7 @@ it('gives a saved Prompt the files main says the user changed by hand before it,
     prompts: [
       {
         ...prompt,
-        userEdits: [{path: 'notes/plan.md', change: 'edited', size: 6}],
+        userEdit: [{path: 'notes/plan.md', change: 'edited', size: 6}],
       },
       other,
     ],
@@ -188,7 +188,7 @@ it('keeps a Prompt’s User edit when a list of the Tree’s Turns fetched befor
   const key = turnsKey(ids.treeId)
   const files = [{path: 'notes/plan.md', change: 'edited' as const, size: 6}]
   const stale: Turns = {prompts: [prompt], replies: [saved]}
-  const fresh: Turns = {prompts: [{...prompt, userEdits: files}], replies: []}
+  const fresh: Turns = {prompts: [{...prompt, userEdit: files}], replies: []}
 
   const {promise: staleList, resolve: listStale} =
     Promise.withResolvers<Turns>()

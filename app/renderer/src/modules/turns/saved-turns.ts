@@ -87,7 +87,7 @@ export function addReportedFiles(
   if (event.type === 'USER_EDITED') {
     updateSavedPrompt(queryClient, event, saved => ({
       ...saved,
-      userEdits: event.files,
+      userEdit: event.files,
     }))
     // The list fetched just after the send can predate it and land later.
     void queryClient.invalidateQueries({queryKey: turnsKey(event.treeId)})

@@ -1,7 +1,7 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "0af67175-3e93-42e5-a81a-845d1f79127f",
+  "id": "9cf3f64a-e13a-4f4a-873d-7eb43a848f4b",
   "prevIds": ["82f3b097-2594-433f-9bc4-ca73f93863f1"],
   "ddl": [
     {
@@ -346,7 +346,7 @@
     },
     {
       "table": "prompts",
-      "name": "user_edits",
+      "name": "user_edit",
       "type": "text",
       "notNull": true,
       "autoincrement": false,

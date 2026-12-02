@@ -1,1 +1,0 @@
-ALTER TABLE `prompts` ADD `user_edits` text DEFAULT '[]' NOT NULL;

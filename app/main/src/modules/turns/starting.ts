@@ -13,7 +13,7 @@ import {withAppSections} from '#modules/tree-files/main'
 import {PROVIDER_NAMES} from '@uz/contract/providers'
 
 import {savedReply} from './rows'
-import {hostUserEdits} from './thread'
+import {hostUserEdit} from './thread'
 
 interface Waiting {
   systemPromptText: string
@@ -51,11 +51,11 @@ export function createStarting({
     provider: ProviderId,
     request: Unsent,
     text: string,
-    {notes, userEdits}: ReadyWorkingCopy
+    {notes, userEdit}: ReadyWorkingCopy
   ) {
     sendToHost(provider, {
       ...request,
-      prompt: {...request.prompt, ...hostUserEdits(userEdits)},
+      prompt: {...request.prompt, ...hostUserEdit(userEdit)},
       systemPrompt: withAppSections(text, notes, platform),
     })
   }

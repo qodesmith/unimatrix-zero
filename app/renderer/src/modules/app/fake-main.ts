@@ -318,7 +318,7 @@ export function fakeMain(saved: Saved = {}) {
         parentReplyId: command.parentReplyId,
         text: command.text,
         attachments: attachmentsOf(command.attachmentIds),
-        userEdits: [],
+        userEdit: [],
         createdAt: receivedAt,
       }
 

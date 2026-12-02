@@ -116,7 +116,7 @@ export function ChangedFiles({reply, content}: ChangedFilesProps) {
 }
 
 /** No chip opens its file: that takes the User edit's own Snapshot. */
-export function UserEdits({
+export function UserEdit({
   prompt,
   className,
 }: {
@@ -125,7 +125,7 @@ export function UserEdits({
 }) {
   const labelId = useId()
 
-  if (prompt.userEdits.length === 0) return null
+  if (prompt.userEdit.length === 0) return null
 
   return (
     <div
@@ -137,7 +137,7 @@ export function UserEdits({
         Edited by you
       </span>
       <AttachmentGroup className="flex-wrap gap-1.5 overflow-visible py-0">
-        {prompt.userEdits.map(file => (
+        {prompt.userEdit.map(file => (
           <ChangedFileChip key={file.path} file={file} />
         ))}
       </AttachmentGroup>

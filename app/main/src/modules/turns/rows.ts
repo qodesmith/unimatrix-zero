@@ -15,7 +15,7 @@ import {
   NEW_REPLY,
   ReplyPartSchema,
   RunFailureSchema,
-  UserEditsSchema,
+  UserEditSchema,
 } from '@uz/contract/turns'
 import {and, asc, desc, eq, isNull} from 'drizzle-orm'
 import {z} from 'zod'
@@ -43,7 +43,7 @@ function toPrompt(row: PromptRow, attachments: Attachment[]): Prompt {
     parentReplyId: row.parentReplyId,
     text: row.text,
     attachments,
-    userEdits: UserEditsSchema.parse(row.userEdits),
+    userEdit: UserEditSchema.parse(row.userEdit),
     createdAt: row.createdAt.toISOString(),
   }
 }
@@ -283,7 +283,7 @@ export function insertExchange<Planned>(
         treeId,
         parentReplyId,
         text: next.text,
-        userEdits: next.replacing?.userEdits ?? [],
+        userEdit: next.replacing?.userEdit ?? [],
         createdAt: next.now,
       })
       .returning()

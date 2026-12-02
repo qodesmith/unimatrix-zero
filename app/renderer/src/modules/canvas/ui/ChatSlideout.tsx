@@ -1,7 +1,7 @@
 import type {Prompt, Reply} from '@uz/contract/turns'
 import type {Ref} from 'react'
 
-import {FailedChip, ReplyView, UserEdits, useReply} from '#modules/turns/main'
+import {FailedChip, ReplyView, UserEdit, useReply} from '#modules/turns/main'
 import {Bubble, BubbleContent} from '#shadcn/ui/bubble'
 import {Message, MessageContent} from '#shadcn/ui/message'
 import {Sheet, SheetContent} from '#shadcn/ui/sheet'
@@ -242,7 +242,7 @@ function ChatPrompt({prompt, threadEnd}: {prompt: Prompt; threadEnd?: Reply}) {
               text={prompt.text}
               className={cn(CHAT_COPY, 'float-right -mt-0.5 -mr-2 ml-2')}
             />
-            <UserEdits
+            <UserEdit
               prompt={prompt}
               className={cn(
                 (prompt.attachments.length > 0 || prompt.text !== '') && 'mb-2'

@@ -277,14 +277,14 @@ it('puts an earlier Prompt’s User edits line first inside its <prompt>, and ke
       {
         prompt: 'Tidy it.',
         attachments: [project],
-        userEdits: [{path: 'notes.md', change: 'edited'}],
+        userEdit: [{path: 'notes.md', change: 'edited'}],
         reply: [{type: 'text', text: 'Tidied.'}],
         label: null,
       },
       {
         prompt: '',
         attachments: [],
-        userEdits: [{path: 'old.txt', change: 'deleted'}],
+        userEdit: [{path: 'old.txt', change: 'deleted'}],
         reply: [],
         label: null,
       },

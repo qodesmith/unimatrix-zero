@@ -955,11 +955,11 @@ function handWrites(replyId: string, name: string, text: string) {
   fs.writeFileSync(path.join(folderOf(replyId), name), text)
 }
 
-function userEditsOf(replyId: string) {
+function userEditOf(replyId: string) {
   const promptId = promptOf(replyId)
 
   return turns.list(treeId).prompts.find(prompt => prompt.id === promptId)
-    ?.userEdits
+    ?.userEdit
 }
 
 function userEdited() {
@@ -987,12 +987,12 @@ describe('User edits', () => {
       {path: 'c.txt', change: 'created', size: 3},
     ]
 
-    expect(startOf(second)?.request.prompt.userEdits).toEqual([
+    expect(startOf(second)?.request.prompt.userEdit).toEqual([
       {path: 'a.txt', change: 'edited'},
       {path: 'b.txt', change: 'deleted'},
       {path: 'c.txt', change: 'created'},
     ])
-    expect(userEditsOf(second)).toEqual(files)
+    expect(userEditOf(second)).toEqual(files)
     expect(userEdited()).toEqual([
       {type: 'USER_EDITED', treeId, promptId: promptOf(second), files},
     ])
@@ -1009,8 +1009,8 @@ describe('User edits', () => {
 
     const second = await sentFrom(first)
 
-    expect(startOf(second)?.request.prompt).not.toHaveProperty('userEdits')
-    expect(userEditsOf(second)).toEqual([])
+    expect(startOf(second)?.request.prompt).not.toHaveProperty('userEdit')
+    expect(userEditOf(second)).toEqual([])
     expect(userEdited()).toEqual([])
   })
 
@@ -1030,10 +1030,10 @@ describe('User edits', () => {
     aiWrites(second, 'whole.txt', 'whole')
     await finish(second)
 
-    expect(startOf(second)?.request.prompt.userEdits).toEqual([
+    expect(startOf(second)?.request.prompt.userEdit).toEqual([
       {path: 'by-hand.txt', change: 'created'},
     ])
-    expect(userEditsOf(second)).toEqual([
+    expect(userEditOf(second)).toEqual([
       {path: 'by-hand.txt', change: 'created', size: 4},
     ])
     expect(userEdited()).toHaveLength(1)
@@ -1056,10 +1056,10 @@ describe('User edits', () => {
 
     const replacing = await sentFrom(first)
 
-    expect(startOf(replacing)?.request.prompt.userEdits).toEqual([
+    expect(startOf(replacing)?.request.prompt.userEdit).toEqual([
       {path: 'by-hand.txt', change: 'created'},
     ])
-    expect(userEditsOf(replacing)).toEqual([
+    expect(userEditOf(replacing)).toEqual([
       {path: 'by-hand.txt', change: 'created', size: 4},
     ])
   })
@@ -1081,7 +1081,7 @@ describe('User edits', () => {
       gitProgram = failingUserEdit
       const second = await sentFrom(first)
 
-      expect(startOf(second)?.request.prompt).not.toHaveProperty('userEdits')
+      expect(startOf(second)?.request.prompt).not.toHaveProperty('userEdit')
       expect(userEdited()).toEqual([])
       expect(failures).toMatchObject([
         {cmd: expect.stringContaining('User edit')},

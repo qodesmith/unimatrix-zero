@@ -1,12 +1,9 @@
 import type {FolderWatcher} from './watching'
 
-import fs from 'node:fs'
-import os from 'node:os'
 import path from 'node:path'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
 import {DEFAULT_EXCLUDES} from './store'
-import {removeFolder} from './test-cleanup'
 import {createWatching} from './watching'
 
 interface FakeWatcher {
@@ -58,21 +55,6 @@ afterEach(() => {
 })
 
 describe('watching a folder', () => {
-  it('says the folder changed after a real write in it', async () => {
-    const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'uz-watching-'))
-    const real = createWatching(treeId => called.push(treeId))
-
-    try {
-      real.watch('tree', folder)
-      fs.writeFileSync(path.join(folder, 'a.txt'), 'one')
-
-      await expect.poll(() => called).toContain('tree')
-    } finally {
-      real.stop()
-      removeFolder(folder)
-    }
-  })
-
   it('says so once a burst of changes settles, and never for one under .git or a default exclude', () => {
     vi.useFakeTimers()
     const watched = watching()

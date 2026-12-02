@@ -39,9 +39,9 @@ function tagged(tag: string, pieces: Piece[]) {
     : [...lines(`<${tag}>`), ...pieces, ...lines(`</${tag}>`)]
 }
 
-function promptPieces({prompt, attachments, userEdits}: Exchange) {
+function promptPieces({prompt, attachments, userEdit}: Exchange) {
   return [
-    ...userEditLines(userEdits),
+    ...userEditLines(userEdit),
     ...earlierFiles(attachments),
     ...(prompt === '' ? [] : lines(prompt)),
   ]

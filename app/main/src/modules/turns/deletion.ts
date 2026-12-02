@@ -24,7 +24,7 @@ export interface Removal {
  */
 export interface Replacement extends Removal {
   filesFrom: string | null
-  userEdits: unknown[]
+  userEdit: unknown[]
 }
 
 export function removeTurns(tx: Writer, {promptIds, cut}: Removal) {
@@ -112,7 +112,7 @@ export function failedToReplace(
       promptId: prompts.id,
       replyId: replies.id,
       filesFrom: replies.filesFrom,
-      userEdits: prompts.userEdits,
+      userEdit: prompts.userEdit,
     })
     .from(prompts)
     .innerJoin(replies, eq(replies.promptId, prompts.id))
@@ -144,7 +144,7 @@ export function failedToReplace(
     provider: recovered?.provider ?? null,
     session: recovered?.session ?? null,
     filesFrom: counted?.filesFrom ?? null,
-    userEdits: counted?.userEdits ?? [],
+    userEdit: counted?.userEdit ?? [],
     cut: cutBelow(
       db,
       treeId,

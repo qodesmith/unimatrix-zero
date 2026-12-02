@@ -3091,7 +3091,7 @@ const HANDED_OVER: Thread = [
   {
     prompt: 'Still there?',
     attachments: [],
-    userEdits: [{path: 'notes.md', change: 'edited'}],
+    userEdit: [{path: 'notes.md', change: 'edited'}],
     reply: [],
     label: null,
   },

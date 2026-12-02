@@ -92,7 +92,7 @@ export const ThreadSchema = z.array(
   z.strictObject({
     prompt: z.string(),
     attachments: z.array(HostAttachmentSchema),
-    userEdits: z.array(HostChangedFileSchema).min(1).optional(),
+    userEdit: z.array(HostChangedFileSchema).min(1).optional(),
     reply: z.array(ReplyPartSchema),
     label: z.string().min(1).nullable(),
   })
@@ -128,7 +128,7 @@ export const ReplyRequestSchema = z.strictObject({
      * What the user changed by hand since the last Reply ran in the Working
      * copy; absent with none.
      */
-    userEdits: z.array(HostChangedFileSchema).min(1).optional(),
+    userEdit: z.array(HostChangedFileSchema).min(1).optional(),
     messageId: z.uuid().pipe(UuidPartsSchema),
   }),
   vendorProgram: SignInRequestSchema,

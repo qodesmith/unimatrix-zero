@@ -53,7 +53,7 @@ function prompt(n: number, parent: number | null, text: string): Prompt {
     parentReplyId: parent === null ? null : uuid(parent),
     text,
     attachments: [],
-    userEdits: [],
+    userEdit: [],
     createdAt: at(++clock),
   }
 }
@@ -261,7 +261,7 @@ function fakeMain(saved: Saved) {
           parentReplyId: command.parentReplyId,
           text: command.text,
           attachments: attachmentsOf(command.attachmentIds),
-          userEdits: [],
+          userEdit: [],
           createdAt,
         }
 
@@ -2914,7 +2914,7 @@ it('lists above a Prompt’s text the files the user changed by hand before send
 
   if (!edited) throw new Error('No Prompt one')
 
-  edited.userEdits = [
+  edited.userEdit = [
     {path: 'notes/plan.md', change: 'created', size: 1200},
     {path: 'src/app.ts', change: 'edited', size: 64},
     {path: 'old.txt', change: 'deleted', size: null},

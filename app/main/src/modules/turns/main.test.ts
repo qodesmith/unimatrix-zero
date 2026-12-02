@@ -102,7 +102,7 @@ function launch() {
             linkedFolder: null,
             instructions: [],
           },
-          userEdits: [],
+          userEdit: [],
         },
       }
     },
@@ -1377,7 +1377,7 @@ describe('a Prompt sent on another Provider', () => {
       .replies.find(reply => reply.id === edited)?.promptId
 
     db.update(schema.prompts)
-      .set({userEdits: [{path: 'a.txt', change: 'edited', size: 3}]})
+      .set({userEdit: [{path: 'a.txt', change: 'edited', size: 3}]})
       .where(eq(schema.prompts.id, promptId ?? ''))
       .run()
     hostCommands = []
@@ -1385,8 +1385,8 @@ describe('a Prompt sent on another Provider', () => {
     turns.sendPrompt({model: GPT, treeId, parentReplyId: edited, text: 'More'})
     const [request] = requests()
 
-    expect(request?.thread[0]).not.toHaveProperty('userEdits')
-    expect(request?.thread[1]?.userEdits).toEqual([
+    expect(request?.thread[0]).not.toHaveProperty('userEdit')
+    expect(request?.thread[1]?.userEdit).toEqual([
       {path: 'a.txt', change: 'edited'},
     ])
   })

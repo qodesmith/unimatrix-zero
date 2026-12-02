@@ -7,7 +7,7 @@ import {hostAttachments, treeLinksOf} from '#modules/attachments/main'
 import {schema} from '#modules/database/main'
 import {replyLabel} from '@uz/contract/host'
 import {concreteId, modelName} from '@uz/contract/providers'
-import {ReplyPartSchema, UserEditsSchema} from '@uz/contract/turns'
+import {ReplyPartSchema, UserEditSchema} from '@uz/contract/turns'
 import {and, eq} from 'drizzle-orm'
 import {z} from 'zod'
 
@@ -23,11 +23,11 @@ export interface WalkedThread {
 }
 
 /** What the AI is told of a Prompt's User edit: absent with none. */
-export function hostUserEdits(files: ChangedFile[]): {
-  userEdits?: HostChangedFile[]
+export function hostUserEdit(files: ChangedFile[]): {
+  userEdit?: HostChangedFile[]
 } {
   return files.length > 0
-    ? {userEdits: files.map(({path, change}) => ({path, change}))}
+    ? {userEdit: files.map(({path, change}) => ({path, change}))}
     : {}
 }
 
@@ -55,7 +55,7 @@ export function threadTo(
         content: replies.content,
         promptId: prompts.id,
         prompt: prompts.text,
-        userEdits: prompts.userEdits,
+        userEdit: prompts.userEdit,
         parentReplyId: prompts.parentReplyId,
       })
       .from(replies)
@@ -74,7 +74,7 @@ export function threadTo(
     thread.unshift({
       prompt: row.prompt,
       attachments: [],
-      ...hostUserEdits(UserEditsSchema.parse(row.userEdits)),
+      ...hostUserEdit(UserEditSchema.parse(row.userEdit)),
       reply: ContentSchema.parse(row.content),
       label: own ? null : labelFor({provider, model}, listed),
     })

@@ -79,7 +79,7 @@ export interface TreeFilesDeps {
 export interface ReadyWorkingCopy {
   notes: WorkingCopyNotes
   /** The Prompt's User edit, recorded as it was sent. */
-  userEdits: ChangedFile[]
+  userEdit: ChangedFile[]
 }
 
 /** Where a Reply runs, and what its files section says once it may start. */
@@ -143,7 +143,7 @@ export function createTreeFiles({
     }
   }
 
-  const {userEditsBefore, userEditsOf} = createUserEdits({
+  const {userEditBefore, userEditOf} = createUserEdits({
     db,
     git,
     queue,
@@ -271,7 +271,7 @@ export function createTreeFiles({
   }
 
   function readyIn(row: WorkingCopyRow, replyId: string): ReadyWorkingCopy {
-    return {notes: notesOf(db, userData, row), userEdits: userEditsOf(replyId)}
+    return {notes: notesOf(db, userData, row), userEdit: userEditOf(replyId)}
   }
 
   /**
@@ -288,7 +288,7 @@ export function createTreeFiles({
     const before = snapshotsBefore(row, claim.parentReplyId)
 
     const waiting =
-      afterReply === null ? before : userEditsBefore(row, claim, afterReply)
+      afterReply === null ? before : userEditBefore(row, claim, afterReply)
 
     if (!waiting) return readyIn(row, claim.replyId)
 
@@ -373,7 +373,7 @@ export function createTreeFiles({
       ? readyToReuse(row, claim, afterReply)
       : fillReporting(row, claim).then(notes => ({
           notes,
-          userEdits: userEditsOf(claim.replyId),
+          userEdit: userEditOf(claim.replyId),
         }))
 
     return {id: row.id, folder, ready}

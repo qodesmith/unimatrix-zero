@@ -27,7 +27,7 @@ export type ContentPart =
   | {type: 'image'; mediaType: ImageMediaType; base64: string}
   | {type: 'document'; name: string; base64: string}
 
-type Prompt = Pick<ReplyRequest['prompt'], 'text' | 'attachments' | 'userEdits'>
+type Prompt = Pick<ReplyRequest['prompt'], 'text' | 'attachments' | 'userEdit'>
 
 export function lines(...texts: string[]): Piece[] {
   return texts.map(text => ({type: 'text', text}))
@@ -109,22 +109,22 @@ function editLine({path, change}: HostChangedFile) {
   return `${path} (${change})`
 }
 
-const USER_EDITS_NAMED = 10
+const FILES_NAMED = 10
 
 /** The files the user changed by hand in the Working copy before a Prompt. */
-export function userEditLines(userEdits: HostChangedFile[] = []): Piece[] {
-  if (userEdits.length === 0) return []
+export function userEditLines(userEdit: HostChangedFile[] = []): Piece[] {
+  if (userEdit.length === 0) return []
 
-  const named = userEdits.slice(0, USER_EDITS_NAMED).map(editLine).join(', ')
-  const more = userEdits.length - USER_EDITS_NAMED
+  const named = userEdit.slice(0, FILES_NAMED).map(editLine).join(', ')
+  const more = userEdit.length - FILES_NAMED
 
   return lines(
     `[Since your last reply, the user changed these files in your working folder: ${named}${more > 0 ? ` and ${String(more)} more` : ''}. Read a file again before you change it.]`
   )
 }
 
-function withPromptText(attached: Piece[], {text, userEdits}: Prompt) {
-  const before = [...userEditLines(userEdits), ...attached]
+function withPromptText(attached: Piece[], {text, userEdit}: Prompt) {
+  const before = [...userEditLines(userEdit), ...attached]
 
   return joinLines([
     ...before,

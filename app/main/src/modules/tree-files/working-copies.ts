@@ -157,7 +157,7 @@ function countFromSibling(tx: Writer, {treeId, replyId, parentReplyId}: Claim) {
         eq(replies.treeId, treeId),
         ne(replies.id, replyId),
         isNotNull(replies.filesFrom),
-        sql`json_array_length(${prompts.userEdits}) = 0`,
+        sql`json_array_length(${prompts.userEdit}) = 0`,
         parentReplyId === null
           ? isNull(prompts.parentReplyId)
           : eq(prompts.parentReplyId, parentReplyId)

@@ -6,7 +6,7 @@ import type {AppEvent} from '@uz/contract/events'
 import type {ChangedFile} from '@uz/contract/turns'
 
 import {schema} from '#modules/database/main'
-import {UserEditsSchema} from '@uz/contract/turns'
+import {UserEditSchema} from '@uz/contract/turns'
 import {eq} from 'drizzle-orm'
 
 import {errorOf} from './failures'
@@ -28,7 +28,7 @@ interface UserEditsDeps {
 function promptOf(db: Database, replyId: string) {
   return (
     db
-      .select({id: prompts.id, userEdits: prompts.userEdits})
+      .select({id: prompts.id, userEdit: prompts.userEdit})
       .from(replies)
       .innerJoin(prompts, eq(prompts.id, replies.promptId))
       .where(eq(replies.id, replyId))
@@ -64,7 +64,7 @@ export function createUserEdits({
   function save(replyId: string, promptId: string, found: UserEdit) {
     db.transaction(tx => {
       tx.update(prompts)
-        .set({userEdits: found.files})
+        .set({userEdit: found.files})
         .where(eq(prompts.id, promptId))
         .run()
 
@@ -75,7 +75,7 @@ export function createUserEdits({
     })
   }
 
-  async function userEdit(
+  async function takeUserEdit(
     copy: VersionedFolder,
     promptId: string,
     from: string | null
@@ -115,7 +115,7 @@ export function createUserEdits({
     if (from === undefined || !prompt) return
 
     try {
-      const found = await userEdit(copy, prompt.id, from)
+      const found = await takeUserEdit(copy, prompt.id, from)
 
       if (!found) return
 
@@ -135,7 +135,7 @@ export function createUserEdits({
    * Queued after the Snapshot of `afterReply`, whose files the Working copy
    * held when the Reply claimed it.
    */
-  async function userEditsBefore(
+  async function userEditBefore(
     row: WorkingCopyRow,
     {treeId, replyId}: Claim,
     afterReply: string
@@ -147,11 +147,11 @@ export function createUserEdits({
     })
   }
 
-  function userEditsOf(replyId: string): ChangedFile[] {
-    return UserEditsSchema.parse(promptOf(db, replyId)?.userEdits ?? [])
+  function userEditOf(replyId: string): ChangedFile[] {
+    return UserEditSchema.parse(promptOf(db, replyId)?.userEdit ?? [])
   }
 
-  return {userEditsBefore, userEditsOf}
+  return {userEditBefore, userEditOf}
 }
 
 interface UserEdit {
