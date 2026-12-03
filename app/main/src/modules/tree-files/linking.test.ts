@@ -107,8 +107,12 @@ beforeEach(() => {
   treeId = createTrees(db).create(new Date(), '', DEFAULT_TREE_TOOLS).id
 })
 
-afterEach(() => {
+afterEach(async () => {
   treeFiles.stopWatching()
+  // A swap sync started may still be switching files; it would fail in the
+  // next test's `failures` once `root` is gone.
+  await Promise.allSettled(snapshots)
+  await treeFiles.withChangedFiles(treeId, [])
   removeFolder(root)
 })
 
