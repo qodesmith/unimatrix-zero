@@ -77,17 +77,20 @@ export function createUserEdits({
     })
   }
 
+  /** `handEdits`: the folder as its Thread left the Linked folder. */
   async function takeUserEdit(
     copy: VersionedFolder,
     promptId: string,
-    from: string | null
+    {from, handEdits}: {from: string | null; handEdits: string | null}
   ): Promise<UserEdit | null> {
-    if (from === null && isEmpty(copy.folder)) return null
+    if (handEdits === null && from === null && isEmpty(copy.folder)) return null
 
-    const commit = await takeUserEditSnapshot(git, copy, {
-      promptId,
-      parent: from,
-    })
+    const commit =
+      handEdits ??
+      (await takeUserEditSnapshot(git, copy, {
+        promptId,
+        parent: from,
+      }))
 
     if (commit === from) return null
 
@@ -110,7 +113,11 @@ export function createUserEdits({
       treeId,
       replyId,
       afterReply,
-    }: Pick<Claim, 'treeId' | 'replyId'> & {afterReply: AfterReply}
+      handEdits,
+    }: Pick<Claim, 'treeId' | 'replyId'> & {
+      afterReply: AfterReply
+      handEdits: string | null
+    }
   ) {
     const from = afterReply.replacing
       ? afterReply.held
@@ -122,7 +129,7 @@ export function createUserEdits({
     if (from === undefined || !prompt) return
 
     try {
-      const found = await takeUserEdit(copy, prompt.id, from)
+      const found = await takeUserEdit(copy, prompt.id, {from, handEdits})
 
       if (!found) return
 
@@ -144,7 +151,8 @@ export function createUserEdits({
 
   /**
    * Queued after the Snapshot of `afterReply`, whose files the Working copy
-   * held when the Reply claimed it.
+   * held when the Reply claimed it. A copy filled from `row.handEdits` holds
+   * those, and they are the User edit.
    */
   async function userEditBefore(
     row: WorkingCopyRow,
@@ -154,7 +162,12 @@ export function createUserEdits({
     return queue(treeId, async () => {
       if (holding(db, treeId, replyId)?.id !== row.id) return
 
-      await catchUserEdit(versioned(row), {treeId, replyId, afterReply})
+      await catchUserEdit(versioned(row), {
+        treeId,
+        replyId,
+        afterReply,
+        handEdits: row.handEdits,
+      })
     })
   }
 

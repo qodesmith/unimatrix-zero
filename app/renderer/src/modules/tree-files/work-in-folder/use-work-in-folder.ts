@@ -7,9 +7,14 @@ import {initialWorkInFolder, workInFolderTransition} from './machine'
 
 /**
  * The Thread ending at `replyId` goes into the folder; with null, main takes
- * the Tree's newest Reply's.
+ * the Tree's newest Reply's. `move` is "Move the Tree's files to a folder…",
+ * which main lets take only a new or empty folder.
  */
-export function useWorkInFolder(treeId: string, replyId: string | null) {
+export function useWorkInFolder(
+  treeId: string,
+  replyId: string | null,
+  {move = false} = {}
+) {
   const [state, send] = useStateMachine({
     transition: workInFolderTransition,
     initial: initialWorkInFolder,
@@ -22,7 +27,7 @@ export function useWorkInFolder(treeId: string, replyId: string | null) {
     void workInFolder({
       run: async picked =>
         bridge().send({
-          type: 'tree.work-in-folder',
+          type: move ? 'tree.move-files-to-folder' : 'tree.work-in-folder',
           treeId,
           replyId,
           folder: picked,
@@ -39,6 +44,7 @@ export function useWorkInFolder(treeId: string, replyId: string | null) {
     linking: state.status === 'linking',
     dialog: {
       state,
+      move,
       onPickEmpty: () => start(),
       onDismiss: dismiss,
     },

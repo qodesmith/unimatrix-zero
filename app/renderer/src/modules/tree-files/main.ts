@@ -1,5 +1,7 @@
 export {FilesSection} from './ui/FilesSection'
 
+export {FolderActions} from './ui/FolderActions'
+
 export {LinkedFolderPath, ThreadInFolderBadge} from './ui/LinkedFolder'
 
 export {WorkInFolderDialog} from './ui/WorkInFolderDialog'

@@ -56,6 +56,14 @@ export const trees = sqliteTable('trees', {
   setupCommand: text('setup_command'),
   /** The absolute path of the Tree's Linked folder. */
   linkedFolder: text('linked_folder'),
+  syncFolder: integer('sync_folder', {mode: 'boolean'})
+    .notNull()
+    .default(false),
+  /** Why sync last failed to put the Thread ending at `replyId` in the folder. */
+  folderSyncFailure: text('folder_sync_failure', {mode: 'json'}).$type<{
+    replyId: string
+    message: string
+  }>(),
   createdAt: createdAt(),
 })
 
@@ -191,8 +199,19 @@ export const workingCopies = sqliteTable('working_copies', {
   folder: text('folder').notNull(),
   /** The Tree's Linked folder, which the app never removes or fills. */
   linked: integer('linked', {mode: 'boolean'}).notNull().default(false),
-  /** The Linked folder as it was linked, until a Reply runs there. */
+  /**
+   * The Linked folder as it was linked, until a Reply runs there. A Thread
+   * that leaves the folder with no Snapshot to count its hand edits from,
+   * because no Reply ran there yet or its last Reply's Snapshot failed, keeps
+   * the folder here as it left, and its next Reply starts from it.
+   */
   linkSnapshot: text('link_snapshot'),
+  /**
+   * The Linked folder as its Thread left it, changed by hand since its last
+   * Reply: the folder is filled from it, and the next Prompt's User edit
+   * counts to it.
+   */
+  handEdits: text('hand_edits'),
   headReplyId: text('head_reply_id'),
   /**
    * Ignored files the folder it was made from had and it didn't get, taken

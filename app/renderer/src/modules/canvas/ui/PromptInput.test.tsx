@@ -1217,7 +1217,12 @@ it('puts the Thread the Input answers in a dropped folder from its chip', async 
 
 it('offers no "Work in this folder" on a dropped folder’s chip while the Tree works in a folder', async () => {
   const main = await renderInput({
-    linkedFolder: {path: '/Users/sam/elsewhere', replyId: null},
+    linkedFolder: {
+      path: '/Users/sam/elsewhere',
+      replyId: null,
+      sync: false,
+      syncFailure: null,
+    },
   })
 
   main.files.folders.set('project', '/Users/sam/project')

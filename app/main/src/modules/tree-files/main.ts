@@ -9,31 +9,27 @@ import type {AppEvent} from '@uz/contract/events'
 import type {ChangedFile, Reply} from '@uz/contract/turns'
 
 import {schema} from '#modules/database/main'
-import {and, eq, isNull, ne} from 'drizzle-orm'
+import {and, isNull, ne} from 'drizzle-orm'
 import fs from 'node:fs'
 
 import {GitMissingError, errorOf} from './failures'
 import {createSnapshotFiles} from './files'
 import {createFilling} from './filling'
-import {
-  folderOf,
-  indexIn,
-  isEmpty,
-  removeWorkingCopy,
-  storeOfTree,
-} from './folder'
+import {folderOf, indexIn, removeWorkingCopy, storeOfTree} from './folder'
+import {createFolderSwaps} from './folder-swaps'
 import {createGit, createGitBlobs} from './git'
 import {createLinking} from './linking'
 import {createLiveFolders} from './live-folders'
 import {notesOf} from './notes'
 import {createTreeQueue} from './queue'
+import {createReplySnapshots} from './reply-snapshots'
 import {
   changesFrom,
   missesSnapshot,
   snapshotPairs,
   snapshotRows,
 } from './snapshot-rows'
-import {changedFiles, storeExists, takeSnapshot} from './store'
+import {changedFiles, storeExists} from './store'
 import {createUserEdits} from './user-edits'
 import {
   claimWorkingCopy as claimRows,
@@ -72,6 +68,8 @@ export interface TreeFilesDeps {
   gitProgram: () => string | null
   onWaitingForGit: () => void
   watchFolder?: WatchFolder
+  /** After sync puts another Thread in a Tree's Linked folder, or fails to. */
+  onFolderChanged?: (treeId: string) => void
 }
 
 /** What a Reply is sent once its Working copy is ready. */
@@ -105,6 +103,7 @@ export function createTreeFiles({
   gitProgram,
   onWaitingForGit,
   watchFolder,
+  onFolderChanged = () => undefined,
 }: TreeFilesDeps) {
   function program() {
     const found = gitProgram()
@@ -171,82 +170,13 @@ export function createTreeFiles({
     versioned,
   })
 
-  /** A Retry already running writes its own once it finishes. */
-  function save(
-    replyId: string,
-    saved: Pick<typeof replies.$inferInsert, 'snapshotCommit' | 'noSnapshot'>
-  ) {
-    return db
-      .update(replies)
-      .set(saved)
-      .where(and(eq(replies.id, replyId), ne(replies.status, 'streaming')))
-      .returning({id: replies.id})
-      .get()
-  }
-
-  /**
-   * Only the Working copy that held the Reply's files when the Snapshot was
-   * queued can save them: a Reply that runs there next waits for the queue.
-   * One whose fill failed holds only part of them, and a Linked folder that
-   * is gone holds none.
-   */
-  async function snapshot(
-    treeId: string,
-    replyId: string,
-    row: WorkingCopyRow | null
-  ) {
-    if (!row?.filled || (row.linked && !fs.existsSync(row.folder))) {
-      save(replyId, {noSnapshot: 'failed'})
-
-      return
-    }
-
-    const copy = versioned(row)
-
-    if (!storeExists(copy.store) && isEmpty(copy.folder)) {
-      save(replyId, {noSnapshot: 'no-files'})
-
-      return
-    }
-
-    const parent = changesFrom(snapshotRows(db, treeId))(replyId)
-    const commit = await takeSnapshot(git, copy, {replyId, parent})
-    const saved = save(replyId, {snapshotCommit: commit, noSnapshot: null})
-
-    if (!saved || commit === parent) return
-
-    const changed = await changedFiles(git, copy.store, [
-      {turnId: replyId, from: parent, to: commit},
-    ])
-
-    const files = changed.get(replyId)
-
-    if (files) publish({type: 'FILES_CHANGED', treeId, replyId, files})
-  }
-
-  /** A Snapshot that fails never fails the Reply or the Turns it belongs to. */
-  async function snapshotReporting(
-    treeId: string,
-    replyId: string,
-    row: WorkingCopyRow | null
-  ) {
-    try {
-      await snapshot(treeId, replyId, row)
-    } catch (error) {
-      db.update(replies)
-        .set({noSnapshot: 'failed'})
-        .where(
-          and(
-            eq(replies.id, replyId),
-            ne(replies.status, 'streaming'),
-            isNull(replies.snapshotCommit)
-          )
-        )
-        .run()
-
-      report(errorOf(error))
-    }
-  }
+  const {snapshotReporting} = createReplySnapshots({
+    db,
+    git,
+    versioned,
+    publish,
+    report,
+  })
 
   /**
    * Settles once the Tree has no Snapshot in progress, first taking the
@@ -370,10 +300,13 @@ export function createTreeFiles({
 
     const ready = row.filled
       ? readyToReuse(row, claim, afterReply)
-      : fillReporting(row, claim).then(notes => ({
-          notes,
-          userEdit: userEditOf(claim.replyId),
-        }))
+      : fillReporting(row, claim).then(async notes => {
+          if (row.handEdits !== null && afterReply !== null) {
+            await userEditBefore(row, claim, afterReply)
+          }
+
+          return {notes, userEdit: userEditOf(claim.replyId)}
+        })
 
     return {id: row.id, folder, ready}
   }
@@ -398,7 +331,7 @@ export function createTreeFiles({
     desktop,
   })
 
-  const {workInFolder} = createLinking({
+  const {workInFolder, moveFilesToFolder} = createLinking({
     db,
     userData,
     desktop,
@@ -407,21 +340,40 @@ export function createTreeFiles({
     report: caught => report(errorOf(caught)),
   })
 
+  const swaps = createFolderSwaps({
+    db,
+    userData,
+    git,
+    queue,
+    versioned,
+    report,
+    forgetFolder: folder => live.forgetFolder(folder),
+    onFolderChanged,
+  })
+
   return {
     ...files,
     folderOfReply,
     workInFolder,
+    moveFilesToFolder,
+    putThreadInFolder: swaps.putThreadInFolder,
+    stopWorkingInFolder: swaps.stopWorkingInFolder,
+    setFolderSync: swaps.setFolderSync,
     claimWorkingCopy,
     repliesDeleted,
 
-    showFiles: live.show,
+    showFiles(shown: Parameters<typeof live.show>[0]) {
+      live.show(shown)
+      swaps.shown(shown)
+    },
     treeDeleted: live.treeDeleted,
     stopWatching: live.stopWatching,
 
     async replyFinished({treeId, replyId}: {treeId: string; replyId: string}) {
       const row = holding(db, treeId, replyId)
 
-      return queue(treeId, async () => snapshotReporting(treeId, replyId, row))
+      await queue(treeId, async () => snapshotReporting(treeId, replyId, row))
+      swaps.replyFinished(treeId)
     },
 
     /**

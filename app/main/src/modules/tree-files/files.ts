@@ -16,6 +16,7 @@ import {createHash, randomUUID} from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 
+import {endsThread} from './folder-rows'
 import {listFolder, listSnapshot} from './listing'
 import {createCopies, hasExecuteBit, inWorkingCopy} from './location'
 import {openWith, reveal} from './opening'
@@ -382,7 +383,11 @@ export function createSnapshotFiles(context: FilesContext) {
         return asTreeFile(entry)
       })
 
-      return {files, onDisk: replyOnDisk(treeId, replyId)}
+      return {
+        files,
+        onDisk: replyOnDisk(treeId, replyId),
+        endsThread: endsThread(db, treeId, replyId),
+      }
     },
   }
 }

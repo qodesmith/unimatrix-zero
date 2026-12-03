@@ -28,6 +28,10 @@ export interface HandlerDeps {
     | 'saveFileCopy'
     | 'thumbnail'
     | 'workInFolder'
+    | 'moveFilesToFolder'
+    | 'putThreadInFolder'
+    | 'setFolderSync'
+    | 'stopWorkingInFolder'
     | 'showFiles'
     | 'treeDeleted'
   >
@@ -153,6 +157,57 @@ export const handlers: Handlers = {
     }
 
     return {outcome}
+  },
+
+  'tree.move-files-to-folder': async (
+    {treeId, replyId, folder},
+    {trees, treeFiles, publish}
+  ) => {
+    found(trees.get(treeId))
+
+    const outcome = await treeFiles.moveFilesToFolder({
+      treeId,
+      replyId,
+      folder,
+    })
+
+    if (outcome === 'linked') {
+      publish({type: 'TREE_CHANGED', tree: found(trees.get(treeId))})
+    }
+
+    return {outcome}
+  },
+
+  'tree.put-thread-in-folder': async (
+    {treeId, replyId, replaceFolderFiles},
+    {trees, treeFiles, publish}
+  ) => {
+    found(trees.get(treeId))
+    await treeFiles.putThreadInFolder(treeId, replyId, {replaceFolderFiles})
+    publish({type: 'TREE_CHANGED', tree: found(trees.get(treeId))})
+
+    return {}
+  },
+
+  'tree.set-folder-sync': ({treeId, sync}, {trees, treeFiles, publish}) => {
+    found(trees.get(treeId))
+    treeFiles.setFolderSync(treeId, sync)
+
+    const tree = found(trees.get(treeId))
+    publish({type: 'TREE_CHANGED', tree})
+
+    return tree
+  },
+
+  'tree.stop-working-in-folder': async (
+    {treeId},
+    {trees, treeFiles, publish}
+  ) => {
+    found(trees.get(treeId))
+    await treeFiles.stopWorkingInFolder(treeId)
+    publish({type: 'TREE_CHANGED', tree: found(trees.get(treeId))})
+
+    return {}
   },
 
   'tree.set-system-prompt': ({treeId, text}, {trees, publish}) => {

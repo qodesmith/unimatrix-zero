@@ -59,7 +59,11 @@ export function fakeMain({
 
   function answer(command: Command): CommandOutcome<CommandType> {
     if (command.type === 'tree-files.list') {
-      const value = {files: [listed], onDisk: onDisk ?? file.onDisk}
+      const value = {
+        files: [listed],
+        onDisk: onDisk ?? file.onDisk,
+        endsThread: true,
+      }
 
       return {ok: true, value}
     }

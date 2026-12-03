@@ -158,6 +158,14 @@ beforeEach(() => {
 
         return linkOutcome
       },
+      moveFilesToFolder: async request => {
+        linkRequests.push(request)
+
+        return linkOutcome
+      },
+      putThreadInFolder: async () => undefined,
+      stopWorkingInFolder: async () => undefined,
+      setFolderSync: () => undefined,
     },
     connections: createConnections({
       db,

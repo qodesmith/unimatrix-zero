@@ -72,7 +72,12 @@ function toTree(row: TreeRow): Tree {
     linkedFolder:
       row.linkedFolder === null
         ? null
-        : {path: row.linkedFolder, replyId: row.folderReplyId},
+        : {
+            path: row.linkedFolder,
+            replyId: row.folderReplyId,
+            sync: row.syncFolder,
+            syncFailure: row.folderSyncFailure,
+          },
   }
 }
 

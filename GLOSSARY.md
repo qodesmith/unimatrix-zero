@@ -51,11 +51,11 @@ The files the AI creates and edits in a Tree, kept as they stood at every Reply,
 _Avoid_: Workspace, project, plain Tree (every Tree has files, empty or not)
 
 **Linked folder**:
-A folder of the user's that a Tree works in, chosen with "Work in a folder…": the Tree's files live there and the AI works there. It holds one Thread at a time, "the Thread in the folder"; the other Threads have Working copies in the app. A Tree can stop working in its Linked folder, which leaves the folder as it is. A _folder_, on its own, always means a real folder on disk; the sidebar's groups of Trees are Collections.
+A folder of the user's that a Tree works in, chosen with "Work in a folder…" or reached with "Move the Tree's files to a folder…": the Tree's files live there and the AI works there. It holds one Thread at a time, "the Thread in the folder"; the other Threads have Working copies in the app, and "Put this Thread in the folder" swaps one in. A Tree can stop working in its Linked folder, which leaves the folder as it is. A _folder_, on its own, always means a real folder on disk; the sidebar's groups of Trees are Collections.
 _Avoid_: Project, workspace, repo
 
 **Snapshot**:
-The Tree's files as they stood when one Reply finished, when a User edit was recorded, or when the Tree began working in a Linked folder.
+The Tree's files as they stood when one Reply finished, when a User edit was recorded, when the Tree began working in a Linked folder, or when a Thread left or entered it.
 _Avoid_: Checkpoint, commit, version
 
 **Working copy**:

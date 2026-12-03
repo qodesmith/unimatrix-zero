@@ -385,7 +385,10 @@ export function createLinking(deps: LinkingDeps) {
     }
   }
 
-  async function link({treeId, replyId, folder}: LinkRequest) {
+  async function link(
+    {treeId, replyId, folder}: LinkRequest,
+    emptyOnly: boolean
+  ) {
     const real = realFolder(folder)
 
     if (overlaps(fs.realpathSync.native(userData), real)) {
@@ -411,7 +414,7 @@ export function createLinking(deps: LinkingDeps) {
 
       const empty = own !== null
 
-      if (hasFiles && !empty) return 'not-empty' as const
+      if ((hasFiles || emptyOnly) && !empty) return 'not-empty' as const
 
       const linkSnapshot =
         hasFiles || empty ? null : await snapshotAsItIs(treeId, id, real)
@@ -463,7 +466,17 @@ export function createLinking(deps: LinkingDeps) {
 
       if (folder === null) return 'canceled' as const
 
-      return link({...request, folder})
+      return link({...request, folder}, false)
+    },
+
+    /** One way, into a new or empty folder only. */
+    moveFilesToFolder: async (request: WorkInFolderRequest) => {
+      const folder =
+        request.folder ?? (await deps.desktop.pickFolder('Move Here'))
+
+      if (folder === null) return 'canceled' as const
+
+      return link({...request, folder}, true)
     },
   }
 }

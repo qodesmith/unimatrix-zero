@@ -52,7 +52,11 @@ export function fakeTreeFiles(
     if (command.type === 'tree-files.list') {
       return {
         ok: true,
-        value: snapshots[command.replyId] ?? {files: [], onDisk: true},
+        value: snapshots[command.replyId] ?? {
+          files: [],
+          onDisk: true,
+          endsThread: true,
+        },
       }
     }
 

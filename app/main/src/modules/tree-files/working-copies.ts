@@ -270,7 +270,7 @@ export function saveFilled(
   >
 ) {
   db.update(workingCopies)
-    .set({...notes, filled: true})
+    .set({...notes, filled: true, handEdits: null})
     .where(eq(workingCopies.id, id))
     .run()
 }

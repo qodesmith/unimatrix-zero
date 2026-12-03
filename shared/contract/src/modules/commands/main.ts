@@ -31,6 +31,10 @@ import {
 } from '#modules/turns/main'
 import {z} from 'zod'
 
+import {TREE_FOLDER_COMMANDS, TreeWorkInFolderResult} from './tree-folder'
+
+export {TREE_FOLDER_COMMANDS} from './tree-folder'
+
 export const AppPingCommand = z.strictObject({
   type: z.literal('app.ping'),
   nonce: z.string().min(1),
@@ -86,22 +90,6 @@ export const TreeSetToolsCommand = z.strictObject({
   type: z.literal('tree.set-tools'),
   treeId: z.uuid(),
   changes: TreeToolsSchema.partial(),
-})
-
-/**
- * `folder` null asks the user to pick one. The Thread ending at `replyId`
- * goes into it; null takes the Thread of the Tree's newest Reply.
- */
-export const TreeWorkInFolderCommand = z.strictObject({
-  type: z.literal('tree.work-in-folder'),
-  treeId: z.uuid(),
-  replyId: z.uuid().nullable(),
-  folder: z.string().min(1).nullable(),
-})
-
-/** `not-empty`: the Tree has files, so only an empty folder can take them. */
-export const TreeWorkInFolderResult = z.strictObject({
-  outcome: z.enum(['linked', 'canceled', 'not-empty']),
 })
 
 export const TreeTurnsCommand = z.strictObject({
@@ -288,6 +276,7 @@ export const TreeFilesListCommand = z.strictObject({
 export const TreeFilesListResult = z.strictObject({
   files: z.array(TreeFileSchema),
   onDisk: z.boolean(),
+  endsThread: z.boolean(),
 })
 
 /** Main watches the shown Reply's folder while it is a leaf on disk. */
@@ -367,7 +356,7 @@ export const CommandSchema = z.discriminatedUnion('type', [
   TreeSetSystemPromptCommand,
   TreeSetToolsCommand,
   TreeSetSetupCommandCommand,
-  TreeWorkInFolderCommand,
+  ...TREE_FOLDER_COMMANDS,
   PromptSendCommand,
   PromptDeleteCommand,
   ReplyStopCommand,
@@ -412,6 +401,10 @@ const resultSchemas = {
   'tree.set-tools': TreeSchema,
   'tree.set-setup-command': TreeSchema,
   'tree.work-in-folder': TreeWorkInFolderResult,
+  'tree.move-files-to-folder': TreeWorkInFolderResult,
+  'tree.put-thread-in-folder': Done,
+  'tree.set-folder-sync': TreeSchema,
+  'tree.stop-working-in-folder': Done,
   'prompt.send': PromptSendResult,
   'prompt.delete': PromptDeleteResult,
   'reply.stop': Done,

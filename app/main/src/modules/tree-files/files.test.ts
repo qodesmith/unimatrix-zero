@@ -254,11 +254,26 @@ describe('listing a Reply’s files', () => {
     expect((await listed(second)).onDisk).toBe(true)
   })
 
+  it('says a Reply ends its Thread until a Prompt is sent from it', async () => {
+    const first = await replyWriting(null, {'a.txt': 'one'})
+
+    expect((await listed(first)).endsThread).toBe(true)
+
+    const second = await send(first)
+
+    expect((await listed(first)).endsThread).toBe(false)
+    expect((await listed(second)).endsThread).toBe(true)
+  })
+
   it('lists no files for a Tree whose AI never wrote one', async () => {
     const replyId = await send(null)
     await finish(replyId)
 
-    expect(await listed(replyId)).toEqual({files: [], onDisk: true})
+    expect(await listed(replyId)).toEqual({
+      files: [],
+      onDisk: true,
+      endsThread: true,
+    })
   })
 
   it('gives the same file at the same Reply the same id, and another Reply’s another', async () => {
