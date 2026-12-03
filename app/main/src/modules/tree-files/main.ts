@@ -68,7 +68,7 @@ export interface TreeFilesDeps {
   gitProgram: () => string | null
   onWaitingForGit: () => void
   watchFolder?: WatchFolder
-  /** After sync puts another Thread in a Tree's Linked folder. */
+  /** After sync puts another Thread in a Tree's Linked folder, or fails to. */
   onFolderChanged?: (treeId: string) => void
 }
 

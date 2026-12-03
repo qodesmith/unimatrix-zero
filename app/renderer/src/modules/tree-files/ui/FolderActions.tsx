@@ -25,6 +25,7 @@ import {useState} from 'react'
 
 import {useStopWorkingInFolder} from '../stop-working-in-folder/use-stop-working-in-folder'
 import {useShownReplyOf} from '../use-tree-files'
+import {ReplaceFolderFilesDialog} from './ReplaceFolderFilesDialog'
 import {StopWorkingDialog} from './StopWorkingDialog'
 
 interface FolderActionsProps {
@@ -36,6 +37,7 @@ export function FolderActions({treeId, linkedFolder}: FolderActionsProps) {
   const shownReply = useShownReplyOf(treeId)
   const stop = useStopWorkingInFolder(treeId)
   const [refusal, setRefusal] = useState<string | null>(null)
+  const [replyToConfirm, setReplyToConfirm] = useState<string | null>(null)
 
   async function run(command: Command) {
     const outcome = await bridge().send(command)
@@ -62,10 +64,17 @@ export function FolderActions({treeId, linkedFolder}: FolderActionsProps) {
             onClick={() => {
               if (shownReply === null) return
 
+              if (linkedFolder.replyId === null) {
+                setReplyToConfirm(shownReply)
+
+                return
+              }
+
               void run({
                 type: 'tree.put-thread-in-folder',
                 treeId,
                 replyId: shownReply,
+                replaceFolderFiles: false,
               })
             }}
           >
@@ -98,6 +107,21 @@ export function FolderActions({treeId, linkedFolder}: FolderActionsProps) {
         <TooltipContent>Stop working in this folder…</TooltipContent>
       </Tooltip>
       <StopWorkingDialog {...stop.dialog} />
+      <ReplaceFolderFilesDialog
+        open={replyToConfirm !== null}
+        onCancel={() => setReplyToConfirm(null)}
+        onConfirm={() => {
+          if (replyToConfirm === null) return
+
+          setReplyToConfirm(null)
+          void run({
+            type: 'tree.put-thread-in-folder',
+            treeId,
+            replyId: replyToConfirm,
+            replaceFolderFiles: true,
+          })
+        }}
+      />
       <AlertDialog
         open={refusal !== null}
         onOpenChange={next => {

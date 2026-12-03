@@ -51,7 +51,12 @@ export function fakeLinkedFolder({
 
     const linked = changeTree(command.treeId, tree => ({
       ...tree,
-      linkedFolder: {path: folder, replyId: command.replyId, sync: false},
+      linkedFolder: {
+        path: folder,
+        replyId: command.replyId,
+        sync: false,
+        syncFailure: null,
+      },
     }))
 
     return linked.ok ? {ok: true, value: {outcome: 'linked'}} : linked
@@ -79,11 +84,13 @@ export function fakeLinkedFolder({
         return editFolder(command.treeId, folder => ({
           ...folder,
           sync: command.sync,
+          syncFailure: command.sync ? folder.syncFailure : null,
         }))
       case 'tree.put-thread-in-folder': {
         const put = editFolder(command.treeId, folder => ({
           ...folder,
           replyId: command.replyId,
+          syncFailure: null,
         }))
 
         return put.ok ? {ok: true, value: {}} : put

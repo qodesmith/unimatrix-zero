@@ -25,6 +25,7 @@ let userData: string
 let hostCommands: HostCommand[]
 let snapshots: Promise<void>[]
 let failures: unknown[]
+let foldersChanged: string[]
 let gitProgram: string
 let picked: string | null
 let treeFiles: ReturnType<typeof createTreeFiles>
@@ -58,6 +59,7 @@ beforeEach(() => {
   hostCommands = []
   snapshots = []
   failures = []
+  foldersChanged = []
   picked = null
   gitProgram = inject('gitProgram')
 
@@ -70,6 +72,7 @@ beforeEach(() => {
     onFailure: error => failures.push(error),
     gitProgram: () => gitProgram,
     onWaitingForGit: () => undefined,
+    onFolderChanged: changed => foldersChanged.push(changed),
   })
 
   turns = createTurns({
@@ -302,7 +305,12 @@ it('works in any folder, git or not, as it is, when the Tree has no files yet', 
   const project = userProject()
 
   expect(await workIn(project)).toBe('linked')
-  expect(linkedFolder()).toEqual({path: project, replyId: null, sync: false})
+  expect(linkedFolder()).toEqual({
+    path: project,
+    replyId: null,
+    sync: false,
+    syncFailure: null,
+  })
 
   const first = send(null)
   const request = await started(first)
@@ -324,7 +332,12 @@ it('works in any folder, git or not, as it is, when the Tree has no files yet', 
   expect(await changedBy(first)).toEqual([
     {path: 'notes.txt', change: 'edited'},
   ])
-  expect(linkedFolder()).toEqual({path: project, replyId: first, sync: false})
+  expect(linkedFolder()).toEqual({
+    path: project,
+    replyId: first,
+    sync: false,
+    syncFailure: null,
+  })
   expect(failures).toEqual([])
 })
 
@@ -874,18 +887,11 @@ it('passes one copy of instructions two files share', async () => {
   expect(systemPrompt).toContain('## CLAUDE.md and AGENTS.md\n\nBe brief.')
 })
 
-it('keeps the folder, byte for byte, when the Thread in it is deleted', async () => {
-  const project = userProject()
-  await workIn(project)
-  const first = send(null)
-  await started(first)
-  await finish(first)
-  const before = bytesIn(project)
-
+async function deleteTurn(replyId: string) {
   const prompt = db
     .select({id: schema.replies.promptId})
     .from(schema.replies)
-    .where(eq(schema.replies.id, first))
+    .where(eq(schema.replies.id, replyId))
     .get()
 
   if (!prompt) throw new Error('No Prompt')
@@ -894,6 +900,17 @@ it('keeps the folder, byte for byte, when the Thread in it is deleted', async ()
   await new Promise(resolve => {
     setImmediate(resolve)
   })
+}
+
+it('keeps the folder, byte for byte, when the Thread in it is deleted', async () => {
+  const project = userProject()
+  await workIn(project)
+  const first = send(null)
+  await started(first)
+  await finish(first)
+  const before = bytesIn(project)
+
+  await deleteTurn(first)
 
   expect(bytesIn(project)).toEqual(before)
   expect(linkedFolder()?.path).toBe(project)
@@ -915,6 +932,13 @@ async function twoThreads() {
   await finish(fork)
 
   return {first, project, inFolder, fork, forkCopy}
+}
+
+async function noThreadInFolder() {
+  const threads = await twoThreads()
+  await deleteTurn(threads.inFolder)
+
+  return threads
 }
 
 function textsIn(folder: string) {
@@ -1060,6 +1084,41 @@ describe('Put this Thread in the folder', () => {
     }
   )
 
+  it('replaces the files of a folder no Thread is in only once the user confirms, keeping no copy of them', async () => {
+    const {project, fork} = await noThreadInFolder()
+    const inProject = bytesIn(project)
+
+    await expect(treeFiles.putThreadInFolder(treeId, fork)).rejects.toThrow(
+      'This folder’s files aren’t part of any Thread'
+    )
+    expect(linkedFolder()?.replyId).toBeNull()
+    expect(bytesIn(project)).toEqual(inProject)
+
+    await treeFiles.putThreadInFolder(treeId, fork, {replaceFolderFiles: true})
+
+    expect(linkedFolder()?.replyId).toBe(fork)
+    expect(textsIn(project)).toEqual({
+      'b.txt': 'B',
+      node_modules: null,
+      'node_modules/x': null,
+      'node_modules/x/index.js': 'x',
+      'plan.md': 'B plan',
+    })
+    expect(
+      execFileSync(
+        gitProgram,
+        [
+          '--git-dir',
+          path.join(storesFolderOf(userData), `${treeId}.git`),
+          'for-each-ref',
+          'refs/uz/swaps/',
+        ],
+        {encoding: 'utf8'}
+      )
+    ).toBe('')
+    expect(failures).toEqual([])
+  })
+
   it('refuses an earlier Turn, and changes nothing', async () => {
     const {first, project, inFolder} = await twoThreads()
     const inProject = bytesIn(project)
@@ -1151,6 +1210,62 @@ describe('Keep the folder in sync with the selected Thread', () => {
 
     expect(linkedFolder()?.replyId).toBe(inFolder)
     expect(bytesIn(project)).toEqual(inProject)
+    expect(failures).toEqual([])
+  })
+
+  it('says on the Tree why it couldn’t put the shown Thread in the folder, until sync goes off, a Put succeeds, or the Tree stops working in the folder', async () => {
+    const {project, inFolder, fork, forkCopy} = await twoThreads()
+    write(forkCopy, {'secret.txt': 'The AI’s'})
+    write(project, {'.gitignore': 'secret.txt\n', 'secret.txt': 'The user’s'})
+    treeFiles.showFiles({treeId, replyId: fork})
+    treeFiles.setFolderSync(treeId, true)
+
+    const overwrites = {
+      replyId: fork,
+      message: expect.stringContaining('The folder has its own secret.txt'),
+    }
+
+    await expect.poll(() => linkedFolder()?.syncFailure).toEqual(overwrites)
+    expect(foldersChanged).toEqual([treeId])
+    expect(failures).toEqual([
+      expect.objectContaining({message: overwrites.message}),
+    ])
+
+    treeFiles.setFolderSync(treeId, false)
+
+    expect(linkedFolder()?.syncFailure).toBeNull()
+
+    treeFiles.setFolderSync(treeId, true)
+    await expect.poll(() => linkedFolder()?.syncFailure).toEqual(overwrites)
+    fs.rmSync(path.join(project, 'secret.txt'))
+    await treeFiles.putThreadInFolder(treeId, fork)
+
+    expect(linkedFolder()?.syncFailure).toBeNull()
+
+    const away = path.join(root, 'away')
+    fs.renameSync(project, away)
+    treeFiles.showFiles({treeId, replyId: inFolder})
+    await expect
+      .poll(() => linkedFolder()?.syncFailure?.message)
+      .toContain('is gone')
+    fs.renameSync(away, project)
+    await treeFiles.stopWorkingInFolder(treeId)
+    await workIn(newFolder('another'))
+
+    expect(linkedFolder()?.syncFailure).toBeNull()
+  })
+
+  it('leaves a folder no Thread is in as it is, with no failure to tell', async () => {
+    const {project, fork} = await noThreadInFolder()
+    const inProject = bytesIn(project)
+    treeFiles.setFolderSync(treeId, true)
+
+    treeFiles.showFiles({treeId, replyId: fork})
+    await treeFiles.withChangedFiles(treeId, [])
+
+    expect(linkedFolder()?.replyId).toBeNull()
+    expect(bytesIn(project)).toEqual(inProject)
+    expect(linkedFolder()?.syncFailure).toBeNull()
     expect(failures).toEqual([])
   })
 })

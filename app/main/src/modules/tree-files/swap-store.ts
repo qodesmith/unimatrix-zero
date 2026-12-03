@@ -6,6 +6,10 @@ import path from 'node:path'
 
 import {EMPTY_TREE, commitFolder} from './store'
 
+function swapRef(id: string) {
+  return `refs/uz/swaps/${id}`
+}
+
 /**
  * A Working copy as its Thread leaves it, or enters the Linked folder.
  * Returns `parent` when nothing differs.
@@ -16,10 +20,14 @@ export async function takeSwapSnapshot(
   {id, parent}: {id: string; parent: string | null}
 ) {
   return commitFolder(git, versioned, {
-    ref: `refs/uz/swaps/${id}`,
+    ref: swapRef(id),
     message: `Swap ${id}`,
     parent,
   })
+}
+
+export async function dropSwapSnapshot(git: Git, store: string, id: string) {
+  await git({store}, ['update-ref', '-d', swapRef(id)])
 }
 
 /**

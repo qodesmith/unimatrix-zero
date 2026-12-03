@@ -570,6 +570,7 @@ it('marks only the Reply where the Thread in the folder ends, with the folder’
     path: '/Users/sam/Documents/notes',
     replyId: uuid(14),
     sync: false,
+    syncFailure: null,
   })
   await expect.element(page.getByText('Reply four')).toBeVisible()
 

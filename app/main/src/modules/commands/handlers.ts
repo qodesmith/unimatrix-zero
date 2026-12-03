@@ -179,11 +179,11 @@ export const handlers: Handlers = {
   },
 
   'tree.put-thread-in-folder': async (
-    {treeId, replyId},
+    {treeId, replyId, replaceFolderFiles},
     {trees, treeFiles, publish}
   ) => {
     found(trees.get(treeId))
-    await treeFiles.putThreadInFolder(treeId, replyId)
+    await treeFiles.putThreadInFolder(treeId, replyId, {replaceFolderFiles})
     publish({type: 'TREE_CHANGED', tree: found(trees.get(treeId))})
 
     return {}

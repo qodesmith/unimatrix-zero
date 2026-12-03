@@ -59,6 +59,11 @@ export const trees = sqliteTable('trees', {
   syncFolder: integer('sync_folder', {mode: 'boolean'})
     .notNull()
     .default(false),
+  /** Why sync last failed to put the Thread ending at `replyId` in the folder. */
+  folderSyncFailure: text('folder_sync_failure', {mode: 'json'}).$type<{
+    replyId: string
+    message: string
+  }>(),
   createdAt: createdAt(),
 })
 

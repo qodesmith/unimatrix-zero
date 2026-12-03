@@ -19,13 +19,18 @@ export const TreeSchema = z.strictObject({
   /**
    * Where the Tree works, when the user picked a folder: `replyId` is where
    * the Thread in the folder ends, null while no Thread is in it. `sync`:
-   * the folder follows the Thread the Files section shows.
+   * the folder follows the Thread the Files section shows. `syncFailure`:
+   * why sync last failed to put the Thread ending at its `replyId` there,
+   * until sync or a Put next succeeds.
    */
   linkedFolder: z
     .strictObject({
       path: z.string().min(1),
       replyId: z.uuid().nullable(),
       sync: z.boolean(),
+      syncFailure: z
+        .strictObject({replyId: z.uuid(), message: z.string().min(1)})
+        .nullable(),
     })
     .nullable(),
 })

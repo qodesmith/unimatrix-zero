@@ -1,0 +1,1 @@
+ALTER TABLE `trees` ADD `folder_sync_failure` text;

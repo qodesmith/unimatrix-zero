@@ -67,11 +67,46 @@ function NotOnDisk({
   )
 }
 
-function Snapshot({
-  treeId,
-  replyId,
-  folderMayWait,
-}: SnapshotProps & {folderMayWait: boolean}) {
+/** What sync does with the shown Thread, should it end one. */
+interface SyncState {
+  /** The folder switches to it once the Reply being written finishes. */
+  mayWait: boolean
+  noThread: boolean
+  failure: string | null
+}
+
+const TRY_PUT = 'choose “Put this Thread in the folder” from the ⋮ menu above.'
+
+function SyncNotes({sync}: {sync: SyncState}) {
+  return (
+    <>
+      {sync.mayWait && (
+        <Banner>
+          <p>
+            The folder switches to this Thread once the AI finishes its Reply.
+          </p>
+        </Banner>
+      )}
+      {sync.noThread && (
+        <Banner>
+          <p>
+            The folder’s files aren’t part of any Thread, so the folder isn’t
+            kept in sync until a Thread is in it. To put this one there,{' '}
+            {TRY_PUT}
+          </p>
+        </Banner>
+      )}
+      {sync.failure !== null && (
+        <Banner>
+          <p>The folder couldn’t switch to this Thread. {sync.failure}</p>
+          <p>To try again, {TRY_PUT}</p>
+        </Banner>
+      )}
+    </>
+  )
+}
+
+function Snapshot({treeId, replyId, sync}: SnapshotProps & {sync: SyncState}) {
   const list = useTreeFileList(treeId, replyId, {keepLastShown: true})
   const open = useOpenTreeFile()
 
@@ -80,17 +115,11 @@ function Snapshot({
   if (list.isError) return <Refusal error={list.error.message} />
 
   const {files, onDisk, endsThread} = list.data
-  const folderWaits = folderMayWait && endsThread
+  const folderWaits = sync.mayWait && endsThread
 
   return (
     <div className="flex h-full flex-col">
-      {folderWaits && (
-        <Banner>
-          <p>
-            The folder switches to this Thread once the AI finishes its Reply.
-          </p>
-        </Banner>
-      )}
+      {endsThread && <SyncNotes sync={sync} />}
       {!onDisk && (
         <NotOnDisk
           treeId={treeId}
@@ -121,7 +150,8 @@ interface FilesSectionProps {
 
 /**
  * With sync on, main switches the folder to the shown Thread only once the
- * Reply being written finishes, so a note explains the wait.
+ * Reply being written finishes, and never while no Thread is in the folder,
+ * so notes explain the wait, the skip, and a switch that failed.
  */
 export function FilesSection({
   linkedFolder = null,
@@ -145,11 +175,18 @@ export function FilesSection({
     <Snapshot
       treeId={shown.treeId}
       replyId={shown.replyId}
-      folderMayWait={
-        linkedFolder?.sync === true &&
-        replyBeingWritten &&
-        linkedFolder.replyId !== shown.replyId
-      }
+      sync={{
+        mayWait:
+          linkedFolder?.sync === true &&
+          replyBeingWritten &&
+          linkedFolder.replyId !== null &&
+          linkedFolder.replyId !== shown.replyId,
+        noThread: linkedFolder?.sync === true && linkedFolder.replyId === null,
+        failure:
+          linkedFolder?.syncFailure?.replyId === shown.replyId
+            ? linkedFolder.syncFailure.message
+            : null,
+      }}
     />
   )
 }

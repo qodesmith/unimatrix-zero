@@ -1494,14 +1494,21 @@ describe('the Files section', () => {
 
 const FOLDER = '/Users/sam/Documents/notes'
 
-function workingInFolder(fields: {sync?: boolean} = {}) {
+function workingInFolder(
+  fields: Partial<NonNullable<Tree['linkedFolder']>> = {}
+) {
   const saved = savedThread(savedTree({title: 'Notes'}), earlier, latest)
   const [tree] = saved.trees
   const [inFolder] = saved.replies
 
   if (!tree || !inFolder) throw new Error('No Thread')
 
-  const linkedFolder = {path: FOLDER, replyId: inFolder.id, sync: false}
+  const linkedFolder = {
+    path: FOLDER,
+    replyId: inFolder.id,
+    sync: false,
+    syncFailure: null,
+  }
 
   return {
     ...saved,
@@ -1552,10 +1559,45 @@ describe('the folder a Tree works in', () => {
         type: 'tree.put-thread-in-folder',
         treeId: main.trees[0]?.id,
         replyId: main.replies[1]?.id,
+        replaceFolderFiles: false,
       },
     ])
     await folderActions().click()
     await expect.element(putThread()).toBeDisabled()
+  })
+
+  it('asks before putting a Thread in a folder no Thread is in, saying its files go for good but for those the app doesn’t save, and puts it once the user confirms', async () => {
+    const main = fakeMain(workingInFolder({replyId: null}))
+    await openTreeOf(main, 'Notes')
+
+    await folderActions().click()
+    await putThread().click()
+
+    const dialog = page.getByRole('alertdialog')
+    await expect
+      .element(dialog)
+      .toHaveAccessibleDescription(
+        /files aren’t part of any Thread.*replaces all of them.*node_modules.*can’t be brought back/u
+      )
+    await dialog.getByRole('button', {name: 'Cancel'}).click()
+    await expect.element(dialog).not.toBeInTheDocument()
+    expect(sentOf(main, 'tree.put-thread-in-folder')).toEqual([])
+
+    await folderActions().click()
+    await putThread().click()
+    await dialog
+      .getByRole('button', {name: 'Replace the folder’s files'})
+      .click()
+
+    await expect.element(dialog).not.toBeInTheDocument()
+    expect(sentOf(main, 'tree.put-thread-in-folder')).toEqual([
+      {
+        type: 'tree.put-thread-in-folder',
+        treeId: main.trees[0]?.id,
+        replyId: main.replies[1]?.id,
+        replaceFolderFiles: true,
+      },
+    ])
   })
 
   it('shows main’s refusal to put a Thread in the folder in plain words', async () => {
@@ -1744,6 +1786,98 @@ describe('the folder a Tree works in', () => {
       .toBeVisible()
     await expect.element(lastReply).toBeVisible()
     await expect.element(madeAgain).not.toBeInTheDocument()
+  })
+
+  it('says why sync couldn’t put the shown Thread in the folder, naming Put this Thread in the folder to try again, only while the failure is the shown Thread’s', async () => {
+    const main = fakeMain(workingInFolder({sync: true}))
+    await openTreeOf(main, 'Notes')
+    const [tree] = main.trees
+    const [earlierReply, leaf] = main.replies
+
+    if (!tree?.linkedFolder || !earlierReply || !leaf) {
+      throw new Error('No folder')
+    }
+
+    const message = `The folder ${FOLDER} is gone. Put it back, then try again.`
+
+    const note = filesSection().getByText(
+      'The folder couldn’t switch to this Thread.',
+      {exact: false}
+    )
+
+    await expect.poll(fileRows).toHaveLength(3)
+    await expect.element(note).not.toBeInTheDocument()
+
+    function syncFailed(replyId: string) {
+      if (!tree?.linkedFolder) throw new Error('No folder')
+
+      main.publish({
+        type: 'TREE_CHANGED',
+        tree: {
+          ...tree,
+          linkedFolder: {...tree.linkedFolder, syncFailure: {replyId, message}},
+        },
+      })
+    }
+
+    syncFailed(leaf.id)
+
+    await expect.element(note).toBeVisible()
+    await expect
+      .element(filesSection().getByText(message, {exact: false}))
+      .toBeVisible()
+    await expect
+      .element(
+        filesSection().getByText(
+          'To try again, choose “Put this Thread in the folder” from the ⋮ menu above.',
+          {exact: false}
+        )
+      )
+      .toBeVisible()
+
+    syncFailed(earlierReply.id)
+
+    await expect.element(note).not.toBeInTheDocument()
+  })
+
+  it('says sync leaves a folder no Thread is in alone, naming Put this Thread in the folder, and never that the folder will switch', async () => {
+    const main = fakeMain(workingInFolder({sync: true, replyId: null}))
+    await openTreeOf(main, 'Notes')
+    const [tree] = main.trees
+
+    if (!tree?.linkedFolder) throw new Error('No folder')
+
+    const note = filesSection().getByText(
+      'The folder’s files aren’t part of any Thread, so the folder isn’t kept in sync until a Thread is in it. To put this one there, choose “Put this Thread in the folder” from the ⋮ menu above.'
+    )
+
+    await expect.element(note).toBeVisible()
+
+    main.publish({
+      type: 'TEXT_DELTA',
+      treeId: tree.id,
+      replyId: crypto.randomUUID(),
+      delta: 'Hi',
+    })
+    await expect
+      .element(treeRow('Notes'))
+      .toHaveAccessibleDescription(/Writing a Reply/)
+
+    await expect
+      .element(
+        filesSection().getByText(
+          'The folder switches to this Thread once the AI finishes its Reply.'
+        )
+      )
+      .not.toBeInTheDocument()
+    await expect.element(note).toBeVisible()
+
+    main.publish({
+      type: 'TREE_CHANGED',
+      tree: {...tree, linkedFolder: {...tree.linkedFolder, sync: false}},
+    })
+
+    await expect.element(note).not.toBeInTheDocument()
   })
 
   it('stops working in the folder once the user confirms, saying the folder stays as it is and the Tree goes on with its saved files', async () => {

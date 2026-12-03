@@ -76,6 +76,7 @@ function toTree(row: TreeRow): Tree {
             path: row.linkedFolder,
             replyId: row.folderReplyId,
             sync: row.syncFolder,
+            syncFailure: row.folderSyncFailure,
           },
   }
 }
