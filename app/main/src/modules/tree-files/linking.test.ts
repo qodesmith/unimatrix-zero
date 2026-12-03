@@ -1186,7 +1186,9 @@ describe('Keep the folder in sync with the selected Thread', () => {
     treeFiles.setFolderSync(treeId, true)
 
     expect(linkedFolder()?.sync).toBe(true)
-    await expect.poll(() => linkedFolder()?.replyId).toBe(fork)
+    // The rows change before the files do; this fires once both have.
+    await expect.poll(() => foldersChanged).toEqual([treeId])
+    expect(linkedFolder()?.replyId).toBe(fork)
     expect(textsIn(project)['b.txt']).toBe('B')
 
     const next = send(inFolder)
@@ -1199,7 +1201,8 @@ describe('Keep the folder in sync with the selected Thread', () => {
 
     await finish(next)
 
-    await expect.poll(() => linkedFolder()?.replyId).toBe(next)
+    await expect.poll(() => foldersChanged).toEqual([treeId, treeId])
+    expect(linkedFolder()?.replyId).toBe(next)
     expect(textsIn(project)['a.txt']).toBe('A')
     expect(failures).toEqual([])
   })
