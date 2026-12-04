@@ -394,7 +394,7 @@ An entry that goes stale on the app side in a PR that moves no pin and leaves th
 - **App side:** `claude-driver` opens a `claude` with that server alone, no tools and the Reply's environment. It is done at once if the server is already connected; otherwise it gives main the page and polls until connected. It fails in plain words when the server fails, the user cancels, or 10 minutes pass. Then it closes `claude` and deletes the cache file itself.
 - **User would see:** a sign-in that opens no page or never finishes, or a server still needing sign-in for 15 minutes after one.
 - **Changed by:** upgrade
-- **Check:** `[dep:claude-mcp-authenticate]` in `claude-driver`: against a local OAuth-protected HTTP MCP server, with a scratch config folder and Keychain item, following the page as a browser reaches `claude`'s callback. The sign-in resolves, the cache file is gone, the tokens sit under `mcpOAuth` in the scratch item, and a Reply then reports the server connected. Nothing checks that the app's own deletion of the cache file is still needed.
+- **Check:** `[dep:claude-mcp-authenticate]` in `claude-driver`: against a local OAuth-protected HTTP MCP server, with a scratch config folder and Keychain item, following the page as a browser reaches `claude`'s callback. The sign-in resolves, the cache file is gone, the tokens sit under `mcpOAuth` in the scratch item, and a Reply then reports the server connected. The app's own deletion has no check: `claude` 2.1.307 already deletes the file after a sign-in, so the app's deletion is a guard against a later `claude` that stops.
 
 ### No `CLAUDE.md` read by `claude`
 

@@ -94,11 +94,6 @@ export const McpImportResultSchema = z.strictObject({
 
 export type McpImportResult = z.infer<typeof McpImportResultSchema>
 
-/** A review screen comes first when an addition runs a local command. */
-export function needsReview(servers: McpServerDraft[]) {
-  return servers.some(server => server.transport.type === 'stdio')
-}
-
 function slugOf(name: string) {
   const slug = name
     .normalize('NFKD')

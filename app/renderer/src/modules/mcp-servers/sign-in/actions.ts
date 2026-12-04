@@ -16,3 +16,13 @@ export async function signIn({run, send}: SignInInput) {
       : {type: 'refused', error: outcome.error.message}
   )
 }
+
+interface CancelSignInInput {
+  run: () => Promise<CommandOutcome<'mcp-server.cancel-sign-in'>>
+  send: (event: SignInEvent) => void
+}
+
+export async function cancelSignIn({run, send}: CancelSignInInput) {
+  send({type: 'canceled'})
+  await run()
+}

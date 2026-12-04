@@ -90,7 +90,6 @@ export function replyOptions(
     ...permissionOptions(
       request,
       asking,
-      // Only when some MCP tool can come up.
       request.mcpServers.length > 0 || request.tools.claudeConnectors
         ? mcpTools
         : null

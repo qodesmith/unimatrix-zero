@@ -245,8 +245,7 @@ function Pairs({legend, description, item, pairs, onChange}: PairsProps) {
       <FieldDescription id={descriptionId}>{description}</FieldDescription>
       {pairs.map((pair, index) => (
         <div
-          // The rows have no id of their own; one leaves only through its Remove button.
-          // oxlint-disable-next-line react/no-array-index-key -- see above
+          // oxlint-disable-next-line react/no-array-index-key -- the rows have no id; one leaves only through its Remove button
           key={index}
           role="group"
           aria-label={`${legend} ${index + 1}`}

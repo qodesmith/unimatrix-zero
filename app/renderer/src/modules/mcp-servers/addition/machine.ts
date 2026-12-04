@@ -6,7 +6,6 @@ import type {
 } from '@uz/contract/mcp-servers'
 
 import {machine} from '#modules/state-machine/main'
-import {needsReview} from '@uz/contract/mcp-servers'
 
 interface Addition {
   servers: McpServerDraft[]
@@ -45,6 +44,11 @@ export type AdditionEvent =
   | {type: 'refused'; error: string}
 
 export const initialAddition: AdditionState = {status: 'idle'}
+
+/** A review screen comes first when an addition runs a local command. */
+function needsReview(servers: McpServerDraft[]) {
+  return servers.some(server => server.transport.type === 'stdio')
+}
 
 function startOrReview(addition: Addition, step: Step | 'none'): AdditionState {
   const [typed] = addition.servers

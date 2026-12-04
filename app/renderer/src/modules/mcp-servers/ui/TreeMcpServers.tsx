@@ -6,9 +6,9 @@ import {Refusal, bridge, useCommand} from '#modules/bridge/main'
 import {Group, Toggle} from '#modules/settings/main'
 import {useStateMachine} from '#modules/state-machine/main'
 import {Button} from '#shadcn/ui/button'
-import {PROVIDER_NAMES} from '@uz/contract/providers'
+import {PROVIDER_NAMES, ProviderIdSchema} from '@uz/contract/providers'
 
-import {signIn} from '../sign-in/actions'
+import {cancelSignIn, signIn} from '../sign-in/actions'
 import {initialSignIn, signInTransition} from '../sign-in/machine'
 import {useMcpServerStatus, useMcpServers} from '../use-mcp-servers'
 import {CLAUDE_ONLY, whatItRuns} from '../words'
@@ -63,15 +63,13 @@ export function TreeMcpServers({treeId, mcpServers}: TreeMcpServersProps) {
   )
 }
 
-const PROVIDER_ORDER: ProviderId[] = ['claude', 'chatgpt']
-
 interface ServerNotesProps {
   entry: McpServerEntry
   status: McpServerStatus[]
 }
 
 function ServerNotes({entry, status}: ServerNotesProps) {
-  const byProvider = PROVIDER_ORDER.flatMap(
+  const byProvider = ProviderIdSchema.options.flatMap(
     provider => status.find(known => known.provider === provider) ?? []
   )
 
@@ -138,11 +136,14 @@ function SignIn({entry, provider}: SignInProps) {
   function cancel() {
     if (signInTransition(state, {type: 'canceled'}) === state) return
 
-    send({type: 'canceled'})
-    void bridge().send({
-      type: 'mcp-server.cancel-sign-in',
-      serverId: entry.id,
-      provider,
+    void cancelSignIn({
+      run: async () =>
+        bridge().send({
+          type: 'mcp-server.cancel-sign-in',
+          serverId: entry.id,
+          provider,
+        }),
+      send,
     })
   }
 
