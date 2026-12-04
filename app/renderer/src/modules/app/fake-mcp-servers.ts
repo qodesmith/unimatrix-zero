@@ -74,10 +74,10 @@ export function fakeMcpServers({
     entries.splice(index, 1)
     changed()
 
-    for (const tree of trees.filter(found => found.mcpServers.includes(id))) {
+    for (const tree of trees.filter(found => found.mcpServerIds.includes(id))) {
       changeTree(tree.id, found => ({
         ...found,
-        mcpServers: found.mcpServers.filter(serverId => serverId !== id),
+        mcpServerIds: found.mcpServerIds.filter(serverId => serverId !== id),
       }))
     }
 
@@ -136,9 +136,9 @@ export function fakeMcpServers({
         const {serverId, on} = command
 
         return changeTree(command.treeId, tree => {
-          const others = tree.mcpServers.filter(id => id !== serverId)
+          const others = tree.mcpServerIds.filter(id => id !== serverId)
 
-          return {...tree, mcpServers: on ? [...others, serverId] : others}
+          return {...tree, mcpServerIds: on ? [...others, serverId] : others}
         })
       }
 

@@ -10,14 +10,14 @@ const treeId = crypto.randomUUID()
 
 async function renderGroup(
   saved: Parameters<typeof fakeMain>[0],
-  mcpServers: string[] = []
+  mcpServerIds: string[] = []
 ) {
   const main = fakeMain(saved)
   globalThis.window.uz = main
 
   await render(
     <McpServersProvider>
-      <TreeMcpServers treeId={treeId} mcpServers={mcpServers} />
+      <TreeMcpServers treeId={treeId} mcpServerIds={mcpServerIds} />
     </McpServersProvider>
   )
 

@@ -9,8 +9,7 @@ import type {
   McpServerEntry,
   McpServerLibrary,
 } from '@uz/contract/mcp-servers'
-import type {McpServerStatusEvent, ProviderId} from '@uz/contract/providers'
-import type {z} from 'zod'
+import type {McpServerStatus, ProviderId} from '@uz/contract/providers'
 
 import {schema} from '#modules/database/main'
 import {loginEnvironmentOnce} from '#modules/login-shell/main'
@@ -155,8 +154,6 @@ export function createMcpServers(db: Database) {
     },
   }
 }
-
-type McpServerStatus = z.infer<typeof McpServerStatusEvent>
 
 /** The newest status of each server on each Provider, for the SNAPSHOT. */
 export function createMcpServerStatus(publish: (event: AppEvent) => void) {

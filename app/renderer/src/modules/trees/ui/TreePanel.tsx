@@ -39,7 +39,7 @@ export function TreePanel({tree, open, onOpenChange}: TreePanelProps) {
           <TreeToolsSection
             treeId={tree.id}
             tools={tree.tools}
-            mcpServers={tree.mcpServers}
+            mcpServerIds={tree.mcpServerIds}
           />
           <TreePermissions tree={tree} />
           <TreeSetupCommand

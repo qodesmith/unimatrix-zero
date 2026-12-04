@@ -10,13 +10,13 @@ interface TreeToolsSectionProps {
   treeId: string
   tools: TreeTools
   /** The library's MCP servers switched on in this Tree. */
-  mcpServers: string[]
+  mcpServerIds: string[]
 }
 
 export function TreeToolsSection({
   treeId,
   tools,
-  mcpServers,
+  mcpServerIds,
 }: TreeToolsSectionProps) {
   const headingId = useId()
   const setTools = useCommand()
@@ -33,7 +33,7 @@ export function TreeToolsSection({
         }
       />
       <Refusal error={setTools.error} />
-      <TreeMcpServers treeId={treeId} mcpServers={mcpServers} />
+      <TreeMcpServers treeId={treeId} mcpServerIds={mcpServerIds} />
       <p className="text-sm text-muted-foreground">
         Applies from this Tree’s next Reply.
       </p>

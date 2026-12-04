@@ -21,7 +21,7 @@ export const TreeSchema = z.strictObject({
   systemPrompt: TreeSystemPromptSchema,
   tools: TreeToolsSchema,
   /** The library's MCP servers switched on in this Tree. */
-  mcpServers: z.array(McpServerIdSchema),
+  mcpServerIds: z.array(McpServerIdSchema),
   setupCommand: z.string().max(SETUP_COMMAND_MAX_LENGTH).nullable(),
   /** The Tree's own Permission mode; null while it uses the global one. */
   permissionMode: PermissionModeSchema.nullable(),

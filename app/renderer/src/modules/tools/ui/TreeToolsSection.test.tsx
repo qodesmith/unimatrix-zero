@@ -18,7 +18,7 @@ async function renderSection(tree: Tree, saved: Tree[]) {
       <TreeToolsSection
         treeId={tree.id}
         tools={tree.tools}
-        mcpServers={tree.mcpServers}
+        mcpServerIds={tree.mcpServerIds}
       />
     </McpServersProvider>
   )

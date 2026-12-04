@@ -102,7 +102,7 @@ function toTree(row: TreeRow): Tree {
       chatgptBuiltInSkills: row.chatgptBuiltInSkills,
       chatgptRemotePlugins: row.chatgptRemotePlugins,
     },
-    mcpServers: McpServerIdsSchema.parse(JSON.parse(row.mcpServerIds)),
+    mcpServerIds: McpServerIdsSchema.parse(JSON.parse(row.mcpServerIds)),
     setupCommand: row.setupCommand,
     permissionMode: row.permissionMode,
     grants: GrantsSchema.parse(row.approvalGrants),

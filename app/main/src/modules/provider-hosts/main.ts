@@ -14,14 +14,13 @@ import type {
   SessionStoreValue,
 } from '@uz/contract/host'
 import type {
-  McpServerStatusEvent,
+  McpServerStatus,
   Model,
   ProviderId,
   ProviderStatus,
   SignInUpdate,
 } from '@uz/contract/providers'
 import type {ReplyEvent} from '@uz/contract/turns'
-import type {z} from 'zod'
 
 import {HostMessageSchema} from '@uz/contract/host'
 import {PROVIDER_NAMES} from '@uz/contract/providers'
@@ -50,8 +49,6 @@ interface Host {
   oneShots: Map<string, PendingOneShot>
   mcpSignIns: ReturnType<typeof createMcpSignIns>
 }
-
-type McpServerStatus = z.infer<typeof McpServerStatusEvent>
 
 const MCP_MESSAGE_TYPES = [
   'MCP_SERVER_STATUS',

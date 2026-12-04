@@ -1,9 +1,8 @@
 import type {AppEvent} from '@uz/contract/events'
 import type {McpServerEntry} from '@uz/contract/mcp-servers'
+import type {McpServerStatus} from '@uz/contract/providers'
 
 import {Store} from '@tanstack/react-store'
-
-export type McpServerStatus = Extract<AppEvent, {type: 'MCP_SERVER_STATUS'}>
 
 export interface McpServersState {
   entries: McpServerEntry[]

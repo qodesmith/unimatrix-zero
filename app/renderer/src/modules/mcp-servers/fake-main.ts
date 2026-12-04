@@ -1,4 +1,3 @@
-import type {McpServerStatus} from './library-store'
 import type {Bridge} from '@uz/contract/bridge'
 import type {Command, CommandOutcome, CommandType} from '@uz/contract/commands'
 import type {AppEvent} from '@uz/contract/events'
@@ -8,6 +7,7 @@ import type {
   McpServerDraft,
   McpServerEntry,
 } from '@uz/contract/mcp-servers'
+import type {McpServerStatus} from '@uz/contract/providers'
 
 import {DEFAULT_LAYOUT} from '@uz/contract/layout'
 import {newMcpServerId} from '@uz/contract/mcp-servers'

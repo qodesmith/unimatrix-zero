@@ -125,6 +125,8 @@ export const McpServerStatusEvent = z.strictObject({
   message: z.string().min(1).optional(),
 })
 
+export type McpServerStatus = z.infer<typeof McpServerStatusEvent>
+
 export const ModelsChangedEvent = z.strictObject({
   type: z.literal('MODELS_CHANGED'),
   provider: ProviderIdSchema,

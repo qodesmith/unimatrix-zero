@@ -1638,9 +1638,9 @@ describe('MCP servers', () => {
     ])
     expect(libraries()).toEqual([['github', 'linear']])
     expect(changed()).toEqual([])
-    expect(before.mcpServers).toEqual([])
-    expect(after.mcpServers).toEqual(['github', 'linear'])
-    expect(await listed()).toEqual([after, {...before, mcpServers: []}])
+    expect(before.mcpServerIds).toEqual([])
+    expect(after.mcpServerIds).toEqual(['github', 'linear'])
+    expect(await listed()).toEqual([after, {...before, mcpServerIds: []}])
   })
 
   it('leaves a server off in new Trees once its “On in new Trees” is off, telling every window the library', async () => {
@@ -1658,7 +1658,7 @@ describe('MCP servers', () => {
       value: {id: 'github', onInNewTrees: false},
     })
     expect(libraries()).toEqual([['github', 'linear']])
-    expect((await createTree()).mcpServers).toEqual(['linear'])
+    expect((await createTree()).mcpServerIds).toEqual(['linear'])
   })
 
   it('switches a server on in one Tree, telling every window, and sends each Reply and Retry the servers on as the library holds them then', async () => {
@@ -1669,7 +1669,7 @@ describe('MCP servers', () => {
 
     const switched = await setMcpServer(tree.id, 'github', true)
 
-    expect(switched.mcpServers).toEqual(['github'])
+    expect(switched.mcpServerIds).toEqual(['github'])
     expect(changed()).toEqual([switched])
 
     const {reply} = await sendPrompt(tree.id, null)
@@ -1698,7 +1698,7 @@ describe('MCP servers', () => {
       [{id: 'github', transport: {...githubServer, args: ['work']}}],
       [],
     ])
-    expect((await setMcpServer(tree.id, 'github', false)).mcpServers).toEqual(
+    expect((await setMcpServer(tree.id, 'github', false)).mcpServerIds).toEqual(
       []
     )
   })
@@ -1714,7 +1714,7 @@ describe('MCP servers', () => {
       value: {},
     })
     expect(libraries()).toEqual([['linear']])
-    expect(changed()).toEqual([{...tree, mcpServers: ['linear']}])
+    expect(changed()).toEqual([{...tree, mcpServerIds: ['linear']}])
     expect(mcpStatusForgotten).toEqual(['github'])
 
     await sendPrompt(other.id, null)

@@ -107,7 +107,7 @@ describe('the servers on in a Tree', () => {
     const tree = newTree()
     library.update(github?.id ?? '', local('GitHub', 'uvx'))
 
-    expect(tree.mcpServers).toEqual(['github'])
+    expect(tree.mcpServerIds).toEqual(['github'])
     expect(mcpServerConfigs(db, tree.id)).toEqual([
       {
         id: 'github',
@@ -121,7 +121,7 @@ describe('the servers on in a Tree', () => {
     library.add([local('GitHub')], new Date())
 
     expect(mcpServerConfigs(db, tree.id)).toEqual([])
-    expect(newTree().mcpServers).toEqual(['github'])
+    expect(newTree().mcpServerIds).toEqual(['github'])
   })
 
   it('lose an entry once it is deleted, which answers the Trees it was on in, and null once gone', () => {
@@ -139,7 +139,7 @@ describe('the servers on in a Tree', () => {
     ])
     expect(library.list().entries.map(entry => entry.id)).toEqual(['linear'])
     expect(library.delete('github')).toBeNull()
-    expect(without.mcpServers).toEqual(['linear'])
+    expect(without.mcpServerIds).toEqual(['linear'])
   })
 })
 

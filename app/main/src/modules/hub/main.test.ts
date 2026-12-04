@@ -16,7 +16,7 @@ const tree = {
   unseenFailure: false,
   systemPrompt: {id: '01a16096-00ad-7d3b-8205-6b76ddc26ce1', text: ''},
   tools: DEFAULT_TREE_TOOLS,
-  mcpServers: [],
+  mcpServerIds: [],
   setupCommand: null,
   permissionMode: null,
   grants: [],

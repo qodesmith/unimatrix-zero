@@ -19,7 +19,7 @@ export function savedTree(fields: Partial<Tree> = {}): Tree {
     unseenFailure: false,
     systemPrompt: {id: crypto.randomUUID(), text: ''},
     tools: DEFAULT_TREE_TOOLS,
-    mcpServers: [],
+    mcpServerIds: [],
     setupCommand: null,
     linkedFolder: null,
     permissionMode: null,

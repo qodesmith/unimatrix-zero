@@ -1,6 +1,5 @@
-import type {McpServerStatus} from '../library-store'
 import type {McpServerEntry} from '@uz/contract/mcp-servers'
-import type {ProviderId} from '@uz/contract/providers'
+import type {McpServerStatus, ProviderId} from '@uz/contract/providers'
 
 import {Refusal, bridge, useCommand} from '#modules/bridge/main'
 import {Group, Toggle} from '#modules/settings/main'
@@ -16,10 +15,10 @@ import {CLAUDE_ONLY, whatItRuns} from '../words'
 interface TreeMcpServersProps {
   treeId: string
   /** The ids switched on in this Tree. */
-  mcpServers: string[]
+  mcpServerIds: string[]
 }
 
-export function TreeMcpServers({treeId, mcpServers}: TreeMcpServersProps) {
+export function TreeMcpServers({treeId, mcpServerIds}: TreeMcpServersProps) {
   const entries = useMcpServers()
   const status = useMcpServerStatus()
   const setServer = useCommand()
@@ -41,7 +40,7 @@ export function TreeMcpServers({treeId, mcpServers}: TreeMcpServersProps) {
                   {whatItRuns(entry.transport)}
                 </span>
               }
-              checked={mcpServers.includes(entry.id)}
+              checked={mcpServerIds.includes(entry.id)}
               onChange={on =>
                 void setServer.run({
                   type: 'tree.set-mcp-server',
