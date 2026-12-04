@@ -56,7 +56,10 @@ export function createStarting({
     sendToHost(provider, {
       ...request,
       prompt: {...request.prompt, ...hostUserEdit(userEdit)},
-      systemPrompt: withAppSections(text, notes, platform),
+      systemPrompt: withAppSections(text, notes, {
+        platform,
+        permissionMode: request.permissionMode,
+      }),
     })
   }
 

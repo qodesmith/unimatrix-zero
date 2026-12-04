@@ -430,6 +430,143 @@ describe('a Tree’s panel', () => {
 
     await expect.element(skills).toBeChecked()
   })
+
+  it('gives the Tree its own Permission mode, or the global one, from its next Reply', async () => {
+    const tree = savedTree({title: 'Trip', permissionMode: 'auto'})
+    const main = fakeMain({trees: [tree]})
+    await renderApp(main)
+
+    const panel = await openTreePanel('Trip')
+    const group = panel.getByRole('group', {name: 'Permission mode'})
+
+    const global = group.getByRole('radio', {
+      name: 'Use the global mode (Full access)',
+    })
+
+    await expect
+      .element(group)
+      .toHaveAccessibleDescription('Applies to this Tree from its next Reply.')
+    await expect
+      .element(group.getByRole('radio', {name: 'Auto', exact: true}))
+      .toBeChecked()
+
+    await global.click()
+
+    await expect.element(global).toBeChecked()
+    expect(sentOf(main, 'tree.set-permission-mode')).toEqual([
+      {type: 'tree.set-permission-mode', treeId: tree.id, mode: null},
+    ])
+  })
+
+  it('lists its “Always allow in this Tree” grants in plain words, and revokes one', async () => {
+    const host = {kind: 'host', host: 'example.com'} as const
+
+    const tree = savedTree({
+      title: 'Trip',
+      grants: [
+        {kind: 'edits-in-tree'},
+        {kind: 'edit', path: '/Users/sam/notes.txt'},
+        {kind: 'command', command: 'npm test'},
+        {kind: 'command', command: 'brew install jq', outsideSandbox: true},
+        host,
+        {kind: 'mcp-tool', server: 'github', tool: 'search'},
+        {kind: 'tool', name: 'WebFetch'},
+      ],
+    })
+
+    const main = fakeMain({trees: [tree]})
+    await renderApp(main)
+
+    const panel = await openTreePanel('Trip')
+
+    const grants = panel.getByRole('region', {
+      name: 'Always allowed in this Tree',
+    })
+
+    const expected = [
+      'Edit any of this Tree’s files',
+      'Edit /Users/sam/notes.txt',
+      'Run npm test',
+      'Run brew install jq outside the Sandbox',
+      'Connect to example.com',
+      'Use search from github',
+      'Use WebFetch',
+    ]
+
+    expect(grants.getByRole('listitem').elements()).toHaveLength(7)
+
+    for (const [index, text] of expected.entries()) {
+      await expect
+        .element(grants.getByRole('listitem').nth(index).getByText(text))
+        .toBeVisible()
+    }
+
+    await grants
+      .getByRole('listitem')
+      .filter({hasText: 'Connect to example.com'})
+      .getByRole('button', {name: 'Revoke'})
+      .click()
+
+    await expect
+      .element(grants.getByText('Connect to example.com'))
+      .not.toBeInTheDocument()
+    expect(sentOf(main, 'tree.revoke-grant')).toEqual([
+      {type: 'tree.revoke-grant', treeId: tree.id, grant: host},
+    ])
+  })
+
+  it('opens from the list of Trees with their own mode in Settings → Permissions, which closes', async () => {
+    await renderApp(
+      fakeMain({
+        trees: [
+          savedTree({title: 'Trip', permissionMode: 'supervised'}),
+          savedTree({title: 'Other'}),
+        ],
+      })
+    )
+
+    await sidebar().getByRole('button', {name: 'Settings'}).click()
+    const settings = page.getByRole('dialog', {name: 'Settings'})
+    await settings
+      .getByRole('navigation', {name: 'Settings sections'})
+      .getByRole('button', {name: 'Permissions'})
+      .click()
+    await settings
+      .getByRole('button', {name: '1 Tree uses its own mode'})
+      .click()
+    await settings.getByRole('button', {name: 'Trip'}).click()
+
+    const panel = page.getByRole('dialog', {name: 'Tree panel'})
+    await expect.element(panel).toBeVisible()
+    await expect
+      .element(
+        page.getByRole('dialog', {name: 'Settings', includeHidden: true})
+      )
+      .not.toBeInTheDocument()
+    await expect
+      .element(
+        panel
+          .getByRole('group', {name: 'Permission mode'})
+          .getByRole('radio', {name: 'Supervised'})
+      )
+      .toBeChecked()
+  })
+
+  it('says when nothing is always allowed in it', async () => {
+    await renderApp(fakeMain({trees: [savedTree({title: 'Trip'})]}))
+
+    const panel = await openTreePanel('Trip')
+
+    await expect
+      .element(
+        panel
+          .getByRole('region', {name: 'Always allowed in this Tree'})
+          .getByText(
+            'Nothing yet. Answering “Always allow in this Tree” on an approval card adds it here.'
+          )
+      )
+      .toBeVisible()
+  })
 })
 
 function deleteDialog() {

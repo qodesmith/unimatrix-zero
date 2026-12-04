@@ -1,5 +1,6 @@
 import type {Tree} from '@uz/contract/trees'
 
+import {TreePermissions} from '#modules/permissions/main'
 import {TreeSystemPrompt} from '#modules/system-prompts/main'
 import {TreeToolsSection} from '#modules/tools/main'
 import {
@@ -36,6 +37,7 @@ export function TreePanel({tree, open, onOpenChange}: TreePanelProps) {
             systemPrompt={tree.systemPrompt}
           />
           <TreeToolsSection treeId={tree.id} tools={tree.tools} />
+          <TreePermissions tree={tree} />
           <TreeSetupCommand
             key={tree.setupCommand}
             treeId={tree.id}

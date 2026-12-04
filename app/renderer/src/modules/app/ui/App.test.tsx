@@ -2,11 +2,14 @@
 import type {FakeMain} from '../fake-main'
 import type {Bridge} from '@uz/contract/bridge'
 import type {Command, CommandOutcome} from '@uz/contract/commands'
+import type {PermissionMode} from '@uz/contract/permissions'
 import type {Prompt, Reply} from '@uz/contract/turns'
 import type {ReactNode} from 'react'
 
 import {ABOUT} from '#modules/connections/main'
 import {DEFAULT_LAYOUT} from '@uz/contract/layout'
+import {DEFAULT_SETTINGS} from '@uz/contract/settings'
+import {toast} from 'sonner'
 import {describe, expect, it, onTestFinished, vi} from 'vitest'
 import {render} from 'vitest-browser-react'
 import {cdp, page, userEvent} from 'vitest/browser'
@@ -28,6 +31,10 @@ function firstReply(main: FakeMain) {
   if (!reply) throw new Error('No Reply was started')
 
   return {treeId: reply.treeId, replyId: reply.id}
+}
+
+function sentOf(main: FakeMain, type: Command['type']) {
+  return main.sent.filter(command => command.type === type)
 }
 
 function sidebarNewTree() {
@@ -305,31 +312,126 @@ it('says file history can’t work on a Linux too old for the app’s git, and n
   await expect.element(page.getByText(/newer version of Linux/)).toBeVisible()
 })
 
-it('names the Permission mode beside the Input, opens Settings → Permissions from it, and follows a change made there', async () => {
-  const main = fakeMain()
+function label(name: string) {
+  return page.getByRole('combobox', {name: `Permission mode: ${name}`})
+}
+
+function menuMode(name: string) {
+  return page.getByRole('option', {name, exact: true})
+}
+
+function changeGlobalMode(main: FakeMain, permissionMode: PermissionMode) {
+  main.publish({
+    type: 'SETTINGS_CHANGED',
+    settings: {...DEFAULT_SETTINGS, permissionMode},
+  })
+}
+
+async function openNewTree(main: FakeMain) {
   globalThis.window.uz = main
   await renderApp()
   await sidebarNewTree().click()
+  await expect.element(label('Full access')).toBeVisible()
 
-  await page.getByRole('button', {name: 'Permission mode: Full access'}).click()
+  const [tree] = main.trees
 
-  await expect
-    .element(settingsSheet().getByRole('heading', {name: 'Permissions'}))
-    .toBeVisible()
-  await expect
-    .element(settingsSheet().getByRole('radio', {name: 'Full access'}))
-    .toBeChecked()
+  if (!tree) throw new Error('No Tree was created')
 
-  await settingsSheet().getByRole('radio', {name: 'Supervised'}).click()
-  await settingsSheet().getByRole('button', {name: 'Close'}).click()
+  return tree.id
+}
 
-  expect(main.sent).toContainEqual({
-    type: 'settings.update',
-    changes: {permissionMode: 'supervised'},
+describe('the Permission mode label beside the Input', () => {
+  it('shows the global mode while the Tree follows it, and opens a menu for this Tree with a check on “Use the global mode”', async () => {
+    const main = fakeMain()
+    await openNewTree(main)
+
+    changeGlobalMode(main, 'supervised')
+    await expect.element(label('Supervised')).toBeVisible()
+
+    await label('Supervised').click()
+
+    const menu = page.getByRole('listbox')
+    await expect.element(menu).toBeVisible()
+    expect(
+      menu
+        .getByRole('option')
+        .elements()
+        .map(item => item.textContent)
+    ).toEqual([
+      'Full access',
+      'Auto',
+      'Auto-accept edits',
+      'Supervised',
+      'Use the global mode (Supervised)',
+    ])
+    await expect
+      .element(menuMode('Use the global mode (Supervised)'))
+      .toHaveAttribute('aria-selected', 'true')
+    await expect
+      .element(menuMode('Supervised'))
+      .not.toHaveAttribute('aria-selected', 'true')
+    await expect
+      .element(menu.getByText('Applies to this Tree from its next Reply.'))
+      .toBeVisible()
   })
-  await expect
-    .element(page.getByRole('button', {name: 'Permission mode: Supervised'}))
-    .toBeVisible()
+
+  it('gives the Tree its own mode when the global mode’s own value is picked, keeps it when the global mode changes, and follows the global mode again from “Use the global mode”', async () => {
+    const main = fakeMain()
+    const treeId = await openNewTree(main)
+
+    await label('Full access').click()
+    await menuMode('Full access').click()
+
+    await expect.element(label('Full access · this Tree')).toBeVisible()
+    expect(sentOf(main, 'tree.set-permission-mode')).toEqual([
+      {type: 'tree.set-permission-mode', treeId, mode: 'full-access'},
+    ])
+
+    await label('Full access · this Tree').click()
+    await expect
+      .element(menuMode('Full access'))
+      .toHaveAttribute('aria-selected', 'true')
+    await userEvent.keyboard('{Escape}')
+
+    changeGlobalMode(main, 'supervised')
+    await expect.element(label('Full access · this Tree')).toBeVisible()
+
+    await label('Full access · this Tree').click()
+    await menuMode('Use the global mode (Supervised)').click()
+
+    await expect.element(label('Supervised')).toBeVisible()
+    expect(sentOf(main, 'tree.set-permission-mode')).toEqual([
+      {type: 'tree.set-permission-mode', treeId, mode: 'full-access'},
+      {type: 'tree.set-permission-mode', treeId, mode: null},
+    ])
+  })
+
+  it('shows a toast for each refusal, even when two in a row say the same', async () => {
+    const main = fakeMain()
+    await openNewTree(main)
+    globalThis.window.uz = {
+      ...main,
+      send: (async (command: Command) =>
+        command.type === 'tree.set-permission-mode'
+          ? {
+              ok: false,
+              error: {code: 'handler-failed', message: 'The disk is full.'},
+            }
+          : main.send(command)) as Bridge['send'],
+    }
+    const refused = page.getByText('The disk is full.', {exact: true})
+
+    await label('Full access').click()
+    await menuMode('Supervised').click()
+    await expect.element(refused).toBeVisible()
+
+    toast.dismiss()
+    await expect.element(refused).not.toBeInTheDocument()
+
+    await label('Full access').click()
+    await menuMode('Auto').click()
+    await expect.element(refused).toBeVisible()
+  })
 })
 
 it('creates a Tree and opens it', async () => {

@@ -21,6 +21,17 @@ function createdAt() {
     .$defaultFn(() => new Date())
 }
 
+const PERMISSION_MODES = [
+  'full-access',
+  'auto',
+  'auto-accept-edits',
+  'supervised',
+] as const
+
+function permissionMode() {
+  return text('permission_mode', {enum: PERMISSION_MODES})
+}
+
 function toolSwitch(name: string, existing: boolean) {
   return integer(name, {mode: 'boolean'}).notNull().default(existing)
 }
@@ -54,6 +65,8 @@ export const trees = sqliteTable('trees', {
   chatgptRemotePlugins: toolSwitch('chatgpt_remote_plugins', false),
   approvalGrants: text('approval_grants', {mode: 'json'}).notNull().default([]),
   setupCommand: text('setup_command'),
+  /** The Tree's own Permission mode; null while it uses the global one. */
+  permissionMode: permissionMode(),
   /** The absolute path of the Tree's Linked folder. */
   linkedFolder: text('linked_folder'),
   syncFolder: integer('sync_folder', {mode: 'boolean'})
@@ -178,6 +191,8 @@ export const replies = sqliteTable(
      * it: the Linked folder's as it was linked.
      */
     filesFrom: text('files_from'),
+    /** The effective mode it ran under; null for a Reply from before. */
+    permissionMode: permissionMode(),
     createdAt: createdAt(),
   },
   table => [uniqueIndex('replies_prompt_id').on(table.promptId)]

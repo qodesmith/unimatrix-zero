@@ -13,6 +13,7 @@ interface TreeListProps {
   hasTrees: boolean | null
   openTreeId: string | null
   onOpen: (treeId: string) => void
+  onShowPanel: (treeId: string) => void
   onRename: (treeId: string, title: string) => void
 }
 
@@ -21,6 +22,7 @@ export function TreeList({
   hasTrees,
   openTreeId,
   onOpen,
+  onShowPanel,
   onRename,
 }: TreeListProps) {
   const [renamingId, setRenamingId] = useState<string | null>(null)
@@ -43,6 +45,7 @@ export function TreeList({
           isOpen={tree.id === openTreeId}
           renaming={tree.id === renamingId}
           onOpen={() => onOpen(tree.id)}
+          onShowPanel={() => onShowPanel(tree.id)}
           onStartRename={() => setRenamingId(tree.id)}
           onRenamed={title => {
             setRenamingId(null)

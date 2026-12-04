@@ -12,7 +12,12 @@ import {
   FolderActions,
   LinkedFolderPath,
 } from '#modules/tree-files/main'
-import {NewTreeButton, TreeList} from '#modules/trees/main'
+import {
+  NewTreeButton,
+  TreeList,
+  TreePanel,
+  TreeTitle,
+} from '#modules/trees/main'
 import {useTreeStreaming} from '#modules/turns/main'
 import {Alert, AlertDescription} from '#shadcn/ui/alert'
 import {Sheet, SheetContent, SheetTrigger} from '#shadcn/ui/sheet'
@@ -33,7 +38,7 @@ interface AppSidebarProps {
 
 export function AppSidebar({trees, connections}: AppSidebarProps) {
   const sheet = useSettingsSheet()
-  const {openTree} = trees
+  const {openTree, panel} = trees
 
   return (
     <>
@@ -51,6 +56,7 @@ export function AppSidebar({trees, connections}: AppSidebarProps) {
                 hasTrees={trees.hasTrees}
                 openTreeId={trees.openTree?.id ?? null}
                 onOpen={treeId => void trees.open(treeId)}
+                onShowPanel={trees.showPanel}
                 onRename={(treeId, title) => void trees.rename(treeId, title)}
               />
             ),
@@ -97,7 +103,16 @@ export function AppSidebar({trees, connections}: AppSidebarProps) {
                 <SettingsPage
                   connections={connections}
                   systemPrompts={<SystemPromptsSection />}
-                  permissions={<PermissionsSection />}
+                  permissions={
+                    <PermissionsSection
+                      trees={trees.trees}
+                      TreeTitle={TreeTitle}
+                      onOpenTreePanel={treeId => {
+                        sheet.setOpen(false)
+                        trees.showPanel(treeId)
+                      }}
+                    />
+                  }
                   tools={<ToolsSection />}
                 />
               </SheetContent>
@@ -105,6 +120,15 @@ export function AppSidebar({trees, connections}: AppSidebarProps) {
           </SidebarMenuItem>
         </SidebarMenu>
       </SidebarFooter>
+      {panel.tree && (
+        <TreePanel
+          tree={panel.tree}
+          open={panel.open}
+          onOpenChange={open => {
+            if (!open) trees.closePanel()
+          }}
+        />
+      )}
     </>
   )
 }

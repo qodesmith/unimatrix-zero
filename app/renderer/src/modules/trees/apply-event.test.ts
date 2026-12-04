@@ -17,6 +17,8 @@ function tree(id: string, lastActiveAt: string): Tree {
     tools: DEFAULT_TREE_TOOLS,
     setupCommand: null,
     linkedFolder: null,
+    permissionMode: null,
+    grants: [],
   }
 }
 

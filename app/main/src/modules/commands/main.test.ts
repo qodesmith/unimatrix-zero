@@ -403,6 +403,138 @@ describe('Trees', () => {
   })
 })
 
+describe('a Tree’s own Permission mode', () => {
+  it('gives a Tree its own mode, tells every window, and takes it away with null', async () => {
+    const tree = await createTree()
+
+    const set = await send({
+      type: 'tree.set-permission-mode',
+      treeId: tree.id,
+      mode: 'full-access',
+    })
+
+    expect(tree.permissionMode).toBeNull()
+    expect(set).toEqual({
+      ok: true,
+      value: {...tree, permissionMode: 'full-access'},
+    })
+    expect(published.at(-1)).toEqual({
+      type: 'TREE_CHANGED',
+      tree: {...tree, permissionMode: 'full-access'},
+    })
+
+    const cleared = await send({
+      type: 'tree.set-permission-mode',
+      treeId: tree.id,
+      mode: null,
+    })
+
+    expect(cleared).toEqual({ok: true, value: {...tree, permissionMode: null}})
+    expect(published.at(-1)).toEqual({
+      type: 'TREE_CHANGED',
+      tree: {...tree, permissionMode: null},
+    })
+  })
+
+  it('takes every listed Tree’s own mode away, telling every window of each it changed and skipping Trees with none or gone', async () => {
+    const auto = await createTree()
+    const full = await createTree()
+    const follows = await createTree()
+    const kept = await createTree()
+
+    for (const [treeId, mode] of [
+      [auto.id, 'auto'],
+      [full.id, 'full-access'],
+      [kept.id, 'auto-accept-edits'],
+    ] as const) {
+      await send({type: 'tree.set-permission-mode', treeId, mode})
+    }
+
+    published = []
+
+    const outcome = await send({
+      type: 'trees.use-global-permission-mode',
+      treeIds: [auto.id, full.id, follows.id, crypto.randomUUID()],
+    })
+
+    expect(outcome).toEqual({ok: true, value: {}})
+    expect(published).toEqual([
+      {type: 'TREE_CHANGED', tree: {...auto, permissionMode: null}},
+      {type: 'TREE_CHANGED', tree: {...full, permissionMode: null}},
+    ])
+    expect(await send({type: 'tree.list'})).toMatchObject({
+      ok: true,
+      value: {
+        trees: expect.arrayContaining([
+          expect.objectContaining({
+            id: kept.id,
+            permissionMode: 'auto-accept-edits',
+          }),
+        ]),
+      },
+    })
+  })
+
+  it('lists a Tree’s Always allow grants, and revoking one leaves the others and tells every window', async () => {
+    const tree = await createTree()
+    const {reply} = await sendPrompt(tree.id, null)
+
+    for (const [approvalId, host] of [
+      ['a1', 'example.com'],
+      ['a2', 'example.org'],
+    ] as const) {
+      deps.turns.hostEvent('claude', {
+        type: 'APPROVAL_REQUESTED',
+        treeId: tree.id,
+        replyId: reply.id,
+        approvalId,
+        action: {kind: 'host', host},
+      })
+      await send({
+        type: 'reply.answer-approval',
+        treeId: tree.id,
+        replyId: reply.id,
+        approvalId,
+        answer: 'always-allow',
+      })
+    }
+
+    const opened = await send({type: 'tree.open', treeId: tree.id})
+
+    if (!opened.ok) throw new Error(opened.error.message)
+
+    const both = TreeSchema.parse(opened.value)
+
+    const revoked = await send({
+      type: 'tree.revoke-grant',
+      treeId: tree.id,
+      grant: {kind: 'host', host: 'example.com'},
+    })
+
+    const left = {...both, grants: [{kind: 'host', host: 'example.org'}]}
+
+    expect(tree.grants).toEqual([])
+    expect(both.grants).toEqual([
+      {kind: 'host', host: 'example.com'},
+      {kind: 'host', host: 'example.org'},
+    ])
+    expect(revoked).toEqual({ok: true, value: left})
+    expect(published.at(-1)).toEqual({type: 'TREE_CHANGED', tree: left})
+  })
+
+  it.each([
+    {type: 'tree.set-permission-mode', mode: 'supervised'},
+    {type: 'tree.revoke-grant', grant: {kind: 'edits-in-tree'}},
+  ] as const)(
+    'answers not-found for $type on a Tree that does not exist',
+    async command => {
+      expect(
+        await send({...command, treeId: crypto.randomUUID()})
+      ).toMatchObject({ok: false, error: {code: 'not-found'}})
+    }
+  )
+})
+
 describe('a Tree’s row', () => {
   it('shows the root Prompt’s first line and when the last Prompt was sent, and tells every window as each is sent', async () => {
     const tree = await createTree()
@@ -775,6 +907,33 @@ describe('Reply commands', () => {
           grants: [{kind: 'host', host: 'example.com'}],
         },
       },
+    ])
+  })
+
+  it('tells every window the Tree changed on Always allow, even when the host can’t be reached', async () => {
+    const tree = await createTree()
+    const {reply} = await sendPrompt(tree.id, null)
+    deps.turns.hostEvent('claude', {
+      type: 'APPROVAL_REQUESTED',
+      treeId: tree.id,
+      replyId: reply.id,
+      approvalId: 'a1',
+      action: {kind: 'host', host: 'example.com'},
+    })
+    hostReachable = false
+    published = []
+
+    const outcome = await send({
+      type: 'reply.answer-approval',
+      treeId: tree.id,
+      replyId: reply.id,
+      approvalId: 'a1',
+      answer: 'always-allow',
+    })
+
+    expect(outcome).toMatchObject({ok: false})
+    expect(changed().map(changedTree => changedTree.grants)).toEqual([
+      [{kind: 'host', host: 'example.com'}],
     ])
   })
 

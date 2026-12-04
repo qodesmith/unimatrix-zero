@@ -32,6 +32,7 @@ import {
 import {z} from 'zod'
 
 import {TREE_FOLDER_COMMANDS, TreeWorkInFolderResult} from './tree-folder'
+import {TREE_PERMISSION_COMMANDS} from './tree-permissions'
 
 export {TREE_FOLDER_COMMANDS} from './tree-folder'
 
@@ -356,6 +357,7 @@ export const CommandSchema = z.discriminatedUnion('type', [
   TreeSetSystemPromptCommand,
   TreeSetToolsCommand,
   TreeSetSetupCommandCommand,
+  ...TREE_PERMISSION_COMMANDS,
   ...TREE_FOLDER_COMMANDS,
   PromptSendCommand,
   PromptDeleteCommand,
@@ -400,6 +402,9 @@ const resultSchemas = {
   'tree.set-system-prompt': TreeSchema,
   'tree.set-tools': TreeSchema,
   'tree.set-setup-command': TreeSchema,
+  'tree.set-permission-mode': TreeSchema,
+  'trees.use-global-permission-mode': Done,
+  'tree.revoke-grant': TreeSchema,
   'tree.work-in-folder': TreeWorkInFolderResult,
   'tree.move-files-to-folder': TreeWorkInFolderResult,
   'tree.put-thread-in-folder': Done,

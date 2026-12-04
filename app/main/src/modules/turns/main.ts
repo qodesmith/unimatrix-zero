@@ -22,6 +22,7 @@ import type {Reply, ReplyEvent} from '@uz/contract/turns'
 
 import {refuseTooManyImages} from '#modules/attachments/main'
 import {schema} from '#modules/database/main'
+import {saveGrants, treeGrants} from '#modules/trees/main'
 import {grantsFor, withGrants} from '@uz/contract/permissions'
 import {PROVIDER_NAMES} from '@uz/contract/providers'
 import {eq} from 'drizzle-orm'
@@ -37,13 +38,12 @@ import {
 } from './deletion'
 import {createInFlight} from './in-flight'
 import {
+  effectivePermissionMode,
   insertExchange,
   lastModel,
   listTurns,
   resetReply,
-  saveGrants,
   systemPromptChanged,
-  treeGrants,
   treeLinkedFolder,
   treeSystemPrompt,
   treeTools,
@@ -193,6 +193,7 @@ export function createTurns({
 
       const failed = failedToReplace(db, treeId, parentReplyId)
       const systemPrompt = treeSystemPrompt(db, treeId)
+      const mode = effectivePermissionMode(db, treeId, permissionMode())
 
       const walked = threadTo(db, treeId, parentReplyId, picked, listedModels)
 
@@ -215,6 +216,7 @@ export function createTurns({
           provider,
           model,
           systemPromptId: systemPrompt.id,
+          permissionMode: mode,
           now: now(),
           replacing: failed,
         },
@@ -248,9 +250,10 @@ export function createTurns({
           systemPromptChanged: systemPromptChanged(db, provider, session, {
             systemPromptId: systemPrompt.id,
             workingCopyId: copy.id,
+            permissionMode: mode,
           }),
           tools: treeTools(db, treeId),
-          permissionMode: permissionMode(),
+          permissionMode: mode,
           ...sandboxFolders,
           ...treeLinkedFolder(db, treeId),
           hiddenFolders,
@@ -303,7 +306,8 @@ export function createTurns({
         replaced: [replyId],
       })
 
-      resetReply(db, replyId)
+      const mode = effectivePermissionMode(db, treeId, permissionMode())
+      resetReply(db, replyId, mode)
 
       return startOnHost(
         provider,
@@ -320,9 +324,10 @@ export function createTurns({
           systemPromptChanged: systemPromptChanged(db, provider, session, {
             systemPromptId: systemPrompt.id,
             workingCopyId: copy.id,
+            permissionMode: mode,
           }),
           tools: treeTools(db, treeId),
-          permissionMode: permissionMode(),
+          permissionMode: mode,
           ...sandboxFolders,
           ...treeLinkedFolder(db, treeId),
           hiddenFolders,

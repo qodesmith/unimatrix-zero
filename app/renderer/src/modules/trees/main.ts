@@ -4,8 +4,12 @@ export {NoTreeOpen} from './ui/NoTreeOpen'
 
 export {NewTreeButton, TreeList} from './ui/TreeList'
 
+export {TreePanel} from './ui/TreePanel'
+
 export {TreeTitle} from './ui/TreeTitle'
 
 export {useTreeDelete} from './tree-delete/use-tree-delete'
 
 export {useTrees} from './use-trees'
+
+export {TreesContext, useTree} from './trees-context'

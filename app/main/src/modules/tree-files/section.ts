@@ -1,4 +1,5 @@
 import type {FolderInstructions} from './instructions'
+import type {PermissionMode} from '@uz/contract/permissions'
 
 /** What the files section says of one Working copy. */
 export interface WorkingCopyNotes {
@@ -61,12 +62,26 @@ function setupLine(failure: string) {
   return `When this folder was made, the user’s setup command for new folders failed: ${failure}`
 }
 
+const PERMISSION_MODE_LINES: Record<PermissionMode, string> = {
+  'full-access':
+    'The user’s Permission mode is Full access: your tool calls run without asking, with no Sandbox.',
+  auto: 'The user’s Permission mode is Auto: another AI reviews each tool call that would ask the user, and may refuse it. Commands run inside the Sandbox.',
+  'auto-accept-edits':
+    'The user’s Permission mode is Auto-accept edits: reading files, edits in your working folder and commands inside the Sandbox run without asking, and the user is asked before anything else.',
+  supervised:
+    'The user’s Permission mode is Supervised: reading files and commands that only read run without asking, and the user is asked before every edit and any other command.',
+}
+
 /** Fixed app text, never a Setting. It must not name the hidden store. */
-function filesSection(working: WorkingCopyNotes) {
+function filesSection(
+  working: WorkingCopyNotes,
+  permissionMode: PermissionMode
+) {
   return [
     '# Your files',
     `Keep the files you create and edit in your working folder, ${working.folder}. The app saves that folder as it stands when each of your replies ends, so the user can go back to the files of any reply.`,
     'A file you change anywhere else on this computer is not versioned: no reply’s saved files hold the change, going back to an earlier reply does not undo it, and every branch of the conversation shares the one file.',
+    PERMISSION_MODE_LINES[permissionMode],
     branchesLine(working),
     ...(working.olderSnapshot ? [OLDER_SNAPSHOT_LINE] : []),
     ...(working.missing.length > 0 ? [missingLine(working.missing)] : []),
@@ -107,13 +122,17 @@ function adminSection(platform: NodeJS.Platform) {
   return `# Admin commands\n\n${adminLines(platform)}`
 }
 
+/** `permissionMode` is the effective one the Reply runs under. */
 export function withAppSections(
   systemPrompt: string,
   working: WorkingCopyNotes,
-  platform: NodeJS.Platform
+  {
+    platform,
+    permissionMode,
+  }: {platform: NodeJS.Platform; permissionMode: PermissionMode}
 ) {
   const sections = [
-    filesSection(working),
+    filesSection(working, permissionMode),
     ...(working.instructions.length > 0
       ? [instructionsSection(working.instructions)]
       : []),
