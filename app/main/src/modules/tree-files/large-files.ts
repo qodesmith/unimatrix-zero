@@ -64,8 +64,8 @@ export async function startOfFile(file: string, bytes: number) {
 }
 
 /**
- * The large files among `blobs`. Text output can't be cut by byte counts, so
- * each blob's header is found by its name.
+ * Text output can't be cut by byte counts, so each blob's header is found by
+ * its name.
  */
 async function pointersAmong(
   git: Git,
