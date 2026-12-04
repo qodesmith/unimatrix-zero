@@ -49,7 +49,7 @@ const foundNothing: AdditionState = {
   dropped: [],
 }
 
-const drafting: AdditionState = {status: 'drafting'}
+const drafting: AdditionState = {status: 'drafting', draft: null}
 
 const importing: AdditionState = {status: 'importing', from: 'claude-code'}
 
@@ -57,6 +57,14 @@ const reviewing: AdditionState = {
   status: 'reviewing',
   servers: [local, web],
   dropped,
+  back: null,
+}
+
+const reviewingTyped: AdditionState = {
+  status: 'reviewing',
+  servers: [local],
+  dropped: [],
+  back: local,
 }
 
 function adding(step: 'form' | 'review' | 'none'): AdditionState {
@@ -92,7 +100,7 @@ describe('the addition machine', () => {
     it('reviews a local server first, adds a web one at once, and closes on canceled', () => {
       expect(
         additionTransition(drafting, {type: 'drafted', draft: local})
-      ).toEqual({status: 'reviewing', servers: [local], dropped: []})
+      ).toEqual(reviewingTyped)
       expect(
         additionTransition(drafting, {type: 'drafted', draft: web})
       ).toEqual({status: 'adding', servers: [web], dropped: [], step: 'form'})
@@ -115,7 +123,12 @@ describe('the addition machine', () => {
           dropped,
           file: '/x',
         })
-      ).toEqual({status: 'reviewing', servers: [web, local], dropped})
+      ).toEqual({
+        status: 'reviewing',
+        servers: [web, local],
+        dropped,
+        back: null,
+      })
     })
 
     it('adds an import with no local server at once', () => {
@@ -160,7 +173,14 @@ describe('the addition machine', () => {
   })
 
   describe('reviewing', () => {
-    it('adds on confirmed, and adds nothing on canceled', () => {
+    it('goes back to the form, as typed, on canceled for a server typed by hand', () => {
+      expect(additionTransition(reviewingTyped, {type: 'canceled'})).toEqual({
+        status: 'drafting',
+        draft: local,
+      })
+    })
+
+    it('adds on confirmed, and adds nothing on canceled for an import', () => {
       expect(additionTransition(reviewing, {type: 'confirmed'})).toEqual({
         status: 'adding',
         servers: [local, web],

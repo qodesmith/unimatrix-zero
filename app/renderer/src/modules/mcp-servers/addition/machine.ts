@@ -13,7 +13,7 @@ interface Addition {
   dropped: McpDropped[]
 }
 
-/** The dialog an add came from, which shows its refusal; `none` has none. */
+/** The dialog an add came from, which shows its refusal. */
 type Step = 'form' | 'review'
 
 export type AdditionState =
@@ -25,9 +25,11 @@ export type AdditionState =
       file: string | null
       dropped: McpDropped[]
     }
-  | {status: 'drafting'}
+  /** `draft`: what the form starts with, as the user last typed it. */
+  | {status: 'drafting'; draft: McpServerDraft | null}
   | {status: 'importing'; from: McpImportSource}
-  | ({status: 'reviewing'} & Addition)
+  /** `back`: the server typed by hand that Cancel returns to the form with. */
+  | ({status: 'reviewing'; back: McpServerDraft | null} & Addition)
   | ({status: 'adding'; step: Step | 'none'} & Addition)
   | ({status: 'refused'; step: Step; error: string} & Addition)
 
@@ -45,13 +47,19 @@ export type AdditionEvent =
 export const initialAddition: AdditionState = {status: 'idle'}
 
 function startOrReview(addition: Addition, step: Step | 'none'): AdditionState {
+  const [typed] = addition.servers
+
   return needsReview(addition.servers)
-    ? {status: 'reviewing', ...addition}
+    ? {
+        status: 'reviewing',
+        ...addition,
+        back: step === 'form' && typed ? typed : null,
+      }
     : {status: 'adding', ...addition, step}
 }
 
 const start = {
-  addClicked: (): AdditionState => ({status: 'drafting'}),
+  addClicked: (): AdditionState => ({status: 'drafting', draft: null}),
   importClicked: (
     _: AdditionState,
     {from}: {from: McpImportSource}
@@ -81,7 +89,8 @@ const transitions = {
       dropped,
       step: 'review',
     }),
-    canceled: () => initialAddition,
+    canceled: ({back}) =>
+      back === null ? initialAddition : {status: 'drafting', draft: back},
   },
   adding: {
     added: () => initialAddition,

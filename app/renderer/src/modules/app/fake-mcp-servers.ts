@@ -129,6 +129,7 @@ export function fakeMcpServers({
         }
 
       case 'mcp-server.sign-in':
+      case 'mcp-server.cancel-sign-in':
         return {ok: true, value: {}}
 
       case 'tree.set-mcp-server': {

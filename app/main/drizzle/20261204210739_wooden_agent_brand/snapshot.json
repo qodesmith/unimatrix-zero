@@ -1,7 +1,7 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "04efa573-9192-4226-b140-eb232a11e04d",
+  "id": "e2a1d6d3-3805-41dd-8e12-bf1acad39901",
   "prevIds": ["8b9fd740-37c2-4106-938d-a377c633bc26"],
   "ddl": [
     {
@@ -277,6 +277,16 @@
       "name": "id",
       "type": "text",
       "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "mcp_servers",
+      "name": "server_id",
+      "type": "text",
+      "notNull": true,
       "autoincrement": false,
       "default": null,
       "generated": null,
@@ -984,6 +994,16 @@
     },
     {
       "table": "tree_mcp_servers",
+      "name": "id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "tree_mcp_servers",
       "name": "tree_id",
       "type": "text",
       "notNull": true,
@@ -1307,6 +1327,20 @@
       "entityType": "indexes"
     },
     {
+      "table": "mcp_servers",
+      "name": "mcp_servers_server_id",
+      "columns": [
+        {
+          "value": "server_id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": true,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
       "table": "prompt_attachments",
       "name": "prompt_attachments_position",
       "columns": [
@@ -1467,6 +1501,24 @@
       "entityType": "indexes"
     },
     {
+      "table": "tree_mcp_servers",
+      "name": "tree_mcp_servers_tree_server",
+      "columns": [
+        {
+          "value": "tree_id",
+          "isExpression": false
+        },
+        {
+          "value": "server_id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": true,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
       "table": "compactions",
       "name": "fk_compactions_reply_id_replies_id_fk",
       "columns": ["reply_id"],
@@ -1567,10 +1619,10 @@
     },
     {
       "table": "tree_mcp_servers",
-      "name": "fk_tree_mcp_servers_server_id_mcp_servers_id_fk",
+      "name": "fk_tree_mcp_servers_server_id_mcp_servers_server_id_fk",
       "columns": ["server_id"],
       "tableTo": "mcp_servers",
-      "columnsTo": ["id"],
+      "columnsTo": ["server_id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "nameExplicit": false,
@@ -1597,13 +1649,6 @@
       "onDelete": "CASCADE",
       "nameExplicit": false,
       "entityType": "fks"
-    },
-    {
-      "table": "tree_mcp_servers",
-      "name": "tree_mcp_servers_pk",
-      "columns": ["tree_id", "server_id"],
-      "nameExplicit": false,
-      "entityType": "pks"
     },
     {
       "table": "attachments",
@@ -1699,6 +1744,13 @@
     {
       "table": "themes",
       "name": "themes_pk",
+      "columns": ["id"],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "table": "tree_mcp_servers",
+      "name": "tree_mcp_servers_pk",
       "columns": ["id"],
       "nameExplicit": false,
       "entityType": "pks"

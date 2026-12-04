@@ -8,7 +8,6 @@ import {useState} from 'react'
 import {ToolSwitches} from './ToolSwitches'
 
 interface ToolsSectionProps {
-  /** The Tree open behind Settings, if any. */
   openTreeId: string | null
 }
 

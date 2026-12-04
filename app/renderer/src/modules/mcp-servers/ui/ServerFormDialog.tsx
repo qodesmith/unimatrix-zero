@@ -32,6 +32,8 @@ interface ServerFormDialogProps {
   open: boolean
   /** The entry being edited; a new entry has none. */
   initial?: McpServerDraft
+  /** What a new entry's form starts with. */
+  draft?: McpServerDraft
   running: boolean
   error: string | null
   onCancel: () => void
@@ -88,12 +90,13 @@ const KINDS = [
 
 function ServerForm({
   initial,
+  draft: started,
   running,
   error,
   onSubmit,
 }: Omit<ServerFormDialogProps, 'open' | 'onCancel'>) {
   const nameId = useId()
-  const [fields, setFields] = useState(() => fieldsOf(initial))
+  const [fields, setFields] = useState(() => fieldsOf(initial ?? started))
   const draft = draftOf(fields)
 
   function change(changes: Partial<ServerFields>) {

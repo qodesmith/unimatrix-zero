@@ -64,6 +64,12 @@ export const mcpServerHandlers = {
     return {}
   },
 
+  'mcp-server.cancel-sign-in': ({serverId, provider}, {mcp}) => {
+    mcp.cancelSignIn(provider, serverId)
+
+    return {}
+  },
+
   'tree.set-mcp-server': ({treeId, serverId, on}, deps) => {
     inLibrary(deps.mcpServers.entry(serverId))
 

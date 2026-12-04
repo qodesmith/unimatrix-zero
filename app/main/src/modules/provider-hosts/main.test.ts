@@ -692,6 +692,21 @@ describe('an MCP sign-in', () => {
     await expect(second).rejects.toThrow('The sign-in was refused.')
   })
 
+  it('asks its host to cancel each of that server’s sign-ins, and no other', () => {
+    const hosts = readyHost()
+    const other = {...mcpRequest, server: {...mcpRequest.server, id: 'notes'}}
+
+    void hosts.mcpSignIn('claude', mcpRequest, () => undefined)
+    void hosts.mcpSignIn('claude', other, () => undefined)
+    const [linear] = signInsAsked()
+
+    hosts.cancelMcpSignIn('claude', 'linear')
+
+    expect(
+      latest().received.filter(command => command.type === 'mcp.sign-in-cancel')
+    ).toEqual([{type: 'mcp.sign-in-cancel', requestId: linear?.requestId}])
+  })
+
   it('is refused in plain words when its Provider isn’t connected', async () => {
     const hosts = setUp()
     hosts.connect('claude')

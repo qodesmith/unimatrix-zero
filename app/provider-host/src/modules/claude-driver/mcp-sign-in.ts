@@ -135,7 +135,6 @@ async function signIn(signing: Signing, openPage: (url: string) => void) {
   await connected(signing)
 }
 
-/** Rejects in plain words once the user cancels or the time is up. */
 function limited(signal: AbortSignal, timeoutMs: number) {
   const timeout = AbortSignal.timeout(timeoutMs)
   const either = AbortSignal.any([signal, timeout])

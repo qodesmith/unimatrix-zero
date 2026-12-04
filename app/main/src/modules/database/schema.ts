@@ -3,7 +3,6 @@ import type {AnySQLiteColumn} from 'drizzle-orm/sqlite-core'
 import {
   blob,
   integer,
-  primaryKey,
   sqliteTable,
   text,
   uniqueIndex,
@@ -89,29 +88,39 @@ export const systemPromptLibrary = sqliteTable('system_prompt_library', {
 })
 
 /** Values such as tokens are stored as the user gave them, in plain text. */
-export const mcpServers = sqliteTable('mcp_servers', {
-  /** The stable id the vendors know the server by. */
-  id: text('id').primaryKey(),
-  name: text('name').notNull(),
-  transport: text('transport', {mode: 'json'}).notNull().$type<unknown>(),
-  onInNewTrees: integer('on_in_new_trees', {mode: 'boolean'})
-    .notNull()
-    .default(true),
-  createdAt: createdAt(),
-})
+export const mcpServers = sqliteTable(
+  'mcp_servers',
+  {
+    id: id(),
+    /** The stable id the vendors know the server by. */
+    serverId: text('server_id').notNull(),
+    name: text('name').notNull(),
+    transport: text('transport', {mode: 'json'}).notNull().$type<unknown>(),
+    onInNewTrees: integer('on_in_new_trees', {mode: 'boolean'})
+      .notNull()
+      .default(true),
+    createdAt: createdAt(),
+  },
+  table => [uniqueIndex('mcp_servers_server_id').on(table.serverId)]
+)
 
-/** A row for each MCP server switched on in a Tree. */
 export const treeMcpServers = sqliteTable(
   'tree_mcp_servers',
   {
+    id: id(),
     treeId: text('tree_id')
       .notNull()
       .references(() => trees.id, {onDelete: 'cascade'}),
     serverId: text('server_id')
       .notNull()
-      .references(() => mcpServers.id, {onDelete: 'cascade'}),
+      .references(() => mcpServers.serverId, {onDelete: 'cascade'}),
   },
-  table => [primaryKey({columns: [table.treeId, table.serverId]})]
+  table => [
+    uniqueIndex('tree_mcp_servers_tree_server').on(
+      table.treeId,
+      table.serverId
+    ),
+  ]
 )
 
 export const prompts = sqliteTable('prompts', {

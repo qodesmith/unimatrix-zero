@@ -360,6 +360,15 @@ export function createProviderHosts({
       )
     },
 
+    cancelMcpSignIn(provider: ProviderId, serverId: string) {
+      const host = hosts.get(provider)
+
+      if (host?.state.status !== 'ready') return
+
+      const {child} = host.state
+      host.mcpSignIns.cancel(command => child.post(command), serverId)
+    },
+
     stop,
 
     stopAll() {

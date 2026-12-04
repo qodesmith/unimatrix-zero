@@ -156,6 +156,16 @@ export function fakeMain(saved: Saved = {}) {
         })
       }
 
+      // As main does, the canceled sign-in then fails.
+      if (command.type === 'mcp-server.cancel-sign-in') {
+        finishSignIn?.({
+          ok: false,
+          error: {code: 'handler-failed', message: 'Sign-in canceled.'},
+        })
+
+        return {ok: true, value: {}}
+      }
+
       // The Tree it answers with is the real main's to build; no test reads it.
       if (command.type === 'tree.set-mcp-server') return {ok: true, value: {}}
 

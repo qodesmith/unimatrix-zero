@@ -65,7 +65,7 @@ export function createMcpTools(
 
 /**
  * Lets through an MCP tool its server marks read-only, which `claude` would
- * ask about like any other (PRD §8), and leaves the rest to `canUseTool`.
+ * ask about like any other, and leaves the rest to `canUseTool`.
  */
 export function mcpToolsHook(mcpTools: SessionMcpTools): HookCallbackMatcher {
   return {

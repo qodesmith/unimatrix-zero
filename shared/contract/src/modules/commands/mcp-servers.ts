@@ -50,6 +50,13 @@ const McpServerSignInCommand = z.strictObject({
   provider: ProviderIdSchema,
 })
 
+/** The sign-in waiting on the page then fails as canceled. */
+const McpServerCancelSignInCommand = z.strictObject({
+  type: z.literal('mcp-server.cancel-sign-in'),
+  serverId: McpServerIdSchema,
+  provider: ProviderIdSchema,
+})
+
 const TreeSetMcpServerCommand = z.strictObject({
   type: z.literal('tree.set-mcp-server'),
   treeId: z.uuid(),
@@ -64,6 +71,7 @@ export const MCP_SERVER_COMMANDS = [
   McpServerDeleteCommand,
   McpServerImportCommand,
   McpServerSignInCommand,
+  McpServerCancelSignInCommand,
   TreeSetMcpServerCommand,
 ] as const
 
@@ -76,5 +84,6 @@ export const MCP_SERVER_RESULTS = {
   'mcp-server.delete': Done,
   'mcp-server.import': McpImportResultSchema,
   'mcp-server.sign-in': Done,
+  'mcp-server.cancel-sign-in': Done,
   'tree.set-mcp-server': TreeSchema,
 } as const

@@ -57,9 +57,11 @@ let linkRequests: unknown[]
 let shownFiles: unknown[]
 let unwatchedTrees: string[]
 let mcpSignIns: {provider: ProviderId; server: McpServerConfig}[]
+let mcpSignInsCanceled: {provider: ProviderId; serverId: string}[]
 
 beforeEach(() => {
   mcpSignIns = []
+  mcpSignInsCanceled = []
   treeHasFiles = false
   linkOutcome = 'canceled'
   linkRequests = []
@@ -207,6 +209,9 @@ beforeEach(() => {
       import: async () => ({servers: [], dropped: [], file: null}),
       signIn: async (provider, server) => {
         mcpSignIns.push({provider, server})
+      },
+      cancelSignIn: (provider, serverId) => {
+        mcpSignInsCanceled.push({provider, serverId})
       },
     },
     layout: createLayout(db),
@@ -1756,6 +1761,19 @@ describe('MCP servers', () => {
     ).toEqual({ok: true, value: {}})
     expect(mcpSignIns).toEqual([
       {provider: 'chatgpt', server: {id: 'linear', transport: linearServer}},
+    ])
+  })
+
+  it('cancels the sign-in waiting for a server on the Provider it names', async () => {
+    expect(
+      await send({
+        type: 'mcp-server.cancel-sign-in',
+        serverId: 'linear',
+        provider: 'claude',
+      })
+    ).toEqual({ok: true, value: {}})
+    expect(mcpSignInsCanceled).toEqual([
+      {provider: 'claude', serverId: 'linear'},
     ])
   })
 })

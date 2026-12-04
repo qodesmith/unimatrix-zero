@@ -135,6 +135,15 @@ function SignIn({entry, provider}: SignInProps) {
     })
   }
 
+  function cancel() {
+    send({type: 'canceled'})
+    void bridge().send({
+      type: 'mcp-server.cancel-sign-in',
+      serverId: entry.id,
+      provider,
+    })
+  }
+
   return (
     <div className="flex flex-col gap-1">
       <div className="flex flex-wrap items-center gap-2">
@@ -151,6 +160,11 @@ function SignIn({entry, provider}: SignInProps) {
         >
           Sign in
         </Button>
+        {state.status === 'waiting' && (
+          <Button variant="ghost" size="sm" onClick={cancel}>
+            Cancel
+          </Button>
+        )}
       </div>
       <Refusal
         error={

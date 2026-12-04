@@ -23,9 +23,9 @@ const {mcpServers, treeMcpServers} = schema
 
 type ServerRow = typeof mcpServers.$inferSelect
 
-function toEntry({id, name, transport, onInNewTrees}: ServerRow) {
+function toEntry({serverId, name, transport, onInNewTrees}: ServerRow) {
   return {
-    id,
+    id: serverId,
     name,
     transport: McpTransportSchema.parse(transport),
     onInNewTrees,
@@ -40,9 +40,9 @@ export function mcpServerConfigs(
   treeId: string
 ): McpServerConfig[] {
   return db
-    .select({id: mcpServers.id, transport: mcpServers.transport})
+    .select({id: mcpServers.serverId, transport: mcpServers.transport})
     .from(treeMcpServers)
-    .innerJoin(mcpServers, eq(mcpServers.id, treeMcpServers.serverId))
+    .innerJoin(mcpServers, eq(mcpServers.serverId, treeMcpServers.serverId))
     .where(eq(treeMcpServers.treeId, treeId))
     .orderBy(...byCreation)
     .all()
@@ -56,7 +56,11 @@ export type McpServers = ReturnType<typeof createMcpServers>
 
 export function createMcpServers(db: Database) {
   function entry(id: string): McpServerEntry | null {
-    const row = db.select().from(mcpServers).where(eq(mcpServers.id, id)).get()
+    const row = db
+      .select()
+      .from(mcpServers)
+      .where(eq(mcpServers.serverId, id))
+      .get()
 
     return row ? toEntry(row) : null
   }
@@ -80,10 +84,10 @@ export function createMcpServers(db: Database) {
       return db.transaction(tx => {
         const taken = new Set(
           tx
-            .select({id: mcpServers.id})
+            .select({serverId: mcpServers.serverId})
             .from(mcpServers)
             .all()
-            .map(row => row.id)
+            .map(row => row.serverId)
         )
 
         return drafts.map(({name, transport}) => {
@@ -93,7 +97,13 @@ export function createMcpServers(db: Database) {
           return toEntry(
             tx
               .insert(mcpServers)
-              .values({id, name, transport, onInNewTrees: true, createdAt: now})
+              .values({
+                serverId: id,
+                name,
+                transport,
+                onInNewTrees: true,
+                createdAt: now,
+              })
               .returning()
               .get()
           )
@@ -105,7 +115,7 @@ export function createMcpServers(db: Database) {
       const row = db
         .update(mcpServers)
         .set({name, transport})
-        .where(eq(mcpServers.id, id))
+        .where(eq(mcpServers.serverId, id))
         .returning()
         .get()
 
@@ -116,7 +126,7 @@ export function createMcpServers(db: Database) {
       const row = db
         .update(mcpServers)
         .set({onInNewTrees: on})
-        .where(eq(mcpServers.id, id))
+        .where(eq(mcpServers.serverId, id))
         .returning()
         .get()
 
@@ -136,7 +146,7 @@ export function createMcpServers(db: Database) {
 
         const deleted = tx
           .delete(mcpServers)
-          .where(eq(mcpServers.id, id))
+          .where(eq(mcpServers.serverId, id))
           .returning({id: mcpServers.id})
           .get()
 
@@ -172,11 +182,11 @@ interface McpOptions {
   readEnvironment: () => Promise<Environment>
   vendorProgramFor: (provider: ProviderId) => SignInRequest
   signIn: (provider: ProviderId, request: McpSignInRequest) => Promise<void>
+  cancelSignIn: (provider: ProviderId, serverId: string) => void
 }
 
 export type Mcp = ReturnType<typeof createMcp>
 
-/** The library, each server's status, importing and signing in. */
 export function createMcp({
   db,
   publish,
@@ -184,6 +194,7 @@ export function createMcp({
   readEnvironment,
   vendorProgramFor,
   signIn,
+  cancelSignIn,
 }: McpOptions) {
   const library = createMcpServers(db)
   const status = createMcpServerStatus(publish)
@@ -204,5 +215,7 @@ export function createMcp({
 
     signIn: async (provider: ProviderId, server: McpServerConfig) =>
       signIn(provider, {server, vendorProgram: vendorProgramFor(provider)}),
+
+    cancelSignIn,
   }
 }

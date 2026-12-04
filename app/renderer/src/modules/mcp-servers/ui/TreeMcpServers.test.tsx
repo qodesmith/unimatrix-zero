@@ -180,3 +180,37 @@ it('asks the user to sign in for the Provider that needs it, waits on their brow
     .toHaveTextContent('Signing in didn’t finish: The page was closed.')
   await expect.element(signIn).toBeEnabled()
 })
+
+it('cancels a sign-in that waits on the browser, showing no refusal for it', async () => {
+  const main = await renderGroup({
+    entries: [webEntry()],
+    status: [
+      {
+        type: 'MCP_SERVER_STATUS',
+        provider: 'chatgpt',
+        serverId: 'calendar',
+        status: 'needs-sign-in',
+      },
+    ],
+  })
+
+  await group().getByRole('button', {name: 'Sign in'}).click()
+  await group().getByRole('button', {name: 'Cancel'}).click()
+
+  await expect
+    .element(group().getByText('ChatGPT needs you to sign in to Calendar.'))
+    .toBeVisible()
+  await expect
+    .element(group().getByRole('button', {name: 'Sign in'}))
+    .toBeEnabled()
+  expect(group().getByRole('button', {name: 'Cancel'}).query()).toBeNull()
+  expect(group().getByRole('alert').query()).toBeNull()
+  expect(main.sent).toEqual([
+    {type: 'mcp-server.sign-in', serverId: 'calendar', provider: 'chatgpt'},
+    {
+      type: 'mcp-server.cancel-sign-in',
+      serverId: 'calendar',
+      provider: 'chatgpt',
+    },
+  ])
+})

@@ -28,7 +28,7 @@ export function McpServersGroup({openTreeId}: McpServersGroupProps) {
   )
 
   const {state} = addition
-  const busy = state.status === 'importing' || state.status === 'adding'
+  const busy = isBusy(state)
 
   return (
     <Group
@@ -64,6 +64,9 @@ export function McpServersGroup({openTreeId}: McpServersGroupProps) {
       <AdditionNote state={state} />
       <ServerFormDialog
         open={dialogStep(state) === 'form'}
+        draft={
+          state.status === 'drafting' && state.draft ? state.draft : undefined
+        }
         running={state.status === 'adding'}
         error={state.status === 'refused' ? state.error : null}
         onCancel={addition.cancel}
@@ -101,21 +104,54 @@ function dialogStep(state: AdditionState) {
   }
 }
 
+function isBusy(state: AdditionState) {
+  switch (state.status) {
+    case 'importing':
+    case 'adding':
+      return true
+    case 'idle':
+    case 'failed':
+    case 'foundNothing':
+    case 'drafting':
+    case 'reviewing':
+    case 'refused':
+      return false
+    default:
+      throw new Error('Unknown addition state.')
+  }
+}
+
 function AdditionNote({state}: {state: AdditionState}) {
-  if (state.status === 'failed') return <Refusal error={state.error} />
+  switch (state.status) {
+    case 'failed':
+      return <Refusal error={state.error} />
+    case 'foundNothing':
+      return <FoundNothing {...state} />
+    case 'idle':
+    case 'drafting':
+    case 'importing':
+    case 'reviewing':
+    case 'adding':
+    case 'refused':
+      return null
+    default:
+      throw new Error('Unknown addition state.')
+  }
+}
 
-  if (state.status !== 'foundNothing') return null
-
-  const source = SOURCE_NAMES[state.from]
-
+function FoundNothing({
+  from,
+  file,
+  dropped,
+}: Extract<AdditionState, {status: 'foundNothing'}>) {
   const found =
-    state.file === null
-      ? `${source} isn’t set up on this computer, so there was nothing to import.`
-      : `Found no MCP servers to add in ${state.file}.`
+    file === null
+      ? `${SOURCE_NAMES[from]} isn’t set up on this computer, so there was nothing to import.`
+      : `Found no MCP servers to add in ${file}.`
 
   return (
     <p role="status" className="text-sm text-muted-foreground">
-      {[found, droppedText(state.dropped)].filter(Boolean).join(' ')}
+      {[found, droppedText(dropped)].filter(Boolean).join(' ')}
     </p>
   )
 }

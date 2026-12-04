@@ -121,7 +121,6 @@ ${runningBuild(gitProgram).linesTellingNoLibcurl}
   )
 }
 
-/** On Windows the wrapper is the shipped `git.exe`; elsewhere, a script. */
 export function writeGitWrapperFor(
   folder: string,
   gitProgram: string,

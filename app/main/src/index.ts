@@ -189,6 +189,7 @@ function openWindow(db: Database) {
     vendorProgramFor: provider => signInRequestFor(provider, machine),
     signIn: async (provider, request) =>
       hosts.mcpSignIn(provider, request, openLink),
+    cancelSignIn: (provider, id) => hosts.cancelMcpSignIn(provider, id),
   })
 
   const adminAsks = createAdminAsks({

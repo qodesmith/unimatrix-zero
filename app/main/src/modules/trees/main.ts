@@ -37,8 +37,8 @@ const McpServerIdsSchema = z.array(McpServerIdSchema)
 
 const mcpServerIds = sql<string>`(
   select json_group_array(id) from (
-    select ${mcpServers.id} as id from ${treeMcpServers}
-    join ${mcpServers} on ${mcpServers.id} = ${treeMcpServers.serverId}
+    select ${mcpServers.serverId} as id from ${treeMcpServers}
+    join ${mcpServers} on ${mcpServers.serverId} = ${treeMcpServers.serverId}
     where ${treeMcpServers.treeId} = ${trees.id}
     order by ${mcpServers.createdAt}, ${mcpServers}.rowid
   )
@@ -170,17 +170,19 @@ export function createTrees(db: Database) {
           .returning({id: trees.id})
           .get()
 
-        tx.insert(treeMcpServers)
-          .select(
-            tx
-              .select({
-                treeId: sql`${row.id}`.as('tree_id'),
-                serverId: mcpServers.id,
-              })
-              .from(mcpServers)
-              .where(eq(mcpServers.onInNewTrees, true))
-          )
-          .run()
+        const switchedOn = tx
+          .select({serverId: mcpServers.serverId})
+          .from(mcpServers)
+          .where(eq(mcpServers.onInNewTrees, true))
+          .all()
+
+        if (switchedOn.length > 0) {
+          tx.insert(treeMcpServers)
+            .values(
+              switchedOn.map(({serverId}) => ({treeId: row.id, serverId}))
+            )
+            .run()
+        }
 
         return row.id
       })

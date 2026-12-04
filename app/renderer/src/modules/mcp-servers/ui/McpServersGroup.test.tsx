@@ -161,7 +161,7 @@ async function fillInLocalServer() {
   await dialog().getByRole('button', {name: 'Add', exact: true}).click()
 }
 
-it('reviews a local server typed in by hand before adding it: Cancel adds nothing, Add adds it', async () => {
+it('reviews a local server typed in by hand before adding it: Cancel goes back to the form as typed, adding nothing, and Add adds it', async () => {
   const main = await renderGroup()
 
   await fillInLocalServer()
@@ -174,9 +174,15 @@ it('reviews a local server typed in by hand before adding it: Cancel adds nothin
     .toMatchTextContent('Runs the program npx, given -y files-server')
   await review().getByRole('button', {name: 'Cancel'}).click()
   await expect.element(review()).not.toBeInTheDocument()
+  await expect
+    .element(dialog().getByRole('textbox', {name: 'Name'}))
+    .toHaveValue('Files')
+  await expect
+    .element(dialog().getByRole('textbox', {name: 'Program'}))
+    .toHaveValue('npx')
   expect(main.sent).toEqual([])
 
-  await fillInLocalServer()
+  await dialog().getByRole('button', {name: 'Add', exact: true}).click()
   await review().getByRole('button', {name: 'Add'}).click()
 
   await expect.element(review()).not.toBeInTheDocument()

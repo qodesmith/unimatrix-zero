@@ -7,6 +7,7 @@ import type {
 import {randomUUID} from 'node:crypto'
 
 interface PendingSignIn {
+  serverId: string
   resolve: () => void
   reject: (error: Error) => void
   openPage: (url: string) => void
@@ -25,9 +26,23 @@ export function createMcpSignIns() {
       const requestId = randomUUID()
 
       return new Promise<void>((resolve, reject) => {
-        pending.set(requestId, {resolve, reject, openPage})
+        pending.set(requestId, {
+          serverId: request.server.id,
+          resolve,
+          reject,
+          openPage,
+        })
         post({type: 'mcp.sign-in', requestId, request})
       })
+    },
+
+    /** The host ends each of the server's sign-ins, which then finish failed. */
+    cancel(post: (command: HostCommand) => void, serverId: string) {
+      for (const [requestId, signIn] of pending) {
+        if (signIn.serverId === serverId) {
+          post({type: 'mcp.sign-in-cancel', requestId})
+        }
+      }
     },
 
     pageOpened(requestId: string, url: string) {
