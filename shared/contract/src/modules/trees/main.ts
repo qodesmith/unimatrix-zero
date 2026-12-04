@@ -1,3 +1,7 @@
+import {
+  ApprovalGrantSchema,
+  PermissionModeSchema,
+} from '#modules/permissions/main'
 import {TreeSystemPromptSchema} from '#modules/system-prompts/main'
 import {TreeToolsSchema} from '#modules/tools/main'
 import {z} from 'zod'
@@ -16,6 +20,10 @@ export const TreeSchema = z.strictObject({
   systemPrompt: TreeSystemPromptSchema,
   tools: TreeToolsSchema,
   setupCommand: z.string().max(SETUP_COMMAND_MAX_LENGTH).nullable(),
+  /** The Tree's own Permission mode; null while it uses the global one. */
+  permissionMode: PermissionModeSchema.nullable(),
+  /** Its "Always allow in this Tree" grants. */
+  grants: z.array(ApprovalGrantSchema),
   /**
    * Where the Tree works, when the user picked a folder: `replyId` is where
    * the Thread in the folder ends, null while no Thread is in it. `sync`:

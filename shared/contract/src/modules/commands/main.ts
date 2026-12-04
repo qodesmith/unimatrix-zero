@@ -5,6 +5,10 @@ import {
   INLINE_IMAGE_SIZE_LIMIT,
 } from '#modules/attachments/main'
 import {LayoutSchema, LayoutUpdateSchema} from '#modules/layout/main'
+import {
+  ApprovalGrantSchema,
+  PermissionModeSchema,
+} from '#modules/permissions/main'
 import {ModelChoiceSchema, ProviderIdSchema} from '#modules/providers/main'
 import {SettingsSchema, SettingsUpdateSchema} from '#modules/settings/main'
 import {
@@ -84,6 +88,24 @@ export const TreeSetSetupCommandCommand = z.strictObject({
   type: z.literal('tree.set-setup-command'),
   treeId: z.uuid(),
   command: z.string().trim().max(SETUP_COMMAND_MAX_LENGTH),
+})
+
+/** A null mode takes the Tree's own away, so it uses the global one. */
+export const TreeSetPermissionModeCommand = z.strictObject({
+  type: z.literal('tree.set-permission-mode'),
+  treeId: z.uuid(),
+  mode: PermissionModeSchema.nullable(),
+})
+
+export const TreesUseGlobalPermissionModeCommand = z.strictObject({
+  type: z.literal('trees.use-global-permission-mode'),
+  treeIds: z.array(z.uuid()),
+})
+
+export const TreeRevokeGrantCommand = z.strictObject({
+  type: z.literal('tree.revoke-grant'),
+  treeId: z.uuid(),
+  grant: ApprovalGrantSchema,
 })
 
 export const TreeSetToolsCommand = z.strictObject({
@@ -356,6 +378,9 @@ export const CommandSchema = z.discriminatedUnion('type', [
   TreeSetSystemPromptCommand,
   TreeSetToolsCommand,
   TreeSetSetupCommandCommand,
+  TreeSetPermissionModeCommand,
+  TreesUseGlobalPermissionModeCommand,
+  TreeRevokeGrantCommand,
   ...TREE_FOLDER_COMMANDS,
   PromptSendCommand,
   PromptDeleteCommand,
@@ -400,6 +425,9 @@ const resultSchemas = {
   'tree.set-system-prompt': TreeSchema,
   'tree.set-tools': TreeSchema,
   'tree.set-setup-command': TreeSchema,
+  'tree.set-permission-mode': TreeSchema,
+  'trees.use-global-permission-mode': Done,
+  'tree.revoke-grant': TreeSchema,
   'tree.work-in-folder': TreeWorkInFolderResult,
   'tree.move-files-to-folder': TreeWorkInFolderResult,
   'tree.put-thread-in-folder': Done,
