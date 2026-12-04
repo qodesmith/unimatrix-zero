@@ -1,6 +1,7 @@
 import type {CodexSetting, FakeCodexOptions} from './replay'
 import type {HostAttachment} from '@uz/contract/attachments'
 import type {
+  HostMcpServerStatus,
   PromptRecorded,
   ReplyRecorded,
   ReplyRequest,
@@ -10,6 +11,7 @@ import type {
   StartReplyEvent,
   Thread,
 } from '@uz/contract/host'
+import type {McpServerConfig} from '@uz/contract/mcp-servers'
 import type {ApprovalGrant, PermissionMode} from '@uz/contract/permissions'
 import type {CompactionSettings} from '@uz/contract/settings'
 import type {TreeTools} from '@uz/contract/tools'
@@ -22,6 +24,12 @@ import {
   byPathOnly,
 } from '#modules/test-attachments/main'
 import {heldIdle} from '#modules/test-idle/main'
+import {
+  FAKE_MCP_SERVER_ID,
+  PEEK_WORD,
+  POKE_WORD,
+  fakeMcpServer,
+} from '#modules/test-mcp-server/main'
 import {fakeStore} from '#modules/test-store/main'
 import {explainingLabels} from '#modules/thread-replay/main'
 import {isReplyEvent} from '@uz/contract/host'
@@ -41,6 +49,7 @@ import {
   RECORDINGS,
   TREES_FOLDER_STAND_IN,
   fakeCodexEnv,
+  mcpStandIns,
   replayCodex,
 } from './replay'
 import {folderOf} from './rollouts'
@@ -278,6 +287,7 @@ async function setUp(
       attachments?: HostAttachment[]
       systemPromptChanged?: boolean
       tools?: TreeTools
+      mcpServers?: McpServerConfig[]
       permissionMode?: PermissionMode
       grants?: ApprovalGrant[]
       answer?: ApprovalAnswer | 'stop'
@@ -297,6 +307,7 @@ async function setUp(
       treesFolder,
       workingCopiesFolder,
       attachmentFolders,
+      mcpServers,
     } = {
       permissionMode: 'full-access',
       grants: [],
@@ -309,6 +320,7 @@ async function setUp(
         own: '/tree-attachments/own',
         all: '/tree-attachments',
       },
+      mcpServers: [],
       ...asking,
     } satisfies typeof asking
 
@@ -334,7 +346,7 @@ async function setUp(
       treesFolder,
       workingCopiesFolder,
       attachmentFolders,
-      mcpServers: [],
+      mcpServers,
       grants,
     })) {
       events.push(event)
@@ -3572,4 +3584,205 @@ it('fails the Reply, starting no codex, when a file marked inline can’t be rea
     },
   })
   expect(codex.reports()).toEqual([])
+})
+
+const MCP_TOOLS = readRecording('mcp-tools.ndjson')
+const [PEEKED, POKED, DENIED] = MCP_TOOLS.mcpToolCalls()
+const MCP = `mcp__${FAKE_MCP_SERVER_ID}__`
+
+async function mcpSetUp(options: FakeCodexOptions = {}) {
+  const server = fakeMcpServer(path.join(folder('uz-mcp-'), 'calls'))
+
+  const codex = await setUp(['mcp-tools.ndjson'], {
+    standIns: mcpStandIns(server),
+    ...options,
+  })
+
+  const statuses: HostMcpServerStatus[] = []
+  codex.driver.onMcpServerStatus(status => statuses.push(status))
+
+  return {...codex, server, statuses}
+}
+
+async function mcpReplies(
+  codex: Awaited<ReturnType<typeof mcpSetUp>>,
+  count: number,
+  mcpServers: McpServerConfig[] = [codex.server]
+) {
+  const supervised = {permissionMode: 'supervised', mcpServers} as const
+  const replies = [await codex.reply('peek, then poke', null, supervised)]
+
+  const steps = [
+    async (before: Streamed[]) =>
+      codex.reply('poke', recordedIn(before), {...supervised, answer: 'deny'}),
+    async (before: Streamed[]) =>
+      codex.reply('poke', recordedIn(before), {
+        ...supervised,
+        answer: 'always-allow',
+      }),
+    async (before: Streamed[]) =>
+      codex.reply('poke', recordedIn(before), supervised),
+    async (before: Streamed[]) =>
+      codex.reply('peek', recordedIn(before), {...supervised, mcpServers: []}),
+  ]
+
+  for (const step of steps.slice(0, count - 1)) {
+    replies.push(await step(replies.at(-1) ?? []))
+  }
+
+  return replies
+}
+
+it('under Supervised, runs an MCP tool its server marks read-only with no card, and asks before one that writes at its tool call, showing each under Claude’s name with what it returned, and reports the server starting, then connected', async () => {
+  const codex = await mcpSetUp()
+  const [both = []] = await mcpReplies(codex, 1)
+  const card = both.find(event => event.type === 'APPROVAL_REQUESTED')
+
+  expect(cardsIn(both)).toEqual([
+    {
+      treeId: expect.any(String),
+      replyId: expect.any(String),
+      type: 'APPROVAL_REQUESTED',
+      approvalId: expect.any(String),
+      toolCallId: POKED?.id,
+      action: {kind: 'mcp-tool', server: FAKE_MCP_SERVER_ID, tool: 'poke'},
+    },
+    expect.objectContaining({
+      type: 'APPROVAL_RESOLVED',
+      approvalId: card?.approvalId,
+      answer: 'allow-once',
+    }),
+  ])
+  expect(toolCallsOf(both)).toEqual([
+    {
+      type: 'tool-call',
+      toolCallId: PEEKED?.id,
+      toolName: `${MCP}peek`,
+      args: '{}',
+      result: {content: PEEK_WORD, isError: false},
+    },
+    {
+      type: 'tool-call',
+      toolCallId: POKED?.id,
+      toolName: `${MCP}poke`,
+      args: '{}',
+      result: {content: POKE_WORD, isError: false},
+    },
+  ])
+  expect(codex.reports()[0]?.answers).toEqual([
+    {id: 0, result: {action: 'accept', content: null, _meta: null}},
+  ])
+  expect(codex.statuses).toEqual(
+    ['pending', 'connected', 'connected'].map(status => ({
+      type: 'MCP_SERVER_STATUS',
+      serverId: FAKE_MCP_SERVER_ID,
+      status,
+    }))
+  )
+})
+
+it('declines an MCP tool the card denies, shows its call failed in Codex’s words, and the Reply goes on', async () => {
+  const codex = await mcpSetUp()
+  const [, denied = []] = await mcpReplies(codex, 2)
+
+  expect(cardsIn(denied).map(event => event.type)).toEqual([
+    'APPROVAL_REQUESTED',
+    'APPROVAL_RESOLVED',
+  ])
+  expect(toolCallsOf(denied).map(call => call.result)).toEqual([
+    {content: DENIED?.error?.message, isError: true},
+  ])
+  expect(denied.at(-1)).toMatchObject({status: 'complete'})
+  expect(codex.reports()[0]?.answers.at(-1)).toEqual({
+    id: 1,
+    result: {action: 'decline', content: null, _meta: null},
+  })
+})
+
+it('shows no card for an MCP tool once it was always allowed in the Tree, and accepts it', async () => {
+  const codex = await mcpSetUp()
+  const [, , always = [], granted = []] = await mcpReplies(codex, 4)
+
+  expect(cardsIn(always).at(-1)).toMatchObject({answer: 'always-allow'})
+  expect(cardsIn(granted)).toEqual([])
+  expect(codex.reports()[0]?.answers.slice(-2)).toEqual([
+    {id: 2, result: {action: 'accept', content: null, _meta: null}},
+    {id: 3, result: {action: 'accept', content: null, _meta: null}},
+  ])
+})
+
+function mcpConfigsIn(
+  config:
+    | z.infer<typeof FakeCodexRunSchema>['threadConfigs'][number]
+    | undefined
+) {
+  return Object.entries(config ?? {}).filter(([key]) =>
+    key.startsWith('mcp_servers')
+  )
+}
+
+it('passes each MCP server under its id to the thread, asking before any tool not marked read-only, and unsubscribes and resumes a loaded thread without one the Tree turned off', async () => {
+  const codex = await mcpSetUp()
+  await mcpReplies(codex, 5)
+  await codex.allClosed()
+  const [report] = codex.reports()
+  const {transport} = codex.server
+
+  expect(report?.threadConfigs.map(mcpConfigsIn)).toEqual([
+    [
+      [
+        `mcp_servers.${FAKE_MCP_SERVER_ID}`,
+        {...transport, type: undefined, default_tools_approval_mode: 'writes'},
+      ],
+    ],
+    [],
+  ])
+  expect(
+    report?.methods.filter(method => method.startsWith('thread/'))
+  ).toEqual([
+    'thread/start',
+    'thread/read',
+    'thread/read',
+    'thread/read',
+    'thread/read',
+    'thread/unsubscribe',
+    'thread/resume',
+    'thread/read',
+  ])
+})
+
+it('passes an HTTP MCP server its URL and headers, asking before any tool not marked read-only, and no SSE server, which Codex can’t take', async () => {
+  const codex = await mcpSetUp({
+    skip: skipping(
+      'mcp-tools.ndjson passed only the stdio server: the test checks the config the driver sends for the other kinds.',
+      'config'
+    ),
+  })
+
+  await mcpReplies(codex, 1, [
+    {
+      id: 'remote',
+      transport: {
+        type: 'http',
+        url: 'https://mcp.example.com/mcp',
+        headers: {Authorization: 'Bearer token'},
+      },
+    },
+    {
+      id: 'streamed',
+      transport: {type: 'sse', url: 'https://sse.example.com/sse', headers: {}},
+    },
+  ])
+  await codex.allClosed()
+
+  expect(mcpConfigsIn(codex.reports()[0]?.threadConfigs[0])).toEqual([
+    [
+      'mcp_servers.remote',
+      {
+        url: 'https://mcp.example.com/mcp',
+        http_headers: {Authorization: 'Bearer token'},
+        default_tools_approval_mode: 'writes',
+      },
+    ],
+  ])
 })

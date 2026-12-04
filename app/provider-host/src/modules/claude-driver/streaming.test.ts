@@ -7,6 +7,7 @@ import type {
 } from '@anthropic-ai/claude-agent-sdk'
 import type {HostAttachment} from '@uz/contract/attachments'
 import type {
+  HostMcpServerStatus,
   ReplyRecorded,
   ReplyRequest,
   ReplySession,
@@ -14,6 +15,7 @@ import type {
   StartReplyEvent,
   Thread,
 } from '@uz/contract/host'
+import type {McpServerConfig} from '@uz/contract/mcp-servers'
 import type {ApprovalGrant, PermissionMode} from '@uz/contract/permissions'
 import type {Model} from '@uz/contract/providers'
 import type {CompactionSettings} from '@uz/contract/settings'
@@ -28,6 +30,7 @@ import {
   byPathOnly,
 } from '#modules/test-attachments/main'
 import {heldIdle} from '#modules/test-idle/main'
+import {FAKE_MCP_SERVER_ID, fakeMcpServer} from '#modules/test-mcp-server/main'
 import {RECORDED_TREE_ID} from '#modules/test-recordings/main'
 import {fakeStore} from '#modules/test-store/main'
 import {explainingLabels} from '#modules/thread-replay/main'
@@ -248,6 +251,7 @@ async function setUp(
     workingCopiesFolder?: string
     attachmentFolders?: ReplyRequest['attachmentFolders']
     grants?: ApprovalGrant[]
+    mcpServers?: McpServerConfig[]
     answers?: (ApprovalAnswer | 'stop')[]
   }
 
@@ -2728,6 +2732,110 @@ it('under Supervised, denies a Write the user denies with a short reason, and th
   ])
   expect(write?.result?.isError).toBe(true)
   expect(textOf(events)).not.toBe('')
+  expect(events.at(-1)).toMatchObject({status: 'complete'})
+})
+
+const ALLOWED = {
+  hookSpecificOutput: {
+    hookEventName: 'PreToolUse',
+    permissionDecision: 'allow',
+  },
+}
+
+const POKE = {kind: 'mcp-tool', server: FAKE_MCP_SERVER_ID, tool: 'poke'}
+
+/** The fake MCP server as its live test passed it, from the Tree's folder. */
+async function mcpSetUp(name: string) {
+  const claude = await setUp([name])
+  const statuses: HostMcpServerStatus[] = []
+  claude.driver.onMcpServerStatus(status => statuses.push(status))
+
+  return {
+    ...claude,
+    statuses,
+    supervised: {
+      permissionMode: 'supervised' as const,
+      mcpServers: [
+        fakeMcpServer(path.join(claude.workingCopy, 'mcp-calls.txt')),
+      ],
+    },
+  }
+}
+
+it('under Supervised, runs an MCP tool its server marks read-only with no card, asks at its tool call about one that changes something, naming the tool and its server, lets it run once allowed, and reports the server connected', async () => {
+  const claude = await mcpSetUp('mcp-allowed.ndjson')
+  const [peek, poke] = recordedReply('mcp-allowed.ndjson', 0).toolCalls
+
+  const events = await claude.reply('Peek, then poke.', null, {
+    ...claude.supervised,
+    answers: ['allow-once'],
+  })
+
+  expect(askedIn(events)).toEqual([
+    expect.objectContaining({toolCallId: poke?.id, action: POKE}),
+  ])
+  expect(answersTo(claude)).toEqual([
+    ALLOWED,
+    NO_DECISION,
+    expect.objectContaining({behavior: 'allow', toolUseID: poke?.id}),
+  ])
+  expect(toolCallsOf(events).map(call => call.toolCallId)).toEqual([
+    peek?.id,
+    poke?.id,
+  ])
+  expect(claude.statuses).toEqual([
+    {
+      type: 'MCP_SERVER_STATUS',
+      serverId: FAKE_MCP_SERVER_ID,
+      status: 'connected',
+    },
+    {
+      type: 'MCP_SERVER_STATUS',
+      serverId: FAKE_MCP_SERVER_ID,
+      status: 'connected',
+    },
+  ])
+  expect(events.at(-1)).toMatchObject({status: 'complete'})
+})
+
+it('under Supervised, denies an MCP tool the user denies, and the Reply goes on to finish', async () => {
+  const claude = await mcpSetUp('mcp-denied.ndjson')
+  const [poke] = recordedReply('mcp-denied.ndjson', 0).toolCalls
+
+  const events = await claude.reply('Poke once.', null, {
+    ...claude.supervised,
+    answers: ['deny'],
+  })
+
+  expect(askedIn(events).map(event => event.action)).toEqual([POKE])
+  expect(answersTo(claude)).toEqual([
+    NO_DECISION,
+    expect.objectContaining({behavior: 'deny', toolUseID: poke?.id}),
+  ])
+  expect(toolCallsOf(events)[0]?.result?.isError).toBe(true)
+  expect(textOf(events)).not.toBe('')
+  expect(events.at(-1)).toMatchObject({status: 'complete'})
+})
+
+it('under Supervised, asks once for two calls of an MCP tool after Always allow, and lets the second run without a card', async () => {
+  const pokes = recordedReply('mcp-always-allowed.ndjson', 0).toolCalls
+
+  if (pokes.length < 2) throw new Error('The recording holds no second call')
+
+  const claude = await mcpSetUp('mcp-always-allowed.ndjson')
+
+  const events = await claude.reply('Poke twice.', null, {
+    ...claude.supervised,
+    answers: ['always-allow'],
+  })
+
+  expect(askedIn(events).map(event => event.action)).toEqual([POKE])
+  expect(answersTo(claude)).toEqual(
+    pokes.flatMap(({id}) => [
+      NO_DECISION,
+      expect.objectContaining({behavior: 'allow', toolUseID: id}),
+    ])
+  )
   expect(events.at(-1)).toMatchObject({status: 'complete'})
 })
 

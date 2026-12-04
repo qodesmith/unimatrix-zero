@@ -2,6 +2,7 @@ import type {AdminAsks} from '#modules/admin-asks/main'
 import type {Attachments} from '#modules/attachments/main'
 import type {Connections} from '#modules/connections/main'
 import type {LayoutStore} from '#modules/layout/main'
+import type {Mcp, McpServers} from '#modules/mcp-servers/main'
 import type {RemoteImages} from '#modules/remote-images/main'
 import type {SettingsStore} from '#modules/settings/main'
 import type {SystemPrompts} from '#modules/system-prompts/main'
@@ -10,7 +11,11 @@ import type {Trees} from '#modules/trees/main'
 import type {Turns} from '#modules/turns/main'
 import type {Command, CommandResult, CommandType} from '@uz/contract/commands'
 import type {AppEvent} from '@uz/contract/events'
-import type {Tree} from '@uz/contract/trees'
+
+import {mcpServerHandlers} from './mcp-servers'
+import {NotFoundError, found} from './not-found'
+
+export {NotFoundError} from './not-found'
 
 export interface HandlerDeps {
   now: () => Date
@@ -43,13 +48,11 @@ export interface HandlerDeps {
   images: RemoteImages
   settings: SettingsStore
   systemPrompts: SystemPrompts
+  mcpServers: McpServers
+  mcp: Pick<Mcp, 'import' | 'signIn'>
   layout: LayoutStore
   downloadGitAgain: () => void
   publish: (event: AppEvent) => void
-}
-
-export class NotFoundError extends Error {
-  override name = 'NotFoundError'
 }
 
 type Handler<T extends CommandType> = (
@@ -57,13 +60,7 @@ type Handler<T extends CommandType> = (
   deps: HandlerDeps
 ) => Promise<CommandResult<T>> | CommandResult<T>
 
-type Handlers = {[T in CommandType]: Handler<T>}
-
-function found(tree: Tree | null): Tree {
-  if (!tree) throw new NotFoundError('That Tree no longer exists.')
-
-  return tree
-}
+export type Handlers = {[T in CommandType]: Handler<T>}
 
 const REPLY_GONE = 'That Reply no longer exists.'
 
@@ -412,6 +409,8 @@ export const handlers: Handlers = {
 
     return {}
   },
+
+  ...mcpServerHandlers,
 
   'layout.update': ({changes}, {layout, publish}) => {
     const saved = layout.update(changes)

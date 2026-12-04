@@ -1,0 +1,162 @@
+import type {Database} from '#modules/database/main'
+import type {McpServerDraft} from '@uz/contract/mcp-servers'
+
+import {openDatabase} from '#modules/database/main'
+import {createTrees} from '#modules/trees/main'
+import {DEFAULT_TREE_TOOLS} from '@uz/contract/tools'
+import path from 'node:path'
+import {beforeEach, describe, expect, it} from 'vitest'
+
+import {createMcpServerStatus, createMcpServers} from './main'
+
+const migrationsFolder = path.resolve(import.meta.dirname, '../../../drizzle')
+
+let db: Database
+let library: ReturnType<typeof createMcpServers>
+
+beforeEach(() => {
+  db = openDatabase({file: ':memory:', migrationsFolder})
+  library = createMcpServers(db)
+})
+
+function local(name: string, command = 'npx'): McpServerDraft {
+  return {name, transport: {type: 'stdio', command, args: [], env: {}}}
+}
+
+function remote(name: string, url: string): McpServerDraft {
+  return {name, transport: {type: 'http', url, headers: {}}}
+}
+
+function newTree() {
+  return createTrees(db).create(new Date(), 'Be kind.', DEFAULT_TREE_TOOLS)
+}
+
+describe('the library', () => {
+  it('gives each added entry an id from its name that no other entry has, on in new Trees, and lists them oldest first', () => {
+    library.add([local('GitHub')], new Date(2))
+
+    const added = library.add(
+      [local('GitHub'), local('GitHub'), remote('Linear', 'https://l.app')],
+      new Date(1)
+    )
+
+    expect(added.map(entry => entry.id)).toEqual([
+      'github-2',
+      'github-3',
+      'linear',
+    ])
+    expect(library.list().entries).toEqual([
+      {...local('GitHub'), id: 'github-2', onInNewTrees: true},
+      {...local('GitHub'), id: 'github-3', onInNewTrees: true},
+      {...remote('Linear', 'https://l.app'), id: 'linear', onInNewTrees: true},
+      {...local('GitHub'), id: 'github', onInNewTrees: true},
+    ])
+  })
+
+  it('changes an entry’s name, server and “On in new Trees” under the same id, and answers null for one it doesn’t have', () => {
+    const [entry] = library.add([local('GitHub')], new Date())
+    const id = entry?.id ?? ''
+
+    expect(
+      library.update(id, remote('Work GitHub', 'https://gh.example'))
+    ).toEqual({
+      ...remote('Work GitHub', 'https://gh.example'),
+      id: 'github',
+      onInNewTrees: true,
+    })
+    expect(library.setOnInNewTrees(id, false)).toMatchObject({
+      id: 'github',
+      onInNewTrees: false,
+    })
+    expect(library.list().entries).toEqual([
+      {
+        ...remote('Work GitHub', 'https://gh.example'),
+        id: 'github',
+        onInNewTrees: false,
+      },
+    ])
+    expect(library.update('gone', local('Gone'))).toBeNull()
+    expect(library.setOnInNewTrees('gone', true)).toBeNull()
+  })
+})
+
+describe('the servers on in a Tree', () => {
+  it('are the entries on in new Trees when it was made, each passed as the library holds it now', () => {
+    const [github, linear] = library.add(
+      [local('GitHub'), remote('Linear', 'https://l.app')],
+      new Date()
+    )
+
+    library.setOnInNewTrees(linear?.id ?? '', false)
+    const tree = newTree()
+    library.update(github?.id ?? '', local('GitHub', 'uvx'))
+
+    expect(tree.mcpServers).toEqual(['github'])
+    expect(library.configsFor(tree.id)).toEqual([
+      {
+        id: 'github',
+        transport: {type: 'stdio', command: 'uvx', args: [], env: {}},
+      },
+    ])
+  })
+
+  it('leave out an entry added after the Tree was made', () => {
+    const tree = newTree()
+    library.add([local('GitHub')], new Date())
+
+    expect(library.configsFor(tree.id)).toEqual([])
+    expect(newTree().mcpServers).toEqual(['github'])
+  })
+
+  it('lose an entry once it is deleted, which answers the Trees it was on in, and null once gone', () => {
+    library.add([local('GitHub'), local('Linear')], new Date())
+    const first = newTree()
+    const second = newTree()
+    library.setOnInNewTrees('github', false)
+    const without = newTree()
+
+    expect(library.delete('github')).toEqual({
+      treeIds: [first.id, second.id].toSorted(),
+    })
+    expect(library.configsFor(first.id).map(config => config.id)).toEqual([
+      'linear',
+    ])
+    expect(library.list().entries.map(entry => entry.id)).toEqual(['linear'])
+    expect(library.delete('github')).toBeNull()
+    expect(without.mcpServers).toEqual(['linear'])
+  })
+})
+
+describe('each server’s status', () => {
+  it('is told to every window as it comes, and the newest for each server on each Provider is kept', () => {
+    const published: unknown[] = []
+    const statuses = createMcpServerStatus(event => published.push(event))
+
+    function status(
+      provider: 'claude' | 'chatgpt',
+      serverId: string,
+      now: 'pending' | 'connected' | 'needs-sign-in'
+    ) {
+      const event = {
+        type: 'MCP_SERVER_STATUS',
+        provider,
+        serverId,
+        status: now,
+      } as const
+
+      statuses.apply(event)
+
+      return event
+    }
+
+    const told = [
+      status('claude', 'github', 'pending'),
+      status('chatgpt', 'github', 'needs-sign-in'),
+      status('claude', 'linear', 'pending'),
+      status('claude', 'github', 'connected'),
+    ]
+
+    expect(published).toEqual(told)
+    expect(statuses.list()).toEqual([told[3], told[1], told[2]])
+  })
+})

@@ -1,6 +1,7 @@
 import type {TreeTools} from '@uz/contract/tools'
 
 import {Refusal, useCommand} from '#modules/bridge/main'
+import {TreeMcpServers} from '#modules/mcp-servers/main'
 import {useId} from 'react'
 
 import {ToolSwitches} from './ToolSwitches'
@@ -8,9 +9,15 @@ import {ToolSwitches} from './ToolSwitches'
 interface TreeToolsSectionProps {
   treeId: string
   tools: TreeTools
+  /** The library's MCP servers switched on in this Tree. */
+  mcpServers: string[]
 }
 
-export function TreeToolsSection({treeId, tools}: TreeToolsSectionProps) {
+export function TreeToolsSection({
+  treeId,
+  tools,
+  mcpServers,
+}: TreeToolsSectionProps) {
   const headingId = useId()
   const setTools = useCommand()
 
@@ -25,10 +32,11 @@ export function TreeToolsSection({treeId, tools}: TreeToolsSectionProps) {
           void setTools.run({type: 'tree.set-tools', treeId, changes})
         }
       />
+      <Refusal error={setTools.error} />
+      <TreeMcpServers treeId={treeId} mcpServers={mcpServers} />
       <p className="text-sm text-muted-foreground">
         Applies from this Tree’s next Reply.
       </p>
-      <Refusal error={setTools.error} />
     </section>
   )
 }

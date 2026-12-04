@@ -10,6 +10,7 @@ import {
   LayoutSidebar,
   SidebarToggle,
 } from '#modules/layout/main'
+import {McpServersProvider} from '#modules/mcp-servers/main'
 import {
   CompactionSettings,
   FollowFontSize,
@@ -47,19 +48,21 @@ export function App() {
       <SettingsProvider>
         <FollowFontSize />
         <SystemPromptsProvider>
-          <LayoutProvider>
-            <ConnectionsProvider>
-              <LiveReplies>
-                <TreeFilesProvider>
-                  <TooltipProvider>
-                    <AppLayout />
-                  </TooltipProvider>
-                </TreeFilesProvider>
-                <SnapshotsWaiting />
-                <Toaster />
-              </LiveReplies>
-            </ConnectionsProvider>
-          </LayoutProvider>
+          <McpServersProvider>
+            <LayoutProvider>
+              <ConnectionsProvider>
+                <LiveReplies>
+                  <TreeFilesProvider>
+                    <TooltipProvider>
+                      <AppLayout />
+                    </TooltipProvider>
+                  </TreeFilesProvider>
+                  <SnapshotsWaiting />
+                  <Toaster />
+                </LiveReplies>
+              </ConnectionsProvider>
+            </LayoutProvider>
+          </McpServersProvider>
         </SystemPromptsProvider>
       </SettingsProvider>
     </QueryClientProvider>

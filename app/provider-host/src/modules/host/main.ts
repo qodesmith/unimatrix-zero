@@ -19,6 +19,29 @@ import {createSessionStoreClient} from '#modules/session-store/main'
 import {HostCommandSchema} from '@uz/contract/host'
 import {signInFailed} from '@uz/contract/providers'
 
+/** The steps of connecting the Provider itself. */
+type ConnectCommand = Extract<
+  HostCommand,
+  {
+    type:
+      | 'sign-in.start'
+      | 'sign-in.page-opened'
+      | 'sign-in.code'
+      | 'sign-in.cancel'
+  }
+>
+
+const CONNECT_COMMANDS = new Set<HostCommand['type']>([
+  'sign-in.start',
+  'sign-in.page-opened',
+  'sign-in.code',
+  'sign-in.cancel',
+])
+
+function isConnect(command: HostCommand): command is ConnectCommand {
+  return CONNECT_COMMANDS.has(command.type)
+}
+
 export interface HostPort {
   postMessage(message: HostMessage): void
   on(event: 'message', listener: (event: {data: unknown}) => void): void
@@ -150,7 +173,30 @@ export async function runHost(
     }
   }
 
+  function connect(command: ConnectCommand) {
+    switch (command.type) {
+      case 'sign-in.start':
+        void signIn(command.request)
+        break
+      case 'sign-in.page-opened':
+        driver.signInPageOpened()
+        break
+      case 'sign-in.code':
+        driver.submitSignInCode(command.code)
+        break
+      case 'sign-in.cancel':
+        driver.cancelSignIn()
+        break
+    }
+  }
+
   function run(command: HostCommand) {
+    if (isConnect(command)) {
+      connect(command)
+
+      return
+    }
+
     switch (command.type) {
       case 'reply.start':
         void stream(command.request)
@@ -171,18 +217,6 @@ export async function runHost(
         break
       case 'one-shot.cancel':
         oneShotsRunning.get(command.requestId)?.abort()
-        break
-      case 'sign-in.start':
-        void signIn(command.request)
-        break
-      case 'sign-in.page-opened':
-        driver.signInPageOpened()
-        break
-      case 'sign-in.code':
-        driver.submitSignInCode(command.code)
-        break
-      case 'sign-in.cancel':
-        driver.cancelSignIn()
         break
       case 'mcp.sign-in':
         void mcpSignIn(command.requestId, command.request)

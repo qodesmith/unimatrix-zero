@@ -116,6 +116,8 @@ export function fakeMain(saved: Saved = {}) {
         signIn: null,
         settings: {...settings},
         systemPrompts: systemPrompts(),
+        mcpServers: {entries: []},
+        mcpServerStatus: [],
         layout: DEFAULT_LAYOUT,
       })
 

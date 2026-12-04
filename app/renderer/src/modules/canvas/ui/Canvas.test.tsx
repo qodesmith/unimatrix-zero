@@ -213,6 +213,8 @@ function fakeMain(saved: Saved) {
       signIn: null,
       settings: {...settings},
       systemPrompts: {entries: [...PRESETS]},
+      mcpServers: {entries: []},
+      mcpServerStatus: [],
       layout: DEFAULT_LAYOUT,
     }
   }

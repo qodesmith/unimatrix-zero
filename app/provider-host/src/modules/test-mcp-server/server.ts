@@ -1,11 +1,12 @@
 /**
  * A stdio MCP server for the drivers' tests, run by the vendor program as
  * `<runtime> server.ts <callsFile> <peekWord> <pokeWord>`. Each call it takes
- * is appended to `callsFile`, one tool name per line. Imports nothing of the
- * app's, so a runtime that strips types can run it as it is.
+ * is appended to `callsFile`, one tool name per line. Imports none of the
+ * app's modules, so a runtime that strips types can run it as it is.
  */
 import fs from 'node:fs'
 import readline from 'node:readline'
+import {z} from 'zod'
 
 const [callsFile, peekWord, pokeWord] = process.argv.slice(2)
 
@@ -24,53 +25,68 @@ const TOOLS = [
   },
 ]
 
-const WORDS: Record<string, string | undefined> = {
-  peek: peekWord,
-  poke: pokeWord,
-}
+const RequestSchema = z.looseObject({
+  id: z.union([z.number(), z.string()]).optional(),
+  method: z.string().optional(),
+  params: z
+    .looseObject({
+      name: z.string().optional(),
+      protocolVersion: z.string().optional(),
+    })
+    .optional(),
+})
 
-function send(message: object) {
+type Request = z.infer<typeof RequestSchema>
+
+type Answer =
+  | {id: number | string; result: NonNullable<ReturnType<typeof answer>>}
+  | {id: number | string; error: {code: number; message: string}}
+
+function send(message: Answer) {
   process.stdout.write(`${JSON.stringify({jsonrpc: '2.0', ...message})}\n`)
 }
 
-interface Request {
-  id?: number | string
-  method?: string
-  params?: {name?: string; protocolVersion?: string}
+function wordOf(name: string) {
+  if (name === 'peek') return peekWord
+
+  return name === 'poke' ? pokeWord : undefined
 }
 
-function answer({id, method, params}: Request) {
-  switch (method) {
-    case 'initialize':
-      return {
-        protocolVersion: params?.protocolVersion ?? '2025-06-18',
-        capabilities: {tools: {}},
-        serverInfo: {name: 'fake-tools', version: '1.0.0'},
-      }
-    case 'tools/list':
-      return {tools: TOOLS}
-    case 'tools/call': {
-      const name = params?.name ?? ''
-
-      if (callsFile) fs.appendFileSync(callsFile, `${name}\n`)
-
-      return {content: [{type: 'text', text: WORDS[name] ?? 'NONE'}]}
+function answer({method, params}: Request) {
+  if (method === 'initialize') {
+    return {
+      protocolVersion: params?.protocolVersion ?? '2025-06-18',
+      capabilities: {tools: {}},
+      serverInfo: {name: 'fake-tools', version: '1.0.0'},
     }
-    default:
-      return id === undefined ? undefined : null
+  }
+
+  if (method === 'tools/list') return {tools: TOOLS}
+
+  if (method === 'tools/call') {
+    const name = params?.name ?? ''
+
+    if (callsFile) fs.appendFileSync(callsFile, `${name}\n`)
+
+    return {content: [{type: 'text', text: wordOf(name) ?? 'NONE'}]}
+  }
+
+  return null
+}
+
+function parsed(line: string) {
+  try {
+    return RequestSchema.safeParse(JSON.parse(line)).data
+  } catch {
+    return undefined
   }
 }
 
 readline.createInterface({input: process.stdin}).on('line', line => {
-  let request: Request
+  const request = parsed(line)
 
-  try {
-    request = JSON.parse(line) as Request
-  } catch {
-    return
-  }
-
-  if (request.id === undefined) return
+  // A notification wants no answer.
+  if (request?.id === undefined) return
 
   const result = answer(request)
 

@@ -1,5 +1,9 @@
 import type {HostPort} from './main'
-import type {HostMessage, ProviderDriver} from '@uz/contract/host'
+import type {
+  HostMcpServerStatus,
+  HostMessage,
+  ProviderDriver,
+} from '@uz/contract/host'
 import type {Model} from '@uz/contract/providers'
 
 import {createFakeDriver} from '#modules/fake-driver/main'
@@ -26,6 +30,7 @@ const request = {
   treesFolder: '/trees',
   workingCopiesFolder: '/working-copies',
   attachmentFolders: {own: '/tree-attachments/own', all: '/tree-attachments'},
+  mcpServers: [],
   grants: [],
 }
 
@@ -527,4 +532,106 @@ it('cancels only the one-shot main names', async () => {
     outcome: {ok: false, message: 'Canceled.'},
   })
   expect(signals.map(signal => signal.aborted)).toEqual([false, true])
+})
+
+const mcpSignInRequest = {
+  server: {
+    id: 'notes',
+    transport: {
+      type: 'http' as const,
+      url: 'https://notes.example',
+      headers: {},
+    },
+  },
+  vendorProgram,
+}
+
+it('signs in to an MCP server, telling main the page to open, then that it finished', async () => {
+  const main = fakeMain()
+  const asked: unknown[] = []
+
+  await runHost(main.port, () => ({
+    ...createFakeDriver({delayMs: 0}),
+    async mcpSignIn(asking, openPage) {
+      asked.push(asking)
+      openPage('https://notes.example/authorize')
+    },
+  }))
+
+  main.command({type: 'mcp.sign-in', requestId: 'a', request: mcpSignInRequest})
+  await expect.poll(() => main.sent.at(-1)?.type).toBe('MCP_SIGN_IN_FINISHED')
+
+  expect(asked).toEqual([mcpSignInRequest])
+  expect(main.sent.slice(1)).toEqual([
+    {
+      type: 'MCP_SIGN_IN_PAGE',
+      requestId: 'a',
+      url: 'https://notes.example/authorize',
+    },
+    {type: 'MCP_SIGN_IN_FINISHED', requestId: 'a', outcome: {ok: true}},
+  ])
+})
+
+it('fails an MCP sign-in with the driver’s words, and stops one main cancels', async () => {
+  const main = fakeMain()
+
+  await runHost(main.port, () => ({
+    ...createFakeDriver({delayMs: 0}),
+    async mcpSignIn(asking, _openPage, signal) {
+      if (asking.server.id === 'notes') {
+        throw new Error('The server refused the sign-in.')
+      }
+
+      await new Promise((_resolve, reject) => {
+        signal.addEventListener('abort', () => {
+          reject(new Error('Sign-in canceled.'))
+        })
+      })
+    },
+  }))
+
+  main.command({type: 'mcp.sign-in', requestId: 'a', request: mcpSignInRequest})
+  await expect.poll(() => main.sent.at(-1)?.type).toBe('MCP_SIGN_IN_FINISHED')
+
+  const other = {
+    ...mcpSignInRequest,
+    server: {...mcpSignInRequest.server, id: 'calendar'},
+  }
+
+  main.command({type: 'mcp.sign-in', requestId: 'b', request: other})
+  main.command({type: 'mcp.sign-in-cancel', requestId: 'b'})
+  await expect.poll(() => main.sent.length).toBe(3)
+
+  expect(main.sent.slice(1)).toEqual([
+    {
+      type: 'MCP_SIGN_IN_FINISHED',
+      requestId: 'a',
+      outcome: {ok: false, message: 'The server refused the sign-in.'},
+    },
+    {
+      type: 'MCP_SIGN_IN_FINISHED',
+      requestId: 'b',
+      outcome: {ok: false, message: 'Sign-in canceled.'},
+    },
+  ])
+})
+
+it('tells main each MCP server status the driver reports', async () => {
+  const main = fakeMain()
+  const listeners: ((status: HostMcpServerStatus) => void)[] = []
+
+  await runHost(main.port, () => ({
+    ...createFakeDriver({delayMs: 0}),
+    onMcpServerStatus: listener => listeners.push(listener),
+  }))
+
+  listeners[0]?.({
+    type: 'MCP_SERVER_STATUS',
+    serverId: 'notes',
+    status: 'needs-sign-in',
+  })
+
+  expect(main.sent.slice(1)).toEqual([
+    {type: 'MCP_SERVER_STATUS', serverId: 'notes', status: 'needs-sign-in'},
+  ])
 })

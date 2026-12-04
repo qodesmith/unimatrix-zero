@@ -8,6 +8,11 @@ import type {CodexErrorInfo} from './protocol/v2/CodexErrorInfo'
 import type {ErrorNotification} from './protocol/v2/ErrorNotification'
 import type {ItemGuardianApprovalReviewCompletedNotification} from './protocol/v2/ItemGuardianApprovalReviewCompletedNotification'
 import type {LoginAccountResponse} from './protocol/v2/LoginAccountResponse'
+import type {McpServerOauthLoginCompletedNotification} from './protocol/v2/McpServerOauthLoginCompletedNotification'
+import type {McpServerOauthLoginResponse} from './protocol/v2/McpServerOauthLoginResponse'
+import type {McpServerStatus} from './protocol/v2/McpServerStatus'
+import type {McpServerStatusUpdatedNotification} from './protocol/v2/McpServerStatusUpdatedNotification'
+import type {McpToolCallStatus} from './protocol/v2/McpToolCallStatus'
 import type {Model as CodexModel} from './protocol/v2/Model'
 import type {ModelListResponse} from './protocol/v2/ModelListResponse'
 import type {PatchChangeKind} from './protocol/v2/PatchChangeKind'
@@ -126,6 +131,18 @@ export const RESPONSES = {
   >,
   'turn/start': z.looseObject({turn: z.looseObject({id: z.string()})}),
   'turn/interrupt': z.looseObject({}),
+  'mcpServerStatus/list': z.looseObject({
+    data: z.array(
+      z.looseObject({
+        name: z.string(),
+        runtimeStatus: z.string().nullable(),
+      }) satisfies z.ZodType<Pick<McpServerStatus, 'name'>>
+    ),
+  }),
+  'mcpServer/oauth/login': z.looseObject({
+    authorizationUrl: z.url(),
+    loginId: z.string().optional(),
+  }) satisfies z.ZodType<McpServerOauthLoginResponse>,
 } satisfies Partial<Record<ClientRequest['method'], z.ZodType>>
 
 export type Method = keyof typeof RESPONSES
@@ -212,19 +229,31 @@ const FileChangeItemSchema = z.looseObject({
   }
 >
 
-export const ToolItemSchema = z.union([
-  CommandExecutionItemSchema,
-  FileChangeItemSchema,
-])
-
 export const McpToolCallItemSchema = z.looseObject({
   type: z.literal('mcpToolCall'),
   id: z.string(),
   server: z.string(),
   tool: z.string(),
+  status: z.enum([
+    'inProgress',
+    'completed',
+    'failed',
+  ]) satisfies z.ZodType<McpToolCallStatus>,
+  arguments: z.unknown(),
+  result: z
+    .looseObject({content: z.array(z.unknown())})
+    .nullish()
+    .catch(null),
+  error: z.looseObject({message: z.string()}).nullish().catch(null),
 }) satisfies z.ZodType<
-  Pick<ItemOf<'mcpToolCall'>, 'type' | 'id' | 'server' | 'tool'>
+  Pick<ItemOf<'mcpToolCall'>, 'type' | 'id' | 'server' | 'tool' | 'status'>
 >
+
+export const ToolItemSchema = z.union([
+  CommandExecutionItemSchema,
+  FileChangeItemSchema,
+  McpToolCallItemSchema,
+])
 
 const ItemSchema = z.union([
   AgentMessageItemSchema,
@@ -302,6 +331,32 @@ const ReviewSchema = z.looseObject({
 export type ReviewAction = z.infer<typeof ReviewActionSchema>
 
 export const NotificationSchema = z.discriminatedUnion('method', [
+  notification(
+    'mcpServer/startupStatus/updated',
+    z.looseObject({
+      threadId: z.string().nullable(),
+      name: z.string(),
+      status: z.string(),
+      error: z.string().nullable(),
+      failureReason: z.string().nullable().catch(null),
+    }) satisfies z.ZodType<
+      Pick<McpServerStatusUpdatedNotification, 'threadId' | 'name' | 'error'>
+    >
+  ),
+  notification(
+    'mcpServer/oauthLogin/completed',
+    z.looseObject({
+      name: z.string(),
+      threadId: z.string().nullable(),
+      loginId: z.string().nullish(),
+      success: z.boolean(),
+    }) satisfies z.ZodType<
+      Pick<
+        McpServerOauthLoginCompletedNotification,
+        'name' | 'threadId' | 'loginId' | 'success'
+      >
+    >
+  ),
   notification('item/autoApprovalReview/started', ReviewSchema),
   notification('item/autoApprovalReview/completed', ReviewSchema),
   notification(

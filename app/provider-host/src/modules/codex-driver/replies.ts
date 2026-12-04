@@ -5,6 +5,7 @@ import type {ReplyEvent} from '@uz/contract/turns'
 
 import {codexFailureOf, isBusyStatus} from '#modules/failures/main'
 import {isInWorkingCopy} from '#modules/tree-folder/main'
+import {z} from 'zod'
 
 import {
   AgentMessageItemSchema,
@@ -12,6 +13,22 @@ import {
   ToolItemSchema,
   pathsReached,
 } from './wire'
+
+const TextPartSchema = z.looseObject({
+  type: z.literal('text'),
+  text: z.string(),
+})
+
+/** A part that isn't text, such as an image, shows as nothing. */
+function mcpResultText(content: unknown[]) {
+  return content
+    .flatMap(part => {
+      const text = TextPartSchema.safeParse(part)
+
+      return text.success ? [text.data.text] : []
+    })
+    .join('\n')
+}
 
 type ReplyIds = Pick<ReplyRequest, 'treeId' | 'replyId'>
 
@@ -28,15 +45,31 @@ function toolItemOf(item: Item): ToolItem | null {
   return tool.success ? tool.data : null
 }
 
+/** An MCP tool goes by the name Claude gives it, so both read the same. */
+function toolNameOf(item: ToolItem) {
+  return item.type === 'mcpToolCall'
+    ? `mcp__${item.server}__${item.tool}`
+    : item.type
+}
+
 function argsOf(item: ToolItem) {
   if (item.type === 'commandExecution') {
     return {command: item.command, cwd: item.cwd}
   }
 
+  if (item.type === 'mcpToolCall') return item.arguments ?? {}
+
   return {changes: item.changes}
 }
 
 function resultOf(item: ToolItem) {
+  if (item.type === 'mcpToolCall') {
+    return {
+      content: item.error?.message ?? mcpResultText(item.result?.content ?? []),
+      isError: item.status !== 'completed',
+    }
+  }
+
   if (item.type === 'commandExecution') {
     return {
       content: item.aggregatedOutput ?? '',
@@ -57,6 +90,7 @@ function resultOf(item: ToolItem) {
 const UNFINISHED = {
   commandExecution: 'This command didn’t run to the end.',
   fileChange: 'This edit didn’t finish.',
+  mcpToolCall: 'This tool call didn’t finish.',
 } as const satisfies Record<ToolItem['type'], string>
 
 const NEVER_ALLOWED = 'This edit was never allowed, so it changed nothing.'
@@ -76,7 +110,9 @@ export function turnOf(notification: Notification) {
 
   if (
     aboutTheAccount(notification) ||
-    notification.method === 'serverRequest/resolved'
+    notification.method === 'serverRequest/resolved' ||
+    notification.method === 'mcpServer/startupStatus/updated' ||
+    notification.method === 'mcpServer/oauthLogin/completed'
   ) {
     return null
   }
@@ -182,7 +218,7 @@ export function createReplyMapper(ids: ReplyIds, workingCopy: string) {
         ...ids,
         type: 'TOOL_CALL_START',
         toolCallId: item.id,
-        toolName: item.type,
+        toolName: toolNameOf(item),
       },
       {
         ...ids,

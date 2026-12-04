@@ -1,6 +1,8 @@
 import type {Command} from '@uz/contract/commands'
 import type {AppEvent} from '@uz/contract/events'
 import type {HostCommand} from '@uz/contract/host'
+import type {McpServerConfig, McpTransport} from '@uz/contract/mcp-servers'
+import type {ProviderId} from '@uz/contract/providers'
 import type {TreeTools} from '@uz/contract/tools'
 
 import {createAdminAsks} from '#modules/admin-asks/main'
@@ -8,6 +10,7 @@ import {createAttachments} from '#modules/attachments/main'
 import {createConnections} from '#modules/connections/main'
 import {openDatabase} from '#modules/database/main'
 import {createLayout} from '#modules/layout/main'
+import {createMcpServers} from '#modules/mcp-servers/main'
 import {createSettings} from '#modules/settings/main'
 import {createSystemPrompts} from '#modules/system-prompts/main'
 import {createTreeRows, createTrees} from '#modules/trees/main'
@@ -19,6 +22,7 @@ import {
   TreeTurnsResult,
 } from '@uz/contract/commands'
 import {DEFAULT_LAYOUT} from '@uz/contract/layout'
+import {McpServerLibrarySchema} from '@uz/contract/mcp-servers'
 import {PRESETS, SystemPromptEntrySchema} from '@uz/contract/system-prompts'
 import {DEFAULT_TREE_TOOLS} from '@uz/contract/tools'
 import {TREE_TITLE_MAX_LENGTH, TreeSchema} from '@uz/contract/trees'
@@ -52,8 +56,10 @@ let linkOutcome: 'linked' | 'canceled' | 'not-empty'
 let linkRequests: unknown[]
 let shownFiles: unknown[]
 let unwatchedTrees: string[]
+let mcpSignIns: {provider: ProviderId; server: McpServerConfig}[]
 
 beforeEach(() => {
+  mcpSignIns = []
   treeHasFiles = false
   linkOutcome = 'canceled'
   linkRequests = []
@@ -196,6 +202,13 @@ beforeEach(() => {
     },
     settings,
     systemPrompts: createSystemPrompts(db, settings),
+    mcpServers: createMcpServers(db),
+    mcp: {
+      import: async () => ({servers: [], dropped: [], file: null}),
+      signIn: async (provider, server) => {
+        mcpSignIns.push({provider, server})
+      },
+    },
     layout: createLayout(db),
     downloadGitAgain: () => {
       downloadsAgain += 1
@@ -1526,5 +1539,223 @@ describe('the Tools panel', () => {
         changes: {webSearch: false},
       })
     ).toMatchObject({ok: false, error: {code: 'not-found'}})
+  })
+})
+
+const githubServer: McpTransport = {
+  type: 'stdio',
+  command: 'npx',
+  args: ['-y', 'github-mcp'],
+  env: {GITHUB_TOKEN: 'ghp_1'},
+}
+
+const linearServer: McpTransport = {
+  type: 'http',
+  url: 'https://mcp.linear.app/mcp',
+  headers: {},
+}
+
+async function addServers() {
+  const outcome = await send({
+    type: 'mcp-server.add',
+    servers: [
+      {name: 'GitHub', transport: githubServer},
+      {name: 'Linear', transport: linearServer},
+    ],
+  })
+
+  if (!outcome.ok) throw new Error(outcome.error.message)
+
+  return McpServerLibrarySchema.parse(outcome.value)
+}
+
+async function setMcpServer(treeId: string, serverId: string, on: boolean) {
+  const outcome = await send({
+    type: 'tree.set-mcp-server',
+    treeId,
+    serverId,
+    on,
+  })
+
+  if (!outcome.ok) throw new Error(outcome.error.message)
+
+  return TreeSchema.parse(outcome.value)
+}
+
+function sentMcpServers() {
+  return hostCommands.flatMap(command =>
+    command.type === 'reply.start'
+      ? [command.request.mcpServers.map(server => server.id)]
+      : []
+  )
+}
+
+function libraries() {
+  return published.flatMap(event =>
+    event.type === 'MCP_SERVERS_CHANGED'
+      ? [event.mcpServers.entries.map(entry => entry.id)]
+      : []
+  )
+}
+
+describe('MCP servers', () => {
+  it('adds servers on in new Trees and off in every Tree already made, telling every window the library', async () => {
+    const before = await createTree()
+    published = []
+
+    const {entries} = await addServers()
+    const after = await createTree()
+
+    expect(entries).toEqual([
+      {
+        id: 'github',
+        name: 'GitHub',
+        transport: githubServer,
+        onInNewTrees: true,
+      },
+      {
+        id: 'linear',
+        name: 'Linear',
+        transport: linearServer,
+        onInNewTrees: true,
+      },
+    ])
+    expect(libraries()).toEqual([['github', 'linear']])
+    expect(changed()).toEqual([])
+    expect(before.mcpServers).toEqual([])
+    expect(after.mcpServers).toEqual(['github', 'linear'])
+    expect(await listed()).toEqual([after, {...before, mcpServers: []}])
+  })
+
+  it('leaves a server off in new Trees once its “On in new Trees” is off, telling every window the library', async () => {
+    await addServers()
+    published = []
+
+    const outcome = await send({
+      type: 'mcp-server.set-on-in-new-trees',
+      id: 'github',
+      on: false,
+    })
+
+    expect(outcome).toMatchObject({
+      ok: true,
+      value: {id: 'github', onInNewTrees: false},
+    })
+    expect(libraries()).toEqual([['github', 'linear']])
+    expect((await createTree()).mcpServers).toEqual(['linear'])
+  })
+
+  it('switches a server on in one Tree, telling every window, and sends each Reply and Retry the servers on as the library holds them then', async () => {
+    const tree = await createTree()
+    const other = await createTree()
+    await addServers()
+    published = []
+
+    const switched = await setMcpServer(tree.id, 'github', true)
+
+    expect(switched.mcpServers).toEqual(['github'])
+    expect(changed()).toEqual([switched])
+
+    const {reply} = await sendPrompt(tree.id, null)
+    deps.turns.hostEvent('claude', {
+      type: 'RUN_FINISHED',
+      treeId: tree.id,
+      replyId: reply.id,
+      status: 'failed',
+      failure: {code: 'host-crashed', message: 'Claude stopped unexpectedly.'},
+    })
+    await send({
+      type: 'mcp-server.update',
+      id: 'github',
+      name: 'Work GitHub',
+      transport: {...githubServer, args: ['work']},
+    })
+    await send({type: 'reply.retry', treeId: tree.id, replyId: reply.id})
+    await sendPrompt(other.id, null)
+
+    const requests = hostCommands.flatMap(command =>
+      command.type === 'reply.start' ? [command.request.mcpServers] : []
+    )
+
+    expect(requests).toEqual([
+      [{id: 'github', transport: githubServer}],
+      [{id: 'github', transport: {...githubServer, args: ['work']}}],
+      [],
+    ])
+    expect((await setMcpServer(tree.id, 'github', false)).mcpServers).toEqual(
+      []
+    )
+  })
+
+  it('switches a deleted server off in every Tree, telling every window the library and each Tree it was on in', async () => {
+    await addServers()
+    const tree = await createTree()
+    const other = await setMcpServer((await createTree()).id, 'github', false)
+    published = []
+
+    expect(await send({type: 'mcp-server.delete', id: 'github'})).toEqual({
+      ok: true,
+      value: {},
+    })
+    expect(libraries()).toEqual([['linear']])
+    expect(changed()).toEqual([{...tree, mcpServers: ['linear']}])
+
+    await sendPrompt(other.id, null)
+
+    expect(sentMcpServers()).toEqual([['linear']])
+  })
+
+  it('answers not-found for a server the library doesn’t have, or a Tree that doesn’t exist, telling no window anything', async () => {
+    const tree = await createTree()
+    await addServers()
+    published = []
+
+    const outcomes = await Promise.all([
+      send({
+        type: 'mcp-server.update',
+        id: 'gone',
+        name: 'Gone',
+        transport: linearServer,
+      }),
+      send({type: 'mcp-server.set-on-in-new-trees', id: 'gone', on: true}),
+      send({type: 'mcp-server.delete', id: 'gone'}),
+      send({type: 'mcp-server.sign-in', serverId: 'gone', provider: 'claude'}),
+      send({
+        type: 'tree.set-mcp-server',
+        treeId: tree.id,
+        serverId: 'gone',
+        on: true,
+      }),
+      send({
+        type: 'tree.set-mcp-server',
+        treeId: crypto.randomUUID(),
+        serverId: 'github',
+        on: true,
+      }),
+    ])
+
+    expect(outcomes).toEqual(
+      outcomes.map(() => ({
+        ok: false,
+        error: {code: 'not-found', message: expect.any(String)},
+      }))
+    )
+    expect(published).toEqual([])
+    expect(mcpSignIns).toEqual([])
+  })
+
+  it('signs in to a server on the Provider it names, with the server as the library holds it', async () => {
+    await addServers()
+
+    expect(
+      await send({
+        type: 'mcp-server.sign-in',
+        serverId: 'linear',
+        provider: 'chatgpt',
+      })
+    ).toEqual({ok: true, value: {}})
+    expect(mcpSignIns).toEqual([
+      {provider: 'chatgpt', server: {id: 'linear', transport: linearServer}},
+    ])
   })
 })

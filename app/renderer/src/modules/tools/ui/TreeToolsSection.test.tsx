@@ -1,5 +1,6 @@
 import type {Tree} from '@uz/contract/trees'
 
+import {McpServersProvider} from '#modules/mcp-servers/main'
 import {expect, it} from 'vitest'
 import {render} from 'vitest-browser-react'
 import {page} from 'vitest/browser'
@@ -12,7 +13,15 @@ async function renderSection(tree: Tree, saved: Tree[]) {
   const main = fakeMain({trees: saved})
   globalThis.window.uz = main
 
-  await render(<TreeToolsSection treeId={tree.id} tools={tree.tools} />)
+  await render(
+    <McpServersProvider>
+      <TreeToolsSection
+        treeId={tree.id}
+        tools={tree.tools}
+        mcpServers={tree.mcpServers}
+      />
+    </McpServersProvider>
+  )
 
   return main
 }

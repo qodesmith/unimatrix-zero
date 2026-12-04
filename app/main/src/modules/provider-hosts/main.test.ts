@@ -72,6 +72,7 @@ let signInUpdates: SignInUpdate[]
 let statuses: HostStatus[]
 let crashes: ProviderId[]
 let modelLists: {provider: ProviderId; models: Model[]}[]
+let mcpStatuses: unknown[]
 
 function setUp() {
   return createProviderHosts({
@@ -97,6 +98,7 @@ function setUp() {
     onStatus: (_provider, status) => statuses.push(status),
     onCrash: provider => crashes.push(provider),
     onModels: (provider, models) => modelLists.push({provider, models}),
+    onMcpServerStatus: status => mcpStatuses.push(status),
   })
 }
 
@@ -121,6 +123,7 @@ beforeEach(() => {
   statuses = []
   crashes = []
   modelLists = []
+  mcpStatuses = []
 })
 
 afterEach(() => {
@@ -313,6 +316,7 @@ it('sends commands to the Provider’s host', () => {
       compactionSettings: {auto: true, threshold: null},
       systemPromptChanged: false,
       tools: DEFAULT_TREE_TOOLS,
+      mcpServers: [],
       permissionMode: 'full-access',
       hiddenFolders: [],
       treesFolder: '/trees',
@@ -467,6 +471,7 @@ it('does not restart a host that was stopped while its crash was handled', () =>
     onModels: () => undefined,
     onSessionStore: () => null,
     onStatus: (_provider, status) => statuses.push(status),
+    onMcpServerStatus: () => undefined,
     onCrash: provider => hosts?.stop(provider),
   })
   hosts.connect('claude')
@@ -602,5 +607,124 @@ describe('a one-shot', () => {
       type: 'one-shot.cancel',
       requestId,
     })
+  })
+})
+
+it('passes on each MCP server’s status with the Provider whose host reported it', () => {
+  const hosts = setUp()
+  hosts.connect('chatgpt')
+  latest().say({
+    type: 'MCP_SERVER_STATUS',
+    serverId: 'github',
+    status: 'failed',
+    message: 'npx not found',
+  })
+
+  expect(mcpStatuses).toEqual([
+    {
+      type: 'MCP_SERVER_STATUS',
+      provider: 'chatgpt',
+      serverId: 'github',
+      status: 'failed',
+      message: 'npx not found',
+    },
+  ])
+})
+
+const mcpRequest = {
+  server: {
+    id: 'linear',
+    transport: {type: 'http', url: 'https://mcp.linear.app', headers: {}},
+  },
+  vendorProgram,
+} as const
+
+function signInsAsked() {
+  return latest().received.flatMap(command =>
+    command.type === 'mcp.sign-in' ? [command] : []
+  )
+}
+
+describe('an MCP sign-in', () => {
+  it('opens each page its host sends, and settles with the matching result', async () => {
+    const hosts = readyHost()
+    const pages: string[][] = [[], []]
+
+    const first = hosts.mcpSignIn('claude', mcpRequest, url =>
+      pages[0]?.push(url)
+    )
+
+    const second = hosts.mcpSignIn('claude', mcpRequest, url =>
+      pages[1]?.push(url)
+    )
+
+    const [firstId, secondId] = signInsAsked().map(command => command.requestId)
+
+    expect(signInsAsked()).toEqual([
+      {type: 'mcp.sign-in', requestId: firstId, request: mcpRequest},
+      {type: 'mcp.sign-in', requestId: secondId, request: mcpRequest},
+    ])
+    expect(secondId).not.toBe(firstId)
+
+    latest().say({
+      type: 'MCP_SIGN_IN_PAGE',
+      requestId: secondId,
+      url: 'https://b.test/',
+    })
+    latest().say({
+      type: 'MCP_SIGN_IN_PAGE',
+      requestId: firstId,
+      url: 'https://a.test/',
+    })
+    latest().say({
+      type: 'MCP_SIGN_IN_FINISHED',
+      requestId: secondId,
+      outcome: {ok: false, message: 'The sign-in was refused.'},
+    })
+    latest().say({
+      type: 'MCP_SIGN_IN_FINISHED',
+      requestId: firstId,
+      outcome: {ok: true},
+    })
+
+    expect(pages).toEqual([['https://a.test/'], ['https://b.test/']])
+    await expect(first).resolves.toBeUndefined()
+    await expect(second).rejects.toThrow('The sign-in was refused.')
+  })
+
+  it('is refused in plain words when its Provider isn’t connected', async () => {
+    const hosts = setUp()
+    hosts.connect('claude')
+
+    await expect(
+      hosts.mcpSignIn('claude', mcpRequest, () => undefined)
+    ).rejects.toThrow('Connect Claude to sign in to this server.')
+    expect(signInsAsked()).toEqual([])
+  })
+
+  it.each([
+    ['its host crashes', () => latest().crash()],
+    [
+      'its host is stopped',
+      (hosts: ReturnType<typeof setUp>) => hosts.stop('claude'),
+    ],
+  ])('fails when %s first', async (_case, interrupt) => {
+    const hosts = readyHost()
+    const pending = hosts.mcpSignIn('claude', mcpRequest, () => undefined)
+    const settled = pending.then(() => 'resolved').catch(() => 'rejected')
+    const [{requestId} = {requestId: ''}] = signInsAsked()
+
+    interrupt(hosts)
+    latest().say({type: 'MCP_SIGN_IN_FINISHED', requestId, outcome: {ok: true}})
+    vi.useRealTimers()
+
+    await expect(
+      Promise.race([
+        settled,
+        new Promise(resolve => {
+          setTimeout(() => resolve('pending'), 0)
+        }),
+      ])
+    ).resolves.toBe('rejected')
   })
 })

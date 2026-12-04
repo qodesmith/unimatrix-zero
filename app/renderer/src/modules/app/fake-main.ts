@@ -1,4 +1,5 @@
 import type {LinkedFolderCommand} from './fake-linked-folder'
+import type {McpServerCommand} from './fake-mcp-servers'
 import type {FakeSnapshot, TreeFileCommand} from './fake-tree-files'
 import type {TreePanelCommand} from './fake-tree-panel'
 import type {Attachment} from '@uz/contract/attachments'
@@ -6,6 +7,11 @@ import type {Bridge} from '@uz/contract/bridge'
 import type {Command, CommandOutcome, CommandType} from '@uz/contract/commands'
 import type {AppEvent} from '@uz/contract/events'
 import type {Layout} from '@uz/contract/layout'
+import type {
+  McpImportResult,
+  McpImportSource,
+  McpServerEntry,
+} from '@uz/contract/mcp-servers'
 import type {Model} from '@uz/contract/providers'
 import type {Settings} from '@uz/contract/settings'
 import type {SystemPromptEntry} from '@uz/contract/system-prompts'
@@ -23,6 +29,7 @@ import {PRESETS, defaultEntry} from '@uz/contract/system-prompts'
 import {DEFAULT_TREE_TOOLS} from '@uz/contract/tools'
 
 import {fakeLinkedFolder, isLinkedFolderCommand} from './fake-linked-folder'
+import {fakeMcpServers, isMcpServerCommand} from './fake-mcp-servers'
 import {fakeTreeFiles, isTreeFileCommand} from './fake-tree-files'
 import {fakeTreePanel, isTreePanelCommand} from './fake-tree-panel'
 
@@ -65,6 +72,7 @@ export function savedTree(fields: Partial<Tree> = {}): Tree {
     unseenFailure: false,
     systemPrompt: {id: crypto.randomUUID(), text: ''},
     tools: DEFAULT_TREE_TOOLS,
+    mcpServers: [],
     setupCommand: null,
     linkedFolder: null,
     permissionMode: null,
@@ -81,6 +89,9 @@ interface Saved {
   firstLaunch?: boolean
   settings?: Partial<Settings>
   systemPrompts?: SystemPromptEntry[]
+  mcpServers?: McpServerEntry[]
+  /** What each import finds; one missing finds nothing. */
+  mcpImports?: Partial<Record<McpImportSource, McpImportResult>>
   layout?: Partial<Layout>
   /** By Reply id; a Reply missing here has no files. */
   snapshots?: Record<string, FakeSnapshot>
@@ -108,6 +119,7 @@ export function fakeMain(saved: Saved = {}) {
   const settings: Settings = {...DEFAULT_SETTINGS, ...saved.settings}
   const layout: Layout = {...DEFAULT_LAYOUT, ...saved.layout}
   const library = [...PRESETS, ...(saved.systemPrompts ?? [])]
+  const mcpServers = [...(saved.mcpServers ?? [])]
   const sent: Command[] = []
   const listeners = new Set<(event: AppEvent) => void>()
   const attachments = new Map<string, Attachment>()
@@ -173,6 +185,14 @@ export function fakeMain(saved: Saved = {}) {
 
   const answerTreePanel = fakeTreePanel(changeTree)
 
+  const answerMcpServers = fakeMcpServers({
+    entries: mcpServers,
+    imports: saved.mcpImports ?? {},
+    trees,
+    publish,
+    changeTree,
+  })
+
   const answerLinkedFolder = fakeLinkedFolder({
     pickedFolders,
     notEmptyFolders: saved.notEmptyFolders ?? [],
@@ -237,6 +257,7 @@ export function fakeMain(saved: Saved = {}) {
             | 'trees.use-global-permission-mode'
         }
       | TreePanelCommand
+      | McpServerCommand
       | {type: `system-prompt.${string}`}
       | TreeFileCommand
       | LinkedFolderCommand
@@ -273,6 +294,9 @@ export function fakeMain(saved: Saved = {}) {
           text: defaultEntry(library, settings.defaultSystemPromptId).text,
         },
         tools: {...settings.toolDefaults},
+        mcpServers: mcpServers.flatMap(entry =>
+          entry.onInNewTrees ? [entry.id] : []
+        ),
       })
 
       trees.push(tree)
@@ -380,6 +404,8 @@ export function fakeMain(saved: Saved = {}) {
 
       if (isTreePanelCommand(command)) return answerTreePanel(command)
 
+      if (isMcpServerCommand(command)) return answerMcpServers(command)
+
       if (command.type === 'trees.use-global-permission-mode') {
         return followGlobalMode(command.treeIds)
       }
@@ -430,6 +456,8 @@ export function fakeMain(saved: Saved = {}) {
         signIn: null,
         settings: {...settings},
         systemPrompts: systemPrompts(),
+        mcpServers: {entries: structuredClone(mcpServers)},
+        mcpServerStatus: [],
         layout: {...layout},
       })
 
