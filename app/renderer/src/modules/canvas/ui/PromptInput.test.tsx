@@ -265,6 +265,8 @@ function fakeMain({
         signIn: null,
         settings: {...DEFAULT_SETTINGS, sendKey, reReadNote},
         systemPrompts: {entries: [...PRESETS]},
+        mcpServers: {entries: []},
+        mcpServerStatus: [],
         layout: DEFAULT_LAYOUT,
       })
 

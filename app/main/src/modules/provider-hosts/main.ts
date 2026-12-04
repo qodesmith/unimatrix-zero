@@ -2,6 +2,8 @@ import type {HostEvent, HostState} from './host-lifecycle/machine'
 import type {HostProcess} from './host-process'
 import type {
   HostCommand,
+  HostMessage,
+  McpSignInRequest,
   OneShotFinished,
   OneShotRequest,
   PromptDropped,
@@ -12,6 +14,7 @@ import type {
   SessionStoreValue,
 } from '@uz/contract/host'
 import type {
+  McpServerStatus,
   Model,
   ProviderId,
   ProviderStatus,
@@ -20,9 +23,11 @@ import type {
 import type {ReplyEvent} from '@uz/contract/turns'
 
 import {HostMessageSchema} from '@uz/contract/host'
+import {PROVIDER_NAMES} from '@uz/contract/providers'
 import {randomUUID} from 'node:crypto'
 
 import {childOf, hostTransition, startingHost} from './host-lifecycle/machine'
+import {createMcpSignIns} from './mcp-sign-ins'
 
 export type {HostProcess} from './host-process'
 
@@ -42,6 +47,24 @@ interface Host {
   state: HostState
   timers: Set<ReturnType<typeof setTimeout>>
   oneShots: Map<string, PendingOneShot>
+  mcpSignIns: ReturnType<typeof createMcpSignIns>
+}
+
+const MCP_MESSAGE_TYPES = [
+  'MCP_SERVER_STATUS',
+  'MCP_SIGN_IN_PAGE',
+  'MCP_SIGN_IN_FINISHED',
+] as const satisfies readonly HostMessage['type'][]
+
+type McpMessage = Extract<
+  HostMessage,
+  {type: (typeof MCP_MESSAGE_TYPES)[number]}
+>
+
+const MCP_MESSAGES = new Set<HostMessage['type']>(MCP_MESSAGE_TYPES)
+
+function isMcpMessage(message: HostMessage): message is McpMessage {
+  return MCP_MESSAGES.has(message.type)
 }
 
 export type HostStatus = Extract<
@@ -63,6 +86,7 @@ interface ProviderHostsOptions {
     request: SessionStoreRequest
   ) => SessionStoreValue
   onStatus: (provider: ProviderId, status: HostStatus) => void
+  onMcpServerStatus: (status: McpServerStatus) => void
   onCrash: (provider: ProviderId) => void
 }
 
@@ -79,6 +103,7 @@ export function createProviderHosts({
   onModels,
   onSessionStore,
   onStatus,
+  onMcpServerStatus,
   onCrash,
 }: ProviderHostsOptions) {
   const hosts = new Map<ProviderId, Host>()
@@ -120,13 +145,30 @@ export function createProviderHosts({
     else pending.reject(new Error(outcome.message))
   }
 
-  function failOneShots(host: Host, message: string) {
+  function failWaiting(host: Host, message: string) {
     for (const pending of host.oneShots.values()) {
       clearTimeout(pending.timer)
       pending.reject(new Error(message))
     }
 
     host.oneShots.clear()
+    host.mcpSignIns.failAll(message)
+  }
+
+  function mcpMessage(provider: ProviderId, host: Host, message: McpMessage) {
+    switch (message.type) {
+      case 'MCP_SERVER_STATUS':
+        onMcpServerStatus({...message, provider})
+        break
+      case 'MCP_SIGN_IN_PAGE':
+        host.mcpSignIns.pageOpened(message.requestId, message.url)
+        break
+      case 'MCP_SIGN_IN_FINISHED':
+        host.mcpSignIns.finished(message)
+        break
+      default:
+        throw new Error('Unknown MCP message.')
+    }
   }
 
   function send(host: Host, event: HostEvent) {
@@ -146,7 +188,9 @@ export function createProviderHosts({
 
       const message = parsed.data
 
-      if (message.type === 'HOST_READY') {
+      if (isMcpMessage(message)) {
+        mcpMessage(provider, host, message)
+      } else if (message.type === 'HOST_READY') {
         const {smallestModel} = message
 
         if (!send(host, {type: 'becameReady', smallestModel})) return
@@ -186,7 +230,7 @@ export function createProviderHosts({
 
       send(host, {type: 'exited'})
       clearTimers(host)
-      failOneShots(host, `The ${provider} host stopped unexpectedly.`)
+      failWaiting(host, `The ${provider} host stopped unexpectedly.`)
       onCrash(provider)
       afterCrash(provider, host)
     })
@@ -226,7 +270,7 @@ export function createProviderHosts({
 
     hosts.delete(provider)
     clearTimers(host)
-    failOneShots(host, `The ${provider} host was stopped.`)
+    failWaiting(host, `The ${provider} host was stopped.`)
     const child = childOf(host.state)
     send(host, {type: 'stopped'})
     child?.kill()
@@ -242,6 +286,7 @@ export function createProviderHosts({
         state: startingHost(child),
         timers: new Set(),
         oneShots: new Map(),
+        mcpSignIns: createMcpSignIns(),
       }
 
       hosts.set(provider, host)
@@ -289,6 +334,38 @@ export function createProviderHosts({
           request: {...request, model},
         })
       })
+    },
+
+    /** Resolves once the Provider's vendor program holds the server's tokens. */
+    async mcpSignIn(
+      provider: ProviderId,
+      request: McpSignInRequest,
+      openPage: (url: string) => void
+    ): Promise<void> {
+      const host = hosts.get(provider)
+
+      if (host?.state.status !== 'ready') {
+        throw new Error(
+          `Connect ${PROVIDER_NAMES[provider]} to sign in to this server.`
+        )
+      }
+
+      const {child} = host.state
+
+      return host.mcpSignIns.start(
+        command => child.post(command),
+        request,
+        openPage
+      )
+    },
+
+    cancelMcpSignIn(provider: ProviderId, serverId: string) {
+      const host = hosts.get(provider)
+
+      if (host?.state.status !== 'ready') return
+
+      const {child} = host.state
+      host.mcpSignIns.cancel(command => child.post(command), serverId)
     },
 
     stop,

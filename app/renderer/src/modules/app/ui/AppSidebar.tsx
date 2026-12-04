@@ -113,7 +113,7 @@ export function AppSidebar({trees, connections}: AppSidebarProps) {
                       }}
                     />
                   }
-                  tools={<ToolsSection />}
+                  tools={<ToolsSection openTreeId={openTree?.id ?? null} />}
                 />
               </SheetContent>
             </Sheet>

@@ -33,6 +33,15 @@ const CompletedCommandSchema = z.looseObject({
   }),
 })
 
+const CompletedMcpToolCallSchema = z.looseObject({
+  item: z.looseObject({
+    id: z.string(),
+    tool: z.string(),
+    status: z.string(),
+    error: z.looseObject({message: z.string()}).nullable(),
+  }),
+})
+
 const TokenUsageSchema = z.looseObject({
   tokenUsage: z.looseObject({
     last: z.looseObject({totalTokens: z.number()}),
@@ -206,6 +215,16 @@ export function readRecording(name: string) {
       return RateLimitsSchema.parse(
         nth(sent('account/rateLimits/updated', false), 0, 'rate limits')
       ).rateLimits
+    },
+    /** Each MCP tool call Codex finished, in order. */
+    mcpToolCalls() {
+      return sent('item/completed', false).flatMap(params => {
+        const {item} = CompletedSchema.parse(params)
+
+        return item.type === 'mcpToolCall'
+          ? [CompletedMcpToolCallSchema.parse(params).item]
+          : []
+      })
     },
   }
 }

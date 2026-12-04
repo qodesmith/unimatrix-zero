@@ -61,6 +61,7 @@ it('under Supervised, writes only in a later Working copy, leaves this Tree’s 
         own: path.join(root, 'tree-attachments', 'own'),
         all: path.join(root, 'tree-attachments'),
       },
+      mcpServers: [],
     },
     'darwin'
   )

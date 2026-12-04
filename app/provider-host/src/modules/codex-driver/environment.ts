@@ -4,7 +4,9 @@ import {vendorEnvironment} from '#modules/vendor-environment/main'
  * `project_doc_max_bytes=0` keeps `AGENTS.md` out. A project's
  * `.codex/config.toml` loads only if `CODEX_HOME` trusts it, which the app
  * never writes. The `file` store keeps the sign-in in `CODEX_HOME` should
- * Codex's default move to the Keychain. Subagents stay off until the app can
+ * Codex's default move to the Keychain. MCP servers' tokens go there too:
+ * Codex's default for them may use the Keychain, which asks again after each
+ * update of an unsigned app (ADR 0006). Subagents stay off until the app can
  * show them: Models marked `multi_agent_version: v2` ignore the feature flag,
  * so `agents.enabled` turns them off too.
  */
@@ -15,6 +17,8 @@ const CODEX_ARGS = [
   'project_doc_max_bytes=0',
   '-c',
   'cli_auth_credentials_store="file"',
+  '-c',
+  'mcp_oauth_credentials_store="file"',
   '-c',
   'features.multi_agent=false',
   '-c',

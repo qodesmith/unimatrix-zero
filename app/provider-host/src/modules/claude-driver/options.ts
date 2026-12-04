@@ -1,6 +1,8 @@
+import type {SessionMcpTools} from './mcp-tools'
 import type {SessionApprovals} from './permissions'
 import type {Options} from '@anthropic-ai/claude-agent-sdk'
 import type {ReplyRequest} from '@uz/contract/host'
+import type {McpServerConfig} from '@uz/contract/mcp-servers'
 import type {CompactionSettings} from '@uz/contract/settings'
 import type {TreeTools} from '@uz/contract/tools'
 
@@ -32,6 +34,29 @@ function toolsOn(platform: NodeJS.Platform, tools: TreeTools) {
   ]
 }
 
+/** `claude` expands each `${VAR}` in them itself. */
+export function mcpServersOf(
+  servers: McpServerConfig[]
+): Options['mcpServers'] {
+  return Object.fromEntries(
+    servers.map(({id, transport}) => [
+      id,
+      transport.type === 'stdio'
+        ? {
+            type: 'stdio',
+            command: transport.command,
+            args: transport.args,
+            env: transport.env,
+          }
+        : {
+            type: transport.type,
+            url: transport.url,
+            headers: transport.headers,
+          },
+    ])
+  )
+}
+
 function claudeSettingsOf({auto, threshold}: CompactionSettings) {
   return {
     ...(auto ? {} : {autoCompactEnabled: false}),
@@ -44,7 +69,8 @@ export function replyOptions(
   programPath: string,
   env: NodeJS.ProcessEnv,
   platform: NodeJS.Platform,
-  asking: SessionApprovals
+  asking: SessionApprovals,
+  mcpTools: SessionMcpTools
 ): Options {
   const {sandbox, permissions} = sandboxSettings(request, platform)
 
@@ -61,10 +87,16 @@ export function replyOptions(
     ...(sandbox && {sandbox}),
     tools: toolsOn(platform, request.tools),
     disallowedTools: ['Agent'],
-    ...permissionOptions(request, asking),
+    ...permissionOptions(
+      request,
+      asking,
+      request.mcpServers.length > 0 || request.tools.claudeConnectors
+        ? mcpTools
+        : null
+    ),
     // On, `claude` loads no MCP servers but these, so the account's connectors stay out.
     strictMcpConfig: !request.tools.claudeConnectors,
-    mcpServers: {},
+    mcpServers: mcpServersOf(request.mcpServers),
     // Else a Prompt such as `/compact` is run as a `claude` command.
     verbatimPrompts: true,
     includePartialMessages: true,

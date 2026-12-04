@@ -131,6 +131,7 @@ async function replyIn(
         own: '/tree-attachments/own',
         all: '/tree-attachments',
       },
+      mcpServers: [],
       grants: [],
     })
   )

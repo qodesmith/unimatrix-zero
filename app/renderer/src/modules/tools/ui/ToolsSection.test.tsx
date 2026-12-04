@@ -1,3 +1,4 @@
+import {McpServersProvider} from '#modules/mcp-servers/main'
 import {SettingsProvider} from '#modules/settings/main'
 import {expect, it} from 'vitest'
 import {render} from 'vitest-browser-react'
@@ -13,7 +14,9 @@ it('holds the Tools defaults under a legend for new Trees, with a note that send
 
   const {locator} = await render(
     <SettingsProvider>
-      <ToolsSection />
+      <McpServersProvider>
+        <ToolsSection openTreeId={null} />
+      </McpServersProvider>
     </SettingsProvider>
   )
 
@@ -63,7 +66,9 @@ it('springs a Tools default back and leaves the status line empty when main refu
 
   const {locator} = await render(
     <SettingsProvider>
-      <ToolsSection />
+      <McpServersProvider>
+        <ToolsSection openTreeId={null} />
+      </McpServersProvider>
     </SettingsProvider>
   )
 

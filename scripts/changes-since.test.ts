@@ -183,14 +183,18 @@ describe('the live tests a change reaches', () => {
     ])
 
     const both = [
+      `${CLAUDE}/mcp-servers.live.test.ts`,
       `${CLAUDE}/streaming.live.test.ts`,
+      `${CODEX}/mcp-servers.live.test.ts`,
       `${CODEX}/streaming.live.test.ts`,
     ]
 
     const every = [
       `${CLAUDE}/instruction-files.live.test.ts`,
+      `${CLAUDE}/mcp-servers.live.test.ts`,
       `${CLAUDE}/streaming.live.test.ts`,
       `${CODEX}/instruction-files.live.test.ts`,
+      `${CODEX}/mcp-servers.live.test.ts`,
       `${CODEX}/streaming.live.test.ts`,
     ]
 
@@ -200,6 +204,7 @@ describe('the live tests a change reaches', () => {
           `${CLAUDE}/transcripts.ts`,
           [
             `${CLAUDE}/instruction-files.live.test.ts`,
+            `${CLAUDE}/mcp-servers.live.test.ts`,
             `${CLAUDE}/streaming.live.test.ts`,
           ],
         ],

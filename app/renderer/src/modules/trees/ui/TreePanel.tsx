@@ -36,7 +36,11 @@ export function TreePanel({tree, open, onOpenChange}: TreePanelProps) {
             treeId={tree.id}
             systemPrompt={tree.systemPrompt}
           />
-          <TreeToolsSection treeId={tree.id} tools={tree.tools} />
+          <TreeToolsSection
+            treeId={tree.id}
+            tools={tree.tools}
+            mcpServerIds={tree.mcpServerIds}
+          />
           <TreePermissions tree={tree} />
           <TreeSetupCommand
             key={tree.setupCommand}

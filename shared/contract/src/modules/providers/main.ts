@@ -1,3 +1,4 @@
+import {McpServerIdSchema} from '#modules/mcp-servers/main'
 import {z} from 'zod'
 
 export const ProviderIdSchema = z.enum(['claude', 'chatgpt'])
@@ -119,9 +120,13 @@ export const UsageUpdatedEvent = z.strictObject({
 export const McpServerStatusEvent = z.strictObject({
   type: z.literal('MCP_SERVER_STATUS'),
   provider: ProviderIdSchema,
-  serverId: z.string(),
+  serverId: McpServerIdSchema,
   status: z.enum(['pending', 'connected', 'needs-sign-in', 'failed']),
+  /** Why it failed, in the vendor program's words. */
+  message: z.string().min(1).optional(),
 })
+
+export type McpServerStatus = z.infer<typeof McpServerStatusEvent>
 
 export const ModelsChangedEvent = z.strictObject({
   type: z.literal('MODELS_CHANGED'),

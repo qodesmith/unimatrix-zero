@@ -7,6 +7,7 @@ import type {ReplyStatus} from '@uz/contract/turns'
 
 import {schema} from '#modules/database/main'
 import {saveSystemPrompt} from '#modules/system-prompts/main'
+import {McpServerIdSchema} from '@uz/contract/mcp-servers'
 import {ApprovalGrantSchema, sameGrant} from '@uz/contract/permissions'
 import {TREE_TITLE_MAX_LENGTH} from '@uz/contract/trees'
 import {
@@ -21,9 +22,27 @@ import {
 } from 'drizzle-orm'
 import {z} from 'zod'
 
-const {trees, prompts, systemPrompts, workingCopies} = schema
+const {
+  trees,
+  prompts,
+  systemPrompts,
+  workingCopies,
+  mcpServers,
+  treeMcpServers,
+} = schema
 
 const GrantsSchema = z.array(ApprovalGrantSchema)
+
+const McpServerIdsSchema = z.array(McpServerIdSchema)
+
+const mcpServerIds = sql<string>`(
+  select json_group_array(id) from (
+    select ${mcpServers.serverId} as id from ${treeMcpServers}
+    join ${mcpServers} on ${mcpServers.serverId} = ${treeMcpServers.serverId}
+    where ${treeMcpServers.treeId} = ${trees.id}
+    order by ${mcpServers.createdAt}, ${mcpServers}.rowid
+  )
+)`
 
 const rootText = sql<string | null>`(
   select ${prompts.text} from ${prompts}
@@ -47,6 +66,7 @@ const rowFields = {
   ...getColumns(trees),
   rootText,
   folderReplyId,
+  mcpServerIds,
   systemPromptText: systemPrompts.text,
   lastActiveAt: lastActiveAt.mapWith(trees.createdAt),
 }
@@ -82,6 +102,7 @@ function toTree(row: TreeRow): Tree {
       chatgptBuiltInSkills: row.chatgptBuiltInSkills,
       chatgptRemotePlugins: row.chatgptRemotePlugins,
     },
+    mcpServerIds: McpServerIdsSchema.parse(JSON.parse(row.mcpServerIds)),
     setupCommand: row.setupCommand,
     permissionMode: row.permissionMode,
     grants: GrantsSchema.parse(row.approvalGrants),
@@ -134,16 +155,37 @@ export function createTrees(db: Database) {
   }
 
   return {
+    /** Switches on each MCP server that is on in new Trees. */
     create(now: Date, systemPrompt: string, tools: TreeTools): Tree {
-      const {id} = db
-        .insert(trees)
-        .values({
-          systemPromptId: saveSystemPrompt(db, systemPrompt),
-          ...tools,
-          createdAt: now,
-        })
-        .returning({id: trees.id})
-        .get()
+      const systemPromptId = saveSystemPrompt(db, systemPrompt)
+
+      const id = db.transaction(tx => {
+        const row = tx
+          .insert(trees)
+          .values({
+            systemPromptId,
+            ...tools,
+            createdAt: now,
+          })
+          .returning({id: trees.id})
+          .get()
+
+        const switchedOn = tx
+          .select({serverId: mcpServers.serverId})
+          .from(mcpServers)
+          .where(eq(mcpServers.onInNewTrees, true))
+          .all()
+
+        if (switchedOn.length > 0) {
+          tx.insert(treeMcpServers)
+            .values(
+              switchedOn.map(({serverId}) => ({treeId: row.id, serverId}))
+            )
+            .run()
+        }
+
+        return row.id
+      })
 
       const tree = get(id)
 
@@ -260,6 +302,28 @@ export function createTrees(db: Database) {
           .returning({id: trees.id})
           .get()
       )
+    },
+
+    setMcpServer(id: string, serverId: string, on: boolean): Tree | null {
+      if (!get(id)) return null
+
+      if (on) {
+        db.insert(treeMcpServers)
+          .values({treeId: id, serverId})
+          .onConflictDoNothing()
+          .run()
+      } else {
+        db.delete(treeMcpServers)
+          .where(
+            and(
+              eq(treeMcpServers.treeId, id),
+              eq(treeMcpServers.serverId, serverId)
+            )
+          )
+          .run()
+      }
+
+      return get(id)
     },
 
     markSeen(id: string): {tree: Tree; changed: boolean} | null {

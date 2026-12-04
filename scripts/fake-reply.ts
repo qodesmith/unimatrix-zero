@@ -55,6 +55,7 @@ export async function recordFakeReply(): Promise<ReplyEvent[]> {
     treesFolder: '/trees',
     workingCopiesFolder: '/working-copies',
     attachmentFolders: {own: '/tree-attachments/own', all: '/tree-attachments'},
+    mcpServers: [],
     grants: [],
   })) {
     if (!isReplyEvent(event)) continue

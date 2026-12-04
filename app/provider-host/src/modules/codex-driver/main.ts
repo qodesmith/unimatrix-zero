@@ -1,7 +1,11 @@
 import type {WhenIdle} from '#modules/idle/main'
 import type {SessionStoreClient} from '#modules/session-store/main'
 import type {CodexCommand, SpawnCodex} from './app-server'
-import type {ProviderDriver, SignInRequest} from '@uz/contract/host'
+import type {
+  McpSignInRequest,
+  ProviderDriver,
+  SignInRequest,
+} from '@uz/contract/host'
 
 import {createApprovals} from '#modules/approvals/main'
 import {idleFor} from '#modules/idle/main'
@@ -16,6 +20,8 @@ import fs from 'node:fs'
 
 import {startAppServer} from './app-server'
 import {codexArgs, codexEnvironment} from './environment'
+import {createMcpStatuses} from './mcp-servers'
+import {MCP_SIGN_IN_TIMEOUT_MS, signInToMcp} from './mcp-sign-in'
 import {portFree} from './port'
 import {SIGN_IN_TIMEOUT_MS, createCodexSignIn} from './sign-in'
 import {IDLE_CLOSE_MS, createCodexReplies} from './streaming'
@@ -60,6 +66,7 @@ export function createCodexDriver({
   timeoutMs = SIGN_IN_TIMEOUT_MS,
 }: CodexDriverOptions): ProviderDriver {
   let loginPath: Promise<string | undefined> | undefined
+  const mcpStatuses = createMcpStatuses()
 
   /**
    * Codex on Linux runs no login shell (ADR 0026), so read the `PATH` one
@@ -89,11 +96,37 @@ export function createCodexDriver({
       hasDeveloperTools
     )
 
-    return startAppServer(
+    const server = await startAppServer(
       start,
       {command, args: [...args, ...codexArgs(platform)]},
       {cwd: configDir, env: codexEnvironment(base, configDir)}
     )
+
+    mcpStatuses.watch(server)
+
+    return server
+  }
+
+  /** On an app-server of its own: Codex keeps the tokens in `CODEX_HOME`. */
+  async function mcpSignIn(
+    {server: mcp, vendorProgram}: McpSignInRequest,
+    openPage: (url: string) => void,
+    signal: AbortSignal
+  ) {
+    mcpStatuses.expect([mcp])
+    const server = await open(vendorProgram)
+
+    try {
+      await signInToMcp({
+        server,
+        mcp,
+        openPage,
+        signal,
+        timeoutMs: MCP_SIGN_IN_TIMEOUT_MS,
+      })
+    } finally {
+      await server.close()
+    }
   }
 
   const approvals = createApprovals()
@@ -120,7 +153,11 @@ export function createCodexDriver({
     onModelsChanged: () => undefined,
     smallestModel: async () => null,
     readUsage: notYet,
-    startReply: replies.startReply,
+    startReply: request => {
+      mcpStatuses.expect(request.mcpServers)
+
+      return replies.startReply(request)
+    },
     stop: replies.stop,
     answerApproval: async (approvalId, answer) => {
       approvals.answer(approvalId, answer)
@@ -128,6 +165,9 @@ export function createCodexDriver({
     forkSession: notYet,
     cutSession: replies.cutSession,
     runOneShot: notYet,
-    mcpSignIn: notYet,
+    mcpSignIn,
+    onMcpServerStatus: listener => {
+      mcpStatuses.listen(listener)
+    },
   }
 }

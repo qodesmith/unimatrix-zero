@@ -431,6 +431,92 @@ describe('a Tree’s panel', () => {
     await expect.element(skills).toBeChecked()
   })
 
+  it('reviews a local MCP server typed into the form in Settings → Tools before adding it', async () => {
+    const main = fakeMain()
+
+    await renderApp(main)
+    await sidebar().getByRole('button', {name: 'Settings'}).click()
+    const settings = page.getByRole('dialog', {name: 'Settings'})
+    await settings
+      .getByRole('navigation', {name: 'Settings sections'})
+      .getByRole('button', {name: 'Tools'})
+      .click()
+    await settings.getByRole('button', {name: 'Add MCP server'}).click()
+
+    const form = page.getByRole('dialog', {name: 'Add MCP server'})
+    await form.getByRole('textbox', {name: 'Name'}).fill('Files')
+    await form.getByRole('textbox', {name: 'Program'}).fill('npx')
+    await form.getByRole('button', {name: 'Add', exact: true}).click()
+
+    const review = page.getByRole('alertdialog', {
+      name: 'Add this MCP server?',
+    })
+
+    await expect.element(review).toBeVisible()
+    await review.getByRole('button', {name: 'Add'}).click()
+
+    await expect
+      .element(
+        settings
+          .getByRole('group', {name: 'MCP servers'})
+          .getByText('Files', {exact: true})
+      )
+      .toBeVisible()
+    expect(sentOf(main, 'mcp-server.add')).toHaveLength(1)
+  })
+
+  it('turns on an MCP server added in Settings → Tools from its toast, in the Tree open behind Settings', async () => {
+    const tree = savedTree({title: 'Trip'})
+
+    const transport = {
+      type: 'http',
+      url: 'https://example.com/mcp',
+      headers: {},
+    } as const
+
+    const main = fakeMain({
+      trees: [tree, savedTree({title: 'Other'})],
+      mcpImports: {
+        codex: {
+          servers: [{name: 'Calendar', transport}],
+          dropped: [],
+          file: '/x',
+        },
+      },
+    })
+
+    await renderApp(main)
+    await treeRow('Trip').click()
+
+    await sidebar().getByRole('button', {name: 'Settings'}).click()
+    const settings = page.getByRole('dialog', {name: 'Settings'})
+    await settings
+      .getByRole('navigation', {name: 'Settings sections'})
+      .getByRole('button', {name: 'Tools'})
+      .click()
+    await settings.getByRole('button', {name: 'Import from Codex'}).click()
+    await page.getByRole('button', {name: 'Turn on in this Tree'}).click()
+    await userEvent.keyboard('{Escape}')
+
+    const panel = await openTreePanel('Trip')
+
+    await expect
+      .element(
+        panel
+          .getByRole('group', {name: 'MCP servers'})
+          .getByRole('switch', {name: 'Calendar'})
+      )
+      .toBeChecked()
+    expect(sentOf(main, 'tree.set-mcp-server')).toEqual([
+      {
+        type: 'tree.set-mcp-server',
+        treeId: tree.id,
+        serverId: 'calendar',
+        on: true,
+      },
+    ])
+  })
+
   it('gives the Tree its own Permission mode, or the global one, from its next Reply', async () => {
     const tree = savedTree({title: 'Trip', permissionMode: 'auto'})
     const main = fakeMain({trees: [tree]})

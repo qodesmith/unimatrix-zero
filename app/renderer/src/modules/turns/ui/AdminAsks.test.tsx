@@ -89,6 +89,8 @@ function fakeMain() {
         signIn: null,
         settings: DEFAULT_SETTINGS,
         systemPrompts: {entries: [...PRESETS]},
+        mcpServers: {entries: []},
+        mcpServerStatus: [],
         layout: DEFAULT_LAYOUT,
       })
 

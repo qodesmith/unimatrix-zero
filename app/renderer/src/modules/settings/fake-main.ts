@@ -35,6 +35,8 @@ export function fakeMain(saved: Partial<Settings> = {}) {
         signIn: null,
         settings: {...settings},
         systemPrompts: {entries: [...PRESETS]},
+        mcpServers: {entries: []},
+        mcpServerStatus: [],
         layout: DEFAULT_LAYOUT,
       })
 

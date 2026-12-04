@@ -1,0 +1,204 @@
+import type {Bridge} from '@uz/contract/bridge'
+import type {Command, CommandOutcome, CommandType} from '@uz/contract/commands'
+import type {AppEvent} from '@uz/contract/events'
+import type {
+  McpImportResult,
+  McpImportSource,
+  McpServerDraft,
+  McpServerEntry,
+} from '@uz/contract/mcp-servers'
+import type {McpServerStatus} from '@uz/contract/providers'
+
+import {DEFAULT_LAYOUT} from '@uz/contract/layout'
+import {newMcpServerId} from '@uz/contract/mcp-servers'
+import {DEFAULT_SETTINGS} from '@uz/contract/settings'
+import {PRESETS} from '@uz/contract/system-prompts'
+
+export function webEntry(fields: Partial<McpServerEntry> = {}): McpServerEntry {
+  return {
+    id: 'calendar',
+    name: 'Calendar',
+    transport: {type: 'http', url: 'https://example.com/mcp', headers: {}},
+    onInNewTrees: true,
+    ...fields,
+  }
+}
+
+export function localEntry(
+  fields: Partial<McpServerEntry> = {}
+): McpServerEntry {
+  return {
+    id: 'files',
+    name: 'Files',
+    transport: {
+      type: 'stdio',
+      command: 'npx',
+      args: ['-y', 'files-server'],
+      env: {},
+    },
+    onInNewTrees: true,
+    ...fields,
+  }
+}
+
+interface Saved {
+  entries?: McpServerEntry[]
+  status?: McpServerStatus[]
+  imports?: Partial<Record<McpImportSource, McpImportResult>>
+  /** Commands main refuses, saying “The disk is full.” */
+  refuses?: CommandType[]
+}
+
+type SignInOutcome = CommandOutcome<'mcp-server.sign-in'>
+
+export function fakeMain(saved: Saved = {}) {
+  const entries = [...(saved.entries ?? [])]
+  const sent: Command[] = []
+  const listeners = new Set<(event: AppEvent) => void>()
+  let finishSignIn: ((outcome: SignInOutcome) => void) | null = null
+
+  function publish(event: AppEvent) {
+    for (const listener of listeners) listener(event)
+  }
+
+  function changed() {
+    publish({
+      type: 'MCP_SERVERS_CHANGED',
+      mcpServers: {entries: structuredClone(entries)},
+    })
+  }
+
+  function entryAt(id: string) {
+    const index = entries.findIndex(entry => entry.id === id)
+
+    if (index === -1) throw new Error(`No entry ${id}`)
+
+    return index
+  }
+
+  function change(id: string, changes: Partial<McpServerEntry>) {
+    const entry = entries[entryAt(id)]
+
+    if (!entry) throw new Error(`No entry ${id}`)
+
+    Object.assign(entry, changes)
+    changed()
+
+    return {...entry}
+  }
+
+  function add(servers: McpServerDraft[]) {
+    const added = servers.map(server => {
+      const taken = new Set(entries.map(entry => entry.id))
+
+      const entry = {
+        ...server,
+        id: newMcpServerId(server.name, taken),
+        onInNewTrees: true,
+      }
+
+      entries.push(entry)
+
+      return entry
+    })
+
+    changed()
+
+    return added
+  }
+
+  function answer(command: Command): CommandOutcome<CommandType> {
+    if (command.type === 'mcp-server.add') {
+      return {ok: true, value: {entries: add(command.servers)}}
+    }
+
+    if (command.type === 'mcp-server.update') {
+      const {id, name, transport} = command
+
+      return {ok: true, value: change(id, {name, transport})}
+    }
+
+    if (command.type === 'mcp-server.set-on-in-new-trees') {
+      return {ok: true, value: change(command.id, {onInNewTrees: command.on})}
+    }
+
+    if (command.type === 'mcp-server.delete') {
+      entries.splice(entryAt(command.id), 1)
+      changed()
+
+      return {ok: true, value: {}}
+    }
+
+    if (command.type !== 'mcp-server.import') {
+      throw new Error(`Not faked: ${command.type}`)
+    }
+
+    const nothing = {servers: [], dropped: [], file: null}
+
+    return {ok: true, value: saved.imports?.[command.from] ?? nothing}
+  }
+
+  const bridge: Bridge = {
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a test fake: each answer matches its command by hand
+    send: (async (command: Command) => {
+      sent.push(command)
+
+      if (saved.refuses?.includes(command.type)) {
+        return {
+          ok: false,
+          error: {code: 'handler-failed', message: 'The disk is full.'},
+        }
+      }
+
+      if (command.type === 'mcp-server.sign-in') {
+        return new Promise<SignInOutcome>(resolve => {
+          finishSignIn = resolve
+        })
+      }
+
+      // As main does, the canceled sign-in then fails.
+      if (command.type === 'mcp-server.cancel-sign-in') {
+        finishSignIn?.({
+          ok: false,
+          error: {code: 'handler-failed', message: 'Sign-in canceled.'},
+        })
+
+        return {ok: true, value: {}}
+      }
+
+      // The Tree it answers with is the real main's to build; no test reads it.
+      if (command.type === 'tree.set-mcp-server') return {ok: true, value: {}}
+
+      return answer(command)
+    }) as Bridge['send'],
+    subscribe: listener => {
+      listeners.add(listener)
+      listener({
+        type: 'SNAPSHOT',
+        app: {version: '0.0.0'},
+        replies: [],
+        approvals: [],
+        adminAsks: [],
+        providers: [],
+        models: {claude: [], chatgpt: []},
+        lastModel: null,
+        signIn: null,
+        settings: {...DEFAULT_SETTINGS},
+        systemPrompts: {entries: [...PRESETS]},
+        mcpServers: {entries: structuredClone(entries)},
+        mcpServerStatus: [...(saved.status ?? [])],
+        layout: DEFAULT_LAYOUT,
+      })
+
+      return () => listeners.delete(listener)
+    },
+    registerDroppedFile: async () => ({ok: true, id: crypto.randomUUID()}),
+  }
+
+  return {
+    ...bridge,
+    sent,
+    publish,
+    finishSignIn: (outcome: SignInOutcome) => finishSignIn?.(outcome),
+  }
+}

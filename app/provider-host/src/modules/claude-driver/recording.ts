@@ -17,6 +17,7 @@ import {
   APP_VARIABLE,
   CONFIG_FOLDER_STAND_IN,
   RecordedMessageSchema,
+  checkoutStandIns,
 } from './replay'
 import {projectKeyOf} from './transcripts'
 
@@ -195,6 +196,9 @@ function scrub(lines: RecordedLine[]) {
   const replacements: (readonly [string, string])[] = [
     ...temp.paths,
     ...temp.projectKeys,
+    ...checkoutStandIns().map(
+      ([from, to]) => [JSON.stringify(from).slice(1, -1), to] as const
+    ),
     [os.homedir(), HOME_STAND_IN],
     ...emails.map(email => [email, 'sam@example.com'] as const),
     ...ids.map(id => [id, STAND_IN_UUID] as const),

@@ -1,4 +1,5 @@
 import type {SkippedSetting} from '#modules/test-recordings/main'
+import type {McpServerConfig} from '@uz/contract/mcp-servers'
 
 import {SETTINGS_CHECK, machineStandIns} from '#modules/test-recordings/main'
 import fs from 'node:fs/promises'
@@ -13,6 +14,20 @@ export const CODEX_HOME_STAND_IN = '/codex-home'
 export const TREE_FOLDER_STAND_IN = '/tree-folder'
 
 export const TREES_FOLDER_STAND_IN = '/trees-folder'
+
+/**
+ * The test MCP server's runtime, script and files lie in this checkout and
+ * temp, so a recording names each path by a stand-in, paired here with it.
+ */
+export function mcpStandIns({transport}: McpServerConfig) {
+  if (transport.type !== 'stdio') return []
+
+  const paths = [transport.command, ...transport.args].filter(word =>
+    path.isAbsolute(word)
+  )
+
+  return paths.map((real, at): [string, string] => [real, `/mcp-path-${at}`])
+}
 
 const THREAD_SETTINGS = ['config', 'sandbox', 'approvalPolicy', 'cwd'] as const
 
