@@ -15,6 +15,7 @@
     "./host": "./src/modules/host/main.ts",
     "./layout": "./src/modules/layout/main.ts",
     "./manifest": "./src/modules/manifest/main.ts",
+    "./mcp-servers": "./src/modules/mcp-servers/main.ts",
     "./permissions": "./src/modules/permissions/main.ts",
     "./providers": "./src/modules/providers/main.ts",
     "./sizes": "./src/modules/sizes/main.ts",

@@ -265,6 +265,7 @@ function liveDriver(
         own: '/tree-attachments/own',
         all: '/tree-attachments',
       },
+      mcpServers: [],
       grants: [],
     }
   }

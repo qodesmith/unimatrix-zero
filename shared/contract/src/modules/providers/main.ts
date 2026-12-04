@@ -121,6 +121,8 @@ export const McpServerStatusEvent = z.strictObject({
   provider: ProviderIdSchema,
   serverId: z.string(),
   status: z.enum(['pending', 'connected', 'needs-sign-in', 'failed']),
+  /** Why it failed, in the vendor program's words. */
+  message: z.string().min(1).optional(),
 })
 
 export const ModelsChangedEvent = z.strictObject({

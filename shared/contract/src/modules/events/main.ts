@@ -1,5 +1,7 @@
 import {LayoutSchema} from '#modules/layout/main'
+import {McpServerLibrarySchema} from '#modules/mcp-servers/main'
 import {
+  McpServerStatusEvent,
   ModelChoiceSchema,
   ModelSchema,
   ProviderEventSchema,
@@ -33,6 +35,9 @@ export const SnapshotEvent = z.strictObject({
   signIn: SignInStepEvent.nullable(),
   settings: SettingsSchema,
   systemPrompts: SystemPromptLibrarySchema,
+  mcpServers: McpServerLibrarySchema,
+  /** The newest status of each server on each Provider. */
+  mcpServerStatus: z.array(McpServerStatusEvent),
   layout: LayoutSchema,
 })
 
@@ -44,6 +49,11 @@ export const SettingsChangedEvent = z.strictObject({
 export const SystemPromptsChangedEvent = z.strictObject({
   type: z.literal('SYSTEM_PROMPTS_CHANGED'),
   systemPrompts: SystemPromptLibrarySchema,
+})
+
+export const McpServersChangedEvent = z.strictObject({
+  type: z.literal('MCP_SERVERS_CHANGED'),
+  mcpServers: McpServerLibrarySchema,
 })
 
 export const LayoutChangedEvent = z.strictObject({
@@ -94,6 +104,7 @@ export const EventSchema = z.discriminatedUnion('type', [
   TreeDeletedEvent,
   SettingsChangedEvent,
   SystemPromptsChangedEvent,
+  McpServersChangedEvent,
   LayoutChangedEvent,
   LastModelChangedEvent,
   ReplyEventSchema,

@@ -315,6 +315,7 @@ async function setUp(
         own: '/tree-attachments/own',
         all: '/tree-attachments',
       },
+      mcpServers: [],
       grants: [],
       ...given,
     })) {

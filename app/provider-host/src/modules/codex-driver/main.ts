@@ -129,5 +129,6 @@ export function createCodexDriver({
     cutSession: replies.cutSession,
     runOneShot: notYet,
     mcpSignIn: notYet,
+    onMcpServerStatus: () => undefined,
   }
 }

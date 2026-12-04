@@ -9,11 +9,16 @@ import type {ApprovalAnswer, ReplyEvent} from '#modules/turns/main'
 
 import {HostAttachmentSchema} from '#modules/attachments/main'
 import {VendorBuildSchema} from '#modules/manifest/main'
+import {McpServerConfigSchema} from '#modules/mcp-servers/main'
 import {
   ApprovalGrantSchema,
   PermissionModeSchema,
 } from '#modules/permissions/main'
-import {ModelSchema, SignInUpdateSchema} from '#modules/providers/main'
+import {
+  McpServerStatusEvent,
+  ModelSchema,
+  SignInUpdateSchema,
+} from '#modules/providers/main'
 import {CompactionSettingsSchema} from '#modules/settings/main'
 import {TreeToolsSchema} from '#modules/tools/main'
 import {
@@ -139,6 +144,8 @@ export const ReplyRequestSchema = z.strictObject({
   /** Codex keeps a thread's first System prompt for good; Claude ignores this. */
   systemPromptChanged: z.boolean(),
   tools: TreeToolsSchema,
+  /** The MCP servers switched on in the Tree, each passed under its id. */
+  mcpServers: z.array(McpServerConfigSchema),
   permissionMode: PermissionModeSchema,
   hiddenFolders: z.array(z.string().min(1)),
   /**
@@ -219,6 +226,20 @@ export function isReplyEvent(event: StartReplyEvent): event is ReplyEvent {
   return replyEventTypes.has(event.type)
 }
 
+export const McpSignInRequestSchema = z.strictObject({
+  server: McpServerConfigSchema,
+  vendorProgram: SignInRequestSchema,
+})
+
+export type McpSignInRequest = z.infer<typeof McpSignInRequestSchema>
+
+/** A host knows its own Provider: main adds it. */
+export const HostMcpServerStatusMessage = McpServerStatusEvent.omit({
+  provider: true,
+})
+
+export type HostMcpServerStatus = z.infer<typeof HostMcpServerStatusMessage>
+
 export const OneShotRequestSchema = z.strictObject({
   model: z.string().min(1),
   prompt: z.string().min(1),
@@ -256,7 +277,17 @@ export interface ProviderDriver {
   }): Promise<boolean>
   /** Once `signal` aborts, a driver still waiting ends its vendor program. */
   runOneShot(input: OneShotRequest, signal: AbortSignal): Promise<string>
-  mcpSignIn(serverId: string): Promise<void>
+  /**
+   * Resolves once the vendor program holds the server's tokens, having called
+   * `openPage` with the page the user signs in on.
+   */
+  mcpSignIn(
+    request: McpSignInRequest,
+    openPage: (url: string) => void,
+    signal: AbortSignal
+  ): Promise<void>
+  /** Each server's status, as a Reply's vendor program reports it. */
+  onMcpServerStatus(listener: (status: HostMcpServerStatus) => void): void
 }
 
 export const HostCommandSchema = z.discriminatedUnion('type', [
@@ -288,6 +319,15 @@ export const HostCommandSchema = z.discriminatedUnion('type', [
     request: SignInRequestSchema,
   }),
   z.strictObject({type: z.literal('sign-in.page-opened')}),
+  z.strictObject({
+    type: z.literal('mcp.sign-in'),
+    requestId: z.string().min(1),
+    request: McpSignInRequestSchema,
+  }),
+  z.strictObject({
+    type: z.literal('mcp.sign-in-cancel'),
+    requestId: z.string().min(1),
+  }),
   z.strictObject({type: z.literal('sign-in.code'), code: z.string()}),
   z.strictObject({type: z.literal('sign-in.cancel')}),
   z.strictObject({
@@ -327,6 +367,23 @@ export const OneShotFinishedMessage = z.strictObject({
 
 export type OneShotFinished = z.infer<typeof OneShotFinishedMessage>
 
+export const McpSignInPageMessage = z.strictObject({
+  type: z.literal('MCP_SIGN_IN_PAGE'),
+  requestId: z.string().min(1),
+  url: z.url(),
+})
+
+export const McpSignInFinishedMessage = z.strictObject({
+  type: z.literal('MCP_SIGN_IN_FINISHED'),
+  requestId: z.string().min(1),
+  outcome: z.discriminatedUnion('ok', [
+    z.strictObject({ok: z.literal(true)}),
+    z.strictObject({ok: z.literal(false), message: z.string()}),
+  ]),
+})
+
+export type McpSignInFinished = z.infer<typeof McpSignInFinishedMessage>
+
 export const SessionStoreMessage = z.strictObject({
   type: z.literal('SESSION_STORE'),
   requestId: z.string(),
@@ -344,6 +401,9 @@ export const HostMessageSchema = z.discriminatedUnion('type', [
   OneShotFinishedMessage,
   SignInUpdateSchema,
   SessionStoreMessage,
+  HostMcpServerStatusMessage,
+  McpSignInPageMessage,
+  McpSignInFinishedMessage,
 ])
 
 export type HostMessage = z.infer<typeof HostMessageSchema>

@@ -141,5 +141,6 @@ export function createClaudeDriver({
         signal
       ),
     mcpSignIn: notYet,
+    onMcpServerStatus: () => undefined,
   }
 }

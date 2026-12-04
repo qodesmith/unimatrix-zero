@@ -334,6 +334,7 @@ async function setUp(
       treesFolder,
       workingCopiesFolder,
       attachmentFolders,
+      mcpServers: [],
       grants,
     })) {
       events.push(event)

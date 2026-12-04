@@ -284,6 +284,7 @@ function compactionReplies(program: string, home: string, spawn: SpawnCodex) {
           own: '/tree-attachments/own',
           all: '/tree-attachments',
         },
+        mcpServers: [],
         grants: [],
       })
     )
@@ -385,6 +386,7 @@ function threadReplies(program: string, home: string) {
           own: '/tree-attachments/own',
           all: '/tree-attachments',
         },
+        mcpServers: [],
         grants: [],
       })
     )
@@ -541,6 +543,7 @@ function approvalReplies(
       treesFolder,
       workingCopiesFolder,
       attachmentFolders,
+      mcpServers: [],
       grants,
     })) {
       events.push(event)
@@ -787,6 +790,7 @@ function codedReplies(
           own: '/tree-attachments/own',
           all: '/tree-attachments',
         },
+        mcpServers: [],
         grants: [],
       })
     )
@@ -1126,6 +1130,7 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
             own: '/tree-attachments/own',
             all: '/tree-attachments',
           },
+          mcpServers: [],
           grants: [],
         })
       )
@@ -1297,6 +1302,7 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
           own: '/tree-attachments/own',
           all: '/tree-attachments',
         },
+        mcpServers: [],
         grants: [],
       })) {
         events.push(event)
@@ -1467,6 +1473,7 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
             own: '/tree-attachments/own',
             all: '/tree-attachments',
           },
+          mcpServers: [],
           grants: [],
         })
       )
@@ -1602,6 +1609,7 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
             own: '/tree-attachments/own',
             all: '/tree-attachments',
           },
+          mcpServers: [],
           grants: [],
         })
       )
@@ -1762,6 +1770,7 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
           own: '/tree-attachments/own',
           all: '/tree-attachments',
         },
+        mcpServers: [],
         grants: [],
       })) {
         events.push(event)
@@ -2133,6 +2142,7 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
             own: '/tree-attachments/own',
             all: '/tree-attachments',
           },
+          mcpServers: [],
           grants: [],
         })
       )
@@ -2338,6 +2348,7 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
             own: '/tree-attachments/own',
             all: '/tree-attachments',
           },
+          mcpServers: [],
           grants: [],
         })
       )
@@ -2553,6 +2564,7 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
             own: '/tree-attachments/own',
             all: '/tree-attachments',
           },
+          mcpServers: [],
           grants: [],
         })
       )
@@ -2644,6 +2656,7 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
             own: '/tree-attachments/own',
             all: '/tree-attachments',
           },
+          mcpServers: [],
           grants: [],
         })
       )
@@ -3566,6 +3579,7 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
             own: '/tree-attachments/own',
             all: '/tree-attachments',
           },
+          mcpServers: [],
           grants: [],
         })
       )
@@ -3744,6 +3758,7 @@ describe.skipIf(!folder)('a live Codex nobody signed in to', () => {
             own: '/tree-attachments/own',
             all: '/tree-attachments',
           },
+          mcpServers: [],
           grants: [],
         })
       )

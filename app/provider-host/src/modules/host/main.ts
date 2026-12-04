@@ -2,6 +2,8 @@ import type {SessionStoreClient} from '#modules/session-store/main'
 import type {
   HostCommand,
   HostMessage,
+  McpSignInFinished,
+  McpSignInRequest,
   OneShotFinished,
   OneShotRequest,
   ProviderDriver,
@@ -29,6 +31,7 @@ export async function runHost(
   const store = createSessionStoreClient(message => port.postMessage(message))
   const driver = createDriver(store)
   const oneShotsRunning = new Map<string, AbortController>()
+  const mcpSignInsRunning = new Map<string, AbortController>()
 
   async function stream(request: ReplyRequest) {
     const {treeId, replyId} = request
@@ -116,6 +119,37 @@ export async function runHost(
     }
   }
 
+  async function mcpSignIn(requestId: string, request: McpSignInRequest) {
+    const cancel = new AbortController()
+    mcpSignInsRunning.set(requestId, cancel)
+
+    const outcome = await mcpSignInOutcome(requestId, request, cancel.signal)
+    mcpSignInsRunning.delete(requestId)
+
+    port.postMessage({type: 'MCP_SIGN_IN_FINISHED', requestId, outcome})
+  }
+
+  async function mcpSignInOutcome(
+    requestId: string,
+    request: McpSignInRequest,
+    signal: AbortSignal
+  ): Promise<McpSignInFinished['outcome']> {
+    try {
+      await driver.mcpSignIn(
+        request,
+        url => port.postMessage({type: 'MCP_SIGN_IN_PAGE', requestId, url}),
+        signal
+      )
+
+      return {ok: true}
+    } catch (error) {
+      return {
+        ok: false,
+        message: error instanceof Error ? error.message : String(error),
+      }
+    }
+  }
+
   function run(command: HostCommand) {
     switch (command.type) {
       case 'reply.start':
@@ -150,6 +184,12 @@ export async function runHost(
       case 'sign-in.cancel':
         driver.cancelSignIn()
         break
+      case 'mcp.sign-in':
+        void mcpSignIn(command.requestId, command.request)
+        break
+      case 'mcp.sign-in-cancel':
+        mcpSignInsRunning.get(command.requestId)?.abort()
+        break
       case 'models.list':
         void listModels(command.vendorProgram)
         break
@@ -161,6 +201,10 @@ export async function runHost(
 
   driver.onModelsChanged(models => {
     port.postMessage({type: 'MODELS_CHANGED', models})
+  })
+
+  driver.onMcpServerStatus(status => {
+    port.postMessage(status)
   })
 
   port.on('message', ({data}) => {
