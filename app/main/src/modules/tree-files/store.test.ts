@@ -370,6 +370,7 @@ describe('a file of 100 MB or more', () => {
     const secondHash = hashOf(path.join(copy.folder, 'media/clip.mp4'))
     const second = await snapshot('reply-2', first)
 
+    expect(await storedSizeOf(first, 'media/clip.mp4')).toBeLessThan(1024)
     expect(await storedSizeOf(second, 'notes.md')).toBe(5)
     expect(await storedSizeOf(second, 'media/clip.mp4')).toBeLessThan(1024)
 

@@ -331,7 +331,11 @@ export function createSnapshotFiles(context: FilesContext) {
       }
     },
 
-    /** For `uzfile://`: previews read the Snapshot, never a Working copy. */
+    /**
+     * For `uzfile://`: serves a stored file or a read-only copy, never a
+     * Working copy's own file; a large file no Snapshot has kept yet is copied
+     * from the Tree's folder.
+     */
     async servedFile(id: TreeFileId) {
       const file = knownFile(id)?.file
 
