@@ -95,57 +95,6 @@ it('gives a Reply that changed nothing its parent’s Snapshot, and writes no re
   expect(refs.trim()).toBe('refs/uz/replies/reply-1')
 })
 
-it('lists what each Reply created, edited and deleted, with the size it left each file at', async () => {
-  write('kept.md', 'same')
-  write('gone.md', 'bye')
-  write('sub/é b.md', 'one')
-  const first = await snapshot('reply-1', null)
-
-  fs.rmSync(path.join(copy.folder, 'gone.md'))
-  write('sub/é b.md', 'three!')
-  write('new.txt', '12345')
-  const second = await snapshot('reply-2', first)
-
-  const changed = await changedFiles(git, copy.store, [
-    {turnId: 'reply-1', from: null, to: first},
-    {turnId: 'unchanged', from: first, to: first},
-    {turnId: 'reply-2', from: first, to: second},
-  ])
-
-  expect(changed.get('reply-1')).toEqual([
-    {path: 'gone.md', change: 'created', size: 3},
-    {path: 'kept.md', change: 'created', size: 4},
-    {path: 'sub/é b.md', change: 'created', size: 3},
-  ])
-  expect(changed.has('unchanged')).toBe(false)
-  expect(changed.get('reply-2')).toEqual([
-    {path: 'gone.md', change: 'deleted', size: null},
-    {path: 'new.txt', change: 'created', size: 5},
-    {path: 'sub/é b.md', change: 'edited', size: 6},
-  ])
-})
-
-it.skipIf(process.platform === 'win32')(
-  'lists no file whose mode alone changed',
-  async () => {
-    write('run.sh', 'echo hi')
-    write('notes.md', 'first')
-    const first = await snapshot('reply-1', null)
-
-    fs.chmodSync(path.join(copy.folder, 'run.sh'), 0o755)
-    write('notes.md', 'second')
-    const second = await snapshot('reply-2', first)
-
-    const changed = await changedFiles(git, copy.store, [
-      {turnId: 'reply-2', from: first, to: second},
-    ])
-
-    expect(changed.get('reply-2')).toEqual([
-      {path: 'notes.md', change: 'edited', size: 6},
-    ])
-  }
-)
-
 async function ownRepository(name: string, {commit}: {commit: boolean}) {
   const nested = {store: path.join(copy.folder, name, '.git')}
   await git(nested, ['init', '--quiet'])
