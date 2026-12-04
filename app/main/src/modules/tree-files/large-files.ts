@@ -39,9 +39,16 @@ export function mayBePointer(size: number) {
   return size === POINTER_BYTES
 }
 
-/** The Tree's own copy of a version, read-only, named by its hash. */
+/**
+ * The Tree's own read-only copy of a large file, named by its hash, in a
+ * folder next to the store (ADR 0010).
+ */
 export function largeFileIn(store: string, hash: string) {
-  return path.join(store, 'uz-large-files', hash)
+  return path.join(
+    path.dirname(store),
+    `${path.basename(store, '.git')}.large-files`,
+    hash
+  )
 }
 
 export async function startOfFile(file: string, bytes: number) {
@@ -173,23 +180,22 @@ async function keepCopyOf(store: string, file: string) {
   }
 }
 
-async function keep(store: string, file: string, stat: fs.Stats) {
+/**
+ * Only a Snapshot keeps the file: the live file tree stages a file the AI may
+ * still be writing, and the app never deletes a version it kept.
+ */
+async function hashFor(
+  store: string,
+  {file, stat}: {file: string; stat: fs.Stats},
+  keep: boolean
+) {
   const key = statKey(stat)
-  const known = hashed.get(key)
-
-  if (known !== undefined && fs.existsSync(largeFileIn(store, known))) {
-    return known
-  }
-
-  const before = await hashOf(file)
-
-  const hash = fs.existsSync(largeFileIn(store, before))
-    ? before
-    : await keepCopyOf(store, file)
-
+  const hash = hashed.get(key) ?? (await hashOf(file))
   hashed.set(key, hash)
 
-  return hash
+  if (!keep || fs.existsSync(largeFileIn(store, hash))) return hash
+
+  return keepCopyOf(store, file)
 }
 
 function modeOf(stat: fs.Stats) {
@@ -204,7 +210,11 @@ interface Staged extends LargeFile {
   mode: string
 }
 
-async function largeAmong(store: string, folder: string, paths: string[]) {
+async function largeAmong(
+  store: string,
+  folder: string,
+  {paths, keep}: {paths: string[]; keep: boolean}
+) {
   const staged: Staged[] = []
 
   for (const filePath of paths) {
@@ -216,7 +226,7 @@ async function largeAmong(store: string, folder: string, paths: string[]) {
         path: filePath,
         mode: modeOf(stat),
         size: stat.size,
-        hash: await keep(store, file, stat),
+        hash: await hashFor(store, {file, stat}, keep),
       })
     }
   }
@@ -253,12 +263,15 @@ async function stagePointers(
 }
 
 /**
- * `git add --all`, but a file of 100 MB or more goes into the Tree's
- * large-file folder and the index holds a pointer to it. Its pointer never
- * matches it on disk, so git lists it as changed every time and the hash
- * check above keeps that cheap.
+ * `git add --all`, but the index holds a pointer for a file of 100 MB or
+ * more, which git then lists as changed every time.
  */
-export async function addAll(git: Git, store: string, checkout: Checkout) {
+export async function addAll(
+  git: Git,
+  store: string,
+  checkout: Checkout,
+  keep: boolean
+) {
   const target = {store, checkout}
 
   const changed = await git(target, [
@@ -269,11 +282,12 @@ export async function addAll(git: Git, store: string, checkout: Checkout) {
     '--exclude-standard',
   ])
 
-  const staged = await largeAmong(
-    store,
-    checkout.folder,
-    changed.split('\0').filter(entry => entry !== '' && !entry.endsWith('/'))
-  )
+  const staged = await largeAmong(store, checkout.folder, {
+    paths: changed
+      .split('\0')
+      .filter(entry => entry !== '' && !entry.endsWith('/')),
+    keep,
+  })
 
   await git(
     target,

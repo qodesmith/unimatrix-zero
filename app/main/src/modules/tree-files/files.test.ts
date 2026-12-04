@@ -1061,4 +1061,21 @@ describe('a file of 100 MB or more', () => {
     expect(await treeFiles.saveFilesCopy(treeId, first)).toEqual({saved: true})
     expect(startOf(path.join(all, 'clip.mp4'))).toBe('first-')
   })
+
+  it('lists and previews one changed in the Tree’s folder since the last Snapshot, and keeps no copy of it until a Snapshot does', async () => {
+    const first = await replyWriting(null, {'a.txt': 'one'})
+    aiWritesLarge('clip.mp4', 'draft-')
+
+    expect(pathsSizesAndChanges((await listed(first)).files)).toContainEqual({
+      path: 'clip.mp4',
+      size: LARGE,
+      change: 'created',
+    })
+    expect(startOf((await servedAt(first, 'clip.mp4')).path)).toBe('draft-')
+    expect(
+      fs
+        .readdirSync(path.join(userData, 'tree-stores'))
+        .filter(name => name.endsWith('.large-files'))
+    ).toEqual([])
+  })
 })

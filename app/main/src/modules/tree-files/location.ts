@@ -4,7 +4,7 @@ import {randomUUID} from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 
-import {cloneOrCopy, largeFileIn} from './large-files'
+import {cloneOrCopy} from './large-files'
 
 export const LINK_REFUSED =
   'That file is a link, which Unimatrix Zero never follows.'
@@ -48,29 +48,29 @@ export function hasExecuteBit(stat: fs.Stats) {
   return process.platform !== 'win32' && (stat.mode & 0o111) !== 0
 }
 
-/** A file as a Snapshot holds it: `large` names a file of 100 MB or more. */
-interface Version {
+/** A large file's bytes are in `cloneFrom`, never in its blob. */
+interface CopySource {
   blob: string
-  large: string | null
+  cloneFrom: string | null
 }
 
 /**
  * Read-only copies of Snapshot files, named as the file so the app that
  * opens one knows its type. A folder per blob holds the same bytes under
- * every name; a large file's is a clone where the filesystem allows.
+ * every name.
  */
 export function createCopies(tempDir: string, blobs: () => GitBlobs) {
   const copying = new Map<string, Promise<string>>()
 
-  async function write(store: string, version: Version, copy: string) {
+  async function write(store: string, source: CopySource, copy: string) {
     fs.mkdirSync(path.dirname(copy), {recursive: true, mode: 0o700})
 
     const part = path.join(path.dirname(copy), `.${randomUUID()}.part`)
 
     try {
-      await (version.large === null
-        ? blobs().write(store, version.blob, part)
-        : cloneOrCopy(largeFileIn(store, version.large), part))
+      await (source.cloneFrom === null
+        ? blobs().write(store, source.blob, part)
+        : cloneOrCopy(source.cloneFrom, part))
       fs.chmodSync(part, 0o444)
       fs.renameSync(part, copy)
     } finally {
@@ -81,10 +81,10 @@ export function createCopies(tempDir: string, blobs: () => GitBlobs) {
   }
 
   return {
-    async copyOf(store: string, version: Version, filePath: string) {
+    async copyOf(store: string, source: CopySource, filePath: string) {
       const copy = path.join(
         tempDir,
-        version.blob,
+        source.blob,
         path.posix.basename(filePath)
       )
 
@@ -92,7 +92,7 @@ export function createCopies(tempDir: string, blobs: () => GitBlobs) {
 
       fs.rmSync(copy, {recursive: true, force: true})
 
-      const pending = copying.get(copy) ?? write(store, version, copy)
+      const pending = copying.get(copy) ?? write(store, source, copy)
       copying.set(copy, pending)
 
       try {

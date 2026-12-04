@@ -1,5 +1,4 @@
 import type {Checkout, Git, GitEntries} from './git'
-import type {ChangedFile} from '@uz/contract/turns'
 
 import {randomUUID} from 'node:crypto'
 import fs from 'node:fs'
@@ -7,7 +6,7 @@ import path from 'node:path'
 
 import {writeCommit} from './commit-object'
 import {takeOutGitlinks} from './gitlinks'
-import {addAll, placeLargeFiles, sizesOf} from './large-files'
+import {addAll, placeLargeFiles} from './large-files'
 
 export const DEFAULT_EXCLUDES = [
   'node_modules/',
@@ -149,31 +148,42 @@ async function untrackIgnored(
 async function stageWithOwnRepositories(
   git: Git,
   store: string,
-  checkout: Checkout
+  checkout: Checkout,
+  keep: boolean
 ) {
   for (const repository of await ownRepositories(git, store, checkout)) {
-    const tree = await treeOf(git, store, {
-      folder: path.join(checkout.folder, repository),
-      index: `${checkout.index}.${randomUUID()}`,
-    })
+    const tree = await treeOf(
+      git,
+      store,
+      {
+        folder: path.join(checkout.folder, repository),
+        index: `${checkout.index}.${randomUUID()}`,
+      },
+      keep
+    )
 
     await git({store, checkout}, ['read-tree', `--prefix=${repository}`, tree])
     await untrackIgnored(git, store, checkout, repository)
   }
 
-  await addAll(git, store, checkout)
+  await addAll(git, store, checkout, keep)
 }
 
 /**
  * `git add` refuses a nested repository with no commit, and stores one with a
  * commit as a gitlink, taken out again here (ADR 0030).
  */
-async function stagedTree(git: Git, store: string, checkout: Checkout) {
+async function stagedTree(
+  git: Git,
+  store: string,
+  checkout: Checkout,
+  keep: boolean
+) {
   const target = {store, checkout}
   let added = false
 
   try {
-    await addAll(git, store, checkout)
+    await addAll(git, store, checkout, keep)
     added = true
     const tree = oneLine(await git(target, ['write-tree']))
 
@@ -183,14 +193,19 @@ async function stagedTree(git: Git, store: string, checkout: Checkout) {
     if (added) fs.rmSync(checkout.index, {force: true})
   }
 
-  await stageWithOwnRepositories(git, store, checkout)
+  await stageWithOwnRepositories(git, store, checkout, keep)
 
   return oneLine(await git(target, ['write-tree']))
 }
 
-async function treeOf(git: Git, store: string, checkout: Checkout) {
+async function treeOf(
+  git: Git,
+  store: string,
+  checkout: Checkout,
+  keep: boolean
+) {
   try {
-    return await stagedTree(git, store, checkout)
+    return await stagedTree(git, store, checkout, keep)
   } finally {
     fs.rmSync(checkout.index, {force: true})
   }
@@ -204,18 +219,19 @@ interface Saved {
 
 /**
  * The tree a Snapshot of the folder would hold now, staged in its own index;
- * writes no commit or ref.
+ * writes no commit or ref, and keeps no large file unless `keep`.
  */
 export async function folderTree(
   git: Git,
-  {store, ...checkout}: VersionedFolder
+  {store, ...checkout}: VersionedFolder,
+  keep = false
 ): Promise<string> {
   await makeStore(git, store)
 
   fs.mkdirSync(path.dirname(checkout.index), {recursive: true})
   removeLeftovers(checkout)
 
-  return stagedTree(git, store, checkout)
+  return stagedTree(git, store, checkout, keep)
 }
 
 /** Returns `parent` when nothing differs. */
@@ -232,7 +248,7 @@ export async function commitFolder(
 
   // Its failure waits for staging, so `git add` is never left running.
   void parentTree?.catch(() => undefined)
-  const tree = await folderTree(git, versioned)
+  const tree = await folderTree(git, versioned, true)
 
   if (parent && tree === (await parentTree)) return parent
 
@@ -347,54 +363,7 @@ export async function checkOut(
   await placeLargeFiles(git, {store, folder: checkout.folder}, commit)
 }
 
-export interface SnapshotPair {
-  turnId: string
-  from: string | null
-  to: string
-}
-
-/** A `T` is a file that became a link, or the reverse. */
-function changeOf(status: string | undefined): ChangedFile['change'] | null {
-  if (status === 'A') return 'created'
-
-  if (status === 'M' || status === 'T') return 'edited'
-
-  return status === 'D' ? 'deleted' : null
-}
-
-interface RawChange {
-  path: string
-  change: ChangedFile['change']
-  blob: string
-}
-
-/**
- * In `diff-tree --stdin -z` output, the next pair's name line shares a field
- * with its first file's record.
- */
-function parseDiffs(output: string): RawChange[][] {
-  const perPair: RawChange[][] = []
-  const fields = output.split('\0')
-
-  for (let at = 0; at < fields.length; at += 2) {
-    const lines = (fields[at] ?? '').split('\n')
-    const record = lines.pop() ?? ''
-
-    for (const _pair of lines) perPair.push([])
-
-    const [, , blobBefore, blob, status] = record.split(' ')
-    const change = changeOf(status)
-    const filePath = fields[at + 1]
-
-    if (blob && change && filePath && blob !== blobBefore) {
-      perPair.at(-1)?.push({path: filePath, change, blob})
-    }
-  }
-
-  return perPair
-}
-
-async function treesOf(git: Git, store: string, commits: string[]) {
+export async function treesOf(git: Git, store: string, commits: string[]) {
   const output = await git(
     {store},
     ['cat-file', '--batch-check=%(objectname)'],
@@ -416,52 +385,4 @@ export async function anyHoldsFiles(
   const trees = await treesOf(git, store, commits)
 
   return [...trees.values()].some(tree => tree !== EMPTY_TREE)
-}
-
-export async function changedFiles(
-  git: Git,
-  store: string,
-  pairs: SnapshotPair[]
-): Promise<Map<string, ChangedFile[]>> {
-  if (pairs.length === 0) return new Map()
-
-  const commits = [
-    ...new Set(pairs.flatMap(({from, to}) => (from ? [from, to] : [to]))),
-  ]
-
-  const trees = await treesOf(git, store, commits)
-
-  const diffs = parseDiffs(
-    await git(
-      {store},
-      ['diff-tree', '-r', '--no-renames', '--raw', '-z', '--stdin'],
-      pairs
-        .map(({from, to}) => {
-          const before = from ? trees.get(from) : EMPTY_TREE
-
-          return `${before} ${trees.get(to)}\n`
-        })
-        .join('')
-    )
-  )
-
-  const sizes = await sizesOf(git, store, [
-    ...new Set(
-      diffs.flatMap(diff =>
-        diff.flatMap(({change, blob}) => (change === 'deleted' ? [] : [blob]))
-      )
-    ),
-  ])
-
-  return new Map(
-    pairs.flatMap(({turnId}, at) => {
-      const files = (diffs[at] ?? []).map(({path: filePath, change, blob}) => ({
-        path: filePath,
-        change,
-        size: change === 'deleted' ? null : (sizes.get(blob) ?? null),
-      }))
-
-      return files.length > 0 ? [[turnId, files] as const] : []
-    })
-  )
 }

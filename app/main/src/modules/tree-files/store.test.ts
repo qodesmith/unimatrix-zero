@@ -6,8 +6,9 @@ import os from 'node:os'
 import path from 'node:path'
 import {afterEach, beforeEach, describe, expect, inject, it} from 'vitest'
 
+import {changedFiles} from './changes'
 import {createGit} from './git'
-import {changedFiles, checkOut, storeExists, takeSnapshot} from './store'
+import {checkOut, storeExists, takeSnapshot} from './store'
 import {switchTo} from './swap-store'
 import {removeFolder} from './test-cleanup'
 
@@ -372,7 +373,7 @@ describe('a file of 100 MB or more', () => {
     expect(await storedSizeOf(second, 'notes.md')).toBe(5)
     expect(await storedSizeOf(second, 'media/clip.mp4')).toBeLessThan(1024)
 
-    const kept = path.join(copy.store, 'uz-large-files')
+    const kept = path.join(root, 'store.large-files')
 
     expect(fs.readdirSync(kept).toSorted()).toEqual(
       [firstHash, secondHash].toSorted()

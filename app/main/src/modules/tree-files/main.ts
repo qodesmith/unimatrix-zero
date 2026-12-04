@@ -12,6 +12,7 @@ import {schema} from '#modules/database/main'
 import {and, isNull, ne} from 'drizzle-orm'
 import fs from 'node:fs'
 
+import {changedFiles} from './changes'
 import {GitMissingError, errorOf} from './failures'
 import {createSnapshotFiles} from './files'
 import {createFilling} from './filling'
@@ -29,7 +30,7 @@ import {
   snapshotPairs,
   snapshotRows,
 } from './snapshot-rows'
-import {changedFiles, storeExists} from './store'
+import {storeExists} from './store'
 import {createUserEdits} from './user-edits'
 import {
   claimWorkingCopy as claimRows,

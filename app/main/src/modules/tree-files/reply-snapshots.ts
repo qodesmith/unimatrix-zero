@@ -8,10 +8,11 @@ import {schema} from '#modules/database/main'
 import {and, eq, isNull, ne} from 'drizzle-orm'
 import fs from 'node:fs'
 
+import {changedFiles} from './changes'
 import {errorOf} from './failures'
 import {isEmpty} from './folder'
 import {changesFrom, snapshotRows} from './snapshot-rows'
-import {changedFiles, storeExists, takeSnapshot} from './store'
+import {storeExists, takeSnapshot} from './store'
 
 const {replies} = schema
 

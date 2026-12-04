@@ -186,16 +186,36 @@ export function createSnapshotFiles(context: FilesContext) {
     }
   }
 
+  function keptLargeFileOf(file: Known) {
+    if (file.largeHash === null) return null
+
+    const kept = largeFileIn(context.storeOf(file.treeId), file.largeHash)
+
+    return fs.existsSync(kept) ? kept : null
+  }
+
+  /**
+   * A large file's bytes are in its kept copy or, until a Snapshot keeps it,
+   * in the Tree's folder. Null for any other file.
+   */
+  function largeBytesOf(file: Known) {
+    if (file.largeHash === null) return null
+
+    return (
+      keptLargeFileOf(file) ?? inWorkingCopy(folderOf(file), file.path).file
+    )
+  }
+
   async function sampleOf(file: Known) {
     if (isLinkMode(file.mode)) return Buffer.alloc(0)
 
-    const store = context.storeOf(file.treeId)
+    const large = largeBytesOf(file)
 
-    if (file.large !== null) {
-      return startOfFile(largeFileIn(store, file.large), SAMPLE_BYTES)
-    }
+    if (large !== null) return startOfFile(large, SAMPLE_BYTES)
 
-    return context.blobs().start(store, file.blob, SAMPLE_BYTES)
+    return context
+      .blobs()
+      .start(context.storeOf(file.treeId), file.blob, SAMPLE_BYTES)
   }
 
   async function kindOf(file: Known) {
@@ -208,14 +228,16 @@ export function createSnapshotFiles(context: FilesContext) {
   }
 
   async function copyOf(file: Known) {
-    return copies.copyOf(context.storeOf(file.treeId), file, file.path)
+    return copies.copyOf(
+      context.storeOf(file.treeId),
+      {blob: file.blob, cloneFrom: largeBytesOf(file)},
+      file.path
+    )
   }
 
-  /** A large file is served from the Tree's own read-only version, uncopied. */
+  /** A kept large file is served as it is, read-only, with no copy. */
   async function servedPathOf(file: Known) {
-    return file.large === null
-      ? copyOf(file)
-      : largeFileIn(context.storeOf(file.treeId), file.large)
+    return keptLargeFileOf(file) ?? copyOf(file)
   }
 
   async function openable(id: TreeFileId): Promise<Openable | null> {
@@ -239,18 +261,20 @@ export function createSnapshotFiles(context: FilesContext) {
     }
   }
 
-  async function saveVersion(file: Known, target: string) {
-    const store = context.storeOf(file.treeId)
+  async function saveFile(file: Known, target: string) {
+    const large = largeBytesOf(file)
 
-    if (file.large === null) {
-      await context.blobs().write(store, file.blob, target)
+    if (large === null) {
+      await context
+        .blobs()
+        .write(context.storeOf(file.treeId), file.blob, target)
 
       return
     }
 
     // The user's chosen file, which the dialog already agreed to replace.
     fs.rmSync(target, {force: true})
-    await cloneOrCopy(largeFileIn(store, file.large), target)
+    await cloneOrCopy(large, target)
     fs.chmodSync(target, 0o644)
   }
 
@@ -351,7 +375,7 @@ export function createSnapshotFiles(context: FilesContext) {
 
       if (target === null) return {saved: false}
 
-      await saveVersion(file, target)
+      await saveFile(file, target)
 
       return {saved: true}
     },

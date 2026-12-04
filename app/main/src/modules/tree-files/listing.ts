@@ -7,8 +7,7 @@ interface Entry {
   mode: string
   blob: string
   size: number
-  /** The hash a file of 100 MB or more is kept under. */
-  large: string | null
+  largeHash: string | null
 }
 
 export interface ListedFile extends Entry {
@@ -29,7 +28,12 @@ async function entriesOf(git: Git, store: string, commit: string | null) {
       const [, mode, blob, size, filePath] = LONG_ENTRY.exec(line) ?? []
 
       return mode && blob && size && filePath
-        ? [[filePath, {mode, blob, size: Number(size), large: null}] as const]
+        ? [
+            [
+              filePath,
+              {mode, blob, size: Number(size), largeHash: null},
+            ] as const,
+          ]
         : []
     })
   )
@@ -53,7 +57,7 @@ async function withLargeFiles(
   for (const entry of entries.values()) {
     const large = pointers.get(entry.blob)
 
-    if (large) Object.assign(entry, {size: large.size, large: large.hash})
+    if (large) Object.assign(entry, {size: large.size, largeHash: large.hash})
   }
 
   return entries
@@ -84,7 +88,7 @@ export async function listSnapshot(
     mode: entry.mode,
     blob: entry.blob,
     size: entry.size,
-    large: entry.large,
+    largeHash: entry.largeHash,
     path: filePath,
     change: own ? changeOf(entry, parentEntries.get(filePath)) : null,
   }))
