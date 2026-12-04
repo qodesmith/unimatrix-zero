@@ -60,9 +60,6 @@ function setUp(runtimeStatus: (name: string) => string) {
     await expect.poll(() => answering.has(name)).toBe(true)
     answering.get(name)?.()
     answering.delete(name)
-    await new Promise(resolve => {
-      setTimeout(resolve, 0)
-    })
   }
 
   return {mcp, statuses, listed, started, answer}
@@ -91,17 +88,19 @@ it('reports a Tree’s servers starting and connected, and a failed one as needi
   )
   await codex.answer('files')
 
-  expect(codex.statuses).toEqual([
-    {type: 'MCP_SERVER_STATUS', serverId: 'notes', status: 'pending'},
-    {type: 'MCP_SERVER_STATUS', serverId: 'files', status: 'connected'},
-    {type: 'MCP_SERVER_STATUS', serverId: 'notes', status: 'needs-sign-in'},
-    {
-      type: 'MCP_SERVER_STATUS',
-      serverId: 'files',
-      status: 'failed',
-      message: 'MCP client for `files` failed to start: program not found.',
-    },
-  ])
+  await expect
+    .poll(() => codex.statuses)
+    .toEqual([
+      {type: 'MCP_SERVER_STATUS', serverId: 'notes', status: 'pending'},
+      {type: 'MCP_SERVER_STATUS', serverId: 'files', status: 'connected'},
+      {type: 'MCP_SERVER_STATUS', serverId: 'notes', status: 'needs-sign-in'},
+      {
+        type: 'MCP_SERVER_STATUS',
+        serverId: 'files',
+        status: 'failed',
+        message: 'MCP client for `files` failed to start: program not found.',
+      },
+    ])
   expect(codex.listed).toEqual(
     ['notes', 'files'].map(serverName => ({
       method: 'mcpServerStatus/list',
@@ -117,6 +116,9 @@ it('drops a failure still being checked once a later status for the server comes
   codex.started('notes', 'failed')
   codex.started('notes', 'ready')
   await codex.answer('notes')
+  await new Promise(resolve => {
+    setTimeout(resolve, 0)
+  })
 
   expect(codex.statuses.map(status => status.status)).toEqual(['connected'])
 })

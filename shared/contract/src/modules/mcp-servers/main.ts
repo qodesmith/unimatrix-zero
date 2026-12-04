@@ -15,6 +15,8 @@ export const McpServerIdSchema = z
   .max(ID_MAX_LENGTH)
   .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/u)
 
+export const McpServerUrlSchema = z.url({protocol: /^https?$/u})
+
 const ValuesSchema = z.record(z.string().min(1), z.string())
 
 export const McpTransportSchema = z.discriminatedUnion('type', [
@@ -26,13 +28,13 @@ export const McpTransportSchema = z.discriminatedUnion('type', [
   }),
   z.strictObject({
     type: z.literal('http'),
-    url: z.url({protocol: /^https?$/u}),
+    url: McpServerUrlSchema,
     headers: ValuesSchema,
   }),
   /** Claude alone: Codex takes no SSE server. */
   z.strictObject({
     type: z.literal('sse'),
-    url: z.url({protocol: /^https?$/u}),
+    url: McpServerUrlSchema,
     headers: ValuesSchema,
   }),
 ])

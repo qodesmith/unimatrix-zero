@@ -215,7 +215,6 @@ export async function signInToMcpServer(
   try {
     await Promise.race([signIn(signing, openPage), limit.ended])
   } catch (error) {
-    // Such as `claude` going away mid-way.
     throw error instanceof SignInError
       ? error
       : new SignInError(NOT_SIGNED_IN, {cause: error})

@@ -45,10 +45,12 @@ function toolItemOf(item: Item): ToolItem | null {
   return tool.success ? tool.data : null
 }
 
+const NOT_IN_NAMES = /[^\w-]/gu
+
 /** An MCP tool goes by the name Claude gives it, so both read the same. */
 function toolNameOf(item: ToolItem) {
   return item.type === 'mcpToolCall'
-    ? `mcp__${item.server}__${item.tool}`
+    ? `mcp__${item.server.replaceAll(NOT_IN_NAMES, '_')}__${item.tool.replaceAll(NOT_IN_NAMES, '_')}`
     : item.type
 }
 

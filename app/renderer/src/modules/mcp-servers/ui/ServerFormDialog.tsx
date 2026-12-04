@@ -22,7 +22,10 @@ import {
 } from '#shadcn/ui/field'
 import {Input} from '#shadcn/ui/input'
 import {Textarea} from '#shadcn/ui/textarea'
-import {MCP_SERVER_NAME_MAX_LENGTH} from '@uz/contract/mcp-servers'
+import {
+  MCP_SERVER_NAME_MAX_LENGTH,
+  McpServerUrlSchema,
+} from '@uz/contract/mcp-servers'
 import {useId, useState} from 'react'
 
 import {draftOf, fieldsOf} from '../server-form'
@@ -191,7 +194,7 @@ function ProgramFields({fields, onChange}: KindFieldsProps) {
 function AddressFields({fields, onChange}: KindFieldsProps) {
   const urlId = useId()
   const url = fields.url.trim()
-  const badUrl = url !== '' && !/^https?:\/\/\S+$/u.test(url)
+  const badUrl = url !== '' && !McpServerUrlSchema.safeParse(url).success
 
   return (
     <>
