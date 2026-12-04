@@ -7,6 +7,7 @@ import path from 'node:path'
 
 import {writeCommit} from './commit-object'
 import {takeOutGitlinks} from './gitlinks'
+import {addAll, placeLargeFiles, sizesOf} from './large-files'
 
 export const DEFAULT_EXCLUDES = [
   'node_modules/',
@@ -160,7 +161,7 @@ async function stageWithOwnRepositories(
     await untrackIgnored(git, store, checkout, repository)
   }
 
-  await git({store, checkout}, ['add', '--all', '--', '.'])
+  await addAll(git, store, checkout)
 }
 
 /**
@@ -172,7 +173,7 @@ async function stagedTree(git: Git, store: string, checkout: Checkout) {
   let added = false
 
   try {
-    await git(target, ['add', '--all', '--', '.'])
+    await addAll(git, store, checkout)
     added = true
     const tree = oneLine(await git(target, ['write-tree']))
 
@@ -343,6 +344,7 @@ export async function checkOut(
   removeLeftovers(checkout)
   await git({store, checkout}, ['read-tree', commit])
   await git({store, checkout}, ['checkout-index', '--all'])
+  await placeLargeFiles(git, {store, folder: checkout.folder}, commit)
 }
 
 export interface SnapshotPair {
@@ -414,20 +416,6 @@ export async function anyHoldsFiles(
   const trees = await treesOf(git, store, commits)
 
   return [...trees.values()].some(tree => tree !== EMPTY_TREE)
-}
-
-async function sizesOf(git: Git, store: string, blobs: string[]) {
-  if (blobs.length === 0) return new Map<string, number>()
-
-  const output = await git(
-    {store},
-    ['cat-file', '--batch-check=%(objectsize)'],
-    blobs.map(blob => `${blob}\n`).join('')
-  )
-
-  const sizes = output.split('\n')
-
-  return new Map(blobs.map((blob, at) => [blob, Number(sizes[at])]))
 }
 
 export async function changedFiles(

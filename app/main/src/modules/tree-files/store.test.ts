@@ -1,12 +1,14 @@
 import type {VersionedFolder} from './store'
 
+import {createHash} from 'node:crypto'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import {afterEach, beforeEach, expect, inject, it} from 'vitest'
+import {afterEach, beforeEach, describe, expect, inject, it} from 'vitest'
 
 import {createGit} from './git'
-import {changedFiles, storeExists, takeSnapshot} from './store'
+import {changedFiles, checkOut, storeExists, takeSnapshot} from './store'
+import {switchTo} from './swap-store'
 import {removeFolder} from './test-cleanup'
 
 let root: string
@@ -323,4 +325,110 @@ it('reads no global or system config, takes no git variable from the app’s own
   expect(fs.existsSync(ran)).toBe(false)
   expect(fs.existsSync(path.join(root, 'elsewhere'))).toBe(false)
   expect(fs.existsSync(pathRan)).toBe(false)
+})
+
+const LARGE = 100 * 1024 * 1024
+
+/** Sparse, so a test writes one in a moment. */
+function writeLarge(name: string, start: string) {
+  const file = path.join(copy.folder, name)
+  fs.mkdirSync(path.dirname(file), {recursive: true})
+  fs.writeFileSync(file, start)
+  fs.truncateSync(file, LARGE)
+}
+
+function hashOf(file: string) {
+  return createHash('sha256').update(fs.readFileSync(file)).digest('hex')
+}
+
+async function storedSizeOf(commit: string, name: string) {
+  const size = await git({store: copy.store}, [
+    'cat-file',
+    '-s',
+    `${commit}:${name}`,
+  ])
+
+  return Number(size)
+}
+
+function emptyFolder(name: string): VersionedFolder {
+  const folder = path.join(root, name)
+  fs.mkdirSync(folder)
+
+  return {store: copy.store, folder, index: path.join(root, `${name}-index`)}
+}
+
+describe('a file of 100 MB or more', () => {
+  it('keeps every version in the Tree’s large-file folder by hash, with only a pointer in each Snapshot, and lists it at its own size', async () => {
+    writeLarge('media/clip.mp4', 'first')
+    write('notes.md', 'small')
+    const firstHash = hashOf(path.join(copy.folder, 'media/clip.mp4'))
+    const first = await snapshot('reply-1', null)
+
+    writeLarge('media/clip.mp4', 'second')
+    const secondHash = hashOf(path.join(copy.folder, 'media/clip.mp4'))
+    const second = await snapshot('reply-2', first)
+
+    expect(await storedSizeOf(second, 'notes.md')).toBe(5)
+    expect(await storedSizeOf(second, 'media/clip.mp4')).toBeLessThan(1024)
+
+    const kept = path.join(copy.store, 'uz-large-files')
+
+    expect(fs.readdirSync(kept).toSorted()).toEqual(
+      [firstHash, secondHash].toSorted()
+    )
+    expect(hashOf(path.join(kept, firstHash))).toBe(firstHash)
+
+    const changed = await changedFiles(git, copy.store, [
+      {turnId: 'reply-1', from: null, to: first},
+      {turnId: 'reply-2', from: first, to: second},
+    ])
+
+    expect(changed.get('reply-1')).toEqual([
+      {path: 'media/clip.mp4', change: 'created', size: LARGE},
+      {path: 'notes.md', change: 'created', size: 5},
+    ])
+    expect(changed.get('reply-2')).toEqual([
+      {path: 'media/clip.mp4', change: 'edited', size: LARGE},
+    ])
+  })
+
+  it('gives a Reply that left it alone its parent’s Snapshot, and keeps it as a small file once it shrinks', async () => {
+    writeLarge('clip.mp4', 'first')
+    const first = await snapshot('reply-1', null)
+
+    expect(await snapshot('reply-2', first)).toBe(first)
+
+    write('clip.mp4', 'small now')
+    const third = await snapshot('reply-3', first)
+
+    expect(await contentAt(third, 'clip.mp4')).toBe('small now')
+  })
+
+  it('fills a folder with each version as a file of its own, never a link to the one kept, and swaps a folder to another version', async () => {
+    writeLarge('clip.mp4', 'first')
+    const firstHash = hashOf(path.join(copy.folder, 'clip.mp4'))
+    const first = await snapshot('reply-1', null)
+
+    writeLarge('clip.mp4', 'second')
+    const secondHash = hashOf(path.join(copy.folder, 'clip.mp4'))
+    const second = await snapshot('reply-2', first)
+
+    const other = emptyFolder('other')
+    await checkOut(git, other, first)
+    const placed = path.join(other.folder, 'clip.mp4')
+
+    expect(hashOf(placed)).toBe(firstHash)
+    expect(fs.lstatSync(placed).isFile()).toBe(true)
+    expect(fs.statSync(placed).nlink).toBe(1)
+
+    await switchTo(git, other, second)
+
+    expect(hashOf(placed)).toBe(secondHash)
+
+    fs.appendFileSync(placed, 'edited where it was placed')
+    await switchTo(git, other, first)
+
+    expect(hashOf(placed)).toBe(firstHash)
+  })
 })

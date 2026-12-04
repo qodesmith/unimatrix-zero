@@ -17,6 +17,12 @@ import fs from 'node:fs'
 import path from 'node:path'
 
 import {endsThread} from './folder-rows'
+import {
+  cloneOrCopy,
+  largeFileIn,
+  placeLargeFiles,
+  startOfFile,
+} from './large-files'
 import {listFolder, listSnapshot} from './listing'
 import {createCopies, hasExecuteBit, inWorkingCopy} from './location'
 import {openWith, reveal} from './opening'
@@ -181,11 +187,15 @@ export function createSnapshotFiles(context: FilesContext) {
   }
 
   async function sampleOf(file: Known) {
-    return isLinkMode(file.mode)
-      ? Buffer.alloc(0)
-      : context
-          .blobs()
-          .start(context.storeOf(file.treeId), file.blob, SAMPLE_BYTES)
+    if (isLinkMode(file.mode)) return Buffer.alloc(0)
+
+    const store = context.storeOf(file.treeId)
+
+    if (file.large !== null) {
+      return startOfFile(largeFileIn(store, file.large), SAMPLE_BYTES)
+    }
+
+    return context.blobs().start(store, file.blob, SAMPLE_BYTES)
   }
 
   async function kindOf(file: Known) {
@@ -198,7 +208,14 @@ export function createSnapshotFiles(context: FilesContext) {
   }
 
   async function copyOf(file: Known) {
-    return copies.copyOf(context.storeOf(file.treeId), file.blob, file.path)
+    return copies.copyOf(context.storeOf(file.treeId), file, file.path)
+  }
+
+  /** A large file is served from the Tree's own read-only version, uncopied. */
+  async function servedPathOf(file: Known) {
+    return file.large === null
+      ? copyOf(file)
+      : largeFileIn(context.storeOf(file.treeId), file.large)
   }
 
   async function openable(id: TreeFileId): Promise<Openable | null> {
@@ -222,6 +239,21 @@ export function createSnapshotFiles(context: FilesContext) {
     }
   }
 
+  async function saveVersion(file: Known, target: string) {
+    const store = context.storeOf(file.treeId)
+
+    if (file.large === null) {
+      await context.blobs().write(store, file.blob, target)
+
+      return
+    }
+
+    // The user's chosen file, which the dialog already agreed to replace.
+    fs.rmSync(target, {force: true})
+    await cloneOrCopy(largeFileIn(store, file.large), target)
+    fs.chmodSync(target, 0o644)
+  }
+
   async function writeSnapshot(treeId: string, commit: string, target: string) {
     const indexes = path.join(context.tempDir, 'indexes')
     fs.mkdirSync(indexes, {recursive: true, mode: 0o700})
@@ -237,6 +269,7 @@ export function createSnapshotFiles(context: FilesContext) {
         'checkout-index',
         '--all',
       ])
+      await placeLargeFiles(git, {store, folder: target}, commit)
     } finally {
       fs.rmSync(checkout.index, {force: true})
     }
@@ -283,7 +316,7 @@ export function createSnapshotFiles(context: FilesContext) {
       const {preview, tooLarge} = await kindOf(file)
 
       return {
-        path: await copyOf(file),
+        path: await servedPathOf(file),
         preview,
         mediaType: mediaTypeOf(file.path),
         tooLarge,
@@ -318,9 +351,7 @@ export function createSnapshotFiles(context: FilesContext) {
 
       if (target === null) return {saved: false}
 
-      await context
-        .blobs()
-        .write(context.storeOf(file.treeId), file.blob, target)
+      await saveVersion(file, target)
 
       return {saved: true}
     },

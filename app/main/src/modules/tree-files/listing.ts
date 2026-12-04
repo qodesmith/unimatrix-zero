@@ -1,10 +1,14 @@
 import type {Git} from './git'
 import type {TreeFile} from '@uz/contract/tree-files'
 
+import {mayBePointer, pointersAmong} from './large-files'
+
 interface Entry {
   mode: string
   blob: string
   size: number
+  /** The hash a file of 100 MB or more is kept under. */
+  large: string | null
 }
 
 export interface ListedFile extends Entry {
@@ -20,15 +24,39 @@ async function entriesOf(git: Git, store: string, commit: string | null) {
 
   const output = await git({store}, ['ls-tree', '-r', '-z', '--long', commit])
 
-  return new Map(
+  const entries = new Map(
     output.split('\0').flatMap(line => {
       const [, mode, blob, size, filePath] = LONG_ENTRY.exec(line) ?? []
 
       return mode && blob && size && filePath
-        ? [[filePath, {mode, blob, size: Number(size)}] as const]
+        ? [[filePath, {mode, blob, size: Number(size), large: null}] as const]
         : []
     })
   )
+
+  return withLargeFiles(git, store, entries)
+}
+
+async function withLargeFiles(
+  git: Git,
+  store: string,
+  entries: Map<string, Entry>
+) {
+  const pointers = await pointersAmong(git, store, [
+    ...new Set(
+      [...entries.values()].flatMap(({blob, size}) =>
+        mayBePointer(size) ? [blob] : []
+      )
+    ),
+  ])
+
+  for (const entry of entries.values()) {
+    const large = pointers.get(entry.blob)
+
+    if (large) Object.assign(entry, {size: large.size, large: large.hash})
+  }
+
+  return entries
 }
 
 /**
@@ -52,14 +80,13 @@ export async function listSnapshot(
     own ? entriesOf(git, store, parent) : new Map<string, Entry>(),
   ])
 
-  const kept = [...entries].map(([filePath, {mode, blob, size}]) => ({
-    mode,
-    blob,
-    size,
+  const kept = [...entries].map(([filePath, entry]) => ({
+    mode: entry.mode,
+    blob: entry.blob,
+    size: entry.size,
+    large: entry.large,
     path: filePath,
-    change: own
-      ? changeOf({mode, blob, size}, parentEntries.get(filePath))
-      : null,
+    change: own ? changeOf(entry, parentEntries.get(filePath)) : null,
   }))
 
   const deleted = [...parentEntries].flatMap(([filePath, entry]) =>

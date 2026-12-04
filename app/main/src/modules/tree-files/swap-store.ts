@@ -4,6 +4,7 @@ import type {VersionedFolder} from './store'
 import fs from 'node:fs'
 import path from 'node:path'
 
+import {placeLargeFiles} from './large-files'
 import {EMPTY_TREE, commitFolder} from './store'
 
 function swapRef(id: string) {
@@ -46,6 +47,9 @@ export async function switchTo(
     '-u',
     commit ?? EMPTY_TREE,
   ])
+
+  if (commit)
+    await placeLargeFiles(git, {store, folder: checkout.folder}, commit)
 }
 
 const NAMED = 5
