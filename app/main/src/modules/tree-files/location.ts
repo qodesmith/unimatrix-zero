@@ -1,10 +1,12 @@
 import type {GitBlobs} from './git'
 
+import {execFile} from 'node:child_process'
 import {randomUUID} from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
+import {promisify} from 'node:util'
 
-import {cloneOrCopy} from './large-files'
+const run = promisify(execFile)
 
 export const LINK_REFUSED =
   'That file is a link, which Unimatrix Zero never follows.'
@@ -46,6 +48,20 @@ export function inWorkingCopy(folder: string, filePath: string) {
 export function hasExecuteBit(stat: fs.Stats) {
   // oxlint-disable-next-line no-bitwise -- the mode's execute bits
   return process.platform !== 'win32' && (stat.mode & 0o111) !== 0
+}
+
+/**
+ * Never a link, whose edits would change the version kept. Node never clones
+ * on macOS; `cp -c` copies in full where it can't clone.
+ */
+export async function cloneOrCopy(from: string, to: string) {
+  if (process.platform === 'darwin') {
+    await run('/bin/cp', ['-c', from, to])
+
+    return
+  }
+
+  await fs.promises.copyFile(from, to, fs.constants.COPYFILE_FICLONE)
 }
 
 /** A large file's bytes are in `cloneFrom`, never in its blob. */

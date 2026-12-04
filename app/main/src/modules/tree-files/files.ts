@@ -17,14 +17,14 @@ import fs from 'node:fs'
 import path from 'node:path'
 
 import {endsThread} from './folder-rows'
+import {largeFileIn, placeLargeFiles, startOfFile} from './large-files'
+import {listFolder, listSnapshot} from './listing'
 import {
   cloneOrCopy,
-  largeFileIn,
-  placeLargeFiles,
-  startOfFile,
-} from './large-files'
-import {listFolder, listSnapshot} from './listing'
-import {createCopies, hasExecuteBit, inWorkingCopy} from './location'
+  createCopies,
+  hasExecuteBit,
+  inWorkingCopy,
+} from './location'
 import {openWith, reveal} from './opening'
 import {SAMPLE_BYTES, isLinkMode, mediaTypeOf, previewOf} from './preview'
 import {heldAfter} from './snapshot-rows'

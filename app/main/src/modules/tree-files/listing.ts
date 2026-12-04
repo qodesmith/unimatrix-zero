@@ -1,66 +1,12 @@
 import type {Git} from './git'
+import type {Entry} from './large-files'
 import type {TreeFile} from '@uz/contract/tree-files'
 
-import {mayBePointer, pointersAmong} from './large-files'
-
-interface Entry {
-  mode: string
-  blob: string
-  size: number
-  largeHash: string | null
-}
+import {entriesOf} from './large-files'
 
 export interface ListedFile extends Entry {
   path: string
   change: TreeFile['change']
-}
-
-/** `<mode> blob <object> <size>\t<path>`, the size padded with spaces. */
-const LONG_ENTRY = /^(\d+) blob ([\da-f]+) +(\d+)\t(.+)$/su
-
-async function entriesOf(git: Git, store: string, commit: string | null) {
-  if (commit === null) return new Map<string, Entry>()
-
-  const output = await git({store}, ['ls-tree', '-r', '-z', '--long', commit])
-
-  const entries = new Map(
-    output.split('\0').flatMap(line => {
-      const [, mode, blob, size, filePath] = LONG_ENTRY.exec(line) ?? []
-
-      return mode && blob && size && filePath
-        ? [
-            [
-              filePath,
-              {mode, blob, size: Number(size), largeHash: null},
-            ] as const,
-          ]
-        : []
-    })
-  )
-
-  return withLargeFiles(git, store, entries)
-}
-
-async function withLargeFiles(
-  git: Git,
-  store: string,
-  entries: Map<string, Entry>
-) {
-  const pointers = await pointersAmong(git, store, [
-    ...new Set(
-      [...entries.values()].flatMap(({blob, size}) =>
-        mayBePointer(size) ? [blob] : []
-      )
-    ),
-  ])
-
-  for (const entry of entries.values()) {
-    const large = pointers.get(entry.blob)
-
-    if (large) Object.assign(entry, {size: large.size, largeHash: large.hash})
-  }
-
-  return entries
 }
 
 /**

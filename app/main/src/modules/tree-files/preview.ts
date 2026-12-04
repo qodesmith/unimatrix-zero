@@ -63,7 +63,7 @@ const DOCUMENTS = new Set(
 )
 
 const LINK_MODE = '120000'
-const PROGRAM_MODE = '100755'
+export const PROGRAM_MODE = '100755'
 
 const PDF_MAGIC = '%PDF-'
 

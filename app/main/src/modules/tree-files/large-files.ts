@@ -1,13 +1,12 @@
 import type {Checkout, Git} from './git'
 
 import {MIB} from '@uz/contract/sizes'
-import {execFile} from 'node:child_process'
 import {createHash, randomUUID} from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
-import {promisify} from 'node:util'
 
-const run = promisify(execFile)
+import {cloneOrCopy, hasExecuteBit} from './location'
+import {PROGRAM_MODE, isLinkMode} from './preview'
 
 /** Git copes badly with files this large (ADR 0010). */
 const LARGE_FILE_BYTES = 100 * MIB
@@ -35,7 +34,7 @@ function parsePointer(text: string): LargeFile | null {
   return hash && size ? {hash, size: Number(size)} : null
 }
 
-export function mayBePointer(size: number) {
+function mayBePointer(size: number) {
   return size === POINTER_BYTES
 }
 
@@ -65,24 +64,10 @@ export async function startOfFile(file: string, bytes: number) {
 }
 
 /**
- * Never a link, whose edits would change the version kept. Node never clones
- * on macOS; `cp -c` copies in full where it can't clone.
- */
-export async function cloneOrCopy(from: string, to: string) {
-  if (process.platform === 'darwin') {
-    await run('/bin/cp', ['-c', from, to])
-
-    return
-  }
-
-  await fs.promises.copyFile(from, to, fs.constants.COPYFILE_FICLONE)
-}
-
-/**
  * The large files among `blobs`. Text output can't be cut by byte counts, so
  * each blob's header is found by its name.
  */
-export async function pointersAmong(
+async function pointersAmong(
   git: Git,
   store: string,
   blobs: string[]
@@ -138,6 +123,66 @@ export async function sizesOf(git: Git, store: string, blobs: string[]) {
   return sizes
 }
 
+export interface Entry {
+  mode: string
+  blob: string
+  size: number
+  largeHash: string | null
+}
+
+/** `<mode> blob <object> <size>\t<path>`, the size padded with spaces. */
+const LONG_ENTRY = /^(\d+) blob ([\da-f]+) +(\d+)\t(.+)$/su
+
+/** Each file in `commit` by path, a large file's size its own. */
+export async function entriesOf(
+  git: Git,
+  store: string,
+  commit: string | null
+) {
+  if (commit === null) return new Map<string, Entry>()
+
+  const output = await git({store}, ['ls-tree', '-r', '-z', '--long', commit])
+
+  const entries = new Map(
+    output.split('\0').flatMap(line => {
+      const [, mode, blob, size, filePath] = LONG_ENTRY.exec(line) ?? []
+
+      return mode && blob && size && filePath
+        ? [
+            [
+              filePath,
+              {mode, blob, size: Number(size), largeHash: null},
+            ] as const,
+          ]
+        : []
+    })
+  )
+
+  return withLargeFiles(git, store, entries)
+}
+
+async function withLargeFiles(
+  git: Git,
+  store: string,
+  entries: Map<string, Entry>
+) {
+  const pointers = await pointersAmong(git, store, [
+    ...new Set(
+      [...entries.values()].flatMap(({blob, size}) =>
+        mayBePointer(size) ? [blob] : []
+      )
+    ),
+  ])
+
+  for (const entry of entries.values()) {
+    const large = pointers.get(entry.blob)
+
+    if (large) Object.assign(entry, {size: large.size, largeHash: large.hash})
+  }
+
+  return entries
+}
+
 /**
  * Hashes by size and modified time, so an unchanged file isn't read again
  * (ADR 0010). Keyed by the file itself, not its path.
@@ -159,7 +204,7 @@ async function hashOf(file: string) {
 }
 
 /** The copy is hashed, not the file, which the AI may still be writing. */
-async function keepCopyOf(store: string, file: string) {
+async function keepCopyOf(store: string, file: string): Promise<LargeFile> {
   const folder = path.dirname(largeFileIn(store, '0'))
   fs.mkdirSync(folder, {recursive: true, mode: 0o700})
   const part = path.join(folder, `.${randomUUID()}.part`)
@@ -167,6 +212,7 @@ async function keepCopyOf(store: string, file: string) {
   try {
     await cloneOrCopy(file, part)
     const hash = await hashOf(part)
+    const {size} = fs.statSync(part)
     const kept = largeFileIn(store, hash)
 
     if (!fs.existsSync(kept)) {
@@ -174,7 +220,7 @@ async function keepCopyOf(store: string, file: string) {
       fs.renameSync(part, kept)
     }
 
-    return hash
+    return {hash, size}
   } finally {
     fs.rmSync(part, {force: true})
   }
@@ -188,21 +234,20 @@ async function hashFor(
   store: string,
   {file, stat}: {file: string; stat: fs.Stats},
   keep: boolean
-) {
+): Promise<LargeFile> {
   const key = statKey(stat)
   const hash = hashed.get(key) ?? (await hashOf(file))
   hashed.set(key, hash)
 
-  if (!keep || fs.existsSync(largeFileIn(store, hash))) return hash
+  if (!keep || fs.existsSync(largeFileIn(store, hash))) {
+    return {hash, size: stat.size}
+  }
 
   return keepCopyOf(store, file)
 }
 
 function modeOf(stat: fs.Stats) {
-  // oxlint-disable-next-line no-bitwise -- the mode's execute bits
-  const program = process.platform !== 'win32' && (stat.mode & 0o111) !== 0
-
-  return program ? '100755' : '100644'
+  return hasExecuteBit(stat) ? PROGRAM_MODE : '100644'
 }
 
 interface Staged extends LargeFile {
@@ -225,8 +270,7 @@ async function largeAmong(
       staged.push({
         path: filePath,
         mode: modeOf(stat),
-        size: stat.size,
-        hash: await hashFor(store, {file, stat}, keep),
+        ...(await hashFor(store, {file, stat}, keep)),
       })
     }
   }
@@ -238,21 +282,41 @@ function nulSeparated(entries: string[]) {
   return entries.map(entry => `${entry}\0`).join('')
 }
 
+/**
+ * Each pointer's blob, keyed by store and pointer: a pointer never matches
+ * its file, so every large file is staged again on every Snapshot.
+ */
+const pointerBlobs = new Map<string, string>()
+
+async function pointerBlobOf(
+  git: Git,
+  target: {store: string; checkout: Checkout},
+  file: LargeFile
+) {
+  const pointer = pointerOf(file)
+  const key = `${target.store}\0${pointer}`
+  const known = pointerBlobs.get(key)
+
+  if (known) return known
+
+  const blob = await git(target, ['hash-object', '-w', '--stdin'], pointer)
+
+  pointerBlobs.set(key, blob.trim())
+
+  return blob.trim()
+}
+
 async function stagePointers(
   git: Git,
-  target: Parameters<Git>[0],
+  target: {store: string; checkout: Checkout},
   staged: Staged[]
 ) {
   const entries: string[] = []
 
   for (const file of staged) {
-    const blob = await git(
-      target,
-      ['hash-object', '-w', '--stdin'],
-      pointerOf(file)
+    entries.push(
+      `${file.mode} ${await pointerBlobOf(git, target, file)}\t${file.path}`
     )
-
-    entries.push(`${file.mode} ${blob.trim()}\t${file.path}`)
   }
 
   await git(
@@ -298,11 +362,6 @@ export async function addAll(
   if (staged.length > 0) await stagePointers(git, target, staged)
 }
 
-/** `<mode> blob <object> <size>\t<path>`, the size padded with spaces. */
-const TREE_ENTRY = /^(\d+) blob ([\da-f]+) +(\d+)\t(.+)$/su
-
-const LINK_MODE = '120000'
-
 /**
  * After git writes a Snapshot into `folder`, each large file there is its
  * pointer; this puts the version itself in its place.
@@ -312,36 +371,20 @@ export async function placeLargeFiles(
   {store, folder}: {store: string; folder: string},
   commit: string
 ) {
-  const listed = await git({store}, ['ls-tree', '-r', '-z', '--long', commit])
-
-  const candidates = listed.split('\0').flatMap(line => {
-    const [, mode, blob, size, filePath] = TREE_ENTRY.exec(line) ?? []
-
-    return mode &&
-      mode !== LINK_MODE &&
-      blob &&
-      filePath &&
-      mayBePointer(Number(size))
-      ? [{blob, path: filePath, mode}]
-      : []
-  })
-
-  const pointers = await pointersAmong(
+  for (const [filePath, {mode, largeHash}] of await entriesOf(
     git,
     store,
-    candidates.map(({blob}) => blob)
-  )
-
-  for (const {blob, path: filePath, mode} of candidates) {
-    const large = pointers.get(blob)
-
-    if (large) await place(store, large, {folder, filePath, mode})
+    commit
+  )) {
+    if (largeHash !== null && !isLinkMode(mode)) {
+      await place(store, largeHash, {folder, filePath, mode})
+    }
   }
 }
 
 async function place(
   store: string,
-  {hash}: LargeFile,
+  hash: string,
   {folder, filePath, mode}: {folder: string; filePath: string; mode: string}
 ) {
   const file = path.join(folder, ...filePath.split('/'))
@@ -352,7 +395,7 @@ async function place(
 
   try {
     await cloneOrCopy(largeFileIn(store, hash), part)
-    fs.chmodSync(part, mode === '100755' ? 0o755 : 0o644)
+    fs.chmodSync(part, mode === PROGRAM_MODE ? 0o755 : 0o644)
     fs.renameSync(part, file)
   } finally {
     fs.rmSync(part, {force: true})
