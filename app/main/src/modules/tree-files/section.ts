@@ -67,7 +67,7 @@ const PERMISSION_MODE_LINES: Record<PermissionMode, string> = {
     'The user’s Permission mode is Full access: your tool calls run without asking, with no Sandbox.',
   auto: 'The user’s Permission mode is Auto: another AI reviews each tool call that would ask the user, and may refuse it. Commands run inside the Sandbox.',
   'auto-accept-edits':
-    'The user’s Permission mode is Auto-accept edits: edits in your working folder and commands inside the Sandbox run without asking, and the user is asked before anything else.',
+    'The user’s Permission mode is Auto-accept edits: reading files, edits in your working folder and commands inside the Sandbox run without asking, and the user is asked before anything else.',
   supervised:
     'The user’s Permission mode is Supervised: reading files and commands that only read run without asking, and the user is asked before every edit and any other command.',
 }
