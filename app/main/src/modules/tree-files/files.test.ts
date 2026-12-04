@@ -1016,7 +1016,7 @@ function startOf(file: string) {
 }
 
 describe('a file of 100 MB or more', () => {
-  it('lists it at its own size, and at an earlier Turn serves, opens and saves that version, never the one in the Tree’s folder', async () => {
+  it('lists it at its own size, and at an earlier Turn serves that version from the Tree’s own read-only one with no copy, and opens and saves it', async () => {
     const first = await send(null)
     aiWritesLarge('clip.mp4', 'first-')
     await finish(first)
