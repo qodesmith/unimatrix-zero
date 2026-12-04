@@ -13,7 +13,6 @@ import os from 'node:os'
 import path from 'node:path'
 import {afterEach, beforeEach, describe, expect, inject, it} from 'vitest'
 
-import {MOST_LINKED_FILES} from './linking'
 import {createTreeFiles, storesFolderOf} from './main'
 import {removeFolder} from './test-cleanup'
 
@@ -49,6 +48,21 @@ const desktop: Desktop = {
   thumbnail: unused,
 }
 
+function newTreeFiles(mostLinkedFiles?: number) {
+  return createTreeFiles({
+    db,
+    userData,
+    tempDir: path.join(root, 'no-copies'),
+    desktop,
+    publish: () => undefined,
+    onFailure: error => failures.push(error),
+    gitProgram: () => gitProgram,
+    onWaitingForGit: () => undefined,
+    onFolderChanged: changed => foldersChanged.push(changed),
+    mostLinkedFiles,
+  })
+}
+
 beforeEach(() => {
   db = openDatabase({file: ':memory:', migrationsFolder})
   root = fs.realpathSync.native(
@@ -63,17 +77,7 @@ beforeEach(() => {
   picked = null
   gitProgram = inject('gitProgram')
 
-  treeFiles = createTreeFiles({
-    db,
-    userData,
-    tempDir: path.join(root, 'no-copies'),
-    desktop,
-    publish: () => undefined,
-    onFailure: error => failures.push(error),
-    gitProgram: () => gitProgram,
-    onWaitingForGit: () => undefined,
-    onFolderChanged: changed => foldersChanged.push(changed),
-  })
+  treeFiles = newTreeFiles()
 
   turns = createTurns({
     db,
@@ -839,8 +843,9 @@ it('refuses while a Reply is being written, and once the Tree works in a folder'
 })
 
 it('refuses a folder with too many files after the excludes, counting none they leave out', async () => {
+  treeFiles = newTreeFiles(10)
   const large = newFolder('large')
-  const many = Array.from({length: MOST_LINKED_FILES + 1}, (_, at) => at)
+  const many = Array.from({length: 11}, (_, at) => at)
 
   fs.mkdirSync(path.join(large, 'node_modules'))
 
@@ -861,7 +866,7 @@ it('refuses a folder with too many files after the excludes, counting none they 
 
   await expect(
     treeFiles.workInFolder({treeId: other, replyId: null, folder: tooLarge})
-  ).rejects.toThrow(/more than 50,000 files/u)
+  ).rejects.toThrow(/more than 10 files/u)
 })
 
 it('passes the folder’s own CLAUDE.md and AGENTS.md to the AI, never a parent folder’s', async () => {
