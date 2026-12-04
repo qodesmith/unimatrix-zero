@@ -97,9 +97,7 @@ function signIn(
 it('signs in on a thread kept out of the user’s history that holds the server alone, opens the page, and ends only once its own login completes and the thread connects again, then drops the thread', async () => {
   const codex = fakeServer()
   const {pages, outcome} = signIn(codex)
-  await settled()
-
-  expect(pages).toEqual([PAGE])
+  await expect.poll(() => pages).toEqual([PAGE])
 
   codex.completed(false, 'another-login')
   codex.completed(false, LOGIN, 'another-thread')
@@ -135,8 +133,8 @@ it('signs in on a thread kept out of the user’s history that holds the server 
 
 it('fails in plain words when the sign-in fails, and drops the thread', async () => {
   const codex = fakeServer()
-  const {outcome} = signIn(codex)
-  await settled()
+  const {pages, outcome} = signIn(codex)
+  await expect.poll(() => pages).toEqual([PAGE])
   codex.completed(false)
 
   expect(await outcome).toBe(
@@ -151,8 +149,8 @@ it('fails in plain words when the sign-in fails, and drops the thread', async ()
 it('stops when the sign-in is canceled, and drops the thread', async () => {
   const codex = fakeServer()
   const cancel = new AbortController()
-  const {outcome} = signIn(codex, {signal: cancel.signal})
-  await settled()
+  const {pages, outcome} = signIn(codex, {signal: cancel.signal})
+  await expect.poll(() => pages).toEqual([PAGE])
   cancel.abort()
 
   expect(await outcome).toBe('Error: Sign-in canceled.')
