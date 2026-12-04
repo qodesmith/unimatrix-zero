@@ -85,9 +85,7 @@ it('says an SSE server works with Claude only', async () => {
   })
 
   await expect
-    .element(
-      group().getByText('Works with Claude only. A ChatGPT Tree can’t use it.')
-    )
+    .element(group().getByText('Works with Claude only. ChatGPT can’t use it.'))
     .toBeVisible()
   expect(
     group()
@@ -164,6 +162,54 @@ it('forgets a deleted server’s status, so a new entry under its id starts with
   await expect
     .element(group().getByRole('switch', {name: 'Files'}))
     .toBeVisible()
+  await expect.element(failed).not.toBeInTheDocument()
+})
+
+it('forgets an edited server’s status when its settings change, and keeps it through a rename', async () => {
+  const main = await renderGroup({
+    entries: [localEntry()],
+    status: [
+      {
+        type: 'MCP_SERVER_STATUS',
+        provider: 'claude',
+        serverId: 'files',
+        status: 'failed',
+        message: 'npx: command not found',
+      },
+    ],
+  })
+
+  const failed = group().getByText(/couldn’t start/u)
+
+  await expect.element(failed).toBeVisible()
+
+  main.publish({
+    type: 'MCP_SERVERS_CHANGED',
+    mcpServers: {entries: [localEntry({name: 'My files'})]},
+  })
+
+  await expect
+    .element(group().getByRole('switch', {name: 'My files'}))
+    .toBeVisible()
+  await expect.element(failed).toBeVisible()
+
+  main.publish({
+    type: 'MCP_SERVERS_CHANGED',
+    mcpServers: {
+      entries: [
+        localEntry({
+          name: 'My files',
+          transport: {
+            type: 'stdio',
+            command: 'bunx',
+            args: ['files-server'],
+            env: {},
+          },
+        }),
+      ],
+    },
+  })
+
   await expect.element(failed).not.toBeInTheDocument()
 })
 

@@ -9,8 +9,7 @@ export const SOURCE_NAMES: Record<McpImportSource, string> = {
   codex: 'Codex',
 }
 
-export const CLAUDE_ONLY =
-  'Works with Claude only. A ChatGPT Tree can’t use it.'
+export const CLAUDE_ONLY = 'Works with Claude only. ChatGPT can’t use it.'
 
 function shown(arg: string) {
   return /\s/u.test(arg) || arg === '' ? JSON.stringify(arg) : arg

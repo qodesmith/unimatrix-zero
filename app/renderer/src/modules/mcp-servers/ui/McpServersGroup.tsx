@@ -74,8 +74,7 @@ export function McpServersGroup({openTreeId}: McpServersGroupProps) {
       />
       <ReviewDialog
         open={dialogStep(state) === 'review'}
-        servers={'servers' in state ? state.servers : []}
-        dropped={'dropped' in state ? state.dropped : []}
+        {...reviewed(state)}
         running={state.status === 'adding'}
         error={state.status === 'refused' ? state.error : null}
         onCancel={addition.cancel}
@@ -99,6 +98,23 @@ function dialogStep(state: AdditionState) {
     case 'foundNothing':
     case 'importing':
       return null
+    default:
+      throw new Error('Unknown addition state.')
+  }
+}
+
+function reviewed(state: AdditionState) {
+  switch (state.status) {
+    case 'reviewing':
+    case 'adding':
+    case 'refused':
+      return {servers: state.servers, dropped: state.dropped}
+    case 'idle':
+    case 'failed':
+    case 'foundNothing':
+    case 'drafting':
+    case 'importing':
+      return {servers: [], dropped: []}
     default:
       throw new Error('Unknown addition state.')
   }

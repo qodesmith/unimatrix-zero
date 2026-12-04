@@ -36,7 +36,13 @@ export const mcpServerHandlers = {
   },
 
   'mcp-server.update': ({id, name, transport}, deps) => {
+    const before = deps.mcpServers.entry(id)
     const entry = inLibrary(deps.mcpServers.update(id, {name, transport}))
+
+    if (!isDeepStrictEqual(before?.transport, transport)) {
+      deps.mcp.forgetStatus(id)
+    }
+
     publishLibrary(deps)
 
     return entry

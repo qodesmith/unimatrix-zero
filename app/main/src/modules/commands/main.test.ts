@@ -1722,6 +1722,28 @@ describe('MCP servers', () => {
     expect(sentMcpServers()).toEqual([['linear']])
   })
 
+  it('forgets an edited server’s status when its settings change, and keeps it through a rename', async () => {
+    await addServers()
+
+    await send({
+      type: 'mcp-server.update',
+      id: 'github',
+      name: 'Work GitHub',
+      transport: githubServer,
+    })
+
+    expect(mcpStatusForgotten).toEqual([])
+
+    await send({
+      type: 'mcp-server.update',
+      id: 'github',
+      name: 'Work GitHub',
+      transport: {...githubServer, args: ['work']},
+    })
+
+    expect(mcpStatusForgotten).toEqual(['github'])
+  })
+
   it('imports only the servers the library doesn’t hold under the same name and settings', async () => {
     await addServers()
     const otherLinear = {...linearServer, url: 'https://mcp.linear.app/v2'}

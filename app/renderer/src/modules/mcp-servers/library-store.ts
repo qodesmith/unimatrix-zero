@@ -1,5 +1,5 @@
 import type {AppEvent} from '@uz/contract/events'
-import type {McpServerEntry} from '@uz/contract/mcp-servers'
+import type {McpServerEntry, McpTransport} from '@uz/contract/mcp-servers'
 import type {McpServerStatus} from '@uz/contract/providers'
 
 import {Store} from '@tanstack/react-store'
@@ -26,6 +26,43 @@ function withNewest(status: McpServerStatus[], next: McpServerStatus) {
   ]
 }
 
+function sameValues(a: Record<string, string>, b: Record<string, string>) {
+  const keys = Object.keys(a)
+
+  return (
+    keys.length === Object.keys(b).length &&
+    keys.every(key => a[key] === b[key])
+  )
+}
+
+function sameTransport(a: McpTransport, b: McpTransport) {
+  if (a.type === 'stdio' || b.type === 'stdio') {
+    return (
+      a.type === 'stdio' &&
+      b.type === 'stdio' &&
+      a.command === b.command &&
+      a.args.length === b.args.length &&
+      a.args.every((arg, index) => arg === b.args[index]) &&
+      sameValues(a.env, b.env)
+    )
+  }
+
+  return (
+    a.type === b.type && a.url === b.url && sameValues(a.headers, b.headers)
+  )
+}
+
+function sameSettings(
+  before: McpServerEntry[],
+  after: McpServerEntry[],
+  serverId: string
+) {
+  const was = before.find(entry => entry.id === serverId)
+  const now = after.find(entry => entry.id === serverId)
+
+  return Boolean(was && now && sameTransport(was.transport, now.transport))
+}
+
 export function applyMcpServersEvent(store: McpServersStore, event: AppEvent) {
   if (event.type === 'SNAPSHOT') {
     store.setState(() => ({
@@ -36,12 +73,13 @@ export function applyMcpServersEvent(store: McpServersStore, event: AppEvent) {
 
   if (event.type === 'MCP_SERVERS_CHANGED') {
     const {entries} = event.mcpServers
-    const ids = new Set(entries.map(entry => entry.id))
 
-    // A new entry can take a deleted one's id.
+    // A new entry can take a deleted one's id, and an edit can change what the status was about.
     store.setState(state => ({
       entries,
-      status: state.status.filter(known => ids.has(known.serverId)),
+      status: state.status.filter(known =>
+        sameSettings(state.entries, entries, known.serverId)
+      ),
     }))
   }
 
