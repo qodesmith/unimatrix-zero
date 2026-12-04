@@ -364,7 +364,7 @@ export async function addAll(
 
 /**
  * After git writes a Snapshot into `folder`, each large file there is its
- * pointer; this puts the version itself in its place.
+ * pointer.
  */
 export async function placeLargeFiles(
   git: Git,

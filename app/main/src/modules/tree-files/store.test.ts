@@ -309,7 +309,7 @@ function emptyFolder(name: string): VersionedFolder {
 }
 
 describe('a file of 100 MB or more', () => {
-  it('keeps every version in the Tree’s large-file folder by hash, with only a pointer in each Snapshot, and lists it at its own size', async () => {
+  it('keeps every version in the Tree’s large-file folder by hash, with only a pointer in each Snapshot', async () => {
     writeLarge('media/clip.mp4', 'first')
     write('notes.md', 'small')
     const firstHash = hashOf(path.join(copy.folder, 'media/clip.mp4'))
@@ -329,19 +329,6 @@ describe('a file of 100 MB or more', () => {
       [firstHash, secondHash].toSorted()
     )
     expect(hashOf(path.join(kept, firstHash))).toBe(firstHash)
-
-    const changed = await changedFiles(git, copy.store, [
-      {turnId: 'reply-1', from: null, to: first},
-      {turnId: 'reply-2', from: first, to: second},
-    ])
-
-    expect(changed.get('reply-1')).toEqual([
-      {path: 'media/clip.mp4', change: 'created', size: LARGE},
-      {path: 'notes.md', change: 'created', size: 5},
-    ])
-    expect(changed.get('reply-2')).toEqual([
-      {path: 'media/clip.mp4', change: 'edited', size: LARGE},
-    ])
   })
 
   it('gives a Reply that left it alone its parent’s Snapshot, and keeps it as a small file once it shrinks', async () => {

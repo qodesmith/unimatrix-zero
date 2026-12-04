@@ -235,7 +235,6 @@ export function createSnapshotFiles(context: FilesContext) {
     )
   }
 
-  /** A kept large file is served as it is, read-only, with no copy. */
   async function servedPathOf(file: Known) {
     return keptLargeFileOf(file) ?? copyOf(file)
   }

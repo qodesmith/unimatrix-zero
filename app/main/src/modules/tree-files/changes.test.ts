@@ -39,6 +39,16 @@ async function snapshot(replyId: string, parent: string | null) {
   return takeSnapshot(git, copy, {replyId, parent})
 }
 
+const LARGE = 100 * 1024 * 1024
+
+/** Sparse, so a test writes one in a moment. */
+function writeLarge(name: string, start: string) {
+  const file = path.join(copy.folder, name)
+  fs.mkdirSync(path.dirname(file), {recursive: true})
+  fs.writeFileSync(file, start)
+  fs.truncateSync(file, LARGE)
+}
+
 it('lists what each Reply created, edited and deleted, with the size it left each file at', async () => {
   write('kept.md', 'same')
   write('gone.md', 'bye')
@@ -89,3 +99,25 @@ it.skipIf(process.platform === 'win32')(
     ])
   }
 )
+
+it('lists a file of 100 MB or more at its own size', async () => {
+  writeLarge('media/clip.mp4', 'first')
+  write('notes.md', 'small')
+  const first = await snapshot('reply-1', null)
+
+  writeLarge('media/clip.mp4', 'second')
+  const second = await snapshot('reply-2', first)
+
+  const changed = await changedFiles(git, copy.store, [
+    {turnId: 'reply-1', from: null, to: first},
+    {turnId: 'reply-2', from: first, to: second},
+  ])
+
+  expect(changed.get('reply-1')).toEqual([
+    {path: 'media/clip.mp4', change: 'created', size: LARGE},
+    {path: 'notes.md', change: 'created', size: 5},
+  ])
+  expect(changed.get('reply-2')).toEqual([
+    {path: 'media/clip.mp4', change: 'edited', size: LARGE},
+  ])
+})
