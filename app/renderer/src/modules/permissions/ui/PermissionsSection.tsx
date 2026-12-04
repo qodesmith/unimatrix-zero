@@ -10,11 +10,11 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from '#shadcn/ui/collapsible'
-import {listedOnNarrowing} from '@uz/contract/permissions'
 import {ChevronRightIcon} from 'lucide-react'
 import {useState} from 'react'
 
 import {MODES} from '../modes'
+import {listedOnNarrowing} from '../narrowing'
 import {NarrowingPrompt} from './NarrowingPrompt'
 import {OwnMode} from './OwnMode'
 

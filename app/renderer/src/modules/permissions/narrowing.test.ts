@@ -1,8 +1,8 @@
-import type {PermissionMode} from './main'
+import type {PermissionMode} from '@uz/contract/permissions'
 
 import {describe, expect, it} from 'vitest'
 
-import {listedOnNarrowing} from './main'
+import {listedOnNarrowing} from './narrowing'
 
 const trees = (
   ['full-access', 'auto', 'auto-accept-edits', 'supervised', null] as const
