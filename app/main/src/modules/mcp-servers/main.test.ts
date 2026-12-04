@@ -7,7 +7,7 @@ import {DEFAULT_TREE_TOOLS} from '@uz/contract/tools'
 import path from 'node:path'
 import {beforeEach, describe, expect, it} from 'vitest'
 
-import {createMcpServerStatus, createMcpServers} from './main'
+import {createMcpServerStatus, createMcpServers, mcpServerConfigs} from './main'
 
 const migrationsFolder = path.resolve(import.meta.dirname, '../../../drizzle')
 
@@ -108,7 +108,7 @@ describe('the servers on in a Tree', () => {
     library.update(github?.id ?? '', local('GitHub', 'uvx'))
 
     expect(tree.mcpServers).toEqual(['github'])
-    expect(library.configsFor(tree.id)).toEqual([
+    expect(mcpServerConfigs(db, tree.id)).toEqual([
       {
         id: 'github',
         transport: {type: 'stdio', command: 'uvx', args: [], env: {}},
@@ -120,7 +120,7 @@ describe('the servers on in a Tree', () => {
     const tree = newTree()
     library.add([local('GitHub')], new Date())
 
-    expect(library.configsFor(tree.id)).toEqual([])
+    expect(mcpServerConfigs(db, tree.id)).toEqual([])
     expect(newTree().mcpServers).toEqual(['github'])
   })
 
@@ -134,7 +134,7 @@ describe('the servers on in a Tree', () => {
     expect(library.delete('github')).toEqual({
       treeIds: [first.id, second.id].toSorted(),
     })
-    expect(library.configsFor(first.id).map(config => config.id)).toEqual([
+    expect(mcpServerConfigs(db, first.id).map(config => config.id)).toEqual([
       'linear',
     ])
     expect(library.list().entries.map(entry => entry.id)).toEqual(['linear'])
@@ -174,5 +174,23 @@ describe('each server’s status', () => {
 
     expect(published).toEqual(told)
     expect(statuses.list()).toEqual([told[3], told[1], told[2]])
+  })
+
+  it('is forgotten on every Provider for a server that is deleted', () => {
+    const statuses = createMcpServerStatus(() => undefined)
+
+    const linear = {
+      type: 'MCP_SERVER_STATUS',
+      provider: 'claude',
+      serverId: 'linear',
+      status: 'connected',
+    } as const
+
+    statuses.apply({...linear, serverId: 'github', status: 'failed'})
+    statuses.apply({...linear, provider: 'chatgpt', serverId: 'github'})
+    statuses.apply(linear)
+    statuses.forget('github')
+
+    expect(statuses.list()).toEqual([linear])
   })
 })

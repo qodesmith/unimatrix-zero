@@ -137,6 +137,36 @@ it('says, per Provider, that a server couldn’t start with its message, and kee
   await expect.element(failed).not.toBeInTheDocument()
 })
 
+it('forgets a deleted server’s status, so a new entry under its id starts without it', async () => {
+  const main = await renderGroup({
+    entries: [localEntry()],
+    status: [
+      {
+        type: 'MCP_SERVER_STATUS',
+        provider: 'claude',
+        serverId: 'files',
+        status: 'failed',
+        message: 'npx: command not found',
+      },
+    ],
+  })
+
+  const failed = group().getByText(/couldn’t start/u)
+
+  await expect.element(failed).toBeVisible()
+
+  main.publish({type: 'MCP_SERVERS_CHANGED', mcpServers: {entries: []}})
+  main.publish({
+    type: 'MCP_SERVERS_CHANGED',
+    mcpServers: {entries: [localEntry()]},
+  })
+
+  await expect
+    .element(group().getByRole('switch', {name: 'Files'}))
+    .toBeVisible()
+  await expect.element(failed).not.toBeInTheDocument()
+})
+
 it('asks the user to sign in for the Provider that needs it, waits on their browser, and says why main refused', async () => {
   const main = await renderGroup({
     entries: [webEntry()],

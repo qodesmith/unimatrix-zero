@@ -36,7 +36,14 @@ export function applyMcpServersEvent(store: McpServersStore, event: AppEvent) {
   }
 
   if (event.type === 'MCP_SERVERS_CHANGED') {
-    store.setState(state => ({...state, entries: event.mcpServers.entries}))
+    const {entries} = event.mcpServers
+    const ids = new Set(entries.map(entry => entry.id))
+
+    // A new entry can take a deleted one's id.
+    store.setState(state => ({
+      entries,
+      status: state.status.filter(known => ids.has(known.serverId)),
+    }))
   }
 
   if (event.type === 'MCP_SERVER_STATUS') {

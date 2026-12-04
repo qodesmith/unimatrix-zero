@@ -136,6 +136,8 @@ function SignIn({entry, provider}: SignInProps) {
   }
 
   function cancel() {
+    if (signInTransition(state, {type: 'canceled'}) === state) return
+
     send({type: 'canceled'})
     void bridge().send({
       type: 'mcp-server.cancel-sign-in',

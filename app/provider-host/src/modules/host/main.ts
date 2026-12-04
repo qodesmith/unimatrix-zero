@@ -20,23 +20,19 @@ import {HostCommandSchema} from '@uz/contract/host'
 import {signInFailed} from '@uz/contract/providers'
 
 /** The steps of connecting the Provider itself. */
-type ConnectCommand = Extract<
-  HostCommand,
-  {
-    type:
-      | 'sign-in.start'
-      | 'sign-in.page-opened'
-      | 'sign-in.code'
-      | 'sign-in.cancel'
-  }
->
-
-const CONNECT_COMMANDS = new Set<HostCommand['type']>([
+const CONNECT_COMMAND_TYPES = [
   'sign-in.start',
   'sign-in.page-opened',
   'sign-in.code',
   'sign-in.cancel',
-])
+] as const satisfies readonly HostCommand['type'][]
+
+type ConnectCommand = Extract<
+  HostCommand,
+  {type: (typeof CONNECT_COMMAND_TYPES)[number]}
+>
+
+const CONNECT_COMMANDS = new Set<HostCommand['type']>(CONNECT_COMMAND_TYPES)
 
 function isConnect(command: HostCommand): command is ConnectCommand {
   return CONNECT_COMMANDS.has(command.type)

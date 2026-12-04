@@ -53,16 +53,18 @@ interface Host {
 
 type McpServerStatus = z.infer<typeof McpServerStatusEvent>
 
-type McpMessage = Extract<
-  HostMessage,
-  {type: 'MCP_SERVER_STATUS' | 'MCP_SIGN_IN_PAGE' | 'MCP_SIGN_IN_FINISHED'}
->
-
-const MCP_MESSAGES = new Set<HostMessage['type']>([
+const MCP_MESSAGE_TYPES = [
   'MCP_SERVER_STATUS',
   'MCP_SIGN_IN_PAGE',
   'MCP_SIGN_IN_FINISHED',
-])
+] as const satisfies readonly HostMessage['type'][]
+
+type McpMessage = Extract<
+  HostMessage,
+  {type: (typeof MCP_MESSAGE_TYPES)[number]}
+>
+
+const MCP_MESSAGES = new Set<HostMessage['type']>(MCP_MESSAGE_TYPES)
 
 function isMcpMessage(message: HostMessage): message is McpMessage {
   return MCP_MESSAGES.has(message.type)

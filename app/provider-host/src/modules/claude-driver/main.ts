@@ -149,8 +149,8 @@ export function createClaudeDriver({
         request,
         signal
       ),
-    mcpSignIn: async (request, openPage, signal) =>
-      signInToMcpServer(
+    mcpSignIn: async (request, openPage, signal) => {
+      await signInToMcpServer(
         {
           query: run,
           env: await hostEnv(request.vendorProgram),
@@ -159,7 +159,13 @@ export function createClaudeDriver({
         request,
         openPage,
         signal
-      ),
+      )
+      // Nothing else reports status until the next Reply.
+      mcpStatus.report(
+        [{name: request.server.id, status: 'connected'}],
+        [request.server]
+      )
+    },
     onMcpServerStatus: mcpStatus.on,
   }
 }

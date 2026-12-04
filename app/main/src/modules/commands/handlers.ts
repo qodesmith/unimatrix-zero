@@ -49,7 +49,7 @@ export interface HandlerDeps {
   settings: SettingsStore
   systemPrompts: SystemPrompts
   mcpServers: McpServers
-  mcp: Pick<Mcp, 'import' | 'signIn' | 'cancelSignIn'>
+  mcp: Pick<Mcp, 'import' | 'signIn' | 'cancelSignIn' | 'forgetStatus'>
   layout: LayoutStore
   downloadGitAgain: () => void
   publish: (event: AppEvent) => void

@@ -1,7 +1,11 @@
 import type {Command} from '@uz/contract/commands'
 import type {AppEvent} from '@uz/contract/events'
 import type {HostCommand} from '@uz/contract/host'
-import type {McpServerConfig, McpTransport} from '@uz/contract/mcp-servers'
+import type {
+  McpImportResult,
+  McpServerConfig,
+  McpTransport,
+} from '@uz/contract/mcp-servers'
 import type {ProviderId} from '@uz/contract/providers'
 import type {TreeTools} from '@uz/contract/tools'
 
@@ -58,10 +62,14 @@ let shownFiles: unknown[]
 let unwatchedTrees: string[]
 let mcpSignIns: {provider: ProviderId; server: McpServerConfig}[]
 let mcpSignInsCanceled: {provider: ProviderId; serverId: string}[]
+let mcpStatusForgotten: string[]
+let imported: McpImportResult
 
 beforeEach(() => {
   mcpSignIns = []
   mcpSignInsCanceled = []
+  mcpStatusForgotten = []
+  imported = {servers: [], dropped: [], file: null}
   treeHasFiles = false
   linkOutcome = 'canceled'
   linkRequests = []
@@ -206,12 +214,15 @@ beforeEach(() => {
     systemPrompts: createSystemPrompts(db, settings),
     mcpServers: createMcpServers(db),
     mcp: {
-      import: async () => ({servers: [], dropped: [], file: null}),
+      import: async () => imported,
       signIn: async (provider, server) => {
         mcpSignIns.push({provider, server})
       },
       cancelSignIn: (provider, serverId) => {
         mcpSignInsCanceled.push({provider, serverId})
+      },
+      forgetStatus: serverId => {
+        mcpStatusForgotten.push(serverId)
       },
     },
     layout: createLayout(db),
@@ -1692,7 +1703,7 @@ describe('MCP servers', () => {
     )
   })
 
-  it('switches a deleted server off in every Tree, telling every window the library and each Tree it was on in', async () => {
+  it('switches a deleted server off in every Tree, forgets its status, and tells every window the library and each Tree it was on in', async () => {
     await addServers()
     const tree = await createTree()
     const other = await setMcpServer((await createTree()).id, 'github', false)
@@ -1704,10 +1715,38 @@ describe('MCP servers', () => {
     })
     expect(libraries()).toEqual([['linear']])
     expect(changed()).toEqual([{...tree, mcpServers: ['linear']}])
+    expect(mcpStatusForgotten).toEqual(['github'])
 
     await sendPrompt(other.id, null)
 
     expect(sentMcpServers()).toEqual([['linear']])
+  })
+
+  it('imports only the servers the library doesn’t hold under the same name and settings', async () => {
+    await addServers()
+    const otherLinear = {...linearServer, url: 'https://mcp.linear.app/v2'}
+    imported = {
+      servers: [
+        {name: 'GitHub', transport: githubServer},
+        {name: 'Linear', transport: otherLinear},
+        {name: 'Work GitHub', transport: githubServer},
+      ],
+      dropped: [],
+      file: '/home/sam/.claude.json',
+    }
+
+    expect(
+      await send({type: 'mcp-server.import', from: 'claude-code'})
+    ).toEqual({
+      ok: true,
+      value: {
+        ...imported,
+        servers: [
+          {name: 'Linear', transport: otherLinear},
+          {name: 'Work GitHub', transport: githubServer},
+        ],
+      },
+    })
   })
 
   it('answers not-found for a server the library doesn’t have, or a Tree that doesn’t exist, telling no window anything', async () => {

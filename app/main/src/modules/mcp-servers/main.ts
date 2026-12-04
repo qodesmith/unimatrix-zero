@@ -153,8 +153,6 @@ export function createMcpServers(db: Database) {
         return deleted ? {treeIds} : null
       })
     },
-
-    configsFor: (treeId: string) => mcpServerConfigs(db, treeId),
   }
 }
 
@@ -168,6 +166,13 @@ export function createMcpServerStatus(publish: (event: AppEvent) => void) {
     apply: (status: McpServerStatus) => {
       newest.set(JSON.stringify([status.provider, status.serverId]), status)
       publish(status)
+    },
+
+    /** A new entry can take a deleted one's id. */
+    forget: (serverId: string) => {
+      for (const [key, status] of newest) {
+        if (status.serverId === serverId) newest.delete(key)
+      }
     },
 
     list: () => [...newest.values()],
@@ -209,6 +214,8 @@ export function createMcp({
     }),
 
     statusChanged: status.apply,
+
+    forgetStatus: status.forget,
 
     import: async (from: McpImportSource) =>
       importMcpServers(from, {home, env: await environment()}),

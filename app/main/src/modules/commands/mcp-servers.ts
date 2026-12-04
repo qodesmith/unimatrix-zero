@@ -1,5 +1,7 @@
 import type {HandlerDeps, Handlers} from './handlers'
-import type {McpServerEntry} from '@uz/contract/mcp-servers'
+import type {McpServerDraft, McpServerEntry} from '@uz/contract/mcp-servers'
+
+import {isDeepStrictEqual} from 'node:util'
 
 import {NotFoundError, found} from './not-found'
 
@@ -11,6 +13,14 @@ function inLibrary(entry: McpServerEntry | null): McpServerEntry {
   if (!entry) throw new NotFoundError(GONE_FROM_LIBRARY)
 
   return entry
+}
+
+/** Importing again adds only what the library doesn't hold yet. */
+function sameServer(entry: McpServerEntry, server: McpServerDraft) {
+  return (
+    entry.name === server.name &&
+    isDeepStrictEqual(entry.transport, server.transport)
+  )
 }
 
 function publishLibrary({mcpServers, publish}: HandlerDeps) {
@@ -44,6 +54,7 @@ export const mcpServerHandlers = {
 
     if (!deleted) throw new NotFoundError(GONE_FROM_LIBRARY)
 
+    deps.mcp.forgetStatus(id)
     publishLibrary(deps)
 
     for (const treeId of deleted.treeIds) {
@@ -55,7 +66,17 @@ export const mcpServerHandlers = {
     return {}
   },
 
-  'mcp-server.import': async ({from}, {mcp}) => mcp.import(from),
+  'mcp-server.import': async ({from}, {mcp, mcpServers}) => {
+    const imported = await mcp.import(from)
+    const {entries} = mcpServers.list()
+
+    return {
+      ...imported,
+      servers: imported.servers.filter(
+        server => !entries.some(entry => sameServer(entry, server))
+      ),
+    }
+  },
 
   'mcp-server.sign-in': async ({serverId, provider}, {mcpServers, mcp}) => {
     const {id, transport} = inLibrary(mcpServers.entry(serverId))
