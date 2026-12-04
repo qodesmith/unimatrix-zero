@@ -13,9 +13,10 @@ import {PermissionsSection} from './PermissionsSection'
 
 async function renderSection(
   saved: Partial<Settings> = {},
-  trees: readonly Tree[] = []
+  trees: readonly Tree[] = [],
+  refusesSettings = false
 ) {
-  const main = fakeMain(saved)
+  const main = fakeMain({settings: saved, refusesSettings})
   globalThis.window.uz = main
 
   const screen = await render(
@@ -223,6 +224,18 @@ describe('the narrowing prompt', () => {
       {type: 'settings.update', changes: {permissionMode: 'auto'}},
       {type: 'settings.update', changes: {permissionMode: 'supervised'}},
     ])
+  })
+
+  it('shows no prompt when main refuses the narrower global mode', async () => {
+    const {main} = await renderSection({}, everyMode, true)
+
+    await pickGlobal('Supervised')
+
+    await expect.poll(() => main.sent).toHaveLength(1)
+    await expect
+      .element(group().getByRole('radio', {name: 'Full access'}))
+      .toBeChecked()
+    await expect.element(prompt()).not.toBeInTheDocument()
   })
 
   it.each([

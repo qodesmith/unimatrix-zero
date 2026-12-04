@@ -39,10 +39,10 @@ export function PermissionsSection({
   const toGlobal = useCommand()
   const [narrowing, setNarrowing] = useState<Narrowing | null>(null)
 
-  function changeGlobal(mode: PermissionMode) {
-    void update({permissionMode: mode})
-
+  async function changeGlobal(mode: PermissionMode) {
     const wide = listedOnNarrowing(trees, permissionMode, mode)
+
+    if (!(await update({permissionMode: mode}))) return
 
     if (wide.length > 0) setNarrowing({to: mode, trees: wide})
   }
@@ -58,7 +58,7 @@ export function PermissionsSection({
         reachNote="Every Tree that doesn't use its own mode, from the next Reply."
         value={permissionMode}
         options={MODES}
-        onChange={changeGlobal}
+        onChange={mode => void changeGlobal(mode)}
       />
       <OwnModeTrees
         trees={trees.filter(tree => tree.permissionMode !== null)}

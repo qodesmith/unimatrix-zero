@@ -26,8 +26,13 @@ export function savedTree(fields: Partial<Tree> = {}): Tree {
   }
 }
 
-export function fakeMain(saved: Partial<Settings> = {}) {
-  const settings: Settings = {...DEFAULT_SETTINGS, ...saved}
+interface FakeMainOptions {
+  settings?: Partial<Settings>
+  refusesSettings?: boolean
+}
+
+export function fakeMain(options: FakeMainOptions = {}) {
+  const settings: Settings = {...DEFAULT_SETTINGS, ...options.settings}
   const sent: Command[] = []
 
   function answer(command: Command): CommandOutcome<CommandType> {
@@ -36,6 +41,10 @@ export function fakeMain(saved: Partial<Settings> = {}) {
     }
 
     if (command.type !== 'settings.update') throw new Error('Not faked')
+
+    if (options.refusesSettings) {
+      return {ok: false, error: {code: 'handler-failed', message: 'Refused'}}
+    }
 
     Object.assign(settings, command.changes)
 

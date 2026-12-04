@@ -1,6 +1,6 @@
 import type {LinkedFolderCommand} from './fake-linked-folder'
 import type {FakeSnapshot, TreeFileCommand} from './fake-tree-files'
-import type {TreeSettingCommand} from './fake-tree-settings'
+import type {TreePanelCommand} from './fake-tree-panel'
 import type {Attachment} from '@uz/contract/attachments'
 import type {Bridge} from '@uz/contract/bridge'
 import type {Command, CommandOutcome, CommandType} from '@uz/contract/commands'
@@ -24,7 +24,7 @@ import {DEFAULT_TREE_TOOLS} from '@uz/contract/tools'
 
 import {fakeLinkedFolder, isLinkedFolderCommand} from './fake-linked-folder'
 import {fakeTreeFiles, isTreeFileCommand} from './fake-tree-files'
-import {fakeTreeSettings, isTreeSettingCommand} from './fake-tree-settings'
+import {fakeTreePanel, isTreePanelCommand} from './fake-tree-panel'
 
 export type {FakeSnapshot} from './fake-tree-files'
 
@@ -163,7 +163,7 @@ export function fakeMain(saved: Saved = {}) {
   const snapshots = saved.snapshots ?? {}
   const answerTreeFile = fakeTreeFiles(snapshots, saved.fileDetails)
 
-  const answerTreeSetting = fakeTreeSettings(changeTree)
+  const answerTreePanel = fakeTreePanel(changeTree)
 
   const answerLinkedFolder = fakeLinkedFolder({
     pickedFolders,
@@ -227,7 +227,7 @@ export function fakeMain(saved: Saved = {}) {
             | 'image.load'
             | 'reply.answer-admin-ask'
         }
-      | TreeSettingCommand
+      | TreePanelCommand
       | {type: `system-prompt.${string}`}
       | TreeFileCommand
       | LinkedFolderCommand
@@ -369,7 +369,7 @@ export function fakeMain(saved: Saved = {}) {
         return {ok: true, value: {}}
       }
 
-      if (isTreeSettingCommand(command)) return answerTreeSetting(command)
+      if (isTreePanelCommand(command)) return answerTreePanel(command)
 
       if (command.type === 'reply.answer-admin-ask') {
         const {decision, ...ask} = command

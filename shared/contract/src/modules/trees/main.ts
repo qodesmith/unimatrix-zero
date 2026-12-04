@@ -22,7 +22,6 @@ export const TreeSchema = z.strictObject({
   setupCommand: z.string().max(SETUP_COMMAND_MAX_LENGTH).nullable(),
   /** The Tree's own Permission mode; null while it uses the global one. */
   permissionMode: PermissionModeSchema.nullable(),
-  /** Its "Always allow in this Tree" grants. */
   grants: z.array(ApprovalGrantSchema),
   /**
    * Where the Tree works, when the user picked a folder: `replyId` is where

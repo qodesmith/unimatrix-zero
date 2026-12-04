@@ -3,7 +3,7 @@ import type {Tree} from '@uz/contract/trees'
 
 import {sameGrant} from '@uz/contract/permissions'
 
-const TREE_SETTINGS = [
+const TREE_PANEL_COMMANDS = [
   'tree.set-tools',
   'tree.set-setup-command',
   'tree.set-permission-mode',
@@ -11,15 +11,15 @@ const TREE_SETTINGS = [
   'trees.use-global-permission-mode',
 ] as const
 
-export type TreeSettingCommand = Extract<
+export type TreePanelCommand = Extract<
   Command,
-  {type: (typeof TREE_SETTINGS)[number]}
+  {type: (typeof TREE_PANEL_COMMANDS)[number]}
 >
 
-export function isTreeSettingCommand(
+export function isTreePanelCommand(
   command: Command
-): command is TreeSettingCommand {
-  return TREE_SETTINGS.some(type => type === command.type)
+): command is TreePanelCommand {
+  return TREE_PANEL_COMMANDS.some(type => type === command.type)
 }
 
 type ChangeTree = (
@@ -27,12 +27,8 @@ type ChangeTree = (
   edit: (tree: Tree) => Tree
 ) => CommandOutcome<CommandType>
 
-/**
- * Answers the commands that change a Tree's own settings, each publishing the
- * changed Tree.
- */
-export function fakeTreeSettings(changeTree: ChangeTree) {
-  return (command: TreeSettingCommand): CommandOutcome<CommandType> => {
+export function fakeTreePanel(changeTree: ChangeTree) {
+  return (command: TreePanelCommand): CommandOutcome<CommandType> => {
     switch (command.type) {
       case 'tree.set-tools': {
         const {changes} = command
@@ -72,7 +68,7 @@ export function fakeTreeSettings(changeTree: ChangeTree) {
         return {ok: true, value: {}}
 
       default:
-        throw new Error('Unknown Tree setting.')
+        throw new Error('Unknown Tree panel command.')
     }
   }
 }
