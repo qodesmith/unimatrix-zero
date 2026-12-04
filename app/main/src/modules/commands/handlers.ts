@@ -287,8 +287,8 @@ export const handlers: Handlers = {
     return {}
   },
 
-  'reply.answer-approval': (command, {turns, adminAsks}) => {
-    const {replyId, answer, adminPassword} = command
+  'reply.answer-approval': (command, {trees, turns, adminAsks, publish}) => {
+    const {treeId, replyId, answer, adminPassword} = command
     const waiting = turns.waitingApproval(command)
     const action = waiting?.action
 
@@ -307,7 +307,18 @@ export const handlers: Handlers = {
       })
     }
 
-    if (!turns.answerApproval(command)) {
+    let answered: boolean
+
+    try {
+      answered = turns.answerApproval(command)
+    } finally {
+      // The grant is kept even when the host can't be reached.
+      if (waiting && answer === 'always-allow') {
+        publish({type: 'TREE_CHANGED', tree: found(trees.get(treeId))})
+      }
+    }
+
+    if (!answered) {
       adminAsks.commandEnded(replyId, waiting?.toolCallId)
 
       throw new NotFoundError('That Approval card is no longer waiting.')

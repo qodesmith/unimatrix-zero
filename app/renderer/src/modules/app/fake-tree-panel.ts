@@ -8,7 +8,6 @@ const TREE_PANEL_COMMANDS = [
   'tree.set-setup-command',
   'tree.set-permission-mode',
   'tree.revoke-grant',
-  'trees.use-global-permission-mode',
 ] as const
 
 export type TreePanelCommand = Extract<
@@ -59,13 +58,6 @@ export function fakeTreePanel(changeTree: ChangeTree) {
           grants: tree.grants.filter(grant => !sameGrant(grant, revoked)),
         }))
       }
-
-      case 'trees.use-global-permission-mode':
-        for (const treeId of command.treeIds) {
-          changeTree(treeId, tree => ({...tree, permissionMode: null}))
-        }
-
-        return {ok: true, value: {}}
 
       default:
         throw new Error('Unknown Tree panel command.')

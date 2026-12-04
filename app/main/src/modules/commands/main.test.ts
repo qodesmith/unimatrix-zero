@@ -910,6 +910,33 @@ describe('Reply commands', () => {
     ])
   })
 
+  it('tells every window the Tree changed on Always allow, even when the host can’t be reached', async () => {
+    const tree = await createTree()
+    const {reply} = await sendPrompt(tree.id, null)
+    deps.turns.hostEvent('claude', {
+      type: 'APPROVAL_REQUESTED',
+      treeId: tree.id,
+      replyId: reply.id,
+      approvalId: 'a1',
+      action: {kind: 'host', host: 'example.com'},
+    })
+    hostReachable = false
+    published = []
+
+    const outcome = await send({
+      type: 'reply.answer-approval',
+      treeId: tree.id,
+      replyId: reply.id,
+      approvalId: 'a1',
+      answer: 'always-allow',
+    })
+
+    expect(outcome).toMatchObject({ok: false})
+    expect(changed().map(changedTree => changedTree.grants)).toEqual([
+      [{kind: 'host', host: 'example.com'}],
+    ])
+  })
+
   it('answers not-found for retrying a Reply the Tree doesn’t have', async () => {
     const tree = await createTree()
 

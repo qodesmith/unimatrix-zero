@@ -9,6 +9,7 @@ import type {ReactNode} from 'react'
 import {ABOUT} from '#modules/connections/main'
 import {DEFAULT_LAYOUT} from '@uz/contract/layout'
 import {DEFAULT_SETTINGS} from '@uz/contract/settings'
+import {toast} from 'sonner'
 import {describe, expect, it, onTestFinished, vi} from 'vitest'
 import {render} from 'vitest-browser-react'
 import {cdp, page, userEvent} from 'vitest/browser'
@@ -403,6 +404,33 @@ describe('the Permission mode label beside the Input', () => {
       {type: 'tree.set-permission-mode', treeId, mode: 'full-access'},
       {type: 'tree.set-permission-mode', treeId, mode: null},
     ])
+  })
+
+  it('shows a toast for each refusal, even when two in a row say the same', async () => {
+    const main = fakeMain()
+    await openNewTree(main)
+    globalThis.window.uz = {
+      ...main,
+      send: (async (command: Command) =>
+        command.type === 'tree.set-permission-mode'
+          ? {
+              ok: false,
+              error: {code: 'handler-failed', message: 'The disk is full.'},
+            }
+          : main.send(command)) as Bridge['send'],
+    }
+    const refused = page.getByText('The disk is full.', {exact: true})
+
+    await label('Full access').click()
+    await menuMode('Supervised').click()
+    await expect.element(refused).toBeVisible()
+
+    toast.dismiss()
+    await expect.element(refused).not.toBeInTheDocument()
+
+    await label('Full access').click()
+    await menuMode('Auto').click()
+    await expect.element(refused).toBeVisible()
   })
 })
 

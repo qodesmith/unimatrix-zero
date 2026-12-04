@@ -160,6 +160,14 @@ export function fakeMain(saved: Saved = {}) {
     return {ok: true, value: change(index, edit(found))}
   }
 
+  function followGlobalMode(treeIds: string[]): CommandOutcome<CommandType> {
+    for (const treeId of treeIds) {
+      changeTree(treeId, tree => ({...tree, permissionMode: null}))
+    }
+
+    return {ok: true, value: {}}
+  }
+
   const snapshots = saved.snapshots ?? {}
   const answerTreeFile = fakeTreeFiles(snapshots, saved.fileDetails)
 
@@ -226,6 +234,7 @@ export function fakeMain(saved: Saved = {}) {
             | 'snapshots.download-again'
             | 'image.load'
             | 'reply.answer-admin-ask'
+            | 'trees.use-global-permission-mode'
         }
       | TreePanelCommand
       | {type: `system-prompt.${string}`}
@@ -370,6 +379,10 @@ export function fakeMain(saved: Saved = {}) {
       }
 
       if (isTreePanelCommand(command)) return answerTreePanel(command)
+
+      if (command.type === 'trees.use-global-permission-mode') {
+        return followGlobalMode(command.treeIds)
+      }
 
       if (command.type === 'reply.answer-admin-ask') {
         const {decision, ...ask} = command
