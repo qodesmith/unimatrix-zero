@@ -1062,7 +1062,7 @@ describe('a file of 100 MB or more', () => {
     expect(startOf(path.join(all, 'clip.mp4'))).toBe('first-')
   })
 
-  it('lists and previews one changed in the Tree’s folder since the last Snapshot, and keeps no copy of it until a Snapshot does', async () => {
+  it('lists and previews one changed in the Tree’s folder since the last Snapshot, and keeps no copy of it before a Snapshot', async () => {
     const first = await replyWriting(null, {'a.txt': 'one'})
     aiWritesLarge('clip.mp4', 'draft-')
 
