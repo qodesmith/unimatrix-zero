@@ -1,18 +1,18 @@
 import type {TreeModeChoice} from '../tree-mode'
 import type {PermissionMode} from '@uz/contract/permissions'
 
-import {Refusal} from '#modules/bridge/main'
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuLabel,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuTrigger,
-} from '#shadcn/ui/dropdown-menu'
-import {InputGroupButton} from '#shadcn/ui/input-group'
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectLabel,
+  SelectTrigger,
+  SelectValue,
+} from '#shadcn/ui/select'
 import {ShieldIcon} from 'lucide-react'
+import {useEffect} from 'react'
+import {toast} from 'sonner'
 
 import {MODE_NAMES} from '../modes'
 import {useTreeMode} from '../tree-mode'
@@ -30,39 +30,36 @@ export function PermissionModeLabel({
   const name = MODE_NAMES[mode.effective]
   const shown = ownMode === null ? name : `${name} · this Tree`
 
+  useEffect(() => {
+    if (mode.error !== null) toast(mode.error)
+  }, [mode.error])
+
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger
-        render={
-          <InputGroupButton className="h-6 gap-1 px-1.5 font-normal text-muted-foreground" />
-        }
+    <Select<TreeModeChoice>
+      value={mode.choice}
+      onValueChange={choice => {
+        if (choice !== null) mode.choose(choice)
+      }}
+    >
+      <SelectTrigger
         aria-label={`Permission mode: ${shown}`}
+        className="h-6 max-w-56 gap-1 border-transparent bg-transparent px-1.5 font-normal text-muted-foreground shadow-none hover:bg-muted aria-expanded:bg-muted dark:bg-transparent dark:hover:bg-muted/50"
       >
         <ShieldIcon />
-        <span className="truncate">{shown}</span>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-auto">
-        <DropdownMenuGroup>
-          <DropdownMenuLabel>
-            Applies to this Tree from its next Reply.
-          </DropdownMenuLabel>
-          <DropdownMenuRadioGroup
-            value={mode.choice}
-            onValueChange={(choice: TreeModeChoice) => mode.choose(choice)}
-          >
-            {mode.choices.map(({value, label}) => (
-              <DropdownMenuRadioItem key={value} value={value}>
-                {label}
-              </DropdownMenuRadioItem>
-            ))}
-          </DropdownMenuRadioGroup>
-        </DropdownMenuGroup>
-        {mode.error !== null && (
-          <div className="max-w-64 px-2 py-1.5">
-            <Refusal error={mode.error} />
-          </div>
-        )}
-      </DropdownMenuContent>
-    </DropdownMenu>
+        <SelectValue>
+          <span className="truncate">{shown}</span>
+        </SelectValue>
+      </SelectTrigger>
+      <SelectContent className="w-auto min-w-48">
+        <SelectGroup>
+          <SelectLabel>Applies to this Tree from its next Reply.</SelectLabel>
+          {mode.choices.map(({value, label}) => (
+            <SelectItem key={value} value={value}>
+              {label}
+            </SelectItem>
+          ))}
+        </SelectGroup>
+      </SelectContent>
+    </Select>
   )
 }

@@ -37,11 +37,7 @@ export function TreePanel({tree, open, onOpenChange}: TreePanelProps) {
             systemPrompt={tree.systemPrompt}
           />
           <TreeToolsSection treeId={tree.id} tools={tree.tools} />
-          <TreePermissions
-            treeId={tree.id}
-            permissionMode={tree.permissionMode}
-            grants={tree.grants}
-          />
+          <TreePermissions tree={tree} />
           <TreeSetupCommand
             key={tree.setupCommand}
             treeId={tree.id}

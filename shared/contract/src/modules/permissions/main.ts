@@ -26,7 +26,7 @@ export function widerOrEqual(a: PermissionMode, b: PermissionMode) {
  * The own modes the narrowing prompt lists when the global mode changes from
  * `from` to `to`: none unless the change narrows.
  */
-export function wideOnNarrowing<
+export function listedOnNarrowing<
   T extends {permissionMode: PermissionMode | null},
 >(trees: readonly T[], from: PermissionMode, to: PermissionMode): T[] {
   if (widerOrEqual(to, from)) return []

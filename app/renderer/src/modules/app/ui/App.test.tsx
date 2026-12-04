@@ -312,11 +312,11 @@ it('says file history can’t work on a Linux too old for the app’s git, and n
 })
 
 function label(name: string) {
-  return page.getByRole('button', {name: `Permission mode: ${name}`})
+  return page.getByRole('combobox', {name: `Permission mode: ${name}`})
 }
 
 function menuMode(name: string) {
-  return page.getByRole('menuitemradio', {name, exact: true})
+  return page.getByRole('option', {name, exact: true})
 }
 
 function changeGlobalMode(main: FakeMain, permissionMode: PermissionMode) {
@@ -349,10 +349,11 @@ describe('the Permission mode label beside the Input', () => {
 
     await label('Supervised').click()
 
-    const menu = page.getByRole('menu')
+    const menu = page.getByRole('listbox')
+    await expect.element(menu).toBeVisible()
     expect(
       menu
-        .getByRole('menuitemradio')
+        .getByRole('option')
         .elements()
         .map(item => item.textContent)
     ).toEqual([
@@ -364,8 +365,10 @@ describe('the Permission mode label beside the Input', () => {
     ])
     await expect
       .element(menuMode('Use the global mode (Supervised)'))
-      .toBeChecked()
-    await expect.element(menuMode('Supervised')).not.toBeChecked()
+      .toHaveAttribute('aria-selected', 'true')
+    await expect
+      .element(menuMode('Supervised'))
+      .not.toHaveAttribute('aria-selected', 'true')
     await expect
       .element(menu.getByText('Applies to this Tree from its next Reply.'))
       .toBeVisible()
@@ -383,7 +386,10 @@ describe('the Permission mode label beside the Input', () => {
       {type: 'tree.set-permission-mode', treeId, mode: 'full-access'},
     ])
 
-    await expect.element(menuMode('Full access')).toBeChecked()
+    await label('Full access · this Tree').click()
+    await expect
+      .element(menuMode('Full access'))
+      .toHaveAttribute('aria-selected', 'true')
     await userEvent.keyboard('{Escape}')
 
     changeGlobalMode(main, 'supervised')

@@ -10,12 +10,13 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from '#shadcn/ui/collapsible'
-import {wideOnNarrowing} from '@uz/contract/permissions'
+import {listedOnNarrowing} from '@uz/contract/permissions'
 import {ChevronRightIcon} from 'lucide-react'
 import {useState} from 'react'
 
-import {MODES, MODE_NAMES} from '../modes'
+import {MODES} from '../modes'
 import {NarrowingPrompt} from './NarrowingPrompt'
+import {OwnMode} from './OwnMode'
 
 interface PermissionsSectionProps {
   trees: readonly Tree[]
@@ -41,7 +42,7 @@ export function PermissionsSection({
   function changeGlobal(mode: PermissionMode) {
     void update({permissionMode: mode})
 
-    const wide = wideOnNarrowing(trees, permissionMode, mode)
+    const wide = listedOnNarrowing(trees, permissionMode, mode)
 
     if (wide.length > 0) setNarrowing({to: mode, trees: wide})
   }
@@ -68,7 +69,7 @@ export function PermissionsSection({
       <Refusal error={toGlobal.error} />
       {narrowing && (
         <NarrowingPrompt
-          to={narrowing.to}
+          newGlobalMode={narrowing.to}
           trees={narrowing.trees}
           TreeTitle={TreeTitle}
           onSwitch={switchToGlobal}
@@ -126,11 +127,7 @@ function OwnModeTrees({
               >
                 <TreeTitle tree={tree} />
               </Button>
-              {tree.permissionMode !== null && (
-                <span className="text-muted-foreground">
-                  {` · ${MODE_NAMES[tree.permissionMode]}`}
-                </span>
-              )}
+              <OwnMode mode={tree.permissionMode} />
             </li>
           ))}
         </ul>

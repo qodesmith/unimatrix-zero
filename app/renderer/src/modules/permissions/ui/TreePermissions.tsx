@@ -1,4 +1,5 @@
-import type {ApprovalGrant, PermissionMode} from '@uz/contract/permissions'
+import type {ApprovalGrant} from '@uz/contract/permissions'
+import type {Tree} from '@uz/contract/trees'
 
 import {Refusal, useCommand} from '#modules/bridge/main'
 import {Choice} from '#modules/settings/main'
@@ -8,18 +9,12 @@ import {useId} from 'react'
 import {useTreeMode} from '../tree-mode'
 
 interface TreePermissionsProps {
-  treeId: string
-  permissionMode: PermissionMode | null
-  grants: readonly ApprovalGrant[]
+  tree: Pick<Tree, 'id' | 'permissionMode' | 'grants'>
 }
 
 /** The Tree panel's Permission mode and its "Always allow in this Tree" grants. */
-export function TreePermissions({
-  treeId,
-  permissionMode,
-  grants,
-}: TreePermissionsProps) {
-  const mode = useTreeMode(treeId, permissionMode)
+export function TreePermissions({tree}: TreePermissionsProps) {
+  const mode = useTreeMode(tree.id, tree.permissionMode)
 
   return (
     <>
@@ -33,7 +28,7 @@ export function TreePermissions({
         />
         <Refusal error={mode.error} />
       </div>
-      <TreeGrants treeId={treeId} grants={grants} />
+      <TreeGrants treeId={tree.id} grants={tree.grants} />
     </>
   )
 }

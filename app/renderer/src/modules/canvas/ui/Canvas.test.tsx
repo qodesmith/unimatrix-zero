@@ -2773,8 +2773,10 @@ it('takes each failed Prompt back out of an Input that holds two once its Retry 
 })
 
 function modelIn(input: Locator) {
-  return input.element().closest('form')?.querySelector('[role="combobox"]')
-    ?.textContent
+  return input
+    .element()
+    .closest('form')
+    ?.querySelector('[role="combobox"][aria-label="Model"]')?.textContent
 }
 
 it('sends the restored Prompt unchanged as Retry would, on its Model, in place of the failed one so the Reply above stays no Fork, before the Turns are fetched again', async () => {

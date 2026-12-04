@@ -165,7 +165,11 @@ export function systemPromptChanged(
   db: Database,
   provider: ProviderId,
   session: ReplyRequest['session'],
-  current: SessionStart & {permissionMode: PermissionMode}
+  current: {
+    systemPromptId: string
+    workingCopyId: string
+    permissionMode: PermissionMode
+  }
 ) {
   const started = session && startedUnder(db, provider, session.sessionId)
 
@@ -221,7 +225,6 @@ export function treeTools(db: Database, treeId: string): TreeTools {
   return row
 }
 
-/** The Tree's own mode if it has one, else the global one. */
 export function effectivePermissionMode(
   db: Database,
   treeId: string,

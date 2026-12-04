@@ -15,8 +15,11 @@ export function useTrees() {
   const [listed, setListed] = useState(false)
   const [openTreeId, setOpenTreeId] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+
   // Kept on close, so the Tree panel keeps its Tree while it slides out.
-  const [panel, setPanel] = useState({treeId: '', open: false})
+  const [panel, setPanel] = useState<{treeId: string; open: boolean} | null>(
+    null
+  )
 
   useEffect(() => {
     const unsubscribe = bridge().subscribe(event => {
@@ -40,7 +43,7 @@ export function useTrees() {
   }, [])
 
   const openTree = trees.find(tree => tree.id === openTreeId) ?? null
-  const panelTree = trees.find(tree => tree.id === panel.treeId) ?? null
+  const panelTree = trees.find(tree => tree.id === panel?.treeId) ?? null
   const failureInOpenTree = openTree?.unseenFailure === true
 
   useEffect(() => {
@@ -74,9 +77,9 @@ export function useTrees() {
 
   return {
     trees,
-    panel: {tree: panelTree, open: panel.open},
+    panel: {tree: panelTree, open: panel?.open === true},
     showPanel: (treeId: string) => setPanel({treeId, open: true}),
-    closePanel: () => setPanel(current => ({...current, open: false})),
+    closePanel: () => setPanel(current => current && {...current, open: false}),
     hasTrees: trees.length > 0 ? true : listed ? false : null,
     openTree,
     error,

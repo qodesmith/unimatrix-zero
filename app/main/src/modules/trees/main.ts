@@ -97,7 +97,6 @@ function toTree(row: TreeRow): Tree {
   }
 }
 
-/** Its "Always allow in this Tree" grants. */
 export function treeGrants(db: Database, treeId: string): ApprovalGrant[] {
   const row = db
     .select({grants: trees.approvalGrants})
@@ -237,12 +236,14 @@ export function createTrees(db: Database) {
     },
 
     revokeGrant(id: string, grant: ApprovalGrant): Tree | null {
-      if (!get(id)) return null
+      const tree = get(id)
+
+      if (!tree) return null
 
       saveGrants(
         db,
         id,
-        treeGrants(db, id).filter(kept => !sameGrant(kept, grant))
+        tree.grants.filter(kept => !sameGrant(kept, grant))
       )
 
       return get(id)

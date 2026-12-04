@@ -2,17 +2,17 @@ import type {PermissionMode} from './main'
 
 import {describe, expect, it} from 'vitest'
 
-import {wideOnNarrowing} from './main'
+import {listedOnNarrowing} from './main'
 
 const trees = (
   ['full-access', 'auto', 'auto-accept-edits', 'supervised', null] as const
 ).map(permissionMode => ({permissionMode}))
 
 function listed(from: PermissionMode, to: PermissionMode) {
-  return wideOnNarrowing(trees, from, to).map(tree => tree.permissionMode)
+  return listedOnNarrowing(trees, from, to).map(tree => tree.permissionMode)
 }
 
-describe('wideOnNarrowing', () => {
+describe('listedOnNarrowing', () => {
   it.each<[PermissionMode, PermissionMode, (PermissionMode | null)[]]>([
     ['full-access', 'supervised', ['full-access', 'auto', 'auto-accept-edits']],
     ['auto', 'auto-accept-edits', ['full-access', 'auto']],

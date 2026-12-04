@@ -17,10 +17,10 @@ import {Label} from '#shadcn/ui/label'
 import {useId, useState} from 'react'
 
 import {MODE_NAMES} from '../modes'
+import {OwnMode} from './OwnMode'
 
 interface NarrowingPromptProps {
-  /** The new global mode. */
-  to: PermissionMode
+  newGlobalMode: PermissionMode
   /** Each has a mode of its own the new global mode doesn't cover. */
   trees: readonly Tree[]
   TreeTitle: ComponentType<{tree: Tree}>
@@ -30,7 +30,7 @@ interface NarrowingPromptProps {
 
 /** Mounted while it shows, so each narrowing starts with every box ticked. */
 export function NarrowingPrompt({
-  to,
+  newGlobalMode,
   trees,
   TreeTitle,
   onSwitch,
@@ -59,11 +59,13 @@ export function NarrowingPrompt({
     >
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Switch these Trees to {MODE_NAMES[to]} too?</DialogTitle>
+          <DialogTitle>
+            Switch these Trees to {MODE_NAMES[newGlobalMode]} too?
+          </DialogTitle>
           <DialogDescription>
             Each uses its own Permission mode, which can let the AI do things{' '}
-            {MODE_NAMES[to]} wouldn’t. A Tree you switch follows the global mode
-            from its next Reply.
+            {MODE_NAMES[newGlobalMode]} wouldn’t. A Tree you switch follows the
+            global mode from its next Reply.
           </DialogDescription>
         </DialogHeader>
         <ul className="flex flex-col gap-2">
@@ -78,11 +80,7 @@ export function NarrowingPrompt({
                 <span className="truncate">
                   <TreeTitle tree={tree} />
                 </span>
-                {tree.permissionMode !== null && (
-                  <span className="text-muted-foreground">
-                    {` · ${MODE_NAMES[tree.permissionMode]}`}
-                  </span>
-                )}
+                <OwnMode mode={tree.permissionMode} />
               </Label>
             </li>
           ))}

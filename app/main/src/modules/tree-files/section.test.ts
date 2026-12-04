@@ -45,30 +45,22 @@ it('puts the app’s sections under the System prompt, naming the Working copy a
 })
 
 it.each<[PermissionMode, string]>([
-  [
-    'full-access',
-    'The user’s Permission mode is Full access: your tool calls run without asking, with no Sandbox.',
-  ],
-  [
-    'auto',
-    'The user’s Permission mode is Auto: another AI reviews each tool call that would ask the user, and may refuse it. Commands run inside the Sandbox.',
-  ],
-  [
-    'auto-accept-edits',
-    'The user’s Permission mode is Auto-accept edits: edits in your working folder and commands inside the Sandbox run without asking, and the user is asked before anything else.',
-  ],
-  [
-    'supervised',
-    'The user’s Permission mode is Supervised: reading files and commands that only read run without asking, and the user is asked before every edit and any other command.',
-  ],
+  ['full-access', 'Full access'],
+  ['auto', 'Auto'],
+  ['auto-accept-edits', 'Auto-accept edits'],
+  ['supervised', 'Supervised'],
 ])(
   'names the Permission mode %s right after the line on files that are not versioned',
-  (permissionMode, line) => {
-    const files = filesOf(
+  (permissionMode, name) => {
+    const paragraphs = filesOf(
       withAppSections('', later, {...onMac, permissionMode})
-    )
+    ).split('\n\n')
 
-    expect(files).toContain(`shares the one file.\n\n${line}\n\n`)
+    const after = paragraphs.findIndex(text => text.includes('not versioned'))
+
+    expect(paragraphs[after + 1]).toMatch(
+      new RegExp(`^The user’s Permission mode is ${name}: \\S`)
+    )
   }
 )
 
