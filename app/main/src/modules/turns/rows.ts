@@ -2,7 +2,7 @@ import type {Database} from '#modules/database/main'
 import type {Replacement} from './deletion'
 import type {Attachment} from '@uz/contract/attachments'
 import type {ReplyRequest} from '@uz/contract/host'
-import type {ApprovalGrant} from '@uz/contract/permissions'
+import type {PermissionMode} from '@uz/contract/permissions'
 import type {ModelChoice, ProviderId} from '@uz/contract/providers'
 import type {TreeTools} from '@uz/contract/tools'
 import type {Prompt, Reply} from '@uz/contract/turns'
@@ -10,7 +10,6 @@ import type {SQL} from 'drizzle-orm'
 
 import {attachToPrompt, attachmentsOf} from '#modules/attachments/main'
 import {schema} from '#modules/database/main'
-import {ApprovalGrantSchema} from '@uz/contract/permissions'
 import {
   NEW_REPLY,
   ReplyPartSchema,
@@ -29,8 +28,6 @@ const {compacted: _, ...NEW_REPLY_ROW} = NEW_REPLY
 const ContentSchema = z.array(ReplyPartSchema)
 
 const FailureSchema = RunFailureSchema.nullable()
-
-const GrantsSchema = z.array(ApprovalGrantSchema)
 
 type PromptRow = typeof schema.prompts.$inferSelect
 
@@ -130,6 +127,8 @@ interface SessionStart {
   systemPromptId: string
   /** The files section names its folder. */
   workingCopyId: string | null
+  /** The files section names it; null for a Reply from before Replies kept it. */
+  permissionMode: PermissionMode | null
 }
 
 /**
@@ -145,6 +144,7 @@ function startedUnder(
     .select({
       systemPromptId: replies.systemPromptId,
       workingCopyId: replies.workingCopyId,
+      permissionMode: replies.permissionMode,
     })
     .from(replies)
     .where(
@@ -158,14 +158,14 @@ function startedUnder(
 }
 
 /**
- * True too when the session started in another Working copy: the System
- * prompt sent with it named that folder.
+ * True too when the session started in another Working copy or under another
+ * Permission mode: the System prompt sent with it named that folder and mode.
  */
 export function systemPromptChanged(
   db: Database,
   provider: ProviderId,
   session: ReplyRequest['session'],
-  current: SessionStart
+  current: SessionStart & {permissionMode: PermissionMode}
 ) {
   const started = session && startedUnder(db, provider, session.sessionId)
 
@@ -173,7 +173,9 @@ export function systemPromptChanged(
     started !== null &&
     (started.systemPromptId !== current.systemPromptId ||
       (started.workingCopyId !== null &&
-        started.workingCopyId !== current.workingCopyId))
+        started.workingCopyId !== current.workingCopyId) ||
+      (started.permissionMode !== null &&
+        started.permissionMode !== current.permissionMode))
   )
 }
 
@@ -219,27 +221,21 @@ export function treeTools(db: Database, treeId: string): TreeTools {
   return row
 }
 
-export function treeGrants(db: Database, treeId: string): ApprovalGrant[] {
+/** The Tree's own mode if it has one, else the global one. */
+export function effectivePermissionMode(
+  db: Database,
+  treeId: string,
+  global: PermissionMode
+): PermissionMode {
   const row = db
-    .select({grants: trees.approvalGrants})
+    .select({mode: trees.permissionMode})
     .from(trees)
     .where(eq(trees.id, treeId))
     .get()
 
   if (!row) throw new Error('That Tree no longer exists.')
 
-  return GrantsSchema.parse(row.grants)
-}
-
-export function saveGrants(
-  db: Database,
-  treeId: string,
-  grants: ApprovalGrant[]
-) {
-  db.update(trees)
-    .set({approvalGrants: grants})
-    .where(eq(trees.id, treeId))
-    .run()
+  return row.mode ?? global
 }
 
 export interface NewExchange {
@@ -250,6 +246,7 @@ export interface NewExchange {
   provider: ProviderId
   model: string
   systemPromptId: string
+  permissionMode: PermissionMode
   now: Date
   replacing: Replacement | null
 }
@@ -300,6 +297,7 @@ export function insertExchange<Planned>(
         model: next.model,
         ...NEW_REPLY_ROW,
         systemPromptId,
+        permissionMode: next.permissionMode,
         filesFrom: next.replacing?.filesFrom ?? null,
         createdAt: next.now,
       })
@@ -321,7 +319,11 @@ export function insertExchange<Planned>(
  * Keeps `sessionPromptId` until the Provider drops it: a Retry that fails first
  * still has to cut there.
  */
-export function resetReply(db: Database, replyId: string): void {
+export function resetReply(
+  db: Database,
+  replyId: string,
+  permissionMode: PermissionMode
+): void {
   db.transaction(tx => {
     tx.update(compactions)
       .set({replyId: null})
@@ -335,6 +337,7 @@ export function resetReply(db: Database, replyId: string): void {
         sessionMessageId: null,
         snapshotCommit: null,
         noSnapshot: null,
+        permissionMode,
       })
       .where(eq(replies.id, replyId))
       .returning()

@@ -8,6 +8,7 @@ import {ModelPicker, useModelPick} from '#modules/models/main'
 import {PermissionModeLabel} from '#modules/permissions/main'
 import {useSettings} from '#modules/settings/main'
 import {WorkInFolderDialog} from '#modules/tree-files/main'
+import {useTree} from '#modules/trees/main'
 import {FieldError} from '#shadcn/ui/field'
 import {
   InputGroup,
@@ -96,6 +97,12 @@ function DraftAttachments(props: ComponentProps<typeof AttachmentList>) {
       <AttachmentList {...props} />
     </InputGroupAddon>
   )
+}
+
+function TreePermissionModeLabel({treeId}: {treeId: string}) {
+  const ownMode = useTree(treeId)?.permissionMode ?? null
+
+  return <PermissionModeLabel treeId={treeId} ownMode={ownMode} />
 }
 
 export function PromptInput({
@@ -252,7 +259,7 @@ export function PromptInput({
           </FieldError>
           <div className="ml-auto flex items-center gap-1">
             <AttachButton onPicked={adds.attach} />
-            <PermissionModeLabel />
+            <TreePermissionModeLabel treeId={treeId} />
             <ModelPicker pick={pick} onPick={model => updateDraft({model})} />
             {stopReplyId === undefined ? (
               <InputGroupButton

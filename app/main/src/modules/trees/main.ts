@@ -1,15 +1,29 @@
 import type {Database} from '#modules/database/main'
 import type {AppEvent} from '@uz/contract/events'
+import type {ApprovalGrant, PermissionMode} from '@uz/contract/permissions'
 import type {TreeTools} from '@uz/contract/tools'
 import type {Tree} from '@uz/contract/trees'
 import type {ReplyStatus} from '@uz/contract/turns'
 
 import {schema} from '#modules/database/main'
 import {saveSystemPrompt} from '#modules/system-prompts/main'
+import {ApprovalGrantSchema, sameGrant} from '@uz/contract/permissions'
 import {TREE_TITLE_MAX_LENGTH} from '@uz/contract/trees'
-import {and, desc, eq, getColumns, isNull, sql} from 'drizzle-orm'
+import {
+  and,
+  desc,
+  eq,
+  getColumns,
+  inArray,
+  isNotNull,
+  isNull,
+  sql,
+} from 'drizzle-orm'
+import {z} from 'zod'
 
 const {trees, prompts, systemPrompts, workingCopies} = schema
+
+const GrantsSchema = z.array(ApprovalGrantSchema)
 
 const rootText = sql<string | null>`(
   select ${prompts.text} from ${prompts}
@@ -69,6 +83,8 @@ function toTree(row: TreeRow): Tree {
       chatgptRemotePlugins: row.chatgptRemotePlugins,
     },
     setupCommand: row.setupCommand,
+    permissionMode: row.permissionMode,
+    grants: GrantsSchema.parse(row.approvalGrants),
     linkedFolder:
       row.linkedFolder === null
         ? null
@@ -79,6 +95,30 @@ function toTree(row: TreeRow): Tree {
             syncFailure: row.folderSyncFailure,
           },
   }
+}
+
+/** Its "Always allow in this Tree" grants. */
+export function treeGrants(db: Database, treeId: string): ApprovalGrant[] {
+  const row = db
+    .select({grants: trees.approvalGrants})
+    .from(trees)
+    .where(eq(trees.id, treeId))
+    .get()
+
+  if (!row) throw new Error('That Tree no longer exists.')
+
+  return GrantsSchema.parse(row.grants)
+}
+
+export function saveGrants(
+  db: Database,
+  treeId: string,
+  grants: ApprovalGrant[]
+) {
+  db.update(trees)
+    .set({approvalGrants: grants})
+    .where(eq(trees.id, treeId))
+    .run()
 }
 
 export type Trees = ReturnType<typeof createTrees>
@@ -166,6 +206,46 @@ export function createTrees(db: Database) {
           .returning({id: trees.id})
           .get()
       )
+    },
+
+    setPermissionMode(id: string, mode: PermissionMode | null): Tree | null {
+      return updated(
+        db
+          .update(trees)
+          .set({permissionMode: mode})
+          .where(eq(trees.id, id))
+          .returning({id: trees.id})
+          .get()
+      )
+    },
+
+    /** The Trees it changed: ids gone or with no own mode are skipped. */
+    useGlobalPermissionMode(ids: string[]): Tree[] {
+      const changed = new Set(
+        db
+          .update(trees)
+          .set({permissionMode: null})
+          .where(and(inArray(trees.id, ids), isNotNull(trees.permissionMode)))
+          .returning({id: trees.id})
+          .all()
+          .map(row => row.id)
+      )
+
+      return [...new Set(ids)].flatMap(id =>
+        changed.has(id) ? (get(id) ?? []) : []
+      )
+    },
+
+    revokeGrant(id: string, grant: ApprovalGrant): Tree | null {
+      if (!get(id)) return null
+
+      saveGrants(
+        db,
+        id,
+        treeGrants(db, id).filter(kept => !sameGrant(kept, grant))
+      )
+
+      return get(id)
     },
 
     setTools(id: string, changes: Partial<TreeTools>): Tree | null {

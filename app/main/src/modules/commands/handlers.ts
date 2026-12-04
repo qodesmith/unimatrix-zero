@@ -144,6 +144,28 @@ export const handlers: Handlers = {
     return tree
   },
 
+  'tree.set-permission-mode': ({treeId, mode}, {trees, publish}) => {
+    const tree = found(trees.setPermissionMode(treeId, mode))
+    publish({type: 'TREE_CHANGED', tree})
+
+    return tree
+  },
+
+  'trees.use-global-permission-mode': ({treeIds}, {trees, publish}) => {
+    for (const tree of trees.useGlobalPermissionMode(treeIds)) {
+      publish({type: 'TREE_CHANGED', tree})
+    }
+
+    return {}
+  },
+
+  'tree.revoke-grant': ({treeId, grant}, {trees, publish}) => {
+    const tree = found(trees.revokeGrant(treeId, grant))
+    publish({type: 'TREE_CHANGED', tree})
+
+    return tree
+  },
+
   'tree.work-in-folder': async (
     {treeId, replyId, folder},
     {trees, treeFiles, publish}

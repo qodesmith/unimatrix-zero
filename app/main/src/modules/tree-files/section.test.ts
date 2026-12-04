@@ -1,4 +1,5 @@
 import type {WorkingCopyNotes} from './section'
+import type {PermissionMode} from '@uz/contract/permissions'
 
 import {expect, it} from 'vitest'
 
@@ -28,12 +29,14 @@ const later: WorkingCopyNotes = {
   folder: `${branches.others}/3f9a01bc`,
 }
 
+const onMac = {platform: 'darwin', permissionMode: 'full-access'} as const
+
 function filesOf(sent: string) {
   return sent.slice(0, sent.indexOf('# The user'))
 }
 
 it('puts the app’s sections under the System prompt, naming the Working copy and that edits elsewhere are not versioned and shared by every branch', () => {
-  const sent = withAppSections('Answer in French.', later, 'darwin')
+  const sent = withAppSections('Answer in French.', later, onMac)
 
   expect(sent.startsWith('Answer in French.\n\n# Your files')).toBe(true)
   expect(sent).toContain(`your working folder, ${later.folder}.`)
@@ -41,37 +44,63 @@ it('puts the app’s sections under the System prompt, naming the Working copy a
   expect(sent).toMatch(/every branch .* shares/)
 })
 
+it.each<[PermissionMode, string]>([
+  [
+    'full-access',
+    'The user’s Permission mode is Full access: your tool calls run without asking, with no Sandbox.',
+  ],
+  [
+    'auto',
+    'The user’s Permission mode is Auto: another AI reviews each tool call that would ask the user, and may refuse it. Commands run inside the Sandbox.',
+  ],
+  [
+    'auto-accept-edits',
+    'The user’s Permission mode is Auto-accept edits: edits in your working folder and commands inside the Sandbox run without asking, and the user is asked before anything else.',
+  ],
+  [
+    'supervised',
+    'The user’s Permission mode is Supervised: reading files and commands that only read run without asking, and the user is asked before every edit and any other command.',
+  ],
+])(
+  'names the Permission mode %s right after the line on files that are not versioned',
+  (permissionMode, line) => {
+    const files = filesOf(
+      withAppSections('', later, {...onMac, permissionMode})
+    )
+
+    expect(files).toContain(`shares the one file.\n\n${line}\n\n`)
+  }
+)
+
 it('says nothing is missing until a Working copy misses files, then names up to four and counts the rest', () => {
   const missing = Array.from(
     {length: 10},
     (_, at) => `pkg${String(at)}/node_modules`
   )
 
-  expect(filesOf(withAppSections('', later, 'darwin'))).not.toMatch(
-    /didn’t come/
-  )
+  expect(filesOf(withAppSections('', later, onMac))).not.toMatch(/didn’t come/)
 
   const two = filesOf(
-    withAppSections('', {...later, missing: ['node_modules', '.env']}, 'darwin')
+    withAppSections('', {...later, missing: ['node_modules', '.env']}, onMac)
   )
 
   expect(two).toContain(
     'Your folder was made from saved files, so these didn’t come: node_modules, .env. If they’re still missing when you need them, reinstall or rebuild them.'
   )
 
-  const ten = filesOf(withAppSections('', {...later, missing}, 'darwin'))
+  const ten = filesOf(withAppSections('', {...later, missing}, onMac))
 
   expect(ten).toContain(`${missing.slice(0, 4).join(', ')} and 6 more.`)
   expect(ten).not.toContain('pkg4/')
 })
 
 it('says files the saved files leave out may not have come only when a Working copy can’t tell which, and to check before reinstalling', () => {
-  expect(filesOf(withAppSections('', later, 'darwin'))).not.toMatch(
+  expect(filesOf(withAppSections('', later, onMac))).not.toMatch(
     /may not have come/
   )
 
   const unknown = filesOf(
-    withAppSections('', {...later, missingUnknown: true}, 'darwin')
+    withAppSections('', {...later, missingUnknown: true}, onMac)
   )
 
   expect(unknown).toContain(
@@ -80,7 +109,7 @@ it('says files the saved files leave out may not have come only when a Working c
 })
 
 it('says the Setup command failed when the folder was made, only once it has failed', () => {
-  expect(filesOf(withAppSections('', later, 'darwin'))).not.toMatch(
+  expect(filesOf(withAppSections('', later, onMac))).not.toMatch(
     /setup command/
   )
 
@@ -88,7 +117,7 @@ it('says the Setup command failed when the folder was made, only once it has fai
     withAppSections(
       '',
       {...later, setupFailure: 'exit code 3, ending “no such tool”'},
-      'darwin'
+      onMac
     )
   )
 
@@ -99,7 +128,7 @@ it('says the Setup command failed when the folder was made, only once it has fai
 
 it('tells the AI, whatever the System prompt, that the user may have no terminal, to keep their name out of commits, and not to promise work after a sign-in elsewhere', () => {
   for (const systemPrompt of ['', 'Answer in French.']) {
-    const sent = withAppSections(systemPrompt, first, 'darwin')
+    const sent = withAppSections(systemPrompt, first, onMac)
 
     expect(sent).toMatch(
       /may not be a developer.*no terminal.*step they can take without a terminal/s
@@ -110,13 +139,13 @@ it('tells the AI, whatever the System prompt, that the user may have no terminal
 })
 
 it('starts with the files section when there is no System prompt', () => {
-  const sent = withAppSections('', later, 'darwin')
+  const sent = withAppSections('', later, onMac)
 
   expect(sent.startsWith('# Your files')).toBe(true)
 })
 
 function adminLinesFor(platform: NodeJS.Platform) {
-  const sent = withAppSections('', first, platform)
+  const sent = withAppSections('', first, {...onMac, platform})
 
   return sent.slice(sent.indexOf('# Admin commands'))
 }

@@ -21,6 +21,8 @@ export function savedTree(fields: Partial<Tree> = {}): Tree {
     tools: DEFAULT_TREE_TOOLS,
     setupCommand: null,
     linkedFolder: null,
+    permissionMode: null,
+    grants: [],
     ...fields,
   }
 }

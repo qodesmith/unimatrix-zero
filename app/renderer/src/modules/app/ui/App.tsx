@@ -21,7 +21,12 @@ import {
   TreeFilePreview,
   TreeFilesProvider,
 } from '#modules/tree-files/main'
-import {NoTreeOpen, TreeTitle, useTrees} from '#modules/trees/main'
+import {
+  NoTreeOpen,
+  TreeTitle,
+  TreesContext,
+  useTrees,
+} from '#modules/trees/main'
 import {LiveReplies} from '#modules/turns/main'
 import {SidebarInset} from '#shadcn/ui/sidebar'
 import {Toaster} from '#shadcn/ui/sonner'
@@ -86,47 +91,52 @@ function AppLayout() {
   }
 
   return (
-    <LayoutSidebar
-      sidebar={
-        <AppSidebar
-          trees={trees}
-          connections={
-            <ProviderTabs
-              connections={connections}
-              providerSettings={CompactionSettings}
-            />
-          }
-        />
-      }
-    >
-      <SidebarInset
-        ref={setInset}
-        className="min-h-0 min-w-0 bg-canvas-background"
-      >
-        {openTree ? (
-          <div className="min-h-0 flex-1">
-            <LinkedFolderContext value={openTree.linkedFolder}>
-              <Canvas
-                key={openTree.id}
-                treeId={openTree.id}
-                systemPromptId={openTree.systemPrompt.id}
-                title={<TreeTitle tree={openTree} />}
-                sidebarToggle={<SidebarToggle />}
+    <TreesContext value={trees.trees}>
+      <LayoutSidebar
+        sidebar={
+          <AppSidebar
+            trees={trees}
+            connections={
+              <ProviderTabs
+                connections={connections}
+                providerSettings={CompactionSettings}
               />
-            </LinkedFolderContext>
-          </div>
-        ) : (
-          <>
-            <header className="flex min-h-12 shrink-0 items-center px-4 pt-4 pb-2">
-              <SidebarToggle />
-            </header>
-            {hasTrees !== null && (
-              <NoTreeOpen hasTrees={hasTrees} onCreate={() => void create()} />
-            )}
-          </>
-        )}
-        <TreeFilePreview container={inset} />
-      </SidebarInset>
-    </LayoutSidebar>
+            }
+          />
+        }
+      >
+        <SidebarInset
+          ref={setInset}
+          className="min-h-0 min-w-0 bg-canvas-background"
+        >
+          {openTree ? (
+            <div className="min-h-0 flex-1">
+              <LinkedFolderContext value={openTree.linkedFolder}>
+                <Canvas
+                  key={openTree.id}
+                  treeId={openTree.id}
+                  systemPromptId={openTree.systemPrompt.id}
+                  title={<TreeTitle tree={openTree} />}
+                  sidebarToggle={<SidebarToggle />}
+                />
+              </LinkedFolderContext>
+            </div>
+          ) : (
+            <>
+              <header className="flex min-h-12 shrink-0 items-center px-4 pt-4 pb-2">
+                <SidebarToggle />
+              </header>
+              {hasTrees !== null && (
+                <NoTreeOpen
+                  hasTrees={hasTrees}
+                  onCreate={() => void create()}
+                />
+              )}
+            </>
+          )}
+          <TreeFilePreview container={inset} />
+        </SidebarInset>
+      </LayoutSidebar>
+    </TreesContext>
   )
 }

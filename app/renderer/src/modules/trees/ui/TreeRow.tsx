@@ -28,7 +28,6 @@ import {useTreeDelete} from '../tree-delete/use-tree-delete'
 import {treeName} from '../tree-name'
 import {useNow} from '../use-now'
 import {DeleteTreeDialog} from './DeleteTreeDialog'
-import {TreePanel} from './TreePanel'
 import {TreeTitle} from './TreeTitle'
 
 interface TreeRowProps {
@@ -36,6 +35,7 @@ interface TreeRowProps {
   isOpen: boolean
   renaming: boolean
   onOpen: () => void
+  onShowPanel: () => void
   onStartRename: () => void
   onRenamed: (title: string | null) => void
 }
@@ -45,6 +45,7 @@ export function TreeRow({
   isOpen,
   renaming,
   onOpen,
+  onShowPanel,
   onStartRename,
   onRenamed,
 }: TreeRowProps) {
@@ -56,7 +57,6 @@ export function TreeRow({
   const workInFolder = useWorkInFolder(tree.id, shownReply)
   const moveFiles = useWorkInFolder(tree.id, shownReply, {move: true})
   const linking = workInFolder.linking || moveFiles.linking
-  const [panelOpen, setPanelOpen] = useState(false)
 
   function onKeyDown(event: KeyboardEvent) {
     if (event.key === 'F2') onStartRename()
@@ -112,9 +112,7 @@ export function TreeRow({
           >
             Rename
           </DropdownMenuItem>
-          <DropdownMenuItem onClick={() => setPanelOpen(true)}>
-            Tree panel
-          </DropdownMenuItem>
+          <DropdownMenuItem onClick={onShowPanel}>Tree panel</DropdownMenuItem>
           {tree.linkedFolder === null && (
             <>
               <DropdownMenuItem
@@ -139,7 +137,6 @@ export function TreeRow({
       <DeleteTreeDialog {...dialog} linkedFolder={tree.linkedFolder !== null} />
       <WorkInFolderDialog {...workInFolder.dialog} />
       <WorkInFolderDialog {...moveFiles.dialog} />
-      <TreePanel tree={tree} open={panelOpen} onOpenChange={setPanelOpen} />
     </SidebarMenuItem>
   )
 }

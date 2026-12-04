@@ -45,6 +45,7 @@ let clock: Date
 let hostReachable: boolean
 let folderMade: boolean
 let workingCopyId: string | null
+let folderFilled: Promise<void> | null
 let listedModels: Record<ProviderId, Model[]>
 let turns: ReturnType<typeof createTurns>
 let treeId: string
@@ -80,6 +81,20 @@ function launch() {
 
       const copyId = workingCopyId ?? id
 
+      const notes = {
+        folder: `/trees/${id}`,
+        branches: {
+          first: `/trees/${id}`,
+          others: `/working-copies/${id}`,
+        },
+        missing: [],
+        missingUnknown: false,
+        olderSnapshot: false,
+        setupFailure: null,
+        linkedFolder: null,
+        instructions: [],
+      }
+
       tx.update(schema.replies)
         .set({workingCopyId: copyId})
         .where(eq(schema.replies.id, replyId))
@@ -88,22 +103,9 @@ function launch() {
       return {
         id: copyId,
         folder: `/trees/${id}`,
-        ready: {
-          notes: {
-            folder: `/trees/${id}`,
-            branches: {
-              first: `/trees/${id}`,
-              others: `/working-copies/${id}`,
-            },
-            missing: [],
-            missingUnknown: false,
-            olderSnapshot: false,
-            setupFailure: null,
-            linkedFolder: null,
-            instructions: [],
-          },
-          userEdit: [],
-        },
+        ready: folderFilled
+          ? folderFilled.then(() => ({notes, userEdit: []}))
+          : {notes, userEdit: []},
       }
     },
     onRepliesDeleted: () => undefined,
@@ -140,6 +142,7 @@ beforeEach(() => {
   hostReachable = true
   folderMade = true
   workingCopyId = null
+  folderFilled = null
   listedModels = {claude: [], chatgpt: []}
   attachmentsDir = fs.mkdtempSync(path.join(os.tmpdir(), 'uz-turns-'))
   treeAttachmentsDir = fs.mkdtempSync(path.join(os.tmpdir(), 'uz-turns-'))
@@ -1251,6 +1254,54 @@ describe('a changed System prompt', () => {
     expect([...goesOn, ...forked]).toEqual([false, true])
   })
 
+  it('tells the host the session started under another Permission mode, which the files section names, and nothing for the same mode or for a session started before Replies kept their mode', () => {
+    const root = savedRoot()
+
+    function flagSending() {
+      hostCommands = []
+
+      if (
+        !turns.sendPrompt({
+          model: picked,
+          treeId,
+          parentReplyId: root,
+          text: 'And then?',
+        })
+      ) {
+        throw new Error('The Reply it answers is gone')
+      }
+
+      return requests().map(request => request.systemPromptChanged)
+    }
+
+    const same = flagSending()
+    createTrees(db).setPermissionMode(treeId, 'supervised')
+    const changed = flagSending()
+    db.update(schema.replies)
+      .set({permissionMode: null})
+      .where(eq(schema.replies.id, root))
+      .run()
+    const before = flagSending()
+
+    expect([...same, ...changed, ...before]).toEqual([false, true, false])
+  })
+
+  it('counts a retried Reply as started under the mode of its Retry', () => {
+    const root = sendPrompt(null)
+    fail(root)
+    permissionMode = 'supervised'
+    turns.retry(treeId, root)
+    record(root)
+    finish(root)
+    hostCommands = []
+
+    turns.sendPrompt({model: picked, treeId, parentReplyId: root, text: 'Next'})
+
+    expect(requests().map(request => request.systemPromptChanged)).toEqual([
+      false,
+    ])
+  })
+
   it('tells the host the session started under another one, until a Reply runs in a new session', () => {
     const root = savedRoot()
     createTrees(db).setSystemPrompt(treeId, 'Answer in French.')
@@ -1288,6 +1339,72 @@ describe('a changed System prompt', () => {
 
     expect(requests().map(request => request.systemPromptChanged)).toEqual([
       false,
+    ])
+  })
+})
+
+function modeSent(inTree: string, parentReplyId: string | null) {
+  hostCommands = []
+
+  const sent = turns.sendPrompt({
+    model: picked,
+    treeId: inTree,
+    parentReplyId,
+    text: 'Hi',
+  })
+
+  if (!sent) throw new Error('The Reply it answers is gone')
+
+  return {
+    replyId: sent.reply.id,
+    modes: requests().map(request => request.permissionMode),
+  }
+}
+
+describe('a Tree’s own Permission mode', () => {
+  it('runs a Tree’s Replies under its own mode while another Tree follows the global one, and under the global one once it uses it again', () => {
+    const trees = createTrees(db)
+    const otherTreeId = trees.create(createdAt, '', DEFAULT_TREE_TOOLS).id
+    permissionMode = 'supervised'
+    trees.setPermissionMode(treeId, 'full-access')
+
+    const own = modeSent(treeId, null)
+    finish(own.replyId)
+    const other = modeSent(otherTreeId, null)
+    trees.setPermissionMode(treeId, null)
+    const followed = modeSent(treeId, own.replyId)
+
+    expect([own.modes, other.modes, followed.modes]).toEqual([
+      ['full-access'],
+      ['supervised'],
+      ['supervised'],
+    ])
+  })
+
+  it('keeps a Reply that waits for its folder on the mode it started with, in its request and its files section, when the Tree’s own mode changes, and runs the next Reply under the new one', async () => {
+    const trees = createTrees(db)
+    const filled = Promise.withResolvers<void>()
+    folderFilled = filled.promise
+    trees.setPermissionMode(treeId, 'auto')
+
+    const waiting = modeSent(treeId, null)
+    trees.setPermissionMode(treeId, 'supervised')
+    filled.resolve()
+    await expect.poll(requests).toHaveLength(1)
+
+    const started = requests().map(request => [
+      request.permissionMode,
+      /Permission mode is (.+?):/.exec(request.systemPrompt)?.[1],
+    ])
+
+    finish(waiting.replyId)
+    folderFilled = null
+    const next = modeSent(treeId, waiting.replyId)
+
+    expect([waiting.modes, started, next.modes]).toEqual([
+      [],
+      [['auto', 'Auto']],
+      ['supervised'],
     ])
   })
 })

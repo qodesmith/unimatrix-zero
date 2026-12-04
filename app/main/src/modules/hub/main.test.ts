@@ -17,6 +17,8 @@ const tree = {
   systemPrompt: {id: '01a16096-00ad-7d3b-8205-6b76ddc26ce1', text: ''},
   tools: DEFAULT_TREE_TOOLS,
   setupCommand: null,
+  permissionMode: null,
+  grants: [],
   linkedFolder: null,
 }
 

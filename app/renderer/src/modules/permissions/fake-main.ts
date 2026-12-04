@@ -1,25 +1,53 @@
 import type {Bridge} from '@uz/contract/bridge'
-import type {Command} from '@uz/contract/commands'
+import type {Command, CommandOutcome, CommandType} from '@uz/contract/commands'
 import type {AppEvent} from '@uz/contract/events'
 import type {Settings} from '@uz/contract/settings'
+import type {Tree} from '@uz/contract/trees'
 
 import {DEFAULT_LAYOUT} from '@uz/contract/layout'
 import {DEFAULT_SETTINGS} from '@uz/contract/settings'
+import {DEFAULT_TREE_TOOLS} from '@uz/contract/tools'
+
+export function savedTree(fields: Partial<Tree> = {}): Tree {
+  return {
+    id: crypto.randomUUID(),
+    title: null,
+    firstLine: null,
+    createdAt: '2026-10-19T12:00:00.000Z',
+    lastActiveAt: '2026-10-19T12:00:00.000Z',
+    unseenFailure: false,
+    systemPrompt: {id: crypto.randomUUID(), text: ''},
+    tools: DEFAULT_TREE_TOOLS,
+    setupCommand: null,
+    linkedFolder: null,
+    permissionMode: null,
+    grants: [],
+    ...fields,
+  }
+}
 
 export function fakeMain(saved: Partial<Settings> = {}) {
   const settings: Settings = {...DEFAULT_SETTINGS, ...saved}
   const sent: Command[] = []
 
+  function answer(command: Command): CommandOutcome<CommandType> {
+    if (command.type === 'trees.use-global-permission-mode') {
+      return {ok: true, value: {}}
+    }
+
+    if (command.type !== 'settings.update') throw new Error('Not faked')
+
+    Object.assign(settings, command.changes)
+
+    return {ok: true, value: {...settings}}
+  }
+
   const bridge: Bridge = {
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a test fake: it answers settings.update alone, with its Settings
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a test fake: each answer matches its command by hand
     send: (async (command: Command) => {
       sent.push(command)
 
-      if (command.type !== 'settings.update') throw new Error('Not faked')
-
-      Object.assign(settings, command.changes)
-
-      return {ok: true, value: {...settings}}
+      return answer(command)
     }) as Bridge['send'],
     subscribe: (listener: (event: AppEvent) => void) => {
       listener({

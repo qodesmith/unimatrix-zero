@@ -1,5 +1,6 @@
 import type {LinkedFolderCommand} from './fake-linked-folder'
 import type {FakeSnapshot, TreeFileCommand} from './fake-tree-files'
+import type {TreeSettingCommand} from './fake-tree-settings'
 import type {Attachment} from '@uz/contract/attachments'
 import type {Bridge} from '@uz/contract/bridge'
 import type {Command, CommandOutcome, CommandType} from '@uz/contract/commands'
@@ -23,6 +24,7 @@ import {DEFAULT_TREE_TOOLS} from '@uz/contract/tools'
 
 import {fakeLinkedFolder, isLinkedFolderCommand} from './fake-linked-folder'
 import {fakeTreeFiles, isTreeFileCommand} from './fake-tree-files'
+import {fakeTreeSettings, isTreeSettingCommand} from './fake-tree-settings'
 
 export type {FakeSnapshot} from './fake-tree-files'
 
@@ -65,6 +67,8 @@ export function savedTree(fields: Partial<Tree> = {}): Tree {
     tools: DEFAULT_TREE_TOOLS,
     setupCommand: null,
     linkedFolder: null,
+    permissionMode: null,
+    grants: [],
     ...fields,
   }
 }
@@ -159,6 +163,8 @@ export function fakeMain(saved: Saved = {}) {
   const snapshots = saved.snapshots ?? {}
   const answerTreeFile = fakeTreeFiles(snapshots, saved.fileDetails)
 
+  const answerTreeSetting = fakeTreeSettings(changeTree)
+
   const answerLinkedFolder = fakeLinkedFolder({
     pickedFolders,
     notEmptyFolders: saved.notEmptyFolders ?? [],
@@ -219,10 +225,9 @@ export function fakeMain(saved: Saved = {}) {
             | 'attachment.add'
             | 'snapshots.download-again'
             | 'image.load'
-            | 'tree.set-tools'
-            | 'tree.set-setup-command'
             | 'reply.answer-admin-ask'
         }
+      | TreeSettingCommand
       | {type: `system-prompt.${string}`}
       | TreeFileCommand
       | LinkedFolderCommand
@@ -364,20 +369,7 @@ export function fakeMain(saved: Saved = {}) {
         return {ok: true, value: {}}
       }
 
-      if (command.type === 'tree.set-tools') {
-        const {changes} = command
-
-        return changeTree(command.treeId, tree => ({
-          ...tree,
-          tools: {...tree.tools, ...changes},
-        }))
-      }
-
-      if (command.type === 'tree.set-setup-command') {
-        const setupCommand = command.command.trim() || null
-
-        return changeTree(command.treeId, tree => ({...tree, setupCommand}))
-      }
+      if (isTreeSettingCommand(command)) return answerTreeSetting(command)
 
       if (command.type === 'reply.answer-admin-ask') {
         const {decision, ...ask} = command
