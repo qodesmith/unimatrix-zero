@@ -1,34 +1,12 @@
 import type {Git} from './git'
+import type {Entry} from './large-files'
 import type {TreeFile} from '@uz/contract/tree-files'
 
-interface Entry {
-  mode: string
-  blob: string
-  size: number
-}
+import {entriesOf} from './large-files'
 
 export interface ListedFile extends Entry {
   path: string
   change: TreeFile['change']
-}
-
-/** `<mode> blob <object> <size>\t<path>`, the size padded with spaces. */
-const LONG_ENTRY = /^(\d+) blob ([\da-f]+) +(\d+)\t(.+)$/su
-
-async function entriesOf(git: Git, store: string, commit: string | null) {
-  if (commit === null) return new Map<string, Entry>()
-
-  const output = await git({store}, ['ls-tree', '-r', '-z', '--long', commit])
-
-  return new Map(
-    output.split('\0').flatMap(line => {
-      const [, mode, blob, size, filePath] = LONG_ENTRY.exec(line) ?? []
-
-      return mode && blob && size && filePath
-        ? [[filePath, {mode, blob, size: Number(size)}] as const]
-        : []
-    })
-  )
 }
 
 /**
@@ -52,14 +30,13 @@ export async function listSnapshot(
     own ? entriesOf(git, store, parent) : new Map<string, Entry>(),
   ])
 
-  const kept = [...entries].map(([filePath, {mode, blob, size}]) => ({
-    mode,
-    blob,
-    size,
+  const kept = [...entries].map(([filePath, entry]) => ({
+    mode: entry.mode,
+    blob: entry.blob,
+    size: entry.size,
+    largeHash: entry.largeHash,
     path: filePath,
-    change: own
-      ? changeOf({mode, blob, size}, parentEntries.get(filePath))
-      : null,
+    change: own ? changeOf(entry, parentEntries.get(filePath)) : null,
   }))
 
   const deleted = [...parentEntries].flatMap(([filePath, entry]) =>

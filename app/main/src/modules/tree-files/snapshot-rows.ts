@@ -1,5 +1,5 @@
 import type {Database} from '#modules/database/main'
-import type {SnapshotPair} from './store'
+import type {SnapshotPair} from './changes'
 
 import {schema} from '#modules/database/main'
 import {eq} from 'drizzle-orm'

@@ -1002,3 +1002,80 @@ describe('the OS’s thumbnail', () => {
     expect(asked).toBe(1)
   })
 })
+
+const LARGE = 100 * 1024 * 1024
+
+/** Sparse, so a test writes one in a moment. */
+function aiWritesLarge(name: string, start: string) {
+  aiWrites(name, start)
+  fs.truncateSync(path.join(folder(), name), LARGE)
+}
+
+function startOf(file: string) {
+  return fs.readFileSync(file).subarray(0, 6).toString('latin1')
+}
+
+describe('a file of 100 MB or more', () => {
+  it('lists it at its own size, and at an earlier Turn serves that version from the Tree’s own read-only one with no copy, and opens and saves it', async () => {
+    const first = await send(null)
+    aiWritesLarge('clip.mp4', 'first-')
+    await finish(first)
+    const second = await send(first)
+    aiWritesLarge('clip.mp4', 'later-')
+    await finish(second)
+
+    expect(pathsSizesAndChanges((await listed(second)).files)).toEqual([
+      {path: 'clip.mp4', size: LARGE, change: 'edited'},
+    ])
+    expect(await described(first, 'clip.mp4')).toMatchObject({
+      size: LARGE,
+      preview: 'video',
+      tooLarge: false,
+      onDisk: false,
+    })
+
+    const served = await servedAt(first, 'clip.mp4')
+
+    expect(served.path.startsWith(`${userData}${path.sep}`)).toBe(true)
+    expect(startOf(served.path)).toBe('first-')
+    expect(isReadOnly(served.path)).toBe(true)
+
+    await open(first, 'clip.mp4', 'default-app')
+    const openedCopy = opened[0]?.file ?? ''
+
+    expect(path.basename(openedCopy)).toBe('clip.mp4')
+    expect(startOf(openedCopy)).toBe('first-')
+    expect(isReadOnly(openedCopy)).toBe(true)
+
+    const target = path.join(userData, 'saved.mp4')
+    desktop.pickSaveFile = async () => target
+    const {id} = await fileAt(first, 'clip.mp4')
+
+    expect(await treeFiles.saveFileCopy(id)).toEqual({saved: true})
+    expect(startOf(target)).toBe('first-')
+    expect(fs.statSync(target).size).toBe(LARGE)
+
+    const all = fs.mkdtempSync(path.join(userData, 'saved-'))
+    desktop.pickFolder = async () => all
+
+    expect(await treeFiles.saveFilesCopy(treeId, first)).toEqual({saved: true})
+    expect(startOf(path.join(all, 'clip.mp4'))).toBe('first-')
+  })
+
+  it('lists and previews one changed in the Tree’s folder since the last Snapshot, and keeps no copy of it before a Snapshot', async () => {
+    const first = await replyWriting(null, {'a.txt': 'one'})
+    aiWritesLarge('clip.mp4', 'draft-')
+
+    expect(pathsSizesAndChanges((await listed(first)).files)).toContainEqual({
+      path: 'clip.mp4',
+      size: LARGE,
+      change: 'created',
+    })
+    expect(startOf((await servedAt(first, 'clip.mp4')).path)).toBe('draft-')
+    expect(
+      fs
+        .readdirSync(path.join(userData, 'tree-stores'))
+        .filter(name => name.endsWith('.large-files'))
+    ).toEqual([])
+  })
+})

@@ -49,7 +49,9 @@ const LEFT_BEHIND =
 const NOT_COPIED =
   'Unimatrix Zero couldn’t keep a copy of that folder’s files. Try again, or pick another folder.'
 
-const TOO_MANY = `That folder has more than ${MOST_LINKED_FILES.toLocaleString('en-US')} files, too many for Unimatrix Zero to keep a copy of each Reply’s files. Pick a smaller folder, such as the folder of one project.`
+function tooMany(most: number) {
+  return `That folder has more than ${most.toLocaleString('en-US')} files, too many for Unimatrix Zero to keep a copy of each Reply’s files. Pick a smaller folder, such as the folder of one project.`
+}
 
 /** Rebuilt by macOS in every folder it shows; each folder keeps its own. */
 const MAC_FOLDER_FILE = '.DS_Store'
@@ -72,6 +74,7 @@ export interface LinkingDeps {
   program: () => string
   queue: <T>(treeId: string, work: () => Promise<T>) => Promise<T>
   report: (error: Error) => void
+  mostFiles: number
 }
 
 function realFolder(folder: string) {
@@ -257,10 +260,10 @@ export function createLinking(deps: LinkingDeps) {
         {git, entries: createGitEntries(program(), process.env)},
         store,
         checkout,
-        MOST_LINKED_FILES
+        deps.mostFiles
       )
 
-      if (count <= MOST_LINKED_FILES) {
+      if (count <= deps.mostFiles) {
         return await takeLinkSnapshot(git, {store, ...checkout}, id)
       }
     } catch (error) {
@@ -273,7 +276,7 @@ export function createLinking(deps: LinkingDeps) {
     }
 
     fs.rmSync(checkout.index, {force: true})
-    throw new Error(TOO_MANY)
+    throw new Error(tooMany(deps.mostFiles))
   }
 
   function saveLink(

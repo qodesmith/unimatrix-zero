@@ -17,8 +17,14 @@ import fs from 'node:fs'
 import path from 'node:path'
 
 import {endsThread} from './folder-rows'
+import {largeFileIn, placeLargeFiles, startOfFile} from './large-files'
 import {listFolder, listSnapshot} from './listing'
-import {createCopies, hasExecuteBit, inWorkingCopy} from './location'
+import {
+  cloneOrCopy,
+  createCopies,
+  hasExecuteBit,
+  inWorkingCopy,
+} from './location'
 import {openWith, reveal} from './opening'
 import {SAMPLE_BYTES, isLinkMode, mediaTypeOf, previewOf} from './preview'
 import {heldAfter} from './snapshot-rows'
@@ -180,12 +186,36 @@ export function createSnapshotFiles(context: FilesContext) {
     }
   }
 
+  function keptLargeFileOf(file: Known) {
+    if (file.largeHash === null) return null
+
+    const kept = largeFileIn(context.storeOf(file.treeId), file.largeHash)
+
+    return fs.existsSync(kept) ? kept : null
+  }
+
+  /**
+   * A large file's bytes are in its kept copy or, until a Snapshot keeps it,
+   * in the Tree's folder. Null for any other file.
+   */
+  function largeBytesOf(file: Known) {
+    if (file.largeHash === null) return null
+
+    return (
+      keptLargeFileOf(file) ?? inWorkingCopy(folderOf(file), file.path).file
+    )
+  }
+
   async function sampleOf(file: Known) {
-    return isLinkMode(file.mode)
-      ? Buffer.alloc(0)
-      : context
-          .blobs()
-          .start(context.storeOf(file.treeId), file.blob, SAMPLE_BYTES)
+    if (isLinkMode(file.mode)) return Buffer.alloc(0)
+
+    const large = largeBytesOf(file)
+
+    if (large !== null) return startOfFile(large, SAMPLE_BYTES)
+
+    return context
+      .blobs()
+      .start(context.storeOf(file.treeId), file.blob, SAMPLE_BYTES)
   }
 
   async function kindOf(file: Known) {
@@ -198,7 +228,15 @@ export function createSnapshotFiles(context: FilesContext) {
   }
 
   async function copyOf(file: Known) {
-    return copies.copyOf(context.storeOf(file.treeId), file.blob, file.path)
+    return copies.copyOf(
+      context.storeOf(file.treeId),
+      {blob: file.blob, cloneFrom: largeBytesOf(file)},
+      file.path
+    )
+  }
+
+  async function servedPathOf(file: Known) {
+    return keptLargeFileOf(file) ?? copyOf(file)
   }
 
   async function openable(id: TreeFileId): Promise<Openable | null> {
@@ -222,6 +260,23 @@ export function createSnapshotFiles(context: FilesContext) {
     }
   }
 
+  async function saveFile(file: Known, target: string) {
+    const large = largeBytesOf(file)
+
+    if (large === null) {
+      await context
+        .blobs()
+        .write(context.storeOf(file.treeId), file.blob, target)
+
+      return
+    }
+
+    // The user's chosen file, which the dialog already agreed to replace.
+    fs.rmSync(target, {force: true})
+    await cloneOrCopy(large, target)
+    fs.chmodSync(target, 0o644)
+  }
+
   async function writeSnapshot(treeId: string, commit: string, target: string) {
     const indexes = path.join(context.tempDir, 'indexes')
     fs.mkdirSync(indexes, {recursive: true, mode: 0o700})
@@ -237,6 +292,7 @@ export function createSnapshotFiles(context: FilesContext) {
         'checkout-index',
         '--all',
       ])
+      await placeLargeFiles(git, {store, folder: target}, commit)
     } finally {
       fs.rmSync(checkout.index, {force: true})
     }
@@ -274,7 +330,11 @@ export function createSnapshotFiles(context: FilesContext) {
       }
     },
 
-    /** For `uzfile://`: previews read the Snapshot, never a Working copy. */
+    /**
+     * For `uzfile://`: serves a stored file or a read-only copy, never a
+     * Working copy's own file; a large file no Snapshot has kept yet is copied
+     * from the Tree's folder.
+     */
     async servedFile(id: TreeFileId) {
       const file = knownFile(id)?.file
 
@@ -283,7 +343,7 @@ export function createSnapshotFiles(context: FilesContext) {
       const {preview, tooLarge} = await kindOf(file)
 
       return {
-        path: await copyOf(file),
+        path: await servedPathOf(file),
         preview,
         mediaType: mediaTypeOf(file.path),
         tooLarge,
@@ -318,9 +378,7 @@ export function createSnapshotFiles(context: FilesContext) {
 
       if (target === null) return {saved: false}
 
-      await context
-        .blobs()
-        .write(context.storeOf(file.treeId), file.blob, target)
+      await saveFile(file, target)
 
       return {saved: true}
     },

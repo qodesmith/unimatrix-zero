@@ -9,10 +9,11 @@ import {schema} from '#modules/database/main'
 import {UserEditSchema} from '@uz/contract/turns'
 import {eq} from 'drizzle-orm'
 
+import {changedFiles} from './changes'
 import {errorOf} from './failures'
 import {isEmpty} from './folder'
 import {heldAfter} from './snapshot-rows'
-import {changedFiles, takeUserEditSnapshot} from './store'
+import {takeUserEditSnapshot} from './store'
 import {holding} from './working-copies'
 
 const {prompts, replies} = schema
