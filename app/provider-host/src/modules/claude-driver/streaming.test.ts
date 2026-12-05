@@ -1,6 +1,8 @@
 import type {FakeClaudeOptions, RecordedLine} from './replay'
+import type {QueryFn} from './session'
 import type {
   Options,
+  Query,
   SDKAssistantMessageError,
   SDKPartialAssistantMessage,
   SDKResultSuccess,
@@ -35,6 +37,7 @@ import {RECORDED_TREE_ID} from '#modules/test-recordings/main'
 import {fakeStore} from '#modules/test-store/main'
 import {explainingLabels} from '#modules/thread-replay/main'
 import {query} from '@anthropic-ai/claude-agent-sdk'
+import {fromPartial} from '@total-typescript/shoehorn'
 import {isReplyEvent} from '@uz/contract/host'
 import {DEFAULT_TREE_TOOLS} from '@uz/contract/tools'
 import {NEW_REPLY, foldReplyEvent} from '@uz/contract/turns'
@@ -177,6 +180,40 @@ const COMPACTED_EARLY = skipping(
   ['env.CLAUDE_AUTOCOMPACT_PCT_OVERRIDE']
 )
 
+/**
+ * A sign-in's `claude` keeps no session and, unlike a one-shot's, has no turn
+ * limit.
+ */
+function signingIn({options}: Parameters<QueryFn>[0]) {
+  return options.persistSession === false && options.maxTurns === undefined
+}
+
+/** A sign-in's `claude` that finds each of its servers connected. */
+function connectedAtOnce({options}: Parameters<QueryFn>[0]) {
+  const ended = Promise.withResolvers<IteratorResult<never>>()
+
+  return fromPartial<Query>({
+    async mcpServerStatus() {
+      return Object.keys(options.mcpServers ?? {}).map(name => ({
+        name,
+        status: 'connected' as const,
+      }))
+    },
+    close() {
+      ended.resolve({done: true, value: undefined})
+    },
+    async return() {
+      return {done: true, value: undefined}
+    },
+    async next() {
+      return ended.promise
+    },
+    [Symbol.asyncIterator]() {
+      return this
+    },
+  })
+}
+
 async function setUp(
   recordings: string[],
   behavior: FakeClaudeOptions = {},
@@ -199,6 +236,8 @@ async function setUp(
   const driver = createClaudeDriver({
     store: store.client,
     query: params => {
+      if (signingIn(params)) return connectedAtOnce(params)
+
       queried.push(params.options)
       const running = query(params)
       const close = running.close.bind(running)
@@ -2212,6 +2251,45 @@ it('resumes the session in a new `claude` on the Model a Prompt asks for, closin
     expect.arrayContaining([`--resume=${SESSION_ID}`, '--model=sonnet'])
   )
   expect(resumed?.runningAtStart).toEqual([])
+})
+
+const SIGNED_IN_SERVER: McpServerConfig = {
+  id: 'remote',
+  transport: {type: 'http', url: 'https://mcp.example.com/mcp', headers: {}},
+}
+
+it('closes the warm `claude` holding an MCP server once a sign-in to it works, and the next Prompt resumes the session in a new one', async () => {
+  const claude = await setUp(
+    ['warm.ndjson', 'resumed.ndjson'],
+    skipping(
+      'The recordings ran with no MCP server: the test checks which `claude` a Reply runs in.',
+      ['--mcp-config.mcpServers']
+    )
+  )
+
+  const mcpServers = [SIGNED_IN_SERVER]
+  const first = await claude.reply(FIRST_PROMPT, null, {mcpServers})
+
+  const second = await claude.reply(SECOND_PROMPT, recordedIn(first), {
+    mcpServers,
+  })
+
+  await claude.driver.mcpSignIn(
+    {server: SIGNED_IN_SERVER, vendorProgram: claude.vendorProgram},
+    () => undefined,
+    new AbortController().signal
+  )
+
+  await expect
+    .poll(() => claude.reports()[0]?.ended ?? null)
+    .toBe('input-closed')
+
+  const third = await claude.reply(THIRD_PROMPT, recordedIn(second), {
+    mcpServers,
+  })
+
+  expect(textOf(third)).toBe(RESUMED_REPLY.text)
+  expect(claude.reports()[1]?.args).toContain(`--resume=${SESSION_ID}`)
 })
 
 it('starts the next Prompt’s `claude` on the Model it asks for after a Reply failed on a Model that doesn’t exist', async () => {

@@ -62,6 +62,7 @@ export function createWarmSessions<Session extends WarmSession>({
 }: WarmOptions) {
   const open = new Set<Session>()
   const idle = new Map<Session, () => void>()
+  const closeOnRelease = new Set<Session>()
   const closing = new Map<string, Set<Promise<void>>>()
 
   function wake(session: Session) {
@@ -72,6 +73,7 @@ export function createWarmSessions<Session extends WarmSession>({
   function forget(session: Session) {
     wake(session)
     open.delete(session)
+    closeOnRelease.delete(session)
   }
 
   function close(session: Session, how: 'close' | 'abort' = 'close') {
@@ -165,12 +167,32 @@ export function createWarmSessions<Session extends WarmSession>({
     release(session: Session) {
       if (!open.has(session)) return
 
+      if (closeOnRelease.has(session)) {
+        close(session)
+
+        return
+      }
+
       wake(session)
       idle.set(
         session,
         whenIdle(() => close(session))
       )
       trim()
+    },
+
+    /**
+     * `claude` signs in to an MCP server in a process of its own, so one
+     * started before may never use the sign-in. An idle one holding the server
+     * closes now, and one writing a Reply once the Reply ends.
+     */
+    closeHolding: (serverId: string) => {
+      for (const session of open) {
+        if (!session.mcpServers.some(server => server.id === serverId)) continue
+
+        if (idle.has(session)) close(session)
+        else closeOnRelease.add(session)
+      }
     },
 
     drop(session: Session) {

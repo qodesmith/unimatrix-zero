@@ -278,9 +278,11 @@ async function setUp(
       attachments = [],
       systemPromptChanged = false,
       tools = DEFAULT_TREE_TOOLS,
+      onFirstText,
       ...asking
     }: {
       stopAfter?: number
+      onFirstText?: () => Promise<void>
       model?: string
       compactionSettings?: CompactionSettings
       thread?: Thread
@@ -328,6 +330,20 @@ async function setUp(
     const events: Streamed[] = []
     let deltas = 0
 
+    async function seen(event: Streamed) {
+      if (event.type === 'APPROVAL_REQUESTED') {
+        await answerCard(replyId, event.approvalId, answer)
+      }
+
+      if (event.type !== 'TEXT_DELTA') return
+
+      deltas += 1
+
+      if (deltas === 1) await onFirstText?.()
+
+      if (deltas === stopAfter) await driver.stop(replyId)
+    }
+
     for await (const event of driver.startReply({
       treeId: inTree,
       replyId,
@@ -350,14 +366,7 @@ async function setUp(
       grants,
     })) {
       events.push(event)
-
-      if (event.type === 'TEXT_DELTA' && ++deltas === stopAfter) {
-        await driver.stop(replyId)
-      }
-
-      if (event.type === 'APPROVAL_REQUESTED') {
-        await answerCard(replyId, event.approvalId, answer)
-      }
+      await seen(event)
     }
 
     return events
@@ -688,6 +697,166 @@ it('continues the Provider session in the app-server that has it loaded, then cl
   expect(reports[0]?.prompts).toEqual([FIRST_PROMPT, SECOND_PROMPT])
   expect(reports[0]?.methods).not.toContain('thread/resume')
   expect(reports[0]?.ended).toBe('input-closed')
+})
+
+const SIGNED_IN_SERVER: McpServerConfig = {
+  id: 'remote',
+  transport: {type: 'http', url: 'https://mcp.example.com/mcp', headers: {}},
+}
+
+/** An app-server that signs in to `SIGNED_IN_SERVER` on an ephemeral thread. */
+function signingIn() {
+  const threadId = 'sign-in-thread'
+  const loginId = 'sign-in'
+  const name = SIGNED_IN_SERVER.id
+
+  const lines = [
+    {kind: 'start', build: 'codex 0.163.0'},
+    {kind: 'in', message: {id: 1, method: 'initialize', params: {}}},
+    {kind: 'out', message: {id: 1, result: {}}},
+    {kind: 'in', message: {method: 'initialized'}},
+    {
+      kind: 'in',
+      message: {id: 2, method: 'thread/start', params: {ephemeral: true}},
+    },
+    {
+      kind: 'out',
+      message: {
+        id: 2,
+        result: {
+          thread: {id: threadId, path: null, forkedFromId: null},
+          model: MODEL,
+        },
+      },
+    },
+    {
+      kind: 'in',
+      message: {id: 3, method: 'mcpServer/oauth/login', params: {name}},
+    },
+    {
+      kind: 'out',
+      message: {
+        id: 3,
+        result: {
+          authorizationUrl: 'https://mcp.example.com/authorize',
+          loginId,
+        },
+      },
+    },
+    {
+      kind: 'out',
+      message: {
+        method: 'mcpServer/oauthLogin/completed',
+        params: {name, threadId, loginId, success: true},
+      },
+    },
+    {
+      kind: 'out',
+      message: {
+        method: 'mcpServer/startupStatus/updated',
+        params: {threadId, name, status: 'ready', error: null},
+      },
+    },
+    {
+      kind: 'in',
+      message: {id: 4, method: 'thread/unsubscribe', params: {threadId}},
+    },
+    {kind: 'out', message: {id: 4, result: {status: 'unsubscribed'}}},
+    {kind: 'end'},
+  ]
+
+  const file = path.join(folder('uz-recording-'), 'signed-in.ndjson')
+  fs.writeFileSync(file, lines.map(line => JSON.stringify(line)).join('\n'))
+
+  return file
+}
+
+it('closes the app-server with a thread holding an MCP server once a sign-in to it works, and the next Prompt resumes the thread on a new one', async () => {
+  const codex = await setUp(['started.ndjson', signingIn(), 'resumed.ndjson'], {
+    skip: skipping(
+      'The recordings ran with no MCP server: the test checks which app-server a Reply runs on.',
+      'config'
+    ),
+  })
+
+  const mcpServers = [SIGNED_IN_SERVER]
+  const first = await codex.reply(FIRST_PROMPT, null, {mcpServers})
+
+  const second = await codex.reply(SECOND_PROMPT, recordedIn(first), {
+    mcpServers,
+  })
+
+  await codex.driver.mcpSignIn(
+    {server: SIGNED_IN_SERVER, vendorProgram: codex.vendorProgram},
+    () => undefined,
+    new AbortController().signal
+  )
+
+  await expect
+    .poll(() => codex.reports()[0]?.ended ?? null)
+    .toBe('input-closed')
+
+  const third = await codex.reply(THIRD_PROMPT, recordedIn(second), {
+    mcpServers,
+  })
+
+  expect(textOf(third)).toBe(RESUMED.turn(0).text)
+  expect(codex.reports()[2]?.methods).toContain('thread/resume')
+})
+
+it('keeps the app-server running through a sign-in to an MCP server none of its threads holds', async () => {
+  const codex = await setUp(['started.ndjson', signingIn()], {
+    skip: skipping(
+      'The sign-in’s recording names no config: the test checks which app-server a Reply runs on.',
+      'config'
+    ),
+  })
+
+  const first = await codex.reply(FIRST_PROMPT)
+
+  await codex.driver.mcpSignIn(
+    {server: SIGNED_IN_SERVER, vendorProgram: codex.vendorProgram},
+    () => undefined,
+    new AbortController().signal
+  )
+
+  const second = await codex.reply(SECOND_PROMPT, recordedIn(first))
+
+  expect(textOf(second)).toBe(STARTED.turn(1).text)
+  expect(codex.reports()[0]?.prompts).toEqual([FIRST_PROMPT, SECOND_PROMPT])
+})
+
+it('closes the app-server with a thread holding an MCP server signed in to mid-Reply only once the Reply ends, and the next Prompt resumes the thread on a new one', async () => {
+  const codex = await setUp(['started.ndjson', signingIn(), 'resumed.ndjson'], {
+    skip: skipping(
+      'The recordings ran with no MCP server: the test checks which app-server a Reply runs on.',
+      'config'
+    ),
+  })
+
+  const mcpServers = [SIGNED_IN_SERVER]
+  const first = await codex.reply(FIRST_PROMPT, null, {mcpServers})
+
+  const second = await codex.reply(SECOND_PROMPT, recordedIn(first), {
+    mcpServers,
+    onFirstText: async () =>
+      codex.driver.mcpSignIn(
+        {server: SIGNED_IN_SERVER, vendorProgram: codex.vendorProgram},
+        () => undefined,
+        new AbortController().signal
+      ),
+  })
+
+  expect(textOf(second)).toBe(STARTED.turn(1).text)
+  await expect
+    .poll(() => codex.reports()[0]?.ended ?? null)
+    .toBe('input-closed')
+
+  const third = await codex.reply(THIRD_PROMPT, recordedIn(second), {
+    mcpServers,
+  })
+
+  expect(textOf(third)).toBe(RESUMED.turn(0).text)
 })
 
 it('resumes the Provider session from the app’s copy alone, written back under its own name, with no Compaction limit in its config for the default threshold', async () => {

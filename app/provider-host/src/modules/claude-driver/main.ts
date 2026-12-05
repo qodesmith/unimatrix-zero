@@ -160,6 +160,7 @@ export function createClaudeDriver({
         openPage,
         signal
       )
+      replies.mcpSignedIn(request.server.id)
       // Nothing else reports status until the next Reply.
       mcpStatus.report(
         [{name: request.server.id, status: 'connected'}],

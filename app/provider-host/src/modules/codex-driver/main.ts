@@ -107,6 +107,16 @@ export function createCodexDriver({
     return server
   }
 
+  const approvals = createApprovals()
+
+  const replies = createCodexReplies({
+    store,
+    open,
+    whenIdle,
+    approvals,
+    platform,
+  })
+
   /** On an app-server of its own: Codex keeps the tokens in `CODEX_HOME`. */
   async function mcpSignIn(
     {server: mcp, vendorProgram}: McpSignInRequest,
@@ -127,17 +137,9 @@ export function createCodexDriver({
     } finally {
       await server.close()
     }
+
+    replies.mcpSignedIn(mcp.id)
   }
-
-  const approvals = createApprovals()
-
-  const replies = createCodexReplies({
-    store,
-    open,
-    whenIdle,
-    approvals,
-    platform,
-  })
 
   return {
     capabilities: {

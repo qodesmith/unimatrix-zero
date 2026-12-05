@@ -156,7 +156,7 @@ export async function writeTranscriptBack(
 
 const TOOL_RESULTS = 'tool-results'
 
-export function readNewToolResults(
+function readNewToolResults(
   place: SessionPlace,
   saved: ReadonlySet<string>
 ): SessionFile[] {
@@ -179,6 +179,30 @@ export function readNewToolResults(
       path: relative,
       base64: fs.readFileSync(path.join(folder, relative)).toString('base64'),
     }))
+}
+
+interface SavingToolResults {
+  activeConfigDir: () => string
+  projectKey: string
+  store: SessionStoreClient
+  /** The paths saved so far, which this adds to. */
+  saved: Set<string>
+}
+
+export async function saveNewToolResults(
+  {activeConfigDir, projectKey, store, saved}: SavingToolResults,
+  sessionId: string
+) {
+  const files = readNewToolResults(
+    {configDir: activeConfigDir(), projectKey, sessionId},
+    saved
+  )
+
+  if (files.length === 0) return
+
+  await store.saveFiles({projectKey, sessionId}, files)
+
+  for (const file of files) saved.add(file.path)
 }
 
 export function restoreFiles(place: SessionPlace, files: SessionFile[]) {

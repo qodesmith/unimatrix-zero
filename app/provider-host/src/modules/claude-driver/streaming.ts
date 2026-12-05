@@ -38,8 +38,8 @@ import {openSession} from './session'
 import {
   appSessionStore,
   projectKeyOf,
-  readNewToolResults,
   restoreFiles,
+  saveNewToolResults,
   underOneKey,
   writeTranscriptBack,
 } from './transcripts'
@@ -294,26 +294,6 @@ export function createClaudeReplies(deps: ClaudeRepliesDeps) {
     }
   }
 
-  async function saveToolResults(session: Live, sessionId: string) {
-    const files = readNewToolResults(
-      {
-        configDir: session.activeConfigDir(),
-        projectKey: session.projectKey,
-        sessionId,
-      },
-      session.saved
-    )
-
-    if (files.length === 0) return
-
-    await session.store.saveFiles(
-      {projectKey: session.projectKey, sessionId},
-      files
-    )
-
-    for (const file of files) session.saved.add(file.path)
-  }
-
   function claimable(request: ReplyRequest): Live | null {
     const {session} = request
 
@@ -462,7 +442,7 @@ export function createClaudeReplies(deps: ClaudeRepliesDeps) {
     const recorded = mapper.recorded()
     const {sessionId} = session
 
-    if (sessionId) await saveToolResults(session, sessionId)
+    if (sessionId) await saveNewToolResults(session, sessionId)
 
     session.messageId = recorded?.uuid ?? null
 
@@ -484,5 +464,6 @@ export function createClaudeReplies(deps: ClaudeRepliesDeps) {
     ...createReplyRuns(write),
     /** `claude` cuts with `resumeSessionAt` when the next Prompt resumes. */
     cutSession: async () => false,
+    mcpSignedIn: warm.closeHolding,
   }
 }

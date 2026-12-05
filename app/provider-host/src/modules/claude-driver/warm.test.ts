@@ -436,3 +436,27 @@ it('never closes a session writing a Reply to make room', () => {
   expect(one.closed).toBe(true)
   expect(warm.size).toBe(1)
 })
+
+it('closes each idle session holding a server signed in to, one writing a Reply only once the Reply ends, and none without the server', () => {
+  const warm = warmSessions(6)
+  const idle = {...session('s1', 'm'), mcpServers: [FAKE_SERVER]}
+  const writing = {...session('s2', 'm'), mcpServers: [FAKE_SERVER]}
+  const without = session('s3', 'm')
+
+  for (const each of [idle, writing, without]) warm.add(each)
+  warm.release(idle)
+  warm.release(without)
+
+  warm.closeHolding(FAKE_SERVER.id)
+
+  expect([idle.closed, writing.closed, without.closed]).toEqual([
+    true,
+    false,
+    false,
+  ])
+
+  warm.release(writing)
+
+  expect(writing.closed).toBe(true)
+  expect(warm.size).toBe(1)
+})

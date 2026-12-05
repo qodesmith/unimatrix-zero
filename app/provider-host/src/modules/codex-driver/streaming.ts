@@ -7,10 +7,11 @@ import type {
   WriteReplyEvent,
 } from '#modules/reply-runs/main'
 import type {SessionStoreClient} from '#modules/session-store/main'
-import type {AppServer, OpenAppServer} from './app-server'
+import type {OpenAppServer} from './app-server'
 import type {Received} from './asking'
 import type {UserInput} from './protocol/v2/UserInput'
 import type {Restored} from './rebuild'
+import type {Running} from './running'
 import type {LoadedThread, ThreadConfig} from './threads'
 import type {Notification, ParamsOf, RateLimits} from './wire'
 import type {
@@ -34,6 +35,7 @@ import {createReplyMapper, turnOf} from './replies'
 import {requestRevert} from './revert'
 import {createTurnReviews} from './reviews'
 import {folderOf, readRollouts, rolloutAt, writeRolloutsBack} from './rollouts'
+import {createAppServers} from './running'
 import {configOf, loadThread} from './threads'
 
 export const IDLE_CLOSE_MS = 10 * 60 * 1000
@@ -48,21 +50,31 @@ export interface CodexRepliesDeps {
 
 type CutRequest = Parameters<ProviderDriver['cutSession']>[0]
 
-interface Running {
-  server: AppServer
-  threads: Map<string, LoadedThread>
-  writing: number
-  wake: (() => void) | undefined
-}
-
 /** A thread keeps the instructions it started with through any resume. */
 function resumable(request: ReplyRequest) {
   return request.systemPromptChanged ? null : request.session
 }
 
+/** Codex ignores `config` on resuming a thread a client is subscribed to. */
+async function reload(
+  running: Running,
+  thread: LoadedThread,
+  settings: ParamsOf<'thread/start'>,
+  config: ThreadConfig
+) {
+  await running.server.request('thread/unsubscribe', {threadId: thread.id})
+
+  const opened = await running.server.request('thread/resume', {
+    threadId: thread.id,
+    ...settings,
+    config,
+    excludeTurns: true,
+  })
+
+  return loadThread(running.threads, opened, thread.turns, config)
+}
+
 export function createCodexReplies(deps: CodexRepliesDeps) {
-  let current: Running | null = null
-  let starting: Promise<Running> | null = null
   let limits: RateLimits = {primary: null, secondary: null}
   const cuts = new Map<string, Promise<unknown>>()
 
@@ -79,56 +91,11 @@ export function createCodexReplies(deps: CodexRepliesDeps) {
     }
   }
 
-  async function forgetOnExit(running: Running) {
-    await running.server.exited
-    running.wake?.()
-
-    if (current === running) current = null
-  }
-
-  async function start(vendorProgram: SignInRequest) {
-    const server = await deps.open(vendorProgram)
-    server.listen(onRateLimits)
-
-    const running: Running = {
-      server,
-      threads: new Map(),
-      writing: 0,
-      wake: undefined,
-    }
-
-    void forgetOnExit(running)
-
-    current = running
-
-    return running
-  }
-
-  async function claim(vendorProgram: SignInRequest) {
-    const running =
-      current ??
-      (await (starting ??= start(vendorProgram).finally(() => {
-        starting = null
-      })))
-
-    running.wake?.()
-    running.writing += 1
-
-    return running
-  }
-
-  function release(running: Running) {
-    running.writing -= 1
-
-    if (running.writing > 0) return
-
-    running.wake?.()
-    running.wake = deps.whenIdle(() => {
-      if (current === running) current = null
-
-      void running.server.close()
-    })
-  }
+  const {claim, release, forget, mcpSignedIn} = createAppServers({
+    open: deps.open,
+    whenIdle: deps.whenIdle,
+    listen: onRateLimits,
+  })
 
   /**
    * The new rollout points into the old one, maybe past the app's copy, so
@@ -243,25 +210,6 @@ export function createCodexReplies(deps: CodexRepliesDeps) {
     )
 
     return cut(resumed)
-  }
-
-  /** Codex ignores `config` on resuming a thread a client is subscribed to. */
-  async function reload(
-    running: Running,
-    thread: LoadedThread,
-    settings: ParamsOf<'thread/start'>,
-    config: ThreadConfig
-  ) {
-    await running.server.request('thread/unsubscribe', {threadId: thread.id})
-
-    const opened = await running.server.request('thread/resume', {
-      threadId: thread.id,
-      ...settings,
-      config,
-      excludeTurns: true,
-    })
-
-    return loadThread(running.threads, opened, thread.turns, config)
   }
 
   async function cutThread(
@@ -483,7 +431,7 @@ export function createCodexReplies(deps: CodexRepliesDeps) {
       } catch (error) {
         if (heard || attempt === 2 || !running.server.hasExited) throw error
 
-        if (current === running) current = null
+        forget(running)
       } finally {
         release(running)
       }
@@ -494,5 +442,6 @@ export function createCodexReplies(deps: CodexRepliesDeps) {
     ...createReplyRuns(write),
     cutSession,
     listModels,
+    mcpSignedIn,
   }
 }

@@ -1,0 +1,116 @@
+import type {WhenIdle} from '#modules/idle/main'
+import type {AppServer, OpenAppServer} from './app-server'
+import type {LoadedThread} from './threads'
+import type {Notification} from './wire'
+import type {SignInRequest} from '@uz/contract/host'
+
+export interface Running {
+  server: AppServer
+  threads: Map<string, LoadedThread>
+  writing: number
+  wake: (() => void) | undefined
+  /** Closes once nothing writes, rather than when idle. */
+  closeSoon: boolean
+}
+
+interface AppServersOptions {
+  open: OpenAppServer
+  whenIdle: WhenIdle
+  listen: (notification: Notification) => void
+}
+
+/** One app-server at a time, closed once idle. */
+export function createAppServers({open, whenIdle, listen}: AppServersOptions) {
+  let current: Running | null = null
+  let starting: Promise<Running> | null = null
+
+  function forget(running: Running) {
+    if (current === running) current = null
+  }
+
+  async function forgetOnExit(running: Running) {
+    await running.server.exited
+    running.wake?.()
+    forget(running)
+  }
+
+  async function start(vendorProgram: SignInRequest) {
+    const server = await open(vendorProgram)
+    server.listen(listen)
+
+    const running: Running = {
+      server,
+      threads: new Map(),
+      writing: 0,
+      wake: undefined,
+      closeSoon: false,
+    }
+
+    void forgetOnExit(running)
+
+    current = running
+
+    return running
+  }
+
+  function close(running: Running) {
+    running.wake?.()
+    forget(running)
+    void running.server.close()
+  }
+
+  async function claim(vendorProgram: SignInRequest) {
+    const running =
+      current ??
+      (await (starting ??= start(vendorProgram).finally(() => {
+        starting = null
+      })))
+
+    running.wake?.()
+    running.writing += 1
+
+    return running
+  }
+
+  function release(running: Running) {
+    running.writing -= 1
+
+    if (running.writing > 0) return
+
+    if (running.closeSoon) {
+      close(running)
+
+      return
+    }
+
+    running.wake?.()
+    running.wake = whenIdle(() => {
+      close(running)
+    })
+  }
+
+  /**
+   * Codex reconnects a server after a sign-in only on the app-server that
+   * signed in, and a resume with the same `config` gives back the loaded
+   * thread as it was. So an app-server with a thread holding the server closes
+   * once no Reply writes there, and the next Reply resumes on a new one.
+   */
+  function mcpSignedIn(serverId: string) {
+    const running = current
+
+    if (!running) return
+
+    const holding = [...running.threads.values()].some(
+      thread =>
+        thread.config !== null && `mcp_servers.${serverId}` in thread.config
+    )
+
+    if (!holding) return
+
+    running.closeSoon = true
+
+    if (running.writing === 0) close(running)
+  }
+
+  return {claim, release, forget, mcpSignedIn}
+}
