@@ -53,6 +53,7 @@ type SignInOutcome = CommandOutcome<'mcp-server.sign-in'>
 
 export function fakeMain(saved: Saved = {}) {
   const entries = [...(saved.entries ?? [])]
+  let status = [...(saved.status ?? [])]
   const sent: Command[] = []
   const listeners = new Set<(event: AppEvent) => void>()
   let finishSignIn: ((outcome: SignInOutcome) => void) | null = null
@@ -65,7 +66,13 @@ export function fakeMain(saved: Saved = {}) {
     publish({
       type: 'MCP_SERVERS_CHANGED',
       mcpServers: {entries: structuredClone(entries)},
+      mcpServerStatus: [...status],
     })
+  }
+
+  /** As main does, for a server deleted or given other settings. */
+  function forgetStatus(id: string) {
+    status = status.filter(known => known.serverId !== id)
   }
 
   function entryAt(id: string) {
@@ -114,6 +121,9 @@ export function fakeMain(saved: Saved = {}) {
 
     if (command.type === 'mcp-server.update') {
       const {id, name, transport} = command
+      const before = entries[entryAt(id)]?.transport
+
+      if (JSON.stringify(before) !== JSON.stringify(transport)) forgetStatus(id)
 
       return {ok: true, value: change(id, {name, transport})}
     }
@@ -124,6 +134,7 @@ export function fakeMain(saved: Saved = {}) {
 
     if (command.type === 'mcp-server.delete') {
       entries.splice(entryAt(command.id), 1)
+      forgetStatus(command.id)
       changed()
 
       return {ok: true, value: {}}
@@ -186,7 +197,7 @@ export function fakeMain(saved: Saved = {}) {
         settings: {...DEFAULT_SETTINGS},
         systemPrompts: {entries: [...PRESETS]},
         mcpServers: {entries: structuredClone(entries)},
-        mcpServerStatus: [...(saved.status ?? [])],
+        mcpServerStatus: [...status],
         layout: DEFAULT_LAYOUT,
       })
 

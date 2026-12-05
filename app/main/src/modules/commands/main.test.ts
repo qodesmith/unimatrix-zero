@@ -14,7 +14,10 @@ import {createAttachments} from '#modules/attachments/main'
 import {createConnections} from '#modules/connections/main'
 import {openDatabase} from '#modules/database/main'
 import {createLayout} from '#modules/layout/main'
-import {createMcpServers} from '#modules/mcp-servers/main'
+import {
+  createMcpServerStatus,
+  createMcpServers,
+} from '#modules/mcp-servers/main'
 import {createSettings} from '#modules/settings/main'
 import {createSystemPrompts} from '#modules/system-prompts/main'
 import {createTreeRows, createTrees} from '#modules/trees/main'
@@ -62,13 +65,13 @@ let shownFiles: unknown[]
 let unwatchedTrees: string[]
 let mcpSignIns: {provider: ProviderId; server: McpServerConfig}[]
 let mcpSignInsCanceled: {provider: ProviderId; serverId: string}[]
-let mcpStatusForgotten: string[]
+let mcpStatus: ReturnType<typeof createMcpServerStatus>
 let imported: McpImportResult
 
 beforeEach(() => {
   mcpSignIns = []
   mcpSignInsCanceled = []
-  mcpStatusForgotten = []
+  mcpStatus = createMcpServerStatus(() => undefined)
   imported = {servers: [], dropped: [], file: null}
   treeHasFiles = false
   linkOutcome = 'canceled'
@@ -222,8 +225,9 @@ beforeEach(() => {
         mcpSignInsCanceled.push({provider, serverId})
       },
       forgetStatus: serverId => {
-        mcpStatusForgotten.push(serverId)
+        mcpStatus.forget(serverId)
       },
+      statusList: () => mcpStatus.list(),
     },
     layout: createLayout(db),
     downloadGitAgain: () => {
@@ -1606,6 +1610,24 @@ function sentMcpServers() {
   )
 }
 
+/** The servers with a status in each library told to every window. */
+function statusesTold() {
+  return published.flatMap(event =>
+    event.type === 'MCP_SERVERS_CHANGED'
+      ? [event.mcpServerStatus.map(status => status.serverId)]
+      : []
+  )
+}
+
+function connected(serverId: string) {
+  mcpStatus.apply({
+    type: 'MCP_SERVER_STATUS',
+    provider: 'claude',
+    serverId,
+    status: 'connected',
+  })
+}
+
 function libraries() {
   return published.flatMap(event =>
     event.type === 'MCP_SERVERS_CHANGED'
@@ -1703,10 +1725,12 @@ describe('MCP servers', () => {
     )
   })
 
-  it('switches a deleted server off in every Tree, forgets its status, and tells every window the library and each Tree it was on in', async () => {
+  it('switches a deleted server off in every Tree, forgets its status, and tells every window the library with the statuses left and each Tree it was on in', async () => {
     await addServers()
     const tree = await createTree()
     const other = await setMcpServer((await createTree()).id, 'github', false)
+    connected('github')
+    connected('linear')
     published = []
 
     expect(await send({type: 'mcp-server.delete', id: 'github'})).toEqual({
@@ -1715,15 +1739,17 @@ describe('MCP servers', () => {
     })
     expect(libraries()).toEqual([['linear']])
     expect(changed()).toEqual([{...tree, mcpServerIds: ['linear']}])
-    expect(mcpStatusForgotten).toEqual(['github'])
+    expect(statusesTold()).toEqual([['linear']])
 
     await sendPrompt(other.id, null)
 
     expect(sentMcpServers()).toEqual([['linear']])
   })
 
-  it('forgets an edited server’s status when its settings change, and keeps it through a rename', async () => {
+  it('forgets an edited server’s status when its settings change, and keeps it through a rename, telling every window the statuses left', async () => {
     await addServers()
+    connected('github')
+    published = []
 
     await send({
       type: 'mcp-server.update',
@@ -1732,7 +1758,7 @@ describe('MCP servers', () => {
       transport: githubServer,
     })
 
-    expect(mcpStatusForgotten).toEqual([])
+    expect(statusesTold()).toEqual([['github']])
 
     await send({
       type: 'mcp-server.update',
@@ -1741,7 +1767,7 @@ describe('MCP servers', () => {
       transport: {...githubServer, args: ['work']},
     })
 
-    expect(mcpStatusForgotten).toEqual(['github'])
+    expect(statusesTold()).toEqual([['github'], []])
   })
 
   it('imports only the servers the library doesn’t hold under the same name and settings', async () => {

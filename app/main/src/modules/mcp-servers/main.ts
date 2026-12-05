@@ -214,6 +214,8 @@ export function createMcp({
 
     forgetStatus: status.forget,
 
+    statusList: status.list,
+
     import: async (from: McpImportSource) =>
       importMcpServers(from, {home, env: await environment()}),
 

@@ -138,55 +138,18 @@ it('says, per Provider, that a server couldn’t start with its message, and kee
   await expect.element(failed).not.toBeInTheDocument()
 })
 
-it('forgets a deleted server’s status, so a new entry under its id starts without it', async () => {
-  const main = await renderGroup(
-    {
-      entries: [localEntry()],
-      status: [
-        {
-          type: 'MCP_SERVER_STATUS',
-          provider: 'claude',
-          serverId: 'files',
-          status: 'failed',
-          message: 'npx: command not found',
-        },
-      ],
-    },
-    ['files']
-  )
+it('takes the statuses main sends with each change to the library in place of its own', async () => {
+  const failing = {
+    type: 'MCP_SERVER_STATUS',
+    provider: 'claude',
+    serverId: 'files',
+    status: 'failed',
+    message: 'npx: command not found',
+  } as const
 
-  const failed = group().getByText(/couldn’t start/u)
-
-  await expect.element(failed).toBeVisible()
-
-  main.publish({type: 'MCP_SERVERS_CHANGED', mcpServers: {entries: []}})
-  main.publish({
-    type: 'MCP_SERVERS_CHANGED',
-    mcpServers: {entries: [localEntry()]},
-  })
-
-  await expect
-    .element(group().getByRole('switch', {name: 'Files'}))
-    .toBeVisible()
-  await expect.element(failed).not.toBeInTheDocument()
-})
-
-it('forgets an edited server’s status when its settings change, and keeps it through a rename', async () => {
-  const main = await renderGroup(
-    {
-      entries: [localEntry()],
-      status: [
-        {
-          type: 'MCP_SERVER_STATUS',
-          provider: 'claude',
-          serverId: 'files',
-          status: 'failed',
-          message: 'npx: command not found',
-        },
-      ],
-    },
-    ['files']
-  )
+  const main = await renderGroup({entries: [localEntry()], status: [failing]}, [
+    'files',
+  ])
 
   const failed = group().getByText(/couldn’t start/u)
 
@@ -195,6 +158,7 @@ it('forgets an edited server’s status when its settings change, and keeps it t
   main.publish({
     type: 'MCP_SERVERS_CHANGED',
     mcpServers: {entries: [localEntry({name: 'My files'})]},
+    mcpServerStatus: [failing],
   })
 
   await expect
@@ -204,19 +168,8 @@ it('forgets an edited server’s status when its settings change, and keeps it t
 
   main.publish({
     type: 'MCP_SERVERS_CHANGED',
-    mcpServers: {
-      entries: [
-        localEntry({
-          name: 'My files',
-          transport: {
-            type: 'stdio',
-            command: 'bunx',
-            args: ['files-server'],
-            env: {},
-          },
-        }),
-      ],
-    },
+    mcpServers: {entries: [localEntry({name: 'My files'})]},
+    mcpServerStatus: [],
   })
 
   await expect.element(failed).not.toBeInTheDocument()

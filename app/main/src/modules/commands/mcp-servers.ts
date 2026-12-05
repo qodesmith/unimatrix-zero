@@ -23,8 +23,12 @@ function sameServer(entry: McpServerEntry, server: McpServerDraft) {
   )
 }
 
-function publishLibrary({mcpServers, publish}: HandlerDeps) {
-  publish({type: 'MCP_SERVERS_CHANGED', mcpServers: mcpServers.list()})
+function publishLibrary({mcpServers, mcp, publish}: HandlerDeps) {
+  publish({
+    type: 'MCP_SERVERS_CHANGED',
+    mcpServers: mcpServers.list(),
+    mcpServerStatus: mcp.statusList(),
+  })
 }
 
 export const mcpServerHandlers = {

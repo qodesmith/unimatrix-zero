@@ -49,6 +49,7 @@ export function fakeMcpServers({
     publish({
       type: 'MCP_SERVERS_CHANGED',
       mcpServers: {entries: structuredClone(entries)},
+      mcpServerStatus: [],
     })
   }
 

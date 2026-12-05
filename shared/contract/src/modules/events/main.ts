@@ -54,6 +54,11 @@ export const SystemPromptsChangedEvent = z.strictObject({
 export const McpServersChangedEvent = z.strictObject({
   type: z.literal('MCP_SERVERS_CHANGED'),
   mcpServers: McpServerLibrarySchema,
+  /**
+   * Every status main still holds, which a window takes in place of its own:
+   * main drops a server's status when its settings change or it is deleted.
+   */
+  mcpServerStatus: z.array(McpServerStatusEvent),
 })
 
 export const LayoutChangedEvent = z.strictObject({
