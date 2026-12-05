@@ -74,7 +74,7 @@ it('points to Settings while the library is empty', async () => {
     .toBeVisible()
 })
 
-it('says an SSE server works with Claude only', async () => {
+it('says an SSE server works with Claude only, on a row switched off too', async () => {
   await renderGroup({
     entries: [
       webEntry({
@@ -95,24 +95,27 @@ it('says an SSE server works with Claude only', async () => {
 })
 
 it('says, per Provider, that a server couldn’t start with its message, and keeps only each one’s newest status', async () => {
-  const main = await renderGroup({
-    entries: [localEntry(), webEntry()],
-    status: [
-      {
-        type: 'MCP_SERVER_STATUS',
-        provider: 'chatgpt',
-        serverId: 'files',
-        status: 'failed',
-        message: 'npx: command not found',
-      },
-      {
-        type: 'MCP_SERVER_STATUS',
-        provider: 'claude',
-        serverId: 'files',
-        status: 'connected',
-      },
-    ],
-  })
+  const main = await renderGroup(
+    {
+      entries: [localEntry(), webEntry()],
+      status: [
+        {
+          type: 'MCP_SERVER_STATUS',
+          provider: 'chatgpt',
+          serverId: 'files',
+          status: 'failed',
+          message: 'npx: command not found',
+        },
+        {
+          type: 'MCP_SERVER_STATUS',
+          provider: 'claude',
+          serverId: 'files',
+          status: 'connected',
+        },
+      ],
+    },
+    ['files']
+  )
 
   const failed = group().getByText(
     'Files couldn’t start on ChatGPT: npx: command not found'
@@ -136,18 +139,21 @@ it('says, per Provider, that a server couldn’t start with its message, and kee
 })
 
 it('forgets a deleted server’s status, so a new entry under its id starts without it', async () => {
-  const main = await renderGroup({
-    entries: [localEntry()],
-    status: [
-      {
-        type: 'MCP_SERVER_STATUS',
-        provider: 'claude',
-        serverId: 'files',
-        status: 'failed',
-        message: 'npx: command not found',
-      },
-    ],
-  })
+  const main = await renderGroup(
+    {
+      entries: [localEntry()],
+      status: [
+        {
+          type: 'MCP_SERVER_STATUS',
+          provider: 'claude',
+          serverId: 'files',
+          status: 'failed',
+          message: 'npx: command not found',
+        },
+      ],
+    },
+    ['files']
+  )
 
   const failed = group().getByText(/couldn’t start/u)
 
@@ -166,18 +172,21 @@ it('forgets a deleted server’s status, so a new entry under its id starts with
 })
 
 it('forgets an edited server’s status when its settings change, and keeps it through a rename', async () => {
-  const main = await renderGroup({
-    entries: [localEntry()],
-    status: [
-      {
-        type: 'MCP_SERVER_STATUS',
-        provider: 'claude',
-        serverId: 'files',
-        status: 'failed',
-        message: 'npx: command not found',
-      },
-    ],
-  })
+  const main = await renderGroup(
+    {
+      entries: [localEntry()],
+      status: [
+        {
+          type: 'MCP_SERVER_STATUS',
+          provider: 'claude',
+          serverId: 'files',
+          status: 'failed',
+          message: 'npx: command not found',
+        },
+      ],
+    },
+    ['files']
+  )
 
   const failed = group().getByText(/couldn’t start/u)
 
@@ -214,17 +223,20 @@ it('forgets an edited server’s status when its settings change, and keeps it t
 })
 
 it('asks the user to sign in for the Provider that needs it, waits on their browser, and says why main refused', async () => {
-  const main = await renderGroup({
-    entries: [webEntry()],
-    status: [
-      {
-        type: 'MCP_SERVER_STATUS',
-        provider: 'claude',
-        serverId: 'calendar',
-        status: 'needs-sign-in',
-      },
-    ],
-  })
+  const main = await renderGroup(
+    {
+      entries: [webEntry()],
+      status: [
+        {
+          type: 'MCP_SERVER_STATUS',
+          provider: 'claude',
+          serverId: 'calendar',
+          status: 'needs-sign-in',
+        },
+      ],
+    },
+    ['calendar']
+  )
 
   const signIn = group().getByRole('button', {name: 'Sign in'})
 
@@ -258,17 +270,20 @@ it('asks the user to sign in for the Provider that needs it, waits on their brow
 })
 
 it('cancels a sign-in that waits on the browser, showing no refusal for it', async () => {
-  const main = await renderGroup({
-    entries: [webEntry()],
-    status: [
-      {
-        type: 'MCP_SERVER_STATUS',
-        provider: 'chatgpt',
-        serverId: 'calendar',
-        status: 'needs-sign-in',
-      },
-    ],
-  })
+  const main = await renderGroup(
+    {
+      entries: [webEntry()],
+      status: [
+        {
+          type: 'MCP_SERVER_STATUS',
+          provider: 'chatgpt',
+          serverId: 'calendar',
+          status: 'needs-sign-in',
+        },
+      ],
+    },
+    ['calendar']
+  )
 
   await group().getByRole('button', {name: 'Sign in'}).click()
   await group().getByRole('button', {name: 'Cancel'}).click()
@@ -289,4 +304,37 @@ it('cancels a sign-in that waits on the browser, showing no refusal for it', asy
       provider: 'chatgpt',
     },
   ])
+})
+
+it('shows a server’s sign-in and failure notes only where this Tree has the server on', async () => {
+  await renderGroup(
+    {
+      entries: [localEntry(), webEntry()],
+      status: [
+        {
+          type: 'MCP_SERVER_STATUS',
+          provider: 'chatgpt',
+          serverId: 'files',
+          status: 'failed',
+        },
+        {
+          type: 'MCP_SERVER_STATUS',
+          provider: 'claude',
+          serverId: 'calendar',
+          status: 'needs-sign-in',
+        },
+      ],
+    },
+    ['files']
+  )
+
+  await expect
+    .element(group().getByText('Files couldn’t start on ChatGPT.'))
+    .toBeVisible()
+  expect(
+    group()
+      .getByText(/needs you to sign in/u)
+      .query()
+  ).toBeNull()
+  expect(group().getByRole('button', {name: 'Sign in'}).query()).toBeNull()
 })

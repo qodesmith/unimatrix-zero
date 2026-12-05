@@ -31,31 +31,40 @@ export function TreeMcpServers({treeId, mcpServerIds}: TreeMcpServersProps) {
           here.
         </p>
       ) : (
-        entries.map(entry => (
-          <div key={entry.id} className="flex flex-col gap-1">
-            <Toggle
-              label={entry.name}
-              description={
-                <span className="font-mono text-xs break-all">
-                  {whatItRuns(entry.transport)}
-                </span>
-              }
-              checked={mcpServerIds.includes(entry.id)}
-              onChange={on =>
-                void setServer.run({
-                  type: 'tree.set-mcp-server',
-                  treeId,
-                  serverId: entry.id,
-                  on,
-                })
-              }
-            />
-            <ServerNotes
-              entry={entry}
-              status={status.filter(known => known.serverId === entry.id)}
-            />
-          </div>
-        ))
+        entries.map(entry => {
+          const switchedOn = mcpServerIds.includes(entry.id)
+
+          return (
+            <div key={entry.id} className="flex flex-col gap-1">
+              <Toggle
+                label={entry.name}
+                description={
+                  <span className="font-mono text-xs break-all">
+                    {whatItRuns(entry.transport)}
+                  </span>
+                }
+                checked={switchedOn}
+                onChange={on =>
+                  void setServer.run({
+                    type: 'tree.set-mcp-server',
+                    treeId,
+                    serverId: entry.id,
+                    on,
+                  })
+                }
+              />
+              {/* A status is kept per Provider, not per Tree, so it shows only where this Tree has the server on. */}
+              <ServerNotes
+                entry={entry}
+                status={
+                  switchedOn
+                    ? status.filter(known => known.serverId === entry.id)
+                    : []
+                }
+              />
+            </div>
+          )
+        })
       )}
       <Refusal error={setServer.error} />
     </Group>
