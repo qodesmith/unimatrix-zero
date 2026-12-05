@@ -165,9 +165,14 @@ function FoundNothing({
       ? `${SOURCE_NAMES[from]} isn’t set up on this computer, so there was nothing to import.`
       : `Found no MCP servers to add in ${file}.`
 
+  const projectsSkipped =
+    from === 'claude-code' && file !== null
+      ? 'Servers Claude Code keeps for a single project aren’t imported.'
+      : null
+
   return (
     <p role="status" className="text-sm text-muted-foreground">
-      {[found, droppedText(dropped)].filter(Boolean).join(' ')}
+      {[found, projectsSkipped, droppedText(dropped)].filter(Boolean).join(' ')}
     </p>
   )
 }
