@@ -11,6 +11,7 @@ import type {ReactNode} from 'react'
 import type {Locator} from 'vitest/browser'
 
 import {ConnectionsProvider} from '#modules/connections/main'
+import {McpServersProvider} from '#modules/mcp-servers/main'
 import {SettingsProvider} from '#modules/settings/main'
 import {LinkedFolderContext, TreeFilesProvider} from '#modules/tree-files/main'
 import {LiveReplies} from '#modules/turns/main'
@@ -389,12 +390,14 @@ function Providers({children}: {children: ReactNode}) {
     <QueryClientProvider client={new QueryClient()}>
       <SettingsProvider>
         <ConnectionsProvider>
-          <LiveReplies>
-            <TreeFilesProvider>
-              <RenderProbe />
-              <div style={{height: '100vh'}}>{children}</div>
-            </TreeFilesProvider>
-          </LiveReplies>
+          <McpServersProvider>
+            <LiveReplies>
+              <TreeFilesProvider>
+                <RenderProbe />
+                <div style={{height: '100vh'}}>{children}</div>
+              </TreeFilesProvider>
+            </LiveReplies>
+          </McpServersProvider>
         </ConnectionsProvider>
       </SettingsProvider>
     </QueryClientProvider>

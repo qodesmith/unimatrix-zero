@@ -3,6 +3,7 @@ import type {ApprovalAction} from '@uz/contract/permissions'
 import type {ApprovalAnswer} from '@uz/contract/turns'
 
 import {Refusal, useCommand} from '#modules/bridge/main'
+import {useMcpServerName} from '#modules/mcp-servers/main'
 import {Badge, badgeVariants} from '#shadcn/ui/badge'
 import {Button} from '#shadcn/ui/button'
 import {
@@ -40,7 +41,10 @@ function listed(names: string[]) {
   return `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`
 }
 
-function whatItDoes(action: ApprovalAction) {
+function whatItDoes(
+  action: ApprovalAction,
+  serverName: (id: string) => string
+) {
   switch (action.kind) {
     case 'edit':
       return `edit ${listed(action.inTreeFiles ? action.paths.map(fileName) : action.paths)}`
@@ -53,7 +57,7 @@ function whatItDoes(action: ApprovalAction) {
     case 'host':
       return `connect to ${action.host}`
     case 'mcp-tool':
-      return `use ${action.tool} from ${action.server}`
+      return `use ${action.tool} from ${serverName(action.server)}`
     case 'tool':
       return `use ${action.name}`
     default:
@@ -115,6 +119,7 @@ function AskingCard({
   const {action, subagentId} = card
   const subagent = useSubagentDescription(replyId, subagentId)
   const command = useCommand()
+  const serverName = useMcpServerName()
   // Stays held once main takes the answer, until APPROVAL_RESOLVED replaces the card.
   const [answering, setAnswering] = useState(false)
   const asksPassword = action.kind === 'command' && action.asksAdminPassword
@@ -155,7 +160,7 @@ function AskingCard({
               : `Asked by a Subagent: ${subagent}`}
           </CardDescription>
         )}
-        <CardTitle>The AI wants to {whatItDoes(action)}</CardTitle>
+        <CardTitle>The AI wants to {whatItDoes(action, serverName)}</CardTitle>
       </CardHeader>
       <CardContent className="flex flex-col gap-2">
         <CommandText action={action} />
@@ -217,10 +222,12 @@ export function AnswerChip({allowed, what}: {allowed: boolean; what: string}) {
 }
 
 function AnsweredChip({card}: {card: CardItem}) {
+  const serverName = useMcpServerName()
+
   return (
     <AnswerChip
       allowed={card.answer !== 'deny'}
-      what={whatItDoes(card.action)}
+      what={whatItDoes(card.action, serverName)}
     />
   )
 }
@@ -238,6 +245,7 @@ function ReviewChip({
 }) {
   const approved = decision.decision === 'approved'
   const reason = shownReason(decision)
+  const serverName = useMcpServerName()
 
   return (
     <Collapsible className="flex flex-col gap-1 text-xs text-muted-foreground">
@@ -255,7 +263,7 @@ function ReviewChip({
         {!approved && reason !== null && <span>{reason}</span>}
       </div>
       <CollapsibleContent keepMounted className="flex flex-col gap-1 pl-2">
-        <p>The AI wanted to {whatItDoes(action)}</p>
+        <p>The AI wanted to {whatItDoes(action, serverName)}</p>
         <CommandText action={action} />
         {approved && reason !== null && <p>{reason}</p>}
       </CollapsibleContent>
@@ -264,11 +272,15 @@ function ReviewChip({
 }
 
 function ReviewView({review}: {review: ReviewItem}) {
+  const serverName = useMcpServerName()
+
   if (review.decision === null) {
     return (
       <p className="flex items-center gap-2 text-xs text-muted-foreground">
         <span>Reviewing…</span>
-        <span className="truncate">{whatItDoes(review.action)}</span>
+        <span className="truncate">
+          {whatItDoes(review.action, serverName)}
+        </span>
       </p>
     )
   }

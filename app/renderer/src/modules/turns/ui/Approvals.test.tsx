@@ -6,6 +6,7 @@ import type {ApprovalAnswer, Reply} from '@uz/contract/turns'
 import type {ReactNode} from 'react'
 
 import {ConnectionsProvider} from '#modules/connections/main'
+import {McpServersProvider} from '#modules/mcp-servers/main'
 import {TreeFilesProvider} from '#modules/tree-files/main'
 import {QueryClient, QueryClientProvider} from '@tanstack/react-query'
 import {DEFAULT_LAYOUT} from '@uz/contract/layout'
@@ -86,7 +87,20 @@ function fakeMain() {
         signIn: null,
         settings: DEFAULT_SETTINGS,
         systemPrompts: {entries: [...PRESETS]},
-        mcpServers: {entries: []},
+        mcpServers: {
+          entries: [
+            {
+              id: 'notes',
+              name: 'My Notes',
+              transport: {
+                type: 'http',
+                url: 'https://notes.example.com/mcp',
+                headers: {},
+              },
+              onInNewTrees: true,
+            },
+          ],
+        },
         mcpServerStatus: [],
         layout: DEFAULT_LAYOUT,
       })
@@ -118,9 +132,11 @@ function Providers({children}: {children: ReactNode}) {
   return (
     <QueryClientProvider client={new QueryClient()}>
       <ConnectionsProvider>
-        <LiveReplies>
-          <TreeFilesProvider>{children}</TreeFilesProvider>
-        </LiveReplies>
+        <McpServersProvider>
+          <LiveReplies>
+            <TreeFilesProvider>{children}</TreeFilesProvider>
+          </LiveReplies>
+        </McpServersProvider>
       </ConnectionsProvider>
     </QueryClientProvider>
   )
@@ -183,6 +199,18 @@ it.each([
     await expect.element(card(screen).getByText(OUTSIDE)).toBeVisible()
   }
 )
+
+it('names an MCP server by its name in the library, not its id', async () => {
+  const screen = await renderReply(
+    asked({kind: 'mcp-tool', server: 'notes', tool: 'add_note'})
+  )
+
+  await expect
+    .element(
+      card(screen).getByText('The AI wants to use add_note from My Notes')
+    )
+    .toBeVisible()
+})
 
 const UNSANDBOXED =
   'Outside the Sandbox, it could read and change any of your files, use your saved logins and reach the internet.'
