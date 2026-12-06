@@ -383,7 +383,7 @@ describe.skipIf(!folder)(
       }
     }, 120_000)
 
-    it('[dep:codex-mcp-status-check] reads each server’s status with no Prompt, on a thread kept out of the history: one behind OAuth needs a sign-in, the fake stdio server is connected, and one whose program exits at once failed', async () => {
+    it('[dep:codex-mcp-status-check] [dep:codex-mcp-sign-in] reads each server’s status with no Prompt, on a thread kept out of the history: one behind OAuth needs a sign-in, the fake stdio server is connected, and one whose program exits at once failed, and Codex names the exiting one’s cause twice', async () => {
       if (!folder) return
 
       const home = newFolder('uz-live-codex-')
@@ -413,6 +413,9 @@ describe.skipIf(!folder)(
           [FAKE_MCP_SERVER_ID]: 'connected',
           [EXITING_MCP_SERVER.id]: 'failed',
         })
+        expect(Buffer.concat(live.output).toString('utf8')).toContain(
+          'connection closed: initialize response: connection closed: initialize response'
+        )
 
         await live.closed()
       } finally {

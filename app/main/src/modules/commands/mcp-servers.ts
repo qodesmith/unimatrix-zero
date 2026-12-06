@@ -54,6 +54,8 @@ export const mcpServerHandlers = {
     const entry = inLibrary(deps.mcpServers.setOnInNewTrees(id, on))
     publishLibrary(deps)
 
+    if (on) deps.mcp.check([{id: entry.id, transport: entry.transport}])
+
     return entry
   },
 

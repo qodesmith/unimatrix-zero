@@ -1704,6 +1704,26 @@ describe('MCP servers', () => {
     expect((await createTree()).mcpServerIds).toEqual(['linear'])
   })
 
+  it('checks a server’s status as on in new Trees turns on, and not as it turns off', async () => {
+    await addServers()
+    mcpChecks = []
+
+    await send({
+      type: 'mcp-server.set-on-in-new-trees',
+      id: 'github',
+      on: false,
+    })
+
+    expect(mcpChecks).toEqual([])
+
+    await send({type: 'mcp-server.set-on-in-new-trees', id: 'github', on: true})
+
+    expect(mcpChecks).toEqual([
+      {provider: 'claude', serverIds: ['github']},
+      {provider: 'chatgpt', serverIds: ['github']},
+    ])
+  })
+
   it('switches a server on in one Tree, telling every window, and sends each Reply and Retry the servers on as the library holds them then', async () => {
     const tree = await createTree()
     const other = await createTree()
