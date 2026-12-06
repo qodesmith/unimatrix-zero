@@ -62,12 +62,16 @@ let shownFiles: unknown[]
 let unwatchedTrees: string[]
 let mcpSignIns: {provider: ProviderId; server: McpServerConfig}[]
 let mcpSignInsCanceled: {provider: ProviderId; serverId: string}[]
+let mcpChecks: {provider: ProviderId; serverIds: string[]}[]
+let readyProviders: ProviderId[]
 let mcp: ReturnType<typeof createMcp>
 let imported: McpImportResult
 
 beforeEach(async () => {
   mcpSignIns = []
   mcpSignInsCanceled = []
+  mcpChecks = []
+  readyProviders = ['claude', 'chatgpt']
   imported = {servers: [], dropped: [], file: null}
   treeHasFiles = false
   linkOutcome = 'canceled'
@@ -109,6 +113,10 @@ beforeEach(async () => {
     },
     cancelSignIn: (provider, serverId) => {
       mcpSignInsCanceled.push({provider, serverId})
+    },
+    readyProviders: () => readyProviders,
+    checkStatus: (provider, {servers}) => {
+      mcpChecks.push({provider, serverIds: servers.map(server => server.id)})
     },
   })
   const rows = createTreeRows(trees, publish)
@@ -211,6 +219,7 @@ beforeEach(async () => {
         provider === 'claude' ? {program: null, configDir: '/claude'} : null,
       openExternal: () => undefined,
       now,
+      onReady: () => undefined,
     }),
     attachments: createAttachments({
       db,
@@ -1861,6 +1870,56 @@ describe('MCP servers', () => {
     ).toEqual({ok: true, value: {}})
     expect(mcpSignIns).toEqual([
       {provider: 'chatgpt', server: {id: 'linear', transport: linearServer}},
+    ])
+  })
+
+  it('checks the status of added servers on each connected Provider, at once and with no Prompt', async () => {
+    readyProviders = ['chatgpt']
+
+    await addServers()
+
+    expect(mcpChecks).toEqual([
+      {provider: 'chatgpt', serverIds: ['github', 'linear']},
+    ])
+  })
+
+  it('checks a server’s status as a Tree switches it on, and not as one switches it off', async () => {
+    const tree = await createTree()
+    await addServers()
+    mcpChecks = []
+
+    await setMcpServer(tree.id, 'linear', true)
+    await setMcpServer(tree.id, 'linear', false)
+
+    expect(mcpChecks).toEqual([
+      {provider: 'claude', serverIds: ['linear']},
+      {provider: 'chatgpt', serverIds: ['linear']},
+    ])
+  })
+
+  it('checks an edited server’s status when its settings change, not when only its name does', async () => {
+    await addServers()
+    mcpChecks = []
+
+    await send({
+      type: 'mcp-server.update',
+      id: 'github',
+      name: 'Work GitHub',
+      transport: githubServer,
+    })
+
+    expect(mcpChecks).toEqual([])
+
+    await send({
+      type: 'mcp-server.update',
+      id: 'github',
+      name: 'Work GitHub',
+      transport: {...githubServer, args: ['work']},
+    })
+
+    expect(mcpChecks).toEqual([
+      {provider: 'claude', serverIds: ['github']},
+      {provider: 'chatgpt', serverIds: ['github']},
     ])
   })
 

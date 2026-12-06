@@ -696,17 +696,17 @@ it('has the driver check the MCP servers main asks it to, and still takes comman
 
   await runHost(main.port, () => ({
     ...createFakeDriver({delayMs: 0}),
-    async checkMcpServers(request) {
-      checked.push(request)
+    async checkMcpServers(asked) {
+      checked.push(asked)
 
       throw new Error('claude stopped.')
     },
   }))
 
-  const request = {servers: [mcpSignInRequest.server], vendorProgram}
+  const check = {servers: [mcpSignInRequest.server], vendorProgram}
 
-  main.command({type: 'mcp.check', request})
-  main.command({type: 'mcp.check', request})
+  main.command({type: 'mcp.check', request: check})
+  main.command({type: 'mcp.check', request: check})
 
-  await expect.poll(() => checked).toEqual([request, request])
+  await expect.poll(() => checked).toEqual([check, check])
 })

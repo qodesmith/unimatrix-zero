@@ -31,7 +31,10 @@ const request: McpCheckRequest = {
   },
 }
 
-/** A `claude` that answers each status read with the next list, the last for good. */
+/**
+ * A `claude` that answers each status read with the next list, the last for
+ * good.
+ */
 function fakeClaude(reads: Listed[][]) {
   const left = [...reads]
   const seen = {options: null as Options | null, reads: 0, exited: false}

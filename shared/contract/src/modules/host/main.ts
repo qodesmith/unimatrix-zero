@@ -347,7 +347,10 @@ export const HostCommandSchema = z.discriminatedUnion('type', [
     type: z.literal('mcp.sign-in-cancel'),
     requestId: z.string().min(1),
   }),
-  z.strictObject({type: z.literal('mcp.check'), request: McpCheckRequestSchema}),
+  z.strictObject({
+    type: z.literal('mcp.check'),
+    request: McpCheckRequestSchema,
+  }),
   z.strictObject({type: z.literal('sign-in.code'), code: z.string()}),
   z.strictObject({type: z.literal('sign-in.cancel')}),
   z.strictObject({

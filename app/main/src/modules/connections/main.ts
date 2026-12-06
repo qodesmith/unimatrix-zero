@@ -32,6 +32,8 @@ interface ConnectionsOptions {
   requestFor: (provider: ProviderId) => SignInRequest | null
   openExternal: (url: string) => void
   now: () => Date
+  /** Told once a Provider connects, and each time its host is ready after. */
+  onReady: (provider: ProviderId) => void
 }
 
 export type Connections = ReturnType<typeof createConnections>
@@ -43,6 +45,7 @@ export function createConnections({
   requestFor,
   openExternal,
   now,
+  onReady,
 }: ConnectionsOptions) {
   const {providers} = schema
   const hostStatuses = new Map<ProviderId, HostStatus>()
@@ -148,6 +151,7 @@ export function createConnections({
     if (update.outcome === 'connected') {
       publishStatus(provider)
       listModels(provider)
+      onReady(provider)
     }
   }
 
@@ -169,6 +173,12 @@ export function createConnections({
       }
 
       return {providers: ProviderIdSchema.options.map(statusOf), models, signIn}
+    },
+
+    readyProviders(): ProviderId[] {
+      return ProviderIdSchema.options.filter(
+        provider => statusOf(provider).status === 'ready'
+      )
     },
 
     startConnected() {
@@ -251,7 +261,10 @@ export function createConnections({
 
       publishStatus(provider)
 
-      if (status === 'ready') listModels(provider)
+      if (status !== 'ready') return
+
+      listModels(provider)
+      onReady(provider)
     },
 
     applyModels,

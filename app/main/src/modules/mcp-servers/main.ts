@@ -1,7 +1,11 @@
 import type {Database} from '#modules/database/main'
 import type {Environment} from '#modules/login-shell/main'
 import type {AppEvent} from '@uz/contract/events'
-import type {McpSignInRequest, SignInRequest} from '@uz/contract/host'
+import type {
+  McpCheckRequest,
+  McpSignInRequest,
+  SignInRequest,
+} from '@uz/contract/host'
 import type {
   McpImportSource,
   McpMissingProgram,
@@ -80,6 +84,26 @@ export function createMcpServers(db: Database) {
     },
 
     entry,
+
+    /** Each server switched on in some Tree, once. */
+    switchedOn(): McpServerConfig[] {
+      return db
+        .selectDistinct({
+          id: mcpServers.serverId,
+          transport: mcpServers.transport,
+        })
+        .from(mcpServers)
+        .innerJoin(
+          treeMcpServers,
+          eq(treeMcpServers.serverId, mcpServers.serverId)
+        )
+        .orderBy(...byCreation)
+        .all()
+        .map(({id, transport}) => ({
+          id,
+          transport: McpTransportSchema.parse(transport),
+        }))
+    },
 
     /** On in new Trees, and off in every Tree already made (ADR 0023). */
     add(drafts: McpServerDraft[], now: Date): McpServerEntry[] {
@@ -189,6 +213,9 @@ interface McpOptions {
   vendorProgramFor: (provider: ProviderId) => SignInRequest
   signIn: (provider: ProviderId, request: McpSignInRequest) => Promise<void>
   cancelSignIn: (provider: ProviderId, serverId: string) => void
+  /** The connected Providers whose host is ready. */
+  readyProviders: () => ProviderId[]
+  checkStatus: (provider: ProviderId, request: McpCheckRequest) => void
 }
 
 export type Mcp = ReturnType<typeof createMcp>
@@ -202,6 +229,8 @@ export function createMcp({
   vendorProgramFor,
   signIn,
   cancelSignIn,
+  readyProviders,
+  checkStatus,
 }: McpOptions) {
   const library = createMcpServers(db)
   const status = createMcpServerStatus(publish)
@@ -238,6 +267,12 @@ export function createMcp({
 
   void publishOnceRead()
 
+  function checkOn(provider: ProviderId, servers: McpServerConfig[]) {
+    if (servers.length === 0) return
+
+    checkStatus(provider, {servers, vendorProgram: vendorProgramFor(provider)})
+  }
+
   return {
     library,
 
@@ -256,5 +291,15 @@ export function createMcp({
       signIn(provider, {server, vendorProgram: vendorProgramFor(provider)}),
 
     cancelSignIn,
+
+    /** Reads each server's status on every connected Provider, with no Prompt. */
+    check(servers: McpServerConfig[]) {
+      for (const provider of readyProviders()) checkOn(provider, servers)
+    },
+
+    /** Statuses live in memory alone, so each is read again at launch. */
+    providerReady(provider: ProviderId) {
+      checkOn(provider, library.switchedOn())
+    },
   }
 }

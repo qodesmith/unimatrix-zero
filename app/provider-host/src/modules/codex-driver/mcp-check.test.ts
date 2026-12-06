@@ -25,13 +25,8 @@ const events: McpServerConfig = {
   transport: {type: 'sse', url: 'https://events.example.com/sse', headers: {}},
 }
 
-function setUp() {
-  const listeners = new Set<(notification: Notification) => void>()
-  const requests: {method: Method; params: unknown}[] = []
-  const threadStarted = Promise.withResolvers<void>()
-  const statuses: HostMcpServerStatus[] = []
-
-  const answers: {[M in Method]?: ResponseOf<M>} = {
+const ANSWERS = new Map(
+  Object.entries({
     'thread/start': {
       thread: {id: THREAD, path: null, forkedFromId: null},
       model: 'gpt-5',
@@ -40,7 +35,14 @@ function setUp() {
     'mcpServerStatus/list': {
       data: [{name: 'notes', runtimeStatus: 'authenticationRequired'}],
     },
-  }
+  } satisfies {[M in Method]?: ResponseOf<M>})
+)
+
+function setUp() {
+  const listeners = new Set<(notification: Notification) => void>()
+  const requests: {method: Method; params: unknown}[] = []
+  const threadStarted = Promise.withResolvers<void>()
+  const statuses: HostMcpServerStatus[] = []
 
   const server: Pick<AppServer, 'request' | 'listen'> = {
     async request<M extends Method>(method: M, params: ParamsOf<M>) {
@@ -48,7 +50,7 @@ function setUp() {
 
       if (method === 'thread/start') threadStarted.resolve()
 
-      return answers[method] as ResponseOf<M>
+      return ANSWERS.get(method) as ResponseOf<M>
     },
     listen(listener) {
       listeners.add(listener)
