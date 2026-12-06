@@ -19,7 +19,7 @@ export type McpCheckDeps = Pick<McpSignInDeps, 'query' | 'env'> & {
 
 /**
  * Gives each server's status as it settles, from a `claude` started for the
- * read alone, which closes once none is pending or the time is up.
+ * read alone.
  */
 export async function readMcpStatus(
   deps: McpCheckDeps,
@@ -49,10 +49,6 @@ export async function readMcpStatus(
   }
 }
 
-/**
- * Reports each server as it settles, and each one left unsettled as failed
- * when `claude` stops.
- */
 export async function checkMcpServers(
   deps: McpCheckDeps,
   request: McpCheckRequest,

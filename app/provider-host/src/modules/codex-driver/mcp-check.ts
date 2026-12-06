@@ -19,7 +19,7 @@ interface McpCheckOptions {
 
 /**
  * Codex starts a thread's servers as the thread starts, so a thread kept out
- * of the user's history reads their status. It goes once none is pending.
+ * of the user's history reads their status.
  */
 async function checkMcpOn({
   server,
@@ -76,8 +76,7 @@ interface McpCheckDeps {
 
 /**
  * On an app-server of its own, like a sign-in, so its `pending` never hides
- * a status already shown. Each server left unsettled when Codex stops is
- * reported failed.
+ * a status already shown.
  */
 export async function checkMcpServers(
   {open, statuses, timeoutMs}: McpCheckDeps,
