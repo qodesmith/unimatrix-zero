@@ -22,10 +22,9 @@ interface AttachmentDirs {
 }
 
 /**
- * Hard-links a kept file into the Tree's folder, at the place it has in the
- * store, and returns the link's path: the store is hidden from the Sandbox
- * (ADR 0018). A copy gone from the store leaves a path that doesn't open, and
- * the Prompt shows the file missing; any other failure throws.
+ * Hard-links a kept file into the Tree's folder: the store is hidden from the
+ * Sandbox (ADR 0018). A copy gone from the store leaves a path that doesn't
+ * open; any other failure throws.
  */
 function linked({store, treeLinks}: AttachmentDirs, kept: string) {
   const link = path.join(treeLinks, path.relative(store, kept))

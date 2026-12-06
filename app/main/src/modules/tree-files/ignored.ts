@@ -9,7 +9,6 @@ import path from 'node:path'
 import {clonerFor, createCappedCopier} from './clone'
 import {ownRepositories} from './store'
 
-/** Rebuilt by macOS in every folder it shows. */
 const NEVER_BROUGHT = new Set(['.DS_Store'])
 
 function entriesOf(output: string) {
@@ -91,10 +90,7 @@ export async function leftOutOf(git: Git, versioned: VersionedFolder) {
   return leftOut(git, versioned)
 }
 
-/**
- * Brings the files a Snapshot leaves out from the Working copy `source` into
- * the new one `to`, and returns the ones it left behind.
- */
+/** Returns the left-out files it couldn't bring. */
 export async function bringLeftOut(
   git: Git,
   source: VersionedFolder,

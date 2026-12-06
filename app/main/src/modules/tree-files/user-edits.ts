@@ -151,9 +151,8 @@ export function createUserEdits({
   }
 
   /**
-   * Queued after the Snapshot of `afterReply`, whose files the Working copy
-   * held when the Reply claimed it. A copy filled from `row.handEdits` holds
-   * those, and they are the User edit.
+   * Queued after the Snapshot of `afterReply`. A copy filled from
+   * `row.handEdits` holds those, and they are the User edit.
    */
   async function userEditBefore(
     row: WorkingCopyRow,

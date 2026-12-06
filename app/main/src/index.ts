@@ -96,10 +96,8 @@ const hostsDist = path.join(import.meta.dirname, '../../provider-host/dist')
 
 const migrationsFolder = path.join(import.meta.dirname, '../drizzle')
 
-/**
- * Only in a checkout: once packaging is built, the shell must ship these and
- * main must read them from its resources.
- */
+// Only in a checkout: a packaged app must ship these and read them from its
+// resources.
 const gitExes = path.join(import.meta.dirname, '../../../shell/git-exe/dist')
 
 const adminExes = path.join(

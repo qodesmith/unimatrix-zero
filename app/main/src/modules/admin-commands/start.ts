@@ -14,12 +14,8 @@ import {
 
 export interface AdminStart extends Pick<UnixAdminDeps, 'ask' | 'replyAt'> {
   arch: string
-  /** Where `uz-admin` goes, for the AI's commands to run. */
   folder: string
-  system:
-    | {asks: string}
-    /** The builds `uz-admin.exe` is copied from. */
-    | {windows: {builds: string}}
+  system: {asks: string} | {windows: {builds: string}}
 }
 
 async function wait(ms: number) {

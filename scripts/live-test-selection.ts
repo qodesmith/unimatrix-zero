@@ -88,9 +88,8 @@ function blockIn(statement: unknown) {
 }
 
 /**
- * A file's tests, and the rest of its code with them taken out. A test or a
- * `describe` whose title isn't a plain string stays in the rest and is counted
- * in `untitled`.
+ * A test or `describe` whose title isn't a plain string stays in the rest and
+ * counts in `untitled`.
  */
 function partsOf(file: string, source: string) {
   const tree = treeOf(file, source)
@@ -185,11 +184,7 @@ function rewrites(test: LiveTest, recording: string) {
   )
 }
 
-/**
- * The recordings a narrowed run must rewrite: the ones its tests name, and
- * every one the PR changed, since a hand edit no test names would otherwise
- * pass.
- */
+/** Also every one the PR changed: else a hand edit no test names passes. */
 export function recordingsOf(input: {
   tests: LiveTest[]
   recordings: string[]
@@ -202,10 +197,6 @@ export function recordingsOf(input: {
   )
 }
 
-/**
- * The tagged tests a PR that moves no pin must run, and the count of every
- * tagged test at the head.
- */
 export function pickLiveTests(input: {
   liveTests: LiveTestFile[]
   changed: string[]
@@ -215,8 +206,6 @@ export function pickLiveTests(input: {
 
     if (head === null) throw new Error(`${liveTest.file} doesn't parse.`)
 
-    // A run picks a test by its title and its `describe`s' titles, so it would
-    // leave this one out and still pass.
     if (head.untitled > 0) {
       throw new Error(
         `${liveTest.file} has a test or a \`describe\` whose title isn't a plain string. Give it one, so a run can pick its tests.`

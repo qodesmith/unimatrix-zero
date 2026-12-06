@@ -36,8 +36,8 @@ export const ExtractionJobSchema = z.strictObject({
 export type ExtractionJob = z.infer<typeof ExtractionJobSchema>
 
 /**
- * What the extraction window posts back. It is hostile: main parses it with
- * this schema and then checks each image's bytes and the text's encoding.
+ * Hostile: main parses it with this schema, then checks each image's bytes and
+ * the text's encoding.
  */
 export const ExtractorOutputSchema = z.discriminatedUnion('type', [
   z.strictObject({

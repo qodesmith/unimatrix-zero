@@ -24,7 +24,6 @@ type Unsent = Omit<ReplyRequest, 'systemPrompt'>
 
 type InFlight = ReturnType<typeof createInFlight>
 
-/** A Reply's request waits for its Working copy, whose files section it sends. */
 export function createStarting({
   db,
   hosts,

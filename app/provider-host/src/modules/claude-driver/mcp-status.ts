@@ -51,7 +51,6 @@ export function createMcpStatusFeed() {
     listeners.add(listener)
   }
 
-  /** `claude`'s `init` lists each server as it stands. */
   function seen(message: SDKMessage, requested: McpServerConfig[]) {
     if (message.type === 'system' && message.subtype === 'init') {
       report(message.mcp_servers, requested)

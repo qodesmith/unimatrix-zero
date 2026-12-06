@@ -20,7 +20,6 @@ import {HostCommandSchema} from '@uz/contract/host'
 import {PROVIDER_CAPABILITIES} from '@uz/contract/provider-capabilities'
 import {signInFailed} from '@uz/contract/providers'
 
-/** The steps of connecting the Provider itself. */
 const CONNECT_COMMAND_TYPES = [
   'sign-in.start',
   'sign-in.page-opened',
@@ -39,7 +38,6 @@ function isConnect(command: HostCommand): command is ConnectCommand {
   return CONNECT_COMMANDS.has(command.type)
 }
 
-/** What main sends to settle a promise the driver waits on. */
 const SETTLE_COMMAND_TYPES = [
   'session-store.result',
   'login-shell.path',

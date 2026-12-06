@@ -22,7 +22,6 @@ const TreeRevokeGrantCommand = z.strictObject({
   grant: ApprovalGrantSchema,
 })
 
-/** A Tree's own Permission mode and its "Always allow in this Tree" grants. */
 export const TREE_PERMISSION_COMMANDS = [
   TreeSetPermissionModeCommand,
   TreesUseGlobalPermissionModeCommand,

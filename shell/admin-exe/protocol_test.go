@@ -10,8 +10,6 @@ import (
 	"testing"
 )
 
-// pipe stands in for the app's end: it replies with fixed lines and keeps what
-// the program sent.
 type pipe struct {
 	io.Reader
 	sent bytes.Buffer

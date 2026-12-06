@@ -38,10 +38,7 @@ type ShownReply = NonNullable<
   Extract<Command, {type: 'tree-files.show'}>['shown']
 >
 
-/**
- * A leaf Reply's folder as it is now, watched while the file tree shows that
- * Reply.
- */
+/** A leaf Reply's folder as it is now, watched while the file tree shows it. */
 export function createLiveFolders({
   db,
   git,
@@ -68,10 +65,6 @@ export function createLiveFolders({
 
   const waiting = new Map<string, Promise<string | null>>()
 
-  /**
-   * The watched leaf's last staging, still true while its watcher saw no
-   * change.
-   */
   let staged: Staged | null = null
 
   function isShown(treeId: string, replyId: string) {
@@ -96,10 +89,6 @@ export function createLiveFolders({
     return versioned(row)
   }
 
-  /**
-   * Before the store's first Snapshot, only the default excludes. Null when git
-   * can't list them.
-   */
   async function ignoredIn(copy: VersionedFolder) {
     if (!storeExists(copy.store)) return []
 
@@ -124,7 +113,6 @@ export function createLiveFolders({
     if (isShown(treeId, replyId)) watching.watch(treeId, copy.folder, ignored)
   }
 
-  /** Null when no file tree shows. */
   function show(next: ShownReply | null) {
     if (next && isShown(next.treeId, next.replyId)) return
 
@@ -181,9 +169,7 @@ export function createLiveFolders({
 
   /**
    * Taken in the Tree's queue, so never while a Snapshot stages the same
-   * index. One that fails is reported, and the files are listed as last saved.
-   * Starts watching the folder while the file tree shows the Reply. Every call
-   * that comes while a staging waits in the queue shares it.
+   * index. Null on failure: the files are listed as last saved.
    */
   async function folderNow(treeId: string, replyId: string) {
     const key = `${treeId}/${replyId}`
@@ -205,10 +191,7 @@ export function createLiveFolders({
     return taken
   }
 
-  /**
-   * A change git doesn't stage is in what it ignores, maybe only now. While git
-   * can't list that, the watcher keeps skipping what it skipped.
-   */
+  /** A change git doesn't stage is in what it ignores, maybe only now. */
   async function ignoreAgain(treeId: string, replyId: string) {
     await queue(treeId, async () => {
       const copy = isShown(treeId, replyId) ? leafCopy(treeId, replyId) : null

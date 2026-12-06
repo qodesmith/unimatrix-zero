@@ -63,7 +63,6 @@ const WORDS = {
   tools: 'Its settings for each tool (tools)',
 }
 
-/** Codex names variables rather than writing `${VAR}`. */
 function variables(env: Environment) {
   const dropped: string[] = []
 

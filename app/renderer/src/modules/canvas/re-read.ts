@@ -59,11 +59,6 @@ interface ReReadInput {
   forking: boolean
 }
 
-/**
- * What the Input says before a Prompt that starts the Thread cold, or null: a
- * Thread going to another Provider, under another System prompt, or into a
- * new Branch's Working copy. The note names the first of those causes.
- */
 export function reReadNote({
   attachedTo,
   context,

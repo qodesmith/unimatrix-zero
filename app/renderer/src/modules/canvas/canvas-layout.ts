@@ -178,9 +178,8 @@ function exchangeGraph(index: TreeIndex, collapsed: CollapsedReplyIds): Graph {
 }
 
 /**
- * A tidy tree from the Tree's structure and measured sizes alone (ADR 0019):
- * Branches keep the order they were started in, and a Fork sits centered over
- * its Branches.
+ * From structure and measured sizes alone: Branches keep their start order, and
+ * a Fork centers over its Branches (ADR 0019).
  */
 export function layoutCanvas(
   index: TreeIndex,

@@ -14,12 +14,10 @@ export function storesFolderOf(userData: string) {
   return path.join(userData, 'tree-stores')
 }
 
-/** A Tree's hidden store of Snapshots. */
 export function storeOfTree(userData: string, treeId: string) {
   return path.join(storesFolderOf(userData), `${treeId}.git`)
 }
 
-/** Each Working copy's own index in its Tree's store. */
 export function indexIn(store: string, workingCopyId: string) {
   return path.join(store, 'uz-indexes', workingCopyId)
 }
@@ -31,7 +29,6 @@ export function folderOf(userData: string, {folder}: {folder: string}) {
     : path.join(userData, ...folder.split('/'))
 }
 
-/** Where another Branch's Working copy can be, whichever it is. */
 export function branchFoldersOf(userData: string, treeId: string) {
   return {
     first: path.join(treesFolderOf(userData), treeId),

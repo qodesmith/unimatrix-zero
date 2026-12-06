@@ -248,7 +248,6 @@ beforeEach(async () => {
     publish,
   }
 
-  // Drops the library told to every window once the login shell is read.
   await environment
   published = []
 })
@@ -1626,7 +1625,6 @@ function sentMcpServers() {
   )
 }
 
-/** The servers with a status in each library told to every window. */
 function statusesTold() {
   return published.flatMap(event =>
     event.type === 'MCP_SERVERS_CHANGED'
@@ -1635,7 +1633,6 @@ function statusesTold() {
   )
 }
 
-/** The programs missing in each library told to every window. */
 function missingTold() {
   return published.flatMap(event =>
     event.type === 'MCP_SERVERS_CHANGED' ? [event.missingPrograms] : []

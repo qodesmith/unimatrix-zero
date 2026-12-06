@@ -18,7 +18,6 @@ export const SettingsSheetContext = createContext<SettingsSheetStore | null>(
   null
 )
 
-/** Settings opens from the sidebar, and at one section from elsewhere. */
 export function useSettingsSheet() {
   const store = use(SettingsSheetContext)
 

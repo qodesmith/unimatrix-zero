@@ -13,7 +13,6 @@ interface TreePermissionsProps {
   tree: Pick<Tree, 'id' | 'permissionMode' | 'grants'>
 }
 
-/** The Tree panel's Permission mode and its "Always allow in this Tree" grants. */
 export function TreePermissions({tree}: TreePermissionsProps) {
   const mode = useTreeMode(tree.id, tree.permissionMode)
 

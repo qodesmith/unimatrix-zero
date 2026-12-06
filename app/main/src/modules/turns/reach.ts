@@ -26,7 +26,6 @@ function compactedAfter(db: Database, sessionId: string, uuid: string) {
     })
 }
 
-/** The last entry a fork, a rewind or a cut keeps of its session. */
 export function targetOf(session: Exclude<ReplySession, {type: 'continue'}>) {
   return session.type === 'cut'
     ? (session.keepThrough ?? session.messageId)

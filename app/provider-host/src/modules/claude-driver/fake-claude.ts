@@ -11,9 +11,8 @@ export const FAKE_CODE_PAGE = `https://claude.com/cai/oauth/authorize?code=true&
 export const FAKE_CODE = `the-code#${FAKE_STATE}`
 
 /**
- * `claude auth login` as observed in 2.1.307 with no terminal: a wrong code
- * with a state fails the login; one without a state is refused and it waits.
- * `FAKE_SIGN_IN_ANSWERS=yes` signs in as the local callback does; `no` fails.
+ * `claude auth login` with no terminal: a wrong code with a state fails the
+ * login; one without is refused and it waits. `FAKE_SIGN_IN_ANSWERS=yes|no`.
  */
 const SCRIPT = `
 const [, , ...args] = process.argv

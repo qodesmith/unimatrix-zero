@@ -4,10 +4,8 @@ import {spawn} from 'node:child_process'
 import fs from 'node:fs'
 
 /**
- * Run as root, once `sudo` has taken the password. It prints the mark, so the
- * app can tell `sudo`'s own lines from the command's, and gives the command no
- * input, so nothing the AI names can ever read the password off `sudo`'s
- * stdin (ADR 0029).
+ * Prints the mark so the app can tell `sudo`'s lines from the command's, and
+ * gives the command no stdin, so it can never read the password (ADR 0029).
  */
 const WRAPPER = 'mark=$1; shift; printf %s "$mark" >&2; exec "$@" </dev/null'
 
@@ -28,10 +26,8 @@ export interface AdminRun {
 
 export type AdminRunResult =
   | {started: true; exit: number}
-  /** What `sudo` printed before it gave up. */
   | {started: false; said: string}
   | {started: false; missing: true}
-  /** Why `sudo` couldn't start, such as `ENOENT` for a folder that's gone. */
   | {started: false; failed: string}
 
 function environment({HOME, USER, LOGNAME, LANG}: NodeJS.ProcessEnv) {
@@ -39,9 +35,8 @@ function environment({HOME, USER, LOGNAME, LANG}: NodeJS.ProcessEnv) {
 }
 
 /**
- * `-k` makes `sudo` ask every time and remember nothing after, so an Allow
- * covers this one command. The password is the only thing ever written to
- * `sudo`'s stdin.
+ * `-k` makes `sudo` ask every time and remember nothing, so an Allow covers
+ * only this command. Nothing but the password ever goes to `sudo`'s stdin.
  */
 export async function runAsAdmin(
   sudo: string,

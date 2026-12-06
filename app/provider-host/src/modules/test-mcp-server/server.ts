@@ -1,9 +1,4 @@
-/**
- * A stdio MCP server for the drivers' tests, run by the vendor program as
- * `<runtime> server.ts <callsFile> <peekWord> <pokeWord>`. Each call it takes
- * is appended to `callsFile`, one tool name per line. Imports none of the
- * app's modules, so a runtime that strips types can run it as it is.
- */
+/** Imports no app module, so a runtime that strips types can run it as is. */
 import fs from 'node:fs'
 import readline from 'node:readline'
 import {z} from 'zod'
@@ -85,7 +80,6 @@ function parsed(line: string) {
 readline.createInterface({input: process.stdin}).on('line', line => {
   const request = parsed(line)
 
-  // A notification wants no answer.
   if (request?.id === undefined) return
 
   const result = answer(request)

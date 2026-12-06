@@ -48,7 +48,6 @@ export function sourceOf(db: Database, replyId: string | null) {
   return db.select().from(workingCopies).where(eq(workingCopies.id, id)).get()
 }
 
-/** A Reply runs there from when it is saved until it finishes. */
 export function replyRunningIn(db: Database, workingCopyId: string) {
   return (
     db
@@ -68,7 +67,6 @@ export interface Claim {
   treeId: string
   replyId: string
   parentReplyId: string | null
-  /** Replies the Prompt replaces, or the one a Retry runs again. */
   replaced: string[]
   /** The Snapshots of the Replies a Prompt replaces, read before they go. */
   replacedSnapshots?: Pick<
@@ -77,7 +75,6 @@ export interface Claim {
   >[]
 }
 
-/** A Thread goes on in the Working copy that holds the Reply it answers. */
 function reused(db: Reader, {treeId, parentReplyId, replaced}: Claim) {
   const heads = [
     ...replaced,
@@ -113,7 +110,6 @@ function hasWorkingCopy(db: Reader, treeId: string) {
   )
 }
 
-/** A Linked folder no Thread is in yet: the Tree had no Reply when linked. */
 function linkedAwaiting(db: Reader, treeId: string) {
   return (
     db
@@ -150,8 +146,7 @@ function countFromLinkSnapshot(
 
 /**
  * A Reply beside the first Reply in the Linked folder starts from the folder
- * as it was linked, as that Reply did. One whose Prompt has a User edit counts
- * from it, which no other Branch holds.
+ * as it was linked, unless its Prompt has a User edit.
  */
 function countFromSibling(tx: Writer, {treeId, replyId, parentReplyId}: Claim) {
   const sibling = tx
@@ -181,17 +176,12 @@ function countFromSibling(tx: Writer, {treeId, replyId, parentReplyId}: Claim) {
 
 /**
  * What the Working copy held before the user could change it by hand: the
- * Reply a Thread goes on from, or what a failed Reply it replaces left. A
- * Reply replacing a failed one counts its changes from where that one did.
+ * Reply a Thread goes on from, or what a failed Reply it replaces left.
  */
 export type AfterReply =
   | {replacing: false; replyId: string}
   | {replacing: true; held: string | null}
 
-/**
- * Records which Working copy the Reply runs in, making the row of a new one.
- * A Tree's first is its own folder in `trees/`, or its Linked folder.
- */
 export function claimWorkingCopy(tx: Writer, userData: string, claim: Claim) {
   const {treeId, replyId, parentReplyId} = claim
 
@@ -241,9 +231,8 @@ export function claimWorkingCopy(tx: Writer, userData: string, claim: Claim) {
 }
 
 /**
- * The folder holds the head Reply's files and whatever the user did to them
- * since. A Linked folder no Reply ran in yet holds the user's own, and a
- * Retry's own failed writes can't be told from the user's.
+ * Null where hand edits can't be told apart: a Linked folder no Reply ran in
+ * yet holds the user's own files, and a Retry's failed writes look like theirs.
  */
 function afterReplyIn(
   found: WorkingCopyRow | null,
@@ -275,7 +264,6 @@ export function saveFilled(
     .run()
 }
 
-/** Non-null while the Reply is the Linked folder's head. */
 export function linkedHead(db: Reader, treeId: string, replyId: string) {
   const row = holding(db, treeId, replyId)
 
@@ -302,7 +290,6 @@ export function setupCommandOf(db: Database, treeId: string) {
   )
 }
 
-/** The rows of Working copies whose last Reply is gone, now removed. */
 export function removeHeadless(tx: Writer, treeId: string) {
   const rows = tx
     .select({

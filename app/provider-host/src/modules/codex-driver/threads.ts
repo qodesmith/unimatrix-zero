@@ -42,15 +42,11 @@ export function isSandboxed(
 
 const PROFILE = 'uz'
 
-/**
- * A permission profile, since a denied read is what stops Codex from running
- * a command again outside the Sandbox, unasked, once the Sandbox blocks it
- * (ADR 0018). `:workspace` writes in `cwd` and temp, with the network off.
- */
+// A denied read is what stops Codex rerunning a blocked command outside the
+// Sandbox unasked (ADR 0018). `:workspace` writes in `cwd` and temp, offline.
 function sandboxProfile(request: Configured, home: string) {
   const {workingCopy, hiddenFolders, attachmentFolders} = request
 
-  // Other Branches' Working copies stay readable, and only this one writable.
   const denied = [
     ...credentialFolders(home),
     ...hiddenFolders,
@@ -77,8 +73,8 @@ function sandboxProfile(request: Configured, home: string) {
 }
 
 /**
- * Leaves out a key whose default is Codex's own: a resume without it goes back
- * to that default.
+ * Omits keys that default to Codex's own: a resume without one goes back to
+ * that default.
  */
 export function configOf(request: Configured, platform: NodeJS.Platform) {
   const {threshold} = request.compactionSettings

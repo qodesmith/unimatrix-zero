@@ -86,7 +86,6 @@ function resumed(
       ? null
       : planned(db, treeId, parentReplyId, row.promptId)
 
-  // Another Provider's Reply was never in the session of the Reply above.
   const session = before?.provider === row.provider ? before.session : null
 
   return (

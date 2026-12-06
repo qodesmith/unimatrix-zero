@@ -91,15 +91,12 @@ interface Saved {
   settings?: Partial<Settings>
   systemPrompts?: SystemPromptEntry[]
   mcpServers?: McpServerEntry[]
-  /** What each import finds; one missing finds nothing. */
   mcpImports?: Partial<Record<McpImportSource, McpImportResult>>
   layout?: Partial<Layout>
-  /** By Reply id; a Reply missing here has no files. */
+  /** By Reply id. */
   snapshots?: Record<string, FakeSnapshot>
   fileDetails?: Record<string, Partial<TreeFileDetails>>
-  /** What the folder picker gives, one pick each. */
   pickedFolders?: string[]
-  /** Folders that aren't empty, which no folder command takes. */
   notEmptyFolders?: string[]
 }
 

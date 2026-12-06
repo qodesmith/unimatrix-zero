@@ -57,7 +57,6 @@ export const trees = sqliteTable('trees', {
   systemPromptId: text('system_prompt_id')
     .notNull()
     .references(() => systemPrompts.id),
-  // A Tree from before these columns keeps web search and gets the rest off.
   webSearch: toolSwitch('web_search', true),
   claudeConnectors: toolSwitch('claude_connectors', false),
   claudeBuiltInSkills: toolSwitch('claude_built_in_skills', false),
@@ -67,7 +66,7 @@ export const trees = sqliteTable('trees', {
   setupCommand: text('setup_command'),
   /** The Tree's own Permission mode; null while it uses the global one. */
   permissionMode: permissionMode(),
-  /** The absolute path of the Tree's Linked folder. */
+  /** Absolute path. */
   linkedFolder: text('linked_folder'),
   syncFolder: integer('sync_folder', {mode: 'boolean'})
     .notNull()
@@ -92,7 +91,6 @@ export const mcpServers = sqliteTable(
   'mcp_servers',
   {
     id: id(),
-    /** The stable id the vendors know the server by. */
     serverId: text('server_id').notNull(),
     name: text('name').notNull(),
     transport: text('transport', {mode: 'json'}).notNull().$type<unknown>(),
@@ -243,24 +241,19 @@ export const workingCopies = sqliteTable('working_copies', {
   treeId: text('tree_id')
     .notNull()
     .references(() => trees.id, {onDelete: 'cascade'}),
-  /**
-   * Relative to `userData`, with `/` between names; absolute for the Linked
-   * folder.
-   */
+  /** Relative to `userData`, `/`-separated; absolute for the Linked folder. */
   folder: text('folder').notNull(),
   /** The Tree's Linked folder, which the app never removes or fills. */
   linked: integer('linked', {mode: 'boolean'}).notNull().default(false),
   /**
-   * The Linked folder as it was linked, until a Reply runs there. A Thread
-   * that leaves the folder with no Snapshot to count its hand edits from,
-   * because no Reply ran there yet or its last Reply's Snapshot failed, keeps
-   * the folder here as it left, and its next Reply starts from it.
+   * The Linked folder as linked, until a Reply runs there. A Thread leaving it
+   * with no Snapshot to count hand edits from keeps it here, and its next
+   * Reply starts from it.
    */
   linkSnapshot: text('link_snapshot'),
   /**
-   * The Linked folder as its Thread left it, changed by hand since its last
-   * Reply: the folder is filled from it, and the next Prompt's User edit
-   * counts to it.
+   * The Linked folder as its Thread left it, hand edits included: the folder
+   * is filled from it, and the next Prompt's User edit counts to it.
    */
   handEdits: text('hand_edits'),
   headReplyId: text('head_reply_id'),

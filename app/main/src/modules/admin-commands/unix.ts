@@ -31,7 +31,6 @@ function cantStart(reason: string) {
  */
 const REFUSED = /sudoers|Sorry, user |I'm afraid I can't do that/u
 
-/** As many as `sudo` itself gives. */
 const PASSWORD_TRIES = 3
 const CLIENT_OPENS_MS = 50
 const CLIENT_OPENS_TRIES = 100
@@ -44,7 +43,6 @@ export interface UnixAdminDeps {
   /** Where the client leaves its asks: a temp folder, writable in a Sandbox. */
   asks: string
   ask: AdminAsks['ask']
-  /** The Reply whose command runs in `folder`, when the app can tell. */
   replyAt: (folder: string) => {treeId: string; replyId: string} | null
   run: (run: AdminRun) => Promise<AdminRunResult>
   newMark: () => string

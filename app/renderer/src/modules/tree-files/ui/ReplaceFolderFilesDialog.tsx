@@ -15,7 +15,6 @@ interface ReplaceFolderFilesDialogProps {
   onConfirm: () => void
 }
 
-/** Before a Thread goes into a folder no Thread is in. */
 export function ReplaceFolderFilesDialog({
   open,
   onCancel,

@@ -23,7 +23,6 @@ export function useMcpServerStatus() {
   return useMcpServersState(state => state.status)
 }
 
-/** The program a local server needs that this computer lacks, if any. */
 export function useMissingProgram() {
   const missing = useMcpServersState(state => state.missingPrograms)
 

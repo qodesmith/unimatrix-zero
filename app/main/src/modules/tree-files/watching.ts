@@ -53,7 +53,6 @@ function ignoring(folder: string, paths: ReadonlySet<string>) {
   }
 }
 
-/** Git names a folder with a trailing slash. */
 function pathsOf(ignored: readonly string[]) {
   return new Set(ignored.map(entry => entry.replace(/\/$/u, '')))
 }
@@ -132,7 +131,6 @@ export function createWatching({
     changes += 1
   }
 
-  /** A settled change, at the latest `MAX_WAIT_MS` after the first. */
   function settling(treeId: string) {
     let timer: NodeJS.Timeout | undefined
     let deadline: number | null = null
@@ -209,7 +207,6 @@ export function createWatching({
     return watched?.treeId === treeId && watched.folder === folder
   }
 
-  /** Watches again when what git ignores in the watched folder changed. */
   function ignore(treeId: string, folder: string, ignored: readonly string[]) {
     const paths = pathsOf(ignored)
 
@@ -220,7 +217,6 @@ export function createWatching({
     restart(treeId, folder, paths)
   }
 
-  /** After the Working copy's folder was removed. */
   function forget(folder: string) {
     if (watched?.folder === folder) stop()
   }

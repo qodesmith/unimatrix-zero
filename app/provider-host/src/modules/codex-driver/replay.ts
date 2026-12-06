@@ -15,10 +15,6 @@ export const TREE_FOLDER_STAND_IN = '/tree-folder'
 
 export const TREES_FOLDER_STAND_IN = '/trees-folder'
 
-/**
- * The test MCP server's runtime, script and files lie in this checkout and
- * temp, so a recording names each path by a stand-in, paired here with it.
- */
 export function mcpStandIns({transport}: McpServerConfig) {
   if (transport.type !== 'stdio') return []
 
@@ -122,11 +118,8 @@ export const FakeCodexRunSchema = z.strictObject({
     .nullable(),
 })
 
-/**
- * Like `codex`, resumes or forks only a thread with a rollout under
- * `sessions/`, and a revert writes a new rollout pointing into the old one.
- * Exits when a thread or a turn comes with settings the recording didn't see.
- */
+// Like `codex`, resumes or forks only a thread with a rollout under `sessions/`, and a revert
+// points its new rollout into the old one. Exits on settings the recording didn't see.
 const SCRIPT = `
 import fs from 'node:fs'
 import path from 'node:path'

@@ -39,7 +39,6 @@ export const SnapshotEvent = z.strictObject({
   settings: SettingsSchema,
   systemPrompts: SystemPromptLibrarySchema,
   mcpServers: McpServerLibrarySchema,
-  /** The newest status of each server on each Provider. */
   mcpServerStatus: z.array(McpServerStatusEvent),
   missingPrograms: z.array(McpMissingProgramSchema),
   layout: LayoutSchema,

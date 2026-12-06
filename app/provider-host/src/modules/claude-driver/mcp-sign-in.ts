@@ -38,14 +38,13 @@ const AuthenticateAnswerSchema = z.looseObject({
 })
 
 interface McpAuthenticating {
-  // oxlint-disable-next-line anti-slop/no-unknown-returns -- the SDK's types leave this method out: AuthenticateAnswerSchema parses what it gives
+  // oxlint-disable-next-line anti-slop/no-unknown-returns -- the SDK's types leave this method out
   mcpAuthenticate(serverName: string): Promise<unknown>
 }
 
 /** A failure told in words the user can act on. */
 class SignInError extends Error {}
 
-/** The SDK has the method, though its types leave it out. */
 function canAuthenticate(running: Query): running is Query & McpAuthenticating {
   return (
     'mcpAuthenticate' in running &&
@@ -81,7 +80,6 @@ function failure(server: McpServerStatus | null) {
   )
 }
 
-/** Waits out `pending`, as `claude` connects. */
 async function settled(signing: Signing) {
   for (;;) {
     const server = await statusOf(signing)
@@ -153,7 +151,6 @@ function limited(signal: AbortSignal, timeoutMs: number) {
   }
 }
 
-/** Opens a `claude` holding only these servers, with no Prompt. */
 export function openWithServers(
   deps: Pick<McpSignInDeps, 'query' | 'env'>,
   servers: McpServerConfig[],

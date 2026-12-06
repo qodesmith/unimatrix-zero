@@ -33,10 +33,6 @@ const CHANGES_SNAPSHOTS: ReadonlySet<AppEvent['type']> = new Set([
   'FOLDER_CHANGED',
 ])
 
-/**
- * A starting or finished Reply, or a change on disk, changes the Tree's folder
- * or Snapshot, so every list may be stale.
- */
 export function refetchAfter(queryClient: QueryClient, event: AppEvent) {
   if (event.type === 'SNAPSHOT') {
     void queryClient.invalidateQueries({queryKey: ['tree-files']})

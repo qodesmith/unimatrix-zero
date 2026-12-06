@@ -155,7 +155,7 @@ export const ReplyAnswerApprovalCommand = z.strictObject({
   replyId: z.uuid(),
   approvalId: z.string(),
   answer: ApprovalAnswerSchema,
-  /** For a card that asked for it. Never log or store it. */
+  /** Never log or store it. */
   adminPassword: z.string().min(1).optional(),
 })
 
@@ -214,10 +214,7 @@ export const ImageLoadResult = z.strictObject({
   dataUrl: z.string().startsWith('data:image/'),
 })
 
-/**
- * A pasted file, with no path, comes by its bytes; a folder is kept as its path
- * alone.
- */
+/** A pasted file comes by its bytes; a folder is kept as its path alone. */
 export const AttachmentAddCommand = z.strictObject({
   type: z.literal('attachment.add'),
   file: z.discriminatedUnion('type', [

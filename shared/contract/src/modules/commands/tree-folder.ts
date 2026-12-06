@@ -11,10 +11,7 @@ const TreeWorkInFolderCommand = z.strictObject({
   folder: z.string().min(1).nullable(),
 })
 
-/**
- * "Move the Tree's files to a folder…": "Work in a folder…" taking only a new
- * or empty folder, whatever the Tree holds.
- */
+/** Like `tree.work-in-folder`, but always needs a new or empty folder. */
 const TreeMoveFilesToFolderCommand = z.strictObject({
   type: z.literal('tree.move-files-to-folder'),
   treeId: z.uuid(),
@@ -22,7 +19,6 @@ const TreeMoveFilesToFolderCommand = z.strictObject({
   folder: z.string().min(1).nullable(),
 })
 
-/** `not-empty`: only an empty folder can take the Tree's files. */
 export const TreeWorkInFolderResult = z.strictObject({
   outcome: z.enum(['linked', 'canceled', 'not-empty']),
 })
@@ -50,7 +46,6 @@ const TreeStopWorkingInFolderCommand = z.strictObject({
   treeId: z.uuid(),
 })
 
-/** Where a Tree works: its Linked folder, and the Thread in it. */
 export const TREE_FOLDER_COMMANDS = [
   TreeWorkInFolderCommand,
   TreeMoveFilesToFolderCommand,

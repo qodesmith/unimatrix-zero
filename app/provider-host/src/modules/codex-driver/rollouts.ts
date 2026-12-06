@@ -62,12 +62,8 @@ function startsWithSaved(target: string, saved: Buffer) {
   return fs.readFileSync(target).subarray(0, saved.length).equals(saved)
 }
 
-/**
- * Codex rewrites a compressed rollout it resumes as plain `.jsonl`, so when
- * both names are kept the `.zst` is the older and left out. A rollout Codex
- * carried past the saved copy, as through an interrupted Reply, is kept,
- * unless a rewind is to drop what it carried.
- */
+// Codex rewrites a compressed rollout it resumes as plain `.jsonl`, so a `.zst` beside one is
+// older. A rollout Codex carried past the saved copy is kept, unless a rewind drops it.
 export function writeRolloutsBack(
   codexHome: string,
   files: SessionFile[],

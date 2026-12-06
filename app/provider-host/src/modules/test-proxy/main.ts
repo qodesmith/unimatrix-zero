@@ -11,10 +11,7 @@ export async function listenLocally(server: http.Server) {
   return `http://127.0.0.1:${port}`
 }
 
-/**
- * More than a TLS handshake, a WebSocket upgrade and a small request send;
- * less than a Model request.
- */
+// Above a TLS handshake, a WebSocket upgrade and a small request; below a Model request.
 const PROMPT_BYTES = 8000
 
 /** A CONNECT proxy for `HTTPS_PROXY` that cuts off the Provider alone. */
@@ -81,10 +78,7 @@ export async function startProxy() {
         refusing = false
       }, ms)
     },
-    /**
-     * Resets each new connection once a Model answer starts. Codex can miss a
-     * reset on a reused WebSocket for 300 s, so open ones are reset too.
-     */
+    // Codex can miss a reset on a reused WebSocket for 300 s, so open ones are reset too.
     resetStreams() {
       resettingStreams = true
       cutConnections()

@@ -697,7 +697,6 @@ const SIGNED_IN_SERVER: McpServerConfig = {
   transport: {type: 'http', url: 'https://mcp.example.com/mcp', headers: {}},
 }
 
-/** An app-server that signs in to `SIGNED_IN_SERVER` on an ephemeral thread. */
 function signingIn() {
   const threadId = 'sign-in-thread'
   const loginId = 'sign-in'

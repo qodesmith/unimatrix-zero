@@ -12,10 +12,7 @@ export const IDLE_CLOSE_MS = 10 * 60 * 1000
 
 export const MAX_WARM = 6
 
-/**
- * Whether `claude` reads each switch. A flip of one it doesn't read keeps a
- * warm session.
- */
+/** A flip of a switch `claude` doesn't read keeps a warm session. */
 const CLAUDE_READS: Record<keyof TreeTools, boolean> = {
   webSearch: true,
   claudeConnectors: true,
@@ -108,10 +105,8 @@ export function createWarmSessions<Session extends WarmSession>({
 
   return {
     /**
-     * Closes it at any other point, on another Model, with other Compaction
-     * Settings, under another System prompt, with other tools or MCP servers or
-     * under another Permission mode, so `claude` never runs a session twice.
-     * Another name for its Model keeps it.
+     * Closes it on any change compared below, so `claude` never runs a session
+     * twice. Another name for its Model keeps it.
      */
     claim(
       ref: SessionRef,
@@ -182,9 +177,8 @@ export function createWarmSessions<Session extends WarmSession>({
     },
 
     /**
-     * `claude` signs in to an MCP server in a process of its own, so one
-     * started before may never use the sign-in. An idle one holding the server
-     * closes now, and one writing a Reply once the Reply ends.
+     * `claude` signs in to an MCP server in a process of its own, so a session
+     * started before may never use the sign-in.
      */
     closeHolding: (serverId: string) => {
       for (const session of open) {
@@ -199,7 +193,6 @@ export function createWarmSessions<Session extends WarmSession>({
       close(session)
     },
 
-    /** Drops one whose `claude` went silent, stopping it at once. */
     abort(session: Session) {
       close(session, 'abort')
     },

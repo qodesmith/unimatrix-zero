@@ -37,18 +37,12 @@ interface TurnAskingOptions {
 
 const ReasonSchema = z.string().min(1)
 
-/**
- * Codex takes the Model's `justification` only with a request to run outside
- * the Sandbox, and sends it as `reason`.
- */
+// Codex sends the Model's `justification`, as `reason`, only with a request
+// to run outside the Sandbox.
 function leavesSandbox({reason}: CommandRequest) {
   return ReasonSchema.safeParse(reason).success
 }
 
-/**
- * A command Codex parsed into reads alone runs without a card, unless it would
- * leave the Sandbox.
- */
 function onlyReads(params: CommandRequest) {
   const {commandActions} = params
 
@@ -83,8 +77,8 @@ function shellWord(text: string) {
 }
 
 /**
- * Codex runs a command in the user's shell, as `/bin/zsh -lc 'cat notes.txt'`.
- * Without the wrapper, a grant matches the same command from Claude.
+ * Codex wraps a command in the user's shell; unwrapped, a grant matches
+ * Claude's.
  */
 export function unwrapped(command: string) {
   const script = SHELL_WRAPPED.exec(command)?.groups?.script
@@ -153,11 +147,8 @@ export function createTurnAsking({
     return toolCalls.has(toolCallId) ? {toolCallId} : {}
   }
 
-  /**
-   * A change to another Tree's files or the app's own folders is declined,
-   * not carded: once allowed, Codex writes it even inside a folder the
-   * profile denies (ADR 0018).
-   */
+  // Off-limits changes are declined, not carded: once allowed, Codex writes
+  // even inside a folder the profile denies (ADR 0018).
   function editCard(itemId: string): Card | null {
     if (offLimitsChanges.has(itemId)) return null
 
@@ -276,10 +267,7 @@ export function createTurnAsking({
   }
 
   return {
-    /**
-     * True for an approval request or Codex dropping one, which it answers
-     * without blocking, so the turn reads on while a card waits.
-     */
+    /** Answers without blocking, so the turn reads on while a card waits. */
     took(received: Received): received is Taken {
       if (received.method === 'approval') {
         void answer(received.request)

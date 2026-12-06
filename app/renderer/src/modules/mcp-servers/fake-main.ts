@@ -49,7 +49,6 @@ interface Saved {
   providers?: ProviderStatus[]
   missingPrograms?: McpMissingProgram[]
   imports?: Partial<Record<McpImportSource, McpImportResult>>
-  /** Commands main refuses, saying “The disk is full.” */
   refuses?: CommandType[]
 }
 
@@ -90,7 +89,6 @@ export function fakeMain(saved: Saved = {}) {
     })
   }
 
-  /** As main does, for a server deleted or given other settings. */
   function forgetStatus(id: string) {
     status = status.filter(known => known.serverId !== id)
   }
@@ -187,7 +185,6 @@ export function fakeMain(saved: Saved = {}) {
         })
       }
 
-      // As main does, the canceled sign-in then fails.
       if (command.type === 'mcp-server.cancel-sign-in') {
         finishSignIn?.({
           ok: false,
@@ -197,7 +194,6 @@ export function fakeMain(saved: Saved = {}) {
         return {ok: true, value: {}}
       }
 
-      // The Tree it answers with is the real main's to build; no test reads it.
       if (command.type === 'tree.set-mcp-server') return {ok: true, value: {}}
 
       return answer(command)

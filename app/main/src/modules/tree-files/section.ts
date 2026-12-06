@@ -1,12 +1,10 @@
 import type {FolderInstructions} from './instructions'
 import type {PermissionMode} from '@uz/contract/permissions'
 
-/** What the files section says of one Working copy. */
 export interface WorkingCopyNotes {
   folder: string
   /** The Tree's first Working copy, and the folder that holds its others. */
   branches: {first: string; others: string}
-  /** The Tree's Linked folder, which may be this Working copy. */
   linkedFolder: string | null
   /** The folder's own, read for a Tree with a Linked folder only. */
   instructions: FolderInstructions[]

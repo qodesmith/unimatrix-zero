@@ -129,9 +129,8 @@ function takeOut(
 }
 
 /**
- * A failed Reply sends its Prompt back to the Input it was sent from, below a
- * draft already there. A Retry that succeeds, or a Prompt sent in its place
- * from another window, takes it out again, unless the user has changed it.
+ * A failed Reply's Prompt returns to its Input below any draft; a successful
+ * Retry, or a send from another window, takes it back out unless edited.
  */
 export function reconcileDrafts(drafts: Drafts, index: TreeIndex): Drafts {
   const byInput = new Map(drafts.byInput)

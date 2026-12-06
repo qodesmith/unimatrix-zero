@@ -104,7 +104,6 @@ function behaviorOf(prompt: string): Behavior {
 interface FakeDriverOptions {
   delayMs?: number
   signInAnswerMs?: number | null
-  /** The real driver's, so the window behaves as it would for that Provider. */
   capabilities?: Capabilities
 }
 

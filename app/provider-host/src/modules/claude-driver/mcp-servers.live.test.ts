@@ -1,4 +1,3 @@
-/** Needs a real plan and the env `bun run provider-checks` sets. */
 import type {
   HostMcpServerStatus,
   ReplyRequest,
@@ -290,8 +289,7 @@ describe.skipIf(!program || !configDir)(
 
     /**
      * A scratch config folder keeps the tokens out of the dev sign-in's
-     * Keychain item; its `claude` is signed out, so the Reply after fails, but
-     * only once `init` has reported the server.
+     * Keychain item; its signed-out `claude` fails the Reply after `init`.
      */
     it('[dep:claude-mcp-authenticate] signs in to an MCP server behind OAuth through a page the app opens, clears the needs-sign-in cache, and a Reply then finds the server connected', async () => {
       const scratch = newFolder()
