@@ -90,7 +90,7 @@ function fakeMain() {
             provider: 'chatgpt',
             status: 'not-connected',
             account: null,
-            capabilities: CAPABILITIES.chatgpt,
+            capabilities: null,
           },
         ],
         models: {claude: [], chatgpt: []},

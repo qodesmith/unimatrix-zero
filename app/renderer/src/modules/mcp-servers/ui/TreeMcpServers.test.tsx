@@ -34,7 +34,7 @@ function group() {
   return page.getByRole('group', {name: 'MCP servers'})
 }
 
-function known(
+function providerStatus(
   provider: ProviderStatus['provider'],
   capabilities: ProviderStatus['capabilities']
 ): ProviderStatus {
@@ -103,7 +103,7 @@ it('says an SSE server works only on the Providers whose capabilities allow it, 
 
   main.publish({
     type: 'PROVIDER_STATUS',
-    ...known('chatgpt', {...CAPABILITIES.chatgpt, sseMcp: true}),
+    ...providerStatus('chatgpt', {...CAPABILITIES.chatgpt, sseMcp: true}),
   })
 
   await expect.element(notes).not.toBeInTheDocument()
@@ -112,7 +112,10 @@ it('says an SSE server works only on the Providers whose capabilities allow it, 
 it('names in an SSE server’s note only the Providers whose capabilities are known', async () => {
   await renderGroup({
     entries: [sseEntry],
-    providers: [known('claude', null), known('chatgpt', CAPABILITIES.chatgpt)],
+    providers: [
+      providerStatus('claude', null),
+      providerStatus('chatgpt', CAPABILITIES.chatgpt),
+    ],
   })
 
   await expect
@@ -330,8 +333,8 @@ it('offers Sign in only on a Provider whose capabilities include signing in to a
     {
       entries: [webEntry()],
       providers: [
-        known('claude', CAPABILITIES.claude),
-        known('chatgpt', {...CAPABILITIES.chatgpt, mcpOAuth: false}),
+        providerStatus('claude', CAPABILITIES.claude),
+        providerStatus('chatgpt', {...CAPABILITIES.chatgpt, mcpOAuth: false}),
       ],
       status: [
         {
