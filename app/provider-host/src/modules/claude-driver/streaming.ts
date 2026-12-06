@@ -4,6 +4,7 @@ import type {ContentPart} from '#modules/prompt-content/main'
 import type {ContentEvent, Ending, ReplyRun} from '#modules/reply-runs/main'
 import type {SessionStoreClient} from '#modules/session-store/main'
 import type {Silent, WhenSilent} from './heard'
+import type {McpStatusFeed} from './mcp-status'
 import type {Outcome} from './outcome'
 import type {SessionApprovals} from './permissions'
 import type {Restore} from './resumption'
@@ -16,6 +17,7 @@ import type {
   SpawnedProcess,
 } from '@anthropic-ai/claude-agent-sdk'
 import type {ReplyRequest, SessionFile} from '@uz/contract/host'
+import type {McpServerConfig} from '@uz/contract/mcp-servers'
 import type {PermissionMode} from '@uz/contract/permissions'
 import type {CompactionSettings} from '@uz/contract/settings'
 import type {TreeTools} from '@uz/contract/tools'
@@ -26,6 +28,7 @@ import {createReplyRuns} from '#modules/reply-runs/main'
 
 import {createApprovalFeed} from './approval-feed'
 import {firstHeard, silentEnding, startingWith} from './heard'
+import {createMcpTools} from './mcp-tools'
 import {replyOptions} from './options'
 import {sessionLost} from './outcome'
 import {createReplyMapper} from './replies'
@@ -35,8 +38,8 @@ import {openSession} from './session'
 import {
   appSessionStore,
   projectKeyOf,
-  readNewToolResults,
   restoreFiles,
+  saveNewToolResults,
   underOneKey,
   writeTranscriptBack,
 } from './transcripts'
@@ -54,6 +57,7 @@ export interface ClaudeRepliesDeps {
   learnModels: (models: ModelInfo[]) => void
   resolveModel: (id: string) => string
   approvals: Approvals
+  mcpStatus: McpStatusFeed
 }
 
 interface Live extends ClaudeSession {
@@ -61,6 +65,7 @@ interface Live extends ClaudeSession {
   compactionSettings: CompactionSettings
   systemPrompt: string
   tools: TreeTools
+  mcpServers: McpServerConfig[]
   permissionMode: PermissionMode
   asking: SessionApprovals
   restore: Restore
@@ -161,6 +166,10 @@ export function createClaudeReplies(deps: ClaudeRepliesDeps) {
     const appCopy = storeFor(request)
     const asking: SessionApprovals = {current: null}
 
+    const mcpTools = createMcpTools(servers => {
+      deps.mcpStatus.report(servers, request.mcpServers)
+    })
+
     const sessionStore = appSessionStore(
       appCopy,
       servedThrough(request.session)
@@ -173,7 +182,14 @@ export function createClaudeReplies(deps: ClaudeRepliesDeps) {
         : sessionStore
 
     const options: Options = {
-      ...replyOptions(request, program.path, env, deps.platform, asking),
+      ...replyOptions(
+        request,
+        program.path,
+        env,
+        deps.platform,
+        asking,
+        mcpTools
+      ),
       ...(resume ? {resume} : {}),
       ...(fork ? {forkSession: true} : {}),
       ...(upTo ? {resumeSessionAt: upTo} : {}),
@@ -195,6 +211,7 @@ export function createClaudeReplies(deps: ClaudeRepliesDeps) {
     }
 
     const session = openSession(deps.query, options)
+    mcpTools.readFrom(async () => session.mcpServerStatus())
 
     void session
       .models()
@@ -206,6 +223,7 @@ export function createClaudeReplies(deps: ClaudeRepliesDeps) {
       compactionSettings: request.compactionSettings,
       systemPrompt: request.systemPrompt,
       tools: request.tools,
+      mcpServers: request.mcpServers,
       permissionMode: request.permissionMode,
       asking,
       restore,
@@ -255,6 +273,7 @@ export function createClaudeReplies(deps: ClaudeRepliesDeps) {
 
           if (fed.message.type === 'result') return {result: fed.message}
 
+          deps.mcpStatus.seen(fed.message, request.mcpServers)
           yield* mapper.map(fed.message)
           yield* reviews.seen(fed.message)
         }
@@ -273,26 +292,6 @@ export function createClaudeReplies(deps: ClaudeRepliesDeps) {
       unstoppable?.()
       session.asking.current = null
     }
-  }
-
-  async function saveToolResults(session: Live, sessionId: string) {
-    const files = readNewToolResults(
-      {
-        configDir: session.activeConfigDir(),
-        projectKey: session.projectKey,
-        sessionId,
-      },
-      session.saved
-    )
-
-    if (files.length === 0) return
-
-    await session.store.saveFiles(
-      {projectKey: session.projectKey, sessionId},
-      files
-    )
-
-    for (const file of files) session.saved.add(file.path)
   }
 
   function claimable(request: ReplyRequest): Live | null {
@@ -443,7 +442,7 @@ export function createClaudeReplies(deps: ClaudeRepliesDeps) {
     const recorded = mapper.recorded()
     const {sessionId} = session
 
-    if (sessionId) await saveToolResults(session, sessionId)
+    if (sessionId) await saveNewToolResults(session, sessionId)
 
     session.messageId = recorded?.uuid ?? null
 
@@ -465,5 +464,6 @@ export function createClaudeReplies(deps: ClaudeRepliesDeps) {
     ...createReplyRuns(write),
     /** `claude` cuts with `resumeSessionAt` when the next Prompt resumes. */
     cutSession: async () => false,
+    mcpSignedIn: warm.closeHolding,
   }
 }

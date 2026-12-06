@@ -1,12 +1,15 @@
 import type {FakeClaudeOptions, RecordedLine} from './replay'
+import type {QueryFn} from './session'
 import type {
   Options,
+  Query,
   SDKAssistantMessageError,
   SDKPartialAssistantMessage,
   SDKResultSuccess,
 } from '@anthropic-ai/claude-agent-sdk'
 import type {HostAttachment} from '@uz/contract/attachments'
 import type {
+  HostMcpServerStatus,
   ReplyRecorded,
   ReplyRequest,
   ReplySession,
@@ -14,6 +17,7 @@ import type {
   StartReplyEvent,
   Thread,
 } from '@uz/contract/host'
+import type {McpServerConfig} from '@uz/contract/mcp-servers'
 import type {ApprovalGrant, PermissionMode} from '@uz/contract/permissions'
 import type {Model} from '@uz/contract/providers'
 import type {CompactionSettings} from '@uz/contract/settings'
@@ -28,10 +32,12 @@ import {
   byPathOnly,
 } from '#modules/test-attachments/main'
 import {heldIdle} from '#modules/test-idle/main'
+import {FAKE_MCP_SERVER_ID, fakeMcpServer} from '#modules/test-mcp-server/main'
 import {RECORDED_TREE_ID} from '#modules/test-recordings/main'
 import {fakeStore} from '#modules/test-store/main'
 import {explainingLabels} from '#modules/thread-replay/main'
 import {query} from '@anthropic-ai/claude-agent-sdk'
+import {fromPartial} from '@total-typescript/shoehorn'
 import {isReplyEvent} from '@uz/contract/host'
 import {DEFAULT_TREE_TOOLS} from '@uz/contract/tools'
 import {NEW_REPLY, foldReplyEvent} from '@uz/contract/turns'
@@ -174,6 +180,40 @@ const COMPACTED_EARLY = skipping(
   ['env.CLAUDE_AUTOCOMPACT_PCT_OVERRIDE']
 )
 
+/**
+ * A sign-in's `claude` keeps no session and, unlike a one-shot's, has no turn
+ * limit.
+ */
+function signingIn({options}: Parameters<QueryFn>[0]) {
+  return options.persistSession === false && options.maxTurns === undefined
+}
+
+/** A sign-in's `claude` that finds each of its servers connected. */
+function connectedAtOnce({options}: Parameters<QueryFn>[0]) {
+  const ended = Promise.withResolvers<IteratorResult<never>>()
+
+  return fromPartial<Query>({
+    async mcpServerStatus() {
+      return Object.keys(options.mcpServers ?? {}).map(name => ({
+        name,
+        status: 'connected' as const,
+      }))
+    },
+    close() {
+      ended.resolve({done: true, value: undefined})
+    },
+    async return() {
+      return {done: true, value: undefined}
+    },
+    async next() {
+      return ended.promise
+    },
+    [Symbol.asyncIterator]() {
+      return this
+    },
+  })
+}
+
 async function setUp(
   recordings: string[],
   behavior: FakeClaudeOptions = {},
@@ -196,6 +236,8 @@ async function setUp(
   const driver = createClaudeDriver({
     store: store.client,
     query: params => {
+      if (signingIn(params)) return connectedAtOnce(params)
+
       queried.push(params.options)
       const running = query(params)
       const close = running.close.bind(running)
@@ -248,6 +290,7 @@ async function setUp(
     workingCopiesFolder?: string
     attachmentFolders?: ReplyRequest['attachmentFolders']
     grants?: ApprovalGrant[]
+    mcpServers?: McpServerConfig[]
     answers?: (ApprovalAnswer | 'stop')[]
   }
 
@@ -315,6 +358,7 @@ async function setUp(
         own: '/tree-attachments/own',
         all: '/tree-attachments',
       },
+      mcpServers: [],
       grants: [],
       ...given,
     })) {
@@ -2209,6 +2253,45 @@ it('resumes the session in a new `claude` on the Model a Prompt asks for, closin
   expect(resumed?.runningAtStart).toEqual([])
 })
 
+const SIGNED_IN_SERVER: McpServerConfig = {
+  id: 'remote',
+  transport: {type: 'http', url: 'https://mcp.example.com/mcp', headers: {}},
+}
+
+it('closes the warm `claude` holding an MCP server once a sign-in to it works, and the next Prompt resumes the session in a new one', async () => {
+  const claude = await setUp(
+    ['warm.ndjson', 'resumed.ndjson'],
+    skipping(
+      'The recordings ran with no MCP server: the test checks which `claude` a Reply runs in.',
+      ['--mcp-config.mcpServers']
+    )
+  )
+
+  const mcpServers = [SIGNED_IN_SERVER]
+  const first = await claude.reply(FIRST_PROMPT, null, {mcpServers})
+
+  const second = await claude.reply(SECOND_PROMPT, recordedIn(first), {
+    mcpServers,
+  })
+
+  await claude.driver.mcpSignIn(
+    {server: SIGNED_IN_SERVER, vendorProgram: claude.vendorProgram},
+    () => undefined,
+    new AbortController().signal
+  )
+
+  await expect
+    .poll(() => claude.reports()[0]?.ended ?? null)
+    .toBe('input-closed')
+
+  const third = await claude.reply(THIRD_PROMPT, recordedIn(second), {
+    mcpServers,
+  })
+
+  expect(textOf(third)).toBe(RESUMED_REPLY.text)
+  expect(claude.reports()[1]?.args).toContain(`--resume=${SESSION_ID}`)
+})
+
 it('starts the next Prompt’s `claude` on the Model it asks for after a Reply failed on a Model that doesn’t exist', async () => {
   const failedFirst = edited('warm.ndjson', lines => {
     const failing = lines.map(line =>
@@ -2727,6 +2810,110 @@ it('under Supervised, denies a Write the user denies with a short reason, and th
   ])
   expect(write?.result?.isError).toBe(true)
   expect(textOf(events)).not.toBe('')
+  expect(events.at(-1)).toMatchObject({status: 'complete'})
+})
+
+const ALLOWED = {
+  hookSpecificOutput: {
+    hookEventName: 'PreToolUse',
+    permissionDecision: 'allow',
+  },
+}
+
+const POKE = {kind: 'mcp-tool', server: FAKE_MCP_SERVER_ID, tool: 'poke'}
+
+/** The fake MCP server as its live test passed it, from the Tree's folder. */
+async function mcpSetUp(name: string) {
+  const claude = await setUp([name])
+  const statuses: HostMcpServerStatus[] = []
+  claude.driver.onMcpServerStatus(status => statuses.push(status))
+
+  return {
+    ...claude,
+    statuses,
+    supervised: {
+      permissionMode: 'supervised' as const,
+      mcpServers: [
+        fakeMcpServer(path.join(claude.workingCopy, 'mcp-calls.txt')),
+      ],
+    },
+  }
+}
+
+it('under Supervised, runs an MCP tool its server marks read-only with no card, asks at its tool call about one that changes something, naming the tool and its server, lets it run once allowed, and reports the server connected', async () => {
+  const claude = await mcpSetUp('mcp-allowed.ndjson')
+  const [peek, poke] = recordedReply('mcp-allowed.ndjson', 0).toolCalls
+
+  const events = await claude.reply('Peek, then poke.', null, {
+    ...claude.supervised,
+    answers: ['allow-once'],
+  })
+
+  expect(askedIn(events)).toEqual([
+    expect.objectContaining({toolCallId: poke?.id, action: POKE}),
+  ])
+  expect(answersTo(claude)).toEqual([
+    ALLOWED,
+    NO_DECISION,
+    expect.objectContaining({behavior: 'allow', toolUseID: poke?.id}),
+  ])
+  expect(toolCallsOf(events).map(call => call.toolCallId)).toEqual([
+    peek?.id,
+    poke?.id,
+  ])
+  expect(claude.statuses).toEqual([
+    {
+      type: 'MCP_SERVER_STATUS',
+      serverId: FAKE_MCP_SERVER_ID,
+      status: 'connected',
+    },
+    {
+      type: 'MCP_SERVER_STATUS',
+      serverId: FAKE_MCP_SERVER_ID,
+      status: 'connected',
+    },
+  ])
+  expect(events.at(-1)).toMatchObject({status: 'complete'})
+})
+
+it('under Supervised, denies an MCP tool the user denies, and the Reply goes on to finish', async () => {
+  const claude = await mcpSetUp('mcp-denied.ndjson')
+  const [poke] = recordedReply('mcp-denied.ndjson', 0).toolCalls
+
+  const events = await claude.reply('Poke once.', null, {
+    ...claude.supervised,
+    answers: ['deny'],
+  })
+
+  expect(askedIn(events).map(event => event.action)).toEqual([POKE])
+  expect(answersTo(claude)).toEqual([
+    NO_DECISION,
+    expect.objectContaining({behavior: 'deny', toolUseID: poke?.id}),
+  ])
+  expect(toolCallsOf(events)[0]?.result?.isError).toBe(true)
+  expect(textOf(events)).not.toBe('')
+  expect(events.at(-1)).toMatchObject({status: 'complete'})
+})
+
+it('under Supervised, asks once for two calls of an MCP tool after Always allow, and lets the second run without a card', async () => {
+  const pokes = recordedReply('mcp-always-allowed.ndjson', 0).toolCalls
+
+  if (pokes.length < 2) throw new Error('The recording holds no second call')
+
+  const claude = await mcpSetUp('mcp-always-allowed.ndjson')
+
+  const events = await claude.reply('Poke twice.', null, {
+    ...claude.supervised,
+    answers: ['always-allow'],
+  })
+
+  expect(askedIn(events).map(event => event.action)).toEqual([POKE])
+  expect(answersTo(claude)).toEqual(
+    pokes.flatMap(({id}) => [
+      NO_DECISION,
+      expect.objectContaining({behavior: 'allow', toolUseID: id}),
+    ])
+  )
   expect(events.at(-1)).toMatchObject({status: 'complete'})
 })
 

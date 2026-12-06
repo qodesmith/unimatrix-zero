@@ -120,3 +120,15 @@ ${runningBuild(gitProgram).linesTellingNoLibcurl}
 `
   )
 }
+
+export function writeGitWrapperFor(
+  folder: string,
+  gitProgram: string,
+  {platform, arch, builds}: {platform: string; arch: string; builds: string}
+) {
+  if (platform === 'win32') {
+    writeWindowsGitWrapper(folder, gitProgram, shippedGitExe(builds, arch))
+  } else {
+    writeGitWrapper(folder, gitProgram)
+  }
+}

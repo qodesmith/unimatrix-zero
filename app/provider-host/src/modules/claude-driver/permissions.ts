@@ -1,4 +1,5 @@
 import type {ReplyApprovals} from '#modules/approvals/main'
+import type {SessionMcpTools} from './mcp-tools'
 import type {
   CanUseTool,
   HookCallbackMatcher,
@@ -25,6 +26,7 @@ import os from 'node:os'
 import path from 'node:path'
 import {z} from 'zod'
 
+import {mcpToolsHook} from './mcp-tools'
 import {SANDBOXED_MODES} from './modes'
 import {projectKeyOf} from './transcripts'
 
@@ -434,7 +436,8 @@ function preToolUse(
 export function permissionOptions(
   request: Pick<ReplyRequest, 'permissionMode' | 'vendorProgram'> &
     SandboxFolders,
-  asking: SessionApprovals
+  asking: SessionApprovals,
+  mcpTools: SessionMcpTools | null
 ): Options {
   const {permissionMode, workingCopy, vendorProgram} = request
   const folders = {...request, configDir: vendorProgram.configDir}
@@ -466,6 +469,7 @@ export function permissionOptions(
         preToolUse(EDITS, (toolName, input) =>
           editDecision(toolName, input, request)
         ),
+        ...(mcpTools ? [mcpToolsHook(mcpTools)] : []),
       ],
     },
   }

@@ -19,6 +19,7 @@ function session(sessionId: string, messageId: string, model = 'haiku') {
     compactionSettings: DEFAULTS,
     permissionMode: FULL_ACCESS,
     systemPrompt: '',
+    mcpServers: [],
     tools: DEFAULT_TREE_TOOLS,
     closed: false,
     async close() {
@@ -60,6 +61,7 @@ it('gives back the idle session standing at that Reply', () => {
         compactionSettings: DEFAULTS,
         permissionMode: FULL_ACCESS,
         systemPrompt: '',
+        mcpServers: [],
         tools: DEFAULT_TREE_TOOLS,
       }
     )
@@ -72,6 +74,7 @@ it('gives back the idle session standing at that Reply', () => {
         compactionSettings: DEFAULTS,
         permissionMode: FULL_ACCESS,
         systemPrompt: '',
+        mcpServers: [],
         tools: DEFAULT_TREE_TOOLS,
       }
     )
@@ -92,6 +95,7 @@ it('closes one standing elsewhere in the session instead of giving it back', () 
         compactionSettings: DEFAULTS,
         permissionMode: FULL_ACCESS,
         systemPrompt: '',
+        mcpServers: [],
         tools: DEFAULT_TREE_TOOLS,
       }
     )
@@ -114,6 +118,7 @@ it('closes one on another Model instead of giving it back', () => {
         compactionSettings: DEFAULTS,
         permissionMode: FULL_ACCESS,
         systemPrompt: '',
+        mcpServers: [],
         tools: DEFAULT_TREE_TOOLS,
       }
     )
@@ -136,6 +141,7 @@ it('closes one started with other Compaction Settings instead of giving it back'
         compactionSettings: {auto: true, threshold: 150_000},
         permissionMode: FULL_ACCESS,
         systemPrompt: '',
+        mcpServers: [],
         tools: DEFAULT_TREE_TOOLS,
       }
     )
@@ -158,6 +164,7 @@ it('closes one started with automatic Compaction on when the Reply has it off', 
         compactionSettings: {auto: false, threshold: null},
         permissionMode: FULL_ACCESS,
         systemPrompt: '',
+        mcpServers: [],
         tools: DEFAULT_TREE_TOOLS,
       }
     )
@@ -180,6 +187,7 @@ it('closes one started under another System prompt instead of giving it back', (
         permissionMode: FULL_ACCESS,
         systemPrompt: 'Be brief.',
         tools: DEFAULT_TREE_TOOLS,
+        mcpServers: [],
       }
     )
   ).toBeNull()
@@ -201,6 +209,7 @@ it('closes one started with other tools instead of giving it back', () => {
         compactionSettings: DEFAULTS,
         permissionMode: FULL_ACCESS,
         systemPrompt: '',
+        mcpServers: [],
         tools: {...DEFAULT_TREE_TOOLS, webSearch: false},
       }
     )
@@ -223,7 +232,60 @@ it('closes one started under another Permission mode instead of giving it back',
         permissionMode: 'supervised',
         compactionSettings: DEFAULTS,
         systemPrompt: '',
+        mcpServers: [],
         tools: DEFAULT_TREE_TOOLS,
+      }
+    )
+  ).toBeNull()
+  expect(one.closed).toBe(true)
+  expect(warm.size).toBe(0)
+})
+
+const FAKE_SERVER = {
+  id: 'fake-tools',
+  transport: {
+    type: 'stdio' as const,
+    command: '/bin/node',
+    args: ['server.js'],
+    env: {ONE: '1', TWO: '2'},
+  },
+}
+
+it('closes one started with other MCP servers instead of giving it back, and gives back one with the same servers listed in another order', () => {
+  const warm = warmSessions(6)
+  const one = {...session('s1', 'm1'), mcpServers: [FAKE_SERVER]}
+  warm.add(one)
+  warm.release(one)
+
+  const sameServers = {
+    model: 'haiku',
+    compactionSettings: DEFAULTS,
+    permissionMode: FULL_ACCESS,
+    systemPrompt: '',
+    tools: DEFAULT_TREE_TOOLS,
+    mcpServers: [
+      {
+        ...FAKE_SERVER,
+        transport: {...FAKE_SERVER.transport, env: {TWO: '2', ONE: '1'}},
+      },
+    ],
+  }
+
+  expect(warm.claim({sessionId: 's1', messageId: 'm1'}, sameServers)).toBe(one)
+
+  warm.release(one)
+
+  expect(
+    warm.claim(
+      {sessionId: 's1', messageId: 'm1'},
+      {
+        ...sameServers,
+        mcpServers: [
+          {
+            ...FAKE_SERVER,
+            transport: {...FAKE_SERVER.transport, args: ['other.js']},
+          },
+        ],
       }
     )
   ).toBeNull()
@@ -245,6 +307,7 @@ it("gives back one whose tools differ only in ChatGPT's switches", () => {
         compactionSettings: DEFAULTS,
         permissionMode: FULL_ACCESS,
         systemPrompt: '',
+        mcpServers: [],
         tools: {
           ...DEFAULT_TREE_TOOLS,
           chatgptBuiltInSkills: !DEFAULT_TREE_TOOLS.chatgptBuiltInSkills,
@@ -270,6 +333,7 @@ it('starts the idle wait over after each Reply', () => {
       compactionSettings: DEFAULTS,
       permissionMode: FULL_ACCESS,
       systemPrompt: '',
+      mcpServers: [],
       tools: DEFAULT_TREE_TOOLS,
     }
   )
@@ -296,6 +360,7 @@ it('never closes a session claimed after being released twice', () => {
       compactionSettings: DEFAULTS,
       permissionMode: FULL_ACCESS,
       systemPrompt: '',
+      mcpServers: [],
       tools: DEFAULT_TREE_TOOLS,
     }
   )
@@ -336,6 +401,7 @@ it('says when every `claude` it closed in a session has ended', async () => {
       compactionSettings: DEFAULTS,
       permissionMode: FULL_ACCESS,
       systemPrompt: '',
+      mcpServers: [],
       tools: DEFAULT_TREE_TOOLS,
     }
   )
@@ -368,5 +434,29 @@ it('never closes a session writing a Reply to make room', () => {
   warm.release(one)
 
   expect(one.closed).toBe(true)
+  expect(warm.size).toBe(1)
+})
+
+it('closes each idle session holding a server signed in to, one writing a Reply only once the Reply ends, and none without the server', () => {
+  const warm = warmSessions(6)
+  const idle = {...session('s1', 'm'), mcpServers: [FAKE_SERVER]}
+  const writing = {...session('s2', 'm'), mcpServers: [FAKE_SERVER]}
+  const without = session('s3', 'm')
+
+  for (const each of [idle, writing, without]) warm.add(each)
+  warm.release(idle)
+  warm.release(without)
+
+  warm.closeHolding(FAKE_SERVER.id)
+
+  expect([idle.closed, writing.closed, without.closed]).toEqual([
+    true,
+    false,
+    false,
+  ])
+
+  warm.release(writing)
+
+  expect(writing.closed).toBe(true)
   expect(warm.size).toBe(1)
 })

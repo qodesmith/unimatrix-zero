@@ -1,5 +1,6 @@
 import type {ContentPart} from '#modules/prompt-content/main'
 import type {
+  McpServerStatus,
   ModelInfo,
   Options,
   Query,
@@ -68,6 +69,7 @@ export interface ClaudeSession {
   /** Stops a `claude` that went silent at once, through the SDK. */
   abort(): Promise<void>
   models(): Promise<ModelInfo[]>
+  mcpServerStatus(): Promise<McpServerStatus[]>
 }
 
 export function openSession(query: QueryFn, options: Options): ClaudeSession {
@@ -159,6 +161,10 @@ export function openSession(query: QueryFn, options: Options): ClaudeSession {
 
     async models() {
       return (await running.initializationResult()).models
+    },
+
+    async mcpServerStatus() {
+      return running.mcpServerStatus()
     },
 
     async close() {

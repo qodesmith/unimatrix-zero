@@ -142,6 +142,35 @@ it('fails an unfinished edit in its own words', () => {
   ])
 })
 
+it('fails an unfinished MCP tool call in its own words', () => {
+  const mapper = createReplyMapper(ids, '/tree')
+
+  mapper.map({
+    method: 'item/started',
+    params: {
+      ...inTurn,
+      item: {
+        type: 'mcpToolCall',
+        id: 'tool',
+        server: 'notes',
+        tool: 'find',
+        status: 'inProgress',
+        arguments: {query: 'milk'},
+        result: null,
+        error: null,
+      },
+    },
+  })
+
+  expect(mapper.map(turnEnds('completed'))).toMatchObject([
+    {
+      toolCallId: 'tool',
+      content: 'This tool call didn’t finish.',
+      isError: true,
+    },
+  ])
+})
+
 it('marks a file moved out of the Tree’s files not versioned, naming only where it went', () => {
   const mapper = createReplyMapper(ids, '/tree')
 

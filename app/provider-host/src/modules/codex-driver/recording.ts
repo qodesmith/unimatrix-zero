@@ -28,7 +28,10 @@ const EMAIL = /"email":"[^"]*"/g
 const ID =
   /"(chatgptAccountId|accountId|userId|chatgpt_user_id|installationId)":"[^"]*"/g
 
-const MACHINE = /"(serverName|userAgent)":"[^"]*"/g
+const USER_AGENT = /"userAgent":"[^"]*"/g
+
+/** The computer's name, as Codex's remote control reports it. */
+const HOST_NAME = JSON.stringify(os.hostname())
 
 function escaped(folder: string) {
   return [fs.realpathSync(folder), folder].map(name =>
@@ -40,6 +43,8 @@ interface Recorded {
   workingCopy?: string
   treesFolder?: string
   hiddenFolders?: string[]
+  /** Machine-specific paths, each with what the recording holds instead. */
+  standIns?: [string, string][]
 }
 
 function sandboxOf({workingCopy, treesFolder, hiddenFolders = []}: Recorded) {
@@ -58,7 +63,7 @@ function sandboxOf({workingCopy, treesFolder, hiddenFolders = []}: Recorded) {
 function scrub(
   lines: RecordedLine[],
   codexHome: string,
-  {workingCopy, treesFolder}: Recorded
+  {workingCopy, treesFolder, standIns = []}: Recorded
 ) {
   const homes = escaped(codexHome)
   const trees = workingCopy === undefined ? [] : escaped(workingCopy)
@@ -67,6 +72,10 @@ function scrub(
   return lines
     .map(line => {
       let text = JSON.stringify(line)
+
+      for (const [real, standIn] of standIns) {
+        for (const name of escaped(real)) text = text.replaceAll(name, standIn)
+      }
 
       for (const home of homes)
         text = text.replaceAll(home, CODEX_HOME_STAND_IN)
@@ -87,7 +96,8 @@ function scrub(
         .replaceAll(os.userInfo().username, 'sam')
         .replaceAll(EMAIL, '"email":"user@example.com"')
         .replaceAll(ID, '"$1":"00000000-0000-4000-8000-000000000000"')
-        .replaceAll(MACHINE, '"$1":"stand-in"')
+        .replaceAll(USER_AGENT, '"userAgent":"stand-in"')
+        .replaceAll(HOST_NAME, '"stand-in"')
     })
     .map(text => `${text}\n`)
     .join('')

@@ -18,6 +18,8 @@ import {readAccount} from './account'
 import {claudeEnvironment} from './environment'
 import {HEARD_WITHIN_MS} from './heard'
 import {signOut, startLogin} from './login'
+import {MCP_SIGN_IN_TIMEOUT_MS, signInToMcpServer} from './mcp-sign-in'
+import {createMcpStatusFeed} from './mcp-status'
 import {createModelList} from './models'
 import {runClaudeOneShot} from './one-shot'
 import {SIGN_IN_TIMEOUT_MS, createClaudeSignIn} from './sign-in'
@@ -64,7 +66,12 @@ type ClaudeDriverOptions = Pick<ClaudeRepliesDeps, 'store'> &
   Partial<
     Omit<
       ClaudeRepliesDeps,
-      'store' | 'learnModels' | 'resolveModel' | 'hostEnv' | 'approvals'
+      | 'store'
+      | 'learnModels'
+      | 'resolveModel'
+      | 'hostEnv'
+      | 'approvals'
+      | 'mcpStatus'
     >
   > & {
     env?: NodeJS.ProcessEnv
@@ -89,6 +96,7 @@ export function createClaudeDriver({
 
   const models = createModelList(readModelsWith(hostEnv))
   const approvals = createApprovals()
+  const mcpStatus = createMcpStatusFeed()
 
   const replies = createClaudeReplies({
     store,
@@ -102,6 +110,7 @@ export function createClaudeDriver({
     learnModels: models.learn,
     resolveModel: models.resolve,
     approvals,
+    mcpStatus,
   })
 
   return {
@@ -140,6 +149,24 @@ export function createClaudeDriver({
         request,
         signal
       ),
-    mcpSignIn: notYet,
+    mcpSignIn: async (request, openPage, signal) => {
+      await signInToMcpServer(
+        {
+          query: run,
+          env: await hostEnv(request.vendorProgram),
+          timeoutMs: MCP_SIGN_IN_TIMEOUT_MS,
+        },
+        request,
+        openPage,
+        signal
+      )
+      replies.mcpSignedIn(request.server.id)
+      // Nothing else reports status until the next Reply.
+      mcpStatus.report(
+        [{name: request.server.id, status: 'connected'}],
+        [request.server]
+      )
+    },
+    onMcpServerStatus: mcpStatus.on,
   }
 }

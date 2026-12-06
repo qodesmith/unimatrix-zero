@@ -22,6 +22,7 @@ import type {Reply, ReplyEvent} from '@uz/contract/turns'
 
 import {refuseTooManyImages} from '#modules/attachments/main'
 import {schema} from '#modules/database/main'
+import {mcpServerConfigs} from '#modules/mcp-servers/main'
 import {saveGrants, treeGrants} from '#modules/trees/main'
 import {grantsFor, withGrants} from '@uz/contract/permissions'
 import {PROVIDER_NAMES} from '@uz/contract/providers'
@@ -253,6 +254,7 @@ export function createTurns({
             permissionMode: mode,
           }),
           tools: treeTools(db, treeId),
+          mcpServers: mcpServerConfigs(db, treeId),
           permissionMode: mode,
           ...sandboxFolders,
           ...treeLinkedFolder(db, treeId),
@@ -327,6 +329,7 @@ export function createTurns({
             permissionMode: mode,
           }),
           tools: treeTools(db, treeId),
+          mcpServers: mcpServerConfigs(db, treeId),
           permissionMode: mode,
           ...sandboxFolders,
           ...treeLinkedFolder(db, treeId),

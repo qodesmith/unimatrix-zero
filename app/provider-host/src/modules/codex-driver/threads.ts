@@ -8,6 +8,8 @@ import {
 import {otherTreeFolders, workingCopySplits} from '#modules/tree-folder/main'
 import os from 'node:os'
 
+import {mcpConfigOf} from './mcp-servers'
+
 export interface LoadedThread {
   id: string
   model: string
@@ -28,6 +30,7 @@ type Configured = Pick<
   | 'linkedFolder'
   | 'hiddenFolders'
   | 'attachmentFolders'
+  | 'mcpServers'
 >
 
 export function isSandboxed(
@@ -87,6 +90,7 @@ export function configOf(request: Configured, platform: NodeJS.Platform) {
     'skills.bundled.enabled': tools.chatgptBuiltInSkills,
     'features.plugins': tools.chatgptRemotePlugins,
     'features.apps': tools.chatgptRemotePlugins,
+    ...mcpConfigOf(request.mcpServers),
     ...(isSandboxed(request, platform)
       ? sandboxProfile(request, os.homedir())
       : {}),

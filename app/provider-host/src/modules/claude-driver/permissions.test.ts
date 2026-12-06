@@ -25,6 +25,8 @@ afterEach(() => {
   }
 })
 
+const NO_MCP_TOOLS = null
+
 function tempFolder() {
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'uz-tree-'))
   made.push(folder)
@@ -747,7 +749,8 @@ it('under Supervised, has claude refuse an edit into another Tree before it asks
       ...folders,
       vendorProgram: {program: null, configDir: folders.configDir},
     },
-    {current: null}
+    {current: null},
+    NO_MCP_TOOLS
   )
 
   const hookAnswer = hooksAnswering(hooks)
@@ -781,7 +784,8 @@ it.each([
         ...folders,
         vendorProgram: {program: null, configDir: folders.configDir},
       },
-      {current: null}
+      {current: null},
+      NO_MCP_TOOLS
     )
 
     expect(options.permissionMode).toBe(claudeMode)
@@ -790,6 +794,52 @@ it.each([
       'Read|Glob|Grep',
       'Write|Edit|NotebookEdit',
     ])
+  }
+)
+
+it.each(['auto', 'auto-accept-edits', 'supervised'] as const)(
+  'under %s, lets an MCP tool its server marks read-only run without asking, and leaves any other to its card',
+  async mode => {
+    const {folders} = trees()
+
+    const {hooks} = permissionOptions(
+      {
+        permissionMode: mode,
+        ...folders,
+        vendorProgram: {program: null, configDir: folders.configDir},
+      },
+      {current: null},
+      {isReadOnly: async toolName => toolName === 'mcp__fake-tools__peek'}
+    )
+
+    const [hook] =
+      hooks?.PreToolUse?.find(({matcher}) => matcher === 'mcp__.*')?.hooks ?? []
+
+    async function decided(toolName: string) {
+      return hook?.(
+        {
+          hook_event_name: 'PreToolUse',
+          session_id: 's',
+          transcript_path: '/t',
+          cwd: '/',
+          tool_name: toolName,
+          tool_input: {},
+          tool_use_id: 'u',
+        },
+        'u',
+        {signal: new AbortController().signal}
+      )
+    }
+
+    expect(await decided('mcp__fake-tools__peek')).toEqual({
+      hookSpecificOutput: {
+        hookEventName: 'PreToolUse',
+        permissionDecision: 'allow',
+      },
+    })
+    expect(await decided('mcp__fake-tools__poke')).toEqual({
+      hookSpecificOutput: {hookEventName: 'PreToolUse'},
+    })
   }
 )
 
@@ -802,7 +852,8 @@ it('under Full access, starts claude bypassing every permission with no card, an
       ...folders,
       vendorProgram: {program: null, configDir: folders.configDir},
     },
-    {current: null}
+    {current: null},
+    NO_MCP_TOOLS
   )
 
   const hookAnswer = hooksAnswering(options.hooks)
@@ -855,7 +906,8 @@ it('under Auto, brings a call the Reviewer hands over to the usual card, at its 
       ...folders,
       vendorProgram: {program: null, configDir: folders.configDir},
     },
-    asking
+    asking,
+    NO_MCP_TOOLS
   )
 
   const answer = await canUseTool?.(

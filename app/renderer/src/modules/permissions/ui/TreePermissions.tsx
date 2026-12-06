@@ -2,6 +2,7 @@ import type {ApprovalGrant} from '@uz/contract/permissions'
 import type {Tree} from '@uz/contract/trees'
 
 import {Refusal, useCommand} from '#modules/bridge/main'
+import {useMcpServerName} from '#modules/mcp-servers/main'
 import {Choice} from '#modules/settings/main'
 import {Button} from '#shadcn/ui/button'
 import {useId} from 'react'
@@ -42,6 +43,8 @@ function Code({children}: {children: string}) {
 }
 
 function GrantText({grant}: {grant: ApprovalGrant}) {
+  const serverName = useMcpServerName()
+
   switch (grant.kind) {
     case 'edits-in-tree':
       return <>Edit any of this Tree’s files</>
@@ -63,7 +66,7 @@ function GrantText({grant}: {grant: ApprovalGrant}) {
     case 'mcp-tool':
       return (
         <>
-          Use {grant.tool} from {grant.server}
+          Use {grant.tool} from {serverName(grant.server)}
         </>
       )
     case 'tool':

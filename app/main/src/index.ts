@@ -31,14 +31,12 @@ import {
 } from '#modules/extraction-window/main'
 import {runExtraction} from '#modules/extraction/main'
 import {createGitProgram} from '#modules/git-program/main'
-import {
-  shippedGitExe,
-  writeGitWrapper,
-  writeWindowsGitWrapper,
-} from '#modules/git-wrapper/main'
+import {writeGitWrapperFor} from '#modules/git-wrapper/main'
 import {utilityHost} from '#modules/host-process/main'
 import {createHub, registerSubscribeChannel} from '#modules/hub/main'
 import {createLayout} from '#modules/layout/main'
+import {readLoginEnvironment} from '#modules/login-shell/main'
+import {createMcp} from '#modules/mcp-servers/main'
 import {createProviderHosts} from '#modules/provider-hosts/main'
 import {createRemoteImages} from '#modules/remote-images/main'
 import {createSessions} from '#modules/sessions/main'
@@ -178,8 +176,21 @@ function openWindow(db: Database) {
     lastModel: turns.lastModel(),
     settings: settings.read(),
     systemPrompts: systemPrompts.list(),
+    ...mcp.snapshot(),
     layout: layout.read(),
   }))
+
+  const mcp = createMcp({
+    db,
+    publish: hub.publish,
+    home: os.homedir(),
+    readEnvironment: async () =>
+      readLoginEnvironment(process.env, process.platform),
+    vendorProgramFor: provider => signInRequestFor(provider, machine),
+    signIn: async (provider, request) =>
+      hosts.mcpSignIn(provider, request, openLink),
+    cancelSignIn: (provider, id) => hosts.cancelMcpSignIn(provider, id),
+  })
 
   const adminAsks = createAdminAsks({
     publish: hub.publish,
@@ -238,6 +249,7 @@ function openWindow(db: Database) {
     onModels: (provider, models) => connections.applyModels(provider, models),
     onStatus: (provider, status) =>
       connections.applyHostStatus(provider, status),
+    onMcpServerStatus: mcp.statusChanged,
     onCrash: provider => {
       turns.hostCrashed(provider)
       connections.hostCrashed(provider)
@@ -280,15 +292,10 @@ function openWindow(db: Database) {
   const gitFolder = gitFolderFor(machine)
 
   if (gitFolder && gitTarget) {
-    if (machine.platform === 'win32') {
-      writeWindowsGitWrapper(
-        gitFolder,
-        programOf(gitTarget),
-        shippedGitExe(gitExes, machine.arch)
-      )
-    } else {
-      writeGitWrapper(gitFolder, programOf(gitTarget))
-    }
+    writeGitWrapperFor(gitFolder, programOf(gitTarget), {
+      ...machine,
+      builds: gitExes,
+    })
   }
 
   const gitProgram = createGitProgram({
@@ -412,6 +419,8 @@ function openWindow(db: Database) {
       images: createRemoteImages(globalThis.fetch),
       settings,
       systemPrompts,
+      mcpServers: mcp.library,
+      mcp,
       layout,
       downloadGitAgain: () => {
         void downloadGitAgain()

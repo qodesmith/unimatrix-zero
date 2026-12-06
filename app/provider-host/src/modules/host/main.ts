@@ -2,6 +2,8 @@ import type {SessionStoreClient} from '#modules/session-store/main'
 import type {
   HostCommand,
   HostMessage,
+  McpSignInFinished,
+  McpSignInRequest,
   OneShotFinished,
   OneShotRequest,
   ProviderDriver,
@@ -17,6 +19,25 @@ import {createSessionStoreClient} from '#modules/session-store/main'
 import {HostCommandSchema} from '@uz/contract/host'
 import {signInFailed} from '@uz/contract/providers'
 
+/** The steps of connecting the Provider itself. */
+const CONNECT_COMMAND_TYPES = [
+  'sign-in.start',
+  'sign-in.page-opened',
+  'sign-in.code',
+  'sign-in.cancel',
+] as const satisfies readonly HostCommand['type'][]
+
+type ConnectCommand = Extract<
+  HostCommand,
+  {type: (typeof CONNECT_COMMAND_TYPES)[number]}
+>
+
+const CONNECT_COMMANDS = new Set<HostCommand['type']>(CONNECT_COMMAND_TYPES)
+
+function isConnect(command: HostCommand): command is ConnectCommand {
+  return CONNECT_COMMANDS.has(command.type)
+}
+
 export interface HostPort {
   postMessage(message: HostMessage): void
   on(event: 'message', listener: (event: {data: unknown}) => void): void
@@ -29,6 +50,7 @@ export async function runHost(
   const store = createSessionStoreClient(message => port.postMessage(message))
   const driver = createDriver(store)
   const oneShotsRunning = new Map<string, AbortController>()
+  const mcpSignInsRunning = new Map<string, AbortController>()
 
   async function stream(request: ReplyRequest) {
     const {treeId, replyId} = request
@@ -116,7 +138,61 @@ export async function runHost(
     }
   }
 
+  async function mcpSignIn(requestId: string, request: McpSignInRequest) {
+    const cancel = new AbortController()
+    mcpSignInsRunning.set(requestId, cancel)
+
+    const outcome = await mcpSignInOutcome(requestId, request, cancel.signal)
+    mcpSignInsRunning.delete(requestId)
+
+    port.postMessage({type: 'MCP_SIGN_IN_FINISHED', requestId, outcome})
+  }
+
+  async function mcpSignInOutcome(
+    requestId: string,
+    request: McpSignInRequest,
+    signal: AbortSignal
+  ): Promise<McpSignInFinished['outcome']> {
+    try {
+      await driver.mcpSignIn(
+        request,
+        url => port.postMessage({type: 'MCP_SIGN_IN_PAGE', requestId, url}),
+        signal
+      )
+
+      return {ok: true}
+    } catch (error) {
+      return {
+        ok: false,
+        message: error instanceof Error ? error.message : String(error),
+      }
+    }
+  }
+
+  function connect(command: ConnectCommand) {
+    switch (command.type) {
+      case 'sign-in.start':
+        void signIn(command.request)
+        break
+      case 'sign-in.page-opened':
+        driver.signInPageOpened()
+        break
+      case 'sign-in.code':
+        driver.submitSignInCode(command.code)
+        break
+      case 'sign-in.cancel':
+        driver.cancelSignIn()
+        break
+    }
+  }
+
   function run(command: HostCommand) {
+    if (isConnect(command)) {
+      connect(command)
+
+      return
+    }
+
     switch (command.type) {
       case 'reply.start':
         void stream(command.request)
@@ -138,17 +214,11 @@ export async function runHost(
       case 'one-shot.cancel':
         oneShotsRunning.get(command.requestId)?.abort()
         break
-      case 'sign-in.start':
-        void signIn(command.request)
+      case 'mcp.sign-in':
+        void mcpSignIn(command.requestId, command.request)
         break
-      case 'sign-in.page-opened':
-        driver.signInPageOpened()
-        break
-      case 'sign-in.code':
-        driver.submitSignInCode(command.code)
-        break
-      case 'sign-in.cancel':
-        driver.cancelSignIn()
+      case 'mcp.sign-in-cancel':
+        mcpSignInsRunning.get(command.requestId)?.abort()
         break
       case 'models.list':
         void listModels(command.vendorProgram)
@@ -161,6 +231,10 @@ export async function runHost(
 
   driver.onModelsChanged(models => {
     port.postMessage({type: 'MODELS_CHANGED', models})
+  })
+
+  driver.onMcpServerStatus(status => {
+    port.postMessage(status)
   })
 
   port.on('message', ({data}) => {

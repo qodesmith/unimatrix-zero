@@ -15,6 +15,19 @@ export const RecordedMessageSchema = z.looseObject({type: z.string()})
 
 export const CONFIG_FOLDER_STAND_IN = '/config-folder'
 
+const REPO = path.resolve(import.meta.dirname, '../../../../..')
+
+/**
+ * The test runtime and this checkout, in the order a recorder swaps them: a
+ * live test's MCP server runs from both, which lie elsewhere on CI.
+ */
+export function checkoutStandIns() {
+  return [
+    [process.execPath, '/test-runtime'],
+    [REPO, '/checkout'],
+  ] as const
+}
+
 /**
  * Names a variable the app, the SDK or a live test gave `claude`: the driver
  * strips every inherited one under these prefixes.
@@ -79,7 +92,7 @@ export function fakeClaudeEnv(
       recordings,
       reports,
       configFolder: configDir,
-      machine: machineStandIns(),
+      machine: [...checkoutStandIns(), ...machineStandIns()],
       ...options,
     }),
   }

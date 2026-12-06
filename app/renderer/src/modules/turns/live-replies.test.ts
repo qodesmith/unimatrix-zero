@@ -350,6 +350,8 @@ it('keeps a Reply waiting across a snapshot only while the snapshot still stream
       signIn: null,
       settings: DEFAULT_SETTINGS,
       systemPrompts: {entries: [...PRESETS]},
+      mcpServers: {entries: []},
+      mcpServerStatus: [],
       layout: DEFAULT_LAYOUT,
     },
   ])
@@ -490,6 +492,8 @@ function snapshotOf(
     signIn: null,
     settings: DEFAULT_SETTINGS,
     systemPrompts: {entries: [...PRESETS]},
+    mcpServers: {entries: []},
+    mcpServerStatus: [],
     layout: DEFAULT_LAYOUT,
   }
 }

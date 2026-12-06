@@ -18,6 +18,7 @@ export function savedTree(fields: Partial<Tree> = {}): Tree {
     unseenFailure: false,
     systemPrompt: {id: crypto.randomUUID(), text: ''},
     tools: DEFAULT_TREE_TOOLS,
+    mcpServerIds: [],
     setupCommand: null,
     linkedFolder: null,
     permissionMode: null,
@@ -71,6 +72,8 @@ export function fakeMain(options: FakeMainOptions = {}) {
         signIn: null,
         settings: {...settings},
         systemPrompts: {entries: []},
+        mcpServers: {entries: []},
+        mcpServerStatus: [],
         layout: DEFAULT_LAYOUT,
       })
 

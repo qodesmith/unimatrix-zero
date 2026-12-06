@@ -1,10 +1,12 @@
 import type {WhenIdle} from '#modules/idle/main'
 import type {ReplyRequest, SessionRef} from '@uz/contract/host'
+import type {McpServerConfig} from '@uz/contract/mcp-servers'
 import type {PermissionMode} from '@uz/contract/permissions'
 import type {CompactionSettings} from '@uz/contract/settings'
 import type {TreeTools} from '@uz/contract/tools'
 
 import {TreeToolsSchema} from '@uz/contract/tools'
+import {isDeepStrictEqual} from 'node:util'
 
 export const IDLE_CLOSE_MS = 10 * 60 * 1000
 
@@ -26,6 +28,10 @@ const CLAUDE_TOOLS = TreeToolsSchema.keyof().options.filter(
   key => CLAUDE_READS[key]
 )
 
+function byId(servers: McpServerConfig[]) {
+  return Object.fromEntries(servers.map(({id, transport}) => [id, transport]))
+}
+
 export interface WarmSession {
   readonly sessionId: string | null
   readonly messageId: string | null
@@ -33,6 +39,7 @@ export interface WarmSession {
   readonly compactionSettings: CompactionSettings
   readonly systemPrompt: string
   readonly tools: TreeTools
+  readonly mcpServers: McpServerConfig[]
   readonly permissionMode: PermissionMode
   close(): Promise<void>
   abort(): Promise<void>
@@ -55,6 +62,7 @@ export function createWarmSessions<Session extends WarmSession>({
 }: WarmOptions) {
   const open = new Set<Session>()
   const idle = new Map<Session, () => void>()
+  const closeOnRelease = new Set<Session>()
   const closing = new Map<string, Set<Promise<void>>>()
 
   function wake(session: Session) {
@@ -65,6 +73,7 @@ export function createWarmSessions<Session extends WarmSession>({
   function forget(session: Session) {
     wake(session)
     open.delete(session)
+    closeOnRelease.delete(session)
   }
 
   function close(session: Session, how: 'close' | 'abort' = 'close') {
@@ -100,9 +109,9 @@ export function createWarmSessions<Session extends WarmSession>({
   return {
     /**
      * Closes it at any other point, on another Model, with other Compaction
-     * Settings, under another System prompt, with other tools or under another
-     * Permission mode, so `claude` never runs a session twice. Another name for
-     * its Model keeps it.
+     * Settings, under another System prompt, with other tools or MCP servers or
+     * under another Permission mode, so `claude` never runs a session twice.
+     * Another name for its Model keeps it.
      */
     claim(
       ref: SessionRef,
@@ -111,6 +120,7 @@ export function createWarmSessions<Session extends WarmSession>({
         compactionSettings,
         systemPrompt,
         tools,
+        mcpServers,
         permissionMode,
       }: Pick<
         ReplyRequest,
@@ -118,6 +128,7 @@ export function createWarmSessions<Session extends WarmSession>({
         | 'compactionSettings'
         | 'systemPrompt'
         | 'tools'
+        | 'mcpServers'
         | 'permissionMode'
       >
     ): Session | null {
@@ -134,6 +145,7 @@ export function createWarmSessions<Session extends WarmSession>({
             compactionSettings.threshold &&
           session.systemPrompt === systemPrompt &&
           CLAUDE_TOOLS.every(key => session.tools[key] === tools[key]) &&
+          isDeepStrictEqual(byId(session.mcpServers), byId(mcpServers)) &&
           session.permissionMode === permissionMode
         ) {
           wake(session)
@@ -155,12 +167,32 @@ export function createWarmSessions<Session extends WarmSession>({
     release(session: Session) {
       if (!open.has(session)) return
 
+      if (closeOnRelease.has(session)) {
+        close(session)
+
+        return
+      }
+
       wake(session)
       idle.set(
         session,
         whenIdle(() => close(session))
       )
       trim()
+    },
+
+    /**
+     * `claude` signs in to an MCP server in a process of its own, so one
+     * started before may never use the sign-in. An idle one holding the server
+     * closes now, and one writing a Reply once the Reply ends.
+     */
+    closeHolding: (serverId: string) => {
+      for (const session of open) {
+        if (!session.mcpServers.some(server => server.id === serverId)) continue
+
+        if (idle.has(session)) close(session)
+        else closeOnRelease.add(session)
+      }
     },
 
     drop(session: Session) {
