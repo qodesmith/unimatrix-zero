@@ -57,7 +57,6 @@ interface CodexDriverOptions {
   env?: NodeJS.ProcessEnv
   platform?: NodeJS.Platform
   hasDeveloperTools?: typeof macHasDeveloperTools
-  /** The `PATH` main read from the user's login shell, once it has. */
   loginPath?: Promise<string | undefined>
   whenIdle?: WhenIdle
   timeoutMs?: number

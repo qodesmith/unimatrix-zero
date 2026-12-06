@@ -25,7 +25,7 @@ interface McpServersGroupProps {
 export function McpServersGroup({openTreeId}: McpServersGroupProps) {
   const entries = useMcpServers()
   const missingProgram = useMissingProgram()
-  const sse = sseNote(useProviderCapabilities())
+  const sseText = sseNote(useProviderCapabilities())
 
   const addition = useAddition((added, dropped) =>
     toastAdded({entries: added, dropped, openTreeId})
@@ -44,7 +44,7 @@ export function McpServersGroup({openTreeId}: McpServersGroupProps) {
           <ServerEntry
             key={entry.id}
             entry={entry}
-            sse={entry.transport.type === 'sse' ? sse : null}
+            sseText={entry.transport.type === 'sse' ? sseText : null}
             missingProgram={missingProgram(entry.id)}
           />
         ))}
@@ -188,11 +188,11 @@ function FoundNothing({
 
 interface ServerEntryProps {
   entry: McpServerEntry
-  sse: string | null
+  sseText: string | null
   missingProgram: string | null
 }
 
-function ServerEntry({entry, sse, missingProgram}: ServerEntryProps) {
+function ServerEntry({entry, sseText, missingProgram}: ServerEntryProps) {
   const headingId = useId()
   const onInNewTrees = useCommand()
   const edit = useDialogCommand()
@@ -210,7 +210,9 @@ function ServerEntry({entry, sse, missingProgram}: ServerEntryProps) {
         <p className="font-mono text-xs break-all text-muted-foreground">
           {whatItRuns(entry.transport)}
         </p>
-        {sse !== null && <p className="text-sm text-muted-foreground">{sse}</p>}
+        {sseText !== null && (
+          <p className="text-sm text-muted-foreground">{sseText}</p>
+        )}
         {missingProgram !== null && (
           <MissingProgram name={entry.name} program={missingProgram} />
         )}

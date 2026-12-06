@@ -1,12 +1,11 @@
-import type {Capabilities, ProviderId} from '@uz/contract/providers'
+import type {ProviderStatus} from '@uz/contract/providers'
 
 import {useSelector} from '@tanstack/react-store'
 
 import {useConnectionsStore} from './use-connections'
 
-export interface KnownCapabilities {
-  provider: ProviderId
-  capabilities: Capabilities
+export type KnownCapabilities = Pick<ProviderStatus, 'provider'> & {
+  capabilities: NonNullable<ProviderStatus['capabilities']>
 }
 
 /** Each Provider whose host has started this launch, with what it can do. */

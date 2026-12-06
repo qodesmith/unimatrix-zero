@@ -49,14 +49,12 @@ export function missingProgram(
   if (transport.type !== 'stdio') return null
 
   const {command} = transport
-  const separators = platform === 'win32' ? /[/\\]/u : /\//u
+  const paths = platform === 'win32' ? path.win32 : path.posix
 
-  if (separators.test(command)) return null
-
-  const delimiter = platform === 'win32' ? ';' : ':'
+  if (paths.basename(command) !== command) return null
 
   const folders = (readVariable(env, 'PATH') ?? '')
-    .split(delimiter)
+    .split(paths.delimiter)
     .filter(Boolean)
 
   const names = namesToTry(command, env, platform)

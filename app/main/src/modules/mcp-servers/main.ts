@@ -228,12 +228,12 @@ export function createMcp({
     }
   }
 
-  async function readEnvironment() {
+  async function publishOnceRead() {
     loginEnvironment = await environment
     publish(libraryChanged())
   }
 
-  void readEnvironment()
+  void publishOnceRead()
 
   return {
     library,
@@ -246,7 +246,6 @@ export function createMcp({
 
     missingPrograms,
 
-    /** What every window is told once the library or a status changes. */
     libraryChanged,
 
     statusChanged: status.apply,

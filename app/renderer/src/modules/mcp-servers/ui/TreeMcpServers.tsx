@@ -100,11 +100,11 @@ function ServerNotes({
     provider => status.find(server => server.provider === provider) ?? []
   )
 
-  const sse = entry.transport.type === 'sse' ? sseNote(known) : null
+  const sseText = entry.transport.type === 'sse' ? sseNote(known) : null
 
   return (
     <div className="flex flex-col gap-1 pl-11 text-sm">
-      {sse !== null && <p className="text-muted-foreground">{sse}</p>}
+      {sseText !== null && <p className="text-muted-foreground">{sseText}</p>}
       {missingProgram !== null && (
         <div className="flex flex-wrap items-center gap-2">
           <MissingProgram name={entry.name} program={missingProgram} />

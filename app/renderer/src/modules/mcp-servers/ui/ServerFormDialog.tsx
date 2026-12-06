@@ -74,7 +74,7 @@ export function ServerFormDialog({
   )
 }
 
-function kinds(sse: string | null) {
+function kinds(sseText: string | null) {
   return [
     {
       value: 'stdio',
@@ -89,7 +89,7 @@ function kinds(sse: string | null) {
     {
       value: 'sse',
       label: 'A web address of the older SSE kind',
-      description: sse ?? 'Some older services still work this way.',
+      description: sseText ?? 'Some older services still work this way.',
     },
   ] as const
 }
@@ -104,7 +104,7 @@ function ServerForm({
   const nameId = useId()
   const [fields, setFields] = useState(() => fieldsOf(initial ?? started))
   const draft = draftOf(fields)
-  const sse = sseNote(useProviderCapabilities())
+  const sseText = sseNote(useProviderCapabilities())
 
   function change(changes: Partial<ServerFields>) {
     setFields(current => ({...current, ...changes}))
@@ -132,7 +132,7 @@ function ServerForm({
       <Choice
         legend="What it is"
         value={fields.kind}
-        options={kinds(sse)}
+        options={kinds(sseText)}
         onChange={kind => change({kind})}
       />
       {fields.kind === 'stdio' ? (

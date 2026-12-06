@@ -9,7 +9,7 @@ import {DEFAULT_TREE_TOOLS} from '@uz/contract/tools'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import {beforeEach, describe, expect, it} from 'vitest'
+import {beforeEach, describe, expect, it, onTestFinished} from 'vitest'
 
 import {
   createMcp,
@@ -207,6 +207,7 @@ describe('each server’s status', () => {
 describe('the programs local servers need', () => {
   it('are none until the login shell is read, then each bare program its PATH lacks, checked again at each ask and told to every window once read', async () => {
     const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'uz-mcp-bin-'))
+    onTestFinished(() => fs.rmSync(bin, {recursive: true, force: true}))
     fs.writeFileSync(path.join(bin, 'uvx'), '', {mode: 0o755})
     const published: AppEvent[] = []
     const {promise: environment, resolve} = Promise.withResolvers<Environment>()
@@ -262,7 +263,5 @@ describe('the programs local servers need', () => {
     mcp.library.update('github', local('GitHub', 'uvx'))
 
     expect(mcp.missingPrograms()).toEqual([])
-
-    fs.rmSync(bin, {recursive: true})
   })
 })
