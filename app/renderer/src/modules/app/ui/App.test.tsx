@@ -7,6 +7,7 @@ import type {Prompt, Reply} from '@uz/contract/turns'
 import type {ReactNode} from 'react'
 
 import {ABOUT} from '#modules/connections/main'
+import {CAPABILITIES} from '#modules/test-providers/main'
 import {DEFAULT_LAYOUT} from '@uz/contract/layout'
 import {DEFAULT_SETTINGS} from '@uz/contract/settings'
 import {toast} from 'sonner'
@@ -1013,6 +1014,7 @@ describe('connecting a Provider', () => {
       provider: 'claude',
       status: 'ready',
       account,
+      capabilities: CAPABILITIES.claude,
     })
     await expect.element(claudeCard().getByText('Connected')).toBeVisible()
     await expect
@@ -1050,6 +1052,7 @@ describe('connecting a Provider', () => {
       provider: 'claude',
       status: 'ready',
       account,
+      capabilities: CAPABILITIES.claude,
     })
 
     const start = page.getByRole('button', {name: 'Start chatting →'})

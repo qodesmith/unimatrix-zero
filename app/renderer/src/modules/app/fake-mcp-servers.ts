@@ -50,6 +50,7 @@ export function fakeMcpServers({
       type: 'MCP_SERVERS_CHANGED',
       mcpServers: {entries: structuredClone(entries)},
       mcpServerStatus: [],
+      missingPrograms: [],
     })
   }
 

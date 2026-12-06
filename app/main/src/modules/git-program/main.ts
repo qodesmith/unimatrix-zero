@@ -1,4 +1,5 @@
 import type {GitDownloadEvent} from './download/machine'
+import type {AppEvent} from '@uz/contract/events'
 import type {ProgramTarget, getProgramReady} from '@uz/vendor-program'
 
 import {programOf} from '@uz/vendor-program'
@@ -14,6 +15,13 @@ export type GitNews =
   | 'download-failed'
   | 'downloaded'
   | 'needs-newer-linux'
+
+export const GIT_NEWS_EVENTS = {
+  downloading: 'SNAPSHOTS_WAITING',
+  'download-failed': 'SNAPSHOTS_DOWNLOAD_FAILED',
+  downloaded: 'SNAPSHOTS_DOWNLOADED',
+  'needs-newer-linux': 'SNAPSHOTS_NEED_NEWER_LINUX',
+} as const satisfies Record<GitNews, AppEvent['type']>
 
 interface GitProgramDeps {
   target: ProgramTarget | null

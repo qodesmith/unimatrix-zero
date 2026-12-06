@@ -11,6 +11,7 @@ import {
   withAppFolders,
 } from '#modules/vendor-environment/main'
 import {query} from '@anthropic-ai/claude-agent-sdk'
+import {PROVIDER_CAPABILITIES} from '@uz/contract/provider-capabilities'
 import {getProgramReady} from '@uz/vendor-program'
 import {spawn} from 'node:child_process'
 
@@ -114,13 +115,7 @@ export function createClaudeDriver({
   })
 
   return {
-    capabilities: {
-      pdfAttachments: true,
-      skillScriptsInPlainTrees: true,
-      mcpOAuth: true,
-      sseMcp: true,
-      sessionFromTranscript: true,
-    },
+    capabilities: PROVIDER_CAPABILITIES.claude,
     ...createClaudeSignIn({
       getProgramReady,
       commandFor: path => ({command: path, args: []}),

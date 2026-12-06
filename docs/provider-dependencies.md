@@ -627,6 +627,17 @@ An entry that goes stale on the app side in a PR that moves no pin and leaves th
 - **Changed by:** upgrade
 - **Check:** `[dep:codex-mcp-sign-in]` in `codex-driver`: signed out, in a scratch `CODEX_HOME`, sign-in to a local fake OAuth MCP server stores the token in `.credentials.json` and, on a Mac, makes no `Codex MCP Credentials` Keychain item. The server shows needing a sign-in, then connected. Which threads the reconnect reaches, and what a resume with the same `config` keeps, have no check: each needs a thread loaded on one app-server while another signs in.
 
+### A local MCP server's program is found on the `PATH` the vendor program starts with
+
+- **Id:** `mcp-stdio-path`
+- **Kind:** D
+- **Provider:** both
+- **Relies on:** `claude` and Codex's app-server each start a stdio MCP server's bare command by looking it up on the `PATH` they started with. Neither vendor documents which `PATH` that is.
+- **App side:** `mcp-servers` in main says a local server's program is missing when no folder on the `PATH` read from the user's login shell holds it. Only Codex on Linux starts with that `PATH` (`codex-no-login-shell`). `claude`, and Codex on a Mac or Windows, start with main's own `PATH`, which on a Mac opened from Finder is the system's short one.
+- **User would see:** a server the note says needs a program that then runs fine, or a server with no note that fails to start, with only its "couldn't start" status.
+- **Changed by:** upgrade
+- **Check:** none: whether the two `PATH`s differ depends on the user's profile, not on the vendor program, so a live test on a machine set up for it can't show the gap.
+
 ### Codex's Subagents turned off
 
 - **Id:** `codex-subagents-off`
@@ -1017,7 +1028,7 @@ An entry that goes stale on the app side in a PR that moves no pin and leaves th
 - **Kind:** D
 - **Provider:** ChatGPT
 - **Relies on:** started with `-c allow_login_shell=false`, Codex runs each command in a shell that is not a login shell, so the system's and the user's profile don't run, and a folder added last to the `PATH` the app-server starts with is still last on the command's. Without the setting, Codex runs `/bin/bash -lc` on Linux, and Debian's `/etc/profile` sets `PATH` outright. Codex puts folders of its own first either way.
-- **App side:** on Linux, `codex-driver` starts the app-server with the setting and with the `PATH` the user's login shell sets, read once per launch, and `vendor-environment` puts the folder of the app's own `git` last on it (ADR 0026), then the folder holding `uz-admin` (ADR 0029). On a Mac the setting is left out: the login shell is how Codex finds the user's own tools, and the folder holding `uz-admin` stays on `PATH` only while the user's profile adds to `PATH` and doesn't replace it.
+- **App side:** on Linux, main reads the user's login shell once per launch and sends the `PATH` it sets to the host, `codex-driver` starts the app-server with the setting and with that `PATH`, and `vendor-environment` puts the folder of the app's own `git` last on it (ADR 0026), then the folder holding `uz-admin` (ADR 0029). On a Mac the setting is left out: the login shell is how Codex finds the user's own tools, and the folder holding `uz-admin` stays on `PATH` only while the user's profile adds to `PATH` and doesn't replace it.
 - **User would see:** on a Linux machine with no `git`, Debian among them, the AI's `git` fails with "command not found", and so does an admin command, with no card.
 - **Changed by:** upgrade
 - **Check:** `[dep:codex-no-login-shell]` in `codex-driver`, on a Mac or Linux: started with the setting and a folder added last to its `PATH`, Codex runs a program by name from that folder, which prints it as the last on its `PATH`, in a shell that reports it is no login shell. `[dep:self-updates-off]` checks the pinned build still holds the setting's name. Full access only: the other Permission modes have no check until the app runs a Reply under them.

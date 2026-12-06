@@ -18,6 +18,14 @@ const url = 'https://claude.com/cai/oauth/authorize?code=true&state=s'
 
 const account = {email: 'sam@example.com', plan: 'Max'}
 
+const capabilities = {
+  pdfAttachments: true,
+  skillScriptsInPlainTrees: false,
+  mcpOAuth: true,
+  sseMcp: false,
+  sessionFromTranscript: true,
+}
+
 let db: Database
 let published: AppEvent[]
 let sent: {provider: ProviderId; command: HostCommand}[]
@@ -67,8 +75,18 @@ function connected(connections: ReturnType<typeof setUp>) {
 it('starts with every Provider not connected and no Models', () => {
   expect(setUp().snapshot()).toEqual({
     providers: [
-      {provider: 'claude', status: 'not-connected', account: null},
-      {provider: 'chatgpt', status: 'not-connected', account: null},
+      {
+        provider: 'claude',
+        status: 'not-connected',
+        account: null,
+        capabilities: null,
+      },
+      {
+        provider: 'chatgpt',
+        status: 'not-connected',
+        account: null,
+        capabilities: null,
+      },
     ],
     models: {claude: [], chatgpt: []},
     signIn: null,
@@ -121,7 +139,13 @@ it('saves the account once connected and reports the Provider’s status', () =>
       outcome: 'connected',
       account,
     },
-    {type: 'PROVIDER_STATUS', provider: 'claude', status: 'ready', account},
+    {
+      type: 'PROVIDER_STATUS',
+      provider: 'claude',
+      status: 'ready',
+      account,
+      capabilities: null,
+    },
   ])
   expect(connections.snapshot()).toMatchObject({
     providers: [
@@ -145,6 +169,7 @@ it('remembers connected Providers and starts their hosts next time', () => {
     provider: 'claude',
     status: 'starting',
     account,
+    capabilities: null,
   })
 })
 
@@ -164,6 +189,22 @@ it('stops the host again when connecting fails or is canceled', () => {
     expect(connections.snapshot().signIn).toBeNull()
     expect(published.at(-1)).toMatchObject({type: 'SIGN_IN_FINISHED', outcome})
   }
+})
+
+it('reports no capabilities for a Provider whose sign-in was canceled after its host started', () => {
+  const connections = setUp()
+  connections.connect('claude')
+  connections.applyCapabilities('claude', capabilities)
+  connections.applyHostStatus('claude', 'ready')
+
+  connections.applySignInUpdate('claude', SIGN_IN_CANCELED)
+
+  expect(connections.snapshot().providers[0]).toEqual({
+    provider: 'claude',
+    status: 'not-connected',
+    account: null,
+    capabilities: null,
+  })
 })
 
 it('opens the sign-in page itself when the host asks, once', () => {
@@ -224,10 +265,12 @@ it('fails connecting when the host crashes', () => {
   })
 })
 
-it('reports a connected Provider’s host as it restarts', () => {
+it('reports a connected Provider’s host as it restarts, keeping the capabilities its host said it has', () => {
   const connections = setUp()
   connected(connections)
 
+  connections.applyCapabilities('claude', capabilities)
+  connections.applyHostStatus('claude', 'ready')
   connections.applyHostStatus('claude', 'restarting')
 
   expect(published.at(-1)).toEqual({
@@ -235,7 +278,12 @@ it('reports a connected Provider’s host as it restarts', () => {
     provider: 'claude',
     status: 'restarting',
     account,
+    capabilities,
   })
+  expect(connections.snapshot().providers).toMatchObject([
+    {provider: 'claude', capabilities},
+    {provider: 'chatgpt', capabilities: null},
+  ])
 })
 
 it('ignores updates from a host that isn’t connecting', () => {

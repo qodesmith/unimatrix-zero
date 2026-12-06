@@ -1,8 +1,9 @@
 import type {ContentEvent, Ending, ReplyRun} from '#modules/reply-runs/main'
 import type {ProviderDriver, ReplyRequest} from '@uz/contract/host'
-import type {Model} from '@uz/contract/providers'
+import type {Capabilities, Model} from '@uz/contract/providers'
 
 import {createReplyRuns} from '#modules/reply-runs/main'
+import {PROVIDER_CAPABILITIES} from '@uz/contract/provider-capabilities'
 import {randomUUID} from 'node:crypto'
 import os from 'node:os'
 import path from 'node:path'
@@ -103,11 +104,14 @@ function behaviorOf(prompt: string): Behavior {
 interface FakeDriverOptions {
   delayMs?: number
   signInAnswerMs?: number | null
+  /** The real driver's, so the window behaves as it would for that Provider. */
+  capabilities?: Capabilities
 }
 
 export function createFakeDriver({
   delayMs = 40,
   signInAnswerMs = 3000,
+  capabilities = PROVIDER_CAPABILITIES.claude,
 }: FakeDriverOptions = {}): ProviderDriver {
   async function* write(
     request: ReplyRequest,
@@ -249,13 +253,7 @@ export function createFakeDriver({
   }
 
   return {
-    capabilities: {
-      pdfAttachments: true,
-      skillScriptsInPlainTrees: true,
-      mcpOAuth: true,
-      sseMcp: true,
-      sessionFromTranscript: true,
-    },
+    capabilities,
     readConnection: async () => ({
       status: 'signed-in',
       account: {email: 'fake@example.com', plan: 'Fake'},

@@ -1,5 +1,6 @@
 import type {Model, ProviderStatus} from '@uz/contract/providers'
 
+import {CAPABILITIES} from '#modules/test-providers/main'
 import {expect, it} from 'vitest'
 
 import {pickModel} from './pick-model'
@@ -39,8 +40,18 @@ function recorded(provider: ProviderStatus['provider'], id: string) {
 }
 
 const connected: ProviderStatus[] = [
-  {provider: 'claude', status: 'ready', account},
-  {provider: 'chatgpt', status: 'ready', account},
+  {
+    provider: 'claude',
+    status: 'ready',
+    account,
+    capabilities: CAPABILITIES.claude,
+  },
+  {
+    provider: 'chatgpt',
+    status: 'ready',
+    account,
+    capabilities: CAPABILITIES.chatgpt,
+  },
 ]
 
 function only(
@@ -50,7 +61,7 @@ function only(
 ): ProviderStatus[] {
   return connected.map(current =>
     current.provider === provider
-      ? {provider, status, account: withAccount ? account : null}
+      ? {...current, status, account: withAccount ? account : null}
       : current
   )
 }
@@ -359,8 +370,18 @@ it('holds Send at the root, saying why, when no Provider is connected', () => {
   const pick = pickModel({
     wanted: recorded('claude', 'opus-4-7'),
     statuses: [
-      {provider: 'claude', status: 'not-connected', account: null},
-      {provider: 'chatgpt', status: 'not-connected', account: null},
+      {
+        provider: 'claude',
+        status: 'not-connected',
+        account: null,
+        capabilities: null,
+      },
+      {
+        provider: 'chatgpt',
+        status: 'not-connected',
+        account: null,
+        capabilities: null,
+      },
     ],
     models,
   })

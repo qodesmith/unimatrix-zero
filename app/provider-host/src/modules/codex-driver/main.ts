@@ -10,10 +10,10 @@ import type {
 import {createApprovals} from '#modules/approvals/main'
 import {idleFor} from '#modules/idle/main'
 import {
-  loginShellPath,
   macHasDeveloperTools,
   withAppFolders,
 } from '#modules/vendor-environment/main'
+import {PROVIDER_CAPABILITIES} from '@uz/contract/provider-capabilities'
 import {getProgramReady, programOf} from '@uz/vendor-program'
 import {spawn} from 'node:child_process'
 import fs from 'node:fs'
@@ -49,7 +49,7 @@ interface CodexDriverOptions {
   env?: NodeJS.ProcessEnv
   platform?: NodeJS.Platform
   hasDeveloperTools?: typeof macHasDeveloperTools
-  readLoginShellPath?: typeof loginShellPath
+  loginPath?: Promise<string | undefined>
   whenIdle?: WhenIdle
   timeoutMs?: number
 }
@@ -61,21 +61,19 @@ export function createCodexDriver({
   env = process.env,
   platform = process.platform,
   hasDeveloperTools = macHasDeveloperTools,
-  readLoginShellPath = loginShellPath,
+  loginPath = Promise.resolve(undefined),
   whenIdle = idleFor(IDLE_CLOSE_MS),
   timeoutMs = SIGN_IN_TIMEOUT_MS,
 }: CodexDriverOptions): ProviderDriver {
-  let loginPath: Promise<string | undefined> | undefined
   const mcpStatuses = createMcpStatuses()
 
   /**
-   * Codex on Linux runs no login shell (ADR 0026), so read the `PATH` one
-   * would set, once per host process. The app's own folder still goes last.
+   * Codex on Linux runs no login shell (ADR 0026), so it gets the `PATH` one
+   * would set. The app's own folder still goes last.
    */
   async function withLoginPath(base: NodeJS.ProcessEnv) {
     if (platform !== 'linux') return base
 
-    loginPath ??= readLoginShellPath(base)
     const found = await loginPath
 
     return found === undefined ? base : {...base, PATH: found}
@@ -142,13 +140,7 @@ export function createCodexDriver({
   }
 
   return {
-    capabilities: {
-      pdfAttachments: false,
-      skillScriptsInPlainTrees: false,
-      mcpOAuth: true,
-      sseMcp: false,
-      sessionFromTranscript: false,
-    },
+    capabilities: PROVIDER_CAPABILITIES.chatgpt,
     ...createCodexSignIn({getProgramReady, open, portFree, timeoutMs}),
     readConnection: notYet,
     listModels: replies.listModels,

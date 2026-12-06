@@ -1,3 +1,5 @@
+import {ConnectionsProvider} from '#modules/connections/main'
+import {CAPABILITIES} from '#modules/test-providers/main'
 import {Toaster} from '#shadcn/ui/sonner'
 import {toast} from 'sonner'
 import {afterEach, expect, it} from 'vitest'
@@ -20,10 +22,12 @@ async function renderGroup(
   globalThis.window.uz = main
 
   await render(
-    <McpServersProvider>
-      <McpServersGroup openTreeId={openTreeId} />
-      <Toaster />
-    </McpServersProvider>
+    <ConnectionsProvider>
+      <McpServersProvider>
+        <McpServersGroup openTreeId={openTreeId} />
+        <Toaster />
+      </McpServersProvider>
+    </ConnectionsProvider>
   )
 
   return main
@@ -74,6 +78,70 @@ it('lists each entry with what it runs under the library’s note, and its switc
 function dialog() {
   return page.getByRole('dialog')
 }
+
+it('says in an SSE entry and in the form which Providers can use SSE, from their capabilities, until every Provider can', async () => {
+  const main = await renderGroup({
+    entries: [
+      webEntry({
+        transport: {type: 'sse', url: 'https://example.com/sse', headers: {}},
+      }),
+      localEntry(),
+    ],
+  })
+
+  const claudeOnly = 'Works with Claude only. ChatGPT can’t use it.'
+
+  await expect.element(entry('Calendar').getByText(claudeOnly)).toBeVisible()
+  expect(entry('Files').getByText(claudeOnly).query()).toBeNull()
+
+  await group().getByRole('button', {name: 'Add MCP server'}).click()
+
+  const sseKind = dialog().getByRole('radio', {
+    name: 'A web address of the older SSE kind',
+  })
+
+  await expect.element(sseKind).toHaveAccessibleDescription(claudeOnly)
+
+  main.publish({
+    type: 'PROVIDER_STATUS',
+    provider: 'chatgpt',
+    status: 'ready',
+    account: null,
+    capabilities: {...CAPABILITIES.chatgpt, sseMcp: true},
+  })
+
+  await expect
+    .element(sseKind)
+    .toHaveAccessibleDescription('Some older services still work this way.')
+  expect(
+    entry('Calendar')
+      .getByText(/Works with|can’t use it/u)
+      .query()
+  ).toBeNull()
+})
+
+it('says in a local server’s entry that it needs a program this computer doesn’t have, naming it, with nothing to turn off', async () => {
+  await renderGroup({
+    entries: [localEntry(), webEntry()],
+    missingPrograms: [{serverId: 'files', program: 'npx'}],
+  })
+
+  await expect
+    .element(
+      entry('Files').getByText(
+        'Files needs npx, a program this computer doesn’t have.'
+      )
+    )
+    .toBeVisible()
+  expect(
+    entry('Calendar')
+      .getByText(/a program this computer doesn’t have/u)
+      .query()
+  ).toBeNull()
+  expect(
+    group().getByRole('button', {name: 'Turn off in this Tree'}).query()
+  ).toBeNull()
+})
 
 function review() {
   return page.getByRole('alertdialog')

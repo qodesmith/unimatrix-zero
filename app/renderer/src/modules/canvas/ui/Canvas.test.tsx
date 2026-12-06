@@ -13,6 +13,7 @@ import type {Locator} from 'vitest/browser'
 import {ConnectionsProvider} from '#modules/connections/main'
 import {McpServersProvider} from '#modules/mcp-servers/main'
 import {SettingsProvider} from '#modules/settings/main'
+import {CAPABILITIES} from '#modules/test-providers/main'
 import {LinkedFolderContext, TreeFilesProvider} from '#modules/tree-files/main'
 import {LiveReplies} from '#modules/turns/main'
 import {QueryClient, QueryClientProvider} from '@tanstack/react-query'
@@ -105,8 +106,14 @@ const PROVIDERS: ProviderStatus[] = [
     provider: 'claude',
     status: 'ready',
     account: {email: 'sam@example.com', plan: 'Max'},
+    capabilities: CAPABILITIES.claude,
   },
-  {provider: 'chatgpt', status: 'not-connected', account: null},
+  {
+    provider: 'chatgpt',
+    status: 'not-connected',
+    account: null,
+    capabilities: null,
+  },
 ]
 
 function fakeMain(saved: Saved) {
@@ -216,6 +223,7 @@ function fakeMain(saved: Saved) {
       systemPrompts: {entries: [...PRESETS]},
       mcpServers: {entries: []},
       mcpServerStatus: [],
+      missingPrograms: [],
       layout: DEFAULT_LAYOUT,
     }
   }

@@ -84,6 +84,7 @@ export function fakeMain(options: FakeMainOptions = {}) {
         systemPrompts: {entries: [...PRESETS]},
         mcpServers: {entries: []},
         mcpServerStatus: [],
+        missingPrograms: [],
         layout: DEFAULT_LAYOUT,
       })
 

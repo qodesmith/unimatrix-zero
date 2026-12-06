@@ -33,6 +33,7 @@ export const NOT_LOADED: ConnectionsState = {
     provider,
     status: 'not-connected',
     account: null,
+    capabilities: null,
   })),
   signIn: null,
   pasting: false,

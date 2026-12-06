@@ -17,6 +17,7 @@ import {createCodexDriver} from '#modules/codex-driver/main'
 import {createFakeDriver} from '#modules/fake-driver/main'
 import {createSessionStoreClient} from '#modules/session-store/main'
 import {HostCommandSchema} from '@uz/contract/host'
+import {PROVIDER_CAPABILITIES} from '@uz/contract/provider-capabilities'
 import {signInFailed} from '@uz/contract/providers'
 
 /** The steps of connecting the Provider itself. */
@@ -38,6 +39,23 @@ function isConnect(command: HostCommand): command is ConnectCommand {
   return CONNECT_COMMANDS.has(command.type)
 }
 
+/** What main sends to settle a promise the driver waits on. */
+const SETTLE_COMMAND_TYPES = [
+  'session-store.result',
+  'login-shell.path',
+] as const satisfies readonly HostCommand['type'][]
+
+type SettleCommand = Extract<
+  HostCommand,
+  {type: (typeof SETTLE_COMMAND_TYPES)[number]}
+>
+
+const SETTLE_COMMANDS = new Set<HostCommand['type']>(SETTLE_COMMAND_TYPES)
+
+function isSettle(command: HostCommand): command is SettleCommand {
+  return SETTLE_COMMANDS.has(command.type)
+}
+
 export interface HostPort {
   postMessage(message: HostMessage): void
   on(event: 'message', listener: (event: {data: unknown}) => void): void
@@ -45,10 +63,14 @@ export interface HostPort {
 
 export async function runHost(
   port: HostPort,
-  createDriver: (store: SessionStoreClient) => ProviderDriver
+  createDriver: (
+    store: SessionStoreClient,
+    loginPath: Promise<string | undefined>
+  ) => ProviderDriver
 ) {
   const store = createSessionStoreClient(message => port.postMessage(message))
-  const driver = createDriver(store)
+  const loginPath = Promise.withResolvers<string | undefined>()
+  const driver = createDriver(store, loginPath.promise)
   const oneShotsRunning = new Map<string, AbortController>()
   const mcpSignInsRunning = new Map<string, AbortController>()
 
@@ -186,9 +208,26 @@ export async function runHost(
     }
   }
 
+  function settle(command: SettleCommand) {
+    switch (command.type) {
+      case 'session-store.result':
+        store.settle(command.requestId, command.outcome)
+        break
+      case 'login-shell.path':
+        loginPath.resolve(command.path ?? undefined)
+        break
+    }
+  }
+
   function run(command: HostCommand) {
     if (isConnect(command)) {
       connect(command)
+
+      return
+    }
+
+    if (isSettle(command)) {
+      settle(command)
 
       return
     }
@@ -223,9 +262,6 @@ export async function runHost(
       case 'models.list':
         void listModels(command.vendorProgram)
         break
-      case 'session-store.result':
-        store.settle(command.requestId, command.outcome)
-        break
     }
   }
 
@@ -246,17 +282,26 @@ export async function runHost(
   port.postMessage({
     type: 'HOST_READY',
     smallestModel: await driver.smallestModel().catch(() => null),
+    capabilities: driver.capabilities,
   })
 }
 
-function driverFor(provider: ProviderId, store: SessionStoreClient) {
-  if (process.argv.includes('--fake')) return createFakeDriver()
+function driverFor(
+  provider: ProviderId,
+  store: SessionStoreClient,
+  loginPath: Promise<string | undefined>
+) {
+  if (process.argv.includes('--fake')) {
+    return createFakeDriver({capabilities: PROVIDER_CAPABILITIES[provider]})
+  }
 
   return provider === 'claude'
     ? createClaudeDriver({store})
-    : createCodexDriver({store})
+    : createCodexDriver({store, loginPath})
 }
 
 export function startHost(provider: ProviderId) {
-  void runHost(process.parentPort, store => driverFor(provider, store))
+  void runHost(process.parentPort, (store, loginPath) =>
+    driverFor(provider, store, loginPath)
+  )
 }

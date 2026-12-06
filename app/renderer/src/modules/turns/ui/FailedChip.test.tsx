@@ -5,6 +5,7 @@ import type {Reply, RunFailure} from '@uz/contract/turns'
 import type {ReactNode} from 'react'
 
 import {ConnectionsProvider} from '#modules/connections/main'
+import {CAPABILITIES} from '#modules/test-providers/main'
 import {QueryClient, QueryClientProvider} from '@tanstack/react-query'
 import {DEFAULT_LAYOUT} from '@uz/contract/layout'
 import {DEFAULT_SETTINGS} from '@uz/contract/settings'
@@ -75,8 +76,19 @@ function fakeMain(claude: ProviderStatus['status'] = 'ready') {
         approvals: [],
         adminAsks: [],
         providers: [
-          {provider: 'claude', status: claude, account: null},
-          {provider: 'chatgpt', status: 'not-connected', account: null},
+          {
+            provider: 'claude',
+            status: claude,
+            account: null,
+            capabilities:
+              claude === 'not-connected' ? null : CAPABILITIES.claude,
+          },
+          {
+            provider: 'chatgpt',
+            status: 'not-connected',
+            account: null,
+            capabilities: null,
+          },
         ],
         models: {claude: [], chatgpt: []},
         lastModel: null,
@@ -85,6 +97,7 @@ function fakeMain(claude: ProviderStatus['status'] = 'ready') {
         systemPrompts: {entries: [...PRESETS]},
         mcpServers: {entries: []},
         mcpServerStatus: [],
+        missingPrograms: [],
         layout: DEFAULT_LAYOUT,
       })
 

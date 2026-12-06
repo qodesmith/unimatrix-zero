@@ -38,6 +38,7 @@ function setUp() {
     systemPrompts: {entries: []},
     mcpServers: {entries: []},
     mcpServerStatus: [],
+    missingPrograms: [],
     layout: DEFAULT_LAYOUT,
   }))
 }

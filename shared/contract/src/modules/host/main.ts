@@ -15,6 +15,7 @@ import {
   PermissionModeSchema,
 } from '#modules/permissions/main'
 import {
+  CapabilitiesSchema,
   McpServerStatusEvent,
   ModelSchema,
   SignInUpdateSchema,
@@ -319,6 +320,11 @@ export const HostCommandSchema = z.discriminatedUnion('type', [
     request: SignInRequestSchema,
   }),
   z.strictObject({type: z.literal('sign-in.page-opened')}),
+  /** Sent to each host it starts, once main has read the login shell. */
+  z.strictObject({
+    type: z.literal('login-shell.path'),
+    path: z.string().min(1).nullable(),
+  }),
   z.strictObject({
     type: z.literal('mcp.sign-in'),
     requestId: z.string().min(1),
@@ -349,6 +355,7 @@ export type HostCommand = z.infer<typeof HostCommandSchema>
 export const HostReadyMessage = z.strictObject({
   type: z.literal('HOST_READY'),
   smallestModel: z.string().min(1).nullable(),
+  capabilities: CapabilitiesSchema,
 })
 
 export const HostModelsChangedMessage = z.strictObject({

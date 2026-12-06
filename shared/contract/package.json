@@ -17,6 +17,7 @@
     "./manifest": "./src/modules/manifest/main.ts",
     "./mcp-servers": "./src/modules/mcp-servers/main.ts",
     "./permissions": "./src/modules/permissions/main.ts",
+    "./provider-capabilities": "./src/modules/provider-capabilities/main.ts",
     "./providers": "./src/modules/providers/main.ts",
     "./sizes": "./src/modules/sizes/main.ts",
     "./settings": "./src/modules/settings/main.ts",

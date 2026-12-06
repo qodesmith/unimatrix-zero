@@ -1,5 +1,7 @@
 export type {ConnectionsState} from './cards'
 
+export type {KnownCapabilities} from './use-provider-capabilities'
+
 export {Connections} from './ui/Connections'
 
 export {ConnectionsProvider} from './ui/ConnectionsProvider'
@@ -13,5 +15,7 @@ export {ABOUT} from './about'
 export {anyConnected} from './cards'
 
 export {useConnections} from './use-connections'
+
+export {useProviderCapabilities} from './use-provider-capabilities'
 
 export {useProviderStatus} from './use-provider-status'

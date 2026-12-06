@@ -103,6 +103,11 @@ export const ProviderStatusSchema = z.strictObject({
     'failed',
   ]),
   account: AccountSchema.nullable(),
+  /**
+   * Null while the Provider isn't connected, and until its host has started
+   * once this launch.
+   */
+  capabilities: CapabilitiesSchema.nullable(),
 })
 
 export type ProviderStatus = z.infer<typeof ProviderStatusSchema>

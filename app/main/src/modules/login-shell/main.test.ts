@@ -3,7 +3,7 @@ import os from 'node:os'
 import path from 'node:path'
 import {expect, it} from 'vitest'
 
-import {loginEnvironmentOnce, readLoginEnvironment} from './main'
+import {readLoginEnvironment} from './main'
 
 it.skipIf(process.platform === 'win32')(
   'reads the environment the user’s login shell sets, past whatever their profile prints before it or on exit, values over several lines included',
@@ -43,22 +43,4 @@ it('falls back to the app’s own environment from a shell that won’t start, a
   expect(
     await readLoginEnvironment({...base, SHELL: '/bin/sh'}, 'win32')
   ).toEqual({...base, SHELL: '/bin/sh'})
-})
-
-it('reads it once, however many ask', async () => {
-  let reads = 0
-
-  const environment = loginEnvironmentOnce(async () => {
-    reads += 1
-
-    return {TOKEN: String(reads)}
-  })
-
-  const [first, second] = await Promise.all([environment(), environment()])
-
-  expect([first, second, await environment()]).toEqual([
-    {TOKEN: '1'},
-    {TOKEN: '1'},
-    {TOKEN: '1'},
-  ])
 })

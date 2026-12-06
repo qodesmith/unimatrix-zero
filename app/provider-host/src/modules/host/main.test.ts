@@ -7,6 +7,7 @@ import type {
 import type {Model} from '@uz/contract/providers'
 
 import {createFakeDriver} from '#modules/fake-driver/main'
+import {PROVIDER_CAPABILITIES} from '@uz/contract/provider-capabilities'
 import {DEFAULT_TREE_TOOLS} from '@uz/contract/tools'
 import {expect, it} from 'vitest'
 
@@ -77,11 +78,27 @@ async function finished(sent: HostMessage[]) {
   await expect.poll(() => sent.at(-1)?.type).toBe('RUN_FINISHED')
 }
 
-it('says it is ready with the driver’s smallest Model', async () => {
+it('says it is ready with the driver’s smallest Model and capabilities', async () => {
   const main = fakeMain()
-  await runHost(main.port, () => createFakeDriver({delayMs: 0}))
 
-  expect(main.sent).toEqual([{type: 'HOST_READY', smallestModel: 'fake-small'}])
+  await runHost(main.port, () => ({
+    ...createFakeDriver({delayMs: 0}),
+    capabilities: PROVIDER_CAPABILITIES.chatgpt,
+  }))
+
+  expect(main.sent).toEqual([
+    {
+      type: 'HOST_READY',
+      smallestModel: 'fake-small',
+      capabilities: {
+        pdfAttachments: false,
+        skillScriptsInPlainTrees: false,
+        mcpOAuth: true,
+        sseMcp: false,
+        sessionFromTranscript: false,
+      },
+    },
+  ])
 })
 
 it('says it is ready with no smallest Model when the driver can’t read one', async () => {
@@ -94,7 +111,43 @@ it('says it is ready with no smallest Model when the driver can’t read one', a
     },
   }))
 
-  expect(main.sent).toEqual([{type: 'HOST_READY', smallestModel: null}])
+  expect(main.sent).toMatchObject([{type: 'HOST_READY', smallestModel: null}])
+})
+
+async function pending(promise: Promise<unknown>) {
+  const waited = Symbol('waited')
+
+  const first = await Promise.race([
+    promise,
+    new Promise(resolve => {
+      setTimeout(() => resolve(waited), 0)
+    }),
+  ])
+
+  return first === waited
+}
+
+it('hands the driver the login shell’s PATH once main sends it, and none when main read none', async () => {
+  const sentPaths: (string | null)[] = ['/home/sam/.local/bin:/usr/bin', null]
+  const handed: (string | undefined)[] = []
+
+  for (const sentPath of sentPaths) {
+    const main = fakeMain()
+    let loginPath: Promise<string | undefined> = Promise.resolve('unset')
+
+    await runHost(main.port, (_store, path) => {
+      loginPath = path
+
+      return createFakeDriver({delayMs: 0})
+    })
+
+    expect(await pending(loginPath)).toBe(true)
+
+    main.command({type: 'login-shell.path', path: sentPath})
+    handed.push(await loginPath)
+  }
+
+  expect(handed).toEqual(['/home/sam/.local/bin:/usr/bin', undefined])
 })
 
 const vendorProgram = {program: null, configDir: '/codex'}
