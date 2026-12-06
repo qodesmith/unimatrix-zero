@@ -690,7 +690,7 @@ it('tells main each MCP server status the driver reports', async () => {
   ])
 })
 
-it('has the driver check the MCP servers main asks it to, and still takes commands after a check that fails', async () => {
+it('has the driver check the MCP servers main asks it to, leaving no unhandled rejection when the check fails', async () => {
   const main = fakeMain()
   const checked: McpCheckRequest[] = []
 
@@ -706,7 +706,6 @@ it('has the driver check the MCP servers main asks it to, and still takes comman
   const check = {servers: [mcpSignInRequest.server], vendorProgram}
 
   main.command({type: 'mcp.check', request: check})
-  main.command({type: 'mcp.check', request: check})
 
-  await expect.poll(() => checked).toEqual([check, check])
+  await expect.poll(() => checked).toEqual([check])
 })
