@@ -217,7 +217,7 @@ describe('the programs local servers need', () => {
       publish: event => published.push(event),
       home: bin,
       environment,
-      platform: 'linux',
+      platform: process.platform,
       vendorProgramFor: () => ({program: null, configDir: '/claude'}),
       signIn: async () => undefined,
       cancelSignIn: () => undefined,

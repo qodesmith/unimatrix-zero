@@ -71,7 +71,7 @@ it('never names a command holding a path separator, nor a remote server', () => 
 })
 
 it('on Windows, reads Path in any case, and finds a program under each PATHEXT extension, or the default ones', () => {
-  const first = folderWith({'npx.CMD': 0o644, 'deno.ps1': 0o644})
+  const first = folderWith({'npx.CMD': 0o644, 'deno.PS1': 0o644})
   const second = folderWith({'uvx.EXE': 0o644, 'bunx.BAT': 0o644})
   const Path = `${first};${second}`
   const commands = ['npx', 'uvx', 'deno', 'bunx', 'uvx.EXE']
