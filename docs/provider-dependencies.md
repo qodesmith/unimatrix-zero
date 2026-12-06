@@ -627,6 +627,17 @@ An entry that goes stale on the app side in a PR that moves no pin and leaves th
 - **Changed by:** upgrade
 - **Check:** `[dep:codex-mcp-sign-in]` in `codex-driver`: signed out, in a scratch `CODEX_HOME`, sign-in to a local fake OAuth MCP server stores the token in `.credentials.json` and, on a Mac, makes no `Codex MCP Credentials` Keychain item. The server shows needing a sign-in, then connected. Which threads the reconnect reaches, and what a resume with the same `config` keeps, have no check: each needs a thread loaded on one app-server while another signs in.
 
+### A local MCP server's program is found on the `PATH` the vendor program starts with
+
+- **Id:** `mcp-stdio-path`
+- **Kind:** D
+- **Provider:** both
+- **Relies on:** `claude` and Codex's app-server each start a stdio MCP server's bare command by looking it up on the `PATH` they started with. Neither vendor documents which `PATH` that is.
+- **App side:** `mcp-servers` in main says a local server's program is missing when no folder on the `PATH` read from the user's login shell holds it. Only Codex on Linux starts with that `PATH` (`codex-no-login-shell`). `claude`, and Codex on a Mac or Windows, start with main's own `PATH`, which on a Mac opened from Finder is the system's short one.
+- **User would see:** a server the note says needs a program that then runs fine, or a server with no note that fails to start, with only its "couldn't start" status.
+- **Changed by:** upgrade
+- **Check:** none: whether the two `PATH`s differ depends on the user's profile, not on the vendor program, so a live test on a machine set up for it can't show the gap.
+
 ### Codex's Subagents turned off
 
 - **Id:** `codex-subagents-off`
