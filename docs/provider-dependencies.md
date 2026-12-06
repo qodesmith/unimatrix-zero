@@ -396,6 +396,17 @@ An entry that goes stale on the app side in a PR that moves no pin and leaves th
 - **Changed by:** upgrade
 - **Check:** `[dep:claude-mcp-authenticate]` in `claude-driver`: against a local OAuth-protected HTTP MCP server, with a scratch config folder and Keychain item, following the page as a browser reaches `claude`'s callback. The sign-in resolves, the cache file is gone, the tokens sit under `mcpOAuth` in the scratch item, and a Reply then reports the server connected. The app's own deletion has no check: `claude` 2.1.307 already deletes the file after a sign-in, so the app's deletion is a guard against a later `claude` that stops. Whether a running `claude` takes up a sign-in made in another has no check either, so closing the warm ones is a guard too.
 
+### Claude reads MCP servers' status with no Prompt
+
+- **Id:** `claude-mcp-status-check`
+- **Kind:** D
+- **Provider:** Claude
+- **Relies on:** a `claude` started on a held streaming-input prompt, which sends nothing to the Model, connects each server it was given, and `mcpServerStatus()` lists each one as `pending` until it settles as `connected`, `needs-auth` (a server behind OAuth with no tokens) or `failed` (a local server whose program exits).
+- **App side:** `claude-driver` checks servers in a `claude` of its own with no tools and the Reply's environment, polls until none is pending or a minute passes, reports each status, then closes `claude`. Main asks for a check when a server is added, switched on in a Tree or has its settings edited, and, at launch or once Claude connects, for every server switched on in some Tree, in one `claude`.
+- **User would see:** no **Sign in** or "couldn't start" note until the first Prompt, or a check that uses the plan.
+- **Changed by:** upgrade
+- **Check:** `[dep:claude-mcp-status-check]` in `claude-driver`: with a scratch config folder, a check of a local OAuth-protected HTTP server, the fake stdio server and a stdio server whose program exits at once reports them needing a sign-in, connected and failed. That a check uses no plan has no check: nothing in the scratch `claude` is signed in.
+
 ### No `CLAUDE.md` read by `claude`
 
 - **Id:** `claude-no-claude-md`
@@ -626,6 +637,17 @@ An entry that goes stale on the app side in a PR that moves no pin and leaves th
 - **User would see:** a Keychain prompt after each app update (ADR 0006), a sign-in that never ends, a server needing sign-in shown as failed, text telling them to run a terminal command, or a server shown connected that the next Reply in an open Tree can't reach.
 - **Changed by:** upgrade
 - **Check:** `[dep:codex-mcp-sign-in]` in `codex-driver`: signed out, in a scratch `CODEX_HOME`, sign-in to a local fake OAuth MCP server stores the token in `.credentials.json` and, on a Mac, makes no `Codex MCP Credentials` Keychain item. The server shows needing a sign-in, then connected. Which threads the reconnect reaches, and what a resume with the same `config` keeps, have no check: each needs a thread loaded on one app-server while another signs in.
+
+### Codex reads MCP servers' status on a thread with no turn
+
+- **Id:** `codex-mcp-status-check`
+- **Kind:** D
+- **Provider:** ChatGPT
+- **Relies on:** `thread/start` with `ephemeral: true` and the servers in its `config` starts each server with no turn, so nothing reaches the Model and the thread stays out of the user's history. `mcpServer/startupStatus/updated` then reports `starting`, then `ready` or `failed`, and `mcpServerStatus/list` tells a failure needing sign-in apart, as `codex-mcp-sign-in` says.
+- **App side:** `codex-driver` checks servers on an app-server of its own and such a thread, waits until none is pending or a minute passes, drops the thread and stops the app-server. SSE servers are left out. Main asks for a check at the same moments as for Claude.
+- **User would see:** no **Sign in** or "couldn't start" note until the first Prompt, or a thread nobody asked for in the user's Codex history.
+- **Changed by:** upgrade
+- **Check:** `[dep:codex-mcp-status-check]` in `codex-driver`: signed out, in a scratch `CODEX_HOME`, a check of a local fake OAuth MCP server, the fake stdio server and a stdio server whose program exits at once reports them needing a sign-in, connected and failed. That the thread stays out of the history has no check: it rests on `ephemeral`, as the sign-in's thread does.
 
 ### A local MCP server's program is found on the `PATH` the vendor program starts with
 
