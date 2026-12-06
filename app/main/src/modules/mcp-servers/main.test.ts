@@ -241,7 +241,6 @@ describe('the programs local servers need', () => {
 
     mcp.statusChanged(linear)
 
-    expect(mcp.missingPrograms()).toEqual([])
     expect(mcp.snapshot().missingPrograms).toEqual([])
 
     published.length = 0
@@ -262,6 +261,6 @@ describe('the programs local servers need', () => {
 
     mcp.library.update('github', local('GitHub', 'uvx'))
 
-    expect(mcp.missingPrograms()).toEqual([])
+    expect(mcp.snapshot().missingPrograms).toEqual([])
   })
 })

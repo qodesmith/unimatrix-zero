@@ -243,8 +243,6 @@ export function createMcp({
 
     snapshot,
 
-    missingPrograms,
-
     libraryChanged,
 
     statusChanged: status.apply,
