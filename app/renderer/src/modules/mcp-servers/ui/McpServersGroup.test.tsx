@@ -284,6 +284,11 @@ it('keeps the form’s Add in view in a short window, scrolling the fields inste
 
   await group().getByRole('button', {name: 'Add MCP server'}).click()
 
+  const last = dialog().getByRole('button', {name: 'Add variable'})
+  await expect.element(last).toBeVisible()
+  last.element().scrollIntoView()
+
+  await expect.element(last).toBeInViewport()
   await expect
     .element(dialog().getByRole('button', {name: 'Add', exact: true}))
     .toBeInViewport()

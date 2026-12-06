@@ -32,13 +32,13 @@ export async function readMcpStatus(
 
   try {
     for (;;) {
-      const now = (await opened.running.mcpServerStatus()).filter(
+      const newlySettled = (await opened.running.mcpServerStatus()).filter(
         server => pending.has(server.name) && server.status !== 'pending'
       )
 
-      for (const server of now) pending.delete(server.name)
+      for (const server of newlySettled) pending.delete(server.name)
 
-      if (now.length > 0) settled(now)
+      if (newlySettled.length > 0) settled(newlySettled)
 
       if (pending.size === 0 || Date.now() >= deadline) return
 
