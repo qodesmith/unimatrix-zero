@@ -11,10 +11,7 @@ function swapRef(id: string) {
   return `refs/uz/swaps/${id}`
 }
 
-/**
- * A Working copy as its Thread leaves it, or enters the Linked folder.
- * Returns `parent` when nothing differs.
- */
+/** Returns `parent` when nothing differs. */
 export async function takeSwapSnapshot(
   git: Git,
   versioned: VersionedFolder,
@@ -32,9 +29,8 @@ export async function dropSwapSnapshot(git: Git, store: string, id: string) {
 }
 
 /**
- * Replaces the files the folder's index holds with the Snapshot's, or with
- * none. What the index doesn't hold stays, unless the Snapshot holds a file
- * at its path: that one is overwritten, and no copy is kept.
+ * Replaces the files the folder's index holds with the Snapshot's. What the
+ * index doesn't hold stays, unless the Snapshot overwrites it: no copy is kept.
  */
 export async function switchTo(
   git: Git,

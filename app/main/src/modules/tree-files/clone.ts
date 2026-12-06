@@ -5,7 +5,6 @@ import {promisify} from 'node:util'
 
 const run = promisify(execFile)
 
-/** An entry larger than this stays behind when it can't be cloned. */
 const COPY_ENTRY_BYTES = 10 * 1024 * 1024
 
 /** All the entries one Working copy gets by copying, when it can't clone. */

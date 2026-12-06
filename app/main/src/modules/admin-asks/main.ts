@@ -27,7 +27,6 @@ interface Waiting {
   settle: (result: AdminAskResult) => void
 }
 
-/** Whether the command the user allowed runs `uz-admin` with exactly `args`. */
 function holdsCall(command: string, args: readonly string[]) {
   return adminCalls(command).some(
     call =>
@@ -39,7 +38,7 @@ function holdsCall(command: string, args: readonly string[]) {
 interface Held {
   command: string
   password: string
-  /** The command's tool call. A Subagent's card has none. */
+  /** None on a Subagent's card. */
   toolCallId: string | undefined
 }
 

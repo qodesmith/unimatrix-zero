@@ -3,10 +3,7 @@ import type {Notification} from './wire'
 import type {HostMcpServerStatus} from '@uz/contract/host'
 import type {McpServerConfig, McpTransport} from '@uz/contract/mcp-servers'
 
-/**
- * Under Supervised, `writes` asks before every tool its server doesn't mark
- * read-only, as the approval card needs.
- */
+/** `writes` asks before every tool its server doesn't mark read-only. */
 const APPROVAL = {default_tools_approval_mode: 'writes'} as const
 
 function serverConfigOf(transport: McpTransport) {
@@ -24,10 +21,8 @@ function serverConfigOf(transport: McpTransport) {
   return null
 }
 
-/**
- * One dotted key per server: a whole `mcp_servers` table would replace the
- * one in `config.toml` rather than add to it.
- */
+// One dotted key per server: a whole `mcp_servers` table would replace the
+// one in `config.toml` rather than add to it.
 export function mcpConfigOf(servers: McpServerConfig[]) {
   return Object.fromEntries(
     servers.flatMap(({id, transport}) => {
@@ -45,7 +40,6 @@ type StartupStatus = Extract<
 
 const NOT_STARTED = 'ChatGPT couldn’t start this server.'
 
-/** Codex's advice to run a command in a terminal, which the app never shows. */
 const TERMINAL_COMMAND = /`codex\b[^`]*`/u
 
 function failureMessage(error: string | null) {
@@ -58,10 +52,8 @@ function failureMessage(error: string | null) {
   return kept === '' ? NOT_STARTED : kept
 }
 
-/**
- * Codex says only that a server failed, telling the user to run a sign-in
- * command, so ask it whether the server wants one.
- */
+// Codex says only that a server failed, telling the user to run a sign-in
+// command, so ask it whether the server wants one.
 async function needsSignIn(
   server: Pick<AppServer, 'request'>,
   {threadId, name, failureReason}: StartupStatus
@@ -140,7 +132,6 @@ export function createMcpStatuses() {
 
     const status = await failedStatus(server, params)
 
-    // A later status, such as a reconnect after a sign-in, wins.
     if (latest.get(serverId) === at) report(status)
   }
 

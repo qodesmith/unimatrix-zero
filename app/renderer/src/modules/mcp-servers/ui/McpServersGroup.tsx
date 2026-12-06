@@ -18,7 +18,6 @@ import {ReviewDialog} from './ReviewDialog'
 import {ServerFormDialog} from './ServerFormDialog'
 
 interface McpServersGroupProps {
-  /** The Tree open behind Settings, if any. */
   openTreeId: string | null
 }
 

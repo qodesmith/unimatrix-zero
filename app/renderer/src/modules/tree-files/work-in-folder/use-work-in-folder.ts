@@ -6,9 +6,8 @@ import {workInFolder} from './actions'
 import {initialWorkInFolder, workInFolderTransition} from './machine'
 
 /**
- * The Thread ending at `replyId` goes into the folder; with null, main takes
- * the Tree's newest Reply's. `move` is "Move the Tree's files to a folder…",
- * which main lets take only a new or empty folder.
+ * With a null `replyId`, main takes the Tree's newest Reply. With `move`, main
+ * takes only a new or empty folder.
  */
 export function useWorkInFolder(
   treeId: string,

@@ -15,7 +15,6 @@ function inLibrary(entry: McpServerEntry | null): McpServerEntry {
   return entry
 }
 
-/** Importing again adds only what the library doesn't hold yet. */
 function sameServer(entry: McpServerEntry, server: McpServerDraft) {
   return (
     entry.name === server.name &&

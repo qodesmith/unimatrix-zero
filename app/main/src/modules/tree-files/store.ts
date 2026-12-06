@@ -72,10 +72,7 @@ export async function ownRepositories(
   return untracked.split('\0').filter(entry => entry.endsWith('/'))
 }
 
-/**
- * What git leaves out of the folder, a folder as its path and a slash, a
- * nested repository's own ignores included.
- */
+/** A folder comes back as its path and a slash; nested ones' ignores too. */
 export async function ignoredPaths(
   git: Git,
   {store, ...checkout}: VersionedFolder
@@ -288,7 +285,6 @@ function linkRef(workingCopyId: string) {
   return `refs/uz/links/${workingCopyId}`
 }
 
-/** A Linked folder as it was linked, which no Reply's Snapshot holds. */
 export async function takeLinkSnapshot(
   git: Git,
   versioned: VersionedFolder,
@@ -310,9 +306,8 @@ export async function dropLinkSnapshot(
 }
 
 /**
- * The files a Snapshot of `folder` would hold, counted up to one past `most`;
- * a nested repository's count as its own. Makes the store, which holds the
- * default excludes.
+ * Counts up to one past `most`. Makes the store first, which holds the default
+ * excludes.
  */
 export async function countFiles(
   {git, entries}: {git: Git; entries: GitEntries},

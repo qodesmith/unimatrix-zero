@@ -82,15 +82,13 @@ export function gitFolderFor(
     : null
 }
 
-/** Where the app puts `uz-admin` for the AI's commands to run. */
 export function adminFolderFor({userData}: Machine) {
   return path.join(userData, 'admin')
 }
 
 /**
- * MacOS and Linux: where `uz-admin` leaves its asks. In the temp folder, which
- * a command inside either vendor's Sandbox can write to (ADR 0018), and named
- * for the user and this app's data, so two copies of the app don't share it.
+ * MacOS and Linux. Temp is writable inside either vendor's Sandbox (ADR 0018);
+ * the name keeps two copies of the app from sharing it.
  */
 export function adminAsksFolderOf(userData: string, temp: string, uid: number) {
   return path.join(temp, `uz-admin-${uid}-${path.basename(userData)}`)

@@ -16,10 +16,7 @@ interface EscapeStops {
   chatEnd: Reply | null
 }
 
-/**
- * Esc stops the streaming Reply in view, the slideout's end else the Active
- * Thread's, capturing the key before the slideout closes on it.
- */
+/** Captures Esc before the slideout closes on it. */
 export function useEscapeStops({
   treeId,
   index,

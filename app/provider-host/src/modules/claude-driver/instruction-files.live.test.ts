@@ -1,4 +1,3 @@
-/** Needs a real plan and the env `bun run provider-checks` sets. */
 import type {Options} from '@anthropic-ai/claude-agent-sdk'
 import type {StartReplyEvent} from '@uz/contract/host'
 
@@ -24,10 +23,6 @@ import {createClaudeDriver, spawnClaude} from './main'
 const program = process.env.UZ_LIVE_CLAUDE_PROGRAM ?? ''
 const configDir = process.env.UZ_LIVE_CLAUDE_CONFIG ?? ''
 
-/**
- * Passes every request on to Anthropic's API and keeps each Model request's
- * body.
- */
 async function startRecordingApi() {
   const bodies: string[] = []
 

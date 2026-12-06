@@ -611,7 +611,6 @@ function promptOf(replyId: string) {
   return found
 }
 
-/** Fails git's listing of what it ignores. */
 function failIgnoredListing() {
   const failingListing = path.join(userData, 'failing-listing')
   fs.writeFileSync(
@@ -1177,10 +1176,7 @@ async function filesAt(replyId: string) {
   }))
 }
 
-/**
- * Holds each staging of a folder until released or the test ends, and counts
- * them.
- */
+/** Holds each staging until released or the test ends, and counts them. */
 function holdStaging() {
   const log = path.join(userData, 'stagings')
   const released = path.join(userData, 'released')

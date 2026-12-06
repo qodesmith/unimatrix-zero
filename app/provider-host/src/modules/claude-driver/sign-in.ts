@@ -252,7 +252,6 @@ export function createClaudeSignIn(deps: ClaudeSignInDeps) {
     const plan = planOf(read.account.subscriptionType)
 
     if (!plan) {
-      // Signed out so another account can be used; a failure is harmless.
       await deps.signOut(command, env).catch(() => undefined)
       yield signInFailed(
         'plan-refused',

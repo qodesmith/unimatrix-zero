@@ -125,9 +125,8 @@ export function savedReply(db: Database, replyId: string): Reply {
 
 interface SessionStart {
   systemPromptId: string
-  /** The files section names its folder. */
   workingCopyId: string | null
-  /** The files section names it; null for a Reply from before Replies kept it. */
+  /** Null for a Reply from before Replies kept it. */
   permissionMode: PermissionMode | null
 }
 

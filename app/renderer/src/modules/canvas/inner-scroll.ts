@@ -16,10 +16,7 @@ function canScroll(element: Element, horizontal: boolean, delta: number) {
   return delta < 0 ? position > 0 : position < end - 1
 }
 
-/**
- * Whether the wheel, along its main axis, scrolls a box between its target and
- * `boundary`. A pinch is never a scroll.
- */
+/** A pinch arrives as a wheel with `ctrlKey`, and is never a scroll. */
 function scrollsInside(event: WheelEvent, boundary: Element) {
   if (event.ctrlKey) return false
 
@@ -40,9 +37,8 @@ function scrollsInside(event: WheelEvent, boundary: Element) {
 }
 
 /**
- * Lets a wheel over a scrollable box in a Turn scroll the box instead of
- * panning the canvas; returns a cancel. Listens on the viewport, which sits
- * between the Turns and the pane React Flow pans from.
+ * Returns a cancel. Listens on the viewport, which sits between the Turns and
+ * the pane React Flow pans from.
  */
 export function letInnerScroll(pane: HTMLElement) {
   const viewport = pane.querySelector('.react-flow__viewport')

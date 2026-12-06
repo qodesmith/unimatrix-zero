@@ -22,7 +22,6 @@ function shownArg(arg: string) {
   )
 }
 
-/** The command as the card names it, so the card shows what runs. */
 export function shownCommand(args: string[]) {
   return args.map(shownArg).join(' ')
 }

@@ -29,7 +29,6 @@ function allow(password: string): AdminAskResult {
   return {allowed: true, password}
 }
 
-/** Runs the client the app wrote, as a command of the AI's would. */
 function client(args: string[], cwd = tree) {
   const child = spawn('/bin/sh', [unixClientFile(base), ...args], {
     cwd,

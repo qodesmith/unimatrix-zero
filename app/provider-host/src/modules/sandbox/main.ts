@@ -1,16 +1,16 @@
 import path from 'node:path'
 
 /**
- * Where the vendor's Sandbox runs. Elsewhere commands run without it, and
- * the cards still come first (ADR 0018).
+ * Where the vendor's Sandbox runs; elsewhere the cards still come first (ADR
+ * 0018).
  */
 export function hasSandbox(platform: NodeJS.Platform) {
   return platform === 'darwin'
 }
 
 /**
- * Writable, so an install stays inside the Sandbox: without them `bun add`
- * fails before it reaches the network (ADR 0018).
+ * Writable, or `bun add` fails inside the Sandbox before it reaches the network
+ * (ADR 0018).
  */
 export function packageCaches(home: string) {
   return [

@@ -25,7 +25,6 @@ async function turnOn(treeId: string, entries: McpServerEntry[]) {
 interface Added {
   entries: McpServerEntry[]
   dropped: McpDropped[]
-  /** The Tree open behind Settings, which the toast offers to turn them on in. */
   openTreeId: string | null
 }
 

@@ -18,16 +18,12 @@ interface FolderSyncDeps {
   db: Database
   queue: <T>(treeId: string, work: () => Promise<T>) => Promise<T>
   report: (error: Error) => void
-  /** After sync moves the folder to another Thread, or fails to. */
   onFolderChanged: (treeId: string) => void
   /** Runs in the Tree's queue; false when the Thread already is in the folder. */
   putIn: (treeId: string, replyId: string) => Promise<boolean>
 }
 
-/**
- * "Keep the folder in sync with the selected Thread": the folder follows the
- * Thread the Files section shows, and the Tree says why when it couldn't.
- */
+/** The folder follows the Thread the Files section shows. */
 export function createFolderSync({
   db,
   queue,
@@ -105,7 +101,6 @@ export function createFolderSync({
       if (sync) catchUp(treeId)
     },
 
-    /** The Reply the file tree shows, which sync follows. */
     shown: (shown: {treeId: string; replyId: string} | null) => {
       if (!shown) return
 

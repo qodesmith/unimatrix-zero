@@ -97,10 +97,8 @@ export function createCodexReplies(deps: CodexRepliesDeps) {
     listen: onRateLimits,
   })
 
-  /**
-   * The new rollout points into the old one, maybe past the app's copy, so
-   * save the old one again.
-   */
+  // The new rollout points into the old one, maybe past the app's copy, so
+  // save the old one again.
   async function revert(
     running: Running,
     thread: LoadedThread,
@@ -381,10 +379,8 @@ export function createCodexReplies(deps: CodexRepliesDeps) {
     }
   }
 
-  /**
-   * An app-server that exited while idle answers nothing, so try once more on
-   * a new one. Codex keeps a cut on disk, so the retry doesn't cut again.
-   */
+  // An app-server that exited while idle answers nothing, so try once more on
+  // a new one. Codex keeps a cut on disk, so the retry doesn't cut again.
   async function* write(
     request: ReplyRequest,
     run: ReplyRun

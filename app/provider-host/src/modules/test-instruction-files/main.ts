@@ -19,11 +19,6 @@ function writeInstructions(folder: string, codeWord: string) {
   }
 }
 
-/**
- * A git repository holding instruction files, with the Working copy one
- * folder down and a subfolder below that. Each level's files name their own
- * code word, so a request that holds one shows which level was read.
- */
 export function foldersWithInstructions() {
   const parent = fs.realpathSync(
     fs.mkdtempSync(path.join(os.tmpdir(), 'uz-live-instructions-'))

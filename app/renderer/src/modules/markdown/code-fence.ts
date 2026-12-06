@@ -7,7 +7,6 @@ function fenceFor(text: string) {
   return '`'.repeat(Math.max(3, longest + 1))
 }
 
-/** `null` for a language the code plugin can't highlight. */
 export function codeFence(language: string, text: string): string | null {
   if (!isCodeLanguage(language)) return null
 

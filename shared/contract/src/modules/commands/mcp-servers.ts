@@ -11,7 +11,7 @@ import {ProviderIdSchema} from '#modules/providers/main'
 import {TreeSchema} from '#modules/trees/main'
 import {z} from 'zod'
 
-/** One add action: each entry is on in new Trees and off in existing ones. */
+/** Each entry is on in new Trees and off in existing ones. */
 const McpServerAddCommand = z.strictObject({
   type: z.literal('mcp-server.add'),
   servers: z.array(McpServerDraftSchema).min(1),
@@ -31,7 +31,6 @@ const McpServerSetOnInNewTreesCommand = z.strictObject({
   on: z.boolean(),
 })
 
-/** Switches it off in every Tree. */
 const McpServerDeleteCommand = z.strictObject({
   type: z.literal('mcp-server.delete'),
   id: McpServerIdSchema,

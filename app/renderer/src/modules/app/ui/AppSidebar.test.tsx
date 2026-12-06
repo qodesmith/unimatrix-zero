@@ -1581,7 +1581,7 @@ describe('the Files section', () => {
 
     await expect.poll(fileRows).toEqual([['notes.md', 'added']])
 
-    // Focusing a leaf's Input, under the slideout here, closes the slideout and makes its Thread active.
+    // The slideout covers this Input, so it takes focus without a click.
     turnNode('Reply two')
       .getByRole('textbox', {name: 'Prompt'})
       .element()

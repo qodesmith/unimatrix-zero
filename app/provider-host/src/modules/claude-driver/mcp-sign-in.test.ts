@@ -49,10 +49,6 @@ function signInRequest(): McpSignInRequest {
   }
 }
 
-/**
- * A `claude` that answers each status read with the next of `statuses`, the
- * last one for good, and moves on to `afterSignIn` once asked to sign in.
- */
 function fakeClaude(
   statuses: McpServerStatus['status'][],
   afterSignIn: McpServerStatus['status'][] = [],

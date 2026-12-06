@@ -2,20 +2,14 @@ import {z} from 'zod'
 
 export type CheckStatus = 'passed' | 'failed' | 'not run'
 
-/**
- * `not needed` is a check left out on purpose, which passes only when no pin
- * moved.
- */
+/** `not needed`: left out on purpose; passes only when no pin moved. */
 export type LiveCheckStatus = CheckStatus | 'not needed'
 
 const VERDICTS = ['holds', 'stale', 'not reviewed', 'not needed'] as const
 
 export interface Review {
   id: string
-  /**
-   * `not reviewed` is a review that ran and gave no verdict. `not needed` is
-   * an entry left out on purpose, which passes only when no pin moved.
-   */
+  /** `not reviewed`: the review ran and gave no verdict. */
   verdict: (typeof VERDICTS)[number]
   reason: string
 }

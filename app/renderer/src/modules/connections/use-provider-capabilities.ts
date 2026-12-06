@@ -8,10 +8,7 @@ export type KnownCapabilities = Pick<ProviderStatus, 'provider'> & {
   capabilities: NonNullable<ProviderStatus['capabilities']>
 }
 
-/**
- * Each connected Provider whose host has started this launch, with what it can
- * do.
- */
+/** Each connected Provider whose host has started this launch. */
 export function useProviderCapabilities(): KnownCapabilities[] {
   const statuses = useSelector(useConnectionsStore(), state => state.statuses)
 

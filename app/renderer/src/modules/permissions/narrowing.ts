@@ -9,10 +9,7 @@ function widerOrEqual(a: PermissionMode, b: PermissionMode) {
   return a === b || a === 'full-access' || b === 'supervised'
 }
 
-/**
- * The own modes the narrowing prompt lists when the global mode changes from
- * `from` to `to`: none unless the change narrows.
- */
+/** None unless the change from `from` to `to` narrows. */
 export function listedOnNarrowing<
   T extends {permissionMode: PermissionMode | null},
 >(trees: readonly T[], from: PermissionMode, to: PermissionMode): T[] {

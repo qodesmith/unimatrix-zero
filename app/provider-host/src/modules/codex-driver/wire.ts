@@ -267,17 +267,14 @@ export type ToolItem = z.infer<typeof ToolItemSchema>
 
 type FileChanges = Extract<ToolItem, {type: 'fileChange'}>['changes']
 
-/** Every file a patch writes: a moved file's new place as well as its old. */
 export function pathsReached(changes: FileChanges) {
   return changes.flatMap(({path, kind}) =>
     kind.move_path ? [path, kind.move_path] : [path]
   )
 }
 
-/**
- * No `item/completed` comes for a compaction that fails or a hook stops, and
- * the `{id}`-only item can't tell one that installed nothing apart.
- */
+// No `item/completed` comes for a compaction that fails or a hook stops, and
+// the `{id}`-only item can't tell one that installed nothing apart.
 export const CONTEXT_COMPACTION =
   'contextCompaction' satisfies ThreadItem['type']
 
@@ -306,10 +303,8 @@ export const RequestIdSchema = z.union([
   z.number(),
 ]) satisfies z.ZodType<RequestId>
 
-/**
- * The Reviewer's payload is UNSTABLE in the protocol, so an action or status
- * this Codex doesn't name still parses (`codex-auto-review`).
- */
+// The Reviewer's payload is UNSTABLE in the protocol, so an action or status
+// this Codex doesn't name still parses (`codex-auto-review`).
 const ReviewActionSchema = z.looseObject({type: z.string()})
 
 const ReviewSchema = z.looseObject({

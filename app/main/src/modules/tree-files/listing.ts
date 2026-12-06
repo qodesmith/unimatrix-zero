@@ -55,9 +55,8 @@ function byPath(files: ListedFile[]) {
 }
 
 /**
- * The folder as `tree` holds it now, over the listing of the Snapshot `base`
- * it held when the Reply finished: a file the user changed since shows the
- * user's change, and every other the Reply's.
+ * `tree` over the listing of `base`, the Snapshot as the Reply finished: a file
+ * the user changed since shows the user's change, every other the Reply's.
  */
 export async function listFolder(
   git: Git,

@@ -48,8 +48,6 @@ export function createReplySnapshots({
   /**
    * Only the Working copy that held the Reply's files when the Snapshot was
    * queued can save them: a Reply that runs there next waits for the queue.
-   * One whose fill failed holds only part of them, and a Linked folder that
-   * is gone holds none.
    */
   async function snapshot(
     treeId: string,

@@ -67,7 +67,6 @@ function NotOnDisk({
   )
 }
 
-/** What sync does with the shown Thread, should it end one. */
 interface SyncState {
   /** The folder switches to it once the Reply being written finishes. */
   mayWait: boolean
@@ -149,9 +148,8 @@ interface FilesSectionProps {
 }
 
 /**
- * With sync on, main switches the folder to the shown Thread only once the
- * Reply being written finishes, and never while no Thread is in the folder,
- * so notes explain the wait, the skip, and a switch that failed.
+ * With sync on, main switches the folder only once the Reply being written
+ * finishes, and never while no Thread is in the folder.
  */
 export function FilesSection({
   linkedFolder = null,

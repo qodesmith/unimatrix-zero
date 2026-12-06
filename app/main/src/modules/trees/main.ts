@@ -155,7 +155,6 @@ export function createTrees(db: Database) {
   }
 
   return {
-    /** Switches on each MCP server that is on in new Trees. */
     create(now: Date, systemPrompt: string, tools: TreeTools): Tree {
       const systemPromptId = saveSystemPrompt(db, systemPrompt)
 

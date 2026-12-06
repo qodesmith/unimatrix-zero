@@ -73,9 +73,8 @@ function useInputState(reply: Reply | null, hovered: boolean): InputState {
 }
 
 /**
- * Slid up behind the box above, not unmounted, so revealing it shifts nothing.
- * It starts a corner's radius inside the box to fill the corners as they
- * square.
+ * Slid up behind the box above, not unmounted, so revealing it shifts nothing;
+ * it starts a corner's radius inside to fill the corners as they square.
  */
 function ReplyInput({
   reply,

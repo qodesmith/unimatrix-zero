@@ -55,11 +55,8 @@ function inputOf(
     : null
 }
 
-/**
- * Codex signs in to a server only for a thread that has it, so a thread kept
- * out of the user's history holds just this one. Once signed in, the thread
- * connects again, and its status reaches the app before the thread goes.
- */
+// Codex signs in to a server only for a thread that has it, so an ephemeral thread holds just
+// this one. Its reconnect status reaches the app before the thread goes.
 export async function signInToMcp({
   server,
   mcp,

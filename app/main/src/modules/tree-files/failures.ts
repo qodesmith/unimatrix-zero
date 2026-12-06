@@ -8,7 +8,6 @@ export function errorOf(caught: unknown) {
   return caught instanceof Error ? caught : new Error(String(caught))
 }
 
-/** What the user reads when a new Working copy can't be filled. */
 export function fillFailure(error: Error) {
   return error instanceof GitMissingError
     ? error

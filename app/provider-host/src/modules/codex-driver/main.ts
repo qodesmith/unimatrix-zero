@@ -67,10 +67,8 @@ export function createCodexDriver({
 }: CodexDriverOptions): ProviderDriver {
   const mcpStatuses = createMcpStatuses()
 
-  /**
-   * Codex on Linux runs no login shell (ADR 0026), so it gets the `PATH` one
-   * would set. The app's own folder still goes last.
-   */
+  // Codex on Linux runs no login shell (ADR 0026), so it gets the `PATH` one
+  // would set. The app's own folder still goes last.
   async function withLoginPath(base: NodeJS.ProcessEnv) {
     if (platform !== 'linux') return base
 

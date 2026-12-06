@@ -41,7 +41,7 @@ function thresholdSchema({min, max}: CompactionThresholdRange) {
  * The Permission mode reaches every Tree from its next Reply; the Compaction
  * Settings reach every Thread from its next Reply, and no Tree has its own; the
  * default System prompt and the Tools defaults reach only Trees created later;
- * every other key never reaches the AI (ADR 0023).
+ * every other key never reaches the AI.
  */
 export const SettingsSchema = z.strictObject({
   themeMode: ThemeModeSchema,

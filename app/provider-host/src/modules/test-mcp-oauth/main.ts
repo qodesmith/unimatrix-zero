@@ -55,7 +55,6 @@ function metadata(base: string) {
   }
 }
 
-/** Signs in at once: the page sends the browser straight back with a code. */
 function authorize(url: URL, response: http.ServerResponse) {
   const redirect = new URL(url.searchParams.get('redirect_uri') ?? '')
   redirect.searchParams.set('code', CODE)
@@ -172,11 +171,7 @@ function route(
   }
 }
 
-/**
- * An HTTP MCP server behind OAuth on `127.0.0.1`, for the sign-in's smoke
- * test: it answers 401 until a request carries the token its `/token` gives
- * for any code, and lists one read-only tool, `peek`.
- */
+/** Answers 401 until a request carries the token `/token` gives for any code. */
 export async function startOAuthMcpServer() {
   let base = ''
 
@@ -202,10 +197,6 @@ export async function startOAuthMcpServer() {
   }
 }
 
-/**
- * Follows the sign-in page's redirect back to the vendor program, as a
- * browser would.
- */
 export async function actAsBrowser(page: string) {
   const authorized = await fetch(page, {redirect: 'manual'})
   const callback = authorized.headers.get('location')

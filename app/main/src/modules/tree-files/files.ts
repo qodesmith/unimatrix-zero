@@ -50,9 +50,7 @@ export interface FilesContext {
    */
   folderNow: (treeId: string, replyId: string) => Promise<string | null>
   settled: (treeId: string) => Promise<void>
-  /** Null with no Snapshot to count from. */
   changesCountFrom: (treeId: string, replyId: string) => string | null
-  /** Non-null while the Reply is the Linked folder's head. */
   linkedHead: (
     treeId: string,
     replyId: string
@@ -95,7 +93,6 @@ export function createSnapshotFiles(context: FilesContext) {
       .get()
   }
 
-  /** At the leaf of its Thread, its Working copy holds its files. */
   function replyOnDisk(treeId: string, replyId: string) {
     const reply = replyOf(treeId, replyId)
 
@@ -146,7 +143,6 @@ export function createSnapshotFiles(context: FilesContext) {
     return heldAfter(reply)
   }
 
-  /** At its Thread's leaf, the files are listed as the folder holds them now. */
   async function filesOf(
     treeId: string,
     replyId: string,
@@ -196,7 +192,7 @@ export function createSnapshotFiles(context: FilesContext) {
 
   /**
    * A large file's bytes are in its kept copy or, until a Snapshot keeps it,
-   * in the Tree's folder. Null for any other file.
+   * in the Tree's folder.
    */
   function largeBytesOf(file: Known) {
     if (file.largeHash === null) return null
@@ -331,9 +327,8 @@ export function createSnapshotFiles(context: FilesContext) {
     },
 
     /**
-     * For `uzfile://`: serves a stored file or a read-only copy, never a
-     * Working copy's own file; a large file no Snapshot has kept yet is copied
-     * from the Tree's folder.
+     * For `uzfile://`: a stored file or a read-only copy, never a Working
+     * copy's own file.
      */
     async servedFile(id: TreeFileId) {
       const file = knownFile(id)?.file
@@ -350,7 +345,6 @@ export function createSnapshotFiles(context: FilesContext) {
       }
     },
 
-    /** False for an id never listed; rejects with why it won't open. */
     async openFile(id: TreeFileId, how: TreeFileOpenWith) {
       const found = await openable(id)
 
@@ -408,7 +402,6 @@ export function createSnapshotFiles(context: FilesContext) {
       return {saved: true}
     },
 
-    /** Null for an id never listed. Like a preview, it reads the Snapshot. */
     async thumbnail(id: TreeFileId) {
       const file = knownFile(id)?.file
 

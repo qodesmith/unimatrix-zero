@@ -3,10 +3,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import {pipeline} from 'node:stream/promises'
 
-/**
- * An empty file on every platform; `/dev/null/<hook>` is a real path on
- * Windows.
- */
+/** Empty on every platform; on Windows `/dev/null/<hook>` is a real path. */
 const NOTHING = '/dev/null'
 
 const MAX_OUTPUT_BYTES = 256 * 1024 * 1024

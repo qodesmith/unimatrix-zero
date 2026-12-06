@@ -53,7 +53,7 @@ export const SignInRequestSchema = z.strictObject({
   developerDir: z.string().min(1).optional(),
   /** Windows and Linux: goes last on `PATH`, so the user's own `git` wins. */
   gitFolder: z.string().min(1).optional(),
-  /** Holds `uz-admin`, and goes last on `PATH` (ADR 0029). */
+  /** Goes last on `PATH`. */
   adminFolder: z.string().min(1).optional(),
 })
 
@@ -89,7 +89,6 @@ export const ReplySessionSchema = z.discriminatedUnion('type', [
 
 export type ReplySession = z.infer<typeof ReplySessionSchema>
 
-/** What the AI is told of a file in a User edit. */
 export const HostChangedFileSchema = ChangedFileSchema.omit({size: true})
 
 export type HostChangedFile = z.infer<typeof HostChangedFileSchema>
@@ -130,10 +129,7 @@ export const ReplyRequestSchema = z.strictObject({
   prompt: z.strictObject({
     text: z.string(),
     attachments: z.array(HostAttachmentSchema),
-    /**
-     * What the user changed by hand since the last Reply ran in the Working
-     * copy; absent with none.
-     */
+    /** Hand edits since the last Reply ran in the Working copy. */
     userEdit: z.array(HostChangedFileSchema).min(1).optional(),
     messageId: z.uuid().pipe(UuidPartsSchema),
   }),
@@ -145,7 +141,7 @@ export const ReplyRequestSchema = z.strictObject({
   /** Codex keeps a thread's first System prompt for good; Claude ignores this. */
   systemPromptChanged: z.boolean(),
   tools: TreeToolsSchema,
-  /** The MCP servers switched on in the Tree, each passed under its id. */
+  /** Only the servers switched on in the Tree, each passed under its id. */
   mcpServers: z.array(McpServerConfigSchema),
   permissionMode: PermissionModeSchema,
   hiddenFolders: z.array(z.string().min(1)),
@@ -155,15 +151,9 @@ export const ReplyRequestSchema = z.strictObject({
    */
   treesFolder: z.string().min(1),
   workingCopiesFolder: z.string().min(1),
-  /**
-   * The Tree's Linked folder, absent when it has none: another Branch's
-   * Working copy unless it is `workingCopy`.
-   */
+  /** Another Branch's Working copy unless it is `workingCopy`. */
   linkedFolder: z.string().min(1).optional(),
-  /**
-   * Hard links to the attachments each Tree's Prompts name: `own` is this
-   * Tree's folder under `all`.
-   */
+  /** Hard links to each Tree's attachments; `own` is this Tree's in `all`. */
   attachmentFolders: z.strictObject({
     own: z.string().min(1),
     all: z.string().min(1),
@@ -183,10 +173,7 @@ export const ReplyRecordedMessage = z.strictObject({
 
 export type ReplyRecorded = z.infer<typeof ReplyRecordedMessage>
 
-/**
- * The session holds the Reply's Prompt as `messageId`, though the Reply may
- * never finish.
- */
+/** The session holds the Prompt as `messageId` even if the Reply never ends. */
 export const PromptRecordedMessage = z.strictObject({
   type: z.literal('PROMPT_RECORDED'),
   treeId: z.uuid(),
@@ -278,16 +265,12 @@ export interface ProviderDriver {
   }): Promise<boolean>
   /** Once `signal` aborts, a driver still waiting ends its vendor program. */
   runOneShot(input: OneShotRequest, signal: AbortSignal): Promise<string>
-  /**
-   * Resolves once the vendor program holds the server's tokens, having called
-   * `openPage` with the page the user signs in on.
-   */
+  /** Resolves once the vendor program holds the server's tokens. */
   mcpSignIn(
     request: McpSignInRequest,
     openPage: (url: string) => void,
     signal: AbortSignal
   ): Promise<void>
-  /** Each server's status, as a Reply's vendor program reports it. */
   onMcpServerStatus(listener: (status: HostMcpServerStatus) => void): void
 }
 

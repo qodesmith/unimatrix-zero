@@ -1,4 +1,3 @@
-/** Needs a real plan and the env `bun run provider-checks` sets. */
 import type {Query} from '@anthropic-ai/claude-agent-sdk'
 import type {
   ProviderDriver,
@@ -312,7 +311,6 @@ function continuing(session: SessionRef, fork = false): ReplySession {
   return {...session, type: fork ? 'fork' : 'continue'}
 }
 
-/** Served only through the Reply, which sits before a Compaction. */
 function reaching(session: ReplyRecorded['session']): ReplySession {
   return {...session, type: 'fork', servedThrough: session.messageId}
 }
@@ -909,7 +907,6 @@ describe.skipIf(!program || !configDir)('a live Claude', () => {
       return last
     }
 
-    /** Stopping the Retry at its first text leaves the session as a quit would. */
     async function quitInRetry() {
       const first = await live.reply('Reply with the single word TEAL.', null)
       const above = first.recorded.session
@@ -2407,9 +2404,8 @@ describe.skipIf(!program || !configDir)('a live Claude', () => {
     expect(after?.tools).not.toContain('WebFetch')
     expect(after?.tools).not.toContain('WebSearch')
     expect(after?.tools).toContain('Skill')
-    // `claude` lists the connectors by the end of a Reply, so the reads after
-    // Replies 1 and 3 are fair. Only an account with a connector has any: the
-    // maintainer's has some.
+    // `claude` lists the connectors by the end of a Reply; only an account with
+    // a connector, like the maintainer's, has any.
     expect((await live.queries[1]?.mcpServerStatus())?.length).toBeGreaterThan(
       0
     )
@@ -2948,7 +2944,6 @@ describe.skipIf(!program || !configDir)('a live Claude', () => {
       expect(sent.at(-1)).toMatchObject({status: 'complete'})
       expect(textOf(sent)).toMatch(/heron/i)
       expect(textOf(sent)).toMatch(/maple/i)
-      // Each file's path is in the Prompt too: a tool call would read it there.
       expect(toolCallsIn(sent)).toEqual([])
 
       const replayed = await Array.fromAsync(
