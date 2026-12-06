@@ -4,6 +4,7 @@ import type {
   ReplyRequest,
   StartReplyEvent,
 } from '@uz/contract/host'
+import type {McpServerConfig} from '@uz/contract/mcp-servers'
 import type {ApprovalAnswer} from '@uz/contract/turns'
 
 import {heldIdle} from '#modules/test-idle/main'
@@ -50,6 +51,16 @@ const POKE_ONCE = `Call the poke tool of the ${FAKE_MCP_SERVER_ID} MCP server on
 const POKE_TWICE = `Call the poke tool of the ${FAKE_MCP_SERVER_ID} MCP server twice, one call after the other. Then reply with only the word DONE.`
 
 type Streamed = StartReplyEvent
+
+const EXITS_AT_ONCE = {
+  id: 'exits-at-once',
+  transport: {
+    type: 'stdio',
+    command: process.execPath,
+    args: ['-e', 'process.exit(1)'],
+    env: {ELECTRON_RUN_AS_NODE: '1'},
+  },
+} as const satisfies McpServerConfig
 
 function newFolder() {
   return fs.realpathSync(
@@ -344,6 +355,40 @@ describe.skipIf(!program || !configDir)(
       } finally {
         await server.close()
         spawnSync('/usr/bin/security', ['delete-generic-password', '-s', item])
+        fs.rmSync(scratch, {recursive: true, force: true})
+        fs.rmSync(tree, {recursive: true, force: true})
+      }
+    }, 300_000)
+
+    it('[dep:claude-mcp-status-check] reads each server’s status with no Prompt: one behind OAuth needs a sign-in, the fake stdio server is connected, and one whose program exits at once failed', async () => {
+      const scratch = newFolder()
+      const tree = newFolder()
+      const oauth = await startOAuthMcpServer()
+      const live = liveDriver([], scratch)
+
+      try {
+        await live.driver.checkMcpServers({
+          servers: [
+            oauth.config,
+            fakeMcpServer(path.join(tree, CALLS)),
+            EXITS_AT_ONCE,
+          ],
+          vendorProgram: request('', tree, [], scratch).vendorProgram,
+        })
+
+        expect(
+          Object.fromEntries(
+            live.statuses.map(({serverId, status}) => [serverId, status])
+          )
+        ).toEqual({
+          [OAUTH_MCP_SERVER_ID]: 'needs-sign-in',
+          [FAKE_MCP_SERVER_ID]: 'connected',
+          [EXITS_AT_ONCE.id]: 'failed',
+        })
+
+        await live.done()
+      } finally {
+        await oauth.close()
         fs.rmSync(scratch, {recursive: true, force: true})
         fs.rmSync(tree, {recursive: true, force: true})
       }
