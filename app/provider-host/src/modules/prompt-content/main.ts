@@ -111,7 +111,6 @@ function editLine({path, change}: HostChangedFile) {
 
 const FILES_NAMED = 10
 
-/** The files the user changed by hand in the Working copy before a Prompt. */
 export function userEditLines(userEdit: HostChangedFile[] = []): Piece[] {
   if (userEdit.length === 0) return []
 
@@ -234,10 +233,7 @@ async function partsOf(piece: Piece): Promise<ContentPart[]> {
   }
 }
 
-/**
- * Reads each inline file afresh. Never empty, and no text in it is empty
- * unless it is the only part.
- */
+/** Never empty, and no text part is empty unless it is the only part. */
 export async function readContent(pieces: Piece[]): Promise<ContentPart[]> {
   const parts = (await Promise.all(pieces.map(partsOf))).flat()
 

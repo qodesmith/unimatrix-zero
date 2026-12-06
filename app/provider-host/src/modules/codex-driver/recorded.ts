@@ -216,7 +216,6 @@ export function readRecording(name: string) {
         nth(sent('account/rateLimits/updated', false), 0, 'rate limits')
       ).rateLimits
     },
-    /** Each MCP tool call Codex finished, in order. */
     mcpToolCalls() {
       return sent('item/completed', false).flatMap(params => {
         const {item} = CompletedSchema.parse(params)

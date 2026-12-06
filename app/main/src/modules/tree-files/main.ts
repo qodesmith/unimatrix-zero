@@ -74,21 +74,16 @@ export interface TreeFilesDeps {
   mostLinkedFiles?: number
 }
 
-/** What a Reply is sent once its Working copy is ready. */
 export interface ReadyWorkingCopy {
   notes: WorkingCopyNotes
   /** The Prompt's User edit, recorded as it was sent. */
   userEdit: ChangedFile[]
 }
 
-/** Where a Reply runs, and what its files section says once it may start. */
 export interface ClaimedWorkingCopy {
   id: string
   folder: string
-  /**
-   * Rejects, with a message for the user, when the folder could not be
-   * filled; a value when nothing waits.
-   */
+  /** Rejects with a message for the user when the fill fails. */
   ready: Promise<ReadyWorkingCopy> | ReadyWorkingCopy
 }
 
@@ -181,10 +176,7 @@ export function createTreeFiles({
     report,
   })
 
-  /**
-   * Settles once the Tree has no Snapshot in progress, first taking the
-   * parent Reply's if it misses one. Never rejects.
-   */
+  /** Takes the parent Reply's missing Snapshot first. Never rejects. */
   function snapshotsBefore(
     row: WorkingCopyRow,
     parentReplyId: string | null
@@ -207,9 +199,7 @@ export function createTreeFiles({
   }
 
   /**
-   * A reused Working copy waits for the Tree's Snapshots, and then for the
-   * one of what the user changed by hand; the Tree's first starts empty. A
-   * "Work in a folder…" that fails while the Reply waits takes the copy back
+   * A "Work in a folder…" that fails while the Reply waits takes the copy back
    * from it.
    */
   function readyToReuse(
@@ -233,10 +223,7 @@ export function createTreeFiles({
     })
   }
 
-  /**
-   * Its folders go once the rows are saved. A folder that can't be removed
-   * only takes up space.
-   */
+  /** Folders go only after the rows are saved. */
   function removeGone(tx: Writer, treeId: string) {
     const gone = removeHeadless(tx, treeId)
 
@@ -255,10 +242,7 @@ export function createTreeFiles({
     })
   }
 
-  /**
-   * A fill that failed or was cut off is started again from an empty folder.
-   * A Linked folder that is gone stays gone.
-   */
+  /** A Linked folder that is gone is never recreated. */
   function claimIn(tx: Writer, claim: Claim) {
     const {row, afterReply} = claimRows(tx, userData, claim)
     const folder = folderOf(userData, row)
@@ -283,11 +267,7 @@ export function createTreeFiles({
     return row?.filled ? folderOf(userData, row) : null
   }
 
-  /**
-   * A Thread goes on in its own Working copy; a new Branch, a Retry whose
-   * copy moved on and the Tree's first Prompt get a new one. Call it once the
-   * Reply is saved, before it starts.
-   */
+  /** Call once the Reply is saved, before it starts. */
   function claimWorkingCopy(claim: Claim, tx?: Writer): ClaimedWorkingCopy {
     const {row, folder, afterReply, gone} = tx
       ? claimIn(tx, claim)
@@ -314,7 +294,6 @@ export function createTreeFiles({
     return {id: row.id, folder, ready}
   }
 
-  /** After Turns are deleted: their Working copies go with their leaves. */
   function repliesDeleted(treeId: string) {
     removeGone(db, treeId)
   }

@@ -52,7 +52,6 @@ async function linesOf(socket: net.Socket) {
     .map(line => JSON.parse(line) as unknown)
 }
 
-/** Stands in for the elevated helper: says what it was told to run, then exits 0. */
 async function runElevated(nonce: string) {
   const runner = await connect({role: 'run', nonce})
 

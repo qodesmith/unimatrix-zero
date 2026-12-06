@@ -14,8 +14,7 @@ const PARSED = new Set([
   '.cjs',
 ])
 
-// A comment a tool may read, such as `@vitest-environment`, which picks where
-// a test runs.
+// A comment a tool may read, such as `@vitest-environment`.
 const DIRECTIVE = /@[a-z]|__[A-Z_]+__/
 
 const BigIntValue = z.bigint()
@@ -60,10 +59,7 @@ export function treeOf(file: string, source: string) {
   })
 }
 
-/**
- * Whether two versions of a file, with their types erased, parse to the same
- * syntax tree and hold the same directive comments in the same order.
- */
+/** Same tree with types erased, and the same directive comments in order. */
 export function sameCode(file: string, before: string, after: string) {
   if (!isCode(file)) return false
 

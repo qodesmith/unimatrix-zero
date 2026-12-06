@@ -21,7 +21,6 @@ import {MissingProgram} from './MissingProgram'
 
 interface TreeMcpServersProps {
   treeId: string
-  /** The ids switched on in this Tree. */
   mcpServerIds: string[]
 }
 

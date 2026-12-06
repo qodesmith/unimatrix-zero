@@ -66,7 +66,6 @@ interface ShownProps {
   note: string | null
   pathOnly: boolean
   onRemove?: () => void
-  /** Offered on a folder's chip only. */
   onWorkInFolder?: (folder: string) => void
 }
 

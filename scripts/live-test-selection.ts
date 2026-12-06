@@ -215,8 +215,6 @@ export function pickLiveTests(input: {
 
     if (head === null) throw new Error(`${liveTest.file} doesn't parse.`)
 
-    // A run picks a test by its title and its `describe`s' titles, so it would
-    // leave this one out and still pass.
     if (head.untitled > 0) {
       throw new Error(
         `${liveTest.file} has a test or a \`describe\` whose title isn't a plain string. Give it one, so a run can pick its tests.`

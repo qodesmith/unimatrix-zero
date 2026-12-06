@@ -77,7 +77,6 @@ function readWord(command: string, at: number) {
   return {text, next: index, raw: command.slice(at, index)}
 }
 
-/** `>`, `>>`, `>&`, `<`, `<&` or `<>` from `at`. `<<` is a here-document. */
 function readRedirect(command: string, at: number) {
   if (command.startsWith('<<', at)) return {heredoc: true, next: at}
 
@@ -87,10 +86,7 @@ function readRedirect(command: string, at: number) {
   return {heredoc: false, next: at + (long ? 2 : 1)}
 }
 
-/**
- * Past a space, a comment or a line that goes on, or undefined at anything
- * else.
- */
+/** Past a space, a comment or a line continuation; else undefined. */
 function skipped(command: string, at: number) {
   const char = command[at] ?? ''
 

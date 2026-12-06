@@ -19,18 +19,14 @@ const TEMP_FOLDER_STAND_IN = '/temp-folder'
 
 export const HOME_STAND_IN = '/Users/sam'
 
-/**
- * The Tree a recording live test writes in, so a replay sends the same folder
- * of its Tree's other Working copies.
- */
+/** Fixed, so a replay sends the same other-Working-copies folder. */
 export const RECORDED_TREE_ID = '11111111-1111-4111-8111-111111111111'
 
 const claims = new Map<string, symbol>()
 
 /**
- * Claims each of `files` for a new recorder, and gives its `write`, which
- * writes a file only while no later recorder has claimed it. A retried live
- * test's first try shares this process, so it can't write over the retry's.
+ * `write` writes a file only while no later recorder has claimed it, so a
+ * retried live test's first try, in this process, can't overwrite the retry's.
  */
 export function claimRecordings(files: string[]) {
   const claim = Symbol('recorder')
@@ -69,10 +65,7 @@ export function tempFolderNames() {
   }
 }
 
-/**
- * This machine's temp and home folders, each with its stand-in, in the order
- * a recorder swaps them.
- */
+/** In the order a recorder swaps them. */
 export function machineStandIns() {
   return [
     ...tempFolders().map(folder => [folder, TEMP_FOLDER_STAND_IN] as const),
@@ -124,10 +117,7 @@ function changedSetting(where, fields, recorded, sent, skip) {
 }
 `
 
-/**
- * Replaces `from` in the pieces as if they were one string, keeping each
- * piece's place: a match goes into the piece it starts in.
- */
+/** A match across pieces goes into the piece it starts in. */
 export function replaceAcross(pieces: string[], from: string, to: string) {
   const whole = pieces.join('')
   let length = 0
@@ -157,10 +147,7 @@ export function buildOf(name: string, program: string) {
   return `${name} ${version}`
 }
 
-/**
- * Every email, home folder, macOS temp folder and account id in a directory of
- * recordings that is not one of `standIns`, as `file:line found`.
- */
+/** Each private detail that isn't one of `standIns`, as `file:line found`. */
 export function privateDetailsIn(directory: string, standIns: string[]) {
   return fs
     .readdirSync(directory)

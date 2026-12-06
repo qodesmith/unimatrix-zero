@@ -4,9 +4,8 @@ import fs from 'node:fs'
 import path from 'node:path'
 
 /**
- * Through the nearest folder that exists, so `/var` and `/private/var` agree.
- * Only `native` returns the letter case on disk: Node's own keeps the case
- * it was given.
+ * Through the nearest existing folder, so `/var` and `/private/var` agree.
+ * Only `native` returns the letter case on disk.
  */
 export function realPath(target: string): string {
   try {
@@ -61,7 +60,6 @@ export function isHidden(
   return hiddenFolders.some(folder => isAtOrUnder(folder, absolute))
 }
 
-/** Where a Reply's Working copy is, and where its Tree's others can be. */
 export type BranchFolders = Pick<
   ReplyRequest,
   | 'treeId'
@@ -79,9 +77,8 @@ function isLinked({workingCopy, linkedFolder}: BranchFolders) {
 }
 
 /**
- * Where the Tree's first Working copy is. Any other Working copy in neither
- * folder claims none of the Trees' folder, so every Tree's first is hidden
- * from it.
+ * A Working copy in neither folder claims none of the Trees' folder, so every
+ * Tree's first Working copy is hidden from it.
  */
 function firstOf(folders: BranchFolders) {
   const {treeId, workingCopy, treesFolder, workingCopiesFolder} = folders
@@ -95,10 +92,6 @@ function firstOf(folders: BranchFolders) {
     : workingCopy
 }
 
-/**
- * A Tree's own folder under each folder that holds every Tree's: its first
- * Working copy, and the folder of its others.
- */
 export function workingCopySplits(
   folders: BranchFolders
 ): [first: TreeSplit, others: TreeSplit] {
@@ -111,8 +104,8 @@ export function workingCopySplits(
 }
 
 /**
- * Readable, so the AI can combine Branches, but never this Reply's to edit.
- * The Linked folder is another Branch's to every Reply that isn't in it.
+ * Readable, so the AI can combine Branches, but never editable. The Linked
+ * folder is another Branch to every Reply outside it.
  */
 export function isInAnotherBranch(folders: BranchFolders, file: string) {
   const absolute = path.resolve(folders.workingCopy, file)
@@ -138,7 +131,7 @@ function isInAnotherTreesCopy(folders: BranchFolders, file: string) {
 }
 
 /**
- * Closed to edits. Every attachment is: its link shares its bytes with the
+ * Every attachment is closed to edits: its link shares its bytes with the
  * store and with each other Tree that holds it.
  */
 export function isOffLimits(
@@ -183,10 +176,6 @@ function namesIn(folder: string) {
   }
 }
 
-/**
- * A folder not made yet holds no other Tree's: attachments have none until the
- * first is sent.
- */
 export function otherTreeFolders({own, all}: TreeSplit) {
   const names = namesBelow(all, own)
 

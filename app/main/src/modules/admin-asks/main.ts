@@ -39,7 +39,7 @@ function holdsCall(command: string, args: readonly string[]) {
 interface Held {
   command: string
   password: string
-  /** The command's tool call. A Subagent's card has none. */
+  /** None on a Subagent's card. */
   toolCallId: string | undefined
 }
 

@@ -19,7 +19,6 @@ const TextPartSchema = z.looseObject({
   text: z.string(),
 })
 
-/** A part that isn't text, such as an image, shows as nothing. */
 function mcpResultText(content: unknown[]) {
   return content
     .flatMap(part => {
@@ -264,10 +263,9 @@ export function createReplyMapper(ids: ReplyIds, workingCopy: string) {
   }
 
   /**
-   * Codex sends no `item/completed` for a command its Sandbox refused, and the
-   * turn still completes. A tool call left open in a stopped or failed turn
-   * stays open, which the app shows as cut off, unless it's an edit that was
-   * `neverAllowed`.
+   * Codex sends no `item/completed` for a command its Sandbox refused, yet the
+   * turn completes. In a stopped or failed turn an open call stays open, shown
+   * as cut off.
    */
   function failUnfinished(turn: CodexTurn): ContentEvent[] {
     if (turn.status !== 'completed') return []

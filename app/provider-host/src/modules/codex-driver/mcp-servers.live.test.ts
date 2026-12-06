@@ -188,10 +188,6 @@ function treeReplies(
 
 const POKE_ONCE = `Call the \`poke\` tool of the \`${FAKE_MCP_SERVER_ID}\` MCP server once. If it is declined, don’t try again. Reply with only what it returned, or DONE.`
 
-/**
- * A Keychain item Codex would have written for the server, if any. Only a Mac
- * has the Keychain.
- */
 function inKeychain(account: string) {
   if (process.platform !== 'darwin') return false
 
@@ -336,7 +332,6 @@ describe.skipIf(!folder)(
           .map(status => status.status)
       }
 
-      // As a user would, sign in once the app shows the server needs it.
       async function signInWhenAsked(url: string) {
         await expect.poll(shown).toContain('needs-sign-in')
         await actAsBrowser(url)

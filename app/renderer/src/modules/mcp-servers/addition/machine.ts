@@ -45,7 +45,6 @@ export type AdditionEvent =
 
 export const initialAddition: AdditionState = {status: 'idle'}
 
-/** A review screen comes first when an addition runs a local command. */
 function needsReview(servers: McpServerDraft[]) {
   return servers.some(server => server.transport.type === 'stdio')
 }

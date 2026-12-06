@@ -67,8 +67,8 @@ export interface TurnsDeps {
   hosts: ReplyHosts
   vendorProgramFor: (provider: ProviderId) => SignInRequest
   /**
-   * Where the Reply runs. It waits for `ready`, so it never writes into a
-   * Snapshot being taken or a folder still being filled.
+   * Waits for `ready`, so it never writes into a Snapshot being taken or a
+   * folder still being filled.
    */
   workingCopyFor: (
     claim: Claim,

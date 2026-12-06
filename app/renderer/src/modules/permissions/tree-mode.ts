@@ -8,7 +8,6 @@ import {MODES, MODE_NAMES} from './modes'
 /** 'global' while the Tree has no mode of its own. */
 export type TreeModeChoice = PermissionMode | 'global'
 
-/** The label's menu and the Tree panel offer the same choices. */
 export function useTreeMode(treeId: string, ownMode: PermissionMode | null) {
   const {permissionMode: globalMode} = useSettings()
   const command = useCommand()

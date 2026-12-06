@@ -11,9 +11,8 @@ const MARK = 'mark-1f0c'
 let folder: string
 
 /**
- * Stands in for `sudo`: notes what it was given, asks once on stderr, and runs
- * the command only for the password `right`. `open` runs it without reading
- * the password, as `sudo` does for an account that needs none.
+ * Runs the command only for the password `right`; `open` runs it unasked, as
+ * `sudo` does for an account that needs no password.
  */
 function fakeSudo(kind: 'asks' | 'open') {
   const file = path.join(folder, `sudo-${kind}`)

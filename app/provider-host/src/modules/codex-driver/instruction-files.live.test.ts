@@ -83,8 +83,7 @@ function answeredOk(response: http.ServerResponse) {
 }
 
 /**
- * Answers every Model request with `ok` and keeps its body as text. Codex
- * learns the Model's tools from `/models`, so it gets the signed-in home's
+ * Codex learns the Model's tools from `/models`, so serve the signed-in home's
  * cached list.
  */
 async function startRecordingApi(source: string) {

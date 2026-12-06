@@ -188,10 +188,6 @@ export type AfterReply =
   | {replacing: false; replyId: string}
   | {replacing: true; held: string | null}
 
-/**
- * Records which Working copy the Reply runs in, making the row of a new one.
- * A Tree's first is its own folder in `trees/`, or its Linked folder.
- */
 export function claimWorkingCopy(tx: Writer, userData: string, claim: Claim) {
   const {treeId, replyId, parentReplyId} = claim
 
@@ -302,7 +298,6 @@ export function setupCommandOf(db: Database, treeId: string) {
   )
 }
 
-/** The rows of Working copies whose last Reply is gone, now removed. */
 export function removeHeadless(tx: Writer, treeId: string) {
   const rows = tx
     .select({

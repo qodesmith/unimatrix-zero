@@ -657,7 +657,8 @@ it.skipIf(process.platform === 'win32' || process.getuid?.() === 0)(
 
     const linking = workIn(empty, first)
 
-    // Checked every turn of the event loop: expect.poll's interval can miss the link before its move fails.
+    // Checked every event loop turn: expect.poll's interval can miss the link
+    // before its move fails.
     while (linkedFolder() === null) {
       await new Promise(resolve => {
         setImmediate(resolve)

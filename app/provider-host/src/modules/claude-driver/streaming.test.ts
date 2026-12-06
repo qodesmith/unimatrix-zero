@@ -141,18 +141,11 @@ function edited(name: string, edit: (lines: RecordedLine[]) => RecordedLine[]) {
   return file
 }
 
-/**
- * Settings a test sends differently from its recording on purpose, and why:
- * to the `claude` started at `run`, from 0, or to every one.
- */
+/** `run` counts `claude`s from 0; with none, it skips for every one. */
 function skipping(reason: string, fields: string[], run?: number) {
   return {skip: fields.map(field => ({field, reason, run}))}
 }
 
-/**
- * For each `claude` started at one of `runs`, from 0, that is a one-shot or
- * lists the Models: a Reply's recording stands in for what `claude` answers.
- */
 function noRecordingOf(...runs: number[]) {
   return {
     skip: runs.map(run => ({
@@ -180,15 +173,11 @@ const COMPACTED_EARLY = skipping(
   ['env.CLAUDE_AUTOCOMPACT_PCT_OVERRIDE']
 )
 
-/**
- * A sign-in's `claude` keeps no session and, unlike a one-shot's, has no turn
- * limit.
- */
+/** Unlike a one-shot's, a sign-in's `claude` has no turn limit. */
 function signingIn({options}: Parameters<QueryFn>[0]) {
   return options.persistSession === false && options.maxTurns === undefined
 }
 
-/** A sign-in's `claude` that finds each of its servers connected. */
 function connectedAtOnce({options}: Parameters<QueryFn>[0]) {
   const ended = Promise.withResolvers<IteratorResult<never>>()
 
@@ -570,10 +559,6 @@ const MessageDeltaSchema = z.looseObject({
 
 const ResultLineSchema = z.looseObject({type: z.literal('result')})
 
-/**
- * The nth `result` gets `modelUsages[n]`, or a window of 200,000 past the
- * list's end.
- */
 function withUsage(
   name: string,
   modelUsages: Record<string, {contextWindow: number}>[] = []
@@ -2822,7 +2807,6 @@ const ALLOWED = {
 
 const POKE = {kind: 'mcp-tool', server: FAKE_MCP_SERVER_ID, tool: 'poke'}
 
-/** The fake MCP server as its live test passed it, from the Tree's folder. */
 async function mcpSetUp(name: string) {
   const claude = await setUp([name])
   const statuses: HostMcpServerStatus[] = []
@@ -2996,9 +2980,8 @@ function toolCallsOf(events: Streamed[]) {
 }
 
 /**
- * Replays a recording in folders laid out as its live Sandbox test's were:
- * the Tree in a folder of Trees, with `claude`'s config folder hidden and a
- * folder for each of `recordedHidden`, the other hidden folders it names.
+ * Lays out folders as the recording's live Sandbox test had them: the Tree in
+ * a folder of Trees, with `claude`'s config folder and `recordedHidden` hidden.
  */
 async function sandboxSetUp(name: string, recordedHidden: string[] = []) {
   const recordedTree = recordedWorkingCopy(name)

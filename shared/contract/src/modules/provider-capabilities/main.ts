@@ -3,7 +3,7 @@ import type {Capabilities, ProviderId} from '#modules/providers/main'
 /**
  * What each Provider can do, reported by its driver. In the renderer only
  * `test-providers` may import it: the UI branches on a status's capabilities,
- * never on a Provider's name (PRD §21).
+ * never on a Provider's name.
  */
 export const PROVIDER_CAPABILITIES: Record<ProviderId, Capabilities> = {
   claude: {

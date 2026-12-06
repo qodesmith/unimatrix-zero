@@ -611,7 +611,6 @@ function promptOf(replyId: string) {
   return found
 }
 
-/** Fails git's listing of what it ignores. */
 function failIgnoredListing() {
   const failingListing = path.join(userData, 'failing-listing')
   fs.writeFileSync(

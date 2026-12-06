@@ -34,9 +34,8 @@ type Asking = Pick<
 >
 
 /**
- * Who answers Codex's asking in each mode (ADR 0022): no one under Full
- * access. Every other turn names its Reviewer, since a turn's choice holds for
- * its thread from then on.
+ * Every mode but Full access names its Reviewer: a turn's choice holds for
+ * its thread from then on (ADR 0022).
  */
 function askingOf({permissionMode}: ReplyRequest): Asking {
   switch (permissionMode) {
@@ -54,9 +53,8 @@ function askingOf({permissionMode}: ReplyRequest): Asking {
 }
 
 /**
- * Every mode but Full access runs in the Sandbox: the profile in the thread's
- * `config`, which a `sandbox` here would replace. Where the profile can't run
- * yet, `workspace-write` holds instead (ADR 0018).
+ * A `sandbox` here would replace the profile in the thread's `config`. Where
+ * the profile can't run, `workspace-write` stands in (ADR 0018).
  */
 function threadAccessOf(request: ReplyRequest, platform: NodeJS.Platform) {
   const asking = askingOf(request)
@@ -92,9 +90,8 @@ function turnSandboxOf(
 }
 
 /**
- * The same access for one turn, which holds for its thread from then on. A
- * `sandboxPolicy` replaces the thread's profile for good, so a sandboxed turn
- * sends none: its thread was loaded with the profile.
+ * Holds for the thread from then on. A `sandboxPolicy` replaces the thread's
+ * profile for good, so a sandboxed turn sends none.
  */
 export function turnAccessOf(request: ReplyRequest, platform: NodeJS.Platform) {
   return {
@@ -203,8 +200,8 @@ async function newThread(
 }
 
 /**
- * The one way a session is rebuilt from its Thread (ADR 0001): `restore` from
- * the app's copy first, else a new thread. Null `restore`: no session exists.
+ * The one way a session is rebuilt from its Thread (ADR 0001). Null
+ * `restore`: no session exists.
  */
 export async function openThread(
   opening: Opening,

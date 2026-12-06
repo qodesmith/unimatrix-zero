@@ -209,7 +209,6 @@ export function createWatching({
     return watched?.treeId === treeId && watched.folder === folder
   }
 
-  /** Watches again when what git ignores in the watched folder changed. */
   function ignore(treeId: string, folder: string, ignored: readonly string[]) {
     const paths = pathsOf(ignored)
 

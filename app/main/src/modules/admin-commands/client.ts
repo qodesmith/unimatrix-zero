@@ -10,7 +10,6 @@ export function isAsk(name: string) {
   return ASK.test(name)
 }
 
-/** What the client puts in its ask's folder. */
 export const ASK_FILES = {
   command: 'command',
   out: 'out',
@@ -19,12 +18,9 @@ export const ASK_FILES = {
 }
 
 /**
- * The AI's commands run this on macOS and Linux. It asks through files and
- * named pipes in a temp folder, the one way out of both vendors' Sandboxes: a
- * command inside one can reach no socket. The ask's folder is renamed into
- * place, so the app never reads half of one. While it waits, the app sends
- * empty lines down `exit`: a line that can't be written tells the app the
- * client is gone.
+ * Asks through files and named pipes in a temp folder: a command inside either
+ * vendor's Sandbox can reach no socket. The ask's folder is renamed into
+ * place, so the app never reads half of one.
  */
 function clientScript(asks: string) {
   return `#!/bin/sh

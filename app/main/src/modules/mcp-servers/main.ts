@@ -158,7 +158,6 @@ export function createMcpServers(db: Database) {
   }
 }
 
-/** The newest status of each server on each Provider, for the SNAPSHOT. */
 export function createMcpServerStatus(publish: (event: AppEvent) => void) {
   const newest = new Map<string, McpServerStatus>()
 

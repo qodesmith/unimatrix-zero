@@ -3,10 +3,7 @@ import type {Notification} from './wire'
 import type {HostMcpServerStatus} from '@uz/contract/host'
 import type {McpServerConfig, McpTransport} from '@uz/contract/mcp-servers'
 
-/**
- * Under Supervised, `writes` asks before every tool its server doesn't mark
- * read-only, as the approval card needs.
- */
+/** `writes` asks before every tool its server doesn't mark read-only. */
 const APPROVAL = {default_tools_approval_mode: 'writes'} as const
 
 function serverConfigOf(transport: McpTransport) {

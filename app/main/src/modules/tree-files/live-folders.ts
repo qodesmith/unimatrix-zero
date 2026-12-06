@@ -38,10 +38,7 @@ type ShownReply = NonNullable<
   Extract<Command, {type: 'tree-files.show'}>['shown']
 >
 
-/**
- * A leaf Reply's folder as it is now, watched while the file tree shows that
- * Reply.
- */
+/** A leaf Reply's folder as it is now, watched while the file tree shows it. */
 export function createLiveFolders({
   db,
   git,
@@ -181,9 +178,7 @@ export function createLiveFolders({
 
   /**
    * Taken in the Tree's queue, so never while a Snapshot stages the same
-   * index. One that fails is reported, and the files are listed as last saved.
-   * Starts watching the folder while the file tree shows the Reply. Every call
-   * that comes while a staging waits in the queue shares it.
+   * index. Null on failure: the files are listed as last saved.
    */
   async function folderNow(treeId: string, replyId: string) {
     const key = `${treeId}/${replyId}`

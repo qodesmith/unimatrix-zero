@@ -2,7 +2,6 @@ import type {McpTransport} from '@uz/contract/mcp-servers'
 
 import {z} from 'zod'
 
-/** One server in the user's file, before the library's schema checks it. */
 export interface ServerFound {
   transport: McpTransport | null
   /** What the library can't hold, in words a non-developer can read. */

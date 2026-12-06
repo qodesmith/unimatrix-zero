@@ -6,10 +6,8 @@ export type Fed =
   | {kind: 'approval'; event: ApprovalEvent}
 
 /**
- * A Reply's messages with the approval events `claude`'s callback raises in
- * between. The SDK calls back as it reads, maybe before the Reply has taken
- * the messages read before, so a card waits until its tool call's message is
- * taken.
+ * The SDK calls back as it reads, maybe before the Reply has taken the messages
+ * read before, so a card waits until its tool call's message is taken.
  */
 export function createApprovalFeed() {
   const held: ApprovalEvent[] = []

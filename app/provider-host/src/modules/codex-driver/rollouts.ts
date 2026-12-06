@@ -63,10 +63,9 @@ function startsWithSaved(target: string, saved: Buffer) {
 }
 
 /**
- * Codex rewrites a compressed rollout it resumes as plain `.jsonl`, so when
- * both names are kept the `.zst` is the older and left out. A rollout Codex
- * carried past the saved copy, as through an interrupted Reply, is kept,
- * unless a rewind is to drop what it carried.
+ * Codex rewrites a compressed rollout it resumes as plain `.jsonl`, so with
+ * both names kept the `.zst` is older and left out. A rollout Codex carried
+ * past the saved copy is kept, unless a rewind is to drop what it carried.
  */
 export function writeRolloutsBack(
   codexHome: string,

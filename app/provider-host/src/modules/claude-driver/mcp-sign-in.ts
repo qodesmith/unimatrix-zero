@@ -44,7 +44,6 @@ interface McpAuthenticating {
 /** A failure told in words the user can act on. */
 class SignInError extends Error {}
 
-/** The SDK has the method, though its types leave it out. */
 function canAuthenticate(running: Query): running is Query & McpAuthenticating {
   return (
     'mcpAuthenticate' in running &&
@@ -80,7 +79,6 @@ function failure(server: McpServerStatus | null) {
   )
 }
 
-/** Waits out `pending`, as `claude` connects. */
 async function settled(signing: Signing) {
   for (;;) {
     const server = await statusOf(signing)

@@ -131,9 +131,8 @@ export const FakeClaudeRunSchema = z.strictObject({
 })
 
 /**
- * Exits on any line the SDK writes that isn't the next one recorded, and when
- * the app's options, its environment variables or its `initialize` request
- * aren't the recorded ones.
+ * Exits on any line the SDK writes that isn't the next one recorded, or on
+ * options, variables or an `initialize` request unlike the recorded ones.
  */
 const SCRIPT = `
 import fs from 'node:fs'

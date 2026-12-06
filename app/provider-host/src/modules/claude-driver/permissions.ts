@@ -239,10 +239,6 @@ export type SandboxFolders = Pick<
   | 'attachmentFolders'
 >
 
-/**
- * Each Tree's Working copies and attachments are split the way the Trees'
- * folders are, so the rules for another Tree's files hold for all of them.
- */
 function perTree(folders: SandboxFolders) {
   return [...workingCopySplits(folders), folders.attachmentFolders]
 }
@@ -392,9 +388,8 @@ export function editDecision(
 }
 
 /**
- * Full access protects nothing of the user's, but the app keeps its own
- * Branches apart: an edit into another Branch's files is refused there too.
- * A command can still reach them.
+ * Full access still refuses an edit into another Branch's files, though a
+ * command can still reach them.
  */
 function fullAccessEditDecision(
   toolName: string,

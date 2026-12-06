@@ -973,8 +973,8 @@ function answeredOk(response: http.ServerResponse, count: number) {
 }
 
 /**
- * Answers every Model request with `ok` and keeps its body. Codex learns the
- * Model's tools from `/models`, so it gets the signed-in home's cached list.
+ * Codex learns the Model's tools from `/models`, so serve the signed-in home's
+ * cached list.
  */
 async function startRecordingApi(source: string) {
   const {etag = 'stand-in', models} = ModelsCache.parse(

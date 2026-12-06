@@ -82,7 +82,6 @@ export function gitFolderFor(
     : null
 }
 
-/** Where the app puts `uz-admin` for the AI's commands to run. */
 export function adminFolderFor({userData}: Machine) {
   return path.join(userData, 'admin')
 }

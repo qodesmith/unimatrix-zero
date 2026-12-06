@@ -38,10 +38,7 @@ function mayBePointer(size: number) {
   return size === POINTER_BYTES
 }
 
-/**
- * The Tree's own read-only copy of a large file, named by its hash, in a
- * folder next to the store (ADR 0010).
- */
+/** Read-only, named by its hash, in a folder beside the store (ADR 0010). */
 export function largeFileIn(store: string, hash: string) {
   return path.join(
     path.dirname(store),
@@ -133,7 +130,7 @@ export interface Entry {
 /** `<mode> blob <object> <size>\t<path>`, the size padded with spaces. */
 const LONG_ENTRY = /^(\d+) blob ([\da-f]+) +(\d+)\t(.+)$/su
 
-/** Each file in `commit` by path, a large file's size its own. */
+/** A large file's size is its own, not its pointer's. */
 export async function entriesOf(
   git: Git,
   store: string,

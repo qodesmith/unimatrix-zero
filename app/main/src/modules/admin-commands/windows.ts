@@ -40,7 +40,7 @@ export interface WindowsAdminDeps {
   pipe: string
   ask: AdminAsks['ask']
   replyAt: (folder: string) => PlacedReply | null
-  /** Brings up UAC for the helper. False when Windows gave no admin rights. */
+  /** False when Windows gave no admin rights. */
   elevate: (nonce: string) => Promise<boolean>
   newNonce: () => string
   wait: (ms: number) => Promise<void>

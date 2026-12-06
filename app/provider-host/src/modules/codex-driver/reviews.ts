@@ -81,7 +81,6 @@ interface TurnReviewsOptions {
   workingCopy: string
 }
 
-/** Codex's Reviewer, under Auto, as the Reply's review events. */
 export function createTurnReviews({ids, workingCopy}: TurnReviewsOptions) {
   const open = new Set<string>()
 

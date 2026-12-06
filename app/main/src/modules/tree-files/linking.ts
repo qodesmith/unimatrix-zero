@@ -56,7 +56,7 @@ function tooMany(most: number) {
 /** Rebuilt by macOS in every folder it shows; each folder keeps its own. */
 const MAC_FOLDER_FILE = '.DS_Store'
 
-/** A new repository's, which a folder holding no files may have. */
+/** A new repository's, which an otherwise empty folder may hold. */
 const USERS_GIT = '.git'
 
 type WorkInFolderRequest = Omit<
@@ -208,9 +208,7 @@ async function moveInto(
 }
 
 /**
- * "Work in a folder…": a Tree with no files takes any folder, snapshotted as
- * it is; a Tree with files moves the Thread's into an empty one, one way. The
- * folder's own `.git` is never written: the store and its indexes are the
+ * The folder's own `.git` is never written: the store and its indexes are the
  * app's.
  */
 export function createLinking(deps: LinkingDeps) {
@@ -310,10 +308,6 @@ export function createLinking(deps: LinkingDeps) {
     })
   }
 
-  /**
-   * The Thread's files, from its Working copy or else its Snapshot; with no
-   * files, its empty Working copy just goes.
-   */
   async function bringFiles(
     treeId: string,
     row: {id: string; folder: string; headReplyId: string | null},
@@ -348,10 +342,7 @@ export function createLinking(deps: LinkingDeps) {
     }
   }
 
-  /**
-   * Puts the Tree back as it was before `saveLink`, its files included.
-   * `kept` is what the folder held before files were brought in, if any were.
-   */
+  /** `kept` is what the folder held before files were brought in, if any were. */
   async function undoLink(
     treeId: string,
     row: {id: string; folder: string},
@@ -459,10 +450,7 @@ export function createLinking(deps: LinkingDeps) {
   }
 
   return {
-    /**
-     * "Work in a folder…", picking one with the user when `folder` is null.
-     * Rejects with a message for the user.
-     */
+    /** Rejects with a message for the user. */
     workInFolder: async (request: WorkInFolderRequest) => {
       const folder =
         request.folder ?? (await deps.desktop.pickFolder('Work Here'))

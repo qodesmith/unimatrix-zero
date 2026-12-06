@@ -1,7 +1,4 @@
-/**
- * Calls `close` once a warm vendor program has sat idle long enough. What it
- * returns calls that off, for a Reply that claims the program first.
- */
+/** Calls `close` once idle long enough; what it returns calls that off. */
 export type WhenIdle = (close: () => void) => () => void
 
 export function idleFor(ms: number): WhenIdle {

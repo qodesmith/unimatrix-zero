@@ -24,10 +24,6 @@ import {createClaudeDriver, spawnClaude} from './main'
 const program = process.env.UZ_LIVE_CLAUDE_PROGRAM ?? ''
 const configDir = process.env.UZ_LIVE_CLAUDE_CONFIG ?? ''
 
-/**
- * Passes every request on to Anthropic's API and keeps each Model request's
- * body.
- */
 async function startRecordingApi() {
   const bodies: string[] = []
 

@@ -20,7 +20,6 @@ import {HostCommandSchema} from '@uz/contract/host'
 import {PROVIDER_CAPABILITIES} from '@uz/contract/provider-capabilities'
 import {signInFailed} from '@uz/contract/providers'
 
-/** The steps of connecting the Provider itself. */
 const CONNECT_COMMAND_TYPES = [
   'sign-in.start',
   'sign-in.page-opened',

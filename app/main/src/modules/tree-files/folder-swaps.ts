@@ -62,13 +62,11 @@ interface FolderSwapsDeps {
   queue: <T>(treeId: string, work: () => Promise<T>) => Promise<T>
   versioned: (row: WorkingCopyRow) => VersionedFolder
   report: (error: Error) => void
-  /** A Working copy that is gone stops being watched. */
   forgetFolder: (folder: string) => void
   /** After sync moves the folder to another Thread, or fails to. */
   onFolderChanged: (treeId: string) => void
 }
 
-/** Only a Put the user confirmed replaces the files of a folder no Thread is in. */
 function refuseUnconfirmed(
   linked: WorkingCopyRow | null,
   {replaceFolderFiles}: PutOptions
@@ -82,10 +80,8 @@ export interface PutOptions {
 }
 
 /**
- * "Put this Thread in the folder", "Keep the folder in sync with the
- * selected Thread" and "Stop working in this folder". A swap snapshots the
- * folder first, then replaces the files its Snapshots hold; what they leave
- * out stays.
+ * A swap snapshots the folder first, then replaces the files its Snapshots
+ * hold; what they leave out stays.
  */
 export function createFolderSwaps({
   db,

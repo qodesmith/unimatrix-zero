@@ -43,9 +43,8 @@ export function isSandboxed(
 const PROFILE = 'uz'
 
 /**
- * A permission profile, since a denied read is what stops Codex from running
- * a command again outside the Sandbox, unasked, once the Sandbox blocks it
- * (ADR 0018). `:workspace` writes in `cwd` and temp, with the network off.
+ * A denied read is what stops Codex rerunning a blocked command outside the
+ * Sandbox unasked (ADR 0018). `:workspace` writes in `cwd` and temp, offline.
  */
 function sandboxProfile(request: Configured, home: string) {
   const {workingCopy, hiddenFolders, attachmentFolders} = request

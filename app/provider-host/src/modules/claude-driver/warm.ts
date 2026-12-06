@@ -12,10 +12,7 @@ export const IDLE_CLOSE_MS = 10 * 60 * 1000
 
 export const MAX_WARM = 6
 
-/**
- * Whether `claude` reads each switch. A flip of one it doesn't read keeps a
- * warm session.
- */
+/** A flip of a switch `claude` doesn't read keeps a warm session. */
 const CLAUDE_READS: Record<keyof TreeTools, boolean> = {
   webSearch: true,
   claudeConnectors: true,
@@ -108,10 +105,8 @@ export function createWarmSessions<Session extends WarmSession>({
 
   return {
     /**
-     * Closes it at any other point, on another Model, with other Compaction
-     * Settings, under another System prompt, with other tools or MCP servers or
-     * under another Permission mode, so `claude` never runs a session twice.
-     * Another name for its Model keeps it.
+     * Closes it on any change compared below, so `claude` never runs a session
+     * twice. Another name for its Model keeps it.
      */
     claim(
       ref: SessionRef,

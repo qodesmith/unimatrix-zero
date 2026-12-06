@@ -203,10 +203,7 @@ export const ApprovalActionSchema = z.discriminatedUnion('kind', [
     command: z.string(),
     outsideSandbox: z.literal(true).optional(),
     credentialsDenied: z.literal(true).optional(),
-    /**
-     * The card carries the password field for the `sudo` the app runs for the
-     * command's `uz-admin` call (ADR 0029).
-     */
+    /** The card carries a password field for the `uz-admin` call's `sudo`. */
     asksAdminPassword: z.literal(true).optional(),
   }),
   z.strictObject({

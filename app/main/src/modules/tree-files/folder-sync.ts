@@ -24,10 +24,7 @@ interface FolderSyncDeps {
   putIn: (treeId: string, replyId: string) => Promise<boolean>
 }
 
-/**
- * "Keep the folder in sync with the selected Thread": the folder follows the
- * Thread the Files section shows, and the Tree says why when it couldn't.
- */
+/** The folder follows the Thread the Files section shows. */
 export function createFolderSync({
   db,
   queue,
@@ -105,7 +102,6 @@ export function createFolderSync({
       if (sync) catchUp(treeId)
     },
 
-    /** The Reply the file tree shows, which sync follows. */
     shown: (shown: {treeId: string; replyId: string} | null) => {
       if (!shown) return
 

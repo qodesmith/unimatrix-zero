@@ -9,7 +9,6 @@ import {ToolSwitches} from './ToolSwitches'
 interface TreeToolsSectionProps {
   treeId: string
   tools: TreeTools
-  /** The library's MCP servers switched on in this Tree. */
   mcpServerIds: string[]
 }
 

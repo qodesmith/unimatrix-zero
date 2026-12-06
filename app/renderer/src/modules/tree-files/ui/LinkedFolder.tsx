@@ -7,7 +7,6 @@ function folderName(folder: string) {
   return folder.split(/[/\\]/u).findLast(name => name !== '') ?? folder
 }
 
-/** Marks the Reply where the Thread in the folder ends. */
 export function ThreadInFolderBadge({folder}: {folder: string}) {
   return (
     <Tooltip>
@@ -22,10 +21,7 @@ export function ThreadInFolderBadge({folder}: {folder: string}) {
   )
 }
 
-/**
- * At most 60% of the Files header, cut from the start so the folder's own
- * name stays.
- */
+/** Cut from the start, so the folder's own name stays. */
 export function LinkedFolderPath({folder}: {folder: string}) {
   return (
     <Tooltip>

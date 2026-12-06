@@ -267,7 +267,6 @@ export type ToolItem = z.infer<typeof ToolItemSchema>
 
 type FileChanges = Extract<ToolItem, {type: 'fileChange'}>['changes']
 
-/** Every file a patch writes: a moved file's new place as well as its old. */
 export function pathsReached(changes: FileChanges) {
   return changes.flatMap(({path, kind}) =>
     kind.move_path ? [path, kind.move_path] : [path]
