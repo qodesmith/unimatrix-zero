@@ -4,7 +4,8 @@ import type {
   Query,
   SDKUserMessage,
 } from '@anthropic-ai/claude-agent-sdk'
-import type {McpSignInRequest} from '@uz/contract/host'
+import type {McpSignInRequest, SignInRequest} from '@uz/contract/host'
+import type {McpServerConfig} from '@uz/contract/mcp-servers'
 
 import fs from 'node:fs'
 import path from 'node:path'
@@ -152,10 +153,12 @@ function limited(signal: AbortSignal, timeoutMs: number) {
   }
 }
 
-/** Opens a `claude` holding only that server, with no Prompt. */
-function openFor(deps: McpSignInDeps, request: McpSignInRequest) {
-  const {program, configDir} = request.vendorProgram
-
+/** Opens a `claude` holding only these servers, with no Prompt. */
+export function openWithServers(
+  deps: Pick<McpSignInDeps, 'query' | 'env'>,
+  servers: McpServerConfig[],
+  {program, configDir}: SignInRequest
+) {
   if (!program) throw new Error('The manifest names no Claude program.')
 
   const held = Promise.withResolvers<void>()
@@ -175,7 +178,7 @@ function openFor(deps: McpSignInDeps, request: McpSignInRequest) {
       settings: {autoMemoryEnabled: false},
       tools: [],
       strictMcpConfig: true,
-      mcpServers: mcpServersOf([request.server]),
+      mcpServers: mcpServersOf(servers),
       persistSession: false,
     },
   })
@@ -191,7 +194,6 @@ function openFor(deps: McpSignInDeps, request: McpSignInRequest) {
       running.close()
       // `close()` returns nothing to wait on; `return()` waits for the exit.
       await running.return().catch(() => undefined)
-      fs.rmSync(path.join(configDir, NEEDS_AUTH_CACHE), {force: true})
     },
   }
 }
@@ -202,12 +204,13 @@ export async function signInToMcpServer(
   openPage: (url: string) => void,
   signal: AbortSignal
 ): Promise<void> {
-  const opened = openFor(deps, request)
+  const {server, vendorProgram} = request
+  const opened = openWithServers(deps, [server], vendorProgram)
   const limit = limited(signal, deps.timeoutMs)
 
   const signing = {
     running: opened.running,
-    id: request.server.id,
+    id: server.id,
     pollMs: deps.pollMs ?? POLL_MS,
     signal: limit.signal,
   }
@@ -220,5 +223,8 @@ export async function signInToMcpServer(
       : new SignInError(NOT_SIGNED_IN, {cause: error})
   } finally {
     await opened.close()
+    fs.rmSync(path.join(vendorProgram.configDir, NEEDS_AUTH_CACHE), {
+      force: true,
+    })
   }
 }

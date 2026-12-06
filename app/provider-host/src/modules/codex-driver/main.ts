@@ -2,6 +2,7 @@ import type {WhenIdle} from '#modules/idle/main'
 import type {SessionStoreClient} from '#modules/session-store/main'
 import type {CodexCommand, SpawnCodex} from './app-server'
 import type {
+  McpCheckRequest,
   McpSignInRequest,
   ProviderDriver,
   SignInRequest,
@@ -20,6 +21,7 @@ import fs from 'node:fs'
 
 import {startAppServer} from './app-server'
 import {codexArgs, codexEnvironment} from './environment'
+import {MCP_CHECK_TIMEOUT_MS, checkMcpOn} from './mcp-check'
 import {createMcpStatuses} from './mcp-servers'
 import {MCP_SIGN_IN_TIMEOUT_MS, signInToMcp} from './mcp-sign-in'
 import {portFree} from './port'
@@ -139,6 +141,22 @@ export function createCodexDriver({
     replies.mcpSignedIn(mcp.id)
   }
 
+  /** On an app-server of its own, like a sign-in. */
+  async function checkMcpServers({servers, vendorProgram}: McpCheckRequest) {
+    const server = await open(vendorProgram)
+
+    try {
+      await checkMcpOn({
+        server,
+        statuses: mcpStatuses,
+        servers,
+        timeoutMs: MCP_CHECK_TIMEOUT_MS,
+      })
+    } finally {
+      await server.close()
+    }
+  }
+
   return {
     capabilities: PROVIDER_CAPABILITIES.chatgpt,
     ...createCodexSignIn({getProgramReady, open, portFree, timeoutMs}),
@@ -160,6 +178,7 @@ export function createCodexDriver({
     cutSession: replies.cutSession,
     runOneShot: notYet,
     mcpSignIn,
+    checkMcpServers,
     onMcpServerStatus: listener => {
       mcpStatuses.listen(listener)
     },

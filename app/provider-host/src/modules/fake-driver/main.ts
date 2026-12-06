@@ -269,6 +269,7 @@ export function createFakeDriver({
     cutSession: async () => true,
     runOneShot: async () => 'A fake one-shot answer.',
     mcpSignIn: async () => undefined,
+    checkMcpServers: async () => undefined,
     onMcpServerStatus: () => undefined,
   }
 }

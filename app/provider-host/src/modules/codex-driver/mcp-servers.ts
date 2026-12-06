@@ -24,6 +24,10 @@ function serverConfigOf(transport: McpTransport) {
   return null
 }
 
+export function codexTakes({transport}: McpServerConfig) {
+  return serverConfigOf(transport) !== null
+}
+
 /**
  * One dotted key per server: a whole `mcp_servers` table would replace the
  * one in `config.toml` rather than add to it.
@@ -104,6 +108,8 @@ async function failedStatus(
 type Listener = (status: HostMcpServerStatus) => void
 
 /** Reports only the servers a Tree passed, never Codex's own (`codex_apps`). */
+export type McpStatuses = ReturnType<typeof createMcpStatuses>
+
 export function createMcpStatuses() {
   const listeners = new Set<Listener>()
   const known = new Set<string>()
@@ -147,6 +153,10 @@ export function createMcpStatuses() {
   return {
     listen(listener: Listener) {
       listeners.add(listener)
+
+      return () => {
+        listeners.delete(listener)
+      }
     },
 
     expect(servers: McpServerConfig[]) {
