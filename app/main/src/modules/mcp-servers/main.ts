@@ -292,7 +292,10 @@ export function createMcp({
 
     libraryChanged,
 
-    statusChanged: status.apply,
+    /** A check can outlive its server's delete, and the id can be reused. */
+    statusChanged: (next: McpServerStatus) => {
+      if (library.entry(next.serverId)) status.apply(next)
+    },
 
     forgetStatus: status.forget,
 

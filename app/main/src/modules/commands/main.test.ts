@@ -1767,6 +1767,23 @@ describe('MCP servers', () => {
     expect(sentMcpServers()).toEqual([['linear']])
   })
 
+  it('keeps and tells no window a status reported after its server is deleted, so one added again under its id starts with none', async () => {
+    await addServers()
+    await send({type: 'mcp-server.delete', id: 'github'})
+    published = []
+    connected('github')
+
+    await send({
+      type: 'mcp-server.add',
+      servers: [{name: 'GitHub', transport: githubServer}],
+    })
+
+    expect(
+      published.filter(event => event.type === 'MCP_SERVER_STATUS')
+    ).toEqual([])
+    expect(statusesTold()).toEqual([[]])
+  })
+
   it('forgets an edited server’s status when its settings change, and keeps it through a rename, telling every window the statuses left', async () => {
     await addServers()
     connected('github')
@@ -1872,7 +1889,7 @@ describe('MCP servers', () => {
     ])
   })
 
-  it('checks the status of added servers on each connected Provider', async () => {
+  it('checks the status of added servers on each Provider whose host is ready', async () => {
     readyProviders = ['chatgpt']
 
     await addServers()
