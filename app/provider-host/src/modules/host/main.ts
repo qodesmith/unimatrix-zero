@@ -12,14 +12,12 @@ import type {
 } from '@uz/contract/host'
 import type {ProviderId} from '@uz/contract/providers'
 
-import {
-  CLAUDE_CAPABILITIES,
-  createClaudeDriver,
-} from '#modules/claude-driver/main'
-import {CODEX_CAPABILITIES, createCodexDriver} from '#modules/codex-driver/main'
+import {createClaudeDriver} from '#modules/claude-driver/main'
+import {createCodexDriver} from '#modules/codex-driver/main'
 import {createFakeDriver} from '#modules/fake-driver/main'
 import {createSessionStoreClient} from '#modules/session-store/main'
 import {HostCommandSchema} from '@uz/contract/host'
+import {PROVIDER_CAPABILITIES} from '@uz/contract/provider-capabilities'
 import {signInFailed} from '@uz/contract/providers'
 
 /** The steps of connecting the Provider itself. */
@@ -294,10 +292,7 @@ function driverFor(
   loginPath: Promise<string | undefined>
 ) {
   if (process.argv.includes('--fake')) {
-    return createFakeDriver({
-      capabilities:
-        provider === 'claude' ? CLAUDE_CAPABILITIES : CODEX_CAPABILITIES,
-    })
+    return createFakeDriver({capabilities: PROVIDER_CAPABILITIES[provider]})
   }
 
   return provider === 'claude'

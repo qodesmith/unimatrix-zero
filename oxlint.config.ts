@@ -35,12 +35,21 @@ const LUCIDE_ICON_SUFFIX = {
     'Import lucide icons with the Icon suffix, e.g. HomeIcon instead of Home.',
 }
 
+const CAPABILITIES_TABLE = {
+  group: ['@uz/contract/provider-capabilities'],
+  message:
+    'The UI branches on a status’s capabilities, never on a Provider’s name (PRD §21). Fakes and tests take the table from test-providers.',
+}
+
 type RestrictedImports = NonNullable<
   OxlintConfig['rules']
 >['no-restricted-imports']
 
-function restrictedImports(input: {vendorSdk: boolean}): RestrictedImports {
-  const {vendorSdk} = input
+function restrictedImports(input: {
+  vendorSdk: boolean
+  capabilitiesTable: boolean
+}): RestrictedImports {
+  const {vendorSdk, capabilitiesTable} = input
 
   return [
     'error',
@@ -49,6 +58,7 @@ function restrictedImports(input: {vendorSdk: boolean}): RestrictedImports {
         NO_AI_LIBRARY,
         LUCIDE_ICON_SUFFIX,
         ...(vendorSdk ? [] : [VENDOR_SDK]),
+        ...(capabilitiesTable ? [] : [CAPABILITIES_TABLE]),
       ],
     },
   ]
@@ -100,6 +110,19 @@ const config: OxlintConfig = {
       env: {browser: true},
       rules: {
         'uz/no-hardcoded-colors': 'error',
+        'no-restricted-imports': restrictedImports({
+          vendorSdk: false,
+          capabilitiesTable: false,
+        }),
+      },
+    },
+    {
+      files: ['app/renderer/src/modules/test-providers/**'],
+      rules: {
+        'no-restricted-imports': restrictedImports({
+          vendorSdk: false,
+          capabilitiesTable: true,
+        }),
       },
     },
     {
@@ -130,7 +153,10 @@ const config: OxlintConfig = {
     {
       files: ['app/provider-host/**'],
       rules: {
-        'no-restricted-imports': restrictedImports({vendorSdk: true}),
+        'no-restricted-imports': restrictedImports({
+          vendorSdk: true,
+          capabilitiesTable: true,
+        }),
       },
     },
     {
@@ -209,7 +235,10 @@ const config: OxlintConfig = {
     'no-object-constructor': 'error',
     'no-promise-executor-return': 'error',
     'no-proto': 'error',
-    'no-restricted-imports': restrictedImports({vendorSdk: false}),
+    'no-restricted-imports': restrictedImports({
+      vendorSdk: false,
+      capabilitiesTable: true,
+    }),
     'no-return-assign': 'error',
     'no-script-url': 'error',
     'no-sequences': 'error',

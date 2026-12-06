@@ -2,8 +2,8 @@ import type {ContentEvent, Ending, ReplyRun} from '#modules/reply-runs/main'
 import type {ProviderDriver, ReplyRequest} from '@uz/contract/host'
 import type {Capabilities, Model} from '@uz/contract/providers'
 
-import {CLAUDE_CAPABILITIES} from '#modules/claude-driver/main'
 import {createReplyRuns} from '#modules/reply-runs/main'
+import {PROVIDER_CAPABILITIES} from '@uz/contract/provider-capabilities'
 import {randomUUID} from 'node:crypto'
 import os from 'node:os'
 import path from 'node:path'
@@ -111,7 +111,7 @@ interface FakeDriverOptions {
 export function createFakeDriver({
   delayMs = 40,
   signInAnswerMs = 3000,
-  capabilities = CLAUDE_CAPABILITIES,
+  capabilities = PROVIDER_CAPABILITIES.claude,
 }: FakeDriverOptions = {}): ProviderDriver {
   async function* write(
     request: ReplyRequest,

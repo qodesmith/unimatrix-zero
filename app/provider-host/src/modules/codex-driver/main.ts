@@ -6,7 +6,6 @@ import type {
   ProviderDriver,
   SignInRequest,
 } from '@uz/contract/host'
-import type {Capabilities} from '@uz/contract/providers'
 
 import {createApprovals} from '#modules/approvals/main'
 import {idleFor} from '#modules/idle/main'
@@ -14,6 +13,7 @@ import {
   macHasDeveloperTools,
   withAppFolders,
 } from '#modules/vendor-environment/main'
+import {PROVIDER_CAPABILITIES} from '@uz/contract/provider-capabilities'
 import {getProgramReady, programOf} from '@uz/vendor-program'
 import {spawn} from 'node:child_process'
 import fs from 'node:fs'
@@ -25,14 +25,6 @@ import {MCP_SIGN_IN_TIMEOUT_MS, signInToMcp} from './mcp-sign-in'
 import {portFree} from './port'
 import {SIGN_IN_TIMEOUT_MS, createCodexSignIn} from './sign-in'
 import {IDLE_CLOSE_MS, createCodexReplies} from './streaming'
-
-export const CODEX_CAPABILITIES: Capabilities = {
-  pdfAttachments: false,
-  skillScriptsInPlainTrees: false,
-  mcpOAuth: true,
-  sseMcp: false,
-  sessionFromTranscript: false,
-}
 
 async function notYet(): Promise<never> {
   throw new Error('ChatGPT can’t do this yet.')
@@ -148,7 +140,7 @@ export function createCodexDriver({
   }
 
   return {
-    capabilities: CODEX_CAPABILITIES,
+    capabilities: PROVIDER_CAPABILITIES.chatgpt,
     ...createCodexSignIn({getProgramReady, open, portFree, timeoutMs}),
     readConnection: notYet,
     listModels: replies.listModels,

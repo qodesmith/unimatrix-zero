@@ -7,6 +7,7 @@ import type {
 import type {Model} from '@uz/contract/providers'
 
 import {createFakeDriver} from '#modules/fake-driver/main'
+import {PROVIDER_CAPABILITIES} from '@uz/contract/provider-capabilities'
 import {DEFAULT_TREE_TOOLS} from '@uz/contract/tools'
 import {expect, it} from 'vitest'
 
@@ -77,20 +78,12 @@ async function finished(sent: HostMessage[]) {
   await expect.poll(() => sent.at(-1)?.type).toBe('RUN_FINISHED')
 }
 
-const codexLike = {
-  pdfAttachments: false,
-  skillScriptsInPlainTrees: false,
-  mcpOAuth: true,
-  sseMcp: false,
-  sessionFromTranscript: false,
-}
-
 it('says it is ready with the driver’s smallest Model and capabilities', async () => {
   const main = fakeMain()
 
   await runHost(main.port, () => ({
     ...createFakeDriver({delayMs: 0}),
-    capabilities: codexLike,
+    capabilities: PROVIDER_CAPABILITIES.chatgpt,
   }))
 
   expect(main.sent).toEqual([
