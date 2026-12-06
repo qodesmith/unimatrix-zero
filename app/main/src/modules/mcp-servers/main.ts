@@ -18,7 +18,7 @@ import type {McpServerStatus, ProviderId} from '@uz/contract/providers'
 
 import {schema} from '#modules/database/main'
 import {McpTransportSchema, newMcpServerId} from '@uz/contract/mcp-servers'
-import {asc, eq, sql} from 'drizzle-orm'
+import {asc, eq, isNotNull, or, sql} from 'drizzle-orm'
 
 import {importMcpServers} from './import'
 import {missingProgram} from './missing-program'
@@ -85,17 +85,23 @@ export function createMcpServers(db: Database) {
 
     entry,
 
-    /** Each server switched on in some Tree, once. */
-    switchedOn(): McpServerConfig[] {
+    /** Each server switched on in some Tree or on in new Trees, once. */
+    inUse(): McpServerConfig[] {
       return db
         .selectDistinct({
           id: mcpServers.serverId,
           transport: mcpServers.transport,
         })
         .from(mcpServers)
-        .innerJoin(
+        .leftJoin(
           treeMcpServers,
           eq(treeMcpServers.serverId, mcpServers.serverId)
+        )
+        .where(
+          or(
+            eq(mcpServers.onInNewTrees, true),
+            isNotNull(treeMcpServers.serverId)
+          )
         )
         .orderBy(...byCreation)
         .all()
@@ -305,7 +311,7 @@ export function createMcp({
 
     /** Statuses live in memory alone, so each is read again at launch. */
     providerReady(provider: ProviderId) {
-      checkOn(provider, library.switchedOn())
+      checkOn(provider, library.inUse())
     },
   }
 }

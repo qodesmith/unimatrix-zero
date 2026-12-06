@@ -74,8 +74,8 @@ export function ReviewDialog({
               </ul>
             </section>
           )}
-          <Refusal error={error} />
         </div>
+        <Refusal error={error} />
         <AlertDialogFooter>
           <AlertDialogCancel>Cancel</AlertDialogCancel>
           <AlertDialogAction disabled={running} onClick={onConfirm}>

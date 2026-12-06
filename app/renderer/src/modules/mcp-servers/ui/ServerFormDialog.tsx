@@ -142,8 +142,8 @@ function ServerForm({
         ) : (
           <AddressFields fields={fields} onChange={change} />
         )}
-        <Refusal error={error} />
       </div>
+      <Refusal error={error} />
       <DialogFooter>
         <DialogClose render={<Button variant="outline" />}>Cancel</DialogClose>
         <Button type="submit" disabled={running || draft === null}>

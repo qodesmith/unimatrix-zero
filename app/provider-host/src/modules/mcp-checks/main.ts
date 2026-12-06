@@ -15,7 +15,10 @@ export function createMcpChecks() {
       return (serverId: string) => newest.get(serverId) === check
     },
 
-    /** Newer news of the server than any check running, as a sign-in's. */
+    /**
+     * Call when anything but a check reports this server (a Reply, a sign-in, a
+     * reconnect), so no check running reports over it.
+     */
     overtake(serverId: string) {
       newest.set(serverId, Symbol('overtaken'))
     },
