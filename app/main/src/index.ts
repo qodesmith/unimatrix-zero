@@ -1,6 +1,4 @@
 import type {Database} from '#modules/database/main'
-import type {GitNews} from '#modules/git-program/main'
-import type {AppEvent} from '@uz/contract/events'
 import type {BrowserWindow} from 'electron'
 
 import {createAdminAsks} from '#modules/admin-asks/main'
@@ -30,12 +28,12 @@ import {
   extractionWindows,
 } from '#modules/extraction-window/main'
 import {runExtraction} from '#modules/extraction/main'
-import {createGitProgram} from '#modules/git-program/main'
+import {GIT_NEWS_EVENTS, createGitProgram} from '#modules/git-program/main'
 import {writeGitWrapperFor} from '#modules/git-wrapper/main'
 import {utilityHost} from '#modules/host-process/main'
 import {createHub, registerSubscribeChannel} from '#modules/hub/main'
 import {createLayout} from '#modules/layout/main'
-import {readLoginEnvironment} from '#modules/login-shell/main'
+import {readLoginEnvironment, readVariable} from '#modules/login-shell/main'
 import {createMcp} from '#modules/mcp-servers/main'
 import {createProviderHosts} from '#modules/provider-hosts/main'
 import {createRemoteImages} from '#modules/remote-images/main'
@@ -98,13 +96,6 @@ const hostsDist = path.join(import.meta.dirname, '../../provider-host/dist')
 
 const migrationsFolder = path.join(import.meta.dirname, '../drizzle')
 
-const GIT_NEWS = {
-  downloading: 'SNAPSHOTS_WAITING',
-  'download-failed': 'SNAPSHOTS_DOWNLOAD_FAILED',
-  downloaded: 'SNAPSHOTS_DOWNLOADED',
-  'needs-newer-linux': 'SNAPSHOTS_NEED_NEWER_LINUX',
-} as const satisfies Record<GitNews, AppEvent['type']>
-
 /**
  * Only in a checkout: once packaging is built, the shell must ship these and
  * main must read them from its resources.
@@ -147,6 +138,7 @@ function openData(): Database | null {
 }
 
 function openWindow(db: Database) {
+  const loginEnvironment = readLoginEnvironment(process.env, process.platform)
   const windowSession = session.defaultSession
   hardenSession(windowSession, dev ? [hmrOrigin({port: dev.vitePort})] : [])
 
@@ -184,8 +176,8 @@ function openWindow(db: Database) {
     db,
     publish: hub.publish,
     home: os.homedir(),
-    readEnvironment: async () =>
-      readLoginEnvironment(process.env, process.platform),
+    environment: loginEnvironment,
+    platform: process.platform,
     vendorProgramFor: provider => signInRequestFor(provider, machine),
     signIn: async (provider, request) =>
       hosts.mcpSignIn(provider, request, openLink),
@@ -229,6 +221,7 @@ function openWindow(db: Database) {
 
   const hosts = createProviderHosts({
     spawn: utilityHost(hostsDist, dev?.fakeProvider ? ['--fake'] : []),
+    loginPath: loginEnvironment.then(env => readVariable(env, 'PATH')),
     onReplyEvent: (provider, event) => {
       if (event.type === 'TOOL_RESULT') {
         adminAsks.commandEnded(event.replyId, event.toolCallId)
@@ -247,6 +240,8 @@ function openWindow(db: Database) {
     onSignInUpdate: (provider, update) =>
       connections.applySignInUpdate(provider, update),
     onModels: (provider, models) => connections.applyModels(provider, models),
+    onCapabilities: (provider, capabilities) =>
+      connections.applyCapabilities(provider, capabilities),
     onStatus: (provider, status) =>
       connections.applyHostStatus(provider, status),
     onMcpServerStatus: mcp.statusChanged,
@@ -302,7 +297,7 @@ function openWindow(db: Database) {
     target: gitTarget,
     needsNewerLinux: needsNewerLinux(machine),
     getProgramReady,
-    tell: news => hub.publish({type: GIT_NEWS[news]}),
+    tell: news => hub.publish({type: GIT_NEWS_EVENTS[news]}),
   })
 
   const copiesDir = path.join(machine.userData, 'file-copies')

@@ -6,11 +6,11 @@ import type {
   ProviderDriver,
   SignInRequest,
 } from '@uz/contract/host'
+import type {Capabilities} from '@uz/contract/providers'
 
 import {createApprovals} from '#modules/approvals/main'
 import {idleFor} from '#modules/idle/main'
 import {
-  loginShellPath,
   macHasDeveloperTools,
   withAppFolders,
 } from '#modules/vendor-environment/main'
@@ -25,6 +25,14 @@ import {MCP_SIGN_IN_TIMEOUT_MS, signInToMcp} from './mcp-sign-in'
 import {portFree} from './port'
 import {SIGN_IN_TIMEOUT_MS, createCodexSignIn} from './sign-in'
 import {IDLE_CLOSE_MS, createCodexReplies} from './streaming'
+
+export const CODEX_CAPABILITIES: Capabilities = {
+  pdfAttachments: false,
+  skillScriptsInPlainTrees: false,
+  mcpOAuth: true,
+  sseMcp: false,
+  sessionFromTranscript: false,
+}
 
 async function notYet(): Promise<never> {
   throw new Error('ChatGPT can’t do this yet.')
@@ -49,7 +57,8 @@ interface CodexDriverOptions {
   env?: NodeJS.ProcessEnv
   platform?: NodeJS.Platform
   hasDeveloperTools?: typeof macHasDeveloperTools
-  readLoginShellPath?: typeof loginShellPath
+  /** The `PATH` main read from the user's login shell, once it has. */
+  loginPath?: Promise<string | undefined>
   whenIdle?: WhenIdle
   timeoutMs?: number
 }
@@ -61,21 +70,19 @@ export function createCodexDriver({
   env = process.env,
   platform = process.platform,
   hasDeveloperTools = macHasDeveloperTools,
-  readLoginShellPath = loginShellPath,
+  loginPath = Promise.resolve(undefined),
   whenIdle = idleFor(IDLE_CLOSE_MS),
   timeoutMs = SIGN_IN_TIMEOUT_MS,
 }: CodexDriverOptions): ProviderDriver {
-  let loginPath: Promise<string | undefined> | undefined
   const mcpStatuses = createMcpStatuses()
 
   /**
-   * Codex on Linux runs no login shell (ADR 0026), so read the `PATH` one
-   * would set, once per host process. The app's own folder still goes last.
+   * Codex on Linux runs no login shell (ADR 0026), so it gets the `PATH` one
+   * would set. The app's own folder still goes last.
    */
   async function withLoginPath(base: NodeJS.ProcessEnv) {
     if (platform !== 'linux') return base
 
-    loginPath ??= readLoginShellPath(base)
     const found = await loginPath
 
     return found === undefined ? base : {...base, PATH: found}
@@ -142,13 +149,7 @@ export function createCodexDriver({
   }
 
   return {
-    capabilities: {
-      pdfAttachments: false,
-      skillScriptsInPlainTrees: false,
-      mcpOAuth: true,
-      sseMcp: false,
-      sessionFromTranscript: false,
-    },
+    capabilities: CODEX_CAPABILITIES,
     ...createCodexSignIn({getProgramReady, open, portFree, timeoutMs}),
     readConnection: notYet,
     listModels: replies.listModels,

@@ -2,6 +2,7 @@ import type {AdditionState} from '../addition/machine'
 import type {McpServerEntry} from '@uz/contract/mcp-servers'
 
 import {Refusal, bridge, useCommand} from '#modules/bridge/main'
+import {useProviderCapabilities} from '#modules/connections/main'
 import {Group, Toggle} from '#modules/settings/main'
 import {useDialogCommand} from '#modules/system-prompts/main'
 import {Button} from '#shadcn/ui/button'
@@ -9,9 +10,10 @@ import {useId} from 'react'
 
 import {toastAdded} from '../added-toast'
 import {useAddition} from '../addition/use-addition'
-import {useMcpServers} from '../use-mcp-servers'
-import {CLAUDE_ONLY, SOURCE_NAMES, droppedText, whatItRuns} from '../words'
+import {useMcpServers, useMissingProgram} from '../use-mcp-servers'
+import {SOURCE_NAMES, droppedText, sseNote, whatItRuns} from '../words'
 import {DeleteServerDialog} from './DeleteServerDialog'
+import {MissingProgram} from './MissingProgram'
 import {ReviewDialog} from './ReviewDialog'
 import {ServerFormDialog} from './ServerFormDialog'
 
@@ -22,6 +24,8 @@ interface McpServersGroupProps {
 
 export function McpServersGroup({openTreeId}: McpServersGroupProps) {
   const entries = useMcpServers()
+  const missingProgram = useMissingProgram()
+  const sse = sseNote(useProviderCapabilities())
 
   const addition = useAddition((added, dropped) =>
     toastAdded({entries: added, dropped, openTreeId})
@@ -37,7 +41,12 @@ export function McpServersGroup({openTreeId}: McpServersGroupProps) {
     >
       <div className="flex flex-col gap-3">
         {entries.map(entry => (
-          <ServerEntry key={entry.id} entry={entry} />
+          <ServerEntry
+            key={entry.id}
+            entry={entry}
+            sse={entry.transport.type === 'sse' ? sse : null}
+            missingProgram={missingProgram(entry.id)}
+          />
         ))}
       </div>
       <div className="flex flex-wrap gap-2">
@@ -177,7 +186,13 @@ function FoundNothing({
   )
 }
 
-function ServerEntry({entry}: {entry: McpServerEntry}) {
+interface ServerEntryProps {
+  entry: McpServerEntry
+  sse: string | null
+  missingProgram: string | null
+}
+
+function ServerEntry({entry, sse, missingProgram}: ServerEntryProps) {
   const headingId = useId()
   const onInNewTrees = useCommand()
   const edit = useDialogCommand()
@@ -195,8 +210,9 @@ function ServerEntry({entry}: {entry: McpServerEntry}) {
         <p className="font-mono text-xs break-all text-muted-foreground">
           {whatItRuns(entry.transport)}
         </p>
-        {entry.transport.type === 'sse' && (
-          <p className="text-sm text-muted-foreground">{CLAUDE_ONLY}</p>
+        {sse !== null && <p className="text-sm text-muted-foreground">{sse}</p>}
+        {missingProgram !== null && (
+          <MissingProgram name={entry.name} program={missingProgram} />
         )}
       </div>
       <Toggle

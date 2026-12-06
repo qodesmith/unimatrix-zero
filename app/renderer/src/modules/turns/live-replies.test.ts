@@ -352,6 +352,7 @@ it('keeps a Reply waiting across a snapshot only while the snapshot still stream
       systemPrompts: {entries: [...PRESETS]},
       mcpServers: {entries: []},
       mcpServerStatus: [],
+      missingPrograms: [],
       layout: DEFAULT_LAYOUT,
     },
   ])
@@ -494,6 +495,7 @@ function snapshotOf(
     systemPrompts: {entries: [...PRESETS]},
     mcpServers: {entries: []},
     mcpServerStatus: [],
+    missingPrograms: [],
     layout: DEFAULT_LAYOUT,
   }
 }

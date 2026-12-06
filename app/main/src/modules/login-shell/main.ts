@@ -55,13 +55,14 @@ export async function readLoginEnvironment(
   })
 }
 
-/** Read once per launch, on the first ask. */
-export function loginEnvironmentOnce(read: () => Promise<Environment>) {
-  let reading: Promise<Environment> | null = null
+/** Windows names its variables in any case, such as `Path`. */
+export function readVariable(env: Environment, name: string): string | null {
+  const key =
+    name in env
+      ? name
+      : Object.keys(env).find(each => each.toUpperCase() === name)
 
-  return async () => {
-    reading ??= read()
+  const value = key === undefined ? undefined : env[key]
 
-    return reading
-  }
+  return value === undefined || value === '' ? null : value
 }

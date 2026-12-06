@@ -6,6 +6,7 @@ import type {Reply} from '@uz/contract/turns'
 import type {ReactNode} from 'react'
 
 import {ConnectionsProvider} from '#modules/connections/main'
+import {CAPABILITIES} from '#modules/test-providers/main'
 import {TreeFilesProvider} from '#modules/tree-files/main'
 import {QueryClient, QueryClientProvider} from '@tanstack/react-query'
 import {DEFAULT_LAYOUT} from '@uz/contract/layout'
@@ -81,8 +82,18 @@ function fakeMain() {
         approvals: [],
         adminAsks: [],
         providers: [
-          {provider: 'claude', status: 'ready', account: null},
-          {provider: 'chatgpt', status: 'not-connected', account: null},
+          {
+            provider: 'claude',
+            status: 'ready',
+            account: null,
+            capabilities: CAPABILITIES.claude,
+          },
+          {
+            provider: 'chatgpt',
+            status: 'not-connected',
+            account: null,
+            capabilities: CAPABILITIES.chatgpt,
+          },
         ],
         models: {claude: [], chatgpt: []},
         lastModel: null,
@@ -91,6 +102,7 @@ function fakeMain() {
         systemPrompts: {entries: [...PRESETS]},
         mcpServers: {entries: []},
         mcpServerStatus: [],
+        missingPrograms: [],
         layout: DEFAULT_LAYOUT,
       })
 

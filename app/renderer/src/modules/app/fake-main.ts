@@ -19,6 +19,7 @@ import type {TreeFile, TreeFileDetails} from '@uz/contract/tree-files'
 import type {Tree} from '@uz/contract/trees'
 import type {Prompt, Reply, StreamingReply} from '@uz/contract/turns'
 
+import {CAPABILITIES} from '#modules/test-providers/main'
 import {
   AttachmentMediaTypeSchema,
   FOLDER_MEDIA_TYPE,
@@ -446,10 +447,18 @@ export function fakeMain(saved: Saved = {}) {
         approvals: [],
         adminAsks: [],
         providers: [
-          saved.firstLaunch
-            ? {provider: 'claude', status: 'not-connected', account: null}
-            : {provider: 'claude', status: 'ready', account},
-          {provider: 'chatgpt', status: 'not-connected', account: null},
+          {
+            provider: 'claude',
+            status: saved.firstLaunch ? 'not-connected' : 'ready',
+            account: saved.firstLaunch ? null : account,
+            capabilities: CAPABILITIES.claude,
+          },
+          {
+            provider: 'chatgpt',
+            status: 'not-connected',
+            account: null,
+            capabilities: CAPABILITIES.chatgpt,
+          },
         ],
         models: {claude: [fakeModel], chatgpt: []},
         lastModel: null,
@@ -458,6 +467,7 @@ export function fakeMain(saved: Saved = {}) {
         systemPrompts: systemPrompts(),
         mcpServers: {entries: structuredClone(mcpServers)},
         mcpServerStatus: [],
+        missingPrograms: [],
         layout: {...layout},
       })
 

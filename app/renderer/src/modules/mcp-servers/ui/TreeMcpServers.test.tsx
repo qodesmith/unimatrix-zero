@@ -1,3 +1,7 @@
+import type {ProviderStatus} from '@uz/contract/providers'
+
+import {ConnectionsProvider} from '#modules/connections/main'
+import {CAPABILITIES} from '#modules/test-providers/main'
 import {expect, it} from 'vitest'
 import {render} from 'vitest-browser-react'
 import {page} from 'vitest/browser'
@@ -16,9 +20,11 @@ async function renderGroup(
   globalThis.window.uz = main
 
   await render(
-    <McpServersProvider>
-      <TreeMcpServers treeId={treeId} mcpServerIds={mcpServerIds} />
-    </McpServersProvider>
+    <ConnectionsProvider>
+      <McpServersProvider>
+        <TreeMcpServers treeId={treeId} mcpServerIds={mcpServerIds} />
+      </McpServersProvider>
+    </ConnectionsProvider>
   )
 
   return main
@@ -27,6 +33,17 @@ async function renderGroup(
 function group() {
   return page.getByRole('group', {name: 'MCP servers'})
 }
+
+function known(
+  provider: ProviderStatus['provider'],
+  capabilities: ProviderStatus['capabilities']
+): ProviderStatus {
+  return {provider, status: 'ready', account: null, capabilities}
+}
+
+const sseEntry = webEntry({
+  transport: {type: 'sse', url: 'https://example.com/sse', headers: {}},
+})
 
 it('has a switch for each library entry, on where the Tree holds its id, and a flip sends that one server', async () => {
   const main = await renderGroup({entries: [localEntry(), webEntry()]}, [
@@ -74,24 +91,38 @@ it('points to Settings while the library is empty', async () => {
     .toBeVisible()
 })
 
-it('says an SSE server works with Claude only, on a row switched off too', async () => {
-  await renderGroup({
-    entries: [
-      webEntry({
-        transport: {type: 'sse', url: 'https://example.com/sse', headers: {}},
-      }),
-      localEntry(),
-    ],
-  })
+it('says an SSE server works only on the Providers whose capabilities allow it, on a row switched off too, and drops the note once every Provider can use it', async () => {
+  const main = await renderGroup({entries: [sseEntry, localEntry()]})
+
+  const notes = group().getByText(/Works with|can’t use it/u)
 
   await expect
     .element(group().getByText('Works with Claude only. ChatGPT can’t use it.'))
     .toBeVisible()
+  expect(notes.all()).toHaveLength(1)
+
+  main.publish({
+    type: 'PROVIDER_STATUS',
+    ...known('chatgpt', {...CAPABILITIES.chatgpt, sseMcp: true}),
+  })
+
+  await expect.element(notes).not.toBeInTheDocument()
+})
+
+it('names in an SSE server’s note only the Providers whose capabilities are known', async () => {
+  await renderGroup({
+    entries: [sseEntry],
+    providers: [known('claude', null), known('chatgpt', CAPABILITIES.chatgpt)],
+  })
+
+  await expect
+    .element(group().getByText('ChatGPT can’t use it.', {exact: true}))
+    .toBeVisible()
   expect(
     group()
-      .getByText(/Claude only/u)
-      .all()
-  ).toHaveLength(1)
+      .getByText(/Works with/u)
+      .query()
+  ).toBeNull()
 })
 
 it('says, per Provider, that a server couldn’t start with its message, and keeps only each one’s newest status', async () => {
@@ -159,6 +190,7 @@ it('takes the statuses main sends with each change to the library in place of it
     type: 'MCP_SERVERS_CHANGED',
     mcpServers: {entries: [localEntry({name: 'My files'})]},
     mcpServerStatus: [failing],
+    missingPrograms: [],
   })
 
   await expect
@@ -170,6 +202,7 @@ it('takes the statuses main sends with each change to the library in place of it
     type: 'MCP_SERVERS_CHANGED',
     mcpServers: {entries: [localEntry({name: 'My files'})]},
     mcpServerStatus: [],
+    missingPrograms: [],
   })
 
   await expect.element(failed).not.toBeInTheDocument()
@@ -290,4 +323,94 @@ it('shows a server’s sign-in and failure notes only where this Tree has the se
       .query()
   ).toBeNull()
   expect(group().getByRole('button', {name: 'Sign in'}).query()).toBeNull()
+})
+
+it('offers Sign in only on a Provider whose capabilities include signing in to a server, and still says it needs a sign-in on one without', async () => {
+  await renderGroup(
+    {
+      entries: [webEntry()],
+      providers: [
+        known('claude', CAPABILITIES.claude),
+        known('chatgpt', {...CAPABILITIES.chatgpt, mcpOAuth: false}),
+      ],
+      status: [
+        {
+          type: 'MCP_SERVER_STATUS',
+          provider: 'claude',
+          serverId: 'calendar',
+          status: 'needs-sign-in',
+        },
+        {
+          type: 'MCP_SERVER_STATUS',
+          provider: 'chatgpt',
+          serverId: 'calendar',
+          status: 'needs-sign-in',
+        },
+      ],
+    },
+    ['calendar']
+  )
+
+  await expect
+    .element(group().getByText('ChatGPT needs you to sign in to Calendar.'))
+    .toBeVisible()
+  await expect
+    .element(group().getByText('Claude needs you to sign in to Calendar.'))
+    .toBeVisible()
+  expect(group().getByRole('button', {name: 'Sign in'}).all()).toHaveLength(1)
+})
+
+it('says a local server needs a program this computer doesn’t have, naming it, and on a row switched on offers to turn it off in this Tree, saying why main refused', async () => {
+  const weather = localEntry({
+    id: 'weather',
+    name: 'Weather',
+    transport: {
+      type: 'stdio',
+      command: 'pipx',
+      args: ['run', 'weather'],
+      env: {},
+    },
+  })
+
+  const main = await renderGroup(
+    {
+      entries: [localEntry(), weather],
+      missingPrograms: [
+        {serverId: 'files', program: 'npx'},
+        {serverId: 'weather', program: 'pipx'},
+      ],
+      refuses: ['tree.set-mcp-server'],
+    },
+    ['files']
+  )
+
+  await expect
+    .element(
+      group().getByText(
+        'Files needs npx, a program this computer doesn’t have.'
+      )
+    )
+    .toBeVisible()
+  await expect
+    .element(
+      group().getByText(
+        'Weather needs pipx, a program this computer doesn’t have.'
+      )
+    )
+    .toBeVisible()
+
+  const turnOff = group().getByRole('button', {name: 'Turn off in this Tree'})
+
+  expect(turnOff.all()).toHaveLength(1)
+
+  await turnOff.click()
+
+  await expect
+    .poll(() => main.sent)
+    .toEqual([
+      {type: 'tree.set-mcp-server', treeId, serverId: 'files', on: false},
+    ])
+  await expect
+    .element(group().getByRole('alert'))
+    .toHaveTextContent('The disk is full.')
 })

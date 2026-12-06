@@ -6,6 +6,7 @@ import type {ReactNode} from 'react'
 import type {Locator} from 'vitest/browser'
 
 import {ConnectionsProvider} from '#modules/connections/main'
+import {CAPABILITIES} from '#modules/test-providers/main'
 import {followColorScheme} from '#modules/theme/main'
 import {TreeFilesProvider} from '#modules/tree-files/main'
 import {QueryClient, QueryClientProvider} from '@tanstack/react-query'
@@ -86,8 +87,18 @@ function fakeMain() {
         approvals: [],
         adminAsks: [],
         providers: [
-          {provider: 'claude', status: 'ready', account: null},
-          {provider: 'chatgpt', status: 'not-connected', account: null},
+          {
+            provider: 'claude',
+            status: 'ready',
+            account: null,
+            capabilities: CAPABILITIES.claude,
+          },
+          {
+            provider: 'chatgpt',
+            status: 'not-connected',
+            account: null,
+            capabilities: CAPABILITIES.chatgpt,
+          },
         ],
         models: {
           claude: [
@@ -107,6 +118,7 @@ function fakeMain() {
         systemPrompts: {entries: [...PRESETS]},
         mcpServers: {entries: []},
         mcpServerStatus: [],
+        missingPrograms: [],
         layout: DEFAULT_LAYOUT,
       })
 

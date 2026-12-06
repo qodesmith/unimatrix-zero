@@ -4,11 +4,13 @@ import type {AppEvent} from '@uz/contract/events'
 import type {
   McpImportResult,
   McpImportSource,
+  McpMissingProgram,
   McpServerDraft,
   McpServerEntry,
 } from '@uz/contract/mcp-servers'
-import type {McpServerStatus} from '@uz/contract/providers'
+import type {McpServerStatus, ProviderStatus} from '@uz/contract/providers'
 
+import {CAPABILITIES} from '#modules/test-providers/main'
 import {DEFAULT_LAYOUT} from '@uz/contract/layout'
 import {newMcpServerId} from '@uz/contract/mcp-servers'
 import {DEFAULT_SETTINGS} from '@uz/contract/settings'
@@ -44,12 +46,29 @@ export function localEntry(
 interface Saved {
   entries?: McpServerEntry[]
   status?: McpServerStatus[]
+  providers?: ProviderStatus[]
+  missingPrograms?: McpMissingProgram[]
   imports?: Partial<Record<McpImportSource, McpImportResult>>
   /** Commands main refuses, saying “The disk is full.” */
   refuses?: CommandType[]
 }
 
 type SignInOutcome = CommandOutcome<'mcp-server.sign-in'>
+
+const BOTH_KNOWN: ProviderStatus[] = [
+  {
+    provider: 'claude',
+    status: 'ready',
+    account: null,
+    capabilities: CAPABILITIES.claude,
+  },
+  {
+    provider: 'chatgpt',
+    status: 'ready',
+    account: null,
+    capabilities: CAPABILITIES.chatgpt,
+  },
+]
 
 export function fakeMain(saved: Saved = {}) {
   const entries = [...(saved.entries ?? [])]
@@ -67,6 +86,7 @@ export function fakeMain(saved: Saved = {}) {
       type: 'MCP_SERVERS_CHANGED',
       mcpServers: {entries: structuredClone(entries)},
       mcpServerStatus: [...status],
+      missingPrograms: [...(saved.missingPrograms ?? [])],
     })
   }
 
@@ -190,7 +210,7 @@ export function fakeMain(saved: Saved = {}) {
         replies: [],
         approvals: [],
         adminAsks: [],
-        providers: [],
+        providers: saved.providers ?? BOTH_KNOWN,
         models: {claude: [], chatgpt: []},
         lastModel: null,
         signIn: null,
@@ -198,6 +218,7 @@ export function fakeMain(saved: Saved = {}) {
         systemPrompts: {entries: [...PRESETS]},
         mcpServers: {entries: structuredClone(entries)},
         mcpServerStatus: [...status],
+        missingPrograms: [...(saved.missingPrograms ?? [])],
         layout: DEFAULT_LAYOUT,
       })
 

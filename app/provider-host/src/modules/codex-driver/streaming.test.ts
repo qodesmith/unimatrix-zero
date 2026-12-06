@@ -202,13 +202,13 @@ async function setUp(
   {
     store = fakeStore(),
     platform = 'darwin',
-    readLoginShellPath = async () => undefined,
+    loginPath,
     workingCopy = folder('uz-codex-tree-'),
     ...behavior
   }: {
     store?: ReturnType<typeof fakeStore>
     platform?: NodeJS.Platform
-    readLoginShellPath?: () => Promise<string | undefined>
+    loginPath?: Promise<string | undefined>
     workingCopy?: string
   } & FakeCodexOptions = {}
 ) {
@@ -224,7 +224,7 @@ async function setUp(
   const driver = createCodexDriver({
     store: store.client,
     hasDeveloperTools: async () => developerTools.present,
-    readLoginShellPath,
+    loginPath,
     platform,
     spawn: (command, options) => {
       environments.push(options.env)
@@ -612,36 +612,29 @@ it('puts the folder of the app’s own git last on the PATH of the app-server, a
   await codex.allClosed()
 })
 
-it('gives the app-server on Linux the PATH the user’s login shell sets, read once, with the app’s own folder last, and leaves other platforms’ PATH alone', async () => {
+it('gives the app-server on Linux the PATH main read from the user’s login shell, with the app’s own folder last, its own PATH when main read none, and leaves other platforms’ PATH alone', async () => {
   const loginPath = ['/home/sam/.local/bin', '/usr/bin'].join(path.delimiter)
   const own = process.env.PATH ?? ''
-  let reads = 0
 
-  for (const platform of ['linux', 'darwin', 'win32'] as const) {
-    const codex = await setUp(['started.ndjson', 'started.ndjson'], {
+  for (const [platform, sent] of [
+    ['linux', loginPath],
+    ['linux', undefined],
+    ['darwin', loginPath],
+    ['win32', loginPath],
+  ] as const) {
+    const codex = await setUp(['started.ndjson'], {
       platform,
-      readLoginShellPath: async () => {
-        reads += 1
-
-        return loginPath
-      },
+      loginPath: Promise.resolve(sent),
     })
 
     await codex.reply(FIRST_PROMPT)
     await codex.allClosed()
-    await codex.reply(FIRST_PROMPT)
-    await codex.allClosed()
 
-    const first = platform === 'linux' ? loginPath : own
+    const first = platform === 'linux' && sent ? sent : own
     const expected = `${first}${path.delimiter}${codex.vendorProgram.gitFolder}`
 
-    expect(codex.environments.map(env => env.PATH)).toEqual([
-      expected,
-      expected,
-    ])
+    expect(codex.environments.map(env => env.PATH)).toEqual([expected])
   }
-
-  expect(reads).toBe(1)
 })
 
 it('tells the app-server to run commands without a login shell on Linux, and on no other platform', async () => {

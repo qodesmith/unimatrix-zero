@@ -2,6 +2,7 @@ import type {Pair, ServerFields} from '../server-form'
 import type {McpServerDraft} from '@uz/contract/mcp-servers'
 
 import {Refusal} from '#modules/bridge/main'
+import {useProviderCapabilities} from '#modules/connections/main'
 import {Choice} from '#modules/settings/main'
 import {Button} from '#shadcn/ui/button'
 import {
@@ -29,7 +30,7 @@ import {
 import {useId, useState} from 'react'
 
 import {draftOf, fieldsOf} from '../server-form'
-import {CLAUDE_ONLY} from '../words'
+import {sseNote} from '../words'
 
 interface ServerFormDialogProps {
   open: boolean
@@ -73,23 +74,25 @@ export function ServerFormDialog({
   )
 }
 
-const KINDS = [
-  {
-    value: 'stdio',
-    label: 'A program on this computer',
-    description: 'Unimatrix Zero starts it when the AI needs it.',
-  },
-  {
-    value: 'http',
-    label: 'A web address',
-    description: 'A service the AI reaches over the internet.',
-  },
-  {
-    value: 'sse',
-    label: 'A web address of the older SSE kind',
-    description: CLAUDE_ONLY,
-  },
-] as const
+function kinds(sse: string | null) {
+  return [
+    {
+      value: 'stdio',
+      label: 'A program on this computer',
+      description: 'Unimatrix Zero starts it when the AI needs it.',
+    },
+    {
+      value: 'http',
+      label: 'A web address',
+      description: 'A service the AI reaches over the internet.',
+    },
+    {
+      value: 'sse',
+      label: 'A web address of the older SSE kind',
+      description: sse ?? 'Some older services still work this way.',
+    },
+  ] as const
+}
 
 function ServerForm({
   initial,
@@ -101,6 +104,7 @@ function ServerForm({
   const nameId = useId()
   const [fields, setFields] = useState(() => fieldsOf(initial ?? started))
   const draft = draftOf(fields)
+  const sse = sseNote(useProviderCapabilities())
 
   function change(changes: Partial<ServerFields>) {
     setFields(current => ({...current, ...changes}))
@@ -128,7 +132,7 @@ function ServerForm({
       <Choice
         legend="What it is"
         value={fields.kind}
-        options={KINDS}
+        options={kinds(sse)}
         onChange={kind => change({kind})}
       />
       {fields.kind === 'stdio' ? (

@@ -3,6 +3,7 @@ import type {ClaudeSignInDeps} from './sign-in'
 import type {ClaudeRepliesDeps} from './streaming'
 import type {SpawnOptions} from '@anthropic-ai/claude-agent-sdk'
 import type {ProviderDriver, SignInRequest} from '@uz/contract/host'
+import type {Capabilities} from '@uz/contract/providers'
 
 import {createApprovals} from '#modules/approvals/main'
 import {idleFor} from '#modules/idle/main'
@@ -31,6 +32,14 @@ import {IDLE_CLOSE_MS, MAX_WARM} from './warm'
  * running `claude`, with no size to rank them by.
  */
 const SMALLEST_MODEL = 'haiku'
+
+export const CLAUDE_CAPABILITIES: Capabilities = {
+  pdfAttachments: true,
+  skillScriptsInPlainTrees: true,
+  mcpOAuth: true,
+  sseMcp: true,
+  sessionFromTranscript: true,
+}
 
 async function notYet(): Promise<never> {
   throw new Error('Claude can’t do this yet.')
@@ -114,13 +123,7 @@ export function createClaudeDriver({
   })
 
   return {
-    capabilities: {
-      pdfAttachments: true,
-      skillScriptsInPlainTrees: true,
-      mcpOAuth: true,
-      sseMcp: true,
-      sessionFromTranscript: true,
-    },
+    capabilities: CLAUDE_CAPABILITIES,
     ...createClaudeSignIn({
       getProgramReady,
       commandFor: path => ({command: path, args: []}),

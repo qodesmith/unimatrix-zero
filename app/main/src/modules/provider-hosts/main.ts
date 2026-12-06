@@ -14,6 +14,7 @@ import type {
   SessionStoreValue,
 } from '@uz/contract/host'
 import type {
+  Capabilities,
   McpServerStatus,
   Model,
   ProviderId,
@@ -74,6 +75,8 @@ export type HostStatus = Extract<
 
 interface ProviderHostsOptions {
   spawn: (provider: ProviderId) => HostProcess
+  /** The login shell's `PATH`, read once at launch and told to every host. */
+  loginPath: Promise<string | null>
   onReplyEvent: (provider: ProviderId, event: ReplyEvent) => void
   onPromptRecorded: (provider: ProviderId, recorded: PromptRecorded) => void
   onPromptDropped: (provider: ProviderId, dropped: PromptDropped) => void
@@ -85,6 +88,7 @@ interface ProviderHostsOptions {
     provider: ProviderId,
     request: SessionStoreRequest
   ) => SessionStoreValue
+  onCapabilities: (provider: ProviderId, capabilities: Capabilities) => void
   onStatus: (provider: ProviderId, status: HostStatus) => void
   onMcpServerStatus: (status: McpServerStatus) => void
   onCrash: (provider: ProviderId) => void
@@ -94,6 +98,7 @@ export type ProviderHosts = ReturnType<typeof createProviderHosts>
 
 export function createProviderHosts({
   spawn,
+  loginPath,
   onReplyEvent,
   onPromptRecorded,
   onPromptDropped,
@@ -102,6 +107,7 @@ export function createProviderHosts({
   onSignInUpdate,
   onModels,
   onSessionStore,
+  onCapabilities,
   onStatus,
   onMcpServerStatus,
   onCrash,
@@ -178,8 +184,18 @@ export function createProviderHosts({
     return host.state !== before
   }
 
+  async function tellLoginPath(host: Host, child: HostProcess) {
+    const path = await loginPath
+
+    if (childOf(host.state) === child) {
+      child.post({type: 'login-shell.path', path})
+    }
+  }
+
   function watch(provider: ProviderId, host: Host, child: HostProcess) {
     onStatus(provider, 'starting')
+
+    void tellLoginPath(host, child)
 
     child.onMessage(raw => {
       const parsed = HostMessageSchema.safeParse(raw)
@@ -196,6 +212,7 @@ export function createProviderHosts({
         if (!send(host, {type: 'becameReady', smallestModel})) return
 
         later(host, STABLE_AFTER_MS, () => send(host, {type: 'stayedUp'}))
+        onCapabilities(provider, message.capabilities)
         onStatus(provider, 'ready')
       } else if (message.type === 'MODELS_CHANGED') {
         onModels(provider, message.models)

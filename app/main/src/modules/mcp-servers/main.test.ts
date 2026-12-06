@@ -1,13 +1,22 @@
 import type {Database} from '#modules/database/main'
+import type {Environment} from '#modules/login-shell/main'
+import type {AppEvent} from '@uz/contract/events'
 import type {McpServerDraft} from '@uz/contract/mcp-servers'
 
 import {openDatabase, schema} from '#modules/database/main'
 import {createTrees} from '#modules/trees/main'
 import {DEFAULT_TREE_TOOLS} from '@uz/contract/tools'
+import fs from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 import {beforeEach, describe, expect, it} from 'vitest'
 
-import {createMcpServerStatus, createMcpServers, mcpServerConfigs} from './main'
+import {
+  createMcp,
+  createMcpServerStatus,
+  createMcpServers,
+  mcpServerConfigs,
+} from './main'
 
 const migrationsFolder = path.resolve(import.meta.dirname, '../../../drizzle')
 
@@ -192,5 +201,68 @@ describe('each server’s status', () => {
     statuses.forget('github')
 
     expect(statuses.list()).toEqual([linear])
+  })
+})
+
+describe('the programs local servers need', () => {
+  it('are none until the login shell is read, then each bare program its PATH lacks, checked again at each ask and told to every window once read', async () => {
+    const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'uz-mcp-bin-'))
+    fs.writeFileSync(path.join(bin, 'uvx'), '', {mode: 0o755})
+    const published: AppEvent[] = []
+    const {promise: environment, resolve} = Promise.withResolvers<Environment>()
+
+    const mcp = createMcp({
+      db,
+      publish: event => published.push(event),
+      home: bin,
+      environment,
+      platform: 'linux',
+      vendorProgramFor: () => ({program: null, configDir: '/claude'}),
+      signIn: async () => undefined,
+      cancelSignIn: () => undefined,
+    })
+
+    mcp.library.add(
+      [
+        local('GitHub'),
+        local('Shell', '/no/such/sh'),
+        remote('Linear', 'https://l.app'),
+      ],
+      new Date()
+    )
+
+    const linear = {
+      type: 'MCP_SERVER_STATUS',
+      provider: 'claude',
+      serverId: 'linear',
+      status: 'connected',
+    } as const
+
+    mcp.statusChanged(linear)
+
+    expect(mcp.missingPrograms()).toEqual([])
+    expect(mcp.snapshot().missingPrograms).toEqual([])
+
+    published.length = 0
+    resolve({PATH: bin})
+    await environment
+
+    const missing = [{serverId: 'github', program: 'npx'}]
+
+    expect(published).toEqual([
+      {
+        type: 'MCP_SERVERS_CHANGED',
+        mcpServers: mcp.snapshot().mcpServers,
+        mcpServerStatus: [linear],
+        missingPrograms: missing,
+      },
+    ])
+    expect(mcp.snapshot().missingPrograms).toEqual(missing)
+
+    mcp.library.update('github', local('GitHub', 'uvx'))
+
+    expect(mcp.missingPrograms()).toEqual([])
+
+    fs.rmSync(bin, {recursive: true})
   })
 })

@@ -118,6 +118,7 @@ export function fakeMain(saved: Saved = {}) {
         systemPrompts: systemPrompts(),
         mcpServers: {entries: []},
         mcpServerStatus: [],
+        missingPrograms: [],
         layout: DEFAULT_LAYOUT,
       })
 

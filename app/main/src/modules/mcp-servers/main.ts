@@ -4,6 +4,7 @@ import type {AppEvent} from '@uz/contract/events'
 import type {McpSignInRequest, SignInRequest} from '@uz/contract/host'
 import type {
   McpImportSource,
+  McpMissingProgram,
   McpServerConfig,
   McpServerDraft,
   McpServerEntry,
@@ -12,13 +13,15 @@ import type {
 import type {McpServerStatus, ProviderId} from '@uz/contract/providers'
 
 import {schema} from '#modules/database/main'
-import {loginEnvironmentOnce} from '#modules/login-shell/main'
 import {McpTransportSchema, newMcpServerId} from '@uz/contract/mcp-servers'
 import {asc, eq, sql} from 'drizzle-orm'
 
 import {importMcpServers} from './import'
+import {missingProgram} from './missing-program'
 
 const {mcpServers, treeMcpServers} = schema
+
+type LibraryChanged = Extract<AppEvent, {type: 'MCP_SERVERS_CHANGED'}>
 
 type ServerRow = typeof mcpServers.$inferSelect
 
@@ -180,8 +183,9 @@ interface McpOptions {
   db: Database
   publish: (event: AppEvent) => void
   home: string
-  /** Read on the first import, and once per launch. */
-  readEnvironment: () => Promise<Environment>
+  /** The login shell's, read once at launch. */
+  environment: Promise<Environment>
+  platform: NodeJS.Platform
   vendorProgramFor: (provider: ProviderId) => SignInRequest
   signIn: (provider: ProviderId, request: McpSignInRequest) => Promise<void>
   cancelSignIn: (provider: ProviderId, serverId: string) => void
@@ -193,14 +197,43 @@ export function createMcp({
   db,
   publish,
   home,
-  readEnvironment,
+  environment,
+  platform,
   vendorProgramFor,
   signIn,
   cancelSignIn,
 }: McpOptions) {
   const library = createMcpServers(db)
   const status = createMcpServerStatus(publish)
-  const environment = loginEnvironmentOnce(readEnvironment)
+  let loginEnvironment: Environment | null = null
+
+  function missingPrograms(): McpMissingProgram[] {
+    const env = loginEnvironment
+
+    if (!env) return []
+
+    return library.list().entries.flatMap(({id, transport}) => {
+      const program = missingProgram(transport, env, platform)
+
+      return program ? [{serverId: id, program}] : []
+    })
+  }
+
+  function libraryChanged(): LibraryChanged {
+    return {
+      type: 'MCP_SERVERS_CHANGED',
+      mcpServers: library.list(),
+      mcpServerStatus: status.list(),
+      missingPrograms: missingPrograms(),
+    }
+  }
+
+  async function readEnvironment() {
+    loginEnvironment = await environment
+    publish(libraryChanged())
+  }
+
+  void readEnvironment()
 
   return {
     library,
@@ -208,16 +241,20 @@ export function createMcp({
     snapshot: () => ({
       mcpServers: library.list(),
       mcpServerStatus: status.list(),
+      missingPrograms: missingPrograms(),
     }),
+
+    missingPrograms,
+
+    /** What every window is told once the library or a status changes. */
+    libraryChanged,
 
     statusChanged: status.apply,
 
     forgetStatus: status.forget,
 
-    statusList: status.list,
-
     import: async (from: McpImportSource) =>
-      importMcpServers(from, {home, env: await environment()}),
+      importMcpServers(from, {home, env: await environment}),
 
     signIn: async (provider: ProviderId, server: McpServerConfig) =>
       signIn(provider, {server, vendorProgram: vendorProgramFor(provider)}),

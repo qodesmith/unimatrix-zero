@@ -1,7 +1,9 @@
+import type {KnownCapabilities} from '#modules/connections/main'
 import type {McpServerEntry} from '@uz/contract/mcp-servers'
 import type {McpServerStatus, ProviderId} from '@uz/contract/providers'
 
 import {Refusal, bridge, useCommand} from '#modules/bridge/main'
+import {useProviderCapabilities} from '#modules/connections/main'
 import {Group, Toggle} from '#modules/settings/main'
 import {useStateMachine} from '#modules/state-machine/main'
 import {Button} from '#shadcn/ui/button'
@@ -9,8 +11,13 @@ import {PROVIDER_NAMES, ProviderIdSchema} from '@uz/contract/providers'
 
 import {cancelSignIn, signIn} from '../sign-in/actions'
 import {initialSignIn, signInTransition} from '../sign-in/machine'
-import {useMcpServerStatus, useMcpServers} from '../use-mcp-servers'
-import {CLAUDE_ONLY, whatItRuns} from '../words'
+import {
+  useMcpServerStatus,
+  useMcpServers,
+  useMissingProgram,
+} from '../use-mcp-servers'
+import {sseNote, whatItRuns} from '../words'
+import {MissingProgram} from './MissingProgram'
 
 interface TreeMcpServersProps {
   treeId: string
@@ -21,7 +28,13 @@ interface TreeMcpServersProps {
 export function TreeMcpServers({treeId, mcpServerIds}: TreeMcpServersProps) {
   const entries = useMcpServers()
   const status = useMcpServerStatus()
+  const missingProgram = useMissingProgram()
+  const known = useProviderCapabilities()
   const setServer = useCommand()
+
+  function turn(serverId: string, on: boolean) {
+    void setServer.run({type: 'tree.set-mcp-server', treeId, serverId, on})
+  }
 
   return (
     <Group legend="MCP servers">
@@ -44,23 +57,19 @@ export function TreeMcpServers({treeId, mcpServerIds}: TreeMcpServersProps) {
                   </span>
                 }
                 checked={switchedOn}
-                onChange={on =>
-                  void setServer.run({
-                    type: 'tree.set-mcp-server',
-                    treeId,
-                    serverId: entry.id,
-                    on,
-                  })
-                }
+                onChange={on => turn(entry.id, on)}
               />
               {/* A status is kept per Provider, not per Tree, so it shows only where this Tree has the server on. */}
               <ServerNotes
                 entry={entry}
                 status={
                   switchedOn
-                    ? status.filter(known => known.serverId === entry.id)
+                    ? status.filter(server => server.serverId === entry.id)
                     : []
                 }
+                known={known}
+                missingProgram={missingProgram(entry.id)}
+                onTurnOff={switchedOn ? () => turn(entry.id, false) : null}
               />
             </div>
           )
@@ -74,37 +83,66 @@ export function TreeMcpServers({treeId, mcpServerIds}: TreeMcpServersProps) {
 interface ServerNotesProps {
   entry: McpServerEntry
   status: McpServerStatus[]
+  known: KnownCapabilities[]
+  missingProgram: string | null
+  /** Null on a row switched off in this Tree. */
+  onTurnOff: (() => void) | null
 }
 
-function ServerNotes({entry, status}: ServerNotesProps) {
+function ServerNotes({
+  entry,
+  status,
+  known,
+  missingProgram,
+  onTurnOff,
+}: ServerNotesProps) {
   const byProvider = ProviderIdSchema.options.flatMap(
-    provider => status.find(known => known.provider === provider) ?? []
+    provider => status.find(server => server.provider === provider) ?? []
   )
+
+  const sse = entry.transport.type === 'sse' ? sseNote(known) : null
 
   return (
     <div className="flex flex-col gap-1 pl-11 text-sm">
-      {entry.transport.type === 'sse' && (
-        <p className="text-muted-foreground">{CLAUDE_ONLY}</p>
+      {sse !== null && <p className="text-muted-foreground">{sse}</p>}
+      {missingProgram !== null && (
+        <div className="flex flex-wrap items-center gap-2">
+          <MissingProgram name={entry.name} program={missingProgram} />
+          {onTurnOff && (
+            <Button variant="outline" size="sm" onClick={onTurnOff}>
+              Turn off in this Tree
+            </Button>
+          )}
+        </div>
       )}
-      {byProvider.map(known => {
-        const provider = PROVIDER_NAMES[known.provider]
+      {byProvider.map(server => {
+        const provider = PROVIDER_NAMES[server.provider]
 
-        if (known.status === 'needs-sign-in') {
-          return (
+        if (server.status === 'needs-sign-in') {
+          const canSignIn = known.some(
+            ({provider: id, capabilities}) =>
+              id === server.provider && capabilities.mcpOAuth
+          )
+
+          return canSignIn ? (
             <SignIn
-              key={known.provider}
+              key={server.provider}
               entry={entry}
-              provider={known.provider}
+              provider={server.provider}
             />
+          ) : (
+            <p key={server.provider} className="text-muted-foreground">
+              {signInNeeded(server.provider, entry)}
+            </p>
           )
         }
 
-        if (known.status === 'failed') {
+        if (server.status === 'failed') {
           return (
-            <p key={known.provider} className="text-destructive">
-              {known.message === undefined
+            <p key={server.provider} className="text-destructive">
+              {server.message === undefined
                 ? `${entry.name} couldn’t start on ${provider}.`
-                : `${entry.name} couldn’t start on ${provider}: ${known.message}`}
+                : `${entry.name} couldn’t start on ${provider}: ${server.message}`}
             </p>
           )
         }
@@ -113,6 +151,10 @@ function ServerNotes({entry, status}: ServerNotesProps) {
       })}
     </div>
   )
+}
+
+function signInNeeded(provider: ProviderId, entry: McpServerEntry) {
+  return `${PROVIDER_NAMES[provider]} needs you to sign in to ${entry.name}.`
 }
 
 interface SignInProps {
@@ -161,7 +203,7 @@ function SignIn({entry, provider}: SignInProps) {
         <p className="text-muted-foreground">
           {state.status === 'waiting'
             ? 'Finish signing in on the page that opened in your browser.'
-            : `${PROVIDER_NAMES[provider]} needs you to sign in to ${entry.name}.`}
+            : signInNeeded(provider, entry)}
         </p>
         <Button
           variant="outline"

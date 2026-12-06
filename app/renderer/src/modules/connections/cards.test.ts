@@ -1,5 +1,6 @@
 import type {AppEvent} from '@uz/contract/events'
 
+import {CAPABILITIES} from '#modules/test-providers/main'
 import {DEFAULT_LAYOUT} from '@uz/contract/layout'
 import {DEFAULT_SETTINGS} from '@uz/contract/settings'
 import {PRESETS} from '@uz/contract/system-prompts'
@@ -22,8 +23,18 @@ const snapshot: AppEvent = {
   approvals: [],
   adminAsks: [],
   providers: [
-    {provider: 'claude', status: 'not-connected', account: null},
-    {provider: 'chatgpt', status: 'not-connected', account: null},
+    {
+      provider: 'claude',
+      status: 'not-connected',
+      account: null,
+      capabilities: CAPABILITIES.claude,
+    },
+    {
+      provider: 'chatgpt',
+      status: 'not-connected',
+      account: null,
+      capabilities: CAPABILITIES.chatgpt,
+    },
   ],
   models: {claude: [], chatgpt: []},
   lastModel: null,
@@ -32,6 +43,7 @@ const snapshot: AppEvent = {
   systemPrompts: {entries: [...PRESETS]},
   mcpServers: {entries: []},
   mcpServerStatus: [],
+  missingPrograms: [],
   layout: DEFAULT_LAYOUT,
 }
 
@@ -68,7 +80,13 @@ it('follows the steps of connecting, then shows the account', () => {
       outcome: 'connected',
       account,
     },
-    {type: 'PROVIDER_STATUS', provider: 'claude', status: 'ready', account},
+    {
+      type: 'PROVIDER_STATUS',
+      provider: 'claude',
+      status: 'ready',
+      account,
+      capabilities: CAPABILITIES.claude,
+    },
   ])
 
   expect(cardOf(connected, 'claude')).toEqual({kind: 'connected', account})

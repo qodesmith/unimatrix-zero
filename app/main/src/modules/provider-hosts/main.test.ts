@@ -8,7 +8,12 @@ import type {
   SessionCutReport,
   SessionStoreRequest,
 } from '@uz/contract/host'
-import type {Model, ProviderId, SignInUpdate} from '@uz/contract/providers'
+import type {
+  Capabilities,
+  Model,
+  ProviderId,
+  SignInUpdate,
+} from '@uz/contract/providers'
 import type {ReplyEvent} from '@uz/contract/turns'
 
 import {DEFAULT_TREE_TOOLS} from '@uz/contract/tools'
@@ -21,7 +26,19 @@ import {
   createProviderHosts,
 } from './main'
 
-const hostReady = {type: 'HOST_READY', smallestModel: 'fake-small'}
+const capabilities = {
+  pdfAttachments: true,
+  skillScriptsInPlainTrees: false,
+  mcpOAuth: true,
+  sseMcp: false,
+  sessionFromTranscript: true,
+}
+
+const hostReady = {
+  type: 'HOST_READY',
+  smallestModel: 'fake-small',
+  capabilities,
+}
 
 const vendorProgram = {program: null, configDir: '/claude'}
 
@@ -74,8 +91,15 @@ let crashes: ProviderId[]
 let modelLists: {provider: ProviderId; models: Model[]}[]
 let mcpStatuses: unknown[]
 
-function setUp() {
+let capabilityReports: {
+  provider: ProviderId
+  capabilities: Capabilities
+  statusesBefore: HostStatus[]
+}[]
+
+function setUp(loginPath = Promise.withResolvers<string | null>().promise) {
   return createProviderHosts({
+    loginPath,
     spawn: () => {
       const child = fakeProcess()
       spawned.push(child)
@@ -95,6 +119,12 @@ function setUp() {
 
       return null
     },
+    onCapabilities: (provider, reported) =>
+      capabilityReports.push({
+        provider,
+        capabilities: reported,
+        statusesBefore: [...statuses],
+      }),
     onStatus: (_provider, status) => statuses.push(status),
     onCrash: provider => crashes.push(provider),
     onModels: (provider, models) => modelLists.push({provider, models}),
@@ -124,6 +154,7 @@ beforeEach(() => {
   crashes = []
   modelLists = []
   mcpStatuses = []
+  capabilityReports = []
 })
 
 afterEach(() => {
@@ -160,6 +191,45 @@ it('reports ready once when one host says so twice', () => {
   latest().say(hostReady)
 
   expect(statuses).toEqual(['starting', 'ready'])
+})
+
+it('passes on the capabilities a host says it has before reporting it ready, once', () => {
+  const hosts = setUp()
+  hosts.connect('chatgpt')
+
+  latest().say(hostReady)
+  latest().say(hostReady)
+
+  expect(capabilityReports).toEqual([
+    {provider: 'chatgpt', capabilities, statusesBefore: ['starting']},
+  ])
+})
+
+it('tells each host it starts the login shell’s PATH once read, after a crash too, and never a host it has replaced', async () => {
+  const {promise: loginPath, resolve} = Promise.withResolvers<string | null>()
+  const hosts = setUp(loginPath)
+  const told = {type: 'login-shell.path', path: '/usr/local/bin:/usr/bin'}
+
+  hosts.connect('claude')
+  const replaced = latest()
+  replaced.crash()
+  vi.advanceTimersByTime(RESTART_DELAYS_MS[0] ?? 0)
+  const restarted = latest()
+  resolve(told.path)
+  await loginPath
+
+  expect(replaced.received).toEqual([])
+  expect(restarted.received).toEqual([told])
+
+  restarted.crash()
+  vi.advanceTimersByTime(RESTART_DELAYS_MS[1] ?? 0)
+  hosts.connect('chatgpt')
+  await loginPath
+
+  expect(spawned.slice(2).map(child => child.received)).toEqual([
+    [told],
+    [told],
+  ])
 })
 
 it('passes on the Models a host lists', () => {
@@ -456,6 +526,7 @@ it('does not restart a host that was stopped while its crash was handled', () =>
   let hosts: ReturnType<typeof createProviderHosts> | null = null
 
   hosts = createProviderHosts({
+    loginPath: Promise.withResolvers<string | null>().promise,
     spawn: () => {
       const child = fakeProcess()
       spawned.push(child)
@@ -470,6 +541,7 @@ it('does not restart a host that was stopped while its crash was handled', () =>
     onSignInUpdate: () => undefined,
     onModels: () => undefined,
     onSessionStore: () => null,
+    onCapabilities: () => undefined,
     onStatus: (_provider, status) => statuses.push(status),
     onMcpServerStatus: () => undefined,
     onCrash: provider => hosts?.stop(provider),

@@ -51,7 +51,7 @@ export interface HandlerDeps {
   mcpServers: McpServers
   mcp: Pick<
     Mcp,
-    'import' | 'signIn' | 'cancelSignIn' | 'forgetStatus' | 'statusList'
+    'import' | 'signIn' | 'cancelSignIn' | 'forgetStatus' | 'libraryChanged'
   >
   layout: LayoutStore
   downloadGitAgain: () => void

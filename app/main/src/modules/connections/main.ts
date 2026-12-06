@@ -4,6 +4,7 @@ import type {AppEvent} from '@uz/contract/events'
 import type {SignInRequest} from '@uz/contract/host'
 import type {
   Account,
+  Capabilities,
   Model,
   ProviderId,
   ProviderStatus,
@@ -45,6 +46,7 @@ export function createConnections({
 }: ConnectionsOptions) {
   const {providers} = schema
   const hostStatuses = new Map<ProviderId, HostStatus>()
+  const capabilities = new Map<ProviderId, Capabilities>()
   let signIn: SignInStep | null = null
 
   function accountOf(provider: ProviderId): Account | null {
@@ -101,6 +103,7 @@ export function createConnections({
         ? (hostStatuses.get(provider) ?? 'starting')
         : 'not-connected',
       account,
+      capabilities: capabilities.get(provider) ?? null,
     }
   }
 
@@ -234,6 +237,11 @@ export function createConnections({
 
       signIn = {...step, provider}
       publish(signIn)
+    },
+
+    /** Told just before the host is ready, whose status then carries them. */
+    applyCapabilities(provider: ProviderId, reported: Capabilities) {
+      capabilities.set(provider, reported)
     },
 
     applyHostStatus(provider: ProviderId, status: HostStatus) {

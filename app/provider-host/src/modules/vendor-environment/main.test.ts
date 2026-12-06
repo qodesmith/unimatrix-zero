@@ -4,7 +4,6 @@ import path from 'node:path'
 import {expect, it, vi} from 'vitest'
 
 import {
-  loginShellPath,
   macHasDeveloperTools,
   withAppFolders,
   withDeveloperDir,
@@ -157,31 +156,6 @@ it('leaves git’s settings alone, adding only the folder last on PATH', async (
     PATH: `/usr/bin${path.delimiter}${gitFolder}`,
   })
 })
-
-it.skipIf(process.platform === 'win32')(
-  'reads the PATH the user’s login shell sets, past whatever their profile prints before it or on exit, and none from a shell that won’t start',
-  async () => {
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), 'uz login home '))
-    fs.writeFileSync(
-      path.join(home, '.profile'),
-      'echo "Welcome back"\nexport PATH="/from/profile:$PATH"\ntrap \'echo Bye\' EXIT\n'
-    )
-
-    const found = await loginShellPath({
-      SHELL: '/bin/sh',
-      HOME: home,
-      PATH: '/usr/bin:/bin',
-    })
-
-    expect(found).toMatch(/^\/from\/profile:/)
-    expect(found).not.toContain('Welcome')
-    expect(found).not.toContain('Bye')
-
-    expect(
-      await loginShellPath({SHELL: path.join(home, 'no-shell'), HOME: home})
-    ).toBeUndefined()
-  }
-)
 
 it('puts the folder that holds uz-admin last on PATH, after the app’s git, and changes nothing with neither', async () => {
   const gitFolder = '/data/unimatrix-zero/git'

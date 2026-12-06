@@ -17,6 +17,7 @@ import type {ReactNode} from 'react'
 
 import {ConnectionsProvider} from '#modules/connections/main'
 import {SettingsProvider} from '#modules/settings/main'
+import {CAPABILITIES} from '#modules/test-providers/main'
 import {LinkedFolderContext} from '#modules/tree-files/main'
 import {QueryClient, QueryClientProvider} from '@tanstack/react-query'
 import {fromPartial} from '@total-typescript/shoehorn'
@@ -68,8 +69,18 @@ const MODELS: Record<ProviderId, Model[]> = {
 }
 
 const READY: ProviderStatus[] = [
-  {provider: 'claude', status: 'ready', account},
-  {provider: 'chatgpt', status: 'ready', account},
+  {
+    provider: 'claude',
+    status: 'ready',
+    account,
+    capabilities: CAPABILITIES.claude,
+  },
+  {
+    provider: 'chatgpt',
+    status: 'ready',
+    account,
+    capabilities: CAPABILITIES.chatgpt,
+  },
 ]
 
 function attachedReply(provider: ProviderId, modelId: string): Reply {
@@ -267,6 +278,7 @@ function fakeMain({
         systemPrompts: {entries: [...PRESETS]},
         mcpServers: {entries: []},
         mcpServerStatus: [],
+        missingPrograms: [],
         layout: DEFAULT_LAYOUT,
       })
 
@@ -576,8 +588,18 @@ it('offers to sign in again beside a signed-out Provider’s Model, holding Send
   const main = await renderInput({
     attachedTo: attachedReply('claude', 'haiku'),
     providers: [
-      {provider: 'claude', status: 'signed-out', account},
-      {provider: 'chatgpt', status: 'ready', account},
+      {
+        provider: 'claude',
+        status: 'signed-out',
+        account,
+        capabilities: CAPABILITIES.claude,
+      },
+      {
+        provider: 'chatgpt',
+        status: 'ready',
+        account,
+        capabilities: CAPABILITIES.chatgpt,
+      },
     ],
   })
 

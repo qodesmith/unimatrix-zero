@@ -14,10 +14,7 @@ import {createAttachments} from '#modules/attachments/main'
 import {createConnections} from '#modules/connections/main'
 import {openDatabase} from '#modules/database/main'
 import {createLayout} from '#modules/layout/main'
-import {
-  createMcpServerStatus,
-  createMcpServers,
-} from '#modules/mcp-servers/main'
+import {createMcp, createMcpServers} from '#modules/mcp-servers/main'
 import {createSettings} from '#modules/settings/main'
 import {createSystemPrompts} from '#modules/system-prompts/main'
 import {createTreeRows, createTrees} from '#modules/trees/main'
@@ -65,13 +62,12 @@ let shownFiles: unknown[]
 let unwatchedTrees: string[]
 let mcpSignIns: {provider: ProviderId; server: McpServerConfig}[]
 let mcpSignInsCanceled: {provider: ProviderId; serverId: string}[]
-let mcpStatus: ReturnType<typeof createMcpServerStatus>
+let mcp: ReturnType<typeof createMcp>
 let imported: McpImportResult
 
-beforeEach(() => {
+beforeEach(async () => {
   mcpSignIns = []
   mcpSignInsCanceled = []
-  mcpStatus = createMcpServerStatus(() => undefined)
   imported = {servers: [], dropped: [], file: null}
   treeHasFiles = false
   linkOutcome = 'canceled'
@@ -98,6 +94,23 @@ beforeEach(() => {
   }
 
   const trees = createTrees(db)
+
+  const environment = Promise.resolve({PATH: attachmentsDir})
+
+  mcp = createMcp({
+    db,
+    publish,
+    home: attachmentsDir,
+    environment,
+    platform: process.platform,
+    vendorProgramFor: () => ({program: null, configDir: '/claude'}),
+    signIn: async (provider, {server}) => {
+      mcpSignIns.push({provider, server})
+    },
+    cancelSignIn: (provider, serverId) => {
+      mcpSignInsCanceled.push({provider, serverId})
+    },
+  })
   const rows = createTreeRows(trees, publish)
   const settings = createSettings(db)
 
@@ -216,25 +229,17 @@ beforeEach(() => {
     settings,
     systemPrompts: createSystemPrompts(db, settings),
     mcpServers: createMcpServers(db),
-    mcp: {
-      import: async () => imported,
-      signIn: async (provider, server) => {
-        mcpSignIns.push({provider, server})
-      },
-      cancelSignIn: (provider, serverId) => {
-        mcpSignInsCanceled.push({provider, serverId})
-      },
-      forgetStatus: serverId => {
-        mcpStatus.forget(serverId)
-      },
-      statusList: () => mcpStatus.list(),
-    },
+    mcp: {...mcp, import: async () => imported},
     layout: createLayout(db),
     downloadGitAgain: () => {
       downloadsAgain += 1
     },
     publish,
   }
+
+  // Drops the library told to every window once the login shell is read.
+  await environment
+  published = []
 })
 
 afterEach(() => {
@@ -1619,8 +1624,15 @@ function statusesTold() {
   )
 }
 
+/** The programs missing in each library told to every window. */
+function missingTold() {
+  return published.flatMap(event =>
+    event.type === 'MCP_SERVERS_CHANGED' ? [event.missingPrograms] : []
+  )
+}
+
 function connected(serverId: string) {
-  mcpStatus.apply({
+  mcp.statusChanged({
     type: 'MCP_SERVER_STATUS',
     provider: 'claude',
     serverId,
@@ -1637,7 +1649,7 @@ function libraries() {
 }
 
 describe('MCP servers', () => {
-  it('adds servers on in new Trees and off in every Tree already made, telling every window the library', async () => {
+  it('adds servers on in new Trees and off in every Tree already made, telling every window the library and the programs it lacks', async () => {
     const before = await createTree()
     published = []
 
@@ -1659,6 +1671,7 @@ describe('MCP servers', () => {
       },
     ])
     expect(libraries()).toEqual([['github', 'linear']])
+    expect(missingTold()).toEqual([[{serverId: 'github', program: 'npx'}]])
     expect(changed()).toEqual([])
     expect(before.mcpServerIds).toEqual([])
     expect(after.mcpServerIds).toEqual(['github', 'linear'])

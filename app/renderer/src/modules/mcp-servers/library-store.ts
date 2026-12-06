@@ -1,5 +1,5 @@
 import type {AppEvent} from '@uz/contract/events'
-import type {McpServerEntry} from '@uz/contract/mcp-servers'
+import type {McpMissingProgram, McpServerEntry} from '@uz/contract/mcp-servers'
 import type {McpServerStatus} from '@uz/contract/providers'
 
 import {Store} from '@tanstack/react-store'
@@ -8,12 +8,17 @@ export interface McpServersState {
   entries: McpServerEntry[]
   /** The newest status of each server on each Provider. */
   status: McpServerStatus[]
+  missingPrograms: McpMissingProgram[]
 }
 
 export type McpServersStore = Store<McpServersState>
 
 export function createMcpServersStore(): McpServersStore {
-  return new Store<McpServersState>({entries: [], status: []})
+  return new Store<McpServersState>({
+    entries: [],
+    status: [],
+    missingPrograms: [],
+  })
 }
 
 function withNewest(status: McpServerStatus[], next: McpServerStatus) {
@@ -31,6 +36,7 @@ export function applyMcpServersEvent(store: McpServersStore, event: AppEvent) {
     store.setState(() => ({
       entries: event.mcpServers.entries,
       status: event.mcpServerStatus,
+      missingPrograms: event.missingPrograms,
     }))
   }
 
