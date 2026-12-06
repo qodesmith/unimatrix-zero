@@ -73,7 +73,22 @@ function fakeClaude(reads: Listed[][]) {
   return {query, seen}
 }
 
-it('opens claude with the servers and no tools, waits out pending, then gives each server’s status and closes claude', async () => {
+async function readAll(
+  claude: ReturnType<typeof fakeClaude>,
+  timeoutMs: number
+) {
+  const told: Listed[][] = []
+
+  await readMcpStatus(
+    {query: claude.query, env: {}, timeoutMs, pollMs: 1},
+    request,
+    settled => told.push(settled)
+  )
+
+  return told
+}
+
+it('opens claude with the servers and no tools, gives each server’s status once it settles, then closes claude once none is pending', async () => {
   const claude = fakeClaude([
     [{name: 'linear', status: 'pending'}],
     [
@@ -86,10 +101,7 @@ it('opens claude with the servers and no tools, waits out pending, then gives ea
     ],
   ])
 
-  const listed = await readMcpStatus(
-    {query: claude.query, env: {}, timeoutMs: 60_000, pollMs: 1},
-    request
-  )
+  const told = await readAll(claude, 60_000)
 
   expect(claude.seen.options).toMatchObject({
     tools: [],
@@ -101,15 +113,15 @@ it('opens claude with the servers and no tools, waits out pending, then gives ea
     },
     env: {CLAUDE_CONFIG_DIR: '/claude-config'},
   })
-  expect(listed).toEqual([
-    {name: 'linear', status: 'needs-auth'},
-    {name: 'notes', status: 'failed', error: 'spawn notes-mcp ENOENT'},
+  expect(told).toEqual([
+    [{name: 'linear', status: 'needs-auth'}],
+    [{name: 'notes', status: 'failed', error: 'spawn notes-mcp ENOENT'}],
   ])
   expect(claude.seen.reads).toBe(3)
   expect(claude.seen.exited).toBe(true)
 })
 
-it('gives what claude lists once the time is up, closing claude', async () => {
+it('gives the servers settled by the time it is up, leaving out one still pending, and closes claude', async () => {
   const claude = fakeClaude([
     [
       {name: 'linear', status: 'needs-auth'},
@@ -117,14 +129,8 @@ it('gives what claude lists once the time is up, closing claude', async () => {
     ],
   ])
 
-  const listed = await readMcpStatus(
-    {query: claude.query, env: {}, timeoutMs: 0, pollMs: 1},
-    request
-  )
-
-  expect(listed).toEqual([
-    {name: 'linear', status: 'needs-auth'},
-    {name: 'notes', status: 'pending'},
+  expect(await readAll(claude, 0)).toEqual([
+    [{name: 'linear', status: 'needs-auth'}],
   ])
   expect(claude.seen.exited).toBe(true)
 })

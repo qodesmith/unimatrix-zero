@@ -164,16 +164,15 @@ export function createClaudeDriver({
       )
     },
     checkMcpServers: async request => {
-      const listed = await readMcpStatus(
+      await readMcpStatus(
         {
           query: run,
           env: await hostEnv(request.vendorProgram),
           timeoutMs: MCP_CHECK_TIMEOUT_MS,
         },
-        request
+        request,
+        settled => mcpStatus.report(settled, request.servers)
       )
-
-      mcpStatus.report(listed, request.servers)
     },
     onMcpServerStatus: mcpStatus.on,
   }

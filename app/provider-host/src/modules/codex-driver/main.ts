@@ -22,7 +22,7 @@ import fs from 'node:fs'
 import {startAppServer} from './app-server'
 import {codexArgs, codexEnvironment} from './environment'
 import {MCP_CHECK_TIMEOUT_MS, checkMcpOn} from './mcp-check'
-import {createMcpStatuses} from './mcp-servers'
+import {codexTakes, createMcpStatuses} from './mcp-servers'
 import {MCP_SIGN_IN_TIMEOUT_MS, signInToMcp} from './mcp-sign-in'
 import {portFree} from './port'
 import {SIGN_IN_TIMEOUT_MS, createCodexSignIn} from './sign-in'
@@ -143,6 +143,8 @@ export function createCodexDriver({
 
   /** On an app-server of its own, like a sign-in. */
   async function checkMcpServers({servers, vendorProgram}: McpCheckRequest) {
+    if (!servers.some(codexTakes)) return
+
     const server = await open(vendorProgram)
 
     try {

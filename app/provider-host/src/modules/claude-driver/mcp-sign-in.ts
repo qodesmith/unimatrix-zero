@@ -17,7 +17,7 @@ import {mcpServersOf} from './options'
 
 export const MCP_SIGN_IN_TIMEOUT_MS = 10 * 60 * 1000
 
-const POLL_MS = 500
+export const POLL_MS = 500
 
 /**
  * After a 401 a fresh `claude` skips the server as needing a sign-in for 15

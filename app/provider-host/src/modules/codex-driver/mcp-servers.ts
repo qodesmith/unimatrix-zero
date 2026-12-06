@@ -107,9 +107,9 @@ async function failedStatus(
 
 type Listener = (status: HostMcpServerStatus) => void
 
-/** Reports only the servers a Tree passed, never Codex's own (`codex_apps`). */
 export type McpStatuses = ReturnType<typeof createMcpStatuses>
 
+/** Reports only the servers a Tree passed, never Codex's own (`codex_apps`). */
 export function createMcpStatuses() {
   const listeners = new Set<Listener>()
   const known = new Set<string>()

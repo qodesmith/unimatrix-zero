@@ -268,25 +268,31 @@ describe('the programs local servers need', () => {
   })
 })
 
+function checkingMcp() {
+  const checks: {provider: string; request: McpCheckRequest}[] = []
+
+  const mcp = createMcp({
+    db,
+    publish: () => undefined,
+    home: os.tmpdir(),
+    environment: Promise.resolve({}),
+    platform: process.platform,
+    vendorProgramFor: provider => ({
+      program: null,
+      configDir: `/${provider}`,
+    }),
+    signIn: async () => undefined,
+    cancelSignIn: () => undefined,
+    readyProviders: () => [],
+    checkStatus: (provider, request) => checks.push({provider, request}),
+  })
+
+  return {mcp, checks}
+}
+
 describe('the status check as a Provider is ready', () => {
   it('checks, in one batch on that Provider, each server switched on in some Tree', () => {
-    const checks: {provider: string; request: McpCheckRequest}[] = []
-
-    const mcp = createMcp({
-      db,
-      publish: () => undefined,
-      home: os.tmpdir(),
-      environment: Promise.resolve({}),
-      platform: process.platform,
-      vendorProgramFor: provider => ({
-        program: null,
-        configDir: `/${provider}`,
-      }),
-      signIn: async () => undefined,
-      cancelSignIn: () => undefined,
-      readyProviders: () => [],
-      checkStatus: (provider, request) => checks.push({provider, request}),
-    })
+    const {mcp, checks} = checkingMcp()
 
     const [github, , linear] = mcp.library.add(
       [local('GitHub'), local('Shell'), remote('Linear', 'https://l.app')],
@@ -317,20 +323,7 @@ describe('the status check as a Provider is ready', () => {
   })
 
   it('checks nothing with no server switched on in any Tree', () => {
-    const checks: unknown[] = []
-
-    const mcp = createMcp({
-      db,
-      publish: () => undefined,
-      home: os.tmpdir(),
-      environment: Promise.resolve({}),
-      platform: process.platform,
-      vendorProgramFor: () => ({program: null, configDir: '/claude'}),
-      signIn: async () => undefined,
-      cancelSignIn: () => undefined,
-      readyProviders: () => [],
-      checkStatus: (_provider, request) => checks.push(request),
-    })
+    const {mcp, checks} = checkingMcp()
 
     mcp.library.add([local('GitHub')], new Date())
     mcp.providerReady('claude')

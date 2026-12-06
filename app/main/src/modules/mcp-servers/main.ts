@@ -213,7 +213,7 @@ interface McpOptions {
   vendorProgramFor: (provider: ProviderId) => SignInRequest
   signIn: (provider: ProviderId, request: McpSignInRequest) => Promise<void>
   cancelSignIn: (provider: ProviderId, serverId: string) => void
-  /** The connected Providers whose host is ready. */
+  /** Connected, with their host ready. */
   readyProviders: () => ProviderId[]
   checkStatus: (provider: ProviderId, request: McpCheckRequest) => void
 }
@@ -270,7 +270,14 @@ export function createMcp({
   function checkOn(provider: ProviderId, servers: McpServerConfig[]) {
     if (servers.length === 0) return
 
-    checkStatus(provider, {servers, vendorProgram: vendorProgramFor(provider)})
+    try {
+      checkStatus(provider, {
+        servers,
+        vendorProgram: vendorProgramFor(provider),
+      })
+    } catch {
+      // A host that stopped checks every switched-on server once it is ready.
+    }
   }
 
   return {
@@ -292,7 +299,7 @@ export function createMcp({
 
     cancelSignIn,
 
-    /** Reads each server's status on every connected Provider, with no Prompt. */
+    /** Reads each server's status on every ready Provider, with no Prompt. */
     check(servers: McpServerConfig[]) {
       for (const provider of readyProviders()) checkOn(provider, servers)
     },

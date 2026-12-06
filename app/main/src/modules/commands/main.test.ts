@@ -116,6 +116,8 @@ beforeEach(async () => {
     },
     readyProviders: () => readyProviders,
     checkStatus: (provider, {servers}) => {
+      if (!hostReachable) throw new Error('The claude host is not running.')
+
       mcpChecks.push({provider, serverIds: servers.map(server => server.id)})
     },
   })
@@ -1873,7 +1875,7 @@ describe('MCP servers', () => {
     ])
   })
 
-  it('checks the status of added servers on each connected Provider, at once and with no Prompt', async () => {
+  it('checks the status of added servers on each connected Provider', async () => {
     readyProviders = ['chatgpt']
 
     await addServers()
@@ -1881,6 +1883,26 @@ describe('MCP servers', () => {
     expect(mcpChecks).toEqual([
       {provider: 'chatgpt', serverIds: ['github', 'linear']},
     ])
+  })
+
+  it('adds, switches on and edits a server when its check can’t reach the host', async () => {
+    const tree = await createTree()
+    hostReachable = false
+
+    const {entries} = await addServers()
+
+    expect(entries.map(entry => entry.id)).toEqual(['github', 'linear'])
+    expect((await setMcpServer(tree.id, 'linear', true)).mcpServerIds).toEqual([
+      'linear',
+    ])
+    expect(
+      await send({
+        type: 'mcp-server.update',
+        id: 'github',
+        name: 'GitHub',
+        transport: {...githubServer, args: ['work']},
+      })
+    ).toMatchObject({ok: true})
   })
 
   it('checks a server’s status as a Tree switches it on, and not as one switches it off', async () => {

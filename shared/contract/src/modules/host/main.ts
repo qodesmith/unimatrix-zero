@@ -234,7 +234,6 @@ export const McpSignInRequestSchema = z.strictObject({
 
 export type McpSignInRequest = z.infer<typeof McpSignInRequestSchema>
 
-/** The servers to read the status of, with no Prompt. */
 export const McpCheckRequestSchema = z.strictObject({
   servers: z.array(McpServerConfigSchema).min(1),
   vendorProgram: SignInRequestSchema,

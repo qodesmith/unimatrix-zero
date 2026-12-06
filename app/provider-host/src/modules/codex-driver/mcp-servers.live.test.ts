@@ -16,6 +16,7 @@ import {
   startOAuthMcpServer,
 } from '#modules/test-mcp-oauth/main'
 import {
+  EXITING_MCP_SERVER,
   FAKE_MCP_SERVER_ID,
   PEEK_WORD,
   POKE_WORD,
@@ -395,16 +396,6 @@ describe.skipIf(!folder)(
       const oauth = await startOAuthMcpServer()
       const live = liveDriver(folder, home, spawnCodex)
 
-      const exitsAtOnce: McpServerConfig = {
-        id: 'exits-at-once',
-        transport: {
-          type: 'stdio',
-          command: process.execPath,
-          args: ['-e', 'process.exit(1)'],
-          env: {ELECTRON_RUN_AS_NODE: '1'},
-        },
-      }
-
       try {
         await live.driver.checkMcpServers({
           servers: [
@@ -413,7 +404,7 @@ describe.skipIf(!folder)(
               transport: {type: 'http', url: oauth.url, headers: {}},
             },
             fakeMcpServer(path.join(tree, 'mcp-calls.txt')),
-            exitsAtOnce,
+            EXITING_MCP_SERVER,
           ],
           vendorProgram: live.vendorProgram,
         })
@@ -425,7 +416,7 @@ describe.skipIf(!folder)(
         ).toEqual({
           'fake-oauth': 'needs-sign-in',
           [FAKE_MCP_SERVER_ID]: 'connected',
-          'exits-at-once': 'failed',
+          [EXITING_MCP_SERVER.id]: 'failed',
         })
 
         await live.closed()

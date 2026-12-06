@@ -4,7 +4,6 @@ import type {
   ReplyRequest,
   StartReplyEvent,
 } from '@uz/contract/host'
-import type {McpServerConfig} from '@uz/contract/mcp-servers'
 import type {ApprovalAnswer} from '@uz/contract/turns'
 
 import {heldIdle} from '#modules/test-idle/main'
@@ -14,6 +13,7 @@ import {
   startOAuthMcpServer,
 } from '#modules/test-mcp-oauth/main'
 import {
+  EXITING_MCP_SERVER,
   FAKE_MCP_SERVER_ID,
   PEEK_WORD,
   POKE_WORD,
@@ -51,16 +51,6 @@ const POKE_ONCE = `Call the poke tool of the ${FAKE_MCP_SERVER_ID} MCP server on
 const POKE_TWICE = `Call the poke tool of the ${FAKE_MCP_SERVER_ID} MCP server twice, one call after the other. Then reply with only the word DONE.`
 
 type Streamed = StartReplyEvent
-
-const EXITS_AT_ONCE = {
-  id: 'exits-at-once',
-  transport: {
-    type: 'stdio',
-    command: process.execPath,
-    args: ['-e', 'process.exit(1)'],
-    env: {ELECTRON_RUN_AS_NODE: '1'},
-  },
-} as const satisfies McpServerConfig
 
 function newFolder() {
   return fs.realpathSync(
@@ -371,7 +361,7 @@ describe.skipIf(!program || !configDir)(
           servers: [
             oauth.config,
             fakeMcpServer(path.join(tree, CALLS)),
-            EXITS_AT_ONCE,
+            EXITING_MCP_SERVER,
           ],
           vendorProgram: request('', tree, [], scratch).vendorProgram,
         })
@@ -383,7 +373,7 @@ describe.skipIf(!program || !configDir)(
         ).toEqual({
           [OAUTH_MCP_SERVER_ID]: 'needs-sign-in',
           [FAKE_MCP_SERVER_ID]: 'connected',
-          [EXITS_AT_ONCE.id]: 'failed',
+          [EXITING_MCP_SERVER.id]: 'failed',
         })
 
         await live.done()

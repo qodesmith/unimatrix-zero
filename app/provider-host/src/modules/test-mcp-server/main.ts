@@ -30,6 +30,17 @@ export function fakeMcpServer(callsFile: string): McpServerConfig {
   }
 }
 
+/** A local server whose program exits before it answers. */
+export const EXITING_MCP_SERVER = {
+  id: 'exits-at-once',
+  transport: {
+    type: 'stdio',
+    command: process.execPath,
+    args: ['-e', 'process.exit(1)'],
+    env: {ELECTRON_RUN_AS_NODE: '1'},
+  },
+} as const satisfies McpServerConfig
+
 /** The tools called so far, in order. */
 export function callsIn(callsFile: string): string[] {
   if (!fs.existsSync(callsFile)) return []
