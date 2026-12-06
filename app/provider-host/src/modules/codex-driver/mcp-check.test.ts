@@ -1,11 +1,12 @@
 import type {AppServer} from './app-server'
+import type {McpStatuses} from './mcp-servers'
 import type {Method, Notification, ParamsOf, ResponseOf} from './wire'
 import type {HostMcpServerStatus} from '@uz/contract/host'
 import type {McpServerConfig} from '@uz/contract/mcp-servers'
 
 import {expect, it} from 'vitest'
 
-import {checkMcpOn} from './mcp-check'
+import {checkMcpServers} from './mcp-check'
 import {createMcpStatuses} from './mcp-servers'
 
 const THREAD = 'check-thread'
@@ -38,13 +39,14 @@ const ANSWERS = new Map(
   } satisfies {[M in Method]?: ResponseOf<M>})
 )
 
-function setUp() {
+function fakeAppServer() {
   const listeners = new Set<(notification: Notification) => void>()
   const requests: {method: Method; params: unknown}[] = []
   const threadStarted = Promise.withResolvers<void>()
-  const statuses: HostMcpServerStatus[] = []
+  const exited = Promise.withResolvers<void>()
+  const seen = {closed: false}
 
-  const server: Pick<AppServer, 'request' | 'listen'> = {
+  const server: Pick<AppServer, 'request' | 'listen' | 'close' | 'exited'> = {
     async request<M extends Method>(method: M, params: ParamsOf<M>) {
       requests.push({method, params})
 
@@ -57,11 +59,12 @@ function setUp() {
 
       return () => listeners.delete(listener)
     },
+    async close() {
+      seen.closed = true
+      exited.resolve()
+    },
+    exited: exited.promise,
   }
-
-  const mcpStatuses = createMcpStatuses()
-  mcpStatuses.listen(status => statuses.push(status))
-  mcpStatuses.watch(server)
 
   function started(name: string, status: string) {
     for (const listener of listeners) {
@@ -78,18 +81,41 @@ function setUp() {
     }
   }
 
-  return {server, mcpStatuses, requests, threadStarted, statuses, started}
+  return {server, requests, threadStarted, seen, started, exit: exited.resolve}
 }
 
-it('starts a thread kept out of the history with the servers Codex takes, reports each one’s status, and drops the thread once none is pending', async () => {
-  const codex = setUp()
+/** The driver's feed, and a check whose app-server reports to its own. */
+function setUp() {
+  const codex = fakeAppServer()
+  const feed = createMcpStatuses()
+  const statuses: HostMcpServerStatus[] = []
+  let opened = 0
 
-  const checked = checkMcpOn({
-    server: codex.server,
-    statuses: codex.mcpStatuses,
-    servers: [notes, files, events],
-    timeoutMs: 60_000,
-  })
+  feed.listen(status => statuses.push(status))
+
+  async function check(servers: McpServerConfig[], timeoutMs = 60_000) {
+    return checkMcpServers(
+      {
+        open: async (own: McpStatuses) => {
+          opened++
+          own.watch(codex.server)
+
+          return codex.server
+        },
+        statuses: feed,
+        timeoutMs,
+      },
+      servers
+    )
+  }
+
+  return {codex, feed, statuses, check, opened: () => opened}
+}
+
+it('starts a thread kept out of the history with the servers Codex takes, reports each one’s status but never pending, then drops the thread and stops Codex once none is pending', async () => {
+  const {codex, statuses, check} = setUp()
+
+  const checked = check([notes, files, events])
 
   await codex.threadStarted.promise
   codex.started('notes', 'starting')
@@ -111,39 +137,71 @@ it('starts a thread kept out of the history with the servers Codex takes, report
     },
   })
   expect(codex.requests[2]?.params).toEqual({threadId: THREAD})
-  expect(codex.statuses).toEqual([
-    {type: 'MCP_SERVER_STATUS', serverId: 'notes', status: 'pending'},
-    {type: 'MCP_SERVER_STATUS', serverId: 'files', status: 'pending'},
+  expect(statuses).toEqual([
     {type: 'MCP_SERVER_STATUS', serverId: 'files', status: 'connected'},
     {type: 'MCP_SERVER_STATUS', serverId: 'notes', status: 'needs-sign-in'},
   ])
+  expect(codex.seen.closed).toBe(true)
 })
 
-it('drops the thread once the time is up, with a server still pending', async () => {
-  const codex = setUp()
+it('drops the thread and stops Codex once the time is up, with a server still pending', async () => {
+  const {codex, statuses, check} = setUp()
 
-  await checkMcpOn({
-    server: codex.server,
-    statuses: codex.mcpStatuses,
-    servers: [notes],
-    timeoutMs: 0,
-  })
+  await check([notes], 0)
 
   expect(codex.requests.map(({method}) => method)).toEqual([
     'thread/start',
     'thread/unsubscribe',
   ])
+  expect(statuses).toEqual([])
+  expect(codex.seen.closed).toBe(true)
 })
 
-it('starts no thread for servers Codex can’t take', async () => {
-  const codex = setUp()
+it('starts no Codex for servers it can’t take', async () => {
+  const {check, opened} = setUp()
 
-  await checkMcpOn({
-    server: codex.server,
-    statuses: codex.mcpStatuses,
-    servers: [events],
-    timeoutMs: 60_000,
-  })
+  await check([events])
 
-  expect(codex.requests).toEqual([])
+  expect(opened()).toBe(0)
+})
+
+it('drops a check’s status for a server something newer reported, as a sign-in’s reconnect', async () => {
+  const {codex, feed, statuses, check} = setUp()
+  const signIn = fakeAppServer()
+  feed.expect([notes])
+  feed.watch(signIn.server)
+
+  const checked = check([notes, files])
+
+  await codex.threadStarted.promise
+  signIn.started('notes', 'ready')
+  codex.started('notes', 'failed')
+  codex.started('files', 'ready')
+  await checked
+
+  expect(statuses).toEqual([
+    {type: 'MCP_SERVER_STATUS', serverId: 'notes', status: 'connected'},
+    {type: 'MCP_SERVER_STATUS', serverId: 'files', status: 'connected'},
+  ])
+})
+
+it('reports each server not yet settled as failed when Codex stops during the check', async () => {
+  const {codex, statuses, check} = setUp()
+
+  const checked = check([notes, files])
+
+  await codex.threadStarted.promise
+  codex.started('files', 'ready')
+  codex.exit()
+  await checked
+
+  expect(statuses).toEqual([
+    {type: 'MCP_SERVER_STATUS', serverId: 'files', status: 'connected'},
+    {
+      type: 'MCP_SERVER_STATUS',
+      serverId: 'notes',
+      status: 'failed',
+      message: 'ChatGPT stopped before it could check this server.',
+    },
+  ])
 })

@@ -3,6 +3,8 @@ import type {Notification} from './wire'
 import type {HostMcpServerStatus} from '@uz/contract/host'
 import type {McpServerConfig, McpTransport} from '@uz/contract/mcp-servers'
 
+import {createMcpChecks} from '#modules/mcp-checks/main'
+
 /** `writes` asks before every tool its server doesn't mark read-only. */
 const APPROVAL = {default_tools_approval_mode: 'writes'} as const
 
@@ -46,11 +48,30 @@ const NOT_STARTED = 'ChatGPT couldn’t start this server.'
 
 const TERMINAL_COMMAND = /`codex\b[^`]*`/u
 
+/** Codex can chain the same cause twice: `…: closed: init: closed: init`. */
+function withoutRepeats(sentence: string) {
+  const parts = sentence.split(': ')
+
+  for (let at = 0; at < parts.length; at++) {
+    for (let size = 1; at + size * 2 <= parts.length; size++) {
+      const once = parts.slice(at, at + size).join(': ')
+
+      if (once === parts.slice(at + size, at + size * 2).join(': ')) {
+        parts.splice(at + size, size)
+        size = 0
+      }
+    }
+  }
+
+  return parts.join(': ')
+}
+
 function failureMessage(error: string | null) {
   const kept = (error ?? '')
     .split(/(?<=\.)\s+/u)
     .filter(sentence => sentence.trim() !== '')
     .filter(sentence => !TERMINAL_COMMAND.test(sentence))
+    .map(withoutRepeats)
     .join(' ')
 
   return kept === '' ? NOT_STARTED : kept
@@ -106,10 +127,17 @@ export function createMcpStatuses() {
   const listeners = new Set<Listener>()
   const known = new Set<string>()
   const latest = new Map<string, number>()
+  const checks = createMcpChecks()
   let counted = 0
 
-  function report(status: HostMcpServerStatus) {
+  function tell(status: HostMcpServerStatus) {
     for (const listener of listeners) listener(status)
+  }
+
+  /** Newer than every check running of the server. */
+  function report(status: HostMcpServerStatus) {
+    checks.overtake(status.serverId)
+    tell(status)
   }
 
   async function seen(
@@ -152,6 +180,15 @@ export function createMcpStatuses() {
 
     expect(servers: McpServerConfig[]) {
       for (const {id} of servers) known.add(id)
+    },
+
+    /** Reports for a check, dropping a server something newer has reported. */
+    check(servers: McpServerConfig[]) {
+      const fresh = checks.start(servers.map(({id}) => id))
+
+      return (status: HostMcpServerStatus) => {
+        if (fresh(status.serverId)) tell(status)
+      }
     },
 
     watch(server: Pick<AppServer, 'request' | 'listen'>) {

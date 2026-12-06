@@ -19,7 +19,7 @@ import {readAccount} from './account'
 import {claudeEnvironment} from './environment'
 import {HEARD_WITHIN_MS} from './heard'
 import {signOut, startLogin} from './login'
-import {MCP_CHECK_TIMEOUT_MS, readMcpStatus} from './mcp-check'
+import {MCP_CHECK_TIMEOUT_MS, checkMcpServers} from './mcp-check'
 import {MCP_SIGN_IN_TIMEOUT_MS, signInToMcpServer} from './mcp-sign-in'
 import {createMcpStatusFeed} from './mcp-status'
 import {createModelList} from './models'
@@ -164,14 +164,14 @@ export function createClaudeDriver({
       )
     },
     checkMcpServers: async request => {
-      await readMcpStatus(
+      await checkMcpServers(
         {
           query: run,
           env: await hostEnv(request.vendorProgram),
           timeoutMs: MCP_CHECK_TIMEOUT_MS,
         },
         request,
-        settled => mcpStatus.report(settled, request.servers)
+        mcpStatus.check(request.servers)
       )
     },
     onMcpServerStatus: mcpStatus.on,
