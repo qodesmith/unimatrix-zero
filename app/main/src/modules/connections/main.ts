@@ -103,7 +103,7 @@ export function createConnections({
         ? (hostStatuses.get(provider) ?? 'starting')
         : 'not-connected',
       account,
-      capabilities: capabilities.get(provider) ?? null,
+      capabilities: account ? (capabilities.get(provider) ?? null) : null,
     }
   }
 

@@ -219,13 +219,16 @@ export function createMcp({
     })
   }
 
-  function libraryChanged(): LibraryChanged {
+  function snapshot() {
     return {
-      type: 'MCP_SERVERS_CHANGED',
       mcpServers: library.list(),
       mcpServerStatus: status.list(),
       missingPrograms: missingPrograms(),
     }
+  }
+
+  function libraryChanged(): LibraryChanged {
+    return {type: 'MCP_SERVERS_CHANGED', ...snapshot()}
   }
 
   async function publishOnceRead() {
@@ -238,11 +241,7 @@ export function createMcp({
   return {
     library,
 
-    snapshot: () => ({
-      mcpServers: library.list(),
-      mcpServerStatus: status.list(),
-      missingPrograms: missingPrograms(),
-    }),
+    snapshot,
 
     missingPrograms,
 

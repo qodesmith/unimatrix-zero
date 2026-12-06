@@ -28,7 +28,7 @@ export function useMissingProgram() {
   const missing = useMcpServersState(state => state.missingPrograms)
 
   return (serverId: string) =>
-    missing.find(known => known.serverId === serverId)?.program ?? null
+    missing.find(entry => entry.serverId === serverId)?.program ?? null
 }
 
 /**

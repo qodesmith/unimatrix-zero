@@ -18,6 +18,14 @@ const url = 'https://claude.com/cai/oauth/authorize?code=true&state=s'
 
 const account = {email: 'sam@example.com', plan: 'Max'}
 
+const capabilities = {
+  pdfAttachments: true,
+  skillScriptsInPlainTrees: false,
+  mcpOAuth: true,
+  sseMcp: false,
+  sessionFromTranscript: true,
+}
+
 let db: Database
 let published: AppEvent[]
 let sent: {provider: ProviderId; command: HostCommand}[]
@@ -183,6 +191,22 @@ it('stops the host again when connecting fails or is canceled', () => {
   }
 })
 
+it('reports no capabilities for a Provider whose sign-in was canceled after its host started', () => {
+  const connections = setUp()
+  connections.connect('claude')
+  connections.applyCapabilities('claude', capabilities)
+  connections.applyHostStatus('claude', 'ready')
+
+  connections.applySignInUpdate('claude', SIGN_IN_CANCELED)
+
+  expect(connections.snapshot().providers[0]).toEqual({
+    provider: 'claude',
+    status: 'not-connected',
+    account: null,
+    capabilities: null,
+  })
+})
+
 it('opens the sign-in page itself when the host asks, once', () => {
   const connections = setUp()
   connections.connect('claude')
@@ -244,14 +268,6 @@ it('fails connecting when the host crashes', () => {
 it('reports a connected Provider’s host as it restarts, keeping the capabilities its host said it has', () => {
   const connections = setUp()
   connected(connections)
-
-  const capabilities = {
-    pdfAttachments: true,
-    skillScriptsInPlainTrees: false,
-    mcpOAuth: true,
-    sseMcp: false,
-    sessionFromTranscript: true,
-  }
 
   connections.applyCapabilities('claude', capabilities)
   connections.applyHostStatus('claude', 'ready')
