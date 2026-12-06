@@ -1,5 +1,8 @@
 import {LayoutSchema} from '#modules/layout/main'
-import {McpServerLibrarySchema} from '#modules/mcp-servers/main'
+import {
+  McpMissingProgramSchema,
+  McpServerLibrarySchema,
+} from '#modules/mcp-servers/main'
 import {
   McpServerStatusEvent,
   ModelChoiceSchema,
@@ -38,6 +41,7 @@ export const SnapshotEvent = z.strictObject({
   mcpServers: McpServerLibrarySchema,
   /** The newest status of each server on each Provider. */
   mcpServerStatus: z.array(McpServerStatusEvent),
+  missingPrograms: z.array(McpMissingProgramSchema),
   layout: LayoutSchema,
 })
 
@@ -59,6 +63,8 @@ export const McpServersChangedEvent = z.strictObject({
    * main drops a server's status when its settings change or it is deleted.
    */
   mcpServerStatus: z.array(McpServerStatusEvent),
+  /** Checked again at each change, against the `PATH` read at launch. */
+  missingPrograms: z.array(McpMissingProgramSchema),
 })
 
 export const LayoutChangedEvent = z.strictObject({

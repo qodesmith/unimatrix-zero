@@ -67,6 +67,14 @@ export const McpServerLibrarySchema = z.strictObject({
 
 export type McpServerLibrary = z.infer<typeof McpServerLibrarySchema>
 
+/** A local server whose command names a program the login shell's `PATH` lacks. */
+export const McpMissingProgramSchema = z.strictObject({
+  serverId: McpServerIdSchema,
+  program: z.string().min(1),
+})
+
+export type McpMissingProgram = z.infer<typeof McpMissingProgramSchema>
+
 /** What a Reply's vendor program is given for one server switched on. */
 export const McpServerConfigSchema = z.strictObject({
   id: McpServerIdSchema,
