@@ -16,7 +16,6 @@ export function isTreeFileCommand(
 
 export type FakeSnapshot = CommandResult<'tree-files.list'>
 
-/** Answers the file commands from Snapshots by Reply id. */
 export function fakeTreeFiles(
   snapshots: Record<string, FakeSnapshot>,
   fileDetails: Record<string, Partial<TreeFileDetails>> = {}

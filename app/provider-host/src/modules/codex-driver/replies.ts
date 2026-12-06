@@ -121,10 +121,7 @@ export function turnOf(notification: Notification) {
   return notification.params.turnId
 }
 
-/**
- * A finished message's text replaces what streamed. Reasoning is shown, never
- * kept. A tool call ends the tracked text part.
- */
+/** A finished message's text replaces what streamed; reasoning is never kept. */
 export function createReplyMapper(ids: ReplyIds, workingCopy: string) {
   let shown = ''
   const toolCalls = new Set<string>()
@@ -138,10 +135,8 @@ export function createReplyMapper(ids: ReplyIds, workingCopy: string) {
   let last: string | null = null
   let retryErrorInfo: unknown
 
-  /**
-   * After a lost connection, `codex` starts the message over as a new one and
-   * never finishes the old, at times without notifying that it retried.
-   */
+  // After a lost connection, `codex` starts the message over as a new one and
+  // never finishes the old, at times without notifying that it retried.
   function dropUnfinished() {
     const message = last === null ? undefined : messages.get(last)
 
@@ -262,11 +257,8 @@ export function createReplyMapper(ids: ReplyIds, workingCopy: string) {
     return message.success ? onMessage(message.data.id, message.data.text) : []
   }
 
-  /**
-   * Codex sends no `item/completed` for a command its Sandbox refused, yet the
-   * turn completes. In a stopped or failed turn an open call stays open, shown
-   * as cut off.
-   */
+  // Codex sends no `item/completed` for a command its Sandbox refused, yet the
+  // turn completes.
   function failUnfinished(turn: CodexTurn): ContentEvent[] {
     if (turn.status !== 'completed') return []
 
@@ -351,10 +343,8 @@ export function createReplyMapper(ids: ReplyIds, workingCopy: string) {
       ]
     },
 
-    /**
-     * Codex sends no `item/completed` for an edit whose approval request a
-     * Stop dropped. A cut-off edit may have changed its files; this one didn't.
-     */
+    // Codex sends no `item/completed` for an edit whose approval request a
+    // Stop dropped. A cut-off edit may have changed its files; this one didn't.
     neverAllowed(edits: string[]): ContentEvent[] {
       return edits.flatMap(toolCallId => {
         if (!unfinished.delete(toolCallId)) return []

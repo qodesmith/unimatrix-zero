@@ -33,10 +33,8 @@ type Asking = Pick<
   'approvalPolicy' | 'approvalsReviewer'
 >
 
-/**
- * Every mode but Full access names its Reviewer: a turn's choice holds for
- * its thread from then on (ADR 0022).
- */
+// Every mode but Full access names its Reviewer: a turn's choice holds for
+// its thread from then on (ADR 0022).
 function askingOf({permissionMode}: ReplyRequest): Asking {
   switch (permissionMode) {
     case 'full-access':
@@ -52,10 +50,8 @@ function askingOf({permissionMode}: ReplyRequest): Asking {
   }
 }
 
-/**
- * A `sandbox` here would replace the profile in the thread's `config`. Where
- * the profile can't run, `workspace-write` stands in (ADR 0018).
- */
+// A `sandbox` here would replace the profile in the thread's `config`. Where
+// the profile can't run, `workspace-write` stands in (ADR 0018).
 function threadAccessOf(request: ReplyRequest, platform: NodeJS.Platform) {
   const asking = askingOf(request)
 
@@ -90,8 +86,8 @@ function turnSandboxOf(
 }
 
 /**
- * Holds for the thread from then on. A `sandboxPolicy` replaces the thread's
- * profile for good, so a sandboxed turn sends none.
+ * A `sandboxPolicy` replaces the thread's profile for good, so a sandboxed turn
+ * sends none.
  */
 export function turnAccessOf(request: ReplyRequest, platform: NodeJS.Platform) {
   return {
@@ -200,8 +196,8 @@ async function newThread(
 }
 
 /**
- * The one way a session is rebuilt from its Thread (ADR 0001). Null
- * `restore`: no session exists.
+ * The one way a session is rebuilt from its Thread (ADR 0001). Null `restore`:
+ * no session.
  */
 export async function openThread(
   opening: Opening,

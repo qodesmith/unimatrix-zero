@@ -17,7 +17,6 @@ function breaksWord(char: string) {
   )
 }
 
-/** The end of a quote that opens at `at`, or -1 if it never closes. */
 function quoteEnd(command: string, at: number) {
   if (command[at] === "'") return command.indexOf("'", at + 1)
 
@@ -153,7 +152,6 @@ function tokensOf(command: string) {
   return tokens
 }
 
-/** The words of each command, a redirect's target left out. */
 function commandsOf(tokens: Token[]) {
   const commands: string[][] = []
   let words: string[] = []

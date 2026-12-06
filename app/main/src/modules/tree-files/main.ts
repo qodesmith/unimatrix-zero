@@ -76,7 +76,6 @@ export interface TreeFilesDeps {
 
 export interface ReadyWorkingCopy {
   notes: WorkingCopyNotes
-  /** The Prompt's User edit, recorded as it was sent. */
   userEdit: ChangedFile[]
 }
 
@@ -198,10 +197,7 @@ export function createTreeFiles({
     return {notes: notesOf(db, userData, row), userEdit: userEditOf(replyId)}
   }
 
-  /**
-   * A "Work in a folder…" that fails while the Reply waits takes the copy back
-   * from it.
-   */
+  /** A failed "Work in a folder…" can take the copy back while Replies wait. */
   function readyToReuse(
     row: WorkingCopyRow,
     claim: Claim,
@@ -260,7 +256,6 @@ export function createTreeFiles({
     return {row, folder, afterReply, gone: false}
   }
 
-  /** Null once no Working copy holds the Reply, or until its copy is filled. */
   function folderOfReply(treeId: string, replyId: string) {
     const row = holding(db, treeId, replyId)
 

@@ -41,7 +41,6 @@ async function snapshot(replyId: string, parent: string | null) {
 
 const LARGE = 100 * 1024 * 1024
 
-/** Sparse, so a test writes one in a moment. */
 function writeLarge(name: string, start: string) {
   const file = path.join(copy.folder, name)
   fs.mkdirSync(path.dirname(file), {recursive: true})

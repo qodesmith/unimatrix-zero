@@ -63,7 +63,6 @@ interface FolderSwapsDeps {
   versioned: (row: WorkingCopyRow) => VersionedFolder
   report: (error: Error) => void
   forgetFolder: (folder: string) => void
-  /** After sync moves the folder to another Thread, or fails to. */
   onFolderChanged: (treeId: string) => void
 }
 
@@ -110,7 +109,6 @@ export function createFolderSwaps({
     }
   }
 
-  /** The files the incoming Thread brings, its hand edits included. */
   async function incomingFiles(
     treeId: string,
     replyId: string,
@@ -166,10 +164,6 @@ export function createFolderSwaps({
     }
   }
 
-  /**
-   * The incoming Thread's own Working copy goes once its files are in, with
-   * whatever part of it a failed fill left.
-   */
   function removeIncoming(treeId: string, incoming: WorkingCopyRow | null) {
     if (!incoming || incoming.linked) return
 
@@ -256,7 +250,6 @@ export function createFolderSwaps({
     await afterPut(plan.treeId, forget)
   }
 
-  /** Returns false when the Thread already is in the folder. */
   async function putIn(treeId: string, replyId: string, options: PutOptions) {
     const folder = folderOrRefuse(db, treeId)
 

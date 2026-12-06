@@ -15,10 +15,8 @@ type ReviewEvent = Extract<
 
 type Decision = Extract<ReviewEvent, {type: 'REVIEW_FINISHED'}>['decision']
 
-/**
- * `aborted` comes with a Stop; a timeout, or a review the turn ends without,
- * reads as declined for want of an answer (ADR 0022).
- */
+// `aborted` comes with a Stop; a timeout, or a review the turn ends without,
+// reads as declined for want of an answer (ADR 0022).
 const DECISIONS = new Map<string, Decision>([
   ['approved', 'approved'],
   ['denied', 'declined'],
@@ -123,7 +121,6 @@ export function createTurnReviews({ids, workingCopy}: TurnReviewsOptions) {
       ]
     },
 
-    /** A stopped turn's open reviews are dropped with the rest of its cards. */
     ended(stopped: boolean): ReviewEvent[] {
       const unanswered = stopped ? [] : [...open]
       open.clear()

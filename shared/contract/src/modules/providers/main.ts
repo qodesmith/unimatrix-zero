@@ -103,10 +103,7 @@ export const ProviderStatusSchema = z.strictObject({
     'failed',
   ]),
   account: AccountSchema.nullable(),
-  /**
-   * Null while the Provider isn't connected, and until its host has started
-   * once this launch.
-   */
+  /** Null while disconnected, and until its host has started once this launch. */
   capabilities: CapabilitiesSchema.nullable(),
 })
 
@@ -127,7 +124,6 @@ export const McpServerStatusEvent = z.strictObject({
   provider: ProviderIdSchema,
   serverId: McpServerIdSchema,
   status: z.enum(['pending', 'connected', 'needs-sign-in', 'failed']),
-  /** Why it failed, in the vendor program's words. */
   message: z.string().min(1).optional(),
 })
 

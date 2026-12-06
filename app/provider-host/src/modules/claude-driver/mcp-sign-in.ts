@@ -37,7 +37,7 @@ const AuthenticateAnswerSchema = z.looseObject({
 })
 
 interface McpAuthenticating {
-  // oxlint-disable-next-line anti-slop/no-unknown-returns -- the SDK's types leave this method out: AuthenticateAnswerSchema parses what it gives
+  // oxlint-disable-next-line anti-slop/no-unknown-returns -- the SDK's types leave this method out
   mcpAuthenticate(serverName: string): Promise<unknown>
 }
 
@@ -150,7 +150,6 @@ function limited(signal: AbortSignal, timeoutMs: number) {
   }
 }
 
-/** Opens a `claude` holding only that server, with no Prompt. */
 function openFor(deps: McpSignInDeps, request: McpSignInRequest) {
   const {program, configDir} = request.vendorProgram
 

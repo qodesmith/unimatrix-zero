@@ -117,7 +117,6 @@ afterEach(() => {
   removeFolder(tempDir)
 })
 
-/** The Working copy of the Reply started last. */
 function folder() {
   const started = hostCommands.findLast(
     command => command.type === 'reply.start'
@@ -402,7 +401,7 @@ describe('describing a file', () => {
     expect((await described(replyId, 'report.docx')).notOpened).toBeNull()
   })
 
-  // Windows keeps no executable bit, so no file there is marked as a program.
+  // Windows keeps no executable bit.
   it.skipIf(process.platform === 'win32')(
     'says the app won’t open a program, and calls a document marked as one a program',
     async () => {
@@ -641,7 +640,7 @@ describe('opening a file', () => {
     expect(fs.readFileSync(opened[0]?.file ?? '', 'utf8')).toBe('was here')
   })
 
-  // Windows keeps no executable bit, so no file there is marked as a program.
+  // Windows keeps no executable bit.
   it.skipIf(process.platform === 'win32')(
     'never opens a program, in its app or the browser, at any Turn',
     async () => {
@@ -736,7 +735,7 @@ describe('opening a file', () => {
     expect(opened).toEqual([{how: 'default-app', file: inFolder(name)}])
   })
 
-  // Windows keeps no executable bit, so no file there is marked as a program.
+  // Windows keeps no executable bit.
   it.skipIf(process.platform === 'win32')(
     'never opens a file marked as a program in the Tree’s folder since its Snapshot',
     async () => {
@@ -1005,7 +1004,6 @@ describe('the OS’s thumbnail', () => {
 
 const LARGE = 100 * 1024 * 1024
 
-/** Sparse, so a test writes one in a moment. */
 function aiWritesLarge(name: string, start: string) {
   aiWrites(name, start)
   fs.truncateSync(path.join(folder(), name), LARGE)

@@ -20,18 +20,15 @@ export const TreeSchema = z.strictObject({
   unseenFailure: z.boolean(),
   systemPrompt: TreeSystemPromptSchema,
   tools: TreeToolsSchema,
-  /** The library's MCP servers switched on in this Tree. */
   mcpServerIds: z.array(McpServerIdSchema),
   setupCommand: z.string().max(SETUP_COMMAND_MAX_LENGTH).nullable(),
-  /** The Tree's own Permission mode; null while it uses the global one. */
+  /** Null while the Tree uses the global one. */
   permissionMode: PermissionModeSchema.nullable(),
   grants: z.array(ApprovalGrantSchema),
   /**
-   * Where the Tree works, when the user picked a folder: `replyId` is where
-   * the Thread in the folder ends, null while no Thread is in it. `sync`:
-   * the folder follows the Thread the Files section shows. `syncFailure`:
-   * why sync last failed to put the Thread ending at its `replyId` there,
-   * until sync or a Put next succeeds.
+   * `replyId`: where its Thread ends, null while none is in it. `sync`: it
+   * follows the Thread the Files section shows. `syncFailure`: the Thread sync
+   * last failed to put there, until sync or a Put next succeeds.
    */
   linkedFolder: z
     .strictObject({

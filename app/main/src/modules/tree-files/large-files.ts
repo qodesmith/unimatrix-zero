@@ -8,7 +8,6 @@ import path from 'node:path'
 import {cloneOrCopy, hasExecuteBit} from './location'
 import {PROGRAM_MODE, isLinkMode} from './preview'
 
-/** Git copes badly with files this large (ADR 0010). */
 const LARGE_FILE_BYTES = 100 * MIB
 
 export interface LargeFile {
@@ -60,10 +59,7 @@ export async function startOfFile(file: string, bytes: number) {
   }
 }
 
-/**
- * Text output can't be cut by byte counts, so each blob's header is found by
- * its name.
- */
+/** Text output can't be cut by byte count, so each header is found by name. */
 async function pointersAmong(
   git: Git,
   store: string,
@@ -127,7 +123,6 @@ export interface Entry {
   largeHash: string | null
 }
 
-/** `<mode> blob <object> <size>\t<path>`, the size padded with spaces. */
 const LONG_ENTRY = /^(\d+) blob ([\da-f]+) +(\d+)\t(.+)$/su
 
 /** A large file's size is its own, not its pointer's. */
@@ -180,10 +175,7 @@ async function withLargeFiles(
   return entries
 }
 
-/**
- * Hashes by size and modified time, so an unchanged file isn't read again
- * (ADR 0010). Keyed by the file itself, not its path.
- */
+/** Keyed by the file itself, not its path (ADR 0010). */
 const hashed = new Map<string, string>()
 
 function statKey(stat: fs.Stats) {
@@ -279,10 +271,6 @@ function nulSeparated(entries: string[]) {
   return entries.map(entry => `${entry}\0`).join('')
 }
 
-/**
- * Each pointer's blob, keyed by store and pointer: a pointer never matches
- * its file, so every large file is staged again on every Snapshot.
- */
 const pointerBlobs = new Map<string, string>()
 
 async function pointerBlobOf(

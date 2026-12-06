@@ -19,9 +19,7 @@ export function isLinkedFolderCommand(
 }
 
 interface FakeLinkedFolderInput {
-  /** What the folder picker gives, one pick each. */
   pickedFolders: string[]
-  /** Folders that aren't empty, which neither command takes in this fake. */
   notEmptyFolders: string[]
   changeTree: (
     treeId: string,
@@ -29,7 +27,6 @@ interface FakeLinkedFolderInput {
   ) => CommandOutcome<CommandType>
 }
 
-/** Answers the Linked folder's commands, each publishing the changed Tree. */
 export function fakeLinkedFolder({
   pickedFolders,
   notEmptyFolders,

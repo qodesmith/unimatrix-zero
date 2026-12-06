@@ -53,10 +53,7 @@ export function registerAppSchemes() {
   ])
 }
 
-/**
- * `uzextract://` serves the extractor's bundle, and only on the extraction
- * window's session. Returns the page's URL.
- */
+/** Only on the extraction window's session. */
 export function serveExtractor(target: Protocol, distDir: string) {
   const files = extractorFiles(distDir)
   target.handle(EXTRACTOR_SCHEME, async request =>

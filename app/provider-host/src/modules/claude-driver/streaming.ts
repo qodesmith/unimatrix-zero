@@ -230,7 +230,6 @@ export function createClaudeReplies(deps: ClaudeRepliesDeps) {
       store: appCopy,
       projectKey,
       activeConfigDir: () => activeConfigDir,
-      // A fork is a new session, with nothing of its own saved yet.
       saved: new Set(fork ? [] : files.map(file => file.path)),
     })
   }

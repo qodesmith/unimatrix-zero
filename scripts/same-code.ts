@@ -14,7 +14,6 @@ const PARSED = new Set([
   '.cjs',
 ])
 
-// A comment a tool may read, such as `@vitest-environment`.
 const DIRECTIVE = /@[a-z]|__[A-Z_]+__/
 
 const BigIntValue = z.bigint()
@@ -23,10 +22,7 @@ export function isCode(file: string) {
   return PARSED.has(path.extname(file))
 }
 
-/**
- * A file's syntax tree as JSON, with its types erased and its positions
- * dropped, beside its directive comments. Null for a file that doesn't parse.
- */
+/** Null for a file that doesn't parse. */
 export function treeOf(file: string, source: string) {
   const {comments} = parseSync(file, source)
 

@@ -72,8 +72,7 @@ interface CopySource {
 
 /**
  * Read-only copies of Snapshot files, named as the file so the app that
- * opens one knows its type. A folder per blob holds the same bytes under
- * every name.
+ * opens one knows its type.
  */
 export function createCopies(tempDir: string, blobs: () => GitBlobs) {
   const copying = new Map<string, Promise<string>>()

@@ -113,14 +113,13 @@ beforeEach(() => {
 
 afterEach(async () => {
   treeFiles.stopWatching()
-  // A swap sync started may still be switching files; it would fail in the
-  // next test's `failures` once `root` is gone.
+  // A swap sync started may still be switching files, and fails once `root`
+  // is gone.
   await Promise.allSettled(snapshots)
   await treeFiles.withChangedFiles(treeId, [])
   removeFolder(root)
 })
 
-/** The user's own git, run as they would: never the app's store. */
 function userGit(folder: string, ...args: string[]) {
   const program = inject('gitProgram')
 
@@ -192,7 +191,6 @@ function userProject() {
   return folder
 }
 
-/** Each entry's path, mapped to its bytes; a folder's to `null`. */
 function bytesIn(folder: string) {
   return Object.fromEntries(
     fs

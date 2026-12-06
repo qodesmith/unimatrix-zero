@@ -243,7 +243,6 @@ export function createReplyMapper(ids: ReplyIds, workingCopy: string) {
     return replace(atBlockStart + text)
   }
 
-  /** A tool call streamed has started already; one that wasn't starts whole. */
   function unstreamedToolCalls(content: AssistantPart[]): ContentEvent[] {
     return content.flatMap(part =>
       part.type === 'tool_use' && !toolCalls.has(part.id)

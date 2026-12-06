@@ -153,10 +153,7 @@ export const ReplyRequestSchema = z.strictObject({
   workingCopiesFolder: z.string().min(1),
   /** Another Branch's Working copy unless it is `workingCopy`. */
   linkedFolder: z.string().min(1).optional(),
-  /**
-   * Hard links to each Tree's attachments; `own` is this Tree's folder under
-   * `all`.
-   */
+  /** Hard links to each Tree's attachments; `own` is this Tree's in `all`. */
   attachmentFolders: z.strictObject({
     own: z.string().min(1),
     all: z.string().min(1),
@@ -176,10 +173,7 @@ export const ReplyRecordedMessage = z.strictObject({
 
 export type ReplyRecorded = z.infer<typeof ReplyRecordedMessage>
 
-/**
- * The session holds the Reply's Prompt as `messageId`, though the Reply may
- * never finish.
- */
+/** The session holds the Prompt as `messageId` even if the Reply never ends. */
 export const PromptRecordedMessage = z.strictObject({
   type: z.literal('PROMPT_RECORDED'),
   treeId: z.uuid(),

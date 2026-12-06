@@ -56,7 +56,6 @@ function tooMany(most: number) {
 /** Rebuilt by macOS in every folder it shows; each folder keeps its own. */
 const MAC_FOLDER_FILE = '.DS_Store'
 
-/** A new repository's, which an otherwise empty folder may hold. */
 const USERS_GIT = '.git'
 
 type WorkInFolderRequest = Omit<
@@ -450,7 +449,6 @@ export function createLinking(deps: LinkingDeps) {
   }
 
   return {
-    /** Rejects with a message for the user. */
     workInFolder: async (request: WorkInFolderRequest) => {
       const folder =
         request.folder ?? (await deps.desktop.pickFolder('Work Here'))

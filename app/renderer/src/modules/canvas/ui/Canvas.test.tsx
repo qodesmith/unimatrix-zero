@@ -3185,8 +3185,7 @@ it('keeps saying so in the slideout by the slideout’s Thread while another Bra
     .element(thumbnailIn(slideout(), 'first.png'))
     .toHaveAccessibleDescription('Sent by path only now')
 
-  // Once slid in, the slideout lies over that Reply and its Input, so the Input
-  // takes focus without a hover or a click.
+  // The slid-in slideout covers this Input, so it takes focus without a click.
   inputUnder('Reply four').element().focus()
   await expect
     .element(thumbnailIn(nodeOf('Prompt one'), 'first.png'))

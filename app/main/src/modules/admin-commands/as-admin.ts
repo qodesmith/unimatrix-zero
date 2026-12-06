@@ -28,7 +28,6 @@ export type AdminRunResult =
   | {started: true; exit: number}
   | {started: false; said: string}
   | {started: false; missing: true}
-  /** Why `sudo` couldn't start, such as `ENOENT` for a folder that's gone. */
   | {started: false; failed: string}
 
 function environment({HOME, USER, LOGNAME, LANG}: NodeJS.ProcessEnv) {

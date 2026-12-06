@@ -18,7 +18,6 @@ interface FolderSyncDeps {
   db: Database
   queue: <T>(treeId: string, work: () => Promise<T>) => Promise<T>
   report: (error: Error) => void
-  /** After sync moves the folder to another Thread, or fails to. */
   onFolderChanged: (treeId: string) => void
   /** Runs in the Tree's queue; false when the Thread already is in the folder. */
   putIn: (treeId: string, replyId: string) => Promise<boolean>

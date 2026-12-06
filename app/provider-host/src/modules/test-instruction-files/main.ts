@@ -19,7 +19,6 @@ function writeInstructions(folder: string, codeWord: string) {
   }
 }
 
-/** Each level's files name their own code word, which shows the level read. */
 export function foldersWithInstructions() {
   const parent = fs.realpathSync(
     fs.mkdtempSync(path.join(os.tmpdir(), 'uz-live-instructions-'))

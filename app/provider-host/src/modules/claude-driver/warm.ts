@@ -177,9 +177,8 @@ export function createWarmSessions<Session extends WarmSession>({
     },
 
     /**
-     * `claude` signs in to an MCP server in a process of its own, so one
-     * started before may never use the sign-in. An idle one holding the server
-     * closes now, and one writing a Reply once the Reply ends.
+     * `claude` signs in to an MCP server in a process of its own, so a session
+     * started before may never use the sign-in.
      */
     closeHolding: (serverId: string) => {
       for (const session of open) {
@@ -194,7 +193,6 @@ export function createWarmSessions<Session extends WarmSession>({
       close(session)
     },
 
-    /** Drops one whose `claude` went silent, stopping it at once. */
     abort(session: Session) {
       close(session, 'abort')
     },

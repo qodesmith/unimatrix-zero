@@ -1861,7 +1861,6 @@ it('ends a Reply stopped while it waits for a stalled claude to close at once, s
   fs.writeFileSync(hold, '')
   await expect.poll(() => claude.reports()[0]?.ended).toBe('input-closed')
 
-  // A `claude` started for the stopped Reply would have taken this recording.
   const next = await claude.reply(THIRD_PROMPT, session)
 
   expect(next.at(-1)).toMatchObject({status: 'complete'})
@@ -1904,7 +1903,6 @@ it('ends a Reply asked to stop before its claude starts, starting none, and the 
     status: 'stopped',
   })
 
-  // A `claude` started for the stopped Reply would have taken this recording.
   const next = await claude.reply(FIRST_PROMPT)
 
   expect(textOf(next)).toBe(FIRST_REPLY.text)
@@ -2979,10 +2977,7 @@ function toolCallsOf(events: Streamed[]) {
   )
 }
 
-/**
- * Lays out folders as the recording's live Sandbox test had them: the Tree in
- * a folder of Trees, with `claude`'s config folder and `recordedHidden` hidden.
- */
+/** Lays out folders as the recording's live Sandbox test had them. */
 async function sandboxSetUp(name: string, recordedHidden: string[] = []) {
   const recordedTree = recordedWorkingCopy(name)
   const treesFolder = folder('uz-claude-trees-')

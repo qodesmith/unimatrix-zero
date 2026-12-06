@@ -237,7 +237,6 @@ beforeEach(async () => {
     publish,
   }
 
-  // Drops the library told to every window once the login shell is read.
   await environment
   published = []
 })

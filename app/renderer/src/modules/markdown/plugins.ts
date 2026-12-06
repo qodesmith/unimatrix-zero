@@ -27,7 +27,6 @@ function bundledTheme(name: string): BundledTheme {
   return name
 }
 
-/** Shiki's names and aliases, which the code plugin matches a fence against. */
 export function isCodeLanguage(name: string): name is BundledLanguage {
   return Object.hasOwn(bundledLanguages, name)
 }

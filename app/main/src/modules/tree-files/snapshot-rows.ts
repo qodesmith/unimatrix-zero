@@ -44,7 +44,6 @@ export function changesFrom(rows: SnapshotRow[]) {
     byId.get(replyId)?.filesFrom ?? parentOf(replyId)
 }
 
-/** Each Reply whose Snapshot differs from the one its changes count from. */
 export function snapshotPairs(rows: SnapshotRow[]): SnapshotPair[] {
   const before = changesFrom(rows)
 

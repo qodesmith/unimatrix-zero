@@ -44,9 +44,8 @@ function tail(output: string) {
 }
 
 /**
- * Stops what the command started too, which would otherwise keep writing in
- * the Working copy once the AI runs there. `execFile` never starts its own
- * process group, so the shell is spawned.
+ * Stops what the command started too, which would keep writing in the Working
+ * copy. `execFile` never starts its own process group, so the shell is spawned.
  */
 function stopAll(platform: NodeJS.Platform, shell: ChildProcess) {
   const {pid} = shell

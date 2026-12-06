@@ -5,10 +5,9 @@ export const MCP_SERVER_NAME_MAX_LENGTH = 100
 const ID_MAX_LENGTH = 40
 
 /**
- * Passed to both vendors as the server's name, so it names the server's tools
- * (`mcp__<id>__<tool>`) and its sign-in. Fixed once made, whatever the entry is
- * renamed to. No `_`: two in a row would split a tool's name in the wrong
- * place, and no vendor's own server (`codex_apps`, `claude_ai_…`) can share it.
+ * The vendors' name for the server, its tools (`mcp__<id>__<tool>`) and its
+ * sign-in, so a rename never changes it. No `_`: `__` splits a tool's name,
+ * and vendors' own servers (`codex_apps`, `claude_ai_…`) use it.
  */
 export const McpServerIdSchema = z
   .string()
@@ -67,7 +66,6 @@ export const McpServerLibrarySchema = z.strictObject({
 
 export type McpServerLibrary = z.infer<typeof McpServerLibrarySchema>
 
-/** A local server whose command names a program the login shell's `PATH` lacks. */
 export const McpMissingProgramSchema = z.strictObject({
   serverId: McpServerIdSchema,
   program: z.string().min(1),
@@ -75,7 +73,6 @@ export const McpMissingProgramSchema = z.strictObject({
 
 export type McpMissingProgram = z.infer<typeof McpMissingProgramSchema>
 
-/** What a Reply's vendor program is given for one server switched on. */
 export const McpServerConfigSchema = z.strictObject({
   id: McpServerIdSchema,
   transport: McpTransportSchema,
@@ -98,7 +95,6 @@ export type McpDropped = z.infer<typeof McpDroppedSchema>
 export const McpImportResultSchema = z.strictObject({
   servers: z.array(McpServerDraftSchema),
   dropped: z.array(McpDroppedSchema),
-  /** The file read, or null when the user has none. */
   file: z.string().min(1).nullable(),
 })
 
@@ -116,7 +112,6 @@ function slugOf(name: string) {
   return slug === '' ? 'server' : slug
 }
 
-/** A new entry's id, from its name, never one in `taken`. */
 export function newMcpServerId(name: string, taken: ReadonlySet<string>) {
   const slug = slugOf(name)
 

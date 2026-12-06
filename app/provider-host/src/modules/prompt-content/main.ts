@@ -13,10 +13,7 @@ type InlineFile = HostAttachment & {
   inline: NonNullable<HostAttachment['inline']>
 }
 
-/**
- * A Prompt before its files are read. Adjacent texts are lines. An earlier
- * Prompt's file gets its line on reading: its path, or that it is gone.
- */
+/** A Prompt before its files are read. Adjacent texts are lines. */
 export type Piece =
   | Text
   | {type: 'file'; file: InlineFile}

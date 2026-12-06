@@ -1,4 +1,3 @@
-/** Needs a real plan and the env `bun run provider-checks` sets. */
 import type {Options} from '@anthropic-ai/claude-agent-sdk'
 import type {StartReplyEvent} from '@uz/contract/host'
 

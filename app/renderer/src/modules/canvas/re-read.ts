@@ -59,7 +59,6 @@ interface ReReadInput {
   forking: boolean
 }
 
-/** What the Input says before a Prompt that starts the Thread cold, or null. */
 export function reReadNote({
   attachedTo,
   context,

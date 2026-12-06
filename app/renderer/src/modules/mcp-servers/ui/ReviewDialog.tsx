@@ -23,7 +23,6 @@ interface ReviewDialogProps {
   onConfirm: () => void
 }
 
-/** One screen for a whole add action that runs a program on this computer. */
 export function ReviewDialog({
   open,
   servers,

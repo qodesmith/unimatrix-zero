@@ -62,9 +62,8 @@ function isCodexProtocol(file: string) {
 }
 
 /**
- * Drops each file whose two versions hold the same code: a change to its
- * comments, layout or types can't change what a live test does. A Codex
- * protocol type stays, since the Codex live test compares its text.
+ * Drops each file whose two versions hold the same code. A Codex protocol type
+ * stays, since the Codex live test compares its text.
  */
 export async function codeChanged(
   root: string,

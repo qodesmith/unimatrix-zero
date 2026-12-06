@@ -89,11 +89,8 @@ export function createAppServers({open, whenIdle, listen}: AppServersOptions) {
     })
   }
 
-  /**
-   * Codex reconnects a server after a sign-in only on the app-server that
-   * signed in, and a resume with the same `config` returns the loaded thread
-   * unchanged, so the next Reply must resume on a new app-server.
-   */
+  // Codex reconnects a server after a sign-in only on the app-server that signed in, and a
+  // same-`config` resume returns the loaded thread unchanged: resume on a new app-server.
   function mcpSignedIn(serverId: string) {
     const running = current
 

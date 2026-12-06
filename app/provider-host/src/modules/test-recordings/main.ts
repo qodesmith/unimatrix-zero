@@ -25,8 +25,8 @@ export const RECORDED_TREE_ID = '11111111-1111-4111-8111-111111111111'
 const claims = new Map<string, symbol>()
 
 /**
- * `write` writes a file only while no later recorder has claimed it, so a
- * retried live test's first try, in this process, can't overwrite the retry's.
+ * A later recorder's claim wins, so a retried test's first try can't overwrite
+ * the retry's.
  */
 export function claimRecordings(files: string[]) {
   const claim = Symbol('recorder')

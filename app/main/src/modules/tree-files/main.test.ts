@@ -1176,10 +1176,7 @@ async function filesAt(replyId: string) {
   }))
 }
 
-/**
- * Holds each staging of a folder until released or the test ends, and counts
- * them.
- */
+/** Holds each staging until released or the test ends, and counts them. */
 function holdStaging() {
   const log = path.join(userData, 'stagings')
   const released = path.join(userData, 'released')

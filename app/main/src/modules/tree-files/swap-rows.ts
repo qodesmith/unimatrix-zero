@@ -19,7 +19,6 @@ export interface Swap {
   treeId: string
   replyId: string
   linked: WorkingCopyRow | null
-  /** `linked`'s id, or a new one when the folder had none. */
   linkedId: string
   incoming: WorkingCopyRow | null
   linkSnapshot: string | null

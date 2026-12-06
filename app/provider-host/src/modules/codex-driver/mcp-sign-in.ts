@@ -55,11 +55,8 @@ function inputOf(
     : null
 }
 
-/**
- * Codex signs in to a server only for a thread that has it, so an ephemeral
- * thread holds just this one. Its reconnect status reaches the app before the
- * thread goes.
- */
+// Codex signs in to a server only for a thread that has it, so an ephemeral thread holds just
+// this one. Its reconnect status reaches the app before the thread goes.
 export async function signInToMcp({
   server,
   mcp,

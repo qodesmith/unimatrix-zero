@@ -72,7 +72,6 @@ const MCP_TOOL = /^mcp__(.+?)__(.+)$/
 
 const SANDBOX_NETWORK = 'SandboxNetworkAccess'
 
-/** `claude` trims a path and expands `~` before resolving it. */
 function asClaudeReads(given: string) {
   const trimmed = given.trim()
 
@@ -153,8 +152,8 @@ export function actionOf(
 }
 
 /**
- * A Subagent's call is never shown, and the id of the Sandbox's network prompt
- * names no tool call, so neither card sits at one.
+ * A Subagent's call is never shown, and the Sandbox network prompt's id names
+ * no tool call.
  */
 function placeOf(toolName: string, toolUseID: string, agentID?: string) {
   if (agentID) return {subagentId: agentID}
@@ -174,7 +173,6 @@ export function askOn(
     const approvals = asking.current
     const parsed = ToolInputSchema.parse(input)
 
-    // A card with no host would read as one for a tool, and so would its grant.
     if (toolName === SANDBOX_NETWORK && !parsed.host) {
       return {behavior: 'deny', message: NO_HOST}
     }
@@ -278,11 +276,7 @@ function isThisTreesKey(folders: SandboxFolders, key: string) {
   )
 }
 
-/**
- * Oversized tool output lives under
- * `<configDir>/projects/<key>/<session>/tool-results/`; on Windows the key may
- * hold a short name like `RUNNER~1`.
- */
+/** On Windows the project key may hold a short name like `RUNNER~1`. */
 function isSavedOutput({configDir, ...folders}: ReadFolders, file: string) {
   const [key, , folder] =
     namesBelow(
@@ -337,10 +331,9 @@ function refusal(toolName: string, input: ToolInput, folders: ReadFolders) {
 }
 
 /**
- * A Read deny rule can't hide the Trees' folder, the folder of each Tree's
- * attachments or `claude`'s config folder, since a deny beats every allow and
- * would hide this Tree's own files, attachments and saved outputs; the hook
- * refuses those reads instead (ADR 0018).
+ * A Read deny on the Trees', attachments' or config folder would beat every
+ * allow and hide this Tree's own files; the hook refuses those reads (ADR
+ * 0018).
  */
 export function readDecision(
   toolName: string,
@@ -367,8 +360,8 @@ function editTarget(toolName: string, input: ToolInput) {
 }
 
 /**
- * An edit into another Tree's files, another Branch's, an attachment or the
- * app's folders is refused, not carded (ADR 0018).
+ * An edit into another Tree, Branch, attachment or app folder is refused, not
+ * carded (ADR 0018).
  */
 export function editDecision(
   toolName: string,
@@ -387,10 +380,6 @@ export function editDecision(
   }
 }
 
-/**
- * Full access still refuses an edit into another Branch's files, though a
- * command can still reach them.
- */
 function fullAccessEditDecision(
   toolName: string,
   input: ToolInput,

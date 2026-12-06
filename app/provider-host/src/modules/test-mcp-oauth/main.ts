@@ -55,7 +55,6 @@ function metadata(base: string) {
   }
 }
 
-/** Signs in at once: the page sends the browser straight back with a code. */
 function authorize(url: URL, response: http.ServerResponse) {
   const redirect = new URL(url.searchParams.get('redirect_uri') ?? '')
   redirect.searchParams.set('code', CODE)

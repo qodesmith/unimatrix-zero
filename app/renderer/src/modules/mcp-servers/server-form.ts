@@ -80,7 +80,6 @@ function transportOf(fields: ServerFields): McpTransport {
   }
 }
 
-/** The draft the fields make, or null while they don't make one. */
 export function draftOf(fields: ServerFields): McpServerDraft | null {
   const parsed = McpServerDraftSchema.safeParse({
     name: fields.name,

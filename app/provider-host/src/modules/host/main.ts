@@ -38,7 +38,6 @@ function isConnect(command: HostCommand): command is ConnectCommand {
   return CONNECT_COMMANDS.has(command.type)
 }
 
-/** What main sends to settle a promise the driver waits on. */
 const SETTLE_COMMAND_TYPES = [
   'session-store.result',
   'login-shell.path',

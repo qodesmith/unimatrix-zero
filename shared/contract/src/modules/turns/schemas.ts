@@ -203,7 +203,6 @@ export const ApprovalActionSchema = z.discriminatedUnion('kind', [
     command: z.string(),
     outsideSandbox: z.literal(true).optional(),
     credentialsDenied: z.literal(true).optional(),
-    /** The card carries a password field for the `uz-admin` call's `sudo`. */
     asksAdminPassword: z.literal(true).optional(),
   }),
   z.strictObject({
@@ -245,9 +244,8 @@ export const ApprovalResolvedEvent = z.strictObject({
 })
 
 /**
- * An admin command's card. `asksPassword` is true on macOS and Linux, where
- * the card carries a password field, and false on Windows, where UAC asks
- * next. The password never appears in an event.
+ * `asksPassword` is false on Windows, where UAC asks next. The password never
+ * appears in an event.
  */
 export const AdminAskRequestedEvent = z.strictObject({
   ...replyEvent,

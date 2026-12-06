@@ -5,7 +5,6 @@ import {CLOSED} from './shared'
 
 const ASK = /^ask\.[A-Za-z0-9]+$/
 
-/** Whether `name`, in the asks folder, is an ask the client has finished. */
 export function isAsk(name: string) {
   return ASK.test(name)
 }

@@ -3,10 +3,8 @@ import type {ReplyRequest} from '@uz/contract/host'
 import fs from 'node:fs'
 import path from 'node:path'
 
-/**
- * Through the nearest existing folder, so `/var` and `/private/var` agree.
- * Only `native` returns the letter case on disk.
- */
+// Through the nearest existing folder, so `/var` and `/private/var` agree.
+// Only `native` returns the letter case on disk.
 export function realPath(target: string): string {
   try {
     return fs.realpathSync.native(target)
@@ -39,7 +37,6 @@ export function isInWorkingCopy(workingCopy: string, file: string) {
   )
 }
 
-/** One Tree's folder, `own`, under `all`, which holds every Tree's. */
 interface TreeSplit {
   own: string
   all: string
@@ -76,10 +73,8 @@ function isLinked({workingCopy, linkedFolder}: BranchFolders) {
   )
 }
 
-/**
- * A Working copy in neither folder claims none of the Trees' folder, so every
- * Tree's first Working copy is hidden from it.
- */
+// A Working copy in neither folder claims none of the Trees' folder, so every
+// Tree's first Working copy is hidden from it.
 function firstOf(folders: BranchFolders) {
   const {treeId, workingCopy, treesFolder, workingCopiesFolder} = folders
   const [inTrees] = namesBelow(treesFolder, workingCopy) ?? []
@@ -103,10 +98,7 @@ export function workingCopySplits(
   ]
 }
 
-/**
- * Readable, so the AI can combine Branches, but never editable. The Linked
- * folder is another Branch to every Reply outside it.
- */
+/** The Linked folder is another Branch to every Reply outside it. */
 export function isInAnotherBranch(folders: BranchFolders, file: string) {
   const absolute = path.resolve(folders.workingCopy, file)
   const {linkedFolder} = folders
@@ -130,10 +122,8 @@ function isInAnotherTreesCopy(folders: BranchFolders, file: string) {
   )
 }
 
-/**
- * Every attachment is closed to edits: its link shares its bytes with the
- * store and with each other Tree that holds it.
- */
+// Every attachment is closed to edits: its link shares its bytes with the
+// store and with each other Tree that holds it.
 export function isOffLimits(
   folders: BranchFolders & {
     hiddenFolders: string[]

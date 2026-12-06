@@ -18,7 +18,6 @@ export function notSet(name: string) {
   return `The value of ${name}, which your login shell doesn’t set`
 }
 
-/** Every key the app doesn't use, in the file's order. */
 export function unusedKeys(
   keys: string[],
   used: ReadonlySet<string>,

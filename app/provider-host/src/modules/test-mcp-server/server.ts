@@ -80,7 +80,6 @@ function parsed(line: string) {
 readline.createInterface({input: process.stdin}).on('line', line => {
   const request = parsed(line)
 
-  // A notification wants no answer.
   if (request?.id === undefined) return
 
   const result = answer(request)

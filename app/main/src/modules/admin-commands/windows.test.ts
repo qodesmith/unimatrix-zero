@@ -22,11 +22,9 @@ let elevated: string[]
 let uac: 'yes' | 'no' | 'never-starts'
 let placed: string[]
 
-/** One per allowed command: called, it ends the wait for its elevated helper. */
 let givingUp: (() => void)[]
 let admin: ReturnType<typeof createWindowsAdmin>
 
-/** A socket file stands in for the named pipe, which only Windows has. */
 function pipeName() {
   return process.platform === 'win32'
     ? String.raw`\\.\pipe\uz-admin-test-${process.pid}-${Date.now()}`
@@ -195,7 +193,6 @@ it('shows the second card only once the first card’s UAC prompt is answered, s
   const second = await connect({...ASK, args: ['whoami']})
   const card = await cardNumber(1)
 
-  // Both asks have arrived, so without the queue both cards would be up.
   await expect.poll(() => placed).toHaveLength(2)
   expect(cards).toHaveLength(1)
 

@@ -36,7 +36,6 @@ function shown(arg: string) {
   return /\s/u.test(arg) || arg === '' ? JSON.stringify(arg) : arg
 }
 
-/** The command line a local server runs, or a web server's address. */
 export function whatItRuns(transport: McpTransport) {
   return transport.type === 'stdio'
     ? [transport.command, ...transport.args].map(shown).join(' ')

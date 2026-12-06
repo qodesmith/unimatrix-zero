@@ -15,7 +15,6 @@ import {additionTransition, initialAddition} from './machine'
 
 type OnAdded = (entries: McpServerEntry[], dropped: McpDropped[]) => void
 
-/** Each add action, by hand or imported, from its first click to its toast. */
 export function useAddition(onAdded: OnAdded) {
   const [state, send] = useStateMachine({
     transition: additionTransition,

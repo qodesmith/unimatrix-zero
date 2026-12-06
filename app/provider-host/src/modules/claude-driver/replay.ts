@@ -17,10 +17,7 @@ export const CONFIG_FOLDER_STAND_IN = '/config-folder'
 
 const REPO = path.resolve(import.meta.dirname, '../../../../..')
 
-/**
- * The test runtime and this checkout, in the order a recorder swaps them: a
- * live test's MCP server runs from both, which lie elsewhere on CI.
- */
+/** In the order a recorder swaps them. */
 export function checkoutStandIns() {
   return [
     [process.execPath, '/test-runtime'],
@@ -28,10 +25,7 @@ export function checkoutStandIns() {
   ] as const
 }
 
-/**
- * Names a variable the app, the SDK or a live test gave `claude`: the driver
- * strips every inherited one under these prefixes.
- */
+/** Names a variable the app, the SDK or a live test gave `claude`. */
 export const APP_VARIABLE = new RegExp(
   `^(?:${[
     ...STRIPPED_PREFIXES,
@@ -67,9 +61,8 @@ export interface FakeClaudeOptions {
   holdAfterFirstDelta?: string
   standIns?: [string, string][]
   /**
-   * Settings sent differently from the recording on purpose: a flag
-   * (`--tools`), a key of a JSON flag (`--settings.sandbox`), an environment
-   * variable (`env.DISABLE_UPDATES`) or an `initialize` field. `*` is all.
+   * A flag (`--tools`), a JSON flag's key (`--settings.sandbox`), a variable
+   * (`env.DISABLE_UPDATES`) or an `initialize` field; `*` is all.
    */
   skip?: SkippedSetting[]
 }
@@ -77,9 +70,8 @@ export interface FakeClaudeOptions {
 const OPTIONS_VARIABLE = 'FAKE_CLAUDE_OPTIONS'
 
 /**
- * The nth `claude` started replays the nth of `recordings` and records its
- * run in `<reports>/<n>.json`. `configDir` is the app's config folder, which
- * the SDK swaps for a temporary one on a resume.
+ * The nth `claude` started replays the nth of `recordings`. The SDK swaps
+ * `configDir` for a temporary one on a resume.
  */
 export function fakeClaudeEnv(
   recordings: string[],
@@ -130,10 +122,7 @@ export const FakeClaudeRunSchema = z.strictObject({
     .nullable(),
 })
 
-/**
- * Exits on any line the SDK writes that isn't the next one recorded, or on
- * options, variables or an `initialize` request unlike the recorded ones.
- */
+/** Exits on any line, option, variable or `initialize` unlike the recording. */
 const SCRIPT = `
 import fs from 'node:fs'
 import path from 'node:path'

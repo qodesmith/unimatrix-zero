@@ -5,7 +5,6 @@ import {useSettings} from '#modules/settings/main'
 
 import {MODES, MODE_NAMES} from './modes'
 
-/** 'global' while the Tree has no mode of its own. */
 export type TreeModeChoice = PermissionMode | 'global'
 
 export function useTreeMode(treeId: string, ownMode: PermissionMode | null) {

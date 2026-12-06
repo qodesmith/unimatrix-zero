@@ -9,7 +9,6 @@ import path from 'node:path'
 import {clonerFor, createCappedCopier} from './clone'
 import {ownRepositories} from './store'
 
-/** Rebuilt by macOS in every folder it shows. */
 const NEVER_BROUGHT = new Set(['.DS_Store'])
 
 function entriesOf(output: string) {

@@ -27,7 +27,6 @@ interface Waiting {
   settle: (result: AdminAskResult) => void
 }
 
-/** Whether the command the user allowed runs `uz-admin` with exactly `args`. */
 function holdsCall(command: string, args: readonly string[]) {
   return adminCalls(command).some(
     call =>

@@ -18,10 +18,8 @@ export function vendorEnvironment(base: NodeJS.ProcessEnv) {
   return Object.fromEntries(kept)
 }
 
-/**
- * Unlike the `/usr/bin` stubs, opens no dialog. Passes for any `DEVELOPER_DIR`,
- * so it runs without one.
- */
+// Unlike the `/usr/bin` stubs, opens no dialog. Passes for any `DEVELOPER_DIR`,
+// so it runs without one.
 export async function macHasDeveloperTools(
   base: NodeJS.ProcessEnv,
   xcodeSelect = '/usr/bin/xcode-select'
@@ -104,6 +102,5 @@ export async function withAppFolders(
     gitFolder
   )
 
-  // Last as well: it holds one program, with a name nothing else uses.
   return withFolderLast(withGit, adminFolder)
 }

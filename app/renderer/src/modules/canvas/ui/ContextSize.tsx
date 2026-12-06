@@ -51,10 +51,7 @@ function signed(tokens: number) {
   return tokens < 0 ? `−${formatTokens(-tokens)}` : `+${formatTokens(tokens)}`
 }
 
-/**
- * The badge and its details drawer, which with its blur covers the nearest
- * positioned ancestor: the Reply's box.
- */
+/** Its drawer, blur included, covers the nearest positioned ancestor. */
 export function ContextSize({
   contextSize,
   previousContextSize,

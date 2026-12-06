@@ -66,7 +66,6 @@ export interface ClaudeSession {
   interrupt(): Promise<void>
   /** Waits for `claude` to exit by itself, to finish writing; else stops it. */
   close(): Promise<void>
-  /** Stops a `claude` that went silent at once, through the SDK. */
   abort(): Promise<void>
   models(): Promise<ModelInfo[]>
   mcpServerStatus(): Promise<McpServerStatus[]>
