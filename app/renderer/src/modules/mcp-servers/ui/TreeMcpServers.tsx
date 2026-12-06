@@ -32,7 +32,7 @@ export function TreeMcpServers({treeId, mcpServerIds}: TreeMcpServersProps) {
   const known = useProviderCapabilities()
   const setServer = useCommand()
 
-  function turn(serverId: string, on: boolean) {
+  function switchServer(serverId: string, on: boolean) {
     void setServer.run({type: 'tree.set-mcp-server', treeId, serverId, on})
   }
 
@@ -57,7 +57,7 @@ export function TreeMcpServers({treeId, mcpServerIds}: TreeMcpServersProps) {
                   </span>
                 }
                 checked={switchedOn}
-                onChange={on => turn(entry.id, on)}
+                onChange={on => switchServer(entry.id, on)}
               />
               {/* A status is kept per Provider, not per Tree, so it shows only where this Tree has the server on. */}
               <ServerNotes
@@ -69,7 +69,9 @@ export function TreeMcpServers({treeId, mcpServerIds}: TreeMcpServersProps) {
                 }
                 known={known}
                 missingProgram={missingProgram(entry.id)}
-                onTurnOff={switchedOn ? () => turn(entry.id, false) : null}
+                onTurnOff={
+                  switchedOn ? () => switchServer(entry.id, false) : null
+                }
               />
             </div>
           )
