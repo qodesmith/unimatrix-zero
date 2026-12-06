@@ -21,5 +21,3 @@ export function createMcpChecks() {
     },
   }
 }
-
-export type McpChecks = ReturnType<typeof createMcpChecks>

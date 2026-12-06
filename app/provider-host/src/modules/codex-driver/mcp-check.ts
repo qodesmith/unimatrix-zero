@@ -21,7 +21,7 @@ interface McpCheckOptions {
  * Codex starts a thread's servers as the thread starts, so a thread kept out
  * of the user's history reads their status. It goes once none is pending.
  */
-export async function checkMcpOn({
+async function checkMcpOn({
   server,
   statuses,
   servers,
