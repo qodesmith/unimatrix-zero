@@ -223,7 +223,7 @@ describe('the programs local servers need', () => {
       cancelSignIn: () => undefined,
     })
 
-    mcp.library.add(
+    const added = mcp.library.add(
       [
         local('GitHub'),
         local('Shell', '/no/such/sh'),
@@ -252,7 +252,7 @@ describe('the programs local servers need', () => {
     expect(published).toEqual([
       {
         type: 'MCP_SERVERS_CHANGED',
-        mcpServers: mcp.snapshot().mcpServers,
+        mcpServers: {entries: added},
         mcpServerStatus: [linear],
         missingPrograms: missing,
       },
