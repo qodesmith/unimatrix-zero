@@ -23,7 +23,7 @@ Load the skill and the topic on the task's line.
 - Write local state, a state machine, or a read of browser state: [modules and state](docs/code-style/modules-and-state.md).
 - Change main's SQLite schema: [modules and state](docs/code-style/modules-and-state.md).
 - Write a class name, a CSS rule or a color: [styling and color](docs/code-style/styling-and-color.md).
-- Write, run or fix a test: `/tdd`, [testing](docs/code-style/testing.md).
+- Write, run, fix or delete a test: `/tdd`, [testing](docs/code-style/testing.md).
 - Fix a lint error: `/lint-fixing`. No topic.
 
 ## Review a diff

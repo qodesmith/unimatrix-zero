@@ -23,11 +23,11 @@
       "project": ["src/**/*.ts"]
     },
     "app/renderer": {
-      "entry": ["src/shadcn/**/*.{ts,tsx}"],
+      "entry": ["src/shadcn/**/*.{ts,tsx}", "src/**/*.test.ts"],
       "project": ["src/**/*.{ts,tsx,css}"]
     },
     "app/extractor": {
-      "entry": ["index.html"],
+      "entry": ["index.html", "src/**/*.test.ts"],
       "project": ["src/**/*.ts"]
     },
     "app/provider-host": {

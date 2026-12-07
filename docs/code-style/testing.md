@@ -4,7 +4,8 @@
 
 - A test sits beside the file it tests, named `<unit>.test.ts` or `<unit>.test.tsx`.
 - The Vitest projects, the Electron Node they run under and where CI runs each are in [README.md](../../README.md), section Tests.
-- A renderer test runs in Chromium through `vitest-browser-react`: `render` and `renderHook` return promises, and `act` from `renderHook` is awaited too.
+- A renderer `.test.tsx` and a `.browser.test.ts` run in Chromium; every other `.test.ts` runs in node, renderer and extractor ones too. Name a test `.browser.test.ts` only when node fails it for a browser API it needs, such as a canvas, CSS or `vitest/browser`.
+- A Chromium test renders through `vitest-browser-react`: `render` and `renderHook` return promises, and `act` from `renderHook` is awaited too.
 
 ## Test this app's logic, never the framework or a library
 
@@ -14,15 +15,47 @@
 - Assert the behavior a constant, a table name or a class name drives, not the value itself. A copy of the value goes red only when someone edits it.
 - Assert what the unit handed a fake: the URL it fetched, the command it sent. What the fake hands back is the test's own value.
 
+## Guard a bug a user would hit
+
+- A test guards a bug a user would hit: lost or wrong data, a Reply that fails or hangs, a guard that lets something through, a failure a non-developer can't understand or get past. Name the bug a change could ship, such as a refactor dropping a guard, a Provider update or a migration. When the only bug you can name is one no user would notice, delete the test, or do not write it.
+- Feed the code the inputs that reach it: what the app's callers pass, and what an outside source can send, such as a vendor program's output, a file on the user's disk or a database an older version wrote. An input nothing can send tests a case the app never meets.
+
+## Keep a guard on what the app can't lose
+
+These rules guard the user's data, their machine and the app's recovery. Delete a test that guards one only after you break the rule by hand and another test still goes red:
+
+- Migrations, their backup and foreign-key guard (ADR 0003), and reading data an older version wrote.
+- The Electron security posture (ADR 0014).
+- The Sandbox, Permission modes and Admin asks (ADRs 0018, 0022, 0023, 0029).
+- What an Archive or a Snapshot writes, read back whole (ADRs 0011, 0030).
+- The app's own `git` (ADRs 0024, 0026, 0027).
+- Signed app bundles and updates (ADRs 0007, 0016).
+- The words and next step a failure on the non-developer's path ends in.
+
+A live test, its recordings and their replays leave with their Provider dependency entry ([provider-dependencies.md](../provider-dependencies.md)). A `@ts-expect-error` line and a machine test's cells stay: the sections below require them.
+
+## Assert the words on a failure, and find the rest by role
+
+- A failure, or a note on what happens next, ends the non-developer's path in words and a next step. Those words are the behavior: assert them exactly. `settings/ui/CompactionSettings.test.tsx` is the example.
+- Find every other element by its role and name, the way a user finds it, and assert what it does. A test that only checks that a label or a heading renders checks React.
+
 ## Confirm that each test can fail
 
 - Break the behavior by hand, see the test go red, then restore it. Break the behavior, not a line: where the code guards a rule twice, remove both guards.
 - Every assertion needs a break that turns it red. An assertion no break reaches is dead, even inside a test that other assertions keep honest.
 - Each clause of a test's name is a claim, and each claim gets an assertion that goes red when it is false.
-- Note which other tests go red on the same break. If one already does, extend that test instead of adding another.
+- Note which other tests across the suite go red on the same break: a driver, replay, machine or UI test often reaches the rule a unit test reaches. If one already does, extend that test instead of adding another.
+- Each row of a `.each` table is a test: it keeps its place with a break that turns it alone red. Rows that go red together on every break are one case, so keep one. A limit's two sides are two cases, since an off-by-one turns only one of them red.
 - Give each case one seam when you agree the seams with `/tdd`: a case the outer seam already reaches is tested there alone.
 - Once the last test is in, run every break against the whole file. Each test keeps its place with a break that turns it alone red. Fold a test without one into the test that covers it, or delete it: a wider test written late often covers the narrow ones written before it.
 - Name each break in the PR body: what you changed, and which test went red.
+
+## Keep each break in the cheapest test that goes red
+
+- Every test runs on every PR, and the node tests run on four platforms. When tests at two seams go red on the same break, the cheaper one keeps it: a node test over a Chromium test, a fake over a vendor program, a function call over a rendered component.
+- A wider test keeps the breaks it alone reaches, such as the wiring between units. Cut what it repeats from the narrow tests.
+- Move the logic a component test checks into a function beside the component, and test it in node. The component test keeps what needs the browser: layout, focus, pointer input, and the component wired to its hooks.
+- CI's "Test suite growth" job warns when a PR adds 20 tests or a Chromium test file. Answer the warning in the PR body: the break each new test alone goes red on.
 
 ## Control every source of nondeterminism a test asserts on
 
