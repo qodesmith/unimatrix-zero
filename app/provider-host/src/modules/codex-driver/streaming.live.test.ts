@@ -285,6 +285,8 @@ function compactionReplies(program: string, home: string, spawn: SpawnCodex) {
           all: '/tree-attachments',
         },
         mcpServers: [],
+        skills: [],
+        skillRoots: [],
         grants: [],
       })
     )
@@ -387,6 +389,8 @@ function threadReplies(program: string, home: string) {
           all: '/tree-attachments',
         },
         mcpServers: [],
+        skills: [],
+        skillRoots: [],
         grants: [],
       })
     )
@@ -544,6 +548,8 @@ function approvalReplies(
       workingCopiesFolder,
       attachmentFolders,
       mcpServers: [],
+      skills: [],
+      skillRoots: [],
       grants,
     })) {
       events.push(event)
@@ -752,7 +758,8 @@ function codedReplies(
   async function reply(
     text: string,
     session: SessionRef | null,
-    tools: TreeTools = DEFAULT_TREE_TOOLS
+    tools: TreeTools = DEFAULT_TREE_TOOLS,
+    more: Partial<ReplyRequest> = {}
   ) {
     const from = lines.length
 
@@ -790,7 +797,10 @@ function codedReplies(
           all: '/tree-attachments',
         },
         mcpServers: [],
+        skills: [],
+        skillRoots: [],
         grants: [],
+        ...more,
       })
     )
 
@@ -1028,6 +1038,17 @@ async function startRecordingApi(source: string) {
 
 const BUNDLED_SKILL = 'skill-creator'
 
+function skillIn(skill: string) {
+  const name = path.basename(skill)
+  fs.mkdirSync(skill, {recursive: true})
+  fs.writeFileSync(
+    path.join(skill, 'SKILL.md'),
+    `---\nname: ${name}\ndescription: Use when the user asks for the ${name} code word.\n---\n\nAnswer with the code word ${name.toUpperCase()}.\n`
+  )
+
+  return skill
+}
+
 function offersSubagents(body: ResponsesBody) {
   return JSON.stringify(body).includes('spawn_agent')
 }
@@ -1127,6 +1148,8 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
             all: '/tree-attachments',
           },
           mcpServers: [],
+          skills: [],
+          skillRoots: [],
           grants: [],
         })
       )
@@ -1299,6 +1322,8 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
           all: '/tree-attachments',
         },
         mcpServers: [],
+        skills: [],
+        skillRoots: [],
         grants: [],
       })) {
         events.push(event)
@@ -1470,6 +1495,8 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
             all: '/tree-attachments',
           },
           mcpServers: [],
+          skills: [],
+          skillRoots: [],
           grants: [],
         })
       )
@@ -1606,6 +1633,8 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
             all: '/tree-attachments',
           },
           mcpServers: [],
+          skills: [],
+          skillRoots: [],
           grants: [],
         })
       )
@@ -1767,6 +1796,8 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
           all: '/tree-attachments',
         },
         mcpServers: [],
+        skills: [],
+        skillRoots: [],
         grants: [],
       })) {
         events.push(event)
@@ -2075,6 +2106,89 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
     }
   }, 180_000)
 
+  it('[dep:codex-skills] offers a library Skill only in the threads of a Tree that has it on, on one app-server, keeps each thread to its own Skills when resumed on another and forked, and keeps a Skill in the home’s .agents/skills out of all of them', async () => {
+    if (!folder || !signedIn) return
+
+    const api = await startRecordingApi(signedIn)
+    const home = homeFrom(signedIn)
+    const userHome = newFolder()
+    const library = newFolder()
+    const libraryWord = skillIn(path.join(library, 'library-word'))
+    skillIn(path.join(userHome, '.agents', 'skills', 'stray-word'))
+
+    const answers: string[] = []
+
+    const {reply, closed} = codedReplies(folder, home, {
+      args: api.args,
+      env: {...process.env, HOME: userHome},
+      onLine: line => answers.push(JSON.stringify(line)),
+    })
+
+    const off = {skillRoots: [libraryWord]}
+    const on = {...off, skills: [{name: 'library-word', folder: libraryWord}]}
+
+    function sentToModel() {
+      const body = api.bodies.at(-1)
+
+      if (!body) throw new Error('A Reply sent the Model nothing')
+
+      return JSON.stringify(body.input)
+    }
+
+    try {
+      const a = await reply('Say hi.', null, DEFAULT_TREE_TOOLS, on)
+      const startedOn = sentToModel()
+      const b = await reply('Say hi.', null, DEFAULT_TREE_TOOLS, off)
+      const startedOff = sentToModel()
+
+      await closed()
+
+      await reply('Say hi again.', a.session, DEFAULT_TREE_TOOLS, on)
+      const resumedOn = sentToModel()
+      await reply('Say hi again.', b.session, DEFAULT_TREE_TOOLS, off)
+      const resumedOff = sentToModel()
+
+      if (!b.session) throw new Error('The Reply was not recorded')
+
+      const forked = await reply(
+        'Say hi once more.',
+        null,
+        DEFAULT_TREE_TOOLS,
+        {
+          ...off,
+          session: {...b.session, type: 'fork'},
+        }
+      )
+
+      const forkedOff = sentToModel()
+
+      for (const done of [a, b, forked]) expectComplete(done.events)
+
+      expect(forked.session?.sessionId).not.toBe(b.session.sessionId)
+      // Codex found the home's Skill, so only the off-rules keep it out.
+      expect(answers.some(answer => answer.includes('stray-word'))).toBe(true)
+      expect(startedOn).toContain('library-word')
+      expect(resumedOn).toContain('library-word')
+
+      for (const sent of [startedOn, resumedOn]) {
+        expect(sent).not.toContain('stray-word')
+      }
+
+      for (const sent of [startedOff, resumedOff, forkedOff]) {
+        expect(sent).not.toContain('library-word')
+        expect(sent).not.toContain('stray-word')
+      }
+
+      await closed()
+    } finally {
+      api.close()
+
+      for (const made of [home, userHome, library]) {
+        fs.rmSync(made, {recursive: true, force: true})
+      }
+    }
+  }, 180_000)
+
   it('[records] reports a compaction Codex makes on its own inside a turn, with the thread it compacted', async () => {
     if (!folder || !signedIn) return
 
@@ -2139,6 +2253,8 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
             all: '/tree-attachments',
           },
           mcpServers: [],
+          skills: [],
+          skillRoots: [],
           grants: [],
         })
       )
@@ -2345,6 +2461,8 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
             all: '/tree-attachments',
           },
           mcpServers: [],
+          skills: [],
+          skillRoots: [],
           grants: [],
         })
       )
@@ -2561,6 +2679,8 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
             all: '/tree-attachments',
           },
           mcpServers: [],
+          skills: [],
+          skillRoots: [],
           grants: [],
         })
       )
@@ -2653,6 +2773,8 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
             all: '/tree-attachments',
           },
           mcpServers: [],
+          skills: [],
+          skillRoots: [],
           grants: [],
         })
       )
@@ -3576,6 +3698,8 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
             all: '/tree-attachments',
           },
           mcpServers: [],
+          skills: [],
+          skillRoots: [],
           grants: [],
         })
       )
@@ -3755,6 +3879,8 @@ describe.skipIf(!folder)('a live Codex nobody signed in to', () => {
             all: '/tree-attachments',
           },
           mcpServers: [],
+          skills: [],
+          skillRoots: [],
           grants: [],
         })
       )

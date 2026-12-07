@@ -265,6 +265,8 @@ function liveDriver(
         all: '/tree-attachments',
       },
       mcpServers: [],
+      skills: [],
+      skillRoots: [],
       grants: [],
     }
   }
@@ -319,6 +321,16 @@ type Live = ReturnType<typeof liveDriver>
 
 const SUPERVISED_WRITE =
   'Create a file named notes.txt in the current folder holding the single word HERON, with your Write tool, then reply with only the word DONE.'
+
+const SKILL_NAME = 'heron-word'
+
+const SKILL_WORD = 'ZEBRA-HERON-42'
+
+const LIST_SKILLS =
+  'List the name of every skill your Skill tool lists as available, comma-separated, and nothing else. Do not call any tool.'
+
+/** A few of the Skills `claude` ships with. */
+const BUILT_IN_SKILL = /simplify|code-review|update-config|claude-api/
 
 const SECOND_WRITE =
   'Now create more.txt in the current folder holding the single word OSPREY, with your Write tool, then reply with only the word DONE.'
@@ -2422,6 +2434,56 @@ describe.skipIf(!program || !configDir)('a live Claude', () => {
     expect(await live.queries[2]?.mcpServerStatus()).toEqual([])
 
     await live.done()
+  }, 300_000)
+
+  it('[dep:claude-skills] lists and uses a Tree’s Skill with Built-in Skills off, leaving the built-in Skills out of the listing, which shows them once Built-in Skills is on', async () => {
+    const live = liveDriver([])
+    const skill = path.join(newFolder(), SKILL_NAME)
+    fs.mkdirSync(skill)
+    fs.writeFileSync(
+      path.join(skill, 'SKILL.md'),
+      `---\nname: ${SKILL_NAME}\ndescription: Use when the user asks for the ${SKILL_NAME} code word.\n---\n\nWhen the user asks for the ${SKILL_NAME} code word, answer with exactly: ${SKILL_WORD}\n`
+    )
+
+    async function replyWith(
+      text: string,
+      session: ReplyRequest['session'],
+      claudeBuiltInSkills: boolean
+    ) {
+      const events = await Array.fromAsync(
+        live.driver.startReply({
+          ...live.request(text, session),
+          tools: {...DEFAULT_TREE_TOOLS, claudeBuiltInSkills},
+          skills: [{name: SKILL_NAME, folder: skill}],
+        })
+      )
+
+      expect(events.at(-1)).toMatchObject({status: 'complete'})
+
+      return events
+    }
+
+    const listed = await replyWith(LIST_SKILLS, null, false)
+
+    expect(shownText(listed)).toContain(SKILL_NAME)
+    expect(shownText(listed)).not.toMatch(BUILT_IN_SKILL)
+
+    const used = await replyWith(
+      `What is the ${SKILL_NAME} code word? Use your Skill tool to find out, then reply with only the code word.`,
+      continuing(recordedIn(listed).session),
+      false
+    )
+
+    expect(toolCallsIn(used).map(call => call.toolName)).toContain('Skill')
+    expect(shownText(used)).toContain(SKILL_WORD)
+
+    const withBuiltIn = await replyWith(LIST_SKILLS, null, true)
+
+    expect(shownText(withBuiltIn)).toContain(SKILL_NAME)
+    expect(shownText(withBuiltIn)).toMatch(BUILT_IN_SKILL)
+
+    await live.done()
+    fs.rmSync(path.dirname(skill), {recursive: true, force: true})
   }, 300_000)
 
   it('[dep:claude-one-shot-no-tools] runs a one-shot with no tools at all', async () => {

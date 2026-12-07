@@ -146,6 +146,27 @@ const DEFAULT_TOOLS_OFF = {
   'features.apps': false,
 }
 
+/** The id of the `nth` request for `method`, which a re-record can renumber. */
+function idOf(lines: string[], method: string, nth = 0) {
+  const asked = lines
+    .filter(line => line.includes(`"kind":"in"`))
+    .filter(line => line.includes(`"method":"${method}"`))[nth]
+
+  const id = asked?.match(/"id":(\d+),/)?.[1]
+
+  if (id === undefined) throw new Error(`The recording sends no ${method}`)
+
+  return Number(id)
+}
+
+function answerTo(lines: string[], method: string, nth = 0) {
+  const id = idOf(lines, method, nth)
+
+  return lines.findIndex(line =>
+    line.startsWith(`{"kind":"out","message":{"id":${id},"result"`)
+  )
+}
+
 function edited(name: string, edit: (text: string) => string) {
   const text = fs.readFileSync(
     path.join(import.meta.dirname, 'recordings', name),
@@ -363,6 +384,8 @@ async function setUp(
       workingCopiesFolder,
       attachmentFolders,
       mcpServers,
+      skills: [],
+      skillRoots: [],
       grants,
     })) {
       events.push(event)
@@ -1281,8 +1304,14 @@ function retriedTwice() {
   return edited('reverted.ndjson', text => {
     const lines = text.split('\n').filter(Boolean)
 
-    const retry = lines.findIndex(line =>
+    const revert = lines.findIndex(line =>
       line.includes('"method":"thread/revert"')
+    )
+
+    // The Retry's Reply starts at its Skills rescan, before the revert.
+    const retry = lines.findLastIndex(
+      (line, at) =>
+        at < revert && line.includes('"method":"skills/extraRoots/set"')
     )
 
     const end = lines.findIndex(line => line === '{"kind":"end"}')
@@ -1341,15 +1370,16 @@ function resumedThenReverted() {
   const reverted = ROLLOUT.replace('.jsonl', '_reverted.jsonl')
 
   return edited('resumed.ndjson', text => {
-    const lines = text
-      .split('\n')
-      .map(line =>
-        line.includes('"id":4,"result"')
-          ? line.replace(path.basename(ROLLOUT), path.basename(reverted))
-          : line
-      )
+    const recorded = text.split('\n')
+    const read = answerTo(recorded, 'thread/read')
 
-    const resumed = lines.findIndex(line => line.includes('"id":2,"result"'))
+    const lines = recorded.map((line, at) =>
+      at === read
+        ? line.replace(path.basename(ROLLOUT), path.basename(reverted))
+        : line
+    )
+
+    const resumed = answerTo(lines, 'thread/resume')
 
     return lines
       .toSpliced(
@@ -1461,7 +1491,7 @@ it('doesn’t cut again when Codex stops after the cut and a new app-server take
 function resumedThenRevertRefused(turnIds: string[]) {
   return edited('resumed.ndjson', text => {
     const lines = text.split('\n')
-    const resumed = lines.findIndex(line => line.includes('"id":2,"result"'))
+    const resumed = answerTo(lines, 'thread/resume')
 
     return lines
       .toSpliced(
@@ -1596,14 +1626,14 @@ const REFUSED = 'Input exceeds the maximum length of 1048576 characters.'
 function refusedOverCap(counts: {max_chars: unknown; actual_chars: unknown}) {
   return edited('started.ndjson', text => {
     const lines = text.split('\n')
-    const answered = lines.findIndex(line => line.includes('"id":3,"result"'))
+    const answered = answerTo(lines, 'turn/start')
 
     return [
       ...lines.slice(0, answered),
       JSON.stringify({
         kind: 'out',
         message: {
-          id: 3,
+          id: idOf(lines, 'turn/start'),
           error: {
             code: -32_602,
             data: {input_error_code: 'input_too_large', ...counts},
@@ -1904,16 +1934,13 @@ function reloadOf(threadId: string, rollout: string) {
 
 function withSteps(
   name: string,
-  afterId: number,
+  after: {method: string; nth?: number},
   steps: object[],
   {rest}: {rest: boolean}
 ) {
   return edited(name, text => {
     const lines = text.split('\n').filter(Boolean)
-
-    const at = lines.findIndex(line =>
-      line.includes(`"id":${afterId},"result"`)
-    )
+    const at = answerTo(lines, after.method, after.nth)
 
     return [
       ...lines.slice(0, at + 1),
@@ -1929,7 +1956,7 @@ it('keeps a loaded thread’s cut in the app’s copy, so a resume from it alone
   const opened = await setUp([
     withSteps(
       'started.ndjson',
-      6,
+      {method: 'thread/read', nth: 1},
       [...revertTo(THREAD_ID, CUT_ROLLOUT), ...readOf(THREAD_ID, CUT_ROLLOUT)],
       {rest: false}
     ),
@@ -3023,30 +3050,43 @@ it('starts a Reply in a thread only once a cut of it has finished, in the Tree�
   await opened.reply(SECOND_PROMPT, recordedIn(first))
   await opened.allClosed()
 
-  const codex = await setUp(
-    [
-      withSteps(
-        'resumed.ndjson',
-        2,
-        [
-          ...revertTo(THREAD_ID, CUT_ROLLOUT),
-          ...readOf(THREAD_ID, CUT_ROLLOUT),
-          ...reloadOf(THREAD_ID, CUT_ROLLOUT),
-        ],
-        {rest: true}
-      ),
-    ],
-    {
-      store: opened.store,
-      skip: skipping(
-        'The cut’s read-only load in the config folder takes the place of the resume resumed.ndjson holds, and the Reply’s own resume is written by hand with no settings.',
-        'config',
-        'sandbox',
-        'approvalPolicy',
-        'cwd'
-      ),
-    }
-  )
+  const cutFirst = edited('resumed.ndjson', text => {
+    const lines = text.split('\n').filter(Boolean)
+
+    const rescan = lines.findIndex(line =>
+      line.includes('"method":"skills/extraRoots/set"')
+    )
+
+    const resume = lines.findIndex(line =>
+      line.includes('"method":"thread/resume"')
+    )
+
+    const resumed = answerTo(lines, 'thread/resume')
+
+    // The cut loads the thread before the Reply rescans its Skills.
+    return [
+      ...lines.slice(0, rescan),
+      ...lines.slice(resume, resumed + 1),
+      ...[
+        ...revertTo(THREAD_ID, CUT_ROLLOUT),
+        ...readOf(THREAD_ID, CUT_ROLLOUT),
+      ].map(step => JSON.stringify(step)),
+      ...lines.slice(rescan, resume),
+      ...reloadOf(THREAD_ID, CUT_ROLLOUT).map(step => JSON.stringify(step)),
+      ...lines.slice(resumed + 1),
+    ].join('\n')
+  })
+
+  const codex = await setUp([cutFirst], {
+    store: opened.store,
+    skip: skipping(
+      'The cut’s read-only load in the config folder takes the place of the resume resumed.ndjson holds, and the Reply’s own resume is written by hand with no settings.',
+      'config',
+      'sandbox',
+      'approvalPolicy',
+      'cwd'
+    ),
+  })
 
   const [cut, next] = await Promise.all([
     codex.cut(THREAD_ID, FIRST_TURN, SECOND_TURN),
@@ -3107,16 +3147,18 @@ it('opens a thread on the Prompt’s Model, switches it to the Model each later 
 })
 
 it('runs the next Prompt on the Model it asks for after a turn failed on a Model that doesn’t exist', async () => {
-  const failedFirst = edited('started.ndjson', text =>
-    text
+  const failedFirst = edited('started.ndjson', text => {
+    const lines = text
       .replace(
         '"status":"completed","error":null',
         '"status":"failed","error":{"message":"The \'gpt-nonexistent-201\' model is not supported when using Codex with a ChatGPT account."}'
       )
       .split('\n')
-      .filter(line => !line.includes('"id":4,'))
-      .join('\n')
-  )
+
+    const read = `"id":${idOf(lines, 'thread/read')},`
+
+    return lines.filter(line => !line.includes(read)).join('\n')
+  })
 
   const codex = await setUp([failedFirst])
 
@@ -3199,7 +3241,7 @@ const LISTED = [
 it('lists the Models page by page on a new app-server, which closes when idle', async () => {
   const listing = withSteps(
     'started.ndjson',
-    1,
+    {method: 'initialize'},
     [
       {kind: 'in', message: {method: 'initialized'}},
       ...modelListSteps(2),
@@ -3229,7 +3271,9 @@ it('lists the Models page by page on a new app-server, which closes when idle', 
 
 it('lists the Models on the app-server a Reply already started', async () => {
   const codex = await setUp([
-    withSteps('started.ndjson', 4, modelListSteps(10), {rest: false}),
+    withSteps('started.ndjson', {method: 'thread/read'}, modelListSteps(10), {
+      rest: false,
+    }),
   ])
 
   await codex.reply(FIRST_PROMPT)
@@ -3275,9 +3319,7 @@ function injecting() {
   return edited('started.ndjson', text => {
     const lines = text.split('\n')
 
-    const started = lines.findIndex(line =>
-      line.startsWith('{"kind":"out","message":{"id":2,"result"')
-    )
+    const started = answerTo(lines, 'thread/start')
 
     return [
       ...lines.slice(0, started + 1),
@@ -3299,9 +3341,7 @@ function injectRefused() {
       line.includes('"method":"thread/start"')
     )
 
-    const answered = lines.findIndex(line =>
-      line.startsWith('{"kind":"out","message":{"id":2,"result"')
-    )
+    const answered = answerTo(lines, 'thread/start')
 
     return [
       ...lines.slice(0, answered + 1),

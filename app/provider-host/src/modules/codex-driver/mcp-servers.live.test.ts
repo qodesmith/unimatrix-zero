@@ -146,6 +146,8 @@ function treeReplies(
         own: '/tree-attachments/own',
         all: '/tree-attachments',
       },
+      skills: [],
+      skillRoots: [],
       grants: [],
     })) {
       events.push(event)

@@ -130,6 +130,8 @@ function request(
     treesFolder: '/trees',
     workingCopiesFolder: '/working-copies',
     attachmentFolders: {own: '/tree-attachments/own', all: '/tree-attachments'},
+    skills: [],
+    skillRoots: [],
     grants: [],
   }
 }

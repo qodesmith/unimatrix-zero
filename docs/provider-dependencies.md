@@ -218,8 +218,8 @@ An entry that goes stale on the app side in a PR that moves no pin and leaves th
 - **Id:** `verbatim-prompts`
 - **Kind:** D
 - **Provider:** Claude
-- **Relies on:** `claude` honors the SDK's `verbatimPrompts` option, which sends each user message marked `client_composed`: `claude` delivers its text as written, with no slash-command dispatch and no `@path` file-mention expansion. Without the mark, a Prompt such as `/compact` is run as a command, and its turn ends with no assistant message. The mark also skips the turn-start attachment pass: nested `CLAUDE.md` and rules files, skill and tool listings, and per-turn reminders arrive only after the turn's first tool call. A session's start still carries its own context (the working folder, platform, date, Model and account), as a recorded first Reply with tools shows. The CLI has an internal `text_not_typed` mark that keeps the pass; the SDK doesn't offer it.
-- **App side:** `claude-driver` turns the option on for every Reply and every one-shot, so each Prompt reaches the AI as text, and each Reply ends at a message the app can record. With no settings, the pass has no `CLAUDE.md` to add. It has listings only when the Tools panel's switches add them: the built-in Skills with "Built-in Skills" on, and the account's MCP connectors with "Claude account connectors" on. Those listings, and its per-turn reminders such as a file changed since the AI read it, reach a turn only after its first tool call.
+- **Relies on:** `claude` honors the SDK's `verbatimPrompts` option, which sends each user message marked `client_composed`: `claude` delivers its text as written, with no slash-command dispatch and no `@path` file-mention expansion. Without the mark, a Prompt such as `/compact` is run as a command, and its turn ends with no assistant message. The mark also skips the turn-start attachment pass: nested `CLAUDE.md` and rules files, tool listings, and per-turn reminders arrive only after the turn's first tool call. Skill listings are the exception: a session's start, and each resume, carries a reminder listing the Skills, a resume only those added since. A session's start still carries its own context (the working folder, platform, date, Model and account), as a recorded first Reply with tools shows. The CLI has an internal `text_not_typed` mark that keeps the pass; the SDK doesn't offer it.
+- **App side:** `claude-driver` turns the option on for every Reply and every one-shot, so each Prompt reaches the AI as text, and each Reply ends at a message the app can record. With no settings, the pass has no `CLAUDE.md` to add. It has listings only when the Tools panel's switches add them: the account's MCP connectors with "Claude account connectors" on. Those listings, and its per-turn reminders such as a file changed since the AI read it, reach a turn only after its first tool call. The Tree's Skills, and the built-in ones with "Built-in Skills" on, are listed from the session's first turn.
 - **User would see:** a Prompt such as `/compact` run instead of answered: a Reply with no text, marked complete, whose Input says it can't be continued. An `@path` in a Prompt would show the AI that file.
 - **Changed by:** upgrade
 - **Check:** `[dep:verbatim-prompts]` in `claude-driver`: `/compact` sent as a Prompt gets an answer and no Compaction, and the next Prompt goes on from it. `@path`, and one-shots, have no check.
@@ -368,11 +368,22 @@ An entry that goes stale on the app side in a PR that moves no pin and leaves th
 - **Id:** `claude-tool-switches`
 - **Kind:** D
 - **Provider:** Claude
-- **Relies on:** `claude` offers `WebFetch`, `WebSearch` and `Skill`, through which its built-in Skills reach the Model, only when the SDK's `tools` list names them. `strictMcpConfig: true` keeps out the connectors on the signed-in Claude account, and `false` loads them, with `settingSources: []`. None of it changes in a running session, and a session resumed with other options takes them.
-- **App side:** `claude-driver` builds a Reply's tools, `strictMcpConfig` and `mcpServers` from the Tree's Tools panel. A warm session started with other switches or other MCP servers is closed, and the next Reply resumes the same session.
+- **Relies on:** `claude` offers `WebFetch`, `WebSearch` and `Skill`, through which every Skill reaches the Model, only when the SDK's `tools` list names them. With `Skill` on, the built-in Skills are listed unless the SDK's `skills` allowlist leaves them out. `strictMcpConfig: true` keeps out the connectors on the signed-in Claude account, and `false` loads them, with `settingSources: []`. None of it changes in a running session, and a session resumed with other options takes them.
+- **App side:** `claude-driver` builds a Reply's tools, `strictMcpConfig` and `mcpServers` from the Tree's Tools panel, and turns `Skill` on when "Built-in Skills" or any of the Tree's Skills is on (`claude-skills`). A warm session started with other switches, other MCP servers or other Skills is closed, and the next Reply resumes the same session.
 - **User would see:** a switch in the Tools panel that changes nothing: web search, the account's connectors or the built-in Skills offered while off, or missing while on.
 - **Changed by:** upgrade
 - **Check:** `[dep:claude-tool-switches]` in `claude-driver`: a session resumed after the switches flip offers no web tools and offers `Skill`, which its first Reply did the other way round, and reports the account's connectors, which the first did not. A third Reply on the same session, with the connectors switched off again, reports none. The connectors half needs an account with a connector, as the maintainer's has.
+
+### Claude loads a Tree's Skills from a plugin of the app's own
+
+- **Id:** `claude-skills`
+- **Kind:** D
+- **Provider:** Claude
+- **Relies on:** the SDK's `plugins: [{type: 'local', path}]` loads the Skills in the folder's `skills/`, following symlinked Skill folders, and names each `<plugin>:<skill>` after `.claude-plugin/plugin.json`'s `name` and the Skill's `SKILL.md` `name`. A plugin folder passed this way also runs its hooks and loads its other parts. The SDK's `skills` allowlist of those names keeps every other Skill, the built-in ones included, out of the `Skill` tool's listing, and the tool refuses them. With `settingSources: []`, `claude` reads no Skills from its config folder or the Tree's `.claude/skills`.
+- **App side:** `claude-driver` never passes a user's folder. For a Reply with Skills on, it makes a folder of its own beside the config folder (`skill-sets/<hash of the Skills>`) holding a `plugin.json` named `library` and a link to each Skill's folder, a junction on Windows. It passes that folder in `plugins`, turns `Skill` on, and, while "Built-in Skills" is off, lists only `library:<name>` for each Skill in `skills`.
+- **User would see:** a Skill that is on but never used, a Skill or a built-in Skill offered while off, or a Plugin's hooks running.
+- **Changed by:** upgrade
+- **Check:** `[dep:claude-skills]` in `claude-driver`: with "Built-in Skills" off, the AI lists the Tree's Skill and none of the built-in ones, then uses the Skill through the `Skill` tool and answers with the code word it holds. With "Built-in Skills" on, the listing shows the built-in ones too. That a passed plugin folder runs its hooks has no check: it is the reason for the links, and a live probe on `claude` 2.1.307 saw it.
 
 ### Claude's MCP servers
 
@@ -615,6 +626,17 @@ An entry that goes stale on the app side in a PR that moves no pin and leaves th
 - **User would see:** a switch in the Tools panel that changes nothing: web search, the built-in Skills or the remote plugins offered while off, or missing while on.
 - **Changed by:** upgrade + drift. OpenAI's servers decide which remote plugins and connectors there are.
 - **Check:** `[dep:codex-tool-switches]` in `codex-driver`: through a stand-in for OpenAI's API, a thread offers the Model web search and the built-in Skills, and after both switches go off, a turn on the same thread adds neither, while the Skills listed before stay in its history; once web search goes back on, the next turn offers it again. Remote plugins have no live check: their list comes from chatgpt.com, which the stand-in can't serve. Instead, a hand check on Codex 0.163.0 ([#294](https://github.com/qodesmith/unimatrix-zero/issues/294)) turned them off on a thread that had used the account's Google Drive connector, and the next turn's `ALL_TOOLS` held none of its tools. Repeat it by hand after an upgrade, following #294's steps. The live check looks for Codex's own names for the web tool (`web__run`) and the Skills list (`<skills_instructions>`), which an upgrade may rename.
+
+### Codex keeps each thread to its own Skills
+
+- **Id:** `codex-skills`
+- **Kind:** D
+- **Provider:** ChatGPT
+- **Relies on:** `skills/extraRoots/set` sets one list of extra Skill roots for every thread of an app-server, each call replacing the last; a root can be a Skill's folder. Codex lists their Skills, and those in `$HOME/.agents/skills` and `CODEX_HOME/skills`, with scope `user`, and `skills/list` with `forceReload` rescans them. In a thread's `config`, `skills.config` entries `{path: <SKILL.md>, enabled: false}` keep a Skill out of that thread alone, on `thread/start`, `thread/resume` and `thread/fork`. Codex doesn't keep the rules: a thread resumed or forked without them gets the Skill back. Skills of scope `system` follow `skills.bundled.enabled`, and those of OpenAI's remote plugins `features.plugins` (`codex-tool-switches`).
+- **App side:** before each Reply, `codex-driver` sends every library Skill folder as the extra roots, rescans the working copy's Skills, and writes an off-rule for each listed Skill of scope `user` or `admin` that isn't one of the Tree's Skills, leaving out those under `CODEX_HOME/plugins`. The rules go in the thread's `config`, so a loaded thread whose rules changed is resumed with the new ones.
+- **User would see:** a Skill switched off in the Tree, or one in `~/.agents/skills` the Tree never turned on, used by the AI; or a Skill switched on that the AI never sees.
+- **Changed by:** upgrade
+- **Check:** `[dep:codex-skills]` in `codex-driver`: through a stand-in for OpenAI's API, with `HOME` a scratch folder holding a Skill in `.agents/skills`, a thread with a library Skill on offers it to the Model and a second thread on the same app-server with it off doesn't. After the app-server closes, both resume on a new one keeping their own Skills, and a fork of the second still lacks it. None of the threads offers the Skill in `.agents/skills`, which `skills/list` found.
 
 ### Codex takes a Tree's MCP servers
 

@@ -1,3 +1,4 @@
+import type {SkillRules} from './skills'
 import type {ReplyRequest} from '@uz/contract/host'
 
 import {
@@ -76,7 +77,11 @@ function sandboxProfile(request: Configured, home: string) {
  * Omits keys that default to Codex's own: a resume without one goes back to
  * that default.
  */
-export function configOf(request: Configured, platform: NodeJS.Platform) {
+export function configOf(
+  request: Configured,
+  platform: NodeJS.Platform,
+  skillRules: SkillRules = {}
+) {
   const {threshold} = request.compactionSettings
   const {tools} = request
 
@@ -87,6 +92,7 @@ export function configOf(request: Configured, platform: NodeJS.Platform) {
     'features.plugins': tools.chatgptRemotePlugins,
     'features.apps': tools.chatgptRemotePlugins,
     ...mcpConfigOf(request.mcpServers),
+    ...skillRules,
     ...(isSandboxed(request, platform)
       ? sandboxProfile(request, os.homedir())
       : {}),

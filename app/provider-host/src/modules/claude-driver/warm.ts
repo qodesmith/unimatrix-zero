@@ -3,6 +3,7 @@ import type {ReplyRequest, SessionRef} from '@uz/contract/host'
 import type {McpServerConfig} from '@uz/contract/mcp-servers'
 import type {PermissionMode} from '@uz/contract/permissions'
 import type {CompactionSettings} from '@uz/contract/settings'
+import type {SkillConfig} from '@uz/contract/skills'
 import type {TreeTools} from '@uz/contract/tools'
 
 import {TreeToolsSchema} from '@uz/contract/tools'
@@ -29,6 +30,10 @@ function byId(servers: McpServerConfig[]) {
   return Object.fromEntries(servers.map(({id, transport}) => [id, transport]))
 }
 
+function byName(skills: SkillConfig[]) {
+  return Object.fromEntries(skills.map(({name, folder}) => [name, folder]))
+}
+
 export interface WarmSession {
   readonly sessionId: string | null
   readonly messageId: string | null
@@ -37,6 +42,7 @@ export interface WarmSession {
   readonly systemPrompt: string
   readonly tools: TreeTools
   readonly mcpServers: McpServerConfig[]
+  readonly skills: SkillConfig[]
   readonly permissionMode: PermissionMode
   close(): Promise<void>
   abort(): Promise<void>
@@ -116,6 +122,7 @@ export function createWarmSessions<Session extends WarmSession>({
         systemPrompt,
         tools,
         mcpServers,
+        skills,
         permissionMode,
       }: Pick<
         ReplyRequest,
@@ -124,6 +131,7 @@ export function createWarmSessions<Session extends WarmSession>({
         | 'systemPrompt'
         | 'tools'
         | 'mcpServers'
+        | 'skills'
         | 'permissionMode'
       >
     ): Session | null {
@@ -141,6 +149,7 @@ export function createWarmSessions<Session extends WarmSession>({
           session.systemPrompt === systemPrompt &&
           CLAUDE_TOOLS.every(key => session.tools[key] === tools[key]) &&
           isDeepStrictEqual(byId(session.mcpServers), byId(mcpServers)) &&
+          isDeepStrictEqual(byName(session.skills), byName(skills)) &&
           session.permissionMode === permissionMode
         ) {
           wake(session)

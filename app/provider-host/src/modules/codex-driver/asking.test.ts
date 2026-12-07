@@ -68,6 +68,8 @@ function setUp(
         all: '/tree-attachments',
       },
       mcpServers: [],
+      skills: [],
+      skillRoots: [],
       grants,
     }),
     threadId: THREAD,

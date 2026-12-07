@@ -29,6 +29,8 @@ const request: ReplyRequest = {
   workingCopiesFolder: '/working-copies',
   attachmentFolders: {own: '/tree-attachments/own', all: '/tree-attachments'},
   mcpServers: [],
+  skills: [],
+  skillRoots: [],
   grants: [],
 }
 

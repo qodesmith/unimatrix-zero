@@ -29,6 +29,8 @@ import type {TurnError} from './protocol/v2/TurnError'
 import {RefusalSchema} from '#modules/failures/main'
 import {z} from 'zod'
 
+import {SKILL_RESPONSES} from './skill-wire'
+
 const ThreadSchema = z.looseObject({
   id: z.string(),
   path: z.string().nullable(),
@@ -139,6 +141,7 @@ export const RESPONSES = {
       }) satisfies z.ZodType<Pick<McpServerStatus, 'name'>>
     ),
   }),
+  ...SKILL_RESPONSES,
   'mcpServer/oauth/login': z.looseObject({
     authorizationUrl: z.url(),
     loginId: z.string().optional(),

@@ -36,6 +36,7 @@ import {requestRevert} from './revert'
 import {createTurnReviews} from './reviews'
 import {folderOf, readRollouts, rolloutAt, writeRolloutsBack} from './rollouts'
 import {createAppServers} from './running'
+import {skillRulesOf} from './skills'
 import {configOf, loadThread} from './threads'
 
 export const IDLE_CLOSE_MS = 10 * 60 * 1000
@@ -136,13 +137,11 @@ export function createCodexReplies(deps: CodexRepliesDeps) {
   async function restore(
     running: Running,
     request: ReplyRequest,
-    session: ReplySession,
-    dropFrom: string | null
+    {session, dropFrom}: {session: ReplySession; dropFrom: string | null},
+    config: ThreadConfig
   ): Promise<Restored> {
     const {configDir} = request.vendorProgram
     const settings = settingsOf(request, deps.platform)
-
-    const config = configOf(request, deps.platform)
 
     const {sessionId: id, messageId, type} = session
     const fork = type === 'fork'
@@ -400,10 +399,17 @@ export function createCodexReplies(deps: CodexRepliesDeps) {
       try {
         const {server, threads} = running
 
-        const opened = await openThread(
-          {server, threads, platform: deps.platform},
+        const config = configOf(
           request,
-          session && (async () => restore(running, request, session, dropFrom))
+          deps.platform,
+          await skillRulesOf(server, request)
+        )
+
+        const opened = await openThread(
+          {server, threads, platform: deps.platform, config},
+          request,
+          session &&
+            (async () => restore(running, request, {session, dropFrom}, config))
         )
 
         if (opened.rebuilt) yield {type: 'SESSION_REBUILT', treeId, replyId}
