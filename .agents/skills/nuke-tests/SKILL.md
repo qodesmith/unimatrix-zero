@@ -38,7 +38,7 @@ Done when each of those cuts names its break and the surviving test that went re
 
 ## 4. Cut
 
-- Delete the tests marked Delete or Merge, matched by `describe` path and title, and fold each Merge into its target. Move each Move to node test to a `.test.ts` beside its file.
+- Delete the tests marked Delete or Merge, matched by `describe` path and title, and fold each Merge into its target. For a `.each` row, remove that row from its table and leave the rest. Move each Move to node test to a `.test.ts` beside its file.
 - Remove the helpers, fixtures and imports only the deleted tests used; `bun run knip` names the exports left unused.
 - Run `bun run check`, then the suite with the JSON reporter as in step 1.
 
