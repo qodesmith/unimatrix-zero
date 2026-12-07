@@ -2,6 +2,7 @@
 name: nuke-tests
 description: Audit the test suite against docs/code-style/testing.md, and cut the tests that don't earn their place.
 disable-model-invocation: true
+argument-hint: "Paths to audit, or nothing for the whole suite"
 ---
 
 # Nuke tests
@@ -51,3 +52,5 @@ Tell the user:
 - The cuts per `testing.md` rule.
 - Each break from step 3, and the test that went red.
 - The To node later list, as follow-up work.
+
+Done when the user has all four.

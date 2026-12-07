@@ -2,7 +2,7 @@
 
 ## Put a test beside its unit
 
-- A test sits beside the file it tests, named `<unit>.test.ts` or `<unit>.test.tsx`.
+- A test sits beside the file it tests, named `<unit>.test.ts`, `<unit>.test.tsx` or `<unit>.browser.test.ts`.
 - The Vitest projects, the Electron Node they run under and where CI runs each are in [README.md](../../README.md), section Tests.
 - A renderer `.test.tsx` and a `.browser.test.ts` run in Chromium; every other `.test.ts` runs in node, renderer and extractor ones too. Name a test `.browser.test.ts` only when node fails it for a browser API it needs, such as a canvas, CSS or `vitest/browser`.
 - Move the logic a component test checks into a function beside the component, and test it in node. The component test keeps what needs the browser: layout, focus, pointer input, and the component wired to its hooks.
@@ -29,7 +29,7 @@ These rules guard the user's data, their machine and the app's recovery. Delete 
 - The Electron security posture (ADR 0014).
 - The Sandbox, Permission modes and Admin asks (ADRs 0018, 0022, 0023, 0029).
 - What an Archive or a Snapshot writes, read back whole (ADRs 0011, 0030).
-- The app's own `git` (ADRs 0024, 0026, 0027).
+- The app's own `git` (ADRs 0024 to 0028).
 - Signed app bundles and updates (ADRs 0007, 0016).
 - The words and next step a failure on the non-developer's path ends in.
 
@@ -47,14 +47,14 @@ A live test, its recordings and their replays leave with their Provider dependen
 - Each clause of a test's name is a claim, and each claim gets an assertion that goes red when it is false.
 - Note which other tests across the suite go red on the same break: a driver, replay, machine or UI test often reaches the rule a unit test reaches. If one already does, extend that test instead of adding another.
 - Each row of a `.each` table is a test: it keeps its place with a break that turns it alone red. Rows that go red together on every break are one case, so keep one. A limit's two sides are two cases, since an off-by-one turns only one of them red.
-- Give each case one seam when you agree the seams with `/tdd`: a case the outer seam already reaches is tested there alone.
-- Once the last test is in, run every break against the whole file. Each test keeps its place with a break that turns it alone red. Fold a test without one into the test that covers it, or delete it: a wider test written late often covers the narrow ones written before it.
+- Give each case one seam when you agree the seams with `/tdd`: a case the outer seam already reaches is tested there alone, unless a cheaper test reaches it too ([Keep each break in the cheapest test that goes red](#keep-each-break-in-the-cheapest-test-that-goes-red)).
+- Once the last test is in, run every break against the whole file. Each test keeps its place with a break that turns it alone red. Fold a test without one into the test that covers it, or delete it: a wider test written late often covers the narrow ones written before it, unless a narrow one is the cheaper test ([Keep each break in the cheapest test that goes red](#keep-each-break-in-the-cheapest-test-that-goes-red)).
 - Name each break in the PR body: what you changed, and which test went red.
 
 ## Keep each break in the cheapest test that goes red
 
 - Every test runs on every PR, and the node tests run on four platforms. When tests at two seams go red on the same break, the cheaper one keeps it: a node test over a Chromium test, a fake over a vendor program, a function call over a rendered component.
-- A wider test keeps the breaks it alone reaches, such as the wiring between units. Cut what it repeats from the narrow tests.
+- A wider test keeps only the breaks it alone reaches, such as the wiring between units: cut from it the cases a cheaper test already turns red.
 
 ## Control every source of nondeterminism a test asserts on
 

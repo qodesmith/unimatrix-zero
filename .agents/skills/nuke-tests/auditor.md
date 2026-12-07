@@ -19,7 +19,7 @@ Score each `.each` row as a test of its own.
 
 A test written with a fix for a filed bug pins a bug that really happened. For each test you'd cut:
 
-1. Find the commit that added it: `git log --reverse --format='%h %s' -S'<test title>'`, first line. Search for the title as the source writes it, `%s` or `${...}` included, not as `vitest list` expands it.
+1. Find the commit that added it: `git log --follow --format='%h %s' -S'<test title>' -- <test file>`, last line. Search for the title as the source writes it, `%s` or `${...}` included, not as `vitest list` expands it.
 2. Read every `#N` in that commit's full message, `git show -s --format=%B <hash>`: the title, as in `(#83) (#363)`, and its `Closes` and `Fixes` lines. A squash-merge title ends in the PR's number, and an issue's number comes before it or only in the body.
 3. Check each number for the `bug` label: `gh issue view <N> --json labels`. A PR never carries it, so checking every number is safe.
 
