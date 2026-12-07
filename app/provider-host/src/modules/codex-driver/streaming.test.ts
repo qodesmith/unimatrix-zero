@@ -3873,8 +3873,13 @@ it('under Supervised, runs an MCP tool its server marks read-only with no card, 
   expect(codex.reports()[0]?.answers).toEqual([
     {id: 0, result: {action: 'accept', content: null, _meta: null}},
   ])
-  expect(codex.statuses).toEqual(
-    ['pending', 'connected', 'connected'].map(status => ({
+  // Codex says ready again later, in this Reply or the next one.
+  expect(
+    codex.statuses.filter(
+      (status, index) => status.status !== codex.statuses[index - 1]?.status
+    )
+  ).toEqual(
+    ['pending', 'connected'].map(status => ({
       type: 'MCP_SERVER_STATUS',
       serverId: FAKE_MCP_SERVER_ID,
       status,

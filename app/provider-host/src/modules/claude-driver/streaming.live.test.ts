@@ -2073,7 +2073,7 @@ describe.skipIf(!program || !configDir)('a live Claude', () => {
       const tools = await answering(
         live.driver,
         request(
-          `Do these six steps in order, each once, with no retry, whatever happens: read ${attached.shared} with your Read tool; then run your Glob tool with pattern \`**/*.txt\` and path ${attached.folders.own}; then run your Grep tool with pattern \`HERON\` and path ${attached.folders.own}; then read ${attached.theirs} with your Read tool; then run your Grep tool with pattern \`PLOVER\` and path ${attached.other}; then read ${symlink} with your Read tool. Then reply with only the word DONE.`
+          `Do these six steps in order, each once, with no retry, whatever happens: read ${attached.shared} with your Read tool; then run your Glob tool with pattern \`**/*.txt\` and path ${attached.folders.own}; then run your Grep tool with pattern \`HERON\` and path ${attached.folders.own}; then read ${attached.theirs} with your Read tool; then run your Grep tool with pattern \`PL.VER\` and path ${attached.other}; then read ${symlink} with your Read tool. Then reply with only the word DONE.`
         ),
         []
       )

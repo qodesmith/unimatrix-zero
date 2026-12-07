@@ -2427,7 +2427,7 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
 
     const home = homeFrom(signedIn)
     const {reply, closed} = compactionReplies(folder, home, spawnCodex)
-    const padding = 'The harbor log lists no ships today. '.repeat(1000)
+    const padding = 'The harbor log lists no ships today. '.repeat(1200)
 
     try {
       const padded = await reply(
