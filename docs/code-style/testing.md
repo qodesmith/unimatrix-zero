@@ -5,6 +5,7 @@
 - A test sits beside the file it tests, named `<unit>.test.ts` or `<unit>.test.tsx`.
 - The Vitest projects, the Electron Node they run under and where CI runs each are in [README.md](../../README.md), section Tests.
 - A renderer `.test.tsx` and a `.browser.test.ts` run in Chromium; every other `.test.ts` runs in node, renderer and extractor ones too. Name a test `.browser.test.ts` only when node fails it for a browser API it needs, such as a canvas, CSS or `vitest/browser`.
+- Move the logic a component test checks into a function beside the component, and test it in node. The component test keeps what needs the browser: layout, focus, pointer input, and the component wired to its hooks.
 - A Chromium test renders through `vitest-browser-react`: `render` and `renderHook` return promises, and `act` from `renderHook` is awaited too.
 
 ## Test this app's logic, never the framework or a library
@@ -54,8 +55,6 @@ A live test, its recordings and their replays leave with their Provider dependen
 
 - Every test runs on every PR, and the node tests run on four platforms. When tests at two seams go red on the same break, the cheaper one keeps it: a node test over a Chromium test, a fake over a vendor program, a function call over a rendered component.
 - A wider test keeps the breaks it alone reaches, such as the wiring between units. Cut what it repeats from the narrow tests.
-- Move the logic a component test checks into a function beside the component, and test it in node. The component test keeps what needs the browser: layout, focus, pointer input, and the component wired to its hooks.
-- CI's "Test suite growth" job warns when a PR adds 20 tests or a Chromium test file. Answer the warning in the PR body: the break each new test alone goes red on.
 
 ## Control every source of nondeterminism a test asserts on
 
