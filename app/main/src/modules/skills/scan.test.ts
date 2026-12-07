@@ -27,7 +27,9 @@ describe('a Skill folder', () => {
 
     expect(scanSkillFolder(folder)).toEqual({
       missing: false,
-      skills: [{name: 'pdf-tools', description: 'Reads PDFs.', folder}],
+      skills: [
+        {name: 'pdf-tools', description: 'Reads PDFs.', folder, leftOut: []},
+      ],
     })
   })
 
@@ -41,8 +43,18 @@ describe('a Skill folder', () => {
     expect(scanSkillFolder(root)).toEqual({
       missing: false,
       skills: [
-        {name: 'csv', description: '', folder: path.join(root, 'csv')},
-        {name: 'zip', description: '', folder: path.join(root, 'zip')},
+        {
+          name: 'csv',
+          description: '',
+          folder: path.join(root, 'csv'),
+          leftOut: [],
+        },
+        {
+          name: 'zip',
+          description: '',
+          folder: path.join(root, 'zip'),
+          leftOut: [],
+        },
       ],
     })
   })
@@ -62,16 +74,23 @@ describe('a Skill folder', () => {
     )
 
     expect(scanSkillFolder(root).skills).toEqual([
-      {name: 'broken', description: '', folder: path.join(root, 'broken')},
+      {
+        name: 'broken',
+        description: '',
+        folder: path.join(root, 'broken'),
+        leftOut: [],
+      },
       {
         name: 'nameless',
         description: 'First line.',
         folder: path.join(root, 'nameless'),
+        leftOut: [],
       },
       {
         name: 'plain',
         description: 'Does plain things.',
         folder: path.join(root, 'plain'),
+        leftOut: [],
       },
     ])
   })
@@ -90,16 +109,27 @@ describe('a Skill folder', () => {
     write(path.join(root, 'good', 'SKILL.md'), '---\nname: good\n---\n')
 
     expect(scanSkillFolder(root).skills).toEqual([
-      {name: 'good', description: '', folder: path.join(root, 'good')},
+      {
+        name: 'good',
+        description: '',
+        folder: path.join(root, 'good'),
+        leftOut: [],
+      },
     ])
   })
 
-  it('holds one Skill per name in any case, from the first child folder by name', () => {
-    write(path.join(root, 'a', 'SKILL.md'), '---\nname: pdf\n---\n')
-    write(path.join(root, 'b', 'SKILL.md'), '---\nname: PDF\n---\n')
+  it('holds one Skill per name in any case, from the first child folder by name, naming the child folders it leaves out', () => {
+    write(path.join(root, 'a', 'SKILL.md'), '---\nname: zebra\n---\n')
+    write(path.join(root, 'b', 'SKILL.md'), '---\nname: zebra\n---\n')
+    write(path.join(root, 'c', 'SKILL.md'), '---\nname: Zebra\n---\n')
 
     expect(scanSkillFolder(root).skills).toEqual([
-      {name: 'pdf', description: '', folder: path.join(root, 'a')},
+      {
+        name: 'zebra',
+        description: '',
+        folder: path.join(root, 'a'),
+        leftOut: ['b', 'c'],
+      },
     ])
   })
 

@@ -28,6 +28,11 @@ export const SkillSchema = z.strictObject({
   description: z.string(),
   /** The folder holding its `SKILL.md`. */
   folder: FolderSchema,
+  /**
+   * Subfolders of its library folder or Plugin whose Skill has its name, so
+   * isn't used.
+   */
+  leftOut: z.array(z.string().min(1)),
 })
 
 export type Skill = z.infer<typeof SkillSchema>

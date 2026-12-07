@@ -218,6 +218,27 @@ it('marks each Skill a folder or another Plugin also holds, by the name Claude k
     .toBeVisible()
 })
 
+it('says which of a Plugin’s Skills aren’t used because another in it has the same name', async () => {
+  await renderGroup({
+    plugins: [
+      pluginEntry({
+        skills: [
+          skill('zebra', {leftOut: ['skills/b', 'extra/zebra']}),
+          skill('edit'),
+        ],
+      }),
+    ],
+  })
+
+  await expect
+    .element(
+      entry('Writer').getByText(
+        'The Skills in the folders “skills/b” and “extra/zebra” are also named “zebra”, so they aren’t used.'
+      )
+    )
+    .toBeVisible()
+})
+
 it('names the folder of each other Plugin with a name the Plugin shares, in its toast and its marks', async () => {
   const old = pluginEntry({
     folder: '/Users/sam/old/writer',

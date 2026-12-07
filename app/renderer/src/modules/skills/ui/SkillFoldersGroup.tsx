@@ -14,6 +14,7 @@ import {toastFolderAdded} from '../added-toast'
 import {useSkillLibrary} from '../use-skills'
 import {markedNames} from '../words'
 import {DeleteEntryDialog} from './DeleteEntryDialog'
+import {LeftOutNotes} from './LeftOutNotes'
 
 interface SkillFoldersGroupProps {
   openTreeId: string | null
@@ -84,6 +85,7 @@ function FolderEntry({entry, library}: EntryProps) {
           {entry.folder}
         </h3>
         <SkillNames entry={entry} library={library} />
+        <LeftOutNotes entry={entry} />
       </div>
       <Toggle
         label="On in new Trees"

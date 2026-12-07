@@ -200,6 +200,20 @@ it('marks each Skill another folder or a Plugin also holds, in any case, for as 
     .toBeVisible()
 })
 
+it('says which of a folder’s Skills isn’t used because another in it has the same name', async () => {
+  await renderGroup({
+    folders: [folderEntry({skills: [skill('zebra', {leftOut: ['b']})]})],
+  })
+
+  await expect
+    .element(
+      entry('/Users/sam/skills').getByText(
+        'The Skill in the folder “b” is also named “zebra”, so it isn’t used.'
+      )
+    )
+    .toBeVisible()
+})
+
 it('does nothing when the user closes the folder picker', async () => {
   const main = await renderGroup({picked: null}, crypto.randomUUID())
 

@@ -35,12 +35,14 @@ function whereFrom(origin: SkillOrigin, among: SkillOrigin[]) {
   return shared ? `${named} at ${origin.folder}` : named
 }
 
+function conjunction(items: string[]) {
+  return new Intl.ListFormat('en', {type: 'conjunction'}).format(items)
+}
+
 function listOf(origins: SkillOrigin[], entry: SkillFolderEntry | PluginEntry) {
   const among = [originOf(entry), ...origins]
 
-  return new Intl.ListFormat('en', {type: 'conjunction'}).format(
-    origins.map(origin => whereFrom(origin, among))
-  )
+  return conjunction(origins.map(origin => whereFrom(origin, among)))
 }
 
 /** Each Skill's name, with where else the library holds one called the same. */
@@ -70,6 +72,26 @@ export function alsoInSentences(
     return others.length === 0
       ? []
       : [`${name} is also in ${listOf(others, entry)}.`]
+  })
+}
+
+/** One sentence per Skill whose name others in the entry share, unused. */
+export function leftOutSentences(entry: SkillFolderEntry | PluginEntry) {
+  return entry.skills.flatMap(({name, leftOut}) => {
+    const folders = conjunction(leftOut.map(folder => `“${folder}”`))
+
+    switch (leftOut.length) {
+      case 0:
+        return []
+      case 1:
+        return [
+          `The Skill in the folder ${folders} is also named “${name}”, so it isn’t used.`,
+        ]
+      default:
+        return [
+          `The Skills in the folders ${folders} are also named “${name}”, so they aren’t used.`,
+        ]
+    }
   })
 }
 

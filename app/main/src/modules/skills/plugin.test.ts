@@ -54,11 +54,13 @@ describe('reading a Plugin', () => {
           name: 'lint',
           description: 'lint.',
           folder: path.join(folder, 'skills/lint'),
+          leftOut: [],
         },
         {
           name: 'review',
           description: 'review.',
           folder: path.join(folder, 'skills/review'),
+          leftOut: [],
         },
       ],
       mcpServers: [
@@ -105,6 +107,22 @@ describe('reading a Plugin', () => {
     expect(pluginFound(folder, {}).skills.map(({name}) => name)).toEqual([
       'A',
       'one',
+    ])
+  })
+
+  it('names, from its own folder, the Skills it leaves out for a name it already holds', () => {
+    json('.claude-plugin/plugin.json', {name: 'Zoo', skills: './extra'})
+    skill('skills/a', 'zebra')
+    skill('skills/b', 'zebra')
+    skill('extra/zebra', 'Zebra')
+
+    expect(pluginFound(folder, {}).skills).toEqual([
+      {
+        name: 'zebra',
+        description: 'zebra.',
+        folder: path.join(folder, 'skills/a'),
+        leftOut: [path.join('skills', 'b'), path.join('extra', 'zebra')],
+      },
     ])
   })
 

@@ -14,6 +14,7 @@ import {useSkillLibrary} from '../use-skills'
 import {markedNames, toReview} from '../words'
 import {ChangesToReview} from './ChangesToReview'
 import {DeleteEntryDialog} from './DeleteEntryDialog'
+import {LeftOutNotes} from './LeftOutNotes'
 import {PluginReviewDialog} from './PluginReviewDialog'
 
 interface PluginsGroupProps {
@@ -123,6 +124,7 @@ function PluginItem({entry, library}: PluginItemProps) {
             Skills: {markedNames(library, entry)}
           </p>
         )}
+        <LeftOutNotes entry={entry} />
         {entry.mcpServers.length > 0 && (
           <ul aria-label="MCP servers" className="flex flex-col gap-1 text-sm">
             {entry.mcpServers.map(server => (

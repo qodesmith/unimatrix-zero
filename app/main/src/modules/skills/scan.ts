@@ -32,7 +32,7 @@ function firstLine(body: string) {
   )
 }
 
-function readSkill(folder: string, text: string): Skill {
+function readSkill(folder: string, text: string): Omit<Skill, 'leftOut'> {
   const fallbackName = path.basename(folder)
   const match = FRONTMATTER.exec(text)
   const body = match ? text.slice(match[0].length) : text
@@ -59,7 +59,7 @@ function skillIn(folder: string): Skill | null {
     return null
   }
 
-  const skill = readSkill(folder, text)
+  const skill = {...readSkill(folder, text), leftOut: []}
 
   return SkillNameSchema.safeParse(skill.name).success ? skill : null
 }
@@ -72,17 +72,38 @@ function childFolders(folder: string) {
     .toSorted()
 }
 
-/** Kept to one per name in any case, the first given. */
-export function oncePerName(skills: Skill[]) {
+/**
+ * Kept to one per name in any case, the first given, which names the others'
+ * folders from `base`.
+ */
+export function oncePerName(skills: Skill[], base: string) {
   const byName = new Map<string, Skill>()
 
   for (const skill of skills) {
     const key = skill.name.toLowerCase()
+    const kept = byName.get(key)
+    const from = path.relative(base, skill.folder) || '.'
 
-    if (!byName.has(key)) byName.set(key, skill)
+    byName.set(key, kept ? {...kept, leftOut: [...kept.leftOut, from]} : skill)
   }
 
   return [...byName.values()]
+}
+
+/**
+ * Its own Skill when it holds `SKILL.md`, else one per child folder that does,
+ * names repeated; null when it can't be read.
+ */
+export function skillsIn(folder: string): Skill[] | null {
+  const own = skillIn(folder)
+
+  if (own) return [own]
+
+  try {
+    return childFolders(folder).flatMap(child => skillIn(child) ?? [])
+  } catch {
+    return null
+  }
 }
 
 interface ScannedFolder {
@@ -90,20 +111,10 @@ interface ScannedFolder {
   missing: boolean
 }
 
-/** One Skill when it holds `SKILL.md`, else one per child folder that does. */
 export function scanSkillFolder(folder: string): ScannedFolder {
-  const own = skillIn(folder)
+  const skills = skillsIn(folder)
 
-  if (own) return {skills: [own], missing: false}
-
-  try {
-    return {
-      skills: oncePerName(
-        childFolders(folder).flatMap(child => skillIn(child) ?? [])
-      ),
-      missing: false,
-    }
-  } catch {
-    return {skills: [], missing: true}
-  }
+  return skills
+    ? {skills: oncePerName(skills, folder), missing: false}
+    : {skills: [], missing: true}
 }

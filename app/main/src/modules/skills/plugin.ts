@@ -6,7 +6,7 @@ import path from 'node:path'
 import {z} from 'zod'
 
 import {pluginServers} from './plugin-servers'
-import {oncePerName, scanSkillFolder} from './scan'
+import {oncePerName, skillsIn} from './scan'
 
 const MANIFESTS = ['.codex-plugin/plugin.json', '.claude-plugin/plugin.json']
 
@@ -69,7 +69,10 @@ function skillsOf(folder: string, manifest: Manifest | null) {
     roots.push(folder)
   }
 
-  return oncePerName(roots.flatMap(root => scanSkillFolder(root).skills))
+  return oncePerName(
+    roots.flatMap(root => skillsIn(root) ?? []),
+    folder
+  )
 }
 
 function unsupportedIn(folder: string, manifest: Manifest | null) {

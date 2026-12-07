@@ -2117,7 +2117,12 @@ describe('the Skill library', () => {
       folder,
       onInNewTrees: true,
       skills: [
-        {name: 'pdf', description: 'pdf.', folder: path.join(folder, 'pdf')},
+        {
+          name: 'pdf',
+          description: 'pdf.',
+          folder: path.join(folder, 'pdf'),
+          leftOut: [],
+        },
       ],
       missing: false,
     })
@@ -2412,6 +2417,7 @@ describe('Plugins', () => {
           name: 'review',
           description: 'review.',
           folder: path.join(folder, 'skills', 'review'),
+          leftOut: [],
         },
       ],
       mcpServers: [
