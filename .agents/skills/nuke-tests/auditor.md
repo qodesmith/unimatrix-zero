@@ -19,18 +19,15 @@ Score each `.each` row as a test of its own.
 
 A test written with a fix for a filed bug pins a bug that really happened. For each test you'd cut:
 
-1. Find the commit that added it: `git log --reverse --format='%h %s' -S'<test title>'`, first line.
-2. Read the issue number from that commit's title, such as `(#163)`.
-3. Check the issue for the `bug` label: `gh issue view <number> --json labels`.
+1. Find the commit that added it: `git log --reverse --format='%h %s' -S'<test title>'`, first line. Search for the title as the source writes it, `%s` or `${...}` included, not as `vitest list` expands it.
+2. Read every `#N` in that commit's full message, `git show -s --format=%B <hash>`: the title, as in `(#83) (#363)`, and its `Closes` and `Fixes` lines. A squash-merge title ends in the PR's number, and an issue's number comes before it or only in the body.
+3. Check each number for the `bug` label: `gh issue view <N> --json labels`. A PR never carries it, so checking every number is safe.
 
-When it has the label, the test **pins** that issue: put the number in its row, so the over-cut review breaks the fixed behavior before the cut stands. A renamed title finds the rename's commit, and a bug-fix PR can add tests unrelated to the bug; the review settles both.
+When one has the label, the test **pins** that issue: put the number in its row, so the over-cut review breaks the fixed behavior before the cut stands. A renamed title finds the rename's commit, and a bug-fix PR can add tests unrelated to the bug; the review settles both.
 
 ## Left as they are
 
-- A live test, its recordings and their replays. They leave only with their Provider dependency entry.
-- A `@ts-expect-error` line, and every cell of a `machine.test.ts`.
-
-Mark these Keep, with the rule that keeps them.
+Mark Keep what the last paragraph of `testing.md` § Keep a guard on what the app can't lose keeps, and cite it.
 
 ## Report
 
