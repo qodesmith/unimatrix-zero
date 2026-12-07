@@ -27,7 +27,7 @@ When one has the label, the test **pins** that issue: put the number in its row,
 
 ## Left as they are
 
-Mark Keep what the paragraph in `testing.md` § Keep a guard on what the app can't lose on live tests, `@ts-expect-error` lines and a machine test's cells keeps, and cite it.
+`testing.md` § Keep a guard on what the app can't lose has a paragraph on live tests, `@ts-expect-error` lines and a machine test's cells. Mark Keep what it keeps, and cite it.
 
 ## Report
 

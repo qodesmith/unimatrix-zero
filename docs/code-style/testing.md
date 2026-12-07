@@ -53,7 +53,7 @@ A live test, its recordings and their replays leave with their Provider dependen
 
 ## Keep each break in the cheapest test that goes red
 
-- Every test runs on every PR, and the node tests run on four platforms. When tests at two seams go red on the same break, the cheaper one keeps it: a node test over a Chromium test, a fake over a vendor program, a function call over a rendered component.
+- Every test runs on every PR. When tests at two seams go red on the same break, the cheaper one keeps it: a node test over a Chromium test, a fake over a vendor program, a function call over a rendered component.
 - A wider test keeps only the breaks it alone reaches, such as the wiring between units: cut from it the cases a cheaper test already turns red.
 
 ## Control every source of nondeterminism a test asserts on
