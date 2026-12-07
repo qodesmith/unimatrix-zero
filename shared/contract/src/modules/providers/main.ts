@@ -12,7 +12,6 @@ export const PROVIDER_NAMES: Record<ProviderId, string> = {
 
 export const CapabilitiesSchema = z.strictObject({
   pdfAttachments: z.boolean(),
-  skillScriptsInPlainTrees: z.boolean(),
   mcpOAuth: z.boolean(),
   sseMcp: z.boolean(),
   sessionFromTranscript: z.boolean(),

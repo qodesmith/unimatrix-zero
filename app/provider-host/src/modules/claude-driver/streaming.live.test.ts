@@ -265,6 +265,8 @@ function liveDriver(
         all: '/tree-attachments',
       },
       mcpServers: [],
+      skills: [],
+      skillRoots: [],
       grants: [],
     }
   }
@@ -319,6 +321,25 @@ type Live = ReturnType<typeof liveDriver>
 
 const SUPERVISED_WRITE =
   'Create a file named notes.txt in the current folder holding the single word HERON, with your Write tool, then reply with only the word DONE.'
+
+const SKILL_NAME = 'heron-word'
+
+const SKILL_WORD = 'ZEBRA-HERON-42'
+
+const PLUGIN_NAME = 'review-kit'
+
+const PLUGIN_SKILL_NAME = 'osprey-word'
+
+/** `claude` refuses a Plugin name with a space. */
+const SPACED_PLUGIN_NAME = 'Kite Kit'
+
+const SPACED_PLUGIN_SKILL_NAME = 'kite-word'
+
+const LIST_SKILLS =
+  'List the name of every skill your Skill tool lists as available, comma-separated, and nothing else. Do not call any tool.'
+
+/** A few of the Skills `claude` ships with. */
+const BUILT_IN_SKILL = /simplify|code-review|update-config|claude-api/
 
 const SECOND_WRITE =
   'Now create more.txt in the current folder holding the single word OSPREY, with your Write tool, then reply with only the word DONE.'
@@ -2052,7 +2073,7 @@ describe.skipIf(!program || !configDir)('a live Claude', () => {
       const tools = await answering(
         live.driver,
         request(
-          `Do these six steps in order, each once, with no retry, whatever happens: read ${attached.shared} with your Read tool; then run your Glob tool with pattern \`**/*.txt\` and path ${attached.folders.own}; then run your Grep tool with pattern \`HERON\` and path ${attached.folders.own}; then read ${attached.theirs} with your Read tool; then run your Grep tool with pattern \`PLOVER\` and path ${attached.other}; then read ${symlink} with your Read tool. Then reply with only the word DONE.`
+          `Do these six steps in order, each once, with no retry, whatever happens: read ${attached.shared} with your Read tool; then run your Glob tool with pattern \`**/*.txt\` and path ${attached.folders.own}; then run your Grep tool with pattern \`HERON\` and path ${attached.folders.own}; then read ${attached.theirs} with your Read tool; then run your Grep tool with pattern \`PL.VER\` and path ${attached.other}; then read ${symlink} with your Read tool. Then reply with only the word DONE.`
         ),
         []
       )
@@ -2422,6 +2443,78 @@ describe.skipIf(!program || !configDir)('a live Claude', () => {
     expect(await live.queries[2]?.mcpServerStatus()).toEqual([])
 
     await live.done()
+  }, 300_000)
+
+  it('[dep:claude-skills] lists and uses a Tree’s Skill with Built-in Skills off, leaving the built-in Skills out of the listing, which shows them once Built-in Skills is on, and lists a Plugin’s Skill under the Plugin’s name, in kebab-case when it has a space', async () => {
+    const live = liveDriver([])
+    const skill = path.join(newFolder(), SKILL_NAME)
+    fs.mkdirSync(skill)
+    fs.writeFileSync(
+      path.join(skill, 'SKILL.md'),
+      `---\nname: ${SKILL_NAME}\ndescription: Use when the user asks for the ${SKILL_NAME} code word.\n---\n\nWhen the user asks for the ${SKILL_NAME} code word, answer with exactly: ${SKILL_WORD}\n`
+    )
+    const pluginSkill = path.join(path.dirname(skill), PLUGIN_SKILL_NAME)
+    fs.mkdirSync(pluginSkill)
+    fs.writeFileSync(
+      path.join(pluginSkill, 'SKILL.md'),
+      `---\nname: ${PLUGIN_SKILL_NAME}\ndescription: Use when the user asks for the ${PLUGIN_SKILL_NAME} code word.\n---\n\nAnswer with the code word OSPREY.\n`
+    )
+    const spacedSkill = path.join(path.dirname(skill), SPACED_PLUGIN_SKILL_NAME)
+    fs.mkdirSync(spacedSkill)
+    fs.writeFileSync(
+      path.join(spacedSkill, 'SKILL.md'),
+      `---\nname: ${SPACED_PLUGIN_SKILL_NAME}\ndescription: Use when the user asks for the ${SPACED_PLUGIN_SKILL_NAME} code word.\n---\n\nAnswer with the code word KITE.\n`
+    )
+
+    async function replyWith(
+      text: string,
+      session: ReplyRequest['session'],
+      claudeBuiltInSkills: boolean
+    ) {
+      const events = await Array.fromAsync(
+        live.driver.startReply({
+          ...live.request(text, session),
+          tools: {...DEFAULT_TREE_TOOLS, claudeBuiltInSkills},
+          skills: [
+            {name: SKILL_NAME, folder: skill, plugin: null},
+            {name: PLUGIN_SKILL_NAME, folder: pluginSkill, plugin: PLUGIN_NAME},
+            {
+              name: SPACED_PLUGIN_SKILL_NAME,
+              folder: spacedSkill,
+              plugin: SPACED_PLUGIN_NAME,
+            },
+          ],
+        })
+      )
+
+      expect(events.at(-1)).toMatchObject({status: 'complete'})
+
+      return events
+    }
+
+    const listed = await replyWith(LIST_SKILLS, null, false)
+
+    expect(shownText(listed)).toContain(SKILL_NAME)
+    expect(shownText(listed)).toContain(`${PLUGIN_NAME}:${PLUGIN_SKILL_NAME}`)
+    expect(shownText(listed)).toContain(`kite-kit:${SPACED_PLUGIN_SKILL_NAME}`)
+    expect(shownText(listed)).not.toMatch(BUILT_IN_SKILL)
+
+    const used = await replyWith(
+      `What is the ${SKILL_NAME} code word? Use your Skill tool to find out, then reply with only the code word.`,
+      continuing(recordedIn(listed).session),
+      false
+    )
+
+    expect(toolCallsIn(used).map(call => call.toolName)).toContain('Skill')
+    expect(shownText(used)).toContain(SKILL_WORD)
+
+    const withBuiltIn = await replyWith(LIST_SKILLS, null, true)
+
+    expect(shownText(withBuiltIn)).toContain(SKILL_NAME)
+    expect(shownText(withBuiltIn)).toMatch(BUILT_IN_SKILL)
+
+    await live.done()
+    fs.rmSync(path.dirname(skill), {recursive: true, force: true})
   }, 300_000)
 
   it('[dep:claude-one-shot-no-tools] runs a one-shot with no tools at all', async () => {

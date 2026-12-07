@@ -29,9 +29,12 @@ const THREAD_SETTINGS = ['config', 'sandbox', 'approvalPolicy', 'cwd'] as const
 
 const TURN_SETTINGS = ['sandboxPolicy', 'approvalPolicy', 'cwd'] as const
 
+const SKILL_ROOTS_SETTINGS = ['extraRoots'] as const
+
 export type CodexSetting =
   | (typeof THREAD_SETTINGS)[number]
   | (typeof TURN_SETTINGS)[number]
+  | (typeof SKILL_ROOTS_SETTINGS)[number]
 
 export const RecordedMessageSchema = z.looseObject({})
 
@@ -145,8 +148,8 @@ const [, ...steps] = fs.readFileSync(recording, 'utf8')
 
 ${SETTINGS_CHECK}
 const THREAD_SETTINGS = ${JSON.stringify(THREAD_SETTINGS)}
-const SETTINGS = {'thread/start': THREAD_SETTINGS, 'thread/resume': THREAD_SETTINGS, 'thread/fork': THREAD_SETTINGS, 'turn/start': ${JSON.stringify(TURN_SETTINGS)}}
-const recordedTree = steps.find(step => step.kind === 'in' && step.message.method in SETTINGS)?.message.params.cwd
+const SETTINGS = {'thread/start': THREAD_SETTINGS, 'thread/resume': THREAD_SETTINGS, 'thread/fork': THREAD_SETTINGS, 'turn/start': ${JSON.stringify(TURN_SETTINGS)}, 'skills/extraRoots/set': ${JSON.stringify(SKILL_ROOTS_SETTINGS)}}
+const recordedTree = steps.find(step => step.kind === 'in' && step.message.method in SETTINGS && step.message.params.cwd)?.message.params.cwd
 const standIns = [[home, standIn], [options.workingCopy, recordedTree], ...(options.standIns ?? []), ...options.machine]
 
 function rollouts() {
@@ -274,7 +277,9 @@ process.stdin.on('data', chunk => {
     }
     if (message.method === 'thread/start' || message.method === 'thread/fork' || message.method === 'thread/resume') {
       report.threadModels.push(message.params.model ?? null)
-      report.threadConfigs.push(message.params.config ?? null)
+      // Off-rules name the recording machine's own Skills; the settings check still compares them.
+      const {'skills.config': _skillRules, ...config} = message.params.config ?? {}
+      report.threadConfigs.push(message.params.config ? config : null)
       report.threadInstructions.push(message.params.developerInstructions ?? null)
       const {cwd, sandbox, approvalPolicy, approvalsReviewer} = message.params
       report.threadAccess.push({cwd, sandbox, approvalPolicy, approvalsReviewer})

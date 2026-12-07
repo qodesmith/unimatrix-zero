@@ -17,6 +17,9 @@ const tree = {
   systemPrompt: {id: '01a16096-00ad-7d3b-8205-6b76ddc26ce1', text: ''},
   tools: DEFAULT_TREE_TOOLS,
   mcpServerIds: [],
+  folderSkills: [],
+  pluginSkills: [],
+  wholePluginIds: [],
   setupCommand: null,
   permissionMode: null,
   grants: [],
@@ -39,6 +42,7 @@ function setUp() {
     mcpServers: {entries: []},
     mcpServerStatus: [],
     missingPrograms: [],
+    skills: {folders: [], plugins: []},
     layout: DEFAULT_LAYOUT,
   }))
 }

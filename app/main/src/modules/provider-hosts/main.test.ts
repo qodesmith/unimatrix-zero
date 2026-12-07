@@ -28,7 +28,6 @@ import {
 
 const capabilities = {
   pdfAttachments: true,
-  skillScriptsInPlainTrees: false,
   mcpOAuth: true,
   sseMcp: false,
   sessionFromTranscript: true,
@@ -387,6 +386,8 @@ it('sends commands to the Provider’s host', () => {
       systemPromptChanged: false,
       tools: DEFAULT_TREE_TOOLS,
       mcpServers: [],
+      skills: [],
+      skillRoots: [],
       permissionMode: 'full-access',
       hiddenFolders: [],
       treesFolder: '/trees',

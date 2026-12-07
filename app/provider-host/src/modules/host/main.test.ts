@@ -33,6 +33,8 @@ const request = {
   workingCopiesFolder: '/working-copies',
   attachmentFolders: {own: '/tree-attachments/own', all: '/tree-attachments'},
   mcpServers: [],
+  skills: [],
+  skillRoots: [],
   grants: [],
 }
 
@@ -93,7 +95,6 @@ it('says it is ready with the driver’s smallest Model and capabilities', async
       smallestModel: 'fake-small',
       capabilities: {
         pdfAttachments: false,
-        skillScriptsInPlainTrees: false,
         mcpOAuth: true,
         sseMcp: false,
         sessionFromTranscript: false,

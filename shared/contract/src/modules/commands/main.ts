@@ -32,6 +32,7 @@ import {
 import {z} from 'zod'
 
 import {MCP_SERVER_COMMANDS, MCP_SERVER_RESULTS} from './mcp-servers'
+import {SKILL_COMMANDS, SKILL_RESULTS} from './skills'
 import {TREE_FOLDER_COMMANDS, TreeWorkInFolderResult} from './tree-folder'
 import {TREE_PERMISSION_COMMANDS} from './tree-permissions'
 
@@ -357,6 +358,7 @@ export const CommandSchema = z.discriminatedUnion('type', [
   TreeSetSetupCommandCommand,
   ...TREE_PERMISSION_COMMANDS,
   ...MCP_SERVER_COMMANDS,
+  ...SKILL_COMMANDS,
   ...TREE_FOLDER_COMMANDS,
   PromptSendCommand,
   PromptDeleteCommand,
@@ -426,6 +428,7 @@ const resultSchemas = {
   'system-prompt.update': SystemPromptEntrySchema,
   'system-prompt.delete': Done,
   ...MCP_SERVER_RESULTS,
+  ...SKILL_RESULTS,
   'layout.update': LayoutSchema,
   'snapshots.download-again': Done,
   'tree-files.list': TreeFilesListResult,

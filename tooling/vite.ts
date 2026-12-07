@@ -63,7 +63,15 @@ export function nodeBundle({
       },
       rolldownOptions: {
         external: ['electron', ...nodeBuiltins],
-        output: {chunkFileNames: `[name]-[hash].${ext}`},
+        output: {
+          chunkFileNames: `[name]-[hash].${ext}`,
+          // An ES bundle has no `require`, which a CommonJS dependency such
+          // as `yaml` calls for Node's own modules.
+          ...(format === 'es' && {
+            banner:
+              "import {createRequire as uzCreateRequire} from 'node:module'; const require = uzCreateRequire(import.meta.url);",
+          }),
+        },
       },
     },
   }

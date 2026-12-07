@@ -9,6 +9,7 @@ import {
 } from '#modules/test-instruction-files/main'
 import {listenLocally} from '#modules/test-proxy/main'
 import {fakeStore} from '#modules/test-store/main'
+import {withEmptyHome} from '#modules/test-user-home/main'
 import {DEFAULT_TREE_TOOLS} from '@uz/contract/tools'
 import {once} from 'node:events'
 import fs from 'node:fs'
@@ -171,6 +172,7 @@ async function replyIn(
       return child
     },
     commandFor: command => ({command, args}),
+    env: withEmptyHome(),
     whenIdle: idle.whenIdle,
   })
 
@@ -212,6 +214,8 @@ async function replyIn(
         all: '/tree-attachments',
       },
       mcpServers: [],
+      skills: [],
+      skillRoots: [],
       grants: [],
     })
   )

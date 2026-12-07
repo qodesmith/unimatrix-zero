@@ -1,6 +1,6 @@
 import type {AppServer} from './app-server'
 import type {ResponseItem} from './protocol/ResponseItem'
-import type {LoadedThread} from './threads'
+import type {LoadedThread, ThreadConfig} from './threads'
 import type {ParamsOf} from './wire'
 import type {
   DeletionCut,
@@ -15,7 +15,7 @@ import {explainingLabels, replyText} from '#modules/thread-replay/main'
 
 import {messageContent, read} from './input'
 import {writeRolloutsBack} from './rollouts'
-import {configOf, isSandboxed, loadThread} from './threads'
+import {isSandboxed, loadThread} from './threads'
 
 const SESSION_LOST = /no rollout found for thread id/
 
@@ -111,6 +111,7 @@ export interface Opening {
   server: Pick<AppServer, 'request'>
   threads: Map<string, LoadedThread>
   platform: NodeJS.Platform
+  config: ThreadConfig
 }
 
 function replied(text: string) {
@@ -164,11 +165,10 @@ async function injectThread(
 }
 
 async function newThread(
-  {server, threads, platform}: Opening,
+  {server, threads, platform, config}: Opening,
   request: ReplyRequest
 ): Promise<Opened> {
   const settings = settingsOf(request, platform)
-  const config = configOf(request, platform)
   const items = await itemsOf(request.thread)
 
   async function open() {
@@ -219,7 +219,7 @@ export async function openThread(
 }
 
 export async function resumeForCut(
-  {server, threads}: Omit<Opening, 'platform'>,
+  {server, threads}: Pick<Opening, 'server' | 'threads'>,
   {sessionId: id, messageId}: DeletionCut,
   configDir: string,
   files: SessionFile[]

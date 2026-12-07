@@ -5,6 +5,7 @@ import type {LayoutStore} from '#modules/layout/main'
 import type {Mcp, McpServers} from '#modules/mcp-servers/main'
 import type {RemoteImages} from '#modules/remote-images/main'
 import type {SettingsStore} from '#modules/settings/main'
+import type {Skills} from '#modules/skills/main'
 import type {SystemPrompts} from '#modules/system-prompts/main'
 import type {TreeFiles} from '#modules/tree-files/main'
 import type {Trees} from '#modules/trees/main'
@@ -14,6 +15,7 @@ import type {AppEvent} from '@uz/contract/events'
 
 import {mcpServerHandlers} from './mcp-servers'
 import {NotFoundError, found} from './not-found'
+import {skillHandlers} from './skills'
 
 export {NotFoundError} from './not-found'
 
@@ -58,6 +60,7 @@ export interface HandlerDeps {
     | 'libraryChanged'
     | 'check'
   >
+  skills: Skills
   layout: LayoutStore
   downloadGitAgain: () => void
   publish: (event: AppEvent) => void
@@ -100,12 +103,13 @@ export const handlers: Handlers = {
 
   'tree.create': (
     _command,
-    {now, trees, attachments, systemPrompts, settings, publish}
+    {now, trees, attachments, systemPrompts, settings, skills, publish}
   ) => {
     const tree = trees.create(
       now(),
       systemPrompts.defaultText(),
-      settings.read().toolDefaults
+      settings.read().toolDefaults,
+      skills.newTreeSkills()
     )
 
     attachments.makeTreeLinks([tree.id])
@@ -419,6 +423,8 @@ export const handlers: Handlers = {
   },
 
   ...mcpServerHandlers,
+
+  ...skillHandlers,
 
   'layout.update': ({changes}, {layout, publish}) => {
     const saved = layout.update(changes)

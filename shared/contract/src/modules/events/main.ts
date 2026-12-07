@@ -13,6 +13,11 @@ import {
   SignInStepEvent,
 } from '#modules/providers/main'
 import {SettingsSchema} from '#modules/settings/main'
+import {
+  NewPluginPartSchema,
+  SkillClashSchema,
+  SkillLibrarySchema,
+} from '#modules/skills/main'
 import {SystemPromptLibrarySchema} from '#modules/system-prompts/main'
 import {TreeSchema} from '#modules/trees/main'
 import {
@@ -41,6 +46,7 @@ export const SnapshotEvent = z.strictObject({
   mcpServers: McpServerLibrarySchema,
   mcpServerStatus: z.array(McpServerStatusEvent),
   missingPrograms: z.array(McpMissingProgramSchema),
+  skills: SkillLibrarySchema,
   layout: LayoutSchema,
 })
 
@@ -64,6 +70,17 @@ export const McpServersChangedEvent = z.strictObject({
   mcpServerStatus: z.array(McpServerStatusEvent),
   /** Checked again at each change, against the `PATH` read at launch. */
   missingPrograms: z.array(McpMissingProgramSchema),
+})
+
+export const SkillsChangedEvent = z.strictObject({
+  type: z.literal('SKILLS_CHANGED'),
+  skills: SkillLibrarySchema,
+  /**
+   * Skills a rescan switched off, or left off, as a manifest's change or a
+   * Plugin's new Skill gave them a name on.
+   */
+  clashes: z.array(SkillClashSchema),
+  newParts: z.array(NewPluginPartSchema),
 })
 
 export const LayoutChangedEvent = z.strictObject({
@@ -115,6 +132,7 @@ export const EventSchema = z.discriminatedUnion('type', [
   SettingsChangedEvent,
   SystemPromptsChangedEvent,
   McpServersChangedEvent,
+  SkillsChangedEvent,
   LayoutChangedEvent,
   LastModelChangedEvent,
   ReplyEventSchema,

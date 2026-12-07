@@ -224,6 +224,7 @@ function fakeMain(saved: Saved) {
       mcpServers: {entries: []},
       mcpServerStatus: [],
       missingPrograms: [],
+      skills: {folders: [], plugins: []},
       layout: DEFAULT_LAYOUT,
     }
   }

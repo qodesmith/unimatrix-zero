@@ -215,6 +215,7 @@ export function fakeMain(saved: Saved = {}) {
         mcpServers: {entries: structuredClone(entries)},
         mcpServerStatus: [...status],
         missingPrograms: [...(saved.missingPrograms ?? [])],
+        skills: {folders: [], plugins: []},
         layout: DEFAULT_LAYOUT,
       })
 

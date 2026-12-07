@@ -24,6 +24,7 @@ import {
   fakeMcpServer,
 } from '#modules/test-mcp-server/main'
 import {fakeStore} from '#modules/test-store/main'
+import {withEmptyHome} from '#modules/test-user-home/main'
 import {isReplyEvent} from '@uz/contract/host'
 import {DEFAULT_TREE_TOOLS} from '@uz/contract/tools'
 import {NEW_REPLY, foldReplyEvent} from '@uz/contract/turns'
@@ -78,6 +79,7 @@ function liveDriver(program: string, home: string, start: SpawnCodex) {
 
       return child
     },
+    env: withEmptyHome(),
     whenIdle: idle.whenIdle,
   })
 
@@ -146,6 +148,8 @@ function treeReplies(
         own: '/tree-attachments/own',
         all: '/tree-attachments',
       },
+      skills: [],
+      skillRoots: [],
       grants: [],
     })) {
       events.push(event)

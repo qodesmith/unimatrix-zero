@@ -20,6 +20,9 @@ export function savedTree(fields: Partial<Tree> = {}): Tree {
     systemPrompt: {id: crypto.randomUUID(), text: ''},
     tools: DEFAULT_TREE_TOOLS,
     mcpServerIds: [],
+    folderSkills: [],
+    pluginSkills: [],
+    wholePluginIds: [],
     setupCommand: null,
     linkedFolder: null,
     permissionMode: null,
@@ -48,6 +51,10 @@ export function fakeMain(options: FakeMainOptions = {}) {
       Object.assign(settings, command.changes)
 
       return {ok: true, value: {...settings}}
+    }
+
+    if (command.type === 'skills.rescan') {
+      return {ok: true, value: {folders: [], plugins: []}}
     }
 
     if (command.type !== 'tree.set-tools') throw new Error('Not faked')
@@ -85,6 +92,7 @@ export function fakeMain(options: FakeMainOptions = {}) {
         mcpServers: {entries: []},
         mcpServerStatus: [],
         missingPrograms: [],
+        skills: {folders: [], plugins: []},
         layout: DEFAULT_LAYOUT,
       })
 

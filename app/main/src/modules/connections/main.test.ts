@@ -20,7 +20,6 @@ const account = {email: 'sam@example.com', plan: 'Max'}
 
 const capabilities = {
   pdfAttachments: true,
-  skillScriptsInPlainTrees: false,
   mcpOAuth: true,
   sseMcp: false,
   sessionFromTranscript: true,

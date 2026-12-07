@@ -1,4 +1,5 @@
 import type {Database} from '#modules/database/main'
+import type {SkillRef} from './skill-switches'
 import type {AppEvent} from '@uz/contract/events'
 import type {ApprovalGrant, PermissionMode} from '@uz/contract/permissions'
 import type {TreeTools} from '@uz/contract/tools'
@@ -21,6 +22,26 @@ import {
   sql,
 } from 'drizzle-orm'
 import {z} from 'zod'
+
+import {
+  FolderSkillsSchema,
+  NO_SKILLS,
+  PluginSkillsSchema,
+  WholePluginIdsSchema,
+  folderSkills,
+  insertNewTreeSkills,
+  pluginSkills,
+  setPluginServers,
+  setPluginWhole,
+  switchPluginSkillsOff,
+  switchSkillsOff,
+  switchSkillsOn,
+  wholePluginIds,
+} from './skill-switches'
+
+export type {NewTreeSkills, SkillRef} from './skill-switches'
+
+export {switchSkillsOff, switchSkillsOn} from './skill-switches'
 
 const {
   trees,
@@ -67,6 +88,9 @@ const rowFields = {
   rootText,
   folderReplyId,
   mcpServerIds,
+  folderSkills,
+  pluginSkills,
+  wholePluginIds,
   systemPromptText: systemPrompts.text,
   lastActiveAt: lastActiveAt.mapWith(trees.createdAt),
 }
@@ -103,6 +127,9 @@ function toTree(row: TreeRow): Tree {
       chatgptRemotePlugins: row.chatgptRemotePlugins,
     },
     mcpServerIds: McpServerIdsSchema.parse(JSON.parse(row.mcpServerIds)),
+    folderSkills: FolderSkillsSchema.parse(JSON.parse(row.folderSkills)),
+    pluginSkills: PluginSkillsSchema.parse(JSON.parse(row.pluginSkills)),
+    wholePluginIds: WholePluginIdsSchema.parse(JSON.parse(row.wholePluginIds)),
     setupCommand: row.setupCommand,
     permissionMode: row.permissionMode,
     grants: GrantsSchema.parse(row.approvalGrants),
@@ -155,7 +182,12 @@ export function createTrees(db: Database) {
   }
 
   return {
-    create(now: Date, systemPrompt: string, tools: TreeTools): Tree {
+    create(
+      now: Date,
+      systemPrompt: string,
+      tools: TreeTools,
+      skills = NO_SKILLS
+    ): Tree {
       const systemPromptId = saveSystemPrompt(db, systemPrompt)
 
       const id = db.transaction(tx => {
@@ -182,6 +214,8 @@ export function createTrees(db: Database) {
             )
             .run()
         }
+
+        insertNewTreeSkills(tx, row.id, skills)
 
         return row.id
       })
@@ -321,6 +355,59 @@ export function createTrees(db: Database) {
           )
           .run()
       }
+
+      return get(id)
+    },
+
+    switchSkills(
+      id: string,
+      {on, off}: {on: SkillRef[]; off: SkillRef[]}
+    ): Tree | null {
+      if (!get(id)) return null
+
+      db.transaction(tx => {
+        switchSkillsOff(tx, id, off)
+        switchSkillsOn(tx, id, on)
+      })
+
+      return get(id)
+    },
+
+    /**
+     * Every one of the Plugin's Skills, named here, its MCP servers and its
+     * record of being on whole.
+     */
+    setPlugin(
+      id: string,
+      plugin: {id: string; skillNames: string[]},
+      on: boolean
+    ): Tree | null {
+      if (!get(id)) return null
+
+      const switched = {treeId: id, pluginId: plugin.id}
+
+      db.transaction(tx => {
+        if (on) {
+          switchSkillsOn(
+            tx,
+            id,
+            plugin.skillNames.map(name => ({pluginId: plugin.id, name}))
+          )
+        } else {
+          switchPluginSkillsOff(tx, switched, null)
+        }
+
+        setPluginServers(tx, switched, on)
+        setPluginWhole(tx, switched, on)
+      })
+
+      return get(id)
+    },
+
+    setPluginWhole(id: string, pluginId: string, whole: boolean): Tree | null {
+      if (!get(id)) return null
+
+      setPluginWhole(db, {treeId: id, pluginId}, whole)
 
       return get(id)
     },

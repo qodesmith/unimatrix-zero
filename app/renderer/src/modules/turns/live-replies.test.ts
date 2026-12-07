@@ -353,6 +353,7 @@ it('keeps a Reply waiting across a snapshot only while the snapshot still stream
       mcpServers: {entries: []},
       mcpServerStatus: [],
       missingPrograms: [],
+      skills: {folders: [], plugins: []},
       layout: DEFAULT_LAYOUT,
     },
   ])
@@ -496,6 +497,7 @@ function snapshotOf(
     mcpServers: {entries: []},
     mcpServerStatus: [],
     missingPrograms: [],
+    skills: {folders: [], plugins: []},
     layout: DEFAULT_LAYOUT,
   }
 }

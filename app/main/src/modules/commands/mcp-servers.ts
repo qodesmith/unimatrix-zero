@@ -4,6 +4,7 @@ import type {McpServerDraft, McpServerEntry} from '@uz/contract/mcp-servers'
 import {isDeepStrictEqual} from 'node:util'
 
 import {NotFoundError, found} from './not-found'
+import {settlePluginWhole} from './skills'
 
 type McpServerCommand = `mcp-server.${string}` | 'tree.set-mcp-server'
 
@@ -104,7 +105,14 @@ export const mcpServerHandlers = {
   'tree.set-mcp-server': ({treeId, serverId, on}, deps) => {
     const {transport} = inLibrary(deps.mcpServers.entry(serverId))
 
-    const tree = found(deps.trees.setMcpServer(treeId, serverId, on))
+    const switched = found(deps.trees.setMcpServer(treeId, serverId, on))
+    const pluginId = deps.skills.pluginOfServer(serverId)
+
+    const tree =
+      pluginId === null
+        ? switched
+        : found(settlePluginWhole(deps, {treeId, pluginId, on}))
+
     deps.publish({type: 'TREE_CHANGED', tree})
 
     if (on) deps.mcp.check([{id: serverId, transport}])

@@ -21,6 +21,7 @@ import type {McpServerConfig} from '@uz/contract/mcp-servers'
 import type {ApprovalGrant, PermissionMode} from '@uz/contract/permissions'
 import type {Model} from '@uz/contract/providers'
 import type {CompactionSettings} from '@uz/contract/settings'
+import type {SkillConfig} from '@uz/contract/skills'
 import type {TreeTools} from '@uz/contract/tools'
 import type {ApprovalAnswer} from '@uz/contract/turns'
 
@@ -212,7 +213,9 @@ async function setUp(
 ) {
   const fake = await replayClaude()
   cleanUps.push(fake.cleanUp)
-  const configDir = folder('uz-claude-config-')
+  // The app keeps the Tree's Skill sets beside the config folder.
+  const configDir = path.join(folder('uz-claude-providers-'), 'claude')
+  fs.mkdirSync(configDir)
   const reports = folder('uz-claude-reports-')
   const idle = heldIdle()
   const silence = heldIdle()
@@ -280,6 +283,7 @@ async function setUp(
     attachmentFolders?: ReplyRequest['attachmentFolders']
     grants?: ApprovalGrant[]
     mcpServers?: McpServerConfig[]
+    skills?: SkillConfig[]
     answers?: (ApprovalAnswer | 'stop')[]
   }
 
@@ -348,6 +352,8 @@ async function setUp(
         all: '/tree-attachments',
       },
       mcpServers: [],
+      skills: [],
+      skillRoots: [],
       grants: [],
       ...given,
     })) {
@@ -2517,6 +2523,146 @@ it('runs claude with the web, account connectors and built-in Skills only as the
     '--tools=Bash,Read,Write,Edit,Glob,Grep,NotebookEdit,Skill'
   )
   expect(changed?.args).not.toContain('--strict-mcp-config')
+})
+
+function skillFolder(name: string) {
+  const made = path.join(folder('uz-skill-'), name)
+  fs.mkdirSync(made)
+  fs.writeFileSync(
+    path.join(made, 'SKILL.md'),
+    `---\nname: ${name}\ndescription: A Skill.\n---\n`
+  )
+
+  return made
+}
+
+function argOf(args: string[] = [], flag: string) {
+  return args.find(arg => arg.startsWith(`${flag}=`))?.slice(flag.length + 1)
+}
+
+const SKILLS_ADDED = skipping(
+  'warm.ndjson ran with no Skills: the test checks the ones the driver starts claude with.',
+  ['--tools', '--plugin-dir', '--allowedTools', 'skills']
+)
+
+it('runs claude with the Tree’s Skills through a plugin of the app’s own holding only links to them, the Skill tool on and, while Built-in Skills is off, only those Skills listed', async () => {
+  const claude = await setUp(['warm.ndjson', 'warm.ndjson'], SKILLS_ADDED)
+
+  const skills = [
+    {name: 'beta', folder: skillFolder('beta'), plugin: null},
+    {name: 'alpha', folder: skillFolder('alpha'), plugin: null},
+  ]
+
+  await claude.reply(FIRST_PROMPT, null, {skills})
+  await claude.reply(FIRST_PROMPT, null, {
+    skills,
+    tools: {...DEFAULT_TREE_TOOLS, claudeBuiltInSkills: true},
+  })
+
+  await claude.allClosed()
+  const [skillsOnly, withBuiltIn] = claude.reports()
+  const pluginDir = argOf(skillsOnly?.args, '--plugin-dir') ?? ''
+
+  expect(path.dirname(path.dirname(path.dirname(pluginDir)))).toBe(
+    path.dirname(claude.configDir)
+  )
+  expect(
+    JSON.parse(
+      fs.readFileSync(
+        path.join(pluginDir, '.claude-plugin', 'plugin.json'),
+        'utf8'
+      )
+    )
+  ).toEqual({name: 'library'})
+  expect(fs.readdirSync(pluginDir).toSorted()).toEqual([
+    '.claude-plugin',
+    'skills',
+  ])
+  expect(
+    fs
+      .readdirSync(path.join(pluginDir, 'skills'))
+      .toSorted()
+      .map(name => [
+        name,
+        fs.realpathSync(path.join(pluginDir, 'skills', name)),
+      ])
+  ).toEqual([
+    ['alpha', skills[1]?.folder],
+    ['beta', skills[0]?.folder],
+  ])
+  expect(toolsOf(skillsOnly?.args)).toMatch(/,Skill$/)
+  expect(argOf(skillsOnly?.args, '--allowedTools')?.split(',')).toEqual(
+    expect.arrayContaining(['Skill(library:alpha)', 'Skill(library:beta)'])
+  )
+  expect(argOf(withBuiltIn?.args, '--plugin-dir')).toBe(pluginDir)
+  expect(toolsOf(withBuiltIn?.args)).toMatch(/,Skill$/)
+  expect(argOf(withBuiltIn?.args, '--allowedTools') ?? '').not.toMatch(
+    /Skill\(/
+  )
+})
+
+function pluginDirs(args: string[] = []) {
+  return args.flatMap(arg =>
+    arg.startsWith('--plugin-dir=') ? [arg.slice('--plugin-dir='.length)] : []
+  )
+}
+
+function linkedIn(pluginDir: string) {
+  return {
+    name: z
+      .looseObject({name: z.string()})
+      .parse(
+        JSON.parse(
+          fs.readFileSync(
+            path.join(pluginDir, '.claude-plugin', 'plugin.json'),
+            'utf8'
+          )
+        )
+      ).name,
+    skills: fs
+      .readdirSync(path.join(pluginDir, 'skills'))
+      .toSorted()
+      .map(name => [
+        name,
+        fs.realpathSync(path.join(pluginDir, 'skills', name)),
+      ]),
+  }
+}
+
+it('runs claude with the Skills of each Plugin the Model names them after through a plugin of the app’s own under that name, listing each as the Plugin’s', async () => {
+  const claude = await setUp(['warm.ndjson'], SKILLS_ADDED)
+  const lint = skillFolder('lint')
+  const review = skillFolder('review')
+  const pdf = skillFolder('pdf')
+
+  await claude.reply(FIRST_PROMPT, null, {
+    skills: [
+      {name: 'lint', folder: lint, plugin: 'review-kit'},
+      {name: 'pdf', folder: pdf, plugin: null},
+      {name: 'review', folder: review, plugin: 'review-kit'},
+    ],
+  })
+
+  await claude.allClosed()
+  const [started] = claude.reports()
+
+  expect(pluginDirs(started?.args).map(linkedIn)).toEqual([
+    {name: 'library', skills: [['pdf', fs.realpathSync(pdf)]]},
+    {
+      name: 'review-kit',
+      skills: [
+        ['lint', fs.realpathSync(lint)],
+        ['review', fs.realpathSync(review)],
+      ],
+    },
+  ])
+  expect(argOf(started?.args, '--allowedTools')?.split(',')).toEqual(
+    expect.arrayContaining([
+      'Skill(library:pdf)',
+      'Skill(review-kit:lint)',
+      'Skill(review-kit:review)',
+    ])
+  )
 })
 
 const SUPERVISED_WRITE =

@@ -1,5 +1,6 @@
 import type {LinkedFolderCommand} from './fake-linked-folder'
 import type {McpServerCommand} from './fake-mcp-servers'
+import type {SkillCommand} from './fake-skills'
 import type {FakeSnapshot, TreeFileCommand} from './fake-tree-files'
 import type {TreePanelCommand} from './fake-tree-panel'
 import type {Attachment} from '@uz/contract/attachments'
@@ -14,6 +15,7 @@ import type {
 } from '@uz/contract/mcp-servers'
 import type {Model} from '@uz/contract/providers'
 import type {Settings} from '@uz/contract/settings'
+import type {PluginEntry, SkillFolderEntry} from '@uz/contract/skills'
 import type {SystemPromptEntry} from '@uz/contract/system-prompts'
 import type {TreeFile, TreeFileDetails} from '@uz/contract/tree-files'
 import type {Tree} from '@uz/contract/trees'
@@ -31,6 +33,8 @@ import {DEFAULT_TREE_TOOLS} from '@uz/contract/tools'
 
 import {fakeLinkedFolder, isLinkedFolderCommand} from './fake-linked-folder'
 import {fakeMcpServers, isMcpServerCommand} from './fake-mcp-servers'
+import {fakeSkills, isSkillCommand, skillsForNewTree} from './fake-skills'
+import {fakeSystemPrompts} from './fake-system-prompts'
 import {fakeTreeFiles, isTreeFileCommand} from './fake-tree-files'
 import {fakeTreePanel, isTreePanelCommand} from './fake-tree-panel'
 
@@ -74,6 +78,9 @@ export function savedTree(fields: Partial<Tree> = {}): Tree {
     systemPrompt: {id: crypto.randomUUID(), text: ''},
     tools: DEFAULT_TREE_TOOLS,
     mcpServerIds: [],
+    folderSkills: [],
+    pluginSkills: [],
+    wholePluginIds: [],
     setupCommand: null,
     linkedFolder: null,
     permissionMode: null,
@@ -92,6 +99,8 @@ interface Saved {
   systemPrompts?: SystemPromptEntry[]
   mcpServers?: McpServerEntry[]
   mcpImports?: Partial<Record<McpImportSource, McpImportResult>>
+  skillFolders?: SkillFolderEntry[]
+  plugins?: PluginEntry[]
   layout?: Partial<Layout>
   /** By Reply id. */
   snapshots?: Record<string, FakeSnapshot>
@@ -118,6 +127,8 @@ export function fakeMain(saved: Saved = {}) {
   const layout: Layout = {...DEFAULT_LAYOUT, ...saved.layout}
   const library = [...PRESETS, ...(saved.systemPrompts ?? [])]
   const mcpServers = [...(saved.mcpServers ?? [])]
+  const skillFolders = [...(saved.skillFolders ?? [])]
+  const plugins = [...(saved.plugins ?? [])]
   const sent: Command[] = []
   const listeners = new Set<(event: AppEvent) => void>()
   const attachments = new Map<string, Attachment>()
@@ -170,6 +181,19 @@ export function fakeMain(saved: Saved = {}) {
     return {ok: true, value: change(index, edit(found))}
   }
 
+  /** Its Skill switches answer with the Tree and what they switched off. */
+  function switchTree(
+    treeId: string,
+    edit: (tree: Tree) => Tree
+  ): CommandOutcome<CommandType> {
+    const index = trees.findIndex(tree => tree.id === treeId)
+    const found = trees[index]
+
+    if (!found) return {ok: false, error: {code: 'not-found', message: 'Gone'}}
+
+    return {ok: true, value: {tree: change(index, edit(found)), clashes: []}}
+  }
+
   function followGlobalMode(treeIds: string[]): CommandOutcome<CommandType> {
     for (const treeId of treeIds) {
       changeTree(treeId, tree => ({...tree, permissionMode: null}))
@@ -183,12 +207,20 @@ export function fakeMain(saved: Saved = {}) {
 
   const answerTreePanel = fakeTreePanel(changeTree)
 
+  const answerSkills = fakeSkills({
+    folders: skillFolders,
+    plugins,
+    publish,
+    switchTree,
+  })
+
   const answerMcpServers = fakeMcpServers({
     entries: mcpServers,
     imports: saved.mcpImports ?? {},
     trees,
     publish,
     changeTree,
+    switchPluginServer: answerSkills.switchServer,
   })
 
   const answerLinkedFolder = fakeLinkedFolder({
@@ -197,51 +229,11 @@ export function fakeMain(saved: Saved = {}) {
     changeTree,
   })
 
-  function systemPrompts() {
-    return {entries: library.map(entry => ({...entry}))}
-  }
-
-  function changeLibrary(
-    command: Extract<Command, {type: `system-prompt.${string}`}>
-  ): CommandOutcome<CommandType> {
-    const index = library.findIndex(
-      entry => 'id' in command && entry.id === command.id && !entry.preset
-    )
-
-    if (command.type === 'system-prompt.create') {
-      const {name, text} = command
-      const entry = {id: crypto.randomUUID(), name, text, preset: false}
-
-      library.push(entry)
-      publish({type: 'SYSTEM_PROMPTS_CHANGED', systemPrompts: systemPrompts()})
-
-      return {ok: true, value: entry}
-    }
-
-    if (index === -1) {
-      return {ok: false, error: {code: 'not-found', message: 'Gone'}}
-    }
-
-    if (command.type === 'system-prompt.update') {
-      const {id, name, text} = command
-      const entry = {id, name, text, preset: false}
-
-      library[index] = entry
-      publish({type: 'SYSTEM_PROMPTS_CHANGED', systemPrompts: systemPrompts()})
-
-      return {ok: true, value: entry}
-    }
-
-    library.splice(index, 1)
-    publish({type: 'SYSTEM_PROMPTS_CHANGED', systemPrompts: systemPrompts()})
-
-    if (settings.defaultSystemPromptId === command.id) {
-      settings.defaultSystemPromptId = DEFAULT_SETTINGS.defaultSystemPromptId
-      publish({type: 'SETTINGS_CHANGED', settings: {...settings}})
-    }
-
-    return {ok: true, value: {}}
-  }
+  const {systemPrompts, changeLibrary} = fakeSystemPrompts({
+    library,
+    settings,
+    publish,
+  })
 
   function answer(
     command: Exclude<
@@ -256,6 +248,7 @@ export function fakeMain(saved: Saved = {}) {
         }
       | TreePanelCommand
       | McpServerCommand
+      | SkillCommand
       | {type: `system-prompt.${string}`}
       | TreeFileCommand
       | LinkedFolderCommand
@@ -292,8 +285,10 @@ export function fakeMain(saved: Saved = {}) {
           text: defaultEntry(library, settings.defaultSystemPromptId).text,
         },
         tools: {...settings.toolDefaults},
-        mcpServerIds: mcpServers.flatMap(entry =>
-          entry.onInNewTrees ? [entry.id] : []
+        ...skillsForNewTree(
+          skillFolders,
+          plugins,
+          mcpServers.flatMap(entry => (entry.onInNewTrees ? [entry.id] : []))
         ),
       })
 
@@ -404,6 +399,8 @@ export function fakeMain(saved: Saved = {}) {
 
       if (isMcpServerCommand(command)) return answerMcpServers(command)
 
+      if (isSkillCommand(command)) return answerSkills.answer(command)
+
       if (command.type === 'trees.use-global-permission-mode') {
         return followGlobalMode(command.treeIds)
       }
@@ -465,6 +462,7 @@ export function fakeMain(saved: Saved = {}) {
         mcpServers: {entries: structuredClone(mcpServers)},
         mcpServerStatus: [],
         missingPrograms: [],
+        skills: structuredClone({folders: skillFolders, plugins}),
         layout: {...layout},
       })
 

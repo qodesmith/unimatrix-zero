@@ -134,6 +134,7 @@ function launch() {
     onTurnsChanged: () => undefined,
     onReplyFinished: finished =>
       snapshots.push(treeFiles.replyFinished(finished)),
+    toolLibrariesFor: () => ({skills: [], skillRoots: [], mcpServers: []}),
   })
 
   snapshots.push(treeFiles.takeMissedSnapshots())

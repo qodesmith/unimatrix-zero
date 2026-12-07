@@ -20,6 +20,7 @@ import type {ReplyRequest, SessionFile} from '@uz/contract/host'
 import type {McpServerConfig} from '@uz/contract/mcp-servers'
 import type {PermissionMode} from '@uz/contract/permissions'
 import type {CompactionSettings} from '@uz/contract/settings'
+import type {SkillConfig} from '@uz/contract/skills'
 import type {TreeTools} from '@uz/contract/tools'
 import type {RunFailure} from '@uz/contract/turns'
 
@@ -66,6 +67,7 @@ interface Live extends ClaudeSession {
   systemPrompt: string
   tools: TreeTools
   mcpServers: McpServerConfig[]
+  skills: SkillConfig[]
   permissionMode: PermissionMode
   asking: SessionApprovals
   restore: Restore
@@ -224,6 +226,7 @@ export function createClaudeReplies(deps: ClaudeRepliesDeps) {
       systemPrompt: request.systemPrompt,
       tools: request.tools,
       mcpServers: request.mcpServers,
+      skills: request.skills,
       permissionMode: request.permissionMode,
       asking,
       restore,

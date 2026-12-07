@@ -21,6 +21,7 @@ import {
   SignInUpdateSchema,
 } from '#modules/providers/main'
 import {CompactionSettingsSchema} from '#modules/settings/main'
+import {SkillConfigSchema} from '#modules/skills/main'
 import {TreeToolsSchema} from '#modules/tools/main'
 import {
   ApprovalAnswerSchema,
@@ -143,6 +144,13 @@ export const ReplyRequestSchema = z.strictObject({
   tools: TreeToolsSchema,
   /** Only the servers switched on in the Tree, each passed under its id. */
   mcpServers: z.array(McpServerConfigSchema),
+  /** Only the Skills switched on in the Tree, one per name. */
+  skills: z.array(SkillConfigSchema),
+  /**
+   * Every library Skill folder and Plugin Skill, on in some Tree or not: Codex
+   * takes one list for all its threads, and off-rules keep each to its own.
+   */
+  skillRoots: z.array(z.string().min(1)),
   permissionMode: PermissionModeSchema,
   hiddenFolders: z.array(z.string().min(1)),
   /**

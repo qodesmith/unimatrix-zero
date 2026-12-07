@@ -4,6 +4,7 @@ import type {Options} from '@anthropic-ai/claude-agent-sdk'
 import type {ReplyRequest} from '@uz/contract/host'
 import type {McpServerConfig} from '@uz/contract/mcp-servers'
 import type {CompactionSettings} from '@uz/contract/settings'
+import type {SkillConfig} from '@uz/contract/skills'
 import type {TreeTools} from '@uz/contract/tools'
 
 import {explainingLabels} from '#modules/thread-replay/main'
@@ -11,6 +12,7 @@ import {explainingLabels} from '#modules/thread-replay/main'
 import {claudeReplyEnvironment} from './environment'
 import {permissionOptions} from './permissions'
 import {sandboxSettings} from './sandbox-settings'
+import {skillSet} from './skill-set'
 
 /**
  * Named one by one: Claude Code's preset adds tools that outlive the Reply or
@@ -24,14 +26,33 @@ const WEB_TOOLS = ['WebFetch', 'WebSearch']
  * On a PC with no Git Bash `claude` offers no `Bash`, so without `PowerShell`
  * the AI could run no command at all (ADR 0026).
  */
-function toolsOn(platform: NodeJS.Platform, tools: TreeTools) {
+function toolsOn(
+  platform: NodeJS.Platform,
+  tools: TreeTools,
+  skills: SkillConfig[]
+) {
   return [
     ...TOOLS,
     ...(platform === 'win32' ? ['PowerShell'] : []),
     ...(tools.webSearch ? WEB_TOOLS : []),
-    // `claude` offers its built-in Skills through this tool alone.
-    ...(tools.claudeBuiltInSkills ? ['Skill'] : []),
+    // `claude` offers every Skill through this tool alone.
+    ...(tools.claudeBuiltInSkills || skills.length > 0 ? ['Skill'] : []),
   ]
+}
+
+function skillOptions(
+  {skills, tools, vendorProgram}: ReplyRequest,
+  platform: NodeJS.Platform
+): Pick<Options, 'plugins' | 'skills'> {
+  if (skills.length === 0) return {}
+
+  const {folders, allowed} = skillSet(skills, vendorProgram.configDir, platform)
+
+  return {
+    plugins: folders.map(path => ({type: 'local', path})),
+    // Else the Skill tool lists the built-in Skills too.
+    ...(tools.claudeBuiltInSkills ? {} : {skills: allowed}),
+  }
 }
 
 /** `claude` expands each `${VAR}` in them itself. */
@@ -85,7 +106,8 @@ export function replyOptions(
       ...(permissions && {permissions}),
     },
     ...(sandbox && {sandbox}),
-    tools: toolsOn(platform, request.tools),
+    tools: toolsOn(platform, request.tools, request.skills),
+    ...skillOptions(request, platform),
     disallowedTools: ['Agent'],
     ...permissionOptions(
       request,

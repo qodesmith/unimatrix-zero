@@ -26,6 +26,7 @@ import {heldIdle} from '#modules/test-idle/main'
 import {PATH_PROBE, markedPathFolder} from '#modules/test-path-folder/main'
 import {listenLocally, startProxy} from '#modules/test-proxy/main'
 import {fakeStore} from '#modules/test-store/main'
+import {withEmptyHome} from '#modules/test-user-home/main'
 import {withFolderLast} from '#modules/vendor-environment/main'
 import {isReplyEvent} from '@uz/contract/host'
 import {DEFAULT_TREE_TOOLS} from '@uz/contract/tools'
@@ -179,7 +180,7 @@ async function askAppServer(
 ) {
   const child = spawnProcess(programIn(pinned), codexArgs(process.platform), {
     cwd: home,
-    env: codexEnvironment(process.env, home),
+    env: codexEnvironment(withEmptyHome(), home),
     stdio: ['pipe', 'pipe', 'ignore'],
   })
 
@@ -243,6 +244,7 @@ function compactionReplies(program: string, home: string, spawn: SpawnCodex) {
 
       return child
     },
+    env: withEmptyHome(),
     whenIdle: idle.whenIdle,
   })
 
@@ -285,6 +287,8 @@ function compactionReplies(program: string, home: string, spawn: SpawnCodex) {
           all: '/tree-attachments',
         },
         mcpServers: [],
+        skills: [],
+        skillRoots: [],
         grants: [],
       })
     )
@@ -344,6 +348,7 @@ function threadReplies(program: string, home: string) {
 
       return child
     },
+    env: withEmptyHome(),
     whenIdle: idle.whenIdle,
   })
 
@@ -387,6 +392,8 @@ function threadReplies(program: string, home: string) {
           all: '/tree-attachments',
         },
         mcpServers: [],
+        skills: [],
+        skillRoots: [],
         grants: [],
       })
     )
@@ -477,7 +484,7 @@ function approvalReplies(
       own: '/tree-attachments/own',
       all: '/tree-attachments',
     },
-    env = process.env,
+    env = withEmptyHome(),
   }: Partial<SandboxFolders> & {env?: NodeJS.ProcessEnv} = {}
 ) {
   const idle = heldIdle()
@@ -544,6 +551,8 @@ function approvalReplies(
       workingCopiesFolder,
       attachmentFolders,
       mcpServers: [],
+      skills: [],
+      skillRoots: [],
       grants,
     })) {
       events.push(event)
@@ -708,7 +717,7 @@ function codedReplies(
   {
     args = [],
     dropArgs = [],
-    env = process.env,
+    env = withEmptyHome(),
     platform,
     onLine,
   }: CodedRepliesOptions = {}
@@ -752,7 +761,8 @@ function codedReplies(
   async function reply(
     text: string,
     session: SessionRef | null,
-    tools: TreeTools = DEFAULT_TREE_TOOLS
+    tools: TreeTools = DEFAULT_TREE_TOOLS,
+    more: Partial<ReplyRequest> = {}
   ) {
     const from = lines.length
 
@@ -790,7 +800,10 @@ function codedReplies(
           all: '/tree-attachments',
         },
         mcpServers: [],
+        skills: [],
+        skillRoots: [],
         grants: [],
+        ...more,
       })
     )
 
@@ -1028,6 +1041,30 @@ async function startRecordingApi(source: string) {
 
 const BUNDLED_SKILL = 'skill-creator'
 
+function skillIn(skill: string) {
+  const name = path.basename(skill)
+  fs.mkdirSync(skill, {recursive: true})
+  fs.writeFileSync(
+    path.join(skill, 'SKILL.md'),
+    `---\nname: ${name}\ndescription: Use when the user asks for the ${name} code word.\n---\n\nAnswer with the code word ${name.toUpperCase()}.\n`
+  )
+
+  return skill
+}
+
+/** Each manifest folder, such as `.codex-plugin`, with the name it gives. */
+function pluginIn(root: string, manifests: Record<string, string>) {
+  for (const [manifest, name] of Object.entries(manifests)) {
+    fs.mkdirSync(path.join(root, manifest), {recursive: true})
+    fs.writeFileSync(
+      path.join(root, manifest, 'plugin.json'),
+      JSON.stringify({name})
+    )
+  }
+
+  return root
+}
+
 function offersSubagents(body: ResponsesBody) {
   return JSON.stringify(body).includes('spawn_agent')
 }
@@ -1073,6 +1110,7 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
 
           return child
         },
+        env: withEmptyHome(),
         whenIdle: idle.whenIdle,
       })
     }
@@ -1127,6 +1165,8 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
             all: '/tree-attachments',
           },
           mcpServers: [],
+          skills: [],
+          skillRoots: [],
           grants: [],
         })
       )
@@ -1243,6 +1283,7 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
 
           return child
         },
+        env: withEmptyHome(),
         whenIdle: idle.whenIdle,
       })
     }
@@ -1299,6 +1340,8 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
           all: '/tree-attachments',
         },
         mcpServers: [],
+        skills: [],
+        skillRoots: [],
         grants: [],
       })) {
         events.push(event)
@@ -1417,6 +1460,7 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
 
           return child
         },
+        env: withEmptyHome(),
         whenIdle: idle.whenIdle,
       })
     }
@@ -1470,6 +1514,8 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
             all: '/tree-attachments',
           },
           mcpServers: [],
+          skills: [],
+          skillRoots: [],
           grants: [],
         })
       )
@@ -1564,6 +1610,7 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
 
         return child
       },
+      env: withEmptyHome(),
       whenIdle: idle.whenIdle,
     })
 
@@ -1606,6 +1653,8 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
             all: '/tree-attachments',
           },
           mcpServers: [],
+          skills: [],
+          skillRoots: [],
           grants: [],
         })
       )
@@ -1722,7 +1771,7 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
 
         return child
       },
-      env: {...process.env, HTTPS_PROXY: proxy.url},
+      env: {...withEmptyHome(), HTTPS_PROXY: proxy.url},
       whenIdle: idle.whenIdle,
     })
 
@@ -1767,6 +1816,8 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
           all: '/tree-attachments',
         },
         mcpServers: [],
+        skills: [],
+        skillRoots: [],
         grants: [],
       })) {
         events.push(event)
@@ -1862,7 +1913,7 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
     const home = homeFrom(signedIn)
 
     const {reply, closed} = codedReplies(folder, home, {
-      env: {...process.env, HTTPS_PROXY: proxy.url},
+      env: {...withEmptyHome(), HTTPS_PROXY: proxy.url},
     })
 
     try {
@@ -1896,7 +1947,7 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
     // Codex checks the limit as a turn starts, so the padded turn compacts in the next.
     const {reply, closed} = codedReplies(folder, home, {
       args: ['-c', 'model_auto_compact_token_limit=16000'],
-      env: {...process.env, HTTPS_PROXY: proxy.url},
+      env: {...withEmptyHome(), HTTPS_PROXY: proxy.url},
       onLine: ({method, params}) => {
         if (
           method === 'item/started' &&
@@ -2075,6 +2126,136 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
     }
   }, 180_000)
 
+  it('[dep:codex-skills] offers a library Skill only in the threads of a Tree that has it on, on one app-server, keeps each thread to its own Skills when resumed on another and forked, and keeps a Skill in the home’s .agents/skills and one in the git repo’s .agents/skills above the working copy out of all of them, while offering the working copy’s own; names a Plugin’s Skill after the manifest above it, Codex’s before Claude’s', async () => {
+    if (!folder || !signedIn) return
+
+    const api = await startRecordingApi(signedIn)
+    const home = homeFrom(signedIn)
+    const userHome = newFolder()
+    const library = newFolder()
+    const libraryWord = skillIn(path.join(library, 'library-word'))
+
+    const bothKit = pluginIn(path.join(library, 'both-kit'), {
+      '.codex-plugin': 'codex-kit',
+      '.claude-plugin': 'claude-kit',
+    })
+
+    const bothWord = skillIn(path.join(bothKit, 'skills', 'both-word'))
+
+    const claudeKit = pluginIn(path.join(library, 'claude-only-kit'), {
+      '.claude-plugin': 'claude-only-kit',
+    })
+
+    const claudeWord = skillIn(path.join(claudeKit, 'skills', 'claude-word'))
+    skillIn(path.join(userHome, '.agents', 'skills', 'stray-word'))
+    const repo = newFolder()
+    const initialized = spawnSync('git', ['init', '--quiet'], {cwd: repo})
+
+    if (initialized.status !== 0) {
+      throw new Error(`git init failed: ${initialized.stderr.toString()}`)
+    }
+
+    skillIn(path.join(repo, '.agents', 'skills', 'parent-word'))
+    const linked = path.join(repo, 'work')
+    skillIn(path.join(linked, '.agents', 'skills', 'own-word'))
+
+    const answers: string[] = []
+
+    const {reply, closed} = codedReplies(folder, home, {
+      args: api.args,
+      env: {...process.env, HOME: userHome},
+      onLine: line => answers.push(JSON.stringify(line)),
+    })
+
+    const off = {
+      skillRoots: [libraryWord, bothWord, claudeWord],
+      workingCopy: linked,
+    }
+
+    const on = {
+      ...off,
+      skills: [
+        {name: 'library-word', folder: libraryWord, plugin: null},
+        {name: 'both-word', folder: bothWord, plugin: 'codex-kit'},
+        {name: 'claude-word', folder: claudeWord, plugin: 'claude-only-kit'},
+      ],
+    }
+
+    function sentToModel() {
+      const body = api.bodies.at(-1)
+
+      if (!body) throw new Error('A Reply sent the Model nothing')
+
+      return JSON.stringify(body.input)
+    }
+
+    try {
+      const a = await reply('Say hi.', null, DEFAULT_TREE_TOOLS, on)
+      const startedOn = sentToModel()
+      const b = await reply('Say hi.', null, DEFAULT_TREE_TOOLS, off)
+      const startedOff = sentToModel()
+
+      await closed()
+
+      await reply('Say hi again.', a.session, DEFAULT_TREE_TOOLS, on)
+      const resumedOn = sentToModel()
+      await reply('Say hi again.', b.session, DEFAULT_TREE_TOOLS, off)
+      const resumedOff = sentToModel()
+
+      if (!b.session) throw new Error('The Reply was not recorded')
+
+      const forked = await reply(
+        'Say hi once more.',
+        null,
+        DEFAULT_TREE_TOOLS,
+        {
+          ...off,
+          session: {...b.session, type: 'fork'},
+        }
+      )
+
+      const forkedOff = sentToModel()
+
+      for (const done of [a, b, forked]) expectComplete(done.events)
+
+      expect(forked.session?.sessionId).not.toBe(b.session.sessionId)
+
+      // Codex found the home's and the repo's Skills, so only the off-rules keep them out.
+      for (const word of ['stray-word', 'parent-word']) {
+        expect(answers.some(answer => answer.includes(word))).toBe(true)
+      }
+
+      for (const sent of [startedOn, resumedOn]) {
+        expect(sent).toContain('library-word')
+        expect(sent).toContain('codex-kit:both-word')
+        expect(sent).toContain('claude-only-kit:claude-word')
+      }
+
+      for (const sent of [startedOn, resumedOn]) {
+        expect(sent).not.toContain('stray-word')
+        expect(sent).not.toContain('parent-word')
+        expect(sent).toContain('own-word')
+      }
+
+      for (const sent of [startedOff, resumedOff, forkedOff]) {
+        expect(sent).not.toContain('library-word')
+        expect(sent).not.toContain('both-word')
+        expect(sent).not.toContain('claude-word')
+        expect(sent).not.toContain('stray-word')
+        expect(sent).not.toContain('parent-word')
+        expect(sent).toContain('own-word')
+      }
+
+      await closed()
+    } finally {
+      api.close()
+
+      for (const made of [home, userHome, library, repo]) {
+        fs.rmSync(made, {recursive: true, force: true})
+      }
+    }
+  }, 180_000)
+
   it('[records] reports a compaction Codex makes on its own inside a turn, with the thread it compacted', async () => {
     if (!folder || !signedIn) return
 
@@ -2101,6 +2282,7 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
         command: program,
         args: ['-c', 'model_auto_compact_token_limit=16000'],
       }),
+      env: withEmptyHome(),
       whenIdle: idle.whenIdle,
     })
 
@@ -2139,6 +2321,8 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
             all: '/tree-attachments',
           },
           mcpServers: [],
+          skills: [],
+          skillRoots: [],
           grants: [],
         })
       )
@@ -2243,7 +2427,7 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
 
     const home = homeFrom(signedIn)
     const {reply, closed} = compactionReplies(folder, home, spawnCodex)
-    const padding = 'The harbor log lists no ships today. '.repeat(1000)
+    const padding = 'The harbor log lists no ships today. '.repeat(1200)
 
     try {
       const padded = await reply(
@@ -2286,6 +2470,7 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
 
           return child
         },
+        env: withEmptyHome(),
         whenIdle: idle.whenIdle,
       })
     }
@@ -2345,6 +2530,8 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
             all: '/tree-attachments',
           },
           mcpServers: [],
+          skills: [],
+          skillRoots: [],
           grants: [],
         })
       )
@@ -2423,7 +2610,7 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
       const developerDir = markedDeveloperFolder(marker)
 
       const {reply, closed} = codedReplies(folder, home, {
-        env: {...process.env, DEVELOPER_DIR: developerDir},
+        env: {...withEmptyHome(), DEVELOPER_DIR: developerDir},
       })
 
       try {
@@ -2464,7 +2651,7 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
 
       const {reply, closed} = codedReplies(folder, home, {
         platform: 'linux',
-        env: withFolderLast(process.env, last),
+        env: withFolderLast(withEmptyHome(), last),
       })
 
       const login =
@@ -2519,6 +2706,7 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
 
         return child
       },
+      env: withEmptyHome(),
       whenIdle: idle.whenIdle,
     })
 
@@ -2561,6 +2749,8 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
             all: '/tree-attachments',
           },
           mcpServers: [],
+          skills: [],
+          skillRoots: [],
           grants: [],
         })
       )
@@ -2626,6 +2816,7 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
 
         return child
       },
+      env: withEmptyHome(),
       whenIdle: idle.whenIdle,
     })
 
@@ -2653,6 +2844,8 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
             all: '/tree-attachments',
           },
           mcpServers: [],
+          skills: [],
+          skillRoots: [],
           grants: [],
         })
       )
@@ -3048,7 +3241,7 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
     const start = process.env.UZ_RECORD === 'yes' ? recorder.spawn : spawnCodex
 
     const live = approvalReplies(folder, home, tree, start, {
-      env: {...process.env, HTTPS_PROXY: proxy.url},
+      env: {...withEmptyHome(), HTTPS_PROXY: proxy.url},
     })
 
     // Only the first review: the Model may try the write again.
@@ -3537,6 +3730,7 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
 
           return child
         },
+        env: withEmptyHome(),
         whenIdle: idle.whenIdle,
       })
     }
@@ -3576,6 +3770,8 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
             all: '/tree-attachments',
           },
           mcpServers: [],
+          skills: [],
+          skillRoots: [],
           grants: [],
         })
       )
@@ -3712,6 +3908,7 @@ describe.skipIf(!folder)('a live Codex nobody signed in to', () => {
 
         return child
       },
+      env: withEmptyHome(),
       whenIdle: idle.whenIdle,
     })
 
@@ -3755,6 +3952,8 @@ describe.skipIf(!folder)('a live Codex nobody signed in to', () => {
             all: '/tree-attachments',
           },
           mcpServers: [],
+          skills: [],
+          skillRoots: [],
           grants: [],
         })
       )
@@ -3953,7 +4152,7 @@ describe.skipIf(!folder)('a live Codex nobody signed in to', () => {
     const server = await startAppServer(
       spawnCodex,
       {command: program, args: codexArgs(process.platform)},
-      {cwd: home, env: codexEnvironment(process.env, home)}
+      {cwd: home, env: codexEnvironment(withEmptyHome(), home)}
     )
 
     try {

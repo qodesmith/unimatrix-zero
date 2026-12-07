@@ -127,6 +127,8 @@ async function replyIn(
         all: '/tree-attachments',
       },
       mcpServers: [],
+      skills: [],
+      skillRoots: [],
       grants: [],
     })
   )
