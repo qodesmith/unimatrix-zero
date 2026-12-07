@@ -26,6 +26,7 @@ import {heldIdle} from '#modules/test-idle/main'
 import {PATH_PROBE, markedPathFolder} from '#modules/test-path-folder/main'
 import {listenLocally, startProxy} from '#modules/test-proxy/main'
 import {fakeStore} from '#modules/test-store/main'
+import {withEmptyHome} from '#modules/test-user-home/main'
 import {withFolderLast} from '#modules/vendor-environment/main'
 import {isReplyEvent} from '@uz/contract/host'
 import {DEFAULT_TREE_TOOLS} from '@uz/contract/tools'
@@ -179,7 +180,7 @@ async function askAppServer(
 ) {
   const child = spawnProcess(programIn(pinned), codexArgs(process.platform), {
     cwd: home,
-    env: codexEnvironment(process.env, home),
+    env: codexEnvironment(withEmptyHome(), home),
     stdio: ['pipe', 'pipe', 'ignore'],
   })
 
@@ -243,6 +244,7 @@ function compactionReplies(program: string, home: string, spawn: SpawnCodex) {
 
       return child
     },
+    env: withEmptyHome(),
     whenIdle: idle.whenIdle,
   })
 
@@ -346,6 +348,7 @@ function threadReplies(program: string, home: string) {
 
       return child
     },
+    env: withEmptyHome(),
     whenIdle: idle.whenIdle,
   })
 
@@ -481,7 +484,7 @@ function approvalReplies(
       own: '/tree-attachments/own',
       all: '/tree-attachments',
     },
-    env = process.env,
+    env = withEmptyHome(),
   }: Partial<SandboxFolders> & {env?: NodeJS.ProcessEnv} = {}
 ) {
   const idle = heldIdle()
@@ -714,7 +717,7 @@ function codedReplies(
   {
     args = [],
     dropArgs = [],
-    env = process.env,
+    env = withEmptyHome(),
     platform,
     onLine,
   }: CodedRepliesOptions = {}
@@ -1094,6 +1097,7 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
 
           return child
         },
+        env: withEmptyHome(),
         whenIdle: idle.whenIdle,
       })
     }
@@ -1266,6 +1270,7 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
 
           return child
         },
+        env: withEmptyHome(),
         whenIdle: idle.whenIdle,
       })
     }
@@ -1442,6 +1447,7 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
 
           return child
         },
+        env: withEmptyHome(),
         whenIdle: idle.whenIdle,
       })
     }
@@ -1591,6 +1597,7 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
 
         return child
       },
+      env: withEmptyHome(),
       whenIdle: idle.whenIdle,
     })
 
@@ -1751,7 +1758,7 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
 
         return child
       },
-      env: {...process.env, HTTPS_PROXY: proxy.url},
+      env: {...withEmptyHome(), HTTPS_PROXY: proxy.url},
       whenIdle: idle.whenIdle,
     })
 
@@ -1893,7 +1900,7 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
     const home = homeFrom(signedIn)
 
     const {reply, closed} = codedReplies(folder, home, {
-      env: {...process.env, HTTPS_PROXY: proxy.url},
+      env: {...withEmptyHome(), HTTPS_PROXY: proxy.url},
     })
 
     try {
@@ -1927,7 +1934,7 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
     // Codex checks the limit as a turn starts, so the padded turn compacts in the next.
     const {reply, closed} = codedReplies(folder, home, {
       args: ['-c', 'model_auto_compact_token_limit=16000'],
-      env: {...process.env, HTTPS_PROXY: proxy.url},
+      env: {...withEmptyHome(), HTTPS_PROXY: proxy.url},
       onLine: ({method, params}) => {
         if (
           method === 'item/started' &&
@@ -2215,6 +2222,7 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
         command: program,
         args: ['-c', 'model_auto_compact_token_limit=16000'],
       }),
+      env: withEmptyHome(),
       whenIdle: idle.whenIdle,
     })
 
@@ -2402,6 +2410,7 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
 
           return child
         },
+        env: withEmptyHome(),
         whenIdle: idle.whenIdle,
       })
     }
@@ -2541,7 +2550,7 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
       const developerDir = markedDeveloperFolder(marker)
 
       const {reply, closed} = codedReplies(folder, home, {
-        env: {...process.env, DEVELOPER_DIR: developerDir},
+        env: {...withEmptyHome(), DEVELOPER_DIR: developerDir},
       })
 
       try {
@@ -2582,7 +2591,7 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
 
       const {reply, closed} = codedReplies(folder, home, {
         platform: 'linux',
-        env: withFolderLast(process.env, last),
+        env: withFolderLast(withEmptyHome(), last),
       })
 
       const login =
@@ -2637,6 +2646,7 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
 
         return child
       },
+      env: withEmptyHome(),
       whenIdle: idle.whenIdle,
     })
 
@@ -2746,6 +2756,7 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
 
         return child
       },
+      env: withEmptyHome(),
       whenIdle: idle.whenIdle,
     })
 
@@ -3170,7 +3181,7 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
     const start = process.env.UZ_RECORD === 'yes' ? recorder.spawn : spawnCodex
 
     const live = approvalReplies(folder, home, tree, start, {
-      env: {...process.env, HTTPS_PROXY: proxy.url},
+      env: {...withEmptyHome(), HTTPS_PROXY: proxy.url},
     })
 
     // Only the first review: the Model may try the write again.
@@ -3659,6 +3670,7 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
 
           return child
         },
+        env: withEmptyHome(),
         whenIdle: idle.whenIdle,
       })
     }
@@ -3836,6 +3848,7 @@ describe.skipIf(!folder)('a live Codex nobody signed in to', () => {
 
         return child
       },
+      env: withEmptyHome(),
       whenIdle: idle.whenIdle,
     })
 
@@ -4079,7 +4092,7 @@ describe.skipIf(!folder)('a live Codex nobody signed in to', () => {
     const server = await startAppServer(
       spawnCodex,
       {command: program, args: codexArgs(process.platform)},
-      {cwd: home, env: codexEnvironment(process.env, home)}
+      {cwd: home, env: codexEnvironment(withEmptyHome(), home)}
     )
 
     try {
