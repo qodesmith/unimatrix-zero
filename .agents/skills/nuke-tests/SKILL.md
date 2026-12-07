@@ -31,9 +31,9 @@ Done when every test in scope has one verdict and its reason.
 
 ## 3. Over-cut review
 
-Every Delete and Merge in an area of "Keep a guard on what the app can't lose" goes to a reviewer briefed with [reviewer.md](reviewer.md). A break edits the code, so the reviewers run one at a time.
+Every Delete and Merge that pins a bug, or sits in an area of "Keep a guard on what the app can't lose", goes to a reviewer briefed with [reviewer.md](reviewer.md). A break edits the code, so the reviewers run one at a time.
 
-Done when every cut in those areas names its break and the surviving test that went red, or is turned back to Keep.
+Done when each of those cuts names its break and the surviving test that went red, or is turned back to Keep.
 
 ## 4. Cut
 
