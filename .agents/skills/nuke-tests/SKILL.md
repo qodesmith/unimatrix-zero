@@ -42,7 +42,7 @@ Done when each of those cuts names its break and the surviving test that went re
 - Remove the helpers, fixtures and imports only the deleted tests used; `bun run knip` names the exports left unused.
 - Run `bun run check`, then the suite with the JSON reporter as in step 1.
 
-Done when `bun run check` passes.
+Done when every Delete, Merge and Move to node verdict is applied and `bun run check` passes.
 
 ## 5. Report
 
