@@ -18,10 +18,6 @@ export function useSkillLibrary() {
   return useSelector(useSkillsStore(), state => state)
 }
 
-export function usePlugins() {
-  return useSelector(useSkillsStore(), state => state.plugins)
-}
-
 /** Reads every library folder and Plugin again once the caller mounts. */
 export function useRescan() {
   const store = useSkillsStore()

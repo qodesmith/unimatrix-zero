@@ -24,6 +24,7 @@ export function TreeSkillsAndPlugins({
       <TreeSkills treeId={treeId} folderSkills={folderSkills} />
       <TreePlugins
         treeId={treeId}
+        folderSkills={folderSkills}
         pluginSkills={pluginSkills}
         mcpServerIds={mcpServerIds}
       />

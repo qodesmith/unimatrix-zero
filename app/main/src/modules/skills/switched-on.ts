@@ -59,7 +59,10 @@ export function pluginSkill(
   }
 }
 
-/** Each with when its folder or Plugin was added to the library. */
+/**
+ * Each Skill on in the Tree, with when its folder or Plugin was added to the
+ * library.
+ */
 function onInTreeAdded(db: Database, treeId: string) {
   const ofFolders = db
     .select({

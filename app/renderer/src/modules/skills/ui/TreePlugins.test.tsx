@@ -1,4 +1,4 @@
-import type {PluginSkillRef} from '@uz/contract/skills'
+import type {FolderSkillRef, PluginSkillRef} from '@uz/contract/skills'
 
 import {ConnectionsProvider} from '#modules/connections/main'
 import {McpServersProvider} from '#modules/mcp-servers/main'
@@ -10,6 +10,7 @@ import {page} from 'vitest/browser'
 
 import {
   fakeMain,
+  folderEntry,
   localServer,
   pluginEntry,
   skill,
@@ -25,13 +26,14 @@ afterEach(() => {
 })
 
 interface Switched {
+  folderSkills?: FolderSkillRef[]
   pluginSkills?: PluginSkillRef[]
   mcpServerIds?: string[]
 }
 
 async function renderGroup(
   saved: Parameters<typeof fakeMain>[0],
-  {pluginSkills = [], mcpServerIds = []}: Switched = {}
+  {folderSkills = [], pluginSkills = [], mcpServerIds = []}: Switched = {}
 ) {
   const main = fakeMain(saved)
   globalThis.window.uz = main
@@ -42,6 +44,7 @@ async function renderGroup(
         <SkillsProvider>
           <TreePlugins
             treeId={treeId}
+            folderSkills={folderSkills}
             pluginSkills={pluginSkills}
             mcpServerIds={mcpServerIds}
           />
@@ -237,6 +240,34 @@ it('says which of its Skills main left off when the whole Plugin is switched on,
       )
     )
     .toBeVisible()
+})
+
+it('checks a Plugin’s switch while a Skill on in the Tree keeps one of its Skills off, so a flip switches it off', async () => {
+  const folder = folderEntry({skills: [skill('draft')]})
+
+  const main = await renderGroup(
+    {folders: [folder], plugins: [writer]},
+    {
+      folderSkills: [{folderId: folder.id, name: 'draft'}],
+      pluginSkills: [{pluginId: writer.id, name: 'edit'}],
+      mcpServerIds: ['writer-files'],
+    }
+  )
+
+  const whole = plugin('Writer').getByRole('switch', {name: 'Writer'})
+
+  await expect
+    .element(plugin('Writer').getByRole('switch', {name: 'draft'}))
+    .not.toBeChecked()
+  await expect.element(whole).toBeChecked()
+
+  await whole.click()
+
+  await expect
+    .poll(() => main.sentBesidesRescan())
+    .toEqual([
+      {type: 'tree.set-plugin', treeId, pluginId: writer.id, on: false},
+    ])
 })
 
 it('names each Plugin’s folder in a clash between two Plugins with one name', async () => {

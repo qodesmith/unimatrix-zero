@@ -1,27 +1,36 @@
 import type {Command} from '@uz/contract/commands'
-import type {PluginEntry, PluginSkillRef} from '@uz/contract/skills'
+import type {
+  FolderSkillRef,
+  PluginEntry,
+  PluginSkillRef,
+} from '@uz/contract/skills'
 
 import {Refusal} from '#modules/bridge/main'
 import {ServerNotes, whatItRuns} from '#modules/mcp-servers/main'
 import {Group, Toggle} from '#modules/settings/main'
 
+import {keyIn, keysOn} from '../clashes'
 import {useTreeSwitch} from '../tree-switch'
-import {usePlugins} from '../use-skills'
+import {useSkillLibrary} from '../use-skills'
 import {ChangesToReview} from './ChangesToReview'
 
 interface TreePluginsProps {
   treeId: string
+  folderSkills: FolderSkillRef[]
   pluginSkills: PluginSkillRef[]
   mcpServerIds: string[]
 }
 
 export function TreePlugins({
   treeId,
+  folderSkills,
   pluginSkills,
   mcpServerIds,
 }: TreePluginsProps) {
-  const plugins = usePlugins()
+  const library = useSkillLibrary()
+  const {plugins} = library
   const switchOne = useTreeSwitch()
+  const blocking = keysOn(library, {folderSkills, pluginSkills})
 
   return (
     <Group legend="Plugins">
@@ -42,6 +51,7 @@ export function TreePlugins({
                 ref => ref.pluginId === plugin.id && ref.name === name
               )
             }
+            skillOrClashOn={name => blocking.has(keyIn(plugin, name))}
             serverOn={id => mcpServerIds.includes(id)}
             run={command => void switchOne.run({...command, treeId})}
           />
@@ -65,6 +75,8 @@ interface PluginSwitchesProps {
   plugin: PluginEntry
   nameShared: boolean
   skillOn: (name: string) => boolean
+  /** It, or a Skill that can't be on with it, is on in the Tree. */
+  skillOrClashOn: (name: string) => boolean
   serverOn: (id: string) => boolean
   run: (command: Switch) => void
 }
@@ -73,15 +85,16 @@ function PluginSwitches({
   plugin,
   nameShared,
   skillOn,
+  skillOrClashOn,
   serverOn,
   run,
 }: PluginSwitchesProps) {
   const usable = plugin.mcpServers.filter(server => !server.toReview)
-  const parts = plugin.skills.length + usable.length
 
   const whole =
-    parts > 0 &&
-    plugin.skills.every(({name}) => skillOn(name)) &&
+    (plugin.skills.some(({name}) => skillOn(name)) ||
+      usable.some(({id}) => serverOn(id))) &&
+    plugin.skills.every(({name}) => skillOrClashOn(name)) &&
     usable.every(({id}) => serverOn(id))
 
   return (

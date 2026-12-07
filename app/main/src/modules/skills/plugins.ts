@@ -26,7 +26,11 @@ type Writer = Pick<Database, 'select' | 'insert' | 'update' | 'delete'>
 
 const byCreation = [asc(plugins.createdAt), asc(sql`${plugins}.rowid`)]
 
-/** What a rescan changed, for the caller to tell the windows and the hosts. */
+const serversByCreation = [
+  asc(mcpServers.createdAt),
+  asc(sql`${mcpServers}.rowid`),
+]
+
 export interface Rescanned {
   changed: boolean
   /** Trees that lost a server gone from its Plugin. */
@@ -110,24 +114,74 @@ function updateServer(db: Writer, row: ServerRow, transport: McpTransport) {
   return true
 }
 
+function rows(db: Writer) {
+  return db
+    .select()
+    .from(plugins)
+    .orderBy(...byCreation)
+    .all()
+}
+
+function serversOf(db: Writer, pluginId: string) {
+  return db
+    .select()
+    .from(mcpServers)
+    .where(eq(mcpServers.pluginId, pluginId))
+    .orderBy(...serversByCreation)
+    .all()
+}
+
+function rescanOne(
+  tx: Writer,
+  plugin: PluginRow,
+  {env, now}: {env: Environment; now: Date}
+) {
+  const found = read(plugin.folder, env)
+
+  const outcome: Rescanned = {
+    changed: false,
+    treeIds: [],
+    staleServerIds: [],
+    renamedIds: [],
+  }
+
+  if (!found) return outcome
+
+  if (found.name !== plugin.name || found.namespaced !== plugin.namespaced) {
+    tx.update(plugins)
+      .set({name: found.name, namespaced: found.namespaced})
+      .where(eq(plugins.id, plugin.id))
+      .run()
+    outcome.changed = true
+    outcome.renamedIds.push(plugin.id)
+  }
+
+  const held = serversOf(tx, plugin.id)
+
+  for (const server of found.mcpServers) {
+    const row = held.find(each => each.name === server.name)
+
+    if (!row) {
+      insertServer(tx, plugin, server, {now, seen: false})
+      outcome.changed = true
+    } else if (updateServer(tx, row, server.transport)) {
+      outcome.staleServerIds.push(row.serverId)
+      outcome.changed = true
+    }
+  }
+
+  const gone = held.filter(
+    row => !found.mcpServers.some(server => server.name === row.name)
+  )
+
+  outcome.treeIds = deleteServers(tx, gone)
+  outcome.staleServerIds.push(...gone.map(row => row.serverId))
+  outcome.changed ||= gone.length > 0
+
+  return outcome
+}
+
 export function createPluginRows(db: Database) {
-  function rows() {
-    return db
-      .select()
-      .from(plugins)
-      .orderBy(...byCreation)
-      .all()
-  }
-
-  function serversOf(pluginId: string) {
-    return db
-      .select()
-      .from(mcpServers)
-      .where(eq(mcpServers.pluginId, pluginId))
-      .orderBy(asc(mcpServers.createdAt), asc(sql`${mcpServers}.rowid`))
-      .all()
-  }
-
   function entryOf(row: PluginRow, env: Environment): PluginEntry {
     const found = read(row.folder, env)
 
@@ -138,7 +192,7 @@ export function createPluginRows(db: Database) {
       namespaced: row.namespaced,
       onInNewTrees: row.onInNewTrees,
       skills: found?.skills ?? [],
-      mcpServers: serversOf(row.id).map(server => ({
+      mcpServers: serversOf(db, row.id).map(server => ({
         id: server.serverId,
         name: server.name,
         transport: McpTransportSchema.parse(server.transport),
@@ -155,64 +209,14 @@ export function createPluginRows(db: Database) {
     return row ? entryOf(row, env) : null
   }
 
-  function rescanOne(
-    tx: Writer,
-    plugin: PluginRow,
-    {env, now}: {env: Environment; now: Date}
-  ) {
-    const found = read(plugin.folder, env)
-
-    const outcome: Rescanned = {
-      changed: false,
-      treeIds: [],
-      staleServerIds: [],
-      renamedIds: [],
-    }
-
-    if (!found) return outcome
-
-    if (found.name !== plugin.name || found.namespaced !== plugin.namespaced) {
-      tx.update(plugins)
-        .set({name: found.name, namespaced: found.namespaced})
-        .where(eq(plugins.id, plugin.id))
-        .run()
-      outcome.changed = true
-      outcome.renamedIds.push(plugin.id)
-    }
-
-    const held = serversOf(plugin.id)
-
-    for (const server of found.mcpServers) {
-      const row = held.find(each => each.name === server.name)
-
-      if (!row) {
-        insertServer(tx, plugin, server, {now, seen: false})
-        outcome.changed = true
-      } else if (updateServer(tx, row, server.transport)) {
-        outcome.staleServerIds.push(row.serverId)
-        outcome.changed = true
-      }
-    }
-
-    const gone = held.filter(
-      row => !found.mcpServers.some(server => server.name === row.name)
-    )
-
-    outcome.treeIds = deleteServers(tx, gone)
-    outcome.staleServerIds.push(...gone.map(row => row.serverId))
-    outcome.changed ||= gone.length > 0
-
-    return outcome
-  }
-
   return {
-    list: (env: Environment) => rows().map(row => entryOf(row, env)),
+    list: (env: Environment) => rows(db).map(row => entryOf(row, env)),
 
     entry,
 
     /** Oldest first. */
     scanned(env: Environment) {
-      return rows().map(
+      return rows(db).map(
         ({id, name, namespaced, onInNewTrees, createdAt, folder}) => ({
           id,
           folder,
@@ -282,7 +286,7 @@ export function createPluginRows(db: Database) {
           .run()
 
         return on
-          ? serversOf(id)
+          ? serversOf(tx, id)
               .filter(server => !heldForReview(server))
               .map(configOf)
           : []
@@ -292,7 +296,7 @@ export function createPluginRows(db: Database) {
     /** Null for a Plugin the library doesn't have. */
     delete(id: string): {treeIds: string[]; serverIds: string[]} | null {
       return db.transaction(tx => {
-        const servers = serversOf(id)
+        const servers = serversOf(tx, id)
 
         const treeIds = tx
           .select({treeId: treeMcpServers.treeId})
@@ -333,7 +337,7 @@ export function createPluginRows(db: Database) {
         return null
       }
 
-      const toAccept = serversOf(id).filter(server => heldForReview(server))
+      const toAccept = serversOf(db, id).filter(server => heldForReview(server))
 
       for (const server of toAccept) {
         db.update(mcpServers)
@@ -348,7 +352,7 @@ export function createPluginRows(db: Database) {
     /** Reads each Plugin's servers again; a server gone from it is deleted. */
     rescan(env: Environment, now: Date): Rescanned {
       return db.transaction(tx =>
-        rows()
+        rows(tx)
           .map(plugin => rescanOne(tx, plugin, {env, now}))
           .reduce(
             (all, one) => ({
