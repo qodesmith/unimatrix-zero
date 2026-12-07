@@ -1,4 +1,8 @@
+import type {Switchable} from '#modules/skills/main'
 import type {HandlerDeps, Handlers} from './handlers'
+import type {SkillClash} from '@uz/contract/skills'
+
+import {clashesWith} from '#modules/skills/main'
 
 import {NotFoundError, found} from './not-found'
 
@@ -35,6 +39,33 @@ function publishTrees(treeIds: string[], {trees, publish}: HandlerDeps) {
 /** A Plugin's servers are MCP servers too: their notes and statuses change. */
 function publishServers({mcp, publish}: HandlerDeps) {
   publish(mcp.libraryChanged())
+}
+
+/** On, it switches off every other on Skill the Model calls the same. */
+function switchSkill(
+  deps: HandlerDeps,
+  {treeId, skill, on}: {treeId: string; skill: Switchable; on: boolean}
+) {
+  const clashing = on ? clashesWith(skill, deps.skills.switchedOn(treeId)) : []
+
+  const tree = found(
+    deps.trees.switchSkills(
+      treeId,
+      on
+        ? {on: [skill.ref], off: clashing.map(other => other.ref)}
+        : {on: [], off: [skill.ref]}
+    )
+  )
+
+  deps.publish({type: 'TREE_CHANGED', tree})
+
+  const clashes: SkillClash[] = clashing.map(other => ({
+    name: other.calledAs,
+    on: skill.origin,
+    off: other.origin,
+  }))
+
+  return {tree, clashes}
 }
 
 export const skillHandlers = {
@@ -117,30 +148,45 @@ export const skillHandlers = {
     return inLibrary(deps.skills.pluginEntry(id))
   },
 
-  'tree.set-skill': ({treeId, name, on}, {trees, publish}) => {
-    const tree = found(trees.setSkill(treeId, name, on))
-    publish({type: 'TREE_CHANGED', tree})
+  'tree.set-skill': ({treeId, folderId, name, on}, deps) =>
+    switchSkill(deps, {
+      treeId,
+      skill: inLibrary(deps.skills.switchable({folderId, name}), FOLDER_GONE),
+      on,
+    }),
 
-    return tree
-  },
-
+  /** On, it leaves off each of its Skills the Model calls as one on already. */
   'tree.set-plugin': ({treeId, pluginId, on}, deps) => {
     const parts = inLibrary(deps.skills.pluginParts(pluginId))
-    const plugin = {id: pluginId, skillNames: parts.skillNames}
-    const tree = found(deps.trees.setPlugin(treeId, plugin, on))
+    const switchedOn = on ? deps.skills.switchedOn(treeId) : []
+
+    const clashes: SkillClash[] = parts.skills.flatMap(skill =>
+      clashesWith(skill, switchedOn).map(other => ({
+        name: skill.calledAs,
+        on: other.origin,
+        off: skill.origin,
+      }))
+    )
+
+    const skillNames = parts.skills
+      .filter(skill => clashesWith(skill, switchedOn).length === 0)
+      .map(skill => skill.ref.name)
+
+    const tree = found(
+      deps.trees.setPlugin(treeId, {id: pluginId, skillNames}, on)
+    )
+
     deps.publish({type: 'TREE_CHANGED', tree})
 
     if (on) deps.mcp.check(parts.servers)
 
-    return tree
+    return {tree, clashes}
   },
 
-  'tree.set-plugin-skill': ({treeId, pluginId, name, on}, deps) => {
-    inLibrary(deps.skills.pluginEntry(pluginId))
-
-    const tree = found(deps.trees.setPluginSkill(treeId, {pluginId, name}, on))
-    deps.publish({type: 'TREE_CHANGED', tree})
-
-    return tree
-  },
+  'tree.set-plugin-skill': ({treeId, pluginId, name, on}, deps) =>
+    switchSkill(deps, {
+      treeId,
+      skill: inLibrary(deps.skills.switchable({pluginId, name})),
+      on,
+    }),
 } satisfies Pick<Handlers, Extract<keyof Handlers, SkillCommand>>

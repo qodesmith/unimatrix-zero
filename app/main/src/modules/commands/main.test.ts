@@ -30,6 +30,7 @@ import {DEFAULT_LAYOUT} from '@uz/contract/layout'
 import {McpServerLibrarySchema} from '@uz/contract/mcp-servers'
 import {
   PluginEntrySchema,
+  SkillClashSchema,
   SkillFolderEntrySchema,
   SkillLibrarySchema,
 } from '@uz/contract/skills'
@@ -2080,6 +2081,19 @@ function sentSkills() {
   )
 }
 
+const Switched = z.strictObject({
+  tree: TreeSchema,
+  clashes: z.array(SkillClashSchema),
+})
+
+async function skillSwitched(command: Sent) {
+  return Switched.parse(await value(command))
+}
+
+function folderSkill(entry: {id: string}, name: string) {
+  return {folderId: entry.id, name}
+}
+
 describe('the Skill library', () => {
   it('adds a picked folder with the Skills it holds, telling every window, and adds nothing when the picker is closed', async () => {
     const folder = newFolder('skills')
@@ -2128,7 +2142,7 @@ describe('the Skill library', () => {
     )
   })
 
-  it('switches its Skills on in new Trees only, and each one by name in a Tree', async () => {
+  it('switches its Skills on in new Trees only, and each one in a Tree', async () => {
     const before = await createTree()
     const folder = newFolder('skills')
     writeSkill(path.join(folder, 'pdf'), 'pdf')
@@ -2137,8 +2151,11 @@ describe('the Skill library', () => {
 
     const after = await createTree()
 
-    expect(before.skillNames).toEqual([])
-    expect(after.skillNames).toEqual(['csv', 'pdf'])
+    expect(before.folderSkills).toEqual([])
+    expect(after.folderSkills).toEqual([
+      folderSkill(entry, 'csv'),
+      folderSkill(entry, 'pdf'),
+    ])
 
     await value({
       type: 'skill-folder.set-on-in-new-trees',
@@ -2146,31 +2163,30 @@ describe('the Skill library', () => {
       on: false,
     })
 
-    expect((await createTree()).skillNames).toEqual([])
+    expect((await createTree()).folderSkills).toEqual([])
 
     published = []
 
-    const switched = TreeSchema.parse(
-      await value({
-        type: 'tree.set-skill',
-        treeId: before.id,
-        name: 'pdf',
-        on: true,
-      })
-    )
+    const {tree, clashes} = await skillSwitched({
+      type: 'tree.set-skill',
+      treeId: before.id,
+      folderId: entry.id,
+      name: 'pdf',
+      on: true,
+    })
 
-    expect(switched.skillNames).toEqual(['pdf'])
-    expect(changed()).toEqual([switched])
+    expect(tree.folderSkills).toEqual([folderSkill(entry, 'pdf')])
+    expect(clashes).toEqual([])
+    expect(changed()).toEqual([tree])
   })
 
-  it('shows a Skill found in two folders once, from the folder added first, and a Reply loads that one', async () => {
+  it('lists a Skill found in two folders in each, and a Reply loads the one switched on', async () => {
     const first = newFolder('first')
     const second = newFolder('second')
     writeSkill(path.join(first, 'pdf'), 'pdf')
     writeSkill(path.join(second, 'pdf'), 'pdf')
-    writeSkill(path.join(second, 'zip'), 'zip')
     await addSkillFolder(first)
-    await addSkillFolder(second)
+    const later = await addSkillFolder(second)
     const tree = await createTree()
 
     const library = SkillLibrarySchema.parse(
@@ -2179,74 +2195,149 @@ describe('the Skill library', () => {
 
     expect(
       library.folders.map(({skills}) => skills.map(skill => skill.folder))
-    ).toEqual([[path.join(first, 'pdf')], [path.join(second, 'zip')]])
+    ).toEqual([[path.join(first, 'pdf')], [path.join(second, 'pdf')]])
 
+    await value({
+      type: 'tree.set-skill',
+      treeId: tree.id,
+      folderId: later.id,
+      name: 'pdf',
+      on: true,
+    })
     await sendPrompt(tree.id, null)
 
     expect(sentSkills()).toEqual([
       {
-        skills: [
-          {name: 'pdf', folder: path.join(first, 'pdf')},
-          {name: 'zip', folder: path.join(second, 'zip')},
-        ],
+        skills: [{name: 'pdf', folder: path.join(second, 'pdf'), plugin: null}],
         skillRoots: [first, second],
         mcpServers: [],
       },
     ])
   })
 
-  it('leaves a Skill off in new Trees when the folder added first holds it and is off in new Trees, though a later folder is on', async () => {
-    const first = newFolder('first')
-    const second = newFolder('second')
-    writeSkill(path.join(first, 'pdf'), 'pdf')
-    writeSkill(path.join(second, 'pdf'), 'pdf')
-    writeSkill(path.join(second, 'zip'), 'zip')
-    const entry = await addSkillFolder(first)
-    await addSkillFolder(second)
-
-    await value({
-      type: 'skill-folder.set-on-in-new-trees',
-      id: entry.id,
-      on: false,
-    })
-
-    expect((await createTree()).skillNames).toEqual(['zip'])
-  })
-
-  it('switches off, when a folder is deleted, each of its Skills no other folder holds', async () => {
+  it('switches off, for a Skill switched on, any other on in the Tree that the Model calls the same in any case, and says which', async () => {
     const first = newFolder('first')
     const second = newFolder('second')
     writeSkill(path.join(first, 'pdf'), 'pdf')
     writeSkill(path.join(first, 'csv'), 'csv')
-    writeSkill(path.join(second, 'pdf'), 'pdf')
-    const entry = await addSkillFolder(first)
+    writeSkill(path.join(second, 'pdf-upper'), 'PDF')
+    const earlier = await addSkillFolder(first)
+    const later = await addSkillFolder(second)
+    const tree = await createTree()
+
+    expect(tree.folderSkills).toEqual([
+      folderSkill(earlier, 'csv'),
+      folderSkill(earlier, 'pdf'),
+    ])
+
+    const on = await skillSwitched({
+      type: 'tree.set-skill',
+      treeId: tree.id,
+      folderId: later.id,
+      name: 'PDF',
+      on: true,
+    })
+
+    expect(on.tree.folderSkills).toEqual([
+      folderSkill(earlier, 'csv'),
+      folderSkill(later, 'PDF'),
+    ])
+    expect(on.clashes).toEqual([
+      {
+        name: 'pdf',
+        on: {type: 'folder', folder: second},
+        off: {type: 'folder', folder: first},
+      },
+    ])
+  })
+
+  it('keeps a Skill on that leaves its folder and comes back, and leaves off one with its name that appears in another folder', async () => {
+    const first = newFolder('first')
+    const second = newFolder('second')
+    const pdf = writeSkill(path.join(first, 'pdf'), 'pdf')
+    const earlier = await addSkillFolder(first)
     await addSkillFolder(second)
     const tree = await createTree()
+
+    fs.rmSync(pdf, {recursive: true})
+    await value({type: 'skills.rescan'})
+    writeSkill(path.join(second, 'pdf'), 'pdf')
+    writeSkill(pdf, 'pdf')
+    await sendPrompt(tree.id, null)
+
+    expect(sentSkills().map(sent => sent.skills)).toEqual([
+      [{name: 'pdf', folder: pdf, plugin: null}],
+    ])
+    expect((await createTree()).folderSkills).toEqual([
+      folderSkill(earlier, 'pdf'),
+    ])
+  })
+
+  it('switches on in a new Tree, of two Skills the Model calls the same, only the one added first among the folders and Plugins on in new Trees', async () => {
+    const off = newFolder('off')
+    const kit = newFolder('kit')
+    const later = newFolder('later')
+    writeSkill(path.join(off, 'pdf'), 'pdf')
+    writeSkill(path.join(kit, 'skills', 'pdf'), 'pdf')
+    writeSkill(path.join(later, 'pdf'), 'Pdf')
+    writeSkill(path.join(later, 'zip'), 'zip')
+    const offEntry = await addSkillFolder(off)
+    await value({
+      type: 'skill-folder.set-on-in-new-trees',
+      id: offEntry.id,
+      on: false,
+    })
+    clock = new Date('2026-10-19T13:00:00.000Z')
+    const plugin = await addPlugin(kit)
+    clock = new Date('2026-10-19T14:00:00.000Z')
+    const laterEntry = await addSkillFolder(later)
+
+    const tree = await createTree()
+
+    expect(tree.pluginSkills).toEqual([{pluginId: plugin.id, name: 'pdf'}])
+    expect(tree.folderSkills).toEqual([folderSkill(laterEntry, 'zip')])
+  })
+
+  it('switches off, when a folder is deleted, each of its Skills in every Tree', async () => {
+    const first = newFolder('first')
+    const second = newFolder('second')
+    writeSkill(path.join(first, 'pdf'), 'pdf')
+    writeSkill(path.join(first, 'csv'), 'csv')
+    writeSkill(path.join(second, 'zip'), 'zip')
+    const entry = await addSkillFolder(first)
+    const kept = await addSkillFolder(second)
+    const tree = await createTree()
+    fs.rmSync(first, {recursive: true})
     published = []
 
     expect(await value({type: 'skill-folder.delete', id: entry.id})).toEqual({})
-    expect(changed()).toEqual([{...tree, skillNames: ['pdf']}])
+    expect(changed()).toEqual([
+      {...tree, folderSkills: [folderSkill(kept, 'zip')]},
+    ])
     expect(skillsTold()).toHaveLength(1)
     expect(
       await send({type: 'skill-folder.delete', id: entry.id})
     ).toMatchObject({ok: false, error: {code: 'not-found'}})
   })
 
-  it('switches off, when a folder that can’t be read is deleted, each Skill no other folder holds', async () => {
-    const first = newFolder('first')
-    const second = newFolder('second')
-    writeSkill(path.join(first, 'pdf'), 'pdf')
-    writeSkill(path.join(first, 'csv'), 'csv')
-    writeSkill(path.join(second, 'pdf'), 'pdf')
-    const entry = await addSkillFolder(first)
-    await addSkillFolder(second)
+  it('refuses to switch a Skill of a folder no longer in the library', async () => {
     const tree = await createTree()
-    fs.rmSync(first, {recursive: true})
-    published = []
 
-    await value({type: 'skill-folder.delete', id: entry.id})
-
-    expect(changed()).toEqual([{...tree, skillNames: ['pdf']}])
+    expect(
+      await send({
+        type: 'tree.set-skill',
+        treeId: tree.id,
+        folderId: crypto.randomUUID(),
+        name: 'pdf',
+        on: true,
+      })
+    ).toMatchObject({
+      ok: false,
+      error: {
+        code: 'not-found',
+        message: 'That Skill folder is no longer in the library.',
+      },
+    })
   })
 })
 
@@ -2304,6 +2395,7 @@ describe('Plugins', () => {
       id: expect.any(String),
       folder,
       name: 'Review Kit',
+      namespaced: true,
       onInNewTrees: true,
       skills: [
         {
@@ -2369,16 +2461,15 @@ describe('Plugins', () => {
     const plugin = await addPlugin(folder)
     mcpChecks = []
 
-    const on = TreeSchema.parse(
-      await value({
-        type: 'tree.set-plugin',
-        treeId: tree.id,
-        pluginId: plugin.id,
-        on: true,
-      })
-    )
+    const on = await skillSwitched({
+      type: 'tree.set-plugin',
+      treeId: tree.id,
+      pluginId: plugin.id,
+      on: true,
+    })
 
-    expect(on).toMatchObject({
+    expect(on).toMatchObject({clashes: []})
+    expect(on.tree).toMatchObject({
       pluginSkills: [{pluginId: plugin.id, name: 'review'}],
       mcpServerIds: ['review-kit-gh', 'review-kit-docs'],
     })
@@ -2389,35 +2480,35 @@ describe('Plugins', () => {
 
     await sendPrompt(tree.id, null)
 
-    const skillOff = TreeSchema.parse(
-      await value({
-        type: 'tree.set-plugin-skill',
-        treeId: tree.id,
-        pluginId: plugin.id,
-        name: 'review',
-        on: false,
-      })
-    )
+    const skillOff = await skillSwitched({
+      type: 'tree.set-plugin-skill',
+      treeId: tree.id,
+      pluginId: plugin.id,
+      name: 'review',
+      on: false,
+    })
 
-    expect(skillOff).toMatchObject({
+    expect(skillOff.tree).toMatchObject({
       pluginSkills: [],
       mcpServerIds: ['review-kit-gh', 'review-kit-docs'],
     })
 
-    const off = TreeSchema.parse(
-      await value({
-        type: 'tree.set-plugin',
-        treeId: tree.id,
-        pluginId: plugin.id,
-        on: false,
-      })
-    )
+    const off = await skillSwitched({
+      type: 'tree.set-plugin',
+      treeId: tree.id,
+      pluginId: plugin.id,
+      on: false,
+    })
 
-    expect(off).toMatchObject({pluginSkills: [], mcpServerIds: []})
+    expect(off.tree).toMatchObject({pluginSkills: [], mcpServerIds: []})
     expect(sentSkills()).toEqual([
       {
         skills: [
-          {name: 'review', folder: path.join(folder, 'skills', 'review')},
+          {
+            name: 'review',
+            folder: path.join(folder, 'skills', 'review'),
+            plugin: 'Review Kit',
+          },
         ],
         skillRoots: [path.join(folder, 'skills', 'review')],
         mcpServers: ['review-kit-gh', 'review-kit-docs'],
@@ -2432,16 +2523,16 @@ describe('Plugins', () => {
     const tree = await createTree()
     fs.rmSync(folder, {recursive: true})
 
-    const on = TreeSchema.parse(
-      await value({
-        type: 'tree.set-plugin',
-        treeId: tree.id,
-        pluginId: plugin.id,
-        on: true,
-      })
-    )
+    const on = await skillSwitched({
+      type: 'tree.set-plugin',
+      treeId: tree.id,
+      pluginId: plugin.id,
+      on: true,
+    })
 
-    expect(on.pluginSkills).toEqual([{pluginId: plugin.id, name: 'review'}])
+    expect(on.tree.pluginSkills).toEqual([
+      {pluginId: plugin.id, name: 'review'},
+    ])
   })
 
   it('keeps a changed or new local server off everywhere until its change is accepted, and checks a changed remote one again', async () => {
@@ -2585,5 +2676,116 @@ describe('Plugins', () => {
     expect(
       await send({type: 'plugin.accept-changes', id: plugin.id})
     ).toMatchObject({ok: false, error: {code: 'not-found'}})
+  })
+
+  it('names a Plugin’s Skills after it when it has a manifest, so they clash with no library Skill, while a Plugin’s with none clash like a library Skill', async () => {
+    const library = newFolder('library')
+    writeSkill(path.join(library, 'review'), 'review')
+    const folder = newFolder('review-kit')
+    writePlugin(folder, {})
+    const bare = newFolder('bare')
+    writeSkill(path.join(bare, 'skills', 'Review'), 'Review')
+    const entry = await addSkillFolder(library)
+    const kit = await addPlugin(folder)
+    const plain = await addPlugin(bare)
+
+    expect(plain).toMatchObject({name: 'bare', namespaced: false})
+
+    const tree = await createTree()
+
+    expect(tree.folderSkills).toEqual([folderSkill(entry, 'review')])
+    expect(tree.pluginSkills).toEqual([{pluginId: kit.id, name: 'review'}])
+
+    const on = await skillSwitched({
+      type: 'tree.set-plugin-skill',
+      treeId: tree.id,
+      pluginId: plain.id,
+      name: 'Review',
+      on: true,
+    })
+
+    expect(on.clashes).toEqual([
+      {
+        name: 'review',
+        on: {type: 'plugin', name: 'bare'},
+        off: {type: 'folder', folder: library},
+      },
+    ])
+    expect(on.tree.folderSkills).toEqual([])
+
+    await sendPrompt(tree.id, null)
+
+    expect(sentSkills().map(sent => sent.skills)).toEqual([
+      [
+        {
+          name: 'review',
+          folder: path.join(folder, 'skills', 'review'),
+          plugin: 'Review Kit',
+        },
+        {
+          name: 'Review',
+          folder: path.join(bare, 'skills', 'Review'),
+          plugin: null,
+        },
+      ],
+    ])
+  })
+
+  it('switches a Plugin on whole but for each Skill the Model calls as one already on, which it leaves off and names, as for two Plugins whose manifests share a name', async () => {
+    const first = newFolder('first-kit')
+    writePlugin(first, {})
+    const second = newFolder('second-kit')
+    writePlugin(second, {})
+    writeSkill(path.join(second, 'skills', 'lint'), 'lint')
+    const earlier = await addPlugin(first)
+    const later = await addPlugin(second)
+    const tree = await createTree()
+
+    expect(tree.pluginSkills).toEqual([
+      {pluginId: earlier.id, name: 'review'},
+      {pluginId: later.id, name: 'lint'},
+    ])
+
+    const whole = await skillSwitched({
+      type: 'tree.set-plugin',
+      treeId: tree.id,
+      pluginId: later.id,
+      on: true,
+    })
+
+    expect(whole.clashes).toEqual([
+      {
+        name: 'Review Kit:review',
+        on: {type: 'plugin', name: 'Review Kit'},
+        off: {type: 'plugin', name: 'Review Kit'},
+      },
+    ])
+    expect(whole.tree.pluginSkills).toEqual(tree.pluginSkills)
+  })
+
+  it('follows its manifest’s name, or its going, at the next rescan', async () => {
+    const folder = newFolder('review-kit')
+    writePlugin(folder, {})
+    await addPlugin(folder)
+
+    writeFile(
+      path.join(folder, '.claude-plugin', 'plugin.json'),
+      JSON.stringify({name: 'Lint Kit'})
+    )
+
+    const renamed = SkillLibrarySchema.parse(
+      await value({type: 'skills.rescan'})
+    )
+
+    fs.rmSync(path.join(folder, '.claude-plugin'), {recursive: true})
+
+    const bare = SkillLibrarySchema.parse(await value({type: 'skills.rescan'}))
+
+    expect(renamed.plugins).toMatchObject([
+      {name: 'Lint Kit', namespaced: true},
+    ])
+    expect(bare.plugins).toMatchObject([
+      {name: 'review-kit', namespaced: false},
+    ])
   })
 })

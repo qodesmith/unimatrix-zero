@@ -4,7 +4,12 @@ import {createHash} from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 
-export const SKILL_SET_PLUGIN = 'library'
+const LIBRARY_PLUGIN = 'library'
+
+interface SkillPlugin {
+  name: string
+  skills: SkillConfig[]
+}
 
 /** A case-insensitive file system holds one link per name in any case. */
 function oncePerName(skills: SkillConfig[]) {
@@ -19,10 +24,40 @@ function oncePerName(skills: SkillConfig[]) {
   return [...byName.values()]
 }
 
-function keyOf(skills: SkillConfig[]) {
-  const sorted = skills
-    .toSorted((a, b) => a.name.localeCompare(b.name))
-    .map(({name, folder}) => [name, folder])
+/** `library`, unless one of the user's Plugins has that name in any case. */
+function libraryName(skills: SkillConfig[]) {
+  const taken = new Set(skills.map(skill => skill.plugin?.toLowerCase()))
+  let name = LIBRARY_PLUGIN
+
+  for (let count = 2; taken.has(name); count += 1) {
+    name = `${LIBRARY_PLUGIN}-${count}`
+  }
+
+  return name
+}
+
+/** One per name the Model sees before a Skill's, `library` for none. */
+function pluginsOf(skills: SkillConfig[]): SkillPlugin[] {
+  const library = libraryName(skills)
+  const byPlugin = new Map<string, SkillConfig[]>()
+
+  for (const skill of skills) {
+    const name = skill.plugin ?? library
+    byPlugin.set(name, [...(byPlugin.get(name) ?? []), skill])
+  }
+
+  return [...byPlugin]
+    .toSorted(([a], [b]) => a.localeCompare(b))
+    .map(([name, each]) => ({name, skills: oncePerName(each)}))
+}
+
+function keyOf(plugins: SkillPlugin[]) {
+  const sorted = plugins.map(({name, skills}) => [
+    name,
+    skills
+      .toSorted((a, b) => a.name.localeCompare(b.name))
+      .map(skill => [skill.name, skill.folder]),
+  ])
 
   return createHash('sha256')
     .update(JSON.stringify(sorted))
@@ -30,47 +65,63 @@ function keyOf(skills: SkillConfig[]) {
     .slice(0, 16)
 }
 
+function buildPlugin(
+  folder: string,
+  {name, skills}: SkillPlugin,
+  platform: NodeJS.Platform
+) {
+  fs.mkdirSync(path.join(folder, '.claude-plugin'), {recursive: true})
+  fs.writeFileSync(
+    path.join(folder, '.claude-plugin', 'plugin.json'),
+    JSON.stringify({name})
+  )
+  fs.mkdirSync(path.join(folder, 'skills'))
+
+  for (const {name: skill, folder: target} of skills) {
+    fs.symlinkSync(
+      target,
+      path.join(folder, 'skills', skill),
+      platform === 'win32' ? 'junction' : 'dir'
+    )
+  }
+}
+
 /**
  * `claude` runs a plugin folder's hooks and loads its other parts, so it never
- * gets the user's: only links to the Tree's Skills, under a name of the app's.
+ * gets the user's: only links to the Tree's Skills, in plugins of the app's
+ * named as Codex names them. `allowed` names each Skill as `claude` does.
  */
-export function skillSetFolder(
+export function skillSet(
   skills: SkillConfig[],
   configDir: string,
   platform: NodeJS.Platform
 ) {
-  const linked = oncePerName(skills)
+  const plugins = pluginsOf(skills)
   const sets = path.join(path.dirname(configDir), 'skill-sets')
-  const folder = path.join(sets, keyOf(linked))
+  const set = path.join(sets, keyOf(plugins))
+  const folders = plugins.map((_plugin, index) => path.join(set, `${index}`))
 
-  if (fs.existsSync(folder)) return folder
+  const allowed = plugins.flatMap(({name, skills: each}) =>
+    each.map(skill => `${name}:${skill.name}`)
+  )
+
+  if (fs.existsSync(set)) return {folders, allowed}
 
   fs.mkdirSync(sets, {recursive: true})
   const building = fs.mkdtempSync(path.join(sets, '.building-'))
 
-  fs.mkdirSync(path.join(building, '.claude-plugin'))
-  fs.writeFileSync(
-    path.join(building, '.claude-plugin', 'plugin.json'),
-    JSON.stringify({name: SKILL_SET_PLUGIN})
-  )
-  fs.mkdirSync(path.join(building, 'skills'))
-
-  for (const {name, folder: target} of linked) {
-    fs.symlinkSync(
-      target,
-      path.join(building, 'skills', name),
-      platform === 'win32' ? 'junction' : 'dir'
-    )
+  for (const [index, plugin] of plugins.entries()) {
+    buildPlugin(path.join(building, `${index}`), plugin, platform)
   }
 
   try {
-    fs.renameSync(building, folder)
+    fs.renameSync(building, set)
   } catch (error) {
     fs.rmSync(building, {recursive: true, force: true})
 
     // Another Reply built the same set first.
-    if (!fs.existsSync(folder)) throw error
+    if (!fs.existsSync(set)) throw error
   }
 
-  return folder
+  return {folders, allowed}
 }

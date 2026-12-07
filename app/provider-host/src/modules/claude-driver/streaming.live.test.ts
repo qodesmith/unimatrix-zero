@@ -326,6 +326,10 @@ const SKILL_NAME = 'heron-word'
 
 const SKILL_WORD = 'ZEBRA-HERON-42'
 
+const PLUGIN_NAME = 'review-kit'
+
+const PLUGIN_SKILL_NAME = 'osprey-word'
+
 const LIST_SKILLS =
   'List the name of every skill your Skill tool lists as available, comma-separated, and nothing else. Do not call any tool.'
 
@@ -2436,13 +2440,19 @@ describe.skipIf(!program || !configDir)('a live Claude', () => {
     await live.done()
   }, 300_000)
 
-  it('[dep:claude-skills] lists and uses a Tree’s Skill with Built-in Skills off, leaving the built-in Skills out of the listing, which shows them once Built-in Skills is on', async () => {
+  it('[dep:claude-skills] lists and uses a Tree’s Skill with Built-in Skills off, leaving the built-in Skills out of the listing, which shows them once Built-in Skills is on, and lists a Plugin’s Skill under the Plugin’s name', async () => {
     const live = liveDriver([])
     const skill = path.join(newFolder(), SKILL_NAME)
     fs.mkdirSync(skill)
     fs.writeFileSync(
       path.join(skill, 'SKILL.md'),
       `---\nname: ${SKILL_NAME}\ndescription: Use when the user asks for the ${SKILL_NAME} code word.\n---\n\nWhen the user asks for the ${SKILL_NAME} code word, answer with exactly: ${SKILL_WORD}\n`
+    )
+    const pluginSkill = path.join(path.dirname(skill), PLUGIN_SKILL_NAME)
+    fs.mkdirSync(pluginSkill)
+    fs.writeFileSync(
+      path.join(pluginSkill, 'SKILL.md'),
+      `---\nname: ${PLUGIN_SKILL_NAME}\ndescription: Use when the user asks for the ${PLUGIN_SKILL_NAME} code word.\n---\n\nAnswer with the code word OSPREY.\n`
     )
 
     async function replyWith(
@@ -2454,7 +2464,10 @@ describe.skipIf(!program || !configDir)('a live Claude', () => {
         live.driver.startReply({
           ...live.request(text, session),
           tools: {...DEFAULT_TREE_TOOLS, claudeBuiltInSkills},
-          skills: [{name: SKILL_NAME, folder: skill}],
+          skills: [
+            {name: SKILL_NAME, folder: skill, plugin: null},
+            {name: PLUGIN_SKILL_NAME, folder: pluginSkill, plugin: PLUGIN_NAME},
+          ],
         })
       )
 
@@ -2466,6 +2479,7 @@ describe.skipIf(!program || !configDir)('a live Claude', () => {
     const listed = await replyWith(LIST_SKILLS, null, false)
 
     expect(shownText(listed)).toContain(SKILL_NAME)
+    expect(shownText(listed)).toContain(`${PLUGIN_NAME}:${PLUGIN_SKILL_NAME}`)
     expect(shownText(listed)).not.toMatch(BUILT_IN_SKILL)
 
     const used = await replyWith(

@@ -133,6 +133,7 @@ export function createPluginRows(db: Database) {
       id: row.id,
       folder: row.folder,
       name: row.name,
+      namespaced: row.namespaced,
       onInNewTrees: row.onInNewTrees,
       skills: found?.skills ?? [],
       mcpServers: serversOf(row.id).map(server => ({
@@ -161,6 +162,14 @@ export function createPluginRows(db: Database) {
     const outcome: Rescanned = {changed: false, treeIds: [], staleServerIds: []}
 
     if (!found) return outcome
+
+    if (found.name !== plugin.name || found.namespaced !== plugin.namespaced) {
+      tx.update(plugins)
+        .set({name: found.name, namespaced: found.namespaced})
+        .where(eq(plugins.id, plugin.id))
+        .run()
+      outcome.changed = true
+    }
 
     const held = serversOf(plugin.id)
 
@@ -192,13 +201,22 @@ export function createPluginRows(db: Database) {
 
     entry,
 
+    /** Oldest first. */
     scanned(env: Environment) {
-      return rows().map(({id, onInNewTrees, folder}) => ({
-        id,
-        onInNewTrees,
-        skills: read(folder, env)?.skills ?? [],
-      }))
+      return rows().map(
+        ({id, name, namespaced, onInNewTrees, createdAt, folder}) => ({
+          id,
+          name,
+          namespaced,
+          onInNewTrees,
+          createdAt,
+          skills: read(folder, env)?.skills ?? [],
+        })
+      )
     },
+
+    row: (id: string) =>
+      db.select().from(plugins).where(eq(plugins.id, id)).get() ?? null,
 
     /** On in new Trees, and off in every Tree already made (ADR 0023). */
     add(found: PluginFound, now: Date) {
@@ -218,6 +236,7 @@ export function createPluginRows(db: Database) {
           .values({
             folder: found.folder,
             name: found.name,
+            namespaced: found.namespaced,
             onInNewTrees: true,
             createdAt: now,
           })

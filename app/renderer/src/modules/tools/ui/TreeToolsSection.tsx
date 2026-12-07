@@ -1,4 +1,4 @@
-import type {PluginSkillRef} from '@uz/contract/skills'
+import type {FolderSkillRef, PluginSkillRef} from '@uz/contract/skills'
 import type {TreeTools} from '@uz/contract/tools'
 
 import {Refusal, useCommand} from '#modules/bridge/main'
@@ -12,7 +12,7 @@ interface TreeToolsSectionProps {
   treeId: string
   tools: TreeTools
   mcpServerIds: string[]
-  skillNames: string[]
+  folderSkills: FolderSkillRef[]
   pluginSkills: PluginSkillRef[]
 }
 
@@ -20,7 +20,7 @@ export function TreeToolsSection({
   treeId,
   tools,
   mcpServerIds,
-  skillNames,
+  folderSkills,
   pluginSkills,
 }: TreeToolsSectionProps) {
   const headingId = useId()
@@ -41,7 +41,7 @@ export function TreeToolsSection({
       <TreeMcpServers treeId={treeId} mcpServerIds={mcpServerIds} />
       <TreeSkillsAndPlugins
         treeId={treeId}
-        skillNames={skillNames}
+        folderSkills={folderSkills}
         pluginSkills={pluginSkills}
         mcpServerIds={mcpServerIds}
       />

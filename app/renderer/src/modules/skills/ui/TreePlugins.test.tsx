@@ -2,7 +2,9 @@ import type {PluginSkillRef} from '@uz/contract/skills'
 
 import {ConnectionsProvider} from '#modules/connections/main'
 import {McpServersProvider} from '#modules/mcp-servers/main'
-import {expect, it} from 'vitest'
+import {Toaster} from '#shadcn/ui/sonner'
+import {toast} from 'sonner'
+import {afterEach, expect, it} from 'vitest'
 import {render} from 'vitest-browser-react'
 import {page} from 'vitest/browser'
 
@@ -17,6 +19,10 @@ import {SkillsProvider} from './SkillsProvider'
 import {TreePlugins} from './TreePlugins'
 
 const treeId = crypto.randomUUID()
+
+afterEach(() => {
+  toast.dismiss()
+})
 
 interface Switched {
   pluginSkills?: PluginSkillRef[]
@@ -39,6 +45,7 @@ async function renderGroup(
             pluginSkills={pluginSkills}
             mcpServerIds={mcpServerIds}
           />
+          <Toaster />
         </SkillsProvider>
       </McpServersProvider>
     </ConnectionsProvider>
@@ -203,6 +210,29 @@ it('keeps a changed server off, and out of the Plugin’s own switch, until its 
   expect(main.sentBesidesRescan()).toEqual([
     {type: 'plugin.accept-changes', id: changed.id},
   ])
+})
+
+it('says which of its Skills main left off when the whole Plugin is switched on, and why', async () => {
+  await renderGroup({
+    plugins: [writer],
+    clashes: [
+      {
+        name: 'draft',
+        on: {type: 'folder', folder: '/Users/sam/skills'},
+        off: {type: 'plugin', name: 'Writer'},
+      },
+    ],
+  })
+
+  await plugin('Writer').getByRole('switch', {name: 'Writer'}).click()
+
+  await expect
+    .element(
+      page.getByText(
+        'Only one Skill named “draft” can be on in a Tree: the one from /Users/sam/skills is on, and the one from the Plugin “Writer” is off.'
+      )
+    )
+    .toBeVisible()
 })
 
 it('says why main refused a flip', async () => {

@@ -58,6 +58,8 @@ export const PluginEntrySchema = z.strictObject({
   id: z.uuid(),
   folder: FolderSchema,
   name: z.string().min(1),
+  /** It has a manifest, so the Model knows its Skills as `<name>:<skill>`. */
+  namespaced: z.boolean(),
   onInNewTrees: z.boolean(),
   skills: z.array(SkillSchema),
   mcpServers: z.array(PluginMcpServerSchema),
@@ -78,6 +80,7 @@ export type SkillLibrary = z.infer<typeof SkillLibrarySchema>
 export const PluginFoundSchema = PluginEntrySchema.pick({
   folder: true,
   name: true,
+  namespaced: true,
   skills: true,
   unsupported: true,
 }).extend({
@@ -92,6 +95,14 @@ export const VendorSkillFolderSchema = z.enum(['claude', 'agents'])
 
 export type VendorSkillFolder = z.infer<typeof VendorSkillFolderSchema>
 
+/** A Tree's switch for one of a library folder's Skills. */
+export const FolderSkillRefSchema = z.strictObject({
+  folderId: z.uuid(),
+  name: SkillNameSchema,
+})
+
+export type FolderSkillRef = z.infer<typeof FolderSkillRefSchema>
+
 /** A Tree's switch for one of a Plugin's Skills. */
 export const PluginSkillRefSchema = z.strictObject({
   pluginId: z.uuid(),
@@ -101,6 +112,41 @@ export const PluginSkillRefSchema = z.strictObject({
 export type PluginSkillRef = z.infer<typeof PluginSkillRefSchema>
 
 /** A Skill switched on in the Tree, as a Reply loads it. */
-export const SkillConfigSchema = SkillSchema.pick({name: true, folder: true})
+export const SkillConfigSchema = SkillSchema.pick({
+  name: true,
+  folder: true,
+}).extend({
+  /** The Plugin name the Model sees before the Skill's; null for none. */
+  plugin: z.string().min(1).nullable(),
+})
 
 export type SkillConfig = z.infer<typeof SkillConfigSchema>
+
+export const SkillOriginSchema = z.discriminatedUnion('type', [
+  z.strictObject({type: z.literal('folder'), folder: FolderSchema}),
+  z.strictObject({type: z.literal('plugin'), name: z.string().min(1)}),
+])
+
+export type SkillOrigin = z.infer<typeof SkillOriginSchema>
+
+/** Two Skills the Model would know by one name, so one stays off. */
+export const SkillClashSchema = z.strictObject({
+  name: z.string().min(1),
+  on: SkillOriginSchema,
+  off: SkillOriginSchema,
+})
+
+export type SkillClash = z.infer<typeof SkillClashSchema>
+
+/** The name the Model knows a Skill by, on Claude and on Codex. */
+export function calledAs(
+  skill: string,
+  plugin: Pick<PluginEntry, 'name' | 'namespaced'> | null
+) {
+  return plugin?.namespaced ? `${plugin.name}:${skill}` : skill
+}
+
+/** A case-insensitive disk can't hold both in Claude's link folder. */
+export function sameCall(a: string, b: string) {
+  return a.toLowerCase() === b.toLowerCase()
+}

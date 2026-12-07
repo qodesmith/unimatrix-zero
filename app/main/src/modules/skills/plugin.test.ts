@@ -32,7 +32,7 @@ function stdio(command: string, args: string[] = []) {
 }
 
 describe('reading a Plugin', () => {
-  it('takes its name from the manifest, its Skills from skills/, its servers from a wrapped .mcp.json, and lists what never runs', () => {
+  it('takes its name from the manifest, which names its Skills, its Skills from skills/, its servers from a wrapped .mcp.json, and lists what never runs', () => {
     json('.claude-plugin/plugin.json', {name: 'Review Kit'})
     skill('skills/lint', 'lint')
     skill('skills/review', 'review')
@@ -48,6 +48,7 @@ describe('reading a Plugin', () => {
     expect(pluginFound(folder, {})).toEqual({
       folder,
       name: 'Review Kit',
+      namespaced: true,
       skills: [
         {
           name: 'lint',
@@ -72,34 +73,37 @@ describe('reading a Plugin', () => {
     })
   })
 
-  it('with no manifest, is named after its folder, is one Skill when SKILL.md sits at its root, and reads a bare .mcp.json', () => {
+  it('with no manifest, is named after its folder but not its Skills, is one Skill when SKILL.md sits at its root, and reads a bare .mcp.json', () => {
     skill('.', 'solo')
     json('.mcp.json', {local: {command: 'local-server'}})
 
     expect(pluginFound(folder, {})).toMatchObject({
       name: path.basename(folder),
+      namespaced: false,
       skills: [{name: 'solo', folder}],
       mcpServers: [{name: 'local', transport: stdio('local-server')}],
       unsupported: [],
     })
   })
 
-  it('reads the Codex manifest before Claude’s, and the Skill folders its skills key names', () => {
+  it('reads the Codex manifest before Claude’s, and the Skill folders its skills key names after skills/, one Skill per name in any case', () => {
     json('.codex-plugin/plugin.json', {name: 'Codex Kit', skills: './extra'})
     json('.claude-plugin/plugin.json', {name: 'Claude Kit', skills: ['./one']})
     skill('extra/a', 'a')
     skill('extra/b', 'b')
+    skill('skills/upper-a', 'A')
     skill('one', 'one')
 
     expect(pluginFound(folder, {})).toMatchObject({
       name: 'Codex Kit',
-      skills: [{name: 'a'}, {name: 'b'}],
+      skills: [{name: 'A'}, {name: 'b'}],
     })
 
     fs.rmSync(path.join(folder, '.codex-plugin'), {recursive: true})
     skill('.', 'root')
 
     expect(pluginFound(folder, {}).skills.map(({name}) => name)).toEqual([
+      'A',
       'one',
     ])
   })

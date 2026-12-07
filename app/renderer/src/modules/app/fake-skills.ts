@@ -3,6 +3,8 @@ import type {AppEvent} from '@uz/contract/events'
 import type {PluginEntry, SkillFolderEntry} from '@uz/contract/skills'
 import type {Tree} from '@uz/contract/trees'
 
+import {calledAs, sameCall} from '@uz/contract/skills'
+
 const SKILL_COMMANDS = new Set<CommandType>([
   'skill-folder.add',
   'skill-folder.set-on-in-new-trees',
@@ -35,7 +37,7 @@ export function isSkillCommand(command: Command): command is SkillCommand {
   return SKILL_COMMANDS.has(command.type)
 }
 
-type ChangeTree = (
+type SwitchTree = (
   treeId: string,
   edit: (tree: Tree) => Tree
 ) => CommandOutcome<CommandType>
@@ -44,28 +46,40 @@ interface FakeSkillsInput {
   folders: SkillFolderEntry[]
   plugins: PluginEntry[]
   publish: (event: AppEvent) => void
-  changeTree: ChangeTree
+  switchTree: SwitchTree
 }
 
 const gone = {ok: false, error: {code: 'not-found', message: 'Gone'}} as const
 
+/** Of Skills the Model would call the same, a folder's before a Plugin's. */
 export function skillsForNewTree(
   folders: SkillFolderEntry[],
   plugins: PluginEntry[],
   libraryServerIds: string[]
-): Pick<Tree, 'skillNames' | 'pluginSkills' | 'mcpServerIds'> {
+): Pick<Tree, 'folderSkills' | 'pluginSkills' | 'mcpServerIds'> {
   const on = plugins.filter(plugin => plugin.onInNewTrees)
+  const taken: string[] = []
+
+  function first(called: string) {
+    if (taken.some(name => sameCall(name, called))) return false
+
+    taken.push(called)
+
+    return true
+  }
 
   return {
-    skillNames: [
-      ...new Set(
-        folders.flatMap(folder =>
-          folder.onInNewTrees ? folder.skills.map(({name}) => name) : []
-        )
-      ),
-    ],
+    folderSkills: folders.flatMap(folder =>
+      folder.onInNewTrees
+        ? folder.skills
+            .filter(({name}) => first(name))
+            .map(({name}) => ({folderId: folder.id, name}))
+        : []
+    ),
     pluginSkills: on.flatMap(plugin =>
-      plugin.skills.map(({name}) => ({pluginId: plugin.id, name}))
+      plugin.skills
+        .filter(({name}) => first(calledAs(name, plugin)))
+        .map(({name}) => ({pluginId: plugin.id, name}))
     ),
     mcpServerIds: [
       ...libraryServerIds,
@@ -82,7 +96,7 @@ export function fakeSkills({
   folders,
   plugins,
   publish,
-  changeTree,
+  switchTree,
 }: FakeSkillsInput) {
   function library() {
     return structuredClone({folders, plugins})
@@ -182,24 +196,29 @@ export function fakeSkills({
         }))
 
       case 'tree.set-skill': {
-        const {name, on} = command
+        const {folderId, name, on} = command
 
-        return changeTree(command.treeId, tree => {
-          const others = tree.skillNames.filter(known => known !== name)
+        return switchTree(command.treeId, tree => {
+          const others = tree.folderSkills.filter(
+            ref => ref.folderId !== folderId || ref.name !== name
+          )
 
-          return {...tree, skillNames: on ? [...others, name] : others}
+          return {
+            ...tree,
+            folderSkills: on ? [...others, {folderId, name}] : others,
+          }
         })
       }
 
       case 'tree.set-plugin':
-        return changeTree(command.treeId, tree =>
+        return switchTree(command.treeId, tree =>
           setPlugin(tree, command.pluginId, command.on)
         )
 
       case 'tree.set-plugin-skill': {
         const {pluginId, name, on} = command
 
-        return changeTree(command.treeId, tree => {
+        return switchTree(command.treeId, tree => {
           const others = tree.pluginSkills.filter(
             ref => ref.pluginId !== pluginId || ref.name !== name
           )

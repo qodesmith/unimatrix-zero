@@ -1,12 +1,18 @@
-import type {Command} from '@uz/contract/commands'
-import type {PluginEntry, SkillFolderEntry} from '@uz/contract/skills'
+import type {SkillSwitch} from './tree-switch'
+import type {
+  PluginEntry,
+  SkillFolderEntry,
+  SkillLibrary,
+} from '@uz/contract/skills'
 
-import {bridge} from '#modules/bridge/main'
 import {toast} from 'sonner'
 
-async function turnOn(commands: Command[]) {
+import {switchSkills} from './tree-switch'
+import {alsoInSentences} from './words'
+
+async function turnOn(commands: SkillSwitch[]) {
   for (const command of commands) {
-    const outcome = await bridge().send(command)
+    const outcome = await switchSkills(command)
 
     if (!outcome.ok) {
       toast(outcome.error.message)
@@ -19,7 +25,7 @@ async function turnOn(commands: Command[]) {
 interface Added {
   title: string
   description: string
-  commandsFor: (treeId: string) => Command[]
+  commandsFor: (treeId: string) => SkillSwitch[]
   openTreeId: string | null
 }
 
@@ -35,20 +41,38 @@ function toastAdded({title, description, commandsFor, openTreeId}: Added) {
   })
 }
 
+interface Where {
+  openTreeId: string | null
+  library: SkillLibrary
+}
+
+function withClashes(
+  description: string,
+  library: SkillLibrary,
+  entry: SkillFolderEntry | PluginEntry
+) {
+  return [description, ...alsoInSentences(library, entry)].join(' ')
+}
+
 export function toastFolderAdded(
   entry: SkillFolderEntry,
-  openTreeId: string | null
+  {openTreeId, library}: Where
 ) {
   toastAdded({
     title: `Added “${entry.folder}”`,
     description:
       entry.skills.length === 0
         ? 'It has no Skills yet. Any you put in it are on in new Trees.'
-        : 'Its Skills are on in new Trees, and off in the Trees you already made.',
+        : withClashes(
+            'Its Skills are on in new Trees, and off in the Trees you already made.',
+            library,
+            entry
+          ),
     commandsFor: treeId =>
       entry.skills.map(({name}) => ({
         type: 'tree.set-skill',
         treeId,
+        folderId: entry.id,
         name,
         on: true,
       })),
@@ -58,11 +82,15 @@ export function toastFolderAdded(
 
 export function toastPluginAdded(
   entry: PluginEntry,
-  openTreeId: string | null
+  {openTreeId, library}: Where
 ) {
   toastAdded({
     title: `Added “${entry.name}”`,
-    description: 'It’s on in new Trees, and off in the Trees you already made.',
+    description: withClashes(
+      'It’s on in new Trees, and off in the Trees you already made.',
+      library,
+      entry
+    ),
     commandsFor: treeId => [
       {type: 'tree.set-plugin', treeId, pluginId: entry.id, on: true},
     ],

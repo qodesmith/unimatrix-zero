@@ -1,7 +1,7 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "9ffe97d4-5d73-4916-b238-dfd278a7d4af",
+  "id": "a4556388-72e4-49bb-b0b0-8efa45af959b",
   "prevIds": ["e2a1d6d3-3805-41dd-8e12-bf1acad39901"],
   "ddl": [
     {
@@ -38,14 +38,6 @@
     },
     {
       "name": "replies",
-      "entityType": "tables"
-    },
-    {
-      "name": "session_entries",
-      "entityType": "tables"
-    },
-    {
-      "name": "session_files",
       "entityType": "tables"
     },
     {
@@ -86,6 +78,14 @@
     },
     {
       "name": "working_copies",
+      "entityType": "tables"
+    },
+    {
+      "name": "session_entries",
+      "entityType": "tables"
+    },
+    {
+      "name": "session_files",
       "entityType": "tables"
     },
     {
@@ -392,6 +392,16 @@
       "table": "plugins",
       "name": "name",
       "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "plugins",
+      "name": "namespaced",
+      "type": "integer",
       "notNull": true,
       "autoincrement": false,
       "default": null,
@@ -799,146 +809,6 @@
       "entityType": "columns"
     },
     {
-      "table": "session_entries",
-      "name": "id",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "session_entries",
-      "name": "provider",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "session_entries",
-      "name": "project_key",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "session_entries",
-      "name": "session_id",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "session_entries",
-      "name": "subpath",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "session_entries",
-      "name": "position",
-      "type": "integer",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "session_entries",
-      "name": "uuid",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "session_entries",
-      "name": "entry",
-      "type": "blob",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "session_files",
-      "name": "id",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "session_files",
-      "name": "provider",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "session_files",
-      "name": "project_key",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "session_files",
-      "name": "session_id",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "session_files",
-      "name": "path",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "session_files",
-      "name": "data",
-      "type": "blob",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
       "table": "settings",
       "name": "id",
       "type": "text",
@@ -1201,6 +1071,16 @@
     {
       "table": "tree_skills",
       "name": "tree_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "tree_skills",
+      "name": "skill_folder_id",
       "type": "text",
       "notNull": true,
       "autoincrement": false,
@@ -1509,6 +1389,146 @@
       "entityType": "columns"
     },
     {
+      "table": "session_entries",
+      "name": "id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "session_entries",
+      "name": "provider",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "session_entries",
+      "name": "project_key",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "session_entries",
+      "name": "session_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "session_entries",
+      "name": "subpath",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "session_entries",
+      "name": "position",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "session_entries",
+      "name": "uuid",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "session_entries",
+      "name": "entry",
+      "type": "blob",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "session_files",
+      "name": "id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "session_files",
+      "name": "provider",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "session_files",
+      "name": "project_key",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "session_files",
+      "name": "session_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "session_files",
+      "name": "path",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "session_files",
+      "name": "data",
+      "type": "blob",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
       "table": "layout",
       "name": "layout_key",
       "columns": [
@@ -1615,92 +1635,6 @@
       "entityType": "indexes"
     },
     {
-      "table": "session_entries",
-      "name": "session_entries_position",
-      "columns": [
-        {
-          "value": "provider",
-          "isExpression": false
-        },
-        {
-          "value": "project_key",
-          "isExpression": false
-        },
-        {
-          "value": "session_id",
-          "isExpression": false
-        },
-        {
-          "value": "subpath",
-          "isExpression": false
-        },
-        {
-          "value": "position",
-          "isExpression": false
-        }
-      ],
-      "isUnique": true,
-      "where": null,
-      "origin": "manual",
-      "entityType": "indexes"
-    },
-    {
-      "table": "session_entries",
-      "name": "session_entries_uuid",
-      "columns": [
-        {
-          "value": "provider",
-          "isExpression": false
-        },
-        {
-          "value": "project_key",
-          "isExpression": false
-        },
-        {
-          "value": "session_id",
-          "isExpression": false
-        },
-        {
-          "value": "subpath",
-          "isExpression": false
-        },
-        {
-          "value": "uuid",
-          "isExpression": false
-        }
-      ],
-      "isUnique": true,
-      "where": null,
-      "origin": "manual",
-      "entityType": "indexes"
-    },
-    {
-      "table": "session_files",
-      "name": "session_files_path",
-      "columns": [
-        {
-          "value": "provider",
-          "isExpression": false
-        },
-        {
-          "value": "project_key",
-          "isExpression": false
-        },
-        {
-          "value": "session_id",
-          "isExpression": false
-        },
-        {
-          "value": "path",
-          "isExpression": false
-        }
-      ],
-      "isUnique": true,
-      "where": null,
-      "origin": "manual",
-      "entityType": "indexes"
-    },
-    {
       "table": "settings",
       "name": "settings_key",
       "columns": [
@@ -1784,14 +1718,104 @@
     },
     {
       "table": "tree_skills",
-      "name": "tree_skills_tree_name",
+      "name": "tree_skills_tree_folder_name",
       "columns": [
         {
           "value": "tree_id",
           "isExpression": false
         },
         {
+          "value": "skill_folder_id",
+          "isExpression": false
+        },
+        {
           "value": "name",
+          "isExpression": false
+        }
+      ],
+      "isUnique": true,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "session_entries",
+      "name": "session_entries_position",
+      "columns": [
+        {
+          "value": "provider",
+          "isExpression": false
+        },
+        {
+          "value": "project_key",
+          "isExpression": false
+        },
+        {
+          "value": "session_id",
+          "isExpression": false
+        },
+        {
+          "value": "subpath",
+          "isExpression": false
+        },
+        {
+          "value": "position",
+          "isExpression": false
+        }
+      ],
+      "isUnique": true,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "session_entries",
+      "name": "session_entries_uuid",
+      "columns": [
+        {
+          "value": "provider",
+          "isExpression": false
+        },
+        {
+          "value": "project_key",
+          "isExpression": false
+        },
+        {
+          "value": "session_id",
+          "isExpression": false
+        },
+        {
+          "value": "subpath",
+          "isExpression": false
+        },
+        {
+          "value": "uuid",
+          "isExpression": false
+        }
+      ],
+      "isUnique": true,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "session_files",
+      "name": "session_files_path",
+      "columns": [
+        {
+          "value": "provider",
+          "isExpression": false
+        },
+        {
+          "value": "project_key",
+          "isExpression": false
+        },
+        {
+          "value": "session_id",
+          "isExpression": false
+        },
+        {
+          "value": "path",
           "isExpression": false
         }
       ],
@@ -1955,6 +1979,17 @@
       "entityType": "fks"
     },
     {
+      "table": "tree_skills",
+      "name": "fk_tree_skills_skill_folder_id_skill_folders_id_fk",
+      "columns": ["skill_folder_id"],
+      "tableTo": "skill_folders",
+      "columnsTo": ["id"],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
       "table": "trees",
       "name": "fk_trees_system_prompt_id_system_prompts_id_fk",
       "columns": ["system_prompt_id"],
@@ -2040,20 +2075,6 @@
       "entityType": "pks"
     },
     {
-      "table": "session_entries",
-      "name": "session_entries_pk",
-      "columns": ["id"],
-      "nameExplicit": false,
-      "entityType": "pks"
-    },
-    {
-      "table": "session_files",
-      "name": "session_files_pk",
-      "columns": ["id"],
-      "nameExplicit": false,
-      "entityType": "pks"
-    },
-    {
       "table": "settings",
       "name": "settings_pk",
       "columns": ["id"],
@@ -2119,6 +2140,20 @@
     {
       "table": "working_copies",
       "name": "working_copies_pk",
+      "columns": ["id"],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "table": "session_entries",
+      "name": "session_entries_pk",
+      "columns": ["id"],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "table": "session_files",
+      "name": "session_files_pk",
       "columns": ["id"],
       "nameExplicit": false,
       "entityType": "pks"

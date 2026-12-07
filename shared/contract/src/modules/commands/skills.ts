@@ -1,6 +1,7 @@
 import {
   PluginEntrySchema,
   PluginFoundSchema,
+  SkillClashSchema,
   SkillFolderEntrySchema,
   SkillLibrarySchema,
   SkillNameSchema,
@@ -57,14 +58,16 @@ const PluginAcceptChangesCommand = z.strictObject({
   id: z.uuid(),
 })
 
+/** Switching one on switches off any other on Skill the Model calls the same. */
 const TreeSetSkillCommand = z.strictObject({
   type: z.literal('tree.set-skill'),
   treeId: z.uuid(),
+  folderId: z.uuid(),
   name: SkillNameSchema,
   on: z.boolean(),
 })
 
-/** Every Skill and MCP server of the Plugin at once. */
+/** Every Skill and MCP server of the Plugin at once, but a clashing Skill. */
 const TreeSetPluginCommand = z.strictObject({
   type: z.literal('tree.set-plugin'),
   treeId: z.uuid(),
@@ -97,6 +100,12 @@ export const SKILL_COMMANDS = [
 
 const Done = z.strictObject({})
 
+const SkillSwitched = z.strictObject({
+  tree: TreeSchema,
+  /** Skills switched off, or left off, for one with the same name. */
+  clashes: z.array(SkillClashSchema),
+})
+
 export const SKILL_RESULTS = {
   /** Null when the user closed the picker. */
   'skill-folder.add': z.strictObject({
@@ -110,7 +119,7 @@ export const SKILL_RESULTS = {
   'plugin.set-on-in-new-trees': PluginEntrySchema,
   'plugin.delete': Done,
   'plugin.accept-changes': PluginEntrySchema,
-  'tree.set-skill': TreeSchema,
-  'tree.set-plugin': TreeSchema,
-  'tree.set-plugin-skill': TreeSchema,
+  'tree.set-skill': SkillSwitched,
+  'tree.set-plugin': SkillSwitched,
+  'tree.set-plugin-skill': SkillSwitched,
 } as const

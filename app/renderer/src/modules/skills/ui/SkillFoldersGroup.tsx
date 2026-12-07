@@ -1,4 +1,8 @@
-import type {SkillFolderEntry, VendorSkillFolder} from '@uz/contract/skills'
+import type {
+  SkillFolderEntry,
+  SkillLibrary,
+  VendorSkillFolder,
+} from '@uz/contract/skills'
 
 import {Refusal, bridge, useCommand} from '#modules/bridge/main'
 import {Group, Toggle} from '#modules/settings/main'
@@ -7,7 +11,8 @@ import {Button} from '#shadcn/ui/button'
 import {useId, useState} from 'react'
 
 import {toastFolderAdded} from '../added-toast'
-import {useSkillFolders} from '../use-skills'
+import {useSkillLibrary} from '../use-skills'
+import {markedNames} from '../words'
 import {DeleteEntryDialog} from './DeleteEntryDialog'
 
 interface SkillFoldersGroupProps {
@@ -15,7 +20,7 @@ interface SkillFoldersGroupProps {
 }
 
 export function SkillFoldersGroup({openTreeId}: SkillFoldersGroupProps) {
-  const folders = useSkillFolders()
+  const library = useSkillLibrary()
   const [error, setError] = useState<string | null>(null)
 
   async function add(folder: VendorSkillFolder | null) {
@@ -28,7 +33,9 @@ export function SkillFoldersGroup({openTreeId}: SkillFoldersGroupProps) {
       return
     }
 
-    if (outcome.value.entry) toastFolderAdded(outcome.value.entry, openTreeId)
+    if (outcome.value.entry) {
+      toastFolderAdded(outcome.value.entry, {openTreeId, library})
+    }
   }
 
   return (
@@ -37,8 +44,8 @@ export function SkillFoldersGroup({openTreeId}: SkillFoldersGroupProps) {
       reachNote="Editing an entry reaches every Tree that uses it. ‘On in new Trees’ affects only Trees created later."
     >
       <div className="flex flex-col gap-3">
-        {folders.map(entry => (
-          <FolderEntry key={entry.id} entry={entry} />
+        {library.folders.map(entry => (
+          <FolderEntry key={entry.id} entry={entry} library={library} />
         ))}
       </div>
       <div className="flex flex-wrap gap-2">
@@ -57,7 +64,12 @@ export function SkillFoldersGroup({openTreeId}: SkillFoldersGroupProps) {
   )
 }
 
-function FolderEntry({entry}: {entry: SkillFolderEntry}) {
+interface EntryProps {
+  entry: SkillFolderEntry
+  library: SkillLibrary
+}
+
+function FolderEntry({entry, library}: EntryProps) {
   const headingId = useId()
   const onInNewTrees = useCommand()
   const deletion = useDialogCommand()
@@ -71,7 +83,7 @@ function FolderEntry({entry}: {entry: SkillFolderEntry}) {
         <h3 id={headingId} className="font-mono text-sm break-all">
           {entry.folder}
         </h3>
-        <SkillNames entry={entry} />
+        <SkillNames entry={entry} library={library} />
       </div>
       <Toggle
         label="On in new Trees"
@@ -113,7 +125,7 @@ function FolderEntry({entry}: {entry: SkillFolderEntry}) {
   )
 }
 
-function SkillNames({entry}: {entry: SkillFolderEntry}) {
+function SkillNames({entry, library}: EntryProps) {
   if (entry.missing) {
     return (
       <p className="text-sm text-destructive">
@@ -126,7 +138,7 @@ function SkillNames({entry}: {entry: SkillFolderEntry}) {
     <p className="text-sm text-muted-foreground">
       {entry.skills.length === 0
         ? 'No Skills in this folder yet.'
-        : entry.skills.map(({name}) => name).join(', ')}
+        : markedNames(library, entry)}
     </p>
   )
 }

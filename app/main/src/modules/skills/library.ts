@@ -2,7 +2,7 @@ import type {Database} from '#modules/database/main'
 import type {SkillFolderEntry} from '@uz/contract/skills'
 
 import {schema} from '#modules/database/main'
-import {asc, eq, inArray, sql} from 'drizzle-orm'
+import {asc, eq, sql} from 'drizzle-orm'
 
 import {scanSkillFolder} from './scan'
 
@@ -17,18 +17,8 @@ const byCreation = [
 
 export class AlreadyAddedError extends Error {}
 
-/** A Skill in two folders shows once: the first folder added wins. */
-function entriesOf(rows: FolderRow[]): SkillFolderEntry[] {
-  const seen = new Set<string>()
-
-  return rows.map(({id, folder, onInNewTrees}) => {
-    const {skills, missing} = scanSkillFolder(folder)
-    const own = skills.filter(skill => !seen.has(skill.name))
-
-    for (const skill of own) seen.add(skill.name)
-
-    return {id, folder, onInNewTrees, skills: own, missing}
-  })
+function entryOf({id, folder, onInNewTrees}: FolderRow): SkillFolderEntry {
+  return {id, folder, onInNewTrees, ...scanSkillFolder(folder)}
 }
 
 export function createSkillFolders(db: Database) {
@@ -40,35 +30,24 @@ export function createSkillFolders(db: Database) {
       .all()
   }
 
-  /**
-   * Every switched-on Skill when the folder can't be read, since which were its
-   * own is unknown.
-   */
-  function goneNames(folder: string) {
-    const {skills, missing} = scanSkillFolder(folder)
-
-    if (!missing) return skills.map(skill => skill.name)
-
-    return db
-      .selectDistinct({name: treeSkills.name})
-      .from(treeSkills)
-      .all()
-      .map(row => row.name)
+  function row(id: string) {
+    return db.select().from(skillFolders).where(eq(skillFolders.id, id)).get()
   }
 
   function entry(id: string) {
-    return entriesOf(rows()).find(each => each.id === id) ?? null
+    const found = row(id)
+
+    return found ? entryOf(found) : null
   }
 
   return {
-    list: () => entriesOf(rows()),
+    list: () => rows().map(entryOf),
 
-    /** A Skill counts only when the folder that wins it is on in new Trees. */
-    namesOnInNewTrees(): string[] {
-      return entriesOf(rows())
-        .filter(({onInNewTrees}) => onInNewTrees)
-        .flatMap(({skills}) => skills.map(skill => skill.name))
-    },
+    /** Oldest first. */
+    scanned: () =>
+      rows().map(each => ({entry: entryOf(each), createdAt: each.createdAt})),
+
+    folderOf: (id: string) => row(id)?.folder ?? null,
 
     add(folder: string, now: Date): SkillFolderEntry {
       const taken = db
@@ -97,45 +76,37 @@ export function createSkillFolders(db: Database) {
     },
 
     setOnInNewTrees(id: string, on: boolean): SkillFolderEntry | null {
-      const row = db
+      const updated = db
         .update(skillFolders)
         .set({onInNewTrees: on})
         .where(eq(skillFolders.id, id))
         .returning({id: skillFolders.id})
         .get()
 
-      return row ? entry(row.id) : null
+      return updated ? entry(updated.id) : null
     },
 
     /**
-     * Switches its Skills off in every Tree, except those another folder holds.
-     * Null for a folder the library doesn't have.
+     * Its switches go with it, so its Skills go off in every Tree. Null for a
+     * folder the library doesn't have.
      */
     delete(id: string): {treeIds: string[]} | null {
-      const deleted = db
-        .delete(skillFolders)
-        .where(eq(skillFolders.id, id))
-        .returning({folder: skillFolders.folder})
-        .get()
+      return db.transaction(tx => {
+        const treeIds = tx
+          .selectDistinct({treeId: treeSkills.treeId})
+          .from(treeSkills)
+          .where(eq(treeSkills.skillFolderId, id))
+          .all()
+          .map(each => each.treeId)
 
-      if (!deleted) return null
+        const deleted = tx
+          .delete(skillFolders)
+          .where(eq(skillFolders.id, id))
+          .returning({id: skillFolders.id})
+          .get()
 
-      const kept = new Set(
-        entriesOf(rows()).flatMap(({skills}) => skills.map(({name}) => name))
-      )
-
-      const gone = goneNames(deleted.folder).filter(name => !kept.has(name))
-
-      if (gone.length === 0) return {treeIds: []}
-
-      const treeIds = db
-        .delete(treeSkills)
-        .where(inArray(treeSkills.name, gone))
-        .returning({treeId: treeSkills.treeId})
-        .all()
-        .map(row => row.treeId)
-
-      return {treeIds: [...new Set(treeIds)].toSorted()}
+        return deleted ? {treeIds: treeIds.toSorted()} : null
+      })
     },
   }
 }

@@ -98,7 +98,7 @@ it('points Codex at every library Skill, rescans the Tree’s working copy, and 
   )
 
   const rules = await skillRulesOf(server, {
-    skills: [{name: 'on', folder: library}],
+    skills: [{name: 'on', folder: library, plugin: null}],
     skillRoots: [library, offLibrary],
     workingCopy: path.join(base, 'tree'),
     vendorProgram: {configDir},

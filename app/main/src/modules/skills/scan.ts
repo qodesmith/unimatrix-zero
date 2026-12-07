@@ -72,6 +72,19 @@ function childFolders(folder: string) {
     .toSorted()
 }
 
+/** Kept to one per name in any case, the first given. */
+export function oncePerName(skills: Skill[]) {
+  const byName = new Map<string, Skill>()
+
+  for (const skill of skills) {
+    const key = skill.name.toLowerCase()
+
+    if (!byName.has(key)) byName.set(key, skill)
+  }
+
+  return [...byName.values()]
+}
+
 interface ScannedFolder {
   skills: Skill[]
   missing: boolean
@@ -85,7 +98,9 @@ export function scanSkillFolder(folder: string): ScannedFolder {
 
   try {
     return {
-      skills: childFolders(folder).flatMap(child => skillIn(child) ?? []),
+      skills: oncePerName(
+        childFolders(folder).flatMap(child => skillIn(child) ?? [])
+      ),
       missing: false,
     }
   } catch {

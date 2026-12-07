@@ -2549,8 +2549,8 @@ it('runs claude with the Tree’s Skills through a plugin of the app’s own hol
   const claude = await setUp(['warm.ndjson', 'warm.ndjson'], SKILLS_ADDED)
 
   const skills = [
-    {name: 'beta', folder: skillFolder('beta')},
-    {name: 'alpha', folder: skillFolder('alpha')},
+    {name: 'beta', folder: skillFolder('beta'), plugin: null},
+    {name: 'alpha', folder: skillFolder('alpha'), plugin: null},
   ]
 
   await claude.reply(FIRST_PROMPT, null, {skills})
@@ -2563,7 +2563,7 @@ it('runs claude with the Tree’s Skills through a plugin of the app’s own hol
   const [skillsOnly, withBuiltIn] = claude.reports()
   const pluginDir = argOf(skillsOnly?.args, '--plugin-dir') ?? ''
 
-  expect(path.dirname(path.dirname(pluginDir))).toBe(
+  expect(path.dirname(path.dirname(path.dirname(pluginDir)))).toBe(
     path.dirname(claude.configDir)
   )
   expect(
@@ -2598,6 +2598,70 @@ it('runs claude with the Tree’s Skills through a plugin of the app’s own hol
   expect(toolsOf(withBuiltIn?.args)).toMatch(/,Skill$/)
   expect(argOf(withBuiltIn?.args, '--allowedTools') ?? '').not.toMatch(
     /Skill\(/
+  )
+})
+
+function pluginDirs(args: string[] = []) {
+  return args.flatMap(arg =>
+    arg.startsWith('--plugin-dir=') ? [arg.slice('--plugin-dir='.length)] : []
+  )
+}
+
+function linkedIn(pluginDir: string) {
+  return {
+    name: z
+      .looseObject({name: z.string()})
+      .parse(
+        JSON.parse(
+          fs.readFileSync(
+            path.join(pluginDir, '.claude-plugin', 'plugin.json'),
+            'utf8'
+          )
+        )
+      ).name,
+    skills: fs
+      .readdirSync(path.join(pluginDir, 'skills'))
+      .toSorted()
+      .map(name => [
+        name,
+        fs.realpathSync(path.join(pluginDir, 'skills', name)),
+      ]),
+  }
+}
+
+it('runs claude with the Skills of each Plugin the Model names them after through a plugin of the app’s own under that name, listing each as the Plugin’s', async () => {
+  const claude = await setUp(['warm.ndjson'], SKILLS_ADDED)
+  const lint = skillFolder('lint')
+  const review = skillFolder('review')
+  const pdf = skillFolder('pdf')
+
+  await claude.reply(FIRST_PROMPT, null, {
+    skills: [
+      {name: 'lint', folder: lint, plugin: 'review-kit'},
+      {name: 'pdf', folder: pdf, plugin: null},
+      {name: 'review', folder: review, plugin: 'review-kit'},
+    ],
+  })
+
+  await claude.allClosed()
+  const [started] = claude.reports()
+
+  expect(pluginDirs(started?.args).map(linkedIn)).toEqual([
+    {name: 'library', skills: [['pdf', fs.realpathSync(pdf)]]},
+    {
+      name: 'review-kit',
+      skills: [
+        ['lint', fs.realpathSync(lint)],
+        ['review', fs.realpathSync(review)],
+      ],
+    },
+  ])
+  expect(argOf(started?.args, '--allowedTools')?.split(',')).toEqual(
+    expect.arrayContaining([
+      'Skill(library:pdf)',
+      'Skill(review-kit:lint)',
+      'Skill(review-kit:review)',
+    ])
   )
 })
 

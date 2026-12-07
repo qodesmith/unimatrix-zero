@@ -1,16 +1,28 @@
-import {Refusal, useCommand} from '#modules/bridge/main'
+import type {FolderSkillRef} from '@uz/contract/skills'
+
+import {Refusal} from '#modules/bridge/main'
 import {Group, Toggle} from '#modules/settings/main'
 
-import {useSkillFolders} from '../use-skills'
+import {alsoIn} from '../clashes'
+import {useTreeSwitch} from '../tree-switch'
+import {useSkillLibrary} from '../use-skills'
 
 interface TreeSkillsProps {
   treeId: string
-  skillNames: string[]
+  folderSkills: FolderSkillRef[]
 }
 
-export function TreeSkills({treeId, skillNames}: TreeSkillsProps) {
-  const skills = useSkillFolders().flatMap(folder => folder.skills)
-  const setSkill = useCommand()
+export function TreeSkills({treeId, folderSkills}: TreeSkillsProps) {
+  const library = useSkillLibrary()
+  const setSkill = useTreeSwitch()
+
+  const skills = library.folders.flatMap(entry =>
+    entry.skills.map(skill => ({
+      ...skill,
+      entry,
+      clashes: alsoIn(library, entry, skill.name).length > 0,
+    }))
+  )
 
   return (
     <Group legend="Skills">
@@ -20,14 +32,33 @@ export function TreeSkills({treeId, skillNames}: TreeSkillsProps) {
           on here.
         </p>
       ) : (
-        skills.map(({name, description}) => (
+        skills.map(({name, description, entry, clashes}) => (
           <Toggle
-            key={name}
+            key={`${entry.id}/${name}`}
             label={name}
-            description={description}
-            checked={skillNames.includes(name)}
+            description={
+              clashes ? (
+                <>
+                  {description}
+                  <span className="block font-mono text-xs break-all">
+                    From {entry.folder}
+                  </span>
+                </>
+              ) : (
+                description
+              )
+            }
+            checked={folderSkills.some(
+              ref => ref.folderId === entry.id && ref.name === name
+            )}
             onChange={on =>
-              void setSkill.run({type: 'tree.set-skill', treeId, name, on})
+              void setSkill.run({
+                type: 'tree.set-skill',
+                treeId,
+                folderId: entry.id,
+                name,
+                on,
+              })
             }
           />
         ))

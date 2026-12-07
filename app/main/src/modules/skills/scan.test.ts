@@ -94,6 +94,15 @@ describe('a Skill folder', () => {
     ])
   })
 
+  it('holds one Skill per name in any case, from the first child folder by name', () => {
+    write(path.join(root, 'a', 'SKILL.md'), '---\nname: pdf\n---\n')
+    write(path.join(root, 'b', 'SKILL.md'), '---\nname: PDF\n---\n')
+
+    expect(scanSkillFolder(root).skills).toEqual([
+      {name: 'pdf', description: '', folder: path.join(root, 'a')},
+    ])
+  })
+
   it('is missing, with no Skills, when it can’t be read', () => {
     expect(scanSkillFolder(path.join(root, 'gone'))).toEqual({
       missing: true,

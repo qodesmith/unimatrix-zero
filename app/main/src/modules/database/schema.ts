@@ -94,7 +94,9 @@ export const plugins = sqliteTable(
     id: id(),
     /** Absolute path. */
     folder: text('folder').notNull(),
+    /** Its manifest's, else its folder's: both kept up to date by a rescan. */
     name: text('name').notNull(),
+    namespaced: integer('namespaced', {mode: 'boolean'}).notNull(),
     onInNewTrees: onInNewTrees(),
     createdAt: createdAt(),
   },
@@ -146,7 +148,10 @@ export const treeMcpServers = sqliteTable(
   ]
 )
 
-/** A library Skill is on in a Tree while a row holds its name. */
+/**
+ * A library Skill is on in a Tree while a row holds its folder and name, so one
+ * that leaves its folder and comes back is still on.
+ */
 export const treeSkills = sqliteTable(
   'tree_skills',
   {
@@ -154,9 +159,18 @@ export const treeSkills = sqliteTable(
     treeId: text('tree_id')
       .notNull()
       .references(() => trees.id, {onDelete: 'cascade'}),
+    skillFolderId: text('skill_folder_id')
+      .notNull()
+      .references(() => skillFolders.id, {onDelete: 'cascade'}),
     name: text('name').notNull(),
   },
-  table => [uniqueIndex('tree_skills_tree_name').on(table.treeId, table.name)]
+  table => [
+    uniqueIndex('tree_skills_tree_folder_name').on(
+      table.treeId,
+      table.skillFolderId,
+      table.name
+    ),
+  ]
 )
 
 export const treePluginSkills = sqliteTable(

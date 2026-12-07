@@ -8,6 +8,7 @@ import {initialPluginAddition, pluginAdditionTransition} from './machine'
 const local: PluginFound = {
   folder: '/plugins/writer',
   name: 'Writer',
+  namespaced: false,
   skills: [],
   mcpServers: [
     {

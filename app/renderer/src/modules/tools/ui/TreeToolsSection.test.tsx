@@ -23,7 +23,7 @@ async function renderSection(tree: Tree, saved: Tree[]) {
             treeId={tree.id}
             tools={tree.tools}
             mcpServerIds={tree.mcpServerIds}
-            skillNames={tree.skillNames}
+            folderSkills={tree.folderSkills}
             pluginSkills={tree.pluginSkills}
           />
         </SkillsProvider>

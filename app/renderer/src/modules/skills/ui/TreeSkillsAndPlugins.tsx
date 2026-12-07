@@ -1,4 +1,4 @@
-import type {PluginSkillRef} from '@uz/contract/skills'
+import type {FolderSkillRef, PluginSkillRef} from '@uz/contract/skills'
 
 import {useRescan} from '../use-skills'
 import {TreePlugins} from './TreePlugins'
@@ -6,14 +6,14 @@ import {TreeSkills} from './TreeSkills'
 
 interface TreeSkillsAndPluginsProps {
   treeId: string
-  skillNames: string[]
+  folderSkills: FolderSkillRef[]
   pluginSkills: PluginSkillRef[]
   mcpServerIds: string[]
 }
 
 export function TreeSkillsAndPlugins({
   treeId,
-  skillNames,
+  folderSkills,
   pluginSkills,
   mcpServerIds,
 }: TreeSkillsAndPluginsProps) {
@@ -21,7 +21,7 @@ export function TreeSkillsAndPlugins({
 
   return (
     <>
-      <TreeSkills treeId={treeId} skillNames={skillNames} />
+      <TreeSkills treeId={treeId} folderSkills={folderSkills} />
       <TreePlugins
         treeId={treeId}
         pluginSkills={pluginSkills}

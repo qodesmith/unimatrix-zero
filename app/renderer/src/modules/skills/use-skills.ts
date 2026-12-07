@@ -14,8 +14,8 @@ function useSkillsStore() {
   return store
 }
 
-export function useSkillFolders() {
-  return useSelector(useSkillsStore(), state => state.folders)
+export function useSkillLibrary() {
+  return useSelector(useSkillsStore(), state => state)
 }
 
 export function usePlugins() {

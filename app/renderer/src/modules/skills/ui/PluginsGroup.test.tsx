@@ -8,6 +8,7 @@ import {page} from 'vitest/browser'
 
 import {
   fakeMain,
+  folderEntry,
   localServer,
   pluginEntry,
   pluginFound,
@@ -69,7 +70,12 @@ it('lists each Plugin with its folder, Skills, MCP servers and the parts not use
   const main = await renderGroup({
     plugins: [
       writer,
-      pluginEntry({name: 'Gone', folder: '/Users/sam/gone', missing: true}),
+      pluginEntry({
+        name: 'Gone',
+        folder: '/Users/sam/gone',
+        skills: [],
+        missing: true,
+      }),
     ],
   })
 
@@ -158,6 +164,40 @@ it('adds a Plugin with no local server at once, and its toast turns it on in the
         on: true,
       },
     ])
+})
+
+it('says in its toast which of an added Plugin’s Skills the library already holds', async () => {
+  await renderGroup({
+    folders: [folderEntry()],
+    found: pluginFound({skills: [skill('pdf'), skill('draft')]}),
+  })
+
+  await group().getByRole('button', {name: 'Add Plugin…'}).click()
+
+  await expect
+    .element(
+      toastWith(
+        'It’s on in new Trees, and off in the Trees you already made. pdf is also in /Users/sam/skills.'
+      )
+    )
+    .toBeVisible()
+})
+
+it('marks each Skill a folder or another Plugin also holds, by the name the Model knows it by', async () => {
+  await renderGroup({
+    folders: [folderEntry()],
+    plugins: [
+      pluginEntry({skills: [skill('pdf'), skill('edit')]}),
+      pluginEntry({name: 'Kit', namespaced: true, skills: [skill('pdf')]}),
+    ],
+  })
+
+  await expect
+    .element(
+      entry('Writer').getByText('Skills: pdf (also in /Users/sam/skills), edit')
+    )
+    .toBeVisible()
+  await expect.element(entry('Kit').getByText('Skills: pdf')).toBeVisible()
 })
 
 it('does nothing when the user closes the folder picker', async () => {

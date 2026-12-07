@@ -1052,6 +1052,19 @@ function skillIn(skill: string) {
   return skill
 }
 
+/** Each manifest folder, such as `.codex-plugin`, with the name it gives. */
+function pluginIn(root: string, manifests: Record<string, string>) {
+  for (const [manifest, name] of Object.entries(manifests)) {
+    fs.mkdirSync(path.join(root, manifest), {recursive: true})
+    fs.writeFileSync(
+      path.join(root, manifest, 'plugin.json'),
+      JSON.stringify({name})
+    )
+  }
+
+  return root
+}
+
 function offersSubagents(body: ResponsesBody) {
   return JSON.stringify(body).includes('spawn_agent')
 }
@@ -2113,7 +2126,7 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
     }
   }, 180_000)
 
-  it('[dep:codex-skills] offers a library Skill only in the threads of a Tree that has it on, on one app-server, keeps each thread to its own Skills when resumed on another and forked, and keeps a Skill in the home’s .agents/skills and one in the git repo’s .agents/skills above the working copy out of all of them, while offering the working copy’s own', async () => {
+  it('[dep:codex-skills] offers a library Skill only in the threads of a Tree that has it on, on one app-server, keeps each thread to its own Skills when resumed on another and forked, and keeps a Skill in the home’s .agents/skills and one in the git repo’s .agents/skills above the working copy out of all of them, while offering the working copy’s own; names a Plugin’s Skill after the manifest above it, Codex’s before Claude’s', async () => {
     if (!folder || !signedIn) return
 
     const api = await startRecordingApi(signedIn)
@@ -2121,6 +2134,19 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
     const userHome = newFolder()
     const library = newFolder()
     const libraryWord = skillIn(path.join(library, 'library-word'))
+
+    const bothKit = pluginIn(path.join(library, 'both-kit'), {
+      '.codex-plugin': 'codex-kit',
+      '.claude-plugin': 'claude-kit',
+    })
+
+    const bothWord = skillIn(path.join(bothKit, 'skills', 'both-word'))
+
+    const claudeKit = pluginIn(path.join(library, 'claude-only-kit'), {
+      '.claude-plugin': 'claude-only-kit',
+    })
+
+    const claudeWord = skillIn(path.join(claudeKit, 'skills', 'claude-word'))
     skillIn(path.join(userHome, '.agents', 'skills', 'stray-word'))
     const repo = newFolder()
     const initialized = spawnSync('git', ['init', '--quiet'], {cwd: repo})
@@ -2141,8 +2167,19 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
       onLine: line => answers.push(JSON.stringify(line)),
     })
 
-    const off = {skillRoots: [libraryWord], workingCopy: linked}
-    const on = {...off, skills: [{name: 'library-word', folder: libraryWord}]}
+    const off = {
+      skillRoots: [libraryWord, bothWord, claudeWord],
+      workingCopy: linked,
+    }
+
+    const on = {
+      ...off,
+      skills: [
+        {name: 'library-word', folder: libraryWord, plugin: null},
+        {name: 'both-word', folder: bothWord, plugin: 'codex-kit'},
+        {name: 'claude-word', folder: claudeWord, plugin: 'claude-only-kit'},
+      ],
+    }
 
     function sentToModel() {
       const body = api.bodies.at(-1)
@@ -2188,8 +2225,11 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
         expect(answers.some(answer => answer.includes(word))).toBe(true)
       }
 
-      expect(startedOn).toContain('library-word')
-      expect(resumedOn).toContain('library-word')
+      for (const sent of [startedOn, resumedOn]) {
+        expect(sent).toContain('library-word')
+        expect(sent).toContain('codex-kit:both-word')
+        expect(sent).toContain('claude-only-kit:claude-word')
+      }
 
       for (const sent of [startedOn, resumedOn]) {
         expect(sent).not.toContain('stray-word')
@@ -2199,6 +2239,8 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
 
       for (const sent of [startedOff, resumedOff, forkedOff]) {
         expect(sent).not.toContain('library-word')
+        expect(sent).not.toContain('both-word')
+        expect(sent).not.toContain('claude-word')
         expect(sent).not.toContain('stray-word')
         expect(sent).not.toContain('parent-word')
         expect(sent).toContain('own-word')

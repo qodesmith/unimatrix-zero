@@ -1,8 +1,9 @@
 import type {Database} from '#modules/database/main'
+import type {FolderSkillRef, PluginSkillRef} from '@uz/contract/skills'
 import type {Tree} from '@uz/contract/trees'
 
 import {schema} from '#modules/database/main'
-import {PluginSkillRefSchema, SkillNameSchema} from '@uz/contract/skills'
+import {FolderSkillRefSchema, PluginSkillRefSchema} from '@uz/contract/skills'
 import {and, eq, inArray, sql} from 'drizzle-orm'
 import {z} from 'zod'
 
@@ -10,20 +11,24 @@ const {
   trees,
   mcpServers,
   treeMcpServers,
+  skillFolders,
   plugins,
   treeSkills,
   treePluginSkills,
 } = schema
 
-export const SkillNamesSchema = z.array(SkillNameSchema)
+export const FolderSkillsSchema = z.array(FolderSkillRefSchema)
 
 export const PluginSkillsSchema = z.array(PluginSkillRefSchema)
 
-export const skillNames = sql<string>`(
-  select json_group_array(name) from (
-    select ${treeSkills.name} as name from ${treeSkills}
+export const folderSkills = sql<string>`(
+  select json_group_array(json_object('folderId', folder_id, 'name', name))
+  from (
+    select ${treeSkills.skillFolderId} as folder_id, ${treeSkills.name} as name
+    from ${treeSkills}
+    join ${skillFolders} on ${skillFolders.id} = ${treeSkills.skillFolderId}
     where ${treeSkills.treeId} = ${trees.id}
-    order by ${treeSkills.name}
+    order by ${skillFolders.createdAt}, ${skillFolders}.rowid, ${treeSkills.name}
   )
 )`
 
@@ -40,9 +45,9 @@ export const pluginSkills = sql<string>`(
 )`
 
 /** The Skills a new Tree starts with: each library's "On in new Trees". */
-export type NewTreeSkills = Pick<Tree, 'skillNames' | 'pluginSkills'>
+export type NewTreeSkills = Pick<Tree, 'folderSkills' | 'pluginSkills'>
 
-export const NO_SKILLS: NewTreeSkills = {skillNames: [], pluginSkills: []}
+export const NO_SKILLS: NewTreeSkills = {folderSkills: [], pluginSkills: []}
 
 type Writer = Pick<Database, 'insert' | 'delete' | 'select'>
 
@@ -51,51 +56,52 @@ export function insertNewTreeSkills(
   treeId: string,
   skills: NewTreeSkills
 ) {
-  if (skills.skillNames.length > 0) {
-    db.insert(treeSkills)
-      .values(skills.skillNames.map(name => ({treeId, name})))
-      .onConflictDoNothing()
-      .run()
+  switchSkillsOn(db, treeId, [...skills.folderSkills, ...skills.pluginSkills])
+}
+
+export type SkillRef = FolderSkillRef | PluginSkillRef
+
+export function switchSkillsOn(db: Writer, treeId: string, refs: SkillRef[]) {
+  const ofFolders = refs.flatMap(ref =>
+    'folderId' in ref
+      ? [{treeId, skillFolderId: ref.folderId, name: ref.name}]
+      : []
+  )
+
+  const ofPlugins = refs.flatMap(ref =>
+    'pluginId' in ref ? [{treeId, ...ref}] : []
+  )
+
+  if (ofFolders.length > 0) {
+    db.insert(treeSkills).values(ofFolders).onConflictDoNothing().run()
   }
 
-  if (skills.pluginSkills.length > 0) {
-    db.insert(treePluginSkills)
-      .values(skills.pluginSkills.map(skill => ({treeId, ...skill})))
-      .onConflictDoNothing()
-      .run()
+  if (ofPlugins.length > 0) {
+    db.insert(treePluginSkills).values(ofPlugins).onConflictDoNothing().run()
   }
 }
 
-export function setSkill(
-  db: Writer,
-  treeId: string,
-  {name, on}: {name: string; on: boolean}
-) {
-  if (on) {
-    db.insert(treeSkills).values({treeId, name}).onConflictDoNothing().run()
-  } else {
-    db.delete(treeSkills)
-      .where(and(eq(treeSkills.treeId, treeId), eq(treeSkills.name, name)))
-      .run()
+export function switchSkillsOff(db: Writer, treeId: string, refs: SkillRef[]) {
+  for (const ref of refs) {
+    if ('folderId' in ref) {
+      db.delete(treeSkills)
+        .where(
+          and(
+            eq(treeSkills.treeId, treeId),
+            eq(treeSkills.skillFolderId, ref.folderId),
+            eq(treeSkills.name, ref.name)
+          )
+        )
+        .run()
+    } else {
+      switchPluginSkillsOff(db, {treeId, pluginId: ref.pluginId}, [ref.name])
+    }
   }
 }
 
 interface Switched {
   treeId: string
   pluginId: string
-}
-
-export function switchPluginSkillsOn(
-  db: Writer,
-  {treeId, pluginId}: Switched,
-  names: string[]
-) {
-  if (names.length === 0) return
-
-  db.insert(treePluginSkills)
-    .values(names.map(name => ({treeId, pluginId, name})))
-    .onConflictDoNothing()
-    .run()
 }
 
 /** Every one of the Plugin's when `names` is null. */

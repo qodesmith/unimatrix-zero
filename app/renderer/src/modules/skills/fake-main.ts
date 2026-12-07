@@ -8,6 +8,7 @@ import type {
   PluginFound,
   PluginMcpServer,
   Skill,
+  SkillClash,
   SkillFolderEntry,
   SkillLibrary,
   VendorSkillFolder,
@@ -74,6 +75,7 @@ export function pluginEntry(fields: Partial<PluginEntry> = {}): PluginEntry {
     id: crypto.randomUUID(),
     folder: '/Users/sam/plugins/writer',
     name: 'Writer',
+    namespaced: false,
     onInNewTrees: true,
     skills: [skill('draft'), skill('edit')],
     mcpServers: [localServer()],
@@ -87,6 +89,7 @@ export function pluginFound(fields: Partial<PluginFound> = {}): PluginFound {
   return {
     folder: '/Users/sam/plugins/writer',
     name: 'Writer',
+    namespaced: false,
     skills: [skill('draft')],
     mcpServers: [],
     unsupported: [],
@@ -109,6 +112,8 @@ interface Saved {
   missingPrograms?: McpMissingProgram[]
   providers?: ProviderStatus[]
   refuses?: CommandType[]
+  /** What each switch of a Tree's Skill or Plugin says it switched off. */
+  clashes?: SkillClash[]
 }
 
 const BOTH_KNOWN: ProviderStatus[] = [
@@ -181,6 +186,7 @@ export function fakeMain(saved: Saved = {}) {
       id: crypto.randomUUID(),
       folder,
       name: found.name,
+      namespaced: found.namespaced,
       onInNewTrees: true,
       skills: found.skills,
       mcpServers: found.mcpServers.map(server => ({
@@ -291,7 +297,9 @@ export function fakeMain(saved: Saved = {}) {
         }
       }
 
-      if (TREE_SWITCHES.has(command.type)) return {ok: true, value: {}}
+      if (TREE_SWITCHES.has(command.type)) {
+        return {ok: true, value: {clashes: saved.clashes ?? []}}
+      }
 
       if (!isLibraryCommand(command)) {
         throw new Error(`Not faked: ${command.type}`)

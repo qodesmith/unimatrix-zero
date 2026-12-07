@@ -4,7 +4,7 @@ import {afterEach, expect, it} from 'vitest'
 import {render} from 'vitest-browser-react'
 import {page} from 'vitest/browser'
 
-import {fakeMain, folderEntry, skill} from '../fake-main'
+import {fakeMain, folderEntry, pluginEntry, skill} from '../fake-main'
 import {SkillFoldersGroup} from './SkillFoldersGroup'
 import {SkillsProvider} from './SkillsProvider'
 
@@ -44,6 +44,7 @@ function toastWith(text: string) {
 const work = folderEntry({
   folder: '/Users/sam/work-skills',
   onInNewTrees: false,
+  skills: [skill('zip')],
 })
 
 it('lists each folder with the Skills found there under the library’s note, and its switch saves “On in new Trees”', async () => {
@@ -119,9 +120,83 @@ it('adds a picked folder, and its toast turns each of its Skills on in the open 
     .poll(() => main.sent)
     .toEqual([
       {type: 'skill-folder.add', folder: null},
-      {type: 'tree.set-skill', treeId, name: 'pdf', on: true},
-      {type: 'tree.set-skill', treeId, name: 'slides', on: true},
+      {
+        type: 'tree.set-skill',
+        treeId,
+        folderId: picked.id,
+        name: 'pdf',
+        on: true,
+      },
+      {
+        type: 'tree.set-skill',
+        treeId,
+        folderId: picked.id,
+        name: 'slides',
+        on: true,
+      },
     ])
+})
+
+it('says in its toast which of an added folder’s Skills the library already holds', async () => {
+  const picked = folderEntry({
+    folder: '/Users/sam/new-skills',
+    skills: [skill('PDF'), skill('zip'), skill('draft')],
+  })
+
+  await renderGroup({
+    folders: [folderEntry()],
+    plugins: [pluginEntry()],
+    picked,
+  })
+
+  await group().getByRole('button', {name: 'Add folder…'}).click()
+
+  await expect
+    .element(
+      toastWith(
+        'Its Skills are on in new Trees, and off in the Trees you already made. PDF is also in /Users/sam/skills. draft is also in the Plugin “Writer”.'
+      )
+    )
+    .toBeVisible()
+})
+
+it('marks each Skill another folder or a Plugin also holds, in any case, for as long as it does', async () => {
+  const workFolder = folderEntry({
+    folder: '/Users/sam/work-skills',
+    skills: [skill('PDF')],
+  })
+
+  const main = await renderGroup({
+    folders: [folderEntry(), workFolder],
+    plugins: [
+      pluginEntry({skills: [skill('slides')]}),
+      pluginEntry({name: 'Kit', namespaced: true, skills: [skill('pdf')]}),
+    ],
+  })
+
+  await expect
+    .element(
+      entry('/Users/sam/skills').getByText(
+        'pdf (also in /Users/sam/work-skills), slides (also in the Plugin “Writer”)'
+      )
+    )
+    .toBeVisible()
+  await expect
+    .element(
+      entry('/Users/sam/work-skills').getByText(
+        'PDF (also in /Users/sam/skills)'
+      )
+    )
+    .toBeVisible()
+
+  main.publish({
+    type: 'SKILLS_CHANGED',
+    skills: {folders: [folderEntry()], plugins: []},
+  })
+
+  await expect
+    .element(entry('/Users/sam/skills').getByText('pdf, slides'))
+    .toBeVisible()
 })
 
 it('does nothing when the user closes the folder picker', async () => {

@@ -1,7 +1,7 @@
 import type {Database} from '#modules/database/main'
+import type {SkillRef} from './skill-switches'
 import type {AppEvent} from '@uz/contract/events'
 import type {ApprovalGrant, PermissionMode} from '@uz/contract/permissions'
-import type {PluginSkillRef} from '@uz/contract/skills'
 import type {TreeTools} from '@uz/contract/tools'
 import type {Tree} from '@uz/contract/trees'
 import type {ReplyStatus} from '@uz/contract/turns'
@@ -24,19 +24,19 @@ import {
 import {z} from 'zod'
 
 import {
+  FolderSkillsSchema,
   NO_SKILLS,
   PluginSkillsSchema,
-  SkillNamesSchema,
+  folderSkills,
   insertNewTreeSkills,
   pluginSkills,
   setPluginServers,
-  setSkill,
-  skillNames,
   switchPluginSkillsOff,
-  switchPluginSkillsOn,
+  switchSkillsOff,
+  switchSkillsOn,
 } from './skill-switches'
 
-export type {NewTreeSkills} from './skill-switches'
+export type {NewTreeSkills, SkillRef} from './skill-switches'
 
 const {
   trees,
@@ -83,7 +83,7 @@ const rowFields = {
   rootText,
   folderReplyId,
   mcpServerIds,
-  skillNames,
+  folderSkills,
   pluginSkills,
   systemPromptText: systemPrompts.text,
   lastActiveAt: lastActiveAt.mapWith(trees.createdAt),
@@ -121,7 +121,7 @@ function toTree(row: TreeRow): Tree {
       chatgptRemotePlugins: row.chatgptRemotePlugins,
     },
     mcpServerIds: McpServerIdsSchema.parse(JSON.parse(row.mcpServerIds)),
-    skillNames: SkillNamesSchema.parse(JSON.parse(row.skillNames)),
+    folderSkills: FolderSkillsSchema.parse(JSON.parse(row.folderSkills)),
     pluginSkills: PluginSkillsSchema.parse(JSON.parse(row.pluginSkills)),
     setupCommand: row.setupCommand,
     permissionMode: row.permissionMode,
@@ -352,21 +352,16 @@ export function createTrees(db: Database) {
       return get(id)
     },
 
-    setSkill(id: string, name: string, on: boolean): Tree | null {
+    switchSkills(
+      id: string,
+      {on, off}: {on: SkillRef[]; off: SkillRef[]}
+    ): Tree | null {
       if (!get(id)) return null
 
-      setSkill(db, id, {name, on})
-
-      return get(id)
-    },
-
-    setPluginSkill(id: string, skill: PluginSkillRef, on: boolean) {
-      if (!get(id)) return null
-
-      const switched = {treeId: id, pluginId: skill.pluginId}
-
-      if (on) switchPluginSkillsOn(db, switched, [skill.name])
-      else switchPluginSkillsOff(db, switched, [skill.name])
+      db.transaction(tx => {
+        switchSkillsOff(tx, id, off)
+        switchSkillsOn(tx, id, on)
+      })
 
       return get(id)
     },
@@ -382,8 +377,15 @@ export function createTrees(db: Database) {
       const switched = {treeId: id, pluginId: plugin.id}
 
       db.transaction(tx => {
-        if (on) switchPluginSkillsOn(tx, switched, plugin.skillNames)
-        else switchPluginSkillsOff(tx, switched, null)
+        if (on) {
+          switchSkillsOn(
+            tx,
+            id,
+            plugin.skillNames.map(name => ({pluginId: plugin.id, name}))
+          )
+        } else {
+          switchPluginSkillsOff(tx, switched, null)
+        }
 
         setPluginServers(tx, switched, on)
       })

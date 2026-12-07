@@ -12,7 +12,7 @@ import {explainingLabels} from '#modules/thread-replay/main'
 import {claudeReplyEnvironment} from './environment'
 import {permissionOptions} from './permissions'
 import {sandboxSettings} from './sandbox-settings'
-import {SKILL_SET_PLUGIN, skillSetFolder} from './skill-set'
+import {skillSet} from './skill-set'
 
 /**
  * Named one by one: Claude Code's preset adds tools that outlive the Reply or
@@ -46,14 +46,12 @@ function skillOptions(
 ): Pick<Options, 'plugins' | 'skills'> {
   if (skills.length === 0) return {}
 
-  const path = skillSetFolder(skills, vendorProgram.configDir, platform)
+  const {folders, allowed} = skillSet(skills, vendorProgram.configDir, platform)
 
   return {
-    plugins: [{type: 'local', path}],
+    plugins: folders.map(path => ({type: 'local', path})),
     // Else the Skill tool lists the built-in Skills too.
-    ...(tools.claudeBuiltInSkills
-      ? {}
-      : {skills: skills.map(({name}) => `${SKILL_SET_PLUGIN}:${name}`)}),
+    ...(tools.claudeBuiltInSkills ? {} : {skills: allowed}),
   }
 }
 

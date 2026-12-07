@@ -304,13 +304,16 @@ it('closes one started with other MCP servers instead of giving it back, and giv
   expect(warm.size).toBe(0)
 })
 
-it('closes one started with other Skills instead of giving it back, and gives back one with the same Skills listed in another order', () => {
+it('closes one started with other Skills, or a Skill under another Plugin’s name, instead of giving it back, and gives back one with the same Skills listed in another order', () => {
   const warm = warmSessions(6)
-  const alpha = {name: 'alpha', folder: '/skills/alpha'}
-  const beta = {name: 'beta', folder: '/skills/beta'}
+  const alpha = {name: 'alpha', folder: '/skills/alpha', plugin: null}
+  const beta = {name: 'beta', folder: '/skills/beta', plugin: null}
   const one = {...session('s1', 'm1'), skills: [alpha, beta]}
+  const two = {...session('s2', 'm2'), skills: [alpha]}
   warm.add(one)
   warm.release(one)
+  warm.add(two)
+  warm.release(two)
 
   const sameSkills = {
     model: 'haiku',
@@ -332,7 +335,14 @@ it('closes one started with other Skills instead of giving it back, and gives ba
       {...sameSkills, skills: [alpha, {...beta, folder: '/other/beta'}]}
     )
   ).toBeNull()
+  expect(
+    warm.claim(
+      {sessionId: 's2', messageId: 'm2'},
+      {...sameSkills, skills: [{...alpha, plugin: 'kit'}]}
+    )
+  ).toBeNull()
   expect(one.closed).toBe(true)
+  expect(two.closed).toBe(true)
   expect(warm.size).toBe(0)
 })
 

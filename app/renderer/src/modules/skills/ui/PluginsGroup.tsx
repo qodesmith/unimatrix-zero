@@ -1,5 +1,5 @@
 import type {PluginAdditionState} from '../plugin-addition/machine'
-import type {PluginEntry} from '@uz/contract/skills'
+import type {PluginEntry, SkillLibrary} from '@uz/contract/skills'
 
 import {Refusal, bridge, useCommand} from '#modules/bridge/main'
 import {whatItRuns} from '#modules/mcp-servers/main'
@@ -10,8 +10,8 @@ import {useId} from 'react'
 
 import {toastPluginAdded} from '../added-toast'
 import {usePluginAddition} from '../plugin-addition/use-plugin-addition'
-import {usePlugins} from '../use-skills'
-import {skillsLine, toReview} from '../words'
+import {useSkillLibrary} from '../use-skills'
+import {markedNames, toReview} from '../words'
 import {ChangesToReview} from './ChangesToReview'
 import {DeleteEntryDialog} from './DeleteEntryDialog'
 import {PluginReviewDialog} from './PluginReviewDialog'
@@ -21,10 +21,10 @@ interface PluginsGroupProps {
 }
 
 export function PluginsGroup({openTreeId}: PluginsGroupProps) {
-  const plugins = usePlugins()
+  const library = useSkillLibrary()
 
   const addition = usePluginAddition(entry =>
-    toastPluginAdded(entry, openTreeId)
+    toastPluginAdded(entry, {openTreeId, library})
   )
 
   const {state} = addition
@@ -35,8 +35,8 @@ export function PluginsGroup({openTreeId}: PluginsGroupProps) {
       reachNote="Editing an entry reaches every Tree that uses it. ‘On in new Trees’ affects only Trees created later."
     >
       <div className="flex flex-col gap-3">
-        {plugins.map(entry => (
-          <PluginItem key={entry.id} entry={entry} />
+        {library.plugins.map(entry => (
+          <PluginItem key={entry.id} entry={entry} library={library} />
         ))}
       </div>
       <div className="flex flex-wrap gap-2">
@@ -87,7 +87,12 @@ function isBusy(state: PluginAdditionState) {
   }
 }
 
-function PluginItem({entry}: {entry: PluginEntry}) {
+interface PluginItemProps {
+  entry: PluginEntry
+  library: SkillLibrary
+}
+
+function PluginItem({entry, library}: PluginItemProps) {
   const headingId = useId()
   const onInNewTrees = useCommand()
   const deletion = useDialogCommand()
@@ -115,7 +120,7 @@ function PluginItem({entry}: {entry: PluginEntry}) {
         )}
         {entry.skills.length > 0 && (
           <p className="text-sm text-muted-foreground">
-            {skillsLine(entry.skills)}
+            Skills: {markedNames(library, entry)}
           </p>
         )}
         {entry.mcpServers.length > 0 && (

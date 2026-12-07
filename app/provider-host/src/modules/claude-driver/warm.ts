@@ -31,7 +31,9 @@ function byId(servers: McpServerConfig[]) {
 }
 
 function byName(skills: SkillConfig[]) {
-  return Object.fromEntries(skills.map(({name, folder}) => [name, folder]))
+  return Object.fromEntries(
+    skills.map(({name, folder, plugin}) => [`${plugin ?? ''}:${name}`, folder])
+  )
 }
 
 export interface WarmSession {

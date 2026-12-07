@@ -3,7 +3,7 @@ import os from 'node:os'
 import path from 'node:path'
 import {beforeEach, expect, it} from 'vitest'
 
-import {skillSetFolder} from './skill-set'
+import {skillSet} from './skill-set'
 
 let root: string
 
@@ -18,21 +18,45 @@ function skillFolder(name: string) {
   return folder
 }
 
-it('links one Skill per name in any case, the first one given', () => {
+function pluginName(folder: string) {
+  return JSON.parse(
+    fs.readFileSync(path.join(folder, '.claude-plugin', 'plugin.json'), 'utf8')
+  )
+}
+
+it('links one Skill per name in any case in each plugin, the first one given', () => {
   const first = skillFolder('first')
   const second = skillFolder('second')
 
-  const set = skillSetFolder(
+  const {folders, allowed} = skillSet(
     [
-      {name: 'pdf', folder: first},
-      {name: 'PDF', folder: second},
+      {name: 'pdf', folder: first, plugin: null},
+      {name: 'PDF', folder: second, plugin: null},
     ],
     path.join(root, 'config'),
     process.platform
   )
 
-  const skills = path.join(set, 'skills')
+  const skills = path.join(folders[0] ?? '', 'skills')
 
   expect(fs.readdirSync(skills)).toEqual(['pdf'])
   expect(fs.realpathSync(path.join(skills, 'pdf'))).toBe(fs.realpathSync(first))
+  expect(allowed).toEqual(['library:pdf'])
+})
+
+it('gives its own plugin another name when one of the user’s is called library in any case', () => {
+  const {folders, allowed} = skillSet(
+    [
+      {name: 'pdf', folder: skillFolder('pdf'), plugin: null},
+      {name: 'lint', folder: skillFolder('lint'), plugin: 'Library'},
+    ],
+    path.join(root, 'config'),
+    process.platform
+  )
+
+  expect(folders.map(pluginName)).toEqual([
+    {name: 'Library'},
+    {name: 'library-2'},
+  ])
+  expect(allowed).toEqual(['Library:lint', 'library-2:pdf'])
 })

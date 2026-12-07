@@ -45,7 +45,7 @@ it('reads the libraries again once when the Tree panel shows them, and lists wha
   const main = await renderWithin(
     <TreeSkillsAndPlugins
       treeId={crypto.randomUUID()}
-      skillNames={[]}
+      folderSkills={[]}
       pluginSkills={[]}
       mcpServerIds={[]}
     />

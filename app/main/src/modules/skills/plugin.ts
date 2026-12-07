@@ -1,12 +1,12 @@
 import type {Environment} from '#modules/login-shell/main'
-import type {PluginFound, Skill} from '@uz/contract/skills'
+import type {PluginFound} from '@uz/contract/skills'
 
 import fs from 'node:fs'
 import path from 'node:path'
 import {z} from 'zod'
 
 import {pluginServers} from './plugin-servers'
-import {scanSkillFolder} from './scan'
+import {oncePerName, scanSkillFolder} from './scan'
 
 const MANIFESTS = ['.codex-plugin/plugin.json', '.claude-plugin/plugin.json']
 
@@ -69,13 +69,7 @@ function skillsOf(folder: string, manifest: Manifest | null) {
     roots.push(folder)
   }
 
-  const byName = new Map<string, Skill>()
-
-  for (const skill of roots.flatMap(root => scanSkillFolder(root).skills)) {
-    if (!byName.has(skill.name)) byName.set(skill.name, skill)
-  }
-
-  return [...byName.values()]
+  return oncePerName(roots.flatMap(root => scanSkillFolder(root).skills))
 }
 
 function unsupportedIn(folder: string, manifest: Manifest | null) {
@@ -88,10 +82,7 @@ function unsupportedIn(folder: string, manifest: Manifest | null) {
 }
 
 /** What the folder holds now; throws, in plain words, when it can't be read. */
-export function readPlugin(
-  folder: string,
-  env: Environment
-): PluginFound & {manifest: boolean} {
+export function readPlugin(folder: string, env: Environment): PluginFound {
   if (!fs.statSync(folder, {throwIfNoEntry: false})?.isDirectory()) {
     throw new PluginRefusedError(
       'That folder can’t be opened. Check that it’s still on this computer, then add it again.'
@@ -104,22 +95,22 @@ export function readPlugin(
   return {
     folder,
     name: manifest?.name ?? path.basename(folder),
+    namespaced: manifest !== null,
     skills: skillsOf(folder, manifest),
     mcpServers: servers,
     unsupported: unsupportedIn(folder, manifest),
     dropped,
-    manifest: manifest !== null,
   }
 }
 
 /** A folder to add as a Plugin, refused in plain words when it isn't one. */
 export function pluginFound(folder: string, env: Environment): PluginFound {
-  const {manifest, ...found} = readPlugin(folder, env)
+  const found = readPlugin(folder, env)
   const empty = found.skills.length === 0 && found.mcpServers.length === 0
 
   if (
     empty &&
-    !manifest &&
+    !found.namespaced &&
     MARKETPLACES.some(file => fs.existsSync(path.join(folder, file)))
   ) {
     throw new PluginRefusedError(

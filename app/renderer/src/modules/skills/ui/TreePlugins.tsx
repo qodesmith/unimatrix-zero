@@ -1,10 +1,11 @@
 import type {Command} from '@uz/contract/commands'
 import type {PluginEntry, PluginSkillRef} from '@uz/contract/skills'
 
-import {Refusal, useCommand} from '#modules/bridge/main'
+import {Refusal} from '#modules/bridge/main'
 import {ServerNotes, whatItRuns} from '#modules/mcp-servers/main'
 import {Group, Toggle} from '#modules/settings/main'
 
+import {useTreeSwitch} from '../tree-switch'
 import {usePlugins} from '../use-skills'
 import {ChangesToReview} from './ChangesToReview'
 
@@ -20,7 +21,7 @@ export function TreePlugins({
   mcpServerIds,
 }: TreePluginsProps) {
   const plugins = usePlugins()
-  const switchOne = useCommand()
+  const switchOne = useTreeSwitch()
 
   return (
     <Group legend="Plugins">
