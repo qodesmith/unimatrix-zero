@@ -115,10 +115,10 @@ it('points Codex at every library Skill, rescans the Tree’s working copy, and 
     },
   ])
   expect(rules).toEqual({
-    'skills.config': [above, admin, offLibrary, stray]
-      .map(folder => path.join(folder, 'SKILL.md'))
-      .toSorted()
-      .map(file => ({path: file, enabled: false})),
+    'skills.config': [above, admin, stray, offLibrary].map(folder => ({
+      path: path.join(folder, 'SKILL.md'),
+      enabled: false,
+    })),
   })
 })
 

@@ -70,9 +70,11 @@ export function heldForReview({
 }: ConfigRow) {
   if (pluginId === null) return false
 
-  const now = McpTransportSchema.parse(transport)
+  const current = McpTransportSchema.parse(transport)
 
-  return now.type === 'stdio' && !isDeepStrictEqual(now, acceptedTransport)
+  return (
+    current.type === 'stdio' && !isDeepStrictEqual(current, acceptedTransport)
+  )
 }
 
 function usable(rows: (ConfigRow & {id: string})[]): McpServerConfig[] {

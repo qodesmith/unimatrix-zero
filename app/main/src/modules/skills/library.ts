@@ -1,5 +1,5 @@
 import type {Database} from '#modules/database/main'
-import type {Skill, SkillFolderEntry} from '@uz/contract/skills'
+import type {SkillFolderEntry} from '@uz/contract/skills'
 
 import {schema} from '#modules/database/main'
 import {asc, eq, inArray, sql} from 'drizzle-orm'
@@ -62,11 +62,6 @@ export function createSkillFolders(db: Database) {
 
   return {
     list: () => entriesOf(rows()),
-
-    /** Each library Skill by name, the first folder's when two hold it. */
-    skills(): Skill[] {
-      return entriesOf(rows()).flatMap(({skills}) => skills)
-    },
 
     /** A Skill counts only when the folder that wins it is on in new Trees. */
     namesOnInNewTrees(): string[] {

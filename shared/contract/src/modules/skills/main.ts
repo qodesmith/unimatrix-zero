@@ -75,12 +75,13 @@ export const SkillLibrarySchema = z.strictObject({
 export type SkillLibrary = z.infer<typeof SkillLibrarySchema>
 
 /** What a Plugin folder holds, read before anything is saved. */
-export const PluginFoundSchema = z.strictObject({
-  folder: FolderSchema,
-  name: z.string().min(1),
-  skills: z.array(SkillSchema),
+export const PluginFoundSchema = PluginEntrySchema.pick({
+  folder: true,
+  name: true,
+  skills: true,
+  unsupported: true,
+}).extend({
   mcpServers: z.array(McpServerDraftSchema),
-  unsupported: UnsupportedSchema,
   /** Parts of its MCP servers the app can't hold. */
   dropped: z.array(z.string().min(1)),
 })
@@ -100,9 +101,6 @@ export const PluginSkillRefSchema = z.strictObject({
 export type PluginSkillRef = z.infer<typeof PluginSkillRefSchema>
 
 /** A Skill switched on in the Tree, as a Reply loads it. */
-export const SkillConfigSchema = z.strictObject({
-  name: SkillNameSchema,
-  folder: FolderSchema,
-})
+export const SkillConfigSchema = SkillSchema.pick({name: true, folder: true})
 
 export type SkillConfig = z.infer<typeof SkillConfigSchema>
