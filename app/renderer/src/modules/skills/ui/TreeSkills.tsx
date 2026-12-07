@@ -1,7 +1,7 @@
 import {Refusal, useCommand} from '#modules/bridge/main'
 import {Group, Toggle} from '#modules/settings/main'
 
-import {uniqueByName, useSkillFolders} from '../use-skills'
+import {useSkillFolders} from '../use-skills'
 
 interface TreeSkillsProps {
   treeId: string
@@ -9,7 +9,7 @@ interface TreeSkillsProps {
 }
 
 export function TreeSkills({treeId, skillNames}: TreeSkillsProps) {
-  const skills = uniqueByName(useSkillFolders())
+  const skills = useSkillFolders().flatMap(folder => folder.skills)
   const setSkill = useCommand()
 
   return (

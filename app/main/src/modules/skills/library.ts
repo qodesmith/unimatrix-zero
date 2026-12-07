@@ -40,6 +40,10 @@ export function createSkillFolders(db: Database) {
       .all()
   }
 
+  /**
+   * Every switched-on Skill when the folder can't be read, since which were its
+   * own is unknown.
+   */
   function goneNames(folder: string) {
     const {skills, missing} = scanSkillFolder(folder)
 
@@ -111,8 +115,7 @@ export function createSkillFolders(db: Database) {
     },
 
     /**
-     * Switches off, in every Tree, each of its Skills that no other folder
-     * holds; every switched-on one no other folder holds when it can't be read.
+     * Switches its Skills off in every Tree, except those another folder holds.
      * Null for a folder the library doesn't have.
      */
     delete(id: string): {treeIds: string[]} | null {

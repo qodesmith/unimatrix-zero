@@ -31,8 +31,7 @@ export interface Rescanned {
   changed: boolean
   /** Trees that lost a server gone from its Plugin. */
   treeIds: string[]
-  /** Servers whose status no longer holds. */
-  forget: string[]
+  staleServerIds: string[]
 }
 
 function read(folder: string, env: Environment) {
@@ -159,7 +158,7 @@ export function createPluginRows(db: Database) {
     {env, now}: {env: Environment; now: Date}
   ) {
     const found = read(plugin.folder, env)
-    const outcome: Rescanned = {changed: false, treeIds: [], forget: []}
+    const outcome: Rescanned = {changed: false, treeIds: [], staleServerIds: []}
 
     if (!found) return outcome
 
@@ -172,7 +171,7 @@ export function createPluginRows(db: Database) {
         insertServer(tx, plugin, server, {now, seen: false})
         outcome.changed = true
       } else if (updateServer(tx, row, server.transport)) {
-        outcome.forget.push(row.serverId)
+        outcome.staleServerIds.push(row.serverId)
         outcome.changed = true
       }
     }
@@ -182,7 +181,7 @@ export function createPluginRows(db: Database) {
     )
 
     outcome.treeIds = deleteServers(tx, gone)
-    outcome.forget.push(...gone.map(row => row.serverId))
+    outcome.staleServerIds.push(...gone.map(row => row.serverId))
     outcome.changed ||= gone.length > 0
 
     return outcome
@@ -328,9 +327,9 @@ export function createPluginRows(db: Database) {
               treeIds: [
                 ...new Set([...all.treeIds, ...one.treeIds]),
               ].toSorted(),
-              forget: [...all.forget, ...one.forget],
+              staleServerIds: [...all.staleServerIds, ...one.staleServerIds],
             }),
-            {changed: false, treeIds: [], forget: []}
+            {changed: false, treeIds: [], staleServerIds: []}
           )
       )
     },

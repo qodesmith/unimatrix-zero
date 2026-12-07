@@ -2113,7 +2113,7 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
     }
   }, 180_000)
 
-  it('[dep:codex-skills] offers a library Skill only in the threads of a Tree that has it on, on one app-server, keeps each thread to its own Skills when resumed on another and forked, and keeps a Skill in the home’s .agents/skills out of all of them', async () => {
+  it('[dep:codex-skills] offers a library Skill only in the threads of a Tree that has it on, on one app-server, keeps each thread to its own Skills when resumed on another and forked, and keeps a Skill in the home’s .agents/skills and one in the git repo’s .agents/skills above the working copy out of all of them, while offering the working copy’s own', async () => {
     if (!folder || !signedIn) return
 
     const api = await startRecordingApi(signedIn)
@@ -2122,6 +2122,16 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
     const library = newFolder()
     const libraryWord = skillIn(path.join(library, 'library-word'))
     skillIn(path.join(userHome, '.agents', 'skills', 'stray-word'))
+    const repo = newFolder()
+    const initialized = spawnSync('git', ['init', '--quiet'], {cwd: repo})
+
+    if (initialized.status !== 0) {
+      throw new Error(`git init failed: ${initialized.stderr.toString()}`)
+    }
+
+    skillIn(path.join(repo, '.agents', 'skills', 'parent-word'))
+    const linked = path.join(repo, 'work')
+    skillIn(path.join(linked, '.agents', 'skills', 'own-word'))
 
     const answers: string[] = []
 
@@ -2131,7 +2141,7 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
       onLine: line => answers.push(JSON.stringify(line)),
     })
 
-    const off = {skillRoots: [libraryWord]}
+    const off = {skillRoots: [libraryWord], workingCopy: linked}
     const on = {...off, skills: [{name: 'library-word', folder: libraryWord}]}
 
     function sentToModel() {
@@ -2172,25 +2182,33 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
       for (const done of [a, b, forked]) expectComplete(done.events)
 
       expect(forked.session?.sessionId).not.toBe(b.session.sessionId)
-      // Codex found the home's Skill, so only the off-rules keep it out.
-      expect(answers.some(answer => answer.includes('stray-word'))).toBe(true)
+
+      // Codex found the home's and the repo's Skills, so only the off-rules keep them out.
+      for (const word of ['stray-word', 'parent-word']) {
+        expect(answers.some(answer => answer.includes(word))).toBe(true)
+      }
+
       expect(startedOn).toContain('library-word')
       expect(resumedOn).toContain('library-word')
 
       for (const sent of [startedOn, resumedOn]) {
         expect(sent).not.toContain('stray-word')
+        expect(sent).not.toContain('parent-word')
+        expect(sent).toContain('own-word')
       }
 
       for (const sent of [startedOff, resumedOff, forkedOff]) {
         expect(sent).not.toContain('library-word')
         expect(sent).not.toContain('stray-word')
+        expect(sent).not.toContain('parent-word')
+        expect(sent).toContain('own-word')
       }
 
       await closed()
     } finally {
       api.close()
 
-      for (const made of [home, userHome, library]) {
+      for (const made of [home, userHome, library, repo]) {
         fs.rmSync(made, {recursive: true, force: true})
       }
     }

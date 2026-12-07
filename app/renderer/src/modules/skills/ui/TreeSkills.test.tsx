@@ -28,7 +28,7 @@ function group() {
   return page.getByRole('group', {name: 'Skills'})
 }
 
-it('has one switch per Skill name, described by the first folder that has it, on where the Tree holds the name, and a flip sends that one Skill', async () => {
+it('has a switch for each Skill in each folder, with its description, on where the Tree holds the name, and a flip sends that one Skill', async () => {
   const main = await renderGroup(
     {
       folders: [
@@ -37,10 +37,7 @@ it('has one switch per Skill name, described by the first folder that has it, on
         }),
         folderEntry({
           folder: '/Users/sam/.claude/skills',
-          skills: [
-            skill('pdf', {description: 'Another PDF Skill.'}),
-            skill('slides'),
-          ],
+          skills: [skill('slides')],
         }),
       ],
     },
@@ -53,7 +50,6 @@ it('has one switch per Skill name, described by the first folder that has it, on
   await expect
     .element(group().getByText('Reads and fills in PDFs.'))
     .toBeVisible()
-  expect(group().getByText('Another PDF Skill.').query()).toBeNull()
   expect(group().getByRole('switch').all()).toHaveLength(2)
 
   const slides = group().getByRole('switch', {name: 'slides'})

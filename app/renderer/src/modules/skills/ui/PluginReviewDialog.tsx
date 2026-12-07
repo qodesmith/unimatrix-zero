@@ -13,7 +13,7 @@ import {
   AlertDialogTitle,
 } from '#shadcn/ui/alert-dialog'
 
-import {skillNames} from '../words'
+import {skillsLine} from '../words'
 
 interface PluginReviewDialogProps {
   found: PluginFound | null
@@ -54,7 +54,7 @@ export function PluginReviewDialog({
             ))}
           </ul>
           {found && found.skills.length > 0 && (
-            <p className="text-sm">{skillNames(found.skills)}</p>
+            <p className="text-sm">{skillsLine(found.skills)}</p>
           )}
           <Listed
             label="Not used"

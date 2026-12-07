@@ -1,6 +1,6 @@
 import type {PluginEntry, Skill} from '@uz/contract/skills'
 
-export function skillNames(skills: Skill[]) {
+export function skillsLine(skills: Skill[]) {
   return `Skills: ${skills.map(({name}) => name).join(', ')}`
 }
 

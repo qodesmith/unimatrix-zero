@@ -1,5 +1,4 @@
 import type {SkillsStore} from './library-store'
-import type {Skill, SkillLibrary} from '@uz/contract/skills'
 
 import {bridge} from '#modules/bridge/main'
 import {useSelector} from '@tanstack/react-store'
@@ -21,17 +20,6 @@ export function useSkillFolders() {
 
 export function usePlugins() {
   return useSelector(useSkillsStore(), state => state.plugins)
-}
-
-/** One per name: the first folder that has it wins. */
-export function uniqueByName(folders: SkillLibrary['folders']) {
-  const byName = new Map<string, Skill>()
-
-  for (const skill of folders.flatMap(folder => folder.skills)) {
-    if (!byName.has(skill.name)) byName.set(skill.name, skill)
-  }
-
-  return [...byName.values()]
 }
 
 /** Reads every library folder and Plugin again once the caller mounts. */

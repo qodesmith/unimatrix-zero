@@ -25,15 +25,14 @@ const ManifestSchema = z.looseObject({
 
 type Manifest = z.infer<typeof ManifestSchema>
 
-/** Each part the app never runs: its manifest key and the paths that hold it. */
-const UNSUPPORTED: [string, string | null, string[]][] = [
-  ['Hooks, which never run', 'hooks', ['hooks/hooks.json']],
-  ['Commands', 'commands', ['commands']],
-  ['Agents', 'agents', ['agents']],
-  ['Output styles', 'outputStyles', ['output-styles']],
-  ['LSP servers', 'lspServers', ['.lsp.json']],
-  ['Monitors', null, ['monitors']],
-  ['Programs in its bin folder', null, ['bin']],
+const UNSUPPORTED: {words: string; key: string | null; paths: string[]}[] = [
+  {words: 'Hooks, which never run', key: 'hooks', paths: ['hooks/hooks.json']},
+  {words: 'Commands', key: 'commands', paths: ['commands']},
+  {words: 'Agents', key: 'agents', paths: ['agents']},
+  {words: 'Output styles', key: 'outputStyles', paths: ['output-styles']},
+  {words: 'LSP servers', key: 'lspServers', paths: ['.lsp.json']},
+  {words: 'Monitors', key: null, paths: ['monitors']},
+  {words: 'Programs in its bin folder', key: null, paths: ['bin']},
 ]
 
 class PluginRefusedError extends Error {}
@@ -82,7 +81,7 @@ function skillsOf(folder: string, manifest: Manifest | null) {
 }
 
 function unsupportedIn(folder: string, manifest: Manifest | null) {
-  return UNSUPPORTED.flatMap(([words, key, paths]) =>
+  return UNSUPPORTED.flatMap(({words, key, paths}) =>
     (key !== null && manifest?.[key] !== undefined) ||
     paths.some(each => exists(path.join(folder, each)))
       ? [words]

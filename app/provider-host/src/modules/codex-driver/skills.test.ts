@@ -69,7 +69,7 @@ function fakeAppServer(listed: ReturnType<typeof listing>) {
   return {server, requests}
 }
 
-it('points Codex at every library Skill, rescans the Tree’s working copy, and turns off each user or admin Skill the Tree hasn’t on, by its path, whichever path reaches an on one', async () => {
+it('points Codex at every library Skill, rescans the Tree’s working copy, and turns off each user or admin Skill the Tree hasn’t on and each repo Skill above the working copy, by its path, whichever path reaches an on one', async () => {
   const base = root()
   const configDir = path.join(base, 'codex-home')
   const library = skillIn(path.join(base, 'library', 'on'))
@@ -79,6 +79,7 @@ it('points Codex at every library Skill, rescans the Tree’s working copy, and 
   const stray = skillIn(path.join(base, 'home', '.agents', 'skills', 'stray'))
   const offLibrary = skillIn(path.join(base, 'library', 'off'))
   const admin = skillIn(path.join(base, 'etc', 'codex', 'skills', 'admin'))
+  const above = skillIn(path.join(base, '.agents', 'skills', 'above'))
 
   const {server, requests} = fakeAppServer(
     listing([
@@ -92,6 +93,7 @@ it('points Codex at every library Skill, rescans the Tree’s working copy, and 
         folder: path.join(base, 'tree', '.agents', 'skills', 'r'),
         scope: 'repo',
       },
+      {folder: above, scope: 'repo'},
     ])
   )
 
@@ -113,7 +115,7 @@ it('points Codex at every library Skill, rescans the Tree’s working copy, and 
     },
   ])
   expect(rules).toEqual({
-    'skills.config': [admin, offLibrary, stray]
+    'skills.config': [above, admin, offLibrary, stray]
       .map(folder => path.join(folder, 'SKILL.md'))
       .toSorted()
       .map(file => ({path: file, enabled: false})),

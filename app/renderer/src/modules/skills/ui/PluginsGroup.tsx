@@ -11,7 +11,7 @@ import {useId} from 'react'
 import {toastPluginAdded} from '../added-toast'
 import {usePluginAddition} from '../plugin-addition/use-plugin-addition'
 import {usePlugins} from '../use-skills'
-import {skillNames, toReview} from '../words'
+import {skillsLine, toReview} from '../words'
 import {ChangesToReview} from './ChangesToReview'
 import {DeleteEntryDialog} from './DeleteEntryDialog'
 import {PluginReviewDialog} from './PluginReviewDialog'
@@ -104,7 +104,7 @@ function PluginItem({entry}: {entry: PluginEntry}) {
         )}
         {entry.skills.length > 0 && (
           <p className="text-sm text-muted-foreground">
-            {skillNames(entry.skills)}
+            {skillsLine(entry.skills)}
           </p>
         )}
         {entry.mcpServers.length > 0 && (

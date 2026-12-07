@@ -9,10 +9,11 @@ type Skilled = Pick<ReplyRequest, 'skills' | 'skillRoots' | 'workingCopy'> & {
 }
 
 /**
- * `system` follows Built-in Skills, and `repo` holds a linked folder's own
- * Skills.
+ * `system` follows Built-in Skills. `repo` also holds the `.agents/skills` of
+ * every folder above the working copy up to its git repo's root, so only the
+ * working copy's own stay on.
  */
-const RULED_SCOPES = new Set(['user', 'admin'])
+const RULED_SCOPES = new Set(['user', 'admin', 'repo'])
 
 async function real(folder: string) {
   return fs.realpath(folder).catch(() => folder)
@@ -47,6 +48,7 @@ export async function skillRulesOf(
 
   // Their own switch, "Remote plugins", governs them.
   const plugins = await real(path.join(vendorProgram.configDir, 'plugins'))
+  const own = path.join(await real(workingCopy), '.agents', 'skills')
 
   const off = await Promise.all(
     listed.data
@@ -55,7 +57,12 @@ export async function skillRulesOf(
       .map(async skill => {
         const folder = await real(path.dirname(skill.path))
 
-        return on.has(folder) || isUnder(folder, plugins) ? [] : [skill.path]
+        const kept =
+          on.has(folder) ||
+          isUnder(folder, plugins) ||
+          (skill.scope === 'repo' && isUnder(folder, own))
+
+        return kept ? [] : [skill.path]
       })
   )
 

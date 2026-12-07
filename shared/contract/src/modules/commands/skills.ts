@@ -26,7 +26,6 @@ const SkillFolderDeleteCommand = z.strictObject({
   id: z.uuid(),
 })
 
-/** Reads every library folder and Plugin again. */
 const SkillsRescanCommand = z.strictObject({
   type: z.literal('skills.rescan'),
 })

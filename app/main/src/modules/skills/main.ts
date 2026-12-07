@@ -73,14 +73,16 @@ export function createSkills({
 
     if (!rescanned.changed) return false
 
-    for (const serverId of rescanned.forget) mcp.forgetStatus(serverId)
+    for (const serverId of rescanned.staleServerIds) mcp.forgetStatus(serverId)
 
     publish(mcp.libraryChanged())
 
     for (const treeId of rescanned.treeIds) onTreeChanged(treeId)
 
     mcp.check(
-      mcp.library.inUse().filter(server => rescanned.forget.includes(server.id))
+      mcp.library
+        .inUse()
+        .filter(server => rescanned.staleServerIds.includes(server.id))
     )
 
     return true
