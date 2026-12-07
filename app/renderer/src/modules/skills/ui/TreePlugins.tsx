@@ -34,6 +34,9 @@ export function TreePlugins({
           <PluginSwitches
             key={plugin.id}
             plugin={plugin}
+            nameShared={plugins.some(
+              other => other.id !== plugin.id && other.name === plugin.name
+            )}
             skillOn={name =>
               pluginSkills.some(
                 ref => ref.pluginId === plugin.id && ref.name === name
@@ -60,12 +63,19 @@ type Switch = WithoutTree<
 
 interface PluginSwitchesProps {
   plugin: PluginEntry
+  nameShared: boolean
   skillOn: (name: string) => boolean
   serverOn: (id: string) => boolean
   run: (command: Switch) => void
 }
 
-function PluginSwitches({plugin, skillOn, serverOn, run}: PluginSwitchesProps) {
+function PluginSwitches({
+  plugin,
+  nameShared,
+  skillOn,
+  serverOn,
+  run,
+}: PluginSwitchesProps) {
   const usable = plugin.mcpServers.filter(server => !server.toReview)
   const parts = plugin.skills.length + usable.length
 
@@ -75,10 +85,27 @@ function PluginSwitches({plugin, skillOn, serverOn, run}: PluginSwitchesProps) {
     usable.every(({id}) => serverOn(id))
 
   return (
-    <div role="group" aria-label={plugin.name} className="flex flex-col gap-2">
+    <div
+      role="group"
+      aria-label={
+        nameShared ? `${plugin.name} at ${plugin.folder}` : plugin.name
+      }
+      className="flex flex-col gap-2"
+    >
       <Toggle
         label={plugin.name}
-        description="All its Skills and MCP servers at once."
+        description={
+          nameShared ? (
+            <>
+              All its Skills and MCP servers at once.
+              <span className="block font-mono text-xs break-all">
+                From {plugin.folder}
+              </span>
+            </>
+          ) : (
+            'All its Skills and MCP servers at once.'
+          )
+        }
         checked={whole}
         onChange={on => run({type: 'tree.set-plugin', pluginId: plugin.id, on})}
       />

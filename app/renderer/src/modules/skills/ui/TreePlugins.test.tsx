@@ -266,6 +266,28 @@ it('names each Plugin’s folder in a clash between two Plugins with one name', 
     .toBeVisible()
 })
 
+function pluginAt(folder: string) {
+  return page
+    .getByRole('group', {name: 'Plugins'})
+    .getByRole('group', {name: `Writer at ${folder}`, exact: true})
+}
+
+it('tells two Plugins with one name apart by their folders, and only those', async () => {
+  const oldWriter = pluginEntry({folder: '/Users/sam/old/writer'})
+
+  await renderGroup({plugins: [oldWriter, writer, reader]})
+
+  for (const folder of ['/Users/sam/old/writer', '/Users/sam/plugins/writer']) {
+    await expect
+      .element(pluginAt(folder).getByText(`From ${folder}`, {exact: true}))
+      .toBeVisible()
+  }
+
+  await expect
+    .element(plugin('Reader').getByText(/^From /))
+    .not.toBeInTheDocument()
+})
+
 it('says why main refused a flip', async () => {
   await renderGroup({plugins: [writer], refuses: ['tree.set-plugin']})
 
