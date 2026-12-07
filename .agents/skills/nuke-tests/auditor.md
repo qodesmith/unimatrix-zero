@@ -27,10 +27,10 @@ When one has the label, the test **pins** that issue: put the number in its row,
 
 ## Left as they are
 
-Mark Keep what the last paragraph of `testing.md` § Keep a guard on what the app can't lose keeps, and cite it.
+Mark Keep what the paragraph in `testing.md` § Keep a guard on what the app can't lose on live tests, `@ts-expect-error` lines and a machine test's cells keeps, and cite it.
 
 ## Report
 
-One row per test: file, `describe` path and title, verdict, reason, break, and the issue it pins, if any. Name the break; the over-cut review runs the breaks that matter.
+One row per test: file, `describe` path and title, verdict, reason, break, the issue it pins, if any, and the area of `testing.md` § Keep a guard on what the app can't lose it sits in, if any. Name the break; the over-cut review runs the breaks that matter.
 
 Done when every test in the batch has a row.

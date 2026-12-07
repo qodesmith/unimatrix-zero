@@ -13,6 +13,7 @@ The scope is the paths the user names, or the whole suite.
 
 ## Before you start
 
+- Start only when `git status` shows no changes: the reviewers restore the code after each break and the cuts edit test files, so the user's own edits would be lost. If it shows any, ask the user to commit their work first.
 - Read `CODE_STYLE.md`, then what its line "Write, run, fix or delete a test" loads: `/tdd` and `docs/code-style/testing.md`. `testing.md` is the rubric: every verdict cites the section that decides it.
 - Read the non-developer's path in `docs/prd/01-initial-release/01-product.md`, `docs/provider-dependencies.md`, and each ADR the section "Keep a guard on what the app can't lose" names.
 
@@ -22,7 +23,7 @@ The scope is the paths the user names, or the whole suite.
 - Run the suite once with Vitest's JSON reporter, and record each file's time and each project's test count.
 - Run each `.browser.test.ts` under node: copy it beside itself as `<name>.node-probe.test.ts`, run that with `--project node`, record which tests pass, and delete the copy. A test that passes there needs no browser.
 
-Done when every test file in scope has its time, its project, and, for a `.browser.test.ts`, its node result.
+Done when every test file in scope has its time, its project, and, for a `.browser.test.ts`, its node result, and each test file Vitest doesn't list has its reason.
 
 ## 2. Audit
 
@@ -32,7 +33,7 @@ Done when every test in scope has one verdict and its reason.
 
 ## 3. Over-cut review
 
-Every Delete and Merge that pins a bug, or sits in an area of "Keep a guard on what the app can't lose", goes to a reviewer briefed with [reviewer.md](reviewer.md). A break edits the code, so the reviewers run one at a time.
+Every Delete and Merge whose row names an issue it pins or an area of "Keep a guard on what the app can't lose" goes to a reviewer briefed with [reviewer.md](reviewer.md). A break edits the code, so the reviewers run one at a time.
 
 Done when each of those cuts names its break and the surviving test that went red, or is turned back to Keep.
 
@@ -52,5 +53,6 @@ Tell the user:
 - The cuts per `testing.md` rule.
 - Each break from step 3, and the test that went red.
 - The To node later list, as follow-up work.
+- Each test file Vitest doesn't list, and its reason.
 
-Done when the user has all four.
+Done when the user has all five.
