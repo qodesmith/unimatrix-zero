@@ -13,7 +13,7 @@ import {
   SignInStepEvent,
 } from '#modules/providers/main'
 import {SettingsSchema} from '#modules/settings/main'
-import {SkillLibrarySchema} from '#modules/skills/main'
+import {SkillClashSchema, SkillLibrarySchema} from '#modules/skills/main'
 import {SystemPromptLibrarySchema} from '#modules/system-prompts/main'
 import {TreeSchema} from '#modules/trees/main'
 import {
@@ -71,6 +71,8 @@ export const McpServersChangedEvent = z.strictObject({
 export const SkillsChangedEvent = z.strictObject({
   type: z.literal('SKILLS_CHANGED'),
   skills: SkillLibrarySchema,
+  /** Skills a rescan switched off, as a manifest's change gave them a name on. */
+  clashes: z.array(SkillClashSchema),
 })
 
 export const LayoutChangedEvent = z.strictObject({

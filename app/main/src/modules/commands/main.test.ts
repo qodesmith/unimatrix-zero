@@ -56,6 +56,7 @@ function now() {
 }
 
 let published: AppEvent[]
+let windowsOpen: boolean
 let hostCommands: HostCommand[]
 let hostReachable: boolean
 let loaded: string[]
@@ -95,12 +96,15 @@ beforeEach(async () => {
   attachmentsDir = fs.mkdtempSync(path.join(os.tmpdir(), 'uz-commands-'))
   clock = new Date('2026-10-19T12:00:00.000Z')
   published = []
+  windowsOpen = true
   hostCommands = []
   hostReachable = true
   loaded = []
 
   function publish(event: AppEvent) {
-    published.push(event)
+    if (windowsOpen) published.push(event)
+
+    return windowsOpen
   }
 
   function sendToHost(_provider: string, command: HostCommand) {
@@ -2067,6 +2071,12 @@ function skillsTold() {
   )
 }
 
+function clashesTold() {
+  return published.flatMap(event =>
+    event.type === 'SKILLS_CHANGED' ? event.clashes : []
+  )
+}
+
 function sentSkills() {
   return hostCommands.flatMap(command =>
     command.type === 'reply.start'
@@ -2707,7 +2717,7 @@ describe('Plugins', () => {
     expect(on.clashes).toEqual([
       {
         name: 'review',
-        on: {type: 'plugin', name: 'bare'},
+        on: {type: 'plugin', name: 'bare', folder: bare},
         off: {type: 'folder', folder: library},
       },
     ])
@@ -2731,11 +2741,15 @@ describe('Plugins', () => {
     ])
   })
 
-  it('switches a Plugin on whole but for each Skill the Model calls as one already on, which it leaves off and names, as for two Plugins whose manifests share a name', async () => {
+  it('switches a Plugin on whole but for each Skill Claude would call as one already on, which it leaves off and names, as for two Plugins whose names map to one name on Claude', async () => {
     const first = newFolder('first-kit')
     writePlugin(first, {})
     const second = newFolder('second-kit')
     writePlugin(second, {})
+    writeFile(
+      path.join(second, '.claude-plugin', 'plugin.json'),
+      JSON.stringify({name: 'review-kit'})
+    )
     writeSkill(path.join(second, 'skills', 'lint'), 'lint')
     const earlier = await addPlugin(first)
     const later = await addPlugin(second)
@@ -2755,9 +2769,9 @@ describe('Plugins', () => {
 
     expect(whole.clashes).toEqual([
       {
-        name: 'Review Kit:review',
-        on: {type: 'plugin', name: 'Review Kit'},
-        off: {type: 'plugin', name: 'Review Kit'},
+        name: 'review-kit:review',
+        on: {type: 'plugin', name: 'Review Kit', folder: first},
+        off: {type: 'plugin', name: 'review-kit', folder: second},
       },
     ])
     expect(whole.tree.pluginSkills).toEqual(tree.pluginSkills)
@@ -2787,5 +2801,83 @@ describe('Plugins', () => {
     expect(bare.plugins).toMatchObject([
       {name: 'review-kit', namespaced: false},
     ])
+  })
+
+  it('switches off, at the rescan that sees a manifest change give two Skills on in a Tree one name, the one added later in each such Tree, before a Reply loads them, and says so once', async () => {
+    const folder = newFolder('review-kit')
+    writePlugin(folder, {})
+    const library = newFolder('library')
+    writeSkill(path.join(library, 'review'), 'review')
+    await addPlugin(folder)
+    clock = new Date('2026-10-19T13:00:00.000Z')
+    const entry = await addSkillFolder(library)
+    const first = await createTree()
+    const second = await createTree()
+    const apart = await createTree()
+    await value({
+      type: 'tree.set-skill',
+      treeId: apart.id,
+      folderId: entry.id,
+      name: 'review',
+      on: false,
+    })
+    published = []
+
+    fs.rmSync(path.join(folder, '.claude-plugin'), {recursive: true})
+    await sendPrompt(first.id, null)
+
+    expect(sentSkills().map(sent => sent.skills)).toEqual([
+      [
+        {
+          name: 'review',
+          folder: path.join(folder, 'skills', 'review'),
+          plugin: null,
+        },
+      ],
+    ])
+    expect(
+      Object.fromEntries(
+        (await listed()).map(tree => [tree.id, tree.folderSkills.length])
+      )
+    ).toEqual({[first.id]: 0, [second.id]: 0, [apart.id]: 0})
+    expect(new Set(changed().map(tree => tree.id))).toEqual(
+      new Set([first.id, second.id])
+    )
+    expect(clashesTold()).toEqual([
+      {
+        name: 'review',
+        on: {type: 'plugin', name: 'review-kit', folder},
+        off: {type: 'folder', folder: library},
+      },
+    ])
+  })
+
+  it('keeps a clash a rescan settled until a window hears of it, at the next rescan', async () => {
+    const folder = newFolder('review-kit')
+    writePlugin(folder, {})
+    const library = newFolder('library')
+    writeSkill(path.join(library, 'review'), 'review')
+    await addPlugin(folder)
+    clock = new Date('2026-10-19T13:00:00.000Z')
+    await addSkillFolder(library)
+    const tree = await createTree()
+    const other = await createTree()
+
+    windowsOpen = false
+    fs.rmSync(path.join(folder, '.claude-plugin'), {recursive: true})
+    await sendPrompt(tree.id, null)
+    windowsOpen = true
+    await sendPrompt(other.id, null)
+    const told = clashesTold()
+    await value({type: 'skills.rescan'})
+
+    expect(told).toEqual([
+      {
+        name: 'review',
+        on: {type: 'plugin', name: 'review-kit', folder},
+        off: {type: 'folder', folder: library},
+      },
+    ])
+    expect(clashesTold()).toEqual(told)
   })
 })

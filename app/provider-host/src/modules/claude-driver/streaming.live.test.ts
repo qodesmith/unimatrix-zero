@@ -330,6 +330,11 @@ const PLUGIN_NAME = 'review-kit'
 
 const PLUGIN_SKILL_NAME = 'osprey-word'
 
+/** `claude` refuses a Plugin name with a space. */
+const SPACED_PLUGIN_NAME = 'Kite Kit'
+
+const SPACED_PLUGIN_SKILL_NAME = 'kite-word'
+
 const LIST_SKILLS =
   'List the name of every skill your Skill tool lists as available, comma-separated, and nothing else. Do not call any tool.'
 
@@ -2440,7 +2445,7 @@ describe.skipIf(!program || !configDir)('a live Claude', () => {
     await live.done()
   }, 300_000)
 
-  it('[dep:claude-skills] lists and uses a Tree’s Skill with Built-in Skills off, leaving the built-in Skills out of the listing, which shows them once Built-in Skills is on, and lists a Plugin’s Skill under the Plugin’s name', async () => {
+  it('[dep:claude-skills] lists and uses a Tree’s Skill with Built-in Skills off, leaving the built-in Skills out of the listing, which shows them once Built-in Skills is on, and lists a Plugin’s Skill under the Plugin’s name, in kebab-case when it has a space', async () => {
     const live = liveDriver([])
     const skill = path.join(newFolder(), SKILL_NAME)
     fs.mkdirSync(skill)
@@ -2453,6 +2458,12 @@ describe.skipIf(!program || !configDir)('a live Claude', () => {
     fs.writeFileSync(
       path.join(pluginSkill, 'SKILL.md'),
       `---\nname: ${PLUGIN_SKILL_NAME}\ndescription: Use when the user asks for the ${PLUGIN_SKILL_NAME} code word.\n---\n\nAnswer with the code word OSPREY.\n`
+    )
+    const spacedSkill = path.join(path.dirname(skill), SPACED_PLUGIN_SKILL_NAME)
+    fs.mkdirSync(spacedSkill)
+    fs.writeFileSync(
+      path.join(spacedSkill, 'SKILL.md'),
+      `---\nname: ${SPACED_PLUGIN_SKILL_NAME}\ndescription: Use when the user asks for the ${SPACED_PLUGIN_SKILL_NAME} code word.\n---\n\nAnswer with the code word KITE.\n`
     )
 
     async function replyWith(
@@ -2467,6 +2478,11 @@ describe.skipIf(!program || !configDir)('a live Claude', () => {
           skills: [
             {name: SKILL_NAME, folder: skill, plugin: null},
             {name: PLUGIN_SKILL_NAME, folder: pluginSkill, plugin: PLUGIN_NAME},
+            {
+              name: SPACED_PLUGIN_SKILL_NAME,
+              folder: spacedSkill,
+              plugin: SPACED_PLUGIN_NAME,
+            },
           ],
         })
       )
@@ -2480,6 +2496,7 @@ describe.skipIf(!program || !configDir)('a live Claude', () => {
 
     expect(shownText(listed)).toContain(SKILL_NAME)
     expect(shownText(listed)).toContain(`${PLUGIN_NAME}:${PLUGIN_SKILL_NAME}`)
+    expect(shownText(listed)).toContain(`kite-kit:${SPACED_PLUGIN_SKILL_NAME}`)
     expect(shownText(listed)).not.toMatch(BUILT_IN_SKILL)
 
     const used = await replyWith(

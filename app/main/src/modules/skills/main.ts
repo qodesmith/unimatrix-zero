@@ -2,25 +2,34 @@ import type {Database} from '#modules/database/main'
 import type {Environment} from '#modules/login-shell/main'
 import type {Mcp} from '#modules/mcp-servers/main'
 import type {NewTreeSkills, SkillRef} from '#modules/trees/main'
+import type {Switchable} from './switched-on'
 import type {AppEvent} from '@uz/contract/events'
 import type {ReplyRequest} from '@uz/contract/host'
 import type {
-  PluginEntry,
+  SkillClash,
   SkillConfig,
   SkillLibrary,
-  SkillOrigin,
   VendorSkillFolder,
 } from '@uz/contract/skills'
 
-import {schema} from '#modules/database/main'
 import {mcpServerConfigs} from '#modules/mcp-servers/main'
-import {calledAs, sameCall} from '@uz/contract/skills'
-import {eq} from 'drizzle-orm'
 import path from 'node:path'
 
 import {createSkillFolders} from './library'
 import {pluginFound} from './plugin'
 import {createPluginRows} from './plugins'
+import {
+  clashesWith,
+  folderSkill,
+  onInTree,
+  pluginSkill,
+  sameRef,
+  settleClashes,
+} from './switched-on'
+
+export type {Switchable} from './switched-on'
+
+export {clashesWith} from './switched-on'
 
 type SkillsChanged = Extract<AppEvent, {type: 'SKILLS_CHANGED'}>
 
@@ -35,60 +44,14 @@ interface SkillsOptions {
   /** The login shell's, read once at launch: a Plugin's servers use it. */
   environment: Promise<Environment>
   pickFolder: (buttonLabel: string) => Promise<string | null>
-  publish: (event: AppEvent) => void
+  /** False when no window heard it. */
+  publish: (event: AppEvent) => boolean
   mcp: Pick<Mcp, 'library' | 'libraryChanged' | 'forgetStatus' | 'check'>
   onTreeChanged: (treeId: string) => void
   now: () => Date
 }
 
 export type Skills = ReturnType<typeof createSkills>
-
-/** A Skill a Tree can switch, by the name the Model knows it by. */
-export interface Switchable {
-  ref: SkillRef
-  calledAs: string
-  origin: SkillOrigin
-}
-
-function sameRef(a: SkillRef, b: SkillRef) {
-  return (
-    a.name === b.name &&
-    ('folderId' in a
-      ? 'folderId' in b && a.folderId === b.folderId
-      : 'pluginId' in b && a.pluginId === b.pluginId)
-  )
-}
-
-/** The Skills in `on` the Model would know by the same name as `skill`. */
-export function clashesWith(skill: Switchable, on: Switchable[]) {
-  return on.filter(
-    other =>
-      sameCall(other.calledAs, skill.calledAs) && !sameRef(other.ref, skill.ref)
-  )
-}
-
-function folderSkill(
-  folderId: string,
-  name: string,
-  folder: string
-): Switchable {
-  return {
-    ref: {folderId, name},
-    calledAs: name,
-    origin: {type: 'folder', folder},
-  }
-}
-
-function pluginSkill(
-  plugin: Pick<PluginEntry, 'id' | 'name' | 'namespaced'>,
-  name: string
-): Switchable {
-  return {
-    ref: {pluginId: plugin.id, name},
-    calledAs: calledAs(name, plugin),
-    origin: {type: 'plugin', name: plugin.name},
-  }
-}
 
 export function createSkills({
   db,
@@ -111,8 +74,19 @@ export function createSkills({
     }
   }
 
+  /** Rescan clashes no window has heard of yet. */
+  let untold: SkillClash[] = []
+
   function libraryChanged(): SkillsChanged {
-    return {type: 'SKILLS_CHANGED', skills: list()}
+    return {type: 'SKILLS_CHANGED', skills: list(), clashes: []}
+  }
+
+  function publishLibrary() {
+    const event = {...libraryChanged(), clashes: untold}
+
+    if (publish(event)) untold = []
+
+    return event.skills
   }
 
   /** Tells all but the Skill library itself; true when something changed. */
@@ -123,11 +97,16 @@ export function createSkills({
 
     if (!rescanned.changed) return false
 
+    const settled = settleClashes(db, rescanned.renamedIds)
+    untold = [...untold, ...settled.clashes]
+
     for (const serverId of rescanned.staleServerIds) mcp.forgetStatus(serverId)
 
     publish(mcp.libraryChanged())
 
-    for (const treeId of rescanned.treeIds) onTreeChanged(treeId)
+    for (const treeId of new Set([...rescanned.treeIds, ...settled.treeIds])) {
+      onTreeChanged(treeId)
+    }
 
     mcp.check(
       mcp.library
@@ -139,7 +118,7 @@ export function createSkills({
   }
 
   function rescanPlugins() {
-    if (rescanServers()) publish(libraryChanged())
+    if (rescanServers() || untold.length > 0) publishLibrary()
   }
 
   async function publishOnceRead() {
@@ -148,42 +127,6 @@ export function createSkills({
   }
 
   void publishOnceRead()
-
-  function onInTree(treeId: string): Switchable[] {
-    const ofFolders = db
-      .select({
-        folderId: schema.treeSkills.skillFolderId,
-        name: schema.treeSkills.name,
-        folder: schema.skillFolders.folder,
-      })
-      .from(schema.treeSkills)
-      .innerJoin(
-        schema.skillFolders,
-        eq(schema.skillFolders.id, schema.treeSkills.skillFolderId)
-      )
-      .where(eq(schema.treeSkills.treeId, treeId))
-      .all()
-
-    const ofPlugins = db
-      .select({
-        name: schema.treePluginSkills.name,
-        plugin: schema.plugins,
-      })
-      .from(schema.treePluginSkills)
-      .innerJoin(
-        schema.plugins,
-        eq(schema.plugins.id, schema.treePluginSkills.pluginId)
-      )
-      .where(eq(schema.treePluginSkills.treeId, treeId))
-      .all()
-
-    return [
-      ...ofFolders.map(({folderId, name, folder}) =>
-        folderSkill(folderId, name, folder)
-      ),
-      ...ofPlugins.map(({name, plugin}) => pluginSkill(plugin, name)),
-    ]
-  }
 
   /** Every Skill in the library, its folder's or Plugin's oldest first. */
   function librarySkills() {
@@ -231,11 +174,11 @@ export function createSkills({
       return folders.delete(id)
     },
 
-    /** Reads every Plugin's servers again, and the library afresh. */
+    /** Reads every Plugin's servers again, and tells the library afresh. */
     rescan(): SkillLibrary {
       rescanServers()
 
-      return list()
+      return publishLibrary()
     },
 
     /** Saves nothing; null when the user closed the picker. */
@@ -295,7 +238,7 @@ export function createSkills({
       return plugin && pluginSkill(plugin, ref.name)
     },
 
-    switchedOn: onInTree,
+    switchedOn: (treeId: string) => onInTree(db, treeId),
 
     /** Its Skills now, and those of its servers no change holds off. */
     pluginParts(id: string) {
@@ -348,7 +291,7 @@ export function createSkills({
 
       const library = folders.list()
       const scanned = pluginRows.scanned(loginEnvironment ?? {})
-      const on = onInTree(treeId)
+      const on = onInTree(db, treeId)
 
       function isOn(ref: SkillRef) {
         return on.some(skill => sameRef(skill.ref, ref))

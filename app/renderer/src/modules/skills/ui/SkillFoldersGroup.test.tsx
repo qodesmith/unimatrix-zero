@@ -192,6 +192,7 @@ it('marks each Skill another folder or a Plugin also holds, in any case, for as 
   main.publish({
     type: 'SKILLS_CHANGED',
     skills: {folders: [folderEntry()], plugins: []},
+    clashes: [],
   })
 
   await expect

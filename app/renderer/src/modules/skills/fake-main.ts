@@ -165,7 +165,7 @@ export function fakeMain(saved: Saved = {}) {
   }
 
   function changed() {
-    publish({type: 'SKILLS_CHANGED', skills: library()})
+    publish({type: 'SKILLS_CHANGED', skills: library(), clashes: []})
   }
 
   function addFolder(

@@ -1,5 +1,6 @@
 import type {SkillConfig} from '@uz/contract/skills'
 
+import {claudePluginName} from '@uz/contract/skills'
 import {createHash} from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -24,9 +25,13 @@ function oncePerName(skills: SkillConfig[]) {
   return [...byName.values()]
 }
 
+function pluginOf({plugin}: SkillConfig) {
+  return plugin === null ? null : claudePluginName(plugin)
+}
+
 /** `library`, unless one of the user's Plugins has that name in any case. */
 function libraryName(skills: SkillConfig[]) {
-  const taken = new Set(skills.map(skill => skill.plugin?.toLowerCase()))
+  const taken = new Set(skills.map(skill => pluginOf(skill)?.toLowerCase()))
   let name = LIBRARY_PLUGIN
 
   for (let count = 2; taken.has(name); count += 1) {
@@ -36,13 +41,13 @@ function libraryName(skills: SkillConfig[]) {
   return name
 }
 
-/** One per name the Model sees before a Skill's, `library` for none. */
+/** One per name Claude puts before a Skill's, `library` for none. */
 function pluginsOf(skills: SkillConfig[]): SkillPlugin[] {
   const library = libraryName(skills)
   const byPlugin = new Map<string, SkillConfig[]>()
 
   for (const skill of skills) {
-    const name = skill.plugin ?? library
+    const name = pluginOf(skill) ?? library
     byPlugin.set(name, [...(byPlugin.get(name) ?? []), skill])
   }
 

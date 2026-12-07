@@ -183,12 +183,23 @@ it('says in its toast which of an added Plugin’s Skills the library already ho
     .toBeVisible()
 })
 
-it('marks each Skill a folder or another Plugin also holds, by the name the Model knows it by', async () => {
+it('marks each Skill a folder or another Plugin also holds, by the name Claude knows it by', async () => {
   await renderGroup({
     folders: [folderEntry()],
     plugins: [
       pluginEntry({skills: [skill('pdf'), skill('edit')]}),
       pluginEntry({name: 'Kit', namespaced: true, skills: [skill('pdf')]}),
+      pluginEntry({
+        name: 'Review Kit',
+        folder: '/Users/sam/plugins/review',
+        namespaced: true,
+        skills: [skill('lint')],
+      }),
+      pluginEntry({
+        name: 'review-kit',
+        namespaced: true,
+        skills: [skill('LINT')],
+      }),
     ],
   })
 
@@ -198,6 +209,46 @@ it('marks each Skill a folder or another Plugin also holds, by the name the Mode
     )
     .toBeVisible()
   await expect.element(entry('Kit').getByText('Skills: pdf')).toBeVisible()
+  await expect
+    .element(
+      entry('review-kit').getByText(
+        'Skills: LINT (also in the Plugin “Review Kit”)'
+      )
+    )
+    .toBeVisible()
+})
+
+it('names the folder of each other Plugin with a name the Plugin shares, in its toast and its marks', async () => {
+  const old = pluginEntry({
+    folder: '/Users/sam/old/writer',
+    namespaced: true,
+    skills: [skill('draft')],
+  })
+
+  await renderGroup({
+    plugins: [old],
+    found: pluginFound({
+      namespaced: true,
+      skills: [skill('draft'), skill('edit')],
+    }),
+  })
+
+  await group().getByRole('button', {name: 'Add Plugin…'}).click()
+
+  await expect
+    .element(
+      toastWith(
+        'It’s on in new Trees, and off in the Trees you already made. draft is also in the Plugin “Writer” at /Users/sam/old/writer.'
+      )
+    )
+    .toBeVisible()
+  await expect
+    .element(
+      group().getByText(
+        'Skills: draft (also in the Plugin “Writer” at /Users/sam/old/writer), edit'
+      )
+    )
+    .toBeVisible()
 })
 
 it('does nothing when the user closes the folder picker', async () => {

@@ -119,7 +119,7 @@ it('says which Skill main switched off for the one switched on, and why', async 
       {
         name: 'pdf',
         on: {type: 'folder', folder: '/Users/sam/skills'},
-        off: {type: 'plugin', name: 'Work'},
+        off: {type: 'plugin', name: 'Work', folder: '/Users/sam/plugins/work'},
       },
     ],
   })
@@ -130,6 +130,30 @@ it('says which Skill main switched off for the one switched on, and why', async 
     .element(
       page.getByText(
         'Only one Skill named “pdf” can be on in a Tree: the one from /Users/sam/skills is on, and the one from the Plugin “Work” is off.'
+      )
+    )
+    .toBeVisible()
+})
+
+it('says which Skill a rescan switched off for one that came to share its name, and why', async () => {
+  const main = await renderGroup({folders: [folderEntry()]})
+
+  main.publish({
+    type: 'SKILLS_CHANGED',
+    skills: {folders: [folderEntry()], plugins: []},
+    clashes: [
+      {
+        name: 'pdf',
+        on: {type: 'plugin', name: 'docs', folder: '/Users/sam/plugins/docs'},
+        off: {type: 'folder', folder: '/Users/sam/skills'},
+      },
+    ],
+  })
+
+  await expect
+    .element(
+      page.getByText(
+        'Only one Skill named “pdf” can be on in a Tree: the one from the Plugin “docs” is on, and the one from /Users/sam/skills is off.'
       )
     )
     .toBeVisible()

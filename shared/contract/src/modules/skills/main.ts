@@ -116,7 +116,10 @@ export const SkillConfigSchema = SkillSchema.pick({
   name: true,
   folder: true,
 }).extend({
-  /** The Plugin name the Model sees before the Skill's; null for none. */
+  /**
+   * The Plugin name Codex puts before the Skill's, and Claude as
+   * `claudePluginName` gives it; null for none.
+   */
   plugin: z.string().min(1).nullable(),
 })
 
@@ -124,7 +127,11 @@ export type SkillConfig = z.infer<typeof SkillConfigSchema>
 
 export const SkillOriginSchema = z.discriminatedUnion('type', [
   z.strictObject({type: z.literal('folder'), folder: FolderSchema}),
-  z.strictObject({type: z.literal('plugin'), name: z.string().min(1)}),
+  z.strictObject({
+    type: z.literal('plugin'),
+    name: z.string().min(1),
+    folder: FolderSchema,
+  }),
 ])
 
 export type SkillOrigin = z.infer<typeof SkillOriginSchema>
@@ -138,15 +145,36 @@ export const SkillClashSchema = z.strictObject({
 
 export type SkillClash = z.infer<typeof SkillClashSchema>
 
-/** The name the Model knows a Skill by, on Claude and on Codex. */
-export function calledAs(
-  skill: string,
-  plugin: Pick<PluginEntry, 'name' | 'namespaced'> | null
-) {
+/** Each run of what `claude` refuses in a Plugin's name (`claude-skills`). */
+const REFUSED_BY_CLAUDE =
+  /[@:\s/\\\p{Cc}\p{Cf}\p{Cs}\p{Co}\p{Cn}\u2028\u2029\p{Default_Ignorable_Code_Point}\u2800]+/u
+
+/** Its name as `claude` accepts it: its kebab-case form when it refuses it. */
+export function claudePluginName(name: string) {
+  const words = name.split(REFUSED_BY_CLAUDE).filter(word => word !== '')
+
+  if (words.join('') === name) return name
+
+  return words.join('-').toLowerCase() || 'plugin'
+}
+
+type NamingPlugin = Pick<PluginEntry, 'name' | 'namespaced'>
+
+/** The name the Model knows a Skill by on Codex, which shows it to the user. */
+export function calledAs(skill: string, plugin: NamingPlugin | null) {
   return plugin?.namespaced ? `${plugin.name}:${skill}` : skill
 }
 
-/** A case-insensitive disk can't hold both in Claude's link folder. */
-export function sameCall(a: string, b: string) {
-  return a.toLowerCase() === b.toLowerCase()
+/**
+ * Two Skills with one key can't both be on in a Tree. It is their name on
+ * Claude, in any case: Codex's names map onto it, two Plugins named in
+ * different ways can map to one plugin folder of Claude's, and a
+ * case-insensitive disk can't hold both in that folder.
+ */
+export function clashKey(skill: string, plugin: NamingPlugin | null) {
+  const name = plugin?.namespaced
+    ? `${claudePluginName(plugin.name)}:${skill}`
+    : skill
+
+  return name.toLowerCase()
 }

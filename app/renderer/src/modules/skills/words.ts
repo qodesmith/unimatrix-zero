@@ -7,7 +7,7 @@ import type {
   SkillOrigin,
 } from '@uz/contract/skills'
 
-import {alsoIn} from './clashes'
+import {alsoIn, originOf} from './clashes'
 
 export function skillsLine(skills: Skill[]) {
   return `Skills: ${skills.map(({name}) => name).join(', ')}`
@@ -21,15 +21,25 @@ export function changesToReview(count: number) {
   return count === 1 ? '1 change to review' : `${count} changes to review`
 }
 
-function whereFrom(origin: SkillOrigin) {
-  return origin.type === 'folder'
-    ? origin.folder
-    : `the Plugin “${origin.name}”`
+/** A Plugin's folder too, when another of `among` has its name. */
+function whereFrom(origin: SkillOrigin, among: SkillOrigin[]) {
+  if (origin.type === 'folder') return origin.folder
+
+  const named = `the Plugin “${origin.name}”`
+
+  const shared = among.some(
+    other =>
+      other !== origin && other.type === 'plugin' && other.name === origin.name
+  )
+
+  return shared ? `${named} at ${origin.folder}` : named
 }
 
-function listOf(origins: SkillOrigin[]) {
+function listOf(origins: SkillOrigin[], entry: SkillFolderEntry | PluginEntry) {
+  const among = [originOf(entry), ...origins]
+
   return new Intl.ListFormat('en', {type: 'conjunction'}).format(
-    origins.map(whereFrom)
+    origins.map(origin => whereFrom(origin, among))
   )
 }
 
@@ -42,7 +52,9 @@ export function markedNames(
     .map(({name}) => {
       const others = alsoIn(library, entry, name)
 
-      return others.length === 0 ? name : `${name} (also in ${listOf(others)})`
+      return others.length === 0
+        ? name
+        : `${name} (also in ${listOf(others, entry)})`
     })
     .join(', ')
 }
@@ -55,10 +67,14 @@ export function alsoInSentences(
   return entry.skills.flatMap(({name}) => {
     const others = alsoIn(library, entry, name)
 
-    return others.length === 0 ? [] : [`${name} is also in ${listOf(others)}.`]
+    return others.length === 0
+      ? []
+      : [`${name} is also in ${listOf(others, entry)}.`]
   })
 }
 
 export function clashLine({name, on, off}: SkillClash) {
-  return `Only one Skill named “${name}” can be on in a Tree: the one from ${whereFrom(on)} is on, and the one from ${whereFrom(off)} is off.`
+  const both = [on, off]
+
+  return `Only one Skill named “${name}” can be on in a Tree: the one from ${whereFrom(on, both)} is on, and the one from ${whereFrom(off, both)} is off.`
 }

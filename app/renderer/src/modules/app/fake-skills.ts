@@ -3,7 +3,7 @@ import type {AppEvent} from '@uz/contract/events'
 import type {PluginEntry, SkillFolderEntry} from '@uz/contract/skills'
 import type {Tree} from '@uz/contract/trees'
 
-import {calledAs, sameCall} from '@uz/contract/skills'
+import {clashKey} from '@uz/contract/skills'
 
 const SKILL_COMMANDS = new Set<CommandType>([
   'skill-folder.add',
@@ -51,19 +51,19 @@ interface FakeSkillsInput {
 
 const gone = {ok: false, error: {code: 'not-found', message: 'Gone'}} as const
 
-/** Of Skills the Model would call the same, a folder's before a Plugin's. */
+/** Of Skills that can't both be on, a folder's before a Plugin's. */
 export function skillsForNewTree(
   folders: SkillFolderEntry[],
   plugins: PluginEntry[],
   libraryServerIds: string[]
 ): Pick<Tree, 'folderSkills' | 'pluginSkills' | 'mcpServerIds'> {
   const on = plugins.filter(plugin => plugin.onInNewTrees)
-  const taken: string[] = []
+  const taken = new Set<string>()
 
-  function first(called: string) {
-    if (taken.some(name => sameCall(name, called))) return false
+  function first(key: string) {
+    if (taken.has(key)) return false
 
-    taken.push(called)
+    taken.add(key)
 
     return true
   }
@@ -72,13 +72,13 @@ export function skillsForNewTree(
     folderSkills: folders.flatMap(folder =>
       folder.onInNewTrees
         ? folder.skills
-            .filter(({name}) => first(name))
+            .filter(({name}) => first(clashKey(name, null)))
             .map(({name}) => ({folderId: folder.id, name}))
         : []
     ),
     pluginSkills: on.flatMap(plugin =>
       plugin.skills
-        .filter(({name}) => first(calledAs(name, plugin)))
+        .filter(({name}) => first(clashKey(name, plugin)))
         .map(({name}) => ({pluginId: plugin.id, name}))
     ),
     mcpServerIds: [
@@ -103,7 +103,7 @@ export function fakeSkills({
   }
 
   function changed() {
-    publish({type: 'SKILLS_CHANGED', skills: library()})
+    publish({type: 'SKILLS_CHANGED', skills: library(), clashes: []})
   }
 
   function change<T extends SkillFolderEntry | PluginEntry>(

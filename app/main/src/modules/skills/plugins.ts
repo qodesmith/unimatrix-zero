@@ -32,6 +32,8 @@ export interface Rescanned {
   /** Trees that lost a server gone from its Plugin. */
   treeIds: string[]
   staleServerIds: string[]
+  /** Plugins whose manifest's name, or its going, renames their Skills. */
+  renamedIds: string[]
 }
 
 function read(folder: string, env: Environment) {
@@ -159,7 +161,13 @@ export function createPluginRows(db: Database) {
     {env, now}: {env: Environment; now: Date}
   ) {
     const found = read(plugin.folder, env)
-    const outcome: Rescanned = {changed: false, treeIds: [], staleServerIds: []}
+
+    const outcome: Rescanned = {
+      changed: false,
+      treeIds: [],
+      staleServerIds: [],
+      renamedIds: [],
+    }
 
     if (!found) return outcome
 
@@ -169,6 +177,7 @@ export function createPluginRows(db: Database) {
         .where(eq(plugins.id, plugin.id))
         .run()
       outcome.changed = true
+      outcome.renamedIds.push(plugin.id)
     }
 
     const held = serversOf(plugin.id)
@@ -206,6 +215,7 @@ export function createPluginRows(db: Database) {
       return rows().map(
         ({id, name, namespaced, onInNewTrees, createdAt, folder}) => ({
           id,
+          folder,
           name,
           namespaced,
           onInNewTrees,
@@ -347,8 +357,9 @@ export function createPluginRows(db: Database) {
                 ...new Set([...all.treeIds, ...one.treeIds]),
               ].toSorted(),
               staleServerIds: [...all.staleServerIds, ...one.staleServerIds],
+              renamedIds: [...all.renamedIds, ...one.renamedIds],
             }),
-            {changed: false, treeIds: [], staleServerIds: []}
+            {changed: false, treeIds: [], staleServerIds: [], renamedIds: []}
           )
       )
     },

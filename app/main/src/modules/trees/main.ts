@@ -38,6 +38,8 @@ import {
 
 export type {NewTreeSkills, SkillRef} from './skill-switches'
 
+export {switchSkillsOff} from './skill-switches'
+
 const {
   trees,
   prompts,

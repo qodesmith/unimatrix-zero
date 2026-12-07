@@ -96,12 +96,7 @@ export const skillHandlers = {
     return {}
   },
 
-  'skills.rescan': (_command, deps) => {
-    const skills = deps.skills.rescan()
-    deps.publish({type: 'SKILLS_CHANGED', skills})
-
-    return skills
-  },
+  'skills.rescan': (_command, {skills}) => skills.rescan(),
 
   'plugin.read': async (_command, {skills}) => ({
     found: await skills.readPlugin(),

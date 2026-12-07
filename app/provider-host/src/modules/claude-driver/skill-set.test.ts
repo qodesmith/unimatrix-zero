@@ -44,11 +44,12 @@ it('links one Skill per name in any case in each plugin, the first one given', (
   expect(allowed).toEqual(['library:pdf'])
 })
 
-it('gives its own plugin another name when one of the user’s is called library in any case', () => {
+it('gives its own plugin another name when one of the user’s is called library in any case, on Claude', () => {
   const {folders, allowed} = skillSet(
     [
       {name: 'pdf', folder: skillFolder('pdf'), plugin: null},
       {name: 'lint', folder: skillFolder('lint'), plugin: 'Library'},
+      {name: 'csv', folder: skillFolder('csv'), plugin: 'Library 2'},
     ],
     path.join(root, 'config'),
     process.platform
@@ -57,6 +58,35 @@ it('gives its own plugin another name when one of the user’s is called library
   expect(folders.map(pluginName)).toEqual([
     {name: 'Library'},
     {name: 'library-2'},
+    {name: 'library-3'},
   ])
-  expect(allowed).toEqual(['Library:lint', 'library-2:pdf'])
+  expect(allowed).toEqual(['Library:lint', 'library-2:csv', 'library-3:pdf'])
+})
+
+it('names a plugin in kebab-case after a Plugin whose name Claude refuses, or plugin when none of it is left, which two Plugins can share, and leaves any other name as it is', () => {
+  const {folders, allowed} = skillSet(
+    [
+      {name: 'lint', folder: skillFolder('lint'), plugin: 'Review Kit'},
+      {name: 'format', folder: skillFolder('format'), plugin: 'review-kit'},
+      {name: 'pdf', folder: skillFolder('pdf'), plugin: 'Docs: @Team/Tools'},
+      {name: 'csv', folder: skillFolder('csv'), plugin: 'Data_Kit.v2'},
+      {name: 'zip', folder: skillFolder('zip'), plugin: '@ :'},
+    ],
+    path.join(root, 'config'),
+    process.platform
+  )
+
+  expect(folders.map(pluginName)).toEqual([
+    {name: 'Data_Kit.v2'},
+    {name: 'docs-team-tools'},
+    {name: 'plugin'},
+    {name: 'review-kit'},
+  ])
+  expect(allowed).toEqual([
+    'Data_Kit.v2:csv',
+    'docs-team-tools:pdf',
+    'plugin:zip',
+    'review-kit:lint',
+    'review-kit:format',
+  ])
 })
