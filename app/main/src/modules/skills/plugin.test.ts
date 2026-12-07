@@ -146,7 +146,7 @@ describe('reading a Plugin', () => {
     })
 
     expect(pluginFound(folder, {HOST: 'search.test'}).mcpServers).toEqual([
-      {name: 'github', transport: stdio(path.join(folder, 'bin/gh'))},
+      {name: 'github', transport: stdio(`${folder}/bin/gh`)},
       {
         name: 'search',
         transport: {
@@ -157,7 +157,7 @@ describe('reading a Plugin', () => {
       },
       {
         name: 'notes',
-        transport: stdio('node', [path.join(folder, 'notes.js')]),
+        transport: stdio('node', [`${folder}/notes.js`]),
       },
     ])
 
