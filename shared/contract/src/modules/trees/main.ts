@@ -3,6 +3,7 @@ import {
   ApprovalGrantSchema,
   PermissionModeSchema,
 } from '#modules/permissions/main'
+import {PluginSkillRefSchema} from '#modules/skills/main'
 import {TreeSystemPromptSchema} from '#modules/system-prompts/main'
 import {TreeToolsSchema} from '#modules/tools/main'
 import {z} from 'zod'
@@ -21,6 +22,9 @@ export const TreeSchema = z.strictObject({
   systemPrompt: TreeSystemPromptSchema,
   tools: TreeToolsSchema,
   mcpServerIds: z.array(McpServerIdSchema),
+  /** The library Skills switched on, by name. */
+  skillNames: z.array(z.string().min(1)),
+  pluginSkills: z.array(PluginSkillRefSchema),
   setupCommand: z.string().max(SETUP_COMMAND_MAX_LENGTH).nullable(),
   /** Null while the Tree uses the global one. */
   permissionMode: PermissionModeSchema.nullable(),

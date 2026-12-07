@@ -28,7 +28,6 @@ import {
 
 const capabilities = {
   pdfAttachments: true,
-  skillScriptsInPlainTrees: false,
   mcpOAuth: true,
   sseMcp: false,
   sessionFromTranscript: true,

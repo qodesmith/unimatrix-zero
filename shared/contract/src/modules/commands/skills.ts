@@ -1,0 +1,116 @@
+import {
+  PluginEntrySchema,
+  PluginFoundSchema,
+  SkillFolderEntrySchema,
+  SkillLibrarySchema,
+  VendorSkillFolderSchema,
+} from '#modules/skills/main'
+import {TreeSchema} from '#modules/trees/main'
+import {z} from 'zod'
+
+/** Null `folder` asks the user to pick one; a vendor's is added in one click. */
+const SkillFolderAddCommand = z.strictObject({
+  type: z.literal('skill-folder.add'),
+  folder: z.union([z.null(), VendorSkillFolderSchema]),
+})
+
+const SkillFolderSetOnInNewTreesCommand = z.strictObject({
+  type: z.literal('skill-folder.set-on-in-new-trees'),
+  id: z.uuid(),
+  on: z.boolean(),
+})
+
+const SkillFolderDeleteCommand = z.strictObject({
+  type: z.literal('skill-folder.delete'),
+  id: z.uuid(),
+})
+
+/** Reads every library folder and Plugin again. */
+const SkillsRescanCommand = z.strictObject({
+  type: z.literal('skills.rescan'),
+})
+
+/** Asks the user for a folder and reads it, saving nothing: `plugin.add` does. */
+const PluginReadCommand = z.strictObject({
+  type: z.literal('plugin.read'),
+})
+
+const PluginAddCommand = z.strictObject({
+  type: z.literal('plugin.add'),
+  folder: z.string().min(1),
+})
+
+const PluginSetOnInNewTreesCommand = z.strictObject({
+  type: z.literal('plugin.set-on-in-new-trees'),
+  id: z.uuid(),
+  on: z.boolean(),
+})
+
+const PluginDeleteCommand = z.strictObject({
+  type: z.literal('plugin.delete'),
+  id: z.uuid(),
+})
+
+/** Accepts each of its local MCP servers as it is now. */
+const PluginAcceptChangesCommand = z.strictObject({
+  type: z.literal('plugin.accept-changes'),
+  id: z.uuid(),
+})
+
+const TreeSetSkillCommand = z.strictObject({
+  type: z.literal('tree.set-skill'),
+  treeId: z.uuid(),
+  name: z.string().min(1),
+  on: z.boolean(),
+})
+
+/** Every Skill and MCP server of the Plugin at once. */
+const TreeSetPluginCommand = z.strictObject({
+  type: z.literal('tree.set-plugin'),
+  treeId: z.uuid(),
+  pluginId: z.uuid(),
+  on: z.boolean(),
+})
+
+const TreeSetPluginSkillCommand = z.strictObject({
+  type: z.literal('tree.set-plugin-skill'),
+  treeId: z.uuid(),
+  pluginId: z.uuid(),
+  name: z.string().min(1),
+  on: z.boolean(),
+})
+
+export const SKILL_COMMANDS = [
+  SkillFolderAddCommand,
+  SkillFolderSetOnInNewTreesCommand,
+  SkillFolderDeleteCommand,
+  SkillsRescanCommand,
+  PluginReadCommand,
+  PluginAddCommand,
+  PluginSetOnInNewTreesCommand,
+  PluginDeleteCommand,
+  PluginAcceptChangesCommand,
+  TreeSetSkillCommand,
+  TreeSetPluginCommand,
+  TreeSetPluginSkillCommand,
+] as const
+
+const Done = z.strictObject({})
+
+export const SKILL_RESULTS = {
+  /** Null when the user closed the picker. */
+  'skill-folder.add': z.strictObject({
+    entry: SkillFolderEntrySchema.nullable(),
+  }),
+  'skill-folder.set-on-in-new-trees': SkillFolderEntrySchema,
+  'skill-folder.delete': Done,
+  'skills.rescan': SkillLibrarySchema,
+  'plugin.read': z.strictObject({found: PluginFoundSchema.nullable()}),
+  'plugin.add': PluginEntrySchema,
+  'plugin.set-on-in-new-trees': PluginEntrySchema,
+  'plugin.delete': Done,
+  'plugin.accept-changes': PluginEntrySchema,
+  'tree.set-skill': TreeSchema,
+  'tree.set-plugin': TreeSchema,
+  'tree.set-plugin-skill': TreeSchema,
+} as const
