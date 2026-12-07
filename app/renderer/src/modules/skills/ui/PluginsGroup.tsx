@@ -40,11 +40,7 @@ export function PluginsGroup({openTreeId}: PluginsGroupProps) {
         ))}
       </div>
       <div className="flex flex-wrap gap-2">
-        <Button
-          size="sm"
-          disabled={state.status === 'reading' || state.status === 'adding'}
-          onClick={addition.add}
-        >
+        <Button size="sm" disabled={isBusy(state)} onClick={addition.add}>
           Add Plugin…
         </Button>
       </div>
@@ -71,6 +67,21 @@ function reviewed(state: PluginAdditionState) {
     case 'failed':
     case 'reading':
       return null
+    default:
+      throw new Error('Unknown Plugin addition state.')
+  }
+}
+
+function isBusy(state: PluginAdditionState) {
+  switch (state.status) {
+    case 'reading':
+    case 'adding':
+      return true
+    case 'idle':
+    case 'failed':
+    case 'reviewing':
+    case 'refused':
+      return false
     default:
       throw new Error('Unknown Plugin addition state.')
   }

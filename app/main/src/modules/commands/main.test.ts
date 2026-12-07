@@ -2195,6 +2195,24 @@ describe('the Skill library', () => {
     ])
   })
 
+  it('leaves a Skill off in new Trees when the folder added first holds it and is off in new Trees, though a later folder is on', async () => {
+    const first = newFolder('first')
+    const second = newFolder('second')
+    writeSkill(path.join(first, 'pdf'), 'pdf')
+    writeSkill(path.join(second, 'pdf'), 'pdf')
+    writeSkill(path.join(second, 'zip'), 'zip')
+    const entry = await addSkillFolder(first)
+    await addSkillFolder(second)
+
+    await value({
+      type: 'skill-folder.set-on-in-new-trees',
+      id: entry.id,
+      on: false,
+    })
+
+    expect((await createTree()).skillNames).toEqual(['zip'])
+  })
+
   it('switches off, when a folder is deleted, each of its Skills no other folder holds', async () => {
     const first = newFolder('first')
     const second = newFolder('second')

@@ -68,13 +68,11 @@ export function createSkillFolders(db: Database) {
       return entriesOf(rows()).flatMap(({skills}) => skills)
     },
 
+    /** A Skill counts only when the folder that wins it is on in new Trees. */
     namesOnInNewTrees(): string[] {
-      const names = rows()
-        .filter(row => row.onInNewTrees)
-        .flatMap(row => scanSkillFolder(row.folder).skills)
-        .map(skill => skill.name)
-
-      return [...new Set(names)]
+      return entriesOf(rows())
+        .filter(({onInNewTrees}) => onInNewTrees)
+        .flatMap(({skills}) => skills.map(skill => skill.name))
     },
 
     add(folder: string, now: Date): SkillFolderEntry {

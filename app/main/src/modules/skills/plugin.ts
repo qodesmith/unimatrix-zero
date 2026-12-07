@@ -37,12 +37,10 @@ const UNSUPPORTED: {words: string; key: string | null; paths: string[]}[] = [
 
 class PluginRefusedError extends Error {}
 
-function exists(file: string) {
-  return fs.existsSync(file)
-}
-
 function readManifest(folder: string): Manifest | null {
-  const relative = MANIFESTS.find(file => exists(path.join(folder, file)))
+  const relative = MANIFESTS.find(file =>
+    fs.existsSync(path.join(folder, file))
+  )
 
   if (!relative) return null
 
@@ -67,7 +65,7 @@ function skillsOf(folder: string, manifest: Manifest | null) {
     ...paths.map(each => path.resolve(folder, each)),
   ]
 
-  if (listed === undefined && exists(path.join(folder, 'SKILL.md'))) {
+  if (listed === undefined && fs.existsSync(path.join(folder, 'SKILL.md'))) {
     roots.push(folder)
   }
 
@@ -83,7 +81,7 @@ function skillsOf(folder: string, manifest: Manifest | null) {
 function unsupportedIn(folder: string, manifest: Manifest | null) {
   return UNSUPPORTED.flatMap(({words, key, paths}) =>
     (key !== null && manifest?.[key] !== undefined) ||
-    paths.some(each => exists(path.join(folder, each)))
+    paths.some(each => fs.existsSync(path.join(folder, each)))
       ? [words]
       : []
   )
@@ -122,7 +120,7 @@ export function pluginFound(folder: string, env: Environment): PluginFound {
   if (
     empty &&
     !manifest &&
-    MARKETPLACES.some(file => exists(path.join(folder, file)))
+    MARKETPLACES.some(file => fs.existsSync(path.join(folder, file)))
   ) {
     throw new PluginRefusedError(
       'This folder holds several Plugins. Add the folder of one of them instead.'

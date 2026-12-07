@@ -1,7 +1,6 @@
 import {
+  McpServerDraftSchema,
   McpServerIdSchema,
-  McpServerNameSchema,
-  McpTransportSchema,
 } from '#modules/mcp-servers/main'
 import {z} from 'zod'
 
@@ -44,10 +43,8 @@ export const SkillFolderEntrySchema = z.strictObject({
 
 export type SkillFolderEntry = z.infer<typeof SkillFolderEntrySchema>
 
-export const PluginMcpServerSchema = z.strictObject({
+export const PluginMcpServerSchema = McpServerDraftSchema.extend({
   id: McpServerIdSchema,
-  name: McpServerNameSchema,
-  transport: McpTransportSchema,
   /** A local server the user hasn't accepted in this form: off everywhere. */
   toReview: z.boolean(),
 })
@@ -82,9 +79,7 @@ export const PluginFoundSchema = z.strictObject({
   folder: FolderSchema,
   name: z.string().min(1),
   skills: z.array(SkillSchema),
-  mcpServers: z.array(
-    z.strictObject({name: McpServerNameSchema, transport: McpTransportSchema})
-  ),
+  mcpServers: z.array(McpServerDraftSchema),
   unsupported: UnsupportedSchema,
   /** Parts of its MCP servers the app can't hold. */
   dropped: z.array(z.string().min(1)),
