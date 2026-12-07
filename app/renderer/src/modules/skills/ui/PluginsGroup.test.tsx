@@ -392,7 +392,7 @@ it('counts a Plugin’s changed servers in a badge that opens them for review, a
   await expect
     .element(review())
     .toHaveAccessibleDescription(
-      'These MCP servers are new or changed since you added the Plugin. Each stays off in every Tree until you accept it. A server that runs on this computer can do anything you can, such as read and change your files.'
+      'These MCP servers are new or changed since you added the Plugin. A server that runs on this computer can do anything you can, such as read and change your files.'
     )
   await expect
     .element(review().getByRole('listitem', {name: 'Files'}))

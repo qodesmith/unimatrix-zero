@@ -48,6 +48,7 @@ it('reads the libraries again once when the Tree panel shows them, and lists wha
       folderSkills={[]}
       pluginSkills={[]}
       mcpServerIds={[]}
+      wholePluginIds={[]}
     />
   )
 

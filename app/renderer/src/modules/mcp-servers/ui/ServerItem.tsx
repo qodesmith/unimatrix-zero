@@ -2,7 +2,12 @@ import type {McpServerDraft} from '@uz/contract/mcp-servers'
 
 import {Fragment} from 'react'
 
-export function ServerItem({server}: {server: McpServerDraft}) {
+interface ServerItemProps {
+  server: McpServerDraft
+  note?: string
+}
+
+export function ServerItem({server, note}: ServerItemProps) {
   const {transport} = server
 
   return (
@@ -25,6 +30,7 @@ export function ServerItem({server}: {server: McpServerDraft}) {
           Connects to <Code>{transport.url}</Code>
         </span>
       )}
+      {note && <span className="text-muted-foreground">{note}</span>}
     </li>
   )
 }

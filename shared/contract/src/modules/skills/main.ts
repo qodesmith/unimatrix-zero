@@ -52,6 +52,8 @@ export const PluginMcpServerSchema = McpServerDraftSchema.extend({
   id: McpServerIdSchema,
   /** A local server the user hasn't accepted in this form: off everywhere. */
   toReview: z.boolean(),
+  /** Trees with its switch on: once accepted, a held server is on there. */
+  onInTrees: z.number().int().nonnegative(),
 })
 
 export type PluginMcpServer = z.infer<typeof PluginMcpServerSchema>
@@ -149,6 +151,15 @@ export const SkillClashSchema = z.strictObject({
 })
 
 export type SkillClash = z.infer<typeof SkillClashSchema>
+
+/** A part a Plugin gained, off in the Trees that have only some of it on. */
+export const NewPluginPartSchema = z.strictObject({
+  plugin: z.string().min(1),
+  type: z.enum(['skill', 'mcp-server']),
+  name: z.string().min(1),
+})
+
+export type NewPluginPart = z.infer<typeof NewPluginPartSchema>
 
 /** Each run of what `claude` refuses in a Plugin's name (`claude-skills`). */
 const REFUSED_BY_CLAUDE =

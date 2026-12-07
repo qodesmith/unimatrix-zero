@@ -1,7 +1,5 @@
 import type {
-  FolderSkillRef,
   PluginEntry,
-  PluginSkillRef,
   SkillFolderEntry,
   SkillLibrary,
   SkillOrigin,
@@ -17,7 +15,7 @@ export function originOf(entry: Entry): SkillOrigin {
     : {type: 'folder', folder: entry.folder}
 }
 
-export function keyIn(entry: Entry, name: string) {
+function keyIn(entry: Entry, name: string) {
   return clashKey(name, 'namespaced' in entry ? entry : null)
 }
 
@@ -35,22 +33,4 @@ export function alsoIn(
       ? [originOf(other)]
       : []
   )
-}
-
-/** The clash keys of the Skills on in a Tree. */
-export function keysOn(
-  library: SkillLibrary,
-  {
-    folderSkills,
-    pluginSkills,
-  }: {folderSkills: FolderSkillRef[]; pluginSkills: PluginSkillRef[]}
-) {
-  return new Set([
-    ...folderSkills.map(ref => clashKey(ref.name, null)),
-    ...pluginSkills.flatMap(ref => {
-      const plugin = library.plugins.find(each => each.id === ref.pluginId)
-
-      return plugin ? [keyIn(plugin, ref.name)] : []
-    }),
-  ])
 }

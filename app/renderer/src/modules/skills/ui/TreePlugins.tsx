@@ -1,36 +1,29 @@
 import type {Command} from '@uz/contract/commands'
-import type {
-  FolderSkillRef,
-  PluginEntry,
-  PluginSkillRef,
-} from '@uz/contract/skills'
+import type {PluginEntry, PluginSkillRef} from '@uz/contract/skills'
 
 import {Refusal} from '#modules/bridge/main'
 import {ServerNotes, whatItRuns} from '#modules/mcp-servers/main'
 import {Group, Toggle} from '#modules/settings/main'
 
-import {keyIn, keysOn} from '../clashes'
 import {useTreeSwitch} from '../tree-switch'
 import {useSkillLibrary} from '../use-skills'
 import {ChangesToReview} from './ChangesToReview'
 
 interface TreePluginsProps {
   treeId: string
-  folderSkills: FolderSkillRef[]
   pluginSkills: PluginSkillRef[]
   mcpServerIds: string[]
+  wholePluginIds: string[]
 }
 
 export function TreePlugins({
   treeId,
-  folderSkills,
   pluginSkills,
   mcpServerIds,
+  wholePluginIds,
 }: TreePluginsProps) {
-  const library = useSkillLibrary()
-  const {plugins} = library
+  const {plugins} = useSkillLibrary()
   const switchOne = useTreeSwitch()
-  const blocking = keysOn(library, {folderSkills, pluginSkills})
 
   return (
     <Group legend="Plugins">
@@ -51,7 +44,7 @@ export function TreePlugins({
                 ref => ref.pluginId === plugin.id && ref.name === name
               )
             }
-            skillOrClashOn={name => blocking.has(keyIn(plugin, name))}
+            whole={wholePluginIds.includes(plugin.id)}
             serverOn={id => mcpServerIds.includes(id)}
             run={command => void switchOne.run({...command, treeId})}
           />
@@ -75,8 +68,7 @@ interface PluginSwitchesProps {
   plugin: PluginEntry
   nameShared: boolean
   skillOn: (name: string) => boolean
-  /** It, or a Skill that can't be on with it, is on in the Tree. */
-  skillOrClashOn: (name: string) => boolean
+  whole: boolean
   serverOn: (id: string) => boolean
   run: (command: Switch) => void
 }
@@ -85,18 +77,10 @@ function PluginSwitches({
   plugin,
   nameShared,
   skillOn,
-  skillOrClashOn,
+  whole,
   serverOn,
   run,
 }: PluginSwitchesProps) {
-  const usable = plugin.mcpServers.filter(server => !server.toReview)
-
-  const whole =
-    (plugin.skills.some(({name}) => skillOn(name)) ||
-      usable.some(({id}) => serverOn(id))) &&
-    plugin.skills.every(({name}) => skillOrClashOn(name)) &&
-    usable.every(({id}) => serverOn(id))
-
   return (
     <div
       role="group"
@@ -162,8 +146,9 @@ function PluginSwitches({
               {server.toReview ? (
                 <div className="flex flex-wrap items-center gap-2 pl-11 text-sm">
                   <p className="text-muted-foreground">
-                    It’s new or changed since you added the Plugin, so it stays
-                    off until you accept it.
+                    {serverOn(server.id)
+                      ? 'It’s new or changed since you added the Plugin, so it stays off until you accept it.'
+                      : 'It’s new or changed since you added the Plugin, so it stays off until you accept it and turn it on here.'}
                   </p>
                   <ChangesToReview plugin={plugin} count={1} />
                 </div>

@@ -21,6 +21,7 @@ export function savedTree(fields: Partial<Tree> = {}): Tree {
     mcpServerIds: [],
     folderSkills: [],
     pluginSkills: [],
+    wholePluginIds: [],
     setupCommand: null,
     linkedFolder: null,
     permissionMode: null,

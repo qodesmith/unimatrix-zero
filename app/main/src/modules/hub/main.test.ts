@@ -19,6 +19,7 @@ const tree = {
   mcpServerIds: [],
   folderSkills: [],
   pluginSkills: [],
+  wholePluginIds: [],
   setupCommand: null,
   permissionMode: null,
   grants: [],

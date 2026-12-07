@@ -27,18 +27,21 @@ import {
   FolderSkillsSchema,
   NO_SKILLS,
   PluginSkillsSchema,
+  WholePluginIdsSchema,
   folderSkills,
   insertNewTreeSkills,
   pluginSkills,
   setPluginServers,
+  setPluginWhole,
   switchPluginSkillsOff,
   switchSkillsOff,
   switchSkillsOn,
+  wholePluginIds,
 } from './skill-switches'
 
 export type {NewTreeSkills, SkillRef} from './skill-switches'
 
-export {switchSkillsOff} from './skill-switches'
+export {switchSkillsOff, switchSkillsOn} from './skill-switches'
 
 const {
   trees,
@@ -87,6 +90,7 @@ const rowFields = {
   mcpServerIds,
   folderSkills,
   pluginSkills,
+  wholePluginIds,
   systemPromptText: systemPrompts.text,
   lastActiveAt: lastActiveAt.mapWith(trees.createdAt),
 }
@@ -125,6 +129,7 @@ function toTree(row: TreeRow): Tree {
     mcpServerIds: McpServerIdsSchema.parse(JSON.parse(row.mcpServerIds)),
     folderSkills: FolderSkillsSchema.parse(JSON.parse(row.folderSkills)),
     pluginSkills: PluginSkillsSchema.parse(JSON.parse(row.pluginSkills)),
+    wholePluginIds: WholePluginIdsSchema.parse(JSON.parse(row.wholePluginIds)),
     setupCommand: row.setupCommand,
     permissionMode: row.permissionMode,
     grants: GrantsSchema.parse(row.approvalGrants),
@@ -368,7 +373,10 @@ export function createTrees(db: Database) {
       return get(id)
     },
 
-    /** Every one of the Plugin's Skills, named here, and its MCP servers. */
+    /**
+     * Every one of the Plugin's Skills, named here, its MCP servers and its
+     * record of being on whole.
+     */
     setPlugin(
       id: string,
       plugin: {id: string; skillNames: string[]},
@@ -390,7 +398,16 @@ export function createTrees(db: Database) {
         }
 
         setPluginServers(tx, switched, on)
+        setPluginWhole(tx, switched, on)
       })
+
+      return get(id)
+    },
+
+    setPluginWhole(id: string, pluginId: string, whole: boolean): Tree | null {
+      if (!get(id)) return null
+
+      setPluginWhole(db, {treeId: id, pluginId}, whole)
 
       return get(id)
     },

@@ -6,7 +6,7 @@ import {toast} from 'sonner'
 
 import {applySkillsEvent, createSkillsStore} from '../library-store'
 import {SkillsStoreContext} from '../use-skills'
-import {clashLine} from '../words'
+import {clashLine, newPartLine} from '../words'
 
 export function SkillsProvider({children}: {children: ReactNode}) {
   // oxlint-disable-next-line react/hook-use-state -- created once and never replaced
@@ -19,6 +19,8 @@ export function SkillsProvider({children}: {children: ReactNode}) {
 
         if (event.type === 'SKILLS_CHANGED') {
           for (const clash of event.clashes) toast(clashLine(clash))
+
+          for (const part of event.newParts) toast(newPartLine(part))
         }
       }),
     [store]

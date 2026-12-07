@@ -41,6 +41,21 @@ function publishServers({mcp, publish}: HandlerDeps) {
   publish(mcp.libraryChanged())
 }
 
+/**
+ * A part switched off ends its Plugin being on whole; one switched on records
+ * it once each part is on, or off for a Skill on with its name.
+ */
+export function settlePluginWhole(
+  deps: HandlerDeps,
+  {treeId, pluginId, on}: {treeId: string; pluginId: string; on: boolean}
+) {
+  return deps.trees.setPluginWhole(
+    treeId,
+    pluginId,
+    on && deps.skills.wholeIn(treeId, pluginId)
+  )
+}
+
 /** On, it switches off every other on Skill the Model calls the same. */
 function switchSkill(
   deps: HandlerDeps,
@@ -48,7 +63,7 @@ function switchSkill(
 ) {
   const clashing = on ? clashesWith(skill, deps.skills.switchedOn(treeId)) : []
 
-  const tree = found(
+  const switched = found(
     deps.trees.switchSkills(
       treeId,
       on
@@ -56,6 +71,13 @@ function switchSkill(
         : {on: [], off: [skill.ref]}
     )
   )
+
+  const tree =
+    'pluginId' in skill.ref
+      ? found(
+          settlePluginWhole(deps, {treeId, pluginId: skill.ref.pluginId, on})
+        )
+      : switched
 
   deps.publish({type: 'TREE_CHANGED', tree})
 
@@ -174,6 +196,8 @@ export const skillHandlers = {
     deps.publish({type: 'TREE_CHANGED', tree})
 
     if (on) deps.mcp.check(parts.servers)
+
+    if (parts.held) publishLibrary(deps)
 
     return {tree, clashes}
   },

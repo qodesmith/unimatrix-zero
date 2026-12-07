@@ -55,6 +55,7 @@ export function localServer(
       env: {},
     },
     toReview: false,
+    onInTrees: 0,
     ...fields,
   }
 }
@@ -67,6 +68,7 @@ export function webServer(
     name: 'Calendar',
     transport: {type: 'http', url: 'https://example.com/mcp', headers: {}},
     toReview: false,
+    onInTrees: 0,
     ...fields,
   }
 }
@@ -166,7 +168,12 @@ export function fakeMain(saved: Saved = {}) {
   }
 
   function changed() {
-    publish({type: 'SKILLS_CHANGED', skills: library(), clashes: []})
+    publish({
+      type: 'SKILLS_CHANGED',
+      skills: library(),
+      clashes: [],
+      newParts: [],
+    })
   }
 
   function addFolder(
@@ -194,6 +201,7 @@ export function fakeMain(saved: Saved = {}) {
         ...server,
         id: `${found.name}-${server.name}`.toLowerCase(),
         toReview: false,
+        onInTrees: 0,
       })),
       unsupported: found.unsupported,
       missing: false,

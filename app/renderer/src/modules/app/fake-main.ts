@@ -80,6 +80,7 @@ export function savedTree(fields: Partial<Tree> = {}): Tree {
     mcpServerIds: [],
     folderSkills: [],
     pluginSkills: [],
+    wholePluginIds: [],
     setupCommand: null,
     linkedFolder: null,
     permissionMode: null,
@@ -206,19 +207,20 @@ export function fakeMain(saved: Saved = {}) {
 
   const answerTreePanel = fakeTreePanel(changeTree)
 
+  const answerSkills = fakeSkills({
+    folders: skillFolders,
+    plugins,
+    publish,
+    switchTree,
+  })
+
   const answerMcpServers = fakeMcpServers({
     entries: mcpServers,
     imports: saved.mcpImports ?? {},
     trees,
     publish,
     changeTree,
-  })
-
-  const answerSkills = fakeSkills({
-    folders: skillFolders,
-    plugins,
-    publish,
-    switchTree,
+    switchPluginServer: answerSkills.switchServer,
   })
 
   const answerLinkedFolder = fakeLinkedFolder({
@@ -397,7 +399,7 @@ export function fakeMain(saved: Saved = {}) {
 
       if (isMcpServerCommand(command)) return answerMcpServers(command)
 
-      if (isSkillCommand(command)) return answerSkills(command)
+      if (isSkillCommand(command)) return answerSkills.answer(command)
 
       if (command.type === 'trees.use-global-permission-mode') {
         return followGlobalMode(command.treeIds)

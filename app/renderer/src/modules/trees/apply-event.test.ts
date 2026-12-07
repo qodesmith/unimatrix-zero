@@ -18,6 +18,7 @@ function tree(id: string, lastActiveAt: string): Tree {
     mcpServerIds: [],
     folderSkills: [],
     pluginSkills: [],
+    wholePluginIds: [],
     setupCommand: null,
     linkedFolder: null,
     permissionMode: null,

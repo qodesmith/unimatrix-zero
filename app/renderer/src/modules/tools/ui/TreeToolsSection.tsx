@@ -14,6 +14,7 @@ interface TreeToolsSectionProps {
   mcpServerIds: string[]
   folderSkills: FolderSkillRef[]
   pluginSkills: PluginSkillRef[]
+  wholePluginIds: string[]
 }
 
 export function TreeToolsSection({
@@ -22,6 +23,7 @@ export function TreeToolsSection({
   mcpServerIds,
   folderSkills,
   pluginSkills,
+  wholePluginIds,
 }: TreeToolsSectionProps) {
   const headingId = useId()
   const setTools = useCommand()
@@ -44,6 +46,7 @@ export function TreeToolsSection({
         folderSkills={folderSkills}
         pluginSkills={pluginSkills}
         mcpServerIds={mcpServerIds}
+        wholePluginIds={wholePluginIds}
       />
       <p className="text-sm text-muted-foreground">
         Applies from this Tree’s next Reply.

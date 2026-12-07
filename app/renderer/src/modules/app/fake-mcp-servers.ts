@@ -34,6 +34,11 @@ interface FakeMcpServersInput {
   trees: Tree[]
   publish: (event: AppEvent) => void
   changeTree: ChangeTree
+  /** Null for a library server's switch. */
+  switchPluginServer: (
+    serverId: string,
+    on: boolean
+  ) => ((tree: Tree) => Tree) | null
 }
 
 const gone = {ok: false, error: {code: 'not-found', message: 'Gone'}} as const
@@ -44,6 +49,7 @@ export function fakeMcpServers({
   trees,
   publish,
   changeTree,
+  switchPluginServer,
 }: FakeMcpServersInput) {
   function changed() {
     publish({
@@ -137,11 +143,18 @@ export function fakeMcpServers({
       case 'tree.set-mcp-server': {
         const {serverId, on} = command
 
-        return changeTree(command.treeId, tree => {
-          const others = tree.mcpServerIds.filter(id => id !== serverId)
+        return changeTree(
+          command.treeId,
+          switchPluginServer(serverId, on) ??
+            (tree => {
+              const others = tree.mcpServerIds.filter(id => id !== serverId)
 
-          return {...tree, mcpServerIds: on ? [...others, serverId] : others}
-        })
+              return {
+                ...tree,
+                mcpServerIds: on ? [...others, serverId] : others,
+              }
+            })
+        )
       }
 
       default:

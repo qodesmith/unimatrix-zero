@@ -10,13 +10,14 @@ import type {PluginEntry, PluginFound} from '@uz/contract/skills'
 import {schema} from '#modules/database/main'
 import {heldForReview} from '#modules/mcp-servers/main'
 import {McpTransportSchema, newMcpServerId} from '@uz/contract/mcp-servers'
-import {asc, eq, inArray, sql} from 'drizzle-orm'
+import {asc, count, eq, inArray, sql} from 'drizzle-orm'
 import {isDeepStrictEqual} from 'node:util'
 
 import {AlreadyAddedError} from './library'
 import {readPlugin} from './plugin'
 
-const {plugins, mcpServers, treeMcpServers} = schema
+const {plugins, mcpServers, treeMcpServers, treePlugins, treePluginSkills} =
+  schema
 
 type PluginRow = typeof plugins.$inferSelect
 
@@ -31,13 +32,29 @@ const serversByCreation = [
   asc(sql`${mcpServers}.rowid`),
 ]
 
+/** What a Plugin has that its last scan didn't find. */
+export interface Gained {
+  plugin: PluginRow
+  skills: string[]
+  servers: string[]
+}
+
 export interface Rescanned {
   changed: boolean
-  /** Trees that lost a server gone from its Plugin. */
+  /** Trees that lost a server gone from its Plugin, or got one it gained. */
   treeIds: string[]
   staleServerIds: string[]
   /** Plugins whose manifest's name, or its going, renames their Skills. */
   renamedIds: string[]
+  gained: Gained[]
+}
+
+const NOTHING_RESCANNED: Rescanned = {
+  changed: false,
+  treeIds: [],
+  staleServerIds: [],
+  renamedIds: [],
+  gained: [],
 }
 
 function read(folder: string, env: Environment) {
@@ -82,6 +99,28 @@ function insertServer(
     })
     .returning()
     .get()
+}
+
+function wholeIn(db: Writer, pluginId: string) {
+  return db
+    .select({treeId: treePlugins.treeId})
+    .from(treePlugins)
+    .where(eq(treePlugins.pluginId, pluginId))
+    .all()
+    .map(row => row.treeId)
+}
+
+/** A held one comes on there once accepted. */
+function switchOnWhereWhole(db: Writer, row: ServerRow) {
+  const treeIds = wholeIn(db, row.pluginId ?? '')
+
+  if (treeIds.length > 0) {
+    db.insert(treeMcpServers)
+      .values(treeIds.map(treeId => ({treeId, serverId: row.serverId})))
+      .run()
+  }
+
+  return treeIds
 }
 
 function deleteServers(db: Writer, gone: ServerRow[]) {
@@ -131,21 +170,37 @@ function serversOf(db: Writer, pluginId: string) {
     .all()
 }
 
+function rescanSkills(tx: Writer, plugin: PluginRow, found: PluginFound) {
+  const names = found.skills.map(skill => skill.name)
+
+  if (isDeepStrictEqual(names, plugin.skillNames)) return null
+
+  tx.update(plugins)
+    .set({skillNames: names})
+    .where(eq(plugins.id, plugin.id))
+    .run()
+
+  return names.filter(name => !plugin.skillNames.includes(name))
+}
+
 function rescanOne(
   tx: Writer,
   plugin: PluginRow,
   {env, now}: {env: Environment; now: Date}
-) {
+): Rescanned {
   const found = read(plugin.folder, env)
+
+  if (!found) return NOTHING_RESCANNED
 
   const outcome: Rescanned = {
     changed: false,
     treeIds: [],
     staleServerIds: [],
     renamedIds: [],
+    gained: [],
   }
 
-  if (!found) return outcome
+  const named = {...plugin, name: found.name, namespaced: found.namespaced}
 
   if (found.name !== plugin.name || found.namespaced !== plugin.namespaced) {
     tx.update(plugins)
@@ -153,16 +208,22 @@ function rescanOne(
       .where(eq(plugins.id, plugin.id))
       .run()
     outcome.changed = true
-    outcome.renamedIds.push(plugin.id)
+    outcome.renamedIds = [plugin.id]
   }
 
+  const newSkills = rescanSkills(tx, plugin, found)
+  outcome.changed ||= newSkills !== null
+
   const held = serversOf(tx, plugin.id)
+  const newServers: string[] = []
 
   for (const server of found.mcpServers) {
     const row = held.find(each => each.name === server.name)
 
     if (!row) {
-      insertServer(tx, plugin, server, {now, seen: false})
+      const inserted = insertServer(tx, plugin, server, {now, seen: false})
+      outcome.treeIds.push(...switchOnWhereWhole(tx, inserted))
+      newServers.push(server.name)
       outcome.changed = true
     } else if (updateServer(tx, row, server.transport)) {
       outcome.staleServerIds.push(row.serverId)
@@ -174,14 +235,30 @@ function rescanOne(
     row => !found.mcpServers.some(server => server.name === row.name)
   )
 
-  outcome.treeIds = deleteServers(tx, gone)
+  outcome.treeIds.push(...deleteServers(tx, gone))
   outcome.staleServerIds.push(...gone.map(row => row.serverId))
   outcome.changed ||= gone.length > 0
+
+  if ((newSkills ?? []).length > 0 || newServers.length > 0) {
+    outcome.gained = [
+      {plugin: named, skills: newSkills ?? [], servers: newServers},
+    ]
+  }
 
   return outcome
 }
 
 export function createPluginRows(db: Database) {
+  function treesWith(serverId: string) {
+    return (
+      db
+        .select({trees: count()})
+        .from(treeMcpServers)
+        .where(eq(treeMcpServers.serverId, serverId))
+        .get()?.trees ?? 0
+    )
+  }
+
   function entryOf(row: PluginRow, env: Environment): PluginEntry {
     const found = read(row.folder, env)
 
@@ -197,6 +274,7 @@ export function createPluginRows(db: Database) {
         name: server.name,
         transport: McpTransportSchema.parse(server.transport),
         toReview: heldForReview(server),
+        onInTrees: treesWith(server.serverId),
       })),
       unsupported: found?.unsupported ?? [],
       missing: found === null,
@@ -232,6 +310,17 @@ export function createPluginRows(db: Database) {
     row: (id: string) =>
       db.select().from(plugins).where(eq(plugins.id, id)).get() ?? null,
 
+    /** Null for a library server's. */
+    pluginOfServer(serverId: string) {
+      return (
+        db
+          .select({pluginId: mcpServers.pluginId})
+          .from(mcpServers)
+          .where(eq(mcpServers.serverId, serverId))
+          .get()?.pluginId ?? null
+      )
+    },
+
     /** On in new Trees, and off in every Tree already made (ADR 0023). */
     add(found: PluginFound, now: Date) {
       return db.transaction(tx => {
@@ -251,6 +340,7 @@ export function createPluginRows(db: Database) {
             folder: found.folder,
             name: found.name,
             namespaced: found.namespaced,
+            skillNames: found.skills.map(skill => skill.name),
             onInNewTrees: true,
             createdAt: now,
           })
@@ -310,9 +400,9 @@ export function createPluginRows(db: Database) {
           .map(row => row.treeId)
 
         const pluginTrees = tx
-          .select({treeId: schema.treePluginSkills.treeId})
-          .from(schema.treePluginSkills)
-          .where(eq(schema.treePluginSkills.pluginId, id))
+          .select({treeId: treePluginSkills.treeId})
+          .from(treePluginSkills)
+          .where(eq(treePluginSkills.pluginId, id))
           .all()
           .map(row => row.treeId)
 
@@ -325,7 +415,9 @@ export function createPluginRows(db: Database) {
         if (!deleted) return null
 
         return {
-          treeIds: [...new Set([...treeIds, ...pluginTrees])].toSorted(),
+          treeIds: [
+            ...new Set([...treeIds, ...pluginTrees, ...wholeIn(tx, id)]),
+          ].toSorted(),
           serverIds: servers.map(server => server.serverId),
         }
       })
@@ -362,8 +454,9 @@ export function createPluginRows(db: Database) {
               ].toSorted(),
               staleServerIds: [...all.staleServerIds, ...one.staleServerIds],
               renamedIds: [...all.renamedIds, ...one.renamedIds],
+              gained: [...all.gained, ...one.gained],
             }),
-            {changed: false, treeIds: [], staleServerIds: [], renamedIds: []}
+            NOTHING_RESCANNED
           )
       )
     },

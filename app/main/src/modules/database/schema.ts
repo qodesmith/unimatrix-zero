@@ -97,6 +97,11 @@ export const plugins = sqliteTable(
     /** Its manifest's, else its folder's: both kept up to date by a rescan. */
     name: text('name').notNull(),
     namespaced: integer('namespaced', {mode: 'boolean'}).notNull(),
+    /** The last scan's, so the next can tell a Skill that is new. */
+    skillNames: text('skill_names', {mode: 'json'})
+      .notNull()
+      .$type<string[]>()
+      .default([]),
     onInNewTrees: onInNewTrees(),
     createdAt: createdAt(),
   },
@@ -191,6 +196,23 @@ export const treePluginSkills = sqliteTable(
       table.pluginId,
       table.name
     ),
+  ]
+)
+
+/** Switched on as a whole in the Tree: what the Plugin adds later comes on. */
+export const treePlugins = sqliteTable(
+  'tree_plugins',
+  {
+    id: id(),
+    treeId: text('tree_id')
+      .notNull()
+      .references(() => trees.id, {onDelete: 'cascade'}),
+    pluginId: text('plugin_id')
+      .notNull()
+      .references(() => plugins.id, {onDelete: 'cascade'}),
+  },
+  table => [
+    uniqueIndex('tree_plugins_tree_plugin').on(table.treeId, table.pluginId),
   ]
 )
 

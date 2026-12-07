@@ -24,6 +24,8 @@ export const TreeSchema = z.strictObject({
   mcpServerIds: z.array(McpServerIdSchema),
   folderSkills: z.array(FolderSkillRefSchema),
   pluginSkills: z.array(PluginSkillRefSchema),
+  /** Plugins switched on as a whole: what one adds later comes on too. */
+  wholePluginIds: z.array(z.uuid()),
   setupCommand: z.string().max(SETUP_COMMAND_MAX_LENGTH).nullable(),
   /** Null while the Tree uses the global one. */
   permissionMode: PermissionModeSchema.nullable(),

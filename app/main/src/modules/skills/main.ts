@@ -6,7 +6,6 @@ import type {Switchable} from './switched-on'
 import type {AppEvent} from '@uz/contract/events'
 import type {ReplyRequest} from '@uz/contract/host'
 import type {
-  SkillClash,
   SkillConfig,
   SkillLibrary,
   VendorSkillFolder,
@@ -25,6 +24,7 @@ import {
   pluginSkill,
   sameRef,
   settleClashes,
+  takeInGains,
 } from './switched-on'
 
 export type {Switchable} from './switched-on'
@@ -32,6 +32,8 @@ export type {Switchable} from './switched-on'
 export {clashesWith} from './switched-on'
 
 type SkillsChanged = Extract<AppEvent, {type: 'SKILLS_CHANGED'}>
+
+type Untold = Pick<SkillsChanged, 'clashes' | 'newParts'>
 
 const VENDOR_FOLDERS: Record<VendorSkillFolder, string[]> = {
   claude: ['.claude', 'skills'],
@@ -74,17 +76,20 @@ export function createSkills({
     }
   }
 
-  /** Rescan clashes no window has heard of yet. */
-  let untold: SkillClash[] = []
+  /** What rescans found that no window has heard of yet. */
+  let untold: Untold = {
+    clashes: [],
+    newParts: [],
+  }
 
   function libraryChanged(): SkillsChanged {
-    return {type: 'SKILLS_CHANGED', skills: list(), clashes: []}
+    return {type: 'SKILLS_CHANGED', skills: list(), clashes: [], newParts: []}
   }
 
   function publishLibrary() {
-    const event = {...libraryChanged(), clashes: untold}
+    const event = {...libraryChanged(), ...untold}
 
-    if (publish(event)) untold = []
+    if (publish(event)) untold = {clashes: [], newParts: []}
 
     return event.skills
   }
@@ -98,15 +103,24 @@ export function createSkills({
     if (!rescanned.changed) return false
 
     const settled = settleClashes(db, rescanned.renamedIds)
-    untold = [...untold, ...settled.clashes]
+    const takenIn = takeInGains(db, rescanned.gained)
+
+    untold = {
+      clashes: [...untold.clashes, ...settled.clashes, ...takenIn.clashes],
+      newParts: [...untold.newParts, ...takenIn.newParts],
+    }
 
     for (const serverId of rescanned.staleServerIds) mcp.forgetStatus(serverId)
 
     publish(mcp.libraryChanged())
 
-    for (const treeId of new Set([...rescanned.treeIds, ...settled.treeIds])) {
-      onTreeChanged(treeId)
-    }
+    const treeIds = new Set([
+      ...rescanned.treeIds,
+      ...settled.treeIds,
+      ...takenIn.treeIds,
+    ])
+
+    for (const treeId of treeIds) onTreeChanged(treeId)
 
     mcp.check(
       mcp.library
@@ -118,7 +132,9 @@ export function createSkills({
   }
 
   function rescanPlugins() {
-    if (rescanServers() || untold.length > 0) publishLibrary()
+    const toTell = untold.clashes.length + untold.newParts.length
+
+    if (rescanServers() || toTell > 0) publishLibrary()
   }
 
   async function publishOnceRead() {
@@ -127,6 +143,25 @@ export function createSkills({
   }
 
   void publishOnceRead()
+
+  /**
+   * Its Skills now, those of its servers no change holds off, and whether one
+   * does.
+   */
+  function pluginParts(id: string) {
+    const entry = pluginRows.entry(id, loginEnvironment ?? {})
+
+    return (
+      entry && {
+        held: entry.mcpServers.some(server => server.toReview),
+        skills: entry.skills.map(({name}) => pluginSkill(entry, name)),
+        servers: entry.mcpServers.flatMap(
+          ({id: serverId, transport, toReview}) =>
+            toReview ? [] : [{id: serverId, transport}]
+        ),
+      }
+    )
+  }
 
   /** Every Skill in the library, its folder's or Plugin's oldest first. */
   function librarySkills() {
@@ -240,20 +275,33 @@ export function createSkills({
 
     switchedOn: (treeId: string) => onInTree(db, treeId),
 
-    /** Its Skills now, and those of its servers no change holds off. */
-    pluginParts(id: string) {
-      const entry = pluginRows.entry(id, loginEnvironment ?? {})
+    pluginOfServer: (serverId: string) => pluginRows.pluginOfServer(serverId),
+
+    /**
+     * Each of its Skills on, or off for one on with its name, and each server
+     * it has in use on.
+     */
+    wholeIn(treeId: string, pluginId: string) {
+      const parts = pluginParts(pluginId)
+
+      if (!parts) return false
+
+      const on = onInTree(db, treeId)
+      const servers = mcpServerConfigs(db, treeId)
 
       return (
-        entry && {
-          skills: entry.skills.map(({name}) => pluginSkill(entry, name)),
-          servers: entry.mcpServers.flatMap(
-            ({id: serverId, transport, toReview}) =>
-              toReview ? [] : [{id: serverId, transport}]
-          ),
-        }
+        parts.skills.every(
+          skill =>
+            on.some(other => sameRef(other.ref, skill.ref)) ||
+            clashesWith(skill, on).length > 0
+        ) &&
+        parts.servers.every(server =>
+          servers.some(other => other.id === server.id)
+        )
       )
     },
+
+    pluginParts,
 
     /**
      * Read before the Tree is saved: each library's "On in new Trees", and of
@@ -277,6 +325,9 @@ export function createSkills({
         pluginSkills: taken.flatMap(({ref}) =>
           'pluginId' in ref ? [ref] : []
         ),
+        wholePluginIds: pluginRows
+          .scanned(loginEnvironment ?? {})
+          .flatMap(plugin => (plugin.onInNewTrees ? [plugin.id] : [])),
       }
     },
 

@@ -56,7 +56,10 @@ export function skillsForNewTree(
   folders: SkillFolderEntry[],
   plugins: PluginEntry[],
   libraryServerIds: string[]
-): Pick<Tree, 'folderSkills' | 'pluginSkills' | 'mcpServerIds'> {
+): Pick<
+  Tree,
+  'folderSkills' | 'pluginSkills' | 'mcpServerIds' | 'wholePluginIds'
+> {
   const on = plugins.filter(plugin => plugin.onInNewTrees)
   const taken = new Set<string>()
 
@@ -89,6 +92,7 @@ export function skillsForNewTree(
         )
       ),
     ],
+    wholePluginIds: on.map(plugin => plugin.id),
   }
 }
 
@@ -103,7 +107,45 @@ export function fakeSkills({
   }
 
   function changed() {
-    publish({type: 'SKILLS_CHANGED', skills: library(), clashes: []})
+    publish({
+      type: 'SKILLS_CHANGED',
+      skills: library(),
+      clashes: [],
+      newParts: [],
+    })
+  }
+
+  /**
+   * Each of its Skills on, or off for one on with its name, and each server it
+   * has in use on.
+   */
+  function isWhole(tree: Tree, plugin: PluginEntry) {
+    const keysOn = new Set([
+      ...tree.folderSkills.map(ref => clashKey(ref.name, null)),
+      ...tree.pluginSkills.flatMap(ref => {
+        const holder = plugins.find(each => each.id === ref.pluginId)
+
+        return holder ? [clashKey(ref.name, holder)] : []
+      }),
+    ])
+
+    return (
+      plugin.skills.every(({name}) => keysOn.has(clashKey(name, plugin))) &&
+      plugin.mcpServers.every(
+        server => server.toReview || tree.mcpServerIds.includes(server.id)
+      )
+    )
+  }
+
+  /** A part switched off ends it being on whole; one on records it once whole. */
+  function settleWhole(tree: Tree, plugin: PluginEntry, on: boolean): Tree {
+    const others = tree.wholePluginIds.filter(id => id !== plugin.id)
+
+    return {
+      ...tree,
+      wholePluginIds:
+        on && isWhole(tree, plugin) ? [...others, plugin.id] : others,
+    }
   }
 
   function change<T extends SkillFolderEntry | PluginEntry>(
@@ -147,14 +189,36 @@ export function fakeSkills({
 
     const otherServers = tree.mcpServerIds.filter(id => !servers.includes(id))
 
+    const otherWhole = tree.wholePluginIds.filter(id => id !== pluginId)
+
     return {
       ...tree,
       pluginSkills: on ? [...otherSkills, ...skills] : otherSkills,
       mcpServerIds: on ? [...otherServers, ...servers] : otherServers,
+      wholePluginIds: on ? [...otherWhole, pluginId] : otherWhole,
     }
   }
 
-  return (command: SkillCommand): CommandOutcome<CommandType> => {
+  /** Null for a library server's switch. */
+  function switchServer(serverId: string, on: boolean) {
+    const plugin = plugins.find(each =>
+      each.mcpServers.some(server => server.id === serverId)
+    )
+
+    if (!plugin) return null
+
+    return (tree: Tree) => {
+      const others = tree.mcpServerIds.filter(id => id !== serverId)
+
+      return settleWhole(
+        {...tree, mcpServerIds: on ? [...others, serverId] : others},
+        plugin,
+        on
+      )
+    }
+  }
+
+  function answer(command: SkillCommand): CommandOutcome<CommandType> {
     switch (command.type) {
       case 'skill-folder.add':
         return {ok: true, value: {entry: null}}
@@ -217,16 +281,23 @@ export function fakeSkills({
 
       case 'tree.set-plugin-skill': {
         const {pluginId, name, on} = command
+        const plugin = plugins.find(each => each.id === pluginId)
+
+        if (!plugin) return gone
 
         return switchTree(command.treeId, tree => {
           const others = tree.pluginSkills.filter(
             ref => ref.pluginId !== pluginId || ref.name !== name
           )
 
-          return {
-            ...tree,
-            pluginSkills: on ? [...others, {pluginId, name}] : others,
-          }
+          return settleWhole(
+            {
+              ...tree,
+              pluginSkills: on ? [...others, {pluginId, name}] : others,
+            },
+            plugin,
+            on
+          )
         })
       }
 
@@ -234,4 +305,6 @@ export function fakeSkills({
         throw new Error('Unknown Skill command.')
     }
   }
+
+  return {answer, switchServer}
 }

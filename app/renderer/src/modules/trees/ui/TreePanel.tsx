@@ -42,6 +42,7 @@ export function TreePanel({tree, open, onOpenChange}: TreePanelProps) {
             mcpServerIds={tree.mcpServerIds}
             folderSkills={tree.folderSkills}
             pluginSkills={tree.pluginSkills}
+            wholePluginIds={tree.wholePluginIds}
           />
           <TreePermissions tree={tree} />
           <TreeSetupCommand

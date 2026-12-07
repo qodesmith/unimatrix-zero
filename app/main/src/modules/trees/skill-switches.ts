@@ -15,6 +15,7 @@ const {
   plugins,
   treeSkills,
   treePluginSkills,
+  treePlugins,
 } = schema
 
 export const FolderSkillsSchema = z.array(FolderSkillRefSchema)
@@ -44,10 +45,28 @@ export const pluginSkills = sql<string>`(
   )
 )`
 
-/** The Skills a new Tree starts with: each library's "On in new Trees". */
-export type NewTreeSkills = Pick<Tree, 'folderSkills' | 'pluginSkills'>
+export const WholePluginIdsSchema = z.array(z.uuid())
 
-export const NO_SKILLS: NewTreeSkills = {folderSkills: [], pluginSkills: []}
+export const wholePluginIds = sql<string>`(
+  select json_group_array(plugin_id) from (
+    select ${treePlugins.pluginId} as plugin_id from ${treePlugins}
+    join ${plugins} on ${plugins.id} = ${treePlugins.pluginId}
+    where ${treePlugins.treeId} = ${trees.id}
+    order by ${plugins.createdAt}, ${plugins}.rowid
+  )
+)`
+
+/** The Skills a new Tree starts with: each library's "On in new Trees". */
+export type NewTreeSkills = Pick<
+  Tree,
+  'folderSkills' | 'pluginSkills' | 'wholePluginIds'
+>
+
+export const NO_SKILLS: NewTreeSkills = {
+  folderSkills: [],
+  pluginSkills: [],
+  wholePluginIds: [],
+}
 
 type Writer = Pick<Database, 'insert' | 'delete' | 'select'>
 
@@ -57,6 +76,10 @@ export function insertNewTreeSkills(
   skills: NewTreeSkills
 ) {
   switchSkillsOn(db, treeId, [...skills.folderSkills, ...skills.pluginSkills])
+
+  for (const pluginId of skills.wholePluginIds) {
+    setPluginWhole(db, {treeId, pluginId}, true)
+  }
 }
 
 export type SkillRef = FolderSkillRef | PluginSkillRef
@@ -122,6 +145,25 @@ export function switchPluginSkillsOff(
         : and(ofPlugin, inArray(treePluginSkills.name, names))
     )
     .run()
+}
+
+export function setPluginWhole(
+  db: Writer,
+  {treeId, pluginId}: Switched,
+  whole: boolean
+) {
+  if (whole) {
+    db.insert(treePlugins)
+      .values({treeId, pluginId})
+      .onConflictDoNothing()
+      .run()
+  } else {
+    db.delete(treePlugins)
+      .where(
+        and(eq(treePlugins.treeId, treeId), eq(treePlugins.pluginId, pluginId))
+      )
+      .run()
+  }
 }
 
 export function setPluginServers(

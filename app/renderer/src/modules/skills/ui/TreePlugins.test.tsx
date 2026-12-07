@@ -1,4 +1,4 @@
-import type {FolderSkillRef, PluginSkillRef} from '@uz/contract/skills'
+import type {PluginSkillRef} from '@uz/contract/skills'
 
 import {ConnectionsProvider} from '#modules/connections/main'
 import {McpServersProvider} from '#modules/mcp-servers/main'
@@ -10,7 +10,6 @@ import {page} from 'vitest/browser'
 
 import {
   fakeMain,
-  folderEntry,
   localServer,
   pluginEntry,
   skill,
@@ -26,14 +25,14 @@ afterEach(() => {
 })
 
 interface Switched {
-  folderSkills?: FolderSkillRef[]
   pluginSkills?: PluginSkillRef[]
   mcpServerIds?: string[]
+  wholePluginIds?: string[]
 }
 
 async function renderGroup(
   saved: Parameters<typeof fakeMain>[0],
-  {folderSkills = [], pluginSkills = [], mcpServerIds = []}: Switched = {}
+  {pluginSkills = [], mcpServerIds = [], wholePluginIds = []}: Switched = {}
 ) {
   const main = fakeMain(saved)
   globalThis.window.uz = main
@@ -44,9 +43,9 @@ async function renderGroup(
         <SkillsProvider>
           <TreePlugins
             treeId={treeId}
-            folderSkills={folderSkills}
             pluginSkills={pluginSkills}
             mcpServerIds={mcpServerIds}
+            wholePluginIds={wholePluginIds}
           />
           <Toaster />
         </SkillsProvider>
@@ -74,16 +73,16 @@ const reader = pluginEntry({
   mcpServers: [webServer({id: 'reader-calendar'})],
 })
 
-it('checks a Plugin’s switch only while every Skill and server of it is on in the Tree, and a flip sends the whole Plugin', async () => {
+it('checks a Plugin’s switch while the Tree has it on whole, whatever its parts show, and a flip sends the whole Plugin', async () => {
   const main = await renderGroup(
     {plugins: [writer, reader]},
     {
       pluginSkills: [
         {pluginId: writer.id, name: 'draft'},
-        {pluginId: writer.id, name: 'edit'},
         {pluginId: reader.id, name: 'summarize'},
       ],
-      mcpServerIds: ['writer-files'],
+      mcpServerIds: ['reader-calendar'],
+      wholePluginIds: [writer.id],
     }
   )
 
@@ -159,42 +158,50 @@ it('shows a Plugin server’s notes, as the MCP server rows do, where the Tree h
     .toBeVisible()
 })
 
-it('keeps a changed server off, and out of the Plugin’s own switch, until its change is accepted from its badge', async () => {
-  const changed = pluginEntry({
-    skills: [skill('draft')],
-    mcpServers: [
-      localServer({
-        toReview: true,
-        transport: {type: 'stdio', command: 'uvx', args: ['files'], env: {}},
-      }),
-    ],
+it('keeps a held server off until its change is accepted from its badge, saying whether accepting turns it on in the Tree', async () => {
+  const files = localServer({
+    toReview: true,
+    transport: {type: 'stdio', command: 'uvx', args: ['files'], env: {}},
+    onInTrees: 3,
   })
+
+  const lint = localServer({
+    id: 'writer-lint',
+    name: 'Lint',
+    toReview: true,
+    transport: {type: 'stdio', command: 'lint-mcp', args: [], env: {}},
+  })
+
+  const changed = pluginEntry({skills: [], mcpServers: [files, lint]})
 
   const main = await renderGroup(
     {plugins: [changed]},
-    {
-      pluginSkills: [{pluginId: changed.id, name: 'draft'}],
-      mcpServerIds: [],
-    }
+    {mcpServerIds: ['writer-files']}
   )
 
-  const files = plugin('Writer').getByRole('switch', {name: 'Files'})
+  const filesSwitch = plugin('Writer').getByRole('switch', {name: 'Files'})
 
-  await expect.element(files).not.toBeChecked()
-  await expect.element(files).toBeDisabled()
+  await expect.element(filesSwitch).not.toBeChecked()
+  await expect.element(filesSwitch).toBeDisabled()
   await expect
     .element(
       plugin('Writer').getByText(
-        'It’s new or changed since you added the Plugin, so it stays off until you accept it.'
+        'It’s new or changed since you added the Plugin, so it stays off until you accept it.',
+        {exact: true}
       )
     )
     .toBeVisible()
   await expect
-    .element(plugin('Writer').getByRole('switch', {name: 'Writer'}))
-    .toBeChecked()
+    .element(
+      plugin('Writer').getByText(
+        'It’s new or changed since you added the Plugin, so it stays off until you accept it and turn it on here.'
+      )
+    )
+    .toBeVisible()
 
   await plugin('Writer')
     .getByRole('button', {name: '1 change to review'})
+    .first()
     .click()
 
   const review = page.getByRole('alertdialog')
@@ -202,17 +209,51 @@ it('keeps a changed server off, and out of the Plugin’s own switch, until its 
   await expect
     .element(review.getByRole('listitem', {name: 'Files'}))
     .toMatchTextContent('Runs the program uvx, given files')
+  await expect
+    .element(
+      review
+        .getByRole('listitem', {name: 'Files'})
+        .getByText('Accepting turns it on in 3 Trees.')
+    )
+    .toBeVisible()
+  await expect
+    .element(
+      review
+        .getByRole('listitem', {name: 'Lint'})
+        .getByText('Accepting leaves it off in every Tree.')
+    )
+    .toBeVisible()
 
   await review.getByRole('button', {name: 'Accept'}).click()
 
-  await expect.element(files).toBeEnabled()
-  await expect.element(files).not.toBeChecked()
-  await expect
-    .element(plugin('Writer').getByRole('switch', {name: 'Writer'}))
-    .not.toBeChecked()
+  await expect.element(filesSwitch).toBeEnabled()
   expect(main.sentBesidesRescan()).toEqual([
     {type: 'plugin.accept-changes', id: changed.id},
   ])
+})
+
+it('says a Plugin gained a part that’s off in the Trees with only some of its parts on', async () => {
+  const main = await renderGroup({plugins: [writer]})
+
+  main.publish({
+    type: 'SKILLS_CHANGED',
+    skills: {folders: [], plugins: [writer]},
+    clashes: [],
+    newParts: [
+      {plugin: 'Writer', type: 'skill', name: 'lint'},
+      {plugin: 'Writer', type: 'mcp-server', name: 'Docs'},
+    ],
+  })
+
+  for (const part of ['the Skill “lint”', 'the MCP server “Docs”']) {
+    await expect
+      .element(
+        page.getByText(
+          `The Plugin “Writer” now has ${part}. It’s off in each Tree where only some of the Plugin’s parts are on.`
+        )
+      )
+      .toBeVisible()
+  }
 })
 
 it('says which of its Skills main left off when the whole Plugin is switched on, and why', async () => {
@@ -240,34 +281,6 @@ it('says which of its Skills main left off when the whole Plugin is switched on,
       )
     )
     .toBeVisible()
-})
-
-it('checks a Plugin’s switch while a Skill on in the Tree keeps one of its Skills off, so a flip switches it off', async () => {
-  const folder = folderEntry({skills: [skill('draft')]})
-
-  const main = await renderGroup(
-    {folders: [folder], plugins: [writer]},
-    {
-      folderSkills: [{folderId: folder.id, name: 'draft'}],
-      pluginSkills: [{pluginId: writer.id, name: 'edit'}],
-      mcpServerIds: ['writer-files'],
-    }
-  )
-
-  const whole = plugin('Writer').getByRole('switch', {name: 'Writer'})
-
-  await expect
-    .element(plugin('Writer').getByRole('switch', {name: 'draft'}))
-    .not.toBeChecked()
-  await expect.element(whole).toBeChecked()
-
-  await whole.click()
-
-  await expect
-    .poll(() => main.sentBesidesRescan())
-    .toEqual([
-      {type: 'tree.set-plugin', treeId, pluginId: writer.id, on: false},
-    ])
 })
 
 it('names each Plugin’s folder in a clash between two Plugins with one name', async () => {

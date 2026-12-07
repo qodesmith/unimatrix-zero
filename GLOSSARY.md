@@ -43,7 +43,7 @@ An outside program or service that gives the AI extra tools, such as reading a c
 _Avoid_: Integration, extension, connector (reserved for the connectors on the user's Claude or ChatGPT account)
 
 **Plugin**:
-A folder bundling Skills and MCP servers, added in Settings. The app uses only those parts: its Skills and MCP servers appear under the Plugin and can be switched on and off together or one by one, and anything else it contains is not supported. Codex's remote plugins, which OpenAI's servers supply, are not Plugins in this sense: a Tree switches them on or off as one group, with the connectors on the user's ChatGPT account.
+A folder bundling Skills and MCP servers, added in Settings. The app uses only those parts: its Skills and MCP servers appear under the Plugin and can be switched on and off together or one by one, and anything else it contains is not supported. A Plugin switched on together is on whole in that Tree: what it gains later comes on there too, though a new MCP server that runs on this computer waits for the user to accept it. Codex's remote plugins, which OpenAI's servers supply, are not Plugins in this sense: a Tree switches them on or off as one group, with the connectors on the user's ChatGPT account.
 _Avoid_: Extension, add-on, package
 
 **Tree's files**:

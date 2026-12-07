@@ -148,6 +148,7 @@ it('says which Skill a rescan switched off for one that came to share its name, 
         off: {type: 'folder', folder: '/Users/sam/skills'},
       },
     ],
+    newParts: [],
   })
 
   await expect

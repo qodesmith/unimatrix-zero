@@ -1,13 +1,27 @@
 import type {Database} from '#modules/database/main'
 import type {SkillRef} from '#modules/trees/main'
-import type {PluginEntry, SkillClash, SkillOrigin} from '@uz/contract/skills'
+import type {Gained} from './plugins'
+import type {
+  NewPluginPart,
+  PluginEntry,
+  SkillClash,
+  SkillOrigin,
+} from '@uz/contract/skills'
 
 import {schema} from '#modules/database/main'
-import {switchSkillsOff} from '#modules/trees/main'
+import {switchSkillsOff, switchSkillsOn} from '#modules/trees/main'
 import {calledAs, clashKey} from '@uz/contract/skills'
 import {eq, inArray} from 'drizzle-orm'
 
-const {skillFolders, plugins, treeSkills, treePluginSkills} = schema
+const {
+  skillFolders,
+  plugins,
+  mcpServers,
+  treeSkills,
+  treePluginSkills,
+  treeMcpServers,
+  treePlugins,
+} = schema
 
 /** A Skill a Tree can switch, by the name the Model knows it by. */
 export interface Switchable {
@@ -159,4 +173,94 @@ export function settleClashes(db: Database, pluginIds: string[]) {
   }
 
   return {clashes: [...clashes.values()], treeIds: switched}
+}
+
+function treesOn(db: Database, pluginId: string) {
+  const whole = db
+    .select({treeId: treePlugins.treeId})
+    .from(treePlugins)
+    .where(eq(treePlugins.pluginId, pluginId))
+    .all()
+    .map(row => row.treeId)
+
+  const withSkills = db
+    .select({treeId: treePluginSkills.treeId})
+    .from(treePluginSkills)
+    .where(eq(treePluginSkills.pluginId, pluginId))
+    .all()
+
+  const withServers = db
+    .select({treeId: treeMcpServers.treeId})
+    .from(treeMcpServers)
+    .innerJoin(mcpServers, eq(mcpServers.serverId, treeMcpServers.serverId))
+    .where(eq(mcpServers.pluginId, pluginId))
+    .all()
+
+  const partly = new Set(
+    [...withSkills, ...withServers].flatMap(({treeId}) =>
+      whole.includes(treeId) ? [] : [treeId]
+    )
+  )
+
+  return {whole, partly: [...partly]}
+}
+
+function isOn(db: Database, treeId: string, skill: Switchable) {
+  return onInTree(db, treeId).some(other => sameRef(other.ref, skill.ref))
+}
+
+/**
+ * Switches on each Skill a Plugin gained in every Tree with it on whole, but
+ * for one a Skill on there has the name of. A part stays off where only some
+ * of the Plugin's are on, and is named once.
+ */
+export function takeInGains(db: Database, gained: Gained[]) {
+  const clashes = new Map<string, SkillClash>()
+  const newParts: NewPluginPart[] = []
+  const treeIds = new Set<string>()
+
+  for (const {plugin, skills, servers} of gained) {
+    const {whole, partly} = treesOn(db, plugin.id)
+
+    for (const name of skills) {
+      const skill = pluginSkill(plugin, name)
+
+      for (const treeId of whole) {
+        const on = onInTree(db, treeId)
+
+        if (on.some(other => sameRef(other.ref, skill.ref))) continue
+
+        const [kept] = clashesWith(skill, on)
+
+        if (kept) {
+          const clash = {
+            name: skill.calledAs,
+            on: kept.origin,
+            off: skill.origin,
+          }
+
+          clashes.set(JSON.stringify(clash), clash)
+        } else {
+          switchSkillsOn(db, treeId, [skill.ref])
+          treeIds.add(treeId)
+        }
+      }
+
+      if (partly.some(treeId => !isOn(db, treeId, skill))) {
+        newParts.push({plugin: plugin.name, type: 'skill', name})
+      }
+    }
+
+    if (partly.length > 0) {
+      newParts.push(
+        ...servers.map((name): NewPluginPart => ({
+          plugin: plugin.name,
+          type: 'mcp-server',
+          name,
+        }))
+      )
+    }
+  }
+
+  return {clashes: [...clashes.values()], newParts, treeIds: [...treeIds]}
 }

@@ -1,4 +1,5 @@
 import type {
+  NewPluginPart,
   PluginEntry,
   Skill,
   SkillClash,
@@ -19,6 +20,24 @@ export function toReview(plugin: PluginEntry) {
 
 export function changesToReview(count: number) {
   return count === 1 ? '1 change to review' : `${count} changes to review`
+}
+
+/** What accepting a held server does in the Trees with its switch on. */
+export function acceptingIn(trees: number) {
+  switch (trees) {
+    case 0:
+      return 'Accepting leaves it off in every Tree.'
+    case 1:
+      return 'Accepting turns it on in 1 Tree.'
+    default:
+      return `Accepting turns it on in ${trees} Trees.`
+  }
+}
+
+export function newPartLine({plugin, type, name}: NewPluginPart) {
+  const part = type === 'skill' ? 'Skill' : 'MCP server'
+
+  return `The Plugin “${plugin}” now has the ${part} “${name}”. It’s off in each Tree where only some of the Plugin’s parts are on.`
 }
 
 /** A Plugin's folder too, when another of `among` has its name. */

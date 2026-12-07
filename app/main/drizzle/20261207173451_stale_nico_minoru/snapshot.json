@@ -1,7 +1,7 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "a4556388-72e4-49bb-b0b0-8efa45af959b",
+  "id": "58528635-af79-4c3a-a729-5bd1e9d96a0d",
   "prevIds": ["e2a1d6d3-3805-41dd-8e12-bf1acad39901"],
   "ddl": [
     {
@@ -66,6 +66,10 @@
     },
     {
       "name": "tree_plugin_skills",
+      "entityType": "tables"
+    },
+    {
+      "name": "tree_plugins",
       "entityType": "tables"
     },
     {
@@ -405,6 +409,16 @@
       "notNull": true,
       "autoincrement": false,
       "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "plugins",
+      "name": "skill_names",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "'[]'",
       "generated": null,
       "entityType": "columns"
     },
@@ -1051,6 +1065,36 @@
     {
       "table": "tree_plugin_skills",
       "name": "name",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "tree_plugins",
+      "name": "id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "tree_plugins",
+      "name": "tree_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "tree_plugins",
+      "name": "plugin_id",
       "type": "text",
       "notNull": true,
       "autoincrement": false,
@@ -1717,6 +1761,24 @@
       "entityType": "indexes"
     },
     {
+      "table": "tree_plugins",
+      "name": "tree_plugins_tree_plugin",
+      "columns": [
+        {
+          "value": "tree_id",
+          "isExpression": false
+        },
+        {
+          "value": "plugin_id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": true,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
       "table": "tree_skills",
       "name": "tree_skills_tree_folder_name",
       "columns": [
@@ -1968,6 +2030,28 @@
       "entityType": "fks"
     },
     {
+      "table": "tree_plugins",
+      "name": "fk_tree_plugins_tree_id_trees_id_fk",
+      "columns": ["tree_id"],
+      "tableTo": "trees",
+      "columnsTo": ["id"],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
+      "table": "tree_plugins",
+      "name": "fk_tree_plugins_plugin_id_plugins_id_fk",
+      "columns": ["plugin_id"],
+      "tableTo": "plugins",
+      "columnsTo": ["id"],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
       "table": "tree_skills",
       "name": "fk_tree_skills_tree_id_trees_id_fk",
       "columns": ["tree_id"],
@@ -2119,6 +2203,13 @@
     {
       "table": "tree_plugin_skills",
       "name": "tree_plugin_skills_pk",
+      "columns": ["id"],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "table": "tree_plugins",
+      "name": "tree_plugins_pk",
       "columns": ["id"],
       "nameExplicit": false,
       "entityType": "pks"

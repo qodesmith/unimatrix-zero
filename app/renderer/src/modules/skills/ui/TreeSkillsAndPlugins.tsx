@@ -9,6 +9,7 @@ interface TreeSkillsAndPluginsProps {
   folderSkills: FolderSkillRef[]
   pluginSkills: PluginSkillRef[]
   mcpServerIds: string[]
+  wholePluginIds: string[]
 }
 
 export function TreeSkillsAndPlugins({
@@ -16,6 +17,7 @@ export function TreeSkillsAndPlugins({
   folderSkills,
   pluginSkills,
   mcpServerIds,
+  wholePluginIds,
 }: TreeSkillsAndPluginsProps) {
   useRescan()
 
@@ -24,9 +26,9 @@ export function TreeSkillsAndPlugins({
       <TreeSkills treeId={treeId} folderSkills={folderSkills} />
       <TreePlugins
         treeId={treeId}
-        folderSkills={folderSkills}
         pluginSkills={pluginSkills}
         mcpServerIds={mcpServerIds}
+        wholePluginIds={wholePluginIds}
       />
     </>
   )
