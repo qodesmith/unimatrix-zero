@@ -175,7 +175,7 @@ it('keeps a changed server off, and out of the Plugin’s own switch, until its 
   await expect
     .element(
       plugin('Writer').getByText(
-        'It changed since you added the Plugin, so it stays off until you accept the change.'
+        'It’s new or changed since you added the Plugin, so it stays off until you accept it.'
       )
     )
     .toBeVisible()

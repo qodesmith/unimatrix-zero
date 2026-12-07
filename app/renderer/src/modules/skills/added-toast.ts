@@ -19,12 +19,12 @@ async function turnOn(commands: Command[]) {
 interface Added {
   title: string
   description: string
-  turnOn: (treeId: string) => Command[]
+  commandsFor: (treeId: string) => Command[]
   openTreeId: string | null
 }
 
-function toastAdded({title, description, turnOn: commands, openTreeId}: Added) {
-  const offered = openTreeId === null ? [] : commands(openTreeId)
+function toastAdded({title, description, commandsFor, openTreeId}: Added) {
+  const offered = openTreeId === null ? [] : commandsFor(openTreeId)
 
   toast(title, {
     description,
@@ -45,7 +45,7 @@ export function toastFolderAdded(
       entry.skills.length === 0
         ? 'It has no Skills yet. Any you put in it are on in new Trees.'
         : 'Its Skills are on in new Trees, and off in the Trees you already made.',
-    turnOn: treeId =>
+    commandsFor: treeId =>
       entry.skills.map(({name}) => ({
         type: 'tree.set-skill',
         treeId,
@@ -63,7 +63,7 @@ export function toastPluginAdded(
   toastAdded({
     title: `Added “${entry.name}”`,
     description: 'It’s on in new Trees, and off in the Trees you already made.',
-    turnOn: treeId => [
+    commandsFor: treeId => [
       {type: 'tree.set-plugin', treeId, pluginId: entry.id, on: true},
     ],
     openTreeId,

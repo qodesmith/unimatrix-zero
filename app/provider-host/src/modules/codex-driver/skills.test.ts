@@ -141,3 +141,22 @@ it('leaves the remote plugins’ Skills to their own switch, and sets no rule wh
     })
   ).toEqual({})
 })
+
+it('turns off a user Skill under CODEX_HOME/plugins but outside the remote plugins’ cache', async () => {
+  const base = root()
+  const configDir = path.join(base, 'codex-home')
+  const placed = skillIn(path.join(configDir, 'plugins', 'library', 'docs'))
+
+  const {server} = fakeAppServer(listing([{folder: placed, scope: 'user'}]))
+
+  expect(
+    await skillRulesOf(server, {
+      skills: [],
+      skillRoots: [],
+      workingCopy: path.join(base, 'tree'),
+      vendorProgram: {configDir},
+    })
+  ).toEqual({
+    'skills.config': [{path: path.join(placed, 'SKILL.md'), enabled: false}],
+  })
+})

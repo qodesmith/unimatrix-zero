@@ -51,10 +51,10 @@ export function ChangesToReview({plugin, count}: ChangesToReviewProps) {
               Review the changes to “{plugin.name}”
             </AlertDialogTitle>
             <AlertDialogDescription>
-              These MCP servers changed since you added the Plugin. Each stays
-              off in every Tree until you accept it. A server that runs on this
-              computer can do anything you can, such as read and change your
-              files.
+              These MCP servers are new or changed since you added the Plugin.
+              Each stays off in every Tree until you accept it. A server that
+              runs on this computer can do anything you can, such as read and
+              change your files.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <ul className="-mx-6 flex min-h-0 flex-col gap-3 overflow-y-auto px-6 text-sm">

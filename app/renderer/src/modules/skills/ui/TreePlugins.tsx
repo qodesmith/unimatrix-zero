@@ -121,8 +121,8 @@ function PluginSwitches({plugin, skillOn, serverOn, run}: PluginSwitchesProps) {
               {server.toReview ? (
                 <div className="flex flex-wrap items-center gap-2 pl-11 text-sm">
                   <p className="text-muted-foreground">
-                    It changed since you added the Plugin, so it stays off until
-                    you accept the change.
+                    It’s new or changed since you added the Plugin, so it stays
+                    off until you accept it.
                   </p>
                   <ChangesToReview plugin={plugin} count={1} />
                 </div>

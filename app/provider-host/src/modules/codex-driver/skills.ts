@@ -47,7 +47,10 @@ export async function skillRulesOf(
   )
 
   // Their own switch, "Remote plugins", governs them.
-  const plugins = await real(path.join(vendorProgram.configDir, 'plugins'))
+  const remotePlugins = await real(
+    path.join(vendorProgram.configDir, 'plugins', 'cache')
+  )
+
   const own = path.join(await real(workingCopy), '.agents', 'skills')
 
   const off = await Promise.all(
@@ -59,7 +62,7 @@ export async function skillRulesOf(
 
         const kept =
           on.has(folder) ||
-          isUnder(folder, plugins) ||
+          isUnder(folder, remotePlugins) ||
           (skill.scope === 'repo' && isUnder(folder, own))
 
         return kept ? [] : [skill.path]
