@@ -12,6 +12,7 @@ import {
   startOAuthMcpServer,
 } from '#modules/test-mcp-oauth/main'
 import {
+  EXITING_MCP_SERVER,
   FAKE_MCP_SERVER_ID,
   PEEK_WORD,
   POKE_WORD,
@@ -342,6 +343,40 @@ describe.skipIf(!program || !configDir)(
       } finally {
         await server.close()
         spawnSync('/usr/bin/security', ['delete-generic-password', '-s', item])
+        fs.rmSync(scratch, {recursive: true, force: true})
+        fs.rmSync(tree, {recursive: true, force: true})
+      }
+    }, 300_000)
+
+    it('[dep:claude-mcp-status-check] reads each server’s status with no Prompt: one behind OAuth needs a sign-in, the fake stdio server is connected, and one whose program exits at once failed', async () => {
+      const scratch = newFolder()
+      const tree = newFolder()
+      const oauth = await startOAuthMcpServer()
+      const live = liveDriver([], scratch)
+
+      try {
+        await live.driver.checkMcpServers({
+          servers: [
+            oauth.config,
+            fakeMcpServer(path.join(tree, CALLS)),
+            EXITING_MCP_SERVER,
+          ],
+          vendorProgram: request('', tree, [], scratch).vendorProgram,
+        })
+
+        expect(
+          Object.fromEntries(
+            live.statuses.map(({serverId, status}) => [serverId, status])
+          )
+        ).toEqual({
+          [OAUTH_MCP_SERVER_ID]: 'needs-sign-in',
+          [FAKE_MCP_SERVER_ID]: 'connected',
+          [EXITING_MCP_SERVER.id]: 'failed',
+        })
+
+        await live.done()
+      } finally {
+        await oauth.close()
         fs.rmSync(scratch, {recursive: true, force: true})
         fs.rmSync(tree, {recursive: true, force: true})
       }

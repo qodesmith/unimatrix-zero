@@ -1,6 +1,7 @@
 import type {Database} from '#modules/database/main'
 import type {Environment} from '#modules/login-shell/main'
 import type {AppEvent} from '@uz/contract/events'
+import type {McpCheckRequest} from '@uz/contract/host'
 import type {McpServerDraft} from '@uz/contract/mcp-servers'
 
 import {openDatabase, schema} from '#modules/database/main'
@@ -221,6 +222,8 @@ describe('the programs local servers need', () => {
       vendorProgramFor: () => ({program: null, configDir: '/claude'}),
       signIn: async () => undefined,
       cancelSignIn: () => undefined,
+      readyProviders: () => [],
+      checkStatus: () => undefined,
     })
 
     const added = mcp.library.add(
@@ -262,5 +265,73 @@ describe('the programs local servers need', () => {
     mcp.library.update('github', local('GitHub', 'uvx'))
 
     expect(mcp.snapshot().missingPrograms).toEqual([])
+  })
+})
+
+function checkingMcp() {
+  const checks: {provider: string; request: McpCheckRequest}[] = []
+
+  const mcp = createMcp({
+    db,
+    publish: () => undefined,
+    home: os.tmpdir(),
+    environment: Promise.resolve({}),
+    platform: process.platform,
+    vendorProgramFor: provider => ({
+      program: null,
+      configDir: `/${provider}`,
+    }),
+    signIn: async () => undefined,
+    cancelSignIn: () => undefined,
+    readyProviders: () => [],
+    checkStatus: (provider, request) => checks.push({provider, request}),
+  })
+
+  return {mcp, checks}
+}
+
+describe('the status check as a Provider is ready', () => {
+  it('checks, in one batch on that Provider, each server switched on in some Tree or on in new Trees', () => {
+    const {mcp, checks} = checkingMcp()
+
+    const [github, , linear] = mcp.library.add(
+      [local('GitHub'), local('Shell'), remote('Linear', 'https://l.app')],
+      new Date()
+    )
+
+    mcp.library.setOnInNewTrees('shell', false)
+
+    const trees = createTrees(db)
+    trees.create(new Date(), 'Be kind.', DEFAULT_TREE_TOOLS)
+    const other = trees.create(new Date(), 'Be kind.', DEFAULT_TREE_TOOLS)
+    trees.setMcpServer(other.id, 'linear', false)
+    mcp.library.setOnInNewTrees('linear', false)
+
+    const [notion] = mcp.library.add([local('Notion')], new Date())
+
+    mcp.providerReady('chatgpt')
+
+    expect(checks).toEqual([
+      {
+        provider: 'chatgpt',
+        request: {
+          servers: [github, linear, notion].map(entry => ({
+            id: entry?.id,
+            transport: entry?.transport,
+          })),
+          vendorProgram: {program: null, configDir: '/chatgpt'},
+        },
+      },
+    ])
+  })
+
+  it('checks nothing with no server switched on in a Tree or on in new Trees', () => {
+    const {mcp, checks} = checkingMcp()
+
+    mcp.library.add([local('GitHub')], new Date())
+    mcp.library.setOnInNewTrees('github', false)
+    mcp.providerReady('claude')
+
+    expect(checks).toEqual([])
   })
 })

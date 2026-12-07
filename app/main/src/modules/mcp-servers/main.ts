@@ -1,7 +1,11 @@
 import type {Database} from '#modules/database/main'
 import type {Environment} from '#modules/login-shell/main'
 import type {AppEvent} from '@uz/contract/events'
-import type {McpSignInRequest, SignInRequest} from '@uz/contract/host'
+import type {
+  McpCheckRequest,
+  McpSignInRequest,
+  SignInRequest,
+} from '@uz/contract/host'
 import type {
   McpImportSource,
   McpMissingProgram,
@@ -14,7 +18,7 @@ import type {McpServerStatus, ProviderId} from '@uz/contract/providers'
 
 import {schema} from '#modules/database/main'
 import {McpTransportSchema, newMcpServerId} from '@uz/contract/mcp-servers'
-import {asc, eq, sql} from 'drizzle-orm'
+import {asc, eq, isNotNull, or, sql} from 'drizzle-orm'
 
 import {importMcpServers} from './import'
 import {missingProgram} from './missing-program'
@@ -80,6 +84,32 @@ export function createMcpServers(db: Database) {
     },
 
     entry,
+
+    /** Each server switched on in some Tree or on in new Trees, once. */
+    inUse(): McpServerConfig[] {
+      return db
+        .selectDistinct({
+          id: mcpServers.serverId,
+          transport: mcpServers.transport,
+        })
+        .from(mcpServers)
+        .leftJoin(
+          treeMcpServers,
+          eq(treeMcpServers.serverId, mcpServers.serverId)
+        )
+        .where(
+          or(
+            eq(mcpServers.onInNewTrees, true),
+            isNotNull(treeMcpServers.serverId)
+          )
+        )
+        .orderBy(...byCreation)
+        .all()
+        .map(({id, transport}) => ({
+          id,
+          transport: McpTransportSchema.parse(transport),
+        }))
+    },
 
     /** On in new Trees, and off in every Tree already made (ADR 0023). */
     add(drafts: McpServerDraft[], now: Date): McpServerEntry[] {
@@ -188,6 +218,9 @@ interface McpOptions {
   vendorProgramFor: (provider: ProviderId) => SignInRequest
   signIn: (provider: ProviderId, request: McpSignInRequest) => Promise<void>
   cancelSignIn: (provider: ProviderId, serverId: string) => void
+  /** Connected, with their host ready. */
+  readyProviders: () => ProviderId[]
+  checkStatus: (provider: ProviderId, request: McpCheckRequest) => void
 }
 
 export type Mcp = ReturnType<typeof createMcp>
@@ -201,6 +234,8 @@ export function createMcp({
   vendorProgramFor,
   signIn,
   cancelSignIn,
+  readyProviders,
+  checkStatus,
 }: McpOptions) {
   const library = createMcpServers(db)
   const status = createMcpServerStatus(publish)
@@ -237,6 +272,19 @@ export function createMcp({
 
   void publishOnceRead()
 
+  function checkOn(provider: ProviderId, servers: McpServerConfig[]) {
+    if (servers.length === 0) return
+
+    try {
+      checkStatus(provider, {
+        servers,
+        vendorProgram: vendorProgramFor(provider),
+      })
+    } catch {
+      // A host that stopped checks every switched-on server once it is ready.
+    }
+  }
+
   return {
     library,
 
@@ -244,7 +292,10 @@ export function createMcp({
 
     libraryChanged,
 
-    statusChanged: status.apply,
+    /** A check can outlive its server's delete, and the id can be reused. */
+    statusChanged: (next: McpServerStatus) => {
+      if (library.entry(next.serverId)) status.apply(next)
+    },
 
     forgetStatus: status.forget,
 
@@ -255,5 +306,15 @@ export function createMcp({
       signIn(provider, {server, vendorProgram: vendorProgramFor(provider)}),
 
     cancelSignIn,
+
+    /** Reads each server's status on every ready Provider, with no Prompt. */
+    check(servers: McpServerConfig[]) {
+      for (const provider of readyProviders()) checkOn(provider, servers)
+    },
+
+    /** Statuses live in memory alone, so each is read again at launch. */
+    providerReady(provider: ProviderId) {
+      checkOn(provider, library.inUse())
+    },
   }
 }

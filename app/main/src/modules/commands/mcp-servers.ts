@@ -30,6 +30,7 @@ export const mcpServerHandlers = {
   'mcp-server.add': ({servers}, deps) => {
     const entries = deps.mcpServers.add(servers, deps.now())
     publishLibrary(deps)
+    deps.mcp.check(entries.map(({id, transport}) => ({id, transport})))
 
     return {entries}
   },
@@ -38,11 +39,13 @@ export const mcpServerHandlers = {
     const before = deps.mcpServers.entry(id)
     const entry = inLibrary(deps.mcpServers.update(id, {name, transport}))
 
-    if (!isDeepStrictEqual(before?.transport, transport)) {
-      deps.mcp.forgetStatus(id)
-    }
+    const changed = !isDeepStrictEqual(before?.transport, transport)
+
+    if (changed) deps.mcp.forgetStatus(id)
 
     publishLibrary(deps)
+
+    if (changed) deps.mcp.check([{id, transport}])
 
     return entry
   },
@@ -50,6 +53,8 @@ export const mcpServerHandlers = {
   'mcp-server.set-on-in-new-trees': ({id, on}, deps) => {
     const entry = inLibrary(deps.mcpServers.setOnInNewTrees(id, on))
     publishLibrary(deps)
+
+    if (on) deps.mcp.check([{id: entry.id, transport: entry.transport}])
 
     return entry
   },
@@ -97,10 +102,12 @@ export const mcpServerHandlers = {
   },
 
   'tree.set-mcp-server': ({treeId, serverId, on}, deps) => {
-    inLibrary(deps.mcpServers.entry(serverId))
+    const {transport} = inLibrary(deps.mcpServers.entry(serverId))
 
     const tree = found(deps.trees.setMcpServer(treeId, serverId, on))
     deps.publish({type: 'TREE_CHANGED', tree})
+
+    if (on) deps.mcp.check([{id: serverId, transport}])
 
     return tree
   },

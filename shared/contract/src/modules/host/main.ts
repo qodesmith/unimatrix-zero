@@ -221,6 +221,13 @@ export const McpSignInRequestSchema = z.strictObject({
 
 export type McpSignInRequest = z.infer<typeof McpSignInRequestSchema>
 
+export const McpCheckRequestSchema = z.strictObject({
+  servers: z.array(McpServerConfigSchema).min(1),
+  vendorProgram: SignInRequestSchema,
+})
+
+export type McpCheckRequest = z.infer<typeof McpCheckRequestSchema>
+
 /** A host knows its own Provider: main adds it. */
 export const HostMcpServerStatusMessage = McpServerStatusEvent.omit({
   provider: true,
@@ -271,6 +278,8 @@ export interface ProviderDriver {
     openPage: (url: string) => void,
     signal: AbortSignal
   ): Promise<void>
+  /** Starts the vendor program with no Prompt; resolves once it has stopped. */
+  checkMcpServers(request: McpCheckRequest): Promise<void>
   onMcpServerStatus(listener: (status: HostMcpServerStatus) => void): void
 }
 
@@ -316,6 +325,10 @@ export const HostCommandSchema = z.discriminatedUnion('type', [
   z.strictObject({
     type: z.literal('mcp.sign-in-cancel'),
     requestId: z.string().min(1),
+  }),
+  z.strictObject({
+    type: z.literal('mcp.check'),
+    request: McpCheckRequestSchema,
   }),
   z.strictObject({type: z.literal('sign-in.code'), code: z.string()}),
   z.strictObject({type: z.literal('sign-in.cancel')}),

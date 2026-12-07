@@ -33,6 +33,7 @@ let running: Set<ProviderId>
 let opened: string[]
 let reachable: boolean
 let requestable: Set<ProviderId>
+let readied: ProviderId[]
 
 function setUp() {
   return createConnections({
@@ -50,6 +51,7 @@ function setUp() {
     requestFor: provider => (requestable.has(provider) ? request : null),
     openExternal: page => opened.push(page),
     now: () => new Date('2026-10-21T12:00:00.000Z'),
+    onReady: provider => readied.push(provider),
   })
 }
 
@@ -61,6 +63,7 @@ beforeEach(() => {
   opened = []
   reachable = true
   requestable = new Set(['claude'])
+  readied = []
 })
 
 function connected(connections: ReturnType<typeof setUp>) {
@@ -205,6 +208,26 @@ it('reports no capabilities for a Provider whose sign-in was canceled after its 
     account: null,
     capabilities: null,
   })
+})
+
+it('counts a Provider ready once it is connected and its host is ready, until the host restarts', () => {
+  const connections = setUp()
+  connections.connect('claude')
+  connections.applyHostStatus('claude', 'ready')
+
+  expect(connections.readyProviders()).toEqual([])
+
+  connections.applySignInUpdate('claude', {
+    type: 'SIGN_IN_FINISHED',
+    outcome: 'connected',
+    account,
+  })
+
+  expect(connections.readyProviders()).toEqual(['claude'])
+
+  connections.applyHostStatus('claude', 'restarting')
+
+  expect(connections.readyProviders()).toEqual([])
 })
 
 it('opens the sign-in page itself when the host asks, once', () => {
@@ -383,7 +406,7 @@ it('keeps a Model marked as needing an app update when the Provider lists it aga
   })
 })
 
-it('asks a connected Provider for its Models once connected and whenever its host is ready', () => {
+it('asks a connected Provider for its Models, and says it is ready, once connected and whenever its host is ready', () => {
   const connections = setUp()
   connections.connect('claude')
   connections.applyHostStatus('claude', 'ready')
@@ -394,6 +417,7 @@ it('asks a connected Provider for its Models once connected and whenever its hos
   }
 
   expect(sent).not.toContainEqual(list)
+  expect(readied).toEqual([])
 
   connections.applySignInUpdate('claude', {
     type: 'SIGN_IN_FINISHED',
@@ -404,6 +428,7 @@ it('asks a connected Provider for its Models once connected and whenever its hos
   connections.applyHostStatus('claude', 'ready')
 
   expect(sent.slice(1)).toEqual([list, list])
+  expect(readied).toEqual(['claude', 'claude'])
 })
 
 it('skips asking for Models when the Provider can’t be connected here or its host can’t be reached', () => {

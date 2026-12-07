@@ -2,7 +2,7 @@ import {ConnectionsProvider} from '#modules/connections/main'
 import {CAPABILITIES} from '#modules/test-providers/main'
 import {Toaster} from '#shadcn/ui/sonner'
 import {toast} from 'sonner'
-import {afterEach, expect, it} from 'vitest'
+import {afterEach, expect, it, onTestFinished} from 'vitest'
 import {render} from 'vitest-browser-react'
 import {page} from 'vitest/browser'
 
@@ -271,6 +271,54 @@ it('reviews a local server typed in by hand before adding it: Cancel goes back t
       ],
     },
   ])
+})
+
+async function shortWindow() {
+  await page.viewport(1280, 480)
+  onTestFinished(async () => page.viewport(1280, 800))
+}
+
+it('keeps the form’s Add in view in a short window, scrolling the fields instead', async () => {
+  await shortWindow()
+  await renderGroup()
+
+  await group().getByRole('button', {name: 'Add MCP server'}).click()
+
+  const last = dialog().getByRole('button', {name: 'Add variable'})
+  await expect.element(last).toBeVisible()
+  last.element().scrollIntoView()
+
+  await expect.element(last).toBeInViewport()
+  await expect
+    .element(dialog().getByRole('button', {name: 'Add', exact: true}))
+    .toBeInViewport()
+})
+
+it('keeps the review’s Add in view in a short window, scrolling the servers instead', async () => {
+  await shortWindow()
+
+  const servers = Array.from({length: 20}, (_, at) => {
+    const {name, transport} = localEntry()
+
+    return {name: `${name} ${at + 1}`, transport}
+  })
+
+  await renderGroup({
+    imports: {
+      'claude-code': {servers, dropped: [], file: '/home/sam/.claude.json'},
+    },
+  })
+
+  await group().getByRole('button', {name: 'Import from Claude Code'}).click()
+
+  const first = review().getByRole('listitem', {name: 'Files 1'})
+  await expect.element(first).toBeVisible()
+  first.element().scrollIntoView()
+
+  await expect.element(first).toBeInViewport()
+  await expect
+    .element(review().getByRole('button', {name: 'Add'}))
+    .toBeInViewport()
 })
 
 it('reviews a whole import that holds a local server, with what was dropped, and adds it all on Add', async () => {

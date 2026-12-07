@@ -109,6 +109,30 @@ it('reports a Tree’s servers starting and connected, and a failed one as needi
   )
 })
 
+it('says each part of Codex’s reason for a failure once, where Codex repeats it', async () => {
+  const codex = setUp(() => 'failed')
+  codex.mcp.expect([stdio('broken')])
+
+  codex.started(
+    'broken',
+    'failed',
+    'MCP client for `broken` failed to start: MCP startup failed: handshaking with MCP server failed: connection closed: initialize response: connection closed: initialize response'
+  )
+  await codex.answer('broken')
+
+  await expect
+    .poll(() => codex.statuses)
+    .toEqual([
+      {
+        type: 'MCP_SERVER_STATUS',
+        serverId: 'broken',
+        status: 'failed',
+        message:
+          'MCP client for `broken` failed to start: MCP startup failed: handshaking with MCP server failed: connection closed: initialize response',
+      },
+    ])
+})
+
 it('drops a failure still being checked once a later status for the server comes, as after a sign-in', async () => {
   const codex = setUp(() => 'authenticationRequired')
   codex.mcp.expect([stdio('notes')])

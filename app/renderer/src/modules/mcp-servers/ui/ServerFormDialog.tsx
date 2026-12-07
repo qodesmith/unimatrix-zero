@@ -58,7 +58,7 @@ export function ServerFormDialog({
         if (!next) onCancel()
       }}
     >
-      <DialogContent className="max-h-[90vh] overflow-y-auto">
+      <DialogContent className="flex max-h-[calc(100dvh-2rem)] flex-col">
         <DialogHeader>
           <DialogTitle>
             {editing ? 'Edit MCP server' : 'Add MCP server'}
@@ -112,34 +112,37 @@ function ServerForm({
 
   return (
     <form
-      className="flex flex-col gap-6"
+      className="flex min-h-0 flex-col gap-6"
       onSubmit={event => {
         event.preventDefault()
 
         if (draft) onSubmit(draft)
       }}
     >
-      <Field>
-        <FieldLabel htmlFor={nameId}>Name</FieldLabel>
-        <Input
-          id={nameId}
-          autoFocus
-          maxLength={MCP_SERVER_NAME_MAX_LENGTH}
-          value={fields.name}
-          onChange={event => change({name: event.target.value})}
+      {/* Only the fields scroll, so Add stays in view in a short window. */}
+      <div className="-mx-6 flex min-h-0 flex-col gap-6 overflow-y-auto px-6">
+        <Field>
+          <FieldLabel htmlFor={nameId}>Name</FieldLabel>
+          <Input
+            id={nameId}
+            autoFocus
+            maxLength={MCP_SERVER_NAME_MAX_LENGTH}
+            value={fields.name}
+            onChange={event => change({name: event.target.value})}
+          />
+        </Field>
+        <Choice
+          legend="What it is"
+          value={fields.kind}
+          options={kinds(sseText)}
+          onChange={kind => change({kind})}
         />
-      </Field>
-      <Choice
-        legend="What it is"
-        value={fields.kind}
-        options={kinds(sseText)}
-        onChange={kind => change({kind})}
-      />
-      {fields.kind === 'stdio' ? (
-        <ProgramFields fields={fields} onChange={change} />
-      ) : (
-        <AddressFields fields={fields} onChange={change} />
-      )}
+        {fields.kind === 'stdio' ? (
+          <ProgramFields fields={fields} onChange={change} />
+        ) : (
+          <AddressFields fields={fields} onChange={change} />
+        )}
+      </div>
       <Refusal error={error} />
       <DialogFooter>
         <DialogClose render={<Button variant="outline" />}>Cancel</DialogClose>

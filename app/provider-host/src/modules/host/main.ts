@@ -257,6 +257,9 @@ export async function runHost(
       case 'mcp.sign-in-cancel':
         mcpSignInsRunning.get(command.requestId)?.abort()
         break
+      case 'mcp.check':
+        void driver.checkMcpServers(command.request).catch(() => undefined)
+        break
       case 'models.list':
         void listModels(command.vendorProgram)
         break

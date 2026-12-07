@@ -2,7 +2,11 @@ import type {McpServerStatus, SDKMessage} from '@anthropic-ai/claude-agent-sdk'
 import type {HostMcpServerStatus} from '@uz/contract/host'
 import type {McpServerConfig} from '@uz/contract/mcp-servers'
 
-type Reported = Pick<McpServerStatus, 'name' | 'error'> & {status: string}
+import {createMcpChecks} from '#modules/mcp-checks/main'
+
+export type Reported = Pick<McpServerStatus, 'name' | 'error'> & {
+  status: string
+}
 
 type Listener = (status: HostMcpServerStatus) => void
 
@@ -34,8 +38,9 @@ function statusOf({name, status, error}: Reported): HostMcpServerStatus[] {
  */
 export function createMcpStatusFeed() {
   const listeners = new Set<Listener>()
+  const checks = createMcpChecks()
 
-  function report(servers: Reported[], requested: McpServerConfig[]) {
+  function tell(servers: Reported[], requested: McpServerConfig[]) {
     const ids = new Set(requested.map(server => server.id))
 
     for (const server of servers) {
@@ -44,6 +49,25 @@ export function createMcpStatusFeed() {
       for (const status of statusOf(server)) {
         for (const listener of listeners) listener(status)
       }
+    }
+  }
+
+  /** Newer than every check running of these servers. */
+  function report(servers: Reported[], requested: McpServerConfig[]) {
+    for (const server of servers) checks.overtake(server.name)
+
+    tell(servers, requested)
+  }
+
+  /** Reports for a check, dropping a server something newer has reported. */
+  function check(requested: McpServerConfig[]) {
+    const fresh = checks.start(requested.map(server => server.id))
+
+    return (servers: Reported[]) => {
+      tell(
+        servers.filter(server => fresh(server.name)),
+        requested
+      )
     }
   }
 
@@ -57,7 +81,7 @@ export function createMcpStatusFeed() {
     }
   }
 
-  return {on, report, seen}
+  return {on, report, check, seen}
 }
 
 export type McpStatusFeed = ReturnType<typeof createMcpStatusFeed>

@@ -180,6 +180,9 @@ function openWindow(db: Database) {
     signIn: async (provider, request) =>
       hosts.mcpSignIn(provider, request, openLink),
     cancelSignIn: (provider, id) => hosts.cancelMcpSignIn(provider, id),
+    readyProviders: () => connections.readyProviders(),
+    checkStatus: (provider, request) =>
+      hosts.send(provider, {type: 'mcp.check', request}),
   })
 
   const adminAsks = createAdminAsks({
@@ -387,6 +390,7 @@ function openWindow(db: Database) {
     },
     openExternal: openLink,
     now: () => new Date(),
+    onReady: provider => mcp.providerReady(provider),
   })
 
   app.on('will-quit', () => {

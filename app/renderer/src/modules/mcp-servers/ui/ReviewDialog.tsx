@@ -39,7 +39,7 @@ export function ReviewDialog({
         if (!next) onCancel()
       }}
     >
-      <AlertDialogContent className="max-h-[90vh] overflow-y-auto">
+      <AlertDialogContent className="flex max-h-[calc(100dvh-2rem)] flex-col">
         <AlertDialogHeader>
           <AlertDialogTitle>
             {servers.length === 1
@@ -52,26 +52,29 @@ export function ReviewDialog({
             from.
           </AlertDialogDescription>
         </AlertDialogHeader>
-        <ul className="flex flex-col gap-3 text-sm">
-          {servers.map((server, index) => (
-            // oxlint-disable-next-line react/no-array-index-key -- two imported servers can share a name, and the list never changes
-            <ServerItem key={index} server={server} />
-          ))}
-        </ul>
-        {dropped.length > 0 && (
-          <section aria-label="Left out" className="flex flex-col gap-1">
-            <p className="text-sm font-medium">
-              Left out, as Unimatrix Zero can’t use them:
-            </p>
-            <ul className="list-disc pl-5 text-sm text-muted-foreground">
-              {dropped.map(({server, what}) => (
-                <li key={`${server}: ${what}`}>
-                  {server}: {what}
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
+        {/* Only the servers scroll, so Add stays in view in a short window. */}
+        <div className="-mx-6 flex min-h-0 flex-col gap-6 overflow-y-auto px-6">
+          <ul className="flex flex-col gap-3 text-sm">
+            {servers.map((server, index) => (
+              // oxlint-disable-next-line react/no-array-index-key -- two imported servers can share a name, and the list never changes
+              <ServerItem key={index} server={server} />
+            ))}
+          </ul>
+          {dropped.length > 0 && (
+            <section aria-label="Left out" className="flex flex-col gap-1">
+              <p className="text-sm font-medium">
+                Left out, as Unimatrix Zero can’t use them:
+              </p>
+              <ul className="list-disc pl-5 text-sm text-muted-foreground">
+                {dropped.map(({server, what}) => (
+                  <li key={`${server}: ${what}`}>
+                    {server}: {what}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+        </div>
         <Refusal error={error} />
         <AlertDialogFooter>
           <AlertDialogCancel>Cancel</AlertDialogCancel>

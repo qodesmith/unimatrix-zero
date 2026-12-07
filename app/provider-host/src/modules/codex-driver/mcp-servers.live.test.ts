@@ -16,6 +16,7 @@ import {
   startOAuthMcpServer,
 } from '#modules/test-mcp-oauth/main'
 import {
+  EXITING_MCP_SERVER,
   FAKE_MCP_SERVER_ID,
   PEEK_WORD,
   POKE_WORD,
@@ -379,6 +380,48 @@ describe.skipIf(!folder)(
       } finally {
         await oauth.close()
         fs.rmSync(home, {recursive: true, force: true})
+      }
+    }, 120_000)
+
+    it('[dep:codex-mcp-status-check] [dep:codex-mcp-sign-in] reads each server’s status with no Prompt, on a thread kept out of the history: one behind OAuth needs a sign-in, the fake stdio server is connected, and one whose program exits at once failed, and Codex names the exiting one’s cause twice', async () => {
+      if (!folder) return
+
+      const home = newFolder('uz-live-codex-')
+      const tree = newFolder('uz-live-tree-')
+      const oauth = await startOAuthMcpServer()
+      const live = liveDriver(folder, home, spawnCodex)
+
+      try {
+        await live.driver.checkMcpServers({
+          servers: [
+            {
+              id: 'fake-oauth',
+              transport: {type: 'http', url: oauth.url, headers: {}},
+            },
+            fakeMcpServer(path.join(tree, 'mcp-calls.txt')),
+            EXITING_MCP_SERVER,
+          ],
+          vendorProgram: live.vendorProgram,
+        })
+
+        expect(
+          Object.fromEntries(
+            live.statuses.map(({serverId, status}) => [serverId, status])
+          )
+        ).toEqual({
+          'fake-oauth': 'needs-sign-in',
+          [FAKE_MCP_SERVER_ID]: 'connected',
+          [EXITING_MCP_SERVER.id]: 'failed',
+        })
+        expect(Buffer.concat(live.output).toString('utf8')).toContain(
+          'connection closed: initialize response: connection closed: initialize response'
+        )
+
+        await live.closed()
+      } finally {
+        await oauth.close()
+        fs.rmSync(home, {recursive: true, force: true})
+        fs.rmSync(tree, {recursive: true, force: true})
       }
     }, 120_000)
   }

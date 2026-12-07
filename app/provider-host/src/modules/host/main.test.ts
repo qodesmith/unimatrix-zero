@@ -2,6 +2,7 @@ import type {HostPort} from './main'
 import type {
   HostMcpServerStatus,
   HostMessage,
+  McpCheckRequest,
   ProviderDriver,
 } from '@uz/contract/host'
 import type {Model} from '@uz/contract/providers'
@@ -687,4 +688,24 @@ it('tells main each MCP server status the driver reports', async () => {
   expect(main.sent.slice(1)).toEqual([
     {type: 'MCP_SERVER_STATUS', serverId: 'notes', status: 'needs-sign-in'},
   ])
+})
+
+it('has the driver check the MCP servers main asks it to, leaving no unhandled rejection when the check fails', async () => {
+  const main = fakeMain()
+  const checked: McpCheckRequest[] = []
+
+  await runHost(main.port, () => ({
+    ...createFakeDriver({delayMs: 0}),
+    async checkMcpServers(asked) {
+      checked.push(asked)
+
+      throw new Error('claude stopped.')
+    },
+  }))
+
+  const check = {servers: [mcpSignInRequest.server], vendorProgram}
+
+  main.command({type: 'mcp.check', request: check})
+
+  await expect.poll(() => checked).toEqual([check])
 })
