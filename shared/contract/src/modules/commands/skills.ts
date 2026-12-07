@@ -3,6 +3,7 @@ import {
   PluginFoundSchema,
   SkillFolderEntrySchema,
   SkillLibrarySchema,
+  SkillNameSchema,
   VendorSkillFolderSchema,
 } from '#modules/skills/main'
 import {TreeSchema} from '#modules/trees/main'
@@ -60,7 +61,7 @@ const PluginAcceptChangesCommand = z.strictObject({
 const TreeSetSkillCommand = z.strictObject({
   type: z.literal('tree.set-skill'),
   treeId: z.uuid(),
-  name: z.string().min(1),
+  name: SkillNameSchema,
   on: z.boolean(),
 })
 
@@ -76,7 +77,7 @@ const TreeSetPluginSkillCommand = z.strictObject({
   type: z.literal('tree.set-plugin-skill'),
   treeId: z.uuid(),
   pluginId: z.uuid(),
-  name: z.string().min(1),
+  name: SkillNameSchema,
   on: z.boolean(),
 })
 

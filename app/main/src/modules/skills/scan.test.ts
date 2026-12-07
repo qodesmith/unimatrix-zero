@@ -76,6 +76,24 @@ describe('a Skill folder', () => {
     ])
   })
 
+  it('leaves out a Skill whose name can’t be a folder’s', () => {
+    const names = ['a/b', 'a\\b', '..', '.', 'tab\there', 'x'.repeat(65)]
+
+    for (const [index, name] of names.entries()) {
+      write(
+        path.join(root, `bad-${index}`, 'SKILL.md'),
+        `---\nname: ${JSON.stringify(name)}\n---\n`
+      )
+    }
+
+    write(path.join(root, ' padded ', 'SKILL.md'), 'Named by its folder.')
+    write(path.join(root, 'good', 'SKILL.md'), '---\nname: good\n---\n')
+
+    expect(scanSkillFolder(root).skills).toEqual([
+      {name: 'good', description: '', folder: path.join(root, 'good')},
+    ])
+  })
+
   it('is missing, with no Skills, when it can’t be read', () => {
     expect(scanSkillFolder(path.join(root, 'gone'))).toEqual({
       missing: true,

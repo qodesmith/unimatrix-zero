@@ -40,6 +40,18 @@ export function createSkillFolders(db: Database) {
       .all()
   }
 
+  function goneNames(folder: string) {
+    const {skills, missing} = scanSkillFolder(folder)
+
+    if (!missing) return skills.map(skill => skill.name)
+
+    return db
+      .selectDistinct({name: treeSkills.name})
+      .from(treeSkills)
+      .all()
+      .map(row => row.name)
+  }
+
   function entry(id: string) {
     return entriesOf(rows()).find(each => each.id === id) ?? null
   }
@@ -100,7 +112,8 @@ export function createSkillFolders(db: Database) {
 
     /**
      * Switches off, in every Tree, each of its Skills that no other folder
-     * holds. Null for a folder the library doesn't have.
+     * holds; every switched-on one no other folder holds when it can't be read.
+     * Null for a folder the library doesn't have.
      */
     delete(id: string): {treeIds: string[]} | null {
       const deleted = db
@@ -115,9 +128,7 @@ export function createSkillFolders(db: Database) {
         entriesOf(rows()).flatMap(({skills}) => skills.map(({name}) => name))
       )
 
-      const gone = scanSkillFolder(deleted.folder)
-        .skills.map(skill => skill.name)
-        .filter(name => !kept.has(name))
+      const gone = goneNames(deleted.folder).filter(name => !kept.has(name))
 
       if (gone.length === 0) return {treeIds: []}
 

@@ -52,9 +52,10 @@ function readManifest(folder: string): Manifest | null {
       JSON.parse(fs.readFileSync(path.join(folder, relative), 'utf8'))
     )
   } catch (error) {
-    throw new PluginRefusedError(`Its manifest (${relative}) can’t be read.`, {
-      cause: error,
-    })
+    throw new PluginRefusedError(
+      'This Plugin’s settings can’t be read. Get a fresh copy from where you found it, then add it again.',
+      {cause: error}
+    )
   }
 }
 
@@ -95,7 +96,9 @@ export function readPlugin(
   env: Environment
 ): PluginFound & {manifest: boolean} {
   if (!fs.statSync(folder, {throwIfNoEntry: false})?.isDirectory()) {
-    throw new PluginRefusedError('That folder can’t be opened.')
+    throw new PluginRefusedError(
+      'That folder can’t be opened. Check that it’s still on this computer, then add it again.'
+    )
   }
 
   const manifest = readManifest(folder)
@@ -129,7 +132,7 @@ export function pluginFound(folder: string, env: Environment): PluginFound {
 
   if (empty) {
     throw new PluginRefusedError(
-      'This folder has no Skills or MCP servers the app can use.'
+      'This folder has no Skills or MCP servers the app can use. Add a different Plugin instead.'
     )
   }
 

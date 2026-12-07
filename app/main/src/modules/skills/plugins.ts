@@ -8,7 +8,7 @@ import type {
 import type {PluginEntry, PluginFound} from '@uz/contract/skills'
 
 import {schema} from '#modules/database/main'
-import {needsReview} from '#modules/mcp-servers/main'
+import {heldForReview} from '#modules/mcp-servers/main'
 import {McpTransportSchema, newMcpServerId} from '@uz/contract/mcp-servers'
 import {asc, eq, inArray, sql} from 'drizzle-orm'
 import {isDeepStrictEqual} from 'node:util'
@@ -140,7 +140,7 @@ export function createPluginRows(db: Database) {
         id: server.serverId,
         name: server.name,
         transport: McpTransportSchema.parse(server.transport),
-        toReview: needsReview(server),
+        toReview: heldForReview(server),
       })),
       unsupported: found?.unsupported ?? [],
       missing: found === null,
@@ -231,7 +231,7 @@ export function createPluginRows(db: Database) {
 
         return {
           id: plugin.id,
-          servers: servers.filter(row => !needsReview(row)).map(configOf),
+          servers: servers.filter(row => !heldForReview(row)).map(configOf),
         }
       })
     },
@@ -255,7 +255,7 @@ export function createPluginRows(db: Database) {
 
         return on
           ? serversOf(id)
-              .filter(server => !needsReview(server))
+              .filter(server => !heldForReview(server))
               .map(configOf)
           : []
       })
@@ -305,7 +305,7 @@ export function createPluginRows(db: Database) {
         return null
       }
 
-      const toAccept = serversOf(id).filter(server => needsReview(server))
+      const toAccept = serversOf(id).filter(server => heldForReview(server))
 
       for (const server of toAccept) {
         db.update(mcpServers)

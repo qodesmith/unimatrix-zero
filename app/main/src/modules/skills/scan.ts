@@ -1,5 +1,6 @@
 import type {Skill} from '@uz/contract/skills'
 
+import {SkillNameSchema} from '@uz/contract/skills'
 import fs from 'node:fs'
 import path from 'node:path'
 import {parse} from 'yaml'
@@ -50,14 +51,17 @@ function readSkill(folder: string, text: string): Skill {
 }
 
 function skillIn(folder: string): Skill | null {
+  let text: string
+
   try {
-    return readSkill(
-      folder,
-      fs.readFileSync(path.join(folder, SKILL_FILE), 'utf8')
-    )
+    text = fs.readFileSync(path.join(folder, SKILL_FILE), 'utf8')
   } catch {
     return null
   }
+
+  const skill = readSkill(folder, text)
+
+  return SkillNameSchema.safeParse(skill.name).success ? skill : null
 }
 
 function childFolders(folder: string) {

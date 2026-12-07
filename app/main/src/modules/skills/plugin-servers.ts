@@ -25,11 +25,11 @@ interface Collected {
 const NEEDS_ONLY_CLAUDE_CODE: [RegExp, string][] = [
   [
     /\$\{CLAUDE_PLUGIN_DATA\}/u,
-    'it needs a data folder that only Claude Code makes (CLAUDE_PLUGIN_DATA)',
+    'it needs a data folder that only Claude Code makes',
   ],
   [
     /\$\{user_config\./u,
-    'it needs values you’d give Claude Code when installing the Plugin (user_config)',
+    'it needs settings you’d enter when installing the Plugin in Claude Code',
   ],
 ]
 
@@ -59,17 +59,13 @@ function addAll(into: RawServers, servers: RawServers) {
 
 function fromPath(folder: string, reference: string, into: Collected) {
   if (/^[a-z][a-z0-9+.-]*:\/\//iu.test(reference)) {
-    into.dropped.push(
-      `${reference}: The app can’t read MCP settings from a web address`
-    )
+    into.dropped.push('Part of its MCP settings, which are on the web')
 
     return
   }
 
   if (/\.(?:mcpb|dxt)$/iu.test(reference)) {
-    into.dropped.push(
-      `${reference}: The app can’t use a packed MCP server (.mcpb or .dxt)`
-    )
+    into.dropped.push('An MCP server packed into one file')
 
     return
   }
@@ -77,7 +73,8 @@ function fromPath(folder: string, reference: string, into: Collected) {
   const servers = serversInFile(path.resolve(folder, reference))
 
   if (servers) addAll(into.raw, servers)
-  else into.dropped.push(`${reference}: That file can’t be read`)
+  else
+    into.dropped.push('Part of its MCP settings, in a file that can’t be read')
 }
 
 // oxlint-disable-next-line anti-slop/no-unknown-parameters -- the manifest's `mcpServers`, any of its forms
@@ -155,5 +152,5 @@ export function pluginServers(
     if (read.draft) servers.push(read.draft)
   }
 
-  return {servers, dropped: [...dropped, ...collected.dropped]}
+  return {servers, dropped: [...new Set([...dropped, ...collected.dropped])]}
 }

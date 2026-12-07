@@ -63,7 +63,7 @@ type ConfigRow = Pick<ServerRow, 'pluginId' | 'transport' | 'acceptedTransport'>
  * A Plugin's local server the user hasn't accepted in this form: off
  * everywhere.
  */
-export function needsReview({
+export function heldForReview({
   pluginId,
   transport,
   acceptedTransport,
@@ -77,7 +77,7 @@ export function needsReview({
 
 function usable(rows: (ConfigRow & {id: string})[]): McpServerConfig[] {
   return rows.flatMap(row =>
-    needsReview(row)
+    heldForReview(row)
       ? []
       : [{id: row.id, transport: McpTransportSchema.parse(row.transport)}]
   )

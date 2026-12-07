@@ -149,7 +149,7 @@ describe('reading a Plugin', () => {
     ])
   })
 
-  it('drops, naming the reason, what the app can’t hold of its servers', () => {
+  it('drops, naming the reason once, what the app can’t hold of its servers', () => {
     json('.mcp.json', {
       live: {type: 'ws', url: 'wss://live.test'},
       data: {command: 'srv', args: [`\${CLAUDE_PLUGIN_DATA}/db`]},
@@ -167,6 +167,7 @@ describe('reading a Plugin', () => {
         './bundle.mcpb',
         'https://example.test/mcp.json',
         './absent.json',
+        './absent-too.json',
       ],
     })
 
@@ -175,13 +176,13 @@ describe('reading a Plugin', () => {
     expect(found.mcpServers.map(({name}) => name)).toEqual(['helped', 'kept'])
     expect(found.dropped).toEqual([
       'live: The whole server: the app can’t use a WebSocket server (ws)',
-      'data: The whole server: it needs a data folder that only Claude Code makes (CLAUDE_PLUGIN_DATA)',
-      'asks: The whole server: it needs values you’d give Claude Code when installing the Plugin (user_config)',
+      'data: The whole server: it needs a data folder that only Claude Code makes',
+      'asks: The whole server: it needs settings you’d enter when installing the Plugin in Claude Code',
       'helped: The program that makes its headers (headersHelper)',
       'odd: The whole server: its settings aren’t ones the app can read',
-      './bundle.mcpb: The app can’t use a packed MCP server (.mcpb or .dxt)',
-      'https://example.test/mcp.json: The app can’t read MCP settings from a web address',
-      './absent.json: That file can’t be read',
+      'An MCP server packed into one file',
+      'Part of its MCP settings, which are on the web',
+      'Part of its MCP settings, in a file that can’t be read',
     ])
   })
 
@@ -243,10 +244,10 @@ describe('refusing a folder', () => {
     json('.claude-plugin/plugin.json', {name: 'Hooks only', hooks: {}})
 
     expect(() => pluginFound(folder, {})).toThrow(
-      'This folder has no Skills or MCP servers the app can use.'
+      'This folder has no Skills or MCP servers the app can use. Add a different Plugin instead.'
     )
     expect(() => pluginFound(path.join(folder, 'gone'), {})).toThrow(
-      'That folder can’t be opened.'
+      'That folder can’t be opened. Check that it’s still on this computer, then add it again.'
     )
   })
 
@@ -254,7 +255,7 @@ describe('refusing a folder', () => {
     write('.claude-plugin/plugin.json', '{name: nope')
 
     expect(() => pluginFound(folder, {})).toThrow(
-      'Its manifest (.claude-plugin/plugin.json) can’t be read.'
+      'This Plugin’s settings can’t be read. Get a fresh copy from where you found it, then add it again.'
     )
   })
 })

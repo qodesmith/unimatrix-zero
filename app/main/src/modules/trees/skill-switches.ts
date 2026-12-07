@@ -1,8 +1,8 @@
 import type {Database} from '#modules/database/main'
-import type {PluginSkillRef} from '@uz/contract/skills'
+import type {Tree} from '@uz/contract/trees'
 
 import {schema} from '#modules/database/main'
-import {PluginSkillRefSchema} from '@uz/contract/skills'
+import {PluginSkillRefSchema, SkillNameSchema} from '@uz/contract/skills'
 import {and, eq, inArray, sql} from 'drizzle-orm'
 import {z} from 'zod'
 
@@ -15,7 +15,7 @@ const {
   treePluginSkills,
 } = schema
 
-export const SkillNamesSchema = z.array(z.string().min(1))
+export const SkillNamesSchema = z.array(SkillNameSchema)
 
 export const PluginSkillsSchema = z.array(PluginSkillRefSchema)
 
@@ -40,10 +40,7 @@ export const pluginSkills = sql<string>`(
 )`
 
 /** The Skills a new Tree starts with: each library's "On in new Trees". */
-export interface NewTreeSkills {
-  skillNames: string[]
-  pluginSkills: PluginSkillRef[]
-}
+export type NewTreeSkills = Pick<Tree, 'skillNames' | 'pluginSkills'>
 
 export const NO_SKILLS: NewTreeSkills = {skillNames: [], pluginSkills: []}
 
@@ -88,21 +85,25 @@ interface Switched {
   pluginId: string
 }
 
-/** Switches on `on`, or when it's empty, off `off` (every one when null). */
-export function setPluginSkills(
+export function switchPluginSkillsOn(
   db: Writer,
   {treeId, pluginId}: Switched,
-  {on, off}: {on: string[]; off: string[] | null}
+  names: string[]
 ) {
-  if (on.length > 0) {
-    db.insert(treePluginSkills)
-      .values(on.map(name => ({treeId, pluginId, name})))
-      .onConflictDoNothing()
-      .run()
+  if (names.length === 0) return
 
-    return
-  }
+  db.insert(treePluginSkills)
+    .values(names.map(name => ({treeId, pluginId, name})))
+    .onConflictDoNothing()
+    .run()
+}
 
+/** Every one of the Plugin's when `names` is null. */
+export function switchPluginSkillsOff(
+  db: Writer,
+  {treeId, pluginId}: Switched,
+  names: string[] | null
+) {
   const ofPlugin = and(
     eq(treePluginSkills.treeId, treeId),
     eq(treePluginSkills.pluginId, pluginId)
@@ -110,9 +111,9 @@ export function setPluginSkills(
 
   db.delete(treePluginSkills)
     .where(
-      off === null
+      names === null
         ? ofPlugin
-        : and(ofPlugin, inArray(treePluginSkills.name, off))
+        : and(ofPlugin, inArray(treePluginSkills.name, names))
     )
     .run()
 }

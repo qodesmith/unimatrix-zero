@@ -1,3 +1,4 @@
+import type {Command} from '@uz/contract/commands'
 import type {PluginEntry, PluginSkillRef} from '@uz/contract/skills'
 
 import {Refusal, useCommand} from '#modules/bridge/main'
@@ -47,10 +48,14 @@ export function TreePlugins({
   )
 }
 
-type Switch =
-  | {type: 'tree.set-plugin'; pluginId: string; on: boolean}
-  | {type: 'tree.set-plugin-skill'; pluginId: string; name: string; on: boolean}
-  | {type: 'tree.set-mcp-server'; serverId: string; on: boolean}
+type WithoutTree<T> = T extends unknown ? Omit<T, 'treeId'> : never
+
+type Switch = WithoutTree<
+  Extract<
+    Command,
+    {type: 'tree.set-plugin' | 'tree.set-plugin-skill' | 'tree.set-mcp-server'}
+  >
+>
 
 interface PluginSwitchesProps {
   plugin: PluginEntry

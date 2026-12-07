@@ -30,9 +30,10 @@ import {
   insertNewTreeSkills,
   pluginSkills,
   setPluginServers,
-  setPluginSkills,
   setSkill,
   skillNames,
+  switchPluginSkillsOff,
+  switchPluginSkillsOn,
 } from './skill-switches'
 
 export type {NewTreeSkills} from './skill-switches'
@@ -362,14 +363,10 @@ export function createTrees(db: Database) {
     setPluginSkill(id: string, skill: PluginSkillRef, on: boolean) {
       if (!get(id)) return null
 
-      setPluginSkills(
-        db,
-        {treeId: id, pluginId: skill.pluginId},
-        {
-          on: on ? [skill.name] : [],
-          off: [skill.name],
-        }
-      )
+      const switched = {treeId: id, pluginId: skill.pluginId}
+
+      if (on) switchPluginSkillsOn(db, switched, [skill.name])
+      else switchPluginSkillsOff(db, switched, [skill.name])
 
       return get(id)
     },
@@ -385,10 +382,9 @@ export function createTrees(db: Database) {
       const switched = {treeId: id, pluginId: plugin.id}
 
       db.transaction(tx => {
-        setPluginSkills(tx, switched, {
-          on: on ? plugin.skillNames : [],
-          off: null,
-        })
+        if (on) switchPluginSkillsOn(tx, switched, plugin.skillNames)
+        else switchPluginSkillsOff(tx, switched, null)
+
         setPluginServers(tx, switched, on)
       })
 

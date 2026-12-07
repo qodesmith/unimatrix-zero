@@ -224,9 +224,9 @@ export function createSkills({
 
     /**
      * The Tree's Skills, one per name with the library's first, and every
-     * folder Codex must be told of. Reads each Plugin's servers again first.
+     * folder Codex must be told of. Rescans Plugins first, so a changed local
+     * server stays off.
      */
-    /** After a Plugin rescan, which can hold a changed server off. */
     forReply(
       treeId: string
     ): Pick<ReplyRequest, 'skills' | 'skillRoots' | 'mcpServers'> {

@@ -7,8 +7,25 @@ import {z} from 'zod'
 
 const FolderSchema = z.string().min(1)
 
+/** Codex's limit. */
+const SKILL_NAME_MAX_LENGTH = 64
+
+const PATH_OR_CONTROL_CHARACTER = /[/\\\p{Cc}]/u
+
+/** A Skill's name names the link that loads it, so it must be a folder name. */
+export const SkillNameSchema = z
+  .string()
+  .min(1)
+  .max(SKILL_NAME_MAX_LENGTH)
+  .refine(name => name === name.trim(), 'No space at either end')
+  .refine(name => name !== '.' && name !== '..', 'Not . or ..')
+  .refine(
+    name => !PATH_OR_CONTROL_CHARACTER.test(name),
+    'No slash, backslash or control character'
+  )
+
 export const SkillSchema = z.strictObject({
-  name: z.string().min(1),
+  name: SkillNameSchema,
   description: z.string(),
   /** The folder holding its `SKILL.md`. */
   folder: FolderSchema,
@@ -82,14 +99,14 @@ export type VendorSkillFolder = z.infer<typeof VendorSkillFolderSchema>
 /** A Tree's switch for one of a Plugin's Skills. */
 export const PluginSkillRefSchema = z.strictObject({
   pluginId: z.uuid(),
-  name: z.string().min(1),
+  name: SkillNameSchema,
 })
 
 export type PluginSkillRef = z.infer<typeof PluginSkillRefSchema>
 
 /** A Skill switched on in the Tree, as a Reply loads it. */
 export const SkillConfigSchema = z.strictObject({
-  name: z.string().min(1),
+  name: SkillNameSchema,
   folder: FolderSchema,
 })
 

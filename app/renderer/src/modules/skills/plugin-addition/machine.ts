@@ -23,7 +23,7 @@ export type PluginAdditionEvent =
 
 export const initialPluginAddition: PluginAdditionState = {status: 'idle'}
 
-function needsReview(found: PluginFound) {
+function hasLocalServer(found: PluginFound) {
   return found.mcpServers.some(server => server.transport.type === 'stdio')
 }
 
@@ -38,7 +38,7 @@ const transitions = {
     read: (_, {found}) => {
       if (found === null) return initialPluginAddition
 
-      return needsReview(found)
+      return hasLocalServer(found)
         ? {status: 'reviewing', found}
         : {status: 'adding', found, reviewed: false}
     },

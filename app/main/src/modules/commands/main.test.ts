@@ -2213,6 +2213,23 @@ describe('the Skill library', () => {
       await send({type: 'skill-folder.delete', id: entry.id})
     ).toMatchObject({ok: false, error: {code: 'not-found'}})
   })
+
+  it('switches off, when a folder that can’t be read is deleted, each Skill no other folder holds', async () => {
+    const first = newFolder('first')
+    const second = newFolder('second')
+    writeSkill(path.join(first, 'pdf'), 'pdf')
+    writeSkill(path.join(first, 'csv'), 'csv')
+    writeSkill(path.join(second, 'pdf'), 'pdf')
+    const entry = await addSkillFolder(first)
+    await addSkillFolder(second)
+    const tree = await createTree()
+    fs.rmSync(first, {recursive: true})
+    published = []
+
+    await value({type: 'skill-folder.delete', id: entry.id})
+
+    expect(changed()).toEqual([{...tree, skillNames: ['pdf']}])
+  })
 })
 
 interface PluginServer {
@@ -2388,6 +2405,25 @@ describe('Plugins', () => {
         mcpServers: ['review-kit-gh', 'review-kit-docs'],
       },
     ])
+  })
+
+  it('keeps its Skills switched on when it’s switched on while its folder can’t be read', async () => {
+    const folder = newFolder('review-kit')
+    writePlugin(folder, reviewServers)
+    const plugin = await addPlugin(folder)
+    const tree = await createTree()
+    fs.rmSync(folder, {recursive: true})
+
+    const on = TreeSchema.parse(
+      await value({
+        type: 'tree.set-plugin',
+        treeId: tree.id,
+        pluginId: plugin.id,
+        on: true,
+      })
+    )
+
+    expect(on.pluginSkills).toEqual([{pluginId: plugin.id, name: 'review'}])
   })
 
   it('keeps a changed or new local server off everywhere until its change is accepted, and checks a changed remote one again', async () => {
