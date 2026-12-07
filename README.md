@@ -64,7 +64,7 @@ oxlint ships new rules most weeks. `reviewed-oxlint-version` in `package.json` n
 
 ## Tests
 
-Vitest runs in three projects: `node` (contract, main, hosts, shell, scripts, tooling), and `renderer` and `extractor` (each in browser mode in Chromium). `bun run test` runs all three under Electron's own Node, and `scripts/runtime-match.test.ts` fails if the Node version differs from `electron-runtime.json`. After bumping Electron, run `bun run electron-runtime` to regenerate that file and `.node-version`. The Node and Chromium build targets in `tooling/vite.ts` read it, and `bun run lint` fails when it describes a different Electron than the installed one, or when `@types/node` is for a newer Node than Electron ships.
+Vitest runs in three projects: `node` (contract, main, hosts, shell, scripts, tooling, and each renderer and extractor `.test.ts` except a `.browser.test.ts`), and `renderer` and `extractor` (each in browser mode in Chromium, for a renderer `.test.tsx` and a `.browser.test.ts`). `bun run test` runs all three under Electron's own Node, and `scripts/runtime-match.test.ts` fails if the Node version differs from `electron-runtime.json`. After bumping Electron, run `bun run electron-runtime` to regenerate that file and `.node-version`. The Node and Chromium build targets in `tooling/vite.ts` read it, and `bun run lint` fails when it describes a different Electron than the installed one, or when `@types/node` is for a newer Node than Electron ships.
 
 Before the `node` tests, Vitest downloads the `git` the manifest names for the machine into `node_modules/.cache/uz-test` (once; later runs check it), and the Snapshot tests run that build, the one the app runs (ADR 0024).
 

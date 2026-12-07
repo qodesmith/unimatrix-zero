@@ -42,7 +42,7 @@ export default defineConfig({
   optimizeDeps: {include: ['fflate', 'pdfjs-dist', 'zod']},
   test: {
     name: 'extractor',
-    include: ['src/**/*.test.ts'],
+    include: ['src/**/*.browser.test.ts'],
     testTimeout: HANG_MS,
     hookTimeout: HANG_MS,
     browser: {

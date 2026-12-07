@@ -68,7 +68,7 @@ export default defineConfig({
   },
   test: {
     name: 'renderer',
-    include: ['src/**/*.test.{ts,tsx}'],
+    include: ['src/**/*.test.tsx', 'src/**/*.browser.test.ts'],
     setupFiles: ['./src/test-setup.ts'],
     browser: {
       enabled: true,
