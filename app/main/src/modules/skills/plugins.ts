@@ -1,0 +1,338 @@
+import type {Database} from '#modules/database/main'
+import type {Environment} from '#modules/login-shell/main'
+import type {
+  McpServerConfig,
+  McpServerDraft,
+  McpTransport,
+} from '@uz/contract/mcp-servers'
+import type {PluginEntry, PluginFound} from '@uz/contract/skills'
+
+import {schema} from '#modules/database/main'
+import {needsReview} from '#modules/mcp-servers/main'
+import {McpTransportSchema, newMcpServerId} from '@uz/contract/mcp-servers'
+import {asc, eq, inArray, sql} from 'drizzle-orm'
+import {isDeepStrictEqual} from 'node:util'
+
+import {AlreadyAddedError} from './library'
+import {readPlugin} from './plugin'
+
+const {plugins, mcpServers, treeMcpServers} = schema
+
+type PluginRow = typeof plugins.$inferSelect
+
+type ServerRow = typeof mcpServers.$inferSelect
+
+type Writer = Pick<Database, 'select' | 'insert' | 'update' | 'delete'>
+
+const byCreation = [asc(plugins.createdAt), asc(sql`${plugins}.rowid`)]
+
+/** What a rescan changed, for the caller to tell the windows and the hosts. */
+export interface Rescanned {
+  changed: boolean
+  /** Trees that lost a server gone from its Plugin. */
+  treeIds: string[]
+  /** Servers whose status no longer holds. */
+  forget: string[]
+}
+
+function read(folder: string, env: Environment) {
+  try {
+    return readPlugin(folder, env)
+  } catch {
+    return null
+  }
+}
+
+function configOf(row: ServerRow): McpServerConfig {
+  return {id: row.serverId, transport: McpTransportSchema.parse(row.transport)}
+}
+
+function takenIds(db: Writer) {
+  return new Set(
+    db
+      .select({serverId: mcpServers.serverId})
+      .from(mcpServers)
+      .all()
+      .map(row => row.serverId)
+  )
+}
+
+/** `seen`: the user saw it as it is now, when adding the Plugin. */
+function insertServer(
+  db: Writer,
+  plugin: Pick<PluginRow, 'id' | 'name' | 'onInNewTrees'>,
+  {name, transport}: McpServerDraft,
+  {now, seen}: {now: Date; seen: boolean}
+) {
+  return db
+    .insert(mcpServers)
+    .values({
+      serverId: newMcpServerId(`${plugin.name} ${name}`, takenIds(db)),
+      name,
+      transport,
+      onInNewTrees: plugin.onInNewTrees,
+      pluginId: plugin.id,
+      acceptedTransport: seen || transport.type !== 'stdio' ? transport : null,
+      createdAt: now,
+    })
+    .returning()
+    .get()
+}
+
+function deleteServers(db: Writer, gone: ServerRow[]) {
+  const serverIds = gone.map(row => row.serverId)
+
+  if (serverIds.length === 0) return []
+
+  const treeIds = db
+    .select({treeId: treeMcpServers.treeId})
+    .from(treeMcpServers)
+    .where(inArray(treeMcpServers.serverId, serverIds))
+    .all()
+    .map(row => row.treeId)
+
+  db.delete(mcpServers).where(inArray(mcpServers.serverId, serverIds)).run()
+
+  return treeIds
+}
+
+function updateServer(db: Writer, row: ServerRow, transport: McpTransport) {
+  if (isDeepStrictEqual(McpTransportSchema.parse(row.transport), transport)) {
+    return false
+  }
+
+  db.update(mcpServers)
+    .set({transport})
+    .where(eq(mcpServers.serverId, row.serverId))
+    .run()
+
+  return true
+}
+
+export function createPluginRows(db: Database) {
+  function rows() {
+    return db
+      .select()
+      .from(plugins)
+      .orderBy(...byCreation)
+      .all()
+  }
+
+  function serversOf(pluginId: string) {
+    return db
+      .select()
+      .from(mcpServers)
+      .where(eq(mcpServers.pluginId, pluginId))
+      .orderBy(asc(mcpServers.createdAt), asc(sql`${mcpServers}.rowid`))
+      .all()
+  }
+
+  function entryOf(row: PluginRow, env: Environment): PluginEntry {
+    const found = read(row.folder, env)
+
+    return {
+      id: row.id,
+      folder: row.folder,
+      name: row.name,
+      onInNewTrees: row.onInNewTrees,
+      skills: found?.skills ?? [],
+      mcpServers: serversOf(row.id).map(server => ({
+        id: server.serverId,
+        name: server.name,
+        transport: McpTransportSchema.parse(server.transport),
+        toReview: needsReview(server),
+      })),
+      unsupported: found?.unsupported ?? [],
+      missing: found === null,
+    }
+  }
+
+  function entry(id: string, env: Environment) {
+    const row = db.select().from(plugins).where(eq(plugins.id, id)).get()
+
+    return row ? entryOf(row, env) : null
+  }
+
+  function rescanOne(
+    tx: Writer,
+    plugin: PluginRow,
+    {env, now}: {env: Environment; now: Date}
+  ) {
+    const found = read(plugin.folder, env)
+    const outcome: Rescanned = {changed: false, treeIds: [], forget: []}
+
+    if (!found) return outcome
+
+    const held = serversOf(plugin.id)
+
+    for (const server of found.mcpServers) {
+      const row = held.find(each => each.name === server.name)
+
+      if (!row) {
+        insertServer(tx, plugin, server, {now, seen: false})
+        outcome.changed = true
+      } else if (updateServer(tx, row, server.transport)) {
+        outcome.forget.push(row.serverId)
+        outcome.changed = true
+      }
+    }
+
+    const gone = held.filter(
+      row => !found.mcpServers.some(server => server.name === row.name)
+    )
+
+    outcome.treeIds = deleteServers(tx, gone)
+    outcome.forget.push(...gone.map(row => row.serverId))
+    outcome.changed ||= gone.length > 0
+
+    return outcome
+  }
+
+  return {
+    list: (env: Environment) => rows().map(row => entryOf(row, env)),
+
+    entry,
+
+    scanned(env: Environment) {
+      return rows().map(({id, onInNewTrees, folder}) => ({
+        id,
+        onInNewTrees,
+        skills: read(folder, env)?.skills ?? [],
+      }))
+    },
+
+    /** On in new Trees, and off in every Tree already made (ADR 0023). */
+    add(found: PluginFound, now: Date) {
+      return db.transaction(tx => {
+        const taken = tx
+          .select({id: plugins.id})
+          .from(plugins)
+          .where(eq(plugins.folder, found.folder))
+          .get()
+
+        if (taken) {
+          throw new AlreadyAddedError('That Plugin is already in the library.')
+        }
+
+        const plugin = tx
+          .insert(plugins)
+          .values({
+            folder: found.folder,
+            name: found.name,
+            onInNewTrees: true,
+            createdAt: now,
+          })
+          .returning()
+          .get()
+
+        const servers = found.mcpServers.map(server =>
+          insertServer(tx, plugin, server, {now, seen: true})
+        )
+
+        return {
+          id: plugin.id,
+          servers: servers.filter(row => !needsReview(row)).map(configOf),
+        }
+      })
+    },
+
+    /** Its servers' too; the servers it now has on, for a status check. */
+    setOnInNewTrees(id: string, on: boolean): McpServerConfig[] | null {
+      return db.transaction(tx => {
+        const row = tx
+          .update(plugins)
+          .set({onInNewTrees: on})
+          .where(eq(plugins.id, id))
+          .returning({id: plugins.id})
+          .get()
+
+        if (!row) return null
+
+        tx.update(mcpServers)
+          .set({onInNewTrees: on})
+          .where(eq(mcpServers.pluginId, id))
+          .run()
+
+        return on
+          ? serversOf(id)
+              .filter(server => !needsReview(server))
+              .map(configOf)
+          : []
+      })
+    },
+
+    /** Null for a Plugin the library doesn't have. */
+    delete(id: string): {treeIds: string[]; serverIds: string[]} | null {
+      return db.transaction(tx => {
+        const servers = serversOf(id)
+
+        const treeIds = tx
+          .select({treeId: treeMcpServers.treeId})
+          .from(treeMcpServers)
+          .innerJoin(
+            mcpServers,
+            eq(mcpServers.serverId, treeMcpServers.serverId)
+          )
+          .where(eq(mcpServers.pluginId, id))
+          .all()
+          .map(row => row.treeId)
+
+        const pluginTrees = tx
+          .select({treeId: schema.treePluginSkills.treeId})
+          .from(schema.treePluginSkills)
+          .where(eq(schema.treePluginSkills.pluginId, id))
+          .all()
+          .map(row => row.treeId)
+
+        const deleted = tx
+          .delete(plugins)
+          .where(eq(plugins.id, id))
+          .returning({id: plugins.id})
+          .get()
+
+        if (!deleted) return null
+
+        return {
+          treeIds: [...new Set([...treeIds, ...pluginTrees])].toSorted(),
+          serverIds: servers.map(server => server.serverId),
+        }
+      })
+    },
+
+    /** The servers it held for review, now accepted as they are. */
+    acceptChanges(id: string): McpServerConfig[] | null {
+      if (!db.select().from(plugins).where(eq(plugins.id, id)).get()) {
+        return null
+      }
+
+      const toAccept = serversOf(id).filter(server => needsReview(server))
+
+      for (const server of toAccept) {
+        db.update(mcpServers)
+          .set({acceptedTransport: server.transport})
+          .where(eq(mcpServers.serverId, server.serverId))
+          .run()
+      }
+
+      return toAccept.map(configOf)
+    },
+
+    /** Reads each Plugin's servers again; a server gone from it is deleted. */
+    rescan(env: Environment, now: Date): Rescanned {
+      return db.transaction(tx =>
+        rows()
+          .map(plugin => rescanOne(tx, plugin, {env, now}))
+          .reduce(
+            (all, one) => ({
+              changed: all.changed || one.changed,
+              treeIds: [
+                ...new Set([...all.treeIds, ...one.treeIds]),
+              ].toSorted(),
+              forget: [...all.forget, ...one.forget],
+            }),
+            {changed: false, treeIds: [], forget: []}
+          )
+      )
+    },
+  }
+}

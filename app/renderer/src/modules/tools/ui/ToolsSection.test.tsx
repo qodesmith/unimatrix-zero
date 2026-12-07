@@ -1,6 +1,7 @@
 import {ConnectionsProvider} from '#modules/connections/main'
 import {McpServersProvider} from '#modules/mcp-servers/main'
 import {SettingsProvider} from '#modules/settings/main'
+import {SkillsProvider} from '#modules/skills/main'
 import {expect, it} from 'vitest'
 import {render} from 'vitest-browser-react'
 import {page} from 'vitest/browser'
@@ -17,7 +18,9 @@ it('holds the Tools defaults under a legend for new Trees, with a note that send
     <SettingsProvider>
       <ConnectionsProvider>
         <McpServersProvider>
-          <ToolsSection openTreeId={null} />
+          <SkillsProvider>
+            <ToolsSection openTreeId={null} />
+          </SkillsProvider>
         </McpServersProvider>
       </ConnectionsProvider>
     </SettingsProvider>
@@ -49,6 +52,7 @@ it('holds the Tools defaults under a legend for new Trees, with a note that send
       'Saved for new Trees. Trees you already made kept their own.'
     )
   expect(main.sent).toEqual([
+    {type: 'skills.rescan'},
     {
       type: 'settings.update',
       changes: {
@@ -71,7 +75,9 @@ it('springs a Tools default back and leaves the status line empty when main refu
     <SettingsProvider>
       <ConnectionsProvider>
         <McpServersProvider>
-          <ToolsSection openTreeId={null} />
+          <SkillsProvider>
+            <ToolsSection openTreeId={null} />
+          </SkillsProvider>
         </McpServersProvider>
       </ConnectionsProvider>
     </SettingsProvider>

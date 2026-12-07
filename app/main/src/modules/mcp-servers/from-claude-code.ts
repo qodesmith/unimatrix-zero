@@ -88,7 +88,7 @@ function transportOf(
 }
 
 // oxlint-disable-next-line anti-slop/no-unknown-parameters -- one server from the user's file, parsed below
-function serverFound(raw: unknown, env: Environment): ServerFound {
+export function serverFound(raw: unknown, env: Environment): ServerFound {
   const parsed = ServerSchema.safeParse(raw)
 
   if (!parsed.success) {

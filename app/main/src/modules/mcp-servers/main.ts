@@ -18,10 +18,18 @@ import type {McpServerStatus, ProviderId} from '@uz/contract/providers'
 
 import {schema} from '#modules/database/main'
 import {McpTransportSchema, newMcpServerId} from '@uz/contract/mcp-servers'
-import {asc, eq, isNotNull, or, sql} from 'drizzle-orm'
+import {and, asc, eq, isNotNull, isNull, or, sql} from 'drizzle-orm'
+import {isDeepStrictEqual} from 'node:util'
 
 import {importMcpServers} from './import'
 import {missingProgram} from './missing-program'
+
+export type {ServerFound} from './found'
+
+export {wholeServer} from './found'
+
+/** One server written as Claude Code's settings hold it. */
+export {serverFound as claudeCodeServer} from './from-claude-code'
 
 const {mcpServers, treeMcpServers} = schema
 
@@ -40,22 +48,55 @@ function toEntry({serverId, name, transport, onInNewTrees}: ServerRow) {
 
 const byCreation = [asc(mcpServers.createdAt), asc(sql`${mcpServers}.rowid`)]
 
+const inLibrary = isNull(mcpServers.pluginId)
+
+const configColumns = {
+  id: mcpServers.serverId,
+  transport: mcpServers.transport,
+  pluginId: mcpServers.pluginId,
+  acceptedTransport: mcpServers.acceptedTransport,
+}
+
+type ConfigRow = Pick<ServerRow, 'pluginId' | 'transport' | 'acceptedTransport'>
+
+/**
+ * A Plugin's local server the user hasn't accepted in this form: off
+ * everywhere.
+ */
+export function needsReview({
+  pluginId,
+  transport,
+  acceptedTransport,
+}: ConfigRow) {
+  if (pluginId === null) return false
+
+  const now = McpTransportSchema.parse(transport)
+
+  return now.type === 'stdio' && !isDeepStrictEqual(now, acceptedTransport)
+}
+
+function usable(rows: (ConfigRow & {id: string})[]): McpServerConfig[] {
+  return rows.flatMap(row =>
+    needsReview(row)
+      ? []
+      : [{id: row.id, transport: McpTransportSchema.parse(row.transport)}]
+  )
+}
+
 /** Built from the library at each Reply, so an edit reaches every Tree. */
 export function mcpServerConfigs(
   db: Database,
   treeId: string
 ): McpServerConfig[] {
-  return db
-    .select({id: mcpServers.serverId, transport: mcpServers.transport})
-    .from(treeMcpServers)
-    .innerJoin(mcpServers, eq(mcpServers.serverId, treeMcpServers.serverId))
-    .where(eq(treeMcpServers.treeId, treeId))
-    .orderBy(...byCreation)
-    .all()
-    .map(({id, transport}) => ({
-      id,
-      transport: McpTransportSchema.parse(transport),
-    }))
+  return usable(
+    db
+      .select(configColumns)
+      .from(treeMcpServers)
+      .innerJoin(mcpServers, eq(mcpServers.serverId, treeMcpServers.serverId))
+      .where(eq(treeMcpServers.treeId, treeId))
+      .orderBy(...byCreation)
+      .all()
+  )
 }
 
 export type McpServers = ReturnType<typeof createMcpServers>
@@ -72,43 +113,51 @@ export function createMcpServers(db: Database) {
   }
 
   return {
+    /** A Plugin's servers show under their Plugin instead. */
     list(): McpServerLibrary {
       return {
         entries: db
           .select()
           .from(mcpServers)
+          .where(inLibrary)
           .orderBy(...byCreation)
           .all()
           .map(toEntry),
       }
     },
 
+    /** Any server, a Plugin's included. */
     entry,
+
+    /** The library's and every Plugin's. */
+    all(): McpServerEntry[] {
+      return db
+        .select()
+        .from(mcpServers)
+        .orderBy(...byCreation)
+        .all()
+        .map(toEntry)
+    },
 
     /** Each server switched on in some Tree or on in new Trees, once. */
     inUse(): McpServerConfig[] {
-      return db
-        .selectDistinct({
-          id: mcpServers.serverId,
-          transport: mcpServers.transport,
-        })
-        .from(mcpServers)
-        .leftJoin(
-          treeMcpServers,
-          eq(treeMcpServers.serverId, mcpServers.serverId)
-        )
-        .where(
-          or(
-            eq(mcpServers.onInNewTrees, true),
-            isNotNull(treeMcpServers.serverId)
+      return usable(
+        db
+          .selectDistinct(configColumns)
+          .from(mcpServers)
+          .leftJoin(
+            treeMcpServers,
+            eq(treeMcpServers.serverId, mcpServers.serverId)
           )
-        )
-        .orderBy(...byCreation)
-        .all()
-        .map(({id, transport}) => ({
-          id,
-          transport: McpTransportSchema.parse(transport),
-        }))
+          .where(
+            or(
+              eq(mcpServers.onInNewTrees, true),
+              isNotNull(treeMcpServers.serverId)
+            )
+          )
+          .orderBy(...byCreation)
+          .all()
+      )
     },
 
     /** On in new Trees, and off in every Tree already made (ADR 0023). */
@@ -147,7 +196,7 @@ export function createMcpServers(db: Database) {
       const row = db
         .update(mcpServers)
         .set({name, transport})
-        .where(eq(mcpServers.serverId, id))
+        .where(and(eq(mcpServers.serverId, id), inLibrary))
         .returning()
         .get()
 
@@ -158,7 +207,7 @@ export function createMcpServers(db: Database) {
       const row = db
         .update(mcpServers)
         .set({onInNewTrees: on})
-        .where(eq(mcpServers.serverId, id))
+        .where(and(eq(mcpServers.serverId, id), inLibrary))
         .returning()
         .get()
 
@@ -178,7 +227,7 @@ export function createMcpServers(db: Database) {
 
         const deleted = tx
           .delete(mcpServers)
-          .where(eq(mcpServers.serverId, id))
+          .where(and(eq(mcpServers.serverId, id), inLibrary))
           .returning({id: mcpServers.id})
           .get()
 
@@ -246,7 +295,7 @@ export function createMcp({
 
     if (!env) return []
 
-    return library.list().entries.flatMap(({id, transport}) => {
+    return library.all().flatMap(({id, transport}) => {
       const program = missingProgram(transport, env, platform)
 
       return program ? [{serverId: id, program}] : []

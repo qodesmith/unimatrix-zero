@@ -2,6 +2,7 @@ import type {TreeTools} from '@uz/contract/tools'
 
 import {McpServersGroup} from '#modules/mcp-servers/main'
 import {Group, useSettings, useUpdateSettings} from '#modules/settings/main'
+import {SkillLibraries} from '#modules/skills/main'
 import {FieldDescription} from '#shadcn/ui/field'
 import {useState} from 'react'
 
@@ -38,6 +39,7 @@ export function ToolsSection({openTreeId}: ToolsSectionProps) {
         </FieldDescription>
       </Group>
       <McpServersGroup openTreeId={openTreeId} />
+      <SkillLibraries openTreeId={openTreeId} />
     </>
   )
 }

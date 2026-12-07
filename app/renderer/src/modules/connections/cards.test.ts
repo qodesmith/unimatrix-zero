@@ -44,6 +44,7 @@ const snapshot: AppEvent = {
   mcpServers: {entries: []},
   mcpServerStatus: [],
   missingPrograms: [],
+  skills: {folders: [], plugins: []},
   layout: DEFAULT_LAYOUT,
 }
 

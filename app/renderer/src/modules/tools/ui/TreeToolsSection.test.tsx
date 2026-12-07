@@ -2,6 +2,7 @@ import type {Tree} from '@uz/contract/trees'
 
 import {ConnectionsProvider} from '#modules/connections/main'
 import {McpServersProvider} from '#modules/mcp-servers/main'
+import {SkillsProvider} from '#modules/skills/main'
 import {expect, it} from 'vitest'
 import {render} from 'vitest-browser-react'
 import {page} from 'vitest/browser'
@@ -17,11 +18,15 @@ async function renderSection(tree: Tree, saved: Tree[]) {
   await render(
     <ConnectionsProvider>
       <McpServersProvider>
-        <TreeToolsSection
-          treeId={tree.id}
-          tools={tree.tools}
-          mcpServerIds={tree.mcpServerIds}
-        />
+        <SkillsProvider>
+          <TreeToolsSection
+            treeId={tree.id}
+            tools={tree.tools}
+            mcpServerIds={tree.mcpServerIds}
+            skillNames={tree.skillNames}
+            pluginSkills={tree.pluginSkills}
+          />
+        </SkillsProvider>
       </McpServersProvider>
     </ConnectionsProvider>
   )
@@ -62,6 +67,7 @@ it('shows the Tree’s own Tools and when they apply, and a flip sends that one 
   await expect
     .poll(() => main.sent)
     .toEqual([
+      {type: 'skills.rescan'},
       {
         type: 'tree.set-tools',
         treeId: tree.id,

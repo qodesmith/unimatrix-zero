@@ -1,25 +1,10 @@
 import type {AnySQLiteColumn} from 'drizzle-orm/sqlite-core'
 
-import {
-  blob,
-  integer,
-  sqliteTable,
-  text,
-  uniqueIndex,
-} from 'drizzle-orm/sqlite-core'
-import {randomUUIDv7} from 'node:crypto'
+import {integer, sqliteTable, text, uniqueIndex} from 'drizzle-orm/sqlite-core'
 
-function id() {
-  return text('id')
-    .primaryKey()
-    .$defaultFn(() => randomUUIDv7())
-}
+import {createdAt, id} from './columns'
 
-function createdAt() {
-  return integer('created_at', {mode: 'timestamp_ms'})
-    .notNull()
-    .$defaultFn(() => new Date())
-}
+export * from './sessions-schema'
 
 const PERMISSION_MODES = [
   'full-access',
@@ -86,20 +71,60 @@ export const systemPromptLibrary = sqliteTable('system_prompt_library', {
   createdAt: createdAt(),
 })
 
+function onInNewTrees() {
+  return integer('on_in_new_trees', {mode: 'boolean'}).notNull().default(true)
+}
+
+/** Read afresh at each scan: the app keeps no Skill of its own. */
+export const skillFolders = sqliteTable(
+  'skill_folders',
+  {
+    id: id(),
+    /** Absolute path. */
+    folder: text('folder').notNull(),
+    onInNewTrees: onInNewTrees(),
+    createdAt: createdAt(),
+  },
+  table => [uniqueIndex('skill_folders_folder').on(table.folder)]
+)
+
+export const plugins = sqliteTable(
+  'plugins',
+  {
+    id: id(),
+    /** Absolute path. */
+    folder: text('folder').notNull(),
+    name: text('name').notNull(),
+    onInNewTrees: onInNewTrees(),
+    createdAt: createdAt(),
+  },
+  table => [uniqueIndex('plugins_folder').on(table.folder)]
+)
+
 /** Values such as tokens are stored as the user gave them, in plain text. */
 export const mcpServers = sqliteTable(
   'mcp_servers',
   {
     id: id(),
     serverId: text('server_id').notNull(),
+    /** A Plugin's server is named by its key in the Plugin's MCP config. */
     name: text('name').notNull(),
     transport: text('transport', {mode: 'json'}).notNull().$type<unknown>(),
-    onInNewTrees: integer('on_in_new_trees', {mode: 'boolean'})
-      .notNull()
-      .default(true),
+    onInNewTrees: onInNewTrees(),
+    /** Null for the library's own entries. */
+    pluginId: text('plugin_id').references(() => plugins.id, {
+      onDelete: 'cascade',
+    }),
+    /** A Plugin's server as the user last accepted it. */
+    acceptedTransport: text('accepted_transport', {
+      mode: 'json',
+    }).$type<unknown>(),
     createdAt: createdAt(),
   },
-  table => [uniqueIndex('mcp_servers_server_id').on(table.serverId)]
+  table => [
+    uniqueIndex('mcp_servers_server_id').on(table.serverId),
+    uniqueIndex('mcp_servers_plugin_name').on(table.pluginId, table.name),
+  ]
 )
 
 export const treeMcpServers = sqliteTable(
@@ -117,6 +142,40 @@ export const treeMcpServers = sqliteTable(
     uniqueIndex('tree_mcp_servers_tree_server').on(
       table.treeId,
       table.serverId
+    ),
+  ]
+)
+
+/** A library Skill is on in a Tree while a row holds its name. */
+export const treeSkills = sqliteTable(
+  'tree_skills',
+  {
+    id: id(),
+    treeId: text('tree_id')
+      .notNull()
+      .references(() => trees.id, {onDelete: 'cascade'}),
+    name: text('name').notNull(),
+  },
+  table => [uniqueIndex('tree_skills_tree_name').on(table.treeId, table.name)]
+)
+
+export const treePluginSkills = sqliteTable(
+  'tree_plugin_skills',
+  {
+    id: id(),
+    treeId: text('tree_id')
+      .notNull()
+      .references(() => trees.id, {onDelete: 'cascade'}),
+    pluginId: text('plugin_id')
+      .notNull()
+      .references(() => plugins.id, {onDelete: 'cascade'}),
+    name: text('name').notNull(),
+  },
+  table => [
+    uniqueIndex('tree_plugin_skills_tree_plugin_name').on(
+      table.treeId,
+      table.pluginId,
+      table.name
     ),
   ]
 )
@@ -290,61 +349,6 @@ export const compactions = sqliteTable('compactions', {
   }),
   createdAt: createdAt(),
 })
-
-function sessionKey() {
-  return {
-    provider: text('provider', {enum: ['claude', 'chatgpt']}).notNull(),
-    projectKey: text('project_key').notNull(),
-    sessionId: text('session_id').notNull(),
-  }
-}
-
-/** Each entry as the vendor program wrote it, never parsed or edited (ADR 0004). */
-export const sessionEntries = sqliteTable(
-  'session_entries',
-  {
-    id: id(),
-    ...sessionKey(),
-    subpath: text('subpath').notNull(),
-    position: integer('position').notNull(),
-    uuid: text('uuid'),
-    entry: blob('entry', {mode: 'buffer'}).notNull(),
-  },
-  table => [
-    uniqueIndex('session_entries_position').on(
-      table.provider,
-      table.projectKey,
-      table.sessionId,
-      table.subpath,
-      table.position
-    ),
-    uniqueIndex('session_entries_uuid').on(
-      table.provider,
-      table.projectKey,
-      table.sessionId,
-      table.subpath,
-      table.uuid
-    ),
-  ]
-)
-
-export const sessionFiles = sqliteTable(
-  'session_files',
-  {
-    id: id(),
-    ...sessionKey(),
-    path: text('path').notNull(),
-    data: blob('data', {mode: 'buffer'}).notNull(),
-  },
-  table => [
-    uniqueIndex('session_files_path').on(
-      table.provider,
-      table.projectKey,
-      table.sessionId,
-      table.path
-    ),
-  ]
-)
 
 export const providers = sqliteTable(
   'providers',

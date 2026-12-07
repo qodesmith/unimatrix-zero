@@ -12,6 +12,7 @@ import {
   serveFiles,
 } from '#modules/app-protocol/main'
 import {createAttachments} from '#modules/attachments/main'
+import {bundleFolders} from '#modules/bundle-folders/main'
 import {registerCommandChannel} from '#modules/commands/main'
 import {createConnections} from '#modules/connections/main'
 import {
@@ -39,6 +40,7 @@ import {createProviderHosts} from '#modules/provider-hosts/main'
 import {createRemoteImages} from '#modules/remote-images/main'
 import {createSessions} from '#modules/sessions/main'
 import {createSettings} from '#modules/settings/main'
+import {createSkills} from '#modules/skills/main'
 import {createSystemPrompts} from '#modules/system-prompts/main'
 import {createTitles} from '#modules/titles/main'
 import {
@@ -78,32 +80,7 @@ import path from 'node:path'
 
 const dev = readDevRun(process.env)
 
-const preloadPath = path.join(
-  import.meta.dirname,
-  '../../preload/dist/preload.cjs'
-)
-
-const extractionPreloadPath = path.join(
-  import.meta.dirname,
-  '../../preload/dist/extraction.cjs'
-)
-
-const rendererDist = path.join(import.meta.dirname, '../../renderer/dist')
-
-const extractorDist = path.join(import.meta.dirname, '../../extractor/dist')
-
-const hostsDist = path.join(import.meta.dirname, '../../provider-host/dist')
-
-const migrationsFolder = path.join(import.meta.dirname, '../drizzle')
-
-// Only in a checkout: a packaged app must ship these and read them from its
-// resources.
-const gitExes = path.join(import.meta.dirname, '../../../shell/git-exe/dist')
-
-const adminExes = path.join(
-  import.meta.dirname,
-  '../../../shell/admin-exe/dist'
-)
+const bundle = bundleFolders(import.meta.dirname)
 
 // Electron's default opens a modal dialog that main waits behind.
 process.on('uncaughtException', error => {
@@ -121,7 +98,7 @@ function openData(): Database | null {
         dataFolderOf(app.getPath('userData')),
         'unimatrix.sqlite'
       ),
-      migrationsFolder,
+      migrationsFolder: bundle.migrationsFolder,
     })
   } catch (error) {
     dialog.showErrorBox(
@@ -145,7 +122,7 @@ function openWindow(db: Database) {
         port: dev.vitePort,
         scriptNonce: dev.scriptNonce,
       })
-    : serveBundle(protocol, rendererDist)
+    : serveBundle(protocol, bundle.rendererDist)
 
   function fromAppWindow(event: Parameters<typeof isTopLevelAppFrame>[0]) {
     return isTopLevelAppFrame(event, url)
@@ -167,6 +144,7 @@ function openWindow(db: Database) {
     settings: settings.read(),
     systemPrompts: systemPrompts.list(),
     ...mcp.snapshot(),
+    skills: skills.list(),
     layout: layout.read(),
   }))
 
@@ -183,6 +161,20 @@ function openWindow(db: Database) {
     readyProviders: () => connections.readyProviders(),
     checkStatus: (provider, request) =>
       hosts.send(provider, {type: 'mcp.check', request}),
+  })
+
+  let appWindow: BrowserWindow | null = null
+  const desktop = createDesktop(() => appWindow)
+
+  const skills = createSkills({
+    db,
+    home: os.homedir(),
+    environment: loginEnvironment,
+    pickFolder: async label => desktop.pickFolder(label),
+    publish: hub.publish,
+    mcp,
+    onTreeChanged: treeId => treeRows.turnsChanged(treeId),
+    now: () => new Date(),
   })
 
   const adminAsks = createAdminAsks({
@@ -204,8 +196,8 @@ function openWindow(db: Database) {
   const droppedFiles = createDroppedFiles()
 
   const openExtraction = extractionWindows(
-    extractionSession(extractorDist),
-    extractionPreloadPath
+    extractionSession(bundle.extractorDist),
+    bundle.extractionPreloadPath
   )
 
   const attachments = createAttachments({
@@ -221,7 +213,7 @@ function openWindow(db: Database) {
   const treeRows = createTreeRows(trees, hub.publish)
 
   const hosts = createProviderHosts({
-    spawn: utilityHost(hostsDist, dev?.fakeProvider ? ['--fake'] : []),
+    spawn: utilityHost(bundle.hostsDist, dev?.fakeProvider ? ['--fake'] : []),
     loginPath: loginEnvironment.then(env => readVariable(env, 'PATH')),
     onReplyEvent: (provider, event) => {
       if (event.type === 'TOOL_RESULT') {
@@ -264,7 +256,7 @@ function openWindow(db: Database) {
     folder: adminFolderFor(machine),
     system:
       process.platform === 'win32'
-        ? {windows: {builds: adminExes}}
+        ? {windows: {builds: bundle.adminExes}}
         : {
             asks: adminAsksFolderOf(
               machine.userData,
@@ -290,7 +282,7 @@ function openWindow(db: Database) {
   if (gitFolder && gitTarget) {
     writeGitWrapperFor(gitFolder, programOf(gitTarget), {
       ...machine,
-      builds: gitExes,
+      builds: bundle.gitExes,
     })
   }
 
@@ -304,13 +296,11 @@ function openWindow(db: Database) {
   const copiesDir = path.join(machine.userData, 'file-copies')
   clearCopies(copiesDir)
 
-  let appWindow: BrowserWindow | null = null
-
   const treeFiles = createTreeFiles({
     db,
     userData: machine.userData,
     tempDir: copiesDir,
-    desktop: createDesktop(() => appWindow),
+    desktop,
     publish: hub.publish,
     onFailure: ({message}) => {
       process.stderr.write(`The Tree’s files: ${message}\n`)
@@ -370,6 +360,7 @@ function openWindow(db: Database) {
       void treeFiles.replyFinished(finished)
       void titles.replyFinished(finished)
     },
+    toolLibrariesFor: treeId => skills.forReply(treeId),
   })
 
   async function downloadGitAgain() {
@@ -418,6 +409,7 @@ function openWindow(db: Database) {
       systemPrompts,
       mcpServers: mcp.library,
       mcp,
+      skills,
       layout,
       downloadGitAgain: () => {
         void downloadGitAgain()
@@ -431,7 +423,7 @@ function openWindow(db: Database) {
   setAppMenu()
   appWindow = createWindow({
     session: windowSession,
-    preloadPath,
+    preloadPath: bundle.preloadPath,
     url,
     packaged: app.isPackaged,
   })

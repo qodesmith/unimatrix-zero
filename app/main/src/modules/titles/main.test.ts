@@ -94,6 +94,7 @@ beforeEach(() => {
     now: () => new Date('2026-10-19T12:00:00.000Z'),
     onTurnsChanged: () => undefined,
     onReplyFinished: finished => pending.push(titles.replyFinished(finished)),
+    toolLibrariesFor: () => ({skills: [], skillRoots: [], mcpServers: []}),
   })
 
   treeId = trees.create(

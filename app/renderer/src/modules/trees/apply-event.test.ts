@@ -16,6 +16,8 @@ function tree(id: string, lastActiveAt: string): Tree {
     systemPrompt: {id: '019ab3c0-5e1f-7000-8000-000000000001', text: ''},
     tools: DEFAULT_TREE_TOOLS,
     mcpServerIds: [],
+    skillNames: [],
+    pluginSkills: [],
     setupCommand: null,
     linkedFolder: null,
     permissionMode: null,

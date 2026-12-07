@@ -106,6 +106,7 @@ beforeEach(() => {
     onTurnsChanged: () => undefined,
     onReplyFinished: finished =>
       snapshots.push(treeFiles.replyFinished(finished)),
+    toolLibrariesFor: () => ({skills: [], skillRoots: [], mcpServers: []}),
   })
 
   treeId = createTrees(db).create(new Date(), '', DEFAULT_TREE_TOOLS).id

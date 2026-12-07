@@ -1,0 +1,38 @@
+CREATE TABLE `plugins` (
+	`id` text PRIMARY KEY,
+	`folder` text NOT NULL,
+	`name` text NOT NULL,
+	`on_in_new_trees` integer DEFAULT true NOT NULL,
+	`created_at` integer NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE `skill_folders` (
+	`id` text PRIMARY KEY,
+	`folder` text NOT NULL,
+	`on_in_new_trees` integer DEFAULT true NOT NULL,
+	`created_at` integer NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE `tree_plugin_skills` (
+	`id` text PRIMARY KEY,
+	`tree_id` text NOT NULL,
+	`plugin_id` text NOT NULL,
+	`name` text NOT NULL,
+	CONSTRAINT `fk_tree_plugin_skills_tree_id_trees_id_fk` FOREIGN KEY (`tree_id`) REFERENCES `trees`(`id`) ON DELETE CASCADE,
+	CONSTRAINT `fk_tree_plugin_skills_plugin_id_plugins_id_fk` FOREIGN KEY (`plugin_id`) REFERENCES `plugins`(`id`) ON DELETE CASCADE
+);
+--> statement-breakpoint
+CREATE TABLE `tree_skills` (
+	`id` text PRIMARY KEY,
+	`tree_id` text NOT NULL,
+	`name` text NOT NULL,
+	CONSTRAINT `fk_tree_skills_tree_id_trees_id_fk` FOREIGN KEY (`tree_id`) REFERENCES `trees`(`id`) ON DELETE CASCADE
+);
+--> statement-breakpoint
+ALTER TABLE `mcp_servers` ADD `plugin_id` text REFERENCES plugins(id) ON DELETE CASCADE;--> statement-breakpoint
+ALTER TABLE `mcp_servers` ADD `accepted_transport` text;--> statement-breakpoint
+CREATE UNIQUE INDEX `mcp_servers_plugin_name` ON `mcp_servers` (`plugin_id`,`name`);--> statement-breakpoint
+CREATE UNIQUE INDEX `plugins_folder` ON `plugins` (`folder`);--> statement-breakpoint
+CREATE UNIQUE INDEX `skill_folders_folder` ON `skill_folders` (`folder`);--> statement-breakpoint
+CREATE UNIQUE INDEX `tree_plugin_skills_tree_plugin_name` ON `tree_plugin_skills` (`tree_id`,`plugin_id`,`name`);--> statement-breakpoint
+CREATE UNIQUE INDEX `tree_skills_tree_name` ON `tree_skills` (`tree_id`,`name`);

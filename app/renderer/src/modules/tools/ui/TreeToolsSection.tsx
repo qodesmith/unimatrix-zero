@@ -1,7 +1,9 @@
+import type {PluginSkillRef} from '@uz/contract/skills'
 import type {TreeTools} from '@uz/contract/tools'
 
 import {Refusal, useCommand} from '#modules/bridge/main'
 import {TreeMcpServers} from '#modules/mcp-servers/main'
+import {TreeSkillsAndPlugins} from '#modules/skills/main'
 import {useId} from 'react'
 
 import {ToolSwitches} from './ToolSwitches'
@@ -10,12 +12,16 @@ interface TreeToolsSectionProps {
   treeId: string
   tools: TreeTools
   mcpServerIds: string[]
+  skillNames: string[]
+  pluginSkills: PluginSkillRef[]
 }
 
 export function TreeToolsSection({
   treeId,
   tools,
   mcpServerIds,
+  skillNames,
+  pluginSkills,
 }: TreeToolsSectionProps) {
   const headingId = useId()
   const setTools = useCommand()
@@ -33,6 +39,12 @@ export function TreeToolsSection({
       />
       <Refusal error={setTools.error} />
       <TreeMcpServers treeId={treeId} mcpServerIds={mcpServerIds} />
+      <TreeSkillsAndPlugins
+        treeId={treeId}
+        skillNames={skillNames}
+        pluginSkills={pluginSkills}
+        mcpServerIds={mcpServerIds}
+      />
       <p className="text-sm text-muted-foreground">
         Applies from this Tree’s next Reply.
       </p>

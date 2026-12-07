@@ -16,6 +16,7 @@ import {openDatabase} from '#modules/database/main'
 import {createLayout} from '#modules/layout/main'
 import {createMcp, createMcpServers} from '#modules/mcp-servers/main'
 import {createSettings} from '#modules/settings/main'
+import {createSkills} from '#modules/skills/main'
 import {createSystemPrompts} from '#modules/system-prompts/main'
 import {createTreeRows, createTrees} from '#modules/trees/main'
 import {createTurns} from '#modules/turns/main'
@@ -27,6 +28,11 @@ import {
 } from '@uz/contract/commands'
 import {DEFAULT_LAYOUT} from '@uz/contract/layout'
 import {McpServerLibrarySchema} from '@uz/contract/mcp-servers'
+import {
+  PluginEntrySchema,
+  SkillFolderEntrySchema,
+  SkillLibrarySchema,
+} from '@uz/contract/skills'
 import {PRESETS, SystemPromptEntrySchema} from '@uz/contract/system-prompts'
 import {DEFAULT_TREE_TOOLS} from '@uz/contract/tools'
 import {TREE_TITLE_MAX_LENGTH, TreeSchema} from '@uz/contract/trees'
@@ -34,6 +40,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import {afterEach, beforeEach, describe, expect, it} from 'vitest'
+import {z} from 'zod'
 
 import {dispatchCommand} from './main'
 
@@ -66,6 +73,8 @@ let mcpChecks: {provider: ProviderId; serverIds: string[]}[]
 let readyProviders: ProviderId[]
 let mcp: ReturnType<typeof createMcp>
 let imported: McpImportResult
+let pickedFolder: string | null
+let pickerLabels: string[]
 
 beforeEach(async () => {
   mcpSignIns = []
@@ -73,6 +82,8 @@ beforeEach(async () => {
   mcpChecks = []
   readyProviders = ['claude', 'chatgpt']
   imported = {servers: [], dropped: [], file: null}
+  pickedFolder = null
+  pickerLabels = []
   treeHasFiles = false
   linkOutcome = 'canceled'
   linkRequests = []
@@ -124,6 +135,21 @@ beforeEach(async () => {
   const rows = createTreeRows(trees, publish)
   const settings = createSettings(db)
 
+  const skills = createSkills({
+    db,
+    home: attachmentsDir,
+    environment,
+    pickFolder: async label => {
+      pickerLabels.push(label)
+
+      return pickedFolder
+    },
+    publish,
+    mcp,
+    onTreeChanged: rows.turnsChanged,
+    now,
+  })
+
   deps = {
     now,
     trees,
@@ -173,6 +199,7 @@ beforeEach(async () => {
       now,
       onTurnsChanged: rows.turnsChanged,
       onReplyFinished: rows.replyFinished,
+      toolLibrariesFor: treeId => skills.forReply(treeId),
     }),
     treeFiles: {
       withChangedFiles: async (treeId, replies) =>
@@ -241,6 +268,7 @@ beforeEach(async () => {
     systemPrompts: createSystemPrompts(db, settings),
     mcpServers: createMcpServers(db),
     mcp: {...mcp, import: async () => imported},
+    skills,
     layout: createLayout(db),
     downloadGitAgain: () => {
       downloadsAgain += 1
@@ -1990,5 +2018,518 @@ describe('MCP servers', () => {
     expect(mcpSignInsCanceled).toEqual([
       {provider: 'claude', serverId: 'linear'},
     ])
+  })
+})
+
+function writeFile(file: string, text: string) {
+  fs.mkdirSync(path.dirname(file), {recursive: true})
+  fs.writeFileSync(file, text)
+}
+
+function writeSkill(folder: string, name: string) {
+  writeFile(path.join(folder, 'SKILL.md'), `---\nname: ${name}\n---\n${name}.`)
+
+  return folder
+}
+
+function newFolder(name: string) {
+  const folder = path.join(attachmentsDir, name)
+  fs.mkdirSync(folder, {recursive: true})
+
+  return folder
+}
+
+async function value(raw: Sent) {
+  const outcome = await send(raw)
+
+  if (!outcome.ok) throw new Error(outcome.error.message)
+
+  return outcome.value
+}
+
+const FolderAdded = z.strictObject({entry: SkillFolderEntrySchema})
+
+async function addedFolder(folder: 'claude' | 'agents' | null) {
+  return FolderAdded.parse(await value({type: 'skill-folder.add', folder}))
+    .entry
+}
+
+async function addSkillFolder(folder: string) {
+  pickedFolder = folder
+
+  return addedFolder(null)
+}
+
+function skillsTold() {
+  return published.flatMap(event =>
+    event.type === 'SKILLS_CHANGED' ? [event.skills] : []
+  )
+}
+
+function sentSkills() {
+  return hostCommands.flatMap(command =>
+    command.type === 'reply.start'
+      ? [
+          {
+            skills: command.request.skills,
+            skillRoots: command.request.skillRoots,
+            mcpServers: command.request.mcpServers.map(server => server.id),
+          },
+        ]
+      : []
+  )
+}
+
+describe('the Skill library', () => {
+  it('adds a picked folder with the Skills it holds, telling every window, and adds nothing when the picker is closed', async () => {
+    const folder = newFolder('skills')
+    writeSkill(path.join(folder, 'pdf'), 'pdf')
+
+    const entry = await addSkillFolder(folder)
+
+    expect(pickerLabels).toEqual(['Add Folder'])
+    expect(entry).toEqual({
+      id: expect.any(String),
+      folder,
+      onInNewTrees: true,
+      skills: [
+        {name: 'pdf', description: 'pdf.', folder: path.join(folder, 'pdf')},
+      ],
+      missing: false,
+    })
+    expect(skillsTold()).toEqual([{folders: [entry], plugins: []}])
+
+    published = []
+    pickedFolder = null
+
+    expect(await value({type: 'skill-folder.add', folder: null})).toEqual({
+      entry: null,
+    })
+    expect(published).toEqual([])
+  })
+
+  it('adds a vendor’s folder in one click, even before it exists, and refuses a folder already added', async () => {
+    const entry = await addedFolder('claude')
+
+    expect(pickerLabels).toEqual([])
+    expect(entry).toMatchObject({
+      folder: path.join(attachmentsDir, '.claude', 'skills'),
+      skills: [],
+      missing: true,
+    })
+    expect(
+      await send({type: 'skill-folder.add', folder: 'claude'})
+    ).toMatchObject({
+      ok: false,
+      error: {message: 'That folder is already in the Skill library.'},
+    })
+    expect((await addedFolder('agents')).folder).toBe(
+      path.join(attachmentsDir, '.agents', 'skills')
+    )
+  })
+
+  it('switches its Skills on in new Trees only, and each one by name in a Tree', async () => {
+    const before = await createTree()
+    const folder = newFolder('skills')
+    writeSkill(path.join(folder, 'pdf'), 'pdf')
+    writeSkill(path.join(folder, 'csv'), 'csv')
+    const entry = await addSkillFolder(folder)
+
+    const after = await createTree()
+
+    expect(before.skillNames).toEqual([])
+    expect(after.skillNames).toEqual(['csv', 'pdf'])
+
+    await value({
+      type: 'skill-folder.set-on-in-new-trees',
+      id: entry.id,
+      on: false,
+    })
+
+    expect((await createTree()).skillNames).toEqual([])
+
+    published = []
+
+    const switched = TreeSchema.parse(
+      await value({
+        type: 'tree.set-skill',
+        treeId: before.id,
+        name: 'pdf',
+        on: true,
+      })
+    )
+
+    expect(switched.skillNames).toEqual(['pdf'])
+    expect(changed()).toEqual([switched])
+  })
+
+  it('shows a Skill found in two folders once, from the folder added first, and a Reply loads that one', async () => {
+    const first = newFolder('first')
+    const second = newFolder('second')
+    writeSkill(path.join(first, 'pdf'), 'pdf')
+    writeSkill(path.join(second, 'pdf'), 'pdf')
+    writeSkill(path.join(second, 'zip'), 'zip')
+    await addSkillFolder(first)
+    await addSkillFolder(second)
+    const tree = await createTree()
+
+    const library = SkillLibrarySchema.parse(
+      await value({type: 'skills.rescan'})
+    )
+
+    expect(
+      library.folders.map(({skills}) => skills.map(skill => skill.folder))
+    ).toEqual([[path.join(first, 'pdf')], [path.join(second, 'zip')]])
+
+    await sendPrompt(tree.id, null)
+
+    expect(sentSkills()).toEqual([
+      {
+        skills: [
+          {name: 'pdf', folder: path.join(first, 'pdf')},
+          {name: 'zip', folder: path.join(second, 'zip')},
+        ],
+        skillRoots: [first, second],
+        mcpServers: [],
+      },
+    ])
+  })
+
+  it('switches off, when a folder is deleted, each of its Skills no other folder holds', async () => {
+    const first = newFolder('first')
+    const second = newFolder('second')
+    writeSkill(path.join(first, 'pdf'), 'pdf')
+    writeSkill(path.join(first, 'csv'), 'csv')
+    writeSkill(path.join(second, 'pdf'), 'pdf')
+    const entry = await addSkillFolder(first)
+    await addSkillFolder(second)
+    const tree = await createTree()
+    published = []
+
+    expect(await value({type: 'skill-folder.delete', id: entry.id})).toEqual({})
+    expect(changed()).toEqual([{...tree, skillNames: ['pdf']}])
+    expect(skillsTold()).toHaveLength(1)
+    expect(
+      await send({type: 'skill-folder.delete', id: entry.id})
+    ).toMatchObject({ok: false, error: {code: 'not-found'}})
+  })
+})
+
+interface PluginServer {
+  type?: string
+  command?: string
+  args?: string[]
+  url?: string
+}
+
+function writePlugin(folder: string, servers: Record<string, PluginServer>) {
+  writeFile(
+    path.join(folder, '.claude-plugin', 'plugin.json'),
+    JSON.stringify({name: 'Review Kit'})
+  )
+  writeSkill(path.join(folder, 'skills', 'review'), 'review')
+  writeFile(
+    path.join(folder, '.mcp.json'),
+    JSON.stringify({mcpServers: servers})
+  )
+  writeFile(path.join(folder, 'hooks', 'hooks.json'), '{}')
+}
+
+const reviewServers = {
+  gh: {command: 'gh-mcp'},
+  docs: {type: 'http', url: 'https://docs.test/mcp'},
+}
+
+async function addPlugin(folder: string) {
+  return PluginEntrySchema.parse(await value({type: 'plugin.add', folder}))
+}
+
+describe('Plugins', () => {
+  it('reads a picked Plugin without saving it, then adds its Skills and servers, on in new Trees only', async () => {
+    const folder = newFolder('review-kit')
+    writePlugin(folder, reviewServers)
+    const before = await createTree()
+    pickedFolder = folder
+
+    const read = await value({type: 'plugin.read'})
+
+    expect(pickerLabels).toEqual(['Add Plugin'])
+    expect(read).toMatchObject({
+      found: {name: 'Review Kit', unsupported: ['Hooks, which never run']},
+    })
+    expect(
+      SkillLibrarySchema.parse(await value({type: 'skills.rescan'}))
+    ).toEqual({folders: [], plugins: []})
+
+    published = []
+    mcpChecks = []
+    const plugin = await addPlugin(folder)
+
+    expect(plugin).toEqual({
+      id: expect.any(String),
+      folder,
+      name: 'Review Kit',
+      onInNewTrees: true,
+      skills: [
+        {
+          name: 'review',
+          description: 'review.',
+          folder: path.join(folder, 'skills', 'review'),
+        },
+      ],
+      mcpServers: [
+        {
+          id: 'review-kit-gh',
+          name: 'gh',
+          transport: {type: 'stdio', command: 'gh-mcp', args: [], env: {}},
+          toReview: false,
+        },
+        {
+          id: 'review-kit-docs',
+          name: 'docs',
+          transport: {type: 'http', url: 'https://docs.test/mcp', headers: {}},
+          toReview: false,
+        },
+      ],
+      unsupported: ['Hooks, which never run'],
+      missing: false,
+    })
+    expect(skillsTold()).toEqual([{folders: [], plugins: [plugin]}])
+    expect(libraries()).toEqual([[]])
+    expect(mcpChecks).toEqual([
+      {provider: 'claude', serverIds: ['review-kit-gh', 'review-kit-docs']},
+      {provider: 'chatgpt', serverIds: ['review-kit-gh', 'review-kit-docs']},
+    ])
+
+    const after = await createTree()
+
+    expect(after).toMatchObject({
+      pluginSkills: [{pluginId: plugin.id, name: 'review'}],
+      mcpServerIds: ['review-kit-gh', 'review-kit-docs'],
+    })
+    expect(before).toMatchObject({pluginSkills: [], mcpServerIds: []})
+    expect(await send({type: 'plugin.add', folder})).toMatchObject({
+      ok: false,
+      error: {message: 'That Plugin is already in the library.'},
+    })
+  })
+
+  it('refuses a folder that isn’t one Plugin, in plain words', async () => {
+    const folder = newFolder('market')
+    writeFile(path.join(folder, '.claude-plugin', 'marketplace.json'), '{}')
+
+    expect(await send({type: 'plugin.add', folder})).toMatchObject({
+      ok: false,
+      error: {
+        message:
+          'This folder holds several Plugins. Add the folder of one of them instead.',
+      },
+    })
+  })
+
+  it('switches a Plugin on in a Tree whole, or one Skill at a time, checking the servers it switches on', async () => {
+    const tree = await createTree()
+    const folder = newFolder('review-kit')
+    writePlugin(folder, reviewServers)
+    const plugin = await addPlugin(folder)
+    mcpChecks = []
+
+    const on = TreeSchema.parse(
+      await value({
+        type: 'tree.set-plugin',
+        treeId: tree.id,
+        pluginId: plugin.id,
+        on: true,
+      })
+    )
+
+    expect(on).toMatchObject({
+      pluginSkills: [{pluginId: plugin.id, name: 'review'}],
+      mcpServerIds: ['review-kit-gh', 'review-kit-docs'],
+    })
+    expect(mcpChecks).toEqual([
+      {provider: 'claude', serverIds: ['review-kit-gh', 'review-kit-docs']},
+      {provider: 'chatgpt', serverIds: ['review-kit-gh', 'review-kit-docs']},
+    ])
+
+    await sendPrompt(tree.id, null)
+
+    const skillOff = TreeSchema.parse(
+      await value({
+        type: 'tree.set-plugin-skill',
+        treeId: tree.id,
+        pluginId: plugin.id,
+        name: 'review',
+        on: false,
+      })
+    )
+
+    expect(skillOff).toMatchObject({
+      pluginSkills: [],
+      mcpServerIds: ['review-kit-gh', 'review-kit-docs'],
+    })
+
+    const off = TreeSchema.parse(
+      await value({
+        type: 'tree.set-plugin',
+        treeId: tree.id,
+        pluginId: plugin.id,
+        on: false,
+      })
+    )
+
+    expect(off).toMatchObject({pluginSkills: [], mcpServerIds: []})
+    expect(sentSkills()).toEqual([
+      {
+        skills: [
+          {name: 'review', folder: path.join(folder, 'skills', 'review')},
+        ],
+        skillRoots: [path.join(folder, 'skills', 'review')],
+        mcpServers: ['review-kit-gh', 'review-kit-docs'],
+      },
+    ])
+  })
+
+  it('keeps a changed or new local server off everywhere until its change is accepted, and checks a changed remote one again', async () => {
+    const folder = newFolder('review-kit')
+    writePlugin(folder, reviewServers)
+    const plugin = await addPlugin(folder)
+    const tree = await createTree()
+    published = []
+    mcpChecks = []
+
+    writePlugin(folder, {
+      gh: {command: 'gh-mcp', args: ['--write']},
+      docs: {type: 'http', url: 'https://docs.test/v2'},
+      lint: {command: 'lint-mcp'},
+    })
+
+    const {reply} = await sendPrompt(tree.id, null)
+    answer(tree.id, reply.id)
+
+    expect(mcpChecks).toEqual([
+      {provider: 'claude', serverIds: ['review-kit-docs']},
+      {provider: 'chatgpt', serverIds: ['review-kit-docs']},
+    ])
+
+    expect(
+      hostCommands.flatMap(command =>
+        command.type === 'reply.start' ? command.request.mcpServers : []
+      )
+    ).toEqual([
+      {
+        id: 'review-kit-docs',
+        transport: {type: 'http', url: 'https://docs.test/v2', headers: {}},
+      },
+    ])
+    expect(skillsTold().at(-1)?.plugins[0]?.mcpServers).toMatchObject([
+      {id: 'review-kit-gh', toReview: true},
+      {id: 'review-kit-docs', toReview: false},
+      {id: 'review-kit-lint', toReview: true},
+    ])
+    expect(mcp.library.inUse().map(server => server.id)).toEqual([
+      'review-kit-docs',
+    ])
+
+    mcpChecks = []
+
+    const accepted = PluginEntrySchema.parse(
+      await value({type: 'plugin.accept-changes', id: plugin.id})
+    )
+
+    expect(accepted.mcpServers.map(server => server.toReview)).toEqual([
+      false,
+      false,
+      false,
+    ])
+    expect(mcpChecks).toEqual([
+      {provider: 'claude', serverIds: ['review-kit-gh', 'review-kit-lint']},
+      {provider: 'chatgpt', serverIds: ['review-kit-gh', 'review-kit-lint']},
+    ])
+
+    await sendPrompt(tree.id, reply.id)
+
+    expect(sentSkills().map(sent => sent.mcpServers)).toEqual([
+      ['review-kit-docs'],
+      ['review-kit-gh', 'review-kit-docs'],
+    ])
+  })
+
+  it('deletes a server gone from the Plugin’s folder, telling each Tree that had it', async () => {
+    const folder = newFolder('review-kit')
+    writePlugin(folder, reviewServers)
+    await addPlugin(folder)
+    const tree = await createTree()
+    published = []
+
+    writePlugin(folder, {docs: reviewServers.docs})
+
+    const library = SkillLibrarySchema.parse(
+      await value({type: 'skills.rescan'})
+    )
+
+    expect(library.plugins[0]?.mcpServers.map(server => server.id)).toEqual([
+      'review-kit-docs',
+    ])
+    expect(changed()).toEqual([{...tree, mcpServerIds: ['review-kit-docs']}])
+  })
+
+  it('keeps its servers out of the MCP library, which can’t edit or delete them, while a Tree still switches them', async () => {
+    const folder = newFolder('review-kit')
+    writePlugin(folder, reviewServers)
+    await addPlugin(folder)
+    const tree = await createTree()
+
+    expect(mcp.library.list()).toEqual({entries: []})
+
+    const outcomes = await Promise.all([
+      send({
+        type: 'mcp-server.update',
+        id: 'review-kit-docs',
+        name: 'Docs',
+        transport: linearServer,
+      }),
+      send({
+        type: 'mcp-server.set-on-in-new-trees',
+        id: 'review-kit-docs',
+        on: false,
+      }),
+      send({type: 'mcp-server.delete', id: 'review-kit-docs'}),
+    ])
+
+    expect(outcomes).toEqual(
+      outcomes.map(() => ({
+        ok: false,
+        error: {
+          code: 'not-found',
+          message: 'That MCP server is no longer in the library.',
+        },
+      }))
+    )
+    expect(
+      (await setMcpServer(tree.id, 'review-kit-docs', false)).mcpServerIds
+    ).toEqual(['review-kit-gh'])
+  })
+
+  it('deletes a Plugin with its servers and switches, telling each Tree that had them', async () => {
+    const folder = newFolder('review-kit')
+    writePlugin(folder, reviewServers)
+    const plugin = await addPlugin(folder)
+    const tree = await createTree()
+    const other = await createTree()
+    await value({
+      type: 'tree.set-plugin',
+      treeId: other.id,
+      pluginId: plugin.id,
+      on: false,
+    })
+    published = []
+
+    expect(await value({type: 'plugin.delete', id: plugin.id})).toEqual({})
+    expect(changed()).toEqual([{...tree, pluginSkills: [], mcpServerIds: []}])
+    expect(skillsTold()).toEqual([{folders: [], plugins: []}])
+    expect(
+      await send({type: 'plugin.accept-changes', id: plugin.id})
+    ).toMatchObject({ok: false, error: {code: 'not-found'}})
   })
 })

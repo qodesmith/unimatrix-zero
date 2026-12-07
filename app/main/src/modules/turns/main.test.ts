@@ -122,6 +122,7 @@ function launch() {
     now: () => clock,
     onTurnsChanged: () => undefined,
     onReplyFinished: reply => finished.push(reply),
+    toolLibrariesFor: () => ({skills: [], skillRoots: [], mcpServers: []}),
   })
 }
 
@@ -324,6 +325,8 @@ describe('sending the root Prompt', () => {
           systemPromptChanged: false,
           tools: DEFAULT_TREE_TOOLS,
           mcpServers: [],
+          skills: [],
+          skillRoots: [],
           permissionMode: 'full-access',
           hiddenFolders: ['/providers', '/tree-stores', attachmentsDir],
           treesFolder: '/trees',
@@ -1090,6 +1093,8 @@ describe('a Prompt answering a Reply', () => {
           systemPromptChanged: false,
           tools: DEFAULT_TREE_TOOLS,
           mcpServers: [],
+          skills: [],
+          skillRoots: [],
           permissionMode: 'full-access',
           hiddenFolders: ['/providers', '/tree-stores', attachmentsDir],
           treesFolder: '/trees',
@@ -2291,6 +2296,8 @@ describe('retrying a Reply', () => {
           systemPromptChanged: false,
           tools: DEFAULT_TREE_TOOLS,
           mcpServers: [],
+          skills: [],
+          skillRoots: [],
           permissionMode: 'full-access',
           hiddenFolders: ['/providers', '/tree-stores', attachmentsDir],
           treesFolder: '/trees',

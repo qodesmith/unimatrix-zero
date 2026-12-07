@@ -22,7 +22,6 @@ import type {Reply, ReplyEvent} from '@uz/contract/turns'
 
 import {refuseTooManyImages} from '#modules/attachments/main'
 import {schema} from '#modules/database/main'
-import {mcpServerConfigs} from '#modules/mcp-servers/main'
 import {saveGrants, treeGrants} from '#modules/trees/main'
 import {grantsFor, withGrants} from '@uz/contract/permissions'
 import {PROVIDER_NAMES} from '@uz/contract/providers'
@@ -88,6 +87,10 @@ export interface TurnsDeps {
   now: () => Date
   onTurnsChanged: (treeId: string) => void
   onReplyFinished: (finished: FinishedReply) => void
+  /** The Tree's Skills and MCP servers as the libraries hold them now. */
+  toolLibrariesFor: (
+    treeId: string
+  ) => Pick<ReplyRequest, 'skills' | 'skillRoots' | 'mcpServers'>
 }
 
 export type NewPrompt = Omit<Extract<Command, {type: 'prompt.send'}>, 'type'>
@@ -119,6 +122,7 @@ export function createTurns({
   now,
   onTurnsChanged,
   onReplyFinished,
+  toolLibrariesFor,
 }: TurnsDeps) {
   const inFlight = createInFlight(db, publish, onReplyFinished)
   const hiddenFolders = [...sandboxFolders.hiddenFolders, attachmentDirs.store]
@@ -254,7 +258,7 @@ export function createTurns({
             permissionMode: mode,
           }),
           tools: treeTools(db, treeId),
-          mcpServers: mcpServerConfigs(db, treeId),
+          ...toolLibrariesFor(treeId),
           permissionMode: mode,
           ...sandboxFolders,
           ...treeLinkedFolder(db, treeId),
@@ -329,7 +333,7 @@ export function createTurns({
             permissionMode: mode,
           }),
           tools: treeTools(db, treeId),
-          mcpServers: mcpServerConfigs(db, treeId),
+          ...toolLibrariesFor(treeId),
           permissionMode: mode,
           ...sandboxFolders,
           ...treeLinkedFolder(db, treeId),

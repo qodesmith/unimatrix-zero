@@ -16,6 +16,7 @@ import {
   FollowFontSize,
   SettingsProvider,
 } from '#modules/settings/main'
+import {SkillsProvider} from '#modules/skills/main'
 import {SystemPromptsProvider} from '#modules/system-prompts/main'
 import {
   LinkedFolderContext,
@@ -49,19 +50,21 @@ export function App() {
         <FollowFontSize />
         <SystemPromptsProvider>
           <McpServersProvider>
-            <LayoutProvider>
-              <ConnectionsProvider>
-                <LiveReplies>
-                  <TreeFilesProvider>
-                    <TooltipProvider>
-                      <AppLayout />
-                    </TooltipProvider>
-                  </TreeFilesProvider>
-                  <SnapshotsWaiting />
-                  <Toaster />
-                </LiveReplies>
-              </ConnectionsProvider>
-            </LayoutProvider>
+            <SkillsProvider>
+              <LayoutProvider>
+                <ConnectionsProvider>
+                  <LiveReplies>
+                    <TreeFilesProvider>
+                      <TooltipProvider>
+                        <AppLayout />
+                      </TooltipProvider>
+                    </TreeFilesProvider>
+                    <SnapshotsWaiting />
+                    <Toaster />
+                  </LiveReplies>
+                </ConnectionsProvider>
+              </LayoutProvider>
+            </SkillsProvider>
           </McpServersProvider>
         </SystemPromptsProvider>
       </SettingsProvider>
