@@ -124,6 +124,9 @@ export function TreeRow({
         <DropdownMenuTrigger
           render={<SidebarMenuAction showOnHover />}
           aria-label={`Actions for ${treeName(tree)}`}
+          onKeyDown={event => {
+            if (event.key === 'Escape') onEscape()
+          }}
         >
           <MoreHorizontalIcon />
         </DropdownMenuTrigger>

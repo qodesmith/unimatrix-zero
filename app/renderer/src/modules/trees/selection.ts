@@ -6,7 +6,6 @@ export interface Selection {
 
 export const NO_SELECTION: Selection = {ids: [], anchor: null}
 
-/** Drops the picked Trees that no longer exist, such as deleted ones. */
 export function withoutGone(
   selection: Selection,
   treeIds: readonly string[]

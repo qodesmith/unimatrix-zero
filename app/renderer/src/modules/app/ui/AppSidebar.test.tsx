@@ -439,7 +439,14 @@ describe('several Trees at once', () => {
 
   it('Shift-click selects a run of Trees, and deletes them once confirmed', async () => {
     const trees = ['Apples', 'Bread', 'Cherries', 'Dates'].map((title, index) =>
-      savedTree({title, lastActiveAt: minutesAgo(index)})
+      savedTree({
+        title,
+        lastActiveAt: minutesAgo(index),
+        linkedFolder:
+          title === 'Cherries'
+            ? {path: FOLDER, replyId: 'reply-1', sync: false, syncFailure: null}
+            : null,
+      })
     )
 
     const main = fakeMain({trees})
@@ -453,7 +460,9 @@ describe('several Trees at once', () => {
     await selectionBar().getByRole('button', {name: 'Delete…'}).click()
     await expect
       .element(page.getByRole('alertdialog', {name: 'Delete 3 Trees?'}))
-      .toBeVisible()
+      .toHaveAccessibleDescription(
+        'These 3 Trees will be permanently deleted. This can’t be undone. Linked folders stay where they are, untouched.'
+      )
     await deleteDialog().getByRole('button', {name: 'Delete'}).click()
 
     await expect.element(treeRow('Dates')).not.toBeInTheDocument()
@@ -509,6 +518,13 @@ describe('several Trees at once', () => {
     await expect
       .element(treeRow('Bread'))
       .not.toHaveAccessibleDescription(expect.stringContaining('Selected'))
+
+    await treeRow('Bread').click({modifiers: ['ControlOrMeta']})
+    await expect.element(selectionBar()).toBeVisible()
+    sidebar().getByRole('button', {name: 'Actions for Bread'}).element().focus()
+    await userEvent.keyboard('{Escape}')
+
+    await expect.element(selectionBar()).not.toBeInTheDocument()
   })
 })
 
