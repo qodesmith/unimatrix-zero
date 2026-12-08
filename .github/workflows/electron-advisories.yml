@@ -43,7 +43,7 @@ jobs:
           while read -r advisory; do
             ghsa=$(jq -r .ghsa_id <<<"$advisory")
 
-            if [[ -n $(gh issue list --state all --search "\"$ghsa\" in:title" --json number --jq '.[].number') ]]; then
+            if [[ -n $(gh issue list --state all --search "\"$ghsa\" in:title,body" --json number --jq '.[].number') ]]; then
               echo "$ghsa already has an issue." >>"$GITHUB_STEP_SUMMARY"
               continue
             fi

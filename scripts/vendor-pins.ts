@@ -199,6 +199,12 @@ export function bumpedPins(
   files: {manifest: string; hostPackage: string},
   latest: Releases
 ) {
+  if (latest.claude.version !== latest.sdk.claudeCodeVersion) {
+    throw new Error(
+      `Agent SDK ${latest.sdk.version} drives claude ${latest.sdk.claudeCodeVersion}, not claude ${latest.claude.version}.`
+    )
+  }
+
   const pinned = pinsOf(files.manifest, files.hostPackage)
   const manifest = BumpableManifest.parse(JSON.parse(files.manifest))
   const {vendorPrograms} = manifest

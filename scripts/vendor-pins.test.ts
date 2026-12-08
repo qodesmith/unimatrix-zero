@@ -235,6 +235,14 @@ describe('a weekly bump', () => {
     expect(JSON.parse(bumped.manifest)).toEqual(JSON.parse(ahead.manifest))
   })
 
+  it('refuses a claude release other than the one the SDK drives, naming both', () => {
+    const latest = {...LATEST, claude: {...LATEST.claude, version: '2.1.338'}}
+
+    expect(() => bumpedPins(PINNED_FILES, latest)).toThrow(
+      'Agent SDK 0.3.337 drives claude 2.1.337, not claude 2.1.338.'
+    )
+  })
+
   it.each([
     {
       missing: 'a claude build',
