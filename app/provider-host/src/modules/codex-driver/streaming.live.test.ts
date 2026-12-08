@@ -2221,17 +2221,17 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
     const on = {
       ...off,
       skills: [
-        {name: 'library-word', folder: libraryWord, plugin: null},
-        {name: 'both-word', folder: bothWord, plugin: 'codex-kit'},
-        {name: 'claude-word', folder: claudeWord, plugin: 'claude-only-kit'},
-        {name: 'deep-word', folder: deepWord, plugin: 'deep-kit'},
-        {name: 'nested-word', folder: nestedWord, plugin: 'inner-kit'},
-        {name: 'cursor-word', folder: cursorWord, plugin: 'cursor-kit'},
-        {name: 'linked-word', folder: linkedWord, plugin: null},
+        {name: 'library-word', folder: libraryWord, namespace: null},
+        {name: 'both-word', folder: bothWord, namespace: 'codex-kit'},
+        {name: 'claude-word', folder: claudeWord, namespace: 'claude-only-kit'},
+        {name: 'deep-word', folder: deepWord, namespace: 'deep-kit'},
+        {name: 'nested-word', folder: nestedWord, namespace: 'inner-kit'},
+        {name: 'cursor-word', folder: cursorWord, namespace: 'cursor-kit'},
+        {name: 'linked-word', folder: linkedWord, namespace: null},
         {
           name: 'inside-word',
           folder: path.join(insideFolder, 'inside-word'),
-          plugin: 'deep-kit',
+          namespace: 'deep-kit',
         },
       ],
     }

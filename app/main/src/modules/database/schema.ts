@@ -103,11 +103,8 @@ export const plugins = sqliteTable(
       .notNull()
       .$type<string[]>()
       .default([]),
-    /**
-     * The last scan's Plugin name Codex puts before each Skill's, by the
-     * Skill's name, so the next can tell a Skill renamed.
-     */
-    skillPlugins: text('skill_plugins', {mode: 'json'})
+    /** The last scan's Skill namespaces, so the next can tell one renamed. */
+    skillNamespaces: text('skill_namespaces', {mode: 'json'})
       .notNull()
       .$type<Record<string, string | null>>()
       .default({}),

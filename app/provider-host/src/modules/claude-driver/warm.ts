@@ -32,7 +32,10 @@ function byId(servers: McpServerConfig[]) {
 
 function byName(skills: SkillConfig[]) {
   return Object.fromEntries(
-    skills.map(({name, folder, plugin}) => [`${plugin ?? ''}:${name}`, folder])
+    skills.map(({name, folder, namespace}) => [
+      `${namespace ?? ''}:${name}`,
+      folder,
+    ])
   )
 }
 

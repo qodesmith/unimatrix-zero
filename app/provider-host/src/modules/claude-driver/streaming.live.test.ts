@@ -2514,19 +2514,23 @@ describe.skipIf(!program || !configDir)('a live Claude', () => {
           ...live.request(text, session),
           tools: {...DEFAULT_TREE_TOOLS, claudeBuiltInSkills},
           skills: [
-            {name: SKILL_NAME, folder: skill, plugin: null},
-            {name: PLUGIN_SKILL_NAME, folder: pluginSkill, plugin: PLUGIN_NAME},
+            {name: SKILL_NAME, folder: skill, namespace: null},
+            {
+              name: PLUGIN_SKILL_NAME,
+              folder: pluginSkill,
+              namespace: PLUGIN_NAME,
+            },
             {
               name: SPACED_PLUGIN_SKILL_NAME,
               folder: spacedSkill,
-              plugin: SPACED_PLUGIN_NAME,
+              namespace: SPACED_PLUGIN_NAME,
             },
             {
               name: INSIDE_SKILL_NAME,
               folder: insideSkill,
-              plugin: INSIDE_PLUGIN_NAME,
+              namespace: INSIDE_PLUGIN_NAME,
             },
-            {name: OUTSIDE_SKILL_NAME, folder: outsideSkill, plugin: null},
+            {name: OUTSIDE_SKILL_NAME, folder: outsideSkill, namespace: null},
           ],
         })
       )

@@ -170,7 +170,7 @@ it('marks each Skill another folder or a Plugin also holds, in any case, for as 
     folders: [folderEntry(), workFolder],
     plugins: [
       pluginEntry({skills: [skill('slides')]}),
-      pluginEntry({name: 'Kit', skills: [skill('pdf', {plugin: 'Kit'})]}),
+      pluginEntry({name: 'Kit', skills: [skill('pdf', {namespace: 'Kit'})]}),
     ],
   })
 

@@ -2,6 +2,7 @@ import type {Database} from '#modules/database/main'
 import type {SkillRef} from '#modules/trees/main'
 import type {Gained} from './plugins'
 import type {
+  NamedSkill,
   NewPluginPart,
   PluginEntry,
   Skill,
@@ -14,8 +15,8 @@ import {switchSkillsOff, switchSkillsOn} from '#modules/trees/main'
 import {calledAs, clashKeys} from '@uz/contract/skills'
 import {eq, inArray} from 'drizzle-orm'
 
-import {namedIn} from './plugin-skill-names'
 import {scanSkillFolder} from './scan'
+import {namedIn} from './skill-namespaces'
 
 const {
   skillFolders,
@@ -54,11 +55,9 @@ export function clashesWith(skill: Switchable, on: Switchable[]) {
   )
 }
 
-type Named = Pick<Skill, 'name' | 'plugin'>
-
 export function folderSkill(
   folderId: string,
-  skill: Named,
+  skill: NamedSkill,
   folder: string
 ): Switchable {
   return {
@@ -69,9 +68,29 @@ export function folderSkill(
   }
 }
 
+/**
+ * Named as its folder's scan names it now, plainly when it isn't there;
+ * `scans` keeps each folder's scan for the next call.
+ */
+export function scannedFolderSkill(
+  folderId: string,
+  name: string,
+  folder: string,
+  scans = new Map<string, Skill[]>()
+) {
+  const skills = scans.get(folder) ?? scanSkillFolder(folder).skills
+  scans.set(folder, skills)
+
+  return folderSkill(
+    folderId,
+    skills.find(skill => skill.name === name) ?? {name, namespace: null},
+    folder
+  )
+}
+
 export function pluginSkill(
   plugin: Pick<PluginEntry, 'id' | 'name' | 'folder'>,
-  skill: Named
+  skill: NamedSkill
 ): Switchable {
   return {
     ref: {pluginId: plugin.id, name: skill.name},
@@ -107,17 +126,9 @@ function onInTreeAdded(db: Database, treeId: string) {
 
   const scans = new Map<string, Skill[]>()
 
-  /** As its folder's scan names it now, plainly when it isn't there. */
-  function inFolder(folder: string, name: string) {
-    const skills = scans.get(folder) ?? scanSkillFolder(folder).skills
-    scans.set(folder, skills)
-
-    return skills.find(skill => skill.name === name) ?? {name, plugin: null}
-  }
-
   return [
     ...ofFolders.map(({folderId, name, folder, addedAt}) => ({
-      skill: folderSkill(folderId, inFolder(folder, name), folder),
+      skill: scannedFolderSkill(folderId, name, folder, scans),
       addedAt,
     })),
     ...ofPlugins.map(({name, plugin}) => ({

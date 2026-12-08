@@ -15,7 +15,7 @@ import {isDeepStrictEqual} from 'node:util'
 
 import {AlreadyAddedError} from './library'
 import {readPlugin} from './plugin'
-import {pluginsOf, renamed} from './plugin-skill-names'
+import {namespacesOf, renamed} from './skill-namespaces'
 
 const {plugins, mcpServers, treeMcpServers, treePlugins, treePluginSkills} =
   schema
@@ -201,21 +201,21 @@ function rescanOne(
     gained: [],
   }
 
-  const skillPlugins = pluginsOf(found.skills)
-  const named = {...plugin, name: found.name, skillPlugins}
+  const skillNamespaces = namespacesOf(found.skills)
+  const named = {...plugin, name: found.name, skillNamespaces}
 
   if (
     found.name !== plugin.name ||
-    !isDeepStrictEqual(skillPlugins, plugin.skillPlugins)
+    !isDeepStrictEqual(skillNamespaces, plugin.skillNamespaces)
   ) {
     tx.update(plugins)
-      .set({name: found.name, skillPlugins})
+      .set({name: found.name, skillNamespaces})
       .where(eq(plugins.id, plugin.id))
       .run()
     outcome.changed = true
   }
 
-  if (renamed(plugin, skillPlugins)) outcome.renamedIds = [plugin.id]
+  if (renamed(plugin, skillNamespaces)) outcome.renamedIds = [plugin.id]
 
   const newSkills = rescanSkills(tx, plugin, found)
   outcome.changed ||= newSkills !== null
@@ -342,7 +342,7 @@ export function createPluginRows(db: Database) {
             folder: found.folder,
             name: found.name,
             skillNames: found.skills.map(skill => skill.name),
-            skillPlugins: pluginsOf(found.skills),
+            skillNamespaces: namespacesOf(found.skills),
             onInNewTrees: true,
             createdAt: now,
           })

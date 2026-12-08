@@ -24,7 +24,7 @@ export function skill(name: string, fields: Partial<Skill> = {}): Skill {
     name,
     description: `What ${name} does.`,
     folder: `/Users/sam/skills/${name}`,
-    plugin: null,
+    namespace: null,
     leftOut: [],
     ...fields,
   }

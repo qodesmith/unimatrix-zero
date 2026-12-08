@@ -53,14 +53,14 @@ describe('reading a Plugin', () => {
           name: 'lint',
           description: 'lint.',
           folder: path.join(folder, 'skills/lint'),
-          plugin: 'Review Kit',
+          namespace: 'Review Kit',
           leftOut: [],
         },
         {
           name: 'review',
           description: 'review.',
           folder: path.join(folder, 'skills/review'),
-          plugin: 'Review Kit',
+          namespace: 'Review Kit',
           leftOut: [],
         },
       ],
@@ -82,7 +82,7 @@ describe('reading a Plugin', () => {
 
     expect(pluginFound(folder, {})).toMatchObject({
       name: path.basename(folder),
-      skills: [{name: 'solo', folder, plugin: null}],
+      skills: [{name: 'solo', folder, namespace: null}],
       mcpServers: [{name: 'local', transport: stdio('local-server')}],
       unsupported: [],
     })
@@ -121,7 +121,7 @@ describe('reading a Plugin', () => {
         name: 'zebra',
         description: 'zebra.',
         folder: path.join(folder, 'skills/a'),
-        plugin: 'Zoo',
+        namespace: 'Zoo',
         leftOut: [path.join('skills', 'b'), path.join('extra', 'zebra')],
       },
     ])

@@ -3,12 +3,12 @@ import os from 'node:os'
 import path from 'node:path'
 import {beforeEach, expect, it} from 'vitest'
 
-import {pluginAbove} from './plugin-above'
+import {namespaceAbove} from './namespace-above'
 
 let root: string
 
 beforeEach(() => {
-  root = fs.mkdtempSync(path.join(os.tmpdir(), 'uz-plugin-above-'))
+  root = fs.mkdtempSync(path.join(os.tmpdir(), 'uz-namespace-above-'))
 })
 
 function write(relative: string, text: string) {
@@ -29,14 +29,14 @@ it('names a Skill after the nearest manifest at or above its folder, Codex’s b
   write('kit/inner/.cursor-plugin/plugin.json', JSON.stringify({name: 'inner'}))
   write('kit/own/x/.codex-plugin/plugin.json', JSON.stringify({name: 'own'}))
 
-  expect(pluginAbove(skill('kit/skills/deep/x'))).toBe('claude-kit')
-  expect(pluginAbove(skill('kit/inner/skills/x'))).toBe('inner')
-  expect(pluginAbove(skill('kit/own/x'))).toBe('own')
-  expect(pluginAbove(skill('loose/x'))).toBeNull()
+  expect(namespaceAbove(skill('kit/skills/deep/x'))).toBe('claude-kit')
+  expect(namespaceAbove(skill('kit/inner/skills/x'))).toBe('inner')
+  expect(namespaceAbove(skill('kit/own/x'))).toBe('own')
+  expect(namespaceAbove(skill('loose/x'))).toBeNull()
 
   write('kit/.codex-plugin/plugin.json', JSON.stringify({name: 'codex-kit'}))
 
-  expect(pluginAbove(path.join(root, 'kit/skills/deep/x'))).toBe('codex-kit')
+  expect(namespaceAbove(path.join(root, 'kit/skills/deep/x'))).toBe('codex-kit')
 })
 
 it('walks past a manifest Codex can’t read, without trying the next kind in its folder, and names a Plugin after its folder when its manifest’s name is blank', () => {
@@ -44,7 +44,7 @@ it('walks past a manifest Codex can’t read, without trying the next kind in it
   write('outer/inner/.codex-plugin/plugin.json', '{not json')
   write('outer/inner/.claude-plugin/plugin.json', JSON.stringify({name: 'b'}))
 
-  expect(pluginAbove(skill('outer/inner/skills/x'))).toBe('outer')
+  expect(namespaceAbove(skill('outer/inner/skills/x'))).toBe('outer')
 })
 
 it('names a linked Skill from its real folder', () => {
@@ -57,6 +57,6 @@ it('names a linked Skill from its real folder', () => {
   fs.mkdirSync(path.dirname(linkedIn), {recursive: true})
   fs.symlinkSync(skill('other/skills/y'), linkedIn, 'dir')
 
-  expect(pluginAbove(path.join(root, 'kit/skills/x'))).toBeNull()
-  expect(pluginAbove(linkedIn)).toBe('other')
+  expect(namespaceAbove(path.join(root, 'kit/skills/x'))).toBeNull()
+  expect(namespaceAbove(linkedIn)).toBe('other')
 })

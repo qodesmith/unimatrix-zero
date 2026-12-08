@@ -6,7 +6,7 @@ import path from 'node:path'
 import {parse} from 'yaml'
 import {z} from 'zod'
 
-import {pluginAbove} from './plugin-above'
+import {namespaceAbove} from './namespace-above'
 
 const SKILL_FILE = 'SKILL.md'
 
@@ -66,7 +66,7 @@ function skillIn(folder: string): Skill | null {
 
   const skill = {
     ...readSkill(folder, text),
-    plugin: pluginAbove(folder),
+    namespace: namespaceAbove(folder),
     leftOut: [],
   }
 

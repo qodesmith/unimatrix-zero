@@ -29,11 +29,11 @@ export const SkillSchema = z.strictObject({
   /** The folder holding its `SKILL.md`. */
   folder: FolderSchema,
   /**
-   * The Plugin name Codex puts before its name, and Claude as
-   * `claudePluginName` gives it: the nearest manifest's above its real folder,
-   * found by `codex-skills`'s walk. Null for none.
+   * The name Codex puts before its name, and Claude as `claudePluginName` gives
+   * it: the nearest plugin manifest's above its real folder (`codex-skills`).
+   * Null for none.
    */
-  plugin: z.string().min(1).nullable(),
+  namespace: z.string().min(1).nullable(),
   /**
    * Subfolders of its library folder or Plugin whose Skill has its name, so
    * isn't used.
@@ -125,7 +125,7 @@ export type PluginSkillRef = z.infer<typeof PluginSkillRefSchema>
 export const SkillConfigSchema = SkillSchema.pick({
   name: true,
   folder: true,
-  plugin: true,
+  namespace: true,
 })
 
 export type SkillConfig = z.infer<typeof SkillConfigSchema>
@@ -172,25 +172,23 @@ export function claudePluginName(name: string) {
   return words.join('-').toLowerCase() || 'plugin'
 }
 
-type Named = Pick<Skill, 'name' | 'plugin'>
+export type NamedSkill = Pick<Skill, 'name' | 'namespace'>
 
 /** The name the Model knows a Skill by on Codex, which shows it to the user. */
-export function calledAs({name, plugin}: Named) {
-  return plugin === null ? name : `${plugin}:${name}`
+export function calledAs({name, namespace}: NamedSkill) {
+  return namespace === null ? name : `${namespace}:${name}`
 }
 
 /**
- * Two Skills that share a key can't both be on in a Tree. One key is the
- * Skill's name on Claude: two Plugins named in different ways can map to one
- * plugin folder of Claude's, and a case-insensitive disk can't hold both in
- * that folder. The other is its name on Codex, which a library Skill named
- * `Review Kit:x` shares with the Plugin "Review Kit"'s `x`. Both in any case.
+ * Two Skills that share a key can't both be on in a Tree: their names on
+ * Claude and on Codex, in any case, since a case-insensitive disk can't hold
+ * both `Foo` and `foo` in one plugin folder of Claude's.
  */
-export function clashKeys(skill: Named) {
+export function clashKeys(skill: NamedSkill) {
   const onClaude =
-    skill.plugin === null
+    skill.namespace === null
       ? skill.name
-      : `${claudePluginName(skill.plugin)}:${skill.name}`
+      : `${claudePluginName(skill.namespace)}:${skill.name}`
 
   return [onClaude, calledAs(skill)].map(key => key.toLowerCase())
 }

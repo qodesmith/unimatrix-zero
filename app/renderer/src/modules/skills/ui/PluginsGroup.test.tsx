@@ -189,15 +189,15 @@ it('says which of a Plugin’s Skills aren’t used because another in it has th
 it('names the folder of each other Plugin with a name the Plugin shares, in its toast and its marks', async () => {
   const old = pluginEntry({
     folder: '/Users/sam/old/writer',
-    skills: [skill('draft', {plugin: 'Writer'})],
+    skills: [skill('draft', {namespace: 'Writer'})],
   })
 
   await renderGroup({
     plugins: [old],
     found: pluginFound({
       skills: [
-        skill('draft', {plugin: 'Writer'}),
-        skill('edit', {plugin: 'Writer'}),
+        skill('draft', {namespace: 'Writer'}),
+        skill('edit', {namespace: 'Writer'}),
       ],
     }),
   })

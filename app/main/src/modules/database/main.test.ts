@@ -130,7 +130,7 @@ function treeSystemPrompts(client: DatabaseSync) {
 
 const TREE_SYSTEM_PROMPT_MIGRATION = '20261124125258_plain_the_fallen'
 
-const SKILL_PLUGINS_MIGRATION = '20261208134337_name_skills_like_codex'
+const SKILL_NAMESPACES_MIGRATION = '20261208135719_name_skills_like_codex'
 
 const EMPTY_HASH =
   'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'
@@ -339,7 +339,7 @@ describe('migrating', () => {
   })
 
   it('keeps each Plugin and its switches in Trees, with no Skill named yet, as each Skill gets the name Codex gives it', () => {
-    const {client, migrate} = openBefore(SKILL_PLUGINS_MIGRATION)
+    const {client, migrate} = openBefore(SKILL_NAMESPACES_MIGRATION)
     client.exec(`
       INSERT INTO trees (id, system_prompt_id, created_at)
         VALUES ('t-1', (SELECT id FROM system_prompts), 0);
@@ -352,7 +352,7 @@ describe('migrating', () => {
     migrate().close()
 
     expect(open().select().from(schema.plugins).all()).toMatchObject([
-      {id: 'p-1', name: 'Kit', skillNames: ['review'], skillPlugins: {}},
+      {id: 'p-1', name: 'Kit', skillNames: ['review'], skillNamespaces: {}},
     ])
     expect(count('tree_plugin_skills')).toBe(1)
   })

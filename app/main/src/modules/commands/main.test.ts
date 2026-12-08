@@ -1890,7 +1890,7 @@ describe('the Skill library', () => {
           name: 'pdf',
           description: 'pdf.',
           folder: path.join(folder, 'pdf'),
-          plugin: null,
+          namespace: null,
           leftOut: [],
         },
       ],
@@ -1993,7 +1993,9 @@ describe('the Skill library', () => {
 
     expect(sentSkills()).toEqual([
       {
-        skills: [{name: 'pdf', folder: path.join(second, 'pdf'), plugin: null}],
+        skills: [
+          {name: 'pdf', folder: path.join(second, 'pdf'), namespace: null},
+        ],
         skillRoots: [first, second],
         mcpServers: [],
       },
@@ -2051,7 +2053,7 @@ describe('the Skill library', () => {
     await sendPrompt(tree.id, null)
 
     expect(sentSkills().map(sent => sent.skills)).toEqual([
-      [{name: 'pdf', folder: pdf, plugin: null}],
+      [{name: 'pdf', folder: pdf, namespace: null}],
     ])
     expect((await createTree()).folderSkills).toEqual([
       folderSkill(earlier, 'pdf'),
@@ -2196,7 +2198,7 @@ describe('Plugins', () => {
           name: 'review',
           description: 'review.',
           folder: path.join(folder, 'skills', 'review'),
-          plugin: 'Review Kit',
+          namespace: 'Review Kit',
           leftOut: [],
         },
       ],
@@ -2305,7 +2307,7 @@ describe('Plugins', () => {
           {
             name: 'review',
             folder: path.join(folder, 'skills', 'review'),
-            plugin: 'Review Kit',
+            namespace: 'Review Kit',
           },
         ],
         skillRoots: [path.join(folder, 'skills', 'review')],
@@ -2489,7 +2491,7 @@ describe('Plugins', () => {
     const kit = await addPlugin(folder)
     const plain = await addPlugin(bare)
 
-    expect(plain).toMatchObject({name: 'bare', skills: [{plugin: null}]})
+    expect(plain).toMatchObject({name: 'bare', skills: [{namespace: null}]})
 
     const tree = await createTree()
 
@@ -2520,12 +2522,12 @@ describe('Plugins', () => {
         {
           name: 'review',
           folder: path.join(folder, 'skills', 'review'),
-          plugin: 'Review Kit',
+          namespace: 'Review Kit',
         },
         {
           name: 'Review',
           folder: path.join(bare, 'skills', 'Review'),
-          plugin: null,
+          namespace: null,
         },
       ],
     ])
@@ -2567,12 +2569,12 @@ describe('Plugins', () => {
         {
           name: 'review',
           folder: path.join(kit, 'skills', 'review'),
-          plugin: 'Review Kit',
+          namespace: 'Review Kit',
         },
         {
           name: 'lint',
           folder: path.join(lintKit, 'skills', 'lint'),
-          plugin: null,
+          namespace: null,
         },
       ],
     ])
@@ -2606,7 +2608,7 @@ describe('Plugins', () => {
     expect(sentSkills().at(-1)?.skills).toContainEqual({
       name: 'review',
       folder: inside,
-      plugin: 'Review Kit',
+      namespace: 'Review Kit',
     })
 
     const back = await skillSwitched({
@@ -2695,10 +2697,10 @@ describe('Plugins', () => {
     const bare = SkillLibrarySchema.parse(await value({type: 'skills.rescan'}))
 
     expect(renamed.plugins).toMatchObject([
-      {name: 'Lint Kit', skills: [{plugin: 'Lint Kit'}]},
+      {name: 'Lint Kit', skills: [{namespace: 'Lint Kit'}]},
     ])
     expect(bare.plugins).toMatchObject([
-      {name: 'review-kit', skills: [{plugin: null}]},
+      {name: 'review-kit', skills: [{namespace: null}]},
     ])
   })
 
@@ -2730,7 +2732,7 @@ describe('Plugins', () => {
         {
           name: 'review',
           folder: path.join(folder, 'skills', 'review'),
-          plugin: null,
+          namespace: null,
         },
       ],
     ])

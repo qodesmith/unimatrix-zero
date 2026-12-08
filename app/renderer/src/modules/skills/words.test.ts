@@ -8,12 +8,12 @@ it('marks each Skill a folder or another Plugin also holds, by the name Claude o
 
   const kit = pluginEntry({
     name: 'Kit',
-    skills: [skill('pdf', {plugin: 'Kit'})],
+    skills: [skill('pdf', {namespace: 'Kit'})],
   })
 
   const reviewKit = pluginEntry({
     name: 'review-kit',
-    skills: [skill('LINT', {plugin: 'review-kit'})],
+    skills: [skill('LINT', {namespace: 'review-kit'})],
   })
 
   const odd = folderEntry({
@@ -30,8 +30,8 @@ it('marks each Skill a folder or another Plugin also holds, by the name Claude o
         name: 'Review Kit',
         folder: '/Users/sam/plugins/review',
         skills: [
-          skill('lint', {plugin: 'Review Kit'}),
-          skill('fmt', {plugin: 'Review Kit'}),
+          skill('lint', {namespace: 'Review Kit'}),
+          skill('fmt', {namespace: 'Review Kit'}),
         ],
       }),
       reviewKit,

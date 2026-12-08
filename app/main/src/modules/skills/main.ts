@@ -16,15 +16,15 @@ import path from 'node:path'
 
 import {createSkillFolders} from './library'
 import {pluginFound} from './plugin'
-import {namedIn} from './plugin-skill-names'
 import {createPluginRows} from './plugins'
-import {scanSkillFolder} from './scan'
+import {namedIn} from './skill-namespaces'
 import {
   clashesWith,
   folderSkill,
   onInTree,
   pluginSkill,
   sameRef,
+  scannedFolderSkill,
   settleClashes,
   takeInGains,
 } from './switched-on'
@@ -265,17 +265,9 @@ export function createSkills({
       if ('folderId' in ref) {
         const folder = folders.folderOf(ref.folderId)
 
-        if (folder === null) return null
-
-        const scanned = scanSkillFolder(folder).skills.find(
-          skill => skill.name === ref.name
-        )
-
-        return folderSkill(
-          ref.folderId,
-          scanned ?? {name: ref.name, plugin: null},
-          folder
-        )
+        return folder === null
+          ? null
+          : scannedFolderSkill(ref.folderId, ref.name, folder)
       }
 
       const plugin = pluginRows.row(ref.pluginId)
@@ -362,16 +354,12 @@ export function createSkills({
         ...library.flatMap(entry =>
           entry.skills
             .filter(({name}) => isOn({folderId: entry.id, name}))
-            .map(({name, folder, plugin}) => ({name, folder, plugin}))
+            .map(({name, folder, namespace}) => ({name, folder, namespace}))
         ),
         ...scanned.flatMap(plugin =>
           plugin.skills
             .filter(({name}) => isOn({pluginId: plugin.id, name}))
-            .map(({name, folder, plugin: named}) => ({
-              name,
-              folder,
-              plugin: named,
-            }))
+            .map(({name, folder, namespace}) => ({name, folder, namespace}))
         ),
       ]
 

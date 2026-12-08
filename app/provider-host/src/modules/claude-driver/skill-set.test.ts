@@ -30,8 +30,8 @@ it('links one Skill per name in any case in each plugin, the first one given', (
 
   const {folders, allowed} = skillSet(
     [
-      {name: 'pdf', folder: first, plugin: null},
-      {name: 'PDF', folder: second, plugin: null},
+      {name: 'pdf', folder: first, namespace: null},
+      {name: 'PDF', folder: second, namespace: null},
     ],
     path.join(root, 'config'),
     process.platform
@@ -47,9 +47,9 @@ it('links one Skill per name in any case in each plugin, the first one given', (
 it('gives its own plugin another name when one of the user’s is called library in any case, on Claude', () => {
   const {folders, allowed} = skillSet(
     [
-      {name: 'pdf', folder: skillFolder('pdf'), plugin: null},
-      {name: 'lint', folder: skillFolder('lint'), plugin: 'Library'},
-      {name: 'csv', folder: skillFolder('csv'), plugin: 'Library 2'},
+      {name: 'pdf', folder: skillFolder('pdf'), namespace: null},
+      {name: 'lint', folder: skillFolder('lint'), namespace: 'Library'},
+      {name: 'csv', folder: skillFolder('csv'), namespace: 'Library 2'},
     ],
     path.join(root, 'config'),
     process.platform
@@ -66,11 +66,11 @@ it('gives its own plugin another name when one of the user’s is called library
 it('names a plugin in kebab-case after a Plugin whose name Claude refuses, or plugin when none of it is left, which two Plugins can share, and leaves any other name as it is', () => {
   const {folders, allowed} = skillSet(
     [
-      {name: 'lint', folder: skillFolder('lint'), plugin: 'Review Kit'},
-      {name: 'format', folder: skillFolder('format'), plugin: 'review-kit'},
-      {name: 'pdf', folder: skillFolder('pdf'), plugin: 'Docs: @Team/Tools'},
-      {name: 'csv', folder: skillFolder('csv'), plugin: 'Data_Kit.v2'},
-      {name: 'zip', folder: skillFolder('zip'), plugin: '@ :'},
+      {name: 'lint', folder: skillFolder('lint'), namespace: 'Review Kit'},
+      {name: 'format', folder: skillFolder('format'), namespace: 'review-kit'},
+      {name: 'pdf', folder: skillFolder('pdf'), namespace: 'Docs: @Team/Tools'},
+      {name: 'csv', folder: skillFolder('csv'), namespace: 'Data_Kit.v2'},
+      {name: 'zip', folder: skillFolder('zip'), namespace: '@ :'},
     ],
     path.join(root, 'config'),
     process.platform

@@ -1,7 +1,7 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "d46dae2b-d213-4650-9541-1cf31de838cb",
+  "id": "52321f70-9e14-4d33-9d53-315a7ff695e6",
   "prevIds": ["58528635-af79-4c3a-a729-5bd1e9d96a0d"],
   "ddl": [
     {
@@ -414,7 +414,7 @@
     },
     {
       "table": "plugins",
-      "name": "skill_plugins",
+      "name": "skill_namespaces",
       "type": "text",
       "notNull": true,
       "autoincrement": false,
