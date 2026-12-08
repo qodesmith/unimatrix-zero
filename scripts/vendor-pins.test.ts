@@ -374,6 +374,15 @@ describe('a weekly git bump', () => {
     expect(bumped.changes).toEqual(['git 2.56.1 → 2.57.0-1'])
   })
 
+  it('moves git to a rebuild of the pinned release', () => {
+    const bumped = bumpedGit(PINNED_GIT, {...LATEST_GIT, tag_name: 'v2.56.1-1'})
+
+    expect(JSON.parse(bumped.manifest).vendorPrograms.git.version).toBe(
+      '2.56.1-1'
+    )
+    expect(bumped.changes).toEqual(['git 2.56.1 → 2.56.1-1'])
+  })
+
   it.each([
     {latest: 'the pinned release', tag: 'v2.56.1'},
     {latest: 'an older git', tag: 'v2.56.0-2'},
@@ -411,8 +420,8 @@ describe('a program in the manifest', () => {
     })
 
     expect(unbumpedPrograms(manifest, {})).toEqual([
-      '  bubblewrap is in the manifest, but the weekly vendor bump doesn’t move it. Add it to a bump in scripts/vendor-pins.ts and vendor-bump.yml, or exempt it in NOT_BUMPED with the ticket that will.',
-      '  socat is in the manifest, but the weekly vendor bump doesn’t move it. Add it to a bump in scripts/vendor-pins.ts and vendor-bump.yml, or exempt it in NOT_BUMPED with the ticket that will.',
+      '  bubblewrap is in the manifest, but the weekly vendor bump doesn’t move it. Add it to a bump in scripts/vendor-pins.ts, and to that bump’s pins filter in vendor-bump.yml, or exempt it in NOT_BUMPED with the ticket that will.',
+      '  socat is in the manifest, but the weekly vendor bump doesn’t move it. Add it to a bump in scripts/vendor-pins.ts, and to that bump’s pins filter in vendor-bump.yml, or exempt it in NOT_BUMPED with the ticket that will.',
     ])
   })
 

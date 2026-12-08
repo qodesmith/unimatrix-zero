@@ -130,7 +130,7 @@ export function unbumpedPrograms(
       .filter(name => !BUMPED.includes(name) && !(name in notBumped))
       .map(
         name =>
-          `  ${name} is in the manifest, but the weekly vendor bump doesn’t move it. Add it to a bump in scripts/vendor-pins.ts and vendor-bump.yml, or exempt it in NOT_BUMPED with the ticket that will.`
+          `  ${name} is in the manifest, but the weekly vendor bump doesn’t move it. Add it to a bump in scripts/vendor-pins.ts, and to that bump’s pins filter in vendor-bump.yml, or exempt it in NOT_BUMPED with the ticket that will.`
       ),
     ...BUMPED.filter(name => name in notBumped).map(
       name =>
