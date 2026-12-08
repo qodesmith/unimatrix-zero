@@ -38,7 +38,7 @@ import {TreeTitle} from './TreeTitle'
 
 interface TreeRowProps {
   tree: Tree
-  /** By name, for Move to Collection…. */
+  /** Sorted by name. */
   collections: readonly Collection[]
   sort: TreeSort
   isOpen: boolean
