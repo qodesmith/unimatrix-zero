@@ -171,7 +171,6 @@ export function createSkills({
     )
   }
 
-  /** Records a switch for each of its Skills no scan found before. */
   function scanOwn(treeId: string, folder: string) {
     const found = ownSkillsIn(folder)
 

@@ -50,7 +50,6 @@ const SKILL_FILE = /^(\.(?:agents|claude)\/skills\/([^/]+))\/SKILL\.md$/u
 
 const gone = {ok: false, error: {code: 'not-found', message: 'Gone'}} as const
 
-/** Each `SKILL.md` in a Working copy's own Skill folders. */
 function ownSkillsIn(snapshot: FakeSnapshot | undefined): OwnSkill[] {
   return (snapshot?.files ?? []).flatMap(file => {
     const [, path, name] = SKILL_FILE.exec(file.path) ?? []

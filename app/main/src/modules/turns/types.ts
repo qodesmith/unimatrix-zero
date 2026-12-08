@@ -2,7 +2,6 @@ import type {Database} from '#modules/database/main'
 import type {Claim, ClaimedWorkingCopy} from '#modules/tree-files/main'
 import type {FinishedReply} from './in-flight'
 import type {Writer} from './rows'
-import type {ToolLibrariesFor} from './starting'
 import type {AttachmentDirs, ListedModels} from './thread'
 import type {Command} from '@uz/contract/commands'
 import type {AppEvent} from '@uz/contract/events'
@@ -15,6 +14,17 @@ export interface ReplyHosts {
   ready(provider: ProviderId): boolean
   send(provider: ProviderId, command: HostCommand): void
 }
+
+export type ToolLibraries = Pick<
+  ReplyRequest,
+  'skills' | 'skillRoots' | 'mcpServers'
+>
+
+/** Read once the Working copy is filled, as its own Skills are in it. */
+export type ToolLibrariesFor = (
+  treeId: string,
+  workingCopy: string
+) => ToolLibraries
 
 export interface TurnsDeps {
   db: Database

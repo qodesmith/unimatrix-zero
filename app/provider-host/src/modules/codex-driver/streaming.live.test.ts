@@ -2232,10 +2232,10 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
 
     const on = {
       ...off,
-      // A root that no longer exists, as when its Tree was deleted.
       skillRoots: [
         ...off.skillRoots,
         claudeOwn,
+        // A root that no longer exists, as when its Tree was deleted.
         path.join(linked, '.claude', 'skills', 'gone-word'),
       ],
       skills: [

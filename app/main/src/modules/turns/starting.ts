@@ -4,7 +4,7 @@ import type {
   ReadyWorkingCopy,
 } from '#modules/tree-files/main'
 import type {createInFlight} from './in-flight'
-import type {ReplyHosts} from './types'
+import type {ReplyHosts, ToolLibraries, ToolLibrariesFor} from './types'
 import type {ReplyRequest} from '@uz/contract/host'
 import type {ProviderId} from '@uz/contract/providers'
 import type {Reply} from '@uz/contract/turns'
@@ -19,14 +19,6 @@ interface Waiting {
   systemPromptText: string
   copy: ClaimedWorkingCopy
 }
-
-type ToolLibraries = Pick<ReplyRequest, 'skills' | 'skillRoots' | 'mcpServers'>
-
-/** Read once the Working copy is filled, as its own Skills are in it. */
-export type ToolLibrariesFor = (
-  treeId: string,
-  workingCopy: string
-) => ToolLibraries
 
 type Unsent = Omit<ReplyRequest, 'systemPrompt' | keyof ToolLibraries>
 
