@@ -1,6 +1,14 @@
+import type {Releases} from './vendor-pins.ts'
+
 import {describe, expect, it} from 'vitest'
 
-import {HOST_PACKAGE, MANIFEST, bumpOf} from './vendor-pins.ts'
+import {
+  HOST_PACKAGE,
+  MANIFEST,
+  bumpOf,
+  bumpedPins,
+  unbumpedPrograms,
+} from './vendor-pins.ts'
 
 interface PinVersions {
   claude: string
@@ -85,5 +93,222 @@ describe('a bump PR', () => {
     const head = {...PINNED, git: '2.57.0'}
 
     await expect(bumpOf(apiAt(head), 'o/r', pr)).resolves.toEqual([])
+  })
+})
+
+const PINNED_FILES = {
+  manifest: JSON.stringify({
+    vendorPrograms: {
+      claude: {
+        version: '2.1.307',
+        builds: {
+          'darwin-arm64': {
+            url: 'https://downloads.claude.ai/claude-code-releases/2.1.307/darwin-arm64/claude',
+            sha256: 'old-claude-mac',
+            size: 1,
+          },
+          'win32-x64': {
+            url: 'https://downloads.claude.ai/claude-code-releases/2.1.307/win32-x64/claude.exe',
+            sha256: 'old-claude-windows',
+            size: 2,
+          },
+        },
+      },
+      codex: {
+        version: '0.163.0',
+        builds: {
+          'darwin-arm64': {
+            url: 'https://github.com/openai/codex/releases/download/rust-v0.163.0/codex-app-server-package-aarch64-apple-darwin.tar.gz',
+            sha256: 'old-codex-mac',
+            size: 3,
+            archive: {format: 'tar.gz', entrypoint: 'bin/codex-app-server'},
+          },
+        },
+      },
+      git: {version: '2.56.1', builds: {}},
+    },
+  }),
+  hostPackage: JSON.stringify({
+    name: '@uz/provider-host',
+    dependencies: {'@anthropic-ai/claude-agent-sdk': '0.3.307', zod: '^4.0.0'},
+  }),
+}
+
+const MAC_CODEX = {
+  name: 'codex-app-server-package-aarch64-apple-darwin.tar.gz',
+  browser_download_url:
+    'https://github.com/openai/codex/releases/download/rust-v0.174.0/codex-app-server-package-aarch64-apple-darwin.tar.gz',
+  digest: 'sha256:new-codex-mac',
+  size: 30,
+}
+
+const INTEL_MAC_CODEX = {
+  name: 'codex-app-server-package-x86_64-apple-darwin.tar.gz',
+  browser_download_url:
+    'https://github.com/openai/codex/releases/download/rust-v0.174.0/codex-app-server-package-x86_64-apple-darwin.tar.gz',
+  digest: 'sha256:unused',
+  size: 99,
+}
+
+const LATEST: Releases = {
+  sdk: {version: '0.3.337', claudeCodeVersion: '2.1.337'},
+  claude: {
+    version: '2.1.337',
+    platforms: {
+      'darwin-arm64': {binary: 'claude', checksum: 'new-claude-mac', size: 10},
+      'win32-x64': {
+        binary: 'claude.exe',
+        checksum: 'new-claude-windows',
+        size: 20,
+      },
+      'linux-x64-musl': {binary: 'claude', checksum: 'unused', size: 99},
+    },
+  },
+  codex: {
+    tag_name: 'rust-v0.174.0',
+    assets: [MAC_CODEX, INTEL_MAC_CODEX],
+  },
+}
+
+describe('a weekly bump', () => {
+  it('moves the SDK, the claude build it names and Codex, each build hashed as its vendor publishes it', () => {
+    const bumped = bumpedPins(PINNED_FILES, LATEST)
+
+    expect(JSON.parse(bumped.manifest)).toEqual({
+      vendorPrograms: {
+        claude: {
+          version: '2.1.337',
+          builds: {
+            'darwin-arm64': {
+              url: 'https://downloads.claude.ai/claude-code-releases/2.1.337/darwin-arm64/claude',
+              sha256: 'new-claude-mac',
+              size: 10,
+            },
+            'win32-x64': {
+              url: 'https://downloads.claude.ai/claude-code-releases/2.1.337/win32-x64/claude.exe',
+              sha256: 'new-claude-windows',
+              size: 20,
+            },
+          },
+        },
+        codex: {
+          version: '0.174.0',
+          builds: {
+            'darwin-arm64': {
+              url: 'https://github.com/openai/codex/releases/download/rust-v0.174.0/codex-app-server-package-aarch64-apple-darwin.tar.gz',
+              sha256: 'new-codex-mac',
+              size: 30,
+              archive: {format: 'tar.gz', entrypoint: 'bin/codex-app-server'},
+            },
+          },
+        },
+        git: {version: '2.56.1', builds: {}},
+      },
+    })
+
+    expect(JSON.parse(bumped.hostPackage)).toEqual({
+      name: '@uz/provider-host',
+      dependencies: {
+        '@anthropic-ai/claude-agent-sdk': '0.3.337',
+        zod: '^4.0.0',
+      },
+    })
+
+    expect(bumped.changes).toEqual([
+      'claude 2.1.307 → 2.1.337',
+      'codex 0.163.0 → 0.174.0',
+      '@anthropic-ai/claude-agent-sdk 0.3.307 → 0.3.337',
+    ])
+  })
+
+  it('leaves a pin newer than the vendor’s latest release where it is', () => {
+    const ahead = {
+      manifest: PINNED_FILES.manifest
+        .replaceAll('2.1.307', '2.1.340')
+        .replaceAll('0.163.0', '0.180.0'),
+      hostPackage: PINNED_FILES.hostPackage.replace('0.3.307', '0.3.340'),
+    }
+
+    const bumped = bumpedPins(ahead, LATEST)
+
+    expect(bumped.changes).toEqual([])
+    expect(JSON.parse(bumped.manifest)).toEqual(JSON.parse(ahead.manifest))
+  })
+
+  it('refuses a claude release other than the one the SDK drives, naming both', () => {
+    const latest = {...LATEST, claude: {...LATEST.claude, version: '2.1.338'}}
+
+    expect(() => bumpedPins(PINNED_FILES, latest)).toThrow(
+      'Agent SDK 0.3.337 drives claude 2.1.337, not claude 2.1.338.'
+    )
+  })
+
+  it.each([
+    {
+      missing: 'a claude build',
+      latest: {
+        ...LATEST,
+        claude: {
+          ...LATEST.claude,
+          platforms: Object.fromEntries(
+            Object.entries(LATEST.claude.platforms).filter(
+              ([platform]) => platform !== 'win32-x64'
+            )
+          ),
+        },
+      },
+      error: 'claude 2.1.337 publishes no build for win32-x64.',
+    },
+    {
+      missing: 'a Codex build',
+      latest: {...LATEST, codex: {...LATEST.codex, assets: [INTEL_MAC_CODEX]}},
+      error:
+        'Codex rust-v0.174.0 publishes no codex-app-server-package-aarch64-apple-darwin.tar.gz.',
+    },
+    {
+      missing: 'a Codex build’s hash',
+      latest: {
+        ...LATEST,
+        codex: {
+          ...LATEST.codex,
+          assets: [{...MAC_CODEX, digest: null}, INTEL_MAC_CODEX],
+        },
+      },
+      error:
+        'Codex rust-v0.174.0 publishes no sha256 for codex-app-server-package-aarch64-apple-darwin.tar.gz.',
+    },
+  ])('refuses a release missing $missing, naming it', ({latest, error}) => {
+    expect(() => bumpedPins(PINNED_FILES, latest)).toThrow(error)
+  })
+})
+
+describe('a program in the manifest', () => {
+  const program = {version: '1.0.0', builds: {}}
+
+  it('that the weekly bump neither moves nor exempts fails lint, wherever it sits', () => {
+    const manifest = JSON.stringify({
+      vendorPrograms: {
+        claude: program,
+        codex: program,
+        git: program,
+        bubblewrap: program,
+      },
+      linuxHelpers: {socat: program},
+    })
+
+    expect(unbumpedPrograms(manifest, {git: '#374'})).toEqual([
+      '  bubblewrap is in the manifest, but the weekly vendor bump doesn’t move it. Add it to the bump (bumpedPins in scripts/vendor-pins.ts, and vendor-bump.yml), or exempt it in NOT_BUMPED with the ticket that will.',
+      '  socat is in the manifest, but the weekly vendor bump doesn’t move it. Add it to the bump (bumpedPins in scripts/vendor-pins.ts, and vendor-bump.yml), or exempt it in NOT_BUMPED with the ticket that will.',
+    ])
+  })
+
+  it('that the weekly bump both moves and exempts fails lint', () => {
+    const manifest = JSON.stringify({
+      vendorPrograms: {claude: program, codex: program},
+    })
+
+    expect(unbumpedPrograms(manifest, {claude: '#1'})).toEqual([
+      '  claude is exempt from the weekly vendor bump (#1), but the bump moves it. Remove it from NOT_BUMPED.',
+    ])
   })
 })

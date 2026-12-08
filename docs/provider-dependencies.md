@@ -833,10 +833,10 @@ An entry that goes stale on the app side in a PR that moves no pin and leaves th
 - **Kind:** D
 - **Provider:** ChatGPT
 - **Relies on:** Codex keeps the method names and shapes of the notifications and answers the app reads, as `codex app-server generate-ts` produced them for the pinned version.
-- **App side:** `codex-driver` parses notifications against a closed list and drops anything else or anything that fails to parse. Its schemas match the committed types in `protocol/`, so only a regenerated `protocol/` turns a changed shape into a typecheck error, and `bun run codex-protocol` isn't run when the pin moves.
+- **App side:** `codex-driver` parses notifications against a closed list and drops anything else or anything that fails to parse. Its schemas match the committed types in `protocol/`, so only a regenerated `protocol/` turns a changed shape into a typecheck error. The weekly vendor bump regenerates it whenever it moves the Codex pin; a pin moved by hand needs `bun run codex-protocol`.
 - **User would see:** a Reply that streams until Codex exits, text that appears all at once at the end, or wrong token counts and missing limit-reset times.
 - **Changed by:** upgrade
-- **Check:** `[dep:codex-protocol-types]` in `codex-driver`: the types the pinned Codex generates match `protocol/`. #114 will regenerate them on each bump; when it lands, it updates this entry.
+- **Check:** `[dep:codex-protocol-types]` in `codex-driver`: the types the pinned Codex generates match `protocol/`, so it fails when a pin moved without them.
 
 ### Codex's sign-in port and refusal wording
 
