@@ -69,12 +69,7 @@ export function SelectionBar({
           />
         </DropdownMenuContent>
       </DropdownMenu>
-      <Button
-        variant="ghost"
-        size="xs"
-        className="text-destructive"
-        onClick={ask}
-      >
+      <Button variant="destructive" size="xs" onClick={ask}>
         Delete…
       </Button>
       <DeleteTreeDialog

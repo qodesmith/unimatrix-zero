@@ -20,7 +20,7 @@ import {TreeSortSchema} from '@uz/contract/layout'
 import {ArrowDownUpIcon, FolderPlusIcon, PlusIcon} from 'lucide-react'
 import {useState} from 'react'
 
-import {NO_SELECTION, clicked} from '../selection'
+import {NO_SELECTION, clicked, withoutGone} from '../selection'
 import {arrangeTrees} from '../tree-order'
 import {useTreeDrop} from '../use-tree-drop'
 import {CollectionEntry} from './CollectionEntry'
@@ -59,9 +59,15 @@ export function TreeList({
   const {treeSort: sort} = useLayout()
   const [renamingId, setRenamingId] = useState<string | null>(null)
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set())
-  const [selection, setSelection] = useState<Selection>(NO_SELECTION)
+  const [picked, setPicked] = useState<Selection>(NO_SELECTION)
+
+  const selection = withoutGone(
+    picked,
+    trees.map(tree => tree.id)
+  )
+
   const arranged = arrangeTrees(trees, collections, sort)
-  const byName = arranged.collections.map(entry => entry.collection)
+  const collectionsByName = arranged.collections.map(entry => entry.collection)
   const selected = trees.filter(tree => selection.ids.includes(tree.id))
 
   const visible = [
@@ -72,7 +78,7 @@ export function TreeList({
   ].map(tree => tree.id)
 
   function move(treeIds: readonly string[], collectionId: string | null) {
-    setSelection(NO_SELECTION)
+    setPicked(NO_SELECTION)
     onMove(treeIds, collectionId)
   }
 
@@ -94,13 +100,13 @@ export function TreeList({
       <TreeRow
         key={tree.id}
         tree={tree}
-        collections={byName}
+        collections={collectionsByName}
         sort={sort}
         isOpen={tree.id === openTreeId}
         selected={isSelected}
         renaming={tree.id === renamingId}
         draggedTreeIds={() => (isSelected ? selection.ids : [tree.id])}
-        onEscape={() => setSelection(NO_SELECTION)}
+        onEscape={() => setPicked(NO_SELECTION)}
         onClick={event => {
           const next = clicked(
             selection,
@@ -112,7 +118,7 @@ export function TreeList({
             {visible, openTreeId}
           )
 
-          setSelection(next.selection)
+          setPicked(next.selection)
 
           if (next.opens !== null) onOpen(next.opens)
         }}
@@ -130,7 +136,7 @@ export function TreeList({
 
   return (
     <div className="flex min-h-full flex-col">
-      {byName.length > 0 && (
+      {collectionsByName.length > 0 && (
         <SidebarMenu className="px-2 pb-1">
           {arranged.collections.map(({collection, trees: inside}) => (
             <CollectionEntry
@@ -166,14 +172,14 @@ export function TreeList({
       {selected.length > 0 && (
         <SelectionBar
           selected={selected}
-          collections={byName}
+          collections={collectionsByName}
           onMove={collectionId =>
             move(
               selected.map(tree => tree.id),
               collectionId
             )
           }
-          onClear={() => setSelection(NO_SELECTION)}
+          onClear={() => setPicked(NO_SELECTION)}
         />
       )}
     </div>

@@ -2,7 +2,7 @@ import type {Selection} from './selection'
 
 import {describe, expect, it} from 'vitest'
 
-import {NO_SELECTION, clicked} from './selection'
+import {NO_SELECTION, clicked, withoutGone} from './selection'
 
 const visible = ['a', 'b', 'c', 'd', 'e']
 
@@ -34,6 +34,12 @@ describe('clicking a Tree', () => {
     })
   })
 
+  it('with ⌘ on the open Tree adds it once', () => {
+    expect(click(NO_SELECTION, 'a', {toggle: true}, 'a').selection.ids).toEqual(
+      ['a']
+    )
+  })
+
   it('with ⌘ takes a selected Tree out', () => {
     expect(
       click({ids: ['a', 'c'], anchor: 'c'}, 'a', {toggle: true}, 'a')
@@ -59,5 +65,32 @@ describe('clicking a Tree', () => {
     expect(
       click({ids: [], anchor: 'gone'}, 'c', {range: true}).selection.ids
     ).toEqual(['c'])
+  })
+})
+
+describe('after Trees are deleted', () => {
+  it('drops them, so the next ⌘-click takes the open Tree along', () => {
+    const left = withoutGone({ids: ['b', 'c'], anchor: 'c'}, ['a', 'd', 'e'])
+
+    expect(click(left, 'd', {toggle: true}, 'a').selection.ids).toEqual([
+      'a',
+      'd',
+    ])
+  })
+
+  it('drops a deleted anchor, so Shift runs from the open Tree', () => {
+    const left = withoutGone({ids: ['c'], anchor: 'c'}, ['a', 'b', 'd', 'e'])
+
+    expect(click(left, 'b', {range: true}, 'a').selection.ids).toEqual([
+      'a',
+      'b',
+    ])
+  })
+
+  it('keeps the selected Trees that remain', () => {
+    expect(withoutGone({ids: ['b', 'c'], anchor: 'b'}, visible)).toEqual({
+      ids: ['b', 'c'],
+      anchor: 'b',
+    })
   })
 })

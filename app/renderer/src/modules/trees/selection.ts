@@ -6,6 +6,19 @@ export interface Selection {
 
 export const NO_SELECTION: Selection = {ids: [], anchor: null}
 
+/** Drops the picked Trees that no longer exist, such as deleted ones. */
+export function withoutGone(
+  selection: Selection,
+  treeIds: readonly string[]
+): Selection {
+  const {ids, anchor} = selection
+
+  return {
+    ids: ids.filter(id => treeIds.includes(id)),
+    anchor: anchor !== null && treeIds.includes(anchor) ? anchor : null,
+  }
+}
+
 interface Click {
   treeId: string
   toggle: boolean
@@ -28,6 +41,7 @@ function toggled(selection: Selection, treeId: string, view: View) {
   const startsWithOpen =
     selection.ids.length === 0 &&
     openTreeId !== null &&
+    openTreeId !== treeId &&
     view.visible.includes(openTreeId)
 
   return [...(startsWithOpen ? [openTreeId] : selection.ids), treeId]
