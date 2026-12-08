@@ -30,6 +30,7 @@ import {DEFAULT_LAYOUT} from '@uz/contract/layout'
 import {McpServerLibrarySchema} from '@uz/contract/mcp-servers'
 import {
   PluginEntrySchema,
+  OwnSkillSchema,
   SkillClashSchema,
   SkillFolderEntrySchema,
   SkillLibrarySchema,
@@ -77,6 +78,7 @@ let mcp: ReturnType<typeof createMcp>
 let imported: McpImportResult
 let pickedFolder: string | null
 let pickerLabels: string[]
+let ownFolder: string | null
 
 beforeEach(async () => {
   mcpSignIns = []
@@ -86,6 +88,7 @@ beforeEach(async () => {
   imported = {servers: [], dropped: [], file: null}
   pickedFolder = null
   pickerLabels = []
+  ownFolder = null
   treeHasFiles = false
   linkOutcome = 'canceled'
   linkRequests = []
@@ -169,7 +172,7 @@ beforeEach(async () => {
       vendorProgramFor: () => ({program: null, configDir: '/claude'}),
       workingCopyFor: ({treeId: id}) => ({
         id,
-        folder: `/trees/${id}`,
+        folder: ownFolder ?? `/trees/${id}`,
         ready: {
           notes: {
             folder: `/trees/${id}`,
@@ -239,7 +242,7 @@ beforeEach(async () => {
         return linkOutcome
       },
       putThreadInFolder: async () => undefined,
-      threadFolder: () => null,
+      threadFolder: () => ownFolder,
       stopWorkingInFolder: async () => undefined,
       setFolderSync: () => undefined,
     },
@@ -1862,6 +1865,8 @@ function sentSkills() {
   )
 }
 
+const OwnSkillsResult = z.strictObject({skills: z.array(OwnSkillSchema)})
+
 const Switched = z.strictObject({
   tree: TreeSchema,
   clashes: z.array(SkillClashSchema),
@@ -2168,6 +2173,209 @@ async function wholeAfter(command: Sent) {
       : Switched.parse(answered).tree
   ).wholePluginIds
 }
+
+describe('a Tree’s own Skills', () => {
+  function ownSkill(name: string, on: boolean, at = `.agents/skills/${name}`) {
+    return {path: at, name, namespace: null, on}
+  }
+
+  async function treeNow(treeId: string) {
+    return (await listed()).find(tree => tree.id === treeId)
+  }
+
+  async function ownListed(treeId: string, replyId: string | null = null) {
+    return OwnSkillsResult.parse(
+      await value({type: 'tree.own-skills', treeId, replyId})
+    ).skills
+  }
+
+  beforeEach(() => {
+    ownFolder = newFolder('copy')
+  })
+
+  it('load on a Reply from the Working copy’s root, each on when first found, a .claude/skills one told to Codex as a root', async () => {
+    const copy = newFolder('copy')
+    writeSkill(path.join(copy, '.agents/skills/review'), 'review')
+    writeSkill(path.join(copy, '.claude/skills/zip'), 'zip')
+    const tree = await createTree()
+
+    await sendPrompt(tree.id, null)
+
+    expect(sentSkills()).toEqual([
+      {
+        skills: [
+          {
+            name: 'review',
+            folder: path.join(copy, '.agents/skills/review'),
+            namespace: null,
+          },
+          {
+            name: 'zip',
+            folder: path.join(copy, '.claude/skills/zip'),
+            namespace: null,
+          },
+        ],
+        skillRoots: [path.join(copy, '.claude/skills/zip')],
+        mcpServers: [],
+      },
+    ])
+    expect((await treeNow(tree.id))?.ownSkills).toEqual([
+      ownSkill('review', true),
+      ownSkill('zip', true, '.claude/skills/zip'),
+    ])
+  })
+
+  it('start off when a Skill on in the Tree has the name, and stay off once that one goes off', async () => {
+    const library = newFolder('library')
+    writeSkill(path.join(library, 'review'), 'Review')
+    const entry = await addSkillFolder(library)
+    const tree = await createTree()
+    writeSkill(path.join(newFolder('copy'), '.agents/skills/review'), 'review')
+
+    await sendPrompt(tree.id, null)
+
+    expect(sentSkills()[0]?.skills.map(skill => skill.folder)).toEqual([
+      path.join(library, 'review'),
+    ])
+    expect((await treeNow(tree.id))?.ownSkills).toEqual([
+      ownSkill('review', false),
+    ])
+
+    await value({
+      type: 'tree.set-skill',
+      treeId: tree.id,
+      folderId: entry.id,
+      name: 'Review',
+      on: false,
+    })
+    await ownListed(tree.id)
+
+    expect((await treeNow(tree.id))?.ownSkills).toEqual([
+      ownSkill('review', false),
+    ])
+  })
+
+  it('of two new ones with one name, switch on the .agents/skills one', async () => {
+    const copy = newFolder('copy')
+    writeSkill(path.join(copy, '.claude/skills/review'), 'review')
+    writeSkill(path.join(copy, '.agents/skills/review'), 'review')
+    const tree = await createTree()
+
+    await ownListed(tree.id)
+
+    expect((await treeNow(tree.id))?.ownSkills).toEqual([
+      ownSkill('review', true),
+      ownSkill('review', false, '.claude/skills/review'),
+    ])
+  })
+
+  it('switch off a library Skill with the name when switched on, saying which, and the reverse', async () => {
+    const library = newFolder('library')
+    writeSkill(path.join(library, 'review'), 'review')
+    const entry = await addSkillFolder(library)
+    const tree = await createTree()
+    writeSkill(path.join(newFolder('copy'), '.agents/skills/review'), 'review')
+    await ownListed(tree.id)
+
+    const own = await skillSwitched({
+      type: 'tree.set-own-skill',
+      treeId: tree.id,
+      path: '.agents/skills/review',
+      on: true,
+    })
+
+    expect(own.tree.folderSkills).toEqual([])
+    expect(own.tree.ownSkills).toEqual([ownSkill('review', true)])
+    expect(own.clashes).toEqual([
+      {
+        name: 'review',
+        on: {type: 'tree', path: '.agents/skills/review'},
+        off: {type: 'folder', folder: library},
+      },
+    ])
+
+    const fromLibrary = await skillSwitched({
+      type: 'tree.set-skill',
+      treeId: tree.id,
+      folderId: entry.id,
+      name: 'review',
+      on: true,
+    })
+
+    expect(fromLibrary.tree.ownSkills).toEqual([ownSkill('review', false)])
+    expect(fromLibrary.clashes).toEqual([
+      {
+        name: 'review',
+        on: {type: 'folder', folder: library},
+        off: {type: 'tree', path: '.agents/skills/review'},
+      },
+    ])
+  })
+
+  it('clash across the Tree with an on Skill no Working copy now holds', async () => {
+    const tree = await createTree()
+    writeSkill(path.join(newFolder('copy'), '.agents/skills/review'), 'review')
+    await ownListed(tree.id)
+
+    ownFolder = newFolder('other')
+    writeSkill(path.join(ownFolder, '.claude/skills/review'), 'review')
+
+    expect(await ownListed(tree.id)).toEqual([
+      {
+        path: '.claude/skills/review',
+        name: 'review',
+        description: 'review.',
+        folder: path.join(ownFolder, '.claude/skills/review'),
+        namespace: null,
+      },
+    ])
+    expect((await treeNow(tree.id))?.ownSkills).toEqual([
+      ownSkill('review', true),
+      ownSkill('review', false, '.claude/skills/review'),
+    ])
+  })
+
+  it('switch off one renamed to the name of another on, keeping the other', async () => {
+    const copy = newFolder('copy')
+    writeSkill(path.join(copy, '.agents/skills/review'), 'review')
+    writeSkill(path.join(copy, '.agents/skills/check'), 'check')
+    const tree = await createTree()
+    await ownListed(tree.id)
+
+    writeSkill(path.join(copy, '.agents/skills/check'), 'review')
+    await ownListed(tree.id)
+
+    expect((await treeNow(tree.id))?.ownSkills).toEqual([
+      ownSkill('review', false, '.agents/skills/check'),
+      ownSkill('review', true),
+    ])
+  })
+
+  it('are none, and record nothing, for a Thread with no folder', async () => {
+    const tree = await createTree()
+    writeSkill(path.join(newFolder('copy'), '.agents/skills/review'), 'review')
+    ownFolder = null
+
+    expect(await ownListed(tree.id)).toEqual([])
+    expect((await treeNow(tree.id))?.ownSkills).toEqual([])
+  })
+
+  it('refuse a switch for a Skill no scan found', async () => {
+    const tree = await createTree()
+
+    expect(
+      await send({
+        type: 'tree.set-own-skill',
+        treeId: tree.id,
+        path: '.agents/skills/review',
+        on: true,
+      })
+    ).toMatchObject({
+      ok: false,
+      error: {message: 'That Skill isn’t in this Tree’s files.'},
+    })
+  })
+})
 
 describe('Plugins', () => {
   it('reads a picked Plugin without saving it, then adds its Skills and servers, on in new Trees only', async () => {

@@ -20,7 +20,7 @@ const FOLDER_GONE = 'That Skill folder is no longer in the library.'
 
 const PLUGIN_GONE = 'That Plugin is no longer in the library.'
 
-const OWN_SKILL_GONE = "That Skill isn't in this Tree's files."
+const OWN_SKILL_GONE = 'That Skill isn’t in this Tree’s files.'
 
 function inLibrary<T>(value: T | null, gone = PLUGIN_GONE): T {
   if (value === null) throw new NotFoundError(gone)
