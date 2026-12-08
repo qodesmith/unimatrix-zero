@@ -37,6 +37,13 @@ export function SelectionBar({
     <div
       role="toolbar"
       aria-label="Selected Trees"
+      onKeyDown={event => {
+        const inside =
+          event.target instanceof Node &&
+          event.currentTarget.contains(event.target)
+
+        if (event.key === 'Escape' && inside) onClear()
+      }}
       className="sticky bottom-0 flex items-center gap-1 border-t border-sidebar-border bg-sidebar px-2 py-1.5 text-xs"
     >
       <Button

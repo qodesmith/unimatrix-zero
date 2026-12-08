@@ -5,7 +5,6 @@ import {
 } from '#modules/trees/main'
 import {z} from 'zod'
 
-/** The sidebar's list: every Tree and Collection. */
 const TreeListCommand = z.strictObject({
   type: z.literal('tree.list'),
 })

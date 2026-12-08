@@ -24,7 +24,7 @@ import {useRef} from 'react'
 
 import {NameInput} from './NameInput'
 
-interface CollectionGroupProps {
+interface CollectionEntryProps {
   collection: Collection
   treeCount: number
   collapsed: boolean
@@ -37,7 +37,7 @@ interface CollectionGroupProps {
   children: ReactNode
 }
 
-export function CollectionGroup({
+export function CollectionEntry({
   collection,
   treeCount,
   collapsed,
@@ -48,7 +48,7 @@ export function CollectionGroup({
   onRenamed,
   onDelete,
   children,
-}: CollectionGroupProps) {
+}: CollectionEntryProps) {
   const renameChosen = useRef(false)
   const Folder = collapsed ? FolderIcon : FolderOpenIcon
 

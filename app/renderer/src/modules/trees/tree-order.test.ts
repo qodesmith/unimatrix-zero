@@ -59,7 +59,7 @@ const trees = [bread, Apples, cherries]
 
 describe('arrangeTrees', () => {
   it('puts the last active Tree first', () => {
-    expect(names(arrangeTrees(trees, [], 'last-active').loose)).toEqual([
+    expect(names(arrangeTrees(trees, [], 'last-active').topLevel)).toEqual([
       'Apples',
       'bread',
       'cherries',
@@ -67,7 +67,7 @@ describe('arrangeTrees', () => {
   })
 
   it('puts the newest Tree first by date created', () => {
-    expect(names(arrangeTrees(trees, [], 'created').loose)).toEqual([
+    expect(names(arrangeTrees(trees, [], 'created').topLevel)).toEqual([
       'bread',
       'cherries',
       'Apples',
@@ -79,7 +79,7 @@ describe('arrangeTrees', () => {
     const second = savedTree({title: 'Draft 2'})
 
     expect(
-      names(arrangeTrees([tenth, ...trees, second], [], 'name').loose)
+      names(arrangeTrees([tenth, ...trees, second], [], 'name').topLevel)
     ).toEqual(['Apples', 'bread', 'cherries', 'Draft 2', 'Draft 10'])
   })
 
@@ -87,11 +87,13 @@ describe('arrangeTrees', () => {
     const untitled = savedTree({firstLine: 'banana bread'})
 
     expect(
-      arrangeTrees([untitled, ...trees], [], 'name').loose.map(tree => tree.id)
+      arrangeTrees([untitled, ...trees], [], 'name').topLevel.map(
+        tree => tree.id
+      )
     ).toEqual([Apples.id, untitled.id, bread.id, cherries.id])
   })
 
-  it('groups Trees under their Collection, sorted within it', () => {
+  it('puts Trees under their Collection, sorted within it', () => {
     const fruit = collection('Fruit')
 
     const inFruit = [
@@ -99,26 +101,26 @@ describe('arrangeTrees', () => {
       {...Apples, collectionId: fruit.id},
     ]
 
-    const {groups, loose} = arrangeTrees(
+    const {collections, topLevel} = arrangeTrees(
       [bread, ...inFruit],
       [fruit],
       'last-active'
     )
 
     expect(
-      groups.map(group => [group.collection.name, names(group.trees)])
+      collections.map(entry => [entry.collection.name, names(entry.trees)])
     ).toEqual([['Fruit', ['Apples', 'cherries']]])
-    expect(names(loose)).toEqual(['bread'])
+    expect(names(topLevel)).toEqual(['bread'])
   })
 
   it('lists Collections by name, an empty one included', () => {
-    const {groups} = arrangeTrees(
+    const {collections} = arrangeTrees(
       trees,
       [collection('work'), collection('Errands'), collection('Recipes')],
       'last-active'
     )
 
-    expect(groups.map(group => group.collection.name)).toEqual([
+    expect(collections.map(entry => entry.collection.name)).toEqual([
       'Errands',
       'Recipes',
       'work',
@@ -128,7 +130,7 @@ describe('arrangeTrees', () => {
   it('keeps a Tree whose Collection is gone at the top level', () => {
     const orphan = {...bread, collectionId: crypto.randomUUID()}
 
-    expect(names(arrangeTrees([orphan], [], 'last-active').loose)).toEqual([
+    expect(names(arrangeTrees([orphan], [], 'last-active').topLevel)).toEqual([
       'bread',
     ])
   })

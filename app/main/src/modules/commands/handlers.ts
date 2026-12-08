@@ -144,7 +144,9 @@ export const handlers: Handlers = {
   'trees.delete': ({treeIds}, {trees, turns, treeFiles, publish}) => {
     const present = [...new Set(treeIds)].filter(id => trees.get(id))
 
-    if (present.length === 0) found(null)
+    if (present.length === 0) {
+      throw new NotFoundError('That Tree no longer exists.')
+    }
 
     for (const treeId of present) {
       turns.stopAll(treeId)

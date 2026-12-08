@@ -258,7 +258,7 @@ describe('Collections', () => {
     await page.getByRole('menuitem', {name: 'Recipes'}).click()
 
     await expect
-      .element(looseTrees().getByText('Bread'))
+      .element(looseTrees().getByRole('button', {name: 'Bread', exact: true}))
       .not.toBeInTheDocument()
     await expect.element(treeRow('Bread')).toBeVisible()
     expect(sentOf(main, 'trees.move-to-collection')).toEqual([
@@ -276,7 +276,9 @@ describe('Collections', () => {
       .toBeDisabled()
     await page.getByRole('menuitem', {name: 'Not in a Collection'}).click()
 
-    await expect.element(looseTrees().getByText('Bread')).toBeVisible()
+    await expect
+      .element(looseTrees().getByRole('button', {name: 'Bread', exact: true}))
+      .toBeVisible()
   })
 
   it('takes a Tree dragged onto it', async () => {
@@ -296,7 +298,7 @@ describe('Collections', () => {
         },
       ])
     await expect
-      .element(looseTrees().getByText('Bread'))
+      .element(looseTrees().getByRole('button', {name: 'Bread', exact: true}))
       .not.toBeInTheDocument()
   })
 
@@ -346,7 +348,9 @@ describe('Collections', () => {
     await page.getByRole('menuitem', {name: 'Delete Collection'}).click()
 
     await expect.element(collectionHeader('Recipes')).not.toBeInTheDocument()
-    await expect.element(looseTrees().getByText('Bread')).toBeVisible()
+    await expect
+      .element(looseTrees().getByRole('button', {name: 'Bread', exact: true}))
+      .toBeVisible()
     expect(sentOf(main, 'collection.delete')).toEqual([
       {type: 'collection.delete', collectionId: recipes.id},
     ])

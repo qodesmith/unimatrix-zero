@@ -18,12 +18,12 @@ import {SidebarMenu} from '#shadcn/ui/sidebar'
 import {Tooltip, TooltipContent, TooltipTrigger} from '#shadcn/ui/tooltip'
 import {TreeSortSchema} from '@uz/contract/layout'
 import {ArrowDownUpIcon, FolderPlusIcon, PlusIcon} from 'lucide-react'
-import {useEffect, useState} from 'react'
+import {useState} from 'react'
 
 import {NO_SELECTION, clicked} from '../selection'
 import {arrangeTrees} from '../tree-order'
 import {useTreeDrop} from '../use-tree-drop'
-import {CollectionGroup} from './CollectionGroup'
+import {CollectionEntry} from './CollectionEntry'
 import {SelectionBar} from './SelectionBar'
 import {TreeRow} from './TreeRow'
 
@@ -60,40 +60,20 @@ export function TreeList({
   const [renamingId, setRenamingId] = useState<string | null>(null)
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set())
   const [selection, setSelection] = useState<Selection>(NO_SELECTION)
-  const {groups, loose} = arrangeTrees(trees, collections, sort)
+  const arranged = arrangeTrees(trees, collections, sort)
+  const byName = arranged.collections.map(entry => entry.collection)
   const selected = trees.filter(tree => selection.ids.includes(tree.id))
-  const anySelected = selected.length > 0
 
   const visible = [
-    ...groups.flatMap(group =>
-      collapsed.has(group.collection.id) ? [] : group.trees
+    ...arranged.collections.flatMap(entry =>
+      collapsed.has(entry.collection.id) ? [] : entry.trees
     ),
-    ...loose,
+    ...arranged.topLevel,
   ].map(tree => tree.id)
 
-  useEffect(() => {
-    function onKeyDown(event: KeyboardEvent) {
-      if (event.key === 'Escape') setSelection(NO_SELECTION)
-    }
-
-    if (anySelected) globalThis.addEventListener('keydown', onKeyDown)
-
-    return () => globalThis.removeEventListener('keydown', onKeyDown)
-  }, [anySelected])
-
   function move(treeIds: readonly string[], collectionId: string | null) {
-    const moving = trees.filter(
-      tree => treeIds.includes(tree.id) && tree.collectionId !== collectionId
-    )
-
     setSelection(NO_SELECTION)
-
-    if (moving.length > 0) {
-      onMove(
-        moving.map(tree => tree.id),
-        collectionId
-      )
-    }
+    onMove(treeIds, collectionId)
   }
 
   const dropTarget = useTreeDrop(move)
@@ -114,12 +94,13 @@ export function TreeList({
       <TreeRow
         key={tree.id}
         tree={tree}
-        collections={groups.map(group => group.collection)}
+        collections={byName}
         sort={sort}
         isOpen={tree.id === openTreeId}
         selected={isSelected}
         renaming={tree.id === renamingId}
-        dragged={() => (isSelected ? selection.ids : [tree.id])}
+        draggedTreeIds={() => (isSelected ? selection.ids : [tree.id])}
+        onEscape={() => setSelection(NO_SELECTION)}
         onClick={event => {
           const next = clicked(
             selection,
@@ -133,7 +114,7 @@ export function TreeList({
 
           setSelection(next.selection)
 
-          if (next.open !== null) onOpen(next.open)
+          if (next.opens !== null) onOpen(next.opens)
         }}
         onShowPanel={() => onShowPanel(tree.id)}
         onStartRename={() => setRenamingId(tree.id)}
@@ -149,17 +130,19 @@ export function TreeList({
 
   return (
     <div className="flex min-h-full flex-col">
-      {groups.length > 0 && (
+      {byName.length > 0 && (
         <SidebarMenu className="px-2 pb-1">
-          {groups.map(({collection, trees: inside}) => (
-            <CollectionGroup
+          {arranged.collections.map(({collection, trees: inside}) => (
+            <CollectionEntry
               key={collection.id}
               collection={collection}
               treeCount={inside.length}
               collapsed={collapsed.has(collection.id)}
               renaming={collection.id === renamingCollectionId}
               dropTarget={dropTarget(collection.id)}
-              onToggle={() => setCollapsed(toggled(collapsed, collection.id))}
+              onToggle={() =>
+                setCollapsed(withToggled(collapsed, collection.id))
+              }
               onStartRename={() => onRenamingCollection(collection.id)}
               onRenamed={name => {
                 onRenamingCollection(null)
@@ -169,7 +152,7 @@ export function TreeList({
               onDelete={() => onDeleteCollection(collection.id)}
             >
               {inside.map(row)}
-            </CollectionGroup>
+            </CollectionEntry>
           ))}
         </SidebarMenu>
       )}
@@ -178,12 +161,12 @@ export function TreeList({
         {...dropTarget(null)}
         className="min-h-8 flex-1 rounded-md px-2 pb-2 data-drop-target:bg-sidebar-accent/60"
       >
-        {loose.map(row)}
+        {arranged.topLevel.map(row)}
       </SidebarMenu>
-      {anySelected && (
+      {selected.length > 0 && (
         <SelectionBar
           selected={selected}
-          collections={groups.map(group => group.collection)}
+          collections={byName}
           onMove={collectionId =>
             move(
               selected.map(tree => tree.id),
@@ -197,7 +180,10 @@ export function TreeList({
   )
 }
 
-function toggled(set: ReadonlySet<string>, id: string): ReadonlySet<string> {
+function withToggled(
+  set: ReadonlySet<string>,
+  id: string
+): ReadonlySet<string> {
   const next = new Set(set)
 
   if (!next.delete(id)) next.add(id)

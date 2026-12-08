@@ -3,15 +3,14 @@ import type {Collection, Tree} from '@uz/contract/trees'
 
 import {treeName} from './tree-name'
 
-interface CollectionGroup {
+interface CollectionTrees {
   collection: Collection
   trees: Tree[]
 }
 
 interface ArrangedTrees {
-  groups: CollectionGroup[]
-  /** At the top level. */
-  loose: Tree[]
+  collections: CollectionTrees[]
+  topLevel: Tree[]
 }
 
 const byName = new Intl.Collator(undefined, {
@@ -35,7 +34,7 @@ export function arrangeTrees(
     (a, b) => COMPARE[sort](a, b) || b.id.localeCompare(a.id)
   )
 
-  const groups = collections
+  const sortedCollections = collections
     .toSorted(
       (a, b) => byName.compare(a.name, b.name) || a.id.localeCompare(b.id)
     )
@@ -44,12 +43,12 @@ export function arrangeTrees(
       trees: sorted.filter(tree => tree.collectionId === collection.id),
     }))
 
-  const grouped = new Set(groups.map(group => group.collection.id))
+  const known = new Set(collections.map(collection => collection.id))
 
   return {
-    groups,
-    loose: sorted.filter(
-      tree => tree.collectionId === null || !grouped.has(tree.collectionId)
+    collections: sortedCollections,
+    topLevel: sorted.filter(
+      tree => tree.collectionId === null || !known.has(tree.collectionId)
     ),
   }
 }

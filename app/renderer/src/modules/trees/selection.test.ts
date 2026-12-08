@@ -23,27 +23,27 @@ describe('clicking a Tree', () => {
   it('opens it and clears the selection', () => {
     expect(click({ids: ['a', 'b'], anchor: 'b'}, 'd')).toEqual({
       selection: {ids: [], anchor: 'd'},
-      open: 'd',
+      opens: 'd',
     })
   })
 
   it('with ⌘ adds it, taking the open Tree along, and opens nothing', () => {
     expect(click(NO_SELECTION, 'c', {toggle: true}, 'a')).toEqual({
       selection: {ids: ['a', 'c'], anchor: 'c'},
-      open: null,
+      opens: null,
     })
   })
 
   it('with ⌘ takes a selected Tree out', () => {
     expect(
       click({ids: ['a', 'c'], anchor: 'c'}, 'a', {toggle: true}, 'a')
-    ).toEqual({selection: {ids: ['c'], anchor: 'a'}, open: null})
+    ).toEqual({selection: {ids: ['c'], anchor: 'a'}, opens: null})
   })
 
   it('with Shift selects the visible run from the last one clicked', () => {
     expect(click({ids: ['d'], anchor: 'd'}, 'b', {range: true})).toEqual({
       selection: {ids: ['b', 'c', 'd'], anchor: 'd'},
-      open: null,
+      opens: null,
     })
   })
 

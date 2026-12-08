@@ -44,8 +44,8 @@ interface TreeRowProps {
   isOpen: boolean
   selected: boolean
   renaming: boolean
-  /** The Trees a drag from this row carries. */
-  dragged: () => readonly string[]
+  draggedTreeIds: () => readonly string[]
+  onEscape: () => void
   onClick: (event: MouseEvent) => void
   onShowPanel: () => void
   onStartRename: () => void
@@ -60,7 +60,8 @@ export function TreeRow({
   isOpen,
   selected,
   renaming,
-  dragged,
+  draggedTreeIds,
+  onEscape,
   onClick,
   onShowPanel,
   onStartRename,
@@ -78,6 +79,8 @@ export function TreeRow({
 
   function onKeyDown(event: KeyboardEvent) {
     if (event.key === 'F2') onStartRename()
+
+    if (event.key === 'Escape') onEscape()
   }
 
   if (renaming) {
@@ -96,7 +99,7 @@ export function TreeRow({
   return (
     <SidebarMenuItem
       draggable
-      onDragStart={event => startTreeDrag(event, dragged())}
+      onDragStart={event => startTreeDrag(event, draggedTreeIds())}
     >
       <SidebarMenuButton
         isActive={isOpen}

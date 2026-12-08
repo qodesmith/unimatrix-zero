@@ -8,9 +8,7 @@ export const NO_SELECTION: Selection = {ids: [], anchor: null}
 
 interface Click {
   treeId: string
-  /** ⌘ on a Mac, Ctrl elsewhere. */
   toggle: boolean
-  /** Shift. */
   range: boolean
 }
 
@@ -46,8 +44,7 @@ function run(from: string, to: string, visible: readonly string[]) {
 
 interface Clicked {
   selection: Selection
-  /** The Tree a plain click opens. */
-  open: string | null
+  opens: string | null
 }
 
 export function clicked(
@@ -58,7 +55,7 @@ export function clicked(
   if (toggle) {
     return {
       selection: {ids: toggled(selection, treeId, view), anchor: treeId},
-      open: null,
+      opens: null,
     }
   }
 
@@ -67,9 +64,9 @@ export function clicked(
 
     return {
       selection: {ids: run(anchor, treeId, view.visible), anchor},
-      open: null,
+      opens: null,
     }
   }
 
-  return {selection: {ids: [], anchor: treeId}, open: treeId}
+  return {selection: {ids: [], anchor: treeId}, opens: treeId}
 }
