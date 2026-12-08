@@ -2,7 +2,13 @@ import type {Releases} from './vendor-pins.ts'
 
 import {describe, expect, it} from 'vitest'
 
-import {HOST_PACKAGE, MANIFEST, bumpOf, bumpedPins} from './vendor-pins.ts'
+import {
+  HOST_PACKAGE,
+  MANIFEST,
+  bumpOf,
+  bumpedPins,
+  unbumpedPrograms,
+} from './vendor-pins.ts'
 
 interface PinVersions {
   claude: string
@@ -265,5 +271,36 @@ describe('a weekly bump', () => {
     },
   ])('refuses a release missing $missing, naming it', ({latest, error}) => {
     expect(() => bumpedPins(PINNED_FILES, latest)).toThrow(error)
+  })
+})
+
+describe('a program in the manifest', () => {
+  const program = {version: '1.0.0', builds: {}}
+
+  it('that the weekly bump neither moves nor exempts fails lint, wherever it sits', () => {
+    const manifest = JSON.stringify({
+      vendorPrograms: {
+        claude: program,
+        codex: program,
+        git: program,
+        bubblewrap: program,
+      },
+      linuxHelpers: {socat: program},
+    })
+
+    expect(unbumpedPrograms(manifest, {git: '#374'})).toEqual([
+      '  bubblewrap is in the manifest, but the weekly vendor bump doesn’t move it. Add it to the bump (bumpedPins in scripts/vendor-pins.ts, and vendor-bump.yml), or exempt it in NOT_BUMPED with the ticket that will.',
+      '  socat is in the manifest, but the weekly vendor bump doesn’t move it. Add it to the bump (bumpedPins in scripts/vendor-pins.ts, and vendor-bump.yml), or exempt it in NOT_BUMPED with the ticket that will.',
+    ])
+  })
+
+  it('that the weekly bump both moves and exempts fails lint', () => {
+    const manifest = JSON.stringify({
+      vendorPrograms: {claude: program, codex: program},
+    })
+
+    expect(unbumpedPrograms(manifest, {claude: '#1'})).toEqual([
+      '  claude is exempt from the weekly vendor bump (#1), but the bump moves it. Remove it from NOT_BUMPED.',
+    ])
   })
 })

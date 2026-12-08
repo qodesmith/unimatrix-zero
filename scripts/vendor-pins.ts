@@ -91,6 +91,48 @@ const BumpableManifest = z.looseObject({
   vendorPrograms: z.looseObject({claude: Program, codex: Program}),
 })
 
+const BUMPED = Object.keys(BumpableManifest.shape.vendorPrograms.shape)
+
+const NOT_BUMPED = {git: '#374'} satisfies Record<string, string>
+
+const Pinned = z.looseObject({version: z.string(), builds: z.json()})
+const Section = z.record(z.string(), z.json())
+
+function programsIn(
+  value: z.infer<typeof Section>[string],
+  name: string
+): string[] {
+  if (Pinned.safeParse(value).success) return [name]
+
+  const section = Section.safeParse(value)
+
+  return section.success
+    ? Object.entries(section.data).flatMap(([key, child]) =>
+        programsIn(child, key)
+      )
+    : []
+}
+
+export function unbumpedPrograms(
+  manifest: string,
+  notBumped: Record<string, string> = NOT_BUMPED
+) {
+  const programs = programsIn(z.json().parse(JSON.parse(manifest)), '')
+
+  return [
+    ...programs
+      .filter(name => !BUMPED.includes(name) && !(name in notBumped))
+      .map(
+        name =>
+          `  ${name} is in the manifest, but the weekly vendor bump doesn’t move it. Add it to the bump (bumpedPins in scripts/vendor-pins.ts, and vendor-bump.yml), or exempt it in NOT_BUMPED with the ticket that will.`
+      ),
+    ...BUMPED.filter(name => name in notBumped).map(
+      name =>
+        `  ${name} is exempt from the weekly vendor bump (${notBumped[name]}), but the bump moves it. Remove it from NOT_BUMPED.`
+    ),
+  ]
+}
+
 function bumpedBuilds(
   program: z.infer<typeof Program>,
   version: string,
