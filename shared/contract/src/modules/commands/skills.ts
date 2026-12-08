@@ -94,8 +94,9 @@ const TreeSetOwnSkillCommand = z.strictObject({
 })
 
 /**
- * Scans the Working copy of the Thread ending at `replyId`, or the Linked
- * folder when null, and records a switch for each Skill no scan found before.
+ * Scans the Working copy of the Thread ending at `replyId` or, when null, the
+ * newest Reply's Working copy, or the Linked folder before the first Reply, and
+ * records a switch for each Skill no scan found before.
  */
 const TreeOwnSkillsCommand = z.strictObject({
   type: z.literal('tree.own-skills'),

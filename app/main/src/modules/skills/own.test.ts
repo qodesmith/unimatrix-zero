@@ -48,6 +48,20 @@ describe("a Working copy's own Skills", () => {
     expect(paths()).toEqual([['.agents/skills/review', 'review']])
   })
 
+  it('list a real folder beside such a link that has its name', () => {
+    skill('.agents/skills/review', 'review')
+    skill('.claude/skills/b', 'review')
+    fs.symlinkSync(
+      '../../.agents/skills/review',
+      path.join(copy, '.claude/skills/a')
+    )
+
+    expect(paths()).toEqual([
+      ['.agents/skills/review', 'review'],
+      ['.claude/skills/b', 'review'],
+    ])
+  })
+
   it('keep two folders with one name, one in each, as two Skills', () => {
     skill('.agents/skills/review', 'review')
     skill('.claude/skills/review', 'review')

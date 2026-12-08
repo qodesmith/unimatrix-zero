@@ -28,7 +28,8 @@ function realFolder(folder: string) {
 /**
  * The Skills in its root's `.agents/skills`, then `.claude/skills`, one per
  * name in each. One whose real folder another before it has is that one, so a
- * `.claude/skills` link to an `.agents/skills` folder is listed once.
+ * `.claude/skills` link to an `.agents/skills` folder is listed once and takes
+ * no name from a folder beside it.
  */
 export function ownSkillsIn(workingCopy: string): OwnSkill[] {
   const seen = new Set<string>()
@@ -36,23 +37,23 @@ export function ownSkillsIn(workingCopy: string): OwnSkill[] {
   return OWN_SKILL_FOLDERS.flatMap(own => {
     const folder = path.join(workingCopy, ...own.split('/'))
 
-    return oncePerName(childSkillsIn(folder) ?? [], folder).flatMap(skill => {
+    const unseen = (childSkillsIn(folder) ?? []).filter(skill => {
       const real = realFolder(skill.folder)
 
-      if (seen.has(real)) return []
+      if (seen.has(real)) return false
 
       seen.add(real)
 
-      return [
-        {
-          path: `${own}/${path.basename(skill.folder)}`,
-          name: skill.name,
-          description: skill.description,
-          folder: skill.folder,
-          namespace: skill.namespace,
-        },
-      ]
+      return true
     })
+
+    return oncePerName(unseen, folder).map(skill => ({
+      path: `${own}/${path.basename(skill.folder)}`,
+      name: skill.name,
+      description: skill.description,
+      folder: skill.folder,
+      namespace: skill.namespace,
+    }))
   })
 }
 
