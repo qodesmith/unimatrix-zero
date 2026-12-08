@@ -63,24 +63,24 @@ async function bumpedProviders() {
     latestRelease('openai/codex'),
   ])
 
-  const bumped = bumpedPins(
+  return bumpedPins(
     {
       manifest,
       hostPackage: fs.readFileSync(path.join(root, HOST_PACKAGE), 'utf8'),
     },
     {sdk, claude, codex}
   )
-
-  fs.writeFileSync(path.join(root, HOST_PACKAGE), bumped.hostPackage)
-
-  return bumped
 }
 
-const bumped =
+const bumped: {manifest: string; hostPackage?: string; changes: string[]} =
   target.data === 'git'
     ? bumpedGit(manifest, await latestRelease('desktop/dugite-native'))
     : await bumpedProviders()
 
 fs.writeFileSync(path.join(root, MANIFEST), bumped.manifest)
+
+if (bumped.hostPackage !== undefined) {
+  fs.writeFileSync(path.join(root, HOST_PACKAGE), bumped.hostPackage)
+}
 
 for (const change of bumped.changes) console.log(change)
