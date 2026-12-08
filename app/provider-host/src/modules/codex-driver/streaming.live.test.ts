@@ -2193,7 +2193,11 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
     }
 
     skillIn(path.join(repo, '.agents', 'skills', 'parent-word'))
-    const linked = path.join(repo, 'work')
+
+    const linked = pluginIn(path.join(repo, 'work'), {
+      '.claude-plugin': 'work-kit',
+    })
+
     skillIn(path.join(linked, '.agents', 'skills', 'own-off-word'))
 
     const agentsOwn = skillIn(
@@ -2235,8 +2239,8 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
         path.join(linked, '.claude', 'skills', 'gone-word'),
       ],
       skills: [
-        {name: 'agents-own-word', folder: agentsOwn, namespace: null},
-        {name: 'claude-own-word', folder: claudeOwn, namespace: null},
+        {name: 'agents-own-word', folder: agentsOwn, namespace: 'work-kit'},
+        {name: 'claude-own-word', folder: claudeOwn, namespace: 'work-kit'},
         {name: 'library-word', folder: libraryWord, namespace: null},
         {name: 'both-word', folder: bothWord, namespace: 'codex-kit'},
         {name: 'claude-word', folder: claudeWord, namespace: 'claude-only-kit'},
@@ -2313,8 +2317,8 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
         expect(sent).not.toContain('stray-word')
         expect(sent).not.toContain('parent-word')
         expect(sent).not.toContain('own-off-word')
-        expect(sent).toContain('agents-own-word')
-        expect(sent).toContain('claude-own-word')
+        expect(sent).toContain('work-kit:agents-own-word')
+        expect(sent).toContain('work-kit:claude-own-word')
       }
 
       for (const sent of [startedOff, resumedOff, forkedOff]) {

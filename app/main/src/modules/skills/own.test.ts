@@ -97,7 +97,10 @@ describe("a Working copy's own Skills", () => {
     ])
   })
 
-  it('are none when the Working copy is gone', () => {
-    expect(ownSkillsIn(path.join(copy, 'gone'))).toEqual([])
+  it('leave out a folder whose name no Skill path can hold', () => {
+    skill(String.raw`.agents/skills/a\b`, 'review')
+    skill('.agents/skills/review', 'review')
+
+    expect(paths()).toEqual([['.agents/skills/review', 'review']])
   })
 })

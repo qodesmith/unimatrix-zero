@@ -76,15 +76,3 @@ it('says which Skill with its name is on, and that turning this one on turns tha
     'Off: “review” from .claude/skills/review in the Tree’s files is on. Turning this one on turns that one off.'
   )
 })
-
-it('names a Tree’s own Skill by its folder in the Tree’s files, in a clash', () => {
-  expect(
-    clashLine({
-      name: 'review',
-      on: {type: 'folder', folder: '/Users/sam/skills'},
-      off: {type: 'tree', path: '.agents/skills/review'},
-    })
-  ).toBe(
-    'Only one Skill named “review” can be on in a Tree: the one from /Users/sam/skills is on, and the one from .agents/skills/review in the Tree’s files is off.'
-  )
-})

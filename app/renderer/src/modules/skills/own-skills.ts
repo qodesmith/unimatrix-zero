@@ -19,9 +19,8 @@ function rescanAfter(queryClient: QueryClient, event: AppEvent) {
 }
 
 /**
- * The Skills in the Working copy of the Thread ending at `replyId` or, when
- * null, the newest Reply's Working copy, or the Linked folder before the first
- * Reply, scanned again after each of the Tree's Replies.
+ * The Skills in the Working copy of the Thread ending at `replyId`, scanned
+ * again after each of the Tree's Replies.
  */
 export function useOwnSkills(treeId: string, replyId: string | null) {
   const queryClient = useQueryClient()

@@ -13,10 +13,7 @@ import {OnInsteadNote} from './OnInsteadNote'
 interface TreeOwnSkillsProps {
   treeId: string
   linked: boolean
-  /**
-   * The Reply the Files section follows; null lists the newest Reply’s Working
-   * copy, or the Linked folder before the first Reply.
-   */
+  /** The Reply the Files section follows. */
   replyId: string | null
   switches: TreeSkillSwitches
 }

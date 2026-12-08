@@ -7,7 +7,7 @@ import {
   renameOwnSkills,
   switchSkillsOff,
 } from '#modules/trees/main'
-import {OWN_SKILL_FOLDERS} from '@uz/contract/skills'
+import {OWN_SKILL_FOLDERS, OwnSkillPathSchema} from '@uz/contract/skills'
 import {eq} from 'drizzle-orm'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -25,11 +25,16 @@ function realFolder(folder: string) {
   }
 }
 
+function pathOf(own: string, skill: {folder: string}) {
+  return `${own}/${path.basename(skill.folder)}`
+}
+
 /**
  * The Skills in its root's `.agents/skills`, then `.claude/skills`, one per
  * name in each. One whose real folder another before it has is that one, so a
  * `.claude/skills` link to an `.agents/skills` folder is listed once and takes
- * no name from a folder beside it.
+ * no name from a folder beside it. One whose folder's name no Skill path can
+ * hold, such as one with a `\` in it, is left out.
  */
 export function ownSkillsIn(workingCopy: string): OwnSkill[] {
   const seen = new Set<string>()
@@ -38,6 +43,10 @@ export function ownSkillsIn(workingCopy: string): OwnSkill[] {
     const folder = path.join(workingCopy, ...own.split('/'))
 
     const unseen = (childSkillsIn(folder) ?? []).filter(skill => {
+      if (!OwnSkillPathSchema.safeParse(pathOf(own, skill)).success) {
+        return false
+      }
+
       const real = realFolder(skill.folder)
 
       if (seen.has(real)) return false
@@ -48,7 +57,7 @@ export function ownSkillsIn(workingCopy: string): OwnSkill[] {
     })
 
     return oncePerName(unseen, folder).map(skill => ({
-      path: `${own}/${path.basename(skill.folder)}`,
+      path: pathOf(own, skill),
       name: skill.name,
       description: skill.description,
       folder: skill.folder,
