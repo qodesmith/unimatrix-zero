@@ -44,6 +44,7 @@ async function renderGroup(
           <TreePlugins
             treeId={treeId}
             pluginSkills={pluginSkills}
+            ownSkills={[]}
             mcpServerIds={mcpServerIds}
             wholePluginIds={wholePluginIds}
           />

@@ -20,6 +20,7 @@ const tree = {
   folderSkills: [],
   pluginSkills: [],
   wholePluginIds: [],
+  ownSkills: [],
   setupCommand: null,
   permissionMode: null,
   grants: [],

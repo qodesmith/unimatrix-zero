@@ -81,6 +81,7 @@ export function savedTree(fields: Partial<Tree> = {}): Tree {
     folderSkills: [],
     pluginSkills: [],
     wholePluginIds: [],
+    ownSkills: [],
     setupCommand: null,
     linkedFolder: null,
     permissionMode: null,
@@ -181,19 +182,6 @@ export function fakeMain(saved: Saved = {}) {
     return {ok: true, value: change(index, edit(found))}
   }
 
-  /** Its Skill switches answer with the Tree and what they switched off. */
-  function switchTree(
-    treeId: string,
-    edit: (tree: Tree) => Tree
-  ): CommandOutcome<CommandType> {
-    const index = trees.findIndex(tree => tree.id === treeId)
-    const found = trees[index]
-
-    if (!found) return {ok: false, error: {code: 'not-found', message: 'Gone'}}
-
-    return {ok: true, value: {tree: change(index, edit(found)), clashes: []}}
-  }
-
   function followGlobalMode(treeIds: string[]): CommandOutcome<CommandType> {
     for (const treeId of treeIds) {
       changeTree(treeId, tree => ({...tree, permissionMode: null}))
@@ -210,8 +198,11 @@ export function fakeMain(saved: Saved = {}) {
   const answerSkills = fakeSkills({
     folders: skillFolders,
     plugins,
+    trees,
+    replies,
+    snapshots,
     publish,
-    switchTree,
+    changeTree,
   })
 
   const answerMcpServers = fakeMcpServers({

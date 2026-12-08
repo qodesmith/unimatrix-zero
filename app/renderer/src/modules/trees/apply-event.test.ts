@@ -19,6 +19,7 @@ function tree(id: string, lastActiveAt: string): Tree {
     folderSkills: [],
     pluginSkills: [],
     wholePluginIds: [],
+    ownSkills: [],
     setupCommand: null,
     linkedFolder: null,
     permissionMode: null,

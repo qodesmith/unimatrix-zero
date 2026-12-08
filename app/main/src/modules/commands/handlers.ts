@@ -41,6 +41,7 @@ export interface HandlerDeps {
     | 'stopWorkingInFolder'
     | 'showFiles'
     | 'treeDeleted'
+    | 'threadFolder'
   >
   connections: Pick<
     Connections,

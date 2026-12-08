@@ -184,6 +184,29 @@ export const treeSkills = sqliteTable(
   ]
 )
 
+/**
+ * A Skill in a Working copy's own `.agents/skills` or `.claude/skills`, from
+ * the first scan that found it: its switch, and its name as last found, so two
+ * on in the Tree that no one Working copy holds both of still clash.
+ */
+export const treeOwnSkills = sqliteTable(
+  'tree_own_skills',
+  {
+    id: id(),
+    treeId: text('tree_id')
+      .notNull()
+      .references(() => trees.id, {onDelete: 'cascade'}),
+    path: text('path').notNull(),
+    name: text('name').notNull(),
+    namespace: text('namespace'),
+    on: integer('on', {mode: 'boolean'}).notNull(),
+    createdAt: createdAt(),
+  },
+  table => [
+    uniqueIndex('tree_own_skills_tree_path').on(table.treeId, table.path),
+  ]
+)
+
 export const treePluginSkills = sqliteTable(
   'tree_plugin_skills',
   {

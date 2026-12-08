@@ -6,15 +6,20 @@ import type {Switchable} from './switched-on'
 import type {AppEvent} from '@uz/contract/events'
 import type {ReplyRequest} from '@uz/contract/host'
 import type {
+  FolderSkillRef,
+  PluginSkillRef,
   SkillConfig,
   SkillLibrary,
   VendorSkillFolder,
 } from '@uz/contract/skills'
 
+import {schema} from '#modules/database/main'
 import {mcpServerConfigs} from '#modules/mcp-servers/main'
+import {and, eq} from 'drizzle-orm'
 import path from 'node:path'
 
 import {createSkillFolders} from './library'
+import {ownSkillsIn, recordOwnSkills} from './own'
 import {pluginFound} from './plugin'
 import {createPluginRows} from './plugins'
 import {namedIn} from './skill-namespaces'
@@ -22,6 +27,7 @@ import {
   clashesWith,
   folderSkill,
   onInTree,
+  ownSkill,
   pluginSkill,
   sameRef,
   scannedFolderSkill,
@@ -165,6 +171,21 @@ export function createSkills({
     )
   }
 
+  function scanOwn(treeId: string, folder: string) {
+    const found = ownSkillsIn(folder)
+
+    const recorded = recordOwnSkills(db, treeId, found)
+
+    if (recorded) onTreeChanged(treeId)
+
+    if (recorded && recorded.clashes.length > 0) {
+      untold = {...untold, clashes: [...untold.clashes, ...recorded.clashes]}
+      publishLibrary()
+    }
+
+    return found
+  }
+
   /** Every Skill in the library, its folder's or Plugin's oldest first. */
   function librarySkills() {
     const ofFolders = folders.scanned().map(({entry, createdAt}) => ({
@@ -261,7 +282,7 @@ export function createSkills({
     },
 
     /** Null when its folder or Plugin left the library. */
-    switchable(ref: SkillRef): Switchable | null {
+    switchable(ref: FolderSkillRef | PluginSkillRef): Switchable | null {
       if ('folderId' in ref) {
         const folder = folders.folderOf(ref.folderId)
 
@@ -274,6 +295,25 @@ export function createSkills({
 
       return plugin && pluginSkill(plugin, namedIn(plugin, ref.name))
     },
+
+    /** Null when no scan has found it in the Tree. */
+    ownSwitchable(treeId: string, at: string): Switchable | null {
+      const row = db
+        .select()
+        .from(schema.treeOwnSkills)
+        .where(
+          and(
+            eq(schema.treeOwnSkills.treeId, treeId),
+            eq(schema.treeOwnSkills.path, at)
+          )
+        )
+        .get()
+
+      return row ? ownSkill(row) : null
+    },
+
+    ownSkills: (treeId: string, folder: string | null) =>
+      folder === null ? [] : scanOwn(treeId, folder),
 
     switchedOn: (treeId: string) => onInTree(db, treeId),
 
@@ -338,9 +378,12 @@ export function createSkills({
      * Plugins first, so a changed local server stays off.
      */
     forReply(
-      treeId: string
+      treeId: string,
+      workingCopy: string
     ): Pick<ReplyRequest, 'skills' | 'skillRoots' | 'mcpServers'> {
       rescanPlugins()
+
+      const own = scanOwn(treeId, workingCopy)
 
       const library = folders.list()
       const scanned = pluginRows.scanned(loginEnvironment ?? {})
@@ -349,6 +392,8 @@ export function createSkills({
       function isOn(ref: SkillRef) {
         return on.some(skill => sameRef(skill.ref, ref))
       }
+
+      const ownOn = own.filter(({path: at}) => isOn({path: at}))
 
       const skills: SkillConfig[] = [
         ...library.flatMap(entry =>
@@ -361,6 +406,11 @@ export function createSkills({
             .filter(({name}) => isOn({pluginId: plugin.id, name}))
             .map(({name, folder, namespace}) => ({name, folder, namespace}))
         ),
+        ...ownOn.map(({name, folder, namespace}) => ({
+          name,
+          folder,
+          namespace,
+        })),
       ]
 
       return {
@@ -373,6 +423,10 @@ export function createSkills({
               .map(entry => entry.folder),
             ...scanned.flatMap(plugin =>
               plugin.skills.map(skill => skill.folder)
+            ),
+            // Codex reads only `.agents/skills` from the Working copy.
+            ...ownOn.flatMap(skill =>
+              skill.path.startsWith('.claude/') ? [skill.folder] : []
             ),
           ]),
         ],

@@ -100,19 +100,25 @@ export function oncePerName(skills: Skill[], base: string) {
 }
 
 /**
+ * One per child folder holding `SKILL.md`, names repeated; null when
+ * unreadable.
+ */
+export function childSkillsIn(folder: string): Skill[] | null {
+  try {
+    return childFolders(folder).flatMap(child => skillIn(child) ?? [])
+  } catch {
+    return null
+  }
+}
+
+/**
  * Its own Skill when it holds `SKILL.md`, else one per child folder that does,
  * names repeated; null when it can't be read.
  */
 export function skillsIn(folder: string): Skill[] | null {
   const own = skillIn(folder)
 
-  if (own) return [own]
-
-  try {
-    return childFolders(folder).flatMap(child => skillIn(child) ?? [])
-  } catch {
-    return null
-  }
+  return own ? [own] : childSkillsIn(folder)
 }
 
 interface ScannedFolder {

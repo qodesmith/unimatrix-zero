@@ -1,7 +1,7 @@
 import type {Database} from '#modules/database/main'
 
 import {schema} from '#modules/database/main'
-import {and, eq, inArray, isNotNull, isNull, ne, sql} from 'drizzle-orm'
+import {and, desc, eq, inArray, isNotNull, isNull, ne, sql} from 'drizzle-orm'
 import {randomBytes} from 'node:crypto'
 
 import {newFolderName} from './folder'
@@ -27,6 +27,18 @@ export function holding(db: Reader, treeId: string, replyId: string) {
         )
       )
       .get() ?? null
+  )
+}
+
+export function newestReply(db: Reader, treeId: string) {
+  return (
+    db
+      .select({id: replies.id})
+      .from(replies)
+      .where(eq(replies.treeId, treeId))
+      .orderBy(desc(replies.createdAt), desc(replies.id))
+      .limit(1)
+      .get()?.id ?? null
   )
 }
 

@@ -1,7 +1,7 @@
 import {expect, it} from 'vitest'
 
 import {folderEntry, pluginEntry, skill} from './fake-main'
-import {clashLine, markedNames} from './words'
+import {clashLine, markedNames, onInsteadLine} from './words'
 
 it('marks each Skill a folder or another Plugin also holds, by the name Claude or Codex knows it by', () => {
   const writer = pluginEntry({skills: [skill('pdf'), skill('edit')]})
@@ -63,5 +63,16 @@ it('names each Plugin’s folder in a clash between two Plugins with one name', 
     })
   ).toBe(
     'Only one Skill named “Writer:draft” can be on in a Tree: the one from the Plugin “Writer” at /Users/sam/old/writer is on, and the one from the Plugin “Writer” at /Users/sam/plugins/writer is off.'
+  )
+})
+
+it('says which Skill with its name is on, and that turning this one on turns that one off', () => {
+  expect(
+    onInsteadLine({
+      name: 'review',
+      origin: {type: 'tree', path: '.claude/skills/review'},
+    })
+  ).toBe(
+    'Off: “review” from .claude/skills/review in the Tree’s files is on. Turning this one on turns that one off.'
   )
 })

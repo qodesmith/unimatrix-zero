@@ -1,18 +1,20 @@
-import type {FolderSkillRef} from '@uz/contract/skills'
+import type {FolderSkillRef, OwnSkillSwitch} from '@uz/contract/skills'
 
 import {Refusal} from '#modules/bridge/main'
 import {Group, Toggle} from '#modules/settings/main'
 
-import {alsoIn} from '../clashes'
+import {alsoIn, ownOnWithItsName} from '../clashes'
 import {useTreeSwitch} from '../tree-switch'
 import {useSkillLibrary} from '../use-skills'
+import {OnInsteadNote} from './OnInsteadNote'
 
 interface TreeSkillsProps {
   treeId: string
   folderSkills: FolderSkillRef[]
+  ownSkills: OwnSkillSwitch[]
 }
 
-export function TreeSkills({treeId, folderSkills}: TreeSkillsProps) {
+export function TreeSkills({treeId, folderSkills, ownSkills}: TreeSkillsProps) {
   const library = useSkillLibrary()
   const setSkill = useTreeSwitch()
 
@@ -32,36 +34,43 @@ export function TreeSkills({treeId, folderSkills}: TreeSkillsProps) {
           on here.
         </p>
       ) : (
-        skills.map(({name, description, entry, clashes}) => (
-          <Toggle
-            key={`${entry.id}/${name}`}
-            label={name}
-            description={
-              clashes ? (
+        skills.map(skill => {
+          const {name, description, entry, clashes} = skill
+
+          const checked = folderSkills.some(
+            ref => ref.folderId === entry.id && ref.name === name
+          )
+
+          return (
+            <Toggle
+              key={`${entry.id}/${name}`}
+              label={name}
+              description={
                 <>
                   {description}
-                  <span className="block font-mono text-xs break-all">
-                    From {entry.folder}
-                  </span>
+                  {clashes && (
+                    <span className="block font-mono text-xs break-all">
+                      From {entry.folder}
+                    </span>
+                  )}
+                  <OnInsteadNote
+                    other={checked ? null : ownOnWithItsName(ownSkills, skill)}
+                  />
                 </>
-              ) : (
-                description
-              )
-            }
-            checked={folderSkills.some(
-              ref => ref.folderId === entry.id && ref.name === name
-            )}
-            onChange={on =>
-              void setSkill.run({
-                type: 'tree.set-skill',
-                treeId,
-                folderId: entry.id,
-                name,
-                on,
-              })
-            }
-          />
-        ))
+              }
+              checked={checked}
+              onChange={on =>
+                void setSkill.run({
+                  type: 'tree.set-skill',
+                  treeId,
+                  folderId: entry.id,
+                  name,
+                  on,
+                })
+              }
+            />
+          )
+        })
       )}
       <Refusal error={setSkill.error} />
     </Group>

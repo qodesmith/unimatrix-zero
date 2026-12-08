@@ -5,7 +5,7 @@ import type {WorkingCopyRow, Writer} from './working-copies'
 import type {Command} from '@uz/contract/commands'
 
 import {schema} from '#modules/database/main'
-import {and, desc, eq, isNotNull, ne} from 'drizzle-orm'
+import {and, eq, isNotNull, ne} from 'drizzle-orm'
 import {randomUUIDv7} from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -21,7 +21,7 @@ import {
   dropLinkSnapshot,
   takeLinkSnapshot,
 } from './store'
-import {holding} from './working-copies'
+import {holding, newestReply} from './working-copies'
 
 const {trees, replies, workingCopies} = schema
 
@@ -158,18 +158,6 @@ function refuseTaken(db: Writer, treeId: string, folder: string) {
   if (linked.some(other => other.folder && overlaps(other.folder, folder))) {
     throw new Error(TAKEN)
   }
-}
-
-function newestReply(db: Database, treeId: string) {
-  return (
-    db
-      .select({id: replies.id})
-      .from(replies)
-      .where(eq(replies.treeId, treeId))
-      .orderBy(desc(replies.createdAt), desc(replies.id))
-      .limit(1)
-      .get()?.id ?? null
-  )
 }
 
 /**

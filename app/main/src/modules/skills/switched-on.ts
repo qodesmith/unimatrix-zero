@@ -5,6 +5,7 @@ import type {
   NamedSkill,
   NewPluginPart,
   PluginEntry,
+  PluginSkillRef,
   Skill,
   SkillClash,
   SkillOrigin,
@@ -13,7 +14,7 @@ import type {
 import {schema} from '#modules/database/main'
 import {switchSkillsOff, switchSkillsOn} from '#modules/trees/main'
 import {calledAs, clashKeys} from '@uz/contract/skills'
-import {eq, inArray} from 'drizzle-orm'
+import {and, eq, inArray} from 'drizzle-orm'
 
 import {scanSkillFolder} from './scan'
 import {namedIn} from './skill-namespaces'
@@ -26,11 +27,14 @@ const {
   treePluginSkills,
   treeMcpServers,
   treePlugins,
+  treeOwnSkills,
 } = schema
 
+type Reader = Pick<Database, 'select'>
+
 /** A Skill a Tree can switch, by the name the Model knows it by. */
-export interface Switchable {
-  ref: SkillRef
+export interface Switchable<Ref extends SkillRef = SkillRef> {
+  ref: Ref
   calledAs: string
   /** Two Skills that share one can't both be on in a Tree. */
   keys: string[]
@@ -38,6 +42,10 @@ export interface Switchable {
 }
 
 export function sameRef(a: SkillRef, b: SkillRef) {
+  if ('path' in a || 'path' in b) {
+    return 'path' in a && 'path' in b && a.path === b.path
+  }
+
   return (
     a.name === b.name &&
     ('folderId' in a
@@ -88,10 +96,20 @@ export function scannedFolderSkill(
   )
 }
 
+/** One of the Tree's own Skills, named as its last scan found it. */
+export function ownSkill(skill: NamedSkill & {path: string}): Switchable {
+  return {
+    ref: {path: skill.path},
+    calledAs: calledAs(skill),
+    keys: clashKeys(skill),
+    origin: {type: 'tree', path: skill.path},
+  }
+}
+
 export function pluginSkill(
   plugin: Pick<PluginEntry, 'id' | 'name' | 'folder'>,
   skill: NamedSkill
-): Switchable {
+): Switchable<PluginSkillRef> {
   return {
     ref: {pluginId: plugin.id, name: skill.name},
     calledAs: calledAs(skill),
@@ -104,7 +122,7 @@ export function pluginSkill(
  * Each Skill on in the Tree, with when its folder or Plugin was added to the
  * library.
  */
-function onInTreeAdded(db: Database, treeId: string) {
+function onInTreeAdded(db: Reader, treeId: string) {
   const ofFolders = db
     .select({
       folderId: treeSkills.skillFolderId,
@@ -124,9 +142,16 @@ function onInTreeAdded(db: Database, treeId: string) {
     .where(eq(treePluginSkills.treeId, treeId))
     .all()
 
+  const ofOwn = db
+    .select()
+    .from(treeOwnSkills)
+    .where(and(eq(treeOwnSkills.treeId, treeId), eq(treeOwnSkills.on, true)))
+    .all()
+
   const scans = new Map<string, Skill[]>()
 
   return [
+    ...ofOwn.map(row => ({skill: ownSkill(row), addedAt: row.createdAt})),
     ...ofFolders.map(({folderId, name, folder, addedAt}) => ({
       skill: scannedFolderSkill(folderId, name, folder, scans),
       addedAt,
@@ -138,7 +163,7 @@ function onInTreeAdded(db: Database, treeId: string) {
   ]
 }
 
-export function onInTree(db: Database, treeId: string): Switchable[] {
+export function onInTree(db: Reader, treeId: string): Switchable[] {
   return onInTreeAdded(db, treeId).map(({skill}) => skill)
 }
 

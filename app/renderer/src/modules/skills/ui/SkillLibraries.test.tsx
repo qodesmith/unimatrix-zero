@@ -1,5 +1,6 @@
 import {ConnectionsProvider} from '#modules/connections/main'
 import {McpServersProvider} from '#modules/mcp-servers/main'
+import {QueryClient, QueryClientProvider} from '@tanstack/react-query'
 import {expect, it} from 'vitest'
 import {render} from 'vitest-browser-react'
 import {page} from 'vitest/browser'
@@ -19,11 +20,13 @@ async function renderWithin(children: React.ReactNode) {
   globalThis.window.uz = main
 
   await render(
-    <ConnectionsProvider>
-      <McpServersProvider>
-        <SkillsProvider>{children}</SkillsProvider>
-      </McpServersProvider>
-    </ConnectionsProvider>
+    <QueryClientProvider client={new QueryClient()}>
+      <ConnectionsProvider>
+        <McpServersProvider>
+          <SkillsProvider>{children}</SkillsProvider>
+        </McpServersProvider>
+      </ConnectionsProvider>
+    </QueryClientProvider>
   )
 
   return main
@@ -47,8 +50,11 @@ it('reads the libraries again once when the Tree panel shows them, and lists wha
       treeId={crypto.randomUUID()}
       folderSkills={[]}
       pluginSkills={[]}
+      ownSkills={[]}
       mcpServerIds={[]}
       wholePluginIds={[]}
+      linked={false}
+      shownReplyId={null}
     />
   )
 
@@ -62,5 +68,7 @@ it('reads the libraries again once when the Tree panel shows them, and lists wha
         .getByRole('switch', {name: 'pdf'})
     )
     .toBeVisible()
-  expect(main.sent).toEqual([{type: 'skills.rescan'}])
+  expect(main.sent.filter(command => command.type === 'skills.rescan')).toEqual(
+    [{type: 'skills.rescan'}]
+  )
 })

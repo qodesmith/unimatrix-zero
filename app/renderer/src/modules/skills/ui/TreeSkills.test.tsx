@@ -25,7 +25,7 @@ async function renderGroup(
 
   await render(
     <SkillsProvider>
-      <TreeSkills treeId={treeId} folderSkills={folderSkills} />
+      <TreeSkills treeId={treeId} folderSkills={folderSkills} ownSkills={[]} />
       <Toaster />
     </SkillsProvider>
   )

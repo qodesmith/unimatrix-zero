@@ -341,6 +341,14 @@ const INSIDE_SKILL_NAME = 'wren-word'
 
 const OUTSIDE_SKILL_NAME = 'finch-word'
 
+const OWN_SKILL_NAME = 'plover-word'
+
+const OWN_OFF_SKILL_NAME = 'gannet-word'
+
+const CLAUDE_OWN_SKILL_NAME = 'puffin-word'
+
+const CLAUDE_OFF_SKILL_NAME = 'tern-word'
+
 function wordSkill(folder: string, name: string) {
   fs.mkdirSync(folder, {recursive: true})
   fs.writeFileSync(
@@ -2461,7 +2469,7 @@ describe.skipIf(!program || !configDir)('a live Claude', () => {
     await live.done()
   }, 300_000)
 
-  it('[dep:claude-skills] lists and uses a Tree’s Skill with Built-in Skills off, leaving the built-in Skills out of the listing, which shows them once Built-in Skills is on, and lists a Plugin’s Skill under the Plugin’s name, in kebab-case when it has a space, a library Skill under a Plugin’s manifest under that Plugin’s name, and a Plugin’s Skill whose real folder is outside it under library', async () => {
+  it('[dep:claude-skills] lists and uses a Tree’s Skill with Built-in Skills off, leaving the built-in Skills out of the listing, which shows them once Built-in Skills is on, and lists a Plugin’s Skill under the Plugin’s name, in kebab-case when it has a space, a library Skill under a Plugin’s manifest under that Plugin’s name, a Plugin’s Skill whose real folder is outside it under library, and the working copy’s own Skills in .agents/skills and .claude/skills only when on, with Built-in Skills on too', async () => {
     const live = liveDriver([])
     const skill = path.join(newFolder(), SKILL_NAME)
     fs.mkdirSync(skill)
@@ -2504,6 +2512,28 @@ describe.skipIf(!program || !configDir)('a live Claude', () => {
       'dir'
     )
 
+    const own = newFolder()
+
+    const agentsOwn = wordSkill(
+      path.join(own, '.agents', 'skills', OWN_SKILL_NAME),
+      OWN_SKILL_NAME
+    )
+
+    wordSkill(
+      path.join(own, '.agents', 'skills', OWN_OFF_SKILL_NAME),
+      OWN_OFF_SKILL_NAME
+    )
+
+    const claudeOwn = wordSkill(
+      path.join(own, '.claude', 'skills', CLAUDE_OWN_SKILL_NAME),
+      CLAUDE_OWN_SKILL_NAME
+    )
+
+    wordSkill(
+      path.join(own, '.claude', 'skills', CLAUDE_OFF_SKILL_NAME),
+      CLAUDE_OFF_SKILL_NAME
+    )
+
     async function replyWith(
       text: string,
       session: ReplyRequest['session'],
@@ -2512,8 +2542,11 @@ describe.skipIf(!program || !configDir)('a live Claude', () => {
       const events = await Array.fromAsync(
         live.driver.startReply({
           ...live.request(text, session),
+          workingCopy: own,
           tools: {...DEFAULT_TREE_TOOLS, claudeBuiltInSkills},
           skills: [
+            {name: OWN_SKILL_NAME, folder: agentsOwn, namespace: null},
+            {name: CLAUDE_OWN_SKILL_NAME, folder: claudeOwn, namespace: null},
             {name: SKILL_NAME, folder: skill, namespace: null},
             {
               name: PLUGIN_SKILL_NAME,
@@ -2565,8 +2598,17 @@ describe.skipIf(!program || !configDir)('a live Claude', () => {
     expect(shownText(withBuiltIn)).toContain(SKILL_NAME)
     expect(shownText(withBuiltIn)).toMatch(BUILT_IN_SKILL)
 
+    // With Built-in Skills on, no allowlist hides a Skill `claude` read itself.
+    for (const shown of [listed, withBuiltIn]) {
+      expect(shownText(shown)).toContain(OWN_SKILL_NAME)
+      expect(shownText(shown)).toContain(CLAUDE_OWN_SKILL_NAME)
+      expect(shownText(shown)).not.toContain(OWN_OFF_SKILL_NAME)
+      expect(shownText(shown)).not.toContain(CLAUDE_OFF_SKILL_NAME)
+    }
+
     await live.done()
     fs.rmSync(path.dirname(skill), {recursive: true, force: true})
+    fs.rmSync(own, {recursive: true, force: true})
   }, 300_000)
 
   it('[dep:claude-one-shot-no-tools] runs a one-shot with no tools at all', async () => {

@@ -3,6 +3,7 @@ import type {Tree} from '@uz/contract/trees'
 import {TreePermissions} from '#modules/permissions/main'
 import {TreeSystemPrompt} from '#modules/system-prompts/main'
 import {TreeToolsSection} from '#modules/tools/main'
+import {useShownReplyOf} from '#modules/tree-files/main'
 import {
   Sheet,
   SheetContent,
@@ -21,6 +22,8 @@ interface TreePanelProps {
 }
 
 export function TreePanel({tree, open, onOpenChange}: TreePanelProps) {
+  const shownReplyId = useShownReplyOf(tree.id)
+
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent className="w-full gap-0 p-0 data-[side=right]:sm:max-w-xl">
@@ -42,7 +45,10 @@ export function TreePanel({tree, open, onOpenChange}: TreePanelProps) {
             mcpServerIds={tree.mcpServerIds}
             folderSkills={tree.folderSkills}
             pluginSkills={tree.pluginSkills}
+            ownSkills={tree.ownSkills}
             wholePluginIds={tree.wholePluginIds}
+            linked={tree.linkedFolder !== null}
+            shownReplyId={shownReplyId}
           />
           <TreePermissions tree={tree} />
           <TreeSetupCommand

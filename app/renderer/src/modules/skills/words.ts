@@ -1,3 +1,4 @@
+import type {SkillOn} from './clashes'
 import type {
   NewPluginPart,
   PluginEntry,
@@ -43,6 +44,8 @@ export function newPartLine({plugin, type, name}: NewPluginPart) {
 /** A Plugin's folder too, when another of `among` has its name. */
 function whereFrom(origin: SkillOrigin, among: SkillOrigin[]) {
   if (origin.type === 'folder') return origin.folder
+
+  if (origin.type === 'tree') return `${origin.path} in the Tree’s files`
 
   const named = `the Plugin “${origin.name}”`
 
@@ -114,6 +117,11 @@ export function leftOutSentences(entry: SkillFolderEntry | PluginEntry) {
         ]
     }
   })
+}
+
+/** Beside an off Skill that a Skill on in the Tree shares a name with. */
+export function onInsteadLine({name, origin}: SkillOn) {
+  return `Off: “${name}” from ${whereFrom(origin, [origin])} is on. Turning this one on turns that one off.`
 }
 
 export function clashLine({name, on, off}: SkillClash) {

@@ -1,4 +1,6 @@
 import {
+  OwnSkillPathSchema,
+  OwnSkillSchema,
   PluginEntrySchema,
   PluginFoundSchema,
   SkillClashSchema,
@@ -83,6 +85,25 @@ const TreeSetPluginSkillCommand = z.strictObject({
   on: z.boolean(),
 })
 
+/** Switching one on switches off any other on Skill the Model calls the same. */
+const TreeSetOwnSkillCommand = z.strictObject({
+  type: z.literal('tree.set-own-skill'),
+  treeId: z.uuid(),
+  path: OwnSkillPathSchema,
+  on: z.boolean(),
+})
+
+/**
+ * Scans the Working copy of the Thread ending at `replyId` or, when null, the
+ * newest Reply's Working copy, or the Linked folder before the first Reply, and
+ * records a switch for each Skill no scan found before.
+ */
+const TreeOwnSkillsCommand = z.strictObject({
+  type: z.literal('tree.own-skills'),
+  treeId: z.uuid(),
+  replyId: z.uuid().nullable(),
+})
+
 export const SKILL_COMMANDS = [
   SkillFolderAddCommand,
   SkillFolderSetOnInNewTreesCommand,
@@ -96,6 +117,8 @@ export const SKILL_COMMANDS = [
   TreeSetSkillCommand,
   TreeSetPluginCommand,
   TreeSetPluginSkillCommand,
+  TreeSetOwnSkillCommand,
+  TreeOwnSkillsCommand,
 ] as const
 
 const Done = z.strictObject({})
@@ -122,4 +145,7 @@ export const SKILL_RESULTS = {
   'tree.set-skill': SkillSwitched,
   'tree.set-plugin': SkillSwitched,
   'tree.set-plugin-skill': SkillSwitched,
+  'tree.set-own-skill': SkillSwitched,
+  /** Empty when there is no such folder or it holds no Skills. */
+  'tree.own-skills': z.strictObject({skills: z.array(OwnSkillSchema)}),
 } as const

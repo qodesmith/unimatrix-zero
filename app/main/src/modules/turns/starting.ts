@@ -4,7 +4,7 @@ import type {
   ReadyWorkingCopy,
 } from '#modules/tree-files/main'
 import type {createInFlight} from './in-flight'
-import type {ReplyHosts} from './main'
+import type {ReplyHosts, ToolLibraries, ToolLibrariesFor} from './types'
 import type {ReplyRequest} from '@uz/contract/host'
 import type {ProviderId} from '@uz/contract/providers'
 import type {Reply} from '@uz/contract/turns'
@@ -20,7 +20,7 @@ interface Waiting {
   copy: ClaimedWorkingCopy
 }
 
-type Unsent = Omit<ReplyRequest, 'systemPrompt'>
+type Unsent = Omit<ReplyRequest, 'systemPrompt' | keyof ToolLibraries>
 
 type InFlight = ReturnType<typeof createInFlight>
 
@@ -29,11 +29,13 @@ export function createStarting({
   hosts,
   inFlight,
   platform,
+  toolLibrariesFor,
 }: {
   db: Database
   hosts: ReplyHosts
   inFlight: InFlight
   platform: NodeJS.Platform
+  toolLibrariesFor: ToolLibrariesFor
 }) {
   function sendToHost(provider: ProviderId, request: ReplyRequest) {
     try {
@@ -54,6 +56,7 @@ export function createStarting({
   ) {
     sendToHost(provider, {
       ...request,
+      ...toolLibrariesFor(request.treeId, request.workingCopy),
       prompt: {...request.prompt, ...hostUserEdit(userEdit)},
       systemPrompt: withAppSections(text, notes, {
         platform,

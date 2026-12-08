@@ -13,12 +13,16 @@ type SkillCommand =
   | 'tree.set-skill'
   | 'tree.set-plugin'
   | 'tree.set-plugin-skill'
+  | 'tree.set-own-skill'
+  | 'tree.own-skills'
 
 const FOLDER_GONE = 'That Skill folder is no longer in the library.'
 
 const PLUGIN_GONE = 'That Plugin is no longer in the library.'
 
-function inLibrary<T>(value: T | null, gone = PLUGIN_GONE): T {
+const OWN_SKILL_GONE = 'That Skill isn’t in this Tree’s files.'
+
+function orGone<T>(value: T | null, gone = PLUGIN_GONE): T {
   if (value === null) throw new NotFoundError(gone)
 
   return value
@@ -100,10 +104,7 @@ export const skillHandlers = {
   },
 
   'skill-folder.set-on-in-new-trees': ({id, on}, deps) => {
-    const entry = inLibrary(
-      deps.skills.setFolderOnInNewTrees(id, on),
-      FOLDER_GONE
-    )
+    const entry = orGone(deps.skills.setFolderOnInNewTrees(id, on), FOLDER_GONE)
 
     publishLibrary(deps)
 
@@ -111,7 +112,7 @@ export const skillHandlers = {
   },
 
   'skill-folder.delete': ({id}, deps) => {
-    const deleted = inLibrary(deps.skills.deleteFolder(id), FOLDER_GONE)
+    const deleted = orGone(deps.skills.deleteFolder(id), FOLDER_GONE)
     publishLibrary(deps)
     publishTrees(deleted.treeIds, deps)
 
@@ -134,15 +135,15 @@ export const skillHandlers = {
   },
 
   'plugin.set-on-in-new-trees': ({id, on}, deps) => {
-    const servers = inLibrary(deps.skills.setPluginOnInNewTrees(id, on))
+    const servers = orGone(deps.skills.setPluginOnInNewTrees(id, on))
     publishLibrary(deps)
     deps.mcp.check(servers)
 
-    return inLibrary(deps.skills.pluginEntry(id))
+    return orGone(deps.skills.pluginEntry(id))
   },
 
   'plugin.delete': ({id}, deps) => {
-    const deleted = inLibrary(deps.skills.deletePlugin(id))
+    const deleted = orGone(deps.skills.deletePlugin(id))
 
     for (const serverId of deleted.serverIds) deps.mcp.forgetStatus(serverId)
 
@@ -154,7 +155,7 @@ export const skillHandlers = {
   },
 
   'plugin.accept-changes': ({id}, deps) => {
-    const accepted = inLibrary(deps.skills.acceptChanges(id))
+    const accepted = orGone(deps.skills.acceptChanges(id))
     publishLibrary(deps)
 
     const inUse = deps.mcpServers.inUse()
@@ -162,19 +163,30 @@ export const skillHandlers = {
       accepted.filter(server => inUse.some(each => each.id === server.id))
     )
 
-    return inLibrary(deps.skills.pluginEntry(id))
+    return orGone(deps.skills.pluginEntry(id))
   },
+
+  'tree.set-own-skill': ({treeId, path, on}, deps) =>
+    switchSkill(deps, {
+      treeId,
+      skill: orGone(deps.skills.ownSwitchable(treeId, path), OWN_SKILL_GONE),
+      on,
+    }),
+
+  'tree.own-skills': ({treeId, replyId}, {skills, treeFiles}) => ({
+    skills: skills.ownSkills(treeId, treeFiles.threadFolder(treeId, replyId)),
+  }),
 
   'tree.set-skill': ({treeId, folderId, name, on}, deps) =>
     switchSkill(deps, {
       treeId,
-      skill: inLibrary(deps.skills.switchable({folderId, name}), FOLDER_GONE),
+      skill: orGone(deps.skills.switchable({folderId, name}), FOLDER_GONE),
       on,
     }),
 
   /** On, it leaves off each of its Skills the Model calls as one on already. */
   'tree.set-plugin': ({treeId, pluginId, on}, deps) => {
-    const parts = inLibrary(deps.skills.pluginParts(pluginId))
+    const parts = orGone(deps.skills.pluginParts(pluginId))
     const switchedOn = on ? deps.skills.switchedOn(treeId) : []
 
     const clashes: SkillClash[] = parts.skills.flatMap(skill =>
@@ -205,7 +217,7 @@ export const skillHandlers = {
   'tree.set-plugin-skill': ({treeId, pluginId, name, on}, deps) =>
     switchSkill(deps, {
       treeId,
-      skill: inLibrary(deps.skills.switchable({pluginId, name})),
+      skill: orGone(deps.skills.switchable({pluginId, name})),
       on,
     }),
 } satisfies Pick<Handlers, Extract<keyof Handlers, SkillCommand>>

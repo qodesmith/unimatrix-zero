@@ -1,17 +1,24 @@
 import type {Command} from '@uz/contract/commands'
-import type {PluginEntry, PluginSkillRef} from '@uz/contract/skills'
+import type {
+  OwnSkillSwitch,
+  PluginEntry,
+  PluginSkillRef,
+} from '@uz/contract/skills'
 
 import {Refusal} from '#modules/bridge/main'
 import {ServerNotes, whatItRuns} from '#modules/mcp-servers/main'
 import {Group, Toggle} from '#modules/settings/main'
 
+import {ownOnWithItsName} from '../clashes'
 import {useTreeSwitch} from '../tree-switch'
 import {useSkillLibrary} from '../use-skills'
 import {ChangesToReview} from './ChangesToReview'
+import {OnInsteadNote} from './OnInsteadNote'
 
 interface TreePluginsProps {
   treeId: string
   pluginSkills: PluginSkillRef[]
+  ownSkills: OwnSkillSwitch[]
   mcpServerIds: string[]
   wholePluginIds: string[]
 }
@@ -19,6 +26,7 @@ interface TreePluginsProps {
 export function TreePlugins({
   treeId,
   pluginSkills,
+  ownSkills,
   mcpServerIds,
   wholePluginIds,
 }: TreePluginsProps) {
@@ -44,6 +52,7 @@ export function TreePlugins({
                 ref => ref.pluginId === plugin.id && ref.name === name
               )
             }
+            ownSkills={ownSkills}
             whole={wholePluginIds.includes(plugin.id)}
             serverOn={id => mcpServerIds.includes(id)}
             run={command => void switchOne.run({...command, treeId})}
@@ -68,6 +77,7 @@ interface PluginSwitchesProps {
   plugin: PluginEntry
   nameShared: boolean
   skillOn: (name: string) => boolean
+  ownSkills: OwnSkillSwitch[]
   whole: boolean
   serverOn: (id: string) => boolean
   run: (command: Switch) => void
@@ -77,6 +87,7 @@ function PluginSwitches({
   plugin,
   nameShared,
   skillOn,
+  ownSkills,
   whole,
   serverOn,
   run,
@@ -107,17 +118,28 @@ function PluginSwitches({
         onChange={on => run({type: 'tree.set-plugin', pluginId: plugin.id, on})}
       />
       <div className="flex flex-col gap-2 pl-11">
-        {plugin.skills.map(({name, description}) => (
+        {plugin.skills.map(skill => (
           <Toggle
-            key={name}
-            label={name}
-            description={description}
-            checked={skillOn(name)}
+            key={skill.name}
+            label={skill.name}
+            description={
+              <>
+                {skill.description}
+                <OnInsteadNote
+                  other={
+                    skillOn(skill.name)
+                      ? null
+                      : ownOnWithItsName(ownSkills, skill)
+                  }
+                />
+              </>
+            }
+            checked={skillOn(skill.name)}
             onChange={on =>
               run({
                 type: 'tree.set-plugin-skill',
                 pluginId: plugin.id,
-                name,
+                name: skill.name,
                 on,
               })
             }

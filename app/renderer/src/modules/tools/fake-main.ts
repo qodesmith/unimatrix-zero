@@ -23,6 +23,7 @@ export function savedTree(fields: Partial<Tree> = {}): Tree {
     folderSkills: [],
     pluginSkills: [],
     wholePluginIds: [],
+    ownSkills: [],
     setupCommand: null,
     linkedFolder: null,
     permissionMode: null,
@@ -55,6 +56,10 @@ export function fakeMain(options: FakeMainOptions = {}) {
 
     if (command.type === 'skills.rescan') {
       return {ok: true, value: {folders: [], plugins: []}}
+    }
+
+    if (command.type === 'tree.own-skills') {
+      return {ok: true, value: {skills: []}}
     }
 
     if (command.type !== 'tree.set-tools') throw new Error('Not faked')

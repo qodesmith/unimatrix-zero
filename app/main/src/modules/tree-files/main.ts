@@ -37,6 +37,7 @@ import {
   holding,
   linkedFolderOf,
   linkedHead,
+  newestReply,
   removeHeadless,
 } from './working-copies'
 
@@ -262,6 +263,22 @@ export function createTreeFiles({
     return row?.filled ? folderOf(userData, row) : null
   }
 
+  /**
+   * Where the Thread ending at `replyId` works now, null meaning the newest
+   * Reply, or the Linked folder before the first; null when no folder is on
+   * disk.
+   */
+  function threadFolder(treeId: string, replyId: string | null) {
+    const headReplyId = replyId ?? newestReply(db, treeId)
+
+    const folder =
+      headReplyId === null
+        ? linkedFolderOf(db, treeId)
+        : folderOfReply(treeId, headReplyId)
+
+    return folder !== null && fs.existsSync(folder) ? folder : null
+  }
+
   /** Call once the Reply is saved, before it starts. */
   function claimWorkingCopy(claim: Claim, tx?: Writer): ClaimedWorkingCopy {
     const {row, folder, afterReply, gone} = tx
@@ -332,6 +349,7 @@ export function createTreeFiles({
   return {
     ...files,
     folderOfReply,
+    threadFolder,
     workInFolder,
     moveFilesToFolder,
     putThreadInFolder: swaps.putThreadInFolder,
