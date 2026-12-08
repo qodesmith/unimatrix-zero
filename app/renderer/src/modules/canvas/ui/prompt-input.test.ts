@@ -10,7 +10,7 @@ it.each([
   ['Meta', {metaKey: true}],
   ['Control', {ctrlKey: true}],
 ])(
-  'breaks a line on Enter and sends on %s+Enter when the send key Setting says so',
+  'sends on %s+Enter, and not on Enter alone, when the send key Setting says so',
   (_, held) => {
     expect(sendsOn('mod-enter', press)).toBe(false)
     expect(sendsOn('mod-enter', {...press, ...held})).toBe(true)

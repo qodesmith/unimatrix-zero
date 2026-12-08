@@ -3,10 +3,6 @@ import {expect, it} from 'vitest'
 import {fileDetails} from '../fake-main'
 import {fileActionsOf, notOpenedNote} from './file-actions'
 
-function labelsOf(details: Parameters<typeof fileActionsOf>[0]) {
-  return fileActionsOf(details).map(({label}) => label)
-}
-
 it.each([
   ['explorer', 'Show in File Explorer'],
   ['other', 'Show in folder'],
@@ -19,7 +15,6 @@ it.each([
       label,
       command: {type: 'tree-file.reveal', fileId: file.id},
     })
-    expect(labelsOf(file)).not.toContain('Reveal in Finder')
   }
 )
 

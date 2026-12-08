@@ -36,7 +36,7 @@ it('splits a TSV by tabs and leaves its commas in the fields', () => {
   ])
 })
 
-it('splits a TSV by tabs', () => {
+it('reads a file named .tsv by tabs', () => {
   expect(parseDelimited('a,1\tb\n', delimiterOf('cols.tsv'))).toEqual([
     ['a,1', 'b'],
   ])
