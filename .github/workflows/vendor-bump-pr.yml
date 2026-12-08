@@ -73,10 +73,9 @@ jobs:
               jq --slurp "$PINS" <(git show "$1:$manifest") <(git show "$1:$host_package")
             }
 
-            # Compares the pins this PR moves, not whole files: the other bump PR
-            # moves the same manifest once it merges. A provider-checks run on the
-            # open PR's head stays valid while its pins do.
-            # No ref reads the index, which holds the bump.
+            # Compares this PR's pins, not the whole manifest, which the other bump PR also moves.
+            # A provider-checks run on the open PR's head stays valid while its pins do.
+            # An empty ref reads the index, which holds the bump.
             if [[ $(pins_at FETCH_HEAD) == "$(pins_at '')" ]]; then
               echo "#$open already moves the pins to these releases." >>"$GITHUB_STEP_SUMMARY"
               exit 0

@@ -317,7 +317,7 @@ const PINNED_GIT = JSON.stringify({
   },
 })
 
-function gitAsset(suffix: string, digest: string | null, size: number) {
+function gitAsset(suffix: string, digest: string, size: number) {
   const name = `dugite-native-v2.57.0-a1b2c3d-${suffix}`
 
   return {name, browser_download_url: dugite(name), digest, size}
