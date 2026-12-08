@@ -1,5 +1,25 @@
-import {CollectionNameSchema, CollectionSchema} from '#modules/trees/main'
+import {
+  CollectionNameSchema,
+  CollectionSchema,
+  TreeSchema,
+} from '#modules/trees/main'
 import {z} from 'zod'
+
+/** The sidebar's list: every Tree and Collection. */
+const TreeListCommand = z.strictObject({
+  type: z.literal('tree.list'),
+})
+
+export const TreeListResult = z.strictObject({
+  trees: z.array(TreeSchema),
+  collections: z.array(CollectionSchema),
+})
+
+/** Trees already gone are skipped. */
+const TreesDeleteCommand = z.strictObject({
+  type: z.literal('trees.delete'),
+  treeIds: z.array(z.uuid()).min(1),
+})
 
 const CollectionCreateCommand = z.strictObject({
   type: z.literal('collection.create'),
@@ -25,7 +45,9 @@ const TreesMoveToCollectionCommand = z.strictObject({
   collectionId: z.uuid().nullable(),
 })
 
-export const COLLECTION_COMMANDS = [
+export const TREE_LIST_COMMANDS = [
+  TreeListCommand,
+  TreesDeleteCommand,
   CollectionCreateCommand,
   CollectionRenameCommand,
   CollectionDeleteCommand,
@@ -34,7 +56,9 @@ export const COLLECTION_COMMANDS = [
 
 const Done = z.strictObject({})
 
-export const COLLECTION_RESULTS = {
+export const TREE_LIST_RESULTS = {
+  'tree.list': TreeListResult,
+  'trees.delete': Done,
   'collection.create': CollectionSchema,
   'collection.rename': CollectionSchema,
   'collection.delete': Done,

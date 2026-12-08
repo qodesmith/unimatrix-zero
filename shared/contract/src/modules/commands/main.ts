@@ -20,7 +20,6 @@ import {
   TreeFileSchema,
 } from '#modules/tree-files/main'
 import {
-  CollectionSchema,
   SETUP_COMMAND_MAX_LENGTH,
   TREE_TITLE_MAX_LENGTH,
   TreeSchema,
@@ -32,13 +31,15 @@ import {
 } from '#modules/turns/main'
 import {z} from 'zod'
 
-import {COLLECTION_COMMANDS, COLLECTION_RESULTS} from './collections'
 import {MCP_SERVER_COMMANDS, MCP_SERVER_RESULTS} from './mcp-servers'
 import {SKILL_COMMANDS, SKILL_RESULTS} from './skills'
 import {TREE_FOLDER_COMMANDS, TreeWorkInFolderResult} from './tree-folder'
+import {TREE_LIST_COMMANDS, TREE_LIST_RESULTS} from './tree-list'
 import {TREE_PERMISSION_COMMANDS} from './tree-permissions'
 
 export {TREE_FOLDER_COMMANDS} from './tree-folder'
+
+export {TreeListResult} from './tree-list'
 
 export const AppPingCommand = z.strictObject({
   type: z.literal('app.ping'),
@@ -54,15 +55,6 @@ export const TreeCreateCommand = z.strictObject({
   type: z.literal('tree.create'),
 })
 
-export const TreeListCommand = z.strictObject({
-  type: z.literal('tree.list'),
-})
-
-export const TreeListResult = z.strictObject({
-  trees: z.array(TreeSchema),
-  collections: z.array(CollectionSchema),
-})
-
 export const TreeOpenCommand = z.strictObject({
   type: z.literal('tree.open'),
   treeId: z.uuid(),
@@ -72,12 +64,6 @@ export const TreeRenameCommand = z.strictObject({
   type: z.literal('tree.rename'),
   treeId: z.uuid(),
   title: z.string().trim().min(1).max(TREE_TITLE_MAX_LENGTH),
-})
-
-/** Trees already gone are skipped. */
-export const TreesDeleteCommand = z.strictObject({
-  type: z.literal('trees.delete'),
-  treeIds: z.array(z.uuid()).min(1),
 })
 
 export const TreeSetSystemPromptCommand = z.strictObject({
@@ -352,16 +338,14 @@ const Done = z.strictObject({})
 export const CommandSchema = z.discriminatedUnion('type', [
   AppPingCommand,
   TreeCreateCommand,
-  TreeListCommand,
   TreeOpenCommand,
   TreeRenameCommand,
-  TreesDeleteCommand,
   TreeTurnsCommand,
   TreeSetSystemPromptCommand,
   TreeSetToolsCommand,
   TreeSetSetupCommandCommand,
   ...TREE_PERMISSION_COMMANDS,
-  ...COLLECTION_COMMANDS,
+  ...TREE_LIST_COMMANDS,
   ...MCP_SERVER_COMMANDS,
   ...SKILL_COMMANDS,
   ...TREE_FOLDER_COMMANDS,
@@ -400,10 +384,8 @@ export type CommandType = Command['type']
 const resultSchemas = {
   'app.ping': AppPingResult,
   'tree.create': TreeSchema,
-  'tree.list': TreeListResult,
   'tree.open': TreeSchema,
   'tree.rename': TreeSchema,
-  'trees.delete': Done,
   'tree.turns': TreeTurnsResult,
   'tree.set-system-prompt': TreeSchema,
   'tree.set-tools': TreeSchema,
@@ -411,7 +393,7 @@ const resultSchemas = {
   'tree.set-permission-mode': TreeSchema,
   'trees.use-global-permission-mode': Done,
   'tree.revoke-grant': TreeSchema,
-  ...COLLECTION_RESULTS,
+  ...TREE_LIST_RESULTS,
   'tree.work-in-folder': TreeWorkInFolderResult,
   'tree.move-files-to-folder': TreeWorkInFolderResult,
   'tree.put-thread-in-folder': Done,

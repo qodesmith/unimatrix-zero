@@ -35,9 +35,19 @@ export const systemPrompts = sqliteTable(
   table => [uniqueIndex('system_prompts_hash').on(table.hash)]
 )
 
+export const collections = sqliteTable('collections', {
+  id: id(),
+  name: text('name').notNull(),
+  createdAt: createdAt(),
+})
+
 export const trees = sqliteTable('trees', {
   id: id(),
   title: text('title'),
+  /** Null while the Tree sits at the top level. */
+  collectionId: text('collection_id').references(() => collections.id, {
+    onDelete: 'set null',
+  }),
   unseenFailure: integer('unseen_failure', {mode: 'boolean'})
     .notNull()
     .default(false),

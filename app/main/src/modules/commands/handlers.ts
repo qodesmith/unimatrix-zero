@@ -13,6 +13,7 @@ import type {Turns} from '#modules/turns/main'
 import type {Command, CommandResult, CommandType} from '@uz/contract/commands'
 import type {AppEvent} from '@uz/contract/events'
 
+import {collectionHandlers} from './collections'
 import {mcpServerHandlers} from './mcp-servers'
 import {NotFoundError, found} from './not-found'
 import {skillHandlers} from './skills'
@@ -120,7 +121,10 @@ export const handlers: Handlers = {
     return tree
   },
 
-  'tree.list': (_command, {trees}) => ({trees: trees.list()}),
+  'tree.list': (_command, {trees}) => ({
+    trees: trees.list(),
+    collections: trees.collections.list(),
+  }),
 
   'tree.open': ({treeId}, {trees, publish}) => {
     const seen = trees.markSeen(treeId)
@@ -137,15 +141,22 @@ export const handlers: Handlers = {
     return tree
   },
 
-  'tree.delete': ({treeId}, {trees, turns, treeFiles, publish}) => {
-    found(trees.get(treeId))
-    turns.stopAll(treeId)
-    treeFiles.treeDeleted(treeId)
-    trees.delete(treeId)
-    publish({type: 'TREE_DELETED', treeId})
+  'trees.delete': ({treeIds}, {trees, turns, treeFiles, publish}) => {
+    const present = [...new Set(treeIds)].filter(id => trees.get(id))
+
+    if (present.length === 0) found(null)
+
+    for (const treeId of present) {
+      turns.stopAll(treeId)
+      treeFiles.treeDeleted(treeId)
+      trees.delete(treeId)
+      publish({type: 'TREE_DELETED', treeId})
+    }
 
     return {}
   },
+
+  ...collectionHandlers,
 
   'tree.set-setup-command': ({treeId, command}, {trees, publish}) => {
     const tree = found(trees.setSetupCommand(treeId, command))

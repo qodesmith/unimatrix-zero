@@ -10,6 +10,7 @@ import {createHub} from './main'
 const tree = {
   id: '01a16096-00ad-7d3b-8205-6b76ddc26ce0',
   title: null,
+  collectionId: null,
   firstLine: null,
   createdAt: '2026-10-19T12:00:00.000Z',
   lastActiveAt: '2026-10-19T12:00:00.000Z',
