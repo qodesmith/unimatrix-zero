@@ -1,8 +1,5 @@
-import type {TreeIndex} from './tree'
 import type {Attachment} from '@uz/contract/attachments'
 import type {Prompt, Reply} from '@uz/contract/turns'
-
-import {indexTurns} from './tree'
 
 const treeId = '01a16096-00ad-7d3b-8205-6b76ddc26ce0'
 
@@ -71,8 +68,4 @@ export function fakeAttachment(
     extraction: null,
     ...fields,
   }
-}
-
-export function indexOf(prompts: Prompt[], replies: Reply[]): TreeIndex {
-  return indexTurns({prompts, replies})
 }

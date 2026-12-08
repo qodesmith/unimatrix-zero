@@ -1,4 +1,5 @@
 import type {KnownCapabilities} from '#modules/connections/main'
+import type {AdditionState} from './addition/machine'
 import type {
   McpDropped,
   McpImportSource,
@@ -52,11 +53,7 @@ export function foundNothingText({
   from,
   file,
   dropped,
-}: {
-  from: McpImportSource
-  file: string | null
-  dropped: McpDropped[]
-}) {
+}: Omit<Extract<AdditionState, {status: 'foundNothing'}>, 'status'>) {
   const found =
     file === null
       ? `${SOURCE_NAMES[from]} isn’t set up on this computer, so there was nothing to import.`

@@ -1,3 +1,4 @@
+import type {CommandResult} from '@uz/contract/commands'
 import type {TreeFile} from '@uz/contract/tree-files'
 import type {Tree} from '@uz/contract/trees'
 
@@ -6,10 +7,8 @@ export interface FolderState {
   replyBeingWritten: boolean
 }
 
-interface Listed {
+type Listed = Omit<CommandResult<'tree-files.list'>, 'files'> & {
   files: readonly Pick<TreeFile, 'change'>[]
-  onDisk: boolean
-  endsThread: boolean
 }
 
 const TRY_PUT = 'choose “Put this Thread in the folder” from the ⋮ menu above.'
@@ -80,7 +79,7 @@ export function filesNotes(
     notOnDisk: onDisk
       ? null
       : {
-          text: notOnDiskText(endsThread, mayWait && endsThread),
+          text: notOnDiskText(endsThread, mayWait),
           saves: files.some(file => file.change !== 'deleted'),
         },
   }

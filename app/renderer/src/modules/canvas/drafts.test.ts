@@ -3,7 +3,8 @@ import type {Reply} from '@uz/contract/turns'
 import {expect, it} from 'vitest'
 
 import {NO_DRAFTS, holdsPrompt, reconcileDrafts, withDraft} from './drafts'
-import {fakeAttachment, fakePrompt, fakeReply, indexOf} from './fake-turns'
+import {fakeAttachment, fakePrompt, fakeReply} from './fake-turns'
+import {indexTurns} from './tree'
 
 const shot = fakeAttachment('shot.png', {mediaType: 'image/png'})
 const notes = fakeAttachment('notes.pdf', {mediaType: 'application/pdf'})
@@ -13,10 +14,10 @@ const replyOne = fakeReply('R1', 'P1')
 const promptTwo = fakePrompt('P2', 'R1', {text: 'Prompt two'})
 
 function endingIn(status: Reply['status'], prompt = promptTwo) {
-  return indexOf(
-    [promptOne, prompt],
-    [replyOne, fakeReply('R2', 'P2', {status})]
-  )
+  return indexTurns({
+    prompts: [promptOne, prompt],
+    replies: [replyOne, fakeReply('R2', 'P2', {status})],
+  })
 }
 
 it('counts a draft holding only files as a Prompt', () => {
@@ -78,10 +79,10 @@ it('takes the failed Prompt back out of its Input once another window sends in i
   const failed = reconcileDrafts(NO_DRAFTS, endingIn('failed'))
   expect(failed.byInput.get('R1')?.text).toBe('Prompt two')
 
-  const sentElsewhere = indexOf(
-    [promptOne, fakePrompt('P3', 'R1', {text: 'Sent elsewhere'})],
-    [replyOne, fakeReply('R3', 'P3', {status: 'streaming'})]
-  )
+  const sentElsewhere = indexTurns({
+    prompts: [promptOne, fakePrompt('P3', 'R1', {text: 'Sent elsewhere'})],
+    replies: [replyOne, fakeReply('R3', 'P3', {status: 'streaming'})],
+  })
 
   expect(
     reconcileDrafts(failed, sentElsewhere).byInput.get('R1')
@@ -93,14 +94,14 @@ it('puts a second failed Prompt below the first in its Input after a blank line,
   const second = fakePrompt('P4', 'R1', {text: 'Second ask'})
 
   function asked(firstStatus: Reply['status'], secondStatus: Reply['status']) {
-    return indexOf(
-      [promptOne, first, second],
-      [
+    return indexTurns({
+      prompts: [promptOne, first, second],
+      replies: [
         replyOne,
         fakeReply('R3', 'P3', {status: firstStatus}),
         fakeReply('R4', 'P4', {status: secondStatus}),
-      ]
-    )
+      ],
+    })
   }
 
   const firstFailed = reconcileDrafts(NO_DRAFTS, asked('failed', 'streaming'))

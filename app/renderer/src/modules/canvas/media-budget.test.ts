@@ -2,8 +2,9 @@ import type {Reply} from '@uz/contract/turns'
 
 import {expect, it} from 'vitest'
 
-import {fakeAttachment, fakePrompt, fakeReply, indexOf} from './fake-turns'
+import {fakeAttachment, fakePrompt, fakeReply} from './fake-turns'
 import {mediaBudgetUseOf, pathOnlyNow, threadEndFor} from './media-budget'
+import {indexTurns} from './tree'
 
 const MIB = 1024 * 1024
 
@@ -25,14 +26,14 @@ const promptThree = fakePrompt('P3', 'R2', {
 })
 
 function mediaTree(provider: Reply['provider'], last: Partial<Reply> = {}) {
-  return indexOf(
-    [promptOne, promptTwo, promptThree],
-    [
+  return indexTurns({
+    prompts: [promptOne, promptTwo, promptThree],
+    replies: [
       fakeReply('R1', 'P1', {provider}),
       fakeReply('R2', 'P2', {provider}),
       fakeReply('R3', 'P3', {provider, ...last}),
-    ]
-  )
+    ],
+  })
 }
 
 function replyIn(index: ReturnType<typeof mediaTree>, id: string) {
@@ -47,7 +48,11 @@ it('shows no media budget on a ChatGPT Reply, nor on a Claude Reply whose Thread
   const chatgpt = mediaTree('chatgpt')
   expect(mediaBudgetUseOf(chatgpt, replyIn(chatgpt, 'R3'))).toBeNull()
 
-  const bare = indexOf([fakePrompt('P9', null)], [fakeReply('R9', 'P9')])
+  const bare = indexTurns({
+    prompts: [fakePrompt('P9', null)],
+    replies: [fakeReply('R9', 'P9')],
+  })
+
   expect(mediaBudgetUseOf(bare, replyIn(bare, 'R9'))).toBeNull()
 })
 

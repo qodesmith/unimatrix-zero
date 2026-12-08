@@ -1,7 +1,8 @@
 import {expect, it} from 'vitest'
 
 import {activeOf} from './deletion'
-import {fakePrompt, fakeReply, indexOf} from './fake-turns'
+import {fakePrompt, fakeReply} from './fake-turns'
+import {indexTurns} from './tree'
 
 const prompts = [
   fakePrompt('P1', null),
@@ -20,10 +21,10 @@ const replies = [
 ]
 
 function without(promptId: string) {
-  return indexOf(
-    prompts.filter(one => one.id !== promptId),
-    replies.filter(one => one.promptId !== promptId)
-  )
+  return indexTurns({
+    prompts: prompts.filter(one => one.id !== promptId),
+    replies: replies.filter(one => one.promptId !== promptId),
+  })
 }
 
 function deletedFrom(promptId: string, activeBelow: boolean) {
