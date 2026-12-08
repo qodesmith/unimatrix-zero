@@ -11,7 +11,7 @@ interface Deletion {
   resizes: boolean
 }
 
-function activeOf(
+export function activeOf(
   index: TreeIndex,
   chosenReplyId: string | null,
   deleted: Deletion | null

@@ -6,7 +6,6 @@ import {Refusal, useCommand} from '#modules/bridge/main'
 import {Button} from '#shadcn/ui/button'
 import {Sheet, SheetContent} from '#shadcn/ui/sheet'
 import {Spinner} from '#shadcn/ui/spinner'
-import {formatSize} from '@uz/contract/sizes'
 import {XIcon} from 'lucide-react'
 import {useRef} from 'react'
 
@@ -19,12 +18,7 @@ import {
 } from '../use-tree-files'
 import {FileActions} from './FileActions'
 import {PreviewBody} from './PreviewBody'
-
-const CHANGES = {
-  created: 'Created by this Reply',
-  edited: 'Edited by this Reply',
-  deleted: 'Deleted by this Reply',
-}
+import {headerLine, opensInApp} from './tree-file-preview'
 
 /** Another dialog over the panel owns Esc; the slideout shares it. */
 function dialogAbove() {
@@ -38,16 +32,10 @@ function dialogAbove() {
 function Header({details, earlier}: {details: TreeFile; earlier: boolean}) {
   const deleted = details.change === 'deleted'
 
-  const facts = [
-    details.path,
-    formatSize(details.size),
-    details.change && CHANGES[details.change],
-  ].filter(Boolean)
-
   return (
     <div className="flex min-w-0 flex-col gap-1">
       <p className="truncate text-xs text-muted-foreground">
-        {facts.join(' · ')}
+        {headerLine(details)}
       </p>
       {deleted && (
         <p className="text-xs text-muted-foreground">
@@ -72,10 +60,9 @@ interface DescribedProps {
 function Described({at, details, earlier}: DescribedProps) {
   const {error, run} = useCommand()
   const fileId = details.id
-  const opens = details.notOpened === null && details.change !== 'deleted'
 
   const openers: PreviewOpeners = {
-    open: opens
+    open: opensInApp(details)
       ? () => void run({type: 'tree-file.open', fileId, with: 'default-app'})
       : null,
     quickLook: () =>

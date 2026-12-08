@@ -18,14 +18,13 @@ import {
 import {formatSize} from '@uz/contract/sizes'
 
 import {codeMarkdown} from '../code-preview'
-import {parseDelimited} from '../csv'
-import {extensionOf} from '../file-kinds'
+import {delimiterOf, parseDelimited} from '../csv'
 import {useTextStart} from '../preview-queries'
 
 const CSV_ROWS_SHOWN = 500
 
 function CsvTable({text, path}: {text: string; path: string}) {
-  const rows = parseDelimited(text, extensionOf(path) === 'tsv' ? '\t' : ',')
+  const rows = parseDelimited(text, delimiterOf(path))
   const [header = [], ...body] = rows
   const shown = body.slice(0, CSV_ROWS_SHOWN)
 

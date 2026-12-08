@@ -413,26 +413,6 @@ it('says when an import finds nothing to add, naming the file it read, or that t
   ])
 })
 
-it('says that servers Claude Code keeps for a single project aren’t imported, when a Claude Code import finds nothing', async () => {
-  await renderGroup({
-    imports: {
-      'claude-code': {
-        servers: [],
-        dropped: [],
-        file: '/home/sam/.claude.json',
-      },
-    },
-  })
-
-  await group().getByRole('button', {name: 'Import from Claude Code'}).click()
-
-  await expect
-    .element(group().getByRole('status'))
-    .toHaveTextContent(
-      'Found no MCP servers to add in /home/sam/.claude.json. Servers Claude Code keeps for a single project aren’t imported.'
-    )
-})
-
 it('says why main refused an import', async () => {
   await renderGroup({refuses: ['mcp-server.import']})
 

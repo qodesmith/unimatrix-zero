@@ -1,12 +1,13 @@
 import type {Attachment, InlineForm} from '@uz/contract/attachments'
+import type {ProviderId} from '@uz/contract/providers'
 
-import {attachmentKind} from '@uz/contract/attachments'
+import {attachmentKind, planInline} from '@uz/contract/attachments'
 
 export const PATH_ONLY_NOW = 'Sent by path only now'
 
-export const FILE_MISSING = 'File missing'
+const FILE_MISSING = 'File missing'
 
-export const COULDNT_READ =
+const COULDNT_READ =
   'Unimatrix Zero couldn’t read this file; the AI can still open it'
 
 function pageImagesNote(count: number) {
@@ -31,7 +32,7 @@ function extractedUse({extraction}: Attachment) {
   return `The AI reads ${read.join(' and ')}${stopped}`
 }
 
-export function modelUse(form: InlineForm | null, attachment: Attachment) {
+function modelUse(form: InlineForm | null, attachment: Attachment) {
   switch (form) {
     case 'image':
       return 'Sent as an image'
@@ -48,4 +49,31 @@ export function modelUse(form: InlineForm | null, attachment: Attachment) {
     default:
       throw new Error('Unknown inline form.')
   }
+}
+
+function noteOf(
+  attachment: Attachment,
+  pathOnly: boolean,
+  form: InlineForm | null | undefined
+) {
+  if (attachment.missing) return FILE_MISSING
+
+  if (pathOnly) return PATH_ONLY_NOW
+
+  if (attachment.extraction?.status === 'failed') return COULDNT_READ
+
+  return form === undefined ? null : modelUse(form, attachment)
+}
+
+export function attachmentNotes(
+  attachments: readonly Attachment[],
+  provider: ProviderId | null,
+  pathOnly: ReadonlySet<string>
+) {
+  // Planned together: one Prompt can pass Claude's media budget by itself.
+  const forms = provider ? planInline(provider, [attachments]).forms[0] : null
+
+  return attachments.map((attachment, at) =>
+    noteOf(attachment, pathOnly.has(attachment.id), forms?.[at])
+  )
 }

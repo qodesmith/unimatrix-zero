@@ -1,3 +1,4 @@
+import type {FolderState} from './files-notes'
 import type {Tree} from '@uz/contract/trees'
 import type {ReactNode} from 'react'
 
@@ -9,6 +10,7 @@ import {
   useShownTreeFiles,
   useTreeFileList,
 } from '../use-tree-files'
+import {filesNotes} from './files-notes'
 import {FilesTree} from './FilesTree'
 
 function Quiet({children}: {children: string}) {
@@ -26,17 +28,6 @@ function Banner({children}: {children: ReactNode}) {
 interface SnapshotProps {
   treeId: string
   replyId: string
-}
-
-/** A Thread the folder will switch to gets no folder of its own. */
-function notOnDiskText(endsThread: boolean, folderWaits: boolean) {
-  if (!endsThread) return 'These files are as they were at an earlier Turn.'
-
-  const lastReply = 'This Thread’s files are as its last Reply left them.'
-
-  return folderWaits
-    ? lastReply
-    : `${lastReply} Its own folder is made again when you send a Prompt from it.`
 }
 
 function NotOnDisk({
@@ -67,45 +58,11 @@ function NotOnDisk({
   )
 }
 
-interface SyncState {
-  /** The folder switches to it once the Reply being written finishes. */
-  mayWait: boolean
-  noThread: boolean
-  failure: string | null
-}
-
-const TRY_PUT = 'choose “Put this Thread in the folder” from the ⋮ menu above.'
-
-function SyncNotes({sync}: {sync: SyncState}) {
-  return (
-    <>
-      {sync.mayWait && (
-        <Banner>
-          <p>
-            The folder switches to this Thread once the AI finishes its Reply.
-          </p>
-        </Banner>
-      )}
-      {sync.noThread && (
-        <Banner>
-          <p>
-            The folder’s files aren’t part of any Thread, so the folder isn’t
-            kept in sync until a Thread is in it. To put this one there,{' '}
-            {TRY_PUT}
-          </p>
-        </Banner>
-      )}
-      {sync.failure !== null && (
-        <Banner>
-          <p>The folder couldn’t switch to this Thread. {sync.failure}</p>
-          <p>To try again, {TRY_PUT}</p>
-        </Banner>
-      )}
-    </>
-  )
-}
-
-function Snapshot({treeId, replyId, sync}: SnapshotProps & {sync: SyncState}) {
+function Snapshot({
+  treeId,
+  replyId,
+  folder,
+}: SnapshotProps & {folder: FolderState}) {
   const list = useTreeFileList(treeId, replyId, {keepLastShown: true})
   const open = useOpenTreeFile()
 
@@ -113,19 +70,25 @@ function Snapshot({treeId, replyId, sync}: SnapshotProps & {sync: SyncState}) {
 
   if (list.isError) return <Refusal error={list.error.message} />
 
-  const {files, onDisk, endsThread} = list.data
-  const folderWaits = sync.mayWait && endsThread
+  const {files} = list.data
+  const notes = filesNotes(folder, replyId, list.data)
 
   return (
     <div className="flex h-full flex-col">
-      {endsThread && <SyncNotes sync={sync} />}
-      {!onDisk && (
+      {notes.sync.map(paragraphs => (
+        <Banner key={paragraphs[0]}>
+          {paragraphs.map(paragraph => (
+            <p key={paragraph}>{paragraph}</p>
+          ))}
+        </Banner>
+      ))}
+      {notes.notOnDisk && (
         <NotOnDisk
           treeId={treeId}
           replyId={replyId}
-          saves={files.some(file => file.change !== 'deleted')}
+          saves={notes.notOnDisk.saves}
         >
-          {notOnDiskText(endsThread, folderWaits)}
+          {notes.notOnDisk.text}
         </NotOnDisk>
       )}
       {files.length === 0 ? (
@@ -147,10 +110,6 @@ interface FilesSectionProps {
   replyBeingWritten?: boolean
 }
 
-/**
- * With sync on, main switches the folder only once the Reply being written
- * finishes, and never while no Thread is in the folder.
- */
 export function FilesSection({
   linkedFolder = null,
   replyBeingWritten = false,
@@ -173,18 +132,7 @@ export function FilesSection({
     <Snapshot
       treeId={shown.treeId}
       replyId={shown.replyId}
-      sync={{
-        mayWait:
-          linkedFolder?.sync === true &&
-          replyBeingWritten &&
-          linkedFolder.replyId !== null &&
-          linkedFolder.replyId !== shown.replyId,
-        noThread: linkedFolder?.sync === true && linkedFolder.replyId === null,
-        failure:
-          linkedFolder?.syncFailure?.replyId === shown.replyId
-            ? linkedFolder.syncFailure.message
-            : null,
-      }}
+      folder={{linkedFolder, replyBeingWritten}}
     />
   )
 }

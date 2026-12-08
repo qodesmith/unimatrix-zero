@@ -1,11 +1,11 @@
 import type {ModelPick, WantedModel} from './pick-model'
-import type {ModelChoice, ProviderId} from '@uz/contract/providers'
+import type {ProviderId} from '@uz/contract/providers'
 import type {Reply} from '@uz/contract/turns'
 
 import {useConnections} from '#modules/connections/main'
 import {modelName} from '@uz/contract/providers'
 
-import {pickModel} from './pick-model'
+import {pickModel, wantedOf} from './pick-model'
 
 const NOT_LOADED: ModelPick = {
   groups: [],
@@ -13,10 +13,6 @@ const NOT_LOADED: ModelPick = {
   notice: null,
   signInAgain: null,
   heldBecause: '',
-}
-
-function recordedOf({provider, model}: ModelChoice): WantedModel {
-  return {provider, model, entry: null}
 }
 
 /** Send is held with an empty reason until main's `SNAPSHOT` arrives. */
@@ -28,10 +24,8 @@ export function useModelPick(
 
   if (!state.loaded) return NOT_LOADED
 
-  const recorded = attachedTo ?? state.lastModel
-
   return pickModel({
-    wanted: picked ?? (recorded && recordedOf(recorded)),
+    wanted: wantedOf(picked, attachedTo, state.lastModel),
     statuses: state.statuses,
     models: state.models,
   })

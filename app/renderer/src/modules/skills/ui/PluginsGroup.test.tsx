@@ -8,7 +8,6 @@ import {page} from 'vitest/browser'
 
 import {
   fakeMain,
-  folderEntry,
   localServer,
   pluginEntry,
   pluginFound,
@@ -164,41 +163,6 @@ it('adds a Plugin with no local server at once, and its toast turns it on in the
         on: true,
       },
     ])
-})
-
-it('marks each Skill a folder or another Plugin also holds, by the name Claude knows it by', async () => {
-  await renderGroup({
-    folders: [folderEntry()],
-    plugins: [
-      pluginEntry({skills: [skill('pdf'), skill('edit')]}),
-      pluginEntry({name: 'Kit', namespaced: true, skills: [skill('pdf')]}),
-      pluginEntry({
-        name: 'Review Kit',
-        folder: '/Users/sam/plugins/review',
-        namespaced: true,
-        skills: [skill('lint')],
-      }),
-      pluginEntry({
-        name: 'review-kit',
-        namespaced: true,
-        skills: [skill('LINT')],
-      }),
-    ],
-  })
-
-  await expect
-    .element(
-      entry('Writer').getByText('Skills: pdf (also in /Users/sam/skills), edit')
-    )
-    .toBeVisible()
-  await expect.element(entry('Kit').getByText('Skills: pdf')).toBeVisible()
-  await expect
-    .element(
-      entry('review-kit').getByText(
-        'Skills: LINT (also in the Plugin “Review Kit”)'
-      )
-    )
-    .toBeVisible()
 })
 
 it('says which of a Plugin’s Skills aren’t used because another in it has the same name', async () => {

@@ -15,12 +15,6 @@ import {
   InputGroupAddon,
   InputGroupButton,
 } from '#shadcn/ui/input-group'
-import {
-  ATTACHMENTS_PER_PROMPT,
-  INLINE_IMAGES_PER_PROMPT_LIMIT,
-  inlineImagesSize,
-} from '@uz/contract/attachments'
-import {formatSize} from '@uz/contract/sizes'
 import {useEffect, useRef, useState} from 'react'
 
 import {useAttachedReply} from '../canvas-context'
@@ -29,6 +23,7 @@ import {usePromptSend} from '../prompt-send/use-prompt-send'
 import {useFolderChip} from '../use-folder-chip'
 import {useReReadNote} from '../use-re-read-note'
 import {AttachButton} from './AttachButton'
+import {attachmentsHeldBecause, sendsOn} from './prompt-input'
 import {PromptField} from './PromptField'
 import {StopButton} from './StopButton'
 
@@ -69,18 +64,6 @@ function PickNotes({pick}: {pick: ReturnType<typeof useModelPick>}) {
       {pick.heldBecause && <span>{pick.heldBecause}</span>}
     </p>
   )
-}
-
-function attachmentsHeldBecause(attachments: readonly Attachment[]) {
-  const tooMany = attachments.length - ATTACHMENTS_PER_PROMPT
-
-  if (tooMany > 0) {
-    return `A Prompt takes at most ${ATTACHMENTS_PER_PROMPT} files; remove ${tooMany}.`
-  }
-
-  return inlineImagesSize([...attachments]) > INLINE_IMAGES_PER_PROMPT_LIMIT
-    ? `A Prompt takes at most ${formatSize(INLINE_IMAGES_PER_PROMPT_LIMIT)} of images; remove some.`
-    : null
 }
 
 function refusalOf(state: ReturnType<typeof usePromptSend>['state']) {
@@ -184,12 +167,7 @@ export function PromptInput({
   }
 
   function onKeyDown(event: KeyboardEvent) {
-    if (event.key !== 'Enter') return
-
-    const sends =
-      sendKey === 'enter' ? !event.shiftKey : event.metaKey || event.ctrlKey
-
-    if (sends) {
+    if (sendsOn(sendKey, event)) {
       event.preventDefault()
       send()
     }

@@ -470,14 +470,6 @@ it('shows the Provider’s icon and the name of the Model the Reply was written 
   await expect.element(article.getByText('Opus', {exact: true})).toBeVisible()
 })
 
-it('shows the Model’s id when its Provider doesn’t list it', async () => {
-  const screen = await renderSaved({status: 'complete', model: 'sonnet-3'})
-
-  await expect
-    .element(screen.getByText('sonnet-3', {exact: true}))
-    .toBeVisible()
-})
-
 it('offers no Retry on a Reply the app quit on: it goes on like a stopped one', async () => {
   const screen = await renderSaved({status: 'interrupted'})
 

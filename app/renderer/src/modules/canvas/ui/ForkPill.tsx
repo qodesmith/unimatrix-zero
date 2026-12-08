@@ -4,7 +4,8 @@ import {cn} from 'cn'
 import {ChevronDownIcon} from 'lucide-react'
 
 import {useCanvas} from '../canvas-context'
-import {isFork, repliesUnder} from '../tree'
+import {isFork} from '../tree'
+import {forkPillOf} from './fork-pill'
 
 export function ForkPill({
   replyId,
@@ -16,9 +17,7 @@ export function ForkPill({
   const {index, toggleCollapsed} = useCanvas()
   const folded = useFolded(replyId)
 
-  const streaming = folded
-    ? repliesUnder(index, replyId).filter(one => one.status === 'streaming')
-    : []
+  const pill = forkPillOf(index, replyId, branches, folded)
 
   return (
     <Tooltip>
@@ -28,17 +27,13 @@ export function ForkPill({
             variant="ghost"
             size="xs"
             aria-expanded={!folded}
-            aria-label={
-              streaming.length > 0
-                ? `${branches} Branches, ${streaming.length} streaming`
-                : undefined
-            }
+            aria-label={pill.label}
             className={cn(
               'h-auto gap-1 rounded-full border-border py-0.5 pr-2.5 pl-1.5 text-2xs font-normal',
               folded
                 ? 'bg-muted font-medium text-foreground shadow-xs hover:bg-muted dark:hover:bg-muted'
                 : 'text-muted-foreground aria-expanded:bg-transparent aria-expanded:text-muted-foreground aria-expanded:hover:bg-muted aria-expanded:hover:text-foreground',
-              streaming.length > 0 && 'border-primary/50'
+              pill.streaming && 'border-primary/50'
             )}
             onClick={() => toggleCollapsed(replyId)}
           />
@@ -51,7 +46,7 @@ export function ForkPill({
           )}
         />
         {branches} Branches
-        {streaming.length > 0 && (
+        {pill.streaming && (
           <span className="ml-0.5 size-1.5 animate-pulse rounded-full bg-primary motion-reduce:animate-none" />
         )}
       </TooltipTrigger>

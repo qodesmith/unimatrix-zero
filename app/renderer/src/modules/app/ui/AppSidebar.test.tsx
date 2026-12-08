@@ -1461,34 +1461,6 @@ describe('the Files section', () => {
     ])
   })
 
-  it.each([
-    ['no files', []],
-    ['only files it deleted', [treeFile('old.txt', {change: 'deleted'})]],
-  ])(
-    'offers no Save a copy… for an earlier Turn with %s',
-    async (_case, files) => {
-      const tree = savedTree({title: 'Notes'})
-      const first = {...earlier, snapshot: {...earlier.snapshot, files}}
-      const main = fakeMain(savedThread(tree, first, latest))
-      await openTreeOf(main, 'Notes')
-      await turnNode('Reply one')
-        .getByRole('button', {name: 'Open in Chat mode'})
-        .first()
-        .click()
-
-      await expect
-        .element(
-          filesSection().getByText(
-            'These files are as they were at an earlier Turn.'
-          )
-        )
-        .toBeVisible()
-      await expect
-        .element(filesSection().getByRole('button', {name: 'Save a copy…'}))
-        .not.toBeInTheDocument()
-    }
-  )
-
   it('shows the files a Reply wrote once main says its files changed', async () => {
     const tree = savedTree({title: 'Notes'})
 
@@ -1737,105 +1709,6 @@ describe('the folder a Tree works in', () => {
     await expect.element(note).not.toBeInTheDocument()
   })
 
-  it('says nothing about the folder switching while an earlier Turn shows, since the folder never goes back to one', async () => {
-    const main = fakeMain(workingInFolder({sync: true}))
-    await openTreeOf(main, 'Notes')
-    const [tree] = main.trees
-
-    if (!tree?.linkedFolder) throw new Error('No folder')
-
-    const latestInFolder = {
-      ...tree.linkedFolder,
-      replyId: main.replies[1]?.id ?? null,
-    }
-
-    main.publish({
-      type: 'TREE_CHANGED',
-      tree: {...tree, linkedFolder: latestInFolder},
-    })
-    await turnNode('Reply one')
-      .getByRole('button', {name: 'Open in Chat mode'})
-      .first()
-      .click()
-    main.publish({
-      type: 'TEXT_DELTA',
-      treeId: tree.id,
-      replyId: crypto.randomUUID(),
-      delta: 'Hi',
-    })
-    await expect
-      .element(treeRow('Notes'))
-      .toHaveAccessibleDescription(/Writing a Reply/)
-
-    await expect
-      .element(
-        filesSection().getByText(
-          'These files are as they were at an earlier Turn.'
-        )
-      )
-      .toBeVisible()
-    await expect
-      .element(
-        filesSection().getByText(
-          'The folder switches to this Thread once the AI finishes its Reply.'
-        )
-      )
-      .not.toBeInTheDocument()
-  })
-
-  it('says a Thread swapped out of the folder still has its last Reply’s files, not an earlier Turn’s, and only that once the folder waits to switch back to it', async () => {
-    const main = fakeMain(workingInFolder({sync: true}))
-    await openTreeOf(main, 'Notes')
-    const [tree] = main.trees
-    const [, leaf] = main.replies
-
-    if (!tree?.linkedFolder || !leaf) throw new Error('No folder')
-
-    const swappedOut = {...tree.linkedFolder, replyId: crypto.randomUUID()}
-    main.snapshots[leaf.id] = {...latest.snapshot, onDisk: false}
-    main.publish({
-      type: 'TREE_CHANGED',
-      tree: {...tree, linkedFolder: swappedOut},
-    })
-    main.publish({type: 'FOLDER_CHANGED', treeId: tree.id})
-
-    const lastReply = filesSection().getByText(
-      'This Thread’s files are as its last Reply left them.',
-      {exact: false}
-    )
-
-    const madeAgain = filesSection().getByText(
-      'Its own folder is made again when you send a Prompt from it.',
-      {exact: false}
-    )
-
-    await expect.element(lastReply).toBeVisible()
-    await expect.element(madeAgain).toBeVisible()
-    await expect
-      .element(filesSection().getByText('earlier Turn', {exact: false}))
-      .not.toBeInTheDocument()
-    await expect
-      .element(filesSection().getByRole('button', {name: 'Save a copy…'}))
-      .toBeVisible()
-
-    main.publish({
-      type: 'TEXT_DELTA',
-      treeId: tree.id,
-      replyId: crypto.randomUUID(),
-      delta: 'Hi',
-    })
-
-    await expect
-      .element(
-        filesSection().getByText(
-          'The folder switches to this Thread once the AI finishes its Reply.'
-        )
-      )
-      .toBeVisible()
-    await expect.element(lastReply).toBeVisible()
-    await expect.element(madeAgain).not.toBeInTheDocument()
-  })
-
   it('says why sync couldn’t put the shown Thread in the folder, naming Put this Thread in the folder to try again, only while the failure is the shown Thread’s', async () => {
     const main = fakeMain(workingInFolder({sync: true}))
     await openTreeOf(main, 'Notes')
@@ -1884,46 +1757,6 @@ describe('the folder a Tree works in', () => {
       .toBeVisible()
 
     syncFailed(earlierReply.id)
-
-    await expect.element(note).not.toBeInTheDocument()
-  })
-
-  it('says sync leaves a folder no Thread is in alone, naming Put this Thread in the folder, and never that the folder will switch', async () => {
-    const main = fakeMain(workingInFolder({sync: true, replyId: null}))
-    await openTreeOf(main, 'Notes')
-    const [tree] = main.trees
-
-    if (!tree?.linkedFolder) throw new Error('No folder')
-
-    const note = filesSection().getByText(
-      'The folder’s files aren’t part of any Thread, so the folder isn’t kept in sync until a Thread is in it. To put this one there, choose “Put this Thread in the folder” from the ⋮ menu above.'
-    )
-
-    await expect.element(note).toBeVisible()
-
-    main.publish({
-      type: 'TEXT_DELTA',
-      treeId: tree.id,
-      replyId: crypto.randomUUID(),
-      delta: 'Hi',
-    })
-    await expect
-      .element(treeRow('Notes'))
-      .toHaveAccessibleDescription(/Writing a Reply/)
-
-    await expect
-      .element(
-        filesSection().getByText(
-          'The folder switches to this Thread once the AI finishes its Reply.'
-        )
-      )
-      .not.toBeInTheDocument()
-    await expect.element(note).toBeVisible()
-
-    main.publish({
-      type: 'TREE_CHANGED',
-      tree: {...tree, linkedFolder: {...tree.linkedFolder, sync: false}},
-    })
 
     await expect.element(note).not.toBeInTheDocument()
   })

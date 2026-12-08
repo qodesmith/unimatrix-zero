@@ -3,7 +3,7 @@ import type {Model, ProviderStatus} from '@uz/contract/providers'
 import {CAPABILITIES} from '#modules/test-providers/main'
 import {expect, it} from 'vitest'
 
-import {pickModel} from './pick-model'
+import {pickModel, wantedOf} from './pick-model'
 
 const account = {email: 'sam@example.com', plan: 'Max'}
 
@@ -385,4 +385,22 @@ it('holds Send, saying so, when every Model of the Provider needs an app update'
   expect(pick.heldBecause).toBe(
     'Claude offers no Model this app version can use'
   )
+})
+
+it('wants the exact Model the attached Reply recorded over the last-used one', () => {
+  expect(
+    wantedOf(
+      null,
+      {provider: 'claude', model: 'opus-4-7'},
+      {provider: 'chatgpt', model: 'gpt-5'}
+    )
+  ).toEqual({provider: 'claude', model: 'opus-4-7', entry: null})
+})
+
+it('wants the last-used Model for a new Tree', () => {
+  expect(wantedOf(null, null, {provider: 'chatgpt', model: 'gpt-5'})).toEqual({
+    provider: 'chatgpt',
+    model: 'gpt-5',
+    entry: null,
+  })
 })

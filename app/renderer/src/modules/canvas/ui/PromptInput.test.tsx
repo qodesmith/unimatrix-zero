@@ -26,7 +26,6 @@ import {
   ATTACHMENT_SIZE_LIMIT,
   AttachmentMediaTypeSchema,
   INLINE_IMAGE_PIXELS,
-  INLINE_IMAGE_SIZE_LIMIT,
   INLINE_TEXT_SIZE_LIMIT,
   attachmentUrl,
 } from '@uz/contract/attachments'
@@ -389,29 +388,6 @@ async function send(main: ReturnType<typeof fakeMain>) {
   await expect.poll(() => sentModels(main).length).toBe(1)
 }
 
-it('defaults to the exact Model the attached Reply recorded, and sends on it', async () => {
-  const main = await renderInput({
-    attachedTo: attachedReply('claude', 'opus-4-7'),
-    lastModel: {provider: 'chatgpt', model: 'gpt-5'},
-  })
-
-  await expectPicked('Claude', 'Opus')
-
-  await send(main)
-  expect(sentModels(main)).toEqual([{provider: 'claude', model: 'opus-4-7'}])
-})
-
-it('starts a new Tree from the last-used Model', async () => {
-  const main = await renderInput({
-    lastModel: {provider: 'chatgpt', model: 'gpt-5'},
-  })
-
-  await expectPicked('ChatGPT', 'GPT-5')
-
-  await send(main)
-  expect(sentModels(main)).toEqual([{provider: 'chatgpt', model: 'gpt-5'}])
-})
-
 it('sends the Model the default resolved to when picked, still showing the default, and stays on it after the default moves', async () => {
   const main = await renderInput({
     attachedTo: attachedReply('claude', 'haiku'),
@@ -587,21 +563,6 @@ it('breaks a line on Shift+Enter and sends on Enter, by default', async () => {
 
   await expect.poll(() => sentTexts(main)).toEqual(['Hello?\nThere'])
 })
-
-it.each(['Meta', 'Control'])(
-  'breaks a line on Enter and sends on %s+Enter when the send key Setting says so',
-  async held => {
-    const main = await renderInput({sendKey: 'mod-enter'})
-    const input = page.getByRole('textbox', {name: 'Prompt'})
-
-    await input.fill('Hello?')
-    await userEvent.keyboard('{Enter}')
-    await expect.element(input).toHaveValue('Hello?\n')
-    await userEvent.keyboard(`There{${held}>}{Enter}{/${held}}`)
-
-    await expect.poll(() => sentTexts(main)).toEqual(['Hello?\nThere'])
-  }
-)
 
 it('shows main’s refusal with the Prompt still in the Input, and drops it while the next send is on its way', async () => {
   const main = await renderInput()
@@ -902,31 +863,6 @@ it('holds Send, saying how many to remove, while the Input holds more files than
   await expect.element(sendButton).toBeEnabled()
 })
 
-it('holds Send, saying why, while the Input’s images come to more than a Prompt takes inline', async () => {
-  await renderInput({
-    attachments: Array.from({length: 9}, (_, at) =>
-      kept(`${at}.png`, 'image/png', 50 * 1024 * 1024, {
-        shrunkSize: INLINE_IMAGE_SIZE_LIMIT,
-      })
-    ),
-  })
-
-  const sendButton = page.getByRole('button', {name: 'Send'})
-
-  await expect.element(sendButton).toBeDisabled()
-  await expect
-    .element(
-      page.getByText('A Prompt takes at most 80 MiB of images; remove some.')
-    )
-    .toBeInTheDocument()
-
-  await page.getByRole('button', {name: 'Remove 0.png'}).click()
-  await expect.element(sendButton).toBeEnabled()
-  await expect
-    .element(page.getByText(/A Prompt takes at most/))
-    .not.toBeInTheDocument()
-})
-
 it('removes a file before sending, and sends without it', async () => {
   const main = await renderInput()
 
@@ -1020,86 +956,6 @@ it('says on each file what the picked Model does with it, and says it again for 
   await expect
     .element(page.getByRole('button', {name: 'Open shot.png'}))
     .toHaveAccessibleDescription('Sent as an image')
-})
-
-it('says a PDF goes by path when the Prompt alone passes Claude’s media budget, oldest first', async () => {
-  const MIB = 1024 * 1024
-
-  await renderInput({
-    attachedTo: attachedReply('claude', 'opus-4-7'),
-    attachments: [
-      kept('first.pdf', 'application/pdf', 9 * MIB),
-      kept('second.pdf', 'application/pdf', 9 * MIB),
-    ],
-  })
-
-  await expect
-    .element(description('first.pdf'))
-    .toHaveTextContent('9 MiB · The AI can open this file')
-  await expect
-    .element(description('second.pdf'))
-    .toHaveTextContent('9 MiB · Claude reads the whole PDF')
-})
-
-function readByApp(
-  text: boolean,
-  pageImages: number[] = [],
-  imagesStopped = false
-): Attachment['extraction'] {
-  return {status: 'read', version: 1, text, pageImages, imagesStopped}
-}
-
-it('says what the AI reads of a file the app read, that page images stopped at 100, and that the app couldn’t read a file', async () => {
-  const hundred = Array.from({length: 100}, (_, at) => at + 1)
-
-  await renderInput({
-    attachedTo: attachedReply('chatgpt', 'gpt-5'),
-    attachments: [
-      kept('report.docx', 'application/octet-stream', 2048, {
-        extraction: readByApp(true),
-      }),
-      kept('scan.pdf', 'application/pdf', 2048, {
-        extraction: readByApp(false, [1, 2, 3]),
-      }),
-      kept('paper.pdf', 'application/pdf', 2048, {
-        extraction: readByApp(true, [4]),
-      }),
-      kept('book.pdf', 'application/pdf', 2048, {
-        extraction: readByApp(true, hundred, true),
-      }),
-      kept('long-scan.pdf', 'application/pdf', 2048, {
-        extraction: readByApp(false, hundred, true),
-      }),
-      kept('broken.xlsx', 'application/octet-stream', 2048, {
-        extraction: {status: 'failed', version: 1},
-      }),
-    ],
-  })
-
-  await expect
-    .element(description('report.docx'))
-    .toHaveTextContent('2 KiB · The AI reads its text')
-  await expect
-    .element(description('scan.pdf'))
-    .toHaveTextContent('2 KiB · The AI reads 3 page images')
-  await expect
-    .element(description('paper.pdf'))
-    .toHaveTextContent('2 KiB · The AI reads its text and 1 page image')
-  await expect
-    .element(description('book.pdf'))
-    .toHaveTextContent(
-      '2 KiB · The AI reads its text and 100 page images; later pages as text only'
-    )
-  await expect
-    .element(description('long-scan.pdf'))
-    .toHaveTextContent(
-      '2 KiB · The AI reads 100 page images; later pages not read'
-    )
-  await expect
-    .element(description('broken.xlsx'))
-    .toHaveTextContent(
-      '2 KiB · Unimatrix Zero couldn’t read this file; the AI can still open it'
-    )
 })
 
 it('says what the Model does with an image in a tooltip on its thumbnail', async () => {

@@ -17,6 +17,7 @@ import {useId, useState} from 'react'
 
 import {useSettings, useUpdateSettings} from '../use-settings'
 import {Group, Toggle} from './Controls'
+import {thresholdOf, typedThreshold} from './threshold'
 
 const STEP = 1000
 
@@ -92,8 +93,7 @@ function Threshold({range, saved, disabled, onCommit}: ThresholdProps) {
   const isDefault = shown === range.max
 
   function commit(value: number) {
-    const clamped = Math.min(range.max, Math.max(range.min, Math.round(value)))
-    const threshold = clamped === range.max ? null : clamped
+    const threshold = thresholdOf(value, range)
 
     if (threshold !== saved) onCommit(threshold)
   }
@@ -102,9 +102,9 @@ function Threshold({range, saved, disabled, onCommit}: ThresholdProps) {
     if (typed === null) return
 
     setTyped(null)
-    const value = Number(typed.replaceAll(/[\s,]/g, ''))
+    const value = typedThreshold(typed)
 
-    if (typed.trim() !== '' && Number.isFinite(value)) commit(value)
+    if (value !== null) commit(value)
   }
 
   return (

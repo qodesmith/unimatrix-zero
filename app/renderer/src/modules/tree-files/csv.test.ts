@@ -1,6 +1,6 @@
 import {expect, it} from 'vitest'
 
-import {parseDelimited} from './csv'
+import {delimiterOf, parseDelimited} from './csv'
 
 it.each([
   ['doubled quotes as one', '"say ""hi""",x', [['say "hi"', 'x']]],
@@ -33,5 +33,11 @@ it('splits a TSV by tabs and leaves its commas in the fields', () => {
   expect(parseDelimited('a,1\tb\n"c\td"\te', '\t')).toEqual([
     ['a,1', 'b'],
     ['c\td', 'e'],
+  ])
+})
+
+it('splits a TSV by tabs', () => {
+  expect(parseDelimited('a,1\tb\n', delimiterOf('cols.tsv'))).toEqual([
+    ['a,1', 'b'],
   ])
 })

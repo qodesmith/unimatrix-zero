@@ -11,7 +11,7 @@ import {useId} from 'react'
 import {toastAdded} from '../added-toast'
 import {useAddition} from '../addition/use-addition'
 import {useMcpServers, useMissingProgram} from '../use-mcp-servers'
-import {SOURCE_NAMES, droppedText, sseNote, whatItRuns} from '../words'
+import {foundNothingText, sseNote, whatItRuns} from '../words'
 import {DeleteServerDialog} from './DeleteServerDialog'
 import {MissingProgram} from './MissingProgram'
 import {ReviewDialog} from './ReviewDialog'
@@ -163,24 +163,10 @@ function AdditionNote({state}: {state: AdditionState}) {
   }
 }
 
-function FoundNothing({
-  from,
-  file,
-  dropped,
-}: Extract<AdditionState, {status: 'foundNothing'}>) {
-  const found =
-    file === null
-      ? `${SOURCE_NAMES[from]} isn’t set up on this computer, so there was nothing to import.`
-      : `Found no MCP servers to add in ${file}.`
-
-  const projectsSkipped =
-    from === 'claude-code' && file !== null
-      ? 'Servers Claude Code keeps for a single project aren’t imported.'
-      : null
-
+function FoundNothing(state: Extract<AdditionState, {status: 'foundNothing'}>) {
   return (
     <p role="status" className="text-sm text-muted-foreground">
-      {[found, projectsSkipped, droppedText(dropped)].filter(Boolean).join(' ')}
+      {foundNothingText(state)}
     </p>
   )
 }

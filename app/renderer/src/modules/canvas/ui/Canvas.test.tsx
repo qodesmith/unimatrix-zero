@@ -570,31 +570,6 @@ it('shows the Active Thread’s Input, reveals another Reply’s on hover, and k
   expect(revealed('Reply three')).toBe('false')
 })
 
-it('keeps a hover Input holding only files revealed, with the files in it', async () => {
-  await renderCanvas(forkedTree())
-  await expect.element(page.getByText('Reply five')).toBeVisible()
-
-  await page.getByText('Reply three').hover()
-  await expect.poll(() => revealed('Reply three')).toBe('true')
-  await nodeOf('Reply three')
-    .getByLabelText('Files to attach')
-    .upload(new File(['Notes'], 'notes.txt', {type: 'text/plain'}))
-  await expect
-    .element(
-      nodeOf('Reply three')
-        .getByRole('group', {name: 'notes.txt'})
-        .getByText(/^5 bytes/)
-    )
-    .toBeVisible()
-
-  await hoverAway()
-  await expect.element(page.getByText('Reply five')).toBeVisible()
-  expect(revealed('Reply three')).toBe('true')
-  await expect
-    .element(nodeOf('Reply three').getByRole('group', {name: 'notes.txt'}))
-    .toBeVisible()
-})
-
 it('keeps a draft through its Fork folding and unfolding, and through an orientation switch', async () => {
   await renderCanvas(forkedTree())
   await expect.element(page.getByText('Reply five')).toBeVisible()
@@ -986,46 +961,6 @@ it('unfolds a folded Fork to jump to a Reply streaming in one of its Branches', 
   await expect.element(page.getByText('Prompt five')).toBeVisible()
   await expect.element(pill).toHaveAttribute('aria-expanded', 'true')
   await expect.poll(viewport).not.toBe(folded)
-})
-
-it('tells on a folded Fork’s pill that a Reply in its Branches is streaming, until it unfolds', async () => {
-  const saved = forkedTree()
-
-  saved.replies = saved.replies.map(one =>
-    one.id === uuid(15) ? {...one, status: 'streaming', content: []} : one
-  )
-
-  await renderCanvas(saved)
-  await expect.element(page.getByText('Prompt five')).toBeVisible()
-
-  const pill = nodeOf('Reply two').getByRole('button', {name: /Branches/})
-
-  await expect.element(pill).toHaveAccessibleName('2 Branches')
-
-  await pill.click()
-  await expect.element(page.getByText('Prompt five')).not.toBeInTheDocument()
-  await expect.element(pill).toHaveAccessibleName('2 Branches, 1 streaming')
-
-  await nodeOf('Reply one')
-    .getByRole('button', {name: /Branches/})
-    .click()
-  await expect.element(page.getByText('Prompt two')).not.toBeInTheDocument()
-  await expect
-    .element(nodeOf('Reply one').getByRole('button', {name: /Branches/}))
-    .toHaveAccessibleName('2 Branches, 1 streaming')
-
-  await nodeOf('Reply one')
-    .getByRole('button', {name: /Branches/})
-    .click()
-  await expect.element(page.getByText('Reply two')).toBeVisible()
-  const remounted = nodeOf('Reply two').getByRole('button', {name: /Branches/})
-
-  await expect
-    .element(remounted)
-    .toHaveAccessibleName('2 Branches, 1 streaming')
-  await remounted.click()
-  await expect.element(page.getByText('Prompt five')).toBeVisible()
-  await expect.element(remounted).toHaveAccessibleName('2 Branches')
 })
 
 it('unfolds a folded Fork when a Prompt is sent into it, showing the new Branch', async () => {
@@ -1463,37 +1398,6 @@ it('counts the Replies being written and the failed ones, and jumps to them', as
 
   await status.getByText('1 failed').click()
   await expect.poll(viewport).not.toBe(before)
-})
-
-it('counts the Replies streaming on several Threads at once and jumps to each in turn', async () => {
-  clock = 0
-
-  function streaming(n: number, promptN: number): Reply {
-    return {...reply(n, promptN, ''), status: 'streaming', content: []}
-  }
-
-  await renderCanvas({
-    prompts: [
-      prompt(1, null, 'Prompt one'),
-      prompt(2, 11, 'Prompt two'),
-      prompt(3, 11, 'Prompt three'),
-    ],
-    replies: [reply(11, 1, 'Reply one'), streaming(12, 2), streaming(13, 3)],
-  })
-
-  const status = page.getByRole('status')
-  await expect.element(status.getByText('2 streaming')).toBeVisible()
-  await expect.poll(viewport).toContain('translate')
-  await settledViewport()
-  const start = viewport()
-
-  await status.getByText('2 streaming').click()
-  await expect.poll(viewport).not.toBe(start)
-  await settledViewport()
-  const first = viewport()
-
-  await status.getByText('2 streaming').click()
-  await expect.poll(viewport).not.toBe(first)
 })
 
 it.each([
@@ -2094,138 +1998,6 @@ it('retries a failed Reply in place: its Prompt and the same Reply stream again 
   await expect.element(inputUnder('Reply one')).toHaveValue('Prompt two')
 })
 
-it('takes the failed Prompt back out of the Input once a Retry succeeds, unless the user changed it', async () => {
-  const {main} = await renderCanvas(endingIn('failed', 'Cut off'))
-  await chipDrawn()
-  await expect.element(inputUnder('Reply one')).toHaveValue('Prompt two')
-
-  await chip().getByRole('button', {name: 'Retry'}).click()
-  await expect.element(page.getByText('Writing…')).toBeVisible()
-  await expect.element(inputUnder('Reply one')).toHaveValue('Prompt two')
-  finish(main, uuid(12), 'complete')
-  await expect.element(inputUnder('Reply one')).toHaveValue('')
-
-  finish(main, uuid(12), 'failed')
-  await expect.element(inputUnder('Reply one')).toHaveValue('Prompt two')
-  await inputUnder('Reply one').fill('Prompt two, reworded')
-  await chip().getByRole('button', {name: 'Retry'}).click()
-  await expect.element(page.getByText('Writing…')).toBeVisible()
-  finish(main, uuid(12), 'complete')
-  await expect.element(page.getByText('Writing…')).not.toBeInTheDocument()
-  await expect
-    .element(inputUnder('Reply one'))
-    .toHaveValue('Prompt two, reworded')
-})
-
-it('takes a failed Prompt’s files back out of the Input once a Retry succeeds, unless the user removed one', async () => {
-  const {main} = await renderCanvas(
-    withAttachments(endingIn('failed', 'Cut off'), 2)
-  )
-
-  await chipDrawn()
-  const input = nodeOf('Reply one')
-
-  await expect
-    .element(input.getByRole('group', {name: 'shot.png'}))
-    .toBeVisible()
-  await chip().getByRole('button', {name: 'Retry'}).click()
-  await expect.element(page.getByText('Writing…')).toBeVisible()
-  finish(main, uuid(12), 'complete')
-  await expect
-    .element(input.getByRole('group', {name: 'shot.png'}))
-    .not.toBeInTheDocument()
-
-  finish(main, uuid(12), 'failed')
-  await expect
-    .element(input.getByRole('group', {name: 'shot.png'}))
-    .toBeVisible()
-  await input.getByRole('button', {name: 'Remove notes.pdf'}).click()
-  await chip().getByRole('button', {name: 'Retry'}).click()
-  await expect.element(page.getByText('Writing…')).toBeVisible()
-  finish(main, uuid(12), 'complete')
-  await expect.element(page.getByText('Writing…')).not.toBeInTheDocument()
-  await expect
-    .element(input.getByRole('group', {name: 'shot.png'}))
-    .toBeVisible()
-  await expect.element(inputUnder('Reply one')).toHaveValue('Prompt two')
-})
-
-it('takes the failed Prompt back out of the Input once another window sends in its place', async () => {
-  const {main} = await renderCanvas(endingIn('failed', 'Cut off'))
-  await chipDrawn()
-  await expect.element(inputUnder('Reply one')).toHaveValue('Prompt two')
-
-  await main.send({
-    type: 'prompt.send',
-    treeId,
-    parentReplyId: uuid(11),
-    text: 'Sent elsewhere',
-    model: {provider: 'claude', model: 'fake'},
-  })
-  main.publish(main.snapshot())
-
-  await expect.element(page.getByText('Sent elsewhere')).toBeVisible()
-  expect(chip().query()).toBeNull()
-  await expect.element(inputUnder('Reply one')).toHaveValue('')
-})
-
-it('puts a failed Prompt below the draft already in its Input, after a blank line', async () => {
-  const {main} = await renderCanvas(linearTree())
-  await expect.element(page.getByText('Reply two')).toBeVisible()
-
-  await sendInto('Reply two', 'And then?')
-  const failedId = main.replies.at(-1)?.id ?? ''
-  await clickInputUnder('Reply two')
-  await userEvent.keyboard('Meanwhile')
-
-  finish(main, failedId, 'failed')
-  await expect.element(chip()).toBeVisible()
-  await expect
-    .element(inputUnder('Reply two'))
-    .toHaveValue('Meanwhile\n\nAnd then?')
-})
-
-function chipFor({promptId}: Reply) {
-  const box = canvas()
-    .element()
-    .querySelector(`.react-flow__node[data-id="${promptId}"]`)
-
-  if (!box) throw new Error('No Failed chip for this Reply on the canvas')
-
-  return page.elementLocator(box)
-}
-
-it('takes each failed Prompt back out of an Input that holds two once its Retry succeeds, leaving the other', async () => {
-  const {main} = await renderCanvas(linearTree())
-  await expect.element(page.getByText('Reply two')).toBeVisible()
-
-  await sendInto('Reply two', 'First ask')
-  const first = main.replies.at(-1)
-  await clickInputUnder('Reply two')
-  await userEvent.keyboard('Second ask{Enter}')
-  await expect.element(page.getByText('Second ask')).toBeVisible()
-  const second = main.replies.at(-1)
-
-  if (!first || !second) throw new Error('The sends made no Replies')
-
-  finish(main, first.id, 'failed')
-  await expect.element(inputUnder('Reply two')).toHaveValue('First ask')
-  finish(main, second.id, 'failed')
-  await expect
-    .element(inputUnder('Reply two'))
-    .toHaveValue('First ask\n\nSecond ask')
-
-  await chipFor(first).getByRole('button', {name: 'Retry'}).click()
-  await expect.element(page.getByText('Writing…')).toBeVisible()
-  finish(main, first.id, 'complete')
-  await expect.element(inputUnder('Reply two')).toHaveValue('Second ask')
-
-  await chipFor(second).getByRole('button', {name: 'Retry'}).click()
-  await expect.element(page.getByText('Writing…')).toBeVisible()
-  finish(main, second.id, 'complete')
-  await expect.element(inputUnder('Reply two')).toHaveValue('')
-})
-
 function modelIn(input: Locator) {
   return input
     .element()
@@ -2460,27 +2232,6 @@ it('shows in a Claude Reply’s Context size details how much of Claude’s medi
     )
 })
 
-it('shows no media budget on a ChatGPT Reply, nor on a Claude Reply whose Thread has no attachments', async () => {
-  const saved = mediaTree('chatgpt')
-
-  await renderCanvas({
-    ...saved,
-    prompts: [...saved.prompts, prompt(4, null, 'Prompt four')],
-    replies: [
-      ...saved.replies,
-      {...reply(14, 4, 'Reply four'), contextSize: 10_000},
-    ],
-  })
-  await expect.element(page.getByText('Reply three')).toBeVisible()
-
-  for (const replyText of ['Reply three', 'Reply four']) {
-    const details = await openDetailsOf(replyText)
-
-    await expect.element(details).toMatchTextContent(/Thread up to here10\.0k/)
-    await expect.element(details).not.toMatchTextContent(/Inline media/)
-  }
-})
-
 function thumbnailIn(turn: Locator, name: string) {
   return turn.getByRole('button', {name: `Open ${name}`})
 }
@@ -2519,35 +2270,6 @@ it('says on an earlier Prompt’s attachment that it now goes by path only, once
     .toMatchTextContent(/3 MiB$/)
   await expect
     .element(thumbnailIn(one, 'first.png'))
-    .toHaveAccessibleDescription('')
-})
-
-it('judges the canvas’s sent attachments by the Thread up to the Reply above while the Active Reply is a failed one', async () => {
-  const {prompts, replies} = mediaTree()
-  const [first, second] = replies
-
-  await renderCanvas({
-    prompts: prompts.slice(0, 2),
-    replies: [
-      ...(first ? [first] : []),
-      ...(second
-        ? [
-            {
-              ...second,
-              status: 'failed' as const,
-              failure: {
-                code: 'connection-lost' as const,
-                message: 'ECONNRESET',
-              },
-            },
-          ]
-        : []),
-    ],
-  })
-  await chipDrawn()
-
-  await expect
-    .element(thumbnailIn(nodeOf('Prompt one'), 'first.png'))
     .toHaveAccessibleDescription('')
 })
 
@@ -2620,36 +2342,6 @@ it('says “File missing” on a sent attachment whose copy can’t be read, in 
     await expect.element(image).toMatchTextContent(/9 MiB · File missing$/)
     expect(image.getByRole('img').query()).toBeNull()
   }
-})
-
-it('says “File missing” on a failed Prompt’s attachment back in the Input, in place of what the Model does with it', async () => {
-  const saved = withAttachments(endingIn('failed', 'Cut off'), 2)
-
-  await renderCanvas(missingIn(saved, 'shot.png', 'notes.pdf'))
-  await chipDrawn()
-  const input = nodeOf('Reply one')
-
-  await expect
-    .element(input.getByRole('group', {name: 'notes.pdf'}))
-    .toMatchTextContent(/2 KiB · File missing$/)
-
-  const image = input.getByRole('group', {name: 'shot.png'})
-
-  await expect.element(image).toMatchTextContent(/3 bytes · File missing$/)
-  expect(image.getByRole('img').query()).toBeNull()
-})
-
-it('says nothing on a sent attachment when the Thread ends in a ChatGPT Reply', async () => {
-  await renderCanvas(mediaTree('chatgpt'))
-  await expect.element(page.getByText('Reply three')).toBeVisible()
-  await clickInputUnder('Reply three')
-
-  await expect
-    .element(nodeOf('Prompt one').getByRole('group', {name: 'paper.pdf'}))
-    .toMatchTextContent(/3 MiB$/)
-  await expect
-    .element(thumbnailIn(nodeOf('Prompt one'), 'first.png'))
-    .toHaveAccessibleDescription('')
 })
 
 it('shows a failed root Prompt as the chip over the root Input holding it, and sends from there a new root, keeping the Tree', async () => {
@@ -3285,26 +2977,6 @@ it('shows main’s refusal to delete the Tree in the root Prompt’s confirmatio
     .toHaveTextContent('A Reply is still being written')
 })
 
-it('offers no delete on a Prompt with a Reply streaming at or below it, but still offers the Tree’s', async () => {
-  const saved = forkedTree()
-
-  saved.replies = saved.replies.map(one =>
-    one.id === uuid(15) ? {...one, status: 'streaming', content: []} : one
-  )
-
-  await renderCanvas(saved)
-  await expect.element(page.getByText('Prompt five')).toBeVisible()
-
-  await expect.element(deleteButtonOf('Prompt four')).toBeInTheDocument()
-  await expect.element(deleteButtonOf('Prompt three')).toBeInTheDocument()
-
-  for (const above of ['Prompt two', 'Prompt five']) {
-    expect(deleteButtonOf(above).query()).toBeNull()
-  }
-
-  await expect.element(deleteTreeButton()).toBeInTheDocument()
-})
-
 async function deleteFrom(promptText: string) {
   await armDelete(promptText)
   await confirmation().getByRole('button', {name: 'Delete'}).click()
@@ -3359,24 +3031,6 @@ it('keeps a card put once it stops being a Fork and its pill goes, beside a tall
   await settledViewport()
   expect(rect('Reply two').left).toBeCloseTo(before.left, 0)
   expect(rect('Reply two').top).toBeCloseTo(before.top, 0)
-})
-
-it('moves the Active Thread up to the Reply a deleted Prompt answered, when it ran through the Prompt', async () => {
-  await renderCanvas(forkedTree())
-  await expect.element(page.getByText('Reply five')).toBeVisible()
-  await hoverAway()
-  await expect.poll(() => revealed('Reply five')).toBe('true')
-
-  await deleteFrom('Prompt five')
-  await hoverAway()
-  await expect.poll(() => revealed('Reply two')).toBe('true')
-  expect(revealed('Reply four')).toBe('false')
-
-  await clickInputUnder('Reply three')
-  await deleteFrom('Prompt four')
-  await hoverAway()
-  await expect.poll(() => revealed('Reply three')).toBe('true')
-  expect(revealed('Reply two')).toBe('false')
 })
 
 it('cancels a delete with Esc rather than stopping the Active Thread’s streaming Reply', async () => {

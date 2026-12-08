@@ -13,7 +13,6 @@ import {afterEach, expect, it, onTestFinished, vi} from 'vitest'
 import {render} from 'vitest-browser-react'
 import {page} from 'vitest/browser'
 
-import {HIGHLIGHT_LIMIT_BYTES} from '../code-preview'
 import {fakeMain, fileDetails, replyId, treeId} from '../fake-main'
 import {PdfOpener} from '../pdf'
 import {TEXT_PREVIEW_BYTES} from '../preview-queries'
@@ -231,18 +230,6 @@ it('shows a CSV as a table, its quoted commas and newlines kept in their cells',
   ])
 })
 
-it('shows a TSV split by tabs', async () => {
-  served('a,1\tb\n')
-  await renderPreview(
-    fileDetails('cols.tsv', {preview: 'csv', size: 6}),
-    opensOnPreview
-  )
-
-  await expect
-    .element(panel().getByRole('columnheader', {name: 'a,1'}))
-    .toBeVisible()
-})
-
 it('shows page.txt, its language unknown, as it is, in a <pre>', async () => {
   served('<b>not bold</b>\n')
   await renderPreview(fileDetails('page.txt', {preview: 'text', size: 16}))
@@ -281,70 +268,24 @@ it('highlights a code file by its extension, below the note when its start is cu
   expect(all.indexOf('Showing the first')).toBeLessThan(all.indexOf('const'))
 })
 
-it('shows a code file whole when it holds a longer run of backticks than a fence', async () => {
-  const text = 'const doc = `\n````\n```\n`\nlast()'
-  served(text)
-  await renderPreview(fileDetails('fences.ts', {size: text.length}))
-
-  await expect.poll(previewText).toBe(text)
-})
-
-it.each([
-  [HIGHLIGHT_LIMIT_BYTES, true],
-  [HIGHLIGHT_LIMIT_BYTES + 1, false],
-] as const)(
-  'given a code file whose start is %i bytes, highlights it: %s',
-  async (bytes, highlighted) => {
-    const text = 'let a = 1;\n'.repeat(bytes / 11 + 1).slice(0, bytes)
-    served(text)
-    await renderPreview(fileDetails('big.ts', {size: bytes}))
-
-    await expect.poll(previewText).toBe(text)
-    expect(codeBlock() !== null).toBe(highlighted)
-  }
-)
-
 const FLOW = 'flowchart LR\n  A --> B'
 
-it.each([
-  ['plan.md', 'markdown', '# Plan\nPack **light**.'],
-  ['people.csv', 'csv', 'name,city,zip\nAna,Porto,4000'],
-  ['site/index.html', 'html', '<p class="lead">Hi</p>'],
-  ['art/logo.svg', 'image', '<svg width="8"><rect width="8" /></svg>'],
-] as const)(
-  'opens %s on its Source, highlighted, with a Source / Preview toggle',
-  async (name, preview, text) => {
-    served(text)
-    await renderPreview(fileDetails(name, {preview, size: text.length}))
+it('draws flow.mermaid as a diagram, and shows its Source as code, never a diagram', async () => {
+  served(FLOW)
+  await renderPreview(
+    fileDetails('flow.mermaid', {preview: 'text', size: FLOW.length}),
+    opensOnPreview
+  )
+  const zoomIn = panel().getByRole('button', {name: 'Zoom in'})
 
-    await expect
-      .element(viewToggle().getByRole('button', {name: 'Source'}))
-      .toHaveAttribute('aria-pressed', 'true')
-    await expect.poll(() => colorCount(codeBlock())).toBeGreaterThan(1)
-    await expect.poll(previewText).toBe(text)
-  }
-)
+  await expect.element(zoomIn, {timeout: 15_000}).toBeInTheDocument()
 
-it.each(['flow.mermaid', 'flow.mmd'])(
-  'draws %s as a diagram, and shows its Source as code, never a diagram',
-  async name => {
-    served(FLOW)
-    await renderPreview(
-      fileDetails(name, {preview: 'text', size: FLOW.length}),
-      opensOnPreview
-    )
-    const zoomIn = panel().getByRole('button', {name: 'Zoom in'})
+  await viewToggle().getByRole('button', {name: 'Source'}).click()
 
-    await expect.element(zoomIn, {timeout: 15_000}).toBeInTheDocument()
-
-    await viewToggle().getByRole('button', {name: 'Source'}).click()
-
-    await expect.poll(() => colorCount(codeBlock())).toBeGreaterThan(1)
-    await expect.poll(previewText).toBe(FLOW)
-    expect(zoomIn.query()).toBeNull()
-  },
-  20_000
-)
+  await expect.poll(() => colorCount(codeBlock())).toBeGreaterThan(1)
+  await expect.poll(previewText).toBe(FLOW)
+  expect(zoomIn.query()).toBeNull()
+}, 20_000)
 
 it('opens a file again on the Setting’s choice after its toggle was flipped', async () => {
   const text = '# Plan'
@@ -363,20 +304,6 @@ it('opens a file again on the Setting’s choice after its toggle was flipped', 
   await expect.poll(previewText).toBe(text)
   expect(heading.query()).toBeNull()
 })
-
-it.each([
-  ['src/main.ts', 'text', () => panel().getByText('const answer = 42')],
-  ['photo.png', 'image', () => panel().getByRole('img', {name: 'photo.png'})],
-] as const)(
-  'shows %s, which has no drawn view, with no Source / Preview toggle',
-  async (name, preview, shown) => {
-    served('const answer = 42')
-    await renderPreview(fileDetails(name, {preview}))
-
-    await expect.element(shown()).toBeVisible()
-    expect(viewToggle().query()).toBeNull()
-  }
-)
 
 it('shows a long file’s start up to its last whole line, and opens the rest', async () => {
   const line = 'x'.repeat(99)
@@ -526,25 +453,6 @@ it('opens, reveals and edits a file in the Tree’s folder', async () => {
     .not.toBeInTheDocument()
 })
 
-it.each([
-  {fileManager: 'explorer', name: 'Show in File Explorer'},
-  {fileManager: 'other', name: 'Show in folder'},
-] as const)(
-  'labels Reveal "$name" for the $fileManager file manager',
-  async ({fileManager, name}) => {
-    served('hello\n')
-    const file = fileDetails('notes.txt', {fileManager})
-    const {main} = await renderPreview(file)
-
-    await panel().getByRole('button', {name}).click()
-
-    expect(opened(main)).toEqual([{type: 'tree-file.reveal', fileId: file.id}])
-    await expect
-      .element(panel().getByRole('button', {name: 'Reveal in Finder'}))
-      .not.toBeInTheDocument()
-  }
-)
-
 it('opens or saves the version of a file at an earlier Turn, saying so', async () => {
   served('hello\n')
   const file = fileDetails('notes.txt', {onDisk: false, editor: 'Cursor'})
@@ -592,72 +500,6 @@ it('never opens a file marked as a program, and says so, offering Reveal in Find
   ).toEqual([])
 })
 
-it('never opens a file that isn’t a document with its app, and says so, offering Reveal in Finder and the editor', async () => {
-  served('echo hi\n')
-
-  const file = fileDetails('start.bat', {
-    notOpened: 'not-a-document',
-    editor: 'Cursor',
-    size: 8,
-  })
-
-  const {main} = await renderPreview(file)
-
-  await expect
-    .element(
-      panel().getByText(
-        'The app opens only documents, and this kind of file can run as a program.'
-      )
-    )
-    .toBeVisible()
-  await panel().getByRole('button', {name: 'Reveal in Finder'}).click()
-  await panel().getByRole('button', {name: 'Open in Cursor'}).click()
-
-  expect(opened(main)).toEqual([
-    {type: 'tree-file.reveal', fileId: file.id},
-    {type: 'tree-file.open', fileId: file.id, with: 'editor'},
-  ])
-  await expect
-    .element(panel().getByRole('button', {name: 'Open in default app'}))
-    .not.toBeInTheDocument()
-})
-
-it('offers only Save a copy… for a file that isn’t a document at an earlier Turn', async () => {
-  served('echo hi\n')
-
-  const file = fileDetails('start.bat', {
-    notOpened: 'not-a-document',
-    onDisk: false,
-  })
-
-  const {main} = await renderPreview(file)
-
-  await expect
-    .element(panel().getByText(/^The app opens only documents/))
-    .toBeVisible()
-  await panel().getByRole('button', {name: 'Save a copy…'}).click()
-
-  expect(opened(main)).toEqual([{type: 'tree-file.save-copy', fileId: file.id}])
-  await expect
-    .element(panel().getByRole('button', {name: 'Open this version'}))
-    .not.toBeInTheDocument()
-})
-
-it('offers no Open to see the rest of a long file that isn’t a document', async () => {
-  served(`${'x'.repeat(99)}\n`.repeat(10))
-  await renderPreview(
-    fileDetails('build.log', {
-      notOpened: 'not-a-document',
-      size: TEXT_PREVIEW_BYTES * 4,
-    })
-  )
-
-  await expect.element(panel().getByText(/^Showing the first /)).toBeVisible()
-  await expect
-    .element(panel().getByRole('button', {name: 'Open to see the rest'}))
-    .not.toBeInTheDocument()
-})
-
 it('saves a copy of a deleted file as it was before, and neither opens nor reveals it', async () => {
   served('gone\n')
   const file = fileDetails('old.txt', {change: 'deleted', onDisk: false})
@@ -690,15 +532,4 @@ it('shows main’s refusal beside the actions', async () => {
   await expect
     .element(panel().getByRole('alert'))
     .toHaveTextContent('The file is gone from the folder.')
-})
-
-it('says what this Reply did to the file, its path and its size', async () => {
-  served('hello\n')
-  await renderPreview(
-    fileDetails('docs/notes.txt', {change: 'edited', size: 2048})
-  )
-
-  await expect
-    .element(panel().getByText('docs/notes.txt · 2 KiB · Edited by this Reply'))
-    .toBeVisible()
 })

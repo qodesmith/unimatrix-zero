@@ -9,6 +9,24 @@ import {PROVIDER_NAMES, concreteOf, findModel} from '@uz/contract/providers'
 
 export type WantedModel = ModelChoice & {entry: string | null}
 
+export function wantedOf(
+  picked: WantedModel | null,
+  attachedTo: ModelChoice | null,
+  lastModel: ModelChoice | null
+): WantedModel | null {
+  if (picked) return picked
+
+  const recorded = attachedTo ?? lastModel
+
+  return (
+    recorded && {
+      provider: recorded.provider,
+      model: recorded.model,
+      entry: null,
+    }
+  )
+}
+
 export interface ModelPickInput {
   wanted: WantedModel | null
   statuses: ProviderStatus[]
