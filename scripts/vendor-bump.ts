@@ -1,6 +1,4 @@
 /**
- * `bun run vendor-bump providers` moves the Agent SDK, `claude` and Codex;
- * `bun run vendor-bump git` moves the app's own `git`, which gets its own PR.
  * Prints only the pins it moved, one per line: the weekly bump reads its
  * stdout.
  */
