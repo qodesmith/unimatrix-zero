@@ -2126,7 +2126,7 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
     }
   }, 180_000)
 
-  it('[dep:codex-skills] offers a library Skill only in the threads of a Tree that has it on, on one app-server, keeps each thread to its own Skills when resumed on another and forked, and keeps a Skill in the home’s .agents/skills and one in the git repo’s .agents/skills above the working copy out of all of them, while offering the working copy’s own; names a Skill after the nearest manifest at or above its real folder, Codex’s before Claude’s, Cursor’s too, and a linked Skill whose real folder has none plainly', async () => {
+  it('[dep:codex-skills] offers a library Skill, and the working copy’s own in .agents/skills and in .claude/skills, only in the threads of a Tree that has them on, on one app-server whose extra roots hold the .claude/skills one for every thread, keeps each thread to its own Skills when resumed on another and forked, and keeps out of all of them a Skill in the home’s .agents/skills, one in the git repo’s .agents/skills above the working copy, and one in the working copy’s own .agents/skills that no Tree has on; names a Skill after the nearest manifest at or above its real folder, Codex’s before Claude’s, Cursor’s too, and a linked Skill whose real folder has none plainly', async () => {
     if (!folder || !signedIn) return
 
     const api = await startRecordingApi(signedIn)
@@ -2194,7 +2194,15 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
 
     skillIn(path.join(repo, '.agents', 'skills', 'parent-word'))
     const linked = path.join(repo, 'work')
-    skillIn(path.join(linked, '.agents', 'skills', 'own-word'))
+    skillIn(path.join(linked, '.agents', 'skills', 'own-off-word'))
+
+    const agentsOwn = skillIn(
+      path.join(linked, '.agents', 'skills', 'agents-own-word')
+    )
+
+    const claudeOwn = skillIn(
+      path.join(linked, '.claude', 'skills', 'claude-own-word')
+    )
 
     const answers: string[] = []
 
@@ -2220,7 +2228,15 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
 
     const on = {
       ...off,
+      // A root that no longer exists, as when its Tree was deleted.
+      skillRoots: [
+        ...off.skillRoots,
+        claudeOwn,
+        path.join(linked, '.claude', 'skills', 'gone-word'),
+      ],
       skills: [
+        {name: 'agents-own-word', folder: agentsOwn, namespace: null},
+        {name: 'claude-own-word', folder: claudeOwn, namespace: null},
         {name: 'library-word', folder: libraryWord, namespace: null},
         {name: 'both-word', folder: bothWord, namespace: 'codex-kit'},
         {name: 'claude-word', folder: claudeWord, namespace: 'claude-only-kit'},
@@ -2275,8 +2291,8 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
 
       expect(forked.session?.sessionId).not.toBe(b.session.sessionId)
 
-      // Codex found the home's and the repo's Skills, so only the off-rules keep them out.
-      for (const word of ['stray-word', 'parent-word']) {
+      // Codex found these, so only the off-rules keep them out.
+      for (const word of ['stray-word', 'parent-word', 'own-off-word']) {
         expect(answers.some(answer => answer.includes(word))).toBe(true)
       }
 
@@ -2296,7 +2312,9 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
       for (const sent of [startedOn, resumedOn]) {
         expect(sent).not.toContain('stray-word')
         expect(sent).not.toContain('parent-word')
-        expect(sent).toContain('own-word')
+        expect(sent).not.toContain('own-off-word')
+        expect(sent).toContain('agents-own-word')
+        expect(sent).toContain('claude-own-word')
       }
 
       for (const sent of [startedOff, resumedOff, forkedOff]) {
@@ -2316,7 +2334,9 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
 
         expect(sent).not.toContain('stray-word')
         expect(sent).not.toContain('parent-word')
-        expect(sent).toContain('own-word')
+        expect(sent).not.toContain('own-off-word')
+        expect(sent).not.toContain('agents-own-word')
+        expect(sent).not.toContain('claude-own-word')
       }
 
       await closed()

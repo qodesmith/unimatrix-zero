@@ -9,9 +9,9 @@ type Skilled = Pick<ReplyRequest, 'skills' | 'skillRoots' | 'workingCopy'> & {
 }
 
 /**
- * `system` follows Built-in Skills. `repo` also holds the `.agents/skills` of
- * every folder above the working copy up to its git repo's root, so only the
- * working copy's own stay on.
+ * `system` follows Built-in Skills. `repo` holds the working copy's own
+ * `.agents/skills` and those of every folder above it up to its git repo's
+ * root, and only the working copy's own that are on can be in `skills`.
  */
 const RULED_SCOPES = new Set(['user', 'admin', 'repo'])
 
@@ -25,6 +25,25 @@ function isUnder(folder: string, parent: string) {
   return !relative.startsWith('..') && !path.isAbsolute(relative)
 }
 
+type Server = Pick<AppServer, 'request'>
+
+/**
+ * Each app-server's roots so far: a thread opening in another Tree would drop
+ * a Working copy's `.claude/skills` another thread still reads. Off-rules keep
+ * each thread to its own.
+ */
+const rootsSent = new WeakMap<Server, Set<string>>()
+
+function rootsFor(server: Server, skillRoots: string[]) {
+  const roots = rootsSent.get(server) ?? new Set()
+
+  for (const root of skillRoots) roots.add(root)
+
+  rootsSent.set(server, roots)
+
+  return [...roots]
+}
+
 export type SkillRules = Awaited<ReturnType<typeof skillRulesOf>>
 
 /**
@@ -32,10 +51,12 @@ export type SkillRules = Awaited<ReturnType<typeof skillRulesOf>>
  * thread's off-rules, so every thread opening sends both again.
  */
 export async function skillRulesOf(
-  server: Pick<AppServer, 'request'>,
+  server: Server,
   {skills, skillRoots, workingCopy, vendorProgram}: Skilled
 ) {
-  await server.request('skills/extraRoots/set', {extraRoots: skillRoots})
+  await server.request('skills/extraRoots/set', {
+    extraRoots: rootsFor(server, skillRoots),
+  })
 
   const listed = await server.request('skills/list', {
     cwds: [workingCopy],
@@ -51,8 +72,6 @@ export async function skillRulesOf(
     path.join(vendorProgram.configDir, 'plugins', 'cache')
   )
 
-  const own = path.join(await real(workingCopy), '.agents', 'skills')
-
   const off = await Promise.all(
     listed.data
       .flatMap(entry => entry.skills)
@@ -60,10 +79,7 @@ export async function skillRulesOf(
       .map(async skill => {
         const folder = await real(path.dirname(skill.path))
 
-        const kept =
-          on.has(folder) ||
-          isUnder(folder, remotePlugins) ||
-          (skill.scope === 'repo' && isUnder(folder, own))
+        const kept = on.has(folder) || isUnder(folder, remotePlugins)
 
         return kept ? [] : [skill.path]
       })

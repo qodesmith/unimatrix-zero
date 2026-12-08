@@ -69,7 +69,7 @@ function fakeAppServer(listed: ReturnType<typeof listing>) {
   return {server, requests}
 }
 
-it('points Codex at every library Skill, rescans the Tree’s working copy, and turns off each user or admin Skill the Tree hasn’t on and each repo Skill above the working copy, by its path, whichever path reaches an on one', async () => {
+it('points Codex at every library Skill, rescans the Tree’s working copy, and turns off each user, admin or repo Skill the Tree hasn’t on, the working copy’s own and those above it included, by its path, whichever path reaches an on one', async () => {
   const base = root()
   const configDir = path.join(base, 'codex-home')
   const library = skillIn(path.join(base, 'library', 'on'))
@@ -80,6 +80,9 @@ it('points Codex at every library Skill, rescans the Tree’s working copy, and 
   const offLibrary = skillIn(path.join(base, 'library', 'off'))
   const admin = skillIn(path.join(base, 'etc', 'codex', 'skills', 'admin'))
   const above = skillIn(path.join(base, '.agents', 'skills', 'above'))
+  const own = path.join(base, 'tree', '.agents', 'skills')
+  const ownOn = skillIn(path.join(own, 'on'))
+  const ownOff = skillIn(path.join(own, 'off'))
 
   const {server, requests} = fakeAppServer(
     listing([
@@ -89,16 +92,17 @@ it('points Codex at every library Skill, rescans the Tree’s working copy, and 
       {folder: offLibrary, scope: 'user'},
       {folder: admin, scope: 'admin'},
       {folder: path.join(configDir, 'skills', '.system', 'b'), scope: 'system'},
-      {
-        folder: path.join(base, 'tree', '.agents', 'skills', 'r'),
-        scope: 'repo',
-      },
+      {folder: ownOn, scope: 'repo'},
+      {folder: ownOff, scope: 'repo'},
       {folder: above, scope: 'repo'},
     ])
   )
 
   const rules = await skillRulesOf(server, {
-    skills: [{name: 'on', folder: library, namespace: null}],
+    skills: [
+      {name: 'on', folder: library, namespace: null},
+      {name: 'on', folder: ownOn, namespace: null},
+    ],
     skillRoots: [library, offLibrary],
     workingCopy: path.join(base, 'tree'),
     vendorProgram: {configDir},
@@ -115,7 +119,7 @@ it('points Codex at every library Skill, rescans the Tree’s working copy, and 
     },
   ])
   expect(rules).toEqual({
-    'skills.config': [above, admin, stray, offLibrary].map(folder => ({
+    'skills.config': [above, admin, stray, offLibrary, ownOff].map(folder => ({
       path: path.join(folder, 'SKILL.md'),
       enabled: false,
     })),
@@ -159,4 +163,32 @@ it('turns off a user Skill under CODEX_HOME/plugins but outside the remote plugi
   ).toEqual({
     'skills.config': [{path: path.join(placed, 'SKILL.md'), enabled: false}],
   })
+})
+
+it('sends an app-server every extra root it was sent before, so a thread in another Tree keeps its Working copy’s Skills, and a new app-server only the roots it is sent', async () => {
+  const base = root()
+  const first = fakeAppServer(listing([]))
+  const next = fakeAppServer(listing([]))
+
+  const skilled = {
+    skills: [],
+    workingCopy: path.join(base, 'tree'),
+    vendorProgram: {configDir: path.join(base, 'codex-home')},
+  }
+
+  await skillRulesOf(first.server, {...skilled, skillRoots: ['/a', '/b']})
+  await skillRulesOf(first.server, {...skilled, skillRoots: ['/b', '/c']})
+  await skillRulesOf(next.server, {...skilled, skillRoots: ['/c']})
+
+  function rootsSent({requests}: ReturnType<typeof fakeAppServer>) {
+    return requests.flatMap(({method, params}) =>
+      method === 'skills/extraRoots/set' ? [params] : []
+    )
+  }
+
+  expect(rootsSent(first)).toEqual([
+    {extraRoots: ['/a', '/b']},
+    {extraRoots: ['/a', '/b', '/c']},
+  ])
+  expect(rootsSent(next)).toEqual([{extraRoots: ['/c']}])
 })
