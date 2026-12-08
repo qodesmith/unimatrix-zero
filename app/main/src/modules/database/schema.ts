@@ -186,8 +186,8 @@ export const treeSkills = sqliteTable(
 
 /**
  * A Skill in a Working copy's own `.agents/skills` or `.claude/skills`, from
- * the first scan that found it: its switch, and its name then, so two on in
- * the Tree that no one Working copy holds both of still clash.
+ * the first scan that found it: its switch, and its name as last found, so two
+ * on in the Tree that no one Working copy holds both of still clash.
  */
 export const treeOwnSkills = sqliteTable(
   'tree_own_skills',

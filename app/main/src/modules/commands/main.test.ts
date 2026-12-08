@@ -2341,12 +2341,13 @@ describe('a Tree’s own Skills', () => {
     ])
   })
 
-  it('switch off one renamed to the name of another on, keeping the other', async () => {
+  it('switch off one renamed to the name of another on, keeping the other and saying so', async () => {
     const copy = newFolder('copy')
     writeSkill(path.join(copy, '.agents/skills/review'), 'review')
     writeSkill(path.join(copy, '.agents/skills/check'), 'check')
     const tree = await createTree()
     await ownListed(tree.id)
+    published = []
 
     writeSkill(path.join(copy, '.agents/skills/check'), 'review')
     await ownListed(tree.id)
@@ -2355,6 +2356,31 @@ describe('a Tree’s own Skills', () => {
       ownSkillSwitch('review', false, '.agents/skills/check'),
       ownSkillSwitch('review', true),
     ])
+    expect(clashesTold()).toEqual([
+      {
+        name: 'review',
+        on: {type: 'tree', path: '.agents/skills/review'},
+        off: {type: 'tree', path: '.agents/skills/check'},
+      },
+    ])
+  })
+
+  it('keep a switch per folder, so one set in one Thread holds in another with that folder', async () => {
+    const tree = await createTree()
+    writeSkill(path.join(newFolder('copy'), '.agents/skills/review'), 'review')
+    await ownListed(tree.id)
+    await value({
+      type: 'tree.set-own-skill',
+      treeId: tree.id,
+      path: '.agents/skills/review',
+      on: false,
+    })
+
+    ownFolder = newFolder('other')
+    writeSkill(path.join(ownFolder, '.agents/skills/review'), 'review')
+    await sendPrompt(tree.id, null)
+
+    expect(sentSkills()[0]?.skills).toEqual([])
   })
 
   it('are none, and record nothing, for a Thread with no folder', async () => {

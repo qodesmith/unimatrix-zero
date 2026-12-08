@@ -175,7 +175,14 @@ export function createSkills({
   function scanOwn(treeId: string, folder: string) {
     const found = ownSkillsIn(folder)
 
-    if (recordOwnSkills(db, treeId, found)) onTreeChanged(treeId)
+    const recorded = recordOwnSkills(db, treeId, found)
+
+    if (recorded) onTreeChanged(treeId)
+
+    if (recorded && recorded.clashes.length > 0) {
+      untold = {...untold, clashes: [...untold.clashes, ...recorded.clashes]}
+      publishLibrary()
+    }
 
     return found
   }
@@ -306,7 +313,6 @@ export function createSkills({
       return row ? ownSkill(row) : null
     },
 
-    /** Empty for no folder. */
     ownSkills: (treeId: string, folder: string | null) =>
       folder === null ? [] : scanOwn(treeId, folder),
 

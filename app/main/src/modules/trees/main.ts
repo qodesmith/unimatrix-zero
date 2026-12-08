@@ -44,7 +44,8 @@ import {
 export type {NewTreeSkills, SkillRef} from './skill-switches'
 
 export {
-  recordOwnSkills,
+  insertOwnSkills,
+  renameOwnSkills,
   switchSkillsOff,
   switchSkillsOn,
 } from './skill-switches'

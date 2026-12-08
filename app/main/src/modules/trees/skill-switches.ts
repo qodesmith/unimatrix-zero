@@ -108,9 +108,7 @@ export function insertNewTreeSkills(
 }
 
 /** One of the Tree's own Skills, by its folder from the Working copy's root. */
-export interface OwnSkillRef {
-  path: string
-}
+export type OwnSkillRef = Pick<OwnSkillSwitch, 'path'>
 
 export type SkillRef = FolderSkillRef | PluginSkillRef | OwnSkillRef
 
@@ -132,23 +130,26 @@ function setOwnSkills(
     .run()
 }
 
-/**
- * Records a switch for each Skill no scan found before, and the name each
- * one found has now.
- */
-export function recordOwnSkills(
+export function insertOwnSkills(
   db: Writer,
   treeId: string,
-  found: {added: OwnSkillSwitch[]; renamed: Omit<OwnSkillSwitch, 'on'>[]}
+  skills: OwnSkillSwitch[]
 ) {
-  if (found.added.length > 0) {
-    db.insert(treeOwnSkills)
-      .values(found.added.map(skill => ({treeId, ...skill})))
-      .onConflictDoNothing()
-      .run()
-  }
+  if (skills.length === 0) return
 
-  for (const {path, name, namespace} of found.renamed) {
+  db.insert(treeOwnSkills)
+    .values(skills.map(skill => ({treeId, ...skill})))
+    .onConflictDoNothing()
+    .run()
+}
+
+/** The name each of these Skills has now. */
+export function renameOwnSkills(
+  db: Writer,
+  treeId: string,
+  skills: Omit<OwnSkillSwitch, 'on'>[]
+) {
+  for (const {path, name, namespace} of skills) {
     db.update(treeOwnSkills)
       .set({name, namespace})
       .where(

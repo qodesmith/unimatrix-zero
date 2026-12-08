@@ -3,8 +3,8 @@ import type {
   ClaimedWorkingCopy,
   ReadyWorkingCopy,
 } from '#modules/tree-files/main'
-import type {ReplyHosts} from './deps'
 import type {createInFlight} from './in-flight'
+import type {ReplyHosts} from './types'
 import type {ReplyRequest} from '@uz/contract/host'
 import type {ProviderId} from '@uz/contract/providers'
 import type {Reply} from '@uz/contract/turns'

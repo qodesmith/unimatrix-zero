@@ -1,14 +1,13 @@
 import type {
-  FolderSkillRef,
   NamedSkill,
   OwnSkillSwitch,
   PluginEntry,
-  PluginSkillRef,
   Skill,
   SkillFolderEntry,
   SkillLibrary,
   SkillOrigin,
 } from '@uz/contract/skills'
+import type {Tree} from '@uz/contract/trees'
 
 import {calledAs, clashKeys} from '@uz/contract/skills'
 
@@ -36,11 +35,10 @@ export function alsoIn(
   )
 }
 
-export interface TreeSkillSwitches {
-  folderSkills: FolderSkillRef[]
-  pluginSkills: PluginSkillRef[]
-  ownSkills: OwnSkillSwitch[]
-}
+export type TreeSkillSwitches = Pick<
+  Tree,
+  'folderSkills' | 'pluginSkills' | 'ownSkills'
+>
 
 export interface SkillOn {
   /** As the Model knows it on Codex. */

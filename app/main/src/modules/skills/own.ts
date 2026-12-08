@@ -1,9 +1,10 @@
 import type {Database} from '#modules/database/main'
-import type {OwnSkill} from '@uz/contract/skills'
+import type {OwnSkill, SkillClash} from '@uz/contract/skills'
 
 import {schema} from '#modules/database/main'
 import {
-  recordOwnSkills as recordFound,
+  insertOwnSkills,
+  renameOwnSkills,
   switchSkillsOff,
 } from '#modules/trees/main'
 import {OWN_SKILL_FOLDERS} from '@uz/contract/skills'
@@ -58,8 +59,8 @@ export function ownSkillsIn(workingCopy: string): OwnSkill[] {
 /**
  * Records a switch for each Skill no scan found before: on, unless a Skill on
  * in the Tree has its name, the one found first winning between two new ones.
- * A Skill on whose new name another on has is switched off. True when the
- * Tree's switches changed.
+ * A Skill on renamed to the name of another on is switched off, as for a
+ * Plugin's. Null when the Tree's switches didn't change.
  */
 export function recordOwnSkills(
   db: Database,
@@ -87,25 +88,28 @@ export function recordOwnSkills(
 
     const added = found.filter(skill => !known.has(skill.path))
 
-    if (renamed.length === 0 && added.length === 0) return false
+    if (renamed.length === 0 && added.length === 0) return null
 
-    recordFound(tx, treeId, {added: [], renamed})
+    renameOwnSkills(tx, treeId, renamed)
 
     const kept = onInTree(tx, treeId)
+    const clashes: SkillClash[] = []
 
     for (const skill of renamed) {
       const switchable = ownSkill(skill)
 
-      if (
-        !known.get(skill.path)?.on ||
-        clashesWith(switchable, kept).length === 0
-      ) {
-        continue
-      }
+      const [other] = clashesWith(switchable, kept)
 
+      if (!known.get(skill.path)?.on || !other) continue
+
+      clashes.push({
+        name: switchable.calledAs,
+        on: other.origin,
+        off: switchable.origin,
+      })
       switchSkillsOff(tx, treeId, [switchable.ref])
       kept.splice(
-        kept.findIndex(other => sameRef(other.ref, switchable.ref)),
+        kept.findIndex(each => sameRef(each.ref, switchable.ref)),
         1
       )
     }
@@ -124,8 +128,8 @@ export function recordOwnSkills(
       }
     })
 
-    recordFound(tx, treeId, {added: recorded, renamed: []})
+    insertOwnSkills(tx, treeId, recorded)
 
-    return true
+    return {clashes}
   })
 }

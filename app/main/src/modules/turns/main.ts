@@ -1,5 +1,5 @@
 import type {Continuation} from './continuation'
-import type {CardAnswer, NewPrompt, TurnsDeps} from './deps'
+import type {CardAnswer, NewPrompt, TurnsDeps} from './types'
 import type {CommandResult} from '@uz/contract/commands'
 import type {
   PromptDropped,
@@ -45,7 +45,7 @@ export {PARTIAL_SAVE_MS} from './in-flight'
 
 export type {FinishedReply} from './in-flight'
 
-export type {CardAnswer, NewPrompt, ReplyHosts, TurnsDeps} from './deps'
+export type {CardAnswer, NewPrompt, ReplyHosts, TurnsDeps} from './types'
 
 export type Turns = ReturnType<typeof createTurns>
 
