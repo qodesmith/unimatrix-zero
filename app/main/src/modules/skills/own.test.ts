@@ -79,7 +79,7 @@ describe("a Working copy's own Skills", () => {
     expect(paths()).toEqual([['.agents/skills/a-review', 'review']])
   })
 
-  it('are named after a Plugin manifest above the Working copy, as Codex names them', () => {
+  it('are named after a Plugin manifest at the Working copy’s root', () => {
     write(
       path.join(copy, '.claude-plugin', 'plugin.json'),
       JSON.stringify({name: 'kit'})

@@ -165,7 +165,7 @@ it('turns off a user Skill under CODEX_HOME/plugins but outside the remote plugi
   })
 })
 
-it('sends an app-server every extra root it was sent before, so a thread in another Tree keeps its Working copy’s Skills, and a new app-server only the roots it is sent', async () => {
+it('sends an app-server every extra root it was sent before, and a new app-server only the roots it is sent', async () => {
   const base = root()
   const first = fakeAppServer(listing([]))
   const next = fakeAppServer(listing([]))

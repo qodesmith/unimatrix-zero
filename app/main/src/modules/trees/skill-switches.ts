@@ -143,7 +143,6 @@ export function insertOwnSkills(
     .run()
 }
 
-/** The name each of these Skills has now. */
 export function renameOwnSkills(
   db: Writer,
   treeId: string,
