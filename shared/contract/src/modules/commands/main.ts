@@ -20,6 +20,7 @@ import {
   TreeFileSchema,
 } from '#modules/tree-files/main'
 import {
+  CollectionSchema,
   SETUP_COMMAND_MAX_LENGTH,
   TREE_TITLE_MAX_LENGTH,
   TreeSchema,
@@ -31,6 +32,7 @@ import {
 } from '#modules/turns/main'
 import {z} from 'zod'
 
+import {COLLECTION_COMMANDS, COLLECTION_RESULTS} from './collections'
 import {MCP_SERVER_COMMANDS, MCP_SERVER_RESULTS} from './mcp-servers'
 import {SKILL_COMMANDS, SKILL_RESULTS} from './skills'
 import {TREE_FOLDER_COMMANDS, TreeWorkInFolderResult} from './tree-folder'
@@ -58,6 +60,7 @@ export const TreeListCommand = z.strictObject({
 
 export const TreeListResult = z.strictObject({
   trees: z.array(TreeSchema),
+  collections: z.array(CollectionSchema),
 })
 
 export const TreeOpenCommand = z.strictObject({
@@ -71,9 +74,10 @@ export const TreeRenameCommand = z.strictObject({
   title: z.string().trim().min(1).max(TREE_TITLE_MAX_LENGTH),
 })
 
-export const TreeDeleteCommand = z.strictObject({
-  type: z.literal('tree.delete'),
-  treeId: z.uuid(),
+/** Trees already gone are skipped. */
+export const TreesDeleteCommand = z.strictObject({
+  type: z.literal('trees.delete'),
+  treeIds: z.array(z.uuid()).min(1),
 })
 
 export const TreeSetSystemPromptCommand = z.strictObject({
@@ -351,12 +355,13 @@ export const CommandSchema = z.discriminatedUnion('type', [
   TreeListCommand,
   TreeOpenCommand,
   TreeRenameCommand,
-  TreeDeleteCommand,
+  TreesDeleteCommand,
   TreeTurnsCommand,
   TreeSetSystemPromptCommand,
   TreeSetToolsCommand,
   TreeSetSetupCommandCommand,
   ...TREE_PERMISSION_COMMANDS,
+  ...COLLECTION_COMMANDS,
   ...MCP_SERVER_COMMANDS,
   ...SKILL_COMMANDS,
   ...TREE_FOLDER_COMMANDS,
@@ -398,7 +403,7 @@ const resultSchemas = {
   'tree.list': TreeListResult,
   'tree.open': TreeSchema,
   'tree.rename': TreeSchema,
-  'tree.delete': Done,
+  'trees.delete': Done,
   'tree.turns': TreeTurnsResult,
   'tree.set-system-prompt': TreeSchema,
   'tree.set-tools': TreeSchema,
@@ -406,6 +411,7 @@ const resultSchemas = {
   'tree.set-permission-mode': TreeSchema,
   'trees.use-global-permission-mode': Done,
   'tree.revoke-grant': TreeSchema,
+  ...COLLECTION_RESULTS,
   'tree.work-in-folder': TreeWorkInFolderResult,
   'tree.move-files-to-folder': TreeWorkInFolderResult,
   'tree.put-thread-in-folder': Done,

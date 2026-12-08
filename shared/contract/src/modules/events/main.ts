@@ -19,7 +19,7 @@ import {
   SkillLibrarySchema,
 } from '#modules/skills/main'
 import {SystemPromptLibrarySchema} from '#modules/system-prompts/main'
-import {TreeSchema} from '#modules/trees/main'
+import {CollectionSchema, TreeSchema} from '#modules/trees/main'
 import {
   AdminAskRequestedEvent,
   ApprovalRequestedEvent,
@@ -108,6 +108,11 @@ export const TreeDeletedEvent = z.strictObject({
   treeId: z.uuid(),
 })
 
+export const CollectionsChangedEvent = z.strictObject({
+  type: z.literal('COLLECTIONS_CHANGED'),
+  collections: z.array(CollectionSchema),
+})
+
 export const SnapshotsWaitingEvent = z.strictObject({
   type: z.literal('SNAPSHOTS_WAITING'),
 })
@@ -129,6 +134,7 @@ export const EventSchema = z.discriminatedUnion('type', [
   TreeCreatedEvent,
   TreeChangedEvent,
   TreeDeletedEvent,
+  CollectionsChangedEvent,
   SettingsChangedEvent,
   SystemPromptsChangedEvent,
   McpServersChangedEvent,
