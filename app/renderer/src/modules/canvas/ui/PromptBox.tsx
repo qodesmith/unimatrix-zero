@@ -1,6 +1,7 @@
 import type {PromptDeleteState} from '../prompt-delete/machine'
 import type {ReactNode} from 'react'
 
+import {useLinkedFolder} from '#modules/tree-files/main'
 import {DeleteTreeDialog, useTreeDelete} from '#modules/trees/main'
 import {
   AlertDialog,
@@ -117,10 +118,11 @@ function DeleteControl({label, idle, onClick, children}: DeleteControlProps) {
 function TreeDelete() {
   const {treeId} = useCanvas()
   const {ask, dialog} = useTreeDelete(treeId)
+  const linkedFolder = useLinkedFolder()
 
   return (
     <DeleteControl label="Delete this Tree" idle={!dialog.open} onClick={ask}>
-      <DeleteTreeDialog {...dialog} />
+      <DeleteTreeDialog {...dialog} linkedFolder={linkedFolder !== null} />
     </DeleteControl>
   )
 }

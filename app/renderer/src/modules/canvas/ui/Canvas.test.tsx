@@ -2950,7 +2950,29 @@ function deleteTreeButton() {
   return nodeOf('Prompt one').getByRole('button', {name: 'Delete this Tree'})
 }
 
-it('asks to delete the whole Tree from its root Prompt, and deletes the Tree rather than the Prompt once confirmed', async () => {
+const TREE_DELETED =
+  'This Tree will be permanently deleted. This can’t be undone.'
+
+it('says the linked folder stays when deleting a Tree with one from its root Prompt', async () => {
+  await renderCanvas(forkedTree(), {
+    path: '/Users/sam/Documents/notes',
+    replyId: null,
+    sync: false,
+    syncFailure: null,
+  })
+  await expect.element(page.getByText('Reply five')).toBeVisible()
+
+  await page.getByText('Prompt one').hover()
+  await deleteTreeButton().click()
+
+  await expect
+    .element(page.getByRole('alertdialog', {name: 'Delete Tree?'}))
+    .toHaveAccessibleDescription(
+      `${TREE_DELETED} The linked folder stays where it is, untouched.`
+    )
+})
+
+it('asks to delete the whole Tree from its root Prompt, naming no folder when none is linked, and deletes the Tree rather than the Prompt once confirmed', async () => {
   const {main} = await renderCanvas(forkedTree())
   await expect.element(page.getByText('Reply five')).toBeVisible()
 
@@ -2958,7 +2980,7 @@ it('asks to delete the whole Tree from its root Prompt, and deletes the Tree rat
   await deleteTreeButton().click()
   await expect
     .element(page.getByRole('alertdialog', {name: 'Delete Tree?'}))
-    .toBeVisible()
+    .toHaveAccessibleDescription(TREE_DELETED)
 
   await confirmation().getByRole('button', {name: 'Delete'}).click()
 
