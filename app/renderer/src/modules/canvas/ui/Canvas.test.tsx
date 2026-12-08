@@ -938,7 +938,7 @@ it('folds a Fork’s Branches through its pill and unfolds them again, with the 
   expect(rect('Reply two').top).toBeCloseTo(before.top, 0)
 })
 
-it('unfolds a folded Fork to jump to a Reply streaming in one of its Branches', async () => {
+it('tells on a folded Fork’s pill that a Reply in its Branches is streaming, and unfolds the Fork to jump to it', async () => {
   const saved = forkedTree()
 
   saved.replies = saved.replies.map(one =>
@@ -955,6 +955,13 @@ it('unfolds a folded Fork to jump to a Reply streaming in one of its Branches', 
 
   await pill.click()
   await expect.element(page.getByText('Prompt five')).not.toBeInTheDocument()
+  await expect
+    .element(
+      nodeOf('Reply two').getByRole('button', {
+        name: '2 Branches, 1 streaming',
+      })
+    )
+    .toBeInTheDocument()
   const folded = await settledViewport()
 
   await page.getByRole('status').getByText('1 streaming').click()
@@ -3033,7 +3040,7 @@ it('keeps a card put once it stops being a Fork and its pill goes, beside a tall
   expect(rect('Reply two').top).toBeCloseTo(before.top, 0)
 })
 
-it('cancels a delete with Esc rather than stopping the Active Thread’s streaming Reply', async () => {
+it('offers no delete on a Prompt above a streaming Reply, and cancels another Prompt’s delete with Esc rather than stopping that Reply', async () => {
   const saved = forkedTree()
 
   saved.replies = saved.replies.map(one =>
@@ -3042,6 +3049,7 @@ it('cancels a delete with Esc rather than stopping the Active Thread’s streami
 
   const {main} = await renderCanvas(saved)
   await expect.element(page.getByText('Prompt five')).toBeVisible()
+  expect(deleteButtonOf('Prompt five').query()).toBeNull()
 
   await armDelete('Prompt three')
   await expect

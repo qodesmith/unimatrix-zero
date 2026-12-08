@@ -2,7 +2,7 @@ import {expect, it} from 'vitest'
 
 import {nextJump} from './next-jump'
 
-it('jumps to each streaming Reply in turn, then back to the first', () => {
+it('jumps to each Reply in turn, then back to the first', () => {
   const ids = ['R2', 'R3']
 
   expect(nextJump(ids, null)).toBe('R2')
