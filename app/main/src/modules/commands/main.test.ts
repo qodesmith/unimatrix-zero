@@ -29,8 +29,8 @@ import {
 import {DEFAULT_LAYOUT} from '@uz/contract/layout'
 import {McpServerLibrarySchema} from '@uz/contract/mcp-servers'
 import {
-  PluginEntrySchema,
   OwnSkillSchema,
+  PluginEntrySchema,
   SkillClashSchema,
   SkillFolderEntrySchema,
   SkillLibrarySchema,
@@ -2174,21 +2174,25 @@ async function wholeAfter(command: Sent) {
   ).wholePluginIds
 }
 
+function ownSkillSwitch(
+  name: string,
+  on: boolean,
+  at = `.agents/skills/${name}`
+) {
+  return {path: at, name, namespace: null, on}
+}
+
+async function treeNow(treeId: string) {
+  return (await listed()).find(tree => tree.id === treeId)
+}
+
+async function ownListed(treeId: string, replyId: string | null = null) {
+  return OwnSkillsResult.parse(
+    await value({type: 'tree.own-skills', treeId, replyId})
+  ).skills
+}
+
 describe('a Tree’s own Skills', () => {
-  function ownSkill(name: string, on: boolean, at = `.agents/skills/${name}`) {
-    return {path: at, name, namespace: null, on}
-  }
-
-  async function treeNow(treeId: string) {
-    return (await listed()).find(tree => tree.id === treeId)
-  }
-
-  async function ownListed(treeId: string, replyId: string | null = null) {
-    return OwnSkillsResult.parse(
-      await value({type: 'tree.own-skills', treeId, replyId})
-    ).skills
-  }
-
   beforeEach(() => {
     ownFolder = newFolder('copy')
   })
@@ -2220,8 +2224,8 @@ describe('a Tree’s own Skills', () => {
       },
     ])
     expect((await treeNow(tree.id))?.ownSkills).toEqual([
-      ownSkill('review', true),
-      ownSkill('zip', true, '.claude/skills/zip'),
+      ownSkillSwitch('review', true),
+      ownSkillSwitch('zip', true, '.claude/skills/zip'),
     ])
   })
 
@@ -2238,7 +2242,7 @@ describe('a Tree’s own Skills', () => {
       path.join(library, 'review'),
     ])
     expect((await treeNow(tree.id))?.ownSkills).toEqual([
-      ownSkill('review', false),
+      ownSkillSwitch('review', false),
     ])
 
     await value({
@@ -2251,7 +2255,7 @@ describe('a Tree’s own Skills', () => {
     await ownListed(tree.id)
 
     expect((await treeNow(tree.id))?.ownSkills).toEqual([
-      ownSkill('review', false),
+      ownSkillSwitch('review', false),
     ])
   })
 
@@ -2264,8 +2268,8 @@ describe('a Tree’s own Skills', () => {
     await ownListed(tree.id)
 
     expect((await treeNow(tree.id))?.ownSkills).toEqual([
-      ownSkill('review', true),
-      ownSkill('review', false, '.claude/skills/review'),
+      ownSkillSwitch('review', true),
+      ownSkillSwitch('review', false, '.claude/skills/review'),
     ])
   })
 
@@ -2285,7 +2289,7 @@ describe('a Tree’s own Skills', () => {
     })
 
     expect(own.tree.folderSkills).toEqual([])
-    expect(own.tree.ownSkills).toEqual([ownSkill('review', true)])
+    expect(own.tree.ownSkills).toEqual([ownSkillSwitch('review', true)])
     expect(own.clashes).toEqual([
       {
         name: 'review',
@@ -2302,7 +2306,9 @@ describe('a Tree’s own Skills', () => {
       on: true,
     })
 
-    expect(fromLibrary.tree.ownSkills).toEqual([ownSkill('review', false)])
+    expect(fromLibrary.tree.ownSkills).toEqual([
+      ownSkillSwitch('review', false),
+    ])
     expect(fromLibrary.clashes).toEqual([
       {
         name: 'review',
@@ -2330,8 +2336,8 @@ describe('a Tree’s own Skills', () => {
       },
     ])
     expect((await treeNow(tree.id))?.ownSkills).toEqual([
-      ownSkill('review', true),
-      ownSkill('review', false, '.claude/skills/review'),
+      ownSkillSwitch('review', true),
+      ownSkillSwitch('review', false, '.claude/skills/review'),
     ])
   })
 
@@ -2346,8 +2352,8 @@ describe('a Tree’s own Skills', () => {
     await ownListed(tree.id)
 
     expect((await treeNow(tree.id))?.ownSkills).toEqual([
-      ownSkill('review', false, '.agents/skills/check'),
-      ownSkill('review', true),
+      ownSkillSwitch('review', false, '.agents/skills/check'),
+      ownSkillSwitch('review', true),
     ])
   })
 

@@ -96,8 +96,12 @@ export function recordOwnSkills(
     for (const skill of renamed) {
       const switchable = ownSkill(skill)
 
-      if (!known.get(skill.path)?.on) continue
-      if (clashesWith(switchable, kept).length === 0) continue
+      if (
+        !known.get(skill.path)?.on ||
+        clashesWith(switchable, kept).length === 0
+      ) {
+        continue
+      }
 
       switchSkillsOff(tx, treeId, [switchable.ref])
       kept.splice(

@@ -291,14 +291,14 @@ export function createSkills({
     },
 
     /** Null when no scan has found it in the Tree. */
-    ownSwitchable(treeId: string, path: string): Switchable | null {
+    ownSwitchable(treeId: string, at: string): Switchable | null {
       const row = db
         .select()
         .from(schema.treeOwnSkills)
         .where(
           and(
             eq(schema.treeOwnSkills.treeId, treeId),
-            eq(schema.treeOwnSkills.path, path)
+            eq(schema.treeOwnSkills.path, at)
           )
         )
         .get()
