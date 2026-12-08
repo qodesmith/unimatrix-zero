@@ -25,8 +25,8 @@ function oncePerName(skills: SkillConfig[]) {
   return [...byName.values()]
 }
 
-function pluginOf({plugin}: SkillConfig) {
-  return plugin === null ? null : claudePluginName(plugin)
+function pluginOf({namespace}: SkillConfig) {
+  return namespace === null ? null : claudePluginName(namespace)
 }
 
 /** `library`, unless one of the user's Plugins has that name in any case. */

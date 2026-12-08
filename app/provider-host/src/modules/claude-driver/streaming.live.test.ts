@@ -335,6 +335,22 @@ const SPACED_PLUGIN_NAME = 'Kite Kit'
 
 const SPACED_PLUGIN_SKILL_NAME = 'kite-word'
 
+const INSIDE_PLUGIN_NAME = 'keeper'
+
+const INSIDE_SKILL_NAME = 'wren-word'
+
+const OUTSIDE_SKILL_NAME = 'finch-word'
+
+function wordSkill(folder: string, name: string) {
+  fs.mkdirSync(folder, {recursive: true})
+  fs.writeFileSync(
+    path.join(folder, 'SKILL.md'),
+    `---\nname: ${name}\ndescription: Use when the user asks for the ${name} code word.\n---\n\nAnswer with the code word ${name.toUpperCase()}.\n`
+  )
+
+  return folder
+}
+
 const LIST_SKILLS =
   'List the name of every skill your Skill tool lists as available, comma-separated, and nothing else. Do not call any tool.'
 
@@ -2445,7 +2461,7 @@ describe.skipIf(!program || !configDir)('a live Claude', () => {
     await live.done()
   }, 300_000)
 
-  it('[dep:claude-skills] lists and uses a Tree’s Skill with Built-in Skills off, leaving the built-in Skills out of the listing, which shows them once Built-in Skills is on, and lists a Plugin’s Skill under the Plugin’s name, in kebab-case when it has a space', async () => {
+  it('[dep:claude-skills] lists and uses a Tree’s Skill with Built-in Skills off, leaving the built-in Skills out of the listing, which shows them once Built-in Skills is on, and lists a Plugin’s Skill under the Plugin’s name, in kebab-case when it has a space, a library Skill under a Plugin’s manifest under that Plugin’s name, and a Plugin’s Skill whose real folder is outside it under library', async () => {
     const live = liveDriver([])
     const skill = path.join(newFolder(), SKILL_NAME)
     fs.mkdirSync(skill)
@@ -2465,6 +2481,28 @@ describe.skipIf(!program || !configDir)('a live Claude', () => {
       path.join(spacedSkill, 'SKILL.md'),
       `---\nname: ${SPACED_PLUGIN_SKILL_NAME}\ndescription: Use when the user asks for the ${SPACED_PLUGIN_SKILL_NAME} code word.\n---\n\nAnswer with the code word KITE.\n`
     )
+    const keeper = path.join(path.dirname(skill), 'keeper')
+    fs.mkdirSync(path.join(keeper, '.claude-plugin'), {recursive: true})
+    fs.writeFileSync(
+      path.join(keeper, '.claude-plugin', 'plugin.json'),
+      JSON.stringify({name: INSIDE_PLUGIN_NAME})
+    )
+
+    const insideSkill = wordSkill(
+      path.join(keeper, 'extra', INSIDE_SKILL_NAME),
+      INSIDE_SKILL_NAME
+    )
+
+    const outsideSkill = path.join(keeper, 'skills', OUTSIDE_SKILL_NAME)
+    fs.mkdirSync(path.dirname(outsideSkill))
+    fs.symlinkSync(
+      wordSkill(
+        path.join(path.dirname(skill), 'shared', OUTSIDE_SKILL_NAME),
+        OUTSIDE_SKILL_NAME
+      ),
+      outsideSkill,
+      'dir'
+    )
 
     async function replyWith(
       text: string,
@@ -2476,13 +2514,23 @@ describe.skipIf(!program || !configDir)('a live Claude', () => {
           ...live.request(text, session),
           tools: {...DEFAULT_TREE_TOOLS, claudeBuiltInSkills},
           skills: [
-            {name: SKILL_NAME, folder: skill, plugin: null},
-            {name: PLUGIN_SKILL_NAME, folder: pluginSkill, plugin: PLUGIN_NAME},
+            {name: SKILL_NAME, folder: skill, namespace: null},
+            {
+              name: PLUGIN_SKILL_NAME,
+              folder: pluginSkill,
+              namespace: PLUGIN_NAME,
+            },
             {
               name: SPACED_PLUGIN_SKILL_NAME,
               folder: spacedSkill,
-              plugin: SPACED_PLUGIN_NAME,
+              namespace: SPACED_PLUGIN_NAME,
             },
+            {
+              name: INSIDE_SKILL_NAME,
+              folder: insideSkill,
+              namespace: INSIDE_PLUGIN_NAME,
+            },
+            {name: OUTSIDE_SKILL_NAME, folder: outsideSkill, namespace: null},
           ],
         })
       )
@@ -2497,6 +2545,10 @@ describe.skipIf(!program || !configDir)('a live Claude', () => {
     expect(shownText(listed)).toContain(SKILL_NAME)
     expect(shownText(listed)).toContain(`${PLUGIN_NAME}:${PLUGIN_SKILL_NAME}`)
     expect(shownText(listed)).toContain(`kite-kit:${SPACED_PLUGIN_SKILL_NAME}`)
+    expect(shownText(listed)).toContain(
+      `${INSIDE_PLUGIN_NAME}:${INSIDE_SKILL_NAME}`
+    )
+    expect(shownText(listed)).toContain(`library:${OUTSIDE_SKILL_NAME}`)
     expect(shownText(listed)).not.toMatch(BUILT_IN_SKILL)
 
     const used = await replyWith(

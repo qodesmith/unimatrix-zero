@@ -4,6 +4,8 @@ import {integer, sqliteTable, text, uniqueIndex} from 'drizzle-orm/sqlite-core'
 
 import {createdAt, id} from './columns'
 
+export {layout, providers, settings, themes} from './app-schema'
+
 export * from './sessions-schema'
 
 const PERMISSION_MODES = [
@@ -96,12 +98,16 @@ export const plugins = sqliteTable(
     folder: text('folder').notNull(),
     /** Its manifest's, else its folder's: both kept up to date by a rescan. */
     name: text('name').notNull(),
-    namespaced: integer('namespaced', {mode: 'boolean'}).notNull(),
     /** The last scan's, so the next can tell a Skill that is new. */
     skillNames: text('skill_names', {mode: 'json'})
       .notNull()
       .$type<string[]>()
       .default([]),
+    /** The last scan's Skill namespaces, so the next can tell one renamed. */
+    skillNamespaces: text('skill_namespaces', {mode: 'json'})
+      .notNull()
+      .$type<Record<string, string | null>>()
+      .default({}),
     onInNewTrees: onInNewTrees(),
     createdAt: createdAt(),
   },
@@ -383,44 +389,5 @@ export const compactions = sqliteTable('compactions', {
   replyId: text('reply_id').references(() => replies.id, {
     onDelete: 'set null',
   }),
-  createdAt: createdAt(),
-})
-
-export const providers = sqliteTable(
-  'providers',
-  {
-    id: id(),
-    provider: text('provider', {enum: ['claude', 'chatgpt']}).notNull(),
-    email: text('email').notNull(),
-    plan: text('plan').notNull(),
-    connectedAt: integer('connected_at', {mode: 'timestamp_ms'}).notNull(),
-    models: text('models', {mode: 'json'}).notNull().default([]),
-  },
-  table => [uniqueIndex('providers_provider').on(table.provider)]
-)
-
-export const settings = sqliteTable(
-  'settings',
-  {
-    id: id(),
-    key: text('key').notNull(),
-    value: text('value', {mode: 'json'}).notNull(),
-  },
-  table => [uniqueIndex('settings_key').on(table.key)]
-)
-
-export const layout = sqliteTable(
-  'layout',
-  {
-    id: id(),
-    key: text('key').notNull(),
-    value: text('value', {mode: 'json'}).notNull(),
-  },
-  table => [uniqueIndex('layout_key').on(table.key)]
-)
-
-export const themes = sqliteTable('themes', {
-  id: id(),
-  json: text('json').notNull(),
   createdAt: createdAt(),
 })

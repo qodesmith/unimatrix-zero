@@ -70,8 +70,9 @@ export function markedNames(
   entry: SkillFolderEntry | PluginEntry
 ) {
   return entry.skills
-    .map(({name}) => {
-      const others = alsoIn(library, entry, name)
+    .map(skill => {
+      const {name} = skill
+      const others = alsoIn(library, entry, skill)
 
       return others.length === 0
         ? name
@@ -85,8 +86,9 @@ export function alsoInSentences(
   library: SkillLibrary,
   entry: SkillFolderEntry | PluginEntry
 ) {
-  return entry.skills.flatMap(({name}) => {
-    const others = alsoIn(library, entry, name)
+  return entry.skills.flatMap(skill => {
+    const {name} = skill
+    const others = alsoIn(library, entry, skill)
 
     return others.length === 0
       ? []

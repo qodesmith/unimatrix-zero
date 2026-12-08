@@ -2357,8 +2357,8 @@ it('runs claude with the Tree’s Skills through a plugin of the app’s own hol
   const claude = await setUp(['warm.ndjson', 'warm.ndjson'], SKILLS_ADDED)
 
   const skills = [
-    {name: 'beta', folder: skillFolder('beta'), plugin: null},
-    {name: 'alpha', folder: skillFolder('alpha'), plugin: null},
+    {name: 'beta', folder: skillFolder('beta'), namespace: null},
+    {name: 'alpha', folder: skillFolder('alpha'), namespace: null},
   ]
 
   await claude.reply(FIRST_PROMPT, null, {skills})
@@ -2445,9 +2445,9 @@ it('runs claude with the Skills of each Plugin the Model names them after throug
 
   await claude.reply(FIRST_PROMPT, null, {
     skills: [
-      {name: 'lint', folder: lint, plugin: 'review-kit'},
-      {name: 'pdf', folder: pdf, plugin: null},
-      {name: 'review', folder: review, plugin: 'review-kit'},
+      {name: 'lint', folder: lint, namespace: 'review-kit'},
+      {name: 'pdf', folder: pdf, namespace: null},
+      {name: 'review', folder: review, namespace: 'review-kit'},
     ],
   })
 

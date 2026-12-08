@@ -28,7 +28,13 @@ describe('a Skill folder', () => {
     expect(scanSkillFolder(folder)).toEqual({
       missing: false,
       skills: [
-        {name: 'pdf-tools', description: 'Reads PDFs.', folder, leftOut: []},
+        {
+          name: 'pdf-tools',
+          description: 'Reads PDFs.',
+          folder,
+          namespace: null,
+          leftOut: [],
+        },
       ],
     })
   })
@@ -47,12 +53,14 @@ describe('a Skill folder', () => {
           name: 'csv',
           description: '',
           folder: path.join(root, 'csv'),
+          namespace: null,
           leftOut: [],
         },
         {
           name: 'zip',
           description: '',
           folder: path.join(root, 'zip'),
+          namespace: null,
           leftOut: [],
         },
       ],
@@ -78,18 +86,21 @@ describe('a Skill folder', () => {
         name: 'broken',
         description: '',
         folder: path.join(root, 'broken'),
+        namespace: null,
         leftOut: [],
       },
       {
         name: 'nameless',
         description: 'First line.',
         folder: path.join(root, 'nameless'),
+        namespace: null,
         leftOut: [],
       },
       {
         name: 'plain',
         description: 'Does plain things.',
         folder: path.join(root, 'plain'),
+        namespace: null,
         leftOut: [],
       },
     ])
@@ -113,6 +124,7 @@ describe('a Skill folder', () => {
         name: 'good',
         description: '',
         folder: path.join(root, 'good'),
+        namespace: null,
         leftOut: [],
       },
     ])
@@ -128,6 +140,7 @@ describe('a Skill folder', () => {
         name: 'zebra',
         description: '',
         folder: path.join(root, 'a'),
+        namespace: null,
         leftOut: ['b', 'c'],
       },
     ])

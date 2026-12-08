@@ -6,6 +6,8 @@ import path from 'node:path'
 import {parse} from 'yaml'
 import {z} from 'zod'
 
+import {namespaceAbove} from './namespace-above'
+
 const SKILL_FILE = 'SKILL.md'
 
 const FrontmatterSchema = z.looseObject({
@@ -32,7 +34,10 @@ function firstLine(body: string) {
   )
 }
 
-function readSkill(folder: string, text: string): Omit<Skill, 'leftOut'> {
+function readSkill(
+  folder: string,
+  text: string
+): Pick<Skill, 'name' | 'description' | 'folder'> {
   const fallbackName = path.basename(folder)
   const match = FRONTMATTER.exec(text)
   const body = match ? text.slice(match[0].length) : text
@@ -59,7 +64,11 @@ function skillIn(folder: string): Skill | null {
     return null
   }
 
-  const skill = {...readSkill(folder, text), leftOut: []}
+  const skill = {
+    ...readSkill(folder, text),
+    namespace: namespaceAbove(folder),
+    leftOut: [],
+  }
 
   return SkillNameSchema.safeParse(skill.name).success ? skill : null
 }

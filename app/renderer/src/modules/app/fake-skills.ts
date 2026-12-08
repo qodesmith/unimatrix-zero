@@ -1,9 +1,9 @@
 import type {Command, CommandOutcome, CommandType} from '@uz/contract/commands'
 import type {AppEvent} from '@uz/contract/events'
-import type {PluginEntry, SkillFolderEntry} from '@uz/contract/skills'
+import type {PluginEntry, Skill, SkillFolderEntry} from '@uz/contract/skills'
 import type {Tree} from '@uz/contract/trees'
 
-import {clashKey} from '@uz/contract/skills'
+import {clashKeys} from '@uz/contract/skills'
 
 const SKILL_COMMANDS = new Set<CommandType>([
   'skill-folder.add',
@@ -63,10 +63,12 @@ export function skillsForNewTree(
   const on = plugins.filter(plugin => plugin.onInNewTrees)
   const taken = new Set<string>()
 
-  function first(key: string) {
-    if (taken.has(key)) return false
+  function first(skill: Skill) {
+    const keys = clashKeys(skill)
 
-    taken.add(key)
+    if (keys.some(key => taken.has(key))) return false
+
+    for (const key of keys) taken.add(key)
 
     return true
   }
@@ -75,13 +77,13 @@ export function skillsForNewTree(
     folderSkills: folders.flatMap(folder =>
       folder.onInNewTrees
         ? folder.skills
-            .filter(({name}) => first(clashKey(name, null)))
+            .filter(skill => first(skill))
             .map(({name}) => ({folderId: folder.id, name}))
         : []
     ),
     pluginSkills: on.flatMap(plugin =>
       plugin.skills
-        .filter(({name}) => first(clashKey(name, plugin)))
+        .filter(skill => first(skill))
         .map(({name}) => ({pluginId: plugin.id, name}))
     ),
     mcpServerIds: [
@@ -120,17 +122,26 @@ export function fakeSkills({
    * has in use on.
    */
   function isWhole(tree: Tree, plugin: PluginEntry) {
-    const keysOn = new Set([
-      ...tree.folderSkills.map(ref => clashKey(ref.name, null)),
-      ...tree.pluginSkills.flatMap(ref => {
-        const holder = plugins.find(each => each.id === ref.pluginId)
+    const refs = [...tree.folderSkills, ...tree.pluginSkills]
 
-        return holder ? [clashKey(ref.name, holder)] : []
-      }),
-    ])
+    const keysOn = new Set(
+      [...folders, ...plugins].flatMap(entry =>
+        entry.skills.flatMap(skill =>
+          refs.some(
+            ref =>
+              ref.name === skill.name &&
+              ('folderId' in ref ? ref.folderId : ref.pluginId) === entry.id
+          )
+            ? clashKeys(skill)
+            : []
+        )
+      )
+    )
 
     return (
-      plugin.skills.every(({name}) => keysOn.has(clashKey(name, plugin))) &&
+      plugin.skills.every(skill =>
+        clashKeys(skill).some(key => keysOn.has(key))
+      ) &&
       plugin.mcpServers.every(
         server => server.toReview || tree.mcpServerIds.includes(server.id)
       )

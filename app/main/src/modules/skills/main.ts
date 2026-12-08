@@ -17,12 +17,14 @@ import path from 'node:path'
 import {createSkillFolders} from './library'
 import {pluginFound} from './plugin'
 import {createPluginRows} from './plugins'
+import {namedIn} from './skill-namespaces'
 import {
   clashesWith,
   folderSkill,
   onInTree,
   pluginSkill,
   sameRef,
+  scannedFolderSkill,
   settleClashes,
   takeInGains,
 } from './switched-on'
@@ -154,7 +156,7 @@ export function createSkills({
     return (
       entry && {
         held: entry.mcpServers.some(server => server.toReview),
-        skills: entry.skills.map(({name}) => pluginSkill(entry, name)),
+        skills: entry.skills.map(skill => pluginSkill(entry, skill)),
         servers: entry.mcpServers.flatMap(
           ({id: serverId, transport, toReview}) =>
             toReview ? [] : [{id: serverId, transport}]
@@ -168,8 +170,8 @@ export function createSkills({
     const ofFolders = folders.scanned().map(({entry, createdAt}) => ({
       createdAt,
       onInNewTrees: entry.onInNewTrees,
-      skills: entry.skills.map(({name}) =>
-        folderSkill(entry.id, name, entry.folder)
+      skills: entry.skills.map(skill =>
+        folderSkill(entry.id, skill, entry.folder)
       ),
     }))
 
@@ -178,7 +180,7 @@ export function createSkills({
       .map(plugin => ({
         createdAt: plugin.createdAt,
         onInNewTrees: plugin.onInNewTrees,
-        skills: plugin.skills.map(({name}) => pluginSkill(plugin, name)),
+        skills: plugin.skills.map(skill => pluginSkill(plugin, skill)),
       }))
 
     return [...ofFolders, ...ofPlugins].toSorted(
@@ -265,12 +267,12 @@ export function createSkills({
 
         return folder === null
           ? null
-          : folderSkill(ref.folderId, ref.name, folder)
+          : scannedFolderSkill(ref.folderId, ref.name, folder)
       }
 
       const plugin = pluginRows.row(ref.pluginId)
 
-      return plugin && pluginSkill(plugin, ref.name)
+      return plugin && pluginSkill(plugin, namedIn(plugin, ref.name))
     },
 
     switchedOn: (treeId: string) => onInTree(db, treeId),
@@ -352,16 +354,12 @@ export function createSkills({
         ...library.flatMap(entry =>
           entry.skills
             .filter(({name}) => isOn({folderId: entry.id, name}))
-            .map(({name, folder}) => ({name, folder, plugin: null}))
+            .map(({name, folder, namespace}) => ({name, folder, namespace}))
         ),
         ...scanned.flatMap(plugin =>
           plugin.skills
             .filter(({name}) => isOn({pluginId: plugin.id, name}))
-            .map(({name, folder}) => ({
-              name,
-              folder,
-              plugin: plugin.namespaced ? plugin.name : null,
-            }))
+            .map(({name, folder, namespace}) => ({name, folder, namespace}))
         ),
       ]
 
