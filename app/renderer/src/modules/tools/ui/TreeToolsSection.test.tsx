@@ -3,6 +3,7 @@ import type {Tree} from '@uz/contract/trees'
 import {ConnectionsProvider} from '#modules/connections/main'
 import {McpServersProvider} from '#modules/mcp-servers/main'
 import {SkillsProvider} from '#modules/skills/main'
+import {QueryClient, QueryClientProvider} from '@tanstack/react-query'
 import {expect, it} from 'vitest'
 import {render} from 'vitest-browser-react'
 import {page} from 'vitest/browser'
@@ -16,20 +17,25 @@ async function renderSection(tree: Tree, saved: Tree[]) {
   globalThis.window.uz = main
 
   await render(
-    <ConnectionsProvider>
-      <McpServersProvider>
-        <SkillsProvider>
-          <TreeToolsSection
-            treeId={tree.id}
-            tools={tree.tools}
-            mcpServerIds={tree.mcpServerIds}
-            folderSkills={tree.folderSkills}
-            pluginSkills={tree.pluginSkills}
-            wholePluginIds={tree.wholePluginIds}
-          />
-        </SkillsProvider>
-      </McpServersProvider>
-    </ConnectionsProvider>
+    <QueryClientProvider client={new QueryClient()}>
+      <ConnectionsProvider>
+        <McpServersProvider>
+          <SkillsProvider>
+            <TreeToolsSection
+              treeId={tree.id}
+              tools={tree.tools}
+              mcpServerIds={tree.mcpServerIds}
+              folderSkills={tree.folderSkills}
+              pluginSkills={tree.pluginSkills}
+              ownSkills={tree.ownSkills}
+              wholePluginIds={tree.wholePluginIds}
+              linked={tree.linkedFolder !== null}
+              shownReplyId={null}
+            />
+          </SkillsProvider>
+        </McpServersProvider>
+      </ConnectionsProvider>
+    </QueryClientProvider>
   )
 
   return main
@@ -66,7 +72,7 @@ it('shows the Tree’s own Tools and when they apply, and a flip sends that one 
   await toolSwitches(section()).chatgptBuiltInSkills.click()
 
   await expect
-    .poll(() => main.sent)
+    .poll(() => main.sent.filter(({type}) => type !== 'tree.own-skills'))
     .toEqual([
       {type: 'skills.rescan'},
       {

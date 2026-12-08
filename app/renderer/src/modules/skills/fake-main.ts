@@ -4,6 +4,7 @@ import type {AppEvent} from '@uz/contract/events'
 import type {McpMissingProgram} from '@uz/contract/mcp-servers'
 import type {McpServerStatus, ProviderStatus} from '@uz/contract/providers'
 import type {
+  OwnSkill,
   PluginEntry,
   PluginFound,
   PluginMcpServer,
@@ -116,6 +117,8 @@ interface Saved {
   refuses?: CommandType[]
   /** What each switch of a Tree's Skill or Plugin says it switched off. */
   clashes?: SkillClash[]
+  /** What each scan of the Tree's files finds, in turn; the last one after. */
+  ownSkills?: OwnSkill[][]
 }
 
 const BOTH_KNOWN: ProviderStatus[] = [
@@ -147,6 +150,7 @@ const TREE_SWITCHES = new Set<CommandType>([
   'tree.set-skill',
   'tree.set-plugin',
   'tree.set-plugin-skill',
+  'tree.set-own-skill',
   'tree.set-mcp-server',
 ])
 
@@ -155,6 +159,7 @@ const gone = {ok: false, error: {code: 'not-found', message: 'Gone'}} as const
 export function fakeMain(saved: Saved = {}) {
   const folders = [...(saved.folders ?? [])]
   const plugins = [...(saved.plugins ?? [])]
+  const ownScans = [...(saved.ownSkills ?? [])]
   const sent: Command[] = []
   const listeners = new Set<(event: AppEvent) => void>()
 
@@ -302,6 +307,12 @@ export function fakeMain(saved: Saved = {}) {
           ok: false,
           error: {code: 'handler-failed', message: 'The disk is full.'},
         }
+      }
+
+      if (command.type === 'tree.own-skills') {
+        const skills = ownScans.length > 1 ? ownScans.shift() : ownScans[0]
+
+        return {ok: true, value: {skills: skills ?? []}}
       }
 
       if (TREE_SWITCHES.has(command.type)) {

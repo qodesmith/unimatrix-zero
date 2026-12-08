@@ -8,7 +8,13 @@ import {clashLine} from './words'
 
 export type SkillSwitch = Extract<
   Command,
-  {type: 'tree.set-skill' | 'tree.set-plugin' | 'tree.set-plugin-skill'}
+  {
+    type:
+      | 'tree.set-skill'
+      | 'tree.set-plugin'
+      | 'tree.set-plugin-skill'
+      | 'tree.set-own-skill'
+  }
 >
 
 type TreeSwitch = SkillSwitch | Extract<Command, {type: 'tree.set-mcp-server'}>

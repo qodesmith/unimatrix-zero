@@ -1,9 +1,13 @@
+import type {OwnSkillCommand} from './fake-own-skills'
+import type {FakeSnapshot} from './fake-tree-files'
 import type {Command, CommandOutcome, CommandType} from '@uz/contract/commands'
 import type {AppEvent} from '@uz/contract/events'
 import type {PluginEntry, Skill, SkillFolderEntry} from '@uz/contract/skills'
 import type {Tree} from '@uz/contract/trees'
 
 import {clashKeys} from '@uz/contract/skills'
+
+import {fakeOwnSkills, isOwnSkillCommand} from './fake-own-skills'
 
 const SKILL_COMMANDS = new Set<CommandType>([
   'skill-folder.add',
@@ -18,9 +22,11 @@ const SKILL_COMMANDS = new Set<CommandType>([
   'tree.set-skill',
   'tree.set-plugin',
   'tree.set-plugin-skill',
+  'tree.set-own-skill',
+  'tree.own-skills',
 ])
 
-export type SkillCommand = Extract<
+type LibraryCommand = Extract<
   Command,
   {
     type:
@@ -33,11 +39,13 @@ export type SkillCommand = Extract<
   }
 >
 
+export type SkillCommand = LibraryCommand | OwnSkillCommand
+
 export function isSkillCommand(command: Command): command is SkillCommand {
   return SKILL_COMMANDS.has(command.type)
 }
 
-type SwitchTree = (
+type ChangeTree = (
   treeId: string,
   edit: (tree: Tree) => Tree
 ) => CommandOutcome<CommandType>
@@ -45,8 +53,11 @@ type SwitchTree = (
 interface FakeSkillsInput {
   folders: SkillFolderEntry[]
   plugins: PluginEntry[]
+  trees: Tree[]
+  /** By Reply id: each one's Working copy. */
+  snapshots: Record<string, FakeSnapshot>
   publish: (event: AppEvent) => void
-  switchTree: SwitchTree
+  changeTree: ChangeTree
 }
 
 const gone = {ok: false, error: {code: 'not-found', message: 'Gone'}} as const
@@ -101,9 +112,35 @@ export function skillsForNewTree(
 export function fakeSkills({
   folders,
   plugins,
+  trees,
+  snapshots,
   publish,
-  switchTree,
+  changeTree,
 }: FakeSkillsInput) {
+  const answerOwn = fakeOwnSkills({
+    folders,
+    plugins,
+    trees,
+    snapshots,
+    changeTree,
+  })
+
+  /** Its Skill switches answer with the Tree and what they switched off. */
+  function switchTree(
+    treeId: string,
+    edit: (tree: Tree) => Tree
+  ): CommandOutcome<CommandType> {
+    const found = trees.find(tree => tree.id === treeId)
+
+    if (!found) return gone
+
+    const tree = edit(found)
+
+    changeTree(treeId, () => tree)
+
+    return {ok: true, value: {tree, clashes: []}}
+  }
+
   function library() {
     return structuredClone({folders, plugins})
   }
@@ -229,7 +266,7 @@ export function fakeSkills({
     }
   }
 
-  function answer(command: SkillCommand): CommandOutcome<CommandType> {
+  function answerLibrary(command: LibraryCommand): CommandOutcome<CommandType> {
     switch (command.type) {
       case 'skill-folder.add':
         return {ok: true, value: {entry: null}}
@@ -315,6 +352,12 @@ export function fakeSkills({
       default:
         throw new Error('Unknown Skill command.')
     }
+  }
+
+  function answer(command: SkillCommand) {
+    return isOwnSkillCommand(command)
+      ? answerOwn(command)
+      : answerLibrary(command)
   }
 
   return {answer, switchServer}

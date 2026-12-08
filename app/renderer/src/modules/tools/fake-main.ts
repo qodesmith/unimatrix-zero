@@ -58,6 +58,10 @@ export function fakeMain(options: FakeMainOptions = {}) {
       return {ok: true, value: {folders: [], plugins: []}}
     }
 
+    if (command.type === 'tree.own-skills') {
+      return {ok: true, value: {skills: []}}
+    }
+
     if (command.type !== 'tree.set-tools') throw new Error('Not faked')
 
     const found = trees.find(tree => tree.id === command.treeId)

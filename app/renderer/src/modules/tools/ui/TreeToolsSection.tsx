@@ -1,4 +1,8 @@
-import type {FolderSkillRef, PluginSkillRef} from '@uz/contract/skills'
+import type {
+  FolderSkillRef,
+  OwnSkillSwitch,
+  PluginSkillRef,
+} from '@uz/contract/skills'
 import type {TreeTools} from '@uz/contract/tools'
 
 import {Refusal, useCommand} from '#modules/bridge/main'
@@ -14,7 +18,11 @@ interface TreeToolsSectionProps {
   mcpServerIds: string[]
   folderSkills: FolderSkillRef[]
   pluginSkills: PluginSkillRef[]
+  ownSkills: OwnSkillSwitch[]
   wholePluginIds: string[]
+  linked: boolean
+  /** The Reply the Files section follows; null lists the Linked folder. */
+  shownReplyId: string | null
 }
 
 export function TreeToolsSection({
@@ -23,7 +31,10 @@ export function TreeToolsSection({
   mcpServerIds,
   folderSkills,
   pluginSkills,
+  ownSkills,
   wholePluginIds,
+  linked,
+  shownReplyId,
 }: TreeToolsSectionProps) {
   const headingId = useId()
   const setTools = useCommand()
@@ -45,8 +56,11 @@ export function TreeToolsSection({
         treeId={treeId}
         folderSkills={folderSkills}
         pluginSkills={pluginSkills}
+        ownSkills={ownSkills}
         mcpServerIds={mcpServerIds}
         wholePluginIds={wholePluginIds}
+        linked={linked}
+        shownReplyId={shownReplyId}
       />
       <p className="text-sm text-muted-foreground">
         Applies from this Tree’s next Reply.
