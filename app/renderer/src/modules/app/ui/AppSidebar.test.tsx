@@ -462,6 +462,32 @@ describe('several Trees at once', () => {
     ])
   })
 
+  it('drags every selected Tree onto a Collection', async () => {
+    const trees = ['Apples', 'Bread', 'Cherries'].map((title, index) =>
+      savedTree({title, lastActiveAt: minutesAgo(index)})
+    )
+
+    const main = fakeMain({trees, collections: [recipes]})
+    await renderApp(main)
+
+    await treeRow('Apples').click({modifiers: ['ControlOrMeta']})
+    await treeRow('Cherries').click({modifiers: ['ControlOrMeta']})
+    await userEvent.dragAndDrop(
+      treeRow('Cherries'),
+      collectionHeader('Recipes')
+    )
+
+    await expect
+      .poll(() => sentOf(main, 'trees.move-to-collection'))
+      .toEqual([
+        {
+          type: 'trees.move-to-collection',
+          treeIds: [trees[0]?.id, trees[2]?.id],
+          collectionId: recipes.id,
+        },
+      ])
+  })
+
   it('clears the selection on Escape', async () => {
     await renderApp(
       fakeMain({
