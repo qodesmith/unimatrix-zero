@@ -374,16 +374,19 @@ describe('a weekly git bump', () => {
     expect(bumped.changes).toEqual(['git 2.56.1 → 2.57.0-1'])
   })
 
-  it('leaves the pin where it is when the latest release is an older git', () => {
-    const older = {...LATEST_GIT, tag_name: 'v2.56.0-2'}
+  it.each([
+    {latest: 'the pinned release', tag: 'v2.56.1'},
+    {latest: 'an older git', tag: 'v2.56.0-2'},
+  ])(
+    'leaves the pin where it is when the latest release is $latest',
+    ({tag}) => {
+      expect(bumpedGit(PINNED_GIT, {...LATEST_GIT, tag_name: tag})).toEqual({
+        manifest: PINNED_GIT,
+        changes: [],
+      })
+    }
+  )
 
-    expect(bumpedGit(PINNED_GIT, older)).toEqual({
-      manifest: PINNED_GIT,
-      changes: [],
-    })
-  })
-
-  // Codex's rows cover a missing hash: both read a release's assets alike.
   it('refuses a release missing a platform’s build, naming it', () => {
     const assets = LATEST_GIT.assets.filter(asset => asset !== WINDOWS_GIT)
 
@@ -408,8 +411,8 @@ describe('a program in the manifest', () => {
     })
 
     expect(unbumpedPrograms(manifest, {})).toEqual([
-      '  bubblewrap is in the manifest, but the weekly vendor bump doesn’t move it. Add it to the bump (bumpedPins in scripts/vendor-pins.ts, and vendor-bump.yml), or exempt it in NOT_BUMPED with the ticket that will.',
-      '  socat is in the manifest, but the weekly vendor bump doesn’t move it. Add it to the bump (bumpedPins in scripts/vendor-pins.ts, and vendor-bump.yml), or exempt it in NOT_BUMPED with the ticket that will.',
+      '  bubblewrap is in the manifest, but the weekly vendor bump doesn’t move it. Add it to a bump in scripts/vendor-pins.ts and vendor-bump.yml, or exempt it in NOT_BUMPED with the ticket that will.',
+      '  socat is in the manifest, but the weekly vendor bump doesn’t move it. Add it to a bump in scripts/vendor-pins.ts and vendor-bump.yml, or exempt it in NOT_BUMPED with the ticket that will.',
     ])
   })
 

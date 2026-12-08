@@ -11,6 +11,12 @@ import devManifest from './dev-manifest.json'
 
 export const DEV_MANIFEST: Manifest = ManifestSchema.parse(devManifest)
 
+/** What the pinned `git` reports: a dugite-native rebuild is pinned as 2.56.0-2. */
+export const DEV_GIT_VERSION = DEV_MANIFEST.vendorPrograms.git.version.replace(
+  /-\d+$/,
+  ''
+)
+
 export interface Machine {
   userData: string
   platform: NodeJS.Platform

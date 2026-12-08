@@ -42,7 +42,7 @@ jobs:
           if [[ -s $RUNNER_TEMP/bump/changes.txt ]]; then
             echo moved=true >>"$GITHUB_OUTPUT"
           else
-            echo "Every pin is at its vendor's latest release." >>"$GITHUB_STEP_SUMMARY"
+            echo 'The Agent SDK, claude and Codex are at their latest releases.' >>"$GITHUB_STEP_SUMMARY"
           fi
       - if: steps.bump.outputs.moved
         name: Update the lockfile
@@ -91,7 +91,7 @@ jobs:
           tests=$(sed 's/\x1b\[[0-9;]*m//g' "$RUNNER_TEMP/tests.txt")
 
           {
-            echo 'Moves the vendor pins to their latest releases.'
+            echo 'Moves the Agent SDK, `claude` and Codex to their latest releases.'
             echo
             sed 's/^/- /' "$out/changes.txt"
             echo
@@ -198,7 +198,7 @@ jobs:
       artifact: bump
       branch: vendor-bump
       title: Vendor bump
-      pins: '[(.[0].vendorPrograms | del(.git)), .[1]]'
+      pins: '[(.[0].vendorPrograms | {claude, codex}), .[1]]'
       client-id: ${{ vars.VENDOR_BUMP_CLIENT_ID }}
     secrets:
       private-key: ${{ secrets.VENDOR_BUMP_PRIVATE_KEY }}

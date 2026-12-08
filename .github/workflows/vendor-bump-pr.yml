@@ -1,7 +1,5 @@
 name: Vendor bump PR
 
-# Called by vendor-bump.yml once for each PR it keeps: the Agent SDK, claude and
-# Codex in one, the app's own git in another.
 on:
   workflow_call:
     inputs:

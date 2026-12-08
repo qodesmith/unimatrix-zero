@@ -20,7 +20,13 @@ import {
 } from './vendor-pins.ts'
 
 const root = path.resolve(import.meta.dirname, '..')
-const bump = z.enum(['providers', 'git']).parse(process.argv[2])
+const target = z.enum(['providers', 'git']).safeParse(process.argv[2])
+
+if (!target.success) {
+  throw new Error(
+    'Name the pins to move: bun run vendor-bump providers, or bun run vendor-bump git.'
+  )
+}
 
 async function get(url: string, headers: Record<string, string> = {}) {
   const response = await fetch(url, {headers})
@@ -73,7 +79,7 @@ async function bumpedProviders() {
 }
 
 const bumped =
-  bump === 'git'
+  target.data === 'git'
     ? bumpedGit(manifest, await latestRelease('desktop/dugite-native'))
     : await bumpedProviders()
 

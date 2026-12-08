@@ -130,7 +130,7 @@ export function unbumpedPrograms(
       .filter(name => !BUMPED.includes(name) && !(name in notBumped))
       .map(
         name =>
-          `  ${name} is in the manifest, but the weekly vendor bump doesn’t move it. Add it to the bump (bumpedPins in scripts/vendor-pins.ts, and vendor-bump.yml), or exempt it in NOT_BUMPED with the ticket that will.`
+          `  ${name} is in the manifest, but the weekly vendor bump doesn’t move it. Add it to a bump in scripts/vendor-pins.ts and vendor-bump.yml, or exempt it in NOT_BUMPED with the ticket that will.`
       ),
     ...BUMPED.filter(name => name in notBumped).map(
       name =>
@@ -184,19 +184,19 @@ function codexBuild(release: GitHubRelease) {
 
 function releaseAsset(
   release: GitHubRelease,
-  vendor: string,
+  publisher: string,
   find: (name: string) => boolean,
   wanted: string
 ) {
   const asset = release.assets.find(each => find(each.name))
 
   if (!asset) {
-    throw new Error(`${vendor} ${release.tag_name} publishes no ${wanted}.`)
+    throw new Error(`${publisher} ${release.tag_name} publishes no ${wanted}.`)
   }
 
   if (!asset.digest?.startsWith('sha256:')) {
     throw new Error(
-      `${vendor} ${release.tag_name} publishes no sha256 for ${asset.name}.`
+      `${publisher} ${release.tag_name} publishes no sha256 for ${asset.name}.`
     )
   }
 
