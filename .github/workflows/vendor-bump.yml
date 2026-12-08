@@ -190,7 +190,14 @@ jobs:
                 echo 'This PR has commits pushed by hand, so the weekly bump leaves it alone. Merge or close it, and the next run opens a PR for these.'
               } >"$RUNNER_TEMP/comment.md"
 
-              gh pr comment "$open" --body-file "$RUNNER_TEMP/comment.md"
+              last=$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/issues/$open/comments" |
+                jq -r --arg bot "$bot" '[.[][] | select(.user.login == $bot)] | last | .body // ""' |
+                sed -E 's/[[:space:]]+$//')
+
+              if [[ $last != "$(sed -E 's/[[:space:]]+$//' "$RUNNER_TEMP/comment.md")" ]]; then
+                gh pr comment "$open" --body-file "$RUNNER_TEMP/comment.md"
+              fi
+
               echo "#$open has commits pushed by hand, so it is left alone." >>"$GITHUB_STEP_SUMMARY"
               exit 0
             fi
