@@ -1,5 +1,5 @@
 import type {Command} from '@uz/contract/commands'
-import type {Tree} from '@uz/contract/trees'
+import type {Collection, Tree} from '@uz/contract/trees'
 
 import {bridge} from '#modules/bridge/main'
 import {useEffect, useState} from 'react'
@@ -12,9 +12,14 @@ import {applyEvent, sortTrees} from './apply-event'
  */
 export function useTrees() {
   const [trees, setTrees] = useState<Tree[]>([])
+  const [collections, setCollections] = useState<Collection[]>([])
   const [listed, setListed] = useState(false)
   const [openTreeId, setOpenTreeId] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+
+  const [renamingCollectionId, setRenamingCollectionId] = useState<
+    string | null
+  >(null)
 
   // Kept on close, so the Tree panel keeps its Tree while it slides out.
   const [panel, setPanel] = useState<{treeId: string; open: boolean} | null>(
@@ -24,6 +29,10 @@ export function useTrees() {
   useEffect(() => {
     const unsubscribe = bridge().subscribe(event => {
       setTrees(current => applyEvent(current, event))
+
+      if (event.type === 'COLLECTIONS_CHANGED') {
+        setCollections(event.collections)
+      }
     })
 
     async function load() {
@@ -31,6 +40,7 @@ export function useTrees() {
 
       if (outcome.ok) {
         setTrees(sortTrees(outcome.value.trees))
+        setCollections(outcome.value.collections)
         setListed(true)
       } else {
         setError(outcome.error.message)
@@ -75,8 +85,37 @@ export function useTrees() {
     await run({type: 'tree.rename', treeId, title})
   }
 
+  /** Opens its name for editing, as renaming does. */
+  async function createCollection(name: string) {
+    const collection = await run({type: 'collection.create', name})
+
+    if (collection) setRenamingCollectionId(collection.id)
+  }
+
+  async function renameCollection(collectionId: string, name: string) {
+    await run({type: 'collection.rename', collectionId, name})
+  }
+
+  async function deleteCollection(collectionId: string) {
+    await run({type: 'collection.delete', collectionId})
+  }
+
+  async function moveToCollection(
+    treeIds: readonly string[],
+    collectionId: string | null
+  ) {
+    await run({
+      type: 'trees.move-to-collection',
+      treeIds: [...treeIds],
+      collectionId,
+    })
+  }
+
   return {
     trees,
+    collections,
+    renamingCollectionId,
+    setRenamingCollectionId,
     panel: {tree: panelTree, open: panel?.open === true},
     showPanel: (treeId: string) => setPanel({treeId, open: true}),
     closePanel: () => setPanel(current => current && {...current, open: false}),
@@ -86,5 +125,9 @@ export function useTrees() {
     open,
     create,
     rename,
+    createCollection,
+    renameCollection,
+    deleteCollection,
+    moveToCollection,
   }
 }

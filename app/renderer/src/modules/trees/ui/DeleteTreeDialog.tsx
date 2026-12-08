@@ -11,6 +11,8 @@ import {
 
 interface DeleteTreeDialogProps {
   open: boolean
+  count?: number
+  /** Whether any of the Trees works in a Linked folder. */
   linkedFolder?: boolean
   deleting?: boolean
   error?: string | null
@@ -20,6 +22,7 @@ interface DeleteTreeDialogProps {
 
 export function DeleteTreeDialog({
   open,
+  count = 1,
   linkedFolder = false,
   deleting = false,
   error = null,
@@ -35,12 +38,17 @@ export function DeleteTreeDialog({
     >
       <AlertDialogContent size="sm">
         <AlertDialogHeader>
-          <AlertDialogTitle>Delete Tree?</AlertDialogTitle>
+          <AlertDialogTitle>
+            {count === 1 ? 'Delete Tree?' : `Delete ${count} Trees?`}
+          </AlertDialogTitle>
           <AlertDialogDescription>
-            This Tree will be permanently deleted. This can’t be undone.
-            {linkedFolder && (
-              <> The linked folder stays where it is, untouched.</>
-            )}
+            {count === 1
+              ? 'This Tree will be permanently deleted. This can’t be undone.'
+              : `These ${count} Trees will be permanently deleted. This can’t be undone.`}
+            {linkedFolder &&
+              (count === 1
+                ? ' The linked folder stays where it is, untouched.'
+                : ' Linked folders stay where they are, untouched.')}
           </AlertDialogDescription>
         </AlertDialogHeader>
         {error !== null && (

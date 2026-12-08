@@ -34,3 +34,21 @@ it('says nothing of a folder when the Tree has none linked', async () => {
     .element(page.getByRole('alertdialog', {name: 'Delete Tree?'}))
     .toHaveAccessibleDescription(DELETED)
 })
+
+it('names how many Trees it deletes, and says their linked folders stay', async () => {
+  await render(
+    <DeleteTreeDialog
+      open
+      count={3}
+      linkedFolder
+      onCancel={() => {}}
+      onConfirm={() => {}}
+    />
+  )
+
+  await expect
+    .element(page.getByRole('alertdialog', {name: 'Delete 3 Trees?'}))
+    .toHaveAccessibleDescription(
+      'These 3 Trees will be permanently deleted. This can’t be undone. Linked folders stay where they are, untouched.'
+    )
+})

@@ -160,7 +160,7 @@ describe('renaming a Tree', () => {
     expect(sentOf(main, 'tree.rename')).toEqual([])
   })
 
-  it('renames it from its ⋯ menu, which holds Rename, Tree panel, Work in a folder…, Move the Tree’s files to a folder… and Delete…', async () => {
+  it('renames it from its ⋯ menu, which holds Rename, Tree panel, Work in a folder…, Move the Tree’s files to a folder…, Move to Collection… and Delete…', async () => {
     await renderApp(
       fakeMain({
         trees: [savedTree({title: 'Draft'}), savedTree({title: 'Other'})],
@@ -184,6 +184,7 @@ describe('renaming a Tree', () => {
       'Tree panel',
       'Work in a folder…',
       'Move the Tree’s files to a folder…',
+      'Move to Collection…',
       'Delete…',
     ])
 
@@ -195,6 +196,289 @@ describe('renaming a Tree', () => {
     await userEvent.keyboard('Trip planning{Enter}')
 
     await expect.element(treeRow('Trip planning')).toBeVisible()
+  })
+})
+
+function collectionHeader(name: string) {
+  return sidebar().getByRole('button', {name, expanded: true})
+}
+
+function looseTrees() {
+  return page.getByRole('list', {name: 'Trees not in a Collection'})
+}
+
+function treeNames(list: ReturnType<typeof looseTrees>) {
+  return list
+    .getByRole('button')
+    .elements()
+    .flatMap(button => (button.textContent ? [button.textContent] : []))
+}
+
+function selectionBar() {
+  return page.getByRole('toolbar', {name: 'Selected Trees'})
+}
+
+const recipes = {
+  id: crypto.randomUUID(),
+  name: 'Recipes',
+  createdAt: receivedAt,
+}
+
+describe('Collections', () => {
+  it('makes one named New Collection, ready to rename', async () => {
+    const main = fakeMain({trees: [savedTree({title: 'Bread'})]})
+    await renderApp(main)
+
+    await sidebar().getByRole('button', {name: 'New Collection'}).click()
+    const input = page.getByRole('textbox', {name: 'Collection name'})
+    await expect.element(input).toHaveFocus()
+    await expect.element(input).toHaveValue('New Collection')
+    await userEvent.keyboard('Recipes{Enter}')
+
+    await expect.element(collectionHeader('Recipes')).toBeVisible()
+    expect(sentOf(main, 'collection.create')).toEqual([
+      {type: 'collection.create', name: 'New Collection'},
+    ])
+    expect(sentOf(main, 'collection.rename')).toEqual([
+      {
+        type: 'collection.rename',
+        collectionId: main.collections[0]?.id,
+        name: 'Recipes',
+      },
+    ])
+  })
+
+  it('moves a Tree in from its ⋯ menu, and back to the top level', async () => {
+    const bread = savedTree({title: 'Bread'})
+    const main = fakeMain({trees: [bread], collections: [recipes]})
+    await renderApp(main)
+
+    await sidebar().getByRole('button', {name: 'Actions for Bread'}).click()
+    await page.getByRole('menuitem', {name: 'Move to Collection…'}).click()
+    await page.getByRole('menuitem', {name: 'Recipes'}).click()
+
+    await expect
+      .element(looseTrees().getByText('Bread'))
+      .not.toBeInTheDocument()
+    await expect.element(treeRow('Bread')).toBeVisible()
+    expect(sentOf(main, 'trees.move-to-collection')).toEqual([
+      {
+        type: 'trees.move-to-collection',
+        treeIds: [bread.id],
+        collectionId: recipes.id,
+      },
+    ])
+
+    await sidebar().getByRole('button', {name: 'Actions for Bread'}).click()
+    await page.getByRole('menuitem', {name: 'Move to Collection…'}).click()
+    await expect
+      .element(page.getByRole('menuitem', {name: 'Recipes'}))
+      .toBeDisabled()
+    await page.getByRole('menuitem', {name: 'Not in a Collection'}).click()
+
+    await expect.element(looseTrees().getByText('Bread')).toBeVisible()
+  })
+
+  it('takes a Tree dragged onto it', async () => {
+    const bread = savedTree({title: 'Bread'})
+    const main = fakeMain({trees: [bread], collections: [recipes]})
+    await renderApp(main)
+
+    await userEvent.dragAndDrop(treeRow('Bread'), collectionHeader('Recipes'))
+
+    await expect
+      .poll(() => sentOf(main, 'trees.move-to-collection'))
+      .toEqual([
+        {
+          type: 'trees.move-to-collection',
+          treeIds: [bread.id],
+          collectionId: recipes.id,
+        },
+      ])
+    await expect
+      .element(looseTrees().getByText('Bread'))
+      .not.toBeInTheDocument()
+  })
+
+  it('hides its Trees when collapsed', async () => {
+    await renderApp(
+      fakeMain({
+        trees: [savedTree({title: 'Bread', collectionId: recipes.id})],
+        collections: [recipes],
+      })
+    )
+    await expect.element(treeRow('Bread')).toBeVisible()
+
+    await collectionHeader('Recipes').click()
+
+    await expect
+      .element(
+        sidebar().getByRole('button', {name: 'Recipes', expanded: false})
+      )
+      .toBeVisible()
+    await expect.element(treeRow('Bread')).not.toBeInTheDocument()
+  })
+
+  it('renames it from its ⋯ menu', async () => {
+    const main = fakeMain({collections: [recipes]})
+    await renderApp(main)
+
+    await sidebar()
+      .getByRole('button', {name: 'Actions for the Recipes Collection'})
+      .click()
+    await page.getByRole('menuitem', {name: 'Rename Collection'}).click()
+    await expect
+      .element(page.getByRole('textbox', {name: 'Collection name'}))
+      .toHaveFocus()
+    await userEvent.keyboard('Baking{Enter}')
+
+    await expect.element(collectionHeader('Baking')).toBeVisible()
+  })
+
+  it('deletes it from its ⋯ menu, its Trees going back to the top level', async () => {
+    const bread = savedTree({title: 'Bread', collectionId: recipes.id})
+    const main = fakeMain({trees: [bread], collections: [recipes]})
+    await renderApp(main)
+
+    await sidebar()
+      .getByRole('button', {name: 'Actions for the Recipes Collection'})
+      .click()
+    await page.getByRole('menuitem', {name: 'Delete Collection'}).click()
+
+    await expect.element(collectionHeader('Recipes')).not.toBeInTheDocument()
+    await expect.element(looseTrees().getByText('Bread')).toBeVisible()
+    expect(sentOf(main, 'collection.delete')).toEqual([
+      {type: 'collection.delete', collectionId: recipes.id},
+    ])
+  })
+})
+
+describe('sorting Trees', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({toFake: ['Date']})
+    vi.setSystemTime(NOW)
+  })
+
+  it('sorts by the choice in the sort menu, showing the time it sorts by, and saves the choice', async () => {
+    const main = fakeMain({
+      trees: [
+        savedTree({
+          title: 'Bread',
+          createdAt: minutesAgo(30),
+          lastActiveAt: minutesAgo(1),
+        }),
+        savedTree({
+          title: 'Apples',
+          createdAt: minutesAgo(10),
+          lastActiveAt: minutesAgo(5),
+        }),
+      ],
+    })
+
+    await renderApp(main)
+    await expect.element(treeRow('Bread')).toHaveAccessibleDescription('1m')
+    expect(treeNames(looseTrees())).toEqual(['Bread', 'Apples'])
+
+    await sidebar().getByRole('button', {name: 'Sort Trees'}).click()
+    await page.getByRole('menuitemradio', {name: 'Date created'}).click()
+
+    await expect.element(treeRow('Bread')).toHaveAccessibleDescription('30m')
+    expect(treeNames(looseTrees())).toEqual(['Apples', 'Bread'])
+    expect(layoutUpdates(main)).toEqual([
+      {type: 'layout.update', changes: {treeSort: 'created'}},
+    ])
+  })
+
+  it('opens sorted as it was saved', async () => {
+    await renderApp(
+      fakeMain({
+        trees: [savedTree({title: 'Bread'}), savedTree({title: 'Apples'})],
+        layout: {treeSort: 'name'},
+      })
+    )
+
+    await expect.element(treeRow('Apples')).toBeVisible()
+    expect(treeNames(looseTrees())).toEqual(['Apples', 'Bread'])
+  })
+})
+
+describe('several Trees at once', () => {
+  it('⌘-click selects the open Tree and another, and moves both', async () => {
+    const trees = ['Apples', 'Bread', 'Cherries'].map((title, index) =>
+      savedTree({title, lastActiveAt: minutesAgo(index)})
+    )
+
+    const main = fakeMain({trees, collections: [recipes]})
+    await renderApp(main)
+    await treeRow('Apples').click()
+
+    await treeRow('Cherries').click({modifiers: ['ControlOrMeta']})
+    await expect.element(selectionBar().getByText('2 selected')).toBeVisible()
+    await expect
+      .element(page.getByRole('heading', {name: 'Apples'}))
+      .toBeVisible()
+
+    await selectionBar().getByRole('button', {name: 'Move to…'}).click()
+    await page.getByRole('menuitem', {name: 'Recipes'}).click()
+
+    await expect.element(selectionBar()).not.toBeInTheDocument()
+    const moves = sentOf(main, 'trees.move-to-collection')
+    expect(moves).toEqual([
+      {
+        type: 'trees.move-to-collection',
+        treeIds: expect.arrayContaining([trees[0]?.id, trees[2]?.id]),
+        collectionId: recipes.id,
+      },
+    ])
+    expect(treeNames(looseTrees())).toEqual(['Bread'])
+  })
+
+  it('Shift-click selects a run of Trees, and deletes them once confirmed', async () => {
+    const trees = ['Apples', 'Bread', 'Cherries', 'Dates'].map((title, index) =>
+      savedTree({title, lastActiveAt: minutesAgo(index)})
+    )
+
+    const main = fakeMain({trees})
+    await renderApp(main)
+    await expect.element(treeRow('Apples')).toBeVisible()
+
+    await treeRow('Bread').click({modifiers: ['ControlOrMeta']})
+    await treeRow('Dates').click({modifiers: ['Shift']})
+    await expect.element(selectionBar().getByText('3 selected')).toBeVisible()
+
+    await selectionBar().getByRole('button', {name: 'Delete…'}).click()
+    await expect
+      .element(page.getByRole('alertdialog', {name: 'Delete 3 Trees?'}))
+      .toBeVisible()
+    await deleteDialog().getByRole('button', {name: 'Delete'}).click()
+
+    await expect.element(treeRow('Dates')).not.toBeInTheDocument()
+    expect(treeNames(looseTrees())).toEqual(['Apples'])
+    expect(sentOf(main, 'trees.delete')).toEqual([
+      {
+        type: 'trees.delete',
+        treeIds: [trees[1]?.id, trees[2]?.id, trees[3]?.id],
+      },
+    ])
+  })
+
+  it('clears the selection on Escape', async () => {
+    await renderApp(
+      fakeMain({
+        trees: [savedTree({title: 'Apples'}), savedTree({title: 'Bread'})],
+      })
+    )
+
+    await treeRow('Bread').click({modifiers: ['ControlOrMeta']})
+    await expect
+      .element(treeRow('Bread'))
+      .toHaveAccessibleDescription(expect.stringContaining('Selected'))
+    await userEvent.keyboard('{Escape}')
+
+    await expect.element(selectionBar()).not.toBeInTheDocument()
+    await expect
+      .element(treeRow('Bread'))
+      .not.toHaveAccessibleDescription(expect.stringContaining('Selected'))
   })
 })
 
@@ -597,7 +881,7 @@ describe('deleting a Tree', () => {
 
     await expect.element(deleteDialog()).not.toBeInTheDocument()
     await expect.element(treeRow('Draft')).toBeVisible()
-    expect(sentOf(main, 'tree.delete')).toEqual([])
+    expect(sentOf(main, 'trees.delete')).toEqual([])
   })
 
   it('deletes the open Tree on Delete, closing it and dropping its row', async () => {
@@ -613,8 +897,8 @@ describe('deleting a Tree', () => {
     await askToDelete('Plan a week in Lisbon')
     await deleteDialog().getByRole('button', {name: 'Delete'}).click()
 
-    expect(sentOf(main, 'tree.delete')).toEqual([
-      {type: 'tree.delete', treeId: tree.id},
+    expect(sentOf(main, 'trees.delete')).toEqual([
+      {type: 'trees.delete', treeIds: [tree.id]},
     ])
     await expect
       .element(treeRow('Plan a week in Lisbon'))
@@ -632,7 +916,7 @@ describe('deleting a Tree', () => {
     globalThis.window.uz = {
       ...main,
       send: (async (command: Command) => {
-        if (command.type === 'tree.delete') await answered.promise
+        if (command.type === 'trees.delete') await answered.promise
 
         return main.send(command)
       }) as Bridge['send'],
@@ -657,7 +941,7 @@ describe('deleting a Tree', () => {
     globalThis.window.uz = {
       ...main,
       send: (async (command: Command) =>
-        command.type === 'tree.delete'
+        command.type === 'trees.delete'
           ? {
               ok: false,
               error: {code: 'handler-failed', message: 'The disk is full.'},

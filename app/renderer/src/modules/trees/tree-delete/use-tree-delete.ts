@@ -22,7 +22,7 @@ function dialogView(state: TreeDeleteState) {
   }
 }
 
-export function useTreeDelete(treeId: string) {
+export function useTreeDelete(treeIds: readonly string[]) {
   const [state, send] = useStateMachine({
     transition: treeDeleteTransition,
     initial: initialTreeDelete,
@@ -36,7 +36,8 @@ export function useTreeDelete(treeId: string) {
 
     send({type: 'confirmed'})
     void deleteTree({
-      runDelete: async () => bridge().send({type: 'tree.delete', treeId}),
+      runDelete: async () =>
+        bridge().send({type: 'trees.delete', treeIds: [...treeIds]}),
       send,
     })
   }

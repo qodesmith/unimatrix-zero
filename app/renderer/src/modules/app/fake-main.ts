@@ -3,6 +3,7 @@ import type {McpServerCommand} from './fake-mcp-servers'
 import type {SkillCommand} from './fake-skills'
 import type {FakeSnapshot, TreeFileCommand} from './fake-tree-files'
 import type {TreePanelCommand} from './fake-tree-panel'
+import type {TreesCommand} from './fake-trees'
 import type {Attachment} from '@uz/contract/attachments'
 import type {Bridge} from '@uz/contract/bridge'
 import type {Command, CommandOutcome, CommandType} from '@uz/contract/commands'
@@ -18,7 +19,7 @@ import type {Settings} from '@uz/contract/settings'
 import type {PluginEntry, SkillFolderEntry} from '@uz/contract/skills'
 import type {SystemPromptEntry} from '@uz/contract/system-prompts'
 import type {TreeFile, TreeFileDetails} from '@uz/contract/tree-files'
-import type {Tree} from '@uz/contract/trees'
+import type {Collection, Tree} from '@uz/contract/trees'
 import type {Prompt, Reply, StreamingReply} from '@uz/contract/turns'
 
 import {CAPABILITIES} from '#modules/test-providers/main'
@@ -37,6 +38,7 @@ import {fakeSkills, isSkillCommand, skillsForNewTree} from './fake-skills'
 import {fakeSystemPrompts} from './fake-system-prompts'
 import {fakeTreeFiles, isTreeFileCommand} from './fake-tree-files'
 import {fakeTreePanel, isTreePanelCommand} from './fake-tree-panel'
+import {fakeTrees, isTreesCommand} from './fake-trees'
 
 export type {FakeSnapshot} from './fake-tree-files'
 
@@ -75,6 +77,7 @@ export function savedTree(fields: Partial<Tree> = {}): Tree {
     createdAt: receivedAt,
     lastActiveAt: receivedAt,
     unseenFailure: false,
+    collectionId: null,
     systemPrompt: {id: crypto.randomUUID(), text: ''},
     tools: DEFAULT_TREE_TOOLS,
     mcpServerIds: [],
@@ -92,6 +95,7 @@ export function savedTree(fields: Partial<Tree> = {}): Tree {
 
 interface Saved {
   trees?: Tree[]
+  collections?: Collection[]
   prompts?: Prompt[]
   replies?: Reply[]
   streaming?: StreamingReply[]
@@ -122,6 +126,7 @@ export type FakeMain = ReturnType<typeof fakeMain>
 
 export function fakeMain(saved: Saved = {}) {
   const trees = [...(saved.trees ?? [])]
+  const collections = [...(saved.collections ?? [])]
   const prompts = [...(saved.prompts ?? [])]
   const replies = [...(saved.replies ?? [])]
   const settings: Settings = {...DEFAULT_SETTINGS, ...saved.settings}
@@ -182,18 +187,12 @@ export function fakeMain(saved: Saved = {}) {
     return {ok: true, value: change(index, edit(found))}
   }
 
-  function followGlobalMode(treeIds: string[]): CommandOutcome<CommandType> {
-    for (const treeId of treeIds) {
-      changeTree(treeId, tree => ({...tree, permissionMode: null}))
-    }
-
-    return {ok: true, value: {}}
-  }
-
   const snapshots = saved.snapshots ?? {}
   const answerTreeFile = fakeTreeFiles(snapshots, saved.fileDetails)
 
   const answerTreePanel = fakeTreePanel(changeTree)
+
+  const answerTrees = fakeTrees({collections, trees, publish})
 
   const answerSkills = fakeSkills({
     folders: skillFolders,
@@ -235,9 +234,9 @@ export function fakeMain(saved: Saved = {}) {
             | 'snapshots.download-again'
             | 'image.load'
             | 'reply.answer-admin-ask'
-            | 'trees.use-global-permission-mode'
         }
       | TreePanelCommand
+      | TreesCommand
       | McpServerCommand
       | SkillCommand
       | {type: `system-prompt.${string}`}
@@ -252,7 +251,10 @@ export function fakeMain(saved: Saved = {}) {
     }
 
     if (command.type === 'tree.list') {
-      return {ok: true, value: {trees: trees.toReversed()}}
+      return {
+        ok: true,
+        value: {trees: trees.toReversed(), collections: [...collections]},
+      }
     }
 
     if (command.type === 'settings.update') {
@@ -301,13 +303,6 @@ export function fakeMain(saved: Saved = {}) {
           ? change(index, {...found, unseenFailure: false})
           : found,
       }
-    }
-
-    if (command.type === 'tree.delete') {
-      trees.splice(index, 1)
-      publish({type: 'TREE_DELETED', treeId: found.id})
-
-      return {ok: true, value: {}}
     }
 
     if (command.type === 'tree.turns') {
@@ -388,13 +383,11 @@ export function fakeMain(saved: Saved = {}) {
 
       if (isTreePanelCommand(command)) return answerTreePanel(command)
 
+      if (isTreesCommand(command)) return answerTrees(command)
+
       if (isMcpServerCommand(command)) return answerMcpServers(command)
 
       if (isSkillCommand(command)) return answerSkills.answer(command)
-
-      if (command.type === 'trees.use-global-permission-mode') {
-        return followGlobalMode(command.treeIds)
-      }
 
       if (command.type === 'reply.answer-admin-ask') {
         const {decision, ...ask} = command
@@ -468,5 +461,14 @@ export function fakeMain(saved: Saved = {}) {
     },
   }
 
-  return {...bridge, sent, trees, replies, layout, snapshots, publish}
+  return {
+    ...bridge,
+    sent,
+    trees,
+    collections,
+    replies,
+    layout,
+    snapshots,
+    publish,
+  }
 }

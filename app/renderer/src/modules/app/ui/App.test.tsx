@@ -802,7 +802,7 @@ describe('with no Tree open', () => {
 
     await expectNoWordAboutTrees()
 
-    list.resolve({ok: true, value: {trees: [draft]}})
+    list.resolve({ok: true, value: {trees: [draft], collections: []}})
     await expect.element(noTreeOpen().getByText('No Tree open')).toBeVisible()
   })
 
