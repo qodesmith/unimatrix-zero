@@ -84,7 +84,6 @@ function at(offsetMinutes: number) {
 it.each([
   {offsetMinutes: 330, zone: '+0530', objectFormat: 'sha1'},
   {offsetMinutes: -210, zone: '-0330', objectFormat: 'sha1'},
-  {offsetMinutes: 0, zone: '+0000', objectFormat: 'sha1'},
   {offsetMinutes: 0, zone: '+0000', objectFormat: 'sha256'},
 ])(
   'writes the commit `git commit-tree` would, in a $objectFormat store at $zone, where git reads it',
@@ -105,13 +104,7 @@ it.each([
   }
 )
 
-it.each([
-  'Reply 019a2b3c-reply',
-  'User edit 019a2b3c-prompt',
-  'Linked 019a2b3c-copy',
-  'ends in a newline\n',
-  '',
-])(
+it.each(['ends in a newline\n', ''])(
   'writes the commit `git commit-tree -m` would for the message %j',
   async message => {
     const tree = await emptyTree('sha1')

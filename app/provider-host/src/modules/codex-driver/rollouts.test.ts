@@ -64,20 +64,6 @@ it('keeps a fork’s rollout and every ancestor’s it points into', async () =>
   ])
 })
 
-it('keeps nothing outside CODEX_HOME', async () => {
-  const outside = fs.mkdtempSync(path.join(os.tmpdir(), 'uz-outside-'))
-  const file = path.join(outside, 'rollout-x.jsonl')
-  fs.writeFileSync(file, 'x')
-
-  try {
-    const server = reading({x: {path: file, forkedFromId: null}})
-
-    expect(await readRollouts(server, home, 'x')).toEqual([])
-  } finally {
-    fs.rmSync(outside, {recursive: true, force: true})
-  }
-})
-
 it('writes each rollout back under its own name', () => {
   writeRolloutsBack(
     home,

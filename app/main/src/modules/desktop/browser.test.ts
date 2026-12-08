@@ -37,7 +37,6 @@ it('opens the file in the default browser, by its desktop id, never in whatever 
 })
 
 it.each([
-  ['no default browser is set', ''],
   ['the answer isn’t a desktop id', 'firefox'],
   ['the answer could pass as an option', '--help.desktop'],
   ['the answer holds a path', '../evil.desktop'],

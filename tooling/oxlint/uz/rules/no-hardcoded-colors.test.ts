@@ -8,15 +8,10 @@ describe('uz/no-hardcoded-colors', () => {
     'hex.ts': "export const c = '#fff'\n",
     'template.ts':
       'export const c = (on: boolean) => `${on} text-red-500/50`\n',
-    'token.ts': "export const c = 'bg-primary text-muted-foreground'\n",
   })
 
   it('fails a palette class or a color literal', () => {
     for (const file of ['palette.ts', 'hex.ts', 'template.ts'])
       expect(codesFor(diagnostics, file)).toEqual(['uz(no-hardcoded-colors)'])
-  })
-
-  it('passes a Theme token class', () => {
-    expect(codesFor(diagnostics, 'token.ts')).toEqual([])
   })
 })

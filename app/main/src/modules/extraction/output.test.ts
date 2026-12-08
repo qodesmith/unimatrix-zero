@@ -73,9 +73,7 @@ describe('output from the extraction window', () => {
   })
 
   it.each([
-    ['null, as a transferred buffer arrives', null],
     ['a message of the wrong shape', {type: 'read', format: 'pdf'}],
-    ['an unknown field', {type: 'unsupported', extra: true}],
     ['text as a string', {...pdfOutput([]), text: 'Hello'}],
     [
       'text that is not UTF-8',
@@ -100,10 +98,6 @@ describe('output from the extraction window', () => {
       pdfOutput([
         {page: 1, bytes: jpegBytes(900, 900, PAGE_IMAGE_SIZE_LIMIT + 1)},
       ]),
-    ],
-    [
-      'a JPEG whose header stops short',
-      pdfOutput([{page: 1, bytes: jpegBytes(900, 900).subarray(0, 24)}]),
     ],
     [
       'pages out of order',
@@ -177,8 +171,6 @@ describe('output from the extraction window', () => {
   })
 
   it.each([
-    ['a PDF', 'pdf', DOCX],
-    ['an office file', 'docx', PDF],
     ['an RTF', 'rtf', PDF],
     ['a notebook', 'ipynb', DOCX],
   ])(

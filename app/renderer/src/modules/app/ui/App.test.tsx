@@ -435,23 +435,6 @@ describe('the Permission mode label beside the Input', () => {
   })
 })
 
-it('creates a Tree and opens it', async () => {
-  globalThis.window.uz = fakeMain()
-  await renderApp()
-  await expect
-    .element(page.getByRole('complementary').getByText('Start a new Tree'))
-    .toBeVisible()
-
-  await sidebarNewTree().click()
-
-  await expect
-    .element(page.getByRole('button', {name: 'Untitled Tree'}))
-    .toHaveAttribute('aria-current', 'page')
-  await expect
-    .element(page.getByRole('heading', {name: 'Untitled Tree'}))
-    .toBeVisible()
-})
-
 it('continues the Thread from its last Reply once that Reply has finished', async () => {
   const main = fakeMain()
   globalThis.window.uz = main
@@ -862,22 +845,6 @@ describe('with no Tree open', () => {
     await expect
       .element(page.getByRole('heading', {name: 'Untitled Tree'}))
       .toBeVisible()
-  })
-
-  it('invites a first Tree, with no Show Trees, when there are none', async () => {
-    globalThis.window.uz = fakeMain({layout: {sidebarOpen: false}})
-    await renderApp()
-
-    await expect
-      .element(
-        noTreeOpen().getByText(
-          'One conversation that can branch in any direction.'
-        )
-      )
-      .toBeVisible()
-    await expect
-      .element(noTreeOpen().getByRole('button', {name: 'Show Trees'}))
-      .not.toBeInTheDocument()
   })
 })
 

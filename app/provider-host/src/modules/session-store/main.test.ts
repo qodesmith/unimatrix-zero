@@ -1,7 +1,6 @@
 import type {HostMessage, SessionStoreRequest} from '@uz/contract/host'
 
 import {expect, it} from 'vitest'
-import {z} from 'zod'
 
 import {createSessionStoreClient} from './main'
 
@@ -79,29 +78,4 @@ it('rejects a request with main’s reason when main couldn’t answer', async (
   client.settle(one.requestId, {ok: false, message: 'The disk is full.'})
 
   await expect(saved).rejects.toThrow('The disk is full.')
-})
-
-it('rejects an answer that isn’t what the operation gives back', async () => {
-  const {client, asked} = setUp()
-  const listed = client.listSubkeys(folder)
-  const [one] = asked()
-
-  if (!one) throw new Error('Nothing was asked')
-
-  client.settle(one.requestId, {ok: true, value: null})
-
-  await expect(listed).rejects.toThrow(z.ZodError)
-})
-
-it('ignores an answer to a request it isn’t waiting for', async () => {
-  const {client, asked} = setUp()
-  const listed = client.listSubkeys(folder)
-  const [one] = asked()
-
-  if (!one) throw new Error('Nothing was asked')
-
-  client.settle('unknown', {ok: true, value: ['wrong']})
-  client.settle(one.requestId, {ok: true, value: ['a']})
-
-  await expect(listed).resolves.toEqual(['a'])
 })

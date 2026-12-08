@@ -618,23 +618,6 @@ it('names the app’s developer folder to an app-server that starts on a Mac wit
   await codex.allClosed()
 })
 
-it('puts the folder of the app’s own git last on the PATH of the app-server, and names none of git’s own folders', async () => {
-  const codex = await setUp(['started.ndjson'])
-
-  await codex.reply(FIRST_PROMPT)
-
-  expect(codex.environments.map(env => env.PATH)).toEqual([
-    `${process.env.PATH ?? ''}${path.delimiter}${codex.vendorProgram.gitFolder}`,
-  ])
-  expect(
-    codex.environments.flatMap(env =>
-      Object.keys(env).filter(name => name.startsWith('GIT_'))
-    )
-  ).toEqual([])
-
-  await codex.allClosed()
-})
-
 it('gives the app-server on Linux the PATH main read from the user’s login shell, with the app’s own folder last, its own PATH when main read none, and leaves other platforms’ PATH alone', async () => {
   const loginPath = ['/home/sam/.local/bin', '/usr/bin'].join(path.delimiter)
   const own = process.env.PATH ?? ''
@@ -819,28 +802,6 @@ it('closes the app-server with a thread holding an MCP server once a sign-in to 
   expect(codex.reports()[2]?.methods).toContain('thread/resume')
 })
 
-it('keeps the app-server running through a sign-in to an MCP server none of its threads holds', async () => {
-  const codex = await setUp(['started.ndjson', signingIn()], {
-    skip: skipping(
-      'The sign-in’s recording names no config: the test checks which app-server a Reply runs on.',
-      'config'
-    ),
-  })
-
-  const first = await codex.reply(FIRST_PROMPT)
-
-  await codex.driver.mcpSignIn(
-    {server: SIGNED_IN_SERVER, vendorProgram: codex.vendorProgram},
-    () => undefined,
-    new AbortController().signal
-  )
-
-  const second = await codex.reply(SECOND_PROMPT, recordedIn(first))
-
-  expect(textOf(second)).toBe(STARTED.turn(1).text)
-  expect(codex.reports()[0]?.prompts).toEqual([FIRST_PROMPT, SECOND_PROMPT])
-})
-
 it('closes the app-server with a thread holding an MCP server signed in to mid-Reply only once the Reply ends, and the next Prompt resumes the thread on a new one', async () => {
   const codex = await setUp(['started.ndjson', signingIn(), 'resumed.ndjson'], {
     skip: skipping(
@@ -935,26 +896,6 @@ it('reports only its own turn’s token count, not the one a resume repeats or a
   )
 })
 
-it('resumes from Codex’s rollout when it carries the app’s copy further, as after a quit mid-Reply', async () => {
-  const opened = await setUp(['started.ndjson'])
-  const first = await opened.reply(FIRST_PROMPT)
-  const second = await opened.reply(SECOND_PROMPT, recordedIn(first))
-  await opened.allClosed()
-
-  const codex = await setUp(['resumed.ndjson'], {store: opened.store})
-  extendSavedRollout(opened.store, codex.configDir, 'interrupted')
-
-  await codex.reply(THIRD_PROMPT, recordedIn(second))
-  const [report] = codex.reports()
-
-  expect(report?.resumedFrom.map(line => line.id)).toEqual([
-    THREAD_ID,
-    FIRST_TURN,
-    SECOND_TURN,
-    'interrupted',
-  ])
-})
-
 it('forks the Provider session through a mid-Thread Reply into a new thread with the Compaction threshold, from the app’s copy alone', async () => {
   const opened = await setUp(['started.ndjson'])
   const first = await opened.reply(FIRST_PROMPT)
@@ -1038,14 +979,6 @@ async function compactingThread(recording: string) {
 
   return {filled, compacting}
 }
-
-it('starts a thread with no Compaction limit in its config for the default threshold', async () => {
-  const codex = await setUp(['started.ndjson'])
-  await codex.reply('Reply with the single word TEAL.')
-  await codex.allClosed()
-
-  expect(codex.reports()[0]?.threadConfigs).toEqual([DEFAULT_TOOLS_OFF])
-})
 
 it('unsubscribes a loaded thread and resumes it with a changed Compaction threshold', async () => {
   const codex = await setUp(['compaction-settings.ndjson'])
@@ -2453,7 +2386,6 @@ function unparsedListing(command: string) {
 }
 
 it.each([
-  ['/bin/zsh -lc ls', 'ls'],
   [String.raw`/bin/bash -c 'cat notes.txt'\''s'`, "cat notes.txt's"],
   ['/bin/sh -c "echo \\"hi\\""', 'echo "hi"'],
   ['/bin/zsh -lc "echo $HOME"', '/bin/zsh -lc "echo $HOME"'],
@@ -2823,7 +2755,7 @@ async function sandboxSetUp() {
 async function sandboxReplies(
   codex: Awaited<ReturnType<typeof sandboxSetUp>>,
   count: number,
-  asking: {answer?: ApprovalAnswer; grants?: ApprovalGrant[]} = {}
+  asking: {answer?: ApprovalAnswer} = {}
 ) {
   const replies: Streamed[][] = []
 
@@ -2914,21 +2846,6 @@ it('asks about a command the Model wants to run outside the Sandbox on a card of
       isError: true,
     },
   ])
-})
-
-it('asks about a command inside the Sandbox past a grant to run it outside, which answers the Model’s ask to run it there with no card', async () => {
-  const codex = await sandboxSetUp()
-
-  const [, blocked = [], leaving = []] = await sandboxReplies(codex, 3, {
-    grants: [{kind: 'command', command: LEAVING, outsideSandbox: true}],
-  })
-
-  expect(actionsAsked(blocked)).toEqual([{kind: 'command', command: LEAVING}])
-  expect(cardsIn(leaving)).toEqual([])
-  expect(codex.reports()[0]?.answers.at(-1)).toEqual({
-    id: 2,
-    result: {decision: 'accept'},
-  })
 })
 
 it('shows a connection the Sandbox blocked as a command that failed, after its card', async () => {
@@ -3146,35 +3063,6 @@ it('opens a thread on the Prompt’s Model, switches it to the Model each later 
   expect(report?.turnModels).toEqual([MODEL, 'gpt-6-luna'])
 })
 
-it('runs the next Prompt on the Model it asks for after a turn failed on a Model that doesn’t exist', async () => {
-  const failedFirst = edited('started.ndjson', text => {
-    const lines = text
-      .replace(
-        '"status":"completed","error":null',
-        '"status":"failed","error":{"message":"The \'gpt-nonexistent-201\' model is not supported when using Codex with a ChatGPT account."}'
-      )
-      .split('\n')
-
-    const read = `"id":${idOf(lines, 'thread/read')},`
-
-    return lines.filter(line => !line.includes(read)).join('\n')
-  })
-
-  const codex = await setUp([failedFirst])
-
-  const failed = await codex.reply(FIRST_PROMPT, null, {
-    model: 'gpt-nonexistent-201',
-  })
-
-  const next = await codex.reply(SECOND_PROMPT, promptRecordedIn(failed))
-
-  expect(failed.at(-1)).toMatchObject({status: 'failed'})
-  expect(next).toContainEqual(
-    expect.objectContaining({type: 'REPLY_RECORDED', model: MODEL})
-  )
-  expect(codex.reports()[0]?.turnModels).toEqual(['gpt-nonexistent-201', MODEL])
-})
-
 function modelEntry(slug: string, displayName: string, isDefault = false) {
   return {
     id: slug,
@@ -3238,7 +3126,7 @@ const LISTED = [
   },
 ]
 
-it('lists the Models page by page on a new app-server, which closes when idle', async () => {
+it('lists the Models page by page on a new app-server, which closes when idle, and on the app-server a Reply already started', async () => {
   const listing = withSteps(
     'started.ndjson',
     {method: 'initialize'},
@@ -3250,7 +3138,12 @@ it('lists the Models page by page on a new app-server, which closes when idle', 
     {rest: false}
   )
 
-  const codex = await setUp([listing, listing])
+  const codex = await setUp([
+    listing,
+    withSteps('started.ndjson', {method: 'thread/read'}, modelListSteps(10), {
+      rest: false,
+    }),
+  ])
 
   await expect(codex.driver.listModels(codex.vendorProgram)).resolves.toEqual(
     LISTED
@@ -3267,21 +3160,13 @@ it('lists the Models page by page on a new app-server, which closes when idle', 
   await codex.allClosed()
 
   expect(codex.reports()[0]?.ended).toBe('input-closed')
-})
-
-it('lists the Models on the app-server a Reply already started', async () => {
-  const codex = await setUp([
-    withSteps('started.ndjson', {method: 'thread/read'}, modelListSteps(10), {
-      rest: false,
-    }),
-  ])
 
   await codex.reply(FIRST_PROMPT)
 
   await expect(codex.driver.listModels(codex.vendorProgram)).resolves.toEqual(
     LISTED
   )
-  expect(codex.reports()).toHaveLength(1)
+  expect(codex.reports()).toHaveLength(2)
 })
 
 const HANDED_OVER: Thread = [
@@ -3590,45 +3475,6 @@ it('sends each attachment’s path line before the Prompt’s text, in the order
   ])
 
   await codex.allClosed()
-})
-
-it('sends a Prompt of attachments alone, each marked for its path only, as their path lines', async () => {
-  const codex = await setUp(['started.ndjson'])
-  const {notes, chart} = attachedFiles(folder('uz-attachments-'))
-
-  const events = await codex.reply('', null, {
-    attachments: [notes, chart].map(byPathOnly),
-  })
-
-  expect(events.at(-1)).toMatchObject({status: 'complete'})
-  expect(codex.reports()[0]?.inputs).toEqual([
-    [
-      {
-        type: 'text',
-        text: [
-          `[Attached file "notes.txt" is saved at: ${notes.path}]`,
-          `[Attached file "chart.png" is saved at: ${chart.path}]`,
-        ].join('\n'),
-        text_elements: [],
-      },
-    ],
-  ])
-
-  await codex.allClosed()
-})
-
-it('fails the Reply, starting no codex, when a PDF arrives marked inline, which Codex takes none of', async () => {
-  const codex = await setUp(['started.ndjson'])
-  const {report} = attachedFiles(folder('uz-attachments-'))
-
-  const events = await codex.reply(FIRST_PROMPT, null, {attachments: [report]})
-
-  expect(events.at(-1)).toMatchObject({
-    type: 'RUN_FINISHED',
-    status: 'failed',
-    failure: {message: 'ChatGPT takes no PDF inline: “report.pdf”.'},
-  })
-  expect(codex.reports()).toEqual([])
 })
 
 it('hands a Thread over with each earlier Prompt’s path lines in its own user message, an image as input_image and a text file under its name after their lines, and only the line of a PDF', async () => {

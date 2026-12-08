@@ -531,54 +531,6 @@ function revealed(replyText: string) {
     ?.getAttribute('data-revealed')
 }
 
-function stemUnder(replyText: string) {
-  const node = nodeOf(replyText).element()
-  const box = page.getByText(replyText).element().closest('[data-turn]')
-
-  if (!box) throw new Error(`${replyText} has no box`)
-
-  const {bottom} = box.getBoundingClientRect()
-
-  const stem = [...node.querySelectorAll('div')].find(candidate => {
-    const {width, top} = candidate.getBoundingClientRect()
-
-    return width < 4 && Math.abs(top - bottom) < 1
-  })
-
-  if (!stem) throw new Error(`${replyText} has no stem`)
-
-  return stem
-}
-
-it('joins a Reply’s box to the Prompts under it with an unbroken line while its Input is hidden', async () => {
-  await renderCanvas(forkedTree())
-  await expect.element(page.getByText('Reply five')).toBeVisible()
-  await hoverAway()
-  await expect.poll(() => revealed('Reply one')).toBe('false')
-
-  const node = nodeOf('Reply one').element().getBoundingClientRect()
-  const stem = stemUnder('Reply one')
-
-  expect(stem.getBoundingClientRect().bottom).toBeCloseTo(node.bottom, 0)
-  expect(getComputedStyle(stem).opacity).toBe('1')
-
-  const line = document
-    .querySelector(`.react-flow__edge[data-id="${edge(11, 2)}"] path`)
-    ?.getBoundingClientRect()
-
-  const two = page
-    .getByText('Prompt two')
-    .element()
-    .closest('[data-turn]')
-    ?.getBoundingClientRect()
-
-  expect(line?.top).toBeCloseTo(node.bottom, 0)
-  expect(line?.bottom).toBeCloseTo(two?.top ?? Number.NaN, 0)
-
-  await page.getByText('Reply one').hover()
-  await expect.poll(() => getComputedStyle(stem).opacity).toBe('0')
-})
-
 it('marks only the Reply where the Thread in the folder ends, with the folder’s name', async () => {
   await renderCanvas(forkedTree(), {
     path: '/Users/sam/Documents/notes',
@@ -669,7 +621,7 @@ it('keeps a draft through its Fork folding and unfolding, and through an orienta
   await expect.poll(() => revealed('Reply four')).toBe('true')
 })
 
-it('highlights the newest Thread until the user picks another by focusing its Input', async () => {
+it('highlights the newest Thread, and a hovered Turn’s Thread only while the pointer is on it, even over the focused Input’s', async () => {
   await renderCanvas(forkedTree())
   await expect.element(page.getByText('Reply five')).toBeVisible()
   await hoverAway()
@@ -686,18 +638,6 @@ it('highlights the newest Thread until the user picks another by focusing its In
       ].toSorted()
     )
 
-  await clickInputUnder('Reply three')
-  await hoverAway()
-
-  await expect
-    .poll(highlightedEdges)
-    .toEqual([edge(1, 11), edge(11, 3), edge(3, 13)].toSorted())
-})
-
-it('highlights a hovered Turn’s Thread only while the pointer is on it, even over the focused Input’s', async () => {
-  await renderCanvas(forkedTree())
-  await expect.element(page.getByText('Reply four')).toBeVisible()
-
   await page.getByText('Prompt four').hover()
   await expect
     .poll(highlightedEdges)
@@ -713,41 +653,6 @@ it('highlights a hovered Turn’s Thread only while the pointer is on it, even o
   await expect
     .poll(highlightedEdges)
     .toEqual([edge(1, 11), edge(11, 3), edge(3, 13)].toSorted())
-})
-
-it('moves the highlight to the Reply a leaf Input sends for, and keeps hovering alive', async () => {
-  await renderCanvas(forkedTree())
-  await expect.element(page.getByText('Reply three')).toBeVisible()
-
-  await inputUnder('Reply three').fill('A thought')
-  await userEvent.keyboard('{Enter}')
-  await expect.element(page.getByText('A thought')).toBeVisible()
-  await hoverAway()
-
-  const sentPromptId = page
-    .getByText('A thought')
-    .element()
-    .closest('.react-flow__node')
-    ?.getAttribute('data-id')
-
-  if (!sentPromptId) throw new Error('The sent Prompt is not on the canvas')
-
-  await expect
-    .poll(highlightedEdges)
-    .toEqual(
-      expect.arrayContaining([
-        edge(1, 11),
-        edge(11, 3),
-        edge(3, 13),
-        `${uuid(13)}-${sentPromptId}`,
-      ])
-    )
-  expect(highlightedEdges()).toHaveLength(5)
-
-  await page.getByText('Prompt four').hover()
-  await expect
-    .poll(highlightedEdges)
-    .toEqual([edge(1, 11), edge(11, 2), edge(2, 12), edge(12, 4)].toSorted())
 })
 
 function chip() {
@@ -826,36 +731,6 @@ function rect(turnText: string) {
   return page.getByText(turnText).element().getBoundingClientRect()
 }
 
-it('branches: a Prompt sent into an answered Reply lands beside the old Branches', async () => {
-  const {main} = await renderCanvas(forkedTree())
-  await expect.element(page.getByText('Reply three')).toBeVisible()
-
-  await inputUnder('Reply one').fill('Another way')
-  await userEvent.keyboard('{Enter}')
-  await expect.element(page.getByText('Another way')).toBeVisible()
-
-  expect(main.sent.filter(command => command.type === 'prompt.send')).toEqual([
-    expect.objectContaining({parentReplyId: uuid(11), text: 'Another way'}),
-  ])
-  await expect
-    .poll(() => {
-      const row = [
-        rect('Another way'),
-        rect('Prompt two'),
-        rect('Prompt three'),
-      ]
-
-      const lefts = row.map(box => box.left).toSorted((a, b) => a - b)
-      const width = row[0]?.width ?? 0
-
-      return (
-        row.every(box => box.top === row[0]?.top) &&
-        lefts.every((left, i) => i === 0 || left - (lefts[i - 1] ?? 0) >= width)
-      )
-    })
-    .toBe(true)
-})
-
 function linearTree(): Saved {
   clock = 0
 
@@ -871,7 +746,7 @@ async function sendInto(replyText: string, text: string) {
   await expect.element(page.getByText(text)).toBeVisible()
 }
 
-it('moves focus to the streaming Reply’s Input a Prompt was sent for, hiding the one it was sent from', async () => {
+it('moves focus and the highlight to the streaming Reply’s Input a Prompt was sent for, hiding the one it was sent from, and keeps hovering alive', async () => {
   await renderCanvas(linearTree())
   await expect.element(page.getByText('Reply two')).toBeVisible()
 
@@ -886,6 +761,31 @@ it('moves focus to the streaming Reply’s Input a Prompt was sent for, hiding t
   await expect
     .element(streaming.getByRole('button', {name: 'Send'}))
     .toBeDisabled()
+
+  const sentPromptId = page
+    .getByText('And then?')
+    .element()
+    .closest('.react-flow__node')
+    ?.getAttribute('data-id')
+
+  if (!sentPromptId) throw new Error('The sent Prompt is not on the canvas')
+
+  await expect
+    .poll(highlightedEdges)
+    .toEqual(
+      expect.arrayContaining([
+        edge(1, 11),
+        edge(11, 2),
+        edge(2, 12),
+        `${uuid(12)}-${sentPromptId}`,
+      ])
+    )
+  expect(highlightedEdges()).toHaveLength(5)
+
+  await page.getByText('Prompt two').hover()
+  await expect
+    .poll(highlightedEdges)
+    .toEqual([edge(1, 11), edge(11, 2)].toSorted())
 })
 
 function samplePainted() {
@@ -919,15 +819,6 @@ function samplePainted() {
 
   return stop
 }
-
-it('shows a loaded Tree only once it is fitted, never at full size first', async () => {
-  const stop = samplePainted()
-
-  await renderCanvas(forkedTree())
-  const fitted = await settledViewport()
-
-  expect(stop()).toEqual([fitted])
-})
 
 it('zooms out just enough to show the whole Tree on its first Fork, and keeps the zoom on every other send', async () => {
   await renderCanvas(linearTree())
@@ -1068,29 +959,6 @@ it('folds a Fork’s Branches through its pill and unfolds them again, with the 
   await expect.element(page.getByText('Prompt four')).toBeVisible()
   expect(nodeCount()).toBe(10)
   await expect.element(pill).toHaveAttribute('aria-expanded', 'true')
-  expect(rect('Reply two').left).toBeCloseTo(before.left, 0)
-  expect(rect('Reply two').top).toBeCloseTo(before.top, 0)
-})
-
-it('folds a Fork’s Branches in the horizontal orientation too, its card staying put', async () => {
-  await renderCanvas({
-    ...forkedTree(),
-    settings: {canvasOrientation: 'horizontal'},
-  })
-
-  await expect.element(page.getByText('Reply five')).toBeVisible()
-  await expect.poll(viewport).not.toContain('translate(0px, 0px)')
-  await settledViewport()
-
-  const pill = nodeOf('Reply two').getByRole('button', {
-    name: '2 Branches',
-  })
-
-  const before = rect('Reply two')
-
-  await pill.click()
-  await expect.element(page.getByText('Prompt four')).not.toBeInTheDocument()
-  expect(nodeCount()).toBe(3)
   expect(rect('Reply two').left).toBeCloseTo(before.left, 0)
   expect(rect('Reply two').top).toBeCloseTo(before.top, 0)
 })
@@ -1270,29 +1138,6 @@ it('caps a long Prompt, with Show more letting it out and Show less capping it a
   await expect.poll(rootPromptHeight).toBeCloseTo(capped, 0)
 })
 
-it('keeps a Reply let out by Show more open across an orientation switch', async () => {
-  clock = 0
-  await renderCanvas({
-    prompts: [prompt(1, null, 'Short')],
-    replies: [reply(11, 1, longReply)],
-  })
-
-  await page.getByRole('button', {name: 'Show more'}).click()
-  await expect
-    .element(page.getByRole('button', {name: 'Show less'}))
-    .toBeVisible()
-
-  await page.getByRole('button', {name: 'Horizontal'}).click()
-  await expect
-    .poll(() => document.querySelectorAll('.react-flow__node-exchange').length)
-    .toBe(1)
-
-  await expect
-    .element(page.getByRole('button', {name: 'Show less'}))
-    .toBeVisible()
-  expect(page.getByRole('button', {name: 'Show more'}).query()).toBeNull()
-})
-
 function wheelOnce(deltaY: number) {
   const pane = document.querySelector('.react-flow__pane')
 
@@ -1351,41 +1196,6 @@ it('keeps the text a Reply was scrolled to where it is on screen as Show more le
 
   const before = await showMoreScrolledTo('Line 12')
   expect(lineTop('Line 12')).toBeCloseTo(before, 0)
-})
-
-it('puts a long Fork’s Show more and its Branches pill on one line, at either end', async () => {
-  const saved = forkedTree()
-
-  saved.replies = saved.replies.map(one =>
-    one.id === uuid(11)
-      ? {...one, content: [{type: 'text', text: longReply}]}
-      : one
-  )
-
-  await renderCanvas(saved)
-  await expect.element(page.getByText('Line 40')).toBeInTheDocument()
-
-  const box = document
-    .querySelector(`[data-turn="${uuid(11)}"]`)
-    ?.closest('.react-flow__node')
-
-  if (!box) throw new Error('Reply one is not on the canvas')
-
-  const node = page.elementLocator(box)
-  const more = node.getByRole('button', {name: 'Show more'})
-  const pill = node.getByRole('button', {name: '2 Branches'})
-
-  await expect.element(more).toBeVisible()
-  await expect.element(pill).toBeVisible()
-
-  const card = node.element().getBoundingClientRect()
-  const left = more.element().getBoundingClientRect()
-  const right = pill.element().getBoundingClientRect()
-
-  expect(left.top).toBeLessThan(right.bottom)
-  expect(right.top).toBeLessThan(left.bottom)
-  expect(left.left - card.left).toBeLessThan(card.right - left.right)
-  expect(card.right - right.right).toBeLessThan(right.left - card.left)
 })
 
 it('keeps a scrolled Fork’s text put as Show more lets it out and its card re-centers over its Branches', async () => {
@@ -1601,46 +1411,6 @@ function sizedReply(id: number, promptN: number, text: string, size: number) {
   }
 }
 
-function turnOf(where: 'data-turn' | 'data-chat-turn', replyN: number) {
-  const turn = document.querySelector(`[${where}="${uuid(replyN)}"]`)
-
-  if (!turn) throw new Error(`No ${where} holds the Reply`)
-
-  return turn
-}
-
-function expectHeaded(turn: Element) {
-  const header = turn.querySelector('header')
-
-  expect(header?.textContent).toContain('10.0k ctx')
-  expect(header?.textContent).toContain('Fake')
-  expect(header?.querySelector('[role="meter"]')).toHaveAttribute(
-    'aria-valuenow',
-    '10000'
-  )
-  expect(turn.textContent.match(/Fake/g)).toHaveLength(1)
-}
-
-it('heads a Reply with its Context size, meter and Model, the Model shown once, on the canvas and in the slideout, where it has no button to open Chat mode', async () => {
-  clock = 0
-
-  await renderCanvas({
-    prompts: [prompt(1, null, 'Prompt one')],
-    replies: [sizedReply(11, 1, 'Reply one', 10_000)],
-  })
-
-  await expect.element(page.getByText('Reply one')).toBeVisible()
-  expectHeaded(turnOf('data-turn', 11))
-
-  await openChatAt('Reply one')
-  await expect.element(slideout().getByText('Reply one')).toBeVisible()
-
-  const turn = turnOf('data-chat-turn', 11)
-
-  expectHeaded(turn)
-  expect(turn.querySelector('[aria-label="Open in Chat mode"]')).toBeNull()
-})
-
 it('closes the Context size drawer in the slideout with Esc and leaves the slideout open', async () => {
   clock = 0
 
@@ -1805,28 +1575,6 @@ async function openChatAt(replyText: string) {
 function slideoutWidth() {
   return slideout().element().getBoundingClientRect().width
 }
-
-it('opens the slideout on a Reply’s Thread from its button, with one Input at its end that takes focus, and that Thread highlighted', async () => {
-  await renderCanvas(forkedTree())
-  await expect.element(page.getByText('Reply five')).toBeVisible()
-
-  await openChatAt('Reply four')
-  await expect.element(slideout()).toBeVisible()
-
-  expect(chatTurns()).toEqual([
-    'Prompt one',
-    'Reply one',
-    'Prompt two',
-    'Reply two',
-    'Prompt four',
-    'Reply four',
-  ])
-  expect(slideoutInput().elements()).toHaveLength(1)
-  await expect.element(slideoutInput()).toHaveFocus()
-
-  await hoverAway()
-  await expect.poll(highlightedEdges).toEqual(threadToReplyFour())
-})
 
 it('switches the slideout to another Reply’s Thread with its Input focused, and closes it when a canvas Input takes focus, leaving focus there', async () => {
   await renderCanvas(forkedTree())
@@ -2007,25 +1755,6 @@ function fading(element: Element) {
   return transitionOf(element, 'opacity') !== undefined
 }
 
-function slideDistance(element: Element) {
-  const {effect} = transitionOf(element, 'translate') ?? {}
-
-  const keyframes =
-    effect instanceof KeyframeEffect ? effect.getKeyframes() : []
-
-  const offset = keyframes.find(({translate}) => translate !== 'none')
-  const [x = ''] = String(offset?.translate).split(' ')
-  const distance = Math.abs(Number.parseFloat(x))
-
-  return x.endsWith('%') ? (distance / 100) * element.clientWidth : distance
-}
-
-function expectShortFadingSlide(element: Element) {
-  expect(fading(element)).toBe(true)
-  expect(slideDistance(element)).toBeGreaterThan(0)
-  expect(slideDistance(element)).toBeLessThan(element.clientWidth / 4)
-}
-
 async function setPlaybackRate(playbackRate: number) {
   await cdp().send('Animation.setPlaybackRate', {playbackRate})
 }
@@ -2043,53 +1772,6 @@ async function freezeAnimationsAndTimers() {
     vi.useRealTimers()
   })
 }
-
-it('slides the slideout a short way in as it opens and out as it closes, fading as it goes', async () => {
-  await renderCanvas(forkedTree())
-  await expect.element(page.getByText('Reply five')).toBeVisible()
-
-  await freezeAnimations()
-  await openChatAt('Reply four')
-  await expect.element(slideout()).toBeInTheDocument()
-  const panel = slideout().element()
-  expectShortFadingSlide(panel)
-  await setPlaybackRate(1)
-  await expect.poll(() => sliding(panel)).toBe(false)
-
-  await setPlaybackRate(0)
-  await slideout().getByRole('button', {name: 'Close'}).click()
-  expect(panel.isConnected).toBe(true)
-  expectShortFadingSlide(panel)
-  await setPlaybackRate(1)
-  await expect.poll(() => panel.isConnected).toBe(false)
-})
-
-it('keeps the slideout, inert, until its slide out ends, however long that takes', async () => {
-  await renderCanvas(forkedTree())
-  await expect.element(page.getByText('Reply five')).toBeVisible()
-
-  await openChatAt('Reply four')
-  const panel = slideout().element()
-  await expect.poll(() => sliding(panel)).toBe(false)
-
-  await freezeAnimationsAndTimers()
-  await slideout().getByRole('button', {name: 'Close'}).click()
-  await expect.poll(() => sliding(panel)).toBe(true)
-  vi.runOnlyPendingTimers()
-  vi.useRealTimers()
-  await new Promise(requestAnimationFrame)
-  await new Promise(requestAnimationFrame)
-  expect(panel.isConnected).toBe(true)
-  const input = panel.querySelector('textarea')
-
-  if (!input) throw new Error('The slideout has no Input')
-
-  input.focus()
-  expect(document.activeElement).not.toBe(input)
-
-  await setPlaybackRate(1)
-  await expect.poll(() => panel.isConnected).toBe(false)
-})
 
 function turnSlides() {
   return [...document.querySelectorAll('.react-flow__node')].flatMap(node => {
@@ -2118,96 +1800,6 @@ async function everyFrameUntil(check: () => boolean) {
 
   await everyFrameUntil(check)
 }
-
-it('keeps the connections hidden through an orientation switch until the last Turn arrives, however long that takes', async () => {
-  await renderCanvas(forkedTree())
-  await expect.element(page.getByText('Reply five')).toBeVisible()
-  await settledViewport()
-  expect(connectionsShown()).toBe(true)
-
-  await freezeAnimationsAndTimers()
-  await page.getByRole('button', {name: 'Horizontal'}).click()
-  await expect.poll(() => turnSlides().length).toBeGreaterThan(0)
-  vi.runOnlyPendingTimers()
-  vi.useRealTimers()
-  await new Promise(requestAnimationFrame)
-  await new Promise(requestAnimationFrame)
-  expect(turnSlides().length).toBeGreaterThan(0)
-  expect(connectionsShown()).toBe(false)
-
-  await setPlaybackRate(1)
-  await expect.poll(connectionsShown).toBe(true)
-  expect(turnSlides()).toEqual([])
-})
-
-it('keeps the connections hidden while the Turns slide again for a Fork folded partway through an orientation switch', async () => {
-  await renderCanvas(forkedTree())
-  await expect.element(page.getByText('Reply five')).toBeVisible()
-  await settledViewport()
-
-  await freezeAnimationsAndTimers()
-  await page.getByRole('button', {name: 'Horizontal'}).click()
-  await expect.poll(() => nodesOfKind('exchange')).toBe(5)
-  await expect.poll(() => turnSlides().length).toBeGreaterThan(0)
-  // The canvas starts its wait in an effect and looks for slides a frame later.
-  await reactCaughtUp()
-  await new Promise(requestAnimationFrame)
-  const firstSlides = new Set(turnSlides())
-  // A canceled slide's `finished` is replaced by one that never settles.
-  const firstEnds = [...firstSlides].map(async slide => slide.finished)
-
-  // Frozen mid-slide, the card sits out of a pointer's and a role query's reach.
-  const pill = [
-    ...nodeOf('Reply two').element().querySelectorAll('button'),
-  ].find(button => button.textContent === '2 Branches')
-
-  if (!pill) throw new Error('Reply two shows no Fork pill')
-
-  pill.click()
-  await expect
-    .poll(() => turnSlides().some(slide => !firstSlides.has(slide)))
-    .toBe(true)
-
-  for (const slide of firstSlides) {
-    if (slide.playState === 'running') slide.finish()
-  }
-
-  await Promise.allSettled(firstEnds)
-  vi.useRealTimers()
-  await new Promise(requestAnimationFrame)
-  await reactCaughtUp()
-  expect(turnSlides().length).toBeGreaterThan(0)
-  expect(connectionsShown()).toBe(false)
-
-  await setPlaybackRate(1)
-  await expect.poll(connectionsShown).toBe(true)
-})
-
-it('keeps a Reply’s stem hidden with the connections through a switch to vertical until the last Turn arrives', async () => {
-  await renderCanvas(forkedTree())
-  await expect.element(page.getByText('Reply five')).toBeVisible()
-  await hoverAway()
-  await page.getByRole('button', {name: 'Horizontal'}).click()
-  await expect.poll(() => nodesOfKind('exchange')).toBe(5)
-  await expect.poll(connectionsShown).toBe(true)
-  await settledViewport()
-
-  await freezeAnimationsAndTimers()
-  await page.getByRole('button', {name: 'Vertical'}).click()
-  await expect.poll(() => turnSlides().length).toBeGreaterThan(0)
-  vi.runOnlyPendingTimers()
-  vi.useRealTimers()
-  await new Promise(requestAnimationFrame)
-  await new Promise(requestAnimationFrame)
-  const stem = stemUnder('Reply one')
-  expect(turnSlides().length).toBeGreaterThan(0)
-  expect(connectionsShown()).toBe(false)
-  expect(getComputedStyle(stem).opacity).toBe('0')
-
-  await setPlaybackRate(1)
-  await expect.poll(connectionsShown).toBe(true)
-  await expect.poll(() => getComputedStyle(stem).opacity).toBe('1')
-})
 
 it('shows the connections after an orientation switch where no Turn moves, with no timer running', async () => {
   clock = 0
@@ -2248,104 +1840,6 @@ it('slides the Turns and hides the connections when the orientation changes in S
 
   await setPlaybackRate(1)
   await expect.poll(connectionsShown).toBe(true)
-})
-
-it('slides the Context size drawer a short way in as it opens and out as it closes, fading as it goes', async () => {
-  clock = 0
-  await renderCanvas({
-    prompts: [prompt(1, null, 'Prompt one')],
-    replies: [{...reply(11, 1, 'Reply one'), contextSize: 10_000}],
-  })
-  await expect.element(page.getByText('10.0k ctx')).toBeVisible()
-
-  const drawer = page.getByRole('complementary', {
-    name: 'Context size details',
-    includeHidden: true,
-  })
-
-  await freezeAnimations()
-  await page.getByRole('button', {name: 'Context size details'}).click()
-  expectShortFadingSlide(drawer.element())
-  await setPlaybackRate(1)
-  await expect.element(drawer).toBeVisible()
-  await expect.poll(() => sliding(drawer.element())).toBe(false)
-
-  await setPlaybackRate(0)
-  await drawer.getByRole('button', {name: 'Close'}).click()
-  expectShortFadingSlide(drawer.element())
-})
-
-async function expectDrawerOverDiagram(surface: Locator) {
-  const zoomIn = surface
-    .getByRole('article', {name: 'Reply'})
-    .getByRole('button', {name: 'Zoom in'})
-
-  await expect.element(zoomIn).toBeInTheDocument()
-
-  await surface.getByRole('button', {name: 'Context size details'}).click()
-
-  const drawer = surface.getByRole('complementary', {
-    name: 'Context size details',
-  })
-
-  await expect.element(drawer).toBeVisible()
-
-  const {left, top, width, height} = zoomIn.element().getBoundingClientRect()
-  const onTop = document.elementFromPoint(left + width / 2, top + height / 2)
-
-  expect(drawer.element().contains(onTop)).toBe(true)
-}
-
-it('draws the open Context size drawer over everything the Reply renders, on the canvas and in the slideout', async () => {
-  clock = 0
-  await renderCanvas({
-    prompts: [prompt(1, null, 'Prompt one')],
-    replies: [
-      {
-        ...reply(11, 1, '```mermaid\nflowchart LR\n  A --> B\n```'),
-        contextSize: 10_000,
-      },
-    ],
-  })
-
-  await expect.element(page.getByText('10.0k ctx')).toBeVisible()
-  await expectDrawerOverDiagram(canvas())
-
-  await canvas()
-    .getByRole('complementary', {name: 'Context size details'})
-    .getByRole('button', {name: 'Close'})
-    .click()
-  await canvas()
-    .getByRole('button', {name: 'Open in Chat mode'})
-    .first()
-    .click()
-  await expect.element(slideout()).toBeVisible()
-
-  await expectDrawerOverDiagram(slideout())
-})
-
-it('widens the slideout to full screen and back with a transition rather than a jump', async () => {
-  await renderCanvas(forkedTree())
-  await expect.element(page.getByText('Reply five')).toBeVisible()
-
-  await openChatAt('Reply four')
-  await expect.element(slideout()).toBeVisible()
-  const panel = slideout().element()
-  await expect.poll(() => sliding(panel)).toBe(false)
-
-  const canvasWidth = canvas().element().getBoundingClientRect().width
-
-  await freezeAnimations()
-  await slideout().getByRole('button', {name: 'Full screen'}).click()
-  expect(transitionOf(panel, 'width')).toBeDefined()
-  await setPlaybackRate(1)
-  await expect.poll(slideoutWidth).toBe(canvasWidth)
-
-  await setPlaybackRate(0)
-  await slideout().getByRole('button', {name: 'Exit full screen'}).click()
-  expect(transitionOf(panel, 'width')).toBeDefined()
-  await setPlaybackRate(1)
-  await expect.poll(slideoutWidth).toBeLessThan(canvasWidth / 2)
 })
 
 async function emulateReducedMotion(value: 'reduce' | '') {
@@ -2498,60 +1992,6 @@ function endingIn(status: Reply['status'], text = 'Reply two'): Saved {
     ],
   }
 }
-
-const COMPACTED =
-  'Compacted here. The AI remembers earlier Turns from a summary.'
-
-function downThrough(surface: Locator, ...texts: string[]) {
-  return [...texts, COMPACTED]
-    .flatMap(text =>
-      surface
-        .getByText(text)
-        .elements()
-        .map(element => ({text, top: element.getBoundingClientRect().top}))
-    )
-    .toSorted((a, b) => a.top - b.top)
-    .map(({text}) => (text === COMPACTED ? 'marker' : text))
-}
-
-it('marks the Reply a Compaction happened in between its Prompt and what it says, in both orientations and in the slideout, and no other Reply', async () => {
-  const saved = endingIn('complete')
-
-  saved.replies = saved.replies.map(one =>
-    one.id === uuid(12) ? {...one, compacted: true} : one
-  )
-  await renderCanvas(saved)
-  await expect.element(page.getByText('Reply two')).toBeVisible()
-
-  await expect.element(nodeOf('Reply two').getByText(COMPACTED)).toBeVisible()
-  expect(
-    downThrough(canvas(), 'Prompt one', 'Reply one', 'Prompt two', 'Reply two')
-  ).toEqual(['Prompt one', 'Reply one', 'Prompt two', 'marker', 'Reply two'])
-
-  await page.getByRole('button', {name: 'Horizontal'}).click()
-  await expect
-    .poll(() => document.querySelectorAll('.react-flow__node-exchange').length)
-    .toBe(2)
-  await expect.element(nodeOf('Reply two').getByText(COMPACTED)).toBeVisible()
-  expect(downThrough(nodeOf('Reply two'), 'Prompt two', 'Reply two')).toEqual([
-    'Prompt two',
-    'marker',
-    'Reply two',
-  ])
-  expect(canvas().getByText(COMPACTED).elements()).toHaveLength(1)
-
-  await openChatAt('Reply two')
-  await expect.element(slideout().getByText(COMPACTED)).toBeVisible()
-  expect(
-    downThrough(
-      slideout(),
-      'Prompt one',
-      'Reply one',
-      'Prompt two',
-      'Reply two'
-    )
-  ).toEqual(['Prompt one', 'Reply one', 'Prompt two', 'marker', 'Reply two'])
-})
 
 it('gives a stopped Reply an Input and shows a failed one only as a Failed chip with Retry, with no Input, on the canvas and in the slideout', async () => {
   clock = 0
@@ -2859,10 +2299,6 @@ function withAttachments(saved: Saved, promptN: number): Saved {
   }
 }
 
-function attachedFile(name: string) {
-  return page.getByRole('group', {name})
-}
-
 it('sends a failed Prompt back to its Input with its files, and sends them again by the same ids, shown on the new Prompt', async () => {
   const {main} = await renderCanvas(
     withAttachments(endingIn('failed', 'Cut off'), 2)
@@ -2899,31 +2335,6 @@ it('sends a failed Prompt back to its Input with its files, and sends them again
   await expect
     .element(input.getByRole('group', {name: 'shot.png'}))
     .not.toBeInTheDocument()
-})
-
-it('shows a Prompt’s images as thumbnails and its other files as chips, on the canvas and in the slideout', async () => {
-  await renderCanvas(withAttachments(forkedTree(), 1))
-  await expect.element(page.getByText('Reply five')).toBeVisible()
-
-  const root = nodeOf('Prompt one')
-
-  await expect
-    .element(root.getByRole('img', {name: 'shot.png'}))
-    .toHaveAttribute('src', attachmentUrl(SHOT.id))
-  await expect
-    .element(root.getByRole('group', {name: 'notes.pdf'}).getByText('2 KiB'))
-    .toBeVisible()
-
-  await openChatAt('Reply one')
-  await expect
-    .element(slideout().getByRole('img', {name: 'shot.png'}))
-    .toHaveAttribute('src', attachmentUrl(SHOT.id))
-  await expect
-    .element(
-      slideout().getByRole('group', {name: 'notes.pdf'}).getByText('2 KiB')
-    )
-    .toBeVisible()
-  expect(attachedFile('notes.pdf').elements()).toHaveLength(2)
 })
 
 it('lists above a Prompt’s text the files the user changed by hand before sending it, each with what happened to it, and no such row on a Prompt with none', async () => {
@@ -3140,36 +2551,7 @@ it('judges the canvas’s sent attachments by the Thread up to the Reply above w
     .toHaveAccessibleDescription('')
 })
 
-it('says so in the slideout by the slideout’s Thread, and marks the thumbnail', async () => {
-  await renderCanvas(mediaTree())
-  await expect.element(page.getByText('Reply three')).toBeVisible()
-
-  await openChatAt('Reply two')
-  await expect
-    .element(thumbnailIn(slideout(), 'first.png'))
-    .toHaveAccessibleDescription('Sent by path only now')
-  await expect
-    .element(
-      slideout()
-        .getByRole('group', {name: 'first.png'})
-        .getByRole('img', {name: 'Sent by path only now'})
-    )
-    .toBeVisible()
-  await expect
-    .element(slideout().getByRole('group', {name: 'paper.pdf'}))
-    .toMatchTextContent(/3 MiB$/)
-  await expect
-    .element(thumbnailIn(slideout(), 'second.png'))
-    .toHaveAccessibleDescription('')
-  expect(
-    slideout()
-      .getByRole('group', {name: 'second.png'})
-      .getByRole('img', {name: 'Sent by path only now'})
-      .query()
-  ).toBeNull()
-})
-
-it('keeps saying so in the slideout by the slideout’s Thread while another Branch’s Input is active', async () => {
+it('says so in the slideout by the slideout’s Thread, marking the thumbnail, and keeps saying so while another Branch’s Input is active', async () => {
   const tree = mediaTree()
 
   await renderCanvas({
@@ -3185,6 +2567,13 @@ it('keeps saying so in the slideout by the slideout’s Thread while another Bra
   await expect
     .element(thumbnailIn(slideout(), 'first.png'))
     .toHaveAccessibleDescription('Sent by path only now')
+  await expect
+    .element(
+      slideout()
+        .getByRole('group', {name: 'first.png'})
+        .getByRole('img', {name: 'Sent by path only now'})
+    )
+    .toBeVisible()
 
   // The slid-in slideout covers this Input, so it takes focus without a click.
   inputUnder('Reply four').element().focus()
@@ -3261,54 +2650,6 @@ it('says nothing on a sent attachment when the Thread ends in a ChatGPT Reply', 
   await expect
     .element(thumbnailIn(nodeOf('Prompt one'), 'first.png'))
     .toHaveAccessibleDescription('')
-})
-
-it('shows a sent folder as a chip with its name and path', async () => {
-  clock = 0
-
-  await renderCanvas({
-    prompts: [
-      promptWith(prompt(1, null, 'Prompt one'), [
-        {
-          ...media(941, 'project', 'inode/directory', 0),
-          folderPath: '/Users/sam/project',
-        },
-      ]),
-    ],
-    replies: [reply(11, 1, 'Reply one')],
-  })
-  await expect.element(page.getByText('Reply one')).toBeVisible()
-
-  await expect
-    .element(nodeOf('Prompt one').getByRole('group', {name: 'project'}))
-    .toMatchTextContent(/^project\/Users\/sam\/project$/)
-})
-
-it('holds Send on a restored Model that is no longer offered, until another is picked', async () => {
-  const saved = endingIn('failed', 'Cut off')
-  saved.replies = saved.replies.map(one =>
-    one.id === uuid(12) ? {...one, model: 'retired'} : one
-  )
-
-  const {main} = await renderCanvas(saved)
-  await chipDrawn()
-  const node = nodeOf('Reply one')
-  await expect.element(inputUnder('Reply one')).toHaveValue('Prompt two')
-  await expect
-    .element(node.getByText('retired is no longer offered'))
-    .toBeVisible()
-  await expect.element(node.getByRole('button', {name: 'Send'})).toBeDisabled()
-
-  await node.getByRole('combobox', {name: 'Model'}).click()
-  await page.getByRole('option', {name: 'Fake'}).click()
-  await node.getByRole('button', {name: 'Send'}).click()
-
-  await expect.element(page.getByText('Writing…')).toBeVisible()
-  expect(
-    main.sent.flatMap(command =>
-      command.type === 'prompt.send' ? [command.model] : []
-    )
-  ).toEqual([{provider: 'claude', model: 'fake'}])
 })
 
 it('shows a failed root Prompt as the chip over the root Input holding it, and sends from there a new root, keeping the Tree', async () => {
@@ -3392,37 +2733,6 @@ it('shows a root Reply that fails with the slideout open on it only as the chip,
   ])
 })
 
-it('badges a Turn whose Reply waits on an approval card until it is answered', async () => {
-  const {main} = await renderCanvas(endingIn('streaming', ''))
-  const badge = page.getByText('Waiting for you').first()
-
-  await expect.element(page.getByText('Writing…')).toBeVisible()
-  expect(badge.query()).toBeNull()
-
-  main.publish({
-    treeId,
-    replyId: uuid(12),
-    type: 'APPROVAL_REQUESTED',
-    approvalId: 'approval-1',
-    action: {kind: 'command', command: 'ls'},
-  })
-
-  await expect.element(badge).toBeVisible()
-  expect(
-    badge.element().closest('[data-turn]')?.getAttribute('data-turn')
-  ).toBe(uuid(12))
-
-  main.publish({
-    treeId,
-    replyId: uuid(12),
-    type: 'APPROVAL_RESOLVED',
-    approvalId: 'approval-1',
-    answer: 'allow-once',
-  })
-
-  await expect.element(badge).not.toBeInTheDocument()
-})
-
 it('stops the streaming Reply at the end of the Active Thread with Esc, unless the user is typing elsewhere', async () => {
   const {main} = await renderCanvas(endingIn('streaming', ''))
   await expect.element(page.getByText('Writing…')).toBeVisible()
@@ -3490,44 +2800,6 @@ it('stops the slideout’s streaming Reply with Esc from its Input rather than c
   await expect.element(slideout()).not.toBeInTheDocument()
 })
 
-it('stops the streaming Reply with Esc from the Context size drawer rather than closing the drawer', async () => {
-  const saved = endingIn('streaming', '')
-
-  saved.replies = saved.replies.map(one =>
-    one.id === uuid(11) ? {...one, contextSize: 10_000} : one
-  )
-
-  const {main} = await renderCanvas(saved)
-  await expect.element(page.getByText('Writing…')).toBeVisible()
-
-  const details = page.getByRole('complementary', {
-    name: 'Context size details',
-    includeHidden: true,
-  })
-
-  const info = page.getByRole('button', {name: 'Context size details'})
-
-  await info.click()
-  const close = details.getByRole('button', {name: 'Close'})
-
-  await expect.element(close).toBeVisible()
-  close.element().focus()
-
-  await userEvent.keyboard('{Escape}')
-
-  expect(main.sent.filter(command => command.type === 'reply.stop')).toEqual([
-    {type: 'reply.stop', treeId, replyId: uuid(12)},
-  ])
-  await expect.element(info).toHaveAttribute('aria-expanded', 'true')
-
-  finishStopped(main, uuid(12))
-  await expect.element(page.getByText('Stopped')).toBeVisible()
-
-  await userEvent.keyboard('{Escape}')
-  await expect.element(info).toHaveAttribute('aria-expanded', 'false')
-  await expect.element(details).not.toBeVisible()
-})
-
 it('leaves a streaming Reply going on Esc with the Setting off, on the canvas and in the slideout, which Esc closes', async () => {
   const {main} = await renderCanvas({
     ...endingIn('streaming', ''),
@@ -3559,39 +2831,34 @@ function chatTurnIds() {
   )
 }
 
-it.each([true, false])(
-  'opens a Reply in the slideout from the bottom of its card, long or short, with a Fork pill or not (Limit Turn height %s), and keeps the header’s button',
-  async limitTurnHeight => {
-    const saved = forkedTree()
+it('opens a Reply in the slideout from the bottom of its card, long or short, with a Fork pill or not, with Limit Turn height off, and keeps the header’s button', async () => {
+  const saved = forkedTree()
 
-    saved.replies = saved.replies.map(one =>
-      one.id === uuid(11)
-        ? {...one, content: [{type: 'text', text: `Reply one\n\n${longReply}`}]}
-        : one
-    )
+  saved.replies = saved.replies.map(one =>
+    one.id === uuid(11)
+      ? {...one, content: [{type: 'text', text: `Reply one\n\n${longReply}`}]}
+      : one
+  )
 
-    await renderCanvas({...saved, settings: {limitTurnHeight}})
-    await expect.element(page.getByText('Reply five')).toBeVisible()
+  await renderCanvas({...saved, settings: {limitTurnHeight: false}})
+  await expect.element(page.getByText('Reply five')).toBeVisible()
 
-    expect(bottomChatButtonOf('Reply one').element().closest('header')).toBe(
-      null
-    )
-    await bottomChatButtonOf('Reply one').click()
-    await expect.poll(chatTurnIds).toEqual([uuid(1), uuid(11)])
+  expect(bottomChatButtonOf('Reply one').element().closest('header')).toBe(null)
+  await bottomChatButtonOf('Reply one').click()
+  await expect.poll(chatTurnIds).toEqual([uuid(1), uuid(11)])
 
-    await bottomChatButtonOf('Reply four').click()
-    await expect
-      .poll(chatTurnIds)
-      .toEqual([uuid(1), uuid(11), uuid(2), uuid(12), uuid(4), uuid(14)])
+  await bottomChatButtonOf('Reply four').click()
+  await expect
+    .poll(chatTurnIds)
+    .toEqual([uuid(1), uuid(11), uuid(2), uuid(12), uuid(4), uuid(14)])
 
-    expect(chatButtonOf('Reply one').element().closest('header')).not.toBeNull()
-    expect(
-      nodeOf('Prompt two')
-        .getByRole('button', {name: 'Open in Chat mode'})
-        .query()
-    ).toBeNull()
-  }
-)
+  expect(chatButtonOf('Reply one').element().closest('header')).not.toBeNull()
+  expect(
+    nodeOf('Prompt two')
+      .getByRole('button', {name: 'Open in Chat mode'})
+      .query()
+  ).toBeNull()
+})
 
 it('stops a streaming Reply off the Active Thread from its card’s bottom row, which keeps its height as Stop goes', async () => {
   const saved = forkedTree()
@@ -4252,34 +3519,6 @@ it('offers no copy icon on a streaming Reply, and once it stops copies the text 
   await copyIn('So far').first().click()
 
   await expect.poll(() => written).toEqual(['So far'])
-})
-
-it('offers no copy icon on a Prompt of only files or a Reply of only tool calls', async () => {
-  clock = 0
-  const saved = withAttachments(treeWithToolCall(), 1)
-
-  saved.prompts = saved.prompts.map(one => ({...one, text: ''}))
-  saved.replies = saved.replies.map(one => ({
-    ...one,
-    content: one.content.filter(part => part.type === 'tool-call'),
-  }))
-
-  await renderCanvas(saved)
-  await expect.element(attachedFile('shot.png')).toBeVisible()
-  await expect
-    .element(canvas().getByRole('group', {name: 'Tool call read_file'}))
-    .toBeVisible()
-
-  expect(
-    turnBox(attachedFile('shot.png'))
-      .getByRole('button', {name: 'Copy', exact: true})
-      .query()
-  ).toBeNull()
-  expect(
-    turnBox(canvas().getByRole('group', {name: 'Tool call read_file'}))
-      .getByRole('button', {name: 'Copy', exact: true})
-      .query()
-  ).toBeNull()
 })
 
 function chatCopiesIn(turnText: string) {

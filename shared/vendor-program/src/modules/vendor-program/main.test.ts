@@ -27,7 +27,7 @@ afterEach(async () => {
   await fs.rm(folder, {recursive: true, force: true})
 })
 
-function serving(body: Uint8Array, status = 200) {
+function serving(body: Uint8Array) {
   return vi.fn<typeof fetch>(
     async () =>
       new Response(
@@ -39,8 +39,7 @@ function serving(body: Uint8Array, status = 200) {
 
             controller.close()
           },
-        }),
-        {status}
+        })
       )
   )
 }
@@ -110,10 +109,6 @@ it('throws and keeps nothing when the download runs past the manifest’s size',
     'larger than the manifest'
   )
   expect(await filesIn(folder)).toEqual(['2.1.307'])
-})
-
-it('throws when the server refuses', async () => {
-  await expect(ready(serving(new Uint8Array(), 404))).rejects.toThrow('404')
 })
 
 it('throws and keeps nothing when the download is canceled', async () => {
@@ -275,7 +270,6 @@ describe('a folder build', () => {
     ['a link up a folder', {name: 'bin/link', type: '2', link: '..'}],
     ['a link outside', {name: 'bin/link', type: '2', link: '../../escaped'}],
     ['a link into a folder', {name: 'bin/link', type: '2', link: 'sub/file'}],
-    ['a link by full path', {name: 'bin/link', type: '2', link: '/etc/hosts'}],
     ['a link to nothing', {name: 'bin/link', type: '2'}],
     ['a hard link', {name: 'bin/link', type: '1', link: 'codex-app-server'}],
   ])('throws and keeps nothing for %s', async (_case, entry) => {

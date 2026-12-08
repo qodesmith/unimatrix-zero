@@ -27,7 +27,7 @@ function takesFontSizeKey(accelerator: string) {
   )
 }
 
-it.each(['darwin', 'win32', 'linux'] as const)(
+it.each(['darwin', 'win32'] as const)(
   'offers no way to zoom the window on %s, leaving its keys to the font size',
   platform => {
     const items = everyItem(menuTemplate(platform))

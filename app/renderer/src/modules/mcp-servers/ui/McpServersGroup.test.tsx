@@ -204,21 +204,6 @@ it('adds a web server at once, and its toast turns it on in the open Tree', asyn
     ])
 })
 
-it('offers no “Turn on in this Tree” while no Tree is open', async () => {
-  const {name, transport} = webEntry()
-
-  await renderGroup({
-    imports: {codex: {servers: [{name, transport}], dropped: [], file: '/x'}},
-  })
-
-  await group().getByRole('button', {name: 'Import from Codex'}).click()
-
-  await expect.element(toastWith('Added “Calendar”')).toBeVisible()
-  expect(
-    page.getByRole('button', {name: 'Turn on in this Tree'}).query()
-  ).toBeNull()
-})
-
 async function fillInLocalServer() {
   await group().getByRole('button', {name: 'Add MCP server'}).click()
   await dialog().getByRole('textbox', {name: 'Name'}).fill('Files')
@@ -366,7 +351,7 @@ it('reviews a whole import that holds a local server, with what was dropped, and
   ])
 })
 
-it('adds an import with no local server at once, and its toast says what was dropped', async () => {
+it('adds an import with no local server at once, and its toast says what was dropped, offering no “Turn on in this Tree” while no Tree is open', async () => {
   const main = await renderGroup({
     imports: {
       codex: {
@@ -386,6 +371,9 @@ it('adds an import with no local server at once, and its toast says what was dro
       )
     )
     .toBeVisible()
+  expect(
+    page.getByRole('button', {name: 'Turn on in this Tree'}).query()
+  ).toBeNull()
   expect(review().query()).toBeNull()
   expect(main.sent.map(command => command.type)).toEqual([
     'mcp-server.import',

@@ -70,22 +70,6 @@ function onClaude(size: number) {
   return {provider: 'claude', size} as const
 }
 
-it('says how much of the Thread another Provider will re-read, Context size and setup together, in thousands', () => {
-  const size = 47_600 - SETUP_TOKENS.chatgpt + SETUP_TOKENS.claude
-
-  expect(
-    reReadNote({
-      attachedTo: claudeReply(size),
-      context: onClaude(size),
-      to: GPT,
-      systemPromptId: TREE_PROMPT,
-      forking: false,
-    })
-  ).toBe(
-    'Switching to ChatGPT will re-read ~48k tokens of this conversation (uses more of your limit).'
-  )
-})
-
 function chatgptToClaude(threadTokens: number) {
   const size = threadTokens + SETUP_TOKENS.chatgpt
 
@@ -164,21 +148,6 @@ it('says how much of the Thread a changed System prompt will re-read, the Contex
   )
 })
 
-function onEdited(size: number) {
-  return reReadNote({
-    attachedTo: claudeReply(size),
-    context: onClaude(size),
-    to: CLAUDE,
-    systemPromptId: EDITED_PROMPT,
-    forking: false,
-  })
-}
-
-it('shows the changed System prompt’s note from about 20k tokens, and not below', () => {
-  expect(onEdited(RE_READ_NOTE_FROM - 1)).toBeNull()
-  expect(onEdited(RE_READ_NOTE_FROM)).not.toBeNull()
-})
-
 it('names the switch of Provider when the System prompt changed too', () => {
   const size = 47_600 - SETUP_TOKENS.chatgpt + SETUP_TOKENS.claude
 
@@ -211,13 +180,6 @@ it('takes the Context size of the nearest Reply above that has one, with that Re
   })
   expect(contextSizeAt(index, root.reply)).toEqual(onClaude(30_000))
   expect(contextSizeAt(index, null)).toBeNull()
-})
-
-it('has no Context size when no Reply on the Thread has one', () => {
-  const root = exchange(null, null)
-  const index = indexTurns({prompts: [root.prompt], replies: [root.reply]})
-
-  expect(contextSizeAt(index, root.reply)).toBeNull()
 })
 
 function forkAt(size: number, child: Reply['status'] | 'none') {

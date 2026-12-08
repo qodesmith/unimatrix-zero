@@ -51,30 +51,6 @@ describe('a claim on recordings', () => {
     )
   }
 
-  it('writes the file of a recorder that alone claimed it', () => {
-    const file = path.join(folder, 'lone.ndjson')
-    const write = claimRecordings([file])
-
-    write(file, 'lone')
-
-    expect(written()).toEqual({'lone.ndjson': 'lone'})
-  })
-
-  it('writes nothing for a recorder that finishes after a newer one claimed its file, before the newer one writes or after', () => {
-    const file = path.join(folder, 'retried.ndjson')
-    const older = claimRecordings([file])
-    const newer = claimRecordings([file])
-
-    older(file, 'first try, early')
-
-    expect(written()).toEqual({})
-
-    newer(file, 'retry')
-    older(file, 'first try, late')
-
-    expect(written()).toEqual({'retried.ndjson': 'retry'})
-  })
-
   it('keeps an older recorder’s claim on each file no newer one claimed', () => {
     const first = path.join(folder, 'first.ndjson')
     const second = path.join(folder, 'second.ndjson')

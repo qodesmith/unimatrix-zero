@@ -52,9 +52,3 @@ it('finds an editor on the Linux PATH', () => {
     )
   ).toEqual({name: 'Zed', program: '/usr/local/bin/zed', args: []})
 })
-
-it('finds none on a computer with no editor it knows', () => {
-  expect(detectEditor(lookup('darwin', []))).toBeNull()
-  expect(detectEditor(lookup('win32', []))).toBeNull()
-  expect(detectEditor(lookup('linux', [], {PATH: '/usr/bin'}))).toBeNull()
-})

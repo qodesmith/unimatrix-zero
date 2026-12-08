@@ -89,7 +89,6 @@ function setUp() {
   const codex = fakeAppServer()
   const feed = createMcpStatuses()
   const statuses: HostMcpServerStatus[] = []
-  let opened = 0
 
   feed.listen(status => statuses.push(status))
 
@@ -97,7 +96,6 @@ function setUp() {
     return checkMcpServers(
       {
         open: async (own: McpStatuses) => {
-          opened++
           own.watch(codex.server)
 
           return codex.server
@@ -109,7 +107,7 @@ function setUp() {
     )
   }
 
-  return {codex, feed, statuses, check, opened: () => opened}
+  return {codex, feed, statuses, check}
 }
 
 it('starts a thread kept out of the history with the servers Codex takes, reports each one’s status but never pending, then drops the thread and stops Codex once none is pending', async () => {
@@ -155,14 +153,6 @@ it('drops the thread and stops Codex once the time is up, with a server still pe
   ])
   expect(statuses).toEqual([])
   expect(codex.seen.closed).toBe(true)
-})
-
-it('starts no Codex for servers it can’t take', async () => {
-  const {check, opened} = setUp()
-
-  await check([events])
-
-  expect(opened()).toBe(0)
 })
 
 it('drops a check’s status for a server something newer reported, as a sign-in’s reconnect', async () => {

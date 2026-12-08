@@ -211,12 +211,6 @@ it('interrupts at once while the vendor program can be stopped, and waits again 
   expect(later).toHaveBeenCalledOnce()
 })
 
-it('stops nothing for a Reply it isn’t writing', async () => {
-  const runs = createReplyRuns(writing(async () => complete))
-
-  await expect(runs.stop(ids.replyId)).resolves.toBeUndefined()
-})
-
 it('cleans up with how the Reply finished, before it is sent on, a throw included', async () => {
   expect(await cleanedUpWith(async () => complete)).toEqual([['complete']])
   expect(

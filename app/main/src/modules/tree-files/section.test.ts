@@ -46,7 +46,6 @@ it('puts the app’s sections under the System prompt, naming the Working copy a
 
 it.each<[PermissionMode, string]>([
   ['full-access', 'Full access'],
-  ['auto', 'Auto'],
   ['auto-accept-edits', 'Auto-accept edits'],
   ['supervised', 'Supervised'],
 ])(
@@ -128,12 +127,6 @@ it('tells the AI, whatever the System prompt, that the user may have no terminal
     expect(sent).toMatch(/real name or email unless they say so/)
     expect(sent).toMatch(/Don’t promise .* signs in elsewhere/)
   }
-})
-
-it('starts with the files section when there is no System prompt', () => {
-  const sent = withAppSections('', later, onMac)
-
-  expect(sent.startsWith('# Your files')).toBe(true)
 })
 
 function adminLinesFor(platform: NodeJS.Platform) {

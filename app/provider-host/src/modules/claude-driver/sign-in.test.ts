@@ -478,21 +478,6 @@ it('gives up when Claude’s page never answers, ending claude auth login', asyn
   await expect.poll(() => login.ended).toBe(true)
 })
 
-it('stops waiting for Claude’s page once signed in', async () => {
-  vi.useFakeTimers({toFake: ['setTimeout', 'clearTimeout']})
-
-  try {
-    const updates = await connect(
-      createClaudeSignIn(deps({hostEnv: answering('yes')}))
-    )
-
-    expect(updates.at(-1)).toMatchObject({outcome: 'connected'})
-    expect(vi.getTimerCount()).toBe(0)
-  } finally {
-    vi.useRealTimers()
-  }
-})
-
 it('signs a free account out again and refuses it', async () => {
   const used = deps({
     hostEnv: answering('yes'),

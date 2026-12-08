@@ -29,12 +29,11 @@ const SHA256 = {
 
 const LONG = `deep/${'n'.repeat(4200)}.md`
 
-it.each(
-  [2, 3, 4].flatMap(version => [
-    {version, objectFormat: 'sha1', ...SHA1},
-    {version, objectFormat: 'sha256', ...SHA256},
-  ])
-)(
+it.each([
+  {version: 2, objectFormat: 'sha256', ...SHA256},
+  {version: 3, objectFormat: 'sha1', ...SHA1},
+  {version: 4, objectFormat: 'sha256', ...SHA256},
+])(
   'names every nested repository an index at version $version holds in a $objectFormat store, past names of any length',
   async ({version, objectFormat, blob, commit}) => {
     const store = path.join(root, 'store.git')

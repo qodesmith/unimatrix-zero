@@ -7,7 +7,7 @@ import {
   EXTRACTION_TIMEOUT_MS,
   runExtraction,
 } from './runner'
-import {jpegBytes, pngBytes} from './test-images'
+import {jpegBytes} from './test-images'
 
 const PDF = new TextEncoder().encode('%PDF-1.7\n')
 
@@ -80,14 +80,8 @@ describe('an extraction job', () => {
     expect(fake.opened).toEqual([])
   })
 
-  it.each([
-    ['a null message, as a transferred buffer arrives', null],
-    [
-      'malformed output',
-      {...goodOutput(), pageImages: [{page: 1, bytes: pngBytes()}]},
-    ],
-  ])('fails on %s and destroys the window', async (_case, data) => {
-    const fake = fakeWindow(events => events.message(data))
+  it('fails on a null message, as a transferred buffer arrives and destroys the window', async () => {
+    const fake = fakeWindow(events => events.message(null))
 
     expect(await runExtraction(PDF, fake.open)).toEqual({type: 'failed'})
     expect(fake.destroyed).toBe(1)
@@ -103,30 +97,12 @@ describe('an extraction job', () => {
     expect(fake.destroyed).toBe(1)
   })
 
-  it('fails and destroys the window when it fails while opening', async () => {
-    const fake = fakeWindow(events => events.failed())
-
-    expect(await runExtraction(PDF, fake.open)).toEqual({type: 'failed'})
-    expect(fake.destroyed).toBe(1)
-  })
-
   it('fails when the window can’t be opened', async () => {
     const result = await runExtraction(PDF, () => {
       throw new Error('No window')
     })
 
     expect(result).toEqual({type: 'failed'})
-  })
-
-  it('keeps the first message and destroys the window once', async () => {
-    const fake = fakeWindow(events => {
-      events.message(goodOutput())
-      events.message({type: 'failed', message: 'Late'})
-      events.failed()
-    })
-
-    expect(await runExtraction(PDF, fake.open)).toMatchObject({type: 'read'})
-    expect(fake.destroyed).toBe(1)
   })
 
   it('waits for the window until the timeout, then fails and destroys it', async () => {

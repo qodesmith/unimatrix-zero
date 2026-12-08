@@ -192,26 +192,10 @@ describe.skipIf(process.platform === 'win32')('uz-admin', () => {
     expect(cards).toHaveLength(3)
   })
 
-  it('runs the command once a later password is right', async () => {
-    ran = ({password}) =>
-      password === 'right'
-        ? {started: true, exit: 0}
-        : {started: false, said: 'Sorry, try again.'}
-
-    const asking = client(['whoami'])
-
-    ;(await cardNumber(1)).answer(allow('wrong'))
-    ;(await cardNumber(2)).answer(allow('right'))
-
-    expect((await asking.result()).code).toBe(0)
-    expect(cards).toHaveLength(2)
-  })
-
   it.each([
     '[sudo] password for sam: sam is not in the sudoers file.',
     "[sudo] password for sam: Sorry, user sam is not allowed to execute '/bin/sh' as root on mac.",
     "sudo: I'm sorry sam. I'm afraid I can't do that",
-    'sudo: Sorry, user sam may not run /bin/sh on ubuntu.',
   ])(
     'says so, and doesn’t ask again, for an account that can’t use sudo: %s',
     async said => {

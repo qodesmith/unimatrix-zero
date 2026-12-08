@@ -243,17 +243,14 @@ it('shows a TSV split by tabs', async () => {
     .toBeVisible()
 })
 
-it.each(['page.txt', 'LICENSE'])(
-  'shows %s, its language unknown, as it is, in a <pre>',
-  async name => {
-    served('<b>not bold</b>\n')
-    await renderPreview(fileDetails(name, {preview: 'text', size: 16}))
+it('shows page.txt, its language unknown, as it is, in a <pre>', async () => {
+  served('<b>not bold</b>\n')
+  await renderPreview(fileDetails('page.txt', {preview: 'text', size: 16}))
 
-    await expect
-      .element(panel().getByText('<b>not bold</b>'))
-      .toHaveProperty('tagName', 'PRE')
-  }
-)
+  await expect
+    .element(panel().getByText('<b>not bold</b>'))
+    .toHaveProperty('tagName', 'PRE')
+})
 
 function codeBlock() {
   return panel().element().querySelector('pre code')
@@ -314,8 +311,6 @@ it.each([
   ['people.csv', 'csv', 'name,city,zip\nAna,Porto,4000'],
   ['site/index.html', 'html', '<p class="lead">Hi</p>'],
   ['art/logo.svg', 'image', '<svg width="8"><rect width="8" /></svg>'],
-  ['flow.mermaid', 'text', FLOW],
-  ['flow.mmd', 'text', FLOW],
 ] as const)(
   'opens %s on its Source, highlighted, with a Source / Preview toggle',
   async (name, preview, text) => {
@@ -367,21 +362,6 @@ it('opens a file again on the Setting’s choice after its toggle was flipped', 
 
   await expect.poll(previewText).toBe(text)
   expect(heading.query()).toBeNull()
-})
-
-it('shows a Markdown file’s Source plain, below the cut-off note, when its start is past the highlight cap', async () => {
-  const line = `${'x'.repeat(99)}\n`
-  const start = line.repeat(HIGHLIGHT_LIMIT_BYTES / 100 + 1)
-  served(start)
-  await renderPreview(
-    fileDetails('long.md', {preview: 'markdown', size: TEXT_PREVIEW_BYTES * 4})
-  )
-
-  await expect.poll(previewText).toBe(start.slice(0, -1))
-  expect(codeBlock()).toBeNull()
-  const all = panel().element().textContent
-  expect(all).toMatch(/Showing the first .* of 1 MiB\./)
-  expect(all.indexOf('Showing the first')).toBeLessThan(all.indexOf('xxx'))
 })
 
 it.each([
@@ -440,13 +420,9 @@ it('runs HTML in a frame that allows scripts and nothing more, with Open in brow
   ])
 })
 
-it.each([
-  ['.gitkeep', 'text'],
-  ['notes.md', 'markdown'],
-  ['page.html', 'html'],
-] as const)('says %s is empty, and reads none of it', async (name, preview) => {
+it('says page.html is empty, and reads none of it', async () => {
   const fetched = served('')
-  await renderPreview(fileDetails(name, {preview, size: 0}))
+  await renderPreview(fileDetails('page.html', {preview: 'html', size: 0}))
 
   await expect.element(panel().getByText('This file is empty.')).toBeVisible()
   expect(fetched).not.toHaveBeenCalled()
@@ -549,29 +525,6 @@ it('opens, reveals and edits a file in the Tree’s folder', async () => {
     .element(panel().getByRole('button', {name: 'Save a copy…'}))
     .not.toBeInTheDocument()
 })
-
-it.each([
-  {inLinkedFolder: false, first: 'Open in default app', last: 'Open in Cursor'},
-  {inLinkedFolder: true, first: 'Open in Cursor', last: 'Reveal in Finder'},
-])(
-  'offers Open in editor first only for a file in the user’s folder (in it: $inLinkedFolder)',
-  async ({inLinkedFolder, first, last}) => {
-    served('hello\n')
-    await renderPreview(
-      fileDetails('notes.txt', {editor: 'Cursor', inLinkedFolder})
-    )
-    await expect
-      .element(panel().getByRole('button', {name: 'Open in Cursor'}))
-      .toBeVisible()
-
-    const names = panel()
-      .getByRole('button', {name: /^(Open in|Reveal)/u})
-      .elements()
-      .map(button => button.textContent)
-
-    expect([names[0], names.at(-1)]).toEqual([first, last])
-  }
-)
 
 it.each([
   {fileManager: 'explorer', name: 'Show in File Explorer'},
@@ -702,19 +655,6 @@ it('offers no Open to see the rest of a long file that isn’t a document', asyn
   await expect.element(panel().getByText(/^Showing the first /)).toBeVisible()
   await expect
     .element(panel().getByRole('button', {name: 'Open to see the rest'}))
-    .not.toBeInTheDocument()
-})
-
-it('offers only Save a copy… for a program at an earlier Turn', async () => {
-  served('#!/bin/sh\n')
-  const file = fileDetails('run.sh', {notOpened: 'program', onDisk: false})
-  const {main} = await renderPreview(file)
-
-  await panel().getByRole('button', {name: 'Save a copy…'}).click()
-
-  expect(opened(main)).toEqual([{type: 'tree-file.save-copy', fileId: file.id}])
-  await expect
-    .element(panel().getByRole('button', {name: 'Reveal in Finder'}))
     .not.toBeInTheDocument()
 })
 

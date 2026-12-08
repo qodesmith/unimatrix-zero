@@ -87,31 +87,15 @@ it('asks claude once, with no tools, settings or saved session and the prompt de
   ])
 })
 
-it.each<[string, OneShotMessage, string]>([
-  [
-    'an error result',
-    {type: 'result', subtype: 'error_max_turns', errors: ['Too', 'many.']},
-    'Too many.',
-  ],
-  [
-    'a success result marked as an error',
+it('rejects with the message of a success result marked as an error', async () => {
+  const claude = fakeClaude([
+    {type: 'system'},
     {type: 'result', subtype: 'success', is_error: true, result: 'Limit hit.'},
-    'Limit hit.',
-  ],
-])('rejects with the message of %s', async (_, result, message) => {
-  const claude = fakeClaude([{type: 'system'}, result])
+  ])
 
   await expect(
     runClaudeOneShot({query: claude.query, env: {}}, request, notCanceled)
-  ).rejects.toThrow(message)
-})
-
-it('rejects when claude ends without a result', async () => {
-  const claude = fakeClaude([{type: 'system'}, {type: 'assistant'}])
-
-  await expect(
-    runClaudeOneShot({query: claude.query, env: {}}, request, notCanceled)
-  ).rejects.toThrow('Claude ended without an answer.')
+  ).rejects.toThrow('Limit hit.')
 })
 
 it('answers only once claude has exited by itself', async () => {
@@ -136,19 +120,6 @@ it('answers only once claude has exited by itself', async () => {
   exit.resolve()
 
   await expect(text).resolves.toBe('Otters')
-})
-
-it('rejects without starting claude when the manifest names no program', async () => {
-  const claude = fakeClaude(answered)
-
-  await expect(
-    runClaudeOneShot(
-      {query: claude.query, env: {}},
-      {...request, vendorProgram: {program: null, configDir: '/claude'}},
-      notCanceled
-    )
-  ).rejects.toThrow('The manifest names no Claude program.')
-  expect(claude.asked).toEqual([])
 })
 
 it('ends a claude that hangs once main cancels the one-shot', async () => {

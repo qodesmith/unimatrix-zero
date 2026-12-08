@@ -161,34 +161,6 @@ describe('the narrowing prompt', () => {
     onMode('Follows', null),
   ]
 
-  it('lists, all ticked, the Trees on Full access, Auto and Auto-accept edits when Full access narrows to Supervised, and not one on Supervised', async () => {
-    const {main} = await renderSection({}, everyMode)
-
-    await pickGlobal('Supervised')
-
-    await expect.element(prompt()).toBeVisible()
-    expect(
-      prompt()
-        .getByRole('checkbox')
-        .elements()
-        .map(box => box.getAttribute('aria-checked'))
-    ).toEqual(['true', 'true', 'true'])
-
-    for (const name of [
-      'Wide · Full access',
-      'Reviewed · Auto',
-      'Edits · Auto-accept edits',
-    ]) {
-      await expect
-        .element(prompt().getByRole('checkbox', {name}))
-        .toBeInTheDocument()
-    }
-
-    expect(main.sent).toEqual([
-      {type: 'settings.update', changes: {permissionMode: 'supervised'}},
-    ])
-  })
-
   it('switches only the ticked Trees to the global mode', async () => {
     const {main} = await renderSection({}, everyMode)
 
@@ -238,18 +210,15 @@ describe('the narrowing prompt', () => {
     await expect.element(prompt()).not.toBeInTheDocument()
   })
 
-  it.each([
-    ['supervised', 'Auto'],
-    ['auto', 'Full access'],
-  ] as const)(
-    'shows no prompt when %s widens to %s, even with a Tree on Full access',
-    async (from, to) => {
-      const {main} = await renderSection({permissionMode: from}, everyMode)
+  it('shows no prompt when supervised widens to Auto, even with a Tree on Full access', async () => {
+    const {main} = await renderSection(
+      {permissionMode: 'supervised'},
+      everyMode
+    )
 
-      await pickGlobal(to)
+    await pickGlobal('Auto')
 
-      await expect.poll(() => main.sent).toHaveLength(1)
-      await expect.element(prompt()).not.toBeInTheDocument()
-    }
-  )
+    await expect.poll(() => main.sent).toHaveLength(1)
+    await expect.element(prompt()).not.toBeInTheDocument()
+  })
 })

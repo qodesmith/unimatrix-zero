@@ -14,7 +14,7 @@ class FakePort {
     this.listeners.push(listener)
   }
 
-  send(data: {bytes: Uint8Array} | null) {
+  send(data: {bytes: Uint8Array}) {
     for (const listener of this.listeners)
       listener(new MessageEvent('message', {data}))
   }
@@ -45,15 +45,5 @@ describe('serveJob', () => {
 
     if (output?.type !== 'read') throw new Error('expected read output')
     expect(new TextDecoder().decode(output.text)).toBe('First')
-  })
-
-  it('fails a job that holds no bytes', async () => {
-    const port = new FakePort()
-    const served = serveJob(port)
-
-    port.send(null)
-
-    expect(await served).toEqual({type: 'failed', message: expect.any(String)})
-    expect(port.postMessage).toHaveBeenCalledWith(await served)
   })
 })

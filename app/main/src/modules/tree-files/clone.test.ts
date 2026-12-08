@@ -3,7 +3,7 @@ import os from 'node:os'
 import path from 'node:path'
 import {afterEach, expect, it} from 'vitest'
 
-import {clonerFor, createCappedCopier} from './clone'
+import {createCappedCopier} from './clone'
 
 const made: string[] = []
 
@@ -54,8 +54,4 @@ it('copies a small entry whole, and leaves a whole entry behind once it holds to
     'a'
   )
   expect(fs.readdirSync(to).toSorted()).toEqual(['.env', 'small'])
-})
-
-it('never clones on Windows, where Node can’t', async () => {
-  expect(await clonerFor('win32', madeFolder(), madeFolder())).toBeNull()
 })

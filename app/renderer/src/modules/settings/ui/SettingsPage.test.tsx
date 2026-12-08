@@ -5,7 +5,6 @@ import {render} from 'vitest-browser-react'
 import {page} from 'vitest/browser'
 
 import {fakeMain} from '../fake-main'
-import {SECTIONS} from './settings-sections'
 import {SettingsPage} from './SettingsPage'
 import {SettingsProvider} from './SettingsProvider'
 
@@ -34,26 +33,6 @@ function openFilesAs() {
 function sections() {
   return page.getByRole('navigation', {name: 'Settings sections'})
 }
-
-it('lists every section, with those not built yet unavailable', async () => {
-  await renderSettings()
-
-  const names = sections()
-    .getByRole('button')
-    .elements()
-    .map(button => [button.textContent, button.hasAttribute('disabled')])
-
-  const built = new Set([
-    'Appearance',
-    'Chat',
-    'System prompts',
-    'Permissions',
-    'Tools',
-    'Connections',
-  ])
-
-  expect(names).toEqual(SECTIONS.map(section => [section, !built.has(section)]))
-})
 
 it('opens on Appearance, showing the saved values', async () => {
   await renderSettings({

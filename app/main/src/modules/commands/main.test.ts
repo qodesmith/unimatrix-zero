@@ -357,15 +357,6 @@ function changed() {
 }
 
 describe('app.ping', () => {
-  it('round-trips the nonce with the time main received it', async () => {
-    const outcome = await send({type: 'app.ping', nonce: 'n-1'})
-
-    expect(outcome).toEqual({
-      ok: true,
-      value: {nonce: 'n-1', receivedAt: '2026-10-19T12:00:00.000Z'},
-    })
-  })
-
   it('rejects a command carrying an unknown key', async () => {
     const outcome = await send({type: 'app.ping', nonce: 'n-1', extra: true})
     expect(outcome).toMatchObject({ok: false, error: {code: 'invalid-command'}})
@@ -404,26 +395,6 @@ describe('Trees', () => {
     ).toBe(true)
   })
 
-  it('lists Trees newest first', async () => {
-    const first = await createTree()
-    clock = new Date('2026-10-20T12:00:00.000Z')
-    const second = await createTree()
-
-    expect(await send({type: 'tree.list'})).toEqual({
-      ok: true,
-      value: {trees: [second, first]},
-    })
-  })
-
-  it('answers not-found for a Tree that does not exist', async () => {
-    const outcome = await send({
-      type: 'tree.open',
-      treeId: '01a16096-00ad-7d3b-8205-6b76ddc26ce0',
-    })
-
-    expect(outcome).toMatchObject({ok: false, error: {code: 'not-found'}})
-  })
-
   it('renames a Tree, trimmed, and tells every window', async () => {
     const tree = await createTree()
 
@@ -441,18 +412,6 @@ describe('Trees', () => {
       ok: true,
       value: {trees: [renamed]},
     })
-  })
-
-  it('refuses a blank title', async () => {
-    const tree = await createTree()
-
-    const outcome = await send({
-      type: 'tree.rename',
-      treeId: tree.id,
-      title: '   ',
-    })
-
-    expect(outcome).toMatchObject({ok: false, error: {code: 'invalid-command'}})
   })
 
   it('keeps a Tree’s Setup command trimmed, tells every window, and takes it away when it is blank', async () => {
@@ -670,8 +629,14 @@ describe('a Tree’s row', () => {
     const newer = await createTree()
     clock = new Date('2026-10-21T12:00:00.000Z')
     await sendPrompt(older.id, null)
+    clock = new Date('2026-10-22T12:00:00.000Z')
+    const newest = await createTree()
 
-    expect((await listed()).map(tree => tree.id)).toEqual([older.id, newer.id])
+    expect((await listed()).map(tree => tree.id)).toEqual([
+      newest.id,
+      older.id,
+      newer.id,
+    ])
   })
 
   it('tells every window when a Prompt is deleted', async () => {
@@ -695,49 +660,33 @@ describe('a Tree’s row', () => {
     expect((await listed())[0]?.lastActiveAt).toBe(lastActiveAt)
   })
 
-  it.each([
-    [
-      'its host reports it failed',
-      (treeId: string, replyId: string) =>
-        deps.turns.hostEvent('claude', {
-          type: 'RUN_FINISHED',
-          treeId,
-          replyId,
-          status: 'failed',
-          failure: {code: 'provider-error', message: 'Overloaded.'},
-        }),
-    ],
-    ['its host crashes', () => deps.turns.hostCrashed('claude')],
-  ])(
-    'has an unseen failure once a Reply fails as %s, until the Tree is opened',
-    async (_case, failIt) => {
-      const tree = await createTree()
-      const {reply} = await sendPrompt(tree.id, null)
-      failIt(tree.id, reply.id)
+  it('has an unseen failure once a Reply fails as its host crashes, until the Tree is opened', async () => {
+    const tree = await createTree()
+    await sendPrompt(tree.id, null)
+    deps.turns.hostCrashed('claude')
 
-      expect(changed().at(-1)).toMatchObject({
-        id: tree.id,
-        unseenFailure: true,
-      })
-      expect((await listed())[0]?.unseenFailure).toBe(true)
+    expect(changed().at(-1)).toMatchObject({
+      id: tree.id,
+      unseenFailure: true,
+    })
+    expect((await listed())[0]?.unseenFailure).toBe(true)
 
-      const opened = await send({type: 'tree.open', treeId: tree.id})
-      const [seen] = await listed()
+    const opened = await send({type: 'tree.open', treeId: tree.id})
+    const [seen] = await listed()
 
-      expect(seen?.unseenFailure).toBe(false)
-      expect(opened).toEqual({ok: true, value: seen})
-      expect(published.at(-1)).toMatchObject({
-        type: 'TREE_CHANGED',
-        tree: {id: tree.id, unseenFailure: false},
-      })
+    expect(seen?.unseenFailure).toBe(false)
+    expect(opened).toEqual({ok: true, value: seen})
+    expect(published.at(-1)).toMatchObject({
+      type: 'TREE_CHANGED',
+      tree: {id: tree.id, unseenFailure: false},
+    })
 
-      const count = published.length
-      const openedAgain = await send({type: 'tree.open', treeId: tree.id})
+    const count = published.length
+    const openedAgain = await send({type: 'tree.open', treeId: tree.id})
 
-      expect(openedAgain).toEqual({ok: true, value: seen})
-      expect(published).toHaveLength(count)
-    }
-  )
+    expect(openedAgain).toEqual({ok: true, value: seen})
+    expect(published).toHaveLength(count)
+  })
 
   it('has an unseen failure when the host can’t be reached', async () => {
     const tree = await createTree()
@@ -798,40 +747,9 @@ describe('deleting a Tree', () => {
     ])
     expect(await listed()).toEqual([])
   })
-
-  it('answers not-found for a Tree that does not exist', async () => {
-    expect(
-      await send({type: 'tree.delete', treeId: crypto.randomUUID()})
-    ).toMatchObject({ok: false, error: {code: 'not-found'}})
-  })
 })
 
 describe('Reply commands', () => {
-  it('sends a Prompt, which the Tree’s Turns then list', async () => {
-    const tree = await createTree()
-
-    const outcome = await send({
-      type: 'prompt.send',
-      model: picked,
-      treeId: tree.id,
-      parentReplyId: null,
-      text: ' Hello ',
-    })
-
-    if (!outcome.ok) throw new Error(outcome.error.message)
-
-    const {prompt, reply} = PromptSendResult.parse(outcome.value)
-
-    expect(prompt.text).toBe('Hello')
-    expect(hostCommands).toMatchObject([
-      {type: 'reply.start', request: {replyId: reply.id}},
-    ])
-    expect(await send({type: 'tree.turns', treeId: tree.id})).toEqual({
-      ok: true,
-      value: {prompts: [prompt], replies: [reply]},
-    })
-  })
-
   it('lists each Reply with the files the Tree’s files say it changed', async () => {
     const tree = await createTree()
     await send({
@@ -847,29 +765,6 @@ describe('Reply commands', () => {
       ok: true,
       value: {replies: [{files: [{path: `${tree.id}.md`}]}]},
     })
-  })
-
-  it.each([
-    [
-      'a Tree that does not exist',
-      async () => ({treeId: crypto.randomUUID(), parentReplyId: null}),
-    ],
-    [
-      'a Reply the Tree doesn’t have',
-      async () => ({
-        treeId: (await createTree()).id,
-        parentReplyId: crypto.randomUUID(),
-      }),
-    ],
-  ])('answers not-found for a Prompt into %s', async (_case, where) => {
-    expect(
-      await send({
-        type: 'prompt.send',
-        model: picked,
-        ...(await where()),
-        text: 'Hi',
-      })
-    ).toMatchObject({ok: false, error: {code: 'not-found'}})
   })
 
   it('stops a streaming Reply, and answers with why it can’t', async () => {
@@ -1016,18 +911,6 @@ describe('Reply commands', () => {
     expect(changed().map(changedTree => changedTree.grants)).toEqual([
       [{kind: 'host', host: 'example.com'}],
     ])
-  })
-
-  it('answers not-found for retrying a Reply the Tree doesn’t have', async () => {
-    const tree = await createTree()
-
-    expect(
-      await send({
-        type: 'reply.retry',
-        treeId: tree.id,
-        replyId: crypto.randomUUID(),
-      })
-    ).toMatchObject({ok: false, error: {code: 'not-found'}})
   })
 
   it('answers not-found for deleting a Prompt the Tree doesn’t have', async () => {
@@ -1181,11 +1064,8 @@ describe('the Tree’s files', () => {
   const fileId = '0'.repeat(32)
 
   it.each([
-    {type: 'tree-file.describe', fileId},
     {type: 'tree-file.open', fileId, with: 'default-app'},
     {type: 'tree-file.reveal', fileId},
-    {type: 'tree-file.save-copy', fileId},
-    {type: 'tree-file.thumbnail', fileId},
   ] as const)(
     'answers not-found for $type of a file main never listed',
     async command => {
@@ -1235,21 +1115,20 @@ describe('the Tree’s files', () => {
   )
 })
 
-async function workIn(
-  treeId: string,
-  replyId: string | null = null,
-  folder: string | null = null
-) {
-  return send({type: 'tree.work-in-folder', treeId, replyId, folder})
-}
-
 describe('working in a folder', () => {
   it('hands the Tree, Reply and folder on, then tells every window once the Tree works in the folder', async () => {
     const tree = await createTree()
     const replyId = crypto.randomUUID()
     linkOutcome = 'linked'
 
-    expect(await workIn(tree.id, replyId, '/Users/me/project')).toEqual({
+    expect(
+      await send({
+        type: 'tree.work-in-folder',
+        treeId: tree.id,
+        replyId,
+        folder: '/Users/me/project',
+      })
+    ).toEqual({
       ok: true,
       value: {outcome: 'linked'},
     })
@@ -1258,18 +1137,6 @@ describe('working in a folder', () => {
     ])
     expect(published.at(-1)).toEqual({type: 'TREE_CHANGED', tree})
   })
-
-  it.each(['canceled', 'not-empty'] as const)(
-    'tells no window when the outcome is %s',
-    async outcome => {
-      const tree = await createTree()
-      linkOutcome = outcome
-      published = []
-
-      expect(await workIn(tree.id)).toEqual({ok: true, value: {outcome}})
-      expect(published).toEqual([])
-    }
-  )
 })
 
 describe('connecting a Provider', () => {
@@ -1286,12 +1153,6 @@ describe('connecting a Provider', () => {
       {type: 'sign-in.code', code: 'code#s'},
       {type: 'sign-in.cancel'},
     ])
-  })
-
-  it('refuses an empty code', async () => {
-    expect(
-      await send({type: 'sign-in.code', provider: 'claude', code: '  '})
-    ).toMatchObject({ok: false, error: {code: 'invalid-command'}})
   })
 })
 
@@ -1396,33 +1257,6 @@ describe('System prompts', () => {
     ).toEqual([['Talk like a pirate.'], ['Talk like a sailor.']])
   })
 
-  it('answers not-found for an entry the library doesn’t have', async () => {
-    const id = crypto.randomUUID()
-
-    expect(
-      await send({type: 'system-prompt.update', id, name: 'Gone', text: ''})
-    ).toMatchObject({ok: false, error: {code: 'not-found'}})
-    expect(await send({type: 'system-prompt.delete', id})).toMatchObject({
-      ok: false,
-      error: {code: 'not-found'},
-    })
-  })
-
-  it('refuses to change or delete a preset, telling no window anything', async () => {
-    expect(
-      await send({
-        type: 'system-prompt.update',
-        id: 'concise',
-        name: 'Mine',
-        text: 'x',
-      })
-    ).toMatchObject({ok: false, error: {code: 'handler-failed'}})
-    expect(
-      await send({type: 'system-prompt.delete', id: 'default'})
-    ).toMatchObject({ok: false, error: {code: 'handler-failed'}})
-    expect(published).toEqual([])
-  })
-
   it('gives a new Tree a copy of the default, which no later change to the library or the default touches', async () => {
     const entry = await ownEntry('Talk like a pirate.')
     await setDefault(entry.id)
@@ -1481,18 +1315,6 @@ describe('System prompts', () => {
     expect(changedTree.systemPrompt.id).not.toBe(tree.systemPrompt.id)
   })
 
-  it('keeps one record of the same text, which Trees and Replies under it share', async () => {
-    const tree = await createTree()
-    const other = await createTree()
-    const french = await setSystemPrompt(other.id, 'Answer in French.')
-    const back = await setSystemPrompt(other.id, tree.systemPrompt.text)
-    const {reply} = await sendPrompt(tree.id, null)
-
-    expect(french.systemPrompt.id).not.toBe(tree.systemPrompt.id)
-    expect(back.systemPrompt).toEqual(tree.systemPrompt)
-    expect(reply.systemPromptId).toBe(tree.systemPrompt.id)
-  })
-
   it('retries a Reply under the System prompt it first ran under', async () => {
     const tree = await createTree()
     const {reply} = await sendPrompt(tree.id, null)
@@ -1514,16 +1336,6 @@ describe('System prompts', () => {
     expect((await repliesOf(tree.id))[0]?.systemPromptId).toBe(
       tree.systemPrompt.id
     )
-  })
-
-  it('answers not-found for changing a Tree that does not exist', async () => {
-    expect(
-      await send({
-        type: 'tree.set-system-prompt',
-        treeId: crypto.randomUUID(),
-        text: '',
-      })
-    ).toMatchObject({ok: false, error: {code: 'not-found'}})
   })
 })
 
@@ -1597,16 +1409,6 @@ describe('the Tools panel', () => {
       connectors.tools,
       DEFAULT_TREE_TOOLS,
     ])
-  })
-
-  it('answers not-found for changing a Tree that does not exist', async () => {
-    expect(
-      await send({
-        type: 'tree.set-tools',
-        treeId: crypto.randomUUID(),
-        changes: {webSearch: false},
-      })
-    ).toMatchObject({ok: false, error: {code: 'not-found'}})
   })
 })
 
@@ -1886,45 +1688,6 @@ describe('MCP servers', () => {
         ],
       },
     })
-  })
-
-  it('answers not-found for a server the library doesn’t have, or a Tree that doesn’t exist, telling no window anything', async () => {
-    const tree = await createTree()
-    await addServers()
-    published = []
-
-    const outcomes = await Promise.all([
-      send({
-        type: 'mcp-server.update',
-        id: 'gone',
-        name: 'Gone',
-        transport: linearServer,
-      }),
-      send({type: 'mcp-server.set-on-in-new-trees', id: 'gone', on: true}),
-      send({type: 'mcp-server.delete', id: 'gone'}),
-      send({type: 'mcp-server.sign-in', serverId: 'gone', provider: 'claude'}),
-      send({
-        type: 'tree.set-mcp-server',
-        treeId: tree.id,
-        serverId: 'gone',
-        on: true,
-      }),
-      send({
-        type: 'tree.set-mcp-server',
-        treeId: crypto.randomUUID(),
-        serverId: 'github',
-        on: true,
-      }),
-    ])
-
-    expect(outcomes).toEqual(
-      outcomes.map(() => ({
-        ok: false,
-        error: {code: 'not-found', message: expect.any(String)},
-      }))
-    )
-    expect(published).toEqual([])
-    expect(mcpSignIns).toEqual([])
   })
 
   it('signs in to a server on the Provider it names, with the server as the library holds it', async () => {

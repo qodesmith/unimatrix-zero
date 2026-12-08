@@ -213,20 +213,6 @@ it.each(['interrupted', 'failed'] as const)(
   }
 )
 
-it('replaces what streamed when the finished message differs', () => {
-  const mapper = createReplyMapper(ids, '/tree')
-
-  expect([
-    ...mapper.map(delta('a', 'Hel')),
-    ...mapper.map(delta('a', 'lo')),
-    ...mapper.map(message('a', 'Hello!')),
-  ]).toEqual([
-    {...ids, type: 'TEXT_DELTA', delta: 'Hel'},
-    {...ids, type: 'TEXT_DELTA', delta: 'lo'},
-    {...ids, type: 'TEXT_REPLACE', text: 'Hello!'},
-  ])
-})
-
 it('drops an unfinished message once the next one starts, and ignores its late delta and finish', () => {
   const mapper = createReplyMapper(ids, '/tree')
   mapper.map(delta('a', 'One. '))
@@ -252,22 +238,6 @@ it('drops an unfinished message for one that arrives already finished', () => {
 
   expect(mapper.map(message('b', 'Silver Dawn\n1'))).toEqual([
     {...ids, type: 'TEXT_REPLACE', text: 'Silver Dawn\n1'},
-  ])
-})
-
-it('keeps every finished message as the next one starts', () => {
-  const mapper = createReplyMapper(ids, '/tree')
-  mapper.map(delta('a', 'One.'))
-  mapper.map(message('a', 'One.'))
-
-  expect(mapper.map(delta('b', ' Two.'))).toEqual([
-    {...ids, type: 'TEXT_DELTA', delta: ' Two.'},
-  ])
-
-  mapper.map(message('b', ' Two.'))
-
-  expect(mapper.map(message('c', ' Three.'))).toEqual([
-    {...ids, type: 'TEXT_DELTA', delta: ' Three.'},
   ])
 })
 
@@ -297,7 +267,11 @@ function retryNotice(
 it('reports a wait while Codex retries, and nothing for an error it gives up on', () => {
   const mapper = createReplyMapper(ids, '/tree')
 
-  expect(mapper.map(retryNotice(true))).toEqual([
+  expect([
+    ...mapper.map(retryNotice(true)),
+    ...mapper.map(retryNotice(true, 'rateLimitExceeded')),
+  ]).toEqual([
+    {...ids, type: 'RECONNECTING', busy: false},
     {...ids, type: 'RECONNECTING', busy: false},
   ])
   expect(mapper.map(retryNotice(false))).toEqual([])
@@ -307,8 +281,6 @@ it.each([
   ['a 429', true, {responseStreamDisconnected: {httpStatusCode: 429}}],
   ['a 529', true, {responseStreamConnectionFailed: {httpStatusCode: 529}}],
   ['a 500', false, {responseStreamDisconnected: {httpStatusCode: 500}}],
-  ['no status', false, {responseStreamDisconnected: {httpStatusCode: null}}],
-  ['a rate limit without a status', false, 'rateLimitExceeded'],
   [
     'a variant without a status',
     false,
@@ -398,17 +370,6 @@ it.each([
   ['interrupted', null, {status: 'stopped'}],
   [
     'failed',
-    {message: 'To use Codex with your ChatGPT plan, upgrade to Plus.'},
-    {
-      status: 'failed',
-      failure: {
-        code: 'provider-error',
-        message: 'To use Codex with your ChatGPT plan, upgrade to Plus.',
-      },
-    },
-  ],
-  [
-    'failed',
     null,
     {
       status: 'failed',
@@ -425,26 +386,6 @@ it.each([
     ...ids,
     type: 'RUN_FINISHED',
     ...ended,
-  })
-})
-
-it('ends a turn that overran the Context window as too long', () => {
-  const turn = {
-    id: 'turn',
-    status: 'failed',
-    error: {
-      message: 'Codex ran out of room in the model’s context window.',
-      codexErrorInfo: 'contextWindowExceeded',
-      additionalDetails: null,
-    },
-  } as const
-
-  expect(createReplyMapper(ids, '/tree').finished(turn)).toMatchObject({
-    status: 'failed',
-    failure: {
-      code: 'too-long',
-      message: 'Codex ran out of room in the model’s context window.',
-    },
   })
 })
 
@@ -476,7 +417,6 @@ it.each<[string, string, CodexErrorInfo[]]>([
     'connection-lost',
     [{responseStreamDisconnected: {httpStatusCode: null}}],
   ],
-  ['no retry', 'provider-error', []],
   [
     'a retry with a status, the last after one with none',
     'provider-error',

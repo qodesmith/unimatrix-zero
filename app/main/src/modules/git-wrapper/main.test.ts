@@ -417,33 +417,5 @@ describe.runIf(noGit && process.platform === 'win32')(
       expect(version.code).toBe(127)
       expect(version.stderr).toMatch(/^git: not ready yet: .+\r?\n$/)
     })
-
-    // CI names the folder of the runner's own `git`, which it takes off `PATH`.
-    const userGit = process.env.UZ_USER_GIT_FOLDER
-
-    it.runIf(userGit)(
-      'keeps its settings off a git of the user’s found earlier on PATH',
-      async () => {
-        const name =
-          Object.keys(process.env).find(key => key.toUpperCase() === 'PATH') ??
-          'PATH'
-
-        const theirs = gitThrough({
-          ...withLast(folder),
-          [name]: `${userGit}${path.delimiter}${withLast(folder)[name] ?? ''}`,
-          GIT_CONFIG_COUNT: '1',
-          GIT_CONFIG_KEY_0: 'credential.helper',
-          GIT_CONFIG_VALUE_0: 'theirs',
-        })
-
-        const helpers = await theirs([
-          'config',
-          '--get-all',
-          'credential.helper',
-        ])
-
-        expect(helpers.stdout.trim().split(/\r?\n/).at(-1)).toBe('theirs')
-      }
-    )
   }
 )

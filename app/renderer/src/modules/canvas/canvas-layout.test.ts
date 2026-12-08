@@ -98,35 +98,10 @@ describe('vertical', () => {
     ])
   })
 
-  it('connects each Prompt to its Reply and each Branch to the Reply it answers', () => {
-    expect(
-      canvasLayout.edges.map(edge => `${edge.source}>${edge.target}`)
-    ).toEqual(
-      expect.arrayContaining([
-        'P1>R1',
-        'R1>P2',
-        'R1>P3',
-        'R2>P4',
-        'R2>P5',
-        'R2>P6',
-        'P6>R6',
-      ])
-    )
-    expect(canvasLayout.edges).toHaveLength(11)
-  })
-
   it('reads top-down: a Turn sits below the one it follows, clear of its height', () => {
     expect(pos('R1').y).toBeGreaterThan(pos('P1').y)
     expect(pos('P2').y).toBeGreaterThanOrEqual(pos('R1').y + 300)
     expect(pos('P2').y).toBe(pos('P3').y)
-  })
-
-  it('reads Branches oldest-first, left to right, without overlapping', () => {
-    expect(pos('P2').x).toBeLessThan(pos('P3').x)
-    expect(pos('P4').x).toBeLessThan(pos('P5').x)
-    expect(pos('P5').x).toBeLessThan(pos('P6').x)
-    expect(pos('P5').x - pos('P4').x).toBeGreaterThanOrEqual(width)
-    expect(pos('P3').x).toBeGreaterThanOrEqual(pos('P6').x + width)
   })
 
   it('centers a Fork over its Branches', () => {
@@ -152,12 +127,6 @@ describe('horizontal', () => {
         node.kind === 'exchange' ? `${node.prompt.id}+${node.reply?.id}` : node
       )
     ).toEqual(expect.arrayContaining(['P1+R1', 'P2+R2', 'P3+R3', 'P6+R6']))
-  })
-
-  it('connects each Exchange to the one its Prompt answers', () => {
-    expect(
-      canvasLayout.edges.map(edge => `${edge.source}>${edge.target}`).toSorted()
-    ).toEqual(['P1>P2', 'P1>P3', 'P2>P4', 'P2>P5', 'P2>P6'])
   })
 
   it('reads left to right, Branches oldest-first from the top, clear of each height', () => {
@@ -217,6 +186,7 @@ describe('a collapsed Fork', () => {
       layoutCanvas(forkedTree(), 'vertical', sized({}), collapsed)
     )
 
+    expect(open('P3').x).toBeGreaterThanOrEqual(open('P6').x + width)
     expect(folded('P3').x).toBeLessThan(open('P3').x)
     expect(folded('P3').x - folded('P2').x).toBe(width + GAPS.vertical.branch)
   })

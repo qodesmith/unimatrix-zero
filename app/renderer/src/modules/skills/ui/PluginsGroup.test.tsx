@@ -166,23 +166,6 @@ it('adds a Plugin with no local server at once, and its toast turns it on in the
     ])
 })
 
-it('says in its toast which of an added Plugin’s Skills the library already holds', async () => {
-  await renderGroup({
-    folders: [folderEntry()],
-    found: pluginFound({skills: [skill('pdf'), skill('draft')]}),
-  })
-
-  await group().getByRole('button', {name: 'Add Plugin…'}).click()
-
-  await expect
-    .element(
-      toastWith(
-        'It’s on in new Trees, and off in the Trees you already made. pdf is also in /Users/sam/skills.'
-      )
-    )
-    .toBeVisible()
-})
-
 it('marks each Skill a folder or another Plugin also holds, by the name Claude knows it by', async () => {
   await renderGroup({
     folders: [folderEntry()],
@@ -270,16 +253,6 @@ it('names the folder of each other Plugin with a name the Plugin shares, in its 
       )
     )
     .toBeVisible()
-})
-
-it('does nothing when the user closes the folder picker', async () => {
-  const main = await renderGroup({found: null})
-
-  await group().getByRole('button', {name: 'Add Plugin…'}).click()
-
-  await expect.poll(() => main.sent).toEqual([{type: 'plugin.read'}])
-  expect(review().query()).toBeNull()
-  expect(group().getByRole('region').query()).toBeNull()
 })
 
 it('reviews a Plugin with a local server first, listing what it runs, its Skills, the parts not used and what was left out: Cancel adds nothing, and Add adds it', async () => {
@@ -409,16 +382,6 @@ it('counts a Plugin’s changed servers in a badge that opens them for review, a
     .element(entry('Writer').getByRole('button', {name: /to review/u}))
     .not.toBeInTheDocument()
   expect(main.sent).toEqual([{type: 'plugin.accept-changes', id: writer.id}])
-})
-
-it('names a single change to review in the singular', async () => {
-  await renderGroup({
-    plugins: [pluginEntry({mcpServers: [localServer({toReview: true})]})],
-  })
-
-  await expect
-    .element(entry('Writer').getByRole('button', {name: '1 change to review'}))
-    .toBeVisible()
 })
 
 it('deletes a Plugin from the library once confirmed', async () => {

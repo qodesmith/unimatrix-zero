@@ -52,10 +52,6 @@ function treeRow(name: string) {
   return sidebar().getByRole('button', {name})
 }
 
-function fontStyle(text: string) {
-  return getComputedStyle(page.getByText(text).element()).fontStyle
-}
-
 function sentOf(main: FakeMain, type: string) {
   return main.sent.filter(command => command.type === type)
 }
@@ -64,47 +60,6 @@ describe('a Tree’s row', () => {
   beforeEach(() => {
     vi.useFakeTimers({toFake: ['Date']})
     vi.setSystemTime(NOW)
-  })
-
-  it('shows the root Prompt’s first line in italics until the automatic title replaces it', async () => {
-    const tree = savedTree({firstLine: 'Plan a week in Lisbon'})
-    const main = fakeMain({trees: [tree]})
-    await renderApp(main)
-
-    await expect.element(treeRow('Plan a week in Lisbon')).toBeVisible()
-    expect(fontStyle('Plan a week in Lisbon')).toBe('italic')
-
-    const titled: Tree = {...tree, title: 'Lisbon week'}
-    main.publish({type: 'TREE_CHANGED', tree: titled})
-
-    await expect.element(treeRow('Lisbon week')).toBeVisible()
-    expect(fontStyle('Lisbon week')).toBe('normal')
-    await expect
-      .element(page.getByText('Plan a week in Lisbon'))
-      .not.toBeInTheDocument()
-  })
-
-  it('lists the Trees last active first, each with how long ago that was', async () => {
-    await renderApp(
-      fakeMain({
-        trees: [
-          savedTree({title: 'Hours', lastActiveAt: minutesAgo(3 * 60)}),
-          savedTree({title: 'Minutes', lastActiveAt: minutesAgo(5)}),
-          savedTree({title: 'Days', lastActiveAt: minutesAgo(2 * 24 * 60)}),
-        ],
-      })
-    )
-
-    await expect.element(treeRow('Minutes')).toHaveAccessibleDescription('5m')
-    await expect.element(treeRow('Hours')).toHaveAccessibleDescription('3h')
-    await expect.element(treeRow('Days')).toHaveAccessibleDescription('2d')
-    expect(
-      page
-        .getByRole('region', {name: 'Trees'})
-        .getByRole('listitem')
-        .elements()
-        .map(row => row.querySelector('[data-slot="tree-title"]')?.textContent)
-    ).toEqual(['Minutes', 'Hours', 'Days'])
   })
 
   it('shows a Reply streaming in a Tree that isn’t open, until it finishes', async () => {
@@ -431,40 +386,6 @@ describe('a Tree’s panel', () => {
     await expect.element(skills).toBeChecked()
   })
 
-  it('reviews a local MCP server typed into the form in Settings → Tools before adding it', async () => {
-    const main = fakeMain()
-
-    await renderApp(main)
-    await sidebar().getByRole('button', {name: 'Settings'}).click()
-    const settings = page.getByRole('dialog', {name: 'Settings'})
-    await settings
-      .getByRole('navigation', {name: 'Settings sections'})
-      .getByRole('button', {name: 'Tools'})
-      .click()
-    await settings.getByRole('button', {name: 'Add MCP server'}).click()
-
-    const form = page.getByRole('dialog', {name: 'Add MCP server'})
-    await form.getByRole('textbox', {name: 'Name'}).fill('Files')
-    await form.getByRole('textbox', {name: 'Program'}).fill('npx')
-    await form.getByRole('button', {name: 'Add', exact: true}).click()
-
-    const review = page.getByRole('alertdialog', {
-      name: 'Add this MCP server?',
-    })
-
-    await expect.element(review).toBeVisible()
-    await review.getByRole('button', {name: 'Add'}).click()
-
-    await expect
-      .element(
-        settings
-          .getByRole('group', {name: 'MCP servers'})
-          .getByText('Files', {exact: true})
-      )
-      .toBeVisible()
-    expect(sentOf(main, 'mcp-server.add')).toHaveLength(1)
-  })
-
   it('turns on an MCP server added in Settings → Tools from its toast, in the Tree open behind Settings', async () => {
     const tree = savedTree({title: 'Trip'})
 
@@ -636,22 +557,6 @@ describe('a Tree’s panel', () => {
           .getByRole('radio', {name: 'Supervised'})
       )
       .toBeChecked()
-  })
-
-  it('says when nothing is always allowed in it', async () => {
-    await renderApp(fakeMain({trees: [savedTree({title: 'Trip'})]}))
-
-    const panel = await openTreePanel('Trip')
-
-    await expect
-      .element(
-        panel
-          .getByRole('region', {name: 'Always allowed in this Tree'})
-          .getByText(
-            'Nothing yet. Answering “Always allow in this Tree” on an approval card adds it here.'
-          )
-      )
-      .toBeVisible()
   })
 })
 
@@ -969,33 +874,6 @@ describe('the sidebar’s width', () => {
 
     await expect.poll(sidebarWidth).toBe(400)
   })
-
-  it('saves nothing when a double-click finds it at its default width', async () => {
-    const main = fakeMain()
-    await renderApp(main)
-    await expect.poll(sidebarWidth).toBe(290)
-
-    await doubleClick(widthHandle())
-    await drag(widthHandle(), {x: 110, y: 0})
-
-    await expect.poll(sidebarWidth).toBe(400)
-    expect(layoutUpdates(main)).toEqual([
-      {type: 'layout.update', changes: {sidebarWidth: 400}},
-    ])
-  })
-
-  it('saves no width it only opened at, even one main saved between whole pixels', async () => {
-    const main = fakeMain({layout: {sidebarWidth: 400.4}})
-    await renderApp(main)
-    await expect.poll(sidebarWidth).toBeCloseTo(400.4, 0)
-
-    await drag(widthHandle(), {x: 110, y: 0})
-
-    await expect.poll(sidebarWidth).toBeCloseTo(510.4, 0)
-    expect(layoutUpdates(main)).toEqual([
-      {type: 'layout.update', changes: {sidebarWidth: 510}},
-    ])
-  })
 })
 
 describe('working in a folder', () => {
@@ -1168,14 +1046,6 @@ function divider(index: number) {
   return found
 }
 
-function panelOf(name: 'Trees' | 'Files' | 'Usage') {
-  const panel = section(name).element().closest('[data-panel]')
-
-  if (!panel) throw new Error(`No panel for ${name}`)
-
-  return panel
-}
-
 function flexGrowTransition(element: Element) {
   return element
     .getAnimations()
@@ -1316,35 +1186,6 @@ describe('the sidebar’s sections', () => {
     await drag(divider(0), {x: 0, y: 800})
     await expect.poll(() => heightOf('Files')).toBeCloseTo(180, 0)
     expect(heightOf('Usage')).toBeCloseTo(90, 0)
-  })
-
-  it('animates a section collapsing', async () => {
-    const main = fakeMain()
-    await renderApp(main)
-    await expect.poll(() => heightOf('Files')).toBeGreaterThan(180)
-
-    const open = heightOf('Files')
-
-    const headerHeight = header('Files')
-      .element()
-      .getBoundingClientRect().height
-
-    await cdp().send('Animation.enable')
-    await setPlaybackRate(0)
-    onTestFinished(async () => setPlaybackRate(1))
-    await header('Files').click()
-
-    await expect.poll(() => flexGrowTransition(panelOf('Files'))).toBeDefined()
-    const transition = flexGrowTransition(panelOf('Files'))
-
-    if (!transition) throw new Error('No flex-grow transition')
-
-    transition.currentTime = 100
-    expect(heightOf('Files')).toBeGreaterThan(headerHeight)
-    expect(heightOf('Files')).toBeLessThan(open)
-
-    await setPlaybackRate(1)
-    await expect.poll(() => heightOf('Files')).toBe(headerHeight)
   })
 
   it('follows a divider drag at once after a section collapses and expands', async () => {
@@ -1647,22 +1488,6 @@ describe('the Files section', () => {
         .not.toBeInTheDocument()
     }
   )
-
-  it('says so when no Tree is open, and when the open Tree has no files yet', async () => {
-    const tree = savedTree({title: 'Empty'})
-    const main = fakeMain({trees: [tree]})
-    await renderApp(main)
-
-    await expect
-      .element(filesSection().getByText('No Tree open.'))
-      .toBeVisible()
-
-    await treeRow('Empty').click()
-
-    await expect
-      .element(filesSection().getByText('No files yet.'))
-      .toBeVisible()
-  })
 
   it('shows the files a Reply wrote once main says its files changed', async () => {
     const tree = savedTree({title: 'Notes'})

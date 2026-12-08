@@ -30,17 +30,6 @@ const transition = machine<Lamp, LampEvent>(lamp)
 const lit = {status: 'on', level: 3, label: undefined} satisfies Lamp
 
 describe('machine', () => {
-  it('runs the handler the state lists for the event', () => {
-    expect(transition({status: 'off'}, {type: 'switchedOn', level: 5})).toEqual(
-      {status: 'on', level: 5, label: undefined}
-    )
-    expect(transition(lit, {type: 'dimmed', level: 1})).toEqual({
-      status: 'on',
-      level: 1,
-      label: undefined,
-    })
-  })
-
   it('returns the same object for an event the state does not list', () => {
     const off = {status: 'off'} satisfies Lamp
 
@@ -67,9 +56,12 @@ describe('machine', () => {
     expect(transition(lit, {type: 'labeled', label: undefined})).toBe(lit)
   })
 
-  it('returns the new object when one field changed', () => {
+  it('returns the new object when the status or one field changed', () => {
     const labeled = {status: 'on', level: 3, label: 'Desk'} satisfies Lamp
 
+    expect(transition({status: 'off'}, {type: 'switchedOn', level: 5})).toEqual(
+      {status: 'on', level: 5, label: undefined}
+    )
     expect(transition(labeled, {type: 'labeled', label: undefined})).toEqual(
       lit
     )

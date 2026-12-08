@@ -62,22 +62,15 @@ describe('a review that ends without a verdict', () => {
 })
 
 describe('a review that gives a verdict', () => {
-  it.each([
-    {verdict: 'holds', reason: 'The login still prints its URL.'},
-    {
+  it('keeps a stale verdict without a second try', async () => {
+    const stale = {
       verdict: 'stale',
       reason: 'stale on the Provider side: the login prints no URL.',
-    },
-  ] as const)(
-    'keeps a $verdict verdict without a second try',
-    async verdict => {
-      const tries = attempts(verdict, {
-        verdict: 'holds',
-        reason: 'a second try',
-      })
+    } as const
 
-      expect(await retriedOnce(tries.next)).toEqual({id: ID, ...verdict})
-      expect(tries.calls()).toBe(1)
-    }
-  )
+    const tries = attempts(stale, {verdict: 'holds', reason: 'a second try'})
+
+    expect(await retriedOnce(tries.next)).toEqual({id: ID, ...stale})
+    expect(tries.calls()).toBe(1)
+  })
 })

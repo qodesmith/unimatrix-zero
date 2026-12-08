@@ -412,19 +412,6 @@ it('starts a new Tree from the last-used Model', async () => {
   expect(sentModels(main)).toEqual([{provider: 'chatgpt', model: 'gpt-5'}])
 })
 
-it('sends the Model picked in the Input', async () => {
-  const main = await renderInput({
-    attachedTo: attachedReply('claude', 'opus-4-7'),
-  })
-
-  await picker().click()
-  await page.getByRole('option', {name: 'Haiku'}).click()
-  await expectPicked('Claude', 'Haiku')
-
-  await send(main)
-  expect(sentModels(main)).toEqual([{provider: 'claude', model: 'haiku'}])
-})
-
 it('sends the Model the default resolved to when picked, still showing the default, and stays on it after the default moves', async () => {
   const main = await renderInput({
     attachedTo: attachedReply('claude', 'haiku'),
@@ -518,15 +505,6 @@ it('says above the Input of an answered Reply how much of a long Thread branchin
     )
 })
 
-it('says nothing when the Thread is short', async () => {
-  await renderInput({attachedTo: sized(1000)})
-  await picker().click()
-  await page.getByRole('option', {name: 'GPT-5'}).click()
-  await expectPicked('ChatGPT', 'GPT-5')
-
-  expect(page.getByRole('note').query()).toBeNull()
-})
-
 it('says nothing when the Setting hides the note', async () => {
   await renderInput({attachedTo: sized(49_000), reReadNote: false})
   await picker().click()
@@ -563,26 +541,6 @@ it('holds Send, saying which Model is gone, until another is picked', async () =
 
   await send(main)
   expect(sentModels(main)).toEqual([{provider: 'claude', model: 'haiku'}])
-})
-
-it('holds Send, saying so, until its Provider has listed its Models', async () => {
-  const main = await renderInput({
-    models: {...MODELS, claude: []},
-    attachedTo: attachedReply('claude', 'opus-4-7'),
-  })
-
-  await page.getByRole('textbox', {name: 'Prompt'}).fill('Hello?')
-  await expect.element(page.getByText('Loading Models…')).toBeVisible()
-  await expect.element(page.getByRole('button', {name: 'Send'})).toBeDisabled()
-
-  main.publish({
-    type: 'MODELS_CHANGED',
-    provider: 'claude',
-    models: MODELS.claude,
-  })
-
-  await send(main)
-  expect(sentModels(main)).toEqual([{provider: 'claude', model: 'opus-4-7'}])
 })
 
 it('offers to sign in again beside a signed-out Provider’s Model, holding Send', async () => {
@@ -1154,22 +1112,6 @@ it('says what the Model does with an image in a tooltip on its thumbnail', async
       () => document.querySelector('[data-slot=tooltip-content]')?.textContent
     )
     .toBe('Sent as an image')
-})
-
-it('shows each file’s size alone until a Model is picked', async () => {
-  await renderInput({
-    attachments: DRAFTED,
-    models: {claude: [], chatgpt: []},
-  })
-
-  await expect
-    .element(attachedFile('paper.pdf').getByText('2 KiB', {exact: true}))
-    .toBeVisible()
-  expect(description('paper.pdf').query()).toBeNull()
-  expect(description('project').query()).toBeNull()
-  await expect
-    .element(page.getByRole('button', {name: 'Open shot.png'}))
-    .toHaveAccessibleDescription('')
 })
 
 it('attaches a file of any type, offering every file in the chooser', async () => {

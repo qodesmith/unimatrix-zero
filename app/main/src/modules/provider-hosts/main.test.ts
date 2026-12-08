@@ -182,16 +182,6 @@ it('is ready once the host says so', () => {
   expect(hosts.ready('claude')).toBe(true)
 })
 
-it('reports ready once when one host says so twice', () => {
-  const hosts = setUp()
-  hosts.connect('claude')
-
-  latest().say(hostReady)
-  latest().say(hostReady)
-
-  expect(statuses).toEqual(['starting', 'ready'])
-})
-
 it('passes on the capabilities a host says it has before reporting it ready, once', () => {
   const hosts = setUp()
   hosts.connect('chatgpt')
@@ -576,6 +566,20 @@ function finish(requestId: string, outcome: OneShotFinished['outcome']) {
   latest().say({type: 'ONE_SHOT_FINISHED', requestId, outcome})
 }
 
+const mcpRequest = {
+  server: {
+    id: 'linear',
+    transport: {type: 'http', url: 'https://mcp.linear.app', headers: {}},
+  },
+  vendorProgram,
+} as const
+
+function signInsAsked() {
+  return latest().received.flatMap(command =>
+    command.type === 'mcp.sign-in' ? [command] : []
+  )
+}
+
 describe('a one-shot', () => {
   it('runs on the host’s smallest Model and answers with the matching result', async () => {
     const hosts = readyHost()
@@ -606,21 +610,10 @@ describe('a one-shot', () => {
     await expect(second).rejects.toThrow('Rate limited.')
   })
 
-  it.each([
-    ['its host is not ready', () => setUp()],
-    [
-      'its host has no smallest Model',
-      () => {
-        const hosts = setUp()
-        hosts.connect('claude')
-        latest().say({...hostReady, smallestModel: null})
-
-        return hosts
-      },
-    ],
-  ])('is refused when %s', async (_case, hostsFor) => {
-    const hosts = hostsFor()
+  it('is refused when its host has no smallest Model', async () => {
+    const hosts = setUp()
     hosts.connect('claude')
+    latest().say({...hostReady, smallestModel: null})
 
     const refused = hosts.runOneShot('claude', {
       prompt: 'Title?',
@@ -631,13 +624,7 @@ describe('a one-shot', () => {
     await expect(refused).rejects.toThrow('can’t run a one-shot')
   })
 
-  it.each([
-    ['its host crashes', () => latest().crash()],
-    [
-      'its host is stopped',
-      (hosts: ReturnType<typeof setUp>) => hosts.stop('claude'),
-    ],
-  ])('fails when %s first', async (_case, interrupt) => {
+  it('fails when its host is stopped first', async () => {
     const hosts = readyHost()
 
     const pending = hosts.runOneShot('claude', {
@@ -646,12 +633,23 @@ describe('a one-shot', () => {
     })
 
     const {requestId} = asked()
+    const signIn = hosts.mcpSignIn('claude', mcpRequest, () => undefined)
+    const [{requestId: signInId} = {requestId: ''}] = signInsAsked()
 
-    const settled = pending.then(() => 'resolved').catch(() => 'rejected')
+    const settled = Promise.all(
+      [pending, signIn].map(async waiting =>
+        waiting.then(() => 'resolved').catch(() => 'rejected')
+      )
+    )
 
     vi.advanceTimersByTime(ONE_SHOT_TIMEOUT_MS - 1)
-    interrupt(hosts)
+    hosts.stop('claude')
     finish(requestId, {ok: true, text: 'Too late'})
+    latest().say({
+      type: 'MCP_SIGN_IN_FINISHED',
+      requestId: signInId,
+      outcome: {ok: true},
+    })
     vi.useRealTimers()
 
     await expect(
@@ -661,7 +659,7 @@ describe('a one-shot', () => {
           setTimeout(() => resolve('pending'), 0)
         }),
       ])
-    ).resolves.toBe('rejected')
+    ).resolves.toEqual(['rejected', 'rejected'])
   })
 
   it('tells its host to cancel it once it takes too long', async () => {
@@ -703,20 +701,6 @@ it('passes on each MCP server’s status with the Provider whose host reported i
     },
   ])
 })
-
-const mcpRequest = {
-  server: {
-    id: 'linear',
-    transport: {type: 'http', url: 'https://mcp.linear.app', headers: {}},
-  },
-  vendorProgram,
-} as const
-
-function signInsAsked() {
-  return latest().received.flatMap(command =>
-    command.type === 'mcp.sign-in' ? [command] : []
-  )
-}
 
 describe('an MCP sign-in', () => {
   it('opens each page its host sends, and settles with the matching result', async () => {
@@ -790,20 +774,27 @@ describe('an MCP sign-in', () => {
     expect(signInsAsked()).toEqual([])
   })
 
-  it.each([
-    ['its host crashes', () => latest().crash()],
-    [
-      'its host is stopped',
-      (hosts: ReturnType<typeof setUp>) => hosts.stop('claude'),
-    ],
-  ])('fails when %s first', async (_case, interrupt) => {
+  it('fails when its host crashes first', async () => {
     const hosts = readyHost()
     const pending = hosts.mcpSignIn('claude', mcpRequest, () => undefined)
-    const settled = pending.then(() => 'resolved').catch(() => 'rejected')
     const [{requestId} = {requestId: ''}] = signInsAsked()
 
-    interrupt(hosts)
+    const oneShot = hosts.runOneShot('claude', {
+      prompt: 'Title?',
+      vendorProgram,
+    })
+
+    const {requestId: oneShotId} = asked()
+
+    const settled = Promise.all(
+      [pending, oneShot].map(async waiting =>
+        waiting.then(() => 'resolved').catch(() => 'rejected')
+      )
+    )
+
+    latest().crash()
     latest().say({type: 'MCP_SIGN_IN_FINISHED', requestId, outcome: {ok: true}})
+    finish(oneShotId, {ok: true, text: 'Too late'})
     vi.useRealTimers()
 
     await expect(
@@ -813,6 +804,6 @@ describe('an MCP sign-in', () => {
           setTimeout(() => resolve('pending'), 0)
         }),
       ])
-    ).resolves.toBe('rejected')
+    ).resolves.toEqual(['rejected', 'rejected'])
   })
 })

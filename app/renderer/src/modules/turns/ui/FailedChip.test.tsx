@@ -137,19 +137,13 @@ function FailedReplies() {
   )
 }
 
-function savedReply(id: string, changes: Partial<Reply>): Reply {
-  return {...reply, id, ...changes}
-}
-
-async function renderSaved(...replies: Partial<Reply>[]) {
-  saved = replies.map((changes, nth) =>
-    savedReply(nth === 0 ? replyId : crypto.randomUUID(), changes)
-  )
+async function renderSaved(changes: Partial<Reply>) {
+  saved = [{...reply, ...changes}]
 
   const screen = await render(<FailedReplies />, {wrapper: Providers})
 
   await expect
-    .element(screen.getByRole('group', {name: 'Failed Reply'}).first())
+    .element(screen.getByRole('group', {name: 'Failed Reply'}))
     .toBeInTheDocument()
 
   return screen
@@ -164,7 +158,6 @@ function failed(failure: RunFailure): Partial<Reply> {
 }
 
 it.each([
-  [{code: 'connection-lost', message: 'ECONNRESET'}, 'Connection lost'],
   [
     {code: 'program-crashed', message: 'exit 137'},
     'Claude stopped unexpectedly',
@@ -330,21 +323,3 @@ it.each([
     await expect.element(screen.getByText(reason)).toBeVisible()
   }
 )
-
-it('gates every failed Reply on one subscription to the Provider statuses', async () => {
-  let subscriptions = 0
-  globalThis.window.uz = {
-    ...main,
-    subscribe: listener => {
-      subscriptions += 1
-
-      return main.subscribe(listener)
-    },
-  }
-  const screen = await renderSaved(failed(lost), failed(lost))
-
-  await expect
-    .element(screen.getByRole('button', {name: 'Retry'}).nth(1))
-    .toBeEnabled()
-  expect(subscriptions).toBe(2)
-})

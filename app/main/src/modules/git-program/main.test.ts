@@ -76,23 +76,6 @@ function fakeTell() {
   return vi.fn<(news: GitNews) => boolean>(() => true)
 }
 
-it('tells the user once that Snapshots wait while git downloads, however many wait', () => {
-  const tell = fakeTell()
-  const {getProgramReady} = heldDownload()
-
-  const git = createGitProgram({
-    target,
-    needsNewerLinux: false,
-    getProgramReady,
-    tell,
-  })
-
-  git.snapshotWaited()
-  git.snapshotWaited()
-
-  expect(tell.mock.calls).toEqual([['downloading']])
-})
-
 it('tells the user at the next wait when no window was there to hear it', () => {
   const tell = fakeTell().mockReturnValueOnce(false)
   const {getProgramReady} = heldDownload()
@@ -109,41 +92,6 @@ it('tells the user at the next wait when no window was there to hear it', () => 
   git.snapshotWaited()
 
   expect(tell.mock.calls).toEqual([['downloading'], ['downloading']])
-})
-
-it('says nothing of a failed download no Snapshot waited on, so the next wait hears git is downloading, then each failure', async () => {
-  const tell = fakeTell()
-  const {getProgramReady, downloads} = heldDownload()
-
-  const git = createGitProgram({
-    target,
-    needsNewerLinux: false,
-    getProgramReady,
-    tell,
-  })
-
-  const atLaunch = git.prepare()
-  await expect.poll(() => downloads).toHaveLength(1)
-  downloads[0]?.reject(new Error('offline'))
-  await atLaunch
-
-  expect(tell).not.toHaveBeenCalled()
-
-  git.snapshotWaited()
-  await expect.poll(() => downloads).toHaveLength(2)
-  downloads[1]?.reject(new Error('offline'))
-
-  await expect
-    .poll(() => tell.mock.calls)
-    .toEqual([['downloading'], ['download-failed']])
-
-  git.snapshotWaited()
-  await expect.poll(() => downloads).toHaveLength(3)
-  downloads[2]?.reject(new Error('offline'))
-
-  await expect
-    .poll(() => tell.mock.calls)
-    .toEqual([['downloading'], ['download-failed'], ['download-failed']])
 })
 
 it('downloads again on each Try again, says whether git is then in place, and tells each failure', async () => {

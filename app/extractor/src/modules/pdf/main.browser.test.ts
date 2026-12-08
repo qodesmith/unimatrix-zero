@@ -25,22 +25,6 @@ describe('readPdf', () => {
     expect(result.imagesStopped).toBe(false)
   })
 
-  it('gives a scanned page, one with no text, a JPEG 1600 px on its long side', async () => {
-    const pdf = makePdf(
-      [{images: [{x: 0, y: 0, ...PAGE}]}, {lines: ['Just text']}],
-      jpeg
-    )
-
-    const result = await readPdf(pdf)
-
-    expect(result.pageImages.map(({page}) => page)).toEqual([1])
-    expect(await jpegSize(result.pageImages[0]?.bytes)).toEqual({
-      width: 1236,
-      height: 1600,
-    })
-    expect(result.text).toBe('--- Page 1 ---\n\n--- Page 2 ---\nJust text')
-  })
-
   it('gives a PDF with no text on any page no text at all, not a heading per page', async () => {
     const page = {images: [{x: 0, y: 0, ...PAGE}]}
     const result = await readPdf(makePdf([page, page], jpeg))

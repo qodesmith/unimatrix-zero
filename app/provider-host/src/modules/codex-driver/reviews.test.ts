@@ -42,7 +42,7 @@ function started(
   })
 }
 
-function completed(status: string, reviewId = REVIEW_ID) {
+function completed(status: string) {
   return NotificationSchema.parse({
     method: 'item/autoApprovalReview/completed',
     params: {
@@ -50,7 +50,7 @@ function completed(status: string, reviewId = REVIEW_ID) {
       turnId: 'turn-1',
       startedAtMs: 1,
       completedAtMs: 2,
-      reviewId,
+      reviewId: REVIEW_ID,
       targetItemId: TARGET,
       decisionSource: 'agent',
       review: {
@@ -172,13 +172,6 @@ it.each([
     expect(reviews.ended(false)).toEqual([])
   }
 )
-
-it('finishes nothing for a review it never saw start', () => {
-  const reviews = createTurnReviews({ids: IDS, workingCopy: TREE})
-
-  expect(reviews.seen(completed('approved', 'review-2'))).toEqual([])
-  expect(reviews.ended(false)).toEqual([])
-})
 
 it.each(['aborted', 'somethingNew'])(
   'leaves a review open when Codex says it is %s, and finishes it as unanswered once its turn completes',

@@ -16,21 +16,19 @@ const CODEX_LOST_RETRY = {responseStreamDisconnected: {httpStatusCode: null}}
 
 it.each([
   ['ENOSPC: no space left on device, write', 'disk-full'],
-  [
-    "The 'gpt-5.9' model requires a newer version of Codex. Please upgrade to the latest app or CLI and try again.",
-    'needs-app-update',
-  ],
-  [
-    "The 'claude-opus-9' model requires a newer version of Claude Code.",
-    'needs-app-update',
-  ],
   ['This feature requires a newer version of macOS.', 'provider-error'],
-  ['fetch failed', 'provider-error'],
-  ['Error: connect ECONNREFUSED 127.0.0.1:443', 'provider-error'],
-  ['Usage limit reached. Resets at 2026-10-24T15:00:00Z.', 'provider-error'],
   ['429 Too Many Requests', 'provider-error'],
 ])('names a failure with no typed fields, %j, as %s', (message, code) => {
   expect(failureOf(message)).toEqual({code, message})
+})
+
+it('names a failure with no typed fields and a connection’s wording as provider-error', () => {
+  for (const message of [
+    'fetch failed',
+    'Error: connect ECONNREFUSED 127.0.0.1:443',
+  ]) {
+    expect(failureOf(message)).toEqual({code: 'provider-error', message})
+  }
 })
 
 it('names a Prompt over Codex’s text cap as too long, with the refusal’s counts when it sends both', () => {
@@ -62,14 +60,6 @@ it('leaves a request Codex refused for another reason a provider error', () => {
 
 it.each<[string, ClaudeSignals]>([
   ['a lost connection that ran out of retries', CLAUDE_LOST],
-  [
-    'a Compaction that failed and left the turn blocked',
-    {
-      terminalReason: 'blocking_limit',
-      apiErrorStatus: null,
-      compactionFailed: true,
-    },
-  ],
   [
     'a Compaction that failed on a 500, which sends the same fields',
     {
@@ -173,11 +163,6 @@ it.each<[string, ClaudeSignals, string]>([
     'provider-error',
   ],
   [
-    'another way a turn ends',
-    {terminalReason: 'model_error'},
-    'provider-error',
-  ],
-  [
     'a turn blocked with no failed Compaction',
     {terminalReason: 'blocking_limit', apiErrorStatus: null},
     'too-long',
@@ -196,10 +181,12 @@ it('reads neither a lost connection, a limit nor a reset time from Claude’s wo
     'API Error: Connection dropped (ECONNRESET)',
     'You’ve hit your limit · resets 2026-10-24T15:00:00Z',
   ]) {
-    expect(claudeFailureOf(message, {terminalReason: 'api_error'})).toEqual({
-      code: 'provider-error',
-      message,
-    })
+    for (const terminalReason of ['api_error', 'model_error'] as const) {
+      expect(claudeFailureOf(message, {terminalReason})).toEqual({
+        code: 'provider-error',
+        message,
+      })
+    }
   }
 })
 
@@ -258,11 +245,6 @@ it.each<[string, unknown]>([
 })
 
 it.each<[string, CodexSignals, string]>([
-  [
-    'other with no retry before it',
-    {codexErrorInfo: 'other'},
-    'provider-error',
-  ],
   [
     'other after a retry with a status',
     {

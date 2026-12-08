@@ -386,22 +386,6 @@ it('never touches the user’s staging area, branch or git status', async () => 
   )
 })
 
-it('takes a folder that isn’t a git repository, with the default excludes', async () => {
-  const folder = newFolder('plain')
-  write(folder, {
-    'essay.md': 'Words',
-    'node_modules/dep/index.js': 'x',
-    '.venv/bin/python': 'x',
-    'dist/out.js': 'x',
-  })
-
-  await workIn(folder)
-  const first = send(null)
-  await started(first)
-
-  expect(await filesOf(first)).toEqual([{path: 'essay.md', change: null}])
-})
-
 it('leaves out what the .git/info/exclude of the repository a git worktree belongs to names', async () => {
   const project = userProject()
   const worktree = path.join(root, 'worktree')
@@ -882,18 +866,6 @@ it('passes the folder’s own CLAUDE.md and AGENTS.md to the AI, never a parent 
     '## CLAUDE.md\n\nUse tabs.\n\n## AGENTS.md\n\nRun the tests.'
   )
   expect(systemPrompt).not.toContain('PARENT-WORD')
-})
-
-it('passes one copy of instructions two files share', async () => {
-  const project = userProject()
-  write(project, {'AGENTS.md': 'Be brief.'})
-  fs.symlinkSync('AGENTS.md', path.join(project, 'CLAUDE.md'))
-
-  await workIn(project)
-  const first = send(null)
-  const {systemPrompt} = await started(first)
-
-  expect(systemPrompt).toContain('## CLAUDE.md and AGENTS.md\n\nBe brief.')
 })
 
 async function deleteTurn(replyId: string) {

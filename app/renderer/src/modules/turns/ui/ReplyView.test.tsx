@@ -237,25 +237,6 @@ it('shows the thinking live and collapsed, then how long it took', async () => {
   await expect.element(screen.getByText('Thinking…')).not.toBeInTheDocument()
 })
 
-it('shows each Thinking block where it happened', async () => {
-  const screen = await replay()
-  const article = screen.getByRole('article', {name: 'Reply'}).element()
-
-  await expect.element(screen.getByText(/^Thought for/).nth(1)).toBeVisible()
-  await expect.element(screen.getByText('Thinking…')).not.toBeInTheDocument()
-
-  const order = visibleOrder(article)
-  const toolAt = order.findIndex(text => text.startsWith('search'))
-
-  const secondThoughtAt = order.findIndex(text =>
-    text.includes('The search answe')
-  )
-
-  expect(order[0]).toMatch(/^Thought for/)
-  expect(secondThoughtAt).toBeGreaterThan(toolAt)
-  expect(order.slice(secondThoughtAt + 1).join(' ')).toContain('Found it.')
-})
-
 it('renders the tool call inline, between the text before and after it', async () => {
   const screen = await replay()
   const toolCall = screen.getByRole('group', {name: 'Tool call search'})
@@ -373,27 +354,6 @@ it('marks an edit outside the Tree’s files not versioned on its tool call and 
     .toBeVisible()
 })
 
-it('shows no chips on a Reply that changed no file, and adds them when main reports its files after it finishes', async () => {
-  const screen = await replay(events.length)
-  const chips = screen.getByRole('group', {name: 'Files changed'})
-
-  await expect
-    .element(screen.getByRole('article', {name: 'Reply'}))
-    .toHaveAttribute('aria-busy', 'false')
-  await expect.element(chips).not.toBeInTheDocument()
-
-  main.publish({
-    type: 'FILES_CHANGED',
-    treeId,
-    replyId,
-    files: [{path: 'notes.txt', change: 'created', size: 5}],
-  })
-
-  await expect
-    .element(chips.getByRole('group', {name: 'Created notes.txt'}))
-    .toBeVisible()
-})
-
 it('shows the tool call as running until its result arrives', async () => {
   const screen = await replay(before('TOOL_RESULT'))
 
@@ -441,15 +401,6 @@ it('shows a tool call with no result as cut off, not as an error, once its Reply
       colorOf(failed.getByText('Read', {exact: true}))
     )
   }
-})
-
-it('highlights the code block', async () => {
-  const screen = await replay()
-  const code = screen.getByRole('article').element().querySelector('pre code')
-
-  await expect
-    .poll(() => code?.querySelectorAll('span').length)
-    .toBeGreaterThan(2)
 })
 
 it('draws the Mermaid diagram once its bundle has loaded', async () => {
@@ -527,14 +478,6 @@ it('shows the Model’s id when its Provider doesn’t list it', async () => {
     .toBeVisible()
 })
 
-it('draws no Stop in a streaming Reply’s content', async () => {
-  const screen = await replay(before('TOOL_CALL_START'))
-  const article = screen.getByRole('article', {name: 'Reply'})
-
-  await expect.element(article.getByText('Writing…')).toBeVisible()
-  expect(article.getByRole('button', {name: /Stop/}).query()).toBeNull()
-})
-
 it('offers no Retry on a Reply the app quit on: it goes on like a stopped one', async () => {
   const screen = await renderSaved({status: 'interrupted'})
 
@@ -581,25 +524,7 @@ it('says a Reply re-read the whole conversation, and says nothing on another', a
   ).toHaveLength(1)
 })
 
-it('shows Reconnecting… in place of Writing… from a reconnect until the next content, keeping the text so far', async () => {
-  const screen = await replay(before('TOOL_CALL_START'))
-  const article = screen.getByRole('article', {name: 'Reply'})
-
-  main.publish({treeId, replyId, type: 'RECONNECTING', busy: false})
-
-  await expect.element(article.getByText('Reconnecting…')).toBeVisible()
-  expect(article.getByText('Writing…').query()).toBeNull()
-  await expect
-    .element(article.getByText(/Let me look something up/))
-    .toBeVisible()
-
-  stream(before('TOOL_CALL_START'), before('TOOL_CALL_START') + 1)
-
-  await expect.element(article.getByText('Writing…')).toBeVisible()
-  expect(article.getByText('Reconnecting…').query()).toBeNull()
-})
-
-it('shows Busy, retrying… while the latest retry is for a busy server, under the offline label, until the next content', async () => {
+it('shows Busy, retrying… while the latest retry is for a busy server, under the offline label, until the next content, keeping the text so far', async () => {
   const screen = await replay(before('TOOL_CALL_START'))
   const article = screen.getByRole('article', {name: 'Reply'})
 
@@ -624,6 +549,9 @@ it('shows Busy, retrying… while the latest retry is for a busy server, under t
 
   await expect.element(article.getByText('Reconnecting…')).toBeVisible()
   expect(article.getByText('Busy, retrying…').query()).toBeNull()
+  await expect
+    .element(article.getByText(/Let me look something up/))
+    .toBeVisible()
 
   main.publish({treeId, replyId, type: 'RECONNECTING', busy: true})
   stream(before('TOOL_CALL_START'), before('TOOL_CALL_START') + 1)

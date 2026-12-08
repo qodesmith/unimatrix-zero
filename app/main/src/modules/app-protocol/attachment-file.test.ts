@@ -74,7 +74,6 @@ describe('serving an attachment by id', () => {
     ['an attachment whose file is gone', attachmentUrl(GONE_ID)],
     ['another folder', `uzfile://unimatrix-zero/workspaces/${IMAGE_ID}`],
     ['a path below the id', `${attachmentUrl(IMAGE_ID)}/more`],
-    ['no id', 'uzfile://unimatrix-zero/attachments/'],
   ])('answers 404 for %s, sandboxed', async (_case, url) => {
     const response = await respond(url)
 

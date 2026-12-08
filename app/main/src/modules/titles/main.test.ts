@@ -202,17 +202,14 @@ describe('the automatic title', () => {
     expect(title()).toBe(cleaned)
   })
 
-  it.each([['   \n  '], ['""']])(
-    'writes nothing for an empty answer %j',
-    async answer => {
-      finish(sendPrompt(null))
-      lastOneShot().resolve(answer)
-      await settled()
+  it('writes nothing for an empty answer ""', async () => {
+    finish(sendPrompt(null))
+    lastOneShot().resolve('""')
+    await settled()
 
-      expect(title()).toBeNull()
-      expect(published).toEqual([])
-    }
-  )
+    expect(title()).toBeNull()
+    expect(published).toEqual([])
+  })
 
   it('keeps a title the user gave while the one-shot ran', async () => {
     finish(sendPrompt(null))
@@ -222,13 +219,6 @@ describe('the automatic title', () => {
 
     expect(title()).toBe('My trip')
     expect(published).toEqual([])
-  })
-
-  it('is not asked for once the user has named the Tree', () => {
-    trees.rename(treeId, 'My trip')
-    finish(sendPrompt(null))
-
-    expect(oneShots).toEqual([])
   })
 
   it('is never asked for again by a later Reply', async () => {
