@@ -35,7 +35,7 @@ The standing instructions the AI follows in a Tree. Each Tree has one, filled in
 _Avoid_: Instructions, persona, custom instructions
 
 **Skill**:
-A folder of instructions (and sometimes files or scripts) the AI can load when a task calls for it. The app reads skills from folders the user adds in Settings; each Tree chooses which of them are on. Claude Code and Codex also ship their own, the built-in Skills, which a Tree switches on or off as one group per Provider.
+A folder of instructions (and sometimes files or scripts) the AI can load when a task calls for it. The app reads skills from folders the user adds in Settings, and from a Tree's files, whose Skills belong to that Tree alone; each Tree chooses which of them are on. Claude Code and Codex also ship their own, the built-in Skills, which a Tree switches on or off as one group per Provider.
 _Avoid_: Command, prompt, ability
 
 **MCP server**:
