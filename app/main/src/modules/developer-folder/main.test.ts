@@ -1,5 +1,5 @@
 import {identity, servedOverHttp} from '#modules/test-git-server/main'
-import {DEV_MANIFEST} from '#modules/vendor-programs/main'
+import {DEV_GIT_VERSION} from '#modules/vendor-programs/main'
 import {NO_GIT_LOGIN} from '@uz/vendor-program/git-login'
 import {execFile} from 'node:child_process'
 import fs from 'node:fs'
@@ -61,7 +61,7 @@ describe.runIf(process.platform === 'darwin')('on a Mac', () => {
 
     expect(version).toEqual({
       code: 0,
-      stdout: `git version ${DEV_MANIFEST.vendorPrograms.git.version}\n`,
+      stdout: `git version ${DEV_GIT_VERSION}\n`,
       stderr: '',
     })
 
@@ -137,9 +137,7 @@ describe.runIf(process.platform === 'darwin')('on a Mac', () => {
     ])
 
     expect(advertised.code).toBe(0)
-    expect(advertised.stdout).toContain(
-      `agent=git/${DEV_MANIFEST.vendorPrograms.git.version}`
-    )
+    expect(advertised.stdout).toContain(`agent=git/${DEV_GIT_VERSION}`)
 
     for (const tool of ['git-receive-pack', 'git-upload-archive']) {
       const ended = await stub(folder, tool, [path.join(work, 'missing')])

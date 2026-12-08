@@ -4,18 +4,27 @@
  */
 import fs from 'node:fs'
 import path from 'node:path'
+import {z} from 'zod'
 
 import {
   ClaudeRelease,
-  CodexRelease,
+  GitHubRelease,
   HOST_PACKAGE,
   MANIFEST,
   SDK,
   SdkRelease,
+  bumpedGit,
   bumpedPins,
 } from './vendor-pins.ts'
 
 const root = path.resolve(import.meta.dirname, '..')
+const target = z.enum(['providers', 'git']).safeParse(process.argv[2])
+
+if (!target.success) {
+  throw new Error(
+    'Name the pins to move: bun run vendor-bump providers, or bun run vendor-bump git.'
+  )
+}
 
 async function get(url: string, headers: Record<string, string> = {}) {
   const response = await fetch(url, {headers})
@@ -31,30 +40,47 @@ const githubHeaders: Record<string, string> = token
   ? {authorization: `Bearer ${token}`}
   : {}
 
-const sdk = SdkRelease.parse(
-  await get(`https://registry.npmjs.org/${SDK}/latest`)
-)
+async function latestRelease(repo: string) {
+  return GitHubRelease.parse(
+    await get(
+      `https://api.github.com/repos/${repo}/releases/latest`,
+      githubHeaders
+    )
+  )
+}
 
-const [claude, codex] = await Promise.all([
-  get(
-    `https://downloads.claude.ai/claude-code-releases/${sdk.claudeCodeVersion}/manifest.json`
-  ).then(release => ClaudeRelease.parse(release)),
-  get(
-    'https://api.github.com/repos/openai/codex/releases/latest',
-    githubHeaders
-  ).then(release => CodexRelease.parse(release)),
-])
+const manifest = fs.readFileSync(path.join(root, MANIFEST), 'utf8')
 
-const bumped = bumpedPins(
-  {
-    manifest: fs.readFileSync(path.join(root, MANIFEST), 'utf8'),
-    hostPackage: fs.readFileSync(path.join(root, HOST_PACKAGE), 'utf8'),
-  },
-  {sdk, claude, codex}
-)
+async function bumpedProviders() {
+  const sdk = SdkRelease.parse(
+    await get(`https://registry.npmjs.org/${SDK}/latest`)
+  )
+
+  const [claude, codex] = await Promise.all([
+    get(
+      `https://downloads.claude.ai/claude-code-releases/${sdk.claudeCodeVersion}/manifest.json`
+    ).then(release => ClaudeRelease.parse(release)),
+    latestRelease('openai/codex'),
+  ])
+
+  return bumpedPins(
+    {
+      manifest,
+      hostPackage: fs.readFileSync(path.join(root, HOST_PACKAGE), 'utf8'),
+    },
+    {sdk, claude, codex}
+  )
+}
+
+const bumped: {manifest: string; hostPackage?: string; changes: string[]} =
+  target.data === 'git'
+    ? bumpedGit(manifest, await latestRelease('desktop/dugite-native'))
+    : await bumpedProviders()
 
 fs.writeFileSync(path.join(root, MANIFEST), bumped.manifest)
 
-fs.writeFileSync(path.join(root, HOST_PACKAGE), bumped.hostPackage)
+if (bumped.hostPackage !== undefined) {
+  fs.writeFileSync(path.join(root, HOST_PACKAGE), bumped.hostPackage)
+}
 
 for (const change of bumped.changes) console.log(change)

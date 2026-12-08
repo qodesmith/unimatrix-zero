@@ -6,6 +6,7 @@ import {
   HOST_PACKAGE,
   MANIFEST,
   bumpOf,
+  bumpedGit,
   bumpedPins,
   unbumpedPrograms,
 } from './vendor-pins.ts'
@@ -282,6 +283,128 @@ describe('a weekly bump', () => {
   })
 })
 
+function dugite(name: string, tag = 'v2.57.0-1') {
+  return `https://github.com/desktop/dugite-native/releases/download/${tag}/${name}`
+}
+
+const PINNED_GIT = JSON.stringify({
+  vendorPrograms: {
+    claude: {version: '2.1.307', builds: {}},
+    codex: {version: '0.163.0', builds: {}},
+    git: {
+      version: '2.56.1',
+      builds: {
+        'darwin-arm64': {
+          url: dugite(
+            'dugite-native-v2.56.1-238326e-macOS-arm64.tar.gz',
+            'v2.56.1'
+          ),
+          sha256: 'old-git-mac',
+          size: 1,
+          archive: {format: 'tar.gz', entrypoint: 'bin/git'},
+        },
+        'win32-arm64': {
+          url: dugite(
+            'dugite-native-v2.56.1-238326e-windows-arm64.tar.gz',
+            'v2.56.1'
+          ),
+          sha256: 'old-git-windows',
+          size: 2,
+          archive: {format: 'tar.gz', entrypoint: 'cmd/git.exe'},
+        },
+      },
+    },
+  },
+})
+
+function gitAsset(suffix: string, digest: string, size: number) {
+  const name = `dugite-native-v2.57.0-a1b2c3d-${suffix}`
+
+  return {name, browser_download_url: dugite(name), digest, size}
+}
+
+const MAC_GIT = gitAsset('macOS-arm64.tar.gz', 'sha256:new-git-mac', 10)
+
+const WINDOWS_GIT = gitAsset(
+  'windows-arm64.tar.gz',
+  'sha256:new-git-windows',
+  20
+)
+
+const LATEST_GIT = {
+  tag_name: 'v2.57.0-1',
+  assets: [
+    gitAsset('macOS-x64.tar.gz', 'sha256:unused', 99),
+    gitAsset('macOS-arm64.tar.gz.sha256', 'sha256:unused', 99),
+    gitAsset('macOS-arm64.lzma', 'sha256:unused', 99),
+    MAC_GIT,
+    gitAsset('windows-x64.tar.gz', 'sha256:unused', 99),
+    WINDOWS_GIT,
+  ],
+}
+
+describe('a weekly git bump', () => {
+  it('moves git alone to the latest release, each build matched by its platform’s suffix and hashed as published', () => {
+    const bumped = bumpedGit(PINNED_GIT, LATEST_GIT)
+
+    expect(JSON.parse(bumped.manifest)).toEqual({
+      vendorPrograms: {
+        claude: {version: '2.1.307', builds: {}},
+        codex: {version: '0.163.0', builds: {}},
+        git: {
+          version: '2.57.0-1',
+          builds: {
+            'darwin-arm64': {
+              url: dugite('dugite-native-v2.57.0-a1b2c3d-macOS-arm64.tar.gz'),
+              sha256: 'new-git-mac',
+              size: 10,
+              archive: {format: 'tar.gz', entrypoint: 'bin/git'},
+            },
+            'win32-arm64': {
+              url: dugite('dugite-native-v2.57.0-a1b2c3d-windows-arm64.tar.gz'),
+              sha256: 'new-git-windows',
+              size: 20,
+              archive: {format: 'tar.gz', entrypoint: 'cmd/git.exe'},
+            },
+          },
+        },
+      },
+    })
+
+    expect(bumped.changes).toEqual(['git 2.56.1 → 2.57.0-1'])
+  })
+
+  it('moves git to a rebuild of the pinned release', () => {
+    const bumped = bumpedGit(PINNED_GIT, {...LATEST_GIT, tag_name: 'v2.56.1-1'})
+
+    expect(JSON.parse(bumped.manifest).vendorPrograms.git.version).toBe(
+      '2.56.1-1'
+    )
+    expect(bumped.changes).toEqual(['git 2.56.1 → 2.56.1-1'])
+  })
+
+  it.each([
+    {latest: 'the pinned release', tag: 'v2.56.1'},
+    {latest: 'an older git', tag: 'v2.56.0-2'},
+  ])(
+    'leaves the pin where it is when the latest release is $latest',
+    ({tag}) => {
+      expect(bumpedGit(PINNED_GIT, {...LATEST_GIT, tag_name: tag})).toEqual({
+        manifest: PINNED_GIT,
+        changes: [],
+      })
+    }
+  )
+
+  it('refuses a release missing a platform’s build, naming it', () => {
+    const assets = LATEST_GIT.assets.filter(asset => asset !== WINDOWS_GIT)
+
+    expect(() => bumpedGit(PINNED_GIT, {...LATEST_GIT, assets})).toThrow(
+      'dugite-native v2.57.0-1 publishes no build ending -windows-arm64.tar.gz.'
+    )
+  })
+})
+
 describe('a program in the manifest', () => {
   const program = {version: '1.0.0', builds: {}}
 
@@ -296,9 +419,9 @@ describe('a program in the manifest', () => {
       linuxHelpers: {socat: program},
     })
 
-    expect(unbumpedPrograms(manifest, {git: '#374'})).toEqual([
-      '  bubblewrap is in the manifest, but the weekly vendor bump doesn’t move it. Add it to the bump (bumpedPins in scripts/vendor-pins.ts, and vendor-bump.yml), or exempt it in NOT_BUMPED with the ticket that will.',
-      '  socat is in the manifest, but the weekly vendor bump doesn’t move it. Add it to the bump (bumpedPins in scripts/vendor-pins.ts, and vendor-bump.yml), or exempt it in NOT_BUMPED with the ticket that will.',
+    expect(unbumpedPrograms(manifest, {})).toEqual([
+      '  bubblewrap is in the manifest, but the weekly vendor bump doesn’t move it. Add it to a bump in scripts/vendor-pins.ts, and to that bump’s pins filter in vendor-bump.yml, or exempt it in NOT_BUMPED with the ticket that will.',
+      '  socat is in the manifest, but the weekly vendor bump doesn’t move it. Add it to a bump in scripts/vendor-pins.ts, and to that bump’s pins filter in vendor-bump.yml, or exempt it in NOT_BUMPED with the ticket that will.',
     ])
   })
 

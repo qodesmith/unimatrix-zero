@@ -4,7 +4,7 @@ import {
   servedOverHttp,
   servedOverHttps,
 } from '#modules/test-git-server/main'
-import {DEV_MANIFEST} from '#modules/vendor-programs/main'
+import {DEV_GIT_VERSION} from '#modules/vendor-programs/main'
 import {NO_GIT_LOGIN, NO_LOGIN_HELPER} from '@uz/vendor-program/git-login'
 import {execFile} from 'node:child_process'
 import fs from 'node:fs'
@@ -104,7 +104,7 @@ const worked = {
 }
 
 const PINNED_VERSION = new RegExp(
-  `^git version ${DEV_MANIFEST.vendorPrograms.git.version.replaceAll('.', String.raw`\.`)}\\b`
+  `^git version ${DEV_GIT_VERSION.replaceAll('.', String.raw`\.`)}\\b`
 )
 
 /** CI sets it on a machine whose only `git` is the app's, last on `PATH`. */
