@@ -29,6 +29,12 @@ export const SkillSchema = z.strictObject({
   /** The folder holding its `SKILL.md`. */
   folder: FolderSchema,
   /**
+   * The Plugin name Codex puts before its name, and Claude as
+   * `claudePluginName` gives it: the nearest manifest's above its real folder,
+   * found by `codex-skills`'s walk. Null for none.
+   */
+  plugin: z.string().min(1).nullable(),
+  /**
    * Subfolders of its library folder or Plugin whose Skill has its name, so
    * isn't used.
    */
@@ -65,8 +71,6 @@ export const PluginEntrySchema = z.strictObject({
   id: z.uuid(),
   folder: FolderSchema,
   name: z.string().min(1),
-  /** It has a manifest, so the Model knows its Skills as `<name>:<skill>`. */
-  namespaced: z.boolean(),
   onInNewTrees: z.boolean(),
   skills: z.array(SkillSchema),
   mcpServers: z.array(PluginMcpServerSchema),
@@ -87,7 +91,6 @@ export type SkillLibrary = z.infer<typeof SkillLibrarySchema>
 export const PluginFoundSchema = PluginEntrySchema.pick({
   folder: true,
   name: true,
-  namespaced: true,
   skills: true,
   unsupported: true,
 }).extend({
@@ -122,12 +125,7 @@ export type PluginSkillRef = z.infer<typeof PluginSkillRefSchema>
 export const SkillConfigSchema = SkillSchema.pick({
   name: true,
   folder: true,
-}).extend({
-  /**
-   * The Plugin name Codex puts before the Skill's, and Claude as
-   * `claudePluginName` gives it; null for none.
-   */
-  plugin: z.string().min(1).nullable(),
+  plugin: true,
 })
 
 export type SkillConfig = z.infer<typeof SkillConfigSchema>
@@ -174,23 +172,25 @@ export function claudePluginName(name: string) {
   return words.join('-').toLowerCase() || 'plugin'
 }
 
-type NamingPlugin = Pick<PluginEntry, 'name' | 'namespaced'>
+type Named = Pick<Skill, 'name' | 'plugin'>
 
 /** The name the Model knows a Skill by on Codex, which shows it to the user. */
-export function calledAs(skill: string, plugin: NamingPlugin | null) {
-  return plugin?.namespaced ? `${plugin.name}:${skill}` : skill
+export function calledAs({name, plugin}: Named) {
+  return plugin === null ? name : `${plugin}:${name}`
 }
 
 /**
- * Two Skills with one key can't both be on in a Tree. It is their name on
- * Claude, in any case: Codex's names map onto it, two Plugins named in
- * different ways can map to one plugin folder of Claude's, and a
- * case-insensitive disk can't hold both in that folder.
+ * Two Skills that share a key can't both be on in a Tree. One key is the
+ * Skill's name on Claude: two Plugins named in different ways can map to one
+ * plugin folder of Claude's, and a case-insensitive disk can't hold both in
+ * that folder. The other is its name on Codex, which a library Skill named
+ * `Review Kit:x` shares with the Plugin "Review Kit"'s `x`. Both in any case.
  */
-export function clashKey(skill: string, plugin: NamingPlugin | null) {
-  const name = plugin?.namespaced
-    ? `${claudePluginName(plugin.name)}:${skill}`
-    : skill
+export function clashKeys(skill: Named) {
+  const onClaude =
+    skill.plugin === null
+      ? skill.name
+      : `${claudePluginName(skill.plugin)}:${skill.name}`
 
-  return name.toLowerCase()
+  return [onClaude, calledAs(skill)].map(key => key.toLowerCase())
 }

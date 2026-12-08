@@ -2126,7 +2126,7 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
     }
   }, 180_000)
 
-  it('[dep:codex-skills] offers a library Skill only in the threads of a Tree that has it on, on one app-server, keeps each thread to its own Skills when resumed on another and forked, and keeps a Skill in the home’s .agents/skills and one in the git repo’s .agents/skills above the working copy out of all of them, while offering the working copy’s own; names a Plugin’s Skill after the manifest above it, Codex’s before Claude’s', async () => {
+  it('[dep:codex-skills] offers a library Skill only in the threads of a Tree that has it on, on one app-server, keeps each thread to its own Skills when resumed on another and forked, and keeps a Skill in the home’s .agents/skills and one in the git repo’s .agents/skills above the working copy out of all of them, while offering the working copy’s own; names a Skill after the nearest manifest at or above its real folder, Codex’s before Claude’s, Cursor’s too, and a linked Skill whose real folder has none plainly', async () => {
     if (!folder || !signedIn) return
 
     const api = await startRecordingApi(signedIn)
@@ -2147,6 +2147,43 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
     })
 
     const claudeWord = skillIn(path.join(claudeKit, 'skills', 'claude-word'))
+
+    const deepKit = pluginIn(path.join(library, 'deep-kit'), {
+      '.claude-plugin': 'deep-kit',
+    })
+
+    const deepWord = skillIn(path.join(deepKit, 'skills', 'group', 'deep-word'))
+
+    const outerKit = pluginIn(path.join(library, 'outer-kit'), {
+      '.codex-plugin': 'outer-kit',
+    })
+
+    const innerKit = pluginIn(path.join(outerKit, 'inner'), {
+      '.claude-plugin': 'inner-kit',
+    })
+
+    const nestedWord = skillIn(path.join(innerKit, 'skills', 'nested-word'))
+
+    const cursorKit = pluginIn(path.join(library, 'cursor-only-kit'), {
+      '.cursor-plugin': 'cursor-kit',
+    })
+
+    const cursorWord = skillIn(path.join(cursorKit, 'skills', 'cursor-word'))
+
+    const linkKit = pluginIn(path.join(library, 'link-kit'), {
+      '.claude-plugin': 'link-kit',
+    })
+
+    const linkedWord = path.join(linkKit, 'skills', 'linked-word')
+    fs.mkdirSync(path.dirname(linkedWord))
+    fs.symlinkSync(
+      skillIn(path.join(library, 'shared', 'linked-word')),
+      linkedWord,
+      'dir'
+    )
+
+    const insideFolder = path.join(deepKit, 'extra')
+    skillIn(path.join(insideFolder, 'inside-word'))
     skillIn(path.join(userHome, '.agents', 'skills', 'stray-word'))
     const repo = newFolder()
     const initialized = spawnSync('git', ['init', '--quiet'], {cwd: repo})
@@ -2168,7 +2205,16 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
     })
 
     const off = {
-      skillRoots: [libraryWord, bothWord, claudeWord],
+      skillRoots: [
+        libraryWord,
+        bothWord,
+        claudeWord,
+        deepWord,
+        nestedWord,
+        cursorWord,
+        linkedWord,
+        insideFolder,
+      ],
       workingCopy: linked,
     }
 
@@ -2178,6 +2224,15 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
         {name: 'library-word', folder: libraryWord, plugin: null},
         {name: 'both-word', folder: bothWord, plugin: 'codex-kit'},
         {name: 'claude-word', folder: claudeWord, plugin: 'claude-only-kit'},
+        {name: 'deep-word', folder: deepWord, plugin: 'deep-kit'},
+        {name: 'nested-word', folder: nestedWord, plugin: 'inner-kit'},
+        {name: 'cursor-word', folder: cursorWord, plugin: 'cursor-kit'},
+        {name: 'linked-word', folder: linkedWord, plugin: null},
+        {
+          name: 'inside-word',
+          folder: path.join(insideFolder, 'inside-word'),
+          plugin: 'deep-kit',
+        },
       ],
     }
 
@@ -2229,6 +2284,13 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
         expect(sent).toContain('library-word')
         expect(sent).toContain('codex-kit:both-word')
         expect(sent).toContain('claude-only-kit:claude-word')
+        expect(sent).toContain('deep-kit:deep-word')
+        expect(sent).toContain('inner-kit:nested-word')
+        expect(sent).not.toContain('outer-kit:nested-word')
+        expect(sent).toContain('cursor-kit:cursor-word')
+        expect(sent).toContain('linked-word')
+        expect(sent).not.toContain('link-kit:linked-word')
+        expect(sent).toContain('deep-kit:inside-word')
       }
 
       for (const sent of [startedOn, resumedOn]) {
@@ -2241,6 +2303,17 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
         expect(sent).not.toContain('library-word')
         expect(sent).not.toContain('both-word')
         expect(sent).not.toContain('claude-word')
+
+        for (const word of [
+          'deep-word',
+          'nested-word',
+          'cursor-word',
+          'linked-word',
+          'inside-word',
+        ]) {
+          expect(sent).not.toContain(word)
+        }
+
         expect(sent).not.toContain('stray-word')
         expect(sent).not.toContain('parent-word')
         expect(sent).toContain('own-word')

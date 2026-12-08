@@ -15,6 +15,7 @@ import {isDeepStrictEqual} from 'node:util'
 
 import {AlreadyAddedError} from './library'
 import {readPlugin} from './plugin'
+import {pluginsOf, renamed} from './plugin-skill-names'
 
 const {plugins, mcpServers, treeMcpServers, treePlugins, treePluginSkills} =
   schema
@@ -44,7 +45,7 @@ export interface Rescanned {
   /** Trees that lost a server gone from its Plugin, or got one it gained. */
   treeIds: string[]
   staleServerIds: string[]
-  /** Plugins whose manifest's name, or its going, renames their Skills. */
+  /** Plugins with a Skill whose name on Codex changed. */
   renamedIds: string[]
   gained: Gained[]
 }
@@ -200,16 +201,21 @@ function rescanOne(
     gained: [],
   }
 
-  const named = {...plugin, name: found.name, namespaced: found.namespaced}
+  const skillPlugins = pluginsOf(found.skills)
+  const named = {...plugin, name: found.name, skillPlugins}
 
-  if (found.name !== plugin.name || found.namespaced !== plugin.namespaced) {
+  if (
+    found.name !== plugin.name ||
+    !isDeepStrictEqual(skillPlugins, plugin.skillPlugins)
+  ) {
     tx.update(plugins)
-      .set({name: found.name, namespaced: found.namespaced})
+      .set({name: found.name, skillPlugins})
       .where(eq(plugins.id, plugin.id))
       .run()
     outcome.changed = true
-    outcome.renamedIds = [plugin.id]
   }
+
+  if (renamed(plugin, skillPlugins)) outcome.renamedIds = [plugin.id]
 
   const newSkills = rescanSkills(tx, plugin, found)
   outcome.changed ||= newSkills !== null
@@ -266,7 +272,6 @@ export function createPluginRows(db: Database) {
       id: row.id,
       folder: row.folder,
       name: row.name,
-      namespaced: row.namespaced,
       onInNewTrees: row.onInNewTrees,
       skills: found?.skills ?? [],
       mcpServers: serversOf(db, row.id).map(server => ({
@@ -294,17 +299,14 @@ export function createPluginRows(db: Database) {
 
     /** Oldest first. */
     scanned(env: Environment) {
-      return rows(db).map(
-        ({id, name, namespaced, onInNewTrees, createdAt, folder}) => ({
-          id,
-          folder,
-          name,
-          namespaced,
-          onInNewTrees,
-          createdAt,
-          skills: read(folder, env)?.skills ?? [],
-        })
-      )
+      return rows(db).map(({id, name, onInNewTrees, createdAt, folder}) => ({
+        id,
+        folder,
+        name,
+        onInNewTrees,
+        createdAt,
+        skills: read(folder, env)?.skills ?? [],
+      }))
     },
 
     row: (id: string) =>
@@ -339,8 +341,8 @@ export function createPluginRows(db: Database) {
           .values({
             folder: found.folder,
             name: found.name,
-            namespaced: found.namespaced,
             skillNames: found.skills.map(skill => skill.name),
+            skillPlugins: pluginsOf(found.skills),
             onInNewTrees: true,
             createdAt: now,
           })

@@ -1890,6 +1890,7 @@ describe('the Skill library', () => {
           name: 'pdf',
           description: 'pdf.',
           folder: path.join(folder, 'pdf'),
+          plugin: null,
           leftOut: [],
         },
       ],
@@ -2189,13 +2190,13 @@ describe('Plugins', () => {
       id: expect.any(String),
       folder,
       name: 'Review Kit',
-      namespaced: true,
       onInNewTrees: true,
       skills: [
         {
           name: 'review',
           description: 'review.',
           folder: path.join(folder, 'skills', 'review'),
+          plugin: 'Review Kit',
           leftOut: [],
         },
       ],
@@ -2488,7 +2489,7 @@ describe('Plugins', () => {
     const kit = await addPlugin(folder)
     const plain = await addPlugin(bare)
 
-    expect(plain).toMatchObject({name: 'bare', namespaced: false})
+    expect(plain).toMatchObject({name: 'bare', skills: [{plugin: null}]})
 
     const tree = await createTree()
 
@@ -2527,6 +2528,115 @@ describe('Plugins', () => {
           plugin: null,
         },
       ],
+    ])
+  })
+
+  it('names each Skill after the manifest above its real folder, so a library folder inside a Plugin clashes with that Plugin’s Skill, a Plugin’s Skill linked from outside it clashes with a library Skill, and a library Skill named like a Plugin’s on Codex clashes with it, and a Reply loads each by that name', async () => {
+    const kit = newFolder('review-kit')
+    writePlugin(kit, {})
+    const inside = writeSkill(path.join(kit, 'extra', 'review'), 'review')
+    const lintKit = newFolder('lint-kit')
+    writeFile(
+      path.join(lintKit, '.claude-plugin', 'plugin.json'),
+      JSON.stringify({name: 'Lint Kit'})
+    )
+    const shared = writeSkill(path.join(newFolder('shared'), 'lint'), 'lint')
+    fs.mkdirSync(path.join(lintKit, 'skills'))
+    fs.symlinkSync(shared, path.join(lintKit, 'skills', 'lint'), 'dir')
+    const loose = newFolder('loose')
+    writeSkill(path.join(loose, 'lint'), 'lint')
+
+    const reviewPlugin = await addPlugin(kit)
+    clock = new Date('2026-10-19T13:00:00.000Z')
+    const insideEntry = await addSkillFolder(path.dirname(inside))
+    const lintPlugin = await addPlugin(lintKit)
+    clock = new Date('2026-10-19T14:00:00.000Z')
+    await addSkillFolder(loose)
+    const tree = await createTree()
+
+    expect(tree.folderSkills).toEqual([])
+    expect(tree.pluginSkills).toEqual([
+      {pluginId: reviewPlugin.id, name: 'review'},
+      {pluginId: lintPlugin.id, name: 'lint'},
+    ])
+
+    await sendPrompt(tree.id, null)
+
+    expect(sentSkills().map(sent => sent.skills)).toEqual([
+      [
+        {
+          name: 'review',
+          folder: path.join(kit, 'skills', 'review'),
+          plugin: 'Review Kit',
+        },
+        {
+          name: 'lint',
+          folder: path.join(lintKit, 'skills', 'lint'),
+          plugin: null,
+        },
+      ],
+    ])
+
+    const on = await skillSwitched({
+      type: 'tree.set-skill',
+      treeId: tree.id,
+      folderId: insideEntry.id,
+      name: 'review',
+      on: true,
+    })
+
+    expect(on.clashes).toEqual([
+      {
+        name: 'Review Kit:review',
+        on: {type: 'folder', folder: path.dirname(inside)},
+        off: {type: 'plugin', name: 'Review Kit', folder: kit},
+      },
+    ])
+
+    const later = await createTree()
+    await value({
+      type: 'tree.set-skill',
+      treeId: later.id,
+      folderId: insideEntry.id,
+      name: 'review',
+      on: true,
+    })
+    await sendPrompt(later.id, null)
+
+    expect(sentSkills().at(-1)?.skills).toContainEqual({
+      name: 'review',
+      folder: inside,
+      plugin: 'Review Kit',
+    })
+
+    const back = await skillSwitched({
+      type: 'tree.set-plugin-skill',
+      treeId: tree.id,
+      pluginId: reviewPlugin.id,
+      name: 'review',
+      on: true,
+    })
+
+    expect(back.tree.folderSkills).toEqual([])
+
+    const odd = newFolder('odd')
+    writeSkill(path.join(odd, 'spaced'), 'Review Kit:review')
+    const oddEntry = await addSkillFolder(odd)
+
+    const spaced = await skillSwitched({
+      type: 'tree.set-skill',
+      treeId: tree.id,
+      folderId: oddEntry.id,
+      name: 'Review Kit:review',
+      on: true,
+    })
+
+    expect(spaced.clashes).toEqual([
+      {
+        name: 'Review Kit:review',
+        on: {type: 'folder', folder: odd},
+        off: {type: 'plugin', name: 'Review Kit', folder: kit},
+      },
     ])
   })
 
@@ -2585,10 +2695,10 @@ describe('Plugins', () => {
     const bare = SkillLibrarySchema.parse(await value({type: 'skills.rescan'}))
 
     expect(renamed.plugins).toMatchObject([
-      {name: 'Lint Kit', namespaced: true},
+      {name: 'Lint Kit', skills: [{plugin: 'Lint Kit'}]},
     ])
     expect(bare.plugins).toMatchObject([
-      {name: 'review-kit', namespaced: false},
+      {name: 'review-kit', skills: [{plugin: null}]},
     ])
   })
 

@@ -3,31 +3,36 @@ import {expect, it} from 'vitest'
 import {folderEntry, pluginEntry, skill} from './fake-main'
 import {clashLine, markedNames} from './words'
 
-it('marks each Skill a folder or another Plugin also holds, by the name Claude knows it by', () => {
+it('marks each Skill a folder or another Plugin also holds, by the name Claude or Codex knows it by', () => {
   const writer = pluginEntry({skills: [skill('pdf'), skill('edit')]})
 
   const kit = pluginEntry({
     name: 'Kit',
-    namespaced: true,
-    skills: [skill('pdf')],
+    skills: [skill('pdf', {plugin: 'Kit'})],
   })
 
   const reviewKit = pluginEntry({
     name: 'review-kit',
-    namespaced: true,
-    skills: [skill('LINT')],
+    skills: [skill('LINT', {plugin: 'review-kit'})],
+  })
+
+  const odd = folderEntry({
+    folder: '/Users/sam/odd',
+    skills: [skill('Review Kit:fmt')],
   })
 
   const library = {
-    folders: [folderEntry()],
+    folders: [folderEntry(), odd],
     plugins: [
       writer,
       kit,
       pluginEntry({
         name: 'Review Kit',
         folder: '/Users/sam/plugins/review',
-        namespaced: true,
-        skills: [skill('lint')],
+        skills: [
+          skill('lint', {plugin: 'Review Kit'}),
+          skill('fmt', {plugin: 'Review Kit'}),
+        ],
       }),
       reviewKit,
     ],
@@ -39,6 +44,9 @@ it('marks each Skill a folder or another Plugin also holds, by the name Claude k
   expect(markedNames(library, kit)).toBe('pdf')
   expect(markedNames(library, reviewKit)).toBe(
     'LINT (also in the Plugin “Review Kit”)'
+  )
+  expect(markedNames(library, odd)).toBe(
+    'Review Kit:fmt (also in the Plugin “Review Kit”)'
   )
 })
 

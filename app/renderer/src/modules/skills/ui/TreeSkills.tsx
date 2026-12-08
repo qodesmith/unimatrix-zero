@@ -20,7 +20,7 @@ export function TreeSkills({treeId, folderSkills}: TreeSkillsProps) {
     entry.skills.map(skill => ({
       ...skill,
       entry,
-      clashes: alsoIn(library, entry, skill.name).length > 0,
+      clashes: alsoIn(library, entry, skill).length > 0,
     }))
   )
 

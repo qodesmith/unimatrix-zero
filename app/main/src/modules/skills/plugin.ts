@@ -84,8 +84,7 @@ function unsupportedIn(folder: string, manifest: Manifest | null) {
   )
 }
 
-/** What the folder holds now; throws, in plain words, when it can't be read. */
-export function readPlugin(folder: string, env: Environment): PluginFound {
+function readFolder(folder: string, env: Environment) {
   if (!fs.statSync(folder, {throwIfNoEntry: false})?.isDirectory()) {
     throw new PluginRefusedError(
       'That folder can’t be opened. Check that it’s still on this computer, then add it again.'
@@ -95,25 +94,31 @@ export function readPlugin(folder: string, env: Environment): PluginFound {
   const manifest = readManifest(folder)
   const {servers, dropped} = pluginServers(folder, manifest?.mcpServers, env)
 
-  return {
+  const found: PluginFound = {
     folder,
     name: manifest?.name ?? path.basename(folder),
-    namespaced: manifest !== null,
     skills: skillsOf(folder, manifest),
     mcpServers: servers,
     unsupported: unsupportedIn(folder, manifest),
     dropped,
   }
+
+  return {found, hasManifest: manifest !== null}
+}
+
+/** What the folder holds now; throws, in plain words, when it can't be read. */
+export function readPlugin(folder: string, env: Environment): PluginFound {
+  return readFolder(folder, env).found
 }
 
 /** A folder to add as a Plugin, refused in plain words when it isn't one. */
 export function pluginFound(folder: string, env: Environment): PluginFound {
-  const found = readPlugin(folder, env)
+  const {found, hasManifest} = readFolder(folder, env)
   const empty = found.skills.length === 0 && found.mcpServers.length === 0
 
   if (
     empty &&
-    !found.namespaced &&
+    !hasManifest &&
     MARKETPLACES.some(file => fs.existsSync(path.join(folder, file)))
   ) {
     throw new PluginRefusedError(

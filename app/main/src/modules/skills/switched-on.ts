@@ -4,14 +4,18 @@ import type {Gained} from './plugins'
 import type {
   NewPluginPart,
   PluginEntry,
+  Skill,
   SkillClash,
   SkillOrigin,
 } from '@uz/contract/skills'
 
 import {schema} from '#modules/database/main'
 import {switchSkillsOff, switchSkillsOn} from '#modules/trees/main'
-import {calledAs, clashKey} from '@uz/contract/skills'
+import {calledAs, clashKeys} from '@uz/contract/skills'
 import {eq, inArray} from 'drizzle-orm'
+
+import {namedIn} from './plugin-skill-names'
+import {scanSkillFolder} from './scan'
 
 const {
   skillFolders,
@@ -27,8 +31,8 @@ const {
 export interface Switchable {
   ref: SkillRef
   calledAs: string
-  /** Two Skills with one can't both be on in a Tree. */
-  key: string
+  /** Two Skills that share one can't both be on in a Tree. */
+  keys: string[]
   origin: SkillOrigin
 }
 
@@ -44,31 +48,35 @@ export function sameRef(a: SkillRef, b: SkillRef) {
 /** The Skills in `on` that can't be on in a Tree with `skill`. */
 export function clashesWith(skill: Switchable, on: Switchable[]) {
   return on.filter(
-    other => other.key === skill.key && !sameRef(other.ref, skill.ref)
+    other =>
+      other.keys.some(key => skill.keys.includes(key)) &&
+      !sameRef(other.ref, skill.ref)
   )
 }
 
+type Named = Pick<Skill, 'name' | 'plugin'>
+
 export function folderSkill(
   folderId: string,
-  name: string,
+  skill: Named,
   folder: string
 ): Switchable {
   return {
-    ref: {folderId, name},
-    calledAs: name,
-    key: clashKey(name, null),
+    ref: {folderId, name: skill.name},
+    calledAs: calledAs(skill),
+    keys: clashKeys(skill),
     origin: {type: 'folder', folder},
   }
 }
 
 export function pluginSkill(
-  plugin: Pick<PluginEntry, 'id' | 'name' | 'namespaced' | 'folder'>,
-  name: string
+  plugin: Pick<PluginEntry, 'id' | 'name' | 'folder'>,
+  skill: Named
 ): Switchable {
   return {
-    ref: {pluginId: plugin.id, name},
-    calledAs: calledAs(name, plugin),
-    key: clashKey(name, plugin),
+    ref: {pluginId: plugin.id, name: skill.name},
+    calledAs: calledAs(skill),
+    keys: clashKeys(skill),
     origin: {type: 'plugin', name: plugin.name, folder: plugin.folder},
   }
 }
@@ -97,13 +105,23 @@ function onInTreeAdded(db: Database, treeId: string) {
     .where(eq(treePluginSkills.treeId, treeId))
     .all()
 
+  const scans = new Map<string, Skill[]>()
+
+  /** As its folder's scan names it now, plainly when it isn't there. */
+  function inFolder(folder: string, name: string) {
+    const skills = scans.get(folder) ?? scanSkillFolder(folder).skills
+    scans.set(folder, skills)
+
+    return skills.find(skill => skill.name === name) ?? {name, plugin: null}
+  }
+
   return [
     ...ofFolders.map(({folderId, name, folder, addedAt}) => ({
-      skill: folderSkill(folderId, name, folder),
+      skill: folderSkill(folderId, inFolder(folder, name), folder),
       addedAt,
     })),
     ...ofPlugins.map(({name, plugin}) => ({
-      skill: pluginSkill(plugin, name),
+      skill: pluginSkill(plugin, namedIn(plugin, name)),
       addedAt: plugin.createdAt,
     })),
   ]
@@ -223,7 +241,7 @@ export function takeInGains(db: Database, gained: Gained[]) {
     const {whole, partly} = treesOn(db, plugin.id)
 
     for (const name of skills) {
-      const skill = pluginSkill(plugin, name)
+      const skill = pluginSkill(plugin, namedIn(plugin, name))
 
       for (const treeId of whole) {
         const on = onInTree(db, treeId)
