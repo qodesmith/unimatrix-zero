@@ -1,4 +1,5 @@
 import type {KnownCapabilities} from '#modules/connections/main'
+import type {AdditionState} from './addition/machine'
 import type {
   McpDropped,
   McpImportSource,
@@ -7,7 +8,7 @@ import type {
 
 import {PROVIDER_NAMES} from '@uz/contract/providers'
 
-export const SOURCE_NAMES: Record<McpImportSource, string> = {
+const SOURCE_NAMES: Record<McpImportSource, string> = {
   'claude-code': 'Claude Code',
   codex: 'Codex',
 }
@@ -45,5 +46,25 @@ export function whatItRuns(transport: McpTransport) {
 export function droppedText(dropped: McpDropped[]) {
   return dropped
     .map(({server, what}) => `Left out of “${server}”: ${what}.`)
+    .join(' ')
+}
+
+export function foundNothingText({
+  from,
+  file,
+  dropped,
+}: Omit<Extract<AdditionState, {status: 'foundNothing'}>, 'status'>) {
+  const found =
+    file === null
+      ? `${SOURCE_NAMES[from]} isn’t set up on this computer, so there was nothing to import.`
+      : `Found no MCP servers to add in ${file}.`
+
+  const projectsSkipped =
+    from === 'claude-code' && file !== null
+      ? 'Servers Claude Code keeps for a single project aren’t imported.'
+      : null
+
+  return [found, projectsSkipped, droppedText(dropped)]
+    .filter(Boolean)
     .join(' ')
 }

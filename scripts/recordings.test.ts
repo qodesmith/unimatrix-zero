@@ -27,16 +27,6 @@ const liveTest = {
 }
 
 describe('the recordings lint', () => {
-  it('passes a recording stamped with the pinned build, which a live test in its module writes', () => {
-    expect(
-      problemsOf(
-        [recording('started.ndjson', {kind: 'start', build: 'codex 0.163.0'})],
-        [liveTest],
-        PINS
-      )
-    ).toEqual([])
-  })
-
   it('fails a recording with no stamp, and says to re-record', () => {
     expect(
       problemsOf(

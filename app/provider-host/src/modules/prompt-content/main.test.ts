@@ -1,6 +1,5 @@
 import type {HostAttachment} from '@uz/contract/attachments'
 
-import {attachedFiles} from '#modules/test-attachments/main'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -38,41 +37,6 @@ const EXTRACTED_LINES = [
 ]
 
 describe('an Extraction’s path lines', () => {
-  it('follow the original’s path line, the text first and then each page image', async () => {
-    const content = await readContent(
-      prompted({text: 'Sum it up.', attachments: [extracted]})
-    )
-
-    expect(content).toEqual([
-      {type: 'text', text: [...EXTRACTED_LINES, 'Sum it up.'].join('\n')},
-    ])
-  })
-
-  it('leave out the text when the file has none', async () => {
-    const scanOnly: HostAttachment = {
-      ...extracted,
-      extraction: {
-        text: null,
-        pageImages: [{page: 1, path: '/x/page-1.jpg'}],
-        imagesStopped: false,
-      },
-    }
-
-    const content = await readContent(
-      prompted({text: '', attachments: [scanOnly]})
-    )
-
-    expect(content).toEqual([
-      {
-        type: 'text',
-        text: [
-          EXTRACTED_LINES[0],
-          '[Page 1 of "scan.pdf", as an image, is saved at: /x/page-1.jpg]',
-        ].join('\n'),
-      },
-    ])
-  })
-
   it('say when page images stopped at 100 and the text covers the rest', async () => {
     const long: HostAttachment = {
       ...extracted,
@@ -109,31 +73,6 @@ describe('an Extraction’s path lines', () => {
         text: [
           EXTRACTED_LINES[0],
           '[Only the first 100 pages of "scan.pdf" that needed a page image have one]',
-        ].join('\n'),
-      },
-    ])
-  })
-
-  it('come after a file sent inline, which stays right after its own line', async () => {
-    const {notes} = attachedFiles(tempFolder())
-
-    const withText: HostAttachment = {
-      ...notes,
-      extraction: {text: '/x/text.txt', pageImages: [], imagesStopped: false},
-    }
-
-    const content = await readContent(
-      prompted({text: 'Read.', attachments: [withText]})
-    )
-
-    expect(content).toEqual([
-      {
-        type: 'text',
-        text: [
-          `[Attached file "notes.txt" is saved at: ${notes.path}]`,
-          '<file name="notes.txt">\nBuy milk.\n</file>',
-          '[The text of "notes.txt" is saved at: /x/text.txt]',
-          'Read.',
         ].join('\n'),
       },
     ])
@@ -207,23 +146,6 @@ describe('a Prompt’s User edits', () => {
           '[Since your last reply, the user changed these files in your working folder: file-1.md (edited), file-2.md (edited), file-3.md (edited), file-4.md (edited), file-5.md (edited), file-6.md (edited), file-7.md (edited), file-8.md (edited), file-9.md (edited), file-10.md (edited) and 2 more. Read a file again before you change it.]',
           'Go on.',
         ].join('\n'),
-      },
-    ])
-  })
-
-  it('send their line alone from a Prompt with no text and no attachments', async () => {
-    const content = await readContent(
-      prompted({
-        text: '',
-        attachments: [],
-        userEdit: [{path: 'notes.md', change: 'edited'}],
-      })
-    )
-
-    expect(content).toEqual([
-      {
-        type: 'text',
-        text: '[Since your last reply, the user changed these files in your working folder: notes.md (edited). Read a file again before you change it.]',
       },
     ])
   })

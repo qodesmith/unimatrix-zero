@@ -1,11 +1,10 @@
 import {describe, expect, it} from 'vitest'
 
-import {keychainServicesIn, planPrune, worktreesIn} from './dev-data.ts'
+import {planPrune, worktreesIn} from './dev-data.ts'
 
 const appDataPath = '/Users/sam/Library/Application Support'
 
 const KEPT = 'unimatrix-zero-dev-5ec60a61'
-const KEPT_KEYCHAIN = 'Claude Code-credentials-26a01dfa'
 const GONE = 'unimatrix-zero-dev-69af198d'
 const GONE_KEYCHAIN = 'Claude Code-credentials-595e6bdb'
 const GONE_FAKE = 'unimatrix-zero-dev-69af198d-fake'
@@ -42,23 +41,6 @@ describe('planPrune', () => {
       {name: GONE_FAKE, keychain: null},
     ])
   })
-
-  it("lists the Claude Keychain entries no dev folder owns, never the maintainer's own or another program's", () => {
-    const plan = planPrune({
-      appDataPath,
-      checkouts: ['/Users/sam/repos/uz'],
-      appDataEntries: [KEPT, GONE],
-      keychainServices: [
-        'Claude Code-credentials',
-        KEPT_KEYCHAIN,
-        GONE_KEYCHAIN,
-        'Claude Code-credentials-481182c6',
-        'Codex Auth',
-      ],
-    })
-
-    expect(plan.unmatched).toEqual(['Claude Code-credentials-481182c6'])
-  })
 })
 
 describe('worktreesIn', () => {
@@ -77,32 +59,6 @@ describe('worktreesIn', () => {
     expect(worktreesIn(porcelain)).toEqual([
       '/Users/sam/repos/uz',
       '/Users/sam/repos/uz/235 prune',
-    ])
-  })
-})
-
-describe('keychainServicesIn', () => {
-  it("reads each item's service from `security dump-keychain`", () => {
-    const dump = [
-      'keychain: "/Users/sam/Library/Keychains/login.keychain-db"',
-      'class: "genp"',
-      'attributes:',
-      '    0x00000007 <blob>="Claude Code-credentials-595e6bdb"',
-      '    "acct"<blob>="sam"',
-      '    "svce"<blob>="Claude Code-credentials-595e6bdb"',
-      'keychain: "/Users/sam/Library/Keychains/login.keychain-db"',
-      'class: "genp"',
-      'attributes:',
-      '    "svce"<blob>=<NULL>',
-      'keychain: "/Users/sam/Library/Keychains/login.keychain-db"',
-      'class: "genp"',
-      'attributes:',
-      '    "svce"<blob>="Claude Code-credentials"',
-    ].join('\n')
-
-    expect(keychainServicesIn(dump)).toEqual([
-      'Claude Code-credentials-595e6bdb',
-      'Claude Code-credentials',
     ])
   })
 })

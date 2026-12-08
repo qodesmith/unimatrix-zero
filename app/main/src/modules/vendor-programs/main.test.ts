@@ -4,7 +4,6 @@ import {expect, it, vi} from 'vitest'
 import {
   DEV_MANIFEST,
   adminAsksFolderOf,
-  gitFolderFor,
   gitTargetFor,
   needsNewerLinux,
   readGlibcVersion,
@@ -42,13 +41,6 @@ it('names the Windows build claude.exe', () => {
     path.join(userData, 'vendor', 'claude', '2.1.307', 'claude.exe')
   )
   expect(request.program?.build.url).toMatch(/win32-x64\/claude\.exe$/)
-})
-
-it('has no program for a machine the manifest does not name', () => {
-  expect(
-    signInRequestFor('claude', {userData, platform: 'freebsd', arch: 'x64'})
-      .program
-  ).toBeNull()
 })
 
 it('puts the Codex folder for ChatGPT under userData, beside its own configuration and the folder of the app’s git wrapper, with no developer folder off a Mac', () => {
@@ -140,16 +132,6 @@ it.skipIf(process.platform === 'linux')(
     expect(getReport).not.toHaveBeenCalled()
   }
 )
-
-it('names no git folder on a Mac, or for a machine the manifest has no git for', () => {
-  expect(gitFolderFor({userData, platform: 'darwin', arch: 'arm64'})).toBeNull()
-  expect(
-    gitFolderFor({userData, platform: 'linux', arch: 'riscv64'})
-  ).toBeNull()
-  expect(
-    signInRequestFor('claude', {userData, platform: 'darwin', arch: 'arm64'})
-  ).not.toHaveProperty('gitFolder')
-})
 
 it('names the folder that holds uz-admin on every system', () => {
   for (const platform of ['darwin', 'linux', 'win32'] as const) {

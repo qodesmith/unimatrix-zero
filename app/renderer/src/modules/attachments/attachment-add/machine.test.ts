@@ -27,10 +27,6 @@ const ALL: AttachmentAddEvent[] = [
 
 describe('the attachment add machine', () => {
   describe('adding', () => {
-    it('starts adding the named file', () => {
-      expect(adding).toEqual({status: 'adding', name: 'notes.pdf'})
-    })
-
     it('ends the add once main kept the file', () => {
       expect(attachmentAddTransition(adding, {type: 'added'})).toEqual(added)
     })

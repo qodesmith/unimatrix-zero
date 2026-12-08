@@ -1,69 +1,26 @@
-import type {Prompt, Reply} from '@uz/contract/turns'
-
 import {describe, expect, it} from 'vitest'
 
 import {GAPS, layoutCanvas} from './canvas-layout'
+import {fakePrompt, fakeReply} from './fake-turns'
 import {indexTurns} from './tree'
 
-const treeId = '01a16096-00ad-7d3b-8205-6b76ddc26ce0'
-
-let clock = 0
-
-function at(step: number) {
-  return new Date(Date.UTC(2026, 9, 19, 12, 0, step)).toISOString()
-}
-
-function prompt(id: string, parentReplyId: string | null): Prompt {
-  return {
-    id,
-    treeId,
-    parentReplyId,
-    text: id,
-    attachments: [],
-    userEdit: [],
-    createdAt: at(++clock),
-  }
-}
-
-function reply(id: string, promptId: string): Reply {
-  return {
-    id,
-    treeId,
-    promptId,
-    provider: 'claude',
-    model: 'fake',
-    status: 'complete',
-    content: [{type: 'text', text: id}],
-    contextSize: null,
-    contextWindow: null,
-    failure: null,
-    compacted: false,
-    rebuilt: false,
-    systemPromptId: '019ab3c0-5e1f-7000-8000-000000000001',
-    files: [],
-    createdAt: at(++clock),
-  }
-}
-
 function forkedTree() {
-  clock = 0
-
   const prompts = [
-    prompt('P1', null),
-    prompt('P2', 'R1'),
-    prompt('P3', 'R1'),
-    prompt('P4', 'R2'),
-    prompt('P5', 'R2'),
-    prompt('P6', 'R2'),
+    fakePrompt('P1', null),
+    fakePrompt('P2', 'R1'),
+    fakePrompt('P3', 'R1'),
+    fakePrompt('P4', 'R2'),
+    fakePrompt('P5', 'R2'),
+    fakePrompt('P6', 'R2'),
   ]
 
   const replies = [
-    reply('R1', 'P1'),
-    reply('R2', 'P2'),
-    reply('R3', 'P3'),
-    reply('R4', 'P4'),
-    reply('R5', 'P5'),
-    reply('R6', 'P6'),
+    fakeReply('R1', 'P1'),
+    fakeReply('R2', 'P2'),
+    fakeReply('R3', 'P3'),
+    fakeReply('R4', 'P4'),
+    fakeReply('R5', 'P5'),
+    fakeReply('R6', 'P6'),
   ]
 
   return indexTurns({prompts, replies})
@@ -98,35 +55,10 @@ describe('vertical', () => {
     ])
   })
 
-  it('connects each Prompt to its Reply and each Branch to the Reply it answers', () => {
-    expect(
-      canvasLayout.edges.map(edge => `${edge.source}>${edge.target}`)
-    ).toEqual(
-      expect.arrayContaining([
-        'P1>R1',
-        'R1>P2',
-        'R1>P3',
-        'R2>P4',
-        'R2>P5',
-        'R2>P6',
-        'P6>R6',
-      ])
-    )
-    expect(canvasLayout.edges).toHaveLength(11)
-  })
-
   it('reads top-down: a Turn sits below the one it follows, clear of its height', () => {
     expect(pos('R1').y).toBeGreaterThan(pos('P1').y)
     expect(pos('P2').y).toBeGreaterThanOrEqual(pos('R1').y + 300)
     expect(pos('P2').y).toBe(pos('P3').y)
-  })
-
-  it('reads Branches oldest-first, left to right, without overlapping', () => {
-    expect(pos('P2').x).toBeLessThan(pos('P3').x)
-    expect(pos('P4').x).toBeLessThan(pos('P5').x)
-    expect(pos('P5').x).toBeLessThan(pos('P6').x)
-    expect(pos('P5').x - pos('P4').x).toBeGreaterThanOrEqual(width)
-    expect(pos('P3').x).toBeGreaterThanOrEqual(pos('P6').x + width)
   })
 
   it('centers a Fork over its Branches', () => {
@@ -152,12 +84,6 @@ describe('horizontal', () => {
         node.kind === 'exchange' ? `${node.prompt.id}+${node.reply?.id}` : node
       )
     ).toEqual(expect.arrayContaining(['P1+R1', 'P2+R2', 'P3+R3', 'P6+R6']))
-  })
-
-  it('connects each Exchange to the one its Prompt answers', () => {
-    expect(
-      canvasLayout.edges.map(edge => `${edge.source}>${edge.target}`).toSorted()
-    ).toEqual(['P1>P2', 'P1>P3', 'P2>P4', 'P2>P5', 'P2>P6'])
   })
 
   it('reads left to right, Branches oldest-first from the top, clear of each height', () => {
@@ -217,32 +143,38 @@ describe('a collapsed Fork', () => {
       layoutCanvas(forkedTree(), 'vertical', sized({}), collapsed)
     )
 
+    expect(open('P3').x).toBeGreaterThanOrEqual(open('P6').x + width)
     expect(folded('P3').x).toBeLessThan(open('P3').x)
     expect(folded('P3').x - folded('P2').x).toBe(width + GAPS.vertical.branch)
   })
 })
 
-function twoBranches(second: string) {
-  clock = 0
-  const root = prompt('P1', null)
-  const first = prompt('Pa', 'R1')
-  const other = {...prompt('Pb', 'R1'), createdAt: second}
+const FIRST = '2026-10-19T12:00:02.000Z'
 
+function twoBranches(second: string) {
   return indexTurns({
-    prompts: [root, other, first],
-    replies: [reply('R1', 'P1'), reply('Ra', 'Pa'), reply('Rb', 'Pb')],
+    prompts: [
+      fakePrompt('P1', null),
+      fakePrompt('Pb', 'R1', {createdAt: second}),
+      fakePrompt('Pa', 'R1', {createdAt: FIRST}),
+    ],
+    replies: [
+      fakeReply('R1', 'P1'),
+      fakeReply('Ra', 'Pa'),
+      fakeReply('Rb', 'Pb'),
+    ],
   })
 }
 
 it('orders Branches by when they were started, not by their ids', () => {
   const started = positions(
-    layoutCanvas(twoBranches(at(0)), 'vertical', sized({}))
+    layoutCanvas(twoBranches('2026-10-19T12:00:01.000Z'), 'vertical', sized({}))
   )
 
   expect(started('Pb').x).toBeLessThan(started('Pa').x)
 
   const tied = positions(
-    layoutCanvas(twoBranches(at(2)), 'vertical', sized({}))
+    layoutCanvas(twoBranches(FIRST), 'vertical', sized({}))
   )
 
   expect(tied('Pa').x).toBeLessThan(tied('Pb').x)

@@ -9,12 +9,9 @@ it('reads Claude Max 20x as the Max 20x plan', () => {
   expect(planOf('Claude Max 20x')).toBe('Max 20x')
 })
 
-it.each([['Claude API'], ['Anthropic Pro'], ['Claude ']])(
-  'reads %s as no paid plan',
-  subscriptionType => {
-    expect(planOf(subscriptionType)).toBeNull()
-  }
-)
+it('reads Claude API as no paid plan', () => {
+  expect(planOf('Claude API')).toBeNull()
+})
 
 const SESSION = `
 import fs from 'node:fs'

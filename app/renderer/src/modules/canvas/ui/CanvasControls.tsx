@@ -11,6 +11,7 @@ import {FocusIcon, MapIcon, MinusIcon, PlusIcon, ScanIcon} from 'lucide-react'
 import {useRef} from 'react'
 
 import {useReducedMotion} from '../reduced-motion'
+import {nextJump} from './next-jump'
 import {TooltipButton} from './TooltipButton'
 
 interface CanvasControlsProps {
@@ -160,8 +161,7 @@ function JumpButton({label, title, ids, onJump, dotClass}: JumpButtonProps) {
   const last = useRef<string | null>(null)
 
   function next() {
-    const at = last.current === null ? -1 : ids.indexOf(last.current)
-    const id = ids[(at + 1) % ids.length]
+    const id = nextJump(ids, last.current)
 
     if (id === undefined) return
 

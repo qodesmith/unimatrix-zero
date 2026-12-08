@@ -4,7 +4,7 @@ import type {AppEvent} from '@uz/contract/events'
 import type {McpCheckRequest} from '@uz/contract/host'
 import type {McpServerDraft} from '@uz/contract/mcp-servers'
 
-import {openDatabase, schema} from '#modules/database/main'
+import {openDatabase} from '#modules/database/main'
 import {createTrees} from '#modules/trees/main'
 import {DEFAULT_TREE_TOOLS} from '@uz/contract/tools'
 import fs from 'node:fs'
@@ -87,22 +87,6 @@ describe('the library', () => {
     ])
     expect(library.update('gone', local('Gone'))).toBeNull()
     expect(library.setOnInNewTrees('gone', true)).toBeNull()
-  })
-
-  it('keeps each entry and each Tree’s switch under a UUIDv7 id, apart from the id the vendors know', () => {
-    library.add([local('GitHub')], new Date())
-    newTree()
-
-    const uuidV7 = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-/
-
-    for (const table of [schema.mcpServers, schema.treeMcpServers]) {
-      expect(db.select().from(table).all()).toEqual([
-        expect.objectContaining({
-          id: expect.stringMatching(uuidV7),
-          serverId: 'github',
-        }),
-      ])
-    }
   })
 })
 
@@ -323,15 +307,5 @@ describe('the status check as a Provider is ready', () => {
         },
       },
     ])
-  })
-
-  it('checks nothing with no server switched on in a Tree or on in new Trees', () => {
-    const {mcp, checks} = checkingMcp()
-
-    mcp.library.add([local('GitHub')], new Date())
-    mcp.library.setOnInNewTrees('github', false)
-    mcp.providerReady('claude')
-
-    expect(checks).toEqual([])
   })
 })

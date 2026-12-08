@@ -170,9 +170,6 @@ jobs:
         env:
           UZ_NO_GIT: '1'
         run: |
-          # A test checks the app's settings stay off a git found before its own.
-          $env:UZ_USER_GIT_FOLDER = Split-Path (Get-Command git).Source
-
           $env:PATH = ($env:PATH -split ';' | Where-Object {
             $_ -and -not (Test-Path ([IO.Path]::Combine($_, 'git.exe')))
           }) -join ';'

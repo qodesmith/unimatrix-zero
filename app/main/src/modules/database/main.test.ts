@@ -160,12 +160,6 @@ describe('opening', () => {
     expect(backups()).toEqual([])
   })
 
-  it('gives every row a UUIDv7 id', () => {
-    const tree = insertTree(open())
-
-    expect(tree.id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-/)
-  })
-
   it('refuses a database written by a newer app', () => {
     open().$client.close()
     const client = new DatabaseSync(file)

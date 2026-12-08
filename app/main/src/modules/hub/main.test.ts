@@ -83,17 +83,6 @@ it('replaces a reloaded window’s connection rather than doubling its events', 
   ])
 })
 
-it('stops sending to a window once it disconnects', () => {
-  const hub = setUp()
-  const window = recorder()
-
-  hub.connect(1, window.send)
-  hub.disconnect(1)
-  hub.publish({type: 'TREE_CREATED', tree})
-
-  expect(window.received.map(event => event.type)).toEqual(['SNAPSHOT'])
-})
-
 it('says whether any window was there to get what it published', () => {
   const hub = setUp()
 

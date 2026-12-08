@@ -33,17 +33,6 @@ it('keeps a collapsed section’s size, for expanding to, when the open ones are
   })
 })
 
-it('arranges a drag’s sizes back to the layout dragged to', () => {
-  const back = arrange(
-    resized(filesShut, {trees: 61, files: 4, usage: 35}, 4),
-    4
-  )
-
-  expect(back.trees).toBeCloseTo(61)
-  expect(back.files).toBeCloseTo(4)
-  expect(back.usage).toBeCloseTo(35)
-})
-
 it('resets two sections to the default split of their space, leaving the third alone', () => {
   const usage = {size: 32, collapsed: true}
 

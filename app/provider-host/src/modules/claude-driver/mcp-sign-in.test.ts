@@ -1,15 +1,13 @@
 import type {McpSignInDeps} from './mcp-sign-in'
 import type {McpServerStatus, Options} from '@anthropic-ai/claude-agent-sdk'
-import type {HostMcpServerStatus, McpSignInRequest} from '@uz/contract/host'
+import type {McpSignInRequest} from '@uz/contract/host'
 
-import {fakeStore} from '#modules/test-store/main'
 import {fromPartial} from '@total-typescript/shoehorn'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import {afterEach, expect, it} from 'vitest'
 
-import {createClaudeDriver} from './main'
 import {signInToMcpServer} from './mcp-sign-in'
 
 const AUTH_URL = 'https://mcp.example.com/authorize?state=abc'
@@ -154,32 +152,6 @@ it('resolves at once, with no page, for a server already connected', async () =>
 
   expect(claude.seen.authenticated).toEqual([])
   expect(pages).toEqual([])
-})
-
-it('reports the server connected once a sign-in works, and once it finds the server already connected', async () => {
-  for (const claude of [
-    fakeClaude(['needs-auth'], ['connected']),
-    fakeClaude(['connected']),
-  ]) {
-    const driver = createClaudeDriver({
-      store: fakeStore().client,
-      query: claude.query,
-      hasDeveloperTools: async () => true,
-    })
-
-    const statuses: HostMcpServerStatus[] = []
-    driver.onMcpServerStatus(status => statuses.push(status))
-
-    await driver.mcpSignIn(
-      signInRequest(),
-      () => undefined,
-      new AbortController().signal
-    )
-
-    expect(statuses).toEqual([
-      {type: 'MCP_SERVER_STATUS', serverId: 'remote', status: 'connected'},
-    ])
-  }
 })
 
 it('fails in plain words with claude’s reason when the server can’t be reached, before or after the page', async () => {

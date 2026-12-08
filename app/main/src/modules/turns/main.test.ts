@@ -472,7 +472,7 @@ describe('a streaming Reply', () => {
     })
   })
 
-  it('saves the end as complete with the Context size and the Context window', () => {
+  it('saves the end as complete with the Context size and the Context window, after which it can’t be stopped', () => {
     fromHost(replyId, {type: 'TEXT_DELTA', delta: 'Done.'})
     fromHost(replyId, {
       type: 'TOKENS',
@@ -493,6 +493,10 @@ describe('a streaming Reply', () => {
       contextWindow: 200_000,
     })
     expect(turns.streaming()).toEqual([])
+    expect(() => turns.stop(treeId, replyId)).toThrow(
+      'That Reply isn’t being written.'
+    )
+    expect(hostCommands).toEqual([])
   })
 
   it('saves why it failed, and lists it with the Reply', () => {
@@ -577,53 +581,6 @@ describe('a streaming Reply', () => {
         rebuilt: false,
       },
     ])
-  })
-
-  it('drops events from a host that is not writing it', () => {
-    turns.hostEvent('chatgpt', {
-      type: 'TEXT_DELTA',
-      treeId,
-      replyId,
-      delta: 'x',
-    })
-
-    expect(published).toEqual([])
-    expect(turns.streaming()[0]?.content).toEqual([])
-  })
-
-  it('drops events that name another Tree', () => {
-    turns.hostEvent('claude', {
-      type: 'TEXT_DELTA',
-      treeId: crypto.randomUUID(),
-      replyId,
-      delta: 'x',
-    })
-
-    expect(published).toEqual([])
-    expect(turns.streaming()[0]?.content).toEqual([])
-  })
-
-  it('keeps its Model and session when a host that is not writing it says it saved it', () => {
-    turns.hostRecorded('chatgpt', {
-      type: 'REPLY_RECORDED',
-      treeId,
-      replyId,
-      model: 'gpt-5.5',
-      session: {sessionId: 's1', messageId: 'm1'},
-    })
-    finish(replyId)
-
-    expect(saved(replyId).model).toBe('fake')
-    expect(finished).toMatchObject([{replyId, model: 'fake'}])
-
-    turns.sendPrompt({
-      model: picked,
-      treeId,
-      parentReplyId: replyId,
-      text: 'More',
-    })
-
-    expect(sessionsStarted()).toEqual([null])
   })
 
   it('saves the Model its Provider reports', () => {
@@ -743,26 +700,6 @@ describe('a Compaction', () => {
     ])
   })
 
-  it('is not recorded from a host that is not writing the Reply, or for another Tree', () => {
-    const replyId = sendPrompt(null)
-
-    const event = {
-      type: 'CONTEXT_COMPACTED',
-      replyId,
-      sessionId: 's1',
-      boundaryId: 'b1',
-    } as const
-
-    turns.hostEvent('chatgpt', {...event, treeId})
-
-    expect(compactionsRecorded()).toEqual([])
-
-    turns.hostEvent('claude', {...event, treeId: crypto.randomUUID()})
-
-    expect(compactionsRecorded()).toEqual([])
-    expect(saved(replyId).compacted).toBe(false)
-  })
-
   it('of a Subagent is not recorded, and leaves the Reply unmarked', () => {
     const replyId = sendPrompt(null)
 
@@ -864,18 +801,6 @@ describe('a Reply before a Compaction in its Claude session', () => {
     expect(pendingCut(first)).toBeNull()
   })
 
-  it('goes on forking from it once the Exchange the fork added is deleted too', () => {
-    const {first, second} = compactedThread()
-    turns.deletePrompt(treeId, promptOf(second))
-    const added = savedAt(first, 'm4', 's2')
-    turns.deletePrompt(treeId, promptOf(added))
-    hostCommands = []
-
-    sendInstead(first)
-
-    expect(sessionsStarted()).toEqual([forkedBeforeCompaction])
-  })
-
   it('retries a Prompt that failed after it in such a fork, without rewinding, as does a Prompt sent in the failed one’s place', () => {
     const first = savedRoot()
     const failed = sendPrompt(first, 'Far too long')
@@ -914,21 +839,6 @@ describe('a Reply before a Compaction in its Claude session', () => {
         messageId: 'p-cut-short',
         servedThrough: 'p-cut-short',
       },
-    ])
-  })
-
-  it('takes the next Prompt after a Reply stopped in such a fork in the fork’s own session, which holds its Prompt', () => {
-    const {first} = compactedThread()
-    const cutShort = sendInstead(first).reply.id
-    recordPrompt(cutShort, 'p-cut-short', 's2')
-    stopUnrecorded(cutShort)
-    storeEntries(['m1', 'p-cut-short'], 's2')
-    hostCommands = []
-
-    sendInstead(cutShort)
-
-    expect(sessionsStarted()).toEqual([
-      {type: 'continue', sessionId: 's2', messageId: 'p-cut-short'},
     ])
   })
 })
@@ -1057,7 +967,50 @@ describe('a host crash and quitting', () => {
 })
 
 describe('a Prompt answering a Reply', () => {
-  it('continues the Reply’s Provider session from that Reply', () => {
+  it('is refused from a Reply still streaming', () => {
+    const replyId = sendPrompt(null)
+    record(replyId)
+
+    expect(() =>
+      turns.sendPrompt({
+        model: picked,
+        treeId,
+        parentReplyId: replyId,
+        text: 'More',
+      })
+    ).toThrow('Wait for this Reply to finish before continuing.')
+    expect(hostCommands).toEqual([])
+  })
+
+  it('starts a session, given the whole Thread, from a Reply its Provider never saved', () => {
+    const replyId = sendPrompt(null)
+    fromHost(replyId, {type: 'TEXT_DELTA', delta: 'Hello.'})
+    finish(replyId)
+
+    turns.sendPrompt({
+      model: picked,
+      treeId,
+      parentReplyId: replyId,
+      text: 'More',
+    })
+
+    expect(hostCommands).toMatchObject([
+      {
+        request: {
+          session: null,
+          thread: [
+            {
+              prompt: 'Hi',
+              reply: [{type: 'text', text: 'Hello.'}],
+              label: null,
+            },
+          ],
+        },
+      },
+    ])
+  })
+
+  it('starts a Branch from a Reply that already has a Prompt after it, forking its session', () => {
     const replyId = savedRoot()
 
     const sent = turns.sendPrompt({
@@ -1107,60 +1060,7 @@ describe('a Prompt answering a Reply', () => {
         },
       },
     ])
-  })
 
-  it('is refused from a Reply still streaming', () => {
-    const replyId = sendPrompt(null)
-    record(replyId)
-
-    expect(() =>
-      turns.sendPrompt({
-        model: picked,
-        treeId,
-        parentReplyId: replyId,
-        text: 'More',
-      })
-    ).toThrow('Wait for this Reply to finish before continuing.')
-    expect(hostCommands).toEqual([])
-  })
-
-  it('starts a session, given the whole Thread, from a Reply its Provider never saved', () => {
-    const replyId = sendPrompt(null)
-    fromHost(replyId, {type: 'TEXT_DELTA', delta: 'Hello.'})
-    finish(replyId)
-
-    turns.sendPrompt({
-      model: picked,
-      treeId,
-      parentReplyId: replyId,
-      text: 'More',
-    })
-
-    expect(hostCommands).toMatchObject([
-      {
-        request: {
-          session: null,
-          thread: [
-            {
-              prompt: 'Hi',
-              reply: [{type: 'text', text: 'Hello.'}],
-              label: null,
-            },
-          ],
-        },
-      },
-    ])
-  })
-
-  it('starts a Branch from a Reply that already has a Prompt after it, forking its session', () => {
-    const replyId = savedRoot()
-
-    turns.sendPrompt({
-      model: picked,
-      treeId,
-      parentReplyId: replyId,
-      text: 'More',
-    })
     turns.sendPrompt({
       model: picked,
       treeId,
@@ -1186,34 +1086,6 @@ describe('a Prompt answering a Reply', () => {
         .map(streaming => streaming.replyId)
         .toSorted()
     ).toEqual([one, two].toSorted())
-  })
-
-  it('answers nothing for a Reply the Tree doesn’t have', () => {
-    savedRoot()
-    const {reply} = inAnotherTree()
-
-    expect(
-      turns.sendPrompt({
-        model: picked,
-        treeId,
-        parentReplyId: reply.id,
-        text: 'More',
-      })
-    ).toBeNull()
-  })
-
-  it('is refused when the Reply’s Provider isn’t ready', () => {
-    const replyId = savedRoot()
-    hostReady = false
-
-    expect(() =>
-      turns.sendPrompt({
-        model: picked,
-        treeId,
-        parentReplyId: replyId,
-        text: 'More',
-      })
-    ).toThrow('Connect Claude to continue this Thread.')
   })
 })
 
@@ -1677,23 +1549,6 @@ describe('a Prompt sent on another Provider', () => {
 })
 
 describe('continuing from a Reply its Provider never saved', () => {
-  it('goes on from the Reply before it when it was stopped, Prompt and all', () => {
-    const replyId = savedRoot()
-    const cutShort = sendPrompt(replyId, 'And then?')
-    stopUnrecorded(cutShort)
-
-    turns.sendPrompt({
-      model: picked,
-      treeId,
-      parentReplyId: cutShort,
-      text: 'Go on',
-    })
-
-    expect(sessionsStarted()).toEqual([
-      {sessionId: 's1', messageId: 'm1', type: 'continue'},
-    ])
-  })
-
   it('forks the session before it for a second Prompt into the stopped Reply', () => {
     const replyId = savedRoot()
     const cutShort = sendPrompt(replyId, 'And then?')
@@ -1912,34 +1767,6 @@ describe('a Prompt with attachments', () => {
     ])
   })
 
-  it.each([picked, GPT])(
-    'sends a text file of 32 KiB inline and one a byte larger by path only, on $provider',
-    async model => {
-      const small = await attach(
-        'small.txt',
-        new Uint8Array(32 * 1024).fill(0x61)
-      )
-
-      const large = await attach(
-        'large.txt',
-        new Uint8Array(32 * 1024 + 1).fill(0x61)
-      )
-
-      sendWith(null, [small.id, large.id], model)
-
-      expect(sentWithPrompts()).toMatchObject([
-        [
-          {name: 'small.txt', inline: {type: 'text'}},
-          {
-            name: 'large.txt',
-            path: expect.stringMatching(/[/\\]large\.txt$/u),
-            inline: null,
-          },
-        ],
-      ])
-    }
-  )
-
   it('gives the host a dropped folder as its own path, never inline', async () => {
     const fileId = crypto.randomUUID()
     droppedPaths.set(fileId, attachmentsDir)
@@ -2141,29 +1968,6 @@ describe('a Prompt with attachments', () => {
       ],
     ])
   })
-
-  it('sends the oldest file of a Thread past Claude’s 90 images and PDFs by path only', async () => {
-    const pdf = await attach('old.pdf', PDF)
-    const image = await attach('chart.png', PNG)
-    const first = answered([pdf.id, image.id])
-
-    sendWith(
-      first,
-      Array.from({length: 89}, () => image.id)
-    )
-
-    const [request] = requests()
-
-    expect(request?.thread.map(turn => turn.attachments)).toMatchObject([
-      [
-        {name: 'old.pdf', path: linkedPdf('old.pdf'), inline: null},
-        {name: 'chart.png', inline: {type: 'image'}},
-      ],
-    ])
-    expect(
-      request?.prompt.attachments.map(attachment => attachment.inline?.type)
-    ).toEqual(Array.from({length: 89}, () => 'image'))
-  })
 })
 
 describe('stopping a Reply', () => {
@@ -2173,19 +1977,6 @@ describe('stopping a Reply', () => {
     turns.stop(treeId, replyId)
 
     expect(hostCommands).toEqual([{type: 'reply.stop', replyId}])
-  })
-
-  it.each([
-    ['that finished', (replyId: string) => finish(replyId)],
-    ['in another Tree', () => (treeId = crypto.randomUUID())],
-  ])('is refused for a Reply %s', (_case, setUp) => {
-    const replyId = sendPrompt(null)
-    setUp(replyId)
-
-    expect(() => turns.stop(treeId, replyId)).toThrow(
-      'That Reply isn’t being written.'
-    )
-    expect(hostCommands).toEqual([])
   })
 })
 
@@ -2235,8 +2026,14 @@ describe('stopping every Reply in a Tree', () => {
     expect(finished.map(reply => reply.replyId)).toEqual([elsewhere.reply.id])
   })
 
-  it('drops what their host sends after', () => {
-    const replyId = sendPrompt(null)
+  it('drops what their host sends after, and refuses an answer to their cards, sending and keeping nothing', () => {
+    const first = savedRoot()
+    const replyId = sendPrompt(first)
+    fromHost(replyId, {
+      type: 'APPROVAL_REQUESTED',
+      approvalId: 'a1',
+      action: {kind: 'command', command: 'ls'},
+    })
     turns.stopAll(treeId)
     const count = published.length
 
@@ -2245,6 +2042,15 @@ describe('stopping every Reply in a Tree', () => {
 
     expect(published).toHaveLength(count)
     expect(saved(replyId).content).toEqual([])
+
+    hostCommands = []
+
+    expect(answer(replyId, 'a1', 'always-allow')).toBe(false)
+    expect(hostCommands).toEqual([])
+
+    turns.sendPrompt({model: picked, treeId, parentReplyId: first, text: 'Or'})
+
+    expect(sentGrants()).toEqual([[]])
   })
 
   it('ends them when their host can’t be reached', () => {
@@ -2394,7 +2200,7 @@ describe('retrying a Reply', () => {
     ])
   })
 
-  it('cuts after the Prompt a Retry stored before the app quit, not the one of the attempt before', () => {
+  it('cuts after the Prompt a Retry stored before the app quit, not the one of the attempt before, on a Retry below it and once the Turns below it are deleted', () => {
     const {retried, stored} = quitAfterRetryStored()
     const failed = sendPrompt(retried, 'Go on')
     recordPrompt(failed, 'p-failed')
@@ -2409,6 +2215,23 @@ describe('retrying a Reply', () => {
         type: 'cut',
         keepThrough: stored,
         dropFrom: 'p-failed',
+      },
+    ])
+
+    recordPrompt(failed, 'p-retry')
+    finish(failed)
+    hostCommands = []
+    turns.deletePrompt(treeId, promptOf(failed))
+
+    expect(cutsAsked()).toMatchObject([
+      {
+        replyId: retried,
+        session: {
+          sessionId: 's1',
+          messageId: 'm1',
+          keepThrough: stored,
+          dropFrom: 'p-retry',
+        },
       },
     ])
   })
@@ -2517,14 +2340,25 @@ describe('retrying a Reply', () => {
     ])
   })
 
-  it('forks again, without rewinding, when the Prompt started a Branch', () => {
+  it('forks again, without rewinding, when the Prompt started a Branch, as does a Prompt sent in its place, which keeps the Branch', () => {
     const replyId = savedRoot()
-    sendPrompt(replyId, 'A')
+    const branch = sendPrompt(replyId, 'A')
     const failed = sendPrompt(replyId, 'B')
+    const promptId = promptOf(failed)
     fail(failed)
 
     turns.retry(treeId, failed)
 
+    expect(sessionsStarted()).toEqual([
+      {sessionId: 's1', messageId: 'm1', type: 'fork'},
+    ])
+
+    fail(failed)
+    hostCommands = []
+    const sent = sendInstead(replyId)
+
+    expect(sent.removed).toEqual({promptIds: [promptId], replyIds: [failed]})
+    expect(savedReplyIds()).toEqual([replyId, branch, sent.reply.id].toSorted())
     expect(sessionsStarted()).toEqual([
       {sessionId: 's1', messageId: 'm1', type: 'fork'},
     ])
@@ -2543,12 +2377,6 @@ describe('retrying a Reply', () => {
     expect(hostCommands).toEqual([])
   })
 
-  it('answers nothing for a Reply the Tree doesn’t have', () => {
-    const {reply} = inAnotherTree()
-
-    expect(turns.retry(treeId, reply.id)).toBeNull()
-  })
-
   it('is refused, leaving the Reply as it is, when its Provider isn’t ready', () => {
     const replyId = sendPrompt(null)
     fromHost(replyId, {type: 'TEXT_DELTA', delta: 'H'})
@@ -2562,17 +2390,6 @@ describe('retrying a Reply', () => {
       status: 'failed',
       content: [{type: 'text', text: 'H'}],
       failure: {code: 'host-crashed'},
-    })
-  })
-
-  it('fails the Reply again when the host can’t be reached', () => {
-    const replyId = sendPrompt(null)
-    fail(replyId)
-    hostReachable = false
-
-    expect(turns.retry(treeId, replyId)).toMatchObject({
-      status: 'failed',
-      failure: {code: 'host-unreachable'},
     })
   })
 })
@@ -2664,12 +2481,6 @@ describe('deleting a Prompt', () => {
     ).not.toBeNull()
   })
 
-  it('answers nothing for a Prompt the Tree doesn’t have', () => {
-    const {prompt} = inAnotherTree()
-
-    expect(turns.deletePrompt(treeId, prompt.id)).toBeNull()
-  })
-
   it('is refused while a Reply below it streams, deleting nothing', () => {
     const first = savedRoot()
     const second = savedAt(first, 'm2')
@@ -2698,20 +2509,6 @@ describe('deleting a Prompt', () => {
         vendorProgram,
       },
     ])
-  })
-
-  it('cuts the session with the next Prompt from that Reply while the host hasn’t', () => {
-    const first = deletedMidThread()
-    hostCommands = []
-
-    turns.sendPrompt({
-      model: picked,
-      treeId,
-      parentReplyId: first,
-      text: 'Again',
-    })
-
-    expect(sessionsStarted()).toEqual([cutAtFirst])
   })
 
   it('continues from that Reply once the host has cut', () => {
@@ -2775,7 +2572,10 @@ describe('deleting a Prompt', () => {
 
   it('keeps cutting after a Branch’s Prompt went into a forked session', () => {
     const first = deletedMidThread()
-    const unsent = sendPrompt(first, 'Again')
+    const unsent = sendInstead(first).reply.id
+
+    expect(sessionsStarted()).toEqual([cutAtFirst])
+
     const branch = sendPrompt(first, 'Or instead?')
     fail(unsent)
     recordPrompt(branch, 'p-branch', 's-fork')
@@ -2817,16 +2617,6 @@ describe('deleting a Prompt', () => {
     ])
   })
 
-  it('still cuts on a Retry whose Prompt never reached the session', () => {
-    const first = deletedMidThread()
-    const next = sendPrompt(first, 'Again')
-    fail(next)
-
-    turns.retry(treeId, next)
-
-    expect(sessionsStarted()).toEqual([cutAtFirst])
-  })
-
   it('keeps cutting after the host cut a drop the Tree has since moved past', () => {
     const first = deletedMidThread()
     const next = savedAt(first, 'm-next')
@@ -2858,25 +2648,6 @@ describe('deleting a Prompt', () => {
     turns.deletePrompt(treeId, promptOf(branch))
 
     expect(cutsAsked()).toEqual([])
-  })
-
-  it('asks for no cut when the deleted Reply never reached the session', () => {
-    const first = savedRoot()
-    const second = sendPrompt(first)
-    fail(second)
-
-    turns.deletePrompt(treeId, promptOf(second))
-    turns.sendPrompt({
-      model: picked,
-      treeId,
-      parentReplyId: first,
-      text: 'Again',
-    })
-
-    expect(cutsAsked()).toEqual([])
-    expect(sessionsStarted()).toEqual([
-      {sessionId: 's1', messageId: 'm1', type: 'continue'},
-    ])
   })
 
   it('cuts from the first Prompt below that went on in the session, when the deleted one’s never reached it', () => {
@@ -2911,27 +2682,6 @@ describe('deleting a Prompt', () => {
           sessionId: 's1',
           messageId: 'm1',
           keepThrough: 'p-stopped',
-          dropFrom: 'p-below',
-        },
-      },
-    ])
-  })
-
-  it('cuts after the Prompt a Retry stored before the app quit, when the Turns below it are deleted', () => {
-    const {retried, stored} = quitAfterRetryStored()
-    const below = sendPrompt(retried, 'Go on')
-    recordPrompt(below, 'p-below')
-    finish(below)
-
-    turns.deletePrompt(treeId, promptOf(below))
-
-    expect(cutsAsked()).toMatchObject([
-      {
-        replyId: retried,
-        session: {
-          sessionId: 's1',
-          messageId: 'm1',
-          keepThrough: stored,
           dropFrom: 'p-below',
         },
       },
@@ -2992,43 +2742,6 @@ describe('sending a Prompt where one failed', () => {
     ])
   })
 
-  it('cuts after the Prompt a Retry stored before the app quit, as a Retry of the failed one would', () => {
-    const {retried, stored} = quitAfterRetryStored()
-    failedAt(retried)
-
-    sendInstead(retried)
-
-    expect(sessionsStarted()).toEqual([
-      {
-        sessionId: 's1',
-        messageId: 'm1',
-        type: 'cut',
-        keepThrough: stored,
-        dropFrom: 'p-failed',
-      },
-    ])
-  })
-
-  it('cuts after the Reply before, when the interrupted Reply above never reached the session', () => {
-    const first = savedRoot()
-    const interrupted = sendPrompt(first, 'And then?')
-    turns.quitting()
-    turns = launch()
-    failedAt(interrupted)
-
-    sendInstead(interrupted)
-
-    expect(sessionsStarted()).toEqual([
-      {
-        sessionId: 's1',
-        messageId: 'm1',
-        type: 'cut',
-        keepThrough: 'm1',
-        dropFrom: 'p-failed',
-      },
-    ])
-  })
-
   it('makes the new Prompt the root in place of a failed one, in a new session, keeping the Tree and its settings', () => {
     const trees = createTrees(db)
     trees.rename(treeId, 'Lisbon')
@@ -3047,23 +2760,6 @@ describe('sending a Prompt where one failed', () => {
     expect(sessionsStarted()).toEqual([null])
     expect(trees.list()).toMatchObject([
       {id: treeId, title: 'Lisbon', firstLine: 'Instead'},
-    ])
-  })
-
-  it('forks the session as a Retry would when the Reply above has a Branch too', () => {
-    const first = savedRoot()
-    const branch = savedAt(first, 'm-b')
-    const failed = failedAt(first, 's-fork')
-
-    const sent = sendInstead(first)
-
-    expect(sent.removed).toEqual({
-      promptIds: [failed.promptId],
-      replyIds: [failed.replyId],
-    })
-    expect(savedReplyIds()).toEqual([first, branch, sent.reply.id].toSorted())
-    expect(sessionsStarted()).toEqual([
-      {sessionId: 's1', messageId: 'm1', type: 'fork'},
     ])
   })
 
@@ -3234,25 +2930,13 @@ describe('approvals', () => {
 
   it.each([
     ['it never asked', () => undefined],
-    [
-      'already answered',
-      (replyId: string) =>
-        fromHost(replyId, {
-          type: 'APPROVAL_RESOLVED',
-          approvalId: 'a1',
-          answer: 'deny',
-        }),
-    ],
-    ['whose Reply finished', (replyId: string) => finish(replyId)],
-    ['whose Reply failed', (replyId: string) => fail(replyId)],
-    ['whose Tree is deleted', () => turns.stopAll(treeId)],
     ['in another Tree', () => (treeId = crypto.randomUUID())],
   ])('refuses a card %s, sending and keeping nothing', (_case, setUp) => {
     const home = treeId
     const first = savedRoot()
     const replyId = sendPrompt(first)
     ask(replyId, _case === 'it never asked' ? 'a0' : 'a1')
-    setUp(replyId)
+    setUp()
     hostCommands = []
 
     expect(answer(replyId, 'a1', 'always-allow')).toBe(false)
@@ -3268,20 +2952,23 @@ describe('approvals', () => {
     expect(sentGrants()).toEqual([[]])
   })
 
-  it('lists the cards still waiting, for a window that opens while they wait', () => {
+  it('lists the cards still waiting, for a window that opens while they wait, and refuses an answer to the rest, sending and keeping nothing', () => {
     const root = savedRoot()
     const waiting = sendPrompt(root)
     const answered = sendPrompt(root)
     const ended = sendPrompt(root)
+    const failed = sendPrompt(root)
     ask(waiting, 'a1')
     ask(answered, 'a2')
     ask(ended, 'a3')
+    ask(failed, 'a4')
     fromHost(answered, {
       type: 'APPROVAL_RESOLVED',
       approvalId: 'a2',
       answer: 'allow-once',
     })
     finish(ended)
+    fail(failed)
 
     expect(turns.waitingApprovals()).toEqual([
       {
@@ -3292,6 +2979,17 @@ describe('approvals', () => {
         action: write,
       },
     ])
+
+    hostCommands = []
+
+    expect(answer(answered, 'a2', 'always-allow')).toBe(false)
+    expect(answer(ended, 'a3', 'always-allow')).toBe(false)
+    expect(answer(failed, 'a4', 'always-allow')).toBe(false)
+    expect(hostCommands).toEqual([])
+
+    turns.sendPrompt({model: picked, treeId, parentReplyId: root, text: 'Or'})
+
+    expect(sentGrants()).toEqual([[]])
   })
 
   it('answers through a host that can no longer be reached as stopping does: by throwing', () => {

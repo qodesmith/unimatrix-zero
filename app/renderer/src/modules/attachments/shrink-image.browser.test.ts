@@ -122,16 +122,3 @@ it('leaves alone an image that already fits', async () => {
     await shrunkImage(new File([source], 'fits.png', source))
   ).toBeUndefined()
 })
-
-it('leaves alone a file that says it is an image and can’t be decoded', async () => {
-  const broken = new File(['Not an image'], 'broken.png', {type: 'image/png'})
-
-  expect(await shrunkImage(broken)).toBeUndefined()
-})
-
-it('never decodes a file that is no image', async () => {
-  const source = await image('image/png', INLINE_IMAGE_PIXELS * 2, 10)
-  const mislabeled = new File([source], 'data.bin', {type: ''})
-
-  expect(await shrunkImage(mislabeled)).toBeUndefined()
-})

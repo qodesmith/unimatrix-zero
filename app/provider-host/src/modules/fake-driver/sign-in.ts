@@ -4,17 +4,17 @@ import type {SignInUpdate} from '@uz/contract/providers'
 import {createSignIn} from '#modules/sign-in/main'
 import {SIGN_IN_CANCELED, signInFailed} from '@uz/contract/providers'
 
-export const PROGRAM_BYTES = 100_000_000
+const PROGRAM_BYTES = 100_000_000
 
 const DOWNLOAD_STEPS = 25
 
-export const FAKE_SIGN_IN_URL = 'https://example.com/fake-sign-in'
+const FAKE_SIGN_IN_URL = 'https://example.com/fake-sign-in'
 
-export const FAKE_CODE = 'fake-code'
+const FAKE_CODE = 'fake-code'
 
-export const FAKE_FREE_CODE = 'fake-free'
+const FAKE_FREE_CODE = 'fake-free'
 
-export const FAKE_ACCOUNT = {email: 'fake@example.com', plan: 'Max'}
+const FAKE_ACCOUNT = {email: 'fake@example.com', plan: 'Max'}
 
 interface Input {
   kind: 'answered'

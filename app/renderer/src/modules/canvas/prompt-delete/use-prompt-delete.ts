@@ -6,8 +6,8 @@ import {useCanvas} from '../canvas-context'
 import {turnsFrom} from '../tree'
 import {askToDelete} from './actions'
 import {initialPromptDelete, promptDeleteTransition} from './machine'
+import {deleteOffered} from './offered'
 
-/** Offered only while none of the Replies below streams: main refuses then too. */
 export function usePromptDelete(promptId: string) {
   const {treeId, index, onDeleteConfirmed} = useCanvas()
   const deletePrompt = useDeletePrompt(treeId)
@@ -19,9 +19,7 @@ export function usePromptDelete(promptId: string) {
 
   const turnIds = useMemo(() => turnsFrom(index, promptId), [index, promptId])
 
-  const offered = !turnIds.some(
-    id => index.replyById.get(id)?.status === 'streaming'
-  )
+  const offered = deleteOffered(index, promptId)
 
   const arm = useCallback(() => send({type: 'armed'}), [send])
   const cancel = useCallback(() => send({type: 'canceled'}), [send])

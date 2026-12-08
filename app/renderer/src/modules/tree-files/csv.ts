@@ -1,3 +1,5 @@
+import {extensionOf} from './file-kinds'
+
 interface Reading {
   rows: string[][]
   row: string[]
@@ -34,6 +36,10 @@ function readQuoted(reading: Reading, text: string, at: number) {
   reading.quoted = false
 
   return 1
+}
+
+export function delimiterOf(path: string) {
+  return extensionOf(path) === 'tsv' ? '\t' : ','
 }
 
 export function parseDelimited(text: string, delimiter: ',' | '\t') {

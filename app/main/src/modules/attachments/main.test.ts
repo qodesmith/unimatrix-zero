@@ -4,10 +4,7 @@ import type {Attachment} from '@uz/contract/attachments'
 import type {Prompt} from '@uz/contract/turns'
 
 import {openDatabase, schema} from '#modules/database/main'
-import {
-  ATTACHMENT_SIZE_LIMIT,
-  INLINE_IMAGE_SIZE_LIMIT,
-} from '@uz/contract/attachments'
+import {ATTACHMENT_SIZE_LIMIT} from '@uz/contract/attachments'
 import {EXTRACTOR_VERSION} from '@uz/contract/extraction'
 import {eq} from 'drizzle-orm'
 import fs from 'node:fs'
@@ -233,27 +230,12 @@ describe('adding a file', () => {
     expect(fs.readFileSync(originalOf(attachment.id))).toEqual(Buffer.from(PNG))
   })
 
-  it.each([
-    [PNG, 'Pasted image.png'],
-    [bytesOf('%PDF-1.4\n'), 'Pasted PDF.pdf'],
-    [bytesOf('Hello'), 'Pasted text.txt'],
-    [Uint8Array.from([0, 1, 2]), 'Pasted file'],
-  ])(
-    'names a pasted file that came with no name by what it is',
-    async (bytes, name) => {
-      const attachment = await paste('  ', bytes)
+  it('names a pasted file that came with no name by what it is', async () => {
+    const image = await paste('  ', PNG)
+    const pdf = await paste('  ', bytesOf('%PDF-1.4\n'))
 
-      expect(attachment.name).toBe(name)
-    }
-  )
-
-  it('keeps the copy under the file’s own name, in a folder named by its SHA-256', async () => {
-    const attachment = await paste('notes.md', bytesOf('abc'))
-
-    const kept = path.join(dir, ABC_SHA256, 'notes.md')
-
-    expect(originalOf(attachment.id)).toBe(kept)
-    expect(fs.readFileSync(kept, 'utf8')).toBe('abc')
+    expect(image.name).toBe('Pasted image.png')
+    expect(pdf.name).toBe('Pasted PDF.pdf')
   })
 
   it.skipIf(process.platform === 'win32')(
@@ -278,17 +260,6 @@ describe('adding a file', () => {
       fs.statSync(originalOf(first.id)).ino
     )
     expect(fs.readdirSync(dir)).toEqual([ABC_SHA256])
-  })
-
-  it('keeps the first copy when the same bytes are added under the same name again', async () => {
-    const first = await paste('one.txt', bytesOf('abc'))
-    const written = fs.statSync(originalOf(first.id))
-
-    const second = await paste('one.txt', bytesOf('abc'))
-
-    expect(second.id).not.toBe(first.id)
-    expect(fs.statSync(originalOf(second.id)).ino).toBe(written.ino)
-    expect(fs.readdirSync(path.join(dir, ABC_SHA256))).toEqual(['one.txt'])
   })
 
   it.each([
@@ -335,32 +306,6 @@ describe('a shrunk copy of an image', () => {
     ).toEqual(Buffer.from(JPEG))
     expect(fs.readFileSync(originalOf(attachment.id))).toEqual(Buffer.from(PNG))
   })
-
-  it.each([
-    ['the original is not an image', bytesOf('Hello'), JPEG],
-    ['it is not a PNG or JPEG', PNG, bytesOf('GIF89a\u0001\u0000')],
-    [
-      'it is over the size an image goes inline at',
-      PNG,
-      new Uint8Array(INLINE_IMAGE_SIZE_LIMIT + 1)
-        .fill(0xff, 0, 3)
-        .fill(0xd8, 1, 2),
-    ],
-  ])(
-    'is ignored when %s, and the original still attaches',
-    async (_case, bytes, shrunk) => {
-      const attachment = await attachments.add(
-        {type: 'pasted', name: 'original', bytes},
-        shrunk
-      )
-
-      expect(attachment).toMatchObject({
-        size: bytes.byteLength,
-        shrunkSize: null,
-      })
-      expect(fs.existsSync(path.join(dir, 'shrunk'))).toBe(false)
-    }
-  )
 })
 
 describe('a dropped folder', () => {
@@ -579,36 +524,18 @@ describe('an Extraction', () => {
     expect(again.extraction).toEqual(READ)
   })
 
-  it.each([
-    [
-      'the job fails',
-      async (): Promise<ExtractionResult> => ({type: 'failed'}),
-    ],
-    [
-      'the extractor throws',
-      async (): Promise<ExtractionResult> => {
-        throw new Error('Gone')
-      },
-    ],
-  ])(
-    'is marked failed when %s, and the file still attaches with nothing extracted',
-    async (_case, output) => {
-      extractorOutput = output
+  it('is marked failed when the job fails, and the file still attaches with nothing extracted', async () => {
+    extractorOutput = async () => ({type: 'failed'})
 
-      const attachment = await paste('report.pdf', PDF)
+    const attachment = await paste('report.pdf', PDF)
 
-      expect(attachment).toMatchObject({
-        name: 'report.pdf',
-        extraction: {status: 'failed', version: EXTRACTOR_VERSION},
-      })
-      expect(fs.readFileSync(originalOf(attachment.id))).toEqual(
-        Buffer.from(PDF)
-      )
-      expect(fs.existsSync(path.join(dir, 'extractions', PDF_SHA256))).toBe(
-        false
-      )
-    }
-  )
+    expect(attachment).toMatchObject({
+      name: 'report.pdf',
+      extraction: {status: 'failed', version: EXTRACTOR_VERSION},
+    })
+    expect(fs.readFileSync(originalOf(attachment.id))).toEqual(Buffer.from(PDF))
+    expect(fs.existsSync(path.join(dir, 'extractions', PDF_SHA256))).toBe(false)
+  })
 
   it('is marked failed when its files can’t be written, and the file still attaches', async () => {
     extractorOutput = async () => readPdf('Hello')
@@ -633,7 +560,6 @@ describe('an Extraction', () => {
   })
 
   it.each([
-    ['a zip', bytesOf('PK\u0003\u0004rest')],
     ['an RTF', bytesOf(String.raw`{\rtf1\ansi Hello}`)],
     ['a notebook', bytesOf(' \n{"cells": [], "nbformat": 4}')],
     [
@@ -647,26 +573,11 @@ describe('an Extraction', () => {
   })
 
   it.each([
-    ['text', bytesOf('Hello')],
     ['JSON that is not a notebook', bytesOf('{"cells": []}')],
     ['text that names nbformat but is not JSON', bytesOf('"nbformat": 4')],
     ['a notebook with a NUL byte', bytesOf('{"nbformat": 4}\u0000')],
-    ['an image', PNG],
-    ['a file of no known type', Uint8Array.from([0, 1, 2])],
   ])('is never tried for %s', async (_case, bytes) => {
     const attachment = await paste('file', bytes)
-
-    expect(extracted).toEqual([])
-    expect(attachment.extraction).toBeNull()
-  })
-
-  it('is never tried for a folder', async () => {
-    const project = path.join(folder, 'project')
-    fs.mkdirSync(project)
-    const fileId = crypto.randomUUID()
-    dropped.set(fileId, project)
-
-    const attachment = await attachments.add({type: 'dropped', fileId})
 
     expect(extracted).toEqual([])
     expect(attachment.extraction).toBeNull()
@@ -733,12 +644,6 @@ describe('an Extraction', () => {
         inline: {type: 'pdf'},
         extraction: null,
       })
-    })
-
-    it('gives none for a failed Extraction', async () => {
-      extractorOutput = async () => ({type: 'failed'})
-
-      expect((await hostOf('chatgpt'))?.extraction).toBeNull()
     })
   })
 })

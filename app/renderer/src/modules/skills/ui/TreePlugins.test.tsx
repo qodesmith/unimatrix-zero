@@ -256,60 +256,6 @@ it('says a Plugin gained a part that’s off in the Trees with only some of its 
   }
 })
 
-it('says which of its Skills main left off when the whole Plugin is switched on, and why', async () => {
-  await renderGroup({
-    plugins: [writer],
-    clashes: [
-      {
-        name: 'draft',
-        on: {type: 'folder', folder: '/Users/sam/skills'},
-        off: {
-          type: 'plugin',
-          name: 'Writer',
-          folder: '/Users/sam/plugins/writer',
-        },
-      },
-    ],
-  })
-
-  await plugin('Writer').getByRole('switch', {name: 'Writer'}).click()
-
-  await expect
-    .element(
-      page.getByText(
-        'Only one Skill named “draft” can be on in a Tree: the one from /Users/sam/skills is on, and the one from the Plugin “Writer” is off.'
-      )
-    )
-    .toBeVisible()
-})
-
-it('names each Plugin’s folder in a clash between two Plugins with one name', async () => {
-  await renderGroup({
-    plugins: [writer],
-    clashes: [
-      {
-        name: 'Writer:draft',
-        on: {type: 'plugin', name: 'Writer', folder: '/Users/sam/old/writer'},
-        off: {
-          type: 'plugin',
-          name: 'Writer',
-          folder: '/Users/sam/plugins/writer',
-        },
-      },
-    ],
-  })
-
-  await plugin('Writer').getByRole('switch', {name: 'Writer'}).click()
-
-  await expect
-    .element(
-      page.getByText(
-        'Only one Skill named “Writer:draft” can be on in a Tree: the one from the Plugin “Writer” at /Users/sam/old/writer is on, and the one from the Plugin “Writer” at /Users/sam/plugins/writer is off.'
-      )
-    )
-    .toBeVisible()
-})
-
 function pluginAt(folder: string) {
   return page
     .getByRole('group', {name: 'Plugins'})

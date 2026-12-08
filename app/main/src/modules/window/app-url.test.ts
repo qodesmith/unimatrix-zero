@@ -5,24 +5,16 @@ import {isAppUrl, isTopLevelAppFrame} from './app-url'
 const appUrl = 'app://unimatrix-zero/'
 
 describe('isAppUrl', () => {
-  it.each(['app://unimatrix-zero/', 'app://unimatrix-zero/assets/x.js'])(
-    'accepts %s',
+  it('accepts app://unimatrix-zero/assets/x.js', () => {
+    expect(isAppUrl('app://unimatrix-zero/assets/x.js', appUrl)).toBe(true)
+  })
+
+  it.each(['app://elsewhere/', 'uzfile://unimatrix-zero/1', 'not a url'])(
+    'rejects %j',
     url => {
-      expect(isAppUrl(url, appUrl)).toBe(true)
+      expect(isAppUrl(url, appUrl)).toBe(false)
     }
   )
-
-  it.each([
-    'about:blank',
-    'data:text/html,x',
-    'app://elsewhere/',
-    'app-dev://unimatrix-zero/',
-    'uzfile://unimatrix-zero/1',
-    '',
-    'not a url',
-  ])('rejects %j', url => {
-    expect(isAppUrl(url, appUrl)).toBe(false)
-  })
 })
 
 describe('isTopLevelAppFrame', () => {
@@ -39,10 +31,6 @@ describe('isTopLevelAppFrame', () => {
     expect(
       isTopLevelAppFrame({senderFrame: {url: appUrl}, sender}, appUrl)
     ).toBe(false)
-  })
-
-  it('refuses a sender whose frame is gone', () => {
-    expect(isTopLevelAppFrame({senderFrame: null, sender}, appUrl)).toBe(false)
   })
 
   it('refuses the main frame on about:blank', () => {

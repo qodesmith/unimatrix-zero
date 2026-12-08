@@ -9,10 +9,16 @@ export type KnownCapabilities = Pick<ProviderStatus, 'provider'> & {
 }
 
 /** Each connected Provider whose host has started this launch. */
-export function useProviderCapabilities(): KnownCapabilities[] {
-  const statuses = useSelector(useConnectionsStore(), state => state.statuses)
-
+export function knownCapabilities(
+  statuses: ProviderStatus[]
+): KnownCapabilities[] {
   return statuses.flatMap(({provider, capabilities}) =>
     capabilities === null ? [] : [{provider, capabilities}]
+  )
+}
+
+export function useProviderCapabilities(): KnownCapabilities[] {
+  return knownCapabilities(
+    useSelector(useConnectionsStore(), state => state.statuses)
   )
 }

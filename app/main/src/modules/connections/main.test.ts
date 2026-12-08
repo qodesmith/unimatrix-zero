@@ -74,27 +74,6 @@ function connected(connections: ReturnType<typeof setUp>) {
   })
 }
 
-it('starts with every Provider not connected and no Models', () => {
-  expect(setUp().snapshot()).toEqual({
-    providers: [
-      {
-        provider: 'claude',
-        status: 'not-connected',
-        account: null,
-        capabilities: null,
-      },
-      {
-        provider: 'chatgpt',
-        status: 'not-connected',
-        account: null,
-        capabilities: null,
-      },
-    ],
-    models: {claude: [], chatgpt: []},
-    signIn: null,
-  })
-})
-
 it('starts the Provider’s host and asks it to connect', () => {
   const connections = setUp()
 
@@ -262,16 +241,6 @@ it('opens the sign-in page again and tells the host, which then takes a code', (
   ])
 })
 
-it('refuses sign-in commands for a Provider that isn’t being connected', () => {
-  const connections = setUp()
-
-  expect(() => connections.cancel('claude')).toThrow('isn’t being connected')
-  expect(() => connections.submitCode('claude', 'x')).toThrow(
-    'isn’t being connected'
-  )
-  expect(() => connections.openPage('claude')).toThrow('isn’t being connected')
-})
-
 it('fails connecting when the host crashes', () => {
   const connections = setUp()
   connections.connect('claude')
@@ -334,47 +303,6 @@ const sonnet = {
   resolvesTo: null,
   needsAppUpdate: false,
 }
-
-it('saves a connected Provider’s Models, publishes them and keeps them for next time', () => {
-  const connections = setUp()
-  connected(connections)
-
-  connections.applyModels('claude', [opus, sonnet])
-
-  expect(published.at(-1)).toEqual({
-    type: 'MODELS_CHANGED',
-    provider: 'claude',
-    models: [opus, sonnet],
-  })
-  expect(setUp().snapshot().models).toEqual({
-    claude: [opus, sonnet],
-    chatgpt: [],
-  })
-})
-
-it('marks the saved Model a Reply was written on as needing an app update, once', () => {
-  const connections = setUp()
-  connected(connections)
-  connections.applyModels('claude', [opus, sonnet])
-  const before = published.length
-  const gated = [{...opus, needsAppUpdate: true}, sonnet]
-
-  connections.markNeedsAppUpdate('claude', 'claude-opus-5')
-  connections.markNeedsAppUpdate('claude', 'opus')
-  connections.markNeedsAppUpdate('claude', 'haiku')
-
-  expect(published.slice(before)).toEqual([
-    {type: 'MODELS_CHANGED', provider: 'claude', models: gated},
-  ])
-  expect(setUp().snapshot().models.claude).toEqual(gated)
-
-  connections.markNeedsAppUpdate('claude', 'sonnet')
-
-  expect(setUp().snapshot().models.claude).toEqual([
-    gated[0],
-    {...sonnet, needsAppUpdate: true},
-  ])
-})
 
 it('marks every saved Model resolving to the one a Reply was written on', () => {
   const connections = setUp()

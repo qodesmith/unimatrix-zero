@@ -5,6 +5,8 @@ import {bridge} from '#modules/bridge/main'
 import {useSelector} from '@tanstack/react-store'
 import {createContext, use} from 'react'
 
+import {updateLayout} from './layout-store'
+
 export const LayoutStoreContext = createContext<LayoutStore | null>(null)
 
 function useLayoutStore() {
@@ -22,12 +24,8 @@ export function useLayout(): Layout {
 export function useUpdateLayout() {
   const store = useLayoutStore()
 
-  return async (changes: LayoutUpdate) => {
-    const before = store.state
-    store.setState(current => ({...current, ...changes}))
-
-    const outcome = await bridge().send({type: 'layout.update', changes})
-
-    store.setState(() => (outcome.ok ? outcome.value : before))
-  }
+  return async (changes: LayoutUpdate) =>
+    updateLayout(store, changes, async saved =>
+      bridge().send({type: 'layout.update', changes: saved})
+    )
 }

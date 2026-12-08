@@ -47,7 +47,7 @@ function fakeMain() {
     on: (_event, listener) => listeners.push(listener),
   }
 
-  // oxlint-disable-next-line anti-slop/no-unknown-parameters -- tests send malformed commands too
+  // oxlint-disable-next-line anti-slop/no-unknown-parameters -- the port carries unparsed data, as from main
   function command(data: unknown) {
     for (const listener of listeners) listener({data})
   }
@@ -236,22 +236,7 @@ it('tells main each list the driver learns on its own', async () => {
   ])
 })
 
-it('streams a requested Reply back to main', async () => {
-  const main = fakeMain()
-  await runHost(main.port, () => createFakeDriver({delayMs: 0}))
-
-  main.command({type: 'reply.start', request})
-  await finished(main.sent)
-
-  expect(main.sent[1]).toEqual({
-    type: 'RUN_STARTED',
-    treeId: request.treeId,
-    replyId: request.replyId,
-  })
-  expect(main.sent.at(-1)).toMatchObject({status: 'complete'})
-})
-
-it('stops a Reply on main’s word', async () => {
+it('streams a Reply back to main, and stops it on main’s word', async () => {
   const main = fakeMain()
   await runHost(main.port, () => createFakeDriver({delayMs: 1}))
 
@@ -275,24 +260,12 @@ it('stops a Reply on main’s word', async () => {
   main.command({type: 'reply.stop', replyId: request.replyId})
   await finished(main.sent)
 
+  expect(main.sent[1]).toEqual({
+    type: 'RUN_STARTED',
+    treeId: request.treeId,
+    replyId: request.replyId,
+  })
   expect(main.sent.at(-1)).toMatchObject({status: 'stopped'})
-})
-
-it('drops a command that does not parse', async () => {
-  const main = fakeMain()
-  await runHost(main.port, () => createFakeDriver({delayMs: 0}))
-
-  const next = {...request, replyId: '01a16096-00af-7d3b-8205-6b76ddc26ce0'}
-
-  main.command({type: 'reply.start', request: {...request, extra: true}})
-  main.command({type: 'reply.start', request: next})
-  await finished(main.sent)
-
-  expect(
-    main.sent.filter(
-      message => 'replyId' in message && message.replyId !== next.replyId
-    )
-  ).toEqual([])
 })
 
 it('fails the Reply when the driver throws', async () => {

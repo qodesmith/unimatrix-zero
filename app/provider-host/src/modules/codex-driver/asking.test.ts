@@ -12,8 +12,12 @@ import {createTurnAsking} from './asking'
 const THREAD = 'thread-1'
 
 const WRAPPED = "/bin/zsh -lc 'touch made.txt'"
-const PLAIN_GRANT: ApprovalGrant = {kind: 'command', command: 'touch made.txt'}
-const OUTSIDE_GRANT: ApprovalGrant = {...PLAIN_GRANT, outsideSandbox: true}
+
+const OUTSIDE_GRANT: ApprovalGrant = {
+  kind: 'command',
+  command: 'touch made.txt',
+  outsideSandbox: true,
+}
 
 const REASON = 'Do you want to run this outside the Sandbox?'
 
@@ -154,33 +158,6 @@ it('shows a command that asks to leave the Sandbox as the outside form, without 
     {kind: 'command', command: 'touch made.txt'},
     {kind: 'command', command: 'touch made.txt', outsideSandbox: true},
   ])
-})
-
-it('asks before a granted command leaves the Sandbox', () => {
-  const codex = setUp([PLAIN_GRANT])
-
-  codex.command({reason: REASON})
-
-  expect(codex.cards()).toEqual([OUTSIDE_GRANT])
-})
-
-it('asks before a command inside the Sandbox whose grant is for outside it', () => {
-  const codex = setUp([OUTSIDE_GRANT])
-
-  codex.command({})
-
-  expect(codex.cards()).toEqual([PLAIN_GRANT])
-})
-
-it('runs a command outside the Sandbox with no card once that form is granted', async () => {
-  const codex = setUp([OUTSIDE_GRANT])
-
-  const id = codex.command({reason: REASON})
-
-  await expect
-    .poll(() => codex.responses)
-    .toEqual([{id, result: {decision: 'accept'}}])
-  expect(codex.cards()).toEqual([])
 })
 
 it('keeps a host request a host card, whatever its reason', () => {

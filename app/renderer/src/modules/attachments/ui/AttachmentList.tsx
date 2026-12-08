@@ -2,7 +2,6 @@ import type {PendingAdd} from '../attachment-add/use-attachment-add'
 import type {
   Attachment as AttachmentData,
   AttachmentKind,
-  InlineForm,
 } from '@uz/contract/attachments'
 import type {ProviderId} from '@uz/contract/providers'
 
@@ -25,11 +24,7 @@ import {
 } from '#shadcn/ui/dialog'
 import {Spinner} from '#shadcn/ui/spinner'
 import {Tooltip, TooltipContent, TooltipTrigger} from '#shadcn/ui/tooltip'
-import {
-  attachmentKind,
-  attachmentUrl,
-  planInline,
-} from '@uz/contract/attachments'
+import {attachmentKind, attachmentUrl} from '@uz/contract/attachments'
 import {formatSize} from '@uz/contract/sizes'
 import {cn} from 'cn'
 import {
@@ -43,7 +38,7 @@ import {
 } from 'lucide-react'
 import {useId} from 'react'
 
-import {COULDNT_READ, FILE_MISSING, PATH_ONLY_NOW, modelUse} from '../model-use'
+import {PATH_ONLY_NOW, attachmentNotes} from '../model-use'
 
 function RemoveAction({label, onClick}: {label: string; onClick: () => void}) {
   return (
@@ -233,20 +228,6 @@ function PendingAttachment({
   )
 }
 
-function noteOf(
-  attachment: AttachmentData,
-  pathOnly: boolean,
-  form: InlineForm | null | undefined
-) {
-  if (attachment.missing) return FILE_MISSING
-
-  if (pathOnly) return PATH_ONLY_NOW
-
-  if (attachment.extraction?.status === 'failed') return COULDNT_READ
-
-  return form === undefined ? null : modelUse(form, attachment)
-}
-
 interface AttachmentListProps {
   attachments: readonly AttachmentData[]
   provider?: ProviderId | null
@@ -273,8 +254,7 @@ export function AttachmentList({
 }: AttachmentListProps) {
   if (attachments.length === 0 && pending.length === 0) return null
 
-  // Planned together: one Prompt can pass Claude's media budget by itself.
-  const forms = provider ? planInline(provider, [attachments]).forms[0] : null
+  const notes = attachmentNotes(attachments, provider, pathOnly)
 
   return (
     <AttachmentGroup
@@ -295,7 +275,7 @@ export function AttachmentList({
           <Shown
             key={attachment.id}
             attachment={attachment}
-            note={noteOf(attachment, isPathOnly, forms?.[at])}
+            note={notes[at] ?? null}
             pathOnly={isPathOnly}
             onRemove={onRemove && (() => onRemove(attachment.id))}
             onWorkInFolder={onWorkInFolder}

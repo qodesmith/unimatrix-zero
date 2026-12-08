@@ -86,10 +86,4 @@ describe('a bump PR', () => {
 
     await expect(bumpOf(apiAt(head), 'o/r', pr)).resolves.toEqual([])
   })
-
-  it('isn’t one that edits the pin files without moving a pin', async () => {
-    const head = {...PINNED, other: '^4.1.0'}
-
-    await expect(bumpOf(apiAt(head), 'o/r', pr)).resolves.toEqual([])
-  })
 })

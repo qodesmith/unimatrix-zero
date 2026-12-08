@@ -109,25 +109,6 @@ it('says an SSE server works only on the Providers whose capabilities allow it, 
   await expect.element(notes).not.toBeInTheDocument()
 })
 
-it('names in an SSE server’s note only the Providers whose capabilities are known', async () => {
-  await renderGroup({
-    entries: [sseEntry],
-    providers: [
-      providerStatus('claude', null),
-      providerStatus('chatgpt', CAPABILITIES.chatgpt),
-    ],
-  })
-
-  await expect
-    .element(group().getByText('ChatGPT can’t use it.', {exact: true}))
-    .toBeVisible()
-  expect(
-    group()
-      .getByText(/Works with/u)
-      .query()
-  ).toBeNull()
-})
-
 it('says, per Provider, that a server couldn’t start with its message, and keeps only each one’s newest status', async () => {
   const main = await renderGroup(
     {
@@ -167,45 +148,6 @@ it('says, per Provider, that a server couldn’t start with its message, and kee
     provider: 'chatgpt',
     serverId: 'files',
     status: 'connected',
-  })
-
-  await expect.element(failed).not.toBeInTheDocument()
-})
-
-it('takes the statuses main sends with each change to the library in place of its own', async () => {
-  const failing = {
-    type: 'MCP_SERVER_STATUS',
-    provider: 'claude',
-    serverId: 'files',
-    status: 'failed',
-    message: 'npx: command not found',
-  } as const
-
-  const main = await renderGroup({entries: [localEntry()], status: [failing]}, [
-    'files',
-  ])
-
-  const failed = group().getByText(/couldn’t start/u)
-
-  await expect.element(failed).toBeVisible()
-
-  main.publish({
-    type: 'MCP_SERVERS_CHANGED',
-    mcpServers: {entries: [localEntry({name: 'My files'})]},
-    mcpServerStatus: [failing],
-    missingPrograms: [],
-  })
-
-  await expect
-    .element(group().getByRole('switch', {name: 'My files'}))
-    .toBeVisible()
-  await expect.element(failed).toBeVisible()
-
-  main.publish({
-    type: 'MCP_SERVERS_CHANGED',
-    mcpServers: {entries: [localEntry({name: 'My files'})]},
-    mcpServerStatus: [],
-    missingPrograms: [],
   })
 
   await expect.element(failed).not.toBeInTheDocument()

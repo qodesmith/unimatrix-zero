@@ -435,23 +435,6 @@ describe('the Permission mode label beside the Input', () => {
   })
 })
 
-it('creates a Tree and opens it', async () => {
-  globalThis.window.uz = fakeMain()
-  await renderApp()
-  await expect
-    .element(page.getByRole('complementary').getByText('Start a new Tree'))
-    .toBeVisible()
-
-  await sidebarNewTree().click()
-
-  await expect
-    .element(page.getByRole('button', {name: 'Untitled Tree'}))
-    .toHaveAttribute('aria-current', 'page')
-  await expect
-    .element(page.getByRole('heading', {name: 'Untitled Tree'}))
-    .toBeVisible()
-})
-
 it('continues the Thread from its last Reply once that Reply has finished', async () => {
   const main = fakeMain()
   globalThis.window.uz = main
@@ -692,30 +675,6 @@ describe('collapsing the sidebar', () => {
     ])
   })
 
-  it('closes at once, then opens again when main refuses to save it', async () => {
-    const main = fakeMain()
-    const refusal = Promise.withResolvers<CommandOutcome<'layout.update'>>()
-
-    globalThis.window.uz = {
-      ...main,
-      send: (async (command: Command) =>
-        command.type === 'layout.update'
-          ? refusal.promise
-          : main.send(command)) as Bridge['send'],
-    }
-    await renderApp()
-    await expect.poll(sidebarRight).toBeGreaterThan(0)
-
-    await page.getByRole('button', {name: 'Toggle Sidebar'}).click()
-    await expect.poll(sidebarRight).toBeLessThanOrEqual(0)
-
-    refusal.resolve({
-      ok: false,
-      error: {code: 'handler-failed', message: 'The disk is full.'},
-    })
-    await expect.poll(sidebarRight).toBeGreaterThan(0)
-  })
-
   it('starts closed when main saved it closed, without showing it open first, then follows main', async () => {
     const widths = watchCanvasWidths()
     const main = fakeMain({layout: {sidebarOpen: false}})
@@ -862,22 +821,6 @@ describe('with no Tree open', () => {
     await expect
       .element(page.getByRole('heading', {name: 'Untitled Tree'}))
       .toBeVisible()
-  })
-
-  it('invites a first Tree, with no Show Trees, when there are none', async () => {
-    globalThis.window.uz = fakeMain({layout: {sidebarOpen: false}})
-    await renderApp()
-
-    await expect
-      .element(
-        noTreeOpen().getByText(
-          'One conversation that can branch in any direction.'
-        )
-      )
-      .toBeVisible()
-    await expect
-      .element(noTreeOpen().getByRole('button', {name: 'Show Trees'}))
-      .not.toBeInTheDocument()
   })
 })
 

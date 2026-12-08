@@ -1,0 +1,69 @@
+import type {ProviderStatus} from '@uz/contract/providers'
+import type {RunFailure} from '@uz/contract/turns'
+
+import {afterEach, expect, it, vi} from 'vitest'
+
+import {describeFailure, retryHeldBecause} from './failure-words'
+
+afterEach(() => {
+  vi.unstubAllEnvs()
+})
+
+it.each([
+  [
+    {code: 'program-crashed', message: 'exit 137'},
+    'Claude stopped unexpectedly',
+  ],
+  [{code: 'host-crashed', message: 'exit 1'}, 'Claude stopped unexpectedly'],
+  [{code: 'disk-full', message: 'ENOSPC'}, 'Disk full'],
+  [
+    {code: 'host-unreachable', message: 'no reply in 5s'},
+    'Claude could not be reached',
+  ],
+  [
+    {code: 'provider-error', message: 'Overloaded, try again later'},
+    'Overloaded, try again later',
+  ],
+  [{code: 'driver-error', message: 'Bad frame'}, 'Bad frame'],
+  [
+    {code: 'needs-app-update', message: 'Model needs Codex 0.50'},
+    'Needs an app update',
+  ],
+  [{code: 'limit-reached', message: '5-hour limit'}, 'Limit reached'],
+  [
+    {code: 'too-long', message: 'Prompt is too long'},
+    'Too long for the Context window',
+  ],
+] satisfies [RunFailure, string][])(
+  'says why a Reply failed: %o reads "%s"',
+  (failure, line) => {
+    expect(describeFailure(failure, 'claude')).toBe(line)
+  }
+)
+
+it('says when a reached limit lifts, in local time', () => {
+  vi.stubEnv('TZ', 'Asia/Kolkata')
+
+  expect(
+    describeFailure(
+      {
+        code: 'limit-reached',
+        message: '5-hour limit',
+        resetsAt: '2026-10-19T15:05:00.000Z',
+      },
+      'claude'
+    )
+  ).toMatch(/^Limit reached · resets at (20|0?8):35\b/u)
+})
+
+it.each([
+  ['not-connected', 'Connect Claude to retry'],
+  ['starting', 'Claude is starting…'],
+  ['restarting', 'Claude is starting…'],
+  ['failed', "Claude isn't running"],
+] satisfies [ProviderStatus['status'], string][])(
+  'holds Retry while Claude is %s: "%s"',
+  (status, reason) => {
+    expect(retryHeldBecause(true, status, 'claude')).toBe(reason)
+  }
+)

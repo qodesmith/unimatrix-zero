@@ -16,6 +16,9 @@ export {anyConnected} from './cards'
 
 export {useConnections} from './use-connections'
 
-export {useProviderCapabilities} from './use-provider-capabilities'
+export {
+  knownCapabilities,
+  useProviderCapabilities,
+} from './use-provider-capabilities'
 
 export {useProviderStatus} from './use-provider-status'

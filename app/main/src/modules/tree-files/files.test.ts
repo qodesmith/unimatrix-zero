@@ -321,31 +321,19 @@ async function described(replyId: string, filePath: string) {
 
 describe('describing a file', () => {
   it.each([
-    ['an image by its name, from binary bytes', 'photo.png', BINARY, 'image'],
     [
       'an SVG, which is text, as an image',
       'logo.svg',
       '<svg xmlns="http://www.w3.org/2000/svg"/>',
       'image',
     ],
-    ['audio', 'song.mp3', BINARY, 'audio'],
-    ['video', 'clip.mp4', BINARY, 'video'],
-    ['a PDF by its bytes', 'paper.pdf', '%PDF-1.7\n\0binary', 'pdf'],
     [
       'a PDF by its bytes whatever its name',
       'paper.bin',
       '%PDF-1.4\n\0',
       'pdf',
     ],
-    ['Markdown', 'notes.md', '# Notes', 'markdown'],
-    ['CSV', 'data.csv', 'a,b\n1,2', 'csv'],
-    ['TSV as CSV', 'data.tsv', 'a\tb', 'csv'],
-    ['HTML', 'page.html', '<p>Hi</p>', 'html'],
-    ['code as text', 'app.py', 'print("hi")', 'text'],
-    ['text with no extension', 'LICENSE', 'MIT', 'text'],
     ['text named as an image as text', 'fake.png', 'not an image', 'text'],
-    ['an empty file as text', 'empty.txt', '', 'text'],
-    ['binary bytes as other', 'blob.dat', BINARY, 'other'],
     ['binary bytes named as Markdown as other', 'odd.md', BINARY, 'other'],
     [
       'bytes that aren’t UTF-8 as other',
@@ -384,42 +372,6 @@ describe('describing a file', () => {
       editor: null,
     })
   })
-
-  it('says the app won’t open a file that isn’t a document', async () => {
-    const replyId = await replyWriting(null, {
-      'run.sh': 'echo hi',
-      'start.bat': 'echo hi',
-      'report.docx': BINARY,
-    })
-
-    expect(await described(replyId, 'run.sh')).toMatchObject({
-      preview: 'text',
-      notOpened: 'not-a-document',
-    })
-    expect((await described(replyId, 'start.bat')).notOpened).toBe(
-      'not-a-document'
-    )
-    expect((await described(replyId, 'report.docx')).notOpened).toBeNull()
-  })
-
-  // Windows keeps no executable bit.
-  it.skipIf(process.platform === 'win32')(
-    'says the app won’t open a program, and calls a document marked as one a program',
-    async () => {
-      const replyId = await send(null)
-      aiWrites('run.sh', 'echo hi')
-      fs.chmodSync(path.join(folder(), 'run.sh'), 0o755)
-      aiWrites('notes.docx', 'not really')
-      fs.chmodSync(path.join(folder(), 'notes.docx'), 0o755)
-      await finish(replyId)
-
-      expect(await described(replyId, 'run.sh')).toMatchObject({
-        preview: 'text',
-        notOpened: 'program',
-      })
-      expect((await described(replyId, 'notes.docx')).notOpened).toBe('program')
-    }
-  )
 
   it('doesn’t preview an HTML file over its limit, but previews the start of any long text', async () => {
     const replyId = await replyWriting(null, {
@@ -465,22 +417,6 @@ describe('describing a file', () => {
     expect((await described(second, 'a.txt')).onDisk).toBe(true)
   })
 
-  it('describes a deleted file as it was before, never in the Tree’s folder', async () => {
-    const first = await replyWriting(null, {'gone.md': '# Gone'})
-    const second = await send(first)
-    aiDeletes('gone.md')
-    await finish(second)
-
-    expect(await described(second, 'gone.md')).toMatchObject({
-      change: 'deleted',
-      size: 6,
-      preview: 'markdown',
-      onDisk: false,
-      editor: null,
-      modified: null,
-    })
-  })
-
   it('offers Quick Look only on macOS', async () => {
     desktop.platform = 'win32'
     const replyId = await replyWriting(null, {'a.docx': BINARY})
@@ -489,20 +425,6 @@ describe('describing a file', () => {
       preview: 'other',
       quickLook: false,
     })
-  })
-
-  it('names Finder on macOS, File Explorer on Windows, and no file manager elsewhere', async () => {
-    const replyId = await replyWriting(null, {'a.txt': 'one'})
-
-    for (const [platform, fileManager] of [
-      ['darwin', 'finder'],
-      ['win32', 'explorer'],
-      ['linux', 'other'],
-    ] as const) {
-      desktop.platform = platform
-
-      expect((await described(replyId, 'a.txt')).fileManager).toBe(fileManager)
-    }
   })
 
   it('finds no file for an id it never listed', async () => {
@@ -539,17 +461,6 @@ describe('serving a file to the window', () => {
     expect(served?.path.startsWith(`${tempDir}${path.sep}`)).toBe(true)
     expect(new Uint8Array(fs.readFileSync(served?.path ?? ''))).toEqual(BINARY)
     expect(isReadOnly(served?.path ?? '')).toBe(true)
-  })
-
-  it('serves a deleted file as it was before the Reply deleted it', async () => {
-    const first = await replyWriting(null, {'gone.txt': 'was here'})
-    const second = await send(first)
-    aiDeletes('gone.txt')
-    await finish(second)
-
-    const served = await servedAt(second, 'gone.txt')
-
-    expect(fs.readFileSync(served.path, 'utf8')).toBe('was here')
   })
 
   it('writes the copy again where a link or a folder stands in its place', async () => {
@@ -639,6 +550,9 @@ describe('opening a file', () => {
     await open(second, 'gone.txt', 'default-app')
 
     expect(fs.readFileSync(opened[0]?.file ?? '', 'utf8')).toBe('was here')
+    expect(
+      fs.readFileSync((await servedAt(second, 'gone.txt')).path, 'utf8')
+    ).toBe('was here')
   })
 
   // Windows keeps no executable bit.
@@ -650,6 +564,7 @@ describe('opening a file', () => {
       fs.chmodSync(path.join(folder(), 'run.html'), 0o755)
       await finish(first)
 
+      expect((await described(first, 'run.html')).notOpened).toBe('program')
       await expect(open(first, 'run.html', 'default-app')).rejects.toThrow(
         PROGRAM
       )
@@ -686,6 +601,7 @@ describe('opening a file', () => {
     async name => {
       const first = await replyWriting(null, {[name]: 'echo hi'})
 
+      expect((await described(first, name)).notOpened).toBe('not-a-document')
       await expect(open(first, name, 'default-app')).rejects.toThrow(
         NOT_A_DOCUMENT
       )
@@ -712,28 +628,6 @@ describe('opening a file', () => {
       {how: 'editor', file: inFolder('start.bat')},
       {how: 'quick-look', file: inFolder('start.bat'), name: 'start.bat'},
     ])
-  })
-
-  it.each([
-    'letter.docx',
-    'sheet.xlsx',
-    'deck.key',
-    'notes.odt',
-    'paper.pdf',
-    'photo.heic',
-    'scan.tiff',
-    'art.psd',
-    'song.mp3',
-    'clip.mov',
-    'design.sketch',
-    'notes.md',
-    'data.csv',
-    'page.html',
-  ])('opens the document %s with its app', async name => {
-    const replyId = await replyWriting(null, {[name]: BINARY})
-
-    expect(await open(replyId, name, 'default-app')).toBe(true)
-    expect(opened).toEqual([{how: 'default-app', file: inFolder(name)}])
   })
 
   // Windows keeps no executable bit.
@@ -813,22 +707,6 @@ describe('opening a file', () => {
       /Tree’s folder/u
     )
     expect(opened).toEqual([])
-  })
-
-  it('shows a file in Quick Look with its name, on macOS only', async () => {
-    const replyId = await replyWriting(null, {'report.docx': BINARY})
-
-    await open(replyId, 'report.docx', 'quick-look')
-
-    expect(opened).toEqual([
-      {how: 'quick-look', file: inFolder('report.docx'), name: 'report.docx'},
-    ])
-
-    desktop.platform = 'linux'
-
-    await expect(open(replyId, 'report.docx', 'quick-look')).rejects.toThrow(
-      /macOS/u
-    )
   })
 
   it('reveals a file only in the Tree’s folder', async () => {

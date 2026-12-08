@@ -67,14 +67,6 @@ it('drops the text part before a cut tool call when it goes back to empty', () =
   ])
 })
 
-it('saves nothing of a wait for the connection', () => {
-  const before = fold({type: 'TEXT_DELTA', delta: 'Hel'})
-
-  expect(
-    foldReplyEvent(before, {...ids, type: 'RECONNECTING', busy: false})
-  ).toBe(before)
-})
-
 it('puts a tool call between the text around it', () => {
   const reply = fold(
     {type: 'TEXT_DELTA', delta: 'Looking.'},

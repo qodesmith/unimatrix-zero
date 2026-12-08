@@ -346,33 +346,6 @@ it('closes one started with other Skills, or a Skill under another Plugin’s na
   expect(warm.size).toBe(0)
 })
 
-it("gives back one whose tools differ only in ChatGPT's switches", () => {
-  const warm = warmSessions(6)
-  const one = session('s1', 'm1')
-  warm.add(one)
-  warm.release(one)
-
-  expect(
-    warm.claim(
-      {sessionId: 's1', messageId: 'm1'},
-      {
-        model: 'haiku',
-        compactionSettings: DEFAULTS,
-        permissionMode: FULL_ACCESS,
-        systemPrompt: '',
-        mcpServers: [],
-        skills: [],
-        tools: {
-          ...DEFAULT_TREE_TOOLS,
-          chatgptBuiltInSkills: !DEFAULT_TREE_TOOLS.chatgptBuiltInSkills,
-          chatgptRemotePlugins: !DEFAULT_TREE_TOOLS.chatgptRemotePlugins,
-        },
-      }
-    )
-  ).toBe(one)
-  expect(one.closed).toBe(false)
-})
-
 it('starts the idle wait over after each Reply', () => {
   const warm = warmSessions(6)
   const one = session('s1', 'm1')

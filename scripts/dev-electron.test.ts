@@ -116,24 +116,4 @@ describe('the dev Electron machine', () => {
       }
     })
   })
-
-  it('starts one Electron for two rebuilds that settle while the first is still exiting', () => {
-    const rebuiltMain = {type: 'rebuilt', bundle: 'main', at: 0} as const
-    const rebuiltHosts = {type: 'rebuilt', bundle: 'hosts', at: 400} as const
-
-    expect(
-      after(rebuiltMain, {type: 'settled'}, rebuiltHosts, {type: 'settled'})
-    ).toEqual(restarting)
-  })
-
-  it('stays stopped through a rebuild that settles after a stop was asked', () => {
-    expect(
-      after(
-        {type: 'rebuilt', bundle: 'main', at: 0},
-        {type: 'stopAsked'},
-        {type: 'settled'},
-        {type: 'exited'}
-      )
-    ).toEqual(stopping)
-  })
 })

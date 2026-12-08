@@ -204,21 +204,6 @@ it('adds a web server at once, and its toast turns it on in the open Tree', asyn
     ])
 })
 
-it('offers no “Turn on in this Tree” while no Tree is open', async () => {
-  const {name, transport} = webEntry()
-
-  await renderGroup({
-    imports: {codex: {servers: [{name, transport}], dropped: [], file: '/x'}},
-  })
-
-  await group().getByRole('button', {name: 'Import from Codex'}).click()
-
-  await expect.element(toastWith('Added “Calendar”')).toBeVisible()
-  expect(
-    page.getByRole('button', {name: 'Turn on in this Tree'}).query()
-  ).toBeNull()
-})
-
 async function fillInLocalServer() {
   await group().getByRole('button', {name: 'Add MCP server'}).click()
   await dialog().getByRole('textbox', {name: 'Name'}).fill('Files')
@@ -366,7 +351,7 @@ it('reviews a whole import that holds a local server, with what was dropped, and
   ])
 })
 
-it('adds an import with no local server at once, and its toast says what was dropped', async () => {
+it('adds an import with no local server at once, and its toast says what was dropped, offering no “Turn on in this Tree” while no Tree is open', async () => {
   const main = await renderGroup({
     imports: {
       codex: {
@@ -386,6 +371,9 @@ it('adds an import with no local server at once, and its toast says what was dro
       )
     )
     .toBeVisible()
+  expect(
+    page.getByRole('button', {name: 'Turn on in this Tree'}).query()
+  ).toBeNull()
   expect(review().query()).toBeNull()
   expect(main.sent.map(command => command.type)).toEqual([
     'mcp-server.import',
@@ -423,26 +411,6 @@ it('says when an import finds nothing to add, naming the file it read, or that t
     'mcp-server.import',
     'mcp-server.import',
   ])
-})
-
-it('says that servers Claude Code keeps for a single project aren’t imported, when a Claude Code import finds nothing', async () => {
-  await renderGroup({
-    imports: {
-      'claude-code': {
-        servers: [],
-        dropped: [],
-        file: '/home/sam/.claude.json',
-      },
-    },
-  })
-
-  await group().getByRole('button', {name: 'Import from Claude Code'}).click()
-
-  await expect
-    .element(group().getByRole('status'))
-    .toHaveTextContent(
-      'Found no MCP servers to add in /home/sam/.claude.json. Servers Claude Code keeps for a single project aren’t imported.'
-    )
 })
 
 it('says why main refused an import', async () => {

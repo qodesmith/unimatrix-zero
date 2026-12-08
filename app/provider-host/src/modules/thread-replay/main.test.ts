@@ -58,20 +58,6 @@ it('says when a tool failed, and leaves out the result of a call that got none',
   )
 })
 
-it('puts the label before the text of a Reply another Model wrote, and labels no empty Reply', () => {
-  const label = '[Reply written by GPT-6 Sol]'
-
-  expect(
-    replyText({
-      prompt: 'Hi',
-      attachments: [],
-      reply: [{type: 'text', text: 'Hello.'}],
-      label,
-    })
-  ).toBe('[Reply written by GPT-6 Sol]\n\nHello.')
-  expect(replyText({prompt: 'Hi', attachments: [], reply: [], label})).toBe('')
-})
-
 it('replays the whole Thread in order before the Prompt, without a Reply that showed nothing', () => {
   const [replay, ...rest] = replayed(
     [
@@ -81,7 +67,12 @@ it('replays the whole Thread in order before the Prompt, without a Reply that sh
         reply: [{type: 'text', text: 'Teal.'}],
         label: '[Reply written by GPT-6 Sol]',
       },
-      {prompt: 'And an animal?', attachments: [], reply: [], label: null},
+      {
+        prompt: 'And an animal?',
+        attachments: [],
+        reply: [],
+        label: '[Reply written by GPT-6 Sol]',
+      },
       {
         prompt: 'Still there?',
         attachments: [],

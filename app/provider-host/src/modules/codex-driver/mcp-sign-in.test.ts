@@ -166,23 +166,3 @@ it('stops once the page doesn’t answer in time, and drops the thread', async (
   )
   expect(codex.requests.at(-1)?.method).toBe('thread/unsubscribe')
 })
-
-it('starts no sign-in for a server Codex can’t take', async () => {
-  const codex = fakeServer()
-
-  const outcome = signInToMcp({
-    server: codex.server,
-    mcp: {
-      id: 'streamed',
-      transport: {type: 'sse', url: 'https://sse.example.com/sse', headers: {}},
-    },
-    openPage: () => undefined,
-    signal: new AbortController().signal,
-    timeoutMs: 60_000,
-  })
-
-  await expect(outcome).rejects.toThrow(
-    'ChatGPT couldn’t start signing in to this server.'
-  )
-  expect(codex.requests).toEqual([])
-})

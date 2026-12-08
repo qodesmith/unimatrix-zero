@@ -23,47 +23,13 @@ import {cn} from 'cn'
 import {ChevronRightIcon} from 'lucide-react'
 import {useState} from 'react'
 
-import {fileName} from '../file-name'
 import {useSubagentDescription} from '../use-live-reply'
+import {landsOutsideTree, whatItCouldReach, whatItDoes} from './approval-words'
 import {PasswordField} from './PasswordField'
-
-function landsOutsideTree(action: ApprovalAction) {
-  return !(action.kind === 'edit' && action.inTreeFiles)
-}
 
 type CardItem = Extract<ApprovalItem, {kind: 'card'}>
 
 type ReviewItem = Extract<ApprovalItem, {kind: 'review'}>
-
-function listed(names: string[]) {
-  if (names.length < 3) return names.join(' and ')
-
-  return `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`
-}
-
-function whatItDoes(
-  action: ApprovalAction,
-  serverName: (id: string) => string
-) {
-  switch (action.kind) {
-    case 'edit':
-      return `edit ${listed(action.inTreeFiles ? action.paths.map(fileName) : action.paths)}`
-    case 'command':
-      if (!action.outsideSandbox) return 'run this command'
-
-      return action.credentialsDenied
-        ? 'run this command outside the Sandbox'
-        : 'run this command on your whole computer'
-    case 'host':
-      return `connect to ${action.host}`
-    case 'mcp-tool':
-      return `use ${action.tool} from ${serverName(action.server)}`
-    case 'tool':
-      return `use ${action.name}`
-    default:
-      throw new Error('Unknown action.')
-  }
-}
 
 function CommandText({action}: {action: ApprovalAction}) {
   if (action.kind !== 'command') return null
@@ -73,18 +39,6 @@ function CommandText({action}: {action: ApprovalAction}) {
       {action.command}
     </pre>
   )
-}
-
-function whatItCouldReach(action: ApprovalAction) {
-  if (action.kind === 'host' && action.fromCommand) {
-    return `A command wants this connection. With it, the command could send your files to ${action.host} and download from there.`
-  }
-
-  if (action.kind !== 'command' || !action.outsideSandbox) return null
-
-  return action.credentialsDenied
-    ? 'Outside the Sandbox, it could read and change your files and reach the internet.'
-    : 'Outside the Sandbox, it could read and change any of your files, use your saved logins and reach the internet.'
 }
 
 function WhatItReaches({action}: {action: ApprovalAction}) {

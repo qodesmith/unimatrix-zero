@@ -116,15 +116,6 @@ it.runIf(process.platform === 'darwin')(
   }
 )
 
-it('puts the folder of the app’s own git last on PATH, after every folder of the user’s', () => {
-  const gitFolder = path.join('/data', 'unimatrix-zero', 'git')
-
-  expect(withFolderLast(base, gitFolder)).toStrictEqual({
-    ...base,
-    PATH: `/usr/bin${path.delimiter}${gitFolder}`,
-  })
-})
-
 it('adds to the Path a Windows environment holds, and to no second variable', () => {
   const windows = {Path: String.raw`C:\Windows\System32`, HOME: base.HOME}
   const gitFolder = String.raw`C:\data\vendor\git\cmd`
@@ -133,10 +124,6 @@ it('adds to the Path a Windows environment holds, and to no second variable', ()
     ...windows,
     Path: `${windows.Path}${path.delimiter}${gitFolder}`,
   })
-})
-
-it('leaves PATH alone where main names no folder, as on a Mac', () => {
-  expect(withFolderLast(base, undefined)).toBe(base)
 })
 
 const ownGitSetting = {

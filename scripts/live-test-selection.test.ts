@@ -100,10 +100,6 @@ describe('the live tests a PR that moves no pin runs', () => {
     ).toEqual(['[dep:stopped] stops a Reply'])
   })
 
-  it('leave out a changed test that carries no tag', () => {
-    expect(titlesOf(BASE.replace("'forgotten'", "'gone'"))).toEqual([])
-  })
-
   it('are every tagged test in a file that changed outside any test, or that is new', () => {
     const all = [
       '[records] [dep:warm] continues warm',
@@ -135,25 +131,6 @@ describe('the live tests a PR that moves no pin runs', () => {
     expect(titlesOf(source([STOPPED]), source([STOPPED, computed]))).toEqual([
       '[dep:stopped] stops a Reply',
     ])
-  })
-
-  it('refuses a live test file that doesn’t parse', () => {
-    expect(() => titlesOf('describe(')).toThrow(CLAUDE)
-  })
-
-  it('counts every tagged test at the head, in changed files and unchanged ones', () => {
-    expect(
-      pickLiveTests({
-        liveTests: [
-          {file: CLAUDE, before: BASE, after: BASE},
-          {file: CODEX, before: null, after: source([STOPPED, UNTAGGED])},
-        ],
-        changed: [],
-      })
-    ).toMatchObject({
-      picked: [{file: CODEX, title: '[dep:stopped] stops a Reply'}],
-      total: 4,
-    })
   })
 })
 

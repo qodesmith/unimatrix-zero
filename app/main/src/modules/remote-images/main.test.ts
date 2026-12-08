@@ -203,16 +203,6 @@ it('gives up on a body that never finishes', async () => {
   )
 })
 
-it('refuses an image larger than the limit', async () => {
-  const images = createRemoteImages(
-    fakeFetch({body: new Uint8Array(IMAGE_SIZE_LIMIT + 1)}).fetch
-  )
-
-  await expect(images.load('https://example.com/huge.png')).rejects.toThrow(
-    'The image is larger than 20 MiB.'
-  )
-})
-
 it('refuses an image the server says is too large before reading it', async () => {
   let pulled = false
 

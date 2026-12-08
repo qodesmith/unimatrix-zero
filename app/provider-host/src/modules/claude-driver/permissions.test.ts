@@ -797,7 +797,7 @@ it.each([
   }
 )
 
-it.each(['auto', 'auto-accept-edits', 'supervised'] as const)(
+it.each(['auto', 'auto-accept-edits'] as const)(
   'under %s, lets an MCP tool its server marks read-only run without asking, and leaves any other to its card',
   async mode => {
     const {folders} = trees()

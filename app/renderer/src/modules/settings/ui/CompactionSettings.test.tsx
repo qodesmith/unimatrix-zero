@@ -100,49 +100,14 @@ it('shows the slider’s maximum as Default, and saves moving there as unset', a
   await expect.element(slider()).toHaveAttribute('aria-valuetext', 'Default')
 })
 
-it('clamps a typed threshold to the Provider’s range, the top of it saving as unset', async () => {
-  const main = await renderCompaction('chatgpt')
+it('notes the Claude Compaction group’s reach once, under its legend, and under none of its controls', async () => {
+  const note = 'Every Thread, from its next Reply.'
+  await renderCompaction('claude')
+  const group = page.getByRole('group', {name: 'Claude Compaction'})
 
-  await threshold().fill('5')
-  await userEvent.keyboard('{Enter}')
-  await expect.element(threshold()).toHaveValue('20,000')
-
-  await threshold().fill('99,999,999')
-  await userEvent.keyboard('{Enter}')
-  await expect.element(threshold()).toHaveValue('Default')
-
-  expect(main.sent).toEqual([
-    {type: 'settings.update', changes: {chatgptCompactionThreshold: 20_000}},
-    {type: 'settings.update', changes: {chatgptCompactionThreshold: null}},
-  ])
-})
-
-it.each<{provider: ProviderId; legend: string}>([
-  {provider: 'claude', legend: 'Claude Compaction'},
-  {provider: 'chatgpt', legend: 'ChatGPT Compaction'},
-])(
-  'notes the $legend group’s reach once, under its legend, and under none of its controls',
-  async ({provider, legend}) => {
-    const note = 'Every Thread, from its next Reply.'
-    await renderCompaction(provider)
-    const group = page.getByRole('group', {name: legend})
-
-    await expect.element(group).toHaveAccessibleDescription(note)
-    expect(
-      group.element().querySelector('legend')?.nextElementSibling?.textContent
-    ).toBe(note)
-    expect(page.getByText(/next Reply/).elements()).toHaveLength(1)
-  }
-)
-
-it('puts back the saved threshold when the input is left empty', async () => {
-  const main = await renderCompaction('claude', {
-    claudeCompactionThreshold: 300_000,
-  })
-
-  await threshold().fill('')
-  await userEvent.tab()
-
-  await expect.element(threshold()).toHaveValue('300,000')
-  expect(main.sent).toEqual([])
+  await expect.element(group).toHaveAccessibleDescription(note)
+  expect(
+    group.element().querySelector('legend')?.nextElementSibling?.textContent
+  ).toBe(note)
+  expect(page.getByText(/next Reply/).elements()).toHaveLength(1)
 })

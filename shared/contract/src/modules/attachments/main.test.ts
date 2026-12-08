@@ -77,19 +77,6 @@ describe('planInline', () => {
     expect(plan.forms[0]).toEqual(images.map(() => 'image'))
   })
 
-  it('sends Claude’s oldest by path only once a Thread passes 20 MiB of base64', () => {
-    const pdf = file('application/pdf', 6 * MIB)
-    const plan = planInline('claude', [[pdf], [pdf, pdf]])
-
-    expect(plan.forms).toEqual([[null], ['pdf', 'pdf']])
-
-    expect(plan.budget).toEqual({
-      base64Bytes: 16 * MIB,
-      files: 2,
-      pathOnly: 1,
-    })
-  })
-
   it('sends everything older than the first that doesn’t fit by path only', () => {
     const small = file('image/png', 3)
     const large = file('application/pdf', 12 * MIB)

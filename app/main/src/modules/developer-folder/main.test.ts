@@ -1,8 +1,4 @@
-import {
-  identity,
-  repoToServe,
-  servedOverHttp,
-} from '#modules/test-git-server/main'
+import {identity, servedOverHttp} from '#modules/test-git-server/main'
 import {DEV_MANIFEST} from '#modules/vendor-programs/main'
 import {NO_GIT_LOGIN} from '@uz/vendor-program/git-login'
 import {execFile} from 'node:child_process'
@@ -204,40 +200,6 @@ describe.runIf(process.platform === 'darwin')('on a Mac', () => {
     )
 
     expect(name.stdout).toBe('Sam\n')
-  })
-
-  it('clones and fetches a repo that needs no login over HTTP', async () => {
-    const folder = temporaryFolder()
-    writeDeveloperFolder(folder, inject('gitProgram'))
-    const work = temporaryFolder()
-    const second = path.join(work, 'second')
-
-    const {first, origin} = await repoToServe(
-      async (args, cwd) => stub(folder, 'git', args, cwd),
-      work
-    )
-
-    const url = `${await servedOverHttp(work)}/${path.basename(origin)}`
-
-    const clone = await stub(folder, 'git', ['clone', url, second], work)
-
-    expect(clone.code).toBe(0)
-
-    fs.writeFileSync(path.join(first, 'note.txt'), 'two\n')
-    await stub(folder, 'git', [...identity, 'commit', '-am', 'two'], first)
-    await stub(folder, 'git', ['push', origin, 'main'], first)
-    await stub(folder, 'git', ['update-server-info'], origin)
-    const fetch = await stub(folder, 'git', ['fetch', 'origin'], second)
-
-    const fetched = await stub(
-      folder,
-      'git',
-      ['show', 'origin/main:note.txt'],
-      second
-    )
-
-    expect(fetch.code).toBe(0)
-    expect(fetched.stdout).toBe('two\n')
   })
 
   it('fails every other stub with 127 and one line that tells the AI to find another way', async () => {

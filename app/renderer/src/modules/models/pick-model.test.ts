@@ -3,7 +3,7 @@ import type {Model, ProviderStatus} from '@uz/contract/providers'
 import {CAPABILITIES} from '#modules/test-providers/main'
 import {expect, it} from 'vitest'
 
-import {pickModel} from './pick-model'
+import {pickModel, wantedOf} from './pick-model'
 
 const account = {email: 'sam@example.com', plan: 'Max'}
 
@@ -125,35 +125,6 @@ it('keeps a Reply’s Model by the id it recorded, named by the entry that resol
 
   expect(pick.selected).toEqual(opus())
   expect(pick.notice).toBeNull()
-})
-
-it('prefers a Model’s own id over another’s resolved id', () => {
-  const pick = pickModel({
-    wanted: recorded('claude', 'haiku'),
-    statuses: connected,
-    models: {
-      ...models,
-      claude: [model('opus', {resolvesTo: 'haiku'}), model('haiku')],
-    },
-  })
-
-  expect(pick.selected).toMatchObject({model: 'haiku', entry: 'haiku'})
-})
-
-it('names a Reply’s Model by its own entry over the default that resolves to it too', () => {
-  const pick = pickModel({
-    wanted: recorded('claude', 'opus-4-7'),
-    statuses: connected,
-    models: {
-      ...models,
-      claude: [
-        model('default', {isDefault: true, resolvesTo: 'opus-4-7'}),
-        model('opus', {resolvesTo: 'opus-4-7'}),
-      ],
-    },
-  })
-
-  expect(pick.selected).toMatchObject({model: 'opus-4-7', entry: 'opus'})
 })
 
 const opus47 = model('opus-4-7', {name: 'Opus 4.7'})
@@ -286,16 +257,6 @@ it('offers no Models of a Provider that isn’t connected', () => {
   expect(pick.groups.map(group => group.provider)).toEqual(['claude'])
 })
 
-it('offers no group for a connected Provider that hasn’t listed any Models', () => {
-  const pick = pickModel({
-    wanted: null,
-    statuses: connected,
-    models: {...models, claude: []},
-  })
-
-  expect(pick.groups).toEqual([{provider: 'chatgpt', models: chatgptModels}])
-})
-
 it('keeps a signed-out Provider’s Model, offering to sign in again and holding Send', () => {
   const pick = pickModel({
     wanted: recorded('claude', 'haiku'),
@@ -424,4 +385,22 @@ it('holds Send, saying so, when every Model of the Provider needs an app update'
   expect(pick.heldBecause).toBe(
     'Claude offers no Model this app version can use'
   )
+})
+
+it('wants the exact Model the attached Reply recorded over the last-used one', () => {
+  expect(
+    wantedOf(
+      null,
+      {provider: 'claude', model: 'opus-4-7'},
+      {provider: 'chatgpt', model: 'gpt-5'}
+    )
+  ).toEqual({provider: 'claude', model: 'opus-4-7', entry: null})
+})
+
+it('wants the last-used Model for a new Tree', () => {
+  expect(wantedOf(null, null, {provider: 'chatgpt', model: 'gpt-5'})).toEqual({
+    provider: 'chatgpt',
+    model: 'gpt-5',
+    entry: null,
+  })
 })

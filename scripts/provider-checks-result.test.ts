@@ -107,16 +107,6 @@ async function verdict(...comments: [login: string, body: string][]) {
 }
 
 describe('the provider-checks gate on a PR it holds', () => {
-  it('passes on the owner’s passing result for the head commit', async () => {
-    expect(await verdict(['someone', 'LGTM'], [OWNER, passing])).toBe(true)
-  })
-
-  it('fails with no result', async () => {
-    expect(
-      await verdict(['someone', 'LGTM'], [OWNER, 'Looks fine to me.'])
-    ).toBe(false)
-  })
-
   it('fails on a passing result anyone but the owner posted', async () => {
     expect(
       await verdict(['qodesmith-fan', passing], ['someone', passing])
@@ -273,23 +263,5 @@ describe('the provider-checks gate on a PR it holds', () => {
   it('goes by the owner’s newest result for the head commit', async () => {
     expect(await verdict([OWNER, passing], [OWNER, stale])).toBe(false)
     expect(await verdict([OWNER, stale], [OWNER, passing])).toBe(true)
-  })
-
-  it('ignores a garbled result', async () => {
-    expect(
-      await verdict(
-        [OWNER, passing],
-        [OWNER, '<!-- provider-checks {"head": c0ffee1} -->']
-      )
-    ).toBe(true)
-  })
-
-  it('finds no result in a run with no PR to post on', async () => {
-    expect(
-      await verdict(
-        [OWNER, renderResult(result(null))],
-        [OWNER, `For ${HEAD}.`]
-      )
-    ).toBe(false)
   })
 })

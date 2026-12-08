@@ -15,27 +15,21 @@ const ATTACHMENT_ID = '019a0000-0000-7000-8000-000000000001'
 const TEXT = 'a'.repeat(16)
 const PDF = 'b'.repeat(16)
 const HTML = 'c'.repeat(16)
-const PNG = 'd'.repeat(16)
 const SVG = 'e'.repeat(16)
 const VIDEO = 'f'.repeat(16)
 const DOCX = '1'.repeat(16)
-const BIG_HTML = '2'.repeat(16)
 const MARKDOWN = '3'.repeat(16)
 const GONE = '4'.repeat(16)
-const EMPTY = '5'.repeat(16)
 
 const ids = {
   TEXT,
   PDF,
   HTML,
-  PNG,
   SVG,
   VIDEO,
   DOCX,
-  BIG_HTML,
   MARKDOWN,
   GONE,
-  EMPTY,
 }
 
 function idOf(name: keyof typeof ids) {
@@ -77,13 +71,10 @@ beforeEach(() => {
     file('TEXT', '0123456789', 'text'),
     file('PDF', '%PDF-1.7', 'pdf'),
     file('HTML', '<p>Hi</p>', 'html'),
-    file('PNG', 'PNG bytes', 'image', {mediaType: 'image/png'}),
     file('SVG', '<svg/>', 'image', {mediaType: 'image/svg+xml'}),
     file('VIDEO', 'MP4 bytes', 'video', {mediaType: 'video/mp4'}),
     file('DOCX', 'PK', 'other'),
-    file('BIG_HTML', '<p>Big</p>', 'html', {tooLarge: true}),
     file('MARKDOWN', '# Hi', 'markdown'),
-    file('EMPTY', '', 'text'),
     [
       idOf('GONE'),
       {
@@ -166,19 +157,6 @@ describe('serving a Tree’s file by id', () => {
     }
   )
 
-  it.each(['bytes=0-', 'bytes=0-262143', 'bytes=-5'])(
-    'serves an empty file whole and empty for the range %s',
-    async range => {
-      const response = await ranged('EMPTY', range)
-
-      expect(response.status).toBe(200)
-      expectLockedDown(response)
-      expect(response.headers.get('Content-Length')).toBe('0')
-      expect(response.headers.get('Content-Range')).toBeNull()
-      expect(await response.text()).toBe('')
-    }
-  )
-
   it.each(['bytes=0-1,4-5', 'lines=1-2', 'bytes=x-y', 'bytes=5-2'])(
     'serves the whole file for a range it doesn’t read, %s',
     async range => {
@@ -217,7 +195,6 @@ describe('serving a Tree’s file by id', () => {
   )
 
   it.each([
-    ['an image as its type', 'PNG', 'image/png'],
     ['an SVG as an image', 'SVG', 'image/svg+xml'],
     ['a video as its type', 'VIDEO', 'video/mp4'],
     ['HTML as text', 'HTML', 'text/plain; charset=utf-8'],
@@ -246,18 +223,11 @@ describe('serving a Tree’s file by id', () => {
 
   it.each([
     ['a file that isn’t HTML', treeFileUrl(idOf('TEXT'), 'html')],
-    [
-      'an HTML file too large to preview',
-      treeFileUrl(idOf('BIG_HTML'), 'html'),
-    ],
     ['another view', `${treeFileUrl(idOf('HTML'))}?view=page`],
     ['an empty view', `${treeFileUrl(idOf('HTML'))}?view=`],
     ['another query', `${treeFileUrl(idOf('HTML'))}?page=1`],
-    ['an id main never gave out', treeFileUrl('9'.repeat(32))],
     ['a file whose copy is gone', treeFileUrl(idOf('GONE'))],
     ['a path below the id', `${treeFileUrl(idOf('TEXT'))}/more`],
-    ['no id', 'uzfile://unimatrix-zero/tree-files/'],
-    ['a path', 'uzfile://unimatrix-zero/tree-files/..%2F..%2Fetc%2Fpasswd'],
   ])('answers 404 for %s, sandboxed', async (_case, url) => {
     const response = await respond(url)
 

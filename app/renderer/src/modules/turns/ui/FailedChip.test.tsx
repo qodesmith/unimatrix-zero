@@ -137,19 +137,13 @@ function FailedReplies() {
   )
 }
 
-function savedReply(id: string, changes: Partial<Reply>): Reply {
-  return {...reply, id, ...changes}
-}
-
-async function renderSaved(...replies: Partial<Reply>[]) {
-  saved = replies.map((changes, nth) =>
-    savedReply(nth === 0 ? replyId : crypto.randomUUID(), changes)
-  )
+async function renderSaved(changes: Partial<Reply>) {
+  saved = [{...reply, ...changes}]
 
   const screen = await render(<FailedReplies />, {wrapper: Providers})
 
   await expect
-    .element(screen.getByRole('group', {name: 'Failed Reply'}).first())
+    .element(screen.getByRole('group', {name: 'Failed Reply'}))
     .toBeInTheDocument()
 
   return screen
@@ -163,37 +157,14 @@ function failed(failure: RunFailure): Partial<Reply> {
   }
 }
 
-it.each([
-  [{code: 'connection-lost', message: 'ECONNRESET'}, 'Connection lost'],
-  [
-    {code: 'program-crashed', message: 'exit 137'},
-    'Claude stopped unexpectedly',
-  ],
-  [{code: 'host-crashed', message: 'exit 1'}, 'Claude stopped unexpectedly'],
-  [{code: 'disk-full', message: 'ENOSPC'}, 'Disk full'],
-  [
-    {code: 'host-unreachable', message: 'no reply in 5s'},
-    'Claude could not be reached',
-  ],
-  [
-    {code: 'provider-error', message: 'Overloaded, try again later'},
-    'Overloaded, try again later',
-  ],
-  [{code: 'driver-error', message: 'Bad frame'}, 'Bad frame'],
-  [{code: 'fake-failure', message: 'Asked to fail'}, 'Asked to fail'],
-  [
-    {code: 'needs-app-update', message: 'Model needs Codex 0.50'},
-    'Needs an app update',
-  ],
-] satisfies [RunFailure, string][])(
-  'says why a Reply failed, and nothing it wrote: %o reads "%s"',
-  async (failure, line) => {
-    const screen = await renderSaved(failed(failure))
+it('says why a Reply failed, and nothing it wrote', async () => {
+  const screen = await renderSaved(
+    failed({code: 'fake-failure', message: 'Asked to fail'})
+  )
 
-    await expect.element(screen.getByText(line)).toBeVisible()
-    expect(screen.getByText('Half an answer').query()).toBeNull()
-  }
-)
+  await expect.element(screen.getByText('Asked to fail')).toBeVisible()
+  expect(screen.getByText('Half an answer').query()).toBeNull()
+})
 
 it('says only that a Reply failed when it has no reason', async () => {
   const screen = await renderSaved({
@@ -203,28 +174,6 @@ it('says only that a Reply failed when it has no reason', async () => {
   })
 
   await expect.element(screen.getByText('Failed', {exact: true})).toBeVisible()
-})
-
-it('says when a reached limit lifts, in local time', async () => {
-  const screen = await renderSaved(
-    failed({
-      code: 'limit-reached',
-      message: '5-hour limit',
-      resetsAt: '2026-10-19T15:05:00.000Z',
-    })
-  )
-
-  await expect
-    .element(screen.getByText(/^Limit reached · resets at /))
-    .toMatchTextContent(/at (20|0?8):35\b/u)
-})
-
-it('says only that the limit was reached when the Provider gave no reset time', async () => {
-  const screen = await renderSaved(
-    failed({code: 'limit-reached', message: '5-hour limit'})
-  )
-
-  await expect.element(screen.getByText('Limit reached')).toBeVisible()
 })
 
 it('says how far a Prompt ran over the Provider’s cap, and offers no Retry', async () => {
@@ -240,17 +189,6 @@ it('says how far a Prompt ran over the Provider’s cap, and offers no Retry', a
   await expect
     .element(screen.getByText(/^Prompt too long · /))
     .toMatchTextContent(/· 1\D240\D000 characters, limit 1\D048\D576$/u)
-  expect(screen.getByRole('button', {name: 'Retry'}).query()).toBeNull()
-})
-
-it('says the Prompt was too long for the Context window, and offers no Retry', async () => {
-  const screen = await renderSaved(
-    failed({code: 'too-long', message: 'Prompt is too long'})
-  )
-
-  await expect
-    .element(screen.getByText('Too long for the Context window'))
-    .toBeVisible()
   expect(screen.getByRole('button', {name: 'Retry'}).query()).toBeNull()
 })
 
@@ -311,40 +249,15 @@ it('holds Retry while offline, saying so, and frees it once the connection is ba
   expect(screen.getByText(/Offline/).query()).toBeNull()
 })
 
-it.each([
-  ['signed-out', 'Sign in to Claude again to retry'],
-  ['not-connected', 'Connect Claude to retry'],
-  ['starting', 'Claude is starting…'],
-  ['restarting', 'Claude is starting…'],
-  ['failed', "Claude isn't running"],
-] satisfies [ProviderStatus['status'], string][])(
-  'holds Retry while Claude is %s: "%s"',
-  async (status, reason) => {
-    main = fakeMain(status)
-    globalThis.window.uz = main
-    const screen = await renderSaved(failed(lost))
-
-    await expect
-      .element(screen.getByRole('button', {name: 'Retry'}))
-      .toBeDisabled()
-    await expect.element(screen.getByText(reason)).toBeVisible()
-  }
-)
-
-it('gates every failed Reply on one subscription to the Provider statuses', async () => {
-  let subscriptions = 0
-  globalThis.window.uz = {
-    ...main,
-    subscribe: listener => {
-      subscriptions += 1
-
-      return main.subscribe(listener)
-    },
-  }
-  const screen = await renderSaved(failed(lost), failed(lost))
+it('holds Retry while Claude is signed out, saying how to free it', async () => {
+  main = fakeMain('signed-out')
+  globalThis.window.uz = main
+  const screen = await renderSaved(failed(lost))
 
   await expect
-    .element(screen.getByRole('button', {name: 'Retry'}).nth(1))
-    .toBeEnabled()
-  expect(subscriptions).toBe(2)
+    .element(screen.getByRole('button', {name: 'Retry'}))
+    .toBeDisabled()
+  await expect
+    .element(screen.getByText('Sign in to Claude again to retry'))
+    .toBeVisible()
 })

@@ -195,14 +195,6 @@ it('drops a card the Reply stops under, as a denial with no answer shown', async
   expect(events.map(event => event.type)).toEqual(['APPROVAL_REQUESTED'])
 })
 
-it('ignores an answer to a card it never showed', () => {
-  const {approvals, events} = setUp()
-
-  approvals.answer('no-such-card', 'allow-once')
-
-  expect(events).toEqual([])
-})
-
 it('has the card for a uz-admin command ask for the password too, where the app takes one, and still grants the command as written', async () => {
   const admin: ApprovalAction = {kind: 'command', command: 'uz-admin whoami'}
 

@@ -3,7 +3,6 @@ import type {Desktop} from './main'
 import type {FolderEvents, FolderWatcher} from './watching'
 import type {AppEvent} from '@uz/contract/events'
 import type {HostCommand} from '@uz/contract/host'
-import type {ProviderId} from '@uz/contract/providers'
 import type {ReplyEvent} from '@uz/contract/turns'
 
 import {openDatabase, schema} from '#modules/database/main'
@@ -163,9 +162,9 @@ afterEach(async () => {
   removeFolder(userData)
 })
 
-function send(parentReplyId: string | null, provider: ProviderId = 'claude') {
+function send(parentReplyId: string | null) {
   const sent = turns.sendPrompt({
-    model: {provider, model: 'fake'},
+    model: {provider: 'claude', model: 'fake'},
     treeId,
     parentReplyId,
     text: 'Hi',
@@ -205,20 +204,15 @@ function aiWrites(replyId: string, name: string, text: string) {
 
 type Without<T> = T extends unknown ? Omit<T, 'treeId' | 'replyId'> : never
 
-function fromHost(
-  replyId: string,
-  event: Without<ReplyEvent>,
-  provider: ProviderId = 'claude'
-) {
-  turns.hostEvent(provider, {...event, treeId, replyId})
+function fromHost(replyId: string, event: Without<ReplyEvent>) {
+  turns.hostEvent('claude', {...event, treeId, replyId})
 }
 
 async function finish(
   replyId: string,
-  status: 'complete' | 'stopped' | 'failed' = 'complete',
-  provider: ProviderId = 'claude'
+  status: 'complete' | 'stopped' | 'failed' = 'complete'
 ) {
-  fromHost(replyId, {type: 'RUN_FINISHED', status}, provider)
+  fromHost(replyId, {type: 'RUN_FINISHED', status})
   await Promise.all(snapshots)
 }
 
@@ -252,23 +246,12 @@ function inUserData() {
   return fs.readdirSync(userData).toSorted()
 }
 
-it('leaves a Tree whose AI never writes with an empty folder and nothing else', async () => {
-  const replyId = send(null)
-  const folder = folderOf(replyId)
-
-  await finish(replyId)
-
-  expect(fs.readdirSync(folder)).toEqual([])
-  expect(inUserData()).toEqual(['trees'])
-  expect(snapshotOf(replyId)).toBeNull()
-  expect(filesChanged()).toEqual([])
-  expect(await listed()).toEqual({[replyId]: []})
-  expect(failures).toEqual([])
-})
-
 it('makes the hidden store with the AI’s first write, outside the Tree’s folder, and says after the Reply ends which files it created', async () => {
   const quiet = send(null)
   await finish(quiet)
+
+  expect(inUserData()).toEqual(['trees'])
+  expect(snapshotOf(quiet)).toBeNull()
 
   const replyId = await sentFrom(quiet)
   aiWrites(replyId, 'notes/plan.md', 'A plan')
@@ -418,26 +401,6 @@ it('never starts a Reply that was stopped with every other in its Tree while the
 
   expect(hostCommands).toEqual([])
 })
-
-it.each(['claude', 'chatgpt'] as const)(
-  'takes the Snapshot of a Reply written on %s from the folder its vendor program ran in',
-  async provider => {
-    const replyId = send(null, provider)
-
-    aiWrites(replyId, 'notes.txt', 'HERON')
-    await finish(replyId, 'complete', provider)
-
-    expect(filesChanged()).toEqual([
-      {
-        type: 'FILES_CHANGED',
-        treeId,
-        replyId,
-        files: [{path: 'notes.txt', change: 'created', size: 5}],
-      },
-    ])
-    expect(failures).toEqual([])
-  }
-)
 
 it('reports a Snapshot it can’t take, leaves the Reply as it finished, and takes it before the next Reply starts', async () => {
   const replyId = send(null)

@@ -1,6 +1,5 @@
 import type {Settings} from '@uz/contract/settings'
 
-import {FONT_SIZE} from '@uz/contract/settings'
 import {afterEach, expect, it} from 'vitest'
 import {render} from 'vitest-browser-react'
 import {userEvent} from 'vitest/browser'
@@ -83,22 +82,6 @@ it('keeps ⌘+ and ⌘− from zooming the page', async () => {
 
   expect(pressMeta('=').defaultPrevented).toBe(true)
   expect(pressMeta('-').defaultPrevented).toBe(true)
-})
-
-it('saves nothing on ⌘+ at the largest font size', async () => {
-  const main = await renderFollowFontSize({fontSize: FONT_SIZE.max})
-  await expect.poll(rootFontSize).toBe(`${FONT_SIZE.max}px`)
-
-  pressMeta('=')
-  pressMeta('-')
-
-  await expect.poll(() => main.sent.length).toBeGreaterThan(0)
-  expect(main.sent).toEqual([
-    {
-      type: 'settings.update',
-      changes: {fontSize: FONT_SIZE.max - FONT_SIZE.step},
-    },
-  ])
 })
 
 it('grows text with the font size and leaves the layout as it is', async () => {

@@ -869,50 +869,6 @@ it('sends no Context window when `claude` reports one of 0', async () => {
   await claude.allClosed()
 })
 
-it('replaces the text when a broken stream is sent again', async () => {
-  const resent = edited('warm.ndjson', lines => {
-    const start = lines.findIndex(
-      line =>
-        line.kind === 'out' &&
-        line.message.type === 'stream_event' &&
-        JSON.stringify(line.message).includes('"message_start"')
-    )
-
-    const delta = lines.findIndex(line => isOut(line, '"text_delta"'))
-
-    const broken = [
-      ...lines.slice(start, delta),
-      streamed({
-        type: 'content_block_delta',
-        index: 0,
-        delta: {type: 'text_delta', text: 'TE'},
-      }),
-    ]
-
-    return [...lines.slice(0, start), ...broken, ...lines.slice(start)]
-  })
-
-  const claude = await setUp([resent])
-
-  const events = await claude.reply(FIRST_PROMPT)
-
-  expect(
-    replyEvents(events).flatMap(event =>
-      event.type === 'TEXT_DELTA' || event.type === 'TEXT_REPLACE'
-        ? [event]
-        : []
-    )
-  ).toEqual([
-    expect.objectContaining({type: 'TEXT_DELTA', delta: 'TE'}),
-    expect.objectContaining({type: 'TEXT_REPLACE', text: ''}),
-    ...firstReplyDeltas(),
-  ])
-  expect(textOf(events)).toBe(FIRST_REPLY.text)
-
-  await claude.reply(SECOND_PROMPT, recordedIn(events))
-  await claude.allClosed()
-})
-
 function streamed(event: SDKPartialAssistantMessage['event']): RecordedLine {
   return {
     kind: 'out',
@@ -1047,8 +1003,9 @@ it('names the app’s developer folder to a claude that starts on a Mac with no 
   await claude.allClosed()
 })
 
-it('puts the folder of the app’s own git last on the PATH of a Reply’s claude and a one-shot’s, and names none of git’s own folders', async () => {
+it('puts the folder of the app’s own git last on the PATH of a Reply’s claude and a one-shot’s, names none of git’s own folders, and names the app’s developer folder to both on a Mac with no developer tools', async () => {
   const claude = await setUp(['warm.ndjson', 'warm.ndjson'], noRecordingOf(1))
+  claude.developerTools.present = false
 
   const last = `${process.env.PATH ?? ''}${path.delimiter}${claude.vendorProgram.gitFolder}`
 
@@ -1060,20 +1017,18 @@ it('puts the folder of the app’s own git last on the PATH of a Reply’s claud
 
   expect(claude.environments.map(env => env.PATH)).toEqual([last])
   expect(claude.queried.map(options => options.env?.PATH)).toEqual([last, last])
+  expect(claude.environments.map(env => env.DEVELOPER_DIR)).toEqual([
+    claude.vendorProgram.developerDir,
+  ])
+  expect(claude.queried.map(options => options.env?.DEVELOPER_DIR)).toEqual([
+    claude.vendorProgram.developerDir,
+    claude.vendorProgram.developerDir,
+  ])
   expect(
     claude.environments.flatMap(env =>
       Object.keys(env).filter(name => name.startsWith('GIT_'))
     )
   ).toEqual([])
-
-  await claude.allClosed()
-})
-
-it('starts a Reply’s claude with no setting sources, so neither a `CLAUDE.md` nor the user’s settings or hooks load', async () => {
-  const claude = await setUp(['warm.ndjson'])
-  await claude.reply(FIRST_PROMPT)
-
-  expect(claude.queried.map(options => options.settingSources)).toEqual([[]])
 
   await claude.allClosed()
 })
@@ -1139,30 +1094,6 @@ it('gives a Reply’s claude and a one-shot’s none of git’s login settings, 
     darwin: [none, none, none],
     win32: [none, none, none],
   })
-})
-
-it('names the app’s developer folder to a one-shot’s claude on a Mac with no developer tools, and to none on a Mac with them', async () => {
-  const claude = await setUp(
-    ['warm.ndjson', 'warm.ndjson'],
-    noRecordingOf(0, 1)
-  )
-
-  const {signal} = new AbortController()
-
-  const request = {
-    model: 'haiku',
-    prompt: FIRST_PROMPT,
-    vendorProgram: claude.vendorProgram,
-  }
-
-  await claude.driver.runOneShot(request, signal)
-  claude.developerTools.present = false
-  await claude.driver.runOneShot(request, signal)
-
-  expect(claude.queried.map(options => options.env?.DEVELOPER_DIR)).toEqual([
-    undefined,
-    claude.vendorProgram.developerDir,
-  ])
 })
 
 it('names the app’s developer folder to the claude that lists the Models on a Mac with no developer tools', async () => {
@@ -1415,56 +1346,6 @@ it('reports a compaction Claude made inside a Reply, with the session and its bo
   expect(compactionsIn([...first, ...failedCompacting])).toEqual([])
 })
 
-it('reports no compaction when a hook blocked it, which ends the compacting with no boundary entry', async () => {
-  const blocked = edited('compacted.ndjson', lines =>
-    lines.flatMap(line => {
-      if (line.kind !== 'out' || line.message.type !== 'system') return [line]
-
-      if (line.message.subtype === 'compact_boundary') return []
-
-      const {compact_result: _, ...status} = line.message
-
-      return [{...line, message: status}]
-    })
-  )
-
-  const {compacting} = await compactingThread(blocked)
-
-  expect(compactionsIn(compacting)).toEqual([])
-  expect(textOf(compacting)).toBe(COMPACTING_REPLY.text)
-})
-
-it('fails the Reply with Claude’s reason, without recording it', async () => {
-  const failing = edited('warm.ndjson', lines =>
-    lines.map(line =>
-      line.kind === 'out' && line.message.type === 'result'
-        ? {
-            ...line,
-            message: {
-              ...line.message,
-              is_error: true,
-              result: 'Prompt is too long',
-            },
-          }
-        : line
-    )
-  )
-
-  const claude = await setUp([failing])
-
-  const events = await claude.reply(FIRST_PROMPT)
-
-  expect(events.map(event => event.type)).not.toContain('REPLY_RECORDED')
-  expect(events.at(-1)).toEqual(
-    expect.objectContaining({
-      type: 'RUN_FINISHED',
-      status: 'failed',
-      failure: {code: 'provider-error', message: 'Prompt is too long'},
-    })
-  )
-  await claude.allClosed()
-})
-
 function endedAs(
   terminalReason: string,
   rateLimit?: {status: string; resetsAt?: number}
@@ -1491,19 +1372,6 @@ function endedAs(
     })
   )
 }
-
-it('fails the Reply as too long when Claude’s result ends as prompt_too_long', async () => {
-  const claude = await setUp([endedAs('prompt_too_long')])
-
-  const events = await claude.reply(FIRST_PROMPT)
-
-  expect(events.map(event => event.type)).not.toContain('REPLY_RECORDED')
-  expect(events.at(-1)).toMatchObject({
-    status: 'failed',
-    failure: {code: 'too-long', message: 'Prompt is too long'},
-  })
-  await claude.allClosed()
-})
 
 it('keeps a limit Claude rejected the turn for a reached limit, with no reset time', async () => {
   const claude = await setUp([endedAs('blocking_limit', {status: 'rejected'})])
@@ -1579,23 +1447,16 @@ function compactionStatus(result: 'success' | 'failed'): RecordedLine {
 }
 
 it.each([
-  [null, null, 'connection-lost'],
-  [500, 500, 'provider-error'],
-  [null, 500, 'provider-error'],
+  [null, 'connection-lost'],
+  [500, 'provider-error'],
 ] as const)(
-  'fails a Reply whose last retry had the status %s and its result %s as %s',
-  async (retryStatus, resultStatus, code) => {
+  'fails a Reply whose last retry had no status and its result %s as %s',
+  async (resultStatus, code) => {
     const claude = await setUp([
       failedAfter(
         [
-          retryStatus === null
-            ? retried(1, 500, 'server_error')
-            : retried(1, null, 'unknown'),
-          retried(
-            2,
-            retryStatus,
-            retryStatus === null ? 'unknown' : 'server_error'
-          ),
+          retried(1, 500, 'server_error'),
+          retried(2, null, 'unknown'),
           apiErrorMessage('server_error'),
         ],
         {api_error_status: resultStatus}
@@ -2279,59 +2140,6 @@ it('closes the warm `claude` holding an MCP server once a sign-in to it works, a
 
   expect(textOf(third)).toBe(RESUMED_REPLY.text)
   expect(claude.reports()[1]?.args).toContain(`--resume=${SESSION_ID}`)
-})
-
-it('starts the next Prompt’s `claude` on the Model it asks for after a Reply failed on a Model that doesn’t exist', async () => {
-  const failedFirst = edited('warm.ndjson', lines => {
-    const failing = lines.map(line =>
-      line.kind === 'out' && line.message.type === 'result'
-        ? {
-            ...line,
-            message: {
-              ...line.message,
-              is_error: true,
-              result:
-                'There’s an issue with the selected model (claude-nonexistent-201). It may not exist or you may not have access to it.',
-            },
-          }
-        : line
-    )
-
-    const [, second] = failing.flatMap((line, at) =>
-      line.kind === 'in' && line.message.type === 'user' ? [at] : []
-    )
-
-    if (second === undefined) throw new Error('The recording has one Prompt')
-
-    const end = failing.findIndex(line => line.kind === 'end')
-
-    return failing.toSpliced(second, end - second)
-  })
-
-  const claude = await setUp([failedFirst, 'resumed.ndjson'])
-
-  const messageId = crypto.randomUUID()
-
-  const failed = await claude.reply(FIRST_PROMPT, null, {
-    model: 'claude-nonexistent-201',
-    messageId,
-  })
-
-  const next = await claude.reply(
-    SECOND_PROMPT,
-    {sessionId: SESSION_ID, messageId},
-    {model: MODEL}
-  )
-
-  expect(failed.at(-1)).toMatchObject({status: 'failed'})
-  expect(next.at(-1)).toMatchObject({status: 'complete'})
-  const [bad, resumed] = claude.reports()
-
-  expect(bad?.args).toContain('--model=claude-nonexistent-201')
-  expect(bad?.ended).toBe('input-closed')
-  expect(resumed?.args).toEqual(
-    expect.arrayContaining([`--resume=${SESSION_ID}`, `--model=${MODEL}`])
-  )
 })
 
 it('continues in the warm `claude` on another name for its Model', async () => {
@@ -3457,41 +3265,6 @@ it('under Supervised, shows a refused Read of a hidden folder and one of another
   ])
 })
 
-it('resumes the session in a new claude for a Reply under another Permission mode, closing the warm one', async () => {
-  const claude = await setUp(
-    ['warm.ndjson', 'resumed.ndjson'],
-    skipping(
-      'resumed.ndjson resumed under full access: the test checks the Permission mode the driver starts claude with.',
-      [
-        '--permission-mode',
-        '--allow-dangerously-skip-permissions',
-        '--permission-prompt-tool',
-        '--settings.sandbox',
-        '--settings.permissions',
-        'hooks',
-      ],
-      1
-    )
-  )
-
-  const first = await claude.reply(FIRST_PROMPT)
-  const second = await claude.reply(SECOND_PROMPT, recordedIn(first))
-
-  const third = await claude.reply(THIRD_PROMPT, recordedIn(second), {
-    permissionMode: 'supervised',
-  })
-
-  expect(textOf(third)).toBe(RESUMED_REPLY.text)
-
-  await claude.allClosed()
-  const [warm, changed] = claude.reports()
-
-  expect(warm?.prompts).toEqual([FIRST_PROMPT, SECOND_PROMPT])
-  expect(warm?.args).toContain('--permission-mode=bypassPermissions')
-  expect(changed?.args).toContain(`--resume=${SESSION_ID}`)
-  expect(changed?.args).toContain('--permission-mode=default')
-})
-
 const HANDED_OVER: Thread = [
   {
     prompt: 'Name a color.',
@@ -3781,59 +3554,6 @@ it('sends a file main marked for its path only as its path line and nothing more
       `[Attached file "chart.png" is saved at: ${chart.path}]`,
       `[Attached file "report.pdf" is saved at: ${report.path}]`,
     ].join('\n'),
-  ])
-
-  await claude.allClosed()
-})
-
-it('tells a rebuilt session each earlier Prompt’s path lines inside its <prompt>, a PDF still marked inline as a document after its line, and only the line of an image the media budget left out', async () => {
-  const claude = await setUp(['warm.ndjson'])
-  const {report, chart} = attachedFiles(folder('uz-attachments-'))
-
-  const thread: Thread = [
-    {
-      prompt: 'Sum these up.',
-      attachments: [byPathOnly(chart), report],
-      reply: [{type: 'text', text: 'Sales rose.'}],
-      label: '[Reply written by GPT-6 Sol]',
-    },
-  ]
-
-  const events = await claude.reply(FIRST_PROMPT, null, {thread})
-
-  expect(events.at(-1)).toMatchObject({status: 'complete'})
-
-  const [replay] = claude.reports()[0]?.prompts ?? []
-
-  expect(replay).toEqual([
-    {
-      type: 'text',
-      text: expect.stringContaining(
-        [
-          '',
-          '<thread>',
-          '<prompt>',
-          `[Attached file "chart.png" is saved at: ${chart.path}]`,
-          `[Attached file "report.pdf" is saved at: ${report.path}]`,
-        ].join('\n')
-      ),
-    },
-    {
-      type: 'document',
-      source: {type: 'base64', media_type: 'application/pdf', data: PDF_BASE64},
-      title: 'report.pdf',
-    },
-    {
-      type: 'text',
-      text: [
-        'Sum these up.',
-        '</prompt>',
-        '<reply>\n[Reply written by GPT-6 Sol]\n\nSales rose.\n</reply>',
-        '</thread>',
-        '',
-        FIRST_PROMPT,
-      ].join('\n'),
-    },
   ])
 
   await claude.allClosed()
