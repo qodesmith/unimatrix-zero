@@ -5,7 +5,12 @@ import fs from 'node:fs'
 import {stat} from 'node:fs/promises'
 import {Readable} from 'node:stream'
 
-import {AS_DOWNLOAD, LOCKED_DOWN, attachmentResponse} from './attachment-file'
+import {
+  AS_DOWNLOAD,
+  AS_TEXT,
+  LOCKED_DOWN,
+  attachmentResponse,
+} from './attachment-file'
 
 const FILE_HOST = 'unimatrix-zero'
 
@@ -35,10 +40,6 @@ const HTML_VIEW_CSP = [
   'font-src data:',
   'media-src data:',
 ].join('; ')
-
-const TEXT = 'text/plain; charset=utf-8'
-
-const AS_TEXT = {'Content-Type': TEXT}
 
 const TYPE_HEADERS = {
   image: null,

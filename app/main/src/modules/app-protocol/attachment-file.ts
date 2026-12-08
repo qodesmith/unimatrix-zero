@@ -22,11 +22,16 @@ export const LOCKED_DOWN = {
   'X-Content-Type-Options': 'nosniff',
 }
 
-/** Never `application/pdf`: Chromium's PDF viewer would show it in a frame. */
+/**
+ * Never `application/pdf`: Chromium's PDF viewer would show it in a frame
+ * (ADR 0014).
+ */
 export const AS_DOWNLOAD = {
   'Content-Type': 'application/octet-stream',
   'Content-Disposition': 'attachment',
 }
+
+export const AS_TEXT = {'Content-Type': 'text/plain; charset=utf-8'}
 
 function refused(status: 403 | 404) {
   return new Response(null, {status, headers: LOCKED_DOWN})
@@ -35,10 +40,7 @@ function refused(status: 403 | 404) {
 function typeHeaders(mediaType: AttachmentMediaType) {
   if (mediaType === 'application/pdf') return AS_DOWNLOAD
 
-  return {
-    'Content-Type':
-      mediaType === 'text/plain' ? 'text/plain; charset=utf-8' : mediaType,
-  }
+  return mediaType === 'text/plain' ? AS_TEXT : {'Content-Type': mediaType}
 }
 
 export async function attachmentResponse(

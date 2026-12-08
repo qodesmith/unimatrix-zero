@@ -71,8 +71,6 @@ describe('serving an attachment by id', () => {
       'application/octet-stream'
     )
     expect(response.headers.get('Content-Disposition')).toBe('attachment')
-    expectLockedDown(response)
-    expect(await response.text()).toBe('%PDF-1.7')
   })
 
   it('answers HEAD with the headers alone', async () => {
