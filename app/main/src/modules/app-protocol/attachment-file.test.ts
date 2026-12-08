@@ -11,6 +11,7 @@ import {attachmentResponse} from './attachment-file'
 const IMAGE_ID = '019a0000-0000-7000-8000-000000000001'
 const TEXT_ID = '019a0000-0000-7000-8000-000000000002'
 const GONE_ID = '019a0000-0000-7000-8000-000000000003'
+const PDF_ID = '019a0000-0000-7000-8000-000000000004'
 
 let folder: string
 let originals: Map<string, {path: string; mediaType: AttachmentMediaType}>
@@ -19,10 +20,12 @@ beforeEach(() => {
   folder = fs.mkdtempSync(path.join(os.tmpdir(), 'uz-uzfile-'))
   fs.writeFileSync(path.join(folder, 'image'), 'PNG bytes')
   fs.writeFileSync(path.join(folder, 'text'), 'Hello')
+  fs.writeFileSync(path.join(folder, 'pdf'), '%PDF-1.7')
   originals = new Map([
     [IMAGE_ID, {path: path.join(folder, 'image'), mediaType: 'image/png'}],
     [TEXT_ID, {path: path.join(folder, 'text'), mediaType: 'text/plain'}],
     [GONE_ID, {path: path.join(folder, 'gone'), mediaType: 'image/png'}],
+    [PDF_ID, {path: path.join(folder, 'pdf'), mediaType: 'application/pdf'}],
   ])
 })
 
@@ -59,6 +62,17 @@ describe('serving an attachment by id', () => {
       'text/plain; charset=utf-8'
     )
     expect(await response.text()).toBe('Hello')
+  })
+
+  it('serves a PDF as a download, never as application/pdf', async () => {
+    const response = await respond(attachmentUrl(PDF_ID))
+
+    expect(response.headers.get('Content-Type')).toBe(
+      'application/octet-stream'
+    )
+    expect(response.headers.get('Content-Disposition')).toBe('attachment')
+    expectLockedDown(response)
+    expect(await response.text()).toBe('%PDF-1.7')
   })
 
   it('answers HEAD with the headers alone', async () => {

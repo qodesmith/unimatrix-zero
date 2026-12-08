@@ -5,7 +5,7 @@ import fs from 'node:fs'
 import {stat} from 'node:fs/promises'
 import {Readable} from 'node:stream'
 
-import {LOCKED_DOWN, attachmentResponse} from './attachment-file'
+import {AS_DOWNLOAD, LOCKED_DOWN, attachmentResponse} from './attachment-file'
 
 const FILE_HOST = 'unimatrix-zero'
 
@@ -37,12 +37,6 @@ const HTML_VIEW_CSP = [
 ].join('; ')
 
 const TEXT = 'text/plain; charset=utf-8'
-
-/** Never `application/pdf`: Chromium's PDF viewer would show it in a frame. */
-const AS_DOWNLOAD = {
-  'Content-Type': 'application/octet-stream',
-  'Content-Disposition': 'attachment',
-}
 
 const AS_TEXT = {'Content-Type': TEXT}
 
