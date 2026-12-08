@@ -47,6 +47,170 @@ function pinChanges(base: Pins, head: Pins) {
   )
 }
 
+export const SdkRelease = z.looseObject({
+  version: z.string(),
+  claudeCodeVersion: z.string(),
+})
+
+export const ClaudeRelease = z.looseObject({
+  version: z.string(),
+  platforms: z.record(
+    z.string(),
+    z.looseObject({binary: z.string(), checksum: z.string(), size: z.number()})
+  ),
+})
+
+export const CodexRelease = z.looseObject({
+  tag_name: z.string(),
+  assets: z.array(
+    z.looseObject({
+      name: z.string(),
+      browser_download_url: z.string(),
+      digest: z.string().nullable(),
+      size: z.number(),
+    })
+  ),
+})
+
+export interface Releases {
+  sdk: z.infer<typeof SdkRelease>
+  claude: z.infer<typeof ClaudeRelease>
+  codex: z.infer<typeof CodexRelease>
+}
+
+// Zod's output puts the keys a schema names first, so each schema names them
+// in the file's order, and the bump rewrites no more of the file than it moves.
+const Json = z.record(z.string(), z.unknown())
+
+const Program = z.looseObject({
+  version: z.string(),
+  builds: z.record(z.string(), z.looseObject({url: z.string()})),
+})
+
+const BumpableManifest = z.looseObject({
+  vendorPrograms: z.looseObject({claude: Program, codex: Program}),
+})
+
+function bumpedBuilds(
+  program: z.infer<typeof Program>,
+  version: string,
+  buildFor: (platform: string, url: string) => object
+) {
+  return {
+    ...program,
+    version,
+    builds: Object.fromEntries(
+      Object.entries(program.builds).map(([platform, build]) => [
+        platform,
+        {...build, ...buildFor(platform, build.url)},
+      ])
+    ),
+  }
+}
+
+function claudeBuild(release: Releases['claude']) {
+  return (platform: string) => {
+    const build = release.platforms[platform]
+
+    if (!build) {
+      throw new Error(
+        `claude ${release.version} publishes no build for ${platform}.`
+      )
+    }
+
+    return {
+      url: `https://downloads.claude.ai/claude-code-releases/${release.version}/${platform}/${build.binary}`,
+      sha256: build.checksum,
+      size: build.size,
+    }
+  }
+}
+
+function codexBuild(release: Releases['codex']) {
+  return (_platform: string, url: string) => {
+    const name = url.split('/').at(-1) ?? ''
+    const asset = release.assets.find(each => each.name === name)
+
+    if (!asset) {
+      throw new Error(`Codex ${release.tag_name} publishes no ${name}.`)
+    }
+
+    if (!asset.digest?.startsWith('sha256:')) {
+      throw new Error(
+        `Codex ${release.tag_name} publishes no sha256 for ${name}.`
+      )
+    }
+
+    return {
+      url: asset.browser_download_url,
+      sha256: asset.digest.slice('sha256:'.length),
+      size: asset.size,
+    }
+  }
+}
+
+function isNewer(version: string, than = '') {
+  return version.localeCompare(than, 'en', {numeric: true}) > 0
+}
+
+export function bumpedPins(
+  files: {manifest: string; hostPackage: string},
+  latest: Releases
+) {
+  const pinned = pinsOf(files.manifest, files.hostPackage)
+  const manifest = BumpableManifest.parse(JSON.parse(files.manifest))
+  const {vendorPrograms} = manifest
+  const hostPackage = Json.parse(JSON.parse(files.hostPackage))
+  const dependencies = Json.parse(hostPackage.dependencies)
+
+  // The SDK drives one claude build, so the two move together.
+  const moveSdk = isNewer(latest.sdk.version, pinned.get(SDK))
+  const codexVersion = latest.codex.tag_name.replace(/^rust-v/, '')
+  const moveCodex = isNewer(codexVersion, pinned.get('codex'))
+
+  const bumpedManifest = {
+    ...manifest,
+    vendorPrograms: {
+      ...vendorPrograms,
+      claude: moveSdk
+        ? bumpedBuilds(
+            vendorPrograms.claude,
+            latest.claude.version,
+            claudeBuild(latest.claude)
+          )
+        : vendorPrograms.claude,
+      codex: moveCodex
+        ? bumpedBuilds(
+            vendorPrograms.codex,
+            codexVersion,
+            codexBuild(latest.codex)
+          )
+        : vendorPrograms.codex,
+    },
+  }
+
+  const bumpedHostPackage = {
+    ...hostPackage,
+    dependencies: {
+      ...dependencies,
+      [SDK]: moveSdk ? latest.sdk.version : dependencies[SDK],
+    },
+  }
+
+  const bumped = {
+    manifest: `${JSON.stringify(bumpedManifest, null, 2)}\n`,
+    hostPackage: `${JSON.stringify(bumpedHostPackage, null, 2)}\n`,
+  }
+
+  return {
+    ...bumped,
+    changes: pinChanges(
+      pinsOf(files.manifest, files.hostPackage),
+      pinsOf(bumped.manifest, bumped.hostPackage)
+    ),
+  }
+}
+
 export type GitHubApi = (path: string) => Promise<string>
 
 const Compare = z.looseObject({

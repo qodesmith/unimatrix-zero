@@ -1,0 +1,71 @@
+name: Electron advisories
+
+on:
+  schedule:
+    - cron: '29 7 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}
+
+jobs:
+  advisories:
+    name: File an issue for each high or critical advisory on our Electron
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: electron-runtime.json
+          sparse-checkout-cone-mode: false
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          electron=$(jq -r .electron electron-runtime.json)
+
+          gh api --paginate "advisories?ecosystem=npm&affects=electron@$electron&per_page=100" \
+            --jq '.[] | select(.withdrawn_at == null and (.severity == "high" or .severity == "critical"))' |
+            jq -c . >advisories.jsonl
+
+          if [[ ! -s advisories.jsonl ]]; then
+            echo "No high or critical advisory affects Electron $electron." >>"$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          while read -r advisory; do
+            ghsa=$(jq -r .ghsa_id <<<"$advisory")
+
+            if [[ -n $(gh issue list --state all --search "\"$ghsa\" in:title" --json number --jq '.[].number') ]]; then
+              echo "$ghsa already has an issue." >>"$GITHUB_STEP_SUMMARY"
+              continue
+            fi
+
+            severity=$(jq -r .severity <<<"$advisory")
+            summary=$(jq -r .summary <<<"$advisory")
+
+            jq -r --arg electron "$electron" '
+              "[\(.ghsa_id)](\(.html_url)) is a \(.severity) advisory that affects Electron \($electron), the version the app runs.",
+              "",
+              "> \(.summary)",
+              "",
+              "| Affected | First patched |",
+              "| --- | --- |",
+              (.vulnerabilities[] | select(.package.name == "electron") |
+                "| `\(.vulnerable_version_range)` | `\(.first_patched_version // "none yet")` |"),
+              "",
+              "## Next step",
+              "",
+              "Move Electron to a patched version on our major and ship a shell for it (PRD §20, ADR 0014)."
+            ' <<<"$advisory" >body.md
+
+            gh issue create --title "Electron $severity advisory $ghsa: $summary" \
+              --body-file body.md --label needs-triage
+            echo "Filed an issue for $ghsa." >>"$GITHUB_STEP_SUMMARY"
+          done <advisories.jsonl

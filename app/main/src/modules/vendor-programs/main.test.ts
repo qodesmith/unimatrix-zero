@@ -12,6 +12,10 @@ import {
 
 const userData = path.join('/data', 'unimatrix-zero')
 
+// Read from the manifest, so a vendor bump leaves these tests standing.
+const claudeVersion = DEV_MANIFEST.vendorPrograms.claude.version
+const codexVersion = DEV_MANIFEST.vendorPrograms.codex.version
+
 it('puts the exact Claude build under userData, beside its own configuration and, on a Mac, the app’s developer folder', () => {
   const request = signInRequestFor('claude', {
     userData,
@@ -21,7 +25,7 @@ it('puts the exact Claude build under userData, beside its own configuration and
 
   expect(request).toEqual({
     program: {
-      path: path.join(userData, 'vendor', 'claude', '2.1.307', 'claude'),
+      path: path.join(userData, 'vendor', 'claude', claudeVersion, 'claude'),
       build: DEV_MANIFEST.vendorPrograms.claude.builds['darwin-arm64'],
     },
     configDir: path.join(userData, 'providers', 'claude'),
@@ -38,7 +42,7 @@ it('names the Windows build claude.exe', () => {
   })
 
   expect(request.program?.path).toBe(
-    path.join(userData, 'vendor', 'claude', '2.1.307', 'claude.exe')
+    path.join(userData, 'vendor', 'claude', claudeVersion, 'claude.exe')
   )
   expect(request.program?.build.url).toMatch(/win32-x64\/claude\.exe$/)
 })
@@ -52,7 +56,7 @@ it('puts the Codex folder for ChatGPT under userData, beside its own configurati
 
   expect(request).toEqual({
     program: {
-      path: path.join(userData, 'vendor', 'chatgpt', '0.163.0'),
+      path: path.join(userData, 'vendor', 'chatgpt', codexVersion),
       build: DEV_MANIFEST.vendorPrograms.codex.builds['linux-x64'],
     },
     configDir: path.join(userData, 'providers', 'chatgpt'),
