@@ -103,8 +103,11 @@ const worked = {
   fetched: 'two',
 }
 
+// A dugite-native rebuild of one git is pinned as 2.56.0-2.
 const PINNED_VERSION = new RegExp(
-  `^git version ${DEV_MANIFEST.vendorPrograms.git.version.replaceAll('.', String.raw`\.`)}\\b`
+  `^git version ${DEV_MANIFEST.vendorPrograms.git.version
+    .replace(/-\d+$/, '')
+    .replaceAll('.', String.raw`\.`)}\\b`
 )
 
 /** CI sets it on a machine whose only `git` is the app's, last on `PATH`. */

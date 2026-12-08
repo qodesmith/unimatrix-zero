@@ -60,7 +60,7 @@ export const ClaudeRelease = z.looseObject({
   ),
 })
 
-export const CodexRelease = z.looseObject({
+export const GitHubRelease = z.looseObject({
   tag_name: z.string(),
   assets: z.array(
     z.looseObject({
@@ -75,8 +75,10 @@ export const CodexRelease = z.looseObject({
 export interface Releases {
   sdk: z.infer<typeof SdkRelease>
   claude: z.infer<typeof ClaudeRelease>
-  codex: z.infer<typeof CodexRelease>
+  codex: GitHubRelease
 }
+
+export type GitHubRelease = z.infer<typeof GitHubRelease>
 
 // Zod's output puts the keys a schema names first, so each schema names them
 // in the file's order, and the bump rewrites no more of the file than it moves.
@@ -88,12 +90,16 @@ const Program = z.looseObject({
 })
 
 const BumpableManifest = z.looseObject({
-  vendorPrograms: z.looseObject({claude: Program, codex: Program}),
+  vendorPrograms: z.looseObject({
+    claude: Program,
+    codex: Program,
+    git: Program,
+  }),
 })
 
 const BUMPED = Object.keys(BumpableManifest.shape.vendorPrograms.shape)
 
-const NOT_BUMPED = {git: '#374'} satisfies Record<string, string>
+const NOT_BUMPED = {} satisfies Record<string, string>
 
 const Pinned = z.looseObject({version: z.string(), builds: z.json()})
 const Section = z.record(z.string(), z.json())
@@ -168,26 +174,51 @@ function claudeBuild(release: Releases['claude']) {
   }
 }
 
-function codexBuild(release: Releases['codex']) {
+function codexBuild(release: GitHubRelease) {
   return (_platform: string, url: string) => {
     const name = url.split('/').at(-1) ?? ''
-    const asset = release.assets.find(each => each.name === name)
 
-    if (!asset) {
-      throw new Error(`Codex ${release.tag_name} publishes no ${name}.`)
-    }
+    return releaseAsset(release, 'Codex', each => each === name, name)
+  }
+}
 
-    if (!asset.digest?.startsWith('sha256:')) {
-      throw new Error(
-        `Codex ${release.tag_name} publishes no sha256 for ${name}.`
-      )
-    }
+function releaseAsset(
+  release: GitHubRelease,
+  vendor: string,
+  find: (name: string) => boolean,
+  wanted: string
+) {
+  const asset = release.assets.find(each => find(each.name))
 
-    return {
-      url: asset.browser_download_url,
-      sha256: asset.digest.slice('sha256:'.length),
-      size: asset.size,
-    }
+  if (!asset) {
+    throw new Error(`${vendor} ${release.tag_name} publishes no ${wanted}.`)
+  }
+
+  if (!asset.digest?.startsWith('sha256:')) {
+    throw new Error(
+      `${vendor} ${release.tag_name} publishes no sha256 for ${asset.name}.`
+    )
+  }
+
+  return {
+    url: asset.browser_download_url,
+    sha256: asset.digest.slice('sha256:'.length),
+    size: asset.size,
+  }
+}
+
+// An asset's name carries the build's commit (dugite-native-v2.56.1-238326e-
+// macOS-arm64.tar.gz), so each build is found by the platform at its end.
+function gitBuild(release: GitHubRelease) {
+  return (_platform: string, url: string) => {
+    const suffix = `-${url.split('-').slice(-2).join('-')}`
+
+    return releaseAsset(
+      release,
+      'dugite-native',
+      name => name.endsWith(suffix),
+      `build ending ${suffix}`
+    )
   }
 }
 
@@ -253,6 +284,29 @@ export function bumpedPins(
   return {
     ...bumped,
     changes: pinChanges(pinned, pinsOf(bumped.manifest, bumped.hostPackage)),
+  }
+}
+
+// Rebuilds of one git keep their own version (2.56.0-2), so each unpacks into
+// its own folder.
+export function bumpedGit(manifest: string, latest: GitHubRelease) {
+  const parsed = BumpableManifest.parse(JSON.parse(manifest))
+  const {git} = parsed.vendorPrograms
+  const version = latest.tag_name.replace(/^v/, '')
+
+  if (!isNewer(version, git.version)) return {manifest, changes: []}
+
+  const bumped = {
+    ...parsed,
+    vendorPrograms: {
+      ...parsed.vendorPrograms,
+      git: bumpedBuilds(git, version, gitBuild(latest)),
+    },
+  }
+
+  return {
+    manifest: `${JSON.stringify(bumped, null, 2)}\n`,
+    changes: [`git ${git.version} → ${version}`],
   }
 }
 

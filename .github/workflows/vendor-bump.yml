@@ -37,7 +37,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/bump"
-          bun run vendor-bump | tee "$RUNNER_TEMP/bump/changes.txt"
+          bun run vendor-bump providers | tee "$RUNNER_TEMP/bump/changes.txt"
 
           if [[ -s $RUNNER_TEMP/bump/changes.txt ]]; then
             echo moved=true >>"$GITHUB_OUTPUT"
@@ -130,91 +130,90 @@ jobs:
           path: ${{ runner.temp }}/bump
           retention-days: 7
 
+  # Its own job and PR, so a broken git build can't hold back a claude or
+  # Codex bump, or the reverse.
+  bump-git:
+    name: Move the app's own git to its latest release
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      moved: ${{ steps.bump.outputs.moved }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+      - run: bun install --frozen-lockfile
+      - id: bump
+        name: Move the pin and write the PR
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          out=$RUNNER_TEMP/bump
+          mkdir -p "$out"
+          bun run vendor-bump git | tee "$out/changes.txt"
+
+          if [[ ! -s $out/changes.txt ]]; then
+            echo "git is at dugite-native's latest release." >>"$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          echo moved=true >>"$GITHUB_OUTPUT"
+          git add app/main/src/modules/vendor-programs/dev-manifest.json
+          git diff --cached --binary >"$out/bump.patch"
+
+          {
+            echo "Moves the app's own \`git\` to dugite-native's latest release."
+            echo
+            sed 's/^/- /' "$out/changes.txt"
+            echo
+            echo '## Next step'
+            echo
+            echo "Merge once CI passes. A \`git\` bump skips the Provider checks gate (ADR 0024): CI's unit tests run the app's \`git\` isolation tests against the new build on Mac arm64 and x64, Windows x64 and Linux x64. Once anything is pushed here by hand, later weekly runs leave this PR alone and comment when newer releases are out."
+          } >"$out/body.md"
+
+          cat "$out/body.md" >>"$GITHUB_STEP_SUMMARY"
+      - if: steps.bump.outputs.moved
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: bump-git
+          path: ${{ runner.temp }}/bump
+          retention-days: 7
+
   open-pr:
     name: Open or update the bump PR
     needs: bump
     if: needs.bump.outputs.moved == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
     permissions: {}
-    # A PR opened with the default token starts no CI. This job holds the app's
-    # token instead, so it runs no repo or dependency code.
-    steps:
-      - id: app-token
-        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
-        with:
-          client-id: ${{ vars.VENDOR_BUMP_CLIENT_ID }}
-          private-key: ${{ secrets.VENDOR_BUMP_PRIVATE_KEY }}
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          token: ${{ steps.app-token.outputs.token }}
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: bump
-          path: ${{ runner.temp }}/bump
-      - name: Push the bump and open or update its PR
-        env:
-          GH_TOKEN: ${{ steps.app-token.outputs.token }}
-          APP_SLUG: ${{ steps.app-token.outputs.app-slug }}
-        run: |
-          set -euo pipefail
-          branch=vendor-bump
-          pins=(app/main/src/modules/vendor-programs/dev-manifest.json app/provider-host/package.json)
-          bump=$RUNNER_TEMP/bump
+    uses: ./.github/workflows/vendor-bump-pr.yml
+    with:
+      artifact: bump
+      branch: vendor-bump
+      title: Vendor bump
+      pins: '[(.[0].vendorPrograms | del(.git)), .[1]]'
+      client-id: ${{ vars.VENDOR_BUMP_CLIENT_ID }}
+    secrets:
+      private-key: ${{ secrets.VENDOR_BUMP_PRIVATE_KEY }}
 
-          bot="$APP_SLUG[bot]"
-
-          git apply --index "$bump/bump.patch"
-
-          open=$(gh pr list --head "$branch" --state open --json number --jq '.[0].number // empty')
-
-          if [[ -n $open ]]; then
-            git fetch --quiet origin "$branch"
-
-            # A provider-checks run on the open PR's head stays valid while its pins do.
-            if git diff --quiet --cached FETCH_HEAD -- "${pins[@]}"; then
-              echo "#$open already moves the pins to these releases." >>"$GITHUB_STEP_SUMMARY"
-              exit 0
-            fi
-
-            # A force-push would throw away re-recordings and fixes pushed by hand.
-            pushed_by_hand=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$open/commits" \
-              --jq ".[] | select(.commit.author.name != \"$bot\") | .sha")
-
-            if [[ -n $pushed_by_hand ]]; then
-              {
-                echo 'Newer releases are out:'
-                echo
-                sed 's/^/- /' "$bump/changes.txt"
-                echo
-                echo 'This PR has commits pushed by hand, so the weekly bump leaves it alone. Merge or close it, and the next run opens a PR for these.'
-              } >"$RUNNER_TEMP/comment.md"
-
-              last=$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/issues/$open/comments" |
-                jq -r --arg bot "$bot" '[.[][] | select(.user.login == $bot)] | last | .body // ""' |
-                sed -E 's/[[:space:]]+$//')
-
-              if [[ $last != "$(sed -E 's/[[:space:]]+$//' "$RUNNER_TEMP/comment.md")" ]]; then
-                gh pr comment "$open" --body-file "$RUNNER_TEMP/comment.md"
-              fi
-
-              echo "#$open has commits pushed by hand, so it is left alone." >>"$GITHUB_STEP_SUMMARY"
-              exit 0
-            fi
-          fi
-
-          id=$(gh api "users/$bot" --jq .id)
-          git -c user.name="$bot" -c user.email="$id+$bot@users.noreply.github.com" \
-            commit --quiet --message "Vendor bump: $(paste -sd ',' "$bump/changes.txt" | sed 's/,/, /g')"
-          git push --force origin "HEAD:refs/heads/$branch"
-
-          title="Vendor bump: $(date -u +%Y-%m-%d)"
-
-          if [[ -n $open ]]; then
-            gh pr edit "$open" --title "$title" --body-file "$bump/body.md"
-            echo "Updated #$open." >>"$GITHUB_STEP_SUMMARY"
-          else
-            gh pr create --base main --head "$branch" --title "$title" \
-              --body-file "$bump/body.md" --label dependencies
-            echo "Opened a bump PR." >>"$GITHUB_STEP_SUMMARY"
-          fi
+  open-git-pr:
+    name: Open or update the git bump PR
+    needs: bump-git
+    if: needs.bump-git.outputs.moved == 'true'
+    permissions: {}
+    uses: ./.github/workflows/vendor-bump-pr.yml
+    with:
+      artifact: bump-git
+      branch: vendor-bump-git
+      title: Vendor bump of git
+      pins: '.[0].vendorPrograms.git'
+      client-id: ${{ vars.VENDOR_BUMP_CLIENT_ID }}
+    secrets:
+      private-key: ${{ secrets.VENDOR_BUMP_PRIVATE_KEY }}
