@@ -24,7 +24,8 @@ jobs:
           persist-credentials: false
           sparse-checkout: electron-runtime.json
           sparse-checkout-cone-mode: false
-      - env:
+      - name: File the advisories that have no issue yet
+        env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail

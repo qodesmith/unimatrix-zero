@@ -1,6 +1,6 @@
 /**
- * Moves the Agent SDK, the `claude` build it names and Codex to their latest
- * releases, and prints each pin it moved.
+ * Prints only the pins it moved, one per line: the weekly bump reads its
+ * stdout.
  */
 import fs from 'node:fs'
 import path from 'node:path'
@@ -27,7 +27,7 @@ async function get(url: string, headers: Record<string, string> = {}) {
 
 const token = process.env.GITHUB_TOKEN
 
-const github: Record<string, string> = token
+const githubHeaders: Record<string, string> = token
   ? {authorization: `Bearer ${token}`}
   : {}
 
@@ -39,9 +39,10 @@ const [claude, codex] = await Promise.all([
   get(
     `https://downloads.claude.ai/claude-code-releases/${sdk.claudeCodeVersion}/manifest.json`
   ).then(release => ClaudeRelease.parse(release)),
-  get('https://api.github.com/repos/openai/codex/releases/latest', github).then(
-    release => CodexRelease.parse(release)
-  ),
+  get(
+    'https://api.github.com/repos/openai/codex/releases/latest',
+    githubHeaders
+  ).then(release => CodexRelease.parse(release)),
 ])
 
 const bumped = bumpedPins(

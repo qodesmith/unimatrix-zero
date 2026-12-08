@@ -204,10 +204,7 @@ export function bumpedPins(
 
   return {
     ...bumped,
-    changes: pinChanges(
-      pinsOf(files.manifest, files.hostPackage),
-      pinsOf(bumped.manifest, bumped.hostPackage)
-    ),
+    changes: pinChanges(pinned, pinsOf(bumped.manifest, bumped.hostPackage)),
   }
 }
 

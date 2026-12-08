@@ -90,7 +90,7 @@ describe('a bump PR', () => {
   })
 })
 
-const NOW = {
+const PINNED_FILES = {
   manifest: JSON.stringify({
     vendorPrograms: {
       claude: {
@@ -166,7 +166,7 @@ const LATEST: Releases = {
 
 describe('a weekly bump', () => {
   it('moves the SDK, the claude build it names and Codex, each build hashed as its vendor publishes it', () => {
-    const bumped = bumpedPins(NOW, LATEST)
+    const bumped = bumpedPins(PINNED_FILES, LATEST)
 
     expect(JSON.parse(bumped.manifest)).toEqual({
       vendorPrograms: {
@@ -217,10 +217,10 @@ describe('a weekly bump', () => {
 
   it('leaves a pin newer than the vendor’s latest release where it is', () => {
     const ahead = {
-      manifest: NOW.manifest
+      manifest: PINNED_FILES.manifest
         .replaceAll('2.1.307', '2.1.340')
         .replaceAll('0.163.0', '0.180.0'),
-      hostPackage: NOW.hostPackage.replace('0.3.307', '0.3.340'),
+      hostPackage: PINNED_FILES.hostPackage.replace('0.3.307', '0.3.340'),
     }
 
     const bumped = bumpedPins(ahead, LATEST)
@@ -264,6 +264,6 @@ describe('a weekly bump', () => {
         'Codex rust-v0.174.0 publishes no sha256 for codex-app-server-package-aarch64-apple-darwin.tar.gz.',
     },
   ])('refuses a release missing $missing, naming it', ({latest, error}) => {
-    expect(() => bumpedPins(NOW, latest)).toThrow(error)
+    expect(() => bumpedPins(PINNED_FILES, latest)).toThrow(error)
   })
 })
