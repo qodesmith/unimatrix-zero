@@ -121,6 +121,39 @@ export const PluginSkillRefSchema = z.strictObject({
 
 export type PluginSkillRef = z.infer<typeof PluginSkillRefSchema>
 
+/** The two folders at a Working copy's root whose Skills are the Tree's own. */
+export const OWN_SKILL_FOLDERS = ['.agents/skills', '.claude/skills'] as const
+
+/**
+ * An own Skill's folder from its Working copy's root, POSIX-style, such as
+ * `.agents/skills/review`: what its switch is kept by.
+ */
+export const OwnSkillPathSchema = z
+  .string()
+  .regex(/^\.(?:agents|claude)\/skills\/[^/\\\p{Cc}]+$/u)
+  .refine(path => !/\/\.\.?$/u.test(path), 'Not . or ..')
+
+/** A Tree's switch for one of its own Skills, from the first scan that found it. */
+export const OwnSkillSwitchSchema = z.strictObject({
+  path: OwnSkillPathSchema,
+  /** As that Skill was last found, named as library Skills are. */
+  name: SkillNameSchema,
+  namespace: z.string().min(1).nullable(),
+  on: z.boolean(),
+})
+
+export type OwnSkillSwitch = z.infer<typeof OwnSkillSwitchSchema>
+
+/** A Skill in a Working copy's own `.agents/skills` or `.claude/skills`. */
+export const OwnSkillSchema = SkillSchema.pick({
+  name: true,
+  description: true,
+  folder: true,
+  namespace: true,
+}).extend({path: OwnSkillPathSchema})
+
+export type OwnSkill = z.infer<typeof OwnSkillSchema>
+
 /** A Skill switched on in the Tree, as a Reply loads it. */
 export const SkillConfigSchema = SkillSchema.pick({
   name: true,
@@ -137,6 +170,7 @@ export const SkillOriginSchema = z.discriminatedUnion('type', [
     name: z.string().min(1),
     folder: FolderSchema,
   }),
+  z.strictObject({type: z.literal('tree'), path: OwnSkillPathSchema}),
 ])
 
 export type SkillOrigin = z.infer<typeof SkillOriginSchema>

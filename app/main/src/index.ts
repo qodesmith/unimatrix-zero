@@ -360,7 +360,8 @@ function openWindow(db: Database) {
       void treeFiles.replyFinished(finished)
       void titles.replyFinished(finished)
     },
-    toolLibrariesFor: treeId => skills.forReply(treeId),
+    toolLibrariesFor: (treeId, workingCopy) =>
+      skills.forReply(treeId, workingCopy),
   })
 
   async function downloadGitAgain() {

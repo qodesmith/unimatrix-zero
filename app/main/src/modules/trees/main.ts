@@ -26,10 +26,12 @@ import {z} from 'zod'
 import {
   FolderSkillsSchema,
   NO_SKILLS,
+  OwnSkillsSchema,
   PluginSkillsSchema,
   WholePluginIdsSchema,
   folderSkills,
   insertNewTreeSkills,
+  ownSkills,
   pluginSkills,
   setPluginServers,
   setPluginWhole,
@@ -41,7 +43,11 @@ import {
 
 export type {NewTreeSkills, SkillRef} from './skill-switches'
 
-export {switchSkillsOff, switchSkillsOn} from './skill-switches'
+export {
+  recordOwnSkills,
+  switchSkillsOff,
+  switchSkillsOn,
+} from './skill-switches'
 
 const {
   trees,
@@ -91,6 +97,7 @@ const rowFields = {
   folderSkills,
   pluginSkills,
   wholePluginIds,
+  ownSkills,
   systemPromptText: systemPrompts.text,
   lastActiveAt: lastActiveAt.mapWith(trees.createdAt),
 }
@@ -130,6 +137,7 @@ function toTree(row: TreeRow): Tree {
     folderSkills: FolderSkillsSchema.parse(JSON.parse(row.folderSkills)),
     pluginSkills: PluginSkillsSchema.parse(JSON.parse(row.pluginSkills)),
     wholePluginIds: WholePluginIdsSchema.parse(JSON.parse(row.wholePluginIds)),
+    ownSkills: OwnSkillsSchema.parse(JSON.parse(row.ownSkills)),
     setupCommand: row.setupCommand,
     permissionMode: row.permissionMode,
     grants: GrantsSchema.parse(row.approvalGrants),

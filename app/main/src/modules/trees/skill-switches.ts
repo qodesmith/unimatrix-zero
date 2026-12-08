@@ -1,9 +1,17 @@
 import type {Database} from '#modules/database/main'
-import type {FolderSkillRef, PluginSkillRef} from '@uz/contract/skills'
+import type {
+  FolderSkillRef,
+  OwnSkillSwitch,
+  PluginSkillRef,
+} from '@uz/contract/skills'
 import type {Tree} from '@uz/contract/trees'
 
 import {schema} from '#modules/database/main'
-import {FolderSkillRefSchema, PluginSkillRefSchema} from '@uz/contract/skills'
+import {
+  FolderSkillRefSchema,
+  OwnSkillSwitchSchema,
+  PluginSkillRefSchema,
+} from '@uz/contract/skills'
 import {and, eq, inArray, sql} from 'drizzle-orm'
 import {z} from 'zod'
 
@@ -16,6 +24,7 @@ const {
   treeSkills,
   treePluginSkills,
   treePlugins,
+  treeOwnSkills,
 } = schema
 
 export const FolderSkillsSchema = z.array(FolderSkillRefSchema)
@@ -45,6 +54,22 @@ export const pluginSkills = sql<string>`(
   )
 )`
 
+export const OwnSkillsSchema = z.array(OwnSkillSwitchSchema)
+
+export const ownSkills = sql<string>`(
+  select json_group_array(json_object(
+    'path', path, 'name', name, 'namespace', namespace,
+    'on', json(case when is_on then 'true' else 'false' end)
+  ))
+  from (
+    select ${treeOwnSkills.path} as path, ${treeOwnSkills.name} as name,
+      ${treeOwnSkills.namespace} as namespace, ${treeOwnSkills.on} as is_on
+    from ${treeOwnSkills}
+    where ${treeOwnSkills.treeId} = ${trees.id}
+    order by ${treeOwnSkills.path}
+  )
+)`
+
 export const WholePluginIdsSchema = z.array(z.uuid())
 
 export const wholePluginIds = sql<string>`(
@@ -68,7 +93,7 @@ export const NO_SKILLS: NewTreeSkills = {
   wholePluginIds: [],
 }
 
-type Writer = Pick<Database, 'insert' | 'delete' | 'select'>
+type Writer = Pick<Database, 'insert' | 'delete' | 'select' | 'update'>
 
 export function insertNewTreeSkills(
   db: Writer,
@@ -82,9 +107,60 @@ export function insertNewTreeSkills(
   }
 }
 
-export type SkillRef = FolderSkillRef | PluginSkillRef
+/** One of the Tree's own Skills, by its folder from the Working copy's root. */
+export interface OwnSkillRef {
+  path: string
+}
+
+export type SkillRef = FolderSkillRef | PluginSkillRef | OwnSkillRef
+
+function setOwnSkills(
+  db: Writer,
+  treeId: string,
+  refs: SkillRef[],
+  on: boolean
+) {
+  const paths = refs.flatMap(ref => ('path' in ref ? [ref.path] : []))
+
+  if (paths.length === 0) return
+
+  db.update(treeOwnSkills)
+    .set({on})
+    .where(
+      and(eq(treeOwnSkills.treeId, treeId), inArray(treeOwnSkills.path, paths))
+    )
+    .run()
+}
+
+/**
+ * Records a switch for each Skill no scan found before, and the name each
+ * one found has now.
+ */
+export function recordOwnSkills(
+  db: Writer,
+  treeId: string,
+  found: {added: OwnSkillSwitch[]; renamed: Omit<OwnSkillSwitch, 'on'>[]}
+) {
+  if (found.added.length > 0) {
+    db.insert(treeOwnSkills)
+      .values(found.added.map(skill => ({treeId, ...skill})))
+      .onConflictDoNothing()
+      .run()
+  }
+
+  for (const {path, name, namespace} of found.renamed) {
+    db.update(treeOwnSkills)
+      .set({name, namespace})
+      .where(
+        and(eq(treeOwnSkills.treeId, treeId), eq(treeOwnSkills.path, path))
+      )
+      .run()
+  }
+}
 
 export function switchSkillsOn(db: Writer, treeId: string, refs: SkillRef[]) {
+  setOwnSkills(db, treeId, refs, true)
+
   const ofFolders = refs.flatMap(ref =>
     'folderId' in ref
       ? [{treeId, skillFolderId: ref.folderId, name: ref.name}]
@@ -105,7 +181,11 @@ export function switchSkillsOn(db: Writer, treeId: string, refs: SkillRef[]) {
 }
 
 export function switchSkillsOff(db: Writer, treeId: string, refs: SkillRef[]) {
+  setOwnSkills(db, treeId, refs, false)
+
   for (const ref of refs) {
+    if ('path' in ref) continue
+
     if ('folderId' in ref) {
       db.delete(treeSkills)
         .where(

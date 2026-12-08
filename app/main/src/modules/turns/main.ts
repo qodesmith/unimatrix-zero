@@ -3,6 +3,7 @@ import type {Claim, ClaimedWorkingCopy} from '#modules/tree-files/main'
 import type {Continuation} from './continuation'
 import type {FinishedReply} from './in-flight'
 import type {Writer} from './rows'
+import type {ToolLibrariesFor} from './starting'
 import type {AttachmentDirs, ListedModels} from './thread'
 import type {Command, CommandResult} from '@uz/contract/commands'
 import type {AppEvent} from '@uz/contract/events'
@@ -87,10 +88,11 @@ export interface TurnsDeps {
   now: () => Date
   onTurnsChanged: (treeId: string) => void
   onReplyFinished: (finished: FinishedReply) => void
-  /** The Tree's Skills and MCP servers as the libraries hold them now. */
-  toolLibrariesFor: (
-    treeId: string
-  ) => Pick<ReplyRequest, 'skills' | 'skillRoots' | 'mcpServers'>
+  /**
+   * The Tree's Skills and MCP servers as the libraries and its filled Working
+   * copy hold them now.
+   */
+  toolLibrariesFor: ToolLibrariesFor
 }
 
 export type NewPrompt = Omit<Extract<Command, {type: 'prompt.send'}>, 'type'>
@@ -132,7 +134,13 @@ export function createTurns({
     .where(eq(schema.replies.status, 'streaming'))
     .run()
 
-  const {startOnHost} = createStarting({db, hosts, inFlight, platform})
+  const {startOnHost} = createStarting({
+    db,
+    hosts,
+    inFlight,
+    platform,
+    toolLibrariesFor,
+  })
 
   function promptRecorded(provider: ProviderId, recorded: PromptRecorded) {
     inFlight.recordPrompt(provider, recorded)
@@ -258,7 +266,6 @@ export function createTurns({
             permissionMode: mode,
           }),
           tools: treeTools(db, treeId),
-          ...toolLibrariesFor(treeId),
           permissionMode: mode,
           ...sandboxFolders,
           ...treeLinkedFolder(db, treeId),
@@ -333,7 +340,6 @@ export function createTurns({
             permissionMode: mode,
           }),
           tools: treeTools(db, treeId),
-          ...toolLibrariesFor(treeId),
           permissionMode: mode,
           ...sandboxFolders,
           ...treeLinkedFolder(db, treeId),

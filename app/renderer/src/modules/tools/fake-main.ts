@@ -23,6 +23,7 @@ export function savedTree(fields: Partial<Tree> = {}): Tree {
     folderSkills: [],
     pluginSkills: [],
     wholePluginIds: [],
+    ownSkills: [],
     setupCommand: null,
     linkedFolder: null,
     permissionMode: null,

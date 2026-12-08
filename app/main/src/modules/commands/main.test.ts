@@ -204,7 +204,8 @@ beforeEach(async () => {
       now,
       onTurnsChanged: rows.turnsChanged,
       onReplyFinished: rows.replyFinished,
-      toolLibrariesFor: treeId => skills.forReply(treeId),
+      toolLibrariesFor: (treeId, workingCopy) =>
+        skills.forReply(treeId, workingCopy),
     }),
     treeFiles: {
       withChangedFiles: async (treeId, replies) =>
@@ -238,6 +239,7 @@ beforeEach(async () => {
         return linkOutcome
       },
       putThreadInFolder: async () => undefined,
+      threadFolder: () => null,
       stopWorkingInFolder: async () => undefined,
       setFolderSync: () => undefined,
     },

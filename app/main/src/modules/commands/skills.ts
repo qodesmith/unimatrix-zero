@@ -13,10 +13,14 @@ type SkillCommand =
   | 'tree.set-skill'
   | 'tree.set-plugin'
   | 'tree.set-plugin-skill'
+  | 'tree.set-own-skill'
+  | 'tree.own-skills'
 
 const FOLDER_GONE = 'That Skill folder is no longer in the library.'
 
 const PLUGIN_GONE = 'That Plugin is no longer in the library.'
+
+const OWN_SKILL_GONE = "That Skill isn't in this Tree's files."
 
 function inLibrary<T>(value: T | null, gone = PLUGIN_GONE): T {
   if (value === null) throw new NotFoundError(gone)
@@ -164,6 +168,17 @@ export const skillHandlers = {
 
     return inLibrary(deps.skills.pluginEntry(id))
   },
+
+  'tree.set-own-skill': ({treeId, path, on}, deps) =>
+    switchSkill(deps, {
+      treeId,
+      skill: inLibrary(deps.skills.ownSwitchable(treeId, path), OWN_SKILL_GONE),
+      on,
+    }),
+
+  'tree.own-skills': ({treeId, replyId}, {skills, treeFiles}) => ({
+    skills: skills.ownSkills(treeId, treeFiles.threadFolder(treeId, replyId)),
+  }),
 
   'tree.set-skill': ({treeId, folderId, name, on}, deps) =>
     switchSkill(deps, {

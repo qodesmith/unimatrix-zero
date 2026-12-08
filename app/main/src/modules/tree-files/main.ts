@@ -262,6 +262,19 @@ export function createTreeFiles({
     return row?.filled ? folderOf(userData, row) : null
   }
 
+  /**
+   * Where the Thread ending at `replyId` works now, or the Linked folder when
+   * null; null when it has no folder on disk.
+   */
+  function threadFolder(treeId: string, replyId: string | null) {
+    const folder =
+      replyId === null
+        ? linkedFolderOf(db, treeId)
+        : folderOfReply(treeId, replyId)
+
+    return folder !== null && fs.existsSync(folder) ? folder : null
+  }
+
   /** Call once the Reply is saved, before it starts. */
   function claimWorkingCopy(claim: Claim, tx?: Writer): ClaimedWorkingCopy {
     const {row, folder, afterReply, gone} = tx
@@ -332,6 +345,7 @@ export function createTreeFiles({
   return {
     ...files,
     folderOfReply,
+    threadFolder,
     workInFolder,
     moveFilesToFolder,
     putThreadInFolder: swaps.putThreadInFolder,

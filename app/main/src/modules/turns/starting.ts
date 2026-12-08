@@ -20,7 +20,15 @@ interface Waiting {
   copy: ClaimedWorkingCopy
 }
 
-type Unsent = Omit<ReplyRequest, 'systemPrompt'>
+type ToolLibraries = Pick<ReplyRequest, 'skills' | 'skillRoots' | 'mcpServers'>
+
+/** Read once the Working copy is filled, as its own Skills are in it. */
+export type ToolLibrariesFor = (
+  treeId: string,
+  workingCopy: string
+) => ToolLibraries
+
+type Unsent = Omit<ReplyRequest, 'systemPrompt' | keyof ToolLibraries>
 
 type InFlight = ReturnType<typeof createInFlight>
 
@@ -29,11 +37,13 @@ export function createStarting({
   hosts,
   inFlight,
   platform,
+  toolLibrariesFor,
 }: {
   db: Database
   hosts: ReplyHosts
   inFlight: InFlight
   platform: NodeJS.Platform
+  toolLibrariesFor: ToolLibrariesFor
 }) {
   function sendToHost(provider: ProviderId, request: ReplyRequest) {
     try {
@@ -54,6 +64,7 @@ export function createStarting({
   ) {
     sendToHost(provider, {
       ...request,
+      ...toolLibrariesFor(request.treeId, request.workingCopy),
       prompt: {...request.prompt, ...hostUserEdit(userEdit)},
       systemPrompt: withAppSections(text, notes, {
         platform,

@@ -3,7 +3,11 @@ import {
   ApprovalGrantSchema,
   PermissionModeSchema,
 } from '#modules/permissions/main'
-import {FolderSkillRefSchema, PluginSkillRefSchema} from '#modules/skills/main'
+import {
+  FolderSkillRefSchema,
+  OwnSkillSwitchSchema,
+  PluginSkillRefSchema,
+} from '#modules/skills/main'
 import {TreeSystemPromptSchema} from '#modules/system-prompts/main'
 import {TreeToolsSchema} from '#modules/tools/main'
 import {z} from 'zod'
@@ -26,6 +30,8 @@ export const TreeSchema = z.strictObject({
   pluginSkills: z.array(PluginSkillRefSchema),
   /** Plugins switched on as a whole: what one adds later comes on too. */
   wholePluginIds: z.array(z.uuid()),
+  /** Each of its own Skills any scan has found, on or off. */
+  ownSkills: z.array(OwnSkillSwitchSchema),
   setupCommand: z.string().max(SETUP_COMMAND_MAX_LENGTH).nullable(),
   /** Null while the Tree uses the global one. */
   permissionMode: PermissionModeSchema.nullable(),
