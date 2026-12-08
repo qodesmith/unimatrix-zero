@@ -8,6 +8,8 @@ import {readFileSync, readdirSync} from 'node:fs'
 import path from 'node:path'
 import {defineConfig} from 'vite'
 
+const HANG_MS = 60_000
+
 const cn = path.join(import.meta.dirname, 'node_modules/cn')
 
 const pdfjs = path.join(import.meta.dirname, 'node_modules/pdfjs-dist')
@@ -67,6 +69,9 @@ export default defineConfig({
     name: 'renderer',
     include: ['src/**/*.test.tsx', 'src/**/*.browser.test.ts'],
     setupFiles: ['./src/test-setup.ts'],
+    testTimeout: HANG_MS,
+    hookTimeout: HANG_MS,
+    expect: {poll: {timeout: HANG_MS / 2}},
     browser: {
       enabled: true,
       headless: true,

@@ -61,7 +61,7 @@ A live test, its recordings and their replays leave with their Provider dependen
 - A test controls every source of nondeterminism its assertions depend on: time, ordering, randomness, other processes. When it can't control one, it asserts nothing that depends on it.
 - Inject the clock the code waits on. `heldIdle()` in `#modules/test-idle/main` is the example: in a driver test no idle time passes until the test passes it, so a warm vendor program closes only when the test says.
 - Wait for something to happen with `expect.poll`.
-- Every limit only catches a hang. `vitest.config.ts` sets the node project's test, hook and poll limits that way, so a test sets no shorter one of its own.
+- Every limit only catches a hang. `vitest.config.ts` sets the node project's test, hook and poll limits that way, and `app/renderer/vite.config.ts` the renderer project's, so a test sets no shorter one of its own.
 - Assert that something has not happened only when nothing but the code under test could make it happen, and only after reaching the state where broken code would make it happen. While a real timer runs, that assertion is a race.
 - To show a promise is still pending, race it against `setTimeout(resolve, 0)` under real timers: broken code settles before the timer fires, and only the test can settle working code. `claude-driver/warm.test.ts` is the example. An already-resolved promise wins every race and proves nothing.
 - A test that guards a race goes red on every run with the behavior broken, under CPU load too.
