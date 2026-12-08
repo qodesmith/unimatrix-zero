@@ -37,6 +37,7 @@ import {
   holding,
   linkedFolderOf,
   linkedHead,
+  newestReply,
   removeHeadless,
 } from './working-copies'
 
@@ -263,14 +264,17 @@ export function createTreeFiles({
   }
 
   /**
-   * Where the Thread ending at `replyId` works now, or the Linked folder when
-   * null; null when it has no folder on disk.
+   * Where the Thread ending at `replyId` works now, null meaning the newest
+   * Reply, or the Linked folder before the first; null when no folder is on
+   * disk.
    */
   function threadFolder(treeId: string, replyId: string | null) {
+    const headReplyId = replyId ?? newestReply(db, treeId)
+
     const folder =
-      replyId === null
+      headReplyId === null
         ? linkedFolderOf(db, treeId)
-        : folderOfReply(treeId, replyId)
+        : folderOfReply(treeId, headReplyId)
 
     return folder !== null && fs.existsSync(folder) ? folder : null
   }

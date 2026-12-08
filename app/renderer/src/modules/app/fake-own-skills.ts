@@ -10,6 +10,7 @@ import type {
   SkillOrigin,
 } from '@uz/contract/skills'
 import type {Tree} from '@uz/contract/trees'
+import type {Reply} from '@uz/contract/turns'
 
 import {calledAs, clashKeys} from '@uz/contract/skills'
 
@@ -30,6 +31,7 @@ interface FakeOwnSkillsInput {
   folders: SkillFolderEntry[]
   plugins: PluginEntry[]
   trees: Tree[]
+  replies: Reply[]
   /** By Reply id: each one's Working copy. */
   snapshots: Record<string, FakeSnapshot>
   changeTree: (
@@ -97,6 +99,7 @@ export function fakeOwnSkills({
   folders,
   plugins,
   trees,
+  replies,
   snapshots,
   changeTree,
 }: FakeOwnSkillsInput) {
@@ -174,8 +177,19 @@ export function fakeOwnSkills({
       : {...tree, ownSkills: recorded}
   }
 
+  function newestReply(treeId: string) {
+    return replies
+      .filter(reply => reply.treeId === treeId)
+      .toSorted(
+        (a, b) =>
+          b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id)
+      )[0]?.id
+  }
+
   function scan(tree: Tree, replyId: string | null) {
-    const inFolder = replyId ?? tree.linkedFolder?.replyId
+    const inFolder =
+      replyId ?? newestReply(tree.id) ?? tree.linkedFolder?.replyId
+
     const skills = inFolder ? ownSkillsIn(snapshots[inFolder]) : []
     const recorded = recordFound(tree, skills)
 

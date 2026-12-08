@@ -199,6 +199,7 @@ export function fakeMain(saved: Saved = {}) {
     folders: skillFolders,
     plugins,
     trees,
+    replies,
     snapshots,
     publish,
     changeTree,

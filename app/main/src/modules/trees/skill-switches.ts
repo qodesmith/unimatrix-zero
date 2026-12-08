@@ -108,7 +108,7 @@ export function insertNewTreeSkills(
 }
 
 /** One of the Tree's own Skills, by its folder from the Working copy's root. */
-export type OwnSkillRef = Pick<OwnSkillSwitch, 'path'>
+type OwnSkillRef = Pick<OwnSkillSwitch, 'path'>
 
 export type SkillRef = FolderSkillRef | PluginSkillRef | OwnSkillRef
 

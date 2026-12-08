@@ -17,7 +17,6 @@ interface TreeSkillsAndPluginsProps {
   mcpServerIds: string[]
   wholePluginIds: string[]
   linked: boolean
-  /** The Reply the Files section follows; null lists the Linked folder. */
   shownReplyId: string | null
 }
 

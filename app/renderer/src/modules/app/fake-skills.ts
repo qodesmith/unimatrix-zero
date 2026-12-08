@@ -4,6 +4,7 @@ import type {Command, CommandOutcome, CommandType} from '@uz/contract/commands'
 import type {AppEvent} from '@uz/contract/events'
 import type {PluginEntry, Skill, SkillFolderEntry} from '@uz/contract/skills'
 import type {Tree} from '@uz/contract/trees'
+import type {Reply} from '@uz/contract/turns'
 
 import {clashKeys} from '@uz/contract/skills'
 
@@ -54,6 +55,7 @@ interface FakeSkillsInput {
   folders: SkillFolderEntry[]
   plugins: PluginEntry[]
   trees: Tree[]
+  replies: Reply[]
   /** By Reply id: each one's Working copy. */
   snapshots: Record<string, FakeSnapshot>
   publish: (event: AppEvent) => void
@@ -113,6 +115,7 @@ export function fakeSkills({
   folders,
   plugins,
   trees,
+  replies,
   snapshots,
   publish,
   changeTree,
@@ -121,6 +124,7 @@ export function fakeSkills({
     folders,
     plugins,
     trees,
+    replies,
     snapshots,
     changeTree,
   })

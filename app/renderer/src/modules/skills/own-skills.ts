@@ -5,14 +5,14 @@ import {bridge} from '#modules/bridge/main'
 import {useQuery, useQueryClient} from '@tanstack/react-query'
 import {useEffect} from 'react'
 
-export function ownSkillsKey(treeId: string, replyId?: string | null) {
+function ownSkillsKey(treeId: string, replyId?: string | null) {
   return replyId === undefined
     ? ['own-skills', treeId]
     : ['own-skills', treeId, replyId]
 }
 
 /** A Reply that ended may have written Skills into its Working copy. */
-export function rescanAfter(queryClient: QueryClient, event: AppEvent) {
+function rescanAfter(queryClient: QueryClient, event: AppEvent) {
   if (event.type === 'RUN_FINISHED') {
     void queryClient.invalidateQueries({queryKey: ownSkillsKey(event.treeId)})
   }

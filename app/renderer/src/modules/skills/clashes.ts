@@ -47,8 +47,8 @@ export interface SkillOn {
 }
 
 function libraryOn(
-  entries: (SkillFolderEntry | PluginEntry)[],
-  isOn: (entry: SkillFolderEntry | PluginEntry, name: string) => boolean
+  entries: Entry[],
+  isOn: (entry: Entry, name: string) => boolean
 ) {
   return entries.flatMap(entry =>
     entry.skills

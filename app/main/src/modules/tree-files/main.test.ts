@@ -630,6 +630,23 @@ describe('a Working copy per Thread', () => {
     expect(failures).toEqual([])
   })
 
+  it('finds no Thread’s folder in a Tree with no Reply and no Linked folder, and the newest Reply’s once it has Replies and none is named', async () => {
+    expect(treeFiles.threadFolder(treeId, null)).toBeNull()
+
+    const first = send(null)
+    await finish(first)
+
+    const second = await sentFrom(first)
+    await finish(second)
+
+    const branched = await sentFrom(first)
+    await finish(branched)
+
+    expect(folderOf(branched)).not.toBe(folderOf(second))
+    expect(treeFiles.threadFolder(treeId, null)).toBe(folderOf(branched))
+    expect(treeFiles.threadFolder(treeId, second)).toBe(folderOf(second))
+  })
+
   it('makes no folder for a Thread that goes on, and has a Reply’s files on disk only at the leaf of its Thread', async () => {
     const first = send(null)
     aiWrites(first, 'a.txt', 'one')
