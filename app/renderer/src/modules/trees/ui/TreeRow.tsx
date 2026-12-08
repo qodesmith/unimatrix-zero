@@ -105,7 +105,7 @@ export function TreeRow({
         isActive={isOpen}
         aria-current={isOpen ? 'page' : undefined}
         aria-describedby={detailsId}
-        data-selected={selected ? '' : undefined}
+        data-selected={selected ? 'true' : undefined}
         className="pr-16 data-selected:bg-sidebar-accent data-selected:text-sidebar-accent-foreground data-selected:ring-1 data-selected:ring-sidebar-ring"
         onClick={onClick}
         onDoubleClick={onStartRename}

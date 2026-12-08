@@ -84,7 +84,7 @@ export function CollectionEntry({
           </SidebarMenuButton>
         )}
         {!renaming && (
-          <span className="pointer-events-none absolute top-1.5 right-2 flex h-5 items-center text-xs text-muted-foreground tabular-nums group-focus-within/menu-item:opacity-0 group-hover/menu-item:opacity-0 group-has-aria-expanded/menu-item:opacity-0">
+          <span className="pointer-events-none absolute top-1.5 right-2 flex h-5 items-center text-xs text-muted-foreground tabular-nums group-focus-within/menu-item:opacity-0 group-hover/menu-item:opacity-0 group-has-[[data-sidebar=menu-action][aria-expanded=true]]/menu-item:opacity-0">
             {treeCount}
           </span>
         )}
