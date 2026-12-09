@@ -1,18 +1,23 @@
 import type {AdminAsksByReply} from './live-admin-asks'
-import type {ApprovalsByReply, SubagentsByReply} from './live-approvals'
+import type {ApprovalsByReply} from './live-approvals'
 import type {ReplyRunEvent, ReplyRunState} from './reply-run/machine'
 import type {QueryClient} from '@tanstack/react-query'
 import type {AppEvent} from '@uz/contract/events'
-import type {ReplyEvent, StreamingReply} from '@uz/contract/turns'
+import type {
+  ReplyEvent,
+  StreamingReply,
+  SubagentSteps,
+} from '@uz/contract/turns'
 
 import {Store} from '@tanstack/react-store'
-import {NEW_REPLY, foldReplyEvent} from '@uz/contract/turns'
+import {NEW_REPLY, foldReplyEvent, foldSubagentSteps} from '@uz/contract/turns'
 
 import {adminAsksAfter, adminAsksFromSnapshot} from './live-admin-asks'
 import {
   approvalsAfter,
   approvalsFromSnapshot,
-  subagentsAfter,
+  isRetry,
+  withoutReply,
 } from './live-approvals'
 import {replyRunTransition} from './reply-run/machine'
 import {addReportedFiles, updateSavedReply, withProgress} from './saved-turns'
@@ -31,7 +36,7 @@ interface LiveState {
   waiting: Record<string, Wait>
   approvals: ApprovalsByReply
   adminAsks: AdminAsksByReply
-  subagents: SubagentsByReply
+  subagentSteps: Record<string, SubagentSteps>
 }
 
 export type Wait = 'busy' | 'reconnecting'
@@ -46,7 +51,7 @@ export function createReplyStore(): ReplyStore {
     waiting: {},
     approvals: {},
     adminAsks: {},
-    subagents: {},
+    subagentSteps: {},
   })
 }
 
@@ -139,6 +144,20 @@ function runsAfter(runs: LiveState['runs'], event: ReplyEvent) {
   const after = replyRunTransition(before, runEvent)
 
   return after === before ? runs : withRun(runs, event.replyId, after)
+}
+
+function subagentStepsAfter(
+  steps: LiveState['subagentSteps'],
+  event: ReplyEvent
+) {
+  const {replyId} = event
+
+  if (isRetry(event)) return withoutReply(steps, replyId)
+
+  const before = steps[replyId] ?? {}
+  const after = foldSubagentSteps(before, event)
+
+  return after === before ? steps : {...steps, [replyId]: after}
 }
 
 const ENDS_WAIT: ReadonlySet<ReplyEvent['type']> = new Set([
@@ -235,7 +254,7 @@ export function applyLiveEvent(
       current.content.length,
       at
     ),
-    subagents: subagentsAfter(rest.subagents, event),
+    subagentSteps: subagentStepsAfter(rest.subagentSteps, event),
   }
 
   if (event.type === 'RUN_FINISHED') {
@@ -253,7 +272,7 @@ export function applyLiveEvent(
     after.waiting !== rest.waiting ||
     after.approvals !== rest.approvals ||
     after.adminAsks !== rest.adminAsks ||
-    after.subagents !== rest.subagents
+    after.subagentSteps !== rest.subagentSteps
 
   if (changed || othersChanged) {
     store.setState(() => ({

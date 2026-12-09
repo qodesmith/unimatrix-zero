@@ -46,6 +46,7 @@ export function fakeReply(
     failure: null,
     compacted: false,
     rebuilt: false,
+    subagents: [],
     systemPromptId: '019ab3c0-5e1f-7000-8000-000000000001',
     files: [],
     createdAt: nextCreatedAt(),

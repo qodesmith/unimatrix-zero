@@ -10,6 +10,8 @@ export {LiveReplies} from './ui/LiveReplies'
 
 export {ReplyView, WrittenBy} from './ui/ReplyView'
 
+export {formatTokens} from './format-tokens'
+
 export {replyText} from './reply-text'
 
 export {useAwaitingAnswer, useReply, useTreeStreaming} from './use-live-reply'

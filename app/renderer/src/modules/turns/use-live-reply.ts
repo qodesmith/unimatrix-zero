@@ -1,5 +1,5 @@
 import type {ReplyStore} from './live-replies'
-import type {Reply} from '@uz/contract/turns'
+import type {Reply, SubagentSteps} from '@uz/contract/turns'
 
 import {useSelector} from '@tanstack/react-store'
 import {createContext, use, useMemo} from 'react'
@@ -71,14 +71,16 @@ export function useAdminAsks(replyId: string) {
   )
 }
 
-export function useSubagentDescription(
-  replyId: string,
-  subagentId: string | null
-) {
-  return useSelector(useReplyStore(), state =>
-    subagentId === null
-      ? null
-      : (state.subagents[replyId]?.[subagentId] ?? null)
+const NO_STEPS = {}
+
+/**
+ * Only this window's stream has them: a stored Reply keeps its Subagents' rows
+ * alone.
+ */
+export function useSubagentSteps(replyId: string): SubagentSteps {
+  return useSelector(
+    useReplyStore(),
+    state => state.subagentSteps[replyId] ?? NO_STEPS
   )
 }
 

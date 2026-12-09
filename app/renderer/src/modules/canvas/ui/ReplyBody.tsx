@@ -13,6 +13,7 @@ import {ReplyCopyButton} from './CopyButton'
 import {ForkPill} from './ForkPill'
 import {ReplyHeader} from './ReplyHeader'
 import {StopButton} from './StopButton'
+import {SubagentsChip} from './SubagentsChip'
 import {TooltipButton} from './TooltipButton'
 
 const REPLY_COPY = 'size-6 text-muted-foreground'
@@ -24,7 +25,11 @@ export function ReplyBody({reply}: {reply: Reply}) {
 
   return (
     <>
-      <ReplyHeader reply={reply} className="pt-2 pr-2 pl-3.5">
+      <ReplyHeader
+        reply={reply}
+        className="pt-2 pr-2 pl-3.5"
+        badges={<SubagentsChip reply={reply} />}
+      >
         <OpenChatButton replyId={reply.id} />
       </ReplyHeader>
       <CappedText
@@ -57,7 +62,7 @@ export function ReplyBody({reply}: {reply: Reply}) {
         }
         className="isolate px-3.5 py-2"
       >
-        <ReplyView reply={reply} writtenBy={false} />
+        <ReplyView reply={reply} writtenBy={false} subagentsBlock="hidden" />
       </CappedText>
     </>
   )

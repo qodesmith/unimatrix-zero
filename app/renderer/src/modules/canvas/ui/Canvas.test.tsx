@@ -74,6 +74,7 @@ function reply(n: number, promptN: number, text: string): Reply {
     failure: null,
     compacted: false,
     rebuilt: false,
+    subagents: [],
     systemPromptId: SYSTEM_PROMPT_ID,
     files: [],
     createdAt: at(++clock),
@@ -3260,4 +3261,108 @@ it('copies a Prompt in the slideout from one icon shown while the pointer is ove
   await expect
     .poll(() => written)
     .toEqual(['Prompt two', 'Reply two', 'Reply two'])
+})
+
+function subagentStarted(replyN: number, subagentId: string): AppEvent {
+  return {
+    treeId,
+    replyId: uuid(replyN),
+    type: 'SUBAGENT_STARTED',
+    subagentId,
+    task: `Look ${subagentId}`,
+    model: null,
+  }
+}
+
+it('counts a streaming Reply’s Subagents and those running, then shows a chip once it finishes that opens chat mode at that Reply with its Subagents block open', async () => {
+  clock = 0
+
+  const {main} = await renderCanvas({
+    prompts: [prompt(1, null, 'Prompt one'), prompt(2, 11, 'Prompt two')],
+    replies: [
+      reply(11, 1, 'Reply one'),
+      {...reply(12, 2, ''), status: 'streaming', content: []},
+    ],
+  })
+
+  await expect.element(page.getByText('Prompt two')).toBeVisible()
+
+  main.publish({
+    treeId,
+    replyId: uuid(12),
+    type: 'TEXT_DELTA',
+    delta: 'Reply two',
+  })
+  main.publish(subagentStarted(12, 's1'))
+  main.publish(subagentStarted(12, 's2'))
+  main.publish(subagentStarted(12, 's3'))
+  main.publish({
+    treeId,
+    replyId: uuid(12),
+    type: 'SUBAGENT_FINISHED',
+    subagentId: 's1',
+    status: 'complete',
+    result: 'Found it.',
+  })
+
+  await expect.element(page.getByText('Reply two')).toBeVisible()
+  await expect
+    .element(nodeOf('Reply two').getByText('3 subagents · 2 running'))
+    .toBeVisible()
+  expect(
+    nodeOf('Reply two').getByRole('button', {name: 'Subagents'}).query()
+  ).toBeNull()
+
+  main.publish({
+    treeId,
+    replyId: uuid(12),
+    type: 'RUN_FINISHED',
+    status: 'complete',
+  })
+
+  const finished = nodeOf('Reply two').getByRole('button', {
+    name: '3 subagents',
+  })
+
+  await expect.element(finished).toBeVisible()
+  await finished.click()
+
+  await expect.element(slideout()).toBeVisible()
+  await expect
+    .element(slideout().getByRole('button', {name: 'Subagents'}))
+    .toHaveAttribute('aria-expanded', 'true')
+  await expect
+    .element(slideout().getByRole('button', {name: 'Look s1 done'}))
+    .toBeVisible()
+})
+
+it('shows a finished Reply’s one Subagent as a chip on its Exchange card', async () => {
+  clock = 0
+
+  await renderCanvas({
+    prompts: [prompt(1, null, 'Prompt one')],
+    replies: [
+      {
+        ...reply(11, 1, 'Reply one'),
+        subagents: [
+          {
+            id: 's1',
+            parentId: null,
+            toolCallId: null,
+            task: 'Look',
+            model: null,
+            status: 'complete',
+            tokens: null,
+            result: null,
+          },
+        ],
+      },
+    ],
+    settings: {canvasOrientation: 'horizontal'},
+  })
+
+  await expect.element(page.getByText('Reply one')).toBeVisible()
+  await expect
+    .element(nodeOf('Reply one').getByRole('button', {name: '1 subagent'}))
+    .toBeVisible()
 })

@@ -19,6 +19,7 @@ export function withProgress(
     failure,
     compacted,
     rebuilt,
+    subagents,
   }: ReplyProgress
 ): Reply {
   return {
@@ -30,6 +31,7 @@ export function withProgress(
     failure,
     compacted,
     rebuilt,
+    subagents,
   }
 }
 

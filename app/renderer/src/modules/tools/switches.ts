@@ -9,6 +9,7 @@ export function toolSwitches(within: Locator) {
 
   return {
     webSearch: within.getByRole('switch', {name: 'Web search'}),
+    subagents: within.getByRole('switch', {name: 'Subagents'}),
     claudeConnectors: within.getByRole('switch', {
       name: 'Claude account connectors',
     }),

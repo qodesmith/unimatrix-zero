@@ -49,6 +49,7 @@ it('shows the Tree’s own Tools and when they apply, and a flip sends that one 
   const tree = savedTree({
     tools: {
       webSearch: true,
+      subagents: false,
       claudeConnectors: true,
       claudeBuiltInSkills: false,
       chatgptBuiltInSkills: false,
@@ -60,6 +61,7 @@ it('shows the Tree’s own Tools and when they apply, and a flip sends that one 
 
   await expectSwitches(section(), {
     webSearch: true,
+    subagents: false,
     claudeConnectors: true,
     claudeBuiltInSkills: false,
     chatgptBuiltInSkills: false,
@@ -70,6 +72,7 @@ it('shows the Tree’s own Tools and when they apply, and a flip sends that one 
     .toBeVisible()
 
   await toolSwitches(section()).chatgptBuiltInSkills.click()
+  await toolSwitches(section()).subagents.click()
 
   await expect
     .poll(() => main.sent.filter(({type}) => type !== 'tree.own-skills'))
@@ -80,6 +83,7 @@ it('shows the Tree’s own Tools and when they apply, and a flip sends that one 
         treeId: tree.id,
         changes: {chatgptBuiltInSkills: true},
       },
+      {type: 'tree.set-tools', treeId: tree.id, changes: {subagents: true}},
     ])
 })
 

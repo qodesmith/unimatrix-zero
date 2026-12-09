@@ -52,6 +52,7 @@ function exchange(
       failure: null,
       compacted: false,
       rebuilt: false,
+      subagents: [],
       systemPromptId: TREE_PROMPT,
       files: [],
       createdAt,

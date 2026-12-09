@@ -38,6 +38,7 @@ const reply: Reply = {
   failure: null,
   compacted: false,
   rebuilt: false,
+  subagents: [],
   systemPromptId: '019ab3c0-5e1f-7000-8000-000000000001',
   files: [],
   createdAt: '2026-10-19T12:00:00.000Z',
@@ -263,19 +264,17 @@ it('says the Reply waits for you while a card waits, not that it is writing', as
   await expect.element(screen.getByText('Writing…')).toBeVisible()
 })
 
-it('names the Subagent asking', async () => {
+it('names the Subagent asking from the Reply’s rows, by its place in the Reply where its task is unreadable', async () => {
+  const started = {...ids, type: 'SUBAGENT_STARTED', model: null} as const
+
   const screen = await renderReply(
-    {
-      ...ids,
-      type: 'SUBAGENT_STARTED',
-      subagentId: 'subagent-1',
-      description: 'Look for the bug',
-    },
-    asked({kind: 'command', command: 'ls'}, {subagentId: 'subagent-1'})
+    {...started, subagentId: 'subagent-1', task: 'Look for the bug'},
+    {...started, subagentId: 'subagent-2', task: null},
+    asked({kind: 'command', command: 'ls'}, {subagentId: 'subagent-2'})
   )
 
   await expect
-    .element(card(screen).getByText('Asked by a Subagent: Look for the bug'))
+    .element(card(screen).getByText('Asked by a Subagent: Subagent 2'))
     .toBeVisible()
 })
 

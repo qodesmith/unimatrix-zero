@@ -263,6 +263,7 @@ function ChatPrompt({prompt, threadEnd}: {prompt: Prompt; threadEnd?: Reply}) {
 
 function ChatReply({reply}: {reply: Reply}) {
   const {status} = useReply(reply)
+  const {openSubagentIds, setSubagentsOpen} = useCanvas()
 
   return (
     <Message data-chat-turn={reply.id}>
@@ -278,7 +279,14 @@ function ChatReply({reply}: {reply: Reply}) {
           <BubbleContent className="relative w-full rounded-2xl rounded-bl-md px-3.5">
             <ReplyHeader reply={reply} className="-mr-1.5 mb-2" />
             <div className="isolate">
-              <ReplyView reply={reply} writtenBy={false} />
+              <ReplyView
+                reply={reply}
+                writtenBy={false}
+                subagentsBlock={{
+                  open: openSubagentIds.has(reply.id),
+                  onOpenChange: open => setSubagentsOpen(reply.id, open),
+                }}
+              />
             </div>
             <footer className="-mr-2 flex justify-end empty:hidden">
               <ReplyCopyButton

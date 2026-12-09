@@ -20,6 +20,7 @@ import {useChatSlideout} from '../chat-slideout/use-chat-slideout'
 import {useDeletion} from '../deletion'
 import {NO_DRAFTS, reconcileDrafts, withDraft} from '../drafts'
 import {useEscapeStops} from '../escape-stops'
+import {useOpenSubagents} from '../open-subagents'
 import {replyInView} from '../reply-in-view'
 import {useSearchMark} from '../search-marks'
 import {indexTurns, isEmpty, pathTo, previousReply} from '../tree'
@@ -240,6 +241,9 @@ function TreeCanvas({
     }))
   }, [])
 
+  const {openSubagentIds, setSubagentsOpen, openSubagents} =
+    useOpenSubagents(openChat)
+
   const setDraft = useCallback((at: DraftKey, draft: Draft) => {
     setDraftState(current => withDraft(current, at, draft))
   }, [])
@@ -324,6 +328,9 @@ function TreeCanvas({
       inputToFocus,
       onDeleteConfirmed,
       openChat,
+      openSubagentIds,
+      setSubagentsOpen,
+      openSubagents,
       expandedTurnIds: expanded.ids,
       toggleExpanded,
       collapsedReplyIds: collapsed.ids,
@@ -343,6 +350,9 @@ function TreeCanvas({
       inputToFocus,
       onDeleteConfirmed,
       openChat,
+      openSubagentIds,
+      setSubagentsOpen,
+      openSubagents,
       expanded.ids,
       toggleExpanded,
       collapsed.ids,
