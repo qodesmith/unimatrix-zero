@@ -13,10 +13,13 @@ import {
   LinkedFolderPath,
 } from '#modules/tree-files/main'
 import {
+  NewCollectionButton,
   NewTreeButton,
   TreeList,
   TreePanel,
+  TreeSortMenu,
   TreeTitle,
+  nextCollectionName,
 } from '#modules/trees/main'
 import {useTreeStreaming} from '#modules/turns/main'
 import {Alert, AlertDescription} from '#shadcn/ui/alert'
@@ -49,15 +52,39 @@ export function AppSidebar({trees, connections}: AppSidebarProps) {
         <SidebarSections
           trees={{
             title: 'Trees',
-            actions: <NewTreeButton onCreate={() => void trees.create()} />,
+            actions: (
+              <>
+                <NewTreeButton onCreate={() => void trees.create()} />
+                <NewCollectionButton
+                  onCreate={() =>
+                    void trees.createCollection(
+                      nextCollectionName(trees.collections)
+                    )
+                  }
+                />
+                <TreeSortMenu />
+              </>
+            ),
             children: (
               <TreeList
                 trees={trees.trees}
+                collections={trees.collections}
                 hasTrees={trees.hasTrees}
                 openTreeId={trees.openTree?.id ?? null}
+                renamingCollectionId={trees.renamingCollectionId}
                 onOpen={treeId => void trees.open(treeId)}
                 onShowPanel={trees.showPanel}
                 onRename={(treeId, title) => void trees.rename(treeId, title)}
+                onMove={(treeIds, collectionId) =>
+                  void trees.moveToCollection(treeIds, collectionId)
+                }
+                onRenamingCollection={trees.setRenamingCollectionId}
+                onRenameCollection={(collectionId, name) =>
+                  void trees.renameCollection(collectionId, name)
+                }
+                onDeleteCollection={collectionId =>
+                  void trees.deleteCollection(collectionId)
+                }
               />
             ),
           }}

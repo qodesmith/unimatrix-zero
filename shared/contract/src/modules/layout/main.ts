@@ -15,11 +15,16 @@ export const SidebarSectionSchema = z.strictObject({
 
 export type SidebarSection = z.infer<typeof SidebarSectionSchema>
 
+export const TreeSortSchema = z.enum(['last-active', 'created', 'name'])
+
+export type TreeSort = z.infer<typeof TreeSortSchema>
+
 /** How the window is arranged, restored on its own; never a Setting (ADR 0021). */
 export const LayoutSchema = z.strictObject({
   sidebarOpen: z.boolean(),
   sidebarWidth: z.number().min(SIDEBAR_MIN_WIDTH).max(SIDEBAR_MAX_WIDTH),
   sidebarSections: z.record(SidebarSectionIdSchema, SidebarSectionSchema),
+  treeSort: TreeSortSchema,
 })
 
 export type Layout = z.infer<typeof LayoutSchema>
@@ -34,6 +39,7 @@ export const DEFAULT_LAYOUT: Layout = {
   sidebarOpen: true,
   sidebarWidth: SIDEBAR_MIN_WIDTH,
   sidebarSections: DEFAULT_SIDEBAR_SECTIONS,
+  treeSort: 'last-active',
 }
 
 export const LayoutUpdateSchema = LayoutSchema.partial()

@@ -23,6 +23,7 @@ import {
 } from 'drizzle-orm'
 import {z} from 'zod'
 
+import {createCollections} from './collections'
 import {
   FolderSkillsSchema,
   NO_SKILLS,
@@ -122,6 +123,7 @@ function toTree(row: TreeRow): Tree {
   return {
     id: row.id,
     title: row.title,
+    collectionId: row.collectionId,
     firstLine: firstLineOf(row.rootText),
     createdAt: row.createdAt.toISOString(),
     lastActiveAt: row.lastActiveAt.toISOString(),
@@ -191,6 +193,8 @@ export function createTrees(db: Database) {
   }
 
   return {
+    collections: createCollections(db),
+
     create(
       now: Date,
       systemPrompt: string,

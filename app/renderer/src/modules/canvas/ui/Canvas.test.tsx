@@ -310,7 +310,7 @@ function fakeMain(saved: Saved) {
         return {ok: true, value: cutFrom(command.promptId)}
       }
 
-      if (command.type === 'tree.delete') {
+      if (command.type === 'trees.delete') {
         return deletes.refusal === null
           ? {ok: true, value: {}}
           : {
@@ -2386,7 +2386,7 @@ it('shows a failed root Prompt as the chip over the root Input holding it, and s
   expect(nodeCount()).toBe(2)
   expect(
     main.sent.flatMap(command =>
-      command.type === 'prompt.send' || command.type === 'tree.delete'
+      command.type === 'prompt.send' || command.type === 'trees.delete'
         ? [command]
         : []
     )
@@ -2985,8 +2985,8 @@ it('asks to delete the whole Tree from its root Prompt, naming no folder when no
   await confirmation().getByRole('button', {name: 'Delete'}).click()
 
   await expect
-    .poll(() => main.sent.filter(command => command.type === 'tree.delete'))
-    .toEqual([{type: 'tree.delete', treeId}])
+    .poll(() => main.sent.filter(command => command.type === 'trees.delete'))
+    .toEqual([{type: 'trees.delete', treeIds: [treeId]}])
   expect(main.sent.some(command => command.type === 'prompt.delete')).toBe(
     false
   )

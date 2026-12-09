@@ -16,6 +16,22 @@ export const TREE_TITLE_MAX_LENGTH = 200
 
 export const SETUP_COMMAND_MAX_LENGTH = 2000
 
+export const COLLECTION_NAME_MAX_LENGTH = 100
+
+export const CollectionNameSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(COLLECTION_NAME_MAX_LENGTH)
+
+export const CollectionSchema = z.strictObject({
+  id: z.uuid(),
+  name: CollectionNameSchema,
+  createdAt: z.iso.datetime(),
+})
+
+export type Collection = z.infer<typeof CollectionSchema>
+
 export const TreeSchema = z.strictObject({
   id: z.uuid(),
   title: z.string().nullable(),
@@ -23,6 +39,8 @@ export const TreeSchema = z.strictObject({
   createdAt: z.iso.datetime(),
   lastActiveAt: z.iso.datetime(),
   unseenFailure: z.boolean(),
+  /** Null while the Tree sits at the top level. */
+  collectionId: z.uuid().nullable(),
   systemPrompt: TreeSystemPromptSchema,
   tools: TreeToolsSchema,
   mcpServerIds: z.array(McpServerIdSchema),

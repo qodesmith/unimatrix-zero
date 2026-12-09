@@ -37,7 +37,11 @@ import {
 } from '@uz/contract/skills'
 import {PRESETS, SystemPromptEntrySchema} from '@uz/contract/system-prompts'
 import {DEFAULT_TREE_TOOLS} from '@uz/contract/tools'
-import {TREE_TITLE_MAX_LENGTH, TreeSchema} from '@uz/contract/trees'
+import {
+  CollectionSchema,
+  TREE_TITLE_MAX_LENGTH,
+  TreeSchema,
+} from '@uz/contract/trees'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -415,7 +419,7 @@ describe('Trees', () => {
     expect(published.at(-1)).toEqual({type: 'TREE_CHANGED', tree: renamed})
     expect(await send({type: 'tree.list'})).toEqual({
       ok: true,
-      value: {trees: [renamed]},
+      value: {trees: [renamed], collections: []},
     })
   })
 
@@ -702,55 +706,311 @@ describe('a Tree’s row', () => {
   })
 })
 
-describe('deleting a Tree', () => {
-  it('deletes it with its Turns, stops watching its folder and tells every window', async () => {
-    const tree = await createTree()
-    const root = await sendPrompt(tree.id, null)
-    answer(tree.id, root.reply.id)
-    await sendPrompt(tree.id, root.reply.id)
+describe('deleting Trees', () => {
+  it('deletes several with their Turns, stops watching their folders and tells every window, skipping one already gone', async () => {
+    const [first, second, gone, kept] = [
+      await createTree(),
+      await createTree(),
+      await createTree(),
+      await createTree(),
+    ]
 
-    expect(await send({type: 'tree.delete', treeId: tree.id})).toEqual({
-      ok: true,
-      value: {},
-    })
-    expect(published.at(-1)).toEqual({type: 'TREE_DELETED', treeId: tree.id})
-    expect(await listed()).toEqual([])
-    expect(deps.turns.list(tree.id)).toEqual({prompts: [], replies: []})
-    expect(unwatchedTrees).toEqual([tree.id])
+    const root = await sendPrompt(first.id, null)
+    answer(first.id, root.reply.id)
+    await sendPrompt(first.id, root.reply.id)
+    await send({type: 'trees.delete', treeIds: [gone.id]})
+    published = []
+    unwatchedTrees = []
+
+    expect(
+      await send({
+        type: 'trees.delete',
+        treeIds: [first.id, gone.id, second.id],
+      })
+    ).toEqual({ok: true, value: {}})
+    expect(published.filter(event => event.type === 'TREE_DELETED')).toEqual([
+      {type: 'TREE_DELETED', treeId: first.id},
+      {type: 'TREE_DELETED', treeId: second.id},
+    ])
+    expect((await listed()).map(tree => tree.id)).toEqual([kept.id])
+    expect(deps.turns.list(first.id)).toEqual({prompts: [], replies: []})
+    expect(unwatchedTrees).toEqual([first.id, second.id])
   })
 
-  it('ends each Reply streaming in it, asks its host to stop, and deletes it at once', async () => {
-    const tree = await createTree()
-    const root = await sendPrompt(tree.id, null)
-    answer(tree.id, root.reply.id)
-    const first = await sendPrompt(tree.id, root.reply.id)
-    const second = await sendPrompt(tree.id, root.reply.id)
+  it('ends each Reply streaming in each Tree, asks its host to stop, and deletes them at once', async () => {
+    const one = await createTree()
+    const other = await createTree()
+    const root = await sendPrompt(one.id, null)
+    answer(one.id, root.reply.id)
+    const first = await sendPrompt(one.id, root.reply.id)
+    const second = await sendPrompt(other.id, null)
     hostCommands = []
 
-    expect(await send({type: 'tree.delete', treeId: tree.id})).toEqual({
-      ok: true,
-      value: {},
-    })
+    expect(
+      await send({type: 'trees.delete', treeIds: [one.id, other.id]})
+    ).toEqual({ok: true, value: {}})
     expect(hostCommands).toEqual([
       {type: 'reply.stop', replyId: first.reply.id},
       {type: 'reply.stop', replyId: second.reply.id},
     ])
-    expect(published.slice(-3)).toEqual([
+    expect(published.slice(-4)).toEqual([
       {
         type: 'RUN_FINISHED',
-        treeId: tree.id,
+        treeId: one.id,
         replyId: first.reply.id,
         status: 'stopped',
       },
+      {type: 'TREE_DELETED', treeId: one.id},
       {
         type: 'RUN_FINISHED',
-        treeId: tree.id,
+        treeId: other.id,
         replyId: second.reply.id,
         status: 'stopped',
       },
-      {type: 'TREE_DELETED', treeId: tree.id},
+      {type: 'TREE_DELETED', treeId: other.id},
     ])
     expect(await listed()).toEqual([])
+  })
+
+  it('says the Tree no longer exists, in words the user understands, when every one is gone', async () => {
+    const tree = await createTree()
+    await send({type: 'trees.delete', treeIds: [tree.id]})
+    published = []
+
+    expect(await send({type: 'trees.delete', treeIds: [tree.id]})).toEqual({
+      ok: false,
+      error: {code: 'not-found', message: 'That Tree no longer exists.'},
+    })
+    expect(published).toEqual([])
+  })
+})
+
+async function createCollection(name: string) {
+  const outcome = await send({type: 'collection.create', name})
+
+  if (!outcome.ok) throw new Error(outcome.error.message)
+
+  return CollectionSchema.parse(outcome.value)
+}
+
+function collectionOf(trees: {id: string; collectionId: string | null}[]) {
+  return Object.fromEntries(trees.map(tree => [tree.id, tree.collectionId]))
+}
+
+async function listedCollections() {
+  const outcome = await send({type: 'tree.list'})
+
+  if (!outcome.ok) throw new Error(outcome.error.message)
+
+  return TreeListResult.parse(outcome.value).collections
+}
+
+describe('Collections', () => {
+  it('creates a Collection, trimmed, tells every window, and lists them by name whatever the case', async () => {
+    const work = await createCollection('  work ')
+    const home = await createCollection('Home')
+    const archive = await createCollection('archive')
+
+    expect(work).toEqual({
+      id: work.id,
+      name: 'work',
+      createdAt: '2026-10-19T12:00:00.000Z',
+    })
+    expect(published.at(-1)).toEqual({
+      type: 'COLLECTIONS_CHANGED',
+      collections: [archive, home, work],
+    })
+    expect(await listedCollections()).toEqual([archive, home, work])
+  })
+
+  it('renames a Collection, trimmed, and tells every window', async () => {
+    const work = await createCollection('Work')
+    const home = await createCollection('Home')
+
+    const outcome = await send({
+      type: 'collection.rename',
+      collectionId: work.id,
+      name: ' Errands ',
+    })
+
+    const renamed = {...work, name: 'Errands'}
+
+    expect(outcome).toEqual({ok: true, value: renamed})
+    expect(published.at(-1)).toEqual({
+      type: 'COLLECTIONS_CHANGED',
+      collections: [renamed, home],
+    })
+  })
+
+  it('refuses to rename a Collection that is gone, in words the user understands', async () => {
+    const work = await createCollection('Work')
+    await send({type: 'collection.delete', collectionId: work.id})
+    const count = published.length
+
+    expect(
+      await send({
+        type: 'collection.rename',
+        collectionId: work.id,
+        name: 'Errands',
+      })
+    ).toEqual({
+      ok: false,
+      error: {code: 'not-found', message: 'That Collection no longer exists.'},
+    })
+    expect(published).toHaveLength(count)
+    expect(await listedCollections()).toEqual([])
+  })
+})
+
+describe('deleting a Collection', () => {
+  it('puts its Trees back at the top level, keeping them and their Turns, and tells every window', async () => {
+    const work = await createCollection('Work')
+    const home = await createCollection('Home')
+
+    const [first, second, elsewhere] = [
+      await createTree(),
+      await createTree(),
+      await createTree(),
+    ]
+
+    const root = await sendPrompt(first.id, null)
+    await send({
+      type: 'trees.move-to-collection',
+      treeIds: [first.id, second.id],
+      collectionId: work.id,
+    })
+    await send({
+      type: 'trees.move-to-collection',
+      treeIds: [elsewhere.id],
+      collectionId: home.id,
+    })
+    published = []
+
+    expect(
+      await send({type: 'collection.delete', collectionId: work.id})
+    ).toEqual({ok: true, value: {}})
+    expect(published[0]).toEqual({
+      type: 'COLLECTIONS_CHANGED',
+      collections: [home],
+    })
+    expect(collectionOf(changed())).toEqual({
+      [first.id]: null,
+      [second.id]: null,
+    })
+    expect(published).toHaveLength(3)
+    expect(collectionOf(await listed())).toEqual({
+      [first.id]: null,
+      [second.id]: null,
+      [elsewhere.id]: home.id,
+    })
+    expect(deps.turns.list(first.id).prompts).toEqual([root.prompt])
+  })
+
+  it('refuses to delete a Collection that is gone, in words the user understands', async () => {
+    const work = await createCollection('Work')
+    await send({type: 'collection.delete', collectionId: work.id})
+    published = []
+
+    expect(
+      await send({type: 'collection.delete', collectionId: work.id})
+    ).toEqual({
+      ok: false,
+      error: {code: 'not-found', message: 'That Collection no longer exists.'},
+    })
+    expect(published).toEqual([])
+  })
+})
+
+describe('moving Trees to a Collection', () => {
+  it('moves several Trees and tells every window of each one whose Collection changed, skipping one already gone', async () => {
+    const work = await createCollection('Work')
+
+    const [first, second, already, gone] = [
+      await createTree(),
+      await createTree(),
+      await createTree(),
+      await createTree(),
+    ]
+
+    await send({
+      type: 'trees.move-to-collection',
+      treeIds: [already.id],
+      collectionId: work.id,
+    })
+    await send({type: 'trees.delete', treeIds: [gone.id]})
+    published = []
+
+    expect(
+      await send({
+        type: 'trees.move-to-collection',
+        treeIds: [first.id, gone.id, already.id, second.id],
+        collectionId: work.id,
+      })
+    ).toEqual({ok: true, value: {}})
+    expect(published).toEqual([
+      {type: 'TREE_CHANGED', tree: {...first, collectionId: work.id}},
+      {type: 'TREE_CHANGED', tree: {...second, collectionId: work.id}},
+    ])
+    expect(collectionOf(await listed())).toEqual({
+      [first.id]: work.id,
+      [second.id]: work.id,
+      [already.id]: work.id,
+    })
+  })
+
+  it('moves a Tree out of its Collection, to another or to the top level', async () => {
+    const work = await createCollection('Work')
+    const home = await createCollection('Home')
+    const tree = await createTree()
+    await send({
+      type: 'trees.move-to-collection',
+      treeIds: [tree.id],
+      collectionId: work.id,
+    })
+
+    await send({
+      type: 'trees.move-to-collection',
+      treeIds: [tree.id],
+      collectionId: home.id,
+    })
+    expect((await listed())[0]?.collectionId).toBe(home.id)
+
+    await send({
+      type: 'trees.move-to-collection',
+      treeIds: [tree.id],
+      collectionId: null,
+    })
+    expect(published.at(-1)).toEqual({
+      type: 'TREE_CHANGED',
+      tree: {...tree, collectionId: null},
+    })
+    expect((await listed())[0]?.collectionId).toBeNull()
+  })
+
+  it('moves nothing to a Collection that is gone, and says so in words the user understands', async () => {
+    const work = await createCollection('Work')
+    const home = await createCollection('Home')
+    const tree = await createTree()
+    await send({
+      type: 'trees.move-to-collection',
+      treeIds: [tree.id],
+      collectionId: home.id,
+    })
+    await send({type: 'collection.delete', collectionId: work.id})
+    published = []
+
+    expect(
+      await send({
+        type: 'trees.move-to-collection',
+        treeIds: [tree.id],
+        collectionId: work.id,
+      })
+    ).toEqual({
+      ok: false,
+      error: {code: 'not-found', message: 'That Collection no longer exists.'},
+    })
+    expect(published).toEqual([])
+    expect((await listed())[0]?.collectionId).toBe(home.id)
   })
 })
 

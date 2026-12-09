@@ -9,8 +9,12 @@ import {
   AlertDialogTitle,
 } from '#shadcn/ui/alert-dialog'
 
+import {deleteTreeWords} from './delete-tree-words'
+
 interface DeleteTreeDialogProps {
   open: boolean
+  count?: number
+  /** Whether any of the Trees works in a Linked folder. */
   linkedFolder?: boolean
   deleting?: boolean
   error?: string | null
@@ -20,12 +24,15 @@ interface DeleteTreeDialogProps {
 
 export function DeleteTreeDialog({
   open,
+  count = 1,
   linkedFolder = false,
   deleting = false,
   error = null,
   onCancel,
   onConfirm,
 }: DeleteTreeDialogProps) {
+  const {title, description} = deleteTreeWords(count, linkedFolder)
+
   return (
     <AlertDialog
       open={open}
@@ -35,13 +42,8 @@ export function DeleteTreeDialog({
     >
       <AlertDialogContent size="sm">
         <AlertDialogHeader>
-          <AlertDialogTitle>Delete Tree?</AlertDialogTitle>
-          <AlertDialogDescription>
-            This Tree will be permanently deleted. This can’t be undone.
-            {linkedFolder && (
-              <> The linked folder stays where it is, untouched.</>
-            )}
-          </AlertDialogDescription>
+          <AlertDialogTitle>{title}</AlertDialogTitle>
+          <AlertDialogDescription>{description}</AlertDialogDescription>
         </AlertDialogHeader>
         {error !== null && (
           <p role="alert" className="text-sm text-destructive">

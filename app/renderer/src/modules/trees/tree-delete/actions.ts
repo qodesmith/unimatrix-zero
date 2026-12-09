@@ -2,7 +2,7 @@ import type {TreeDeleteEvent} from './machine'
 import type {CommandOutcome} from '@uz/contract/commands'
 
 interface TreeDeleteInput {
-  runDelete: () => Promise<CommandOutcome<'tree.delete'>>
+  runDelete: () => Promise<CommandOutcome<'trees.delete'>>
   send: (event: TreeDeleteEvent) => void
 }
 

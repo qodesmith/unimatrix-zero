@@ -2,7 +2,12 @@ export {DeleteTreeDialog} from './ui/DeleteTreeDialog'
 
 export {NoTreeOpen} from './ui/NoTreeOpen'
 
-export {NewTreeButton, TreeList} from './ui/TreeList'
+export {
+  NewCollectionButton,
+  NewTreeButton,
+  TreeList,
+  TreeSortMenu,
+} from './ui/TreeList'
 
 export {TreePanel} from './ui/TreePanel'
 
@@ -13,3 +18,5 @@ export {useTreeDelete} from './tree-delete/use-tree-delete'
 export {useTrees} from './use-trees'
 
 export {TreesContext, useTree} from './trees-context'
+
+export {nextCollectionName} from './tree-order'

@@ -1,5 +1,6 @@
-import type {Tree} from '@uz/contract/trees'
-import type {KeyboardEvent} from 'react'
+import type {TreeSort} from '@uz/contract/layout'
+import type {Collection, Tree} from '@uz/contract/trees'
+import type {KeyboardEvent, MouseEvent} from 'react'
 
 import {
   WorkInFolderDialog,
@@ -11,9 +12,11 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from '#shadcn/ui/dropdown-menu'
-import {Input} from '#shadcn/ui/input'
 import {
   SidebarMenuAction,
   SidebarMenuButton,
@@ -21,37 +24,53 @@ import {
 } from '#shadcn/ui/sidebar'
 import {TREE_TITLE_MAX_LENGTH} from '@uz/contract/trees'
 import {MoreHorizontalIcon} from 'lucide-react'
-import {useId, useRef, useState} from 'react'
+import {useId, useRef} from 'react'
 
 import {relativeTime} from '../relative-time'
 import {useTreeDelete} from '../tree-delete/use-tree-delete'
 import {treeName} from '../tree-name'
 import {useNow} from '../use-now'
+import {startTreeDrag} from '../use-tree-drop'
 import {DeleteTreeDialog} from './DeleteTreeDialog'
+import {MoveToCollectionItems} from './MoveToCollectionItems'
+import {NameInput} from './NameInput'
 import {TreeTitle} from './TreeTitle'
 
 interface TreeRowProps {
   tree: Tree
+  /** Sorted by name. */
+  collections: readonly Collection[]
+  sort: TreeSort
   isOpen: boolean
+  selected: boolean
   renaming: boolean
-  onOpen: () => void
+  draggedTreeIds: () => readonly string[]
+  onEscape: () => void
+  onClick: (event: MouseEvent) => void
   onShowPanel: () => void
   onStartRename: () => void
   onRenamed: (title: string | null) => void
+  onMove: (collectionId: string | null) => void
 }
 
 export function TreeRow({
   tree,
+  collections,
+  sort,
   isOpen,
+  selected,
   renaming,
-  onOpen,
+  draggedTreeIds,
+  onEscape,
+  onClick,
   onShowPanel,
   onStartRename,
   onRenamed,
+  onMove,
 }: TreeRowProps) {
   const detailsId = useId()
   const renameChosen = useRef(false)
-  const {ask, dialog} = useTreeDelete(tree.id)
+  const {ask, dialog} = useTreeDelete([tree.id])
   // The Thread the Files section follows; main takes the newest otherwise.
   const shownReply = useShownReplyOf(tree.id)
   const workInFolder = useWorkInFolder(tree.id, shownReply)
@@ -60,24 +79,35 @@ export function TreeRow({
 
   function onKeyDown(event: KeyboardEvent) {
     if (event.key === 'F2') onStartRename()
+
+    if (event.key === 'Escape') onEscape()
   }
 
   if (renaming) {
     return (
       <SidebarMenuItem>
-        <RenameInput tree={tree} onDone={onRenamed} />
+        <NameInput
+          label="Tree name"
+          initial={tree.title ?? tree.firstLine ?? ''}
+          maxLength={TREE_TITLE_MAX_LENGTH}
+          onDone={onRenamed}
+        />
       </SidebarMenuItem>
     )
   }
 
   return (
-    <SidebarMenuItem>
+    <SidebarMenuItem
+      draggable
+      onDragStart={event => startTreeDrag(event, draggedTreeIds())}
+    >
       <SidebarMenuButton
         isActive={isOpen}
         aria-current={isOpen ? 'page' : undefined}
         aria-describedby={detailsId}
-        className="pr-16"
-        onClick={onOpen}
+        data-selected={selected ? 'true' : undefined}
+        className="pr-16 data-selected:bg-sidebar-accent data-selected:text-sidebar-accent-foreground data-selected:ring-1 data-selected:ring-sidebar-ring"
+        onClick={onClick}
         onDoubleClick={onStartRename}
         onKeyDown={onKeyDown}
       >
@@ -85,7 +115,7 @@ export function TreeRow({
           <TreeTitle tree={tree} />
         </span>
       </SidebarMenuButton>
-      <TreeDetails id={detailsId} tree={tree} />
+      <TreeDetails id={detailsId} tree={tree} sort={sort} selected={selected} />
       <DropdownMenu
         onOpenChange={open => {
           if (open) renameChosen.current = false
@@ -94,6 +124,9 @@ export function TreeRow({
         <DropdownMenuTrigger
           render={<SidebarMenuAction showOnHover />}
           aria-label={`Actions for ${treeName(tree)}`}
+          onKeyDown={event => {
+            if (event.key === 'Escape') onEscape()
+          }}
         >
           <MoreHorizontalIcon />
         </DropdownMenuTrigger>
@@ -129,6 +162,16 @@ export function TreeRow({
               </DropdownMenuItem>
             </>
           )}
+          <DropdownMenuSub>
+            <DropdownMenuSubTrigger>Move to Collection…</DropdownMenuSubTrigger>
+            <DropdownMenuSubContent>
+              <MoveToCollectionItems
+                collections={collections}
+                current={tree.collectionId}
+                onMove={onMove}
+              />
+            </DropdownMenuSubContent>
+          </DropdownMenuSub>
           <DropdownMenuItem variant="destructive" onClick={ask}>
             Delete…
           </DropdownMenuItem>
@@ -141,18 +184,24 @@ export function TreeRow({
   )
 }
 
-function TreeDetails({id, tree}: {id: string; tree: Tree}) {
+interface TreeDetailsProps {
+  id: string
+  tree: Tree
+  sort: TreeSort
+  selected: boolean
+}
+
+function TreeDetails({id, tree, sort, selected}: TreeDetailsProps) {
   const streaming = useTreeStreaming(tree.id)
   const now = useNow()
+  const shown = sort === 'created' ? tree.createdAt : tree.lastActiveAt
 
   return (
     <span
       id={id}
       className="pointer-events-none absolute top-1.5 right-2 flex h-5 items-center gap-1.5 text-xs text-muted-foreground tabular-nums group-focus-within/menu-item:opacity-0 group-hover/menu-item:opacity-0 group-has-aria-expanded/menu-item:opacity-0"
     >
-      <time dateTime={tree.lastActiveAt}>
-        {relativeTime(tree.lastActiveAt, now)}
-      </time>
+      <time dateTime={shown}>{relativeTime(shown, now)}</time>
       {streaming && (
         <span className="-order-1 flex">
           <span className="size-1.5 animate-pulse rounded-full bg-primary motion-reduce:animate-none" />
@@ -165,49 +214,7 @@ function TreeDetails({id, tree}: {id: string; tree: Tree}) {
           <span className="sr-only">A Reply failed</span>
         </span>
       )}
+      {selected && <span className="sr-only">Selected</span>}
     </span>
-  )
-}
-
-interface RenameInputProps {
-  tree: Tree
-  onDone: (title: string | null) => void
-}
-
-function RenameInput({tree, onDone}: RenameInputProps) {
-  const initial = tree.title ?? tree.firstLine ?? ''
-  const [title, setTitle] = useState(initial)
-  // Enter and Escape unmount the input, which can also fire a blur.
-  const done = useRef(false)
-
-  function finish(result: string | null) {
-    if (done.current) return
-    done.current = true
-    onDone(result)
-  }
-
-  function commit() {
-    const trimmed = title.trim()
-    finish(trimmed === '' || trimmed === initial ? null : trimmed)
-  }
-
-  function onKeyDown(event: KeyboardEvent) {
-    if (event.key === 'Enter') commit()
-
-    if (event.key === 'Escape') finish(null)
-  }
-
-  return (
-    <Input
-      aria-label="Tree name"
-      autoFocus
-      maxLength={TREE_TITLE_MAX_LENGTH}
-      className="h-8 bg-background px-2"
-      value={title}
-      onChange={event => setTitle(event.target.value)}
-      onFocus={event => event.currentTarget.select()}
-      onKeyDown={onKeyDown}
-      onBlur={commit}
-    />
   )
 }
