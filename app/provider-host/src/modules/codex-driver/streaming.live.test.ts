@@ -4038,7 +4038,7 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
     }
   }, 300_000)
 
-  it('[dep:codex-subagents-off] offers the Model no Subagents in a thread started with them off, not even resumed or forked with them on, offers them in one started with them on, and none once that loaded thread turns them off', async () => {
+  it('[dep:codex-subagents-off] offers the Model no Subagents in a thread started with them off, not even resumed or forked with them on, offers them in one started with them on, none once that loaded thread turns them off, nor in one started on an app-server run with them off', async () => {
     if (!folder || !signedIn) return
 
     const api = await startRecordingApi(signedIn)
@@ -4091,6 +4091,26 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
       expect(offersSubagents(offAgain.body)).toBe(false)
 
       await closed()
+
+      const serverOff = codedReplies(folder, home, {
+        args: [...api.args, '-c', 'agents.enabled=false'],
+      })
+
+      const startedOff = await serverOff.reply('Say hi.', null)
+      expectComplete(startedOff.events)
+      await serverOff.closed()
+
+      const serverOn = codedReplies(folder, home, {args: api.args})
+      const resumed = await serverOn.reply('Say hi again.', startedOff.session)
+      expectComplete(resumed.events)
+      await serverOn.closed()
+
+      const resumedBody = api.bodies.at(-1)
+
+      if (!resumedBody) throw new Error('The Reply sent the Model nothing')
+
+      expect(resumed.session?.sessionId).toBe(startedOff.session?.sessionId)
+      expect(offersSubagents(resumedBody)).toBe(false)
     } finally {
       api.close()
       fs.rmSync(home, {recursive: true, force: true})
