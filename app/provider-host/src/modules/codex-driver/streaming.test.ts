@@ -296,6 +296,7 @@ async function setUp(
       model = MODEL,
       compactionSettings = DEFAULT_COMPACTION_SETTINGS,
       thread = [],
+      subagentIds = [],
       attachments = [],
       systemPromptChanged = false,
       tools = DEFAULT_TREE_TOOLS,
@@ -309,6 +310,7 @@ async function setUp(
       model?: string
       compactionSettings?: CompactionSettings
       thread?: Thread
+      subagentIds?: string[]
       attachments?: HostAttachment[]
       systemPromptChanged?: boolean
       tools?: TreeTools
@@ -383,7 +385,7 @@ async function setUp(
       workingCopy,
       session: session && {type: 'continue', ...session},
       thread,
-      subagentIds: [],
+      subagentIds,
       compactionSettings,
       systemPromptChanged,
       tools,
@@ -3861,6 +3863,7 @@ it('passes an HTTP MCP server its URL and headers, asking before any tool not ma
 
 const SUBAGENTS = readRecording('subagents.ndjson')
 const STOPPED_SUBAGENTS = readRecording('subagents-stopped.ndjson')
+const SUBAGENT_SAVED = readRecording('subagent-saved.ndjson')
 const CHEAPEST_MODEL = 'gpt-6-luna'
 
 const SUBAGENTS_PROMPT =
@@ -3868,6 +3871,12 @@ const SUBAGENTS_PROMPT =
 
 const STOPPED_SUBAGENTS_PROMPT =
   'Start two subagents in parallel, named one and two, each on the model gpt-6-luna with reasoning effort low. Each runs exactly the shell command `sleep 20 && echo done` once and replies with what it printed. Wait for both, then reply with their two outputs.'
+
+const SUBAGENT_PROMPT =
+  'Start one subagent named alpha, on the model gpt-6-luna with reasoning effort low, that replies with exactly the word HERON. Wait for it, then reply with its answer.'
+
+const FOLLOW_UP_PROMPT =
+  'Send alpha a follow-up, without starting a new subagent: it replies with exactly the word EGRET. Wait for it, then reply with its answer.'
 
 const RecordedLine = z.looseObject({
   kind: z.string(),
@@ -4181,6 +4190,68 @@ it('ends a Reply whose own turn finished before any Subagent it started had begu
   })
 })
 
+it('saves each Subagent’s rollout in a copy of its own, under the name Codex gave it', async () => {
+  const recorded = SUBAGENTS.subagents()
+  const codex = await setUp(['subagents.ndjson'])
+
+  await codex.reply(SUBAGENTS_PROMPT, null, {
+    model: CHEAPEST_MODEL,
+    permissionMode: 'supervised',
+  })
+
+  expect(recorded).toHaveLength(2)
+
+  for (const subagent of recorded) {
+    expect([...codex.store.filesOf('codex', subagent.id).keys()]).toEqual([
+      SUBAGENTS.rolloutOf(subagent.id),
+    ])
+  }
+})
+
+it('resumes a Thread from the app’s copies alone, writing each Subagent’s rollout back and reading its thread before the resume, so a follow-up reaches it, and saves its copy again', async () => {
+  const [alpha] = SUBAGENT_SAVED.subagents()
+
+  if (!alpha) throw new Error('The recording has a Subagent')
+
+  const rollout = SUBAGENT_SAVED.rolloutOf(alpha.id)
+  const opened = await setUp(['subagent-saved.ndjson'])
+
+  const started = await opened.reply(SUBAGENT_PROMPT, null, {
+    model: CHEAPEST_MODEL,
+  })
+
+  await opened.allClosed()
+
+  const saved = opened.store.filesOf('codex', alpha.id).get(rollout)
+
+  if (!saved) throw new Error('The app has no copy of the Subagent’s rollout')
+
+  const codex = await setUp(['subagent-resumed.ndjson'], {store: opened.store})
+
+  const followedUp = await codex.reply(FOLLOW_UP_PROMPT, recordedIn(started), {
+    model: CHEAPEST_MODEL,
+    subagentIds: [alpha.id],
+  })
+
+  const methods = codex.reports()[0]?.methods ?? []
+  const resumedAt = methods.indexOf('thread/resume')
+
+  expect(methods.slice(0, resumedAt)).toContain('thread/read')
+  expect(finishedIn(followedUp)).toEqual([`${alpha.id} complete`])
+
+  const onDisk = fs.readFileSync(
+    path.join(codex.configDir, ...rollout.split('/'))
+  )
+
+  const before = Buffer.from(saved.base64, 'base64')
+  const resaved = codex.store.filesOf('codex', alpha.id).get(rollout)
+  const after = Buffer.from(resaved?.base64 ?? '', 'base64')
+
+  expect(onDisk.subarray(0, before.length).equals(before)).toBe(true)
+  expect(after.length).toBeGreaterThan(before.length)
+  expect(after.subarray(0, before.length).equals(before)).toBe(true)
+})
+
 it('keeps a Reply open while a Subagent given more work runs another turn, shows it running again, and finishes it again with its new answer', async () => {
   const {id: threadId} = SUBAGENTS.thread('thread/start')
   const recorded = SUBAGENTS.subagents()
@@ -4334,7 +4405,14 @@ it('stops a Subagent the Reply started whose own turn begins after the Stop, onc
       if (at === lateAfter)
         return [line, ...late.map(each => lines[each] ?? '')]
 
-      if (parsed[at]?.message?.params?.threadId === second.id) return []
+      const message = parsed[at]?.message
+
+      if (
+        message?.params?.threadId === second.id &&
+        message.method !== 'thread/read'
+      ) {
+        return []
+      }
 
       return [line]
     })

@@ -1521,6 +1521,66 @@ describe('a Prompt sent on another Provider', () => {
     ])
   })
 
+  it('gives the Provider the ids of its own Replies’ Subagents on the Thread, nested ones too, in Thread order, and none of another Provider’s', () => {
+    const root = sendPrompt(null)
+    fromHost(root, {
+      type: 'SUBAGENT_STARTED',
+      subagentId: 'a1',
+      task: null,
+      model: null,
+    })
+    fromHost(root, {
+      type: 'SUBAGENT_STARTED',
+      subagentId: 'a2',
+      parentSubagentId: 'a1',
+      task: null,
+      model: null,
+    })
+    record(root)
+    finish(root)
+
+    const sent = turns.sendPrompt({
+      model: GPT,
+      treeId,
+      parentReplyId: root,
+      text: 'Next',
+    })
+
+    if (!sent) throw new Error('Nothing was sent')
+
+    const gpt = sent.reply.id
+    turns.hostEvent('chatgpt', {
+      type: 'SUBAGENT_STARTED',
+      treeId,
+      replyId: gpt,
+      subagentId: 'g1',
+      task: null,
+      model: null,
+    })
+    turns.hostEvent('chatgpt', {
+      type: 'RUN_FINISHED',
+      treeId,
+      replyId: gpt,
+      status: 'complete',
+    })
+    const last = sendPrompt(gpt, 'Back')
+    fromHost(last, {
+      type: 'SUBAGENT_STARTED',
+      subagentId: 'a3',
+      task: null,
+      model: null,
+    })
+    finish(last)
+
+    turns.sendPrompt({model: picked, treeId, parentReplyId: last, text: 'More'})
+    turns.sendPrompt({model: GPT, treeId, parentReplyId: last, text: 'More'})
+
+    expect(requests().map(request => request.subagentIds)).toEqual([
+      ['a1', 'a2', 'a3'],
+      ['g1'],
+    ])
+  })
+
   it('is refused while the new Provider isn’t ready, adding nothing to the Tree', () => {
     const replyId = savedRoot()
     const before = turns.list(treeId)
@@ -2578,6 +2638,76 @@ function deletedMidThread() {
   return first
 }
 
+function withSubagents(
+  parentReplyId: string | null,
+  subagentIds: string[],
+  parents: Record<string, string> = {},
+  status: 'complete' | 'failed' = 'complete'
+) {
+  chatgptConnected = true
+
+  const sent = turns.sendPrompt({
+    model: {provider: 'chatgpt', model: 'gpt-6-sol'},
+    treeId,
+    parentReplyId,
+    text: 'Split it up',
+  })
+
+  if (!sent) throw new Error('The Reply it answers is gone')
+
+  const replyId = sent.reply.id
+  const event = {treeId, replyId}
+
+  for (const subagentId of subagentIds) {
+    turns.hostEvent('chatgpt', {
+      ...event,
+      type: 'SUBAGENT_STARTED',
+      subagentId,
+      parentSubagentId: parents[subagentId],
+      task: null,
+      model: null,
+    })
+  }
+
+  turns.hostEvent(
+    'chatgpt',
+    status === 'complete'
+      ? {...event, type: 'RUN_FINISHED', status}
+      : {
+          ...event,
+          type: 'RUN_FINISHED',
+          status,
+          failure: {code: 'host-crashed', message: 'Codex stopped.'},
+        }
+  )
+  hostCommands = []
+
+  return replyId
+}
+
+function codexSessions() {
+  return createSessions(db, () => undefined)
+}
+
+function saveCodexFiles(sessionId: string) {
+  codexSessions().handle('chatgpt', {
+    op: 'save-files',
+    projectKey: 'codex',
+    sessionId,
+    files: [{path: `rollout-${sessionId}.jsonl`, base64: 'e30K'}],
+  })
+}
+
+function hasCodexFiles(sessionId: string) {
+  const files = codexSessions().handle('chatgpt', {
+    op: 'load-files',
+    projectKey: 'codex',
+    sessionId,
+  })
+
+  return Array.isArray(files) && files.length > 0
+}
+
 describe('deleting a Prompt', () => {
   it('deletes it and every Turn below it, Branches too, and nothing else', () => {
     const first = savedRoot()
@@ -2595,6 +2725,19 @@ describe('deleting a Prompt', () => {
       prompts: [{id: promptOf(first)}],
       replies: [{id: first}],
     })
+  })
+
+  it('deletes the saved sessions of the Subagents of every Reply below it, Branches and nested ones too, and no other session', () => {
+    const root = withSubagents(null, ['kept'])
+    const second = withSubagents(root, ['a1', 'a2'], {a2: 'a1'})
+    withSubagents(second, ['a3'])
+    withSubagents(second, ['b1'])
+    const sessions = ['kept', 'a1', 'a2', 'a3', 'b1', 'thread-1']
+    sessions.forEach(saveCodexFiles)
+
+    turns.deletePrompt(treeId, promptOf(second))
+
+    expect(sessions.filter(hasCodexFiles)).toEqual(['kept', 'thread-1'])
   })
 
   it('deletes the root Prompt, after which the Tree takes a new one', () => {
@@ -2896,6 +3039,17 @@ describe('sending a Prompt where one failed', () => {
     expect(trees.list()).toMatchObject([
       {id: treeId, title: 'Lisbon', firstLine: 'Instead'},
     ])
+  })
+
+  it('deletes the saved sessions of the failed Reply’s Subagents, and of none it keeps', () => {
+    const first = withSubagents(null, ['kept'])
+    withSubagents(first, ['f1'], {}, 'failed')
+    const sessions = ['kept', 'f1']
+    sessions.forEach(saveCodexFiles)
+
+    sendInstead(first)
+
+    expect(sessions.filter(hasCodexFiles)).toEqual(['kept'])
   })
 
   it('removes nothing where no Prompt failed, with failed ones elsewhere', () => {
