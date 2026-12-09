@@ -1,6 +1,6 @@
 import type {ClaudeSignals} from '#modules/failures/main'
 import type {ContentEvent} from '#modules/reply-runs/main'
-import type {ReplyIds, ToolUse} from './subagents'
+import type {AssistantPart, ReplyIds, ToolUse} from './reply-parts'
 import type {
   ModelUsage,
   SDKAssistantMessage,
@@ -13,12 +13,8 @@ import type {ReplyEvent} from '@uz/contract/turns'
 import {claudeFailureOf, isBusyStatus} from '#modules/failures/main'
 import {z} from 'zod'
 
-import {
-  SYNTHETIC_MODEL,
-  createSubagentMapper,
-  notVersionedPaths,
-  toolResultsOf,
-} from './subagents'
+import {SYNTHETIC_MODEL, notVersionedPaths, toolResultsOf} from './reply-parts'
+import {createSubagentMapper} from './subagents'
 
 type StreamEvent = SDKPartialAssistantMessage['event']
 
@@ -27,8 +23,6 @@ type BlockDelta = Extract<StreamEvent, {type: 'content_block_delta'}>['delta']
 type MessageUsage = Extract<StreamEvent, {type: 'message_delta'}>['usage']
 
 type RunFinished = Extract<ReplyEvent, {type: 'RUN_FINISHED'}>
-
-type AssistantPart = SDKAssistantMessage['message']['content'][number]
 
 interface Cut {
   text: string

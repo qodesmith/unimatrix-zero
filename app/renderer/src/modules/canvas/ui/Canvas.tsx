@@ -241,7 +241,7 @@ function TreeCanvas({
     }))
   }, [])
 
-  const {openSubagentIds, setSubagentsOpen, openSubagents} =
+  const {subagentsOpenReplyIds, setSubagentsOpen, openSubagents} =
     useOpenSubagents(openChat)
 
   const setDraft = useCallback((at: DraftKey, draft: Draft) => {
@@ -328,7 +328,7 @@ function TreeCanvas({
       inputToFocus,
       onDeleteConfirmed,
       openChat,
-      openSubagentIds,
+      subagentsOpenReplyIds,
       setSubagentsOpen,
       openSubagents,
       expandedTurnIds: expanded.ids,
@@ -350,7 +350,7 @@ function TreeCanvas({
       inputToFocus,
       onDeleteConfirmed,
       openChat,
-      openSubagentIds,
+      subagentsOpenReplyIds,
       setSubagentsOpen,
       openSubagents,
       expanded.ids,

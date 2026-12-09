@@ -2,12 +2,12 @@ import {useCallback, useState} from 'react'
 
 /** Which Replies show their Subagents block open in chat mode. */
 export function useOpenSubagents(openChat: (replyId: string) => void) {
-  const [openSubagentIds, setOpenSubagentIds] = useState<ReadonlySet<string>>(
-    () => new Set()
-  )
+  const [subagentsOpenReplyIds, setSubagentsOpenReplyIds] = useState<
+    ReadonlySet<string>
+  >(() => new Set())
 
   const setSubagentsOpen = useCallback((replyId: string, open: boolean) => {
-    setOpenSubagentIds(current => {
+    setSubagentsOpenReplyIds(current => {
       if (current.has(replyId) === open) return current
 
       const next = new Set(current)
@@ -27,5 +27,5 @@ export function useOpenSubagents(openChat: (replyId: string) => void) {
     [setSubagentsOpen, openChat]
   )
 
-  return {openSubagentIds, setSubagentsOpen, openSubagents}
+  return {subagentsOpenReplyIds, setSubagentsOpen, openSubagents}
 }

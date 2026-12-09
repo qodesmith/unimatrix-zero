@@ -263,7 +263,7 @@ function ChatPrompt({prompt, threadEnd}: {prompt: Prompt; threadEnd?: Reply}) {
 
 function ChatReply({reply}: {reply: Reply}) {
   const {status} = useReply(reply)
-  const {openSubagentIds, setSubagentsOpen} = useCanvas()
+  const {subagentsOpenReplyIds, setSubagentsOpen} = useCanvas()
 
   return (
     <Message data-chat-turn={reply.id}>
@@ -283,7 +283,7 @@ function ChatReply({reply}: {reply: Reply}) {
                 reply={reply}
                 writtenBy={false}
                 subagentsBlock={{
-                  open: openSubagentIds.has(reply.id),
+                  open: subagentsOpenReplyIds.has(reply.id),
                   onOpenChange: open => setSubagentsOpen(reply.id, open),
                 }}
               />

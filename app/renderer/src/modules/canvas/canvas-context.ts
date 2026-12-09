@@ -25,7 +25,7 @@ export interface CanvasState {
   onDeleteConfirmed: (promptId: string) => void
   openChat: (replyId: string) => void
   /** Kept here so the chip on the canvas can open a Reply's block in chat mode. */
-  openSubagentIds: ReadonlySet<string>
+  subagentsOpenReplyIds: ReadonlySet<string>
   setSubagentsOpen: (replyId: string, open: boolean) => void
   openSubagents: (replyId: string) => void
   /** Kept here, not in the node, so it survives an orientation switch. */
