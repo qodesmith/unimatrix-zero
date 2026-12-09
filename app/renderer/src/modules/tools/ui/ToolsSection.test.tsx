@@ -35,6 +35,13 @@ it('holds the Tools defaults under a legend for new Trees, with a note that send
       'A Tree you already made keeps its own switches. Change them in its Tree panel, from the ⋯ menu beside its name in the sidebar.'
     )
   await expect.element(page.getByRole('status')).toHaveTextContent('')
+  await expect
+    .element(
+      defaults.getByText('Subagents can use your plan’s limits faster.', {
+        exact: true,
+      })
+    )
+    .toBeVisible()
   await expectSwitches(locator, {
     webSearch: true,
     subagents: true,

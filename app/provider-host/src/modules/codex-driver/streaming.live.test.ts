@@ -4038,7 +4038,7 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
     }
   }, 300_000)
 
-  it('[dep:codex-subagents-off] offers the Model no Subagents in a thread started with them off, offers them in one started with them on, and none once that loaded thread turns them off', async () => {
+  it('[dep:codex-subagents-off] offers the Model no Subagents in a thread started with them off, not even resumed or forked with them on, offers them in one started with them on, and none once that loaded thread turns them off', async () => {
     if (!folder || !signedIn) return
 
     const api = await startRecordingApi(signedIn)
@@ -4048,12 +4048,15 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
     async function requestWith(
       text: string,
       session: SessionRef | null,
-      subagents: boolean
+      subagents: boolean,
+      {fork = false} = {}
     ) {
-      const sent = await reply(text, session, {
-        ...DEFAULT_TREE_TOOLS,
-        subagents,
-      })
+      const sent = await reply(
+        text,
+        session,
+        {...DEFAULT_TREE_TOOLS, subagents},
+        fork && session ? {session: {...session, type: 'fork'}} : {}
+      )
 
       expectComplete(sent.events)
 
@@ -4066,11 +4069,24 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
 
     try {
       const off = await requestWith('Say hi.', null, false)
+      const offResumed = await requestWith('Say hi again.', off.session, true)
+
+      const offForked = await requestWith(
+        'Say hi once more.',
+        offResumed.session,
+        true,
+        {fork: true}
+      )
+
       const on = await requestWith('Say hi.', null, true)
       const offAgain = await requestWith('Say hi again.', on.session, false)
 
+      expect(offResumed.session?.sessionId).toBe(off.session?.sessionId)
+      expect(offForked.session?.sessionId).not.toBe(off.session?.sessionId)
       expect(offAgain.session?.sessionId).toBe(on.session?.sessionId)
       expect(offersSubagents(off.body)).toBe(false)
+      expect(offersSubagents(offResumed.body)).toBe(false)
+      expect(offersSubagents(offForked.body)).toBe(false)
       expect(offersSubagents(on.body)).toBe(true)
       expect(offersSubagents(offAgain.body)).toBe(false)
 
