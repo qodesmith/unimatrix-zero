@@ -28,6 +28,7 @@ import {
   ChangedFileSchema,
   ReplyEventSchema,
   ReplyPartSchema,
+  SubagentSchema,
 } from '#modules/turns/main'
 import {z} from 'zod'
 
@@ -100,6 +101,10 @@ export const ThreadSchema = z.array(
     attachments: z.array(HostAttachmentSchema),
     userEdit: z.array(HostChangedFileSchema).min(1).optional(),
     reply: z.array(ReplyPartSchema),
+    /** Replayed as plain text in place of the calls that started them. */
+    subagents: z.array(
+      SubagentSchema.pick({toolCallId: true, task: true, result: true})
+    ),
     label: z.string().min(1).nullable(),
   })
 )

@@ -83,6 +83,33 @@ export const RunFailureSchema = z.strictObject({
 
 export type RunFailure = z.infer<typeof RunFailureSchema>
 
+export const SubagentStatusSchema = z.enum([
+  'running',
+  'complete',
+  'stopped',
+  'failed',
+])
+
+export type SubagentStatus = z.infer<typeof SubagentStatusSchema>
+
+/** What a Reply keeps of a Subagent once its stream is gone. */
+export const SubagentSchema = z.strictObject({
+  id: z.string(),
+  /** The Subagent that started it; null for one the Reply itself started. */
+  parentId: z.string().nullable(),
+  /** The call that started it: the Reply's content shows the block there. */
+  toolCallId: z.string().nullable(),
+  /** Null where the Provider keeps the task unreadable, as Codex does. */
+  task: z.string().nullable(),
+  model: z.string().nullable(),
+  status: SubagentStatusSchema,
+  /** Its own session's; never part of the Reply's Context size. */
+  tokens: z.number().int().nonnegative().nullable(),
+  result: z.string().nullable(),
+})
+
+export type Subagent = z.infer<typeof SubagentSchema>
+
 export const ReplyProgressSchema = z.strictObject({
   status: ReplyStatusSchema,
   content: z.array(ReplyPartSchema),
@@ -91,6 +118,7 @@ export const ReplyProgressSchema = z.strictObject({
   failure: RunFailureSchema.nullable(),
   compacted: z.boolean(),
   rebuilt: z.boolean(),
+  subagents: z.array(SubagentSchema),
 })
 
 export type ReplyProgress = z.infer<typeof ReplyProgressSchema>
@@ -281,17 +309,30 @@ export const ReviewFinishedEvent = z.strictObject({
 })
 
 export const SubagentStartedEvent = z.strictObject({
-  ...replyEvent,
+  ...replyIds,
   type: z.literal('SUBAGENT_STARTED'),
   subagentId: z.string(),
-  description: z.string(),
+  parentSubagentId: z.string().optional(),
+  toolCallId: z.string().optional(),
+  task: z.string().nullable(),
+  model: z.string().nullable(),
+})
+
+export const SubagentUpdatedEvent = z.strictObject({
+  ...replyIds,
+  type: z.literal('SUBAGENT_UPDATED'),
+  subagentId: z.string(),
+  model: z.string().optional(),
+  tokens: z.number().int().nonnegative().optional(),
 })
 
 export const SubagentFinishedEvent = z.strictObject({
-  ...replyEvent,
+  ...replyIds,
   type: z.literal('SUBAGENT_FINISHED'),
   subagentId: z.string(),
-  status: FinishedStatusSchema,
+  status: SubagentStatusSchema.exclude(['running']),
+  result: z.string().nullable(),
+  tokens: z.number().int().nonnegative().optional(),
 })
 
 export const FilesChangedEvent = z.strictObject({
@@ -368,6 +409,7 @@ export const ReplyEventSchema = z.discriminatedUnion('type', [
   ReviewStartedEvent,
   ReviewFinishedEvent,
   SubagentStartedEvent,
+  SubagentUpdatedEvent,
   SubagentFinishedEvent,
   TokensEvent,
   ContextCompactedEvent,

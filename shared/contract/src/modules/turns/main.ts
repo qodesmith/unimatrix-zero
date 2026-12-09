@@ -10,7 +10,11 @@ export type {
   ReplyStatus,
   RunFailure,
   StreamingReply,
+  Subagent,
+  SubagentStatus,
 } from './schemas'
+
+export type {SubagentSteps} from './fold'
 
 export {
   AdminAskRequestedEvent,
@@ -40,7 +44,10 @@ export {
   SessionRebuiltEvent,
   StreamingReplySchema,
   SubagentFinishedEvent,
+  SubagentSchema,
   SubagentStartedEvent,
+  SubagentStatusSchema,
+  SubagentUpdatedEvent,
   TextDeltaEvent,
   TextPartSchema,
   TextReplaceEvent,
@@ -55,4 +62,4 @@ export {
   UserEditSchema,
 } from './schemas'
 
-export {NEW_REPLY, foldReplyEvent} from './fold'
+export {NEW_REPLY, foldReplyEvent, foldSubagentSteps} from './fold'
