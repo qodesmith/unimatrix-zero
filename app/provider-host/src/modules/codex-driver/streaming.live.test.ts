@@ -4038,7 +4038,7 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
     }
   }, 300_000)
 
-  it('[dep:codex-subagents-off] offers the Model no Subagents in a thread started with them off, not even resumed or forked with them on, offers them in one started with them on, none once that loaded thread turns them off, nor in a fork of it made with them off and resumed with them on, nor in one started on an app-server run with them off', async () => {
+  it('[dep:codex-subagents-off] offers the Model no Subagents in a thread started with them off, not even resumed or forked with them on, offers them in one started with them on, none once that loaded thread turns them off, nor in a fork of it made with them off and resumed with them on, nor in one started on an app-server run with them off and resumed on one without', async () => {
     if (!folder || !signedIn) return
 
     const api = await startRecordingApi(signedIn)
