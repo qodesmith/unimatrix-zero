@@ -1,3 +1,5 @@
 # UUIDv7 ids everywhere, not SQLite integers
 
 Every table uses UUIDv7 primary keys instead of SQLite's auto-incrementing integers. Ids are used outside the database (hidden git refs for Reply snapshots, working-copy folders, attachment references, UI state), and the database can be restored from a pre-migration backup, which rolls an integer counter back. A reused integer would then silently match an old git ref or folder belonging to a different Turn, mixing up files between Branches. Random ids make that impossible; the size and speed cost is negligible at this scale, and v7 keeps them time-ordered. Provider ids are stored only as references, never as keys.
+
+**Amended: one table is the exception.** `search_docs`, the text the full-text search index reads, keys its rows by an integer, because SQLite's FTS5 index needs an integer row key and a hidden rowid can be renumbered by `VACUUM`. That key never leaves the database, and a restored backup brings the index back with the rows it points at, so the reason above doesn't reach it. Its rows name their Tree, Prompt or Reply by UUIDv7.

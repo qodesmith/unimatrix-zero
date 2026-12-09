@@ -3,12 +3,14 @@ import type {FakeMain} from '../fake-main'
 import type {Bridge} from '@uz/contract/bridge'
 import type {Command, CommandOutcome} from '@uz/contract/commands'
 import type {PermissionMode} from '@uz/contract/permissions'
+import type {SearchMatch} from '@uz/contract/search'
 import type {Prompt, Reply} from '@uz/contract/turns'
 import type {ReactNode} from 'react'
 
 import {ABOUT} from '#modules/connections/main'
 import {CAPABILITIES} from '#modules/test-providers/main'
 import {DEFAULT_LAYOUT} from '@uz/contract/layout'
+import {NO_SEARCH_FILTERS} from '@uz/contract/search'
 import {DEFAULT_SETTINGS} from '@uz/contract/settings'
 import {toast} from 'sonner'
 import {describe, expect, it, onTestFinished, vi} from 'vitest'
@@ -1190,5 +1192,377 @@ describe('connecting a Provider', () => {
     await expect
       .poll(() => main.sent)
       .toContainEqual({type: 'provider.connect', provider: 'chatgpt'})
+  })
+})
+
+function searchExchange(
+  tree: ReturnType<typeof savedTree>,
+  parentReplyId: string | null,
+  text: string,
+  replyText: string
+) {
+  const prompt: Prompt = {
+    id: crypto.randomUUID(),
+    treeId: tree.id,
+    parentReplyId,
+    text,
+    attachments: [],
+    userEdit: [],
+    createdAt: receivedAt,
+  }
+
+  const reply: Reply = {
+    id: crypto.randomUUID(),
+    treeId: tree.id,
+    promptId: prompt.id,
+    provider: 'claude',
+    model: 'fake',
+    status: 'complete',
+    content: [{type: 'text', text: replyText}],
+    contextSize: null,
+    contextWindow: null,
+    failure: null,
+    compacted: false,
+    rebuilt: false,
+    systemPromptId: '019ab3c0-5e1f-7000-8000-000000000001',
+    files: [],
+    createdAt: receivedAt,
+  }
+
+  return {prompt, reply}
+}
+
+function replyMatch(
+  {prompt, reply}: ReturnType<typeof searchExchange>,
+  before: string
+): SearchMatch {
+  return {
+    promptId: prompt.id,
+    replyId: reply.id,
+    provider: 'claude',
+    model: 'fake',
+    snippet: [
+      {text: before, marked: false},
+      {text: 'Lisbon', marked: true},
+    ],
+    inAttachmentName: false,
+  }
+}
+
+function palette() {
+  return page.getByRole('dialog', {name: 'Search all Trees'})
+}
+
+function option(name: RegExp) {
+  return palette().getByRole('option', {name})
+}
+
+function searchMarks() {
+  return [...(CSS.highlights.get('search-match') ?? [])].map(range => {
+    const turn = range.startContainer.parentElement?.closest(
+      '[data-turn], [data-chat-turn]'
+    )
+
+    const id =
+      turn?.getAttribute('data-turn') ?? turn?.getAttribute('data-chat-turn')
+
+    const text = range.startContainer.textContent ?? ''
+
+    return `${id}:${text.slice(range.startOffset, range.endOffset)}`
+  })
+}
+
+describe('search', () => {
+  it('opens with ⌘K on Recent, the Tree last opened from search first, and Enter opens it, putting it first', async () => {
+    const older = savedTree({title: 'Old trip'})
+
+    const newer = savedTree({
+      title: 'New trip',
+      lastActiveAt: '2026-10-20T12:00:00.000Z',
+    })
+
+    const searched = savedTree({title: 'Searched trip'})
+
+    const main = fakeMain({
+      trees: [older, newer, searched],
+      layout: {recentSearchTreeIds: [searched.id]},
+    })
+
+    globalThis.window.uz = main
+    await renderApp()
+
+    await userEvent.keyboard('{Meta>}k{/Meta}')
+
+    await expect
+      .element(palette().getByRole('group', {name: 'Recent'}))
+      .toBeVisible()
+    await expect
+      .poll(() =>
+        palette()
+          .getByRole('option')
+          .elements()
+          .map(element => element.textContent)
+      )
+      .toEqual([
+        expect.stringContaining('Searched trip'),
+        expect.stringContaining('New trip'),
+        expect.stringContaining('Old trip'),
+      ])
+
+    await userEvent.keyboard('{ArrowDown}{ArrowDown}{Enter}')
+
+    await expect.element(palette()).not.toBeInTheDocument()
+    await expect
+      .element(page.getByRole('heading', {name: 'Old trip'}))
+      .toBeVisible()
+    expect(layoutUpdates(main)).toContainEqual({
+      type: 'layout.update',
+      changes: {recentSearchTreeIds: [older.id, searched.id]},
+    })
+  })
+
+  it('says in words that a search failed and how to try again', async () => {
+    const main = fakeMain({trees: [savedTree({title: 'Trip planning'})]})
+    globalThis.window.uz = {
+      ...main,
+      send: (async (command: Command) =>
+        command.type === 'search.trees'
+          ? {
+              ok: false,
+              error: {code: 'handler-failed', message: 'The disk is full.'},
+            }
+          : main.send(command)) as Bridge['send'],
+    }
+    await renderApp()
+
+    await userEvent.keyboard('{Meta>}k{/Meta}')
+    await userEvent.keyboard('trip')
+
+    await expect
+      .element(palette().getByText('Search didn’t work: The disk is full.'))
+      .toBeVisible()
+    await expect
+      .element(palette().getByText('Change the search to try again.'))
+      .toBeVisible()
+  })
+
+  it('shows a Tree’s best match, every match with → and back to the Tree with ←, and opens a match at its Turn with only its matches marked, until an Esc that leaves the slideout open', async () => {
+    const tree = savedTree({title: 'Trip planning'})
+    const first = searchExchange(tree, null, 'Where?', 'Lisbon has trams.')
+
+    const second = searchExchange(
+      tree,
+      first.reply.id,
+      'And then?',
+      'Then Porto, then back to Lisbon.'
+    )
+
+    const main = fakeMain({
+      trees: [tree],
+      prompts: [first.prompt, second.prompt],
+      replies: [first.reply, second.reply],
+      searchHits: [
+        {
+          treeId: tree.id,
+          titleMatch: false,
+          providers: ['claude'],
+          matchCount: 2,
+          best: replyMatch(first, ''),
+          matches: [
+            replyMatch(first, ''),
+            replyMatch(second, 'Then Porto, then back to '),
+          ],
+        },
+      ],
+    })
+
+    globalThis.window.uz = main
+    await renderApp()
+    await page.getByRole('button', {name: 'Search all Trees'}).click()
+
+    await palette()
+      .getByRole('combobox', {name: 'Search all Trees'})
+      .fill('lisbon')
+
+    await expect
+      .element(palette().getByRole('button', {name: '▸ 1 more in this Tree'}))
+      .toBeVisible()
+    expect(sentOf(main, 'search.trees').at(-1)).toEqual({
+      type: 'search.trees',
+      query: 'lisbon',
+      filters: NO_SEARCH_FILTERS,
+      sort: 'best',
+    })
+
+    await userEvent.keyboard('{ArrowRight}')
+    await expect.element(option(/Porto/)).toBeVisible()
+    await userEvent.keyboard('{ArrowDown}{ArrowDown}{ArrowLeft}')
+    await expect.element(option(/Porto/)).not.toBeInTheDocument()
+    await expect
+      .element(option(/Trip planning/))
+      .toHaveAttribute('aria-selected', 'true')
+
+    await userEvent.keyboard('{ArrowRight}{ArrowDown}{ArrowDown}{Enter}')
+
+    await expect
+      .poll(searchMarks)
+      .toEqual([`${second.reply.id}:Lisbon`, `${second.reply.id}:Lisbon`])
+    await expect
+      .element(page.getByRole('heading', {name: 'Trip planning'}))
+      .toBeVisible()
+
+    await userEvent.keyboard('{Escape}')
+
+    await expect.poll(searchMarks).toEqual([])
+    expect(page.getByRole('dialog', {name: 'Chat'}).element()).toHaveAttribute(
+      'data-open'
+    )
+  })
+
+  it('leaves the marks when Esc closes a Tree’s menu or its rename field', async () => {
+    const tree = savedTree({title: 'Trip planning'})
+    const exchange = searchExchange(tree, null, 'Where?', 'Lisbon has trams.')
+
+    const main = fakeMain({
+      trees: [tree],
+      prompts: [exchange.prompt],
+      replies: [exchange.reply],
+      searchHits: [
+        {
+          treeId: tree.id,
+          titleMatch: false,
+          providers: ['claude'],
+          matchCount: 1,
+          best: replyMatch(exchange, ''),
+          matches: [replyMatch(exchange, '')],
+        },
+      ],
+    })
+
+    globalThis.window.uz = main
+    await renderApp()
+    await page.getByRole('button', {name: 'Search all Trees'}).click()
+
+    await palette()
+      .getByRole('combobox', {name: 'Search all Trees'})
+      .fill('lisbon')
+
+    await expect.element(option(/Trip planning/)).toBeVisible()
+    await userEvent.keyboard('{Enter}')
+
+    const marked = [
+      `${exchange.reply.id}:Lisbon`,
+      `${exchange.reply.id}:Lisbon`,
+    ]
+
+    await expect.poll(searchMarks).toEqual(marked)
+
+    const actions = page.getByRole('button', {
+      name: 'Actions for Trip planning',
+    })
+
+    await actions.click()
+    await expect.element(page.getByRole('menu')).toBeVisible()
+    await userEvent.keyboard('{Escape}')
+    await expect.element(page.getByRole('menu')).not.toBeInTheDocument()
+    expect(searchMarks()).toEqual(marked)
+
+    await actions.click()
+    await page.getByRole('menuitem', {name: 'Rename'}).click()
+    const input = page.getByRole('textbox', {name: 'Tree name'})
+    await expect.element(input).toHaveFocus()
+    await userEvent.keyboard('{Escape}')
+    await expect.element(input).not.toBeInTheDocument()
+    expect(searchMarks()).toEqual(marked)
+  })
+
+  it('stops a streaming Reply on Esc and leaves the marks, and the next Esc clears them', async () => {
+    const tree = savedTree({title: 'Trip planning'})
+    const exchange = searchExchange(tree, null, 'Where?', 'Lisbon has trams.')
+
+    const main = fakeMain({
+      trees: [tree],
+      prompts: [exchange.prompt],
+      replies: [exchange.reply],
+      searchHits: [
+        {
+          treeId: tree.id,
+          titleMatch: false,
+          providers: ['claude'],
+          matchCount: 1,
+          best: replyMatch(exchange, ''),
+          matches: [replyMatch(exchange, '')],
+        },
+      ],
+    })
+
+    globalThis.window.uz = main
+    await renderApp()
+    await page.getByRole('button', {name: 'Search all Trees'}).click()
+
+    await palette()
+      .getByRole('combobox', {name: 'Search all Trees'})
+      .fill('lisbon')
+
+    await expect.element(option(/Trip planning/)).toBeVisible()
+    await userEvent.keyboard('{Enter}')
+
+    const marked = [
+      `${exchange.reply.id}:Lisbon`,
+      `${exchange.reply.id}:Lisbon`,
+    ]
+
+    await expect.poll(searchMarks).toEqual(marked)
+
+    const slideout = page.getByRole('dialog', {name: 'Chat'})
+    await slideout.getByRole('textbox', {name: 'Prompt'}).fill('And then?')
+    await userEvent.keyboard('{Enter}')
+
+    const streaming = main.replies.at(-1)
+
+    if (!streaming) throw new Error('No Reply was started')
+
+    const ids = {treeId: tree.id, replyId: streaming.id}
+    main.publish({...ids, type: 'TEXT_DELTA', delta: 'Porto'})
+    await expect.element(slideout.getByText('Porto')).toBeVisible()
+
+    await userEvent.keyboard('{Escape}')
+
+    expect(sentOf(main, 'reply.stop')).toEqual([{type: 'reply.stop', ...ids}])
+    expect(searchMarks()).toEqual(marked)
+
+    main.publish({...ids, type: 'RUN_FINISHED', status: 'stopped'})
+    await expect.element(slideout.getByText('Stopped')).toBeVisible()
+    await userEvent.keyboard('{Escape}')
+
+    await expect.poll(searchMarks).toEqual([])
+    expect(slideout.element()).toHaveAttribute('data-open')
+  })
+
+  it('says nothing matches with these filters, and clears them', async () => {
+    const main = fakeMain({trees: [savedTree({title: 'Trip'})]})
+    globalThis.window.uz = main
+    await renderApp()
+    await userEvent.keyboard('{Meta>}k{/Meta}')
+    await palette().getByRole('button', {name: 'Titles only'}).click()
+
+    await palette()
+      .getByRole('combobox', {name: 'Search all Trees'})
+      .fill('zzz')
+
+    await expect
+      .element(
+        palette().getByText(/^No Trees match “zzz” with these filters\./)
+      )
+      .toBeVisible()
+
+    await palette().getByRole('button', {name: 'Clear filters'}).click()
+
+    await expect
+      .element(palette().getByText(/^No Trees match “zzz”\.$/))
+      .toBeVisible()
+    expect(sentOf(main, 'search.trees').at(-1)).toMatchObject({
+      filters: NO_SEARCH_FILTERS,
+    })
   })
 })

@@ -1,3 +1,4 @@
+import type {Database} from '#modules/database/main'
 import type {Trees} from '#modules/trees/main'
 import type {Turns} from '#modules/turns/main'
 import type {AppEvent} from '@uz/contract/events'
@@ -5,8 +6,10 @@ import type {SignInRequest} from '@uz/contract/host'
 import type {ProviderId} from '@uz/contract/providers'
 
 import {openDatabase} from '#modules/database/main'
+import {createSearch} from '#modules/search/main'
 import {createTrees} from '#modules/trees/main'
 import {createTurns} from '#modules/turns/main'
+import {NO_SEARCH_FILTERS} from '@uz/contract/search'
 import {DEFAULT_TREE_TOOLS} from '@uz/contract/tools'
 import {TREE_TITLE_MAX_LENGTH} from '@uz/contract/trees'
 import path from 'node:path'
@@ -33,9 +36,10 @@ let pending: Promise<void>[]
 let trees: Trees
 let turns: Turns
 let treeId: string
+let db: Database
 
 beforeEach(() => {
-  const db = openDatabase({file: ':memory:', migrationsFolder})
+  db = openDatabase({file: ':memory:', migrationsFolder})
   published = []
   oneShots = []
   pending = []
@@ -174,6 +178,19 @@ describe('the automatic title', () => {
 
     expect(title()).toBe('Trip to Lisbon')
     expect(published).toEqual([{type: 'TREE_CHANGED', tree: trees.get(treeId)}])
+  })
+
+  it('makes the Tree findable by it', async () => {
+    finish(sendPrompt(null, 'Plan a trip to Lisbon'))
+    lastOneShot().resolve('Itinerary draft')
+    await settled()
+
+    expect(
+      createSearch(db).trees(
+        {query: 'itinerary', filters: NO_SEARCH_FILTERS, sort: 'best'},
+        new Date()
+      )
+    ).toMatchObject([{treeId, titleMatch: true}])
   })
 
   it('asks about no more than the start of a long Prompt and Reply', () => {

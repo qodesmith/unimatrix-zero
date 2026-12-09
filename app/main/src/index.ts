@@ -38,6 +38,7 @@ import {readLoginEnvironment, readVariable} from '#modules/login-shell/main'
 import {createMcp} from '#modules/mcp-servers/main'
 import {createProviderHosts} from '#modules/provider-hosts/main'
 import {createRemoteImages} from '#modules/remote-images/main'
+import {createSearch} from '#modules/search/main'
 import {createSessions} from '#modules/sessions/main'
 import {createSettings} from '#modules/settings/main'
 import {createSkills} from '#modules/skills/main'
@@ -412,6 +413,7 @@ function openWindow(db: Database) {
       mcp,
       skills,
       layout,
+      search: createSearch(db),
       downloadGitAgain: () => {
         void downloadGitAgain()
       },

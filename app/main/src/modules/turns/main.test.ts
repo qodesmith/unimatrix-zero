@@ -9,8 +9,10 @@ import type {ApprovalAnswer, ReplyEvent} from '@uz/contract/turns'
 
 import {createAttachments} from '#modules/attachments/main'
 import {openDatabase, schema} from '#modules/database/main'
+import {createSearch} from '#modules/search/main'
 import {createSessions} from '#modules/sessions/main'
 import {createTrees} from '#modules/trees/main'
+import {NO_SEARCH_FILTERS} from '@uz/contract/search'
 import {DEFAULT_TREE_TOOLS} from '@uz/contract/tools'
 import {eq} from 'drizzle-orm'
 import fs from 'node:fs'
@@ -963,6 +965,37 @@ describe('a host crash and quitting', () => {
     })
 
     expect(sessionsStarted()).toEqual([null])
+  })
+})
+
+function found(query: string) {
+  return createSearch(db)
+    .trees({query, filters: NO_SEARCH_FILTERS, sort: 'best'}, clock)
+    .flatMap(hit => hit.matches.map(match => match.replyId ?? 'prompt'))
+}
+
+describe('search', () => {
+  it('finds a Prompt once it is sent, and its Reply only once it finishes', () => {
+    const replyId = sendPrompt(null, 'Tell me about Kafka')
+    fromHost(replyId, {type: 'TEXT_DELTA', delta: 'Partitions'})
+    vi.advanceTimersByTime(PARTIAL_SAVE_MS)
+
+    expect(found('kafka')).toEqual(['prompt'])
+    expect(found('partitions')).toEqual([])
+
+    finish(replyId)
+
+    expect(found('partitions')).toEqual([replyId])
+  })
+
+  it('finds what a Reply the last run left streaming showed, once it is marked interrupted at launch', () => {
+    const replyId = sendPrompt(null)
+    fromHost(replyId, {type: 'TEXT_DELTA', delta: 'Half an answer'})
+    turns.quitting()
+
+    turns = launch()
+
+    expect(found('answer')).toEqual([replyId])
   })
 })
 

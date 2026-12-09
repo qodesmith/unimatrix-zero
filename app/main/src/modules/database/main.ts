@@ -7,7 +7,11 @@ import fs from 'node:fs'
 import path from 'node:path'
 import {DatabaseSync} from 'node:sqlite'
 
-export * as schema from './schema'
+import * as tables from './schema'
+import {keepSearchIndexInStep} from './search-index'
+import * as searchTables from './search-schema'
+
+export const schema = {...tables, ...searchTables}
 
 export type Database = NodeSQLiteDatabase & {$client: DatabaseSync}
 
@@ -68,6 +72,7 @@ export function openDatabase({file, migrationsFolder}: OpenOptions): Database {
     )
   }
 
+  keepSearchIndexInStep(client)
   client.exec('PRAGMA foreign_keys = ON')
 
   return db

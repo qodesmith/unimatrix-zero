@@ -1,6 +1,7 @@
 import type {Turns} from '#modules/turns/main'
 import type {CanvasState, Collapsed, Expanded} from '../canvas-context'
 import type {Draft, DraftKey} from '../drafts'
+import type {SearchMark} from '../search-marks'
 import type {TreeIndex} from '../tree'
 import type {Focus} from './Flow'
 import type {CanvasOrientation} from '@uz/contract/settings'
@@ -12,21 +13,21 @@ import {useShowTreeFiles} from '#modules/tree-files/main'
 import {useTurns} from '#modules/turns/main'
 import {Alert, AlertDescription} from '#shadcn/ui/alert'
 import {ReactFlowProvider} from '@xyflow/react'
-import {useCallback, useLayoutEffect, useMemo, useRef, useState} from 'react'
+import {useCallback, useMemo, useState} from 'react'
 
 import {CanvasContext} from '../canvas-context'
-import {START_MARGIN, TURN_WIDTH, startZoom} from '../canvas-layout'
 import {useChatSlideout} from '../chat-slideout/use-chat-slideout'
 import {useDeletion} from '../deletion'
 import {NO_DRAFTS, reconcileDrafts, withDraft} from '../drafts'
 import {useEscapeStops} from '../escape-stops'
 import {replyInView} from '../reply-in-view'
+import {useSearchMark} from '../search-marks'
 import {indexTurns, isEmpty, pathTo, previousReply} from '../tree'
 import {CanvasControls} from './CanvasControls'
 import {ChatRail} from './ChatRail'
 import {ChatSlideout} from './ChatSlideout'
+import {EmptyTree} from './EmptyTree'
 import {Flow} from './Flow'
-import {PromptInput} from './PromptInput'
 
 function toggled(id: string) {
   return (current: ReadonlySet<string>) => {
@@ -52,51 +53,6 @@ function unfoldedOver(index: TreeIndex, replyId: string) {
 
     return {ids, toggledReplyId: topmost}
   }
-}
-
-interface EmptyTreeProps {
-  treeId: string
-  onPlaced: (at: Viewport) => void
-  onSent: (replyId: string) => void
-}
-
-function EmptyTree({treeId, onPlaced, onSent}: EmptyTreeProps) {
-  const pane = useRef<HTMLDivElement>(null)
-  const box = useRef<HTMLDivElement>(null)
-
-  useLayoutEffect(() => {
-    const outer = pane.current
-    const inner = box.current
-
-    if (!outer || !inner) return undefined
-
-    const observer = new ResizeObserver(() => {
-      const from = outer.getBoundingClientRect()
-      const to = inner.getBoundingClientRect()
-      onPlaced({
-        x: to.left - from.left,
-        y: to.top - from.top,
-        zoom: startZoom(from.width),
-      })
-    })
-
-    observer.observe(outer)
-    observer.observe(inner)
-
-    return () => observer.disconnect()
-  }, [onPlaced])
-
-  return (
-    <div
-      ref={pane}
-      className="flex h-full items-center justify-center"
-      style={{padding: START_MARGIN}}
-    >
-      <div ref={box} className="max-w-full" style={{width: TURN_WIDTH}}>
-        <PromptInput treeId={treeId} parentReplyId={null} onSent={onSent} />
-      </div>
-    </div>
-  )
 }
 
 type CanvasFrameProps = HeadingProps & {
@@ -133,9 +89,18 @@ interface HeadingProps {
   sidebarToggle?: ReactNode
 }
 
-type CanvasProps = HeadingProps & {treeId: string; systemPromptId: string}
+type CanvasProps = HeadingProps & {
+  treeId: string
+  systemPromptId: string
+  searchMark?: SearchMark | null
+}
 
-export function Canvas({treeId, systemPromptId, ...heading}: CanvasProps) {
+export function Canvas({
+  treeId,
+  systemPromptId,
+  searchMark = null,
+  ...heading
+}: CanvasProps) {
   const turns = useTurns(treeId)
 
   if (turns.isPending) return <CanvasFrame {...heading} />
@@ -156,6 +121,7 @@ export function Canvas({treeId, systemPromptId, ...heading}: CanvasProps) {
       systemPromptId={systemPromptId}
       heading={heading}
       turns={turns.data}
+      searchMark={searchMark}
     />
   )
 }
@@ -165,9 +131,16 @@ interface TreeCanvasProps {
   systemPromptId: string
   heading: HeadingProps
   turns: Turns
+  searchMark: SearchMark | null
 }
 
-function TreeCanvas({treeId, systemPromptId, heading, turns}: TreeCanvasProps) {
+function TreeCanvas({
+  treeId,
+  systemPromptId,
+  heading,
+  turns,
+  searchMark,
+}: TreeCanvasProps) {
   const index = useMemo(() => indexTurns(turns), [turns])
   const settings = useSettings()
   const {canvasOrientation, limitTurnHeight, contextSizeMeter} = settings
@@ -221,7 +194,14 @@ function TreeCanvas({treeId, systemPromptId, heading, turns}: TreeCanvasProps) {
     chosenReplyId
   )
 
-  useEscapeStops({treeId, index, activeReplyId, chatOpen, chatEnd})
+  const escapeStopsReply = useEscapeStops({
+    treeId,
+    index,
+    activeReplyId,
+    chatOpen,
+    chatEnd,
+  })
+
   useShowTreeFiles(treeId, replyInView(chatOpen, chatEnd, activeReplyId))
 
   // A box deleted under the pointer never says the pointer left it.
@@ -313,6 +293,17 @@ function TreeCanvas({treeId, systemPromptId, heading, turns}: TreeCanvasProps) {
     },
     [index, focusOn]
   )
+
+  useSearchMark(searchMark, frameBody, escapeStopsReply, {
+    index,
+    openAt: openChat,
+    jumpTo,
+    expand: turnId =>
+      setExpanded(current => ({
+        ids: new Set(current.ids).add(turnId),
+        toggledTurnId: turnId,
+      })),
+  })
 
   function onOrientation(orientation: CanvasOrientation) {
     if (orientation === canvasOrientation) return
