@@ -110,6 +110,8 @@ export const SubagentSchema = z.strictObject({
 
 export type Subagent = z.infer<typeof SubagentSchema>
 
+export const SubagentsSchema = z.array(SubagentSchema)
+
 export const ReplyProgressSchema = z.strictObject({
   status: ReplyStatusSchema,
   content: z.array(ReplyPartSchema),
@@ -118,7 +120,7 @@ export const ReplyProgressSchema = z.strictObject({
   failure: RunFailureSchema.nullable(),
   compacted: z.boolean(),
   rebuilt: z.boolean(),
-  subagents: z.array(SubagentSchema),
+  subagents: SubagentsSchema,
 })
 
 export type ReplyProgress = z.infer<typeof ReplyProgressSchema>

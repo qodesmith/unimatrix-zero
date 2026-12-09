@@ -9,7 +9,7 @@ import {replyLabel} from '@uz/contract/host'
 import {concreteId, modelName} from '@uz/contract/providers'
 import {
   ReplyPartSchema,
-  SubagentSchema,
+  SubagentsSchema,
   UserEditSchema,
 } from '@uz/contract/turns'
 import {and, eq} from 'drizzle-orm'
@@ -18,8 +18,6 @@ import {z} from 'zod'
 const {prompts, replies} = schema
 
 const ContentSchema = z.array(ReplyPartSchema)
-
-const SubagentsSchema = z.array(SubagentSchema)
 
 export type ListedModels = (provider: ProviderId) => Model[]
 

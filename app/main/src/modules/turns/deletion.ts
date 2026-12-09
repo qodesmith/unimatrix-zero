@@ -3,15 +3,13 @@ import type {PromptRecorded, SessionCutReport} from '@uz/contract/host'
 import type {ProviderId} from '@uz/contract/providers'
 
 import {schema} from '#modules/database/main'
-import {SubagentSchema} from '@uz/contract/turns'
+import {deleteSessionFiles} from '#modules/sessions/main'
+import {SubagentsSchema} from '@uz/contract/turns'
 import {and, asc, eq, inArray, isNull} from 'drizzle-orm'
-import {z} from 'zod'
 
 import {continuation, cutBelow, recovery} from './continuation'
 
-const {prompts, replies, sessionFiles} = schema
-
-const SubagentsSchema = z.array(SubagentSchema)
+const {prompts, replies} = schema
 
 type ReplyRow = typeof replies.$inferSelect
 
@@ -49,14 +47,7 @@ export function removeTurns(
   {promptIds, cut, subagentSessions}: Removal
 ) {
   for (const {provider, sessionId} of subagentSessions) {
-    tx.delete(sessionFiles)
-      .where(
-        and(
-          eq(sessionFiles.provider, provider),
-          eq(sessionFiles.sessionId, sessionId)
-        )
-      )
-      .run()
+    deleteSessionFiles(tx, provider, sessionId)
   }
 
   if (cut) {

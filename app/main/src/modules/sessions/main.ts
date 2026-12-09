@@ -42,6 +42,22 @@ function whereKey(provider: ProviderId, key: SessionKey) {
   )
 }
 
+/** Every file kept under one of `provider`'s sessions. */
+export function deleteSessionFiles(
+  tx: Pick<Database, 'delete'>,
+  provider: ProviderId,
+  sessionId: string
+) {
+  tx.delete(sessionFiles)
+    .where(
+      and(
+        eq(sessionFiles.provider, provider),
+        eq(sessionFiles.sessionId, sessionId)
+      )
+    )
+    .run()
+}
+
 export function positionOf(db: Database, sessionId: string, uuid: string) {
   const entry = db
     .select({position: sessionEntries.position})

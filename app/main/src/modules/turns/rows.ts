@@ -15,7 +15,7 @@ import {
   NEW_REPLY,
   ReplyPartSchema,
   RunFailureSchema,
-  SubagentSchema,
+  SubagentsSchema,
   UserEditSchema,
 } from '@uz/contract/turns'
 import {and, asc, desc, eq, isNull} from 'drizzle-orm'
@@ -30,8 +30,6 @@ const {compacted: _, ...NEW_REPLY_ROW} = NEW_REPLY
 const ContentSchema = z.array(ReplyPartSchema)
 
 const FailureSchema = RunFailureSchema.nullable()
-
-const SubagentsSchema = z.array(SubagentSchema)
 
 type PromptRow = typeof schema.prompts.$inferSelect
 

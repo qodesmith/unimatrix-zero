@@ -92,7 +92,8 @@ export function writeRolloutsBack(
 
 type Store = Pick<SessionStoreClient, 'saveFiles' | 'loadFiles'>
 
-interface Session {
+/** A thread and the Subagents whose rollouts go with it. */
+interface ThreadCopy {
   codexHome: string
   threadId: string
   subagentIds: string[]
@@ -105,7 +106,7 @@ interface Session {
 export async function saveSession(
   server: Pick<AppServer, 'request'>,
   store: Store,
-  {codexHome, threadId, subagentIds}: Session
+  {codexHome, threadId, subagentIds}: ThreadCopy
 ) {
   const files = await readRollouts(server, codexHome, threadId)
   await store.saveFiles(folderOf(threadId), files)
@@ -125,7 +126,7 @@ export async function saveSession(
 export async function writeSessionBack(
   server: Pick<AppServer, 'request'>,
   store: Store,
-  {codexHome, threadId, subagentIds}: Session,
+  {codexHome, threadId, subagentIds}: ThreadCopy,
   {rewind}: {rewind: boolean}
 ) {
   writeRolloutsBack(codexHome, await store.loadFiles(folderOf(threadId)), {

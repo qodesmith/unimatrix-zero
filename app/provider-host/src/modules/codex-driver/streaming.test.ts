@@ -4192,14 +4192,14 @@ it('ends a Reply whose own turn finished before any Subagent it started had begu
 
 it('saves each Subagent’s rollout in a copy of its own, under the name Codex gave it', async () => {
   const recorded = SUBAGENTS.subagents()
+
+  if (recorded.length !== 2) throw new Error('The recording has two Subagents')
   const codex = await setUp(['subagents.ndjson'])
 
   await codex.reply(SUBAGENTS_PROMPT, null, {
     model: CHEAPEST_MODEL,
     permissionMode: 'supervised',
   })
-
-  expect(recorded).toHaveLength(2)
 
   for (const subagent of recorded) {
     expect([...codex.store.filesOf('codex', subagent.id).keys()]).toEqual([

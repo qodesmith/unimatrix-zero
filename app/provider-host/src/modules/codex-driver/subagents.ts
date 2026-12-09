@@ -307,10 +307,10 @@ export function createSubagents({
     },
 
     /**
-     * Every Subagent with a turn in this Reply, one an earlier Reply started
-     * too.
+     * Every Subagent with a turn in this Reply, including ones an earlier Reply
+     * started.
      */
-    get threadIds() {
+    get ids() {
       return [...subagents.keys()]
     },
 

@@ -45,6 +45,7 @@ export {
   StreamingReplySchema,
   SubagentFinishedEvent,
   SubagentSchema,
+  SubagentsSchema,
   SubagentStartedEvent,
   SubagentStatusSchema,
   SubagentUpdatedEvent,

@@ -4089,7 +4089,6 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
       await Promise.all(exits)
     }
 
-    /** A Subagent's copy is its one rollout. */
     function savedCopy(subagentId: string) {
       const [file, ...others] = store.filesOf('codex', subagentId).values()
 

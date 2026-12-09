@@ -263,7 +263,7 @@ export function createCodexReplies(deps: CodexRepliesDeps) {
         await saveSession(server, deps.store, {
           codexHome: request.vendorProgram.configDir,
           threadId: thread.id,
-          subagentIds: subagents.threadIds,
+          subagentIds: subagents.ids,
         })
 
         return {
