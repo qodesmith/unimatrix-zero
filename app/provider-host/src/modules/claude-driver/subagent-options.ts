@@ -4,7 +4,7 @@ import type {ReplyRequest} from '@uz/contract/host'
 import {z} from 'zod'
 
 /** The one Subagent the AI can start: `claude`'s own types are turned off. */
-export const SUBAGENT_TYPE = 'general'
+const SUBAGENT_TYPE = 'general'
 
 const DESCRIPTION =
   'A helper that does one part of the task on its own. When several helpers change files at the same time, give each one its own files.'

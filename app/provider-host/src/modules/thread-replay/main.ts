@@ -56,10 +56,11 @@ function replyPieces({reply, subagents}: Exchange) {
 }
 
 export function replyText(exchange: Exchange) {
-  const {label} = exchange
   const text = replyPieces(exchange)
     .filter(part => part !== '')
     .join('\n\n')
+
+  const {label} = exchange
 
   return label === null || text === '' ? text : `${label}\n\n${text}`
 }

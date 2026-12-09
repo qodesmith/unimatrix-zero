@@ -237,18 +237,13 @@ export function foldReplyEvent<T extends ReplyProgress>(
 export type SubagentSteps = Record<string, ReplyPart[]>
 
 /** Only the window keeps steps: a Reply stores its Subagents' rows alone. */
-export function foldSubagentSteps(
-  steps: SubagentSteps,
-  event: ReplyEvent
-): SubagentSteps {
+export function foldSubagentSteps(steps: SubagentSteps, event: ReplyEvent) {
   if (!('subagentId' in event) || event.subagentId === undefined) return steps
 
   if (isSubagentEvent(event) || !changesContent(event)) return steps
 
   const {subagentId} = event
+  const folded = foldContent(steps[subagentId] ?? [], event)
 
-  return {
-    ...steps,
-    [subagentId]: foldContent(steps[subagentId] ?? [], event),
-  }
+  return {...steps, [subagentId]: folded}
 }
