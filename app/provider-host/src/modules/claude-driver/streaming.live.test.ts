@@ -1390,7 +1390,7 @@ describe.skipIf(!program || !configDir)('a live Claude', () => {
         )
       ).toEqual([first?.toolCallId, second?.toolCallId])
 
-      for (const row of [first, second]) {
+      for (const row of [first, second, nested]) {
         expect(row).toMatchObject({
           task: expect.any(String),
           model: expect.stringMatching(/^claude-haiku/),

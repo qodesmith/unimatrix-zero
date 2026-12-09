@@ -99,6 +99,10 @@ export function createSubagents({
     return subagent
   }
 
+  function anyRunning() {
+    return running.size > 0 || notYetStarted.size > 0
+  }
+
   async function interrupt(thread: string, turnId: string) {
     await server.request('turn/interrupt', {threadId: thread, turnId})
   }
@@ -275,7 +279,7 @@ export function createSubagents({
     },
 
     get running() {
-      return running.size > 0 || notYetStarted.size > 0
+      return anyRunning()
     },
 
     /** Whether a Stop came before the Reply's turn or a Subagent's had ended. */
@@ -292,8 +296,7 @@ export function createSubagents({
           ? undefined
           : interrupt(threadId, replyTurn)
 
-      cutShort ||=
-        reply !== undefined || running.size > 0 || notYetStarted.size > 0
+      cutShort ||= reply !== undefined || anyRunning()
 
       const subagentTurns = [...running].map(async ([turnId, subagent]) =>
         interrupt(subagent.id, turnId)
