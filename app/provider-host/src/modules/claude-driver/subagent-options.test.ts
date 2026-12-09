@@ -55,7 +55,7 @@ it('refuses a Subagent asked to run in a worktree or in the cloud, telling the M
   expect(await decided(task)).toEqual({})
 })
 
-it('refuses a Subagent of any type but the app’s own, such as claude’s fork, telling the Model which to use', async () => {
+it('refuses a Subagent of any type but the app’s own, such as claude’s `fork`, telling the Model which to use', async () => {
   const {subagent_type: _, ...untyped} = task
 
   expect(await decided({...task, subagent_type: 'fork'})).toEqual(
@@ -64,7 +64,7 @@ it('refuses a Subagent of any type but the app’s own, such as claude’s fork,
   expect(await decided(untyped)).toEqual(refused('subagent_type "general"'))
 })
 
-it('turns off claude’s fork type in claude’s environment with Subagents on, and leaves the environment alone with them off', () => {
+it('turns off claude’s `fork` type in claude’s environment with Subagents on, and leaves the environment alone with them off', () => {
   const on = subagentOptions({tools: DEFAULT_TREE_TOOLS, systemPrompt: ''})
 
   const off = subagentOptions({

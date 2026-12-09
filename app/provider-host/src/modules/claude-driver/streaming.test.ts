@@ -543,7 +543,6 @@ it('runs claude with Subagents on with the Agent tool, in the foreground only, o
   expect(claude.environments[0]).toMatchObject({
     CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: '1',
     CLAUDE_AGENT_SDK_DISABLE_BUILTIN_AGENTS: '1',
-    CLAUDE_CODE_FORK_SUBAGENT: '0',
   })
   expect(Object.keys(claude.queried[0]?.agents ?? {})).toEqual(['general'])
   expect(claude.queried[0]?.agents?.general?.prompt).toMatch(

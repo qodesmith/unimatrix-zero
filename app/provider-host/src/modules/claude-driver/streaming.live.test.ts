@@ -1533,7 +1533,7 @@ describe.skipIf(!program || !configDir)('a live Claude', () => {
 
   // claude runs the app's hook before it looks the type up, so the hook would
   // answer first: this runs claude with the app's Subagent settings but no hook.
-  it('[dep:claude-subagents-no-isolation] has claude itself refuse a Subagent of its fork type, with no hook of the app’s, so none starts', async () => {
+  it('[dep:claude-subagents-no-isolation] with the app’s Subagent settings but no hook, has claude itself refuse a Subagent of its `fork` type, so none starts', async () => {
     const tree = newFolder()
 
     const subagents = subagentOptions({

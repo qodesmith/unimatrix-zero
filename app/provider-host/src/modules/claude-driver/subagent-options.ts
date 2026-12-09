@@ -17,7 +17,10 @@ You are doing one part of a larger task. Change only the files your task names: 
 const NO_ISOLATION =
   'Subagents here work in this folder only. Start this one again without isolation.'
 
-/** A backstop, should a later `claude` ignore `CLAUDE_CODE_FORK_SUBAGENT`. */
+/**
+ * The hook answers before `claude` looks the type up, so this refuses `fork`
+ * even with `CLAUDE_CODE_FORK_SUBAGENT=0`, and a call with no type.
+ */
 const ONLY_GENERAL = `The only Subagent type here is "${SUBAGENT_TYPE}". Start this one again with subagent_type "${SUBAGENT_TYPE}".`
 
 const AgentCallSchema = z.looseObject({
