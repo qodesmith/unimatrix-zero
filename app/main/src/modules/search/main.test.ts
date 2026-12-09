@@ -7,7 +7,7 @@ import {NO_SEARCH_FILTERS} from '@uz/contract/search'
 import path from 'node:path'
 import {beforeEach, describe, expect, it} from 'vitest'
 
-import {indexPrompt, indexReply, indexTitle, searchTrees} from './main'
+import {createSearch, indexPrompt, indexReply, indexTitle} from './main'
 
 const NOW = new Date('2026-12-08T15:00:00Z')
 
@@ -133,8 +133,7 @@ function search(
   filters: Partial<SearchFilters> = {},
   sort: SearchSort = 'best'
 ) {
-  return searchTrees(
-    db,
+  return createSearch(db).trees(
     {query, filters: {...NO_SEARCH_FILTERS, ...filters}, sort},
     NOW
   )

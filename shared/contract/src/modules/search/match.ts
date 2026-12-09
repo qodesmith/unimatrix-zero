@@ -90,15 +90,33 @@ function merged(ranges: MatchRange[]) {
   return out
 }
 
+/** Lowercases only A to Z, as `LIKE` does, so offsets stay the same. */
+function asciiLowered(text: string) {
+  return text.replaceAll(/[A-Z]/gu, char => char.toLowerCase())
+}
+
+/** The scan matches each term as typed, so marks never fold accents or kana. */
+function scanRanges(text: string, terms: string[]) {
+  const lowered = asciiLowered(text)
+
+  return terms.flatMap(term =>
+    Array.from(
+      lowered.matchAll(new RegExp(escaped(asciiLowered(term)), 'gu')),
+      found => ({start: found.index, end: found.index + found[0].length})
+    )
+  )
+}
+
 /** Every place a word of the query matches, in order and never overlapping. */
 export function findMatches(text: string, query: ParsedQuery): MatchRange[] {
+  if (query.mode === 'anywhere') return merged(scanRanges(text, query.terms))
+
   const {out, starts, ends} = folded(text)
-  const before = query.mode === 'prefix' ? NOT_WORD_BEFORE : ''
   const ranges: MatchRange[] = []
 
   for (const term of query.terms) {
     for (const found of out.matchAll(
-      new RegExp(before + escaped(fold(term)), 'gu')
+      new RegExp(NOT_WORD_BEFORE + escaped(fold(term)), 'gu')
     )) {
       const start = starts[found.index]
       const end = ends[found.index + found[0].length - 1]

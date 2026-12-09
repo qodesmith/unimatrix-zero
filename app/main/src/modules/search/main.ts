@@ -7,8 +7,6 @@ export type {SearchRequest} from './query'
 
 export {indexPrompt, indexReply, indexTitle} from './indexing'
 
-export {searchTrees} from './query'
-
 export type Search = ReturnType<typeof createSearch>
 
 export function createSearch(db: Database) {

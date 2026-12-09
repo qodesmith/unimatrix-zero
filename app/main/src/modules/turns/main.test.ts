@@ -9,7 +9,7 @@ import type {ApprovalAnswer, ReplyEvent} from '@uz/contract/turns'
 
 import {createAttachments} from '#modules/attachments/main'
 import {openDatabase, schema} from '#modules/database/main'
-import {searchTrees} from '#modules/search/main'
+import {createSearch} from '#modules/search/main'
 import {createSessions} from '#modules/sessions/main'
 import {createTrees} from '#modules/trees/main'
 import {NO_SEARCH_FILTERS} from '@uz/contract/search'
@@ -969,11 +969,9 @@ describe('a host crash and quitting', () => {
 })
 
 function found(query: string) {
-  return searchTrees(
-    db,
-    {query, filters: NO_SEARCH_FILTERS, sort: 'best'},
-    clock
-  ).flatMap(hit => hit.matches.map(match => match.replyId ?? 'prompt'))
+  return createSearch(db)
+    .trees({query, filters: NO_SEARCH_FILTERS, sort: 'best'}, clock)
+    .flatMap(hit => hit.matches.map(match => match.replyId ?? 'prompt'))
 }
 
 describe('search', () => {

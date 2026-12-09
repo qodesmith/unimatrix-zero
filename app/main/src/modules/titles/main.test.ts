@@ -6,7 +6,7 @@ import type {SignInRequest} from '@uz/contract/host'
 import type {ProviderId} from '@uz/contract/providers'
 
 import {openDatabase} from '#modules/database/main'
-import {searchTrees} from '#modules/search/main'
+import {createSearch} from '#modules/search/main'
 import {createTrees} from '#modules/trees/main'
 import {createTurns} from '#modules/turns/main'
 import {NO_SEARCH_FILTERS} from '@uz/contract/search'
@@ -186,8 +186,7 @@ describe('the automatic title', () => {
     await settled()
 
     expect(
-      searchTrees(
-        db,
+      createSearch(db).trees(
         {query: 'itinerary', filters: NO_SEARCH_FILTERS, sort: 'best'},
         new Date()
       )

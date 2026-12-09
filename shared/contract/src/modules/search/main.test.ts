@@ -65,6 +65,11 @@ describe('findMatches', () => {
     expect(marked('データベースのガイド', 'ガイド')).toEqual(['ガイド'])
   })
 
+  it('marks only what the scan matches as typed', () => {
+    expect(marked('はしとばし', 'はし')).toEqual(['はし'])
+    expect(marked('Écoles écoles', 'éc')).toEqual(['éc'])
+  })
+
   it('merges overlapping marks', () => {
     expect(marked('postgres', 'post postg')).toEqual(['postg'])
   })
