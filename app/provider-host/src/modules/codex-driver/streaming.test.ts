@@ -1197,7 +1197,7 @@ it('stops a Reply where it is, records it, and continues the Provider session af
   await codex.allClosed()
   const [report] = codex.reports()
 
-  expect(report?.interrupted).toBe(STOPPED_TURN)
+  expect(report?.interrupts.map(({turnId}) => turnId)).toEqual([STOPPED_TURN])
   expect(report?.ended).toBe('input-closed')
 })
 
@@ -2365,7 +2365,9 @@ it('drops the card of a Reply stopped while it waits, answering Codex nothing, a
   const [report] = codex.reports()
 
   expect(report?.answers.map(answer => answer.id)).toEqual([0, 1, 2])
-  expect(report?.interrupted).toBe(promptRecordedIn(stopped).messageId)
+  expect(report?.interrupts.map(({turnId}) => turnId)).toEqual([
+    promptRecordedIn(stopped).messageId,
+  ])
 })
 
 it('shows no card in a Tree once a write there was always allowed, nor in another Tree whose request carries the grant, and accepts both writes', async () => {

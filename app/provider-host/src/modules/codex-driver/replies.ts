@@ -129,11 +129,11 @@ export function turnOf(notification: Notification) {
  * A Subagent's mapper tags all it can with the Subagent.
  */
 export function createReplyMapper(
-  reply: ReplyIds,
+  replyIds: ReplyIds,
   workingCopy: string,
   subagentId?: string
 ) {
-  const ids = subagentId === undefined ? reply : {...reply, subagentId}
+  const ids = subagentId === undefined ? replyIds : {...replyIds, subagentId}
   let shown = ''
   const toolCalls = new Set<string>()
   const unfinished = new Map<string, ToolItem['type']>()
@@ -299,7 +299,7 @@ export function createReplyMapper(
 
         return [
           {
-            ...reply,
+            ...replyIds,
             type: 'RECONNECTING',
             busy: isBusyStatus(params.error.httpStatusCode),
           },
@@ -374,15 +374,15 @@ export function createReplyMapper(
 
     finished(turn: CodexTurn, resetsAt?: number): RunFinished {
       if (turn.status === 'completed') {
-        return {...reply, type: 'RUN_FINISHED', status: 'complete'}
+        return {...replyIds, type: 'RUN_FINISHED', status: 'complete'}
       }
 
       if (turn.status === 'interrupted') {
-        return {...reply, type: 'RUN_FINISHED', status: 'stopped'}
+        return {...replyIds, type: 'RUN_FINISHED', status: 'stopped'}
       }
 
       return {
-        ...reply,
+        ...replyIds,
         type: 'RUN_FINISHED',
         status: 'failed',
         failure: codexFailureOf(

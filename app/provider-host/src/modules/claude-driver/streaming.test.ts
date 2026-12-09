@@ -633,6 +633,13 @@ it('ends a Reply stopped while its Subagent runs a command as stopped, the Subag
       result: expect.objectContaining({isError: true}),
     }),
   ])
+
+  const parentReply = recordedReply('subagent-stopped.ndjson', 0)
+
+  expect(recordedIn(events)).toEqual({
+    sessionId: parentReply.sessionId,
+    messageId: parentReply.messageId,
+  })
   expect(events.at(-1)).toMatchObject({status: 'stopped'})
 })
 

@@ -105,7 +105,6 @@ export const FakeCodexRunSchema = z.strictObject({
   injected: z.array(z.looseObject({})),
   changed: NullableStringSchema,
   forkedThrough: NullableStringSchema,
-  interrupted: NullableStringSchema,
   interrupts: z.array(
     z.strictObject({threadId: z.string(), turnId: z.string()})
   ),
@@ -139,7 +138,7 @@ const standIn = ${JSON.stringify(CODEX_HOME_STAND_IN)}
 const treeStandIn = ${JSON.stringify(TREE_FOLDER_STAND_IN)}
 let workingCopy = null
 const vendorVariables = Object.keys(process.env).filter(name => /^(OPENAI|CODEX|ANTHROPIC|CLAUDE)_/i.test(name))
-const report = {args: process.argv.slice(2), home, cwd: process.cwd(), vendorVariables, methods: [], answers: [], prompts: [], inputs: [], threadModels: [], threadConfigs: [], threadInstructions: [], threadAccess: [], turnModels: [], turnAccess: [], modelLists: [], resumedFrom: [], contexts: [], injected: [], changed: null, forkedThrough: null, interrupted: null, interrupts: [], reverted: null, ended: null}
+const report = {args: process.argv.slice(2), home, cwd: process.cwd(), vendorVariables, methods: [], answers: [], prompts: [], inputs: [], threadModels: [], threadConfigs: [], threadInstructions: [], threadAccess: [], turnModels: [], turnAccess: [], modelLists: [], resumedFrom: [], contexts: [], injected: [], changed: null, forkedThrough: null, interrupts: [], reverted: null, ended: null}
 
 function save() {
   fs.writeFileSync(reportFile, JSON.stringify(report))
@@ -310,7 +309,6 @@ process.stdin.on('data', chunk => {
     if (message.method === 'model/list') report.modelLists.push(message.params)
     if (message.method === 'thread/inject_items') report.injected.push(...message.params.items)
     if (message.method === 'turn/interrupt') {
-      report.interrupted = message.params.turnId
       report.interrupts.push({threadId: message.params.threadId, turnId: message.params.turnId})
     }
     if (message.method === 'thread/revert') {

@@ -40,7 +40,7 @@ tooling/            the shared Vite build helper and the repo's own lint rules
 scripts/            dev loop, test runner, runtime pinning
 ```
 
-Main's SQLite schema lives in `app/main/src/modules/database/schema.ts`, with the Tool library's tables (Skill folders, Plugins, MCP servers) beside it in `tools-schema.ts`. After changing it, run `bun run --filter @uz/main db:generate` and commit the new folder under `app/main/drizzle/`; the app applies it on the next start, behind a backup and the foreign-key guard (ADR 0003).
+Main's SQLite schema lives in `app/main/src/modules/database/schema.ts`, with the tables for Skill folders, Plugins and MCP servers beside it in `tools-schema.ts`. After changing it, run `bun run --filter @uz/main db:generate` and commit the new folder under `app/main/drizzle/`; the app applies it on the next start, behind a backup and the foreign-key guard (ADR 0003).
 
 The search index's table lives beside it in `search-schema.ts`. Drizzle can't describe the FTS5 index itself, so its migration is hand-written (`db:generate --custom`), and `database/search-index.ts` recreates the index's triggers each time the database opens, since a Drizzle migration that rebuilds `search_docs` drops them.
 

@@ -15,7 +15,6 @@ import {ReplyCopyButton} from './CopyButton'
 interface ReplyHeaderProps {
   reply: Reply
   className?: string
-  /** Beside the header's own badges, before the controls at its end. */
   badges?: ReactNode
   children?: ReactNode
 }
