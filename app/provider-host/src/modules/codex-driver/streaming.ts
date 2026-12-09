@@ -391,7 +391,6 @@ export function createCodexReplies(deps: CodexRepliesDeps) {
           return {finished}
         }
 
-        // The Reply ends once its turn and every Subagent's have.
         if (finished === null || subagents.running) continue
 
         const {configDir} = request.vendorProgram
