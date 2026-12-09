@@ -4038,7 +4038,7 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
     }
   }, 300_000)
 
-  it('[dep:codex-subagents-off] offers the Model no Subagents in a thread started with them off, not even resumed or forked with them on, offers them in one started with them on, none once that loaded thread turns them off, nor in one started on an app-server run with them off', async () => {
+  it('[dep:codex-subagents-off] offers the Model no Subagents in a thread started with them off, not even resumed or forked with them on, offers them in one started with them on, none once that loaded thread turns them off, nor in a fork of it made with them off and resumed with them on, nor in one started on an app-server run with them off', async () => {
     if (!folder || !signedIn) return
 
     const api = await startRecordingApi(signedIn)
@@ -4079,16 +4079,34 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
       )
 
       const on = await requestWith('Say hi.', null, true)
+
+      const onForkedOff = await requestWith(
+        'Say hi once more.',
+        on.session,
+        false,
+        {fork: true}
+      )
+
+      const onForkedOffResumed = await requestWith(
+        'Say hi again.',
+        onForkedOff.session,
+        true
+      )
+
       const offAgain = await requestWith('Say hi again.', on.session, false)
 
       expect(offResumed.session?.sessionId).toBe(off.session?.sessionId)
       expect(offForked.session?.sessionId).not.toBe(off.session?.sessionId)
       expect(offAgain.session?.sessionId).toBe(on.session?.sessionId)
+      expect(onForkedOffResumed.session?.sessionId).toBe(
+        onForkedOff.session?.sessionId
+      )
       expect(offersSubagents(off.body)).toBe(false)
       expect(offersSubagents(offResumed.body)).toBe(false)
       expect(offersSubagents(offForked.body)).toBe(false)
       expect(offersSubagents(on.body)).toBe(true)
       expect(offersSubagents(offAgain.body)).toBe(false)
+      expect(offersSubagents(onForkedOffResumed.body)).toBe(false)
 
       await closed()
 
