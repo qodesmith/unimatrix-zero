@@ -42,7 +42,6 @@ function whereKey(provider: ProviderId, key: SessionKey) {
   )
 }
 
-/** Every file kept under one of `provider`'s sessions. */
 export function deleteSessionFiles(
   tx: Pick<Database, 'delete'>,
   provider: ProviderId,

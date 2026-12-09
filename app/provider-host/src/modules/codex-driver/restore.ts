@@ -49,8 +49,7 @@ export function createRestore(deps: RestoreDeps) {
     const answer = await requestRevert(running.server, thread.id, beforeTurnId)
 
     if (answer) {
-      const old =
-        thread.path === null ? null : rolloutAt(configDir, thread.path)
+      const old = rolloutAt(configDir, thread.path)
 
       if (old) await deps.store.saveFiles(folderOf(thread.id), [old])
 

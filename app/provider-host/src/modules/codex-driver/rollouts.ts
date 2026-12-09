@@ -18,7 +18,12 @@ function relativeIn(home: string, file: string) {
   return relative.split(path.sep).join('/')
 }
 
-export function rolloutAt(codexHome: string, file: string): SessionFile | null {
+export function rolloutAt(
+  codexHome: string,
+  file: string | null
+): SessionFile | null {
+  if (file === null) return null
+
   const home = fs.realpathSync(codexHome)
   const relative = relativeIn(home, file)
 
@@ -47,7 +52,7 @@ export async function readRollouts(
       {threadId: next}
     )
 
-    const file = thread.path === null ? null : rolloutAt(codexHome, thread.path)
+    const file = rolloutAt(codexHome, thread.path)
 
     if (file !== null) files.push(file)
 
@@ -92,7 +97,6 @@ export function writeRolloutsBack(
 
 type Store = Pick<SessionStoreClient, 'saveFiles' | 'loadFiles'>
 
-/** A thread and the Subagents whose rollouts go with it. */
 interface ThreadCopy {
   codexHome: string
   threadId: string
@@ -113,7 +117,7 @@ export async function saveSession(
 
   for (const id of subagentIds) {
     const {thread} = await server.request('thread/read', {threadId: id})
-    const file = thread.path === null ? null : rolloutAt(codexHome, thread.path)
+    const file = rolloutAt(codexHome, thread.path)
 
     if (file) await store.saveFiles(folderOf(id), [file])
   }
