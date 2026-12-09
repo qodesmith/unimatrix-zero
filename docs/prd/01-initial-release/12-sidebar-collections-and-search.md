@@ -11,4 +11,4 @@ Source: [Tree sidebar](https://github.com/qodesmith/unimatrix-zero/issues/34) (p
 
 ## Verify while building
 
-- FTS5 ranking weights, the title boost and the recency nudge, tuned on real data ([#44](https://github.com/qodesmith/unimatrix-zero/issues/44)).
+- FTS5 ranking weights, the title boost and the recency nudge, tuned on real data ([#390](https://github.com/qodesmith/unimatrix-zero/issues/390)).

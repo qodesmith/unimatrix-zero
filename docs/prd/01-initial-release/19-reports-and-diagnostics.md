@@ -10,4 +10,4 @@ Source: [Crash and bug reporting without PII](https://github.com/qodesmith/unima
 
 ## Verify while building
 
-- The Workers rate-limiting binding's period for the Report relay ([#47](https://github.com/qodesmith/unimatrix-zero/issues/47)).
+- The Workers rate-limiting binding's period for the Report relay ([#109](https://github.com/qodesmith/unimatrix-zero/issues/109)).
