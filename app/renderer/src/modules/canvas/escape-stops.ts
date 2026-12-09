@@ -16,7 +16,10 @@ interface EscapeStops {
   chatEnd: Reply | null
 }
 
-/** Captures Esc before the slideout closes on it. */
+/**
+ * Captures Esc before the slideout closes on it. Says whether Esc would stop a
+ * Reply now.
+ */
 export function useEscapeStops({
   treeId,
   index,
@@ -35,9 +38,10 @@ export function useEscapeStops({
   const streaming = status === 'streaming' ? replyId : null
   const {stop} = useReplyRun(treeId, streaming)
   const {escStopsReply} = useSettings()
+  const armed = streaming !== null && escStopsReply
 
   useEffect(() => {
-    if (streaming === null || !escStopsReply) return undefined
+    if (!armed) return undefined
 
     function onKeyDown(event: KeyboardEvent) {
       if (event.key !== 'Escape' || escapeTakenElsewhere(event)) return
@@ -49,5 +53,7 @@ export function useEscapeStops({
     globalThis.addEventListener('keydown', onKeyDown, true)
 
     return () => globalThis.removeEventListener('keydown', onKeyDown, true)
-  }, [streaming, stop, escStopsReply])
+  }, [armed, stop])
+
+  return armed
 }

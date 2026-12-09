@@ -52,7 +52,7 @@ export const SearchHitSchema = z.strictObject({
   titleMatch: z.boolean(),
   /** The Providers its Replies came from. */
   providers: z.array(ProviderIdSchema),
-  /** Every matching Turn, which `matches` may hold only the first of. */
+  /** Every matching Turn, even past those `matches` lists. */
   matchCount: z.number().int().nonnegative(),
   /** The first matching Reply, else the first match; null for a title alone. */
   best: SearchMatchSchema.nullable(),

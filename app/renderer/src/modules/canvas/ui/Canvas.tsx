@@ -194,7 +194,14 @@ function TreeCanvas({
     chosenReplyId
   )
 
-  useEscapeStops({treeId, index, activeReplyId, chatOpen, chatEnd})
+  const escapeStopsReply = useEscapeStops({
+    treeId,
+    index,
+    activeReplyId,
+    chatOpen,
+    chatEnd,
+  })
+
   useShowTreeFiles(treeId, replyInView(chatOpen, chatEnd, activeReplyId))
 
   // A box deleted under the pointer never says the pointer left it.
@@ -287,7 +294,7 @@ function TreeCanvas({
     [index, focusOn]
   )
 
-  useSearchMark(searchMark, frameBody, {
+  useSearchMark(searchMark, frameBody, escapeStopsReply, {
     index,
     openAt: openChat,
     jumpTo,

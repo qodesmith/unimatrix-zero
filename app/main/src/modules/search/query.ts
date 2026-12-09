@@ -203,11 +203,13 @@ export function searchTrees(
     ).map(tree => [tree.treeId, tree])
   )
 
+  const passes = passesFilters(filters, now)
+
   const top = ranked(
     counted.flatMap(row => {
       const tree = details.get(row.tree_id)
 
-      return tree && passesFilters(filters, now)(tree)
+      return tree && passes(tree)
         ? [{...tree, titleMatch: row.title === 1, matchCount: row.turns}]
         : []
     }),

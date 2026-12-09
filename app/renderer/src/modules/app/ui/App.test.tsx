@@ -1293,7 +1293,9 @@ describe('search', () => {
 
     await userEvent.keyboard('{Meta>}k{/Meta}')
 
-    await expect.element(palette().getByText('Recent')).toBeVisible()
+    await expect
+      .element(palette().getByRole('group', {name: 'Recent'}))
+      .toBeVisible()
     await expect
       .poll(() =>
         palette()
@@ -1447,6 +1449,69 @@ describe('search', () => {
     await userEvent.keyboard('{Escape}')
     await expect.element(input).not.toBeInTheDocument()
     expect(searchMarks()).toEqual(marked)
+  })
+
+  it('stops a streaming Reply on Esc and leaves the marks, and the next Esc clears them', async () => {
+    const tree = savedTree({title: 'Trip planning'})
+    const exchange = searchExchange(tree, null, 'Where?', 'Lisbon has trams.')
+
+    const main = fakeMain({
+      trees: [tree],
+      prompts: [exchange.prompt],
+      replies: [exchange.reply],
+      searchHits: [
+        {
+          treeId: tree.id,
+          titleMatch: false,
+          providers: ['claude'],
+          matchCount: 1,
+          best: replyMatch(exchange, ''),
+          matches: [replyMatch(exchange, '')],
+        },
+      ],
+    })
+
+    globalThis.window.uz = main
+    await renderApp()
+    await page.getByRole('button', {name: 'Search all Trees'}).click()
+
+    await palette()
+      .getByRole('combobox', {name: 'Search all Trees'})
+      .fill('lisbon')
+
+    await expect.element(option(/Trip planning/)).toBeVisible()
+    await userEvent.keyboard('{Enter}')
+
+    const marked = [
+      `${exchange.reply.id}:Lisbon`,
+      `${exchange.reply.id}:Lisbon`,
+    ]
+
+    await expect.poll(searchMarks).toEqual(marked)
+
+    const slideout = page.getByRole('dialog', {name: 'Chat'})
+    await slideout.getByRole('textbox', {name: 'Prompt'}).fill('And then?')
+    await userEvent.keyboard('{Enter}')
+
+    const streaming = main.replies.at(-1)
+
+    if (!streaming) throw new Error('No Reply was started')
+
+    const ids = {treeId: tree.id, replyId: streaming.id}
+    main.publish({...ids, type: 'TEXT_DELTA', delta: 'Porto'})
+    await expect.element(slideout.getByText('Porto')).toBeVisible()
+
+    await userEvent.keyboard('{Escape}')
+
+    expect(sentOf(main, 'reply.stop')).toEqual([{type: 'reply.stop', ...ids}])
+    expect(searchMarks()).toEqual(marked)
+
+    main.publish({...ids, type: 'RUN_FINISHED', status: 'stopped'})
+    await expect.element(slideout.getByText('Stopped')).toBeVisible()
+    await userEvent.keyboard('{Escape}')
+
+    await expect.poll(searchMarks).toEqual([])
+    expect(slideout.element()).toHaveAttribute('data-open')
   })
 
   it('says nothing matches with these filters, and clears them', async () => {

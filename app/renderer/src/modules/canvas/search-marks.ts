@@ -74,9 +74,11 @@ function scrollToMark(range: Range) {
 function useSearchMarks(
   marks: SearchMarks | null,
   root: HTMLElement | null,
+  stopArmed: boolean,
   onCleared: () => void
 ) {
   const cleared = useEffectEvent(onCleared)
+  const stopTakesEscape = useEffectEvent(() => stopArmed)
 
   useEffect(() => {
     const query = marks && parseQuery(marks.query)
@@ -106,9 +108,18 @@ function useSearchMarks(
       }
     }
 
-    /** The first Esc takes the marks away and nothing else. */
+    /**
+     * The first Esc takes the marks away and nothing else. An Esc that stops a
+     * Reply leaves them.
+     */
     function onKeyDown(event: KeyboardEvent) {
-      if (event.key !== 'Escape' || escapeTakenElsewhere(event)) return
+      if (
+        event.key !== 'Escape' ||
+        escapeTakenElsewhere(event) ||
+        stopTakesEscape()
+      ) {
+        return
+      }
 
       event.preventDefault()
       event.stopPropagation()
@@ -153,6 +164,7 @@ interface Opener {
 export function useSearchMark(
   searchMark: SearchMark | null,
   root: HTMLElement | null,
+  stopArmed: boolean,
   {index, openAt, jumpTo, expand}: Opener
 ) {
   const [marks, setMarks] = useState<SearchMarks | null>(null)
@@ -171,5 +183,5 @@ export function useSearchMark(
     }
   }
 
-  useSearchMarks(marks, root, () => setMarks(null))
+  useSearchMarks(marks, root, stopArmed, () => setMarks(null))
 }
