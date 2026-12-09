@@ -12,6 +12,8 @@ import {replyLabel} from '@uz/contract/host'
 
 type Exchange = Thread[number]
 
+type ReplayedSubagent = Exchange['subagents'][number]
+
 function partText(part: Exchange['reply'][number]) {
   if (part.type === 'text') return part.text
 
@@ -24,9 +26,38 @@ function partText(part: Exchange['reply'][number]) {
   return `${call}\n[${answered}]\n${part.result.content}`
 }
 
-export function replyText({reply, label}: Exchange) {
-  const text = reply
-    .map(partText)
+/** Steps are left out: the AI that started a Subagent saw only its result. */
+function subagentText({task, result}: ReplayedSubagent) {
+  const started = task === null ? '[Subagent]' : `[Subagent: ${task}]`
+
+  return result === null ? started : `${started}\n[Subagent result]\n${result}`
+}
+
+function replyPieces({reply, subagents}: Exchange) {
+  const placed = new Set<ReplayedSubagent>()
+
+  const pieces = reply.flatMap(part => {
+    const started =
+      part.type === 'tool-call'
+        ? subagents.filter(({toolCallId}) => toolCallId === part.toolCallId)
+        : []
+
+    if (started.length === 0) return [partText(part)]
+
+    for (const subagent of started) placed.add(subagent)
+
+    return started.map(subagentText)
+  })
+
+  return [
+    ...pieces,
+    ...subagents.filter(subagent => !placed.has(subagent)).map(subagentText),
+  ]
+}
+
+export function replyText(exchange: Exchange) {
+  const {label} = exchange
+  const text = replyPieces(exchange)
     .filter(part => part !== '')
     .join('\n\n')
 
