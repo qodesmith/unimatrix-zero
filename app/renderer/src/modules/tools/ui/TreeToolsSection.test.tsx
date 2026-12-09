@@ -93,7 +93,7 @@ it('says in its Tools that a ChatGPT Thread or Branch started without Subagents 
   await expect
     .element(
       section().getByText(
-        "Subagents can use your plan's limits faster. On ChatGPT, a Thread or Branch started while this was off, or before this switch existed, never gets them: start a new Tree with Subagents on to use them."
+        "Subagents can use your plan's limits faster. On ChatGPT, a Thread or Branch started while this was off never gets them: start a new Tree with Subagents on to use them."
       )
     )
     .toBeVisible()
