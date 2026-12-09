@@ -174,7 +174,10 @@ function PaletteBody({
       <CommandList label="Trees" className="max-h-none min-h-0 flex-1">
         {error !== null && (
           <Alert variant="destructive" className="m-2 w-auto">
-            <AlertDescription>{error}</AlertDescription>
+            <AlertDescription>
+              <p>Search didn’t work: {error}</p>
+              <p>Change the search to try again.</p>
+            </AlertDescription>
           </Alert>
         )}
         {hits !== null && rows.length === 0 && !pending && error === null && (

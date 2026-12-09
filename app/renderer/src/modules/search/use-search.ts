@@ -50,6 +50,7 @@ export function useSearch(
     },
     enabled: searching && query !== '',
     placeholderData: keepPreviousData,
+    retry: false,
     staleTime: 0,
     gcTime: 0,
   })

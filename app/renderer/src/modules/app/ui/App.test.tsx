@@ -1321,6 +1321,31 @@ describe('search', () => {
     })
   })
 
+  it('says in words that a search failed and how to try again', async () => {
+    const main = fakeMain({trees: [savedTree({title: 'Trip planning'})]})
+    globalThis.window.uz = {
+      ...main,
+      send: (async (command: Command) =>
+        command.type === 'search.trees'
+          ? {
+              ok: false,
+              error: {code: 'handler-failed', message: 'The disk is full.'},
+            }
+          : main.send(command)) as Bridge['send'],
+    }
+    await renderApp()
+
+    await userEvent.keyboard('{Meta>}k{/Meta}')
+    await userEvent.keyboard('trip')
+
+    await expect
+      .element(palette().getByText('Search didn’t work: The disk is full.'))
+      .toBeVisible()
+    await expect
+      .element(palette().getByText('Change the search to try again.'))
+      .toBeVisible()
+  })
+
   it('shows a Tree’s best match, every match with → and back to the Tree with ←, and opens a match at its Turn with only its matches marked, until an Esc that leaves the slideout open', async () => {
     const tree = savedTree({title: 'Trip planning'})
     const first = searchExchange(tree, null, 'Where?', 'Lisbon has trams.')
