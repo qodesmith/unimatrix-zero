@@ -29,7 +29,7 @@ function mcpResultText(content: unknown[]) {
     .join('\n')
 }
 
-type ReplyIds = Pick<ReplyRequest, 'treeId' | 'replyId'>
+export type ReplyIds = Pick<ReplyRequest, 'treeId' | 'replyId'>
 
 type RunFinished = Extract<ReplyEvent, {type: 'RUN_FINISHED'}>
 

@@ -15,6 +15,8 @@ export type ReplyIds = Pick<ReplyRequest, 'treeId' | 'replyId'>
 
 type AssistantPart = SDKAssistantMessage['message']['content'][number]
 
+export type ToolUse = Extract<AssistantPart, {type: 'tool_use'}>
+
 type ToolResultContent = Extract<
   Exclude<SDKUserMessage['message']['content'], string>[number],
   {type: 'tool_result'}
@@ -27,12 +29,46 @@ const FINISHED: Record<
   Exclude<SubagentStatus, 'running'>
 > = {completed: 'complete', failed: 'failed', stopped: 'stopped'}
 
-export function resultText(content: ToolResultContent) {
+function resultText(content: ToolResultContent) {
   if (!Array.isArray(content)) return content ?? ''
 
   return content
     .map(part => (part.type === 'text' ? part.text : `[${part.type}]`))
     .join('\n')
+}
+
+/** The results in a user message for the tool calls in `known`. */
+export function toolResultsOf(
+  {message}: SDKUserMessage,
+  known: ReadonlySet<string>,
+  tagged: ReplyIds & {subagentId?: string}
+): ContentEvent[] {
+  if (!Array.isArray(message.content)) return []
+
+  return message.content.flatMap(part =>
+    part.type === 'tool_result' && known.has(part.tool_use_id)
+      ? [
+          {
+            ...tagged,
+            type: 'TOOL_RESULT' as const,
+            toolCallId: part.tool_use_id,
+            content: resultText(part.content),
+            isError: part.is_error === true,
+          },
+        ]
+      : []
+  )
+}
+
+/** What an edit outside the Tree's files writes, or null for any other call. */
+export function notVersionedPaths(part: ToolUse, workingCopy: string) {
+  const input = ToolInputSchema.safeParse(part.input)
+
+  if (!input.success) return null
+
+  const action = actionOf(part.name, input.data, workingCopy)
+
+  return action.kind === 'edit' && !action.inTreeFiles ? action.paths : null
 }
 
 /**
@@ -115,32 +151,19 @@ export function createSubagentMapper(ids: ReplyIds, workingCopy: string) {
     return []
   }
 
-  function toolCall(
-    subagentId: string,
-    part: Extract<AssistantPart, {type: 'tool_use'}>
-  ): ContentEvent[] {
+  function toolCall(subagentId: string, part: ToolUse): ContentEvent[] {
     if (toolCalls.has(part.id)) return []
 
     toolCalls.add(part.id)
     const tagged = {...ids, subagentId, toolCallId: part.id}
-    const input = ToolInputSchema.safeParse(part.input)
-
-    const action = input.success
-      ? actionOf(part.name, input.data, workingCopy)
-      : null
+    const paths = notVersionedPaths(part, workingCopy)
 
     return [
       {...tagged, type: 'TOOL_CALL_START', toolName: part.name},
       {...tagged, type: 'TOOL_CALL_ARGS', delta: JSON.stringify(part.input)},
-      ...(action?.kind === 'edit' && !action.inTreeFiles
-        ? [
-            {
-              ...tagged,
-              type: 'TOOL_CALL_NOT_VERSIONED' as const,
-              paths: action.paths,
-            },
-          ]
-        : []),
+      ...(paths === null
+        ? []
+        : [{...tagged, type: 'TOOL_CALL_NOT_VERSIONED' as const, paths}]),
     ]
   }
 
@@ -165,28 +188,6 @@ export function createSubagentMapper(ids: ReplyIds, workingCopy: string) {
     ]
   }
 
-  function onToolResults(
-    subagentId: string,
-    {message}: SDKUserMessage
-  ): ContentEvent[] {
-    if (!Array.isArray(message.content)) return []
-
-    return message.content.flatMap(part =>
-      part.type === 'tool_result' && toolCalls.has(part.tool_use_id)
-        ? [
-            {
-              ...ids,
-              subagentId,
-              type: 'TOOL_RESULT' as const,
-              toolCallId: part.tool_use_id,
-              content: resultText(part.content),
-              isError: part.is_error === true,
-            },
-          ]
-        : []
-    )
-  }
-
   return {
     onSystem,
 
@@ -198,7 +199,9 @@ export function createSubagentMapper(ids: ReplyIds, workingCopy: string) {
 
       if (message.type === 'assistant') return onAssistant(subagentId, message)
 
-      if (message.type === 'user') return onToolResults(subagentId, message)
+      if (message.type === 'user') {
+        return toolResultsOf(message, toolCalls, {...ids, subagentId})
+      }
 
       return []
     },

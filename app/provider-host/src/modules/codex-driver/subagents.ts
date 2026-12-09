@@ -1,15 +1,13 @@
 import type {ContentEvent} from '#modules/reply-runs/main'
 import type {AppServer} from './app-server'
+import type {ReplyIds} from './replies'
 import type {Notification} from './wire'
-import type {ReplyRequest} from '@uz/contract/host'
 
 import {z} from 'zod'
 
 import {createReplyMapper, turnOf} from './replies'
 import {createTurnReviews} from './reviews'
 import {AgentMessageItemSchema} from './wire'
-
-type ReplyIds = Pick<ReplyRequest, 'treeId' | 'replyId'>
 
 /** Codex reports each Subagent on the thread that started it. */
 const SubAgentActivitySchema = z.looseObject({

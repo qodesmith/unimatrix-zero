@@ -312,7 +312,7 @@ An entry that goes stale on the app side in a PR that moves no pin and leaves th
 - **App side:** `claude-driver` turns Subagents on when the Tree's Tools panel has them on, defines one Subagent of its own, `general`, under the Tree's System prompt, and maps the task messages to the Reply's Subagent rows and a Subagent's messages to its steps, never to the Reply's content or Context size.
 - **User would see:** Subagent rows missing, stuck running or with no result; a Reply that ends while a Subagent still works, or starts a turn with no Prompt; Subagents of `claude`'s own types; or a Stop that leaves one running.
 - **Changed by:** upgrade
-- **Check:** `[dep:claude-subagents]` in `claude-driver`: a Reply starts two Subagents at once and one inside the other, offers only the app's own, and finishes once all three have, each with its task, Model, tokens and result. A Stop while a Subagent runs a command ends the Reply stopped at once, the Subagent stopped with no result.
+- **Check:** `[dep:claude-subagents]` in `claude-driver`: a Reply starts two Subagents at once and one inside the other, offers only the app's own, and finishes once all three have, each with its task, Model, tokens and result. A Stop while a Subagent runs a command ends the Reply stopped, the Subagent stopped with no result and its command cut off.
 
 ### Claude's Subagents kept in the folder
 

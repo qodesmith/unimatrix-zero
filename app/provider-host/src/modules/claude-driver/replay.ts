@@ -1,7 +1,9 @@
 import type {SkippedSetting} from '#modules/test-recordings/main'
+import type {TreeTools} from '@uz/contract/tools'
 
 import {SETTINGS_CHECK, machineStandIns} from '#modules/test-recordings/main'
 import {STRIPPED_PREFIXES} from '#modules/vendor-environment/main'
+import {DEFAULT_TREE_TOOLS} from '@uz/contract/tools'
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
@@ -10,6 +12,12 @@ import {z} from 'zod'
 import {claudeReplyEnvironment} from './environment'
 
 export const RECORDINGS = path.join(import.meta.dirname, 'recordings')
+
+/** Only a test of Subagents turns them on, so no other recording holds them. */
+export const TOOLS_BUT_SUBAGENTS: TreeTools = {
+  ...DEFAULT_TREE_TOOLS,
+  subagents: false,
+}
 
 export const RecordedMessageSchema = z.looseObject({type: z.string()})
 

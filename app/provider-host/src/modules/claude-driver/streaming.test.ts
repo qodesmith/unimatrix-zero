@@ -63,13 +63,11 @@ import {
   FakeClaudeRunSchema,
   RECORDINGS,
   RecordedLineSchema,
+  TOOLS_BUT_SUBAGENTS,
   fakeClaudeEnv,
   replayClaude,
 } from './replay'
 import {projectKeyOf} from './transcripts'
-
-/** Only a test of Subagents turns them on, so no other recording holds them. */
-const TOOLS_BUT_SUBAGENTS: TreeTools = {...DEFAULT_TREE_TOOLS, subagents: false}
 
 const DEFAULT_COMPACTION_SETTINGS: CompactionSettings = {
   auto: true,
@@ -596,6 +594,37 @@ it('shows each Subagent as a row of its own, nested under the one that started i
     recordedUsageCount('subagents.ndjson')
   )
   expect(events.at(-1)).toMatchObject({status: 'complete'})
+})
+
+it('ends a Reply complete when one of its Subagents failed, that Subagent failed', async () => {
+  const recorded = recordedSubagents('subagents.ndjson')
+  const failedId = recorded[0]?.id
+
+  const failing = edited('subagents.ndjson', lines =>
+    lines.map(line =>
+      line.kind === 'out' &&
+      line.message.subtype === 'task_notification' &&
+      line.message.task_id === failedId
+        ? {...line, message: {...line.message, status: 'failed'}}
+        : line
+    )
+  )
+
+  const claude = await setUp([failing])
+  const events = await claude.reply(SUBAGENTS_PROMPT, null, withSubagents())
+
+  expect(
+    shown(events).subagents.map(subagent => [subagent.id, subagent.status])
+  ).toEqual(
+    recorded.map(subagent => [
+      subagent.id,
+      subagent.id === failedId ? 'failed' : 'complete',
+    ])
+  )
+  expect(events.at(-1)).toMatchObject({
+    type: 'RUN_FINISHED',
+    status: 'complete',
+  })
 })
 
 it('ends a Reply stopped while its Subagent runs a command as stopped, the Subagent stopped with no result, its command cut off with none and its call refused', async () => {

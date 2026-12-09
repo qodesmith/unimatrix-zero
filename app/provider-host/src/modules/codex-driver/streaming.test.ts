@@ -4036,6 +4036,44 @@ it('under Supervised, shows each Subagent the Reply starts with its Model, token
   ])
 })
 
+it('ends a Reply complete when one of its Subagents failed, that Subagent failed', async () => {
+  const [first, second] = SUBAGENTS.subagents()
+
+  if (!first || !second) throw new Error('The recording has two Subagents')
+
+  const file = rearranged('subagents.ndjson', (lines, parsed) => {
+    const firstEnded = lineOf(parsed, 'turn/completed', first.id)
+
+    const failed = withParams(lines[firstEnded], params => ({
+      ...params,
+      turn: {
+        ...params.turn,
+        status: 'failed',
+        error: {message: 'Stand-in failure.', codexErrorInfo: null},
+      },
+    }))
+
+    return lines.map((line, at) => (at === firstEnded ? failed : line))
+  })
+
+  const codex = await setUp([file])
+
+  const events = await codex.reply(SUBAGENTS_PROMPT, null, {
+    model: CHEAPEST_MODEL,
+    permissionMode: 'supervised',
+  })
+
+  expect(finishedIn(events)).toEqual(
+    [`${first.id} failed`, `${second.id} complete`].toSorted((a, b) =>
+      a.localeCompare(b)
+    )
+  )
+  expect(events.at(-1)).toMatchObject({
+    type: 'RUN_FINISHED',
+    status: 'complete',
+  })
+})
+
 it('ends a Reply whose own turn finished first only once each Subagent has, leaving out what Codex sends on a turn after it ended and each Subagent’s tokens from the Context size', async () => {
   const {id: threadId} = SUBAGENTS.thread('thread/start')
   const [first, second] = SUBAGENTS.subagents()

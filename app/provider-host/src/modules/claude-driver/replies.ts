@@ -1,21 +1,24 @@
 import type {ClaudeSignals} from '#modules/failures/main'
 import type {ContentEvent} from '#modules/reply-runs/main'
-import type {ReplyIds} from './subagents'
+import type {ReplyIds, ToolUse} from './subagents'
 import type {
   ModelUsage,
   SDKAssistantMessage,
   SDKMessage,
   SDKPartialAssistantMessage,
   SDKResultMessage,
-  SDKUserMessage,
 } from '@anthropic-ai/claude-agent-sdk'
 import type {ReplyEvent} from '@uz/contract/turns'
 
 import {claudeFailureOf, isBusyStatus} from '#modules/failures/main'
 import {z} from 'zod'
 
-import {ToolInputSchema, actionOf} from './permissions'
-import {SYNTHETIC_MODEL, createSubagentMapper, resultText} from './subagents'
+import {
+  SYNTHETIC_MODEL,
+  createSubagentMapper,
+  notVersionedPaths,
+  toolResultsOf,
+} from './subagents'
 
 type StreamEvent = SDKPartialAssistantMessage['event']
 
@@ -26,8 +29,6 @@ type MessageUsage = Extract<StreamEvent, {type: 'message_delta'}>['usage']
 type RunFinished = Extract<ReplyEvent, {type: 'RUN_FINISHED'}>
 
 type AssistantPart = SDKAssistantMessage['message']['content'][number]
-
-type ToolUse = Extract<AssistantPart, {type: 'tool_use'}>
 
 interface Cut {
   text: string
@@ -252,13 +253,9 @@ export function createReplyMapper(ids: ReplyIds, workingCopy: string) {
 
       if (markedNotVersioned.has(part.id)) return []
 
-      const input = ToolInputSchema.safeParse(part.input)
+      const paths = notVersionedPaths(part, workingCopy)
 
-      if (!input.success) return []
-
-      const action = actionOf(part.name, input.data, workingCopy)
-
-      if (action.kind !== 'edit' || action.inTreeFiles) return []
+      if (paths === null) return []
 
       markedNotVersioned.add(part.id)
 
@@ -267,7 +264,7 @@ export function createReplyMapper(ids: ReplyIds, workingCopy: string) {
           ...ids,
           type: 'TOOL_CALL_NOT_VERSIONED' as const,
           toolCallId: part.id,
-          paths: action.paths,
+          paths,
         },
       ]
     })
@@ -289,24 +286,6 @@ export function createReplyMapper(ids: ReplyIds, workingCopy: string) {
       ...unstreamedToolCalls(message.content),
       ...editsNotVersioned(message.content),
     ]
-  }
-
-  function onToolResults({message}: SDKUserMessage): ContentEvent[] {
-    if (!Array.isArray(message.content)) return []
-
-    return message.content.flatMap(part =>
-      part.type === 'tool_result' && toolCalls.has(part.tool_use_id)
-        ? [
-            {
-              ...ids,
-              type: 'TOOL_RESULT' as const,
-              toolCallId: part.tool_use_id,
-              content: resultText(part.content),
-              isError: part.is_error === true,
-            },
-          ]
-        : []
-    )
   }
 
   function trackState(message: SDKMessage) {
@@ -373,7 +352,7 @@ export function createReplyMapper(ids: ReplyIds, workingCopy: string) {
 
       if (message.type === 'assistant') return onAssistant(message)
 
-      if (message.type === 'user') return onToolResults(message)
+      if (message.type === 'user') return toolResultsOf(message, toolCalls, ids)
 
       return []
     },

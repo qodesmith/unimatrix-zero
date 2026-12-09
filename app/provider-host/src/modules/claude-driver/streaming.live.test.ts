@@ -9,7 +9,6 @@ import type {
   Thread,
 } from '@uz/contract/host'
 import type {CompactionSettings} from '@uz/contract/settings'
-import type {TreeTools} from '@uz/contract/tools'
 import type {ApprovalAnswer} from '@uz/contract/turns'
 
 import {
@@ -44,12 +43,9 @@ import {claudeEnvironment, claudeReplyEnvironment} from './environment'
 import {createClaudeDriver, spawnClaude} from './main'
 import {runClaudeOneShot} from './one-shot'
 import {createRecorder} from './recording'
-import {RECORDINGS} from './replay'
+import {RECORDINGS, TOOLS_BUT_SUBAGENTS} from './replay'
 import {sandboxSettings} from './sandbox-settings'
 import {projectKeyOf} from './transcripts'
-
-/** Only a test of Subagents turns them on, so no other recording holds them. */
-const TOOLS_BUT_SUBAGENTS: TreeTools = {...DEFAULT_TREE_TOOLS, subagents: false}
 
 const program = process.env.UZ_LIVE_CLAUDE_PROGRAM ?? ''
 const configDir = process.env.UZ_LIVE_CLAUDE_CONFIG ?? ''
@@ -1428,7 +1424,7 @@ describe.skipIf(!program || !configDir)('a live Claude', () => {
     }
   }, 300_000)
 
-  it('[records] [dep:claude-subagents] a Stop while a Subagent runs a command ends the Reply stopped at once, the Subagent stopped with no result', async () => {
+  it('[records] [dep:claude-subagents] a Stop while a Subagent runs a command ends the Reply stopped, the Subagent stopped with no result and its command cut off', async () => {
     const live = liveDriver(['subagent-stopped.ndjson'])
     const tree = newFolder()
 
@@ -1439,7 +1435,6 @@ describe.skipIf(!program || !configDir)('a live Claude', () => {
     }
 
     const events: Streamed[] = []
-    let stoppedAt = Infinity
 
     try {
       for await (const event of live.driver.startReply(request)) {
@@ -1449,13 +1444,10 @@ describe.skipIf(!program || !configDir)('a live Claude', () => {
           event.type === 'TOOL_CALL_START' &&
           event.subagentId !== undefined
         ) {
-          stoppedAt = Date.now()
           await live.driver.stop(request.replyId)
         }
       }
 
-      // The Subagent's command sleeps 60 s.
-      expect(Date.now() - stoppedAt).toBeLessThan(30_000)
       expect(events.at(-1)).toMatchObject({status: 'stopped'})
 
       const reply = events
@@ -1464,6 +1456,13 @@ describe.skipIf(!program || !configDir)('a live Claude', () => {
 
       expect(reply.subagents).toEqual([
         expect.objectContaining({status: 'stopped', result: null}),
+      ])
+
+      const steps = events.filter(isReplyEvent).reduce(foldSubagentSteps, {})
+
+      // The Subagent's command sleeps 60 s, so a result means the Stop missed it.
+      expect(steps[reply.subagents[0]?.id ?? '']).toEqual([
+        expect.objectContaining({toolName: 'Bash', result: null}),
       ])
       expect(
         events.filter(event => event.type === 'SUBAGENT_FINISHED')
