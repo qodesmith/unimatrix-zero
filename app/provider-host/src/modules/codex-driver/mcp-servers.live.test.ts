@@ -136,6 +136,7 @@ function treeReplies(
       workingCopy: tree,
       session: session && {type: 'continue', ...session},
       thread: [],
+      subagentIds: [],
       compactionSettings: {auto: true, threshold: null},
       systemPromptChanged: false,
       tools: DEFAULT_TREE_TOOLS,

@@ -170,7 +170,7 @@ export function createTurns({
       const {
         prompt,
         reply,
-        planned: {thread, attachments, attachmentFolders, copy},
+        planned: {thread, subagentIds, attachments, attachmentFolders, copy},
       } = insertExchange(
         db,
         {
@@ -211,6 +211,7 @@ export function createTurns({
           workingCopy: copy.folder,
           session,
           thread,
+          subagentIds,
           compactionSettings: compactionSettingsFor(provider),
           systemPromptChanged: systemPromptChanged(db, provider, session, {
             systemPromptId: systemPrompt.id,
@@ -252,17 +253,18 @@ export function createTurns({
         throw new Error(`Connect ${PROVIDER_NAMES[provider]} to retry.`)
       }
 
-      const {thread, attachments, attachmentFolders} = withAttachments(
-        db,
-        threadTo(
+      const {thread, subagentIds, attachments, attachmentFolders} =
+        withAttachments(
           db,
-          treeId,
-          recovered.parentReplyId,
-          {provider, model},
-          listedModels
-        ),
-        {provider, promptId, treeId, attachmentDirs}
-      )
+          threadTo(
+            db,
+            treeId,
+            recovered.parentReplyId,
+            {provider, model},
+            listedModels
+          ),
+          {provider, promptId, treeId, attachmentDirs}
+        )
 
       const copy = workingCopyFor({
         treeId,
@@ -285,6 +287,7 @@ export function createTurns({
           workingCopy: copy.folder,
           session,
           thread,
+          subagentIds,
           compactionSettings: compactionSettingsFor(provider),
           systemPromptChanged: systemPromptChanged(db, provider, session, {
             systemPromptId: systemPrompt.id,
