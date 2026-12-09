@@ -15,6 +15,7 @@ import {
   NEW_REPLY,
   ReplyPartSchema,
   RunFailureSchema,
+  SubagentSchema,
   UserEditSchema,
 } from '@uz/contract/turns'
 import {and, asc, desc, eq, isNull} from 'drizzle-orm'
@@ -29,6 +30,8 @@ const {compacted: _, ...NEW_REPLY_ROW} = NEW_REPLY
 const ContentSchema = z.array(ReplyPartSchema)
 
 const FailureSchema = RunFailureSchema.nullable()
+
+const SubagentsSchema = z.array(SubagentSchema)
 
 type PromptRow = typeof schema.prompts.$inferSelect
 
@@ -61,6 +64,7 @@ function toReply(row: ReplyRow, compacted: boolean): Reply {
     failure: FailureSchema.parse(row.failure ?? null),
     compacted,
     rebuilt: row.rebuilt,
+    subagents: SubagentsSchema.parse(row.subagents),
     files: [],
     createdAt: row.createdAt.toISOString(),
   }
@@ -211,6 +215,7 @@ export function treeTools(db: Database, treeId: string): TreeTools {
   const row = db
     .select({
       webSearch: trees.webSearch,
+      subagents: trees.subagents,
       claudeConnectors: trees.claudeConnectors,
       claudeBuiltInSkills: trees.claudeBuiltInSkills,
       chatgptBuiltInSkills: trees.chatgptBuiltInSkills,
