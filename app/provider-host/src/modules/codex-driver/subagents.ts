@@ -74,6 +74,7 @@ export function createSubagents({
   threadId,
 }: SubagentsOptions) {
   let replyTurn: string | null = null
+  let heardTurn: string | null = null
   let replyEnded = false
   let stopping = false
   const rootTurnOf = new Map<string, string | null | undefined>()
@@ -200,18 +201,21 @@ export function createSubagents({
   return {
     /**
      * Called as each line arrives, ahead of the turn's loop: a Subagent's
-     * approval request has to be claimed then.
+     * approval request has to be claimed then. That can be before `turn/start`'s
+     * answer reaches `begin`, as one read can hold both.
      */
     heard(notification: Notification) {
       if (notification.method !== 'turn/started') return
 
       const {threadId: thread, turn} = notification.params
-      rootTurnOf.set(thread, turn.rootTurnId)
+
+      if (thread === threadId) heardTurn = turn.id
+      else rootTurnOf.set(thread, turn.rootTurnId)
     },
 
     /** Whether an approval from this thread is one of this Reply's Subagents'. */
     asksFor(thread: string) {
-      return replyTurn !== null && rootTurnOf.get(thread) === replyTurn
+      return heardTurn !== null && rootTurnOf.get(thread) === heardTurn
     },
 
     begin(turnId: string) {

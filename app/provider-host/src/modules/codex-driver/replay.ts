@@ -221,14 +221,24 @@ function write(message) {
     const rollout = rolloutOf(message.params.threadId)
     if (rollout) fs.appendFileSync(rollout, JSON.stringify({type: 'turn', id: message.params.turn.id}) + '\\n')
   }
-  process.stdout.write(text + '\\n')
+  unsent += text + '\\n'
+}
+
+// One write per answer, as a busy pipe can hand the driver every line at once.
+let unsent = ''
+
+function send() {
+  if (unsent) process.stdout.write(unsent)
+  unsent = ''
 }
 
 function answer() {
   while (steps[at]?.kind === 'out') write(steps[at++].message)
+  send()
 }
 
 function end(how, code) {
+  send()
   report.ended = how
   save()
   process.exit(code)
