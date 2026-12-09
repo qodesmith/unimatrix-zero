@@ -4208,7 +4208,7 @@ it('saves each Subagent’s rollout in a copy of its own, under the name Codex g
   }
 })
 
-it('resumes a Thread from the app’s copies alone, writing each Subagent’s rollout back and reading its thread before the resume, so a follow-up reaches it, and saves its copy again', async () => {
+it('resumes a Thread from the app’s copies alone, writing each Subagent’s rollout back and reading its thread before the resume, so a follow-up reaches it without counting it as the follow-up’s own Subagent, and saves its copy again', async () => {
   const [alpha] = SUBAGENT_SAVED.subagents()
 
   if (!alpha) throw new Error('The recording has a Subagent')
@@ -4240,6 +4240,9 @@ it('resumes a Thread from the app’s copies alone, writing each Subagent’s ro
   expect(report?.reads[0]).toBe(alpha.id)
   expect(methods.slice(0, resumedAt)).toContain('thread/read')
   expect(finishedIn(followedUp)).toEqual([`${alpha.id} complete`])
+  expect(followedUp.filter(event => event.type === 'SUBAGENT_STARTED')).toEqual(
+    []
+  )
 
   const onDisk = fs.readFileSync(
     path.join(codex.configDir, ...rollout.split('/'))
