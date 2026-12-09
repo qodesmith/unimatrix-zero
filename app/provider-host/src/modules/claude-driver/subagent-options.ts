@@ -7,7 +7,7 @@ import {z} from 'zod'
 const SUBAGENT_TYPE = 'general'
 
 const DESCRIPTION =
-  'A helper that does one part of the task on its own. When several helpers change files at the same time, give each one its own files.'
+  'A helper that does one part of the task on its own. When several Subagents change files at the same time, give each one its own files.'
 
 const SUBAGENT_SECTION = `# Your part
 
