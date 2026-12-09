@@ -5,9 +5,16 @@ import {Group, Toggle} from '#modules/settings/main'
 interface ToolSwitchesProps {
   tools: TreeTools
   onChange: (changes: Partial<TreeTools>) => void
+  subagentsNote?: string
 }
 
-export function ToolSwitches({tools, onChange}: ToolSwitchesProps) {
+const SUBAGENTS_DESCRIPTION = "Subagents can use your plan's limits faster."
+
+export function ToolSwitches({
+  tools,
+  onChange,
+  subagentsNote,
+}: ToolSwitchesProps) {
   return (
     <>
       <Toggle
@@ -18,7 +25,11 @@ export function ToolSwitches({tools, onChange}: ToolSwitchesProps) {
       />
       <Toggle
         label="Subagents"
-        description="Subagents can use your plan's limits faster."
+        description={
+          subagentsNote
+            ? `${SUBAGENTS_DESCRIPTION} ${subagentsNote}`
+            : SUBAGENTS_DESCRIPTION
+        }
         checked={tools.subagents}
         onChange={subagents => onChange({subagents})}
       />

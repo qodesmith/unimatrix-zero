@@ -4038,7 +4038,7 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
     }
   }, 300_000)
 
-  it('[dep:codex-subagents-off] offers the Model no Subagents in a thread started with them off, offers them in one started with them on, and none once that loaded thread turns them off', async () => {
+  it('[dep:codex-subagents-off] offers the Model no Subagents in a thread started with them off, not even resumed or forked with them on, offers them in one started with them on, none once that loaded thread turns them off, nor in a fork of it made with them off and resumed with them on, nor in one started on an app-server run with them off and resumed on one without', async () => {
     if (!folder || !signedIn) return
 
     const api = await startRecordingApi(signedIn)
@@ -4048,12 +4048,15 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
     async function requestWith(
       text: string,
       session: SessionRef | null,
-      subagents: boolean
+      subagents: boolean,
+      {fork = false} = {}
     ) {
-      const sent = await reply(text, session, {
-        ...DEFAULT_TREE_TOOLS,
-        subagents,
-      })
+      const sent = await reply(
+        text,
+        session,
+        {...DEFAULT_TREE_TOOLS, subagents},
+        fork && session ? {session: {...session, type: 'fork'}} : {}
+      )
 
       expectComplete(sent.events)
 
@@ -4061,20 +4064,74 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
 
       if (!body) throw new Error('The Reply sent the Model nothing')
 
+      if (!sent.session) throw new Error('The Reply was not recorded')
+
       return {session: sent.session, body}
     }
 
     try {
       const off = await requestWith('Say hi.', null, false)
+      const offResumed = await requestWith('Say hi again.', off.session, true)
+
+      const offForked = await requestWith(
+        'Say hi once more.',
+        offResumed.session,
+        true,
+        {fork: true}
+      )
+
       const on = await requestWith('Say hi.', null, true)
+
+      const onForkedOff = await requestWith(
+        'Say hi once more.',
+        on.session,
+        false,
+        {fork: true}
+      )
+
+      const onForkedOffResumed = await requestWith(
+        'Say hi again.',
+        onForkedOff.session,
+        true
+      )
+
       const offAgain = await requestWith('Say hi again.', on.session, false)
 
-      expect(offAgain.session?.sessionId).toBe(on.session?.sessionId)
+      expect(offResumed.session.sessionId).toBe(off.session.sessionId)
+      expect(offForked.session.sessionId).not.toBe(off.session.sessionId)
+      expect(offAgain.session.sessionId).toBe(on.session.sessionId)
+      expect(onForkedOff.session.sessionId).not.toBe(on.session.sessionId)
+      expect(onForkedOffResumed.session.sessionId).toBe(
+        onForkedOff.session.sessionId
+      )
       expect(offersSubagents(off.body)).toBe(false)
+      expect(offersSubagents(offResumed.body)).toBe(false)
+      expect(offersSubagents(offForked.body)).toBe(false)
       expect(offersSubagents(on.body)).toBe(true)
       expect(offersSubagents(offAgain.body)).toBe(false)
+      expect(offersSubagents(onForkedOffResumed.body)).toBe(false)
 
       await closed()
+
+      const serverOff = codedReplies(folder, home, {
+        args: [...api.args, '-c', 'agents.enabled=false'],
+      })
+
+      const startedOff = await serverOff.reply('Say hi.', null)
+      expectComplete(startedOff.events)
+      await serverOff.closed()
+
+      const serverOn = codedReplies(folder, home, {args: api.args})
+      const resumed = await serverOn.reply('Say hi again.', startedOff.session)
+      expectComplete(resumed.events)
+      await serverOn.closed()
+
+      const resumedBody = api.bodies.at(-1)
+
+      if (!resumedBody) throw new Error('The Reply sent the Model nothing')
+
+      expect(resumed.session?.sessionId).toBe(startedOff.session?.sessionId)
+      expect(offersSubagents(resumedBody)).toBe(false)
     } finally {
       api.close()
       fs.rmSync(home, {recursive: true, force: true})

@@ -10,7 +10,7 @@ import {fakeMain} from '../fake-main'
 import {expectSwitches, toolSwitches} from '../switches'
 import {ToolsSection} from './ToolsSection'
 
-it('holds the Tools defaults under a legend for new Trees, with a note that sends a Tree already made to its Tree panel, and a flip saves them whole and says the Trees already made kept theirs', async () => {
+it('holds the Tools defaults under a legend for new Trees, with a note that sends a Tree already made to its Tree panel, with no note on ChatGPT Threads that started without Subagents, and a flip saves them whole and says the Trees already made kept theirs', async () => {
   const main = fakeMain()
   globalThis.window.uz = main
 
@@ -35,6 +35,13 @@ it('holds the Tools defaults under a legend for new Trees, with a note that send
       'A Tree you already made keeps its own switches. Change them in its Tree panel, from the ⋯ menu beside its name in the sidebar.'
     )
   await expect.element(page.getByRole('status')).toHaveTextContent('')
+  await expect
+    .element(
+      defaults.getByText("Subagents can use your plan's limits faster.", {
+        exact: true,
+      })
+    )
+    .toBeVisible()
   await expectSwitches(locator, {
     webSearch: true,
     subagents: true,

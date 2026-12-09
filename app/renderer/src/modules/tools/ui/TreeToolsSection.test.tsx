@@ -87,6 +87,18 @@ it('shows the Tree’s own Tools and when they apply, and a flip sends that one 
     ])
 })
 
+it('says in its Tools that a ChatGPT Thread or Branch started without Subagents never gets them, and how to get them', async () => {
+  await renderSection(savedTree(), [])
+
+  await expect
+    .element(
+      section().getByText(
+        "Subagents can use your plan's limits faster. On ChatGPT, a Thread or Branch started while this was off never gets them: start a new Tree with Subagents on to use them."
+      )
+    )
+    .toBeVisible()
+})
+
 it('says why main refused a flip, and leaves the switch as it was', async () => {
   await renderSection(savedTree(), [])
 
