@@ -1387,9 +1387,66 @@ describe('search', () => {
     await userEvent.keyboard('{Escape}')
 
     await expect.poll(searchMarks).toEqual([])
-    expect(
-      document.querySelector('[data-slideout]')?.hasAttribute('data-open')
-    ).toBe(true)
+    expect(page.getByRole('dialog', {name: 'Chat'}).element()).toHaveAttribute(
+      'data-open'
+    )
+  })
+
+  it('leaves the marks when Esc closes a Tree’s menu or its rename field', async () => {
+    const tree = savedTree({title: 'Trip planning'})
+    const exchange = searchExchange(tree, null, 'Where?', 'Lisbon has trams.')
+
+    const main = fakeMain({
+      trees: [tree],
+      prompts: [exchange.prompt],
+      replies: [exchange.reply],
+      searchHits: [
+        {
+          treeId: tree.id,
+          titleMatch: false,
+          providers: ['claude'],
+          matchCount: 1,
+          best: replyMatch(exchange, ''),
+          matches: [replyMatch(exchange, '')],
+        },
+      ],
+    })
+
+    globalThis.window.uz = main
+    await renderApp()
+    await page.getByRole('button', {name: 'Search all Trees'}).click()
+
+    await palette()
+      .getByRole('combobox', {name: 'Search all Trees'})
+      .fill('lisbon')
+
+    await expect.element(option(/Trip planning/)).toBeVisible()
+    await userEvent.keyboard('{Enter}')
+
+    const marked = [
+      `${exchange.reply.id}:Lisbon`,
+      `${exchange.reply.id}:Lisbon`,
+    ]
+
+    await expect.poll(searchMarks).toEqual(marked)
+
+    const actions = page.getByRole('button', {
+      name: 'Actions for Trip planning',
+    })
+
+    await actions.click()
+    await expect.element(page.getByRole('menu')).toBeVisible()
+    await userEvent.keyboard('{Escape}')
+    await expect.element(page.getByRole('menu')).not.toBeInTheDocument()
+    expect(searchMarks()).toEqual(marked)
+
+    await actions.click()
+    await page.getByRole('menuitem', {name: 'Rename'}).click()
+    const input = page.getByRole('textbox', {name: 'Tree name'})
+    await expect.element(input).toHaveFocus()
+    await userEvent.keyboard('{Escape}')
+    await expect.element(input).not.toBeInTheDocument()
+    expect(searchMarks()).toEqual(marked)
   })
 
   it('says nothing matches with these filters, and clears them', async () => {

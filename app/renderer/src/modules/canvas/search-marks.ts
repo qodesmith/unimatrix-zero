@@ -112,6 +112,20 @@ function useSearchMarks(
         return
       }
 
+      const {target} = event
+
+      // Esc in a field or an open menu belongs to it, but the slideout's Input has no use for Esc.
+      if (
+        (target instanceof Element &&
+          target.closest('input, textarea') &&
+          !target.closest('[data-slideout]')) ||
+        document.querySelector(
+          '[role="menu"][data-open], [role="listbox"][data-open]'
+        )
+      ) {
+        return
+      }
+
       event.preventDefault()
       event.stopPropagation()
       cleared()
