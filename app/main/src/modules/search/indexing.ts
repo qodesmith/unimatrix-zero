@@ -1,4 +1,5 @@
 import type {Database} from '#modules/database/main'
+import type {ReplyStatus} from '@uz/contract/turns'
 
 import {schema} from '#modules/database/main'
 import {ReplyPartSchema} from '@uz/contract/turns'
@@ -13,7 +14,11 @@ export type Writer = Pick<Database, 'select' | 'insert' | 'update' | 'delete'>
 const ContentSchema = z.array(ReplyPartSchema)
 
 /** A failed Reply shows only its Failed chip, so its text is not searched. */
-const SEARCHED_STATUSES = new Set(['complete', 'stopped', 'interrupted'])
+const SEARCHED_STATUSES = new Set<ReplyStatus>([
+  'complete',
+  'stopped',
+  'interrupted',
+])
 
 /** Call in the transaction that saves the Prompt and its attachments. */
 export function indexPrompt(tx: Writer, promptId: string) {

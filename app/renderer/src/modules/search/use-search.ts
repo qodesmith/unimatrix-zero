@@ -4,7 +4,6 @@ import {bridge} from '#modules/bridge/main'
 import {keepPreviousData, useQuery} from '@tanstack/react-query'
 import {useEffect, useState} from 'react'
 
-/** Waits for a pause in typing before asking main again. */
 const TYPING_PAUSE_MS = 100
 
 function useSettled(value: string) {

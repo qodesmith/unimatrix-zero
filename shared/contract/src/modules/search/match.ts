@@ -35,9 +35,7 @@ export function parseQuery(query: string): ParsedQuery | null {
     [...new Intl.Segmenter().segment(trimmed)].length <
       SHORTEST_INDEXED_QUERY || NO_SPACES_SCRIPT.test(trimmed)
 
-  const terms = anywhere
-    ? fold(trimmed).split(/\s+/u)
-    : fold(trimmed).split(NOT_WORD)
+  const terms = anywhere ? trimmed.split(/\s+/u) : fold(trimmed).split(NOT_WORD)
 
   const kept = [...new Set(terms.filter(term => term !== ''))]
 
@@ -100,7 +98,7 @@ export function findMatches(text: string, query: ParsedQuery): MatchRange[] {
 
   for (const term of query.terms) {
     for (const found of out.matchAll(
-      new RegExp(before + escaped(term), 'gu')
+      new RegExp(before + escaped(fold(term)), 'gu')
     )) {
       const start = starts[found.index]
       const end = ends[found.index + found[0].length - 1]

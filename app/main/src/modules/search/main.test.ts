@@ -235,6 +235,16 @@ describe('matching', () => {
     ])
   })
 
+  it('finds and marks Japanese with voiced kana in a plain scan', () => {
+    const tree = addTree()
+    addExchange(tree, {prompt: 'guide', reply: 'データベースのガイド'})
+
+    expect(search('ガイド')[0]?.best?.snippet).toEqual([
+      {text: 'データベースの', marked: false},
+      {text: 'ガイド', marked: true},
+    ])
+  })
+
   it('finds a Prompt by its attachment name, and says so', () => {
     const tree = addTree()
     addExchange(tree, {

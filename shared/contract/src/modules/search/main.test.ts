@@ -61,6 +61,10 @@ describe('findMatches', () => {
     expect(marked('我们使用全文搜索来查找', '搜索')).toEqual(['搜索'])
   })
 
+  it('marks Japanese with voiced kana', () => {
+    expect(marked('データベースのガイド', 'ガイド')).toEqual(['ガイド'])
+  })
+
   it('merges overlapping marks', () => {
     expect(marked('postgres', 'post postg')).toEqual(['postg'])
   })
