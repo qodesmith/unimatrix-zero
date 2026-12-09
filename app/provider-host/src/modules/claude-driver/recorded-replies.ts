@@ -281,3 +281,132 @@ export function inFolder(
     )
   )
 }
+
+const TaskStartedSchema = z.looseObject({
+  type: z.literal('system'),
+  subtype: z.literal('task_started'),
+  task_id: z.string(),
+  tool_use_id: z.string(),
+  description: z.string(),
+  parent_task_id: z.string().optional(),
+})
+
+const TaskUsageSchema = z.looseObject({
+  type: z.literal('system'),
+  subtype: z.enum(['task_progress', 'task_notification']),
+  task_id: z.string(),
+  usage: z.looseObject({total_tokens: z.number()}).optional(),
+})
+
+const TaskNotificationSchema = TaskUsageSchema.extend({
+  subtype: z.literal('task_notification'),
+  summary: z.string(),
+})
+
+const SubagentMessageSchema = z.looseObject({
+  type: z.enum(['assistant', 'user']),
+  agent_id: z.string(),
+  message: z.looseObject({
+    model: z.string().optional(),
+    content: z.union([z.string(), z.array(z.unknown())]),
+  }),
+})
+
+interface RecordedSubagent {
+  id: string
+  parentId: string | null
+  toolCallId: string
+  task: string
+  model: string | null
+  tokens: number | null
+  summary: string | null
+  /** Its tool calls by name, and its text, in order. */
+  steps: string[]
+}
+
+function addSubagentMessage(
+  subagent: RecordedSubagent,
+  {type, message}: z.infer<typeof SubagentMessageSchema>
+) {
+  if (type !== 'assistant' || !Array.isArray(message.content)) return
+
+  subagent.model ??= message.model ?? null
+
+  for (const part of message.content) {
+    const text = TextPartSchema.safeParse(part)
+    const toolUse = ToolUsePartSchema.safeParse(part)
+
+    if (text.success) subagent.steps.push(text.data.text)
+
+    if (toolUse.success) subagent.steps.push(toolUse.data.name)
+  }
+}
+
+function startedSubagent({
+  task_id: id,
+  tool_use_id: toolCallId,
+  description,
+  parent_task_id: parentId,
+}: z.infer<typeof TaskStartedSchema>): RecordedSubagent {
+  return {
+    id,
+    parentId: parentId ?? null,
+    toolCallId,
+    task: description,
+    model: null,
+    tokens: null,
+    summary: null,
+    steps: [],
+  }
+}
+
+function addSubagentLine(
+  subagents: Map<string, RecordedSubagent>,
+  message: z.infer<typeof RecordedMessageSchema>
+) {
+  const started = TaskStartedSchema.safeParse(message)
+  const usage = TaskUsageSchema.safeParse(message)
+  const finished = TaskNotificationSchema.safeParse(message)
+  const own = SubagentMessageSchema.safeParse(message)
+
+  if (started.success) {
+    subagents.set(started.data.task_id, startedSubagent(started.data))
+  }
+
+  const counted = usage.success ? subagents.get(usage.data.task_id) : undefined
+
+  if (counted && usage.success) {
+    counted.tokens = usage.data.usage?.total_tokens ?? counted.tokens
+  }
+
+  if (counted && finished.success) counted.summary = finished.data.summary
+
+  const speaking = own.success ? subagents.get(own.data.agent_id) : undefined
+
+  if (speaking && own.success) addSubagentMessage(speaking, own.data)
+}
+
+/** Every Subagent a recording's `claude` started, in the order it started. */
+export function recordedSubagents(name: string) {
+  const subagents = new Map<string, RecordedSubagent>()
+
+  for (const line of readRecording(name)) {
+    if (line.kind === 'out') addSubagentLine(subagents, line.message)
+  }
+
+  return [...subagents.values()]
+}
+
+const MainUsageSchema = z.looseObject({
+  type: z.literal('stream_event'),
+  parent_tool_use_id: z.null(),
+  event: z.looseObject({type: z.literal('message_delta')}),
+})
+
+/** How many times the Reply's own messages report their usage. */
+export function recordedUsageCount(name: string) {
+  return readRecording(name).filter(
+    line =>
+      line.kind === 'out' && MainUsageSchema.safeParse(line.message).success
+  ).length
+}

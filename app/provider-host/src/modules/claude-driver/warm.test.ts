@@ -203,29 +203,35 @@ it('closes one started under another System prompt instead of giving it back', (
   expect(warm.size).toBe(0)
 })
 
-it('closes one started with other tools instead of giving it back', () => {
-  const warm = warmSessions(6)
-  const one = session('s1', 'm1')
-  warm.add(one)
-  warm.release(one)
+it.each([
+  ['web search', {webSearch: false}],
+  ['Subagents', {subagents: false}],
+])(
+  'closes one started with %s set otherwise instead of giving it back',
+  (_, changed) => {
+    const warm = warmSessions(6)
+    const one = session('s1', 'm1')
+    warm.add(one)
+    warm.release(one)
 
-  expect(
-    warm.claim(
-      {sessionId: 's1', messageId: 'm1'},
-      {
-        model: 'haiku',
-        compactionSettings: DEFAULTS,
-        permissionMode: FULL_ACCESS,
-        systemPrompt: '',
-        mcpServers: [],
-        skills: [],
-        tools: {...DEFAULT_TREE_TOOLS, webSearch: false},
-      }
-    )
-  ).toBeNull()
-  expect(one.closed).toBe(true)
-  expect(warm.size).toBe(0)
-})
+    expect(
+      warm.claim(
+        {sessionId: 's1', messageId: 'm1'},
+        {
+          model: 'haiku',
+          compactionSettings: DEFAULTS,
+          permissionMode: FULL_ACCESS,
+          systemPrompt: '',
+          mcpServers: [],
+          skills: [],
+          tools: {...DEFAULT_TREE_TOOLS, ...changed},
+        }
+      )
+    ).toBeNull()
+    expect(one.closed).toBe(true)
+    expect(warm.size).toBe(0)
+  }
+)
 
 it('closes one started under another Permission mode instead of giving it back', () => {
   const warm = warmSessions(6)

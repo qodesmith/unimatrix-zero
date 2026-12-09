@@ -3,6 +3,7 @@ import type {
   ReplyRequest,
   StartReplyEvent,
 } from '@uz/contract/host'
+import type {TreeTools} from '@uz/contract/tools'
 import type {ApprovalAnswer} from '@uz/contract/turns'
 
 import {heldIdle} from '#modules/test-idle/main'
@@ -35,6 +36,9 @@ import {z} from 'zod'
 import {createClaudeDriver, spawnClaude} from './main'
 import {createRecorder} from './recording'
 import {RECORDINGS} from './replay'
+
+/** Only a test of Subagents turns them on, so no other recording holds them. */
+const TOOLS_BUT_SUBAGENTS: TreeTools = {...DEFAULT_TREE_TOOLS, subagents: false}
 
 const program = process.env.UZ_LIVE_CLAUDE_PROGRAM ?? ''
 const configDir = process.env.UZ_LIVE_CLAUDE_CONFIG ?? ''
@@ -123,7 +127,7 @@ function request(
     thread: [],
     compactionSettings: {auto: true, threshold: null},
     systemPromptChanged: false,
-    tools: DEFAULT_TREE_TOOLS,
+    tools: TOOLS_BUT_SUBAGENTS,
     mcpServers,
     permissionMode: 'supervised',
     hiddenFolders: [],

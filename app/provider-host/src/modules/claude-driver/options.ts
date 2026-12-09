@@ -13,6 +13,7 @@ import {claudeReplyEnvironment} from './environment'
 import {permissionOptions} from './permissions'
 import {sandboxSettings} from './sandbox-settings'
 import {skillSet} from './skill-set'
+import {subagentOptions} from './subagent-options'
 
 /**
  * Named one by one: Claude Code's preset adds tools that outlive the Reply or
@@ -29,10 +30,12 @@ const WEB_TOOLS = ['WebFetch', 'WebSearch']
 function toolsOn(
   platform: NodeJS.Platform,
   tools: TreeTools,
-  skills: SkillConfig[]
+  skills: SkillConfig[],
+  subagentTools: string[]
 ) {
   return [
     ...TOOLS,
+    ...subagentTools,
     ...(platform === 'win32' ? ['PowerShell'] : []),
     ...(tools.webSearch ? WEB_TOOLS : []),
     // `claude` offers every Skill through this tool alone.
@@ -94,10 +97,22 @@ export function replyOptions(
   mcpTools: SessionMcpTools
 ): Options {
   const {sandbox, permissions} = sandboxSettings(request, platform)
+  const subagents = subagentOptions(request)
+
+  const asked = permissionOptions(
+    request,
+    asking,
+    request.mcpServers.length > 0 || request.tools.claudeConnectors
+      ? mcpTools
+      : null
+  )
 
   return {
     pathToClaudeCodeExecutable: programPath,
-    env: claudeReplyEnvironment(env, request.vendorProgram.configDir),
+    env: {
+      ...claudeReplyEnvironment(env, request.vendorProgram.configDir),
+      ...subagents.env,
+    },
     cwd: request.workingCopy,
     settingSources: [],
     settings: {
@@ -106,16 +121,14 @@ export function replyOptions(
       ...(permissions && {permissions}),
     },
     ...(sandbox && {sandbox}),
-    tools: toolsOn(platform, request.tools, request.skills),
+    tools: toolsOn(platform, request.tools, request.skills, subagents.tools),
     ...skillOptions(request, platform),
-    disallowedTools: ['Agent'],
-    ...permissionOptions(
-      request,
-      asking,
-      request.mcpServers.length > 0 || request.tools.claudeConnectors
-        ? mcpTools
-        : null
-    ),
+    ...subagents.options,
+    ...asked,
+    hooks: {
+      ...asked.hooks,
+      PreToolUse: [...(asked.hooks?.PreToolUse ?? []), ...subagents.hooks],
+    },
     // On, `claude` loads no MCP servers but these, so the account's connectors stay out.
     strictMcpConfig: !request.tools.claudeConnectors,
     mcpServers: mcpServersOf(request.mcpServers),

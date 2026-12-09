@@ -41,7 +41,7 @@ import {query} from '@anthropic-ai/claude-agent-sdk'
 import {fromPartial} from '@total-typescript/shoehorn'
 import {isReplyEvent} from '@uz/contract/host'
 import {DEFAULT_TREE_TOOLS} from '@uz/contract/tools'
-import {NEW_REPLY, foldReplyEvent} from '@uz/contract/turns'
+import {NEW_REPLY, foldReplyEvent, foldSubagentSteps} from '@uz/contract/turns'
 import {once} from 'node:events'
 import fs from 'node:fs'
 import os from 'node:os'
@@ -55,6 +55,8 @@ import {
   readRecording,
   recordedModels,
   recordedReply,
+  recordedSubagents,
+  recordedUsageCount,
   recordedWorkingCopy,
 } from './recorded-replies'
 import {
@@ -65,6 +67,9 @@ import {
   replayClaude,
 } from './replay'
 import {projectKeyOf} from './transcripts'
+
+/** Only a test of Subagents turns them on, so no other recording holds them. */
+const TOOLS_BUT_SUBAGENTS: TreeTools = {...DEFAULT_TREE_TOOLS, subagents: false}
 
 const DEFAULT_COMPACTION_SETTINGS: CompactionSettings = {
   auto: true,
@@ -82,6 +87,7 @@ const OTTER_REPLY = recordedReply('rewound-warm.ndjson', 1)
 const REWOUND_REPLY = recordedReply('rewound.ndjson', 0)
 const COMPACTING_REPLY = recordedReply('compacted.ndjson', 2)
 const TOOLS_REPLY = recordedReply('tools.ndjson', 0)
+const SUBAGENTS_REPLY = recordedReply('subagents.ndjson', 0)
 
 const SESSION_ID = FIRST_REPLY.sessionId
 const FIRST_MESSAGE = FIRST_REPLY.messageId
@@ -140,6 +146,17 @@ function edited(name: string, edit: (lines: RecordedLine[]) => RecordedLine[]) {
   )
 
   return file
+}
+
+function stopsWhere(stopAfterDeltas?: number, stopAtSubagentStep = false) {
+  let deltas = 0
+
+  return (event: Streamed) =>
+    (event.type === 'RUN_STARTED' && stopAfterDeltas === 0) ||
+    (event.type === 'TEXT_DELTA' && ++deltas === stopAfterDeltas) ||
+    (stopAtSubagentStep &&
+      event.type === 'TOOL_CALL_START' &&
+      event.subagentId !== undefined)
 }
 
 /** `run` counts `claude`s from 0; with none, it skips for every one. */
@@ -269,6 +286,8 @@ async function setUp(
 
   interface ReplyOptions {
     stopAfterDeltas?: number
+    stopAtSubagentStep?: boolean
+    systemPrompt?: string
     replyId?: string
     model?: string
     messageId?: ReplyRequest['prompt']['messageId']
@@ -316,6 +335,7 @@ async function setUp(
     session: SessionRef | ReplySession | null = null,
     {
       stopAfterDeltas,
+      stopAtSubagentStep,
       replyId = crypto.randomUUID(),
       model = 'haiku',
       messageId = crypto.randomUUID(),
@@ -327,7 +347,7 @@ async function setUp(
     }: ReplyOptions = {}
   ) {
     const events: Streamed[] = []
-    let deltas = 0
+    const stopsAt = stopsWhere(stopAfterDeltas, stopAtSubagentStep)
     const answer = answering(replyId, answers)
 
     for await (const event of driver.startReply({
@@ -342,7 +362,7 @@ async function setUp(
       thread,
       compactionSettings,
       systemPromptChanged: false,
-      tools: DEFAULT_TREE_TOOLS,
+      tools: TOOLS_BUT_SUBAGENTS,
       permissionMode: 'full-access',
       hiddenFolders: [],
       treesFolder: '/trees',
@@ -359,12 +379,7 @@ async function setUp(
     })) {
       events.push(event)
 
-      if (
-        (event.type === 'RUN_STARTED' && stopAfterDeltas === 0) ||
-        (event.type === 'TEXT_DELTA' && ++deltas === stopAfterDeltas)
-      ) {
-        await driver.stop(replyId)
-      }
+      if (stopsAt(event)) await driver.stop(replyId)
 
       await answer(event)
     }
@@ -505,6 +520,121 @@ function isOut(line: RecordedLine, ...parts: string[]) {
     parts.every(part => JSON.stringify(line.message).includes(part))
   )
 }
+
+const LIVE_SYSTEM_PROMPT = 'You answer in as few words as you can.'
+
+const SUBAGENTS_PROMPT = 'Start two Subagents, one inside another.'
+
+function withSubagents(options: {stopAtSubagentStep?: boolean} = {}) {
+  return {
+    ...options,
+    tools: DEFAULT_TREE_TOOLS,
+    systemPrompt: LIVE_SYSTEM_PROMPT,
+  }
+}
+
+it('runs claude with Subagents on with the Agent tool, in the foreground only, offering only the app’s own Subagent under the Tree’s System prompt', async () => {
+  const claude = await setUp(['subagents.ndjson'])
+  await claude.reply(SUBAGENTS_PROMPT, null, withSubagents())
+  const [report] = claude.reports()
+
+  expect(report?.args).toContain(
+    '--tools=Bash,Read,Write,Edit,Glob,Grep,NotebookEdit,Agent,WebFetch,WebSearch'
+  )
+  expect(report?.args).not.toContain('--disallowedTools=Agent')
+  expect(claude.environments[0]).toMatchObject({
+    CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: '1',
+    CLAUDE_AGENT_SDK_DISABLE_BUILTIN_AGENTS: '1',
+  })
+  expect(Object.keys(claude.queried[0]?.agents ?? {})).toEqual(['general'])
+  expect(claude.queried[0]?.agents?.general?.prompt).toMatch(
+    new RegExp(`^${LIVE_SYSTEM_PROMPT.replaceAll('.', '\\.')}\\n\\n\\S`)
+  )
+})
+
+it('shows each Subagent as a row of its own, nested under the one that started it, with its steps apart from the Reply’s content and its tokens apart from the Reply’s', async () => {
+  const claude = await setUp(['subagents.ndjson'])
+  const events = await claude.reply(SUBAGENTS_PROMPT, null, withSubagents())
+  const recorded = recordedSubagents('subagents.ndjson')
+  const reply = shown(events)
+
+  expect(recorded).toHaveLength(3)
+  expect(reply.subagents).toEqual(
+    recorded.map(subagent => ({
+      id: subagent.id,
+      parentId: subagent.parentId,
+      toolCallId: subagent.toolCallId,
+      task: subagent.task,
+      model: subagent.model,
+      status: 'complete',
+      tokens: subagent.tokens,
+      result: subagent.summary,
+    }))
+  )
+
+  const steps = replyEvents(events).reduce(foldSubagentSteps, {})
+
+  for (const subagent of recorded) {
+    expect(
+      steps[subagent.id]?.map(part =>
+        part.type === 'text' ? part.text : part.toolName
+      )
+    ).toEqual(subagent.steps)
+    expect(
+      steps[subagent.id]?.filter(
+        part => part.type === 'tool-call' && part.result === null
+      )
+    ).toEqual([])
+  }
+
+  expect(
+    reply.content.map(part =>
+      part.type === 'text' ? part.text : part.toolName
+    )
+  ).toEqual(['Agent', 'Agent', SUBAGENTS_REPLY.text])
+  expect(events.filter(event => event.type === 'TOKENS')).toHaveLength(
+    recordedUsageCount('subagents.ndjson')
+  )
+  expect(events.at(-1)).toMatchObject({status: 'complete'})
+})
+
+it('ends a Reply stopped while its Subagent runs a command as stopped, the Subagent stopped with no result, its command cut off with none and its call refused', async () => {
+  const claude = await setUp(['subagent-stopped.ndjson'])
+
+  const events = await claude.reply(
+    SUBAGENTS_PROMPT,
+    null,
+    withSubagents({stopAtSubagentStep: true})
+  )
+
+  const [recorded] = recordedSubagents('subagent-stopped.ndjson')
+
+  expect(shown(events).subagents).toEqual([
+    {
+      id: recorded?.id,
+      parentId: null,
+      toolCallId: recorded?.toolCallId,
+      task: recorded?.task,
+      model: recorded?.model,
+      status: 'stopped',
+      tokens: recorded?.tokens,
+      result: null,
+    },
+  ])
+
+  const steps = replyEvents(events).reduce(foldSubagentSteps, {})
+
+  expect(steps[recorded?.id ?? '']).toEqual([
+    expect.objectContaining({toolName: 'Bash', result: null}),
+  ])
+  expect(shown(events).content).toEqual([
+    expect.objectContaining({
+      toolCallId: recorded?.toolCallId,
+      result: expect.objectContaining({isError: true}),
+    }),
+  ])
+  expect(events.at(-1)).toMatchObject({status: 'stopped'})
+})
 
 it('replaces only the text after a tool call when its message ends other than it streamed', async () => {
   const streamedText = `"text":${JSON.stringify(TOOLS_REPLY.text)}`
@@ -2309,7 +2439,7 @@ it('runs claude with the web, account connectors and built-in Skills only as the
 
   const third = await claude.reply(THIRD_PROMPT, recordedIn(second), {
     tools: {
-      ...DEFAULT_TREE_TOOLS,
+      ...TOOLS_BUT_SUBAGENTS,
       webSearch: false,
       claudeConnectors: true,
       claudeBuiltInSkills: true,
@@ -2364,7 +2494,7 @@ it('runs claude with the Tree’s Skills through a plugin of the app’s own hol
   await claude.reply(FIRST_PROMPT, null, {skills})
   await claude.reply(FIRST_PROMPT, null, {
     skills,
-    tools: {...DEFAULT_TREE_TOOLS, claudeBuiltInSkills: true},
+    tools: {...TOOLS_BUT_SUBAGENTS, claudeBuiltInSkills: true},
   })
 
   await claude.allClosed()
@@ -3271,6 +3401,7 @@ const HANDED_OVER: Thread = [
     attachments: [],
     reply: [{type: 'text', text: 'Teal.'}],
     label: '[Reply written by GPT-6 Sol]',
+    subagents: [],
   },
   {
     prompt: 'And an animal?',
@@ -3286,6 +3417,7 @@ const HANDED_OVER: Thread = [
       {type: 'text', text: 'Otter.'},
     ],
     label: '[Reply written by GPT-6 Sol]',
+    subagents: [],
   },
 ]
 
@@ -3346,6 +3478,7 @@ it('keeps the line that explains the labels when a rebuilt session resumes in a 
       attachments: [],
       reply: [{type: 'text', text: 'TEAL'}],
       label: null,
+      subagents: [],
     },
   ]
 
