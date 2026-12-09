@@ -3,7 +3,8 @@ import type {
   ParsedQuery,
   SearchFilters,
   SearchHit,
-  SearchMatch,SearchTreesCommand
+  SearchMatch,
+  SearchTreesCommand,
 } from '@uz/contract/search'
 import type {SQL} from 'drizzle-orm'
 

@@ -307,6 +307,17 @@ describe('a hit', () => {
     expect(hit?.best?.replyId).toBe(late.replyId)
   })
 
+  it('shows a Reply’s bold and code without their Markdown marks', () => {
+    const tree = addTree()
+    addExchange(tree, {prompt: 'p', reply: 'Here is a **canned** `reply`'})
+
+    expect(search('canned')[0]?.best?.snippet).toEqual([
+      {text: 'Here is a ', marked: false},
+      {text: 'canned', marked: true},
+      {text: ' reply', marked: false},
+    ])
+  })
+
   it('cuts a long Turn to a line around its first match', () => {
     const tree = addTree()
     addExchange(tree, {

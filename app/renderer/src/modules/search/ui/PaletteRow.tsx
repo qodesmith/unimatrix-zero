@@ -112,7 +112,11 @@ function Option({
     <CommandItem
       value={id}
       onSelect={onOpen}
-      className={cn('flex-col items-stretch gap-0.5 px-2.5', className)}
+      // The item's own check mark marks nothing here, and would take a line.
+      className={cn(
+        'flex-col items-stretch gap-0.5 px-2.5 [&>svg:last-child]:hidden',
+        className
+      )}
     >
       {children}
     </CommandItem>
