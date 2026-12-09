@@ -31,6 +31,7 @@ interface TurnAskingOptions {
   approvals: Approvals
   request: ReplyRequest
   threadId: string
+  isSubagentThread: (threadId: string) => boolean
   push: (received: Received) => void
   platform: NodeJS.Platform
 }
@@ -115,6 +116,7 @@ export function createTurnAsking({
   approvals,
   request,
   threadId,
+  isSubagentThread,
   push,
   platform,
 }: TurnAskingOptions) {
@@ -136,7 +138,9 @@ export function createTurnAsking({
     request.permissionMode === 'full-access'
       ? () => undefined
       : server.takeApprovals(approval => {
-          if (approval.params.threadId !== threadId) return false
+          const from = approval.params.threadId
+
+          if (from !== threadId && !isSubagentThread(from)) return false
 
           push({method: 'approval', request: approval})
 
@@ -201,6 +205,11 @@ export function createTurnAsking({
     }
   }
 
+  // A Subagent runs on a thread of its own, which is its id.
+  function askedBy({params}: ApprovalRequest) {
+    return params.threadId === threadId ? {} : {subagentId: params.threadId}
+  }
+
   async function ask(asked: ApprovalRequest) {
     const card = cardOf(asked)
 
@@ -210,7 +219,11 @@ export function createTurnAsking({
     waiting.set(asked.id, dropped)
 
     try {
-      const allowed = await cards.ask({...card, signal: dropped.signal})
+      const allowed = await cards.ask({
+        ...card,
+        ...askedBy(asked),
+        signal: dropped.signal,
+      })
 
       return dropped.signal.aborted ? null : allowed
     } finally {

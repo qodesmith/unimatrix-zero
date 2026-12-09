@@ -22,7 +22,6 @@ import {
 import {RECORDED_TREE_ID} from '#modules/test-recordings/main'
 import {fakeStore} from '#modules/test-store/main'
 import {isReplyEvent} from '@uz/contract/host'
-import {DEFAULT_TREE_TOOLS} from '@uz/contract/tools'
 import {NEW_REPLY, foldReplyEvent} from '@uz/contract/turns'
 import {spawn, spawnSync} from 'node:child_process'
 import {createHash} from 'node:crypto'
@@ -34,7 +33,7 @@ import {z} from 'zod'
 
 import {createClaudeDriver, spawnClaude} from './main'
 import {createRecorder} from './recording'
-import {RECORDINGS} from './replay'
+import {RECORDINGS, TOOLS_BUT_SUBAGENTS} from './replay'
 
 const program = process.env.UZ_LIVE_CLAUDE_PROGRAM ?? ''
 const configDir = process.env.UZ_LIVE_CLAUDE_CONFIG ?? ''
@@ -123,7 +122,7 @@ function request(
     thread: [],
     compactionSettings: {auto: true, threshold: null},
     systemPromptChanged: false,
-    tools: DEFAULT_TREE_TOOLS,
+    tools: TOOLS_BUT_SUBAGENTS,
     mcpServers,
     permissionMode: 'supervised',
     hiddenFolders: [],

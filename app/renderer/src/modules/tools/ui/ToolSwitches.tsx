@@ -17,6 +17,12 @@ export function ToolSwitches({tools, onChange}: ToolSwitchesProps) {
         onChange={webSearch => onChange({webSearch})}
       />
       <Toggle
+        label="Subagents"
+        description="Subagents can use your plan's limits faster."
+        checked={tools.subagents}
+        onChange={subagents => onChange({subagents})}
+      />
+      <Toggle
         label="Claude account connectors"
         description="The connectors on your Claude account. They add about 30,000 tokens each time the AI starts a Thread or reads one again."
         checked={tools.claudeConnectors}

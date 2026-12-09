@@ -87,6 +87,7 @@ const saved: Reply = {
   failure: null,
   compacted: false,
   rebuilt: false,
+  subagents: [],
   systemPromptId: '019ab3c0-5e1f-7000-8000-000000000001',
   files: [],
   createdAt: '2026-10-19T12:00:00.000Z',
@@ -127,6 +128,46 @@ it('moves a failed Reply into the saved Turns with its text so far and why it fa
     },
   ])
   expect(live.store.state.replies[ids.replyId]).toBeUndefined()
+})
+
+it('gives a finished Reply its Subagents’ rows in the saved Turns', () => {
+  const live = createReplay()
+  const key = turnsKey(ids.treeId)
+
+  live.queryClient.setQueryData<Turns>(key, {prompts: [], replies: [saved]})
+  live.replay([
+    {...ids, type: 'RUN_STARTED'},
+    {
+      ...ids,
+      type: 'SUBAGENT_STARTED',
+      subagentId: 'subagent-1',
+      task: 'Find the bug',
+      model: 'claude-haiku-5-5',
+    },
+    {
+      ...ids,
+      type: 'SUBAGENT_FINISHED',
+      subagentId: 'subagent-1',
+      status: 'complete',
+      result: 'Line 4.',
+    },
+    {...ids, type: 'RUN_FINISHED', status: 'complete'},
+  ])
+
+  expect(
+    live.queryClient.getQueryData<Turns>(key)?.replies[0]?.subagents
+  ).toEqual([
+    {
+      id: 'subagent-1',
+      parentId: null,
+      toolCallId: null,
+      task: 'Find the bug',
+      model: 'claude-haiku-5-5',
+      status: 'complete',
+      tokens: null,
+      result: 'Line 4.',
+    },
+  ])
 })
 
 it('gives a finished Reply the files main says it changed, and streams no Reply for them', () => {
@@ -527,6 +568,7 @@ it('shows the cards still waiting to a window that opens while they wait, at the
           failure: null,
           compacted: false,
           rebuilt: false,
+          subagents: [],
         },
       ],
       [
@@ -586,7 +628,7 @@ it('keeps answered cards through a new snapshot, drops open ones it no longer li
   ])
 })
 
-it('starts the cards, reviews and Subagents over on a Retry, but not on a Subagent’s start', () => {
+it('starts the cards, reviews and Subagent steps over on a Retry, but not on a Subagent’s start', () => {
   const live = createReplay()
 
   live.replay([
@@ -595,7 +637,8 @@ it('starts the cards, reviews and Subagents over on a Retry, but not on a Subage
       ...ids,
       type: 'SUBAGENT_STARTED',
       subagentId: 'subagent-1',
-      description: 'Find the bug',
+      task: 'Find the bug',
+      model: null,
     },
     {
       ...ids,
@@ -604,11 +647,12 @@ it('starts the cards, reviews and Subagents over on a Retry, but not on a Subage
       action: edit,
     },
     {...ids, type: 'RUN_STARTED', subagentId: 'subagent-1'},
+    {...ids, type: 'TEXT_DELTA', subagentId: 'subagent-1', delta: 'Looking.'},
   ])
 
   expect(live.store.state.approvals[ids.replyId]).toHaveLength(1)
-  expect(live.store.state.subagents[ids.replyId]).toEqual({
-    'subagent-1': 'Find the bug',
+  expect(live.store.state.subagentSteps[ids.replyId]).toEqual({
+    'subagent-1': [{type: 'text', text: 'Looking.'}],
   })
 
   live.replay([
@@ -617,7 +661,48 @@ it('starts the cards, reviews and Subagents over on a Retry, but not on a Subage
   ])
 
   expect(live.store.state.approvals[ids.replyId]).toBeUndefined()
-  expect(live.store.state.subagents[ids.replyId]).toBeUndefined()
+  expect(live.store.state.subagentSteps[ids.replyId]).toBeUndefined()
+})
+
+it('keeps each Subagent’s steps apart from the Reply’s own content and from another Reply’s, after the Reply finishes', () => {
+  const live = createReplay()
+
+  live.replay([
+    {...ids, type: 'RUN_STARTED'},
+    {...other, type: 'RUN_STARTED'},
+    {...ids, type: 'TEXT_DELTA', delta: 'Main thread.'},
+    {...ids, type: 'TEXT_DELTA', subagentId: 'subagent-1', delta: 'Looking.'},
+    {
+      ...ids,
+      type: 'TOOL_CALL_START',
+      subagentId: 'subagent-1',
+      toolCallId: 'tool-1',
+      toolName: 'Bash',
+    },
+    {
+      ...other,
+      type: 'TEXT_DELTA',
+      subagentId: 'subagent-2',
+      delta: 'Other.',
+    },
+    {...ids, type: 'RUN_FINISHED', status: 'complete'},
+  ])
+
+  expect(live.store.state.subagentSteps).toEqual({
+    [ids.replyId]: {
+      'subagent-1': [
+        {type: 'text', text: 'Looking.'},
+        {
+          type: 'tool-call',
+          toolCallId: 'tool-1',
+          toolName: 'Bash',
+          args: '',
+          result: null,
+        },
+      ],
+    },
+    [other.replyId]: {'subagent-2': [{type: 'text', text: 'Other.'}]},
+  })
 })
 
 function adminAsked(askId: string, asksPassword = true) {
@@ -708,6 +793,7 @@ it('shows the admin asks still waiting to a window that opens while they wait, a
           failure: null,
           compacted: false,
           rebuilt: false,
+          subagents: [],
         },
       ],
       [],

@@ -26,8 +26,6 @@ export type ApprovalItem =
 
 export type ApprovalsByReply = Record<string, ApprovalItem[]>
 
-export type SubagentsByReply = Record<string, Record<string, string>>
-
 function partsBefore(content: ReplyPart[], toolCallId: string | undefined) {
   const at = content.findIndex(
     part => part.type === 'tool-call' && part.toolCallId === toolCallId
@@ -150,20 +148,4 @@ export function approvalsFromSnapshot(
   }
 
   return next
-}
-
-export function subagentsAfter(subagents: SubagentsByReply, event: ReplyEvent) {
-  const {replyId} = event
-
-  if (isRetry(event)) return withoutReply(subagents, replyId)
-
-  if (event.type !== 'SUBAGENT_STARTED') return subagents
-
-  return {
-    ...subagents,
-    [replyId]: {
-      ...subagents[replyId],
-      [event.subagentId]: event.description,
-    },
-  }
 }

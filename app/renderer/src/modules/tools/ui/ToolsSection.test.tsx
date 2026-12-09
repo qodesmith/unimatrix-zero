@@ -37,6 +37,7 @@ it('holds the Tools defaults under a legend for new Trees, with a note that send
   await expect.element(page.getByRole('status')).toHaveTextContent('')
   await expectSwitches(locator, {
     webSearch: true,
+    subagents: true,
     claudeConnectors: false,
     claudeBuiltInSkills: false,
     chatgptBuiltInSkills: false,
@@ -58,6 +59,7 @@ it('holds the Tools defaults under a legend for new Trees, with a note that send
       changes: {
         toolDefaults: {
           webSearch: true,
+          subagents: true,
           claudeConnectors: false,
           claudeBuiltInSkills: false,
           chatgptBuiltInSkills: false,

@@ -7,13 +7,19 @@ import {hostAttachments, treeLinksOf} from '#modules/attachments/main'
 import {schema} from '#modules/database/main'
 import {replyLabel} from '@uz/contract/host'
 import {concreteId, modelName} from '@uz/contract/providers'
-import {ReplyPartSchema, UserEditSchema} from '@uz/contract/turns'
+import {
+  ReplyPartSchema,
+  SubagentSchema,
+  UserEditSchema,
+} from '@uz/contract/turns'
 import {and, eq} from 'drizzle-orm'
 import {z} from 'zod'
 
 const {prompts, replies} = schema
 
 const ContentSchema = z.array(ReplyPartSchema)
+
+const SubagentsSchema = z.array(SubagentSchema)
 
 export type ListedModels = (provider: ProviderId) => Model[]
 
@@ -53,6 +59,7 @@ export function threadTo(
         provider: replies.provider,
         model: replies.model,
         content: replies.content,
+        subagents: replies.subagents,
         promptId: prompts.id,
         prompt: prompts.text,
         userEdit: prompts.userEdit,
@@ -76,6 +83,10 @@ export function threadTo(
       attachments: [],
       ...hostUserEdit(UserEditSchema.parse(row.userEdit)),
       reply: ContentSchema.parse(row.content),
+      // A nested Subagent's result reached its parent Subagent, not the AI.
+      subagents: SubagentsSchema.parse(row.subagents)
+        .filter(({parentId}) => parentId === null)
+        .map(({toolCallId, task, result}) => ({toolCallId, task, result})),
       label: own ? null : labelFor({provider, model}, listed),
     })
     promptIds.unshift(row.promptId)

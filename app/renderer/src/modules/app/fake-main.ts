@@ -342,6 +342,7 @@ export function fakeMain(saved: Saved = {}) {
         failure: null,
         compacted: false,
         rebuilt: false,
+        subagents: [],
         files: [],
         createdAt: receivedAt,
       }

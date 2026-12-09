@@ -71,12 +71,27 @@ export function createInFlight(
     if (entry.saveTimer) clearTimeout(entry.saveTimer)
     entry.saveTimer = null
 
-    const {status, content, contextSize, contextWindow, failure, rebuilt} =
-      entry.reply
+    const {
+      status,
+      content,
+      contextSize,
+      contextWindow,
+      failure,
+      rebuilt,
+      subagents,
+    } = entry.reply
 
     db.transaction(tx => {
       tx.update(replies)
-        .set({status, content, contextSize, contextWindow, failure, rebuilt})
+        .set({
+          status,
+          content,
+          contextSize,
+          contextWindow,
+          failure,
+          rebuilt,
+          subagents,
+        })
         .where(eq(replies.id, entry.reply.replyId))
         .run()
 

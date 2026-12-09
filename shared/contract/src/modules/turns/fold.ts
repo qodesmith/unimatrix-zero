@@ -1,4 +1,4 @@
-import type {ReplyEvent, ReplyPart, ReplyProgress} from './schemas'
+import type {ReplyEvent, ReplyPart, ReplyProgress, Subagent} from './schemas'
 
 export const NEW_REPLY: ReplyProgress = {
   status: 'streaming',
@@ -8,6 +8,7 @@ export const NEW_REPLY: ReplyProgress = {
   failure: null,
   compacted: false,
   rebuilt: false,
+  subagents: [],
 }
 
 function withLastText(
@@ -117,6 +118,82 @@ function foldContent(content: ReplyPart[], event: ContentEvent): ReplyPart[] {
   }))
 }
 
+type SubagentEvent = Extract<
+  ReplyEvent,
+  {type: 'SUBAGENT_STARTED' | 'SUBAGENT_UPDATED' | 'SUBAGENT_FINISHED'}
+>
+
+function isSubagentEvent(event: ReplyEvent): event is SubagentEvent {
+  return (
+    event.type === 'SUBAGENT_STARTED' ||
+    event.type === 'SUBAGENT_UPDATED' ||
+    event.type === 'SUBAGENT_FINISHED'
+  )
+}
+
+function withSubagent(
+  subagents: Subagent[],
+  id: string,
+  change: (subagent: Subagent) => Subagent
+) {
+  return subagents.map(subagent =>
+    subagent.id === id ? change(subagent) : subagent
+  )
+}
+
+function foldSubagents(subagents: Subagent[], event: SubagentEvent) {
+  const {subagentId} = event
+
+  if (event.type === 'SUBAGENT_STARTED') {
+    if (subagents.some(subagent => subagent.id === subagentId)) {
+      return subagents
+    }
+
+    return [
+      ...subagents,
+      {
+        id: subagentId,
+        parentId: event.parentSubagentId ?? null,
+        toolCallId: event.toolCallId ?? null,
+        task: event.task,
+        model: event.model,
+        status: 'running' as const,
+        tokens: null,
+        result: null,
+      },
+    ]
+  }
+
+  if (event.type === 'SUBAGENT_UPDATED') {
+    return withSubagent(subagents, subagentId, subagent => ({
+      ...subagent,
+      model: event.model ?? subagent.model,
+      tokens: event.tokens ?? subagent.tokens,
+      ...(event.status === undefined
+        ? {}
+        : {status: event.status, result: null}),
+    }))
+  }
+
+  return withSubagent(subagents, subagentId, subagent => ({
+    ...subagent,
+    status: event.status,
+    result: event.result,
+    tokens: event.tokens ?? subagent.tokens,
+  }))
+}
+
+/** A Subagent the Provider never reported finished ended with its Reply. */
+function endedSubagents(subagents: Subagent[]) {
+  return subagents.some(subagent => subagent.status === 'running')
+    ? subagents.map(subagent =>
+        subagent.status === 'running'
+          ? {...subagent, status: 'stopped' as const}
+          : subagent
+      )
+    : subagents
+}
+
 /**
  * Main and the window run the same fold, so what main saves is what the window
  * displayed.
@@ -131,7 +208,12 @@ export function foldReplyEvent<T extends ReplyProgress>(
       status: event.status,
       contextWindow: event.contextWindow ?? reply.contextWindow,
       failure: event.failure ?? null,
+      subagents: endedSubagents(reply.subagents),
     }
+  }
+
+  if (isSubagentEvent(event)) {
+    return {...reply, subagents: foldSubagents(reply.subagents, event)}
   }
 
   if (event.type === 'SESSION_REBUILT') return {...reply, rebuilt: true}
@@ -153,4 +235,18 @@ export function foldReplyEvent<T extends ReplyProgress>(
   if (!changesContent(event)) return reply
 
   return {...reply, content: foldContent(reply.content, event)}
+}
+
+export type SubagentSteps = Record<string, ReplyPart[]>
+
+/** Only the window keeps steps: a Reply stores its Subagents' rows alone. */
+export function foldSubagentSteps(steps: SubagentSteps, event: ReplyEvent) {
+  if (!('subagentId' in event) || event.subagentId === undefined) return steps
+
+  if (isSubagentEvent(event) || !changesContent(event)) return steps
+
+  const {subagentId} = event
+  const folded = foldContent(steps[subagentId] ?? [], event)
+
+  return {...steps, [subagentId]: folded}
 }

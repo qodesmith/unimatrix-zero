@@ -24,8 +24,39 @@ const searched: Thread[number] = {
     },
     {type: 'text', text: 'The Nile.'},
   ],
+  subagents: [],
   label: null,
 }
+
+it('gives each Subagent’s task and final result as plain text, in place of the call that started it or else last', () => {
+  expect(
+    replyText({
+      ...searched,
+      reply: [
+        {
+          type: 'tool-call',
+          toolCallId: 'agent-1',
+          toolName: 'Agent',
+          args: '{"prompt":"Measure the Nile"}',
+          result: {content: '[Subagent hand-back] 6,650 km', isError: false},
+        },
+        {type: 'text', text: 'Both measured.'},
+      ],
+      subagents: [
+        {toolCallId: 'agent-1', task: 'Measure the Nile', result: '6,650 km'},
+        {toolCallId: null, task: null, result: '6,400 km'},
+        {toolCallId: null, task: 'Measure the Yangtze', result: null},
+      ],
+    })
+  ).toBe(
+    [
+      '[Subagent: Measure the Nile]\n[Subagent result]\n6,650 km',
+      'Both measured.',
+      '[Subagent]\n[Subagent result]\n6,400 km',
+      '[Subagent: Measure the Yangtze]',
+    ].join('\n\n')
+  )
+})
 
 it('gives a tool call and its result as plain text, in the Reply’s order', () => {
   expect(replyText(searched)).toBe(
@@ -65,18 +96,21 @@ it('replays the whole Thread in order before the Prompt, without a Reply that sh
         prompt: 'Name a color.',
         attachments: [],
         reply: [{type: 'text', text: 'Teal.'}],
+        subagents: [],
         label: '[Reply written by GPT-6 Sol]',
       },
       {
         prompt: 'And an animal?',
         attachments: [],
         reply: [],
+        subagents: [],
         label: '[Reply written by GPT-6 Sol]',
       },
       {
         prompt: 'Still there?',
         attachments: [],
         reply: [{type: 'text', text: 'Otter.'}],
+        subagents: [],
         label: null,
       },
     ],
@@ -146,9 +180,16 @@ it('puts each earlier Prompt’s files inside its own <prompt>, in order and bef
         prompt: 'Sum these up.',
         attachments: [report, chart],
         reply: [{type: 'text', text: 'Done.'}],
+        subagents: [],
         label: null,
       },
-      {prompt: '', attachments: [dropped, project], reply: [], label: null},
+      {
+        prompt: '',
+        attachments: [dropped, project],
+        reply: [],
+        subagents: [],
+        label: null,
+      },
     ],
     {text: 'And these?', attachments: [chart, project]}
   )
@@ -194,18 +235,20 @@ it('adds one line explaining the labels after the user’s System prompt, only w
       prompt: 'Hi',
       attachments: [],
       reply: [],
+      subagents: [],
       label: '[Reply written by GPT-6 Sol]',
     },
     {
       prompt: 'Again',
       attachments: [],
       reply: [],
+      subagents: [],
       label: '[Reply written by GPT-6 Sol]',
     },
   ]
 
   const unlabeled: Thread = [
-    {prompt: 'Hi', attachments: [], reply: [], label: null},
+    {prompt: 'Hi', attachments: [], reply: [], subagents: [], label: null},
   ]
 
   const explained = explainingLabels('Be brief.', labeled)
@@ -232,6 +275,7 @@ it('reads each earlier file afresh, and tells the AI of each it can no longer re
           prompt: 'Look.',
           attachments: [gone, kept, photo, archive],
           reply: [],
+          subagents: [],
           label: null,
         },
       ],
@@ -270,6 +314,7 @@ it('puts an earlier Prompt’s User edits line first inside its <prompt>, and ke
         attachments: [project],
         userEdit: [{path: 'notes.md', change: 'edited'}],
         reply: [{type: 'text', text: 'Tidied.'}],
+        subagents: [],
         label: null,
       },
       {
@@ -277,6 +322,7 @@ it('puts an earlier Prompt’s User edits line first inside its <prompt>, and ke
         attachments: [],
         userEdit: [{path: 'old.txt', change: 'deleted'}],
         reply: [],
+        subagents: [],
         label: null,
       },
     ],

@@ -1,6 +1,7 @@
 import type {MediaBudgetUse} from '@uz/contract/attachments'
 import type {KeyboardEvent} from 'react'
 
+import {formatTokens} from '#modules/turns/main'
 import {Badge} from '#shadcn/ui/badge'
 import {Button} from '#shadcn/ui/button'
 import {Tooltip, TooltipContent, TooltipTrigger} from '#shadcn/ui/tooltip'
@@ -10,7 +11,6 @@ import {cn} from 'cn'
 import {InfoIcon, XIcon} from 'lucide-react'
 import {useRef, useState} from 'react'
 
-import {formatTokens} from '../format'
 import {TooltipButton} from './TooltipButton'
 
 interface ContextSizeProps {

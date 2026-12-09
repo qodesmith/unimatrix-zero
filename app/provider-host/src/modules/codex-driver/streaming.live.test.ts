@@ -92,6 +92,19 @@ afterAll(() => {
 
 type Streamed = StartReplyEvent
 
+function byText(a: string | undefined, b: string | undefined) {
+  return (a ?? '').localeCompare(b ?? '')
+}
+
+/** Subagents fork the whole thread, so the recordings use the cheapest Model. */
+const CHEAPEST_MODEL = 'gpt-6-luna'
+
+const SUBAGENTS_PROMPT =
+  'Start two subagents in parallel, named alpha and beta, each on the model gpt-6-luna with reasoning effort low. alpha runs exactly the shell command `touch alpha.txt` and beta runs exactly `touch beta.txt`, once each, without asking for escalated permissions, then replies with one short line saying whether it worked. Wait for both, then reply with their two lines.'
+
+const STOPPED_SUBAGENTS_PROMPT =
+  'Start two subagents in parallel, named one and two, each on the model gpt-6-luna with reasoning effort low. Each runs exactly the shell command `sleep 20 && echo done` once and replies with what it printed. Wait for both, then reply with their two outputs.'
+
 const TOOLS_PROMPT =
   'Create a file named notes.txt in the current folder holding the single word HERON, with your file editing tool, then run `cat notes.txt` in your shell, and reply with only what it printed.'
 
@@ -323,12 +336,14 @@ const FROM_CLAUDE: Thread = [
     prompt: 'Pick a color for the boat, one word.',
     attachments: [],
     reply: [{type: 'text', text: 'Teal.'}],
+    subagents: [],
     label: '[Reply written by Haiku 5.5]',
   },
   {
     prompt: 'And an animal to paint on it, one word.',
     attachments: [],
     reply: [{type: 'text', text: 'Otter.'}],
+    subagents: [],
     label: '[Reply written by Haiku 5.5]',
   },
 ]
@@ -469,6 +484,7 @@ interface ApprovalReplyOptions {
   grants?: ApprovalGrant[]
   answer?: ApprovalAnswer | 'stop'
   onEvent?: (event: Streamed) => void
+  model?: string
 }
 
 function approvalReplies(
@@ -526,6 +542,7 @@ function approvalReplies(
       grants = [],
       answer = 'allow-once',
       onEvent,
+      model = MODEL,
     }: ApprovalReplyOptions
   ) {
     const replyId = crypto.randomUUID()
@@ -535,7 +552,7 @@ function approvalReplies(
     for await (const event of driver.startReply({
       treeId,
       replyId,
-      model: MODEL,
+      model,
       systemPrompt: 'You answer in as few words as you can.',
       prompt: {text, attachments: [], messageId: crypto.randomUUID()},
       vendorProgram,
@@ -1065,8 +1082,14 @@ function pluginIn(root: string, manifests: Record<string, string>) {
   return root
 }
 
+/**
+ * The tools on offer, not the history, which keeps Codex's Subagent
+ * instructions.
+ */
 function offersSubagents(body: ResponsesBody) {
-  return JSON.stringify(body).includes('spawn_agent')
+  return JSON.stringify(
+    body.input.filter(item => item.type === 'additional_tools')
+  ).includes('spawn_agent')
 }
 
 function offersWebSearch(body: ResponsesBody) {
@@ -3915,38 +3938,146 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
     }
   }, 300_000)
 
-  it('[dep:codex-subagents-off] offers the Model no Subagents, which the feature flag alone would leave on', async () => {
+  it('[records] [dep:codex-subagent-turns] [dep:codex-approval-requests] under Supervised, runs two Subagents in parallel, asks before each one’s command on a card naming it, shows each one’s Model, tokens and final answer, and ends the Reply complete once both have', async () => {
+    if (!folder || !signedIn) return
+
+    const home = homeFrom(signedIn)
+    const tree = newFolder()
+
+    const recorder = createRecorder(
+      [path.join(RECORDINGS, 'subagents.ndjson')],
+      {workingCopy: tree}
+    )
+
+    const start = process.env.UZ_RECORD === 'yes' ? recorder.spawn : spawnCodex
+    const live = approvalReplies(folder, home, tree, start)
+
+    try {
+      const sent = await live.reply(SUBAGENTS_PROMPT, {
+        treeId: crypto.randomUUID(),
+        session: null,
+        model: CHEAPEST_MODEL,
+      })
+
+      const {subagents, status} = sent.events
+        .filter(isReplyEvent)
+        .reduce(foldReplyEvent, NEW_REPLY)
+
+      expect(status).toBe('complete')
+      expect(subagents).toEqual([
+        expect.objectContaining({parentId: null, task: null}),
+        expect.objectContaining({parentId: null, task: null}),
+      ])
+
+      for (const subagent of subagents) {
+        expect(subagent).toMatchObject({
+          status: 'complete',
+          model: expect.any(String),
+          tokens: expect.any(Number),
+          result: expect.any(String),
+        })
+      }
+
+      expect(sent.cards.map(card => card.subagentId).toSorted(byText)).toEqual(
+        subagents.map(subagent => subagent.id).toSorted(byText)
+      )
+      expect(fs.existsSync(path.join(tree, 'alpha.txt'))).toBe(true)
+      expect(fs.existsSync(path.join(tree, 'beta.txt'))).toBe(true)
+
+      await live.closed()
+    } finally {
+      fs.rmSync(home, {recursive: true, force: true})
+    }
+  }, 300_000)
+
+  it('[records] [dep:codex-subagent-stop] stops a Reply while its two Subagents run a long command, ending the Reply’s turn and each Subagent’s as stopped', async () => {
+    if (!folder || !signedIn) return
+
+    const home = homeFrom(signedIn)
+    const tree = newFolder()
+
+    const recorder = createRecorder(
+      [path.join(RECORDINGS, 'subagents-stopped.ndjson')],
+      {workingCopy: tree}
+    )
+
+    const start = process.env.UZ_RECORD === 'yes' ? recorder.spawn : spawnCodex
+    const live = approvalReplies(folder, home, tree, start)
+    const running = new Set<string>()
+
+    try {
+      const stopped = await live.reply(STOPPED_SUBAGENTS_PROMPT, {
+        treeId: crypto.randomUUID(),
+        session: null,
+        permissionMode: 'full-access',
+        model: CHEAPEST_MODEL,
+        onEvent(event) {
+          if (event.type !== 'TOOL_CALL_START' || !event.subagentId) return
+
+          running.add(event.subagentId)
+
+          if (running.size === 2) void live.driver.stop(event.replyId)
+        },
+      })
+
+      expect(running.size).toBe(2)
+      expect(stopped.status).toBe('stopped')
+      expect(
+        stopped.events
+          .flatMap(event =>
+            event.type === 'SUBAGENT_FINISHED'
+              ? [`${event.subagentId} ${event.status}`]
+              : []
+          )
+          .toSorted(byText)
+      ).toEqual([...running].map(id => `${id} stopped`).toSorted(byText))
+
+      await live.closed()
+    } finally {
+      fs.rmSync(home, {recursive: true, force: true})
+    }
+  }, 300_000)
+
+  it('[dep:codex-subagents-off] offers the Model no Subagents in a thread started with them off, offers them in one started with them on, and none once that loaded thread turns them off', async () => {
     if (!folder || !signedIn) return
 
     const api = await startRecordingApi(signedIn)
-    const homes = [homeFrom(signedIn), homeFrom(signedIn)]
+    const home = homeFrom(signedIn)
+    const {reply, closed} = codedReplies(folder, home, {args: api.args})
 
-    async function requestUnder(at: number, dropArgs: string[]) {
-      const {reply, closed} = codedReplies(folder ?? '', homes[at] ?? '', {
-        args: api.args,
-        dropArgs,
+    async function requestWith(
+      text: string,
+      session: SessionRef | null,
+      subagents: boolean
+    ) {
+      const sent = await reply(text, session, {
+        ...DEFAULT_TREE_TOOLS,
+        subagents,
       })
 
-      expectComplete((await reply('Say hi.', null)).events)
-      await closed()
+      expectComplete(sent.events)
 
       const body = api.bodies.at(-1)
 
       if (!body) throw new Error('The Reply sent the Model nothing')
 
-      return body
+      return {session: sent.session, body}
     }
 
     try {
-      const app = await requestUnder(0, [])
-      const flagOnly = await requestUnder(1, ['agents.enabled=false'])
+      const off = await requestWith('Say hi.', null, false)
+      const on = await requestWith('Say hi.', null, true)
+      const offAgain = await requestWith('Say hi again.', on.session, false)
 
-      expect(offersSubagents(app)).toBe(false)
-      expect(offersSubagents(flagOnly)).toBe(true)
+      expect(offAgain.session?.sessionId).toBe(on.session?.sessionId)
+      expect(offersSubagents(off.body)).toBe(false)
+      expect(offersSubagents(on.body)).toBe(true)
+      expect(offersSubagents(offAgain.body)).toBe(false)
+
+      await closed()
     } finally {
       api.close()
-
-      for (const home of homes) fs.rmSync(home, {recursive: true, force: true})
+      fs.rmSync(home, {recursive: true, force: true})
     }
   }, 180_000)
 
@@ -4129,6 +4260,7 @@ describe.skipIf(!folder)('a live Codex nobody signed in to', () => {
           prompt: 'Keep this image in mind.',
           attachments: [heron],
           reply: [{type: 'text', text: 'Noted.'}],
+          subagents: [],
           label: '[Reply written by Haiku 5.5]',
         },
       ]
@@ -4227,11 +4359,9 @@ describe.skipIf(!folder)('a live Codex nobody signed in to', () => {
     const binary = fs.readFileSync(program)
 
     // Linux's arguments hold every other platform's, plus `allow_login_shell`.
-    // The binary holds `agents` and `enabled` apart, so `[dep:codex-subagents-off]` checks that one.
     const settings = codexArgs('linux')
       .filter(arg => arg !== '-c')
-      .map(arg => arg.split('=')[0]?.replace(/^features\./, '') ?? '')
-      .filter(name => name !== 'agents.enabled')
+      .map(arg => arg.split('=')[0] ?? '')
 
     expect(settings.length).toBeGreaterThan(0)
     expect(settings.filter(name => !binary.includes(name))).toEqual([])

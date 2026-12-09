@@ -474,6 +474,50 @@ describe('a streaming Reply', () => {
     })
   })
 
+  it('saves each Subagent’s row with the Reply, without its steps', () => {
+    fromHost(replyId, {
+      type: 'TOOL_CALL_START',
+      toolCallId: 't1',
+      toolName: 'Agent',
+    })
+    fromHost(replyId, {
+      type: 'SUBAGENT_STARTED',
+      subagentId: 'a1',
+      toolCallId: 't1',
+      task: 'Count the files',
+      model: 'claude-haiku-5-5',
+    })
+    fromHost(replyId, {
+      type: 'TEXT_DELTA',
+      subagentId: 'a1',
+      delta: 'Counting.',
+    })
+    fromHost(replyId, {
+      type: 'SUBAGENT_FINISHED',
+      subagentId: 'a1',
+      status: 'complete',
+      result: '12 files.',
+      tokens: 900,
+    })
+    finish(replyId)
+
+    expect(saved(replyId)).toMatchObject({
+      content: [{type: 'tool-call', toolCallId: 't1', toolName: 'Agent'}],
+      subagents: [
+        {
+          id: 'a1',
+          parentId: null,
+          toolCallId: 't1',
+          task: 'Count the files',
+          model: 'claude-haiku-5-5',
+          status: 'complete',
+          tokens: 900,
+          result: '12 files.',
+        },
+      ],
+    })
+  })
+
   it('saves the end as complete with the Context size and the Context window, after which it can’t be stopped', () => {
     fromHost(replyId, {type: 'TEXT_DELTA', delta: 'Done.'})
     fromHost(replyId, {
@@ -581,6 +625,7 @@ describe('a streaming Reply', () => {
         failure: null,
         compacted: true,
         rebuilt: false,
+        subagents: [],
       },
     ])
   })
@@ -1074,7 +1119,15 @@ describe('a Prompt answering a Reply', () => {
             messageId: 'm1',
             type: 'continue',
           },
-          thread: [{prompt: 'Hi', attachments: [], reply: [], label: null}],
+          thread: [
+            {
+              prompt: 'Hi',
+              attachments: [],
+              reply: [],
+              subagents: [],
+              label: null,
+            },
+          ],
           compactionSettings: {auto: true, threshold: null},
           systemPromptChanged: false,
           tools: DEFAULT_TREE_TOOLS,
@@ -1417,6 +1470,52 @@ describe('a Prompt sent on another Provider', () => {
     expect(request?.thread[0]).not.toHaveProperty('userEdit')
     expect(request?.thread[1]?.userEdit).toEqual([
       {path: 'a.txt', change: 'edited'},
+    ])
+  })
+
+  it('gives the new Provider the results of each earlier Reply’s own Subagents with the Thread, not of nested ones, and none for a Reply that had none', () => {
+    const root = sendPrompt(null)
+    fromHost(root, {
+      type: 'SUBAGENT_STARTED',
+      subagentId: 'a1',
+      toolCallId: 't1',
+      task: 'Count the files',
+      model: 'claude-haiku-5-5',
+    })
+    fromHost(root, {
+      type: 'SUBAGENT_STARTED',
+      subagentId: 'a2',
+      task: null,
+      model: null,
+    })
+    fromHost(root, {
+      type: 'SUBAGENT_STARTED',
+      subagentId: 'a3',
+      parentSubagentId: 'a1',
+      task: 'Count one folder',
+      model: null,
+    })
+    fromHost(root, {
+      type: 'SUBAGENT_FINISHED',
+      subagentId: 'a1',
+      status: 'complete',
+      result: '12 files.',
+    })
+    record(root)
+    finish(root)
+    const plain = sendPrompt(root, 'Thanks.')
+    record(plain)
+    finish(plain)
+
+    turns.sendPrompt({model: GPT, treeId, parentReplyId: plain, text: 'More'})
+    const [request] = requests()
+
+    expect(request?.thread.map(exchange => exchange.subagents)).toEqual([
+      [
+        {toolCallId: 't1', task: 'Count the files', result: '12 files.'},
+        {toolCallId: null, task: null, result: null},
+      ],
+      [],
     ])
   })
 

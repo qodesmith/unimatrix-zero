@@ -13,6 +13,10 @@ function isSettingKey(key: string): key is SettingKey {
 
 const KEYS = Object.keys(SettingsSchema.shape).filter(isSettingKey)
 
+function isPlainObject(value: unknown): value is object {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
 export type SettingsStore = ReturnType<typeof createSettings>
 
 export function createSettings(
@@ -26,8 +30,16 @@ export function createSettings(
     const result: Settings = {...DEFAULT_SETTINGS}
 
     for (const key of KEYS) {
-      const row = rows.find(candidate => candidate.key === key)
-      const parsed = SettingsSchema.shape[key].safeParse(row?.value)
+      const stored = rows.find(candidate => candidate.key === key)?.value
+      const fallback = DEFAULT_SETTINGS[key]
+
+      // An object saved before a field joined it takes that field's default.
+      const value =
+        isPlainObject(fallback) && isPlainObject(stored)
+          ? {...fallback, ...stored}
+          : stored
+
+      const parsed = SettingsSchema.shape[key].safeParse(value)
 
       if (parsed.success) {
         Object.assign(result, {[key]: parsed.data})

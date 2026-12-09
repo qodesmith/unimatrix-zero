@@ -16,6 +16,7 @@ export const MAX_WARM = 6
 /** A flip of a switch `claude` doesn't read keeps a warm session. */
 const CLAUDE_READS: Record<keyof TreeTools, boolean> = {
   webSearch: true,
+  subagents: true,
   claudeConnectors: true,
   claudeBuiltInSkills: true,
   chatgptBuiltInSkills: false,

@@ -1,4 +1,5 @@
 import type {GuardianApprovalReviewStatus} from './protocol/v2/GuardianApprovalReviewStatus'
+import type {ReplyIds} from './replies'
 import type {Notification, ReviewAction} from './wire'
 import type {ApprovalAction} from '@uz/contract/permissions'
 import type {ReplyEvent} from '@uz/contract/turns'
@@ -75,7 +76,7 @@ function actionOf(action: ReviewAction, workingCopy: string): ApprovalAction {
 }
 
 interface TurnReviewsOptions {
-  ids: {treeId: string; replyId: string}
+  ids: ReplyIds & {subagentId?: string}
   workingCopy: string
 }
 
@@ -123,11 +124,13 @@ export function createTurnReviews({ids, workingCopy}: TurnReviewsOptions) {
 
     ended(stopped: boolean): ReviewEvent[] {
       const unanswered = stopped ? [] : [...open]
+      const {treeId, replyId, subagentId} = ids
       open.clear()
 
       return unanswered.map(reviewId => ({
-        treeId: ids.treeId,
-        replyId: ids.replyId,
+        treeId,
+        replyId,
+        subagentId,
         type: 'REVIEW_FINISHED',
         reviewId,
         decision: 'unanswered',

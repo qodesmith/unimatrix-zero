@@ -10,8 +10,9 @@ import {DatabaseSync} from 'node:sqlite'
 import * as tables from './schema'
 import {keepSearchIndexInStep} from './search-index'
 import * as searchTables from './search-schema'
+import * as toolTables from './tools-schema'
 
-export const schema = {...tables, ...searchTables}
+export const schema = {...tables, ...toolTables, ...searchTables}
 
 export type Database = NodeSQLiteDatabase & {$client: DatabaseSync}
 

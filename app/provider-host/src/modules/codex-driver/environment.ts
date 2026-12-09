@@ -2,8 +2,7 @@ import {vendorEnvironment} from '#modules/vendor-environment/main'
 
 // `project_doc_max_bytes=0` keeps `AGENTS.md` out. Never make `CODEX_HOME` trust a project:
 // its `.codex/config.toml` would load. The `file` stores keep tokens out of the Keychain,
-// which asks again after each update of an unsigned app (ADR 0006). Models marked
-// `multi_agent_version: v2` ignore the feature flag, hence `agents.enabled`.
+// which asks again after each update of an unsigned app (ADR 0006).
 const CODEX_ARGS = [
   '-c',
   'check_for_update_on_startup=false',
@@ -13,10 +12,6 @@ const CODEX_ARGS = [
   'cli_auth_credentials_store="file"',
   '-c',
   'mcp_oauth_credentials_store="file"',
-  '-c',
-  'features.multi_agent=false',
-  '-c',
-  'agents.enabled=false',
 ]
 
 // Debian's `/etc/profile` drops the app's `git` from a login shell's `PATH`

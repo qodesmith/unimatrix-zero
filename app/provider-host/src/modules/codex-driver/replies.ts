@@ -29,9 +29,9 @@ function mcpResultText(content: unknown[]) {
     .join('\n')
 }
 
-type ReplyIds = Pick<ReplyRequest, 'treeId' | 'replyId'>
+export type ReplyIds = Pick<ReplyRequest, 'treeId' | 'replyId'>
 
-type RunFinished = Extract<ReplyEvent, {type: 'RUN_FINISHED'}>
+export type RunFinished = Extract<ReplyEvent, {type: 'RUN_FINISHED'}>
 
 type CodexTurn = Extract<
   Notification,
@@ -105,7 +105,10 @@ function aboutTheAccount(
 }
 
 export function turnOf(notification: Notification) {
-  if (notification.method === 'turn/completed') {
+  if (
+    notification.method === 'turn/started' ||
+    notification.method === 'turn/completed'
+  ) {
     return notification.params.turn.id
   }
 
@@ -121,8 +124,16 @@ export function turnOf(notification: Notification) {
   return notification.params.turnId
 }
 
-/** A finished message's text replaces what streamed; reasoning is never kept. */
-export function createReplyMapper(ids: ReplyIds, workingCopy: string) {
+/**
+ * A finished message's text replaces what streamed; reasoning is never kept.
+ * A Subagent's mapper tags all it can with the Subagent.
+ */
+export function createReplyMapper(
+  replyIds: ReplyIds,
+  workingCopy: string,
+  subagentId?: string
+) {
+  const ids = subagentId === undefined ? replyIds : {...replyIds, subagentId}
   let shown = ''
   const toolCalls = new Set<string>()
   const unfinished = new Map<string, ToolItem['type']>()
@@ -288,7 +299,7 @@ export function createReplyMapper(ids: ReplyIds, workingCopy: string) {
 
         return [
           {
-            ...ids,
+            ...replyIds,
             type: 'RECONNECTING',
             busy: isBusyStatus(params.error.httpStatusCode),
           },
@@ -363,15 +374,15 @@ export function createReplyMapper(ids: ReplyIds, workingCopy: string) {
 
     finished(turn: CodexTurn, resetsAt?: number): RunFinished {
       if (turn.status === 'completed') {
-        return {...ids, type: 'RUN_FINISHED', status: 'complete'}
+        return {...replyIds, type: 'RUN_FINISHED', status: 'complete'}
       }
 
       if (turn.status === 'interrupted') {
-        return {...ids, type: 'RUN_FINISHED', status: 'stopped'}
+        return {...replyIds, type: 'RUN_FINISHED', status: 'stopped'}
       }
 
       return {
-        ...ids,
+        ...replyIds,
         type: 'RUN_FINISHED',
         status: 'failed',
         failure: codexFailureOf(

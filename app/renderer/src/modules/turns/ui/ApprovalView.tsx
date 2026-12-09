@@ -1,6 +1,6 @@
 import type {ApprovalItem, ReviewDecision} from '../live-approvals'
 import type {ApprovalAction} from '@uz/contract/permissions'
-import type {ApprovalAnswer} from '@uz/contract/turns'
+import type {ApprovalAnswer, Subagent} from '@uz/contract/turns'
 
 import {Refusal, useCommand} from '#modules/bridge/main'
 import {useMcpServerName} from '#modules/mcp-servers/main'
@@ -23,7 +23,7 @@ import {cn} from 'cn'
 import {ChevronRightIcon} from 'lucide-react'
 import {useState} from 'react'
 
-import {useSubagentDescription} from '../use-live-reply'
+import {subagentName} from '../subagents'
 import {landsOutsideTree, whatItCouldReach, whatItDoes} from './approval-words'
 import {PasswordField} from './PasswordField'
 
@@ -64,14 +64,19 @@ const BUTTON_VARIANT = {
 function AskingCard({
   treeId,
   replyId,
+  subagents,
   card,
 }: {
   treeId: string
   replyId: string
+  subagents: Subagent[]
   card: CardItem
 }) {
   const {action, subagentId} = card
-  const subagent = useSubagentDescription(replyId, subagentId)
+
+  const askedBy =
+    subagentId === null ? null : subagentName(subagents, subagentId)
+
   const command = useCommand()
   const serverName = useMcpServerName()
   // Stays held once main takes the answer, until APPROVAL_RESOLVED replaces the card.
@@ -109,9 +114,9 @@ function AskingCard({
       <CardHeader>
         {subagentId !== null && (
           <CardDescription className="text-xs">
-            {subagent === null
+            {askedBy === null
               ? 'Asked by a Subagent'
-              : `Asked by a Subagent: ${subagent}`}
+              : `Asked by a Subagent: ${askedBy}`}
           </CardDescription>
         )}
         <CardTitle>The AI wants to {whatItDoes(action, serverName)}</CardTitle>
@@ -245,16 +250,24 @@ function ReviewView({review}: {review: ReviewItem}) {
 export function ApprovalView({
   treeId,
   replyId,
+  subagents,
   item,
 }: {
   treeId: string
   replyId: string
+  /** The Reply's rows, which name the Subagent asking. */
+  subagents: Subagent[]
   item: ApprovalItem
 }) {
   if (item.kind === 'review') return <ReviewView review={item} />
 
   return item.answer === null ? (
-    <AskingCard treeId={treeId} replyId={replyId} card={item} />
+    <AskingCard
+      treeId={treeId}
+      replyId={replyId}
+      subagents={subagents}
+      card={item}
+    />
   ) : (
     <AnsweredChip card={item} />
   )

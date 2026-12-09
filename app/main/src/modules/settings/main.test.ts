@@ -31,6 +31,7 @@ it('keeps a change across reopening and leaves the other Settings alone', () => 
     defaultSystemPromptId: '01a16096-00ad-7d3b-8205-6b76ddc26ce0',
     toolDefaults: {
       webSearch: false,
+      subagents: false,
       claudeConnectors: true,
       claudeBuiltInSkills: true,
       chatgptBuiltInSkills: true,
@@ -85,6 +86,23 @@ it('reads a saved value that no longer fits as the default', () => {
     .run()
 
   expect(createSettings(db).read().canvasOrientation).toBe('vertical')
+})
+
+it('keeps the Tools defaults an older version saved, taking a switch it didn’t have from the default', () => {
+  const older = {
+    webSearch: false,
+    claudeConnectors: true,
+    claudeBuiltInSkills: true,
+    chatgptBuiltInSkills: false,
+    chatgptRemotePlugins: true,
+  }
+
+  db.insert(schema.settings).values({key: 'toolDefaults', value: older}).run()
+
+  expect(createSettings(db).read().toolDefaults).toEqual({
+    ...older,
+    subagents: true,
+  })
 })
 
 it('keeps a Compaction threshold, and clears it back to the Provider’s default', () => {

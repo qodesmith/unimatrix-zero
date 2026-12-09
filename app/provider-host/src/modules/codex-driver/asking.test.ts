@@ -77,6 +77,7 @@ function setUp(
       grants,
     }),
     threadId: THREAD,
+    isSubagentThread: () => false,
     push(received) {
       if (received.method === 'shown') shown.push(received.event)
       else asking.took(received)

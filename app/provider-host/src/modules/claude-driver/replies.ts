@@ -1,20 +1,20 @@
 import type {ClaudeSignals} from '#modules/failures/main'
 import type {ContentEvent} from '#modules/reply-runs/main'
+import type {AssistantPart, ReplyIds, ToolUse} from './reply-parts'
 import type {
   ModelUsage,
   SDKAssistantMessage,
   SDKMessage,
   SDKPartialAssistantMessage,
   SDKResultMessage,
-  SDKUserMessage,
 } from '@anthropic-ai/claude-agent-sdk'
-import type {ReplyRequest} from '@uz/contract/host'
 import type {ReplyEvent} from '@uz/contract/turns'
 
 import {claudeFailureOf, isBusyStatus} from '#modules/failures/main'
 import {z} from 'zod'
 
-import {ToolInputSchema, actionOf} from './permissions'
+import {SYNTHETIC_MODEL, notVersionedPaths, toolResultsOf} from './reply-parts'
+import {createSubagentMapper} from './subagents'
 
 type StreamEvent = SDKPartialAssistantMessage['event']
 
@@ -23,19 +23,6 @@ type BlockDelta = Extract<StreamEvent, {type: 'content_block_delta'}>['delta']
 type MessageUsage = Extract<StreamEvent, {type: 'message_delta'}>['usage']
 
 type RunFinished = Extract<ReplyEvent, {type: 'RUN_FINISHED'}>
-
-type AssistantPart = SDKAssistantMessage['message']['content'][number]
-
-type ToolUse = Extract<AssistantPart, {type: 'tool_use'}>
-
-type ToolResultContent = Extract<
-  Exclude<SDKUserMessage['message']['content'], string>[number],
-  {type: 'tool_result'}
->['content']
-
-const SYNTHETIC_MODEL = '<synthetic>'
-
-type ReplyIds = Pick<ReplyRequest, 'treeId' | 'replyId'>
 
 interface Cut {
   text: string
@@ -52,17 +39,10 @@ const AbandonedStopSchema = z.looseObject({
   }),
 })
 
-function resultText(content: ToolResultContent) {
-  if (!Array.isArray(content)) return content ?? ''
-
-  return content
-    .map(part => (part.type === 'text' ? part.text : `[${part.type}]`))
-    .join('\n')
-}
-
 /**
- * Turns one Reply's SDK messages, minus Subagent ones, into contract events.
- * `shown` holds only the current text part, which a tool call ends.
+ * Turns one Reply's SDK messages into contract events, a Subagent's tagged
+ * with its id. `shown` holds only the current text part, which a tool call
+ * ends.
  */
 export function createReplyMapper(ids: ReplyIds, workingCopy: string) {
   let shown = ''
@@ -78,6 +58,7 @@ export function createReplyMapper(ids: ReplyIds, workingCopy: string) {
   const toolCalls = new Set<string>()
   const markedNotVersioned = new Set<string>()
   let toolBlocks: string[] = []
+  const subagents = createSubagentMapper(ids, workingCopy)
 
   function replace(text: string): ContentEvent[] {
     if (text === shown) return []
@@ -266,13 +247,9 @@ export function createReplyMapper(ids: ReplyIds, workingCopy: string) {
 
       if (markedNotVersioned.has(part.id)) return []
 
-      const input = ToolInputSchema.safeParse(part.input)
+      const paths = notVersionedPaths(part, workingCopy)
 
-      if (!input.success) return []
-
-      const action = actionOf(part.name, input.data, workingCopy)
-
-      if (action.kind !== 'edit' || action.inTreeFiles) return []
+      if (paths === null) return []
 
       markedNotVersioned.add(part.id)
 
@@ -281,7 +258,7 @@ export function createReplyMapper(ids: ReplyIds, workingCopy: string) {
           ...ids,
           type: 'TOOL_CALL_NOT_VERSIONED' as const,
           toolCallId: part.id,
-          paths: action.paths,
+          paths,
         },
       ]
     })
@@ -305,24 +282,6 @@ export function createReplyMapper(ids: ReplyIds, workingCopy: string) {
     ]
   }
 
-  function onToolResults({message}: SDKUserMessage): ContentEvent[] {
-    if (!Array.isArray(message.content)) return []
-
-    return message.content.flatMap(part =>
-      part.type === 'tool_result' && toolCalls.has(part.tool_use_id)
-        ? [
-            {
-              ...ids,
-              type: 'TOOL_RESULT' as const,
-              toolCallId: part.tool_use_id,
-              content: resultText(part.content),
-              isError: part.is_error === true,
-            },
-          ]
-        : []
-    )
-  }
-
   function trackState(message: SDKMessage) {
     if (message.type === 'rate_limit_event') {
       const {status, resetsAt} = message.rate_limit_info
@@ -342,41 +301,52 @@ export function createReplyMapper(ids: ReplyIds, workingCopy: string) {
     }
   }
 
+  function onSystem(message: SDKMessage): ContentEvent[] {
+    if (message.type !== 'system') return []
+
+    if (message.subtype === 'api_retry') {
+      return [
+        {
+          ...ids,
+          type: 'RECONNECTING',
+          busy: isBusyStatus(message.error_status),
+        },
+      ]
+    }
+
+    // The only sign a compaction went through: one blocked or failed sends none.
+    if (message.subtype === 'compact_boundary') {
+      return [
+        {
+          ...ids,
+          type: 'CONTEXT_COMPACTED',
+          sessionId: message.session_id,
+          boundaryId: message.uuid,
+        },
+      ]
+    }
+
+    return subagents.onSystem(message)
+  }
+
   return {
     map(message: SDKMessage): ContentEvent[] {
       trackState(message)
 
-      if (message.type === 'system' && message.subtype === 'api_retry') {
-        return [
-          {
-            ...ids,
-            type: 'RECONNECTING',
-            busy: isBusyStatus(message.error_status),
-          },
-        ]
-      }
-
-      // The only sign a compaction went through: one blocked or failed sends none.
-      if (message.type === 'system' && message.subtype === 'compact_boundary') {
-        return [
-          {
-            ...ids,
-            type: 'CONTEXT_COMPACTED',
-            sessionId: message.session_id,
-            boundaryId: message.uuid,
-          },
-        ]
-      }
+      if (message.type === 'system') return onSystem(message)
 
       if (!('parent_tool_use_id' in message)) return []
 
-      if (message.parent_tool_use_id !== null) return []
+      // No stream events come for a Subagent, so none reach the Reply's tokens.
+      if (message.parent_tool_use_id !== null) {
+        return subagents.onMessage(message)
+      }
 
       if (message.type === 'stream_event') return onStreamEvent(message)
 
       if (message.type === 'assistant') return onAssistant(message)
 
-      if (message.type === 'user') return onToolResults(message)
+      if (message.type === 'user') return toolResultsOf(message, toolCalls, ids)
 
       return []
     },

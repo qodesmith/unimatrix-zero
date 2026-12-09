@@ -1645,6 +1645,7 @@ describe('the Tools panel', () => {
     const defaults = {
       ...DEFAULT_TREE_TOOLS,
       webSearch: false,
+      subagents: false,
       chatgptRemotePlugins: true,
     }
 

@@ -88,6 +88,9 @@ export function configOf(
   return {
     ...(threshold === null ? {} : {model_auto_compact_token_limit: threshold}),
     ...(tools.webSearch ? {} : {web_search: 'disabled'}),
+    // Not `features.multi_agent`, which Models marked `multi_agent_version: v2`
+    // ignore. A thread started with this never gets Subagents back.
+    ...(tools.subagents ? {} : {'agents.enabled': false}),
     'skills.bundled.enabled': tools.chatgptBuiltInSkills,
     'features.plugins': tools.chatgptRemotePlugins,
     'features.apps': tools.chatgptRemotePlugins,

@@ -1595,6 +1595,7 @@ function savedThread(tree: Tree, ...turns: SavedTurn[]) {
       failure: null,
       compacted: false,
       rebuilt: false,
+      subagents: [],
       systemPromptId: tree.systemPrompt.id,
       files: turn.files ?? [],
       createdAt,

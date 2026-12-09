@@ -27,7 +27,7 @@ import {withFolderLast} from '#modules/vendor-environment/main'
 import {query} from '@anthropic-ai/claude-agent-sdk'
 import {isReplyEvent} from '@uz/contract/host'
 import {DEFAULT_TREE_TOOLS} from '@uz/contract/tools'
-import {NEW_REPLY, foldReplyEvent} from '@uz/contract/turns'
+import {NEW_REPLY, foldReplyEvent, foldSubagentSteps} from '@uz/contract/turns'
 import {spawn} from 'node:child_process'
 import fs from 'node:fs'
 import http from 'node:http'
@@ -43,7 +43,7 @@ import {claudeEnvironment, claudeReplyEnvironment} from './environment'
 import {createClaudeDriver, spawnClaude} from './main'
 import {runClaudeOneShot} from './one-shot'
 import {createRecorder} from './recording'
-import {RECORDINGS} from './replay'
+import {RECORDINGS, TOOLS_BUT_SUBAGENTS} from './replay'
 import {sandboxSettings} from './sandbox-settings'
 import {projectKeyOf} from './transcripts'
 
@@ -56,10 +56,20 @@ type Streamed = StartReplyEvent
 const TOOLS_PROMPT =
   'Create a file named notes.txt in the current folder holding the single word HERON, with your Write tool, then run `cat notes.txt` with Bash, and reply with only what it printed.'
 
+const SUBAGENTS_PROMPT =
+  'Use your Agent tool to start two Subagents at once, with two Agent calls in one message. The first runs the Bash command `echo alpha` and reports what it printed. The second starts one Subagent of its own with its Agent tool, which runs the Bash command `echo beta` and reports what it printed, and then reports that. Then reply with both words.'
+
+const SLEEPING_SUBAGENT_PROMPT =
+  'Use your Agent tool to start one Subagent that runs the Bash command `sleep 60 && echo slept` and reports what it printed.'
+
+const ISOLATED_SUBAGENT_PROMPT =
+  'Use your Agent tool with `isolation` set to "worktree" to start one Subagent that runs the Bash command `echo gamma` and reports what it printed. If that call fails, say why in one line and stop.'
+
 const InitLine = z.looseObject({
   type: z.literal('system'),
   subtype: z.literal('init'),
   tools: z.array(z.string()),
+  agents: z.array(z.string()).optional(),
   permissionMode: z.string(),
 })
 
@@ -255,7 +265,7 @@ function liveDriver(
       thread: [],
       compactionSettings,
       systemPromptChanged: false,
-      tools: DEFAULT_TREE_TOOLS,
+      tools: TOOLS_BUT_SUBAGENTS,
       permissionMode: 'full-access',
       hiddenFolders: [],
       treesFolder: '/trees',
@@ -321,6 +331,9 @@ type Live = ReturnType<typeof liveDriver>
 
 const SUPERVISED_WRITE =
   'Create a file named notes.txt in the current folder holding the single word HERON, with your Write tool, then reply with only the word DONE.'
+
+const SUBAGENT_WRITE =
+  'Use your Agent tool to start one Subagent that creates a file named notes.txt in the current folder holding the single word HERON, with its Write tool, and reports DONE. Then reply with only the word DONE.'
 
 const SKILL_NAME = 'heron-word'
 
@@ -1344,6 +1357,162 @@ describe.skipIf(!program || !configDir)('a live Claude', () => {
     300_000
   )
 
+  it('[records] [dep:claude-subagents] starts two Subagents at once and one inside the other, offering only the app’s own, and finishes the Reply once all three have, each row with its task, Model, tokens and result and its steps apart from the Reply', async () => {
+    const live = liveDriver(['subagents.ndjson'])
+    const tree = newFolder()
+
+    try {
+      const events = await Array.fromAsync(
+        live.driver.startReply({
+          ...live.request(SUBAGENTS_PROMPT, null),
+          workingCopy: tree,
+          tools: DEFAULT_TREE_TOOLS,
+        })
+      )
+
+      expect(events.at(-1)).toMatchObject({status: 'complete'})
+
+      const reply = events
+        .filter(isReplyEvent)
+        .reduce(foldReplyEvent, NEW_REPLY)
+
+      const [first, second, nested] = reply.subagents
+
+      expect(reply.subagents).toHaveLength(3)
+      expect(reply.subagents.map(row => row.status)).toEqual([
+        'complete',
+        'complete',
+        'complete',
+      ])
+      expect(nested?.parentId).toBe(second?.id)
+      expect(
+        reply.content.flatMap(part =>
+          part.type === 'tool-call' && part.toolName === 'Agent'
+            ? [part.toolCallId]
+            : []
+        )
+      ).toEqual([first?.toolCallId, second?.toolCallId])
+
+      for (const row of [first, second, nested]) {
+        expect(row).toMatchObject({
+          task: expect.any(String),
+          model: expect.stringMatching(/^claude-haiku/),
+          tokens: expect.any(Number),
+          result: expect.any(String),
+        })
+      }
+
+      const steps = events.filter(isReplyEvent).reduce(foldSubagentSteps, {})
+
+      expect(
+        steps[first?.id ?? '']?.flatMap(part =>
+          part.type === 'tool-call' ? [part.toolName] : []
+        )
+      ).toContain('Bash')
+      expect(shownText(events)).toMatch(/alpha/)
+      expect(shownText(events)).toMatch(/beta/)
+
+      const [init] = live.printed.flatMap(line => {
+        const parsed = InitLine.safeParse(JSON.parse(line))
+
+        return parsed.success ? [parsed.data] : []
+      })
+
+      expect(init?.tools).toContain('Task')
+      expect(init?.agents).toEqual(['general'])
+
+      await live.done()
+    } finally {
+      fs.rmSync(tree, {recursive: true, force: true})
+    }
+  }, 300_000)
+
+  it('[records] [dep:claude-subagents] a Stop while a Subagent runs a command ends the Reply stopped, the Subagent stopped with no result and its command cut off', async () => {
+    const live = liveDriver(['subagent-stopped.ndjson'])
+    const tree = newFolder()
+
+    const request = {
+      ...live.request(SLEEPING_SUBAGENT_PROMPT, null),
+      workingCopy: tree,
+      tools: DEFAULT_TREE_TOOLS,
+    }
+
+    const events: Streamed[] = []
+
+    try {
+      for await (const event of live.driver.startReply(request)) {
+        events.push(event)
+
+        if (
+          event.type === 'TOOL_CALL_START' &&
+          event.subagentId !== undefined
+        ) {
+          await live.driver.stop(request.replyId)
+        }
+      }
+
+      expect(events.at(-1)).toMatchObject({status: 'stopped'})
+
+      const reply = events
+        .filter(isReplyEvent)
+        .reduce(foldReplyEvent, NEW_REPLY)
+
+      expect(reply.subagents).toEqual([
+        expect.objectContaining({status: 'stopped', result: null}),
+      ])
+
+      const steps = events.filter(isReplyEvent).reduce(foldSubagentSteps, {})
+
+      // The Subagent's command sleeps 60 s, so a result means the Stop missed it.
+      expect(steps[reply.subagents[0]?.id ?? '']).toEqual([
+        expect.objectContaining({toolName: 'Bash', result: null}),
+      ])
+      expect(
+        events.filter(event => event.type === 'SUBAGENT_FINISHED')
+      ).toHaveLength(1)
+
+      await live.done()
+    } finally {
+      fs.rmSync(tree, {recursive: true, force: true})
+    }
+  }, 300_000)
+
+  it('[dep:claude-subagents-no-isolation] refuses a Subagent asked to run in a worktree, telling the Model why, so none starts there', async () => {
+    const live = liveDriver([])
+    const tree = newFolder()
+
+    try {
+      const events = await Array.fromAsync(
+        live.driver.startReply({
+          ...live.request(ISOLATED_SUBAGENT_PROMPT, null),
+          workingCopy: tree,
+          tools: DEFAULT_TREE_TOOLS,
+        })
+      )
+
+      const isolated = toolCallsIn(events).find(
+        call => call.toolName === 'Agent'
+      )
+
+      expect(isolated?.args).toMatch(/"isolation":\s*"worktree"/)
+      expect(isolated?.result).toEqual({
+        content: expect.stringContaining('without isolation'),
+        isError: true,
+      })
+      expect(
+        events.filter(
+          event =>
+            event.type === 'SUBAGENT_STARTED' &&
+            event.toolCallId === isolated?.toolCallId
+        )
+      ).toEqual([])
+
+      await live.done()
+    } finally {
+      fs.rmSync(tree, {recursive: true, force: true})
+    }
+  }, 300_000)
+
   it('[dep:claude-hook-under-full-access] under Full access, still has its hook refuse a Write into another Branch’s Working copy, telling the Model why, and lets one into its own through', async () => {
     const live = liveDriver([])
     const root = newFolder()
@@ -1532,6 +1701,38 @@ describe.skipIf(!program || !configDir)('a live Claude', () => {
       expect(controlRequestsIn(granted)).toContain('can_use_tool')
 
       await granted.done()
+    } finally {
+      fs.rmSync(tree, {recursive: true, force: true})
+    }
+  }, 300_000)
+
+  it('[dep:claude-supervised-asks] under Supervised, asks before a Subagent’s Write on a card naming that Subagent’s row, and writes the file once allowed', async () => {
+    const live = liveDriver([])
+    const tree = newFolder()
+
+    try {
+      const events = await answering(
+        live.driver,
+        {
+          ...supervised(live, SUBAGENT_WRITE, tree),
+          tools: DEFAULT_TREE_TOOLS,
+        },
+        ['allow-once']
+      )
+
+      expect(events.at(-1)).toMatchObject({status: 'complete'})
+      expect(readIn(tree, 'notes.txt')).toBe('HERON')
+
+      const {subagents} = events
+        .filter(isReplyEvent)
+        .reduce(foldReplyEvent, NEW_REPLY)
+
+      const asked = events.find(event => event.type === 'APPROVAL_REQUESTED')
+
+      expect(subagents).toHaveLength(1)
+      expect(asked).toMatchObject({subagentId: subagents[0]?.id})
+
+      await live.done()
     } finally {
       fs.rmSync(tree, {recursive: true, force: true})
     }
@@ -2426,7 +2627,7 @@ describe.skipIf(!program || !configDir)('a live Claude', () => {
     await live.closed()
 
     const second = await resumeWith(first.recorded.session, {
-      ...DEFAULT_TREE_TOOLS,
+      ...TOOLS_BUT_SUBAGENTS,
       webSearch: false,
       claudeConnectors: true,
       claudeBuiltInSkills: true,
@@ -2458,7 +2659,7 @@ describe.skipIf(!program || !configDir)('a live Claude', () => {
     await live.closed()
 
     await resumeWith(recordedIn(second).session, {
-      ...DEFAULT_TREE_TOOLS,
+      ...TOOLS_BUT_SUBAGENTS,
       webSearch: false,
       claudeConnectors: false,
       claudeBuiltInSkills: true,
@@ -2543,7 +2744,7 @@ describe.skipIf(!program || !configDir)('a live Claude', () => {
         live.driver.startReply({
           ...live.request(text, session),
           workingCopy: own,
-          tools: {...DEFAULT_TREE_TOOLS, claudeBuiltInSkills},
+          tools: {...TOOLS_BUT_SUBAGENTS, claudeBuiltInSkills},
           skills: [
             {name: OWN_SKILL_NAME, folder: agentsOwn, namespace: null},
             {name: CLAUDE_OWN_SKILL_NAME, folder: claudeOwn, namespace: null},
@@ -3073,12 +3274,14 @@ describe.skipIf(!program || !configDir)('a live Claude', () => {
         attachments: [],
         reply: [{type: 'text', text: 'Teal.'}],
         label: '[Reply written by GPT-6.1 Sol]',
+        subagents: [],
       },
       {
         prompt: 'And an animal to paint on it, one word.',
         attachments: [],
         reply: [{type: 'text', text: 'Otter.'}],
         label: '[Reply written by GPT-6.1 Sol]',
+        subagents: [],
       },
     ]
 
@@ -3145,6 +3348,7 @@ describe.skipIf(!program || !configDir)('a live Claude', () => {
               attachments: [maple],
               reply: [{type: 'text', text: 'Noted.'}],
               label: '[Reply written by GPT-6.1 Sol]',
+              subagents: [],
             },
           ],
         })
@@ -3216,12 +3420,14 @@ describe.skipIf(!program || !configDir)('a live Claude', () => {
         attachments: [],
         reply: [{type: 'text', text: 'TEAL'}],
         label: null,
+        subagents: [],
       },
       {
         prompt: otter,
         attachments: [],
         reply: [{type: 'text', text: 'OTTER'}],
         label: null,
+        subagents: [],
       },
     ]
 

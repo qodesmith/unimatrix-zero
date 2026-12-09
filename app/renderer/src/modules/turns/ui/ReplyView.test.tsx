@@ -1,7 +1,7 @@
 import type {Bridge} from '@uz/contract/bridge'
 import type {Command} from '@uz/contract/commands'
 import type {AppEvent} from '@uz/contract/events'
-import type {Reply} from '@uz/contract/turns'
+import type {Reply, Subagent} from '@uz/contract/turns'
 import type {ReactNode} from 'react'
 import type {Locator} from 'vitest/browser'
 
@@ -43,6 +43,7 @@ const reply: Reply = {
   failure: null,
   compacted: false,
   rebuilt: false,
+  subagents: [],
   systemPromptId: '019ab3c0-5e1f-7000-8000-000000000001',
   files: [],
   createdAt: '2026-10-19T12:00:00.000Z',
@@ -571,4 +572,155 @@ it('says a streaming Reply is offline while the OS says so, then Reconnecting…
   stream(before('TOOL_CALL_START'), before('TOOL_CALL_START') + 1)
 
   await expect.element(article.getByText('Writing…')).toBeVisible()
+})
+
+function agentCall(toolCallId: string) {
+  return {
+    type: 'tool-call',
+    toolCallId,
+    toolName: 'Agent',
+    args: '{}',
+    result: {content: 'Done', isError: false},
+  } as const
+}
+
+function aSubagent(id: string, changes: Partial<Subagent> = {}): Subagent {
+  return {
+    id,
+    parentId: null,
+    toolCallId: null,
+    task: null,
+    model: null,
+    status: 'complete',
+    tokens: null,
+    result: null,
+    ...changes,
+  }
+}
+
+function precedes(earlier: Locator, later: Locator) {
+  return (
+    earlier.element().compareDocumentPosition(later.element()) ===
+    Node.DOCUMENT_POSITION_FOLLOWING
+  )
+}
+
+it('shows a stored Reply’s Subagents in a collapsed block where the parent started them, a row each with its Model, status and tokens, its own Subagents under it', async () => {
+  const screen = await renderSaved({
+    status: 'complete',
+    content: [
+      {type: 'text', text: 'Splitting the work.'},
+      agentCall('call-1'),
+      {type: 'text', text: 'Back with results.'},
+      agentCall('call-2'),
+    ],
+    subagents: [
+      aSubagent('s1', {
+        toolCallId: 'call-1',
+        task: 'Find the bug',
+        model: 'opus',
+        tokens: 3400,
+        result: 'Line 4 divides by zero.',
+      }),
+      aSubagent('s2', {toolCallId: 'call-2', status: 'stopped'}),
+      aSubagent('s3', {parentId: 's1', status: 'failed'}),
+    ],
+  })
+
+  const block = screen.getByRole('button', {name: 'Subagents'})
+
+  await expect.element(block).toHaveAttribute('aria-expanded', 'false')
+  expect(
+    screen.getByRole('group', {name: 'Tool call Agent'}).query()
+  ).toBeNull()
+  expect(precedes(screen.getByText('Splitting the work.'), block)).toBe(true)
+  expect(precedes(block, screen.getByText('Back with results.'))).toBe(true)
+
+  await block.click()
+
+  const found = screen.getByRole('button', {name: /^Find the bug/})
+
+  await expect
+    .element(found)
+    .toHaveAccessibleName('Find the bug Opus done 3.4k tokens')
+  await expect
+    .element(screen.getByRole('button', {name: /^Subagent 2/}))
+    .toHaveAccessibleName('Subagent 2 stopped')
+
+  const nested = screen
+    .getByRole('listitem')
+    .filter({hasText: 'Find the bug'})
+    .getByRole('button', {name: /^Subagent 3/})
+
+  await expect.element(nested).toHaveAccessibleName('Subagent 3 failed')
+  await expect
+    .element(screen.getByText('Line 4 divides by zero.'))
+    .not.toBeInTheDocument()
+
+  await found.click()
+
+  await expect.element(found).toHaveAttribute('aria-expanded', 'true')
+  await expect
+    .element(screen.getByText('Line 4 divides by zero.'))
+    .toBeVisible()
+  expect(screen.getByRole('button', {name: 'Show steps'}).query()).toBeNull()
+})
+
+it('shows the Subagents block after the content when no call in it started them', async () => {
+  const screen = await renderSaved({
+    status: 'complete',
+    content: [{type: 'text', text: 'All done.'}],
+    subagents: [aSubagent('s1')],
+  })
+
+  expect(
+    precedes(
+      screen.getByText('All done.'),
+      screen.getByRole('button', {name: 'Subagents'})
+    )
+  ).toBe(true)
+})
+
+it('offers a Subagent’s tool calls and messages from this window’s stream under Show steps', async () => {
+  const screen = await renderSaved({})
+  const ids = {treeId, replyId}
+  const own = {...ids, subagentId: 's1'}
+
+  for (const event of [
+    {...ids, type: 'RUN_STARTED'},
+    {
+      ...ids,
+      type: 'TOOL_CALL_START',
+      toolCallId: 'call-1',
+      toolName: 'Agent',
+    },
+    {
+      ...ids,
+      type: 'SUBAGENT_STARTED',
+      subagentId: 's1',
+      toolCallId: 'call-1',
+      task: 'Find the bug',
+      model: null,
+    },
+    {...own, type: 'TEXT_DELTA', delta: 'Looking at the log.'},
+    {...own, type: 'TOOL_CALL_START', toolCallId: 'tool-1', toolName: 'Bash'},
+  ] satisfies AppEvent[]) {
+    main.publish(event)
+  }
+
+  await screen.getByRole('button', {name: 'Subagents'}).click()
+
+  const row = screen.getByRole('button', {name: 'Find the bug running'})
+
+  await row.click()
+
+  const steps = screen.getByRole('button', {name: 'Show steps'})
+
+  await expect.element(steps).toHaveAttribute('aria-expanded', 'false')
+  await steps.click()
+
+  await expect.element(screen.getByText('Looking at the log.')).toBeVisible()
+  await expect
+    .element(screen.getByRole('group', {name: 'Tool call Bash'}))
+    .toBeVisible()
 })

@@ -15,11 +15,17 @@ import {ReplyCopyButton} from './CopyButton'
 interface ReplyHeaderProps {
   reply: Reply
   className?: string
+  badges?: ReactNode
   children?: ReactNode
 }
 
 /** Its Context size drawer covers the nearest positioned ancestor. */
-export function ReplyHeader({reply, className, children}: ReplyHeaderProps) {
+export function ReplyHeader({
+  reply,
+  className,
+  badges,
+  children,
+}: ReplyHeaderProps) {
   const {index, contextSizeMeter} = useCanvas()
   const linkedFolder = useLinkedFolder()
   const {contextSize, contextWindow} = useReply(reply)
@@ -46,6 +52,7 @@ export function ReplyHeader({reply, className, children}: ReplyHeaderProps) {
         </>
       )}
       {awaitingAnswer && <Badge>Waiting for you</Badge>}
+      {badges}
       {linkedFolder?.replyId === reply.id && (
         <ThreadInFolderBadge folder={linkedFolder.path} />
       )}

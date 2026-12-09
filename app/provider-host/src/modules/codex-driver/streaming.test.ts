@@ -34,7 +34,7 @@ import {fakeStore} from '#modules/test-store/main'
 import {explainingLabels} from '#modules/thread-replay/main'
 import {isReplyEvent} from '@uz/contract/host'
 import {DEFAULT_TREE_TOOLS} from '@uz/contract/tools'
-import {NEW_REPLY, foldReplyEvent} from '@uz/contract/turns'
+import {NEW_REPLY, foldReplyEvent, foldSubagentSteps} from '@uz/contract/turns'
 import {once} from 'node:events'
 import fs from 'node:fs'
 import os from 'node:os'
@@ -300,9 +300,11 @@ async function setUp(
       systemPromptChanged = false,
       tools = DEFAULT_TREE_TOOLS,
       onFirstText,
+      stopWhen,
       ...asking
     }: {
       stopAfter?: number
+      stopWhen?: (events: Streamed[]) => boolean
       onFirstText?: () => Promise<void>
       model?: string
       compactionSettings?: CompactionSettings
@@ -350,10 +352,16 @@ async function setUp(
     const replyId = crypto.randomUUID()
     const events: Streamed[] = []
     let deltas = 0
+    let stopped = false
 
     async function seen(event: Streamed) {
       if (event.type === 'APPROVAL_REQUESTED') {
         await answerCard(replyId, event.approvalId, answer)
+      }
+
+      if (!stopped && stopWhen?.(events)) {
+        stopped = true
+        await driver.stop(replyId)
       }
 
       if (event.type !== 'TEXT_DELTA') return
@@ -587,14 +595,14 @@ it('starts codex with project docs off and in its own `CODEX_HOME`, so neither a
   expect(report?.home).toBe(codex.configDir)
 })
 
-it('starts codex with Subagents off', async () => {
+it('starts codex with Subagents on, leaving each thread to turn them off', async () => {
   const codex = await setUp(['started.ndjson'])
   await codex.reply(FIRST_PROMPT)
 
   const args = codex.reports()[0]?.args.join(' ')
 
-  expect(args).toContain('-c features.multi_agent=false')
-  expect(args).toContain('-c agents.enabled=false')
+  expect(args).not.toContain('multi_agent')
+  expect(args).not.toContain('agents.enabled')
 })
 
 it('names the app’s developer folder to an app-server that starts on a Mac with no developer tools, and to none that starts on a Mac with them', async () => {
@@ -1025,7 +1033,7 @@ const RESUMED_ON_ANOTHER_THRESHOLD = skipping(
   'config'
 )
 
-it('turns web search, built-in Skills and remote plugins on or off as the Tools panel says, unsubscribing a loaded thread to change them', async () => {
+it('turns web search, Subagents, built-in Skills and remote plugins on or off as the Tools panel says, unsubscribing a loaded thread to change them', async () => {
   const codex = await setUp(['compaction-settings.ndjson'], {
     skip: RESUMED_ON_ANOTHER_THRESHOLD,
   })
@@ -1052,6 +1060,7 @@ it('turns web search, built-in Skills and remote plugins on or off as the Tools 
       tools: {
         ...DEFAULT_TREE_TOOLS,
         webSearch: false,
+        subagents: false,
         chatgptBuiltInSkills: true,
         chatgptRemotePlugins: true,
       },
@@ -1069,6 +1078,7 @@ it('turns web search, built-in Skills and remote plugins on or off as the Tools 
     {
       model_auto_compact_token_limit: 30_000,
       web_search: 'disabled',
+      'agents.enabled': false,
       'skills.bundled.enabled': true,
       'features.plugins': true,
       'features.apps': true,
@@ -1187,7 +1197,7 @@ it('stops a Reply where it is, records it, and continues the Provider session af
   await codex.allClosed()
   const [report] = codex.reports()
 
-  expect(report?.interrupted).toBe(STOPPED_TURN)
+  expect(report?.interrupts.map(({turnId}) => turnId)).toEqual([STOPPED_TURN])
   expect(report?.ended).toBe('input-closed')
 })
 
@@ -2355,7 +2365,9 @@ it('drops the card of a Reply stopped while it waits, answering Codex nothing, a
   const [report] = codex.reports()
 
   expect(report?.answers.map(answer => answer.id)).toEqual([0, 1, 2])
-  expect(report?.interrupted).toBe(promptRecordedIn(stopped).messageId)
+  expect(report?.interrupts.map(({turnId}) => turnId)).toEqual([
+    promptRecordedIn(stopped).messageId,
+  ])
 })
 
 it('shows no card in a Tree once a write there was always allowed, nor in another Tree whose request carries the grant, and accepts both writes', async () => {
@@ -3174,6 +3186,7 @@ const HANDED_OVER: Thread = [
     prompt: 'Name a color.',
     attachments: [],
     reply: [{type: 'text', text: 'Teal.'}],
+    subagents: [],
     label: '[Reply written by Haiku 5.5]',
   },
   {
@@ -3189,6 +3202,7 @@ const HANDED_OVER: Thread = [
       },
       {type: 'text', text: 'Otter.'},
     ],
+    subagents: [],
     label: '[Reply written by Haiku 5.5]',
   },
   {
@@ -3196,6 +3210,7 @@ const HANDED_OVER: Thread = [
     attachments: [],
     userEdit: [{path: 'notes.md', change: 'edited'}],
     reply: [],
+    subagents: [],
     label: null,
   },
 ]
@@ -3315,6 +3330,7 @@ it('keeps the line that explains the labels when a rebuilt thread resumes in a n
       prompt: FIRST_PROMPT,
       attachments: [],
       reply: [{type: 'text', text: STARTED.turn(0).text}],
+      subagents: [],
       label: null,
     },
   ]
@@ -3485,6 +3501,7 @@ it('hands a Thread over with each earlier Prompt’s path lines in its own user 
       prompt: 'Sum these up.',
       attachments: [byPathOnly(report), chart, notes],
       reply: [{type: 'text', text: 'Sales rose.'}],
+      subagents: [],
       label: '[Reply written by Haiku 5.5]',
     },
   ]
@@ -3537,6 +3554,7 @@ it('rebuilds a thread when earlier files can no longer be read: each gets a line
       prompt: 'Sum these up.',
       attachments: [notes, chart, archive, photo],
       reply: [{type: 'text', text: 'Sales rose.'}],
+      subagents: [],
       label: null,
     },
   ]
@@ -3574,6 +3592,7 @@ it('replays an earlier Prompt’s path line and image inside its <prompt> in the
       prompt: 'What is this?',
       attachments: [chart],
       reply: [{type: 'text', text: 'A chart.'}],
+      subagents: [],
       label: null,
     },
   ]
@@ -3837,4 +3856,637 @@ it('passes an HTTP MCP server its URL and headers, asking before any tool not ma
       },
     ],
   ])
+})
+
+const SUBAGENTS = readRecording('subagents.ndjson')
+const STOPPED_SUBAGENTS = readRecording('subagents-stopped.ndjson')
+const CHEAPEST_MODEL = 'gpt-6-luna'
+
+const SUBAGENTS_PROMPT =
+  'Start two subagents in parallel, named alpha and beta, each on the model gpt-6-luna with reasoning effort low. alpha runs exactly the shell command `touch alpha.txt` and beta runs exactly `touch beta.txt`, once each, without asking for escalated permissions, then replies with one short line saying whether it worked. Wait for both, then reply with their two lines.'
+
+const STOPPED_SUBAGENTS_PROMPT =
+  'Start two subagents in parallel, named one and two, each on the model gpt-6-luna with reasoning effort low. Each runs exactly the shell command `sleep 20 && echo done` once and replies with what it printed. Wait for both, then reply with their two outputs.'
+
+const RecordedLine = z.looseObject({
+  kind: z.string(),
+  message: z
+    .looseObject({
+      id: z.number().optional(),
+      method: z.string().optional(),
+      params: z
+        .looseObject({
+          threadId: z.string().optional(),
+          item: z
+            .looseObject({type: z.string(), phase: z.string().nullish()})
+            .optional(),
+        })
+        .optional(),
+    })
+    .optional(),
+})
+
+type RecordedLine = z.infer<typeof RecordedLine>
+
+/** A copy of a recording with its lines moved, changed or left out. */
+function rearranged(
+  name: string,
+  edit: (lines: string[], parsed: RecordedLine[]) => string[]
+) {
+  const lines = fs
+    .readFileSync(path.join(RECORDINGS, name), 'utf8')
+    .split('\n')
+    .filter(Boolean)
+
+  const file = path.join(folder('uz-recording-'), name)
+
+  fs.writeFileSync(
+    file,
+    `${edit(
+      lines,
+      lines.map(line => RecordedLine.parse(JSON.parse(line)))
+    ).join('\n')}\n`
+  )
+
+  return file
+}
+
+function lineOf(
+  parsed: RecordedLine[],
+  method: string,
+  threadId: string,
+  itemType?: string
+) {
+  const at = parsed.findLastIndex(
+    line =>
+      line.message?.method === method &&
+      line.message.params?.threadId === threadId &&
+      (itemType === undefined || line.message.params.item?.type === itemType)
+  )
+
+  if (at === -1)
+    throw new Error(`The recording has no ${method} on ${threadId}`)
+
+  return at
+}
+
+const LineMessage = z.looseObject({
+  message: z.looseObject({
+    params: z.looseObject({
+      item: z.looseObject({}).optional(),
+      turn: z.looseObject({}).optional(),
+    }),
+  }),
+})
+
+type LineParams = z.infer<typeof LineMessage>['message']['params']
+
+function withParams(
+  line: string | undefined,
+  change: (params: LineParams) => LineParams
+) {
+  const parsed = LineMessage.parse(JSON.parse(line ?? '{}'))
+
+  return JSON.stringify({
+    ...parsed,
+    message: {...parsed.message, params: change(parsed.message.params)},
+  })
+}
+
+function asFollowUp(params: LineParams) {
+  return {...params, turn: {...params.turn, id: 'follow-up'}}
+}
+
+function finishedIn(events: Streamed[]) {
+  return events
+    .flatMap(event =>
+      event.type === 'SUBAGENT_FINISHED'
+        ? [`${event.subagentId} ${event.status}`]
+        : []
+    )
+    .toSorted((a, b) => a.localeCompare(b))
+}
+
+function subagentsRunningIn(events: Streamed[]) {
+  return new Set(
+    events.flatMap(event =>
+      event.type === 'TOOL_CALL_START' && event.subagentId
+        ? [event.subagentId]
+        : []
+    )
+  ).size
+}
+
+it('under Supervised, shows each Subagent the Reply starts with its Model, tokens, steps and final answer, asks before its command on a card naming it, and keeps its steps out of the Reply’s own', async () => {
+  const codex = await setUp(['subagents.ndjson'])
+
+  const events = await codex.reply(SUBAGENTS_PROMPT, null, {
+    model: CHEAPEST_MODEL,
+    permissionMode: 'supervised',
+  })
+
+  const recorded = SUBAGENTS.subagents()
+  const steps = events.filter(isReplyEvent).reduce(foldSubagentSteps, {})
+
+  expect(recorded.length).toBe(2)
+  expect(shown(events).subagents).toEqual(
+    recorded.map(subagent => ({
+      id: subagent.id,
+      parentId: null,
+      toolCallId: null,
+      task: null,
+      model: subagent.model,
+      status: 'complete',
+      tokens: subagent.tokens,
+      result: subagent.result,
+    }))
+  )
+  expect(
+    cardsIn(events).filter(event => event.type === 'APPROVAL_REQUESTED')
+  ).toEqual(
+    recorded.map(subagent =>
+      expect.objectContaining({
+        subagentId: subagent.id,
+        toolCallId: subagent.commands[0],
+      })
+    )
+  )
+
+  for (const subagent of recorded) {
+    expect(steps[subagent.id]).toContainEqual(
+      expect.objectContaining({
+        type: 'tool-call',
+        toolCallId: subagent.commands[0],
+        result: expect.objectContaining({isError: false}),
+      })
+    )
+    expect(steps[subagent.id]?.at(-1)).toEqual({
+      type: 'text',
+      text: subagent.result,
+    })
+  }
+
+  expect(shown(events).content).toEqual([
+    {type: 'text', text: SUBAGENTS.turn(0).text},
+  ])
+  expect(events.at(-1)).toMatchObject({status: 'complete'})
+  expect(codex.reports()[0]?.answers).toEqual([
+    {id: 0, result: {decision: 'accept'}},
+    {id: 1, result: {decision: 'accept'}},
+  ])
+})
+
+it('ends a Reply complete when one of its Subagents failed, that Subagent failed', async () => {
+  const [first, second] = SUBAGENTS.subagents()
+
+  if (!first || !second) throw new Error('The recording has two Subagents')
+
+  const file = rearranged('subagents.ndjson', (lines, parsed) => {
+    const firstEnded = lineOf(parsed, 'turn/completed', first.id)
+
+    const failed = withParams(lines[firstEnded], params => ({
+      ...params,
+      turn: {
+        ...params.turn,
+        status: 'failed',
+        error: {message: 'Stand-in failure.', codexErrorInfo: null},
+      },
+    }))
+
+    return lines.map((line, at) => (at === firstEnded ? failed : line))
+  })
+
+  const codex = await setUp([file])
+
+  const events = await codex.reply(SUBAGENTS_PROMPT, null, {
+    model: CHEAPEST_MODEL,
+    permissionMode: 'supervised',
+  })
+
+  expect(finishedIn(events)).toEqual(
+    [`${first.id} failed`, `${second.id} complete`].toSorted((a, b) =>
+      a.localeCompare(b)
+    )
+  )
+  expect(events.at(-1)).toMatchObject({
+    type: 'RUN_FINISHED',
+    status: 'complete',
+  })
+})
+
+it('ends a Reply whose own turn finished first only once each Subagent has, leaving out what Codex sends on a turn after it ended and each Subagent’s tokens from the Context size', async () => {
+  const {id: threadId} = SUBAGENTS.thread('thread/start')
+  const [first, second] = SUBAGENTS.subagents()
+
+  if (!first || !second) throw new Error('The recording has two Subagents')
+
+  let countedBeforeEnd = 0
+
+  const file = rearranged('subagents.ndjson', (lines, parsed) => {
+    const replyEnded = lineOf(parsed, 'turn/completed', threadId)
+    const secondStarted = lineOf(parsed, 'turn/started', second.id)
+
+    countedBeforeEnd = parsed
+      .slice(0, secondStarted)
+      .filter(
+        line =>
+          line.message?.method === 'thread/tokenUsage/updated' &&
+          line.message.params?.threadId === threadId
+      ).length
+
+    const firstAnswered = lineOf(
+      parsed,
+      'item/completed',
+      first.id,
+      'agentMessage'
+    )
+
+    const firstEnded = lineOf(parsed, 'turn/completed', first.id)
+
+    const late = withParams(lines[firstAnswered], params => ({
+      ...params,
+      item: {...params.item, id: 'late', text: 'LATE'},
+    }))
+
+    return lines.flatMap((line, at) => {
+      if (at === replyEnded) return []
+
+      if (at === secondStarted) return [line, lines[replyEnded] ?? '']
+
+      if (at === firstEnded) return [line, late]
+
+      return [line]
+    })
+  })
+
+  const codex = await setUp([file])
+
+  const events = await codex.reply(SUBAGENTS_PROMPT, null, {
+    model: CHEAPEST_MODEL,
+    permissionMode: 'supervised',
+  })
+
+  expect(finishedIn(events)).toEqual(
+    [`${first.id} complete`, `${second.id} complete`].toSorted((a, b) =>
+      a.localeCompare(b)
+    )
+  )
+  expect(events.at(-1)).toMatchObject({status: 'complete'})
+  expect(countedBeforeEnd).toBeGreaterThan(0)
+  expect(shown(events).contextSize).toBe(
+    SUBAGENTS.turn(0).contextSizes[countedBeforeEnd - 1]
+  )
+  expect(JSON.stringify(events)).not.toContain('LATE')
+})
+
+it('ends a Reply whose own turn finished before any Subagent it started had begun its turn only once each Subagent has', async () => {
+  const {id: threadId} = SUBAGENTS.thread('thread/start')
+  const recorded = SUBAGENTS.subagents()
+  const [first, second] = recorded
+
+  if (!first || !second) throw new Error('The recording has two Subagents')
+
+  const file = rearranged('subagents.ndjson', (lines, parsed) => {
+    const replyEnded = lineOf(parsed, 'turn/completed', threadId)
+    const firstStarted = lineOf(parsed, 'turn/started', first.id)
+    const secondStarted = lineOf(parsed, 'turn/started', second.id)
+
+    return lines.flatMap((line, at) => {
+      if (at === replyEnded || at === firstStarted) return []
+
+      if (at === secondStarted) {
+        return [lines[replyEnded] ?? '', lines[firstStarted] ?? '', line]
+      }
+
+      return [line]
+    })
+  })
+
+  const codex = await setUp([file])
+
+  const events = await codex.reply(SUBAGENTS_PROMPT, null, {
+    model: CHEAPEST_MODEL,
+    permissionMode: 'supervised',
+  })
+
+  expect(finishedIn(events)).toEqual(
+    recorded
+      .map(subagent => `${subagent.id} complete`)
+      .toSorted((a, b) => a.localeCompare(b))
+  )
+  expect(events.at(-1)).toMatchObject({
+    type: 'RUN_FINISHED',
+    status: 'complete',
+  })
+})
+
+it('keeps a Reply open while a Subagent given more work runs another turn, shows it running again, and finishes it again with its new answer', async () => {
+  const {id: threadId} = SUBAGENTS.thread('thread/start')
+  const recorded = SUBAGENTS.subagents()
+  const [first, second] = recorded
+
+  if (!first || !second) throw new Error('The recording has two Subagents')
+
+  const file = rearranged('subagents.ndjson', (lines, parsed) => {
+    const replyEnded = lineOf(parsed, 'turn/completed', threadId)
+    const firstEnded = lineOf(parsed, 'turn/completed', first.id)
+
+    const followUpStarted = withParams(
+      lines[lineOf(parsed, 'turn/started', first.id)],
+      asFollowUp
+    )
+
+    const followUpAnswered = withParams(
+      lines[lineOf(parsed, 'item/completed', first.id, 'agentMessage')],
+      params => ({
+        ...params,
+        turnId: 'follow-up',
+        item: {...params.item, id: 'follow-up-answer', text: 'FOLLOW-UP'},
+      })
+    )
+
+    const followUpEnded = withParams(lines[firstEnded], asFollowUp)
+
+    return lines.flatMap((line, at) => {
+      if (at === firstEnded) return [line, followUpStarted]
+
+      if (at === replyEnded) return [line, followUpAnswered, followUpEnded]
+
+      return [line]
+    })
+  })
+
+  const codex = await setUp([file])
+
+  const events = await codex.reply(SUBAGENTS_PROMPT, null, {
+    model: CHEAPEST_MODEL,
+    permissionMode: 'supervised',
+  })
+
+  expect(finishedIn(events)).toEqual(
+    [
+      `${first.id} complete`,
+      `${first.id} complete`,
+      `${second.id} complete`,
+    ].toSorted((a, b) => a.localeCompare(b))
+  )
+
+  const followUpFinished = events.findLastIndex(
+    event => event.type === 'SUBAGENT_FINISHED' && event.subagentId === first.id
+  )
+
+  expect(
+    shown(events.slice(0, followUpFinished)).subagents.find(
+      subagent => subagent.id === first.id
+    )?.status
+  ).toBe('running')
+  expect(
+    shown(events).subagents.find(subagent => subagent.id === first.id)?.result
+  ).toBe('FOLLOW-UP')
+  expect(events.at(-1)).toMatchObject({
+    type: 'RUN_FINISHED',
+    status: 'complete',
+  })
+})
+
+it('stops the Reply’s turn and each running Subagent’s, which a Stop of the Reply’s turn alone leaves running, and ends the Reply and both Subagents stopped', async () => {
+  const codex = await setUp(['subagents-stopped.ndjson'])
+
+  const events = await codex.reply(STOPPED_SUBAGENTS_PROMPT, null, {
+    model: CHEAPEST_MODEL,
+    stopWhen: seen => subagentsRunningIn(seen) === 2,
+  })
+
+  const recorded = STOPPED_SUBAGENTS.subagents()
+  const {id: threadId} = STOPPED_SUBAGENTS.thread('thread/start')
+
+  await codex.allClosed()
+
+  expect(codex.reports()[0]?.interrupts).toEqual([
+    {threadId, turnId: STOPPED_SUBAGENTS.turn(0).id},
+    ...recorded.map(subagent => ({
+      threadId: subagent.id,
+      turnId: subagent.turnId,
+    })),
+  ])
+  expect(finishedIn(events)).toEqual(
+    recorded
+      .map(subagent => `${subagent.id} stopped`)
+      .toSorted((a, b) => a.localeCompare(b))
+  )
+  expect(events.at(-1)).toMatchObject({
+    type: 'RUN_FINISHED',
+    status: 'stopped',
+  })
+})
+
+it('stops a Subagent the Reply started whose own turn begins after the Stop, once it begins', async () => {
+  const recorded = STOPPED_SUBAGENTS.subagents()
+  const {id: threadId} = STOPPED_SUBAGENTS.thread('thread/start')
+  const [first, second] = recorded
+
+  if (!first || !second) throw new Error('The recording has two Subagents')
+
+  const file = rearranged('subagents-stopped.ndjson', (lines, parsed) => {
+    const interrupted = parsed.findIndex(
+      line =>
+        line.kind === 'in' &&
+        line.message?.method === 'turn/interrupt' &&
+        line.message.params?.threadId === second.id
+    )
+
+    const answered = parsed.findIndex(
+      line =>
+        line.kind === 'out' &&
+        line.message?.method === undefined &&
+        line.message?.id === parsed[interrupted]?.message?.id
+    )
+
+    const late = [
+      lineOf(parsed, 'turn/started', second.id),
+      interrupted,
+      answered,
+      lineOf(parsed, 'turn/completed', second.id),
+    ]
+
+    const replyInterrupted = parsed.findIndex(
+      line =>
+        line.kind === 'in' &&
+        line.message?.method === 'turn/interrupt' &&
+        line.message.params?.threadId === threadId
+    )
+
+    const replyAnswered = parsed.findIndex(
+      line =>
+        line.kind === 'out' &&
+        line.message?.method === undefined &&
+        line.message?.id === parsed[replyInterrupted]?.message?.id
+    )
+
+    // The harness awaits the Stop, which waits for the Reply's interrupt to be answered.
+    const lateAfter = Math.max(
+      lineOf(parsed, 'turn/completed', first.id),
+      replyAnswered
+    )
+
+    return lines.flatMap((line, at) => {
+      if (at === lateAfter)
+        return [line, ...late.map(each => lines[each] ?? '')]
+
+      if (parsed[at]?.message?.params?.threadId === second.id) return []
+
+      return [line]
+    })
+  })
+
+  const codex = await setUp([file])
+
+  const events = await codex.reply(STOPPED_SUBAGENTS_PROMPT, null, {
+    model: CHEAPEST_MODEL,
+    stopWhen: seen =>
+      seen.filter(event => event.type === 'SUBAGENT_STARTED').length === 2,
+  })
+
+  await codex.allClosed()
+
+  expect(codex.reports()[0]?.interrupts).toEqual([
+    {threadId, turnId: STOPPED_SUBAGENTS.turn(0).id},
+    ...recorded.map(subagent => ({
+      threadId: subagent.id,
+      turnId: subagent.turnId,
+    })),
+  ])
+  expect(finishedIn(events)).toEqual(
+    recorded
+      .map(subagent => `${subagent.id} stopped`)
+      .toSorted((a, b) => a.localeCompare(b))
+  )
+  expect(events.at(-1)).toMatchObject({
+    type: 'RUN_FINISHED',
+    status: 'stopped',
+  })
+})
+
+it('stops only the running Subagents’ turns when a Stop comes after the Reply’s own turn completed, and ends the Reply and both Subagents stopped', async () => {
+  const {id: threadId} = STOPPED_SUBAGENTS.thread('thread/start')
+  const recorded = STOPPED_SUBAGENTS.subagents()
+
+  const file = rearranged('subagents-stopped.ndjson', (lines, parsed) => {
+    const replyInterrupted = parsed.findIndex(
+      line =>
+        line.kind === 'in' &&
+        line.message?.method === 'turn/interrupt' &&
+        line.message.params?.threadId === threadId
+    )
+
+    const answered = parsed.findIndex(
+      line =>
+        line.kind === 'out' &&
+        line.message?.method === undefined &&
+        line.message?.id === parsed[replyInterrupted]?.message?.id
+    )
+
+    const replyEnded = lineOf(parsed, 'turn/completed', threadId)
+
+    const completed = withParams(lines[replyEnded], params => ({
+      ...params,
+      turn: {...params.turn, status: 'completed'},
+    }))
+
+    const lastStep = parsed.findLastIndex(
+      (line, at) =>
+        at < replyInterrupted && line.message?.method === 'item/started'
+    )
+
+    return lines.flatMap((line, at) => {
+      if ([replyInterrupted, answered, replyEnded].includes(at)) return []
+
+      if (at === lastStep) return [completed, line]
+
+      return [line]
+    })
+  })
+
+  const codex = await setUp([file])
+
+  const events = await codex.reply(STOPPED_SUBAGENTS_PROMPT, null, {
+    model: CHEAPEST_MODEL,
+    stopWhen: seen => subagentsRunningIn(seen) === 2,
+  })
+
+  await codex.allClosed()
+
+  expect(codex.reports()[0]?.interrupts).toEqual(
+    recorded.map(subagent => ({threadId: subagent.id, turnId: subagent.turnId}))
+  )
+  expect(finishedIn(events)).toEqual(
+    recorded
+      .map(subagent => `${subagent.id} stopped`)
+      .toSorted((a, b) => a.localeCompare(b))
+  )
+  expect(events.at(-1)).toMatchObject({
+    type: 'RUN_FINISHED',
+    status: 'stopped',
+  })
+})
+
+it('interrupts the running Subagents of a Reply whose own turn failed', async () => {
+  const {id: threadId} = STOPPED_SUBAGENTS.thread('thread/start')
+  const recorded = STOPPED_SUBAGENTS.subagents()
+
+  const file = rearranged('subagents-stopped.ndjson', (lines, parsed) => {
+    const interrupts = parsed.flatMap((line, at) =>
+      line.kind === 'in' && line.message?.method === 'turn/interrupt'
+        ? [at]
+        : []
+    )
+
+    const [replyInterrupted = 0, ...subagentsInterrupted] = interrupts
+
+    const asked = new Set(
+      subagentsInterrupted.map(at => parsed[at]?.message?.id)
+    )
+
+    const answers = parsed.flatMap((line, at) =>
+      line.kind === 'out' &&
+      line.message?.method === undefined &&
+      asked.has(line.message?.id)
+        ? [at]
+        : []
+    )
+
+    const failed = withParams(
+      lines[lineOf(parsed, 'turn/completed', threadId)],
+      params => ({
+        ...params,
+        turn: {
+          ...params.turn,
+          status: 'failed',
+          error: {message: 'Stand-in failure.', codexErrorInfo: null},
+        },
+      })
+    )
+
+    return [
+      ...lines.slice(0, replyInterrupted),
+      failed,
+      ...subagentsInterrupted.map(at => lines[at] ?? ''),
+      ...answers.map(at => lines[at] ?? ''),
+      '{"kind":"end"}',
+    ]
+  })
+
+  const codex = await setUp([file])
+
+  const events = await codex.reply(STOPPED_SUBAGENTS_PROMPT, null, {
+    model: CHEAPEST_MODEL,
+  })
+
+  await codex.allClosed()
+
+  expect(events.at(-1)).toMatchObject({type: 'RUN_FINISHED', status: 'failed'})
+  expect(codex.reports()[0]?.interrupts).toEqual(
+    recorded.map(subagent => ({threadId: subagent.id, turnId: subagent.turnId}))
+  )
+  expect(codex.reports()[0]?.ended).toBe('input-closed')
 })

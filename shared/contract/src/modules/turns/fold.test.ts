@@ -2,7 +2,7 @@ import type {ReplyEvent} from './schemas'
 
 import {expect, it} from 'vitest'
 
-import {NEW_REPLY, foldReplyEvent} from './fold'
+import {NEW_REPLY, foldReplyEvent, foldSubagentSteps} from './fold'
 
 const ids = {
   treeId: '01a16096-00ad-7d3b-8205-6b76ddc26ce0',
@@ -136,6 +136,7 @@ it('takes the Context size the Provider reports and the final status', () => {
     failure: null,
     compacted: false,
     rebuilt: false,
+    subagents: [],
   })
 })
 
@@ -211,4 +212,142 @@ it('keeps why the Reply failed, and clears it when it ends another way', () => {
       {type: 'RUN_FINISHED', status: 'stopped'}
     )
   ).toMatchObject({status: 'stopped', failure: null})
+})
+
+it('keeps a row for each Subagent, from its start to its result', () => {
+  const reply = fold(
+    {type: 'TOOL_CALL_START', toolCallId: 'call-1', toolName: 'Agent'},
+    {
+      type: 'SUBAGENT_STARTED',
+      subagentId: 's1',
+      toolCallId: 'call-1',
+      task: 'Find the bug',
+      model: null,
+    },
+    {
+      type: 'SUBAGENT_STARTED',
+      subagentId: 's2',
+      parentSubagentId: 's1',
+      task: null,
+      model: 'gpt-6-luna',
+    },
+    {type: 'SUBAGENT_UPDATED', subagentId: 's1', model: 'claude-haiku-5-5'},
+    {type: 'SUBAGENT_UPDATED', subagentId: 's1', tokens: 1200},
+    {
+      type: 'SUBAGENT_FINISHED',
+      subagentId: 's2',
+      status: 'failed',
+      result: null,
+    },
+    {
+      type: 'SUBAGENT_FINISHED',
+      subagentId: 's1',
+      status: 'complete',
+      result: 'Line 4 divides by zero.',
+      tokens: 3400,
+    },
+    {type: 'RUN_FINISHED', status: 'complete'}
+  )
+
+  expect(reply.status).toBe('complete')
+  expect(reply.subagents).toEqual([
+    {
+      id: 's1',
+      parentId: null,
+      toolCallId: 'call-1',
+      task: 'Find the bug',
+      model: 'claude-haiku-5-5',
+      status: 'complete',
+      tokens: 3400,
+      result: 'Line 4 divides by zero.',
+    },
+    {
+      id: 's2',
+      parentId: 's1',
+      toolCallId: null,
+      task: null,
+      model: 'gpt-6-luna',
+      status: 'failed',
+      tokens: null,
+      result: null,
+    },
+  ])
+})
+
+it('never adds a Subagent’s tokens to the Context size', () => {
+  const reply = fold(
+    {type: 'SUBAGENT_STARTED', subagentId: 's1', task: 'Look', model: null},
+    {
+      type: 'TOKENS',
+      subagentId: 's1',
+      inputTokens: 900,
+      outputTokens: 100,
+      contextSize: 1000,
+    },
+    {type: 'SUBAGENT_UPDATED', subagentId: 's1', tokens: 1000}
+  )
+
+  expect(reply.contextSize).toBeNull()
+  expect(reply.subagents[0]?.tokens).toBe(1000)
+})
+
+it('marks a Subagent still running when its Reply ends as stopped', () => {
+  const reply = fold(
+    {type: 'SUBAGENT_STARTED', subagentId: 's1', task: 'Look', model: null},
+    {type: 'RUN_FINISHED', status: 'stopped'}
+  )
+
+  expect(reply.subagents[0]?.status).toBe('stopped')
+})
+
+it('shows a finished Subagent given another turn running again, with no answer until its new one', () => {
+  const reply = fold(
+    {type: 'SUBAGENT_STARTED', subagentId: 's1', task: null, model: null},
+    {
+      type: 'SUBAGENT_FINISHED',
+      subagentId: 's1',
+      status: 'complete',
+      result: 'First answer.',
+    },
+    {type: 'SUBAGENT_UPDATED', subagentId: 's1', status: 'running'}
+  )
+
+  expect(reply.subagents[0]).toMatchObject({status: 'running', result: null})
+})
+
+it('folds a Subagent’s own tool calls and messages into its steps alone', () => {
+  const events = [
+    {...ids, type: 'TEXT_DELTA', delta: 'Main thread'},
+    {...ids, subagentId: 's1', type: 'TEXT_DELTA', delta: 'Looking.'},
+    {
+      ...ids,
+      subagentId: 's1',
+      type: 'TOOL_CALL_START',
+      toolCallId: 't1',
+      toolName: 'Bash',
+    },
+    {
+      ...ids,
+      subagentId: 's1',
+      type: 'TOOL_RESULT',
+      toolCallId: 't1',
+      content: 'ok',
+      isError: false,
+    },
+    {...ids, subagentId: 's2', type: 'TEXT_DELTA', delta: 'Other.'},
+  ] satisfies ReplyEvent[]
+
+  expect(events.reduce(foldSubagentSteps, {})).toEqual({
+    s1: [
+      {type: 'text', text: 'Looking.'},
+      {
+        type: 'tool-call',
+        toolCallId: 't1',
+        toolName: 'Bash',
+        args: '',
+        result: {content: 'ok', isError: false},
+      },
+    ],
+    s2: [{type: 'text', text: 'Other.'}],
+  })
 })

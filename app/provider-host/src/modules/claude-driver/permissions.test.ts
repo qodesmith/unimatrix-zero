@@ -926,3 +926,48 @@ it('under Auto, brings a call the Reviewer hands over to the usual card, at its 
     action: {kind: 'command', command: 'git push --force'},
   })
 })
+
+it("names the Subagent asking on its card, in place of the call's tool call", async () => {
+  const {folders, tree} = trees()
+  const events: ApprovalEvent[] = []
+  const approvals = createApprovals()
+
+  const asking = {
+    current: approvals.forReply(
+      {treeId: 't', replyId: 'r', grants: [], workingCopy: tree},
+      event => {
+        events.push(event)
+
+        if (event.type === 'APPROVAL_REQUESTED') {
+          queueMicrotask(() => approvals.answer(event.approvalId, 'allow-once'))
+        }
+      }
+    ),
+  }
+
+  const {canUseTool} = permissionOptions(
+    {
+      permissionMode: 'auto',
+      ...folders,
+      vendorProgram: {program: null, configDir: folders.configDir},
+    },
+    asking,
+    NO_MCP_TOOLS
+  )
+
+  await canUseTool?.(
+    'Write',
+    {file_path: path.join(tree, 'a.txt'), content: 'a'},
+    {
+      signal: new AbortController().signal,
+      toolUseID: 'u',
+      requestId: 'q',
+      agentID: 'task-1',
+    }
+  )
+
+  const requested = events.find(event => event.type === 'APPROVAL_REQUESTED')
+
+  expect(requested).toMatchObject({subagentId: 'task-1'})
+  expect(requested).not.toHaveProperty('toolCallId')
+})
