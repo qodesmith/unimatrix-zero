@@ -1,9 +1,8 @@
 import type {SearchSort} from '@uz/contract/search'
 
 /**
- * Starting weights, to tune on real data (#44): a title match outranks any
- * count of matching Turns, each further Turn counts for less, and recent
- * activity nudges between Trees that match alike.
+ * A title match outranks any count of matching Turns, each further Turn counts
+ * for less, and recent activity nudges between Trees that match about alike.
  */
 const TITLE_WEIGHT = 100
 
@@ -11,7 +10,7 @@ const RECENCY_WEIGHT = 0.5
 
 const RECENCY_HALF_LIFE_DAYS = 14
 
-const DAY_MS = 24 * 60 * 60 * 1000
+export const DAY_MS = 24 * 60 * 60 * 1000
 
 export interface Ranked {
   treeId: string

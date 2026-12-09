@@ -2,8 +2,9 @@ import type {TreeIndex} from './tree'
 import type {ParsedQuery} from '@uz/contract/search'
 
 import {findMatches, parseQuery} from '@uz/contract/search'
-import {useEffect, useRef, useState} from 'react'
+import {useEffect, useEffectEvent, useState} from 'react'
 
+import {dialogOpen} from './dialog-open'
 import {replyOf} from './tree'
 
 /** The `::highlight()` name `styles.css` draws. */
@@ -75,11 +76,7 @@ function useSearchMarks(
   root: HTMLElement | null,
   onCleared: () => void
 ) {
-  const cleared = useRef(onCleared)
-
-  useEffect(() => {
-    cleared.current = onCleared
-  })
+  const cleared = useEffectEvent(onCleared)
 
   useEffect(() => {
     const query = marks && parseQuery(marks.query)
@@ -109,8 +106,15 @@ function useSearchMarks(
       }
     }
 
+    /** The first Esc takes the marks away and nothing else. */
     function onKeyDown(event: KeyboardEvent) {
-      if (event.key === 'Escape') cleared.current()
+      if (event.key !== 'Escape' || event.defaultPrevented || dialogOpen()) {
+        return
+      }
+
+      event.preventDefault()
+      event.stopPropagation()
+      cleared()
     }
 
     mark()
@@ -124,7 +128,7 @@ function useSearchMarks(
       childList: true,
       characterData: true,
     })
-    // Capture: the slideout takes Esc to close before it would bubble here.
+    // Capture, to reach Esc before the slideout closes on it.
     globalThis.addEventListener('keydown', onKeyDown, true)
 
     return () => {

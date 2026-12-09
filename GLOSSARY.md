@@ -192,7 +192,7 @@ The base size of all text in the app, a Setting. Text grows with it, and so do t
 _Avoid_: Text size, zoom
 
 **Layout**:
-How the window is arranged, such as whether the sidebar is open, which the app remembers and restores on its own. It is never a Setting: the user changes it by arranging the window, not on the Settings page.
+How the window is arranged and what it last showed, such as whether the sidebar is open, how the Trees are sorted or which Trees were last opened from search, which the app remembers and restores on its own. It is never a Setting: the user changes it by using the window, not on the Settings page.
 _Avoid_: Window state, UI state, view state
 
 **Tools panel**:

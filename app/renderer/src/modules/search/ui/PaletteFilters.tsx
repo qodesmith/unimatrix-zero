@@ -9,7 +9,7 @@ import {
   SelectValue,
 } from '#shadcn/ui/select'
 import {Toggle} from '#shadcn/ui/toggle'
-import {ProviderIdSchema} from '@uz/contract/providers'
+import {PROVIDER_NAMES, ProviderIdSchema} from '@uz/contract/providers'
 import {SearchFiltersSchema, SearchSortSchema} from '@uz/contract/search'
 import {cn} from 'cn'
 
@@ -68,8 +68,10 @@ const DATE_CHOICES: Choice[] = [
 
 const PROVIDER_CHOICES: Choice[] = [
   {value: 'any', label: 'Any Provider'},
-  {value: 'claude', label: 'Used Claude'},
-  {value: 'chatgpt', label: 'Used ChatGPT'},
+  ...ProviderIdSchema.options.map(provider => ({
+    value: provider,
+    label: `Used ${PROVIDER_NAMES[provider]}`,
+  })),
 ]
 
 const SORT_CHOICES: Choice[] = [

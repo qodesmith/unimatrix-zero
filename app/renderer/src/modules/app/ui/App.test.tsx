@@ -1319,7 +1319,7 @@ describe('search', () => {
     })
   })
 
-  it('shows a Tree’s best match, every match with → and back to the Tree with ←, and opens a match at its Turn with only its matches marked, until Esc', async () => {
+  it('shows a Tree’s best match, every match with → and back to the Tree with ←, and opens a match at its Turn with only its matches marked, until an Esc that leaves the slideout open', async () => {
     const tree = savedTree({title: 'Trip planning'})
     const first = searchExchange(tree, null, 'Where?', 'Lisbon has trams.')
 
@@ -1387,6 +1387,9 @@ describe('search', () => {
     await userEvent.keyboard('{Escape}')
 
     await expect.poll(searchMarks).toEqual([])
+    expect(
+      document.querySelector('[data-slideout]')?.hasAttribute('data-open')
+    ).toBe(true)
   })
 
   it('says nothing matches with these filters, and clears them', async () => {

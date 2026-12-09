@@ -5,12 +5,16 @@ import type {KeyboardEvent} from 'react'
 
 import {Alert, AlertDescription} from '#shadcn/ui/alert'
 import {Button} from '#shadcn/ui/button'
-import {Dialog, DialogContent, DialogTitle} from '#shadcn/ui/dialog'
-import {Input} from '#shadcn/ui/input'
+import {
+  Command,
+  CommandDialog,
+  CommandGroup,
+  CommandInput,
+  CommandList,
+} from '#shadcn/ui/command'
 import {Kbd} from '#shadcn/ui/kbd'
 import {NO_SEARCH_FILTERS, parseQuery} from '@uz/contract/search'
-import {SearchIcon} from 'lucide-react'
-import {useId, useState} from 'react'
+import {useState} from 'react'
 
 import {expandable, openingOf, paletteRows, rowId} from '../palette-rows'
 import {recentTrees} from '../recent'
@@ -34,15 +38,15 @@ export function SearchPalette({
   ...body
 }: SearchPaletteProps) {
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent
-        showCloseButton={false}
-        className="top-[12vh] flex max-h-[72vh] translate-y-0 flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl"
-      >
-        <DialogTitle className="sr-only">Search all Trees</DialogTitle>
-        <PaletteBody {...body} onClose={() => onOpenChange(false)} />
-      </DialogContent>
-    </Dialog>
+    <CommandDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      title="Search all Trees"
+      description="Search the titles and Turns of every Tree."
+      className="top-[12vh] sm:max-w-2xl"
+    >
+      <PaletteBody {...body} onClose={() => onOpenChange(false)} />
+    </CommandDialog>
   )
 }
 
@@ -58,6 +62,28 @@ function treeIdOf(row: PaletteRow) {
   return row.kind === 'recent' ? row.tree.id : row.hit.treeId
 }
 
+function KeyHints() {
+  return (
+    <div className="flex gap-3 border-t px-4 py-2 text-xs text-muted-foreground">
+      <span>
+        <Kbd>↑</Kbd> <Kbd>↓</Kbd> move
+      </span>
+      <span>
+        <Kbd>→</Kbd> all matches in a Tree
+      </span>
+      <span>
+        <Kbd>←</Kbd> back
+      </span>
+      <span>
+        <Kbd>Enter</Kbd> open at that Turn
+      </span>
+      <span className="ml-auto">
+        <Kbd>Esc</Kbd> close
+      </span>
+    </div>
+  )
+}
+
 function PaletteBody({
   trees,
   collections,
@@ -68,9 +94,8 @@ function PaletteBody({
   const [typed, setTyped] = useState('')
   const [filters, setFilters] = useState<SearchFilters>(NO_SEARCH_FILTERS)
   const [sort, setSort] = useState<SearchSort>('best')
-  const [selected, setSelected] = useState(0)
+  const [selected, setSelected] = useState('')
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set())
-  const listId = useId()
 
   const {hits, pending, error} = useSearch(typed, filters, sort)
   const treeById = new Map(trees.map(tree => [tree.id, tree]))
@@ -82,13 +107,10 @@ function PaletteBody({
     expanded
   )
 
-  const at = Math.min(selected, Math.max(rows.length - 1, 0))
-  const current = rows[at]
+  const current = rows.find(row => rowId(row) === selected)
   const query = parseQuery(typed)
 
-  function openRow(row: PaletteRow | undefined) {
-    if (!row) return
-
+  function openRow(row: PaletteRow) {
     onOpenResult(openingOf(row), typed.trim())
     onClose()
   }
@@ -104,84 +126,52 @@ function PaletteBody({
     })
   }
 
-  function collapseTo(hit: SearchHit) {
-    setExpandedFor(hit, false)
-    setSelected(rows.findIndex(row => row.kind === 'hit' && row.hit === hit))
-  }
-
-  function onKeyDown(event: KeyboardEvent<HTMLInputElement>) {
+  function onKeyDown(event: KeyboardEvent) {
     const hit = hitOf(current)
 
-    switch (event.key) {
-      case 'ArrowDown':
-        event.preventDefault()
-        setSelected(Math.min(at + 1, rows.length - 1))
-        break
-      case 'ArrowUp':
-        event.preventDefault()
-        setSelected(Math.max(at - 1, 0))
-        break
-      case 'ArrowRight':
-        if (current?.kind === 'hit' && hit && expandable(hit)) {
-          event.preventDefault()
-          setExpandedFor(hit, true)
-        }
+    if (!hit) return
 
-        break
-      case 'ArrowLeft':
-        if (hit && (current?.kind === 'match' || expanded.has(hit.treeId))) {
-          event.preventDefault()
-          collapseTo(hit)
-        }
+    if (event.key === 'ArrowRight' && current?.kind === 'hit') {
+      if (!expandable(hit)) return
 
-        break
-      case 'Enter':
-        event.preventDefault()
-        openRow(current)
-        break
-      default:
+      event.preventDefault()
+      setExpandedFor(hit, true)
+    }
+
+    if (
+      event.key === 'ArrowLeft' &&
+      (current?.kind === 'match' || expanded.has(hit.treeId))
+    ) {
+      event.preventDefault()
+      setExpandedFor(hit, false)
+      setSelected(rowId({kind: 'hit', hit}))
     }
   }
 
   const filtered = JSON.stringify(filters) !== JSON.stringify(NO_SEARCH_FILTERS)
 
   return (
-    <>
-      <div className="flex items-center gap-2 border-b px-4">
-        <SearchIcon aria-hidden className="size-4 text-muted-foreground" />
-        <Input
-          autoFocus
-          role="combobox"
-          aria-label="Search all Trees"
-          aria-expanded
-          aria-controls={listId}
-          aria-activedescendant={current ? rowId(current) : undefined}
-          value={typed}
-          placeholder="Search Trees"
-          onChange={event => {
-            setTyped(event.target.value)
-            setSelected(0)
-          }}
-          onKeyDown={onKeyDown}
-          className="h-12 flex-1 rounded-none border-0 bg-transparent px-0 shadow-none focus-visible:ring-0 dark:bg-transparent"
-        />
-      </div>
+    <Command
+      shouldFilter={false}
+      value={selected}
+      onValueChange={setSelected}
+      onKeyDown={onKeyDown}
+      className="max-h-[72vh] rounded-none! p-0"
+    >
+      <CommandInput
+        aria-label="Search all Trees"
+        placeholder="Search Trees"
+        value={typed}
+        onValueChange={setTyped}
+      />
       <PaletteFilters
         filters={filters}
         sort={sort}
         collections={collections}
-        onFilters={changes => {
-          setFilters(was => ({...was, ...changes}))
-          setSelected(0)
-        }}
+        onFilters={changes => setFilters(was => ({...was, ...changes}))}
         onSort={setSort}
       />
-      <div className="min-h-0 flex-1 overflow-y-auto p-1.5">
-        {hits === null && (
-          <p className="px-2.5 pt-1.5 pb-1 text-xs font-medium text-muted-foreground">
-            Recent
-          </p>
-        )}
+      <CommandList label="Trees" className="max-h-none min-h-0 flex-1">
         {error !== null && (
           <Alert variant="destructive" className="m-2 w-auto">
             <AlertDescription>{error}</AlertDescription>
@@ -203,8 +193,8 @@ function PaletteBody({
             )}
           </p>
         )}
-        <div id={listId} role="listbox" aria-label="Trees">
-          {rows.map((row, index) => {
+        <CommandGroup heading={hits === null ? 'Recent' : undefined}>
+          {rows.map(row => {
             const tree = treeById.get(treeIdOf(row))
 
             if (!tree) return null
@@ -216,7 +206,6 @@ function PaletteBody({
                 key={rowId(row)}
                 id={rowId(row)}
                 row={row}
-                selected={index === at}
                 tree={tree}
                 collection={
                   tree.collectionId === null
@@ -226,28 +215,14 @@ function PaletteBody({
                 query={query}
                 sort={sort}
                 expanded={hit !== null && expanded.has(hit.treeId)}
-                onSelect={() => setSelected(index)}
                 onOpen={() => openRow(row)}
                 onToggle={one => setExpandedFor(one, !expanded.has(one.treeId))}
               />
             )
           })}
-        </div>
-      </div>
-      <div className="flex gap-3 border-t px-4 py-2 text-xs text-muted-foreground">
-        <span>
-          <Kbd>↑</Kbd> <Kbd>↓</Kbd> move
-        </span>
-        <span>
-          <Kbd>→</Kbd> all matches in a Tree
-        </span>
-        <span>
-          <Kbd>Enter</Kbd> open at that Turn
-        </span>
-        <span className="ml-auto">
-          <Kbd>Esc</Kbd> close
-        </span>
-      </div>
-    </>
+        </CommandGroup>
+      </CommandList>
+      <KeyHints />
+    </Command>
   )
 }

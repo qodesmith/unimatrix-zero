@@ -291,6 +291,22 @@ describe('a hit', () => {
     expect(hit?.providers).toEqual(['chatgpt', 'claude'])
   })
 
+  it('lists the first 30 matching Turns, and still shows a matching Reply further down', () => {
+    const tree = addTree()
+
+    for (let n = 1; n <= 31; n += 1) {
+      addExchange(tree, {prompt: `kafka ${n}`, reply: 'no', daysAgo: 40 - n})
+    }
+
+    const late = addExchange(tree, {prompt: 'p', reply: 'kafka', daysAgo: 1})
+
+    const [hit] = search('kafka')
+
+    expect(hit?.matchCount).toBe(32)
+    expect(hit?.matches).toHaveLength(30)
+    expect(hit?.best?.replyId).toBe(late.replyId)
+  })
+
   it('cuts a long Turn to a line around its first match', () => {
     const tree = addTree()
     addExchange(tree, {

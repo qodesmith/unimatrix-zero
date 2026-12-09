@@ -3,8 +3,7 @@ import type {
   ParsedQuery,
   SearchFilters,
   SearchHit,
-  SearchMatch,
-  SearchSort,
+  SearchMatch,SearchTreesCommand
 } from '@uz/contract/search'
 import type {SQL} from 'drizzle-orm'
 
@@ -13,20 +12,19 @@ import {findMatches, parseQuery} from '@uz/contract/search'
 import {sql} from 'drizzle-orm'
 import {z} from 'zod'
 
-import {ranked} from './ranking'
+import {DAY_MS, ranked} from './ranking'
 import {snippetOf} from './snippet'
 
 const MAX_HITS = 50
 
 const MATCHES_PER_HIT = 30
 
-const DAY_MS = 24 * 60 * 60 * 1000
+/** A Tree's Turns as they were written, each Prompt before its Reply. */
+const TREE_ORDER = sql.raw(
+  'coalesce(p.created_at, r.created_at), coalesce(d.prompt_id, r.prompt_id), d.kind'
+)
 
-export interface SearchRequest {
-  query: string
-  filters: SearchFilters
-  sort: SearchSort
-}
+export type SearchRequest = Omit<z.infer<typeof SearchTreesCommand>, 'type'>
 
 /** Each typed word quoted, so FTS5 never reads it as its own syntax. */
 function ftsQuery({terms}: ParsedQuery) {
@@ -38,7 +36,7 @@ function likePattern(term: string) {
 }
 
 /** Every word of the query in one doc: the title, or one Turn. */
-function matching(query: ParsedQuery): SQL {
+function everyWordInOneDoc(query: ParsedQuery): SQL {
   if (query.mode === 'prefix') {
     return sql`d.rowid IN (SELECT rowid FROM search_fts WHERE search_fts MATCH ${ftsQuery(query)})`
   }
@@ -58,7 +56,7 @@ const CountRowSchema = z.object({
   turns: z.number(),
 })
 
-function counts(db: Database, where: SQL, titlesOnly: boolean) {
+function matchCountsByTree(db: Database, where: SQL, titlesOnly: boolean) {
   const kinds = titlesOnly ? sql`AND d.kind = 'title'` : sql``
 
   return db
@@ -120,7 +118,7 @@ function activeSince(date: SearchFilters['date'], now: Date): Date | null {
   return new Date(now.getTime() - DAYS_BACK[date] * DAY_MS)
 }
 
-function kept(filters: SearchFilters, now: Date) {
+function passesFilters(filters: SearchFilters, now: Date) {
   const since = activeSince(filters.date, now)
 
   return (tree: TreeDetails) =>
@@ -139,24 +137,27 @@ const MatchRowSchema = z.object({
   model: z.string().nullable(),
   body: z.string(),
   names: z.string(),
+  listed: z.number(),
+  first_reply: z.number(),
 })
 
 function matchRows(db: Database, where: SQL, treeIds: string[]) {
   return db
     .all(
-      sql`SELECT tree_id, prompt_id, reply_id, provider, model, body, names FROM (
+      sql`SELECT tree_id, prompt_id, reply_id, provider, model, body, names,
+          n <= ${MATCHES_PER_HIT} AS listed, kind = 'reply' AND nth_of_kind = 1 AS first_reply
+        FROM (
           SELECT d.tree_id, coalesce(d.prompt_id, r.prompt_id) AS prompt_id, d.reply_id,
-            r.provider, r.model, d.body, d.names,
-            row_number() OVER (
-              PARTITION BY d.tree_id
-              ORDER BY coalesce(p.created_at, r.created_at), coalesce(d.prompt_id, r.prompt_id), d.kind
-            ) AS n
+            r.provider, r.model, d.body, d.names, d.kind,
+            row_number() OVER (PARTITION BY d.tree_id ORDER BY ${TREE_ORDER}) AS n,
+            row_number() OVER (PARTITION BY d.tree_id, d.kind ORDER BY ${TREE_ORDER}) AS nth_of_kind
           FROM search_docs d
           LEFT JOIN prompts p ON p.id = d.prompt_id
           LEFT JOIN replies r ON r.id = d.reply_id
           WHERE ${where} AND d.kind <> 'title'
             AND d.tree_id IN (SELECT value FROM json_each(${JSON.stringify(treeIds)}))
-        ) WHERE n <= ${MATCHES_PER_HIT} ORDER BY tree_id, n`
+        ) WHERE n <= ${MATCHES_PER_HIT} OR (kind = 'reply' AND nth_of_kind = 1)
+        ORDER BY tree_id, n`
     )
     .map(row => MatchRowSchema.parse(row))
 }
@@ -191,8 +192,8 @@ export function searchTrees(
 
   if (!query) return []
 
-  const where = matching(query)
-  const counted = counts(db, where, filters.titlesOnly)
+  const where = everyWordInOneDoc(query)
+  const counted = matchCountsByTree(db, where, filters.titlesOnly)
 
   const details = new Map(
     treeDetails(
@@ -205,7 +206,7 @@ export function searchTrees(
     counted.flatMap(row => {
       const tree = details.get(row.tree_id)
 
-      return tree && kept(filters, now)(tree)
+      return tree && passesFilters(filters, now)(tree)
         ? [{...tree, titleMatch: row.title === 1, matchCount: row.turns}]
         : []
     }),
@@ -225,17 +226,18 @@ export function searchTrees(
   )
 
   return top.map(tree => {
-    const found = (matches.get(tree.treeId) ?? []).map(row =>
-      toMatch(row, query)
-    )
+    const rows = matches.get(tree.treeId) ?? []
+    const best = rows.find(row => row.first_reply === 1) ?? rows[0]
 
     return {
       treeId: tree.treeId,
       titleMatch: tree.titleMatch,
       providers: tree.providers,
       matchCount: tree.matchCount,
-      best: found.find(match => match.replyId !== null) ?? found[0] ?? null,
-      matches: found,
+      best: best ? toMatch(best, query) : null,
+      matches: rows.flatMap(row =>
+        row.listed === 1 ? [toMatch(row, query)] : []
+      ),
     }
   })
 }

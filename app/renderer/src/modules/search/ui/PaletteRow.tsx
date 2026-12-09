@@ -15,9 +15,10 @@ import {useModelName} from '#modules/models/main'
 import {relativeTime, treeName, useNow} from '#modules/trees/main'
 import {Badge} from '#shadcn/ui/badge'
 import {Button} from '#shadcn/ui/button'
+import {CommandItem} from '#shadcn/ui/command'
 import {findMatches} from '@uz/contract/search'
 import {cn} from 'cn'
-import {FolderIcon, PaperclipIcon} from 'lucide-react'
+import {FolderIcon, GitForkIcon, PaperclipIcon} from 'lucide-react'
 
 import {markedText} from '../marked-text'
 import {expandable} from '../palette-rows'
@@ -26,7 +27,7 @@ function Marked({text}: {text: MarkedText}) {
   return text.map((part, index) =>
     part.marked ? (
       // oxlint-disable-next-line react/no-array-index-key -- the parts never reorder
-      <mark key={index} className="rounded-xs bg-primary/20 text-inherit">
+      <mark key={index} className="rounded-xs bg-primary/25 text-inherit">
         {part.text}
       </mark>
     ) : (
@@ -89,47 +90,32 @@ function When({at}: {at: string}) {
 interface RowProps {
   row: PaletteRow
   id: string
-  selected: boolean
   tree: Tree
   collection: Collection | undefined
   query: ParsedQuery | null
   sort: SearchSort
   expanded: boolean
-  onSelect: () => void
   onOpen: () => void
   onToggle: (hit: SearchHit) => void
 }
 
 function Option({
   id,
-  selected,
-  onSelect,
   onOpen,
   className,
   children,
-}: Pick<RowProps, 'id' | 'selected' | 'onSelect' | 'onOpen'> & {
+}: Pick<RowProps, 'id' | 'onOpen'> & {
   className?: string
   children: ReactNode
 }) {
   return (
-    <div
-      ref={element => {
-        if (selected) element?.scrollIntoView({block: 'nearest'})
-      }}
-      id={id}
-      role="option"
-      aria-selected={selected}
-      tabIndex={-1}
-      onMouseMove={onSelect}
-      onClick={onOpen}
-      className={cn(
-        'flex cursor-default flex-col gap-0.5 rounded-md px-2.5 py-1.5',
-        selected && 'bg-accent text-accent-foreground',
-        className
-      )}
+    <CommandItem
+      value={id}
+      onSelect={onOpen}
+      className={cn('flex-col items-stretch gap-0.5 px-2.5', className)}
     >
       {children}
-    </div>
+    </CommandItem>
   )
 }
 
@@ -141,11 +127,18 @@ function TreeLine({
 }: Pick<RowProps, 'tree' | 'collection' | 'sort'> & {children: ReactNode}) {
   return (
     <span className="flex min-w-0 items-center gap-2 text-sm">
+      <GitForkIcon aria-hidden className="size-3.5 text-muted-foreground" />
       {children}
       <CollectionName collection={collection} />
       <When at={sort === 'created' ? tree.createdAt : tree.lastActiveAt} />
     </span>
   )
+}
+
+function hideLabel(hit: SearchHit) {
+  return hit.matches.length < hit.matchCount
+    ? `▾ Hide matches (the first ${hit.matches.length} of ${hit.matchCount} are shown)`
+    : '▾ Hide matches'
 }
 
 function HitRow(props: RowProps & {hit: SearchHit}) {
@@ -180,7 +173,7 @@ function HitRow(props: RowProps & {hit: SearchHit}) {
           }}
         >
           {expanded
-            ? '▾ Hide matches'
+            ? hideLabel(hit)
             : `▸ ${hit.matchCount - 1} more in this Tree`}
         </Button>
       )}

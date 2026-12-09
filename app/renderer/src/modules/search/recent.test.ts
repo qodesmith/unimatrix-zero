@@ -1,3 +1,4 @@
+import {RECENT_SEARCH_TREES} from '@uz/contract/layout'
 import {describe, expect, it} from 'vitest'
 
 import {recentTrees, withRecent} from './recent'
@@ -26,27 +27,24 @@ describe('recentTrees', () => {
     ).toEqual(['searched', 'also-searched', 'newest', 'middle', 'old'])
   })
 
-  it('shows up to 8', () => {
-    const trees = Array.from({length: 9}, (_, n) => treeActive(`t${n}`, n + 1))
+  it('shows the newest few, leaving out the oldest', () => {
+    const trees = Array.from({length: RECENT_SEARCH_TREES + 1}, (_, n) =>
+      treeActive(`t${n}`, n + 1)
+    )
 
-    expect(recentTrees(trees, [])).toHaveLength(8)
+    expect(recentTrees(trees, []).map(tree => tree.id)).not.toContain('t0')
+    expect(recentTrees(trees, [])).toHaveLength(RECENT_SEARCH_TREES)
   })
 })
 
 describe('withRecent', () => {
-  it('puts a Tree first once, keeping 8', () => {
-    const ids = Array.from({length: 8}, (_, n) => `tree-${n}`)
+  it('moves a Tree already there to the front, once', () => {
+    expect(withRecent(['a', 'b', 'c'], 'b')).toEqual(['b', 'a', 'c'])
+  })
 
-    expect(withRecent(ids, 'tree-3')).toEqual([
-      'tree-3',
-      'tree-0',
-      'tree-1',
-      'tree-2',
-      'tree-4',
-      'tree-5',
-      'tree-6',
-      'tree-7',
-    ])
-    expect(withRecent(ids, 'new')).toEqual(['new', ...ids.slice(0, 7)])
+  it('drops the oldest once full', () => {
+    const ids = Array.from({length: RECENT_SEARCH_TREES}, (_, n) => `t${n}`)
+
+    expect(withRecent(ids, 'new')).toEqual(['new', ...ids.slice(0, -1)])
   })
 })

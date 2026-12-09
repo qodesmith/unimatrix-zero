@@ -1,4 +1,4 @@
-import {useEffect, useRef} from 'react'
+import {useEffect, useEffectEvent} from 'react'
 
 type KeyPress = Pick<
   KeyboardEvent,
@@ -16,18 +16,14 @@ function isSearchShortcut(press: KeyPress) {
 }
 
 export function useSearchShortcut(onSearch: () => void) {
-  const latest = useRef(onSearch)
-
-  useEffect(() => {
-    latest.current = onSearch
-  })
+  const search = useEffectEvent(onSearch)
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
       if (!isSearchShortcut(event)) return
 
       event.preventDefault()
-      latest.current()
+      search()
     }
 
     globalThis.addEventListener('keydown', onKeyDown)
