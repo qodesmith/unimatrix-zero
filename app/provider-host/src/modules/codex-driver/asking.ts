@@ -31,8 +31,7 @@ interface TurnAskingOptions {
   approvals: Approvals
   request: ReplyRequest
   threadId: string
-  /** Whether another thread is one of the Reply's Subagents. */
-  asksFor?: (threadId: string) => boolean
+  isSubagentThread: (threadId: string) => boolean
   push: (received: Received) => void
   platform: NodeJS.Platform
 }
@@ -117,7 +116,7 @@ export function createTurnAsking({
   approvals,
   request,
   threadId,
-  asksFor = () => false,
+  isSubagentThread,
   push,
   platform,
 }: TurnAskingOptions) {
@@ -141,7 +140,7 @@ export function createTurnAsking({
       : server.takeApprovals(approval => {
           const from = approval.params.threadId
 
-          if (from !== threadId && !asksFor(from)) return false
+          if (from !== threadId && !isSubagentThread(from)) return false
 
           push({method: 'approval', request: approval})
 

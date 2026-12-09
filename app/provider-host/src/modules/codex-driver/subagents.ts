@@ -24,7 +24,6 @@ const AnswerSchema = AgentMessageItemSchema.extend({
   phase: z.string().nullish().catch(null),
 })
 
-/** The thread's running total. */
 const TotalSchema = z.looseObject({
   total: z.looseObject({totalTokens: z.number().int().nonnegative()}),
 })
@@ -45,7 +44,7 @@ const ENDED_AS = {
   inProgress: 'failed',
 } as const satisfies Record<TurnCompleted['params']['turn']['status'], string>
 
-interface Subagent {
+interface TrackedSubagent {
   id: string
   mapper: ReturnType<typeof createReplyMapper>
   reviews: ReturnType<typeof createTurnReviews>
@@ -53,7 +52,7 @@ interface Subagent {
   tokens: number | undefined
 }
 
-type TurnOwner = 'reply' | Subagent
+type TurnOwner = 'reply' | TrackedSubagent
 
 interface SubagentsOptions {
   server: Pick<AppServer, 'request'>
@@ -78,16 +77,17 @@ export function createSubagents({
   let replyEnded = false
   let stopping = false
   const rootTurnOf = new Map<string, string | null | undefined>()
-  const subagents = new Map<string, Subagent>()
-  const running = new Map<string, Subagent>()
+  const subagents = new Map<string, TrackedSubagent>()
+  const running = new Map<string, TrackedSubagent>()
   const announced = new Set<string>()
+  const notYetStarted = new Set<string>()
 
   function subagentOf(id: string) {
     const known = subagents.get(id)
 
     if (known) return known
 
-    const subagent: Subagent = {
+    const subagent: TrackedSubagent = {
       id,
       mapper: createReplyMapper(ids, workingCopy, id),
       reviews: createTurnReviews({ids: {...ids, subagentId: id}, workingCopy}),
@@ -109,6 +109,7 @@ export function createSubagents({
 
     if (turn.rootTurnId !== replyTurn) return
 
+    notYetStarted.delete(thread)
     running.set(turn.id, subagentOf(thread))
 
     if (stopping) void interrupt(thread, turn.id).catch(() => undefined)
@@ -135,6 +136,8 @@ export function createSubagents({
 
     announced.add(subagentId)
 
+    if (!subagents.has(subagentId)) notYetStarted.add(subagentId)
+
     return [
       {
         ...ids,
@@ -147,7 +150,7 @@ export function createSubagents({
     ]
   }
 
-  function usage(subagent: Subagent, {params}: TokenUsageUpdated) {
+  function usage(subagent: TrackedSubagent, {params}: TokenUsageUpdated) {
     const tokens = TotalSchema.safeParse(params.tokenUsage).data?.total
       .totalTokens
 
@@ -165,7 +168,7 @@ export function createSubagents({
     ]
   }
 
-  function answered(subagent: Subagent, notification: Notification) {
+  function answered(subagent: TrackedSubagent, notification: Notification) {
     if (notification.method !== 'item/completed') return
 
     const message = AnswerSchema.safeParse(notification.params.item)
@@ -176,7 +179,7 @@ export function createSubagents({
   }
 
   function finished(
-    subagent: Subagent,
+    subagent: TrackedSubagent,
     completed: TurnCompleted,
     unansweredEdits: string[]
   ): ContentEvent[] {
@@ -201,8 +204,8 @@ export function createSubagents({
   return {
     /**
      * Called as each line arrives, ahead of the turn's loop: a Subagent's
-     * approval request has to be claimed then. That can be before `turn/start`'s
-     * answer reaches `begin`, as one read can hold both.
+     * approval request has to be claimed then. That can be before
+     * `turn/start`'s answer reaches `begin`, as one read can hold both.
      */
     heard(notification: Notification) {
       if (notification.method !== 'turn/started') return
@@ -213,8 +216,7 @@ export function createSubagents({
       else rootTurnOf.set(thread, turn.rootTurnId)
     },
 
-    /** Whether an approval from this thread is one of this Reply's Subagents'. */
-    asksFor(thread: string) {
+    isSubagentThread(thread: string) {
       return heardTurn !== null && rootTurnOf.get(thread) === heardTurn
     },
 
@@ -223,10 +225,11 @@ export function createSubagents({
     },
 
     /**
-     * Null for another thread's turn, and for an item Codex sends after its
-     * turn ended, such as a command that outlived a Stop.
+     * Records each turn as it starts or ends. Null for another thread's turn,
+     * and for an item Codex sends after its turn ended, such as a command that
+     * outlived a Stop.
      */
-    ownerOf(notification: Notification): TurnOwner | null {
+    track(notification: Notification): TurnOwner | null {
       if (notification.method === 'turn/started') {
         turnStarted(notification.params)
 
@@ -246,14 +249,11 @@ export function createSubagents({
       return 'reply'
     },
 
-    /** A Subagent the Reply's own turn started. */
-    startedBy(notification: Notification) {
-      return startedBy(notification)
-    },
+    startedBy,
 
     /** A Subagent's own notification: its steps, tokens and end. */
     map(
-      subagent: Subagent,
+      subagent: TrackedSubagent,
       notification: Notification,
       unansweredEdits: string[]
     ): ContentEvent[] {
@@ -276,7 +276,7 @@ export function createSubagents({
     },
 
     get running() {
-      return running.size > 0
+      return running.size > 0 || notYetStarted.size > 0
     },
 
     /** Codex's interrupt of a turn leaves the Subagents it started running. */

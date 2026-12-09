@@ -299,7 +299,7 @@ export function createCodexReplies(deps: CodexRepliesDeps) {
       approvals: deps.approvals,
       request,
       threadId: thread.id,
-      asksFor: from => subagents.asksFor(from),
+      isSubagentThread: from => subagents.isSubagentThread(from),
       push: received => inbox.push(received),
       platform: deps.platform,
     })
@@ -349,7 +349,7 @@ export function createCodexReplies(deps: CodexRepliesDeps) {
         if (asking.took(notification)) continue
 
         // Other threads' notifications arrive here too, and a resume repeats the last turn's token count.
-        const owner = subagents.ownerOf(notification)
+        const owner = subagents.track(notification)
 
         if (owner === null) continue
 
