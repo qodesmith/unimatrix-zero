@@ -12,6 +12,7 @@ import type {Reply, ReplyEvent} from '@uz/contract/turns'
 
 import {refuseTooManyImages} from '#modules/attachments/main'
 import {schema} from '#modules/database/main'
+import {indexReply} from '#modules/search/main'
 import {saveGrants, treeGrants} from '#modules/trees/main'
 import {grantsFor, withGrants} from '@uz/contract/permissions'
 import {PROVIDER_NAMES} from '@uz/contract/providers'
@@ -74,10 +75,16 @@ export function createTurns({
   const inFlight = createInFlight(db, publish, onReplyFinished)
   const hiddenFolders = [...sandboxFolders.hiddenFolders, attachmentDirs.store]
 
-  db.update(schema.replies)
-    .set({status: 'interrupted'})
-    .where(eq(schema.replies.status, 'streaming'))
-    .run()
+  db.transaction(tx => {
+    const interrupted = tx
+      .update(schema.replies)
+      .set({status: 'interrupted'})
+      .where(eq(schema.replies.status, 'streaming'))
+      .returning({id: schema.replies.id})
+      .all()
+
+    for (const {id} of interrupted) indexReply(tx, id)
+  })
 
   const {startOnHost} = createStarting({
     db,

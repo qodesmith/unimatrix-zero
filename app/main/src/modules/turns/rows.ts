@@ -10,6 +10,7 @@ import type {SQL} from 'drizzle-orm'
 
 import {attachToPrompt, attachmentsOf} from '#modules/attachments/main'
 import {schema} from '#modules/database/main'
+import {indexPrompt, indexReply} from '#modules/search/main'
 import {
   NEW_REPLY,
   ReplyPartSchema,
@@ -289,6 +290,7 @@ export function insertExchange<Planned>(
       .get()
 
     attachToPrompt(tx, prompt.id, next.attachmentIds)
+    indexPrompt(tx, prompt.id)
 
     const reply = tx
       .insert(replies)
@@ -346,5 +348,7 @@ export function resetReply(
       .get()
 
     if (!row) throw new Error('That Reply was not saved.')
+
+    indexReply(tx, replyId)
   })
 }

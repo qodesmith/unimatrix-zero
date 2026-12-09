@@ -7,6 +7,7 @@ import type {Tree} from '@uz/contract/trees'
 import type {ReplyStatus} from '@uz/contract/turns'
 
 import {schema} from '#modules/database/main'
+import {indexTitle} from '#modules/search/main'
 import {saveSystemPrompt} from '#modules/system-prompts/main'
 import {McpServerIdSchema} from '@uz/contract/mcp-servers'
 import {ApprovalGrantSchema, sameGrant} from '@uz/contract/permissions'
@@ -251,23 +252,35 @@ export function createTrees(db: Database) {
 
     rename(id: string, title: string): Tree | null {
       return updated(
-        db
-          .update(trees)
-          .set({title})
-          .where(eq(trees.id, id))
-          .returning({id: trees.id})
-          .get()
+        db.transaction(tx => {
+          const row = tx
+            .update(trees)
+            .set({title})
+            .where(eq(trees.id, id))
+            .returning({id: trees.id})
+            .get()
+
+          if (row) indexTitle(tx, id)
+
+          return row
+        })
       )
     },
 
     nameAutomatically(id: string, title: string): Tree | null {
       return updated(
-        db
-          .update(trees)
-          .set({title})
-          .where(and(eq(trees.id, id), isNull(trees.title)))
-          .returning({id: trees.id})
-          .get()
+        db.transaction(tx => {
+          const row = tx
+            .update(trees)
+            .set({title})
+            .where(and(eq(trees.id, id), isNull(trees.title)))
+            .returning({id: trees.id})
+            .get()
+
+          if (row) indexTitle(tx, id)
+
+          return row
+        })
       )
     },
 

@@ -16,6 +16,7 @@ import {openDatabase} from '#modules/database/main'
 import {createLayout} from '#modules/layout/main'
 import {createMcp, createMcpServers} from '#modules/mcp-servers/main'
 import {createSettings} from '#modules/settings/main'
+import {createSearch} from '#modules/search/main'
 import {createSkills} from '#modules/skills/main'
 import {createSystemPrompts} from '#modules/system-prompts/main'
 import {createTreeRows, createTrees} from '#modules/trees/main'
@@ -35,6 +36,7 @@ import {
   SkillFolderEntrySchema,
   SkillLibrarySchema,
 } from '@uz/contract/skills'
+import {NO_SEARCH_FILTERS} from '@uz/contract/search'
 import {PRESETS, SystemPromptEntrySchema} from '@uz/contract/system-prompts'
 import {DEFAULT_TREE_TOOLS} from '@uz/contract/tools'
 import {
@@ -284,6 +286,7 @@ beforeEach(async () => {
     mcp: {...mcp, import: async () => imported},
     skills,
     layout: createLayout(db),
+    search: createSearch(db),
     downloadGitAgain: () => {
       downloadsAgain += 1
     },
@@ -421,6 +424,20 @@ describe('Trees', () => {
       ok: true,
       value: {trees: [renamed], collections: []},
     })
+  })
+
+  it('finds a Tree by the title it was renamed to', async () => {
+    const tree = await createTree()
+    await send({type: 'tree.rename', treeId: tree.id, title: 'Trip planning'})
+
+    expect(
+      await send({
+        type: 'search.trees',
+        query: 'trip',
+        filters: NO_SEARCH_FILTERS,
+        sort: 'best',
+      })
+    ).toMatchObject({ok: true, value: {hits: [{treeId: tree.id, titleMatch: true}]}})
   })
 
   it('keeps a Tree’s Setup command trimmed, tells every window, and takes it away when it is blank', async () => {

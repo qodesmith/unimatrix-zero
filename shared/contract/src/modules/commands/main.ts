@@ -6,6 +6,7 @@ import {
 } from '#modules/attachments/main'
 import {LayoutSchema, LayoutUpdateSchema} from '#modules/layout/main'
 import {ModelChoiceSchema, ProviderIdSchema} from '#modules/providers/main'
+import {SearchTreesCommand, SearchTreesResult} from '#modules/search/main'
 import {SettingsSchema, SettingsUpdateSchema} from '#modules/settings/main'
 import {
   SystemPromptEntryIdSchema,
@@ -346,6 +347,7 @@ export const CommandSchema = z.discriminatedUnion('type', [
   TreeSetSetupCommandCommand,
   ...TREE_PERMISSION_COMMANDS,
   ...TREE_LIST_COMMANDS,
+  SearchTreesCommand,
   ...MCP_SERVER_COMMANDS,
   ...SKILL_COMMANDS,
   ...TREE_FOLDER_COMMANDS,
@@ -394,6 +396,7 @@ const resultSchemas = {
   'trees.use-global-permission-mode': Done,
   'tree.revoke-grant': TreeSchema,
   ...TREE_LIST_RESULTS,
+  'search.trees': SearchTreesResult,
   'tree.work-in-folder': TreeWorkInFolderResult,
   'tree.move-files-to-folder': TreeWorkInFolderResult,
   'tree.put-thread-in-folder': Done,

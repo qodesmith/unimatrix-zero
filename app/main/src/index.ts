@@ -50,6 +50,7 @@ import {
   treesFolderOf,
   workingCopiesFolderOf,
 } from '#modules/tree-files/main'
+import {createSearch} from '#modules/search/main'
 import {createTreeRows, createTrees} from '#modules/trees/main'
 import {createTurns} from '#modules/turns/main'
 import {
@@ -412,6 +413,7 @@ function openWindow(db: Database) {
       mcp,
       skills,
       layout,
+      search: createSearch(db),
       downloadGitAgain: () => {
         void downloadGitAgain()
       },

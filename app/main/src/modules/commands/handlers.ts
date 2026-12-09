@@ -4,6 +4,7 @@ import type {Connections} from '#modules/connections/main'
 import type {LayoutStore} from '#modules/layout/main'
 import type {Mcp, McpServers} from '#modules/mcp-servers/main'
 import type {RemoteImages} from '#modules/remote-images/main'
+import type {Search} from '#modules/search/main'
 import type {SettingsStore} from '#modules/settings/main'
 import type {Skills} from '#modules/skills/main'
 import type {SystemPrompts} from '#modules/system-prompts/main'
@@ -64,6 +65,7 @@ export interface HandlerDeps {
   >
   skills: Skills
   layout: LayoutStore
+  search: Search
   downloadGitAgain: () => void
   publish: (event: AppEvent) => void
 }
@@ -124,6 +126,10 @@ export const handlers: Handlers = {
   'tree.list': (_command, {trees}) => ({
     trees: trees.list(),
     collections: trees.collections.list(),
+  }),
+
+  'search.trees': ({query, filters, sort}, {search, now}) => ({
+    hits: search.trees({query, filters, sort}, now()),
   }),
 
   'tree.open': ({treeId}, {trees, publish}) => {

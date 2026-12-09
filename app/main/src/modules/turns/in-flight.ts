@@ -15,6 +15,7 @@ import type {
 } from '@uz/contract/turns'
 
 import {schema} from '#modules/database/main'
+import {indexReply} from '#modules/search/main'
 import {NEW_REPLY, foldReplyEvent} from '@uz/contract/turns'
 import {and, eq} from 'drizzle-orm'
 
@@ -73,10 +74,14 @@ export function createInFlight(
     const {status, content, contextSize, contextWindow, failure, rebuilt} =
       entry.reply
 
-    db.update(replies)
-      .set({status, content, contextSize, contextWindow, failure, rebuilt})
-      .where(eq(replies.id, entry.reply.replyId))
-      .run()
+    db.transaction(tx => {
+      tx.update(replies)
+        .set({status, content, contextSize, contextWindow, failure, rebuilt})
+        .where(eq(replies.id, entry.reply.replyId))
+        .run()
+
+      if (status !== 'streaming') indexReply(tx, entry.reply.replyId)
+    })
   }
 
   function saveSoon(entry: Entry) {
