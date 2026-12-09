@@ -124,12 +124,13 @@ function useSearchMarks(
       childList: true,
       characterData: true,
     })
-    globalThis.addEventListener('keydown', onKeyDown)
+    // Capture: the slideout takes Esc to close before it would bubble here.
+    globalThis.addEventListener('keydown', onKeyDown, true)
 
     return () => {
       observer.disconnect()
       cancelAnimationFrame(frame)
-      globalThis.removeEventListener('keydown', onKeyDown)
+      globalThis.removeEventListener('keydown', onKeyDown, true)
       CSS.highlights.delete(HIGHLIGHT)
     }
   }, [marks, root])

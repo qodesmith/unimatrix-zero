@@ -7,6 +7,8 @@ import type {SearchSort} from '@uz/contract/search'
  */
 const TITLE_WEIGHT = 100
 
+const RECENCY_WEIGHT = 0.5
+
 const RECENCY_HALF_LIFE_DAYS = 14
 
 const DAY_MS = 24 * 60 * 60 * 1000
@@ -25,7 +27,7 @@ function score(tree: Ranked, now: Date) {
   return (
     (tree.titleMatch ? TITLE_WEIGHT : 0) +
     Math.log2(1 + tree.matchCount) +
-    0.5 ** (days / RECENCY_HALF_LIFE_DAYS)
+    RECENCY_WEIGHT * 0.5 ** (days / RECENCY_HALF_LIFE_DAYS)
   )
 }
 

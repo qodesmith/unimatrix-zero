@@ -172,6 +172,32 @@ describe('ranking', () => {
   })
 })
 
+describe('the nudge for recent activity', () => {
+  it('lifts a Tree active yesterday over one with a match more from months ago, but not over one with twice its matches', () => {
+    const forgotten = addTree()
+    const yesterday = addTree()
+    const busier = addTree()
+
+    for (const n of [1, 2, 3, 4, 5]) {
+      addExchange(forgotten, {prompt: `kafka ${n}`, daysAgo: 200})
+    }
+
+    for (const n of [1, 2, 3, 4]) {
+      addExchange(yesterday, {prompt: `kafka ${n}`, daysAgo: 1})
+    }
+
+    for (const n of [1, 2, 3, 4, 5, 6, 7, 8]) {
+      addExchange(busier, {prompt: `kafka ${n}`, daysAgo: 200})
+    }
+
+    expect(treeIds('kafka')).toEqual([
+      busier.tree.id,
+      yesterday.tree.id,
+      forgotten.tree.id,
+    ])
+  })
+})
+
 describe('matching', () => {
   it('needs every word in the same Turn or in the title', () => {
     const split = addTree({title: 'Alpha'})
@@ -191,7 +217,7 @@ describe('matching', () => {
     expect(treeIds('shown')).toEqual([])
   })
 
-  it('scans anywhere for a query under 3 characters, or in Chinese or Japanese', () => {
+  it('scans anywhere for a query under 3 characters, or in Chinese or Japanese, still in one Turn', () => {
     const tree = addTree()
     addExchange(tree, {
       prompt: 'useEffect cleanup',
@@ -201,6 +227,7 @@ describe('matching', () => {
     expect(search('ff')).toMatchObject([
       {treeId: tree.tree.id, best: {replyId: null}},
     ])
+    expect(search('ff 搜索')).toEqual([])
     expect(search('搜索')[0]?.best?.snippet).toEqual([
       {text: '我们使用全文', marked: false},
       {text: '搜索', marked: true},

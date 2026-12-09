@@ -6,7 +6,7 @@ type KeyPress = Pick<
 >
 
 /** ⌘K on a Mac, Ctrl+K elsewhere. */
-export function isSearchShortcut(press: KeyPress) {
+function isSearchShortcut(press: KeyPress) {
   return (
     (press.metaKey || press.ctrlKey) &&
     !press.altKey &&

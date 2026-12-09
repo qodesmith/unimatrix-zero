@@ -3,8 +3,6 @@ import type {SearchRequest} from './query'
 
 import {searchTrees} from './query'
 
-export type {Writer} from './indexing'
-
 export type {SearchRequest} from './query'
 
 export {indexPrompt, indexReply, indexTitle} from './indexing'
