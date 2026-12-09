@@ -128,6 +128,17 @@ function treeSystemPrompts(client: DatabaseSync) {
     .all()
 }
 
+function matching(client: DatabaseSync, query: string) {
+  return client
+    .prepare(
+      `SELECT search_docs.kind FROM search_fts
+       JOIN search_docs ON search_docs.rowid = search_fts.rowid
+       WHERE search_fts MATCH ? ORDER BY search_docs.kind`
+    )
+    .all(query)
+    .map(row => row.kind)
+}
+
 const TREE_SYSTEM_PROMPT_MIGRATION = '20261124125258_plain_the_fallen'
 
 const SKILL_NAMESPACES_MIGRATION = '20261208135719_name_skills_like_codex'
@@ -360,17 +371,6 @@ describe('migrating', () => {
   })
 
   describe('indexing for search', () => {
-    function matching(client: DatabaseSync, query: string) {
-      return client
-        .prepare(
-          `SELECT search_docs.kind FROM search_fts
-           JOIN search_docs ON search_docs.rowid = search_fts.rowid
-           WHERE search_fts MATCH ? ORDER BY search_docs.kind`
-        )
-        .all(query)
-        .map(row => row.kind)
-    }
-
     it('indexes the titles, Prompts, attachment names and finished Reply text an older version wrote', () => {
       const {client, migrate} = openBefore(SEARCH_MIGRATION)
       client.exec(`
@@ -395,7 +395,11 @@ describe('migrating', () => {
 
       expect(matching(migrated, 'pooling')).toEqual(['title'])
       expect(matching(migrated, 'pgbouncer')).toEqual(['prompt'])
-      expect(matching(migrated, '"pool"*')).toEqual(['prompt', 'reply', 'title'])
+      expect(matching(migrated, '"pool"*')).toEqual([
+        'prompt',
+        'reply',
+        'title',
+      ])
       expect(matching(migrated, 'pools connections')).toEqual(['reply'])
       expect(matching(migrated, 'cheaply')).toEqual(['reply'])
       expect(matching(migrated, 'hiddenword')).toEqual([])

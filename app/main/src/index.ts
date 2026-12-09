@@ -38,6 +38,7 @@ import {readLoginEnvironment, readVariable} from '#modules/login-shell/main'
 import {createMcp} from '#modules/mcp-servers/main'
 import {createProviderHosts} from '#modules/provider-hosts/main'
 import {createRemoteImages} from '#modules/remote-images/main'
+import {createSearch} from '#modules/search/main'
 import {createSessions} from '#modules/sessions/main'
 import {createSettings} from '#modules/settings/main'
 import {createSkills} from '#modules/skills/main'
@@ -50,7 +51,6 @@ import {
   treesFolderOf,
   workingCopiesFolderOf,
 } from '#modules/tree-files/main'
-import {createSearch} from '#modules/search/main'
 import {createTreeRows, createTrees} from '#modules/trees/main'
 import {createTurns} from '#modules/turns/main'
 import {

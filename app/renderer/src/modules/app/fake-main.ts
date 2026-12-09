@@ -3,7 +3,7 @@ import type {McpServerCommand} from './fake-mcp-servers'
 import type {SkillCommand} from './fake-skills'
 import type {FakeSnapshot, TreeFileCommand} from './fake-tree-files'
 import type {TreePanelCommand} from './fake-tree-panel'
-import type {TreesCommand} from './fake-trees'
+import type {FakeSearch, TreesCommand} from './fake-trees'
 import type {Attachment} from '@uz/contract/attachments'
 import type {Bridge} from '@uz/contract/bridge'
 import type {Command, CommandOutcome, CommandType} from '@uz/contract/commands'
@@ -93,7 +93,7 @@ export function savedTree(fields: Partial<Tree> = {}): Tree {
   }
 }
 
-interface Saved {
+interface Saved extends FakeSearch {
   trees?: Tree[]
   collections?: Collection[]
   prompts?: Prompt[]
@@ -192,7 +192,7 @@ export function fakeMain(saved: Saved = {}) {
 
   const answerTreePanel = fakeTreePanel(changeTree)
 
-  const answerTrees = fakeTrees({collections, trees, publish})
+  const answerTrees = fakeTrees({...saved, collections, trees, publish})
 
   const answerSkills = fakeSkills({
     folders: skillFolders,

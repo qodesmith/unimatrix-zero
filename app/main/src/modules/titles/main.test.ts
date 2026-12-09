@@ -1,10 +1,9 @@
+import type {Database} from '#modules/database/main'
 import type {Trees} from '#modules/trees/main'
 import type {Turns} from '#modules/turns/main'
 import type {AppEvent} from '@uz/contract/events'
 import type {SignInRequest} from '@uz/contract/host'
 import type {ProviderId} from '@uz/contract/providers'
-
-import type {Database} from '#modules/database/main'
 
 import {openDatabase} from '#modules/database/main'
 import {searchTrees} from '#modules/search/main'

@@ -104,24 +104,20 @@ function treeDetails(db: Database, ids: string[]) {
 
 type TreeDetails = ReturnType<typeof treeDetails>[number]
 
+const DAYS_BACK = {week: 7, month: 30} as const
+
+/** Today starts at local midnight. */
 function activeSince(date: SearchFilters['date'], now: Date): Date | null {
-  switch (date) {
-    case 'any':
-      return null
+  if (date === 'any') return null
 
-    case 'today': {
-      const midnight = new Date(now)
-      midnight.setHours(0, 0, 0, 0)
+  if (date === 'today') {
+    const midnight = new Date(now)
+    midnight.setHours(0, 0, 0, 0)
 
-      return midnight
-    }
-
-    case 'week':
-      return new Date(now.getTime() - 7 * DAY_MS)
-
-    case 'month':
-      return new Date(now.getTime() - 30 * DAY_MS)
+    return midnight
   }
+
+  return new Date(now.getTime() - DAYS_BACK[date] * DAY_MS)
 }
 
 function kept(filters: SearchFilters, now: Date) {
@@ -197,6 +193,7 @@ export function searchTrees(
 
   const where = matching(query)
   const counted = counts(db, where, filters.titlesOnly)
+
   const details = new Map(
     treeDetails(
       db,

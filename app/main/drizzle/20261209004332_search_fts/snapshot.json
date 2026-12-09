@@ -1,8 +1,6 @@
 {
   "id": "b74eead0-18f6-4fcc-bb52-546f932f9a05",
-  "prevIds": [
-    "0b52250c-9ef1-409b-8218-99535340cfe3"
-  ],
+  "prevIds": ["0b52250c-9ef1-409b-8218-99535340cfe3"],
   "version": "7",
   "dialect": "sqlite",
   "ddl": [
@@ -2157,13 +2155,9 @@
     {
       "table": "compactions",
       "name": "fk_compactions_reply_id_replies_id_fk",
-      "columns": [
-        "reply_id"
-      ],
+      "columns": ["reply_id"],
       "tableTo": "replies",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "SET NULL",
       "nameExplicit": false,
@@ -2172,13 +2166,9 @@
     {
       "table": "mcp_servers",
       "name": "fk_mcp_servers_plugin_id_plugins_id_fk",
-      "columns": [
-        "plugin_id"
-      ],
+      "columns": ["plugin_id"],
       "tableTo": "plugins",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "nameExplicit": false,
@@ -2187,13 +2177,9 @@
     {
       "table": "prompt_attachments",
       "name": "fk_prompt_attachments_prompt_id_prompts_id_fk",
-      "columns": [
-        "prompt_id"
-      ],
+      "columns": ["prompt_id"],
       "tableTo": "prompts",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "nameExplicit": false,
@@ -2202,13 +2188,9 @@
     {
       "table": "prompt_attachments",
       "name": "fk_prompt_attachments_attachment_id_attachments_id_fk",
-      "columns": [
-        "attachment_id"
-      ],
+      "columns": ["attachment_id"],
       "tableTo": "attachments",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "NO ACTION",
       "nameExplicit": false,
@@ -2217,13 +2199,9 @@
     {
       "table": "prompts",
       "name": "fk_prompts_tree_id_trees_id_fk",
-      "columns": [
-        "tree_id"
-      ],
+      "columns": ["tree_id"],
       "tableTo": "trees",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "nameExplicit": false,
@@ -2232,13 +2210,9 @@
     {
       "table": "prompts",
       "name": "fk_prompts_parent_reply_id_replies_id_fk",
-      "columns": [
-        "parent_reply_id"
-      ],
+      "columns": ["parent_reply_id"],
       "tableTo": "replies",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "nameExplicit": false,
@@ -2247,13 +2221,9 @@
     {
       "table": "replies",
       "name": "fk_replies_tree_id_trees_id_fk",
-      "columns": [
-        "tree_id"
-      ],
+      "columns": ["tree_id"],
       "tableTo": "trees",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "nameExplicit": false,
@@ -2262,13 +2232,9 @@
     {
       "table": "replies",
       "name": "fk_replies_prompt_id_prompts_id_fk",
-      "columns": [
-        "prompt_id"
-      ],
+      "columns": ["prompt_id"],
       "tableTo": "prompts",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "nameExplicit": false,
@@ -2277,13 +2243,9 @@
     {
       "table": "replies",
       "name": "fk_replies_system_prompt_id_system_prompts_id_fk",
-      "columns": [
-        "system_prompt_id"
-      ],
+      "columns": ["system_prompt_id"],
       "tableTo": "system_prompts",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "NO ACTION",
       "nameExplicit": false,
@@ -2292,13 +2254,9 @@
     {
       "table": "search_docs",
       "name": "fk_search_docs_tree_id_trees_id_fk",
-      "columns": [
-        "tree_id"
-      ],
+      "columns": ["tree_id"],
       "tableTo": "trees",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "nameExplicit": false,
@@ -2307,13 +2265,9 @@
     {
       "table": "search_docs",
       "name": "fk_search_docs_prompt_id_prompts_id_fk",
-      "columns": [
-        "prompt_id"
-      ],
+      "columns": ["prompt_id"],
       "tableTo": "prompts",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "nameExplicit": false,
@@ -2322,13 +2276,9 @@
     {
       "table": "search_docs",
       "name": "fk_search_docs_reply_id_replies_id_fk",
-      "columns": [
-        "reply_id"
-      ],
+      "columns": ["reply_id"],
       "tableTo": "replies",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "nameExplicit": false,
@@ -2337,13 +2287,9 @@
     {
       "table": "tree_mcp_servers",
       "name": "fk_tree_mcp_servers_tree_id_trees_id_fk",
-      "columns": [
-        "tree_id"
-      ],
+      "columns": ["tree_id"],
       "tableTo": "trees",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "nameExplicit": false,
@@ -2352,13 +2298,9 @@
     {
       "table": "tree_mcp_servers",
       "name": "fk_tree_mcp_servers_server_id_mcp_servers_server_id_fk",
-      "columns": [
-        "server_id"
-      ],
+      "columns": ["server_id"],
       "tableTo": "mcp_servers",
-      "columnsTo": [
-        "server_id"
-      ],
+      "columnsTo": ["server_id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "nameExplicit": false,
@@ -2367,13 +2309,9 @@
     {
       "table": "tree_own_skills",
       "name": "fk_tree_own_skills_tree_id_trees_id_fk",
-      "columns": [
-        "tree_id"
-      ],
+      "columns": ["tree_id"],
       "tableTo": "trees",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "nameExplicit": false,
@@ -2382,13 +2320,9 @@
     {
       "table": "tree_plugin_skills",
       "name": "fk_tree_plugin_skills_tree_id_trees_id_fk",
-      "columns": [
-        "tree_id"
-      ],
+      "columns": ["tree_id"],
       "tableTo": "trees",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "nameExplicit": false,
@@ -2397,13 +2331,9 @@
     {
       "table": "tree_plugin_skills",
       "name": "fk_tree_plugin_skills_plugin_id_plugins_id_fk",
-      "columns": [
-        "plugin_id"
-      ],
+      "columns": ["plugin_id"],
       "tableTo": "plugins",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "nameExplicit": false,
@@ -2412,13 +2342,9 @@
     {
       "table": "tree_plugins",
       "name": "fk_tree_plugins_tree_id_trees_id_fk",
-      "columns": [
-        "tree_id"
-      ],
+      "columns": ["tree_id"],
       "tableTo": "trees",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "nameExplicit": false,
@@ -2427,13 +2353,9 @@
     {
       "table": "tree_plugins",
       "name": "fk_tree_plugins_plugin_id_plugins_id_fk",
-      "columns": [
-        "plugin_id"
-      ],
+      "columns": ["plugin_id"],
       "tableTo": "plugins",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "nameExplicit": false,
@@ -2442,13 +2364,9 @@
     {
       "table": "tree_skills",
       "name": "fk_tree_skills_tree_id_trees_id_fk",
-      "columns": [
-        "tree_id"
-      ],
+      "columns": ["tree_id"],
       "tableTo": "trees",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "nameExplicit": false,
@@ -2457,13 +2375,9 @@
     {
       "table": "tree_skills",
       "name": "fk_tree_skills_skill_folder_id_skill_folders_id_fk",
-      "columns": [
-        "skill_folder_id"
-      ],
+      "columns": ["skill_folder_id"],
       "tableTo": "skill_folders",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "nameExplicit": false,
@@ -2472,13 +2386,9 @@
     {
       "table": "trees",
       "name": "fk_trees_collection_id_collections_id_fk",
-      "columns": [
-        "collection_id"
-      ],
+      "columns": ["collection_id"],
       "tableTo": "collections",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "SET NULL",
       "nameExplicit": false,
@@ -2487,13 +2397,9 @@
     {
       "table": "trees",
       "name": "fk_trees_system_prompt_id_system_prompts_id_fk",
-      "columns": [
-        "system_prompt_id"
-      ],
+      "columns": ["system_prompt_id"],
       "tableTo": "system_prompts",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "NO ACTION",
       "nameExplicit": false,
@@ -2502,13 +2408,9 @@
     {
       "table": "working_copies",
       "name": "fk_working_copies_tree_id_trees_id_fk",
-      "columns": [
-        "tree_id"
-      ],
+      "columns": ["tree_id"],
       "tableTo": "trees",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "nameExplicit": false,
@@ -2517,225 +2419,175 @@
     {
       "table": "attachments",
       "name": "attachments_pk",
-      "columns": [
-        "id"
-      ],
+      "columns": ["id"],
       "nameExplicit": false,
       "entityType": "pks"
     },
     {
       "table": "collections",
       "name": "collections_pk",
-      "columns": [
-        "id"
-      ],
+      "columns": ["id"],
       "nameExplicit": false,
       "entityType": "pks"
     },
     {
       "table": "compactions",
       "name": "compactions_pk",
-      "columns": [
-        "id"
-      ],
+      "columns": ["id"],
       "nameExplicit": false,
       "entityType": "pks"
     },
     {
       "table": "layout",
       "name": "layout_pk",
-      "columns": [
-        "id"
-      ],
+      "columns": ["id"],
       "nameExplicit": false,
       "entityType": "pks"
     },
     {
       "table": "mcp_servers",
       "name": "mcp_servers_pk",
-      "columns": [
-        "id"
-      ],
+      "columns": ["id"],
       "nameExplicit": false,
       "entityType": "pks"
     },
     {
       "table": "plugins",
       "name": "plugins_pk",
-      "columns": [
-        "id"
-      ],
+      "columns": ["id"],
       "nameExplicit": false,
       "entityType": "pks"
     },
     {
       "table": "prompt_attachments",
       "name": "prompt_attachments_pk",
-      "columns": [
-        "id"
-      ],
+      "columns": ["id"],
       "nameExplicit": false,
       "entityType": "pks"
     },
     {
       "table": "prompts",
       "name": "prompts_pk",
-      "columns": [
-        "id"
-      ],
+      "columns": ["id"],
       "nameExplicit": false,
       "entityType": "pks"
     },
     {
       "table": "providers",
       "name": "providers_pk",
-      "columns": [
-        "id"
-      ],
+      "columns": ["id"],
       "nameExplicit": false,
       "entityType": "pks"
     },
     {
       "table": "replies",
       "name": "replies_pk",
-      "columns": [
-        "id"
-      ],
+      "columns": ["id"],
       "nameExplicit": false,
       "entityType": "pks"
     },
     {
       "table": "search_docs",
       "name": "search_docs_pk",
-      "columns": [
-        "rowid"
-      ],
+      "columns": ["rowid"],
       "nameExplicit": false,
       "entityType": "pks"
     },
     {
       "table": "settings",
       "name": "settings_pk",
-      "columns": [
-        "id"
-      ],
+      "columns": ["id"],
       "nameExplicit": false,
       "entityType": "pks"
     },
     {
       "table": "skill_folders",
       "name": "skill_folders_pk",
-      "columns": [
-        "id"
-      ],
+      "columns": ["id"],
       "nameExplicit": false,
       "entityType": "pks"
     },
     {
       "table": "system_prompt_library",
       "name": "system_prompt_library_pk",
-      "columns": [
-        "id"
-      ],
+      "columns": ["id"],
       "nameExplicit": false,
       "entityType": "pks"
     },
     {
       "table": "system_prompts",
       "name": "system_prompts_pk",
-      "columns": [
-        "id"
-      ],
+      "columns": ["id"],
       "nameExplicit": false,
       "entityType": "pks"
     },
     {
       "table": "themes",
       "name": "themes_pk",
-      "columns": [
-        "id"
-      ],
+      "columns": ["id"],
       "nameExplicit": false,
       "entityType": "pks"
     },
     {
       "table": "tree_mcp_servers",
       "name": "tree_mcp_servers_pk",
-      "columns": [
-        "id"
-      ],
+      "columns": ["id"],
       "nameExplicit": false,
       "entityType": "pks"
     },
     {
       "table": "tree_own_skills",
       "name": "tree_own_skills_pk",
-      "columns": [
-        "id"
-      ],
+      "columns": ["id"],
       "nameExplicit": false,
       "entityType": "pks"
     },
     {
       "table": "tree_plugin_skills",
       "name": "tree_plugin_skills_pk",
-      "columns": [
-        "id"
-      ],
+      "columns": ["id"],
       "nameExplicit": false,
       "entityType": "pks"
     },
     {
       "table": "tree_plugins",
       "name": "tree_plugins_pk",
-      "columns": [
-        "id"
-      ],
+      "columns": ["id"],
       "nameExplicit": false,
       "entityType": "pks"
     },
     {
       "table": "tree_skills",
       "name": "tree_skills_pk",
-      "columns": [
-        "id"
-      ],
+      "columns": ["id"],
       "nameExplicit": false,
       "entityType": "pks"
     },
     {
       "table": "trees",
       "name": "trees_pk",
-      "columns": [
-        "id"
-      ],
+      "columns": ["id"],
       "nameExplicit": false,
       "entityType": "pks"
     },
     {
       "table": "working_copies",
       "name": "working_copies_pk",
-      "columns": [
-        "id"
-      ],
+      "columns": ["id"],
       "nameExplicit": false,
       "entityType": "pks"
     },
     {
       "table": "session_entries",
       "name": "session_entries_pk",
-      "columns": [
-        "id"
-      ],
+      "columns": ["id"],
       "nameExplicit": false,
       "entityType": "pks"
     },
     {
       "table": "session_files",
       "name": "session_files_pk",
-      "columns": [
-        "id"
-      ],
+      "columns": ["id"],
       "nameExplicit": false,
       "entityType": "pks"
     }

@@ -20,3 +20,9 @@ export {useTrees} from './use-trees'
 export {TreesContext, useTree} from './trees-context'
 
 export {nextCollectionName} from './tree-order'
+
+export {relativeTime} from './relative-time'
+
+export {treeName} from './tree-name'
+
+export {useNow} from './use-now'

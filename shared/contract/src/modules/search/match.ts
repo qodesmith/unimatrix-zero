@@ -7,7 +7,8 @@ const NOT_WORD = /[^\p{L}\p{N}\p{Co}]+/u
 const NOT_WORD_BEFORE = '(?<![\\p{L}\\p{N}\\p{Co}])'
 
 /** The index splits Chinese and Japanese into no words, so these scan instead. */
-const NO_SPACES_SCRIPT = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u
+const NO_SPACES_SCRIPT =
+  /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u
 
 const SHORTEST_INDEXED_QUERY = 3
 
@@ -29,9 +30,10 @@ function fold(text: string) {
 /** Null when nothing in the query can match. */
 export function parseQuery(query: string): ParsedQuery | null {
   const trimmed = query.trim()
+
   const anywhere =
-    [...trimmed].length < SHORTEST_INDEXED_QUERY ||
-    NO_SPACES_SCRIPT.test(trimmed)
+    [...new Intl.Segmenter().segment(trimmed)].length <
+      SHORTEST_INDEXED_QUERY || NO_SPACES_SCRIPT.test(trimmed)
 
   const terms = anywhere
     ? fold(trimmed).split(/\s+/u)
@@ -59,10 +61,8 @@ function folded(text: string) {
       ends[ends.length - 1] = next
     }
 
-    for (let unit = 0; unit < piece.length; unit += 1) {
-      starts.push(index)
-      ends.push(next)
-    }
+    starts.push(...Array.from(piece, () => index))
+    ends.push(...Array.from(piece, () => next))
 
     out += piece
     index = next
@@ -111,4 +111,3 @@ export function findMatches(text: string, query: ParsedQuery): MatchRange[] {
 
   return merged(ranges)
 }
-

@@ -17,6 +17,13 @@ export function useTrees() {
   const [openTreeId, setOpenTreeId] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
 
+  const [searchMark, setSearchMark] = useState<{
+    treeId: string
+    turnId: string
+    query: string
+    sequence: number
+  } | null>(null)
+
   const [renamingCollectionId, setRenamingCollectionId] = useState<
     string | null
   >(null)
@@ -72,7 +79,31 @@ export function useTrees() {
   async function open(treeId: string) {
     const tree = await run({type: 'tree.open', treeId})
 
-    if (tree) setOpenTreeId(tree.id)
+    if (tree) {
+      setOpenTreeId(tree.id)
+      setSearchMark(null)
+    }
+  }
+
+  /**
+   * Opens at `turnId` with the query's matches marked there; null opens as
+   * left.
+   */
+  async function openFromSearch(
+    treeId: string,
+    turnId: string | null,
+    query: string
+  ) {
+    const tree = await run({type: 'tree.open', treeId})
+
+    if (!tree) return
+
+    setOpenTreeId(tree.id)
+    setSearchMark(was =>
+      turnId === null
+        ? null
+        : {treeId, turnId, query, sequence: (was?.sequence ?? 0) + 1}
+    )
   }
 
   async function create() {
@@ -121,8 +152,10 @@ export function useTrees() {
     closePanel: () => setPanel(current => current && {...current, open: false}),
     hasTrees: trees.length > 0 ? true : listed ? false : null,
     openTree,
+    searchMark: searchMark?.treeId === openTreeId ? searchMark : null,
     error,
     open,
+    openFromSearch,
     create,
     rename,
     createCollection,

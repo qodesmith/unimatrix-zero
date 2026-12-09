@@ -5,6 +5,7 @@ import type {ApprovalGrant, PermissionMode} from '@uz/contract/permissions'
 import type {TreeTools} from '@uz/contract/tools'
 import type {Tree} from '@uz/contract/trees'
 import type {ReplyStatus} from '@uz/contract/turns'
+import type {SQL} from 'drizzle-orm'
 
 import {schema} from '#modules/database/main'
 import {indexTitle} from '#modules/search/main'
@@ -193,6 +194,23 @@ export function createTrees(db: Database) {
     return row ? get(row.id) : null
   }
 
+  function setTitle(id: string, title: string, where: SQL | undefined) {
+    return updated(
+      db.transaction(tx => {
+        const row = tx
+          .update(trees)
+          .set({title})
+          .where(where)
+          .returning({id: trees.id})
+          .get()
+
+        if (row) indexTitle(tx, id)
+
+        return row
+      })
+    )
+  }
+
   return {
     collections: createCollections(db),
 
@@ -250,39 +268,11 @@ export function createTrees(db: Database) {
 
     get,
 
-    rename(id: string, title: string): Tree | null {
-      return updated(
-        db.transaction(tx => {
-          const row = tx
-            .update(trees)
-            .set({title})
-            .where(eq(trees.id, id))
-            .returning({id: trees.id})
-            .get()
+    rename: (id: string, title: string) =>
+      setTitle(id, title, eq(trees.id, id)),
 
-          if (row) indexTitle(tx, id)
-
-          return row
-        })
-      )
-    },
-
-    nameAutomatically(id: string, title: string): Tree | null {
-      return updated(
-        db.transaction(tx => {
-          const row = tx
-            .update(trees)
-            .set({title})
-            .where(and(eq(trees.id, id), isNull(trees.title)))
-            .returning({id: trees.id})
-            .get()
-
-          if (row) indexTitle(tx, id)
-
-          return row
-        })
-      )
-    },
+    nameAutomatically: (id: string, title: string) =>
+      setTitle(id, title, and(eq(trees.id, id), isNull(trees.title))),
 
     setSystemPrompt(id: string, text: string): Tree | null {
       if (!get(id)) return null

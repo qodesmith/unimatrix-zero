@@ -91,6 +91,7 @@ function addExchange(
       .values({name: attachmentName, mediaType: 'text/plain', size: 1})
       .returning()
       .get()
+
     db.insert(schema.promptAttachments)
       .values({promptId: prompt.id, attachmentId: attachment.id, position: 0})
       .run()
@@ -139,7 +140,10 @@ function search(
   )
 }
 
-function treeIds(query: string, ...rest: [Partial<SearchFilters>?, SearchSort?]) {
+function treeIds(
+  query: string,
+  ...rest: [Partial<SearchFilters>?, SearchSort?]
+) {
   return search(query, ...rest).map(hit => hit.treeId)
 }
 
@@ -150,7 +154,11 @@ describe('ranking', () => {
     const oneRecent = addTree()
     addExchange(oneRecent, {prompt: 'about postgres', daysAgo: 1})
     const three = addTree()
-    addExchange(three, {prompt: 'postgres', reply: 'postgres pools', daysAgo: 20})
+    addExchange(three, {
+      prompt: 'postgres',
+      reply: 'postgres pools',
+      daysAgo: 20,
+    })
     addExchange(three, {prompt: 'more postgres', daysAgo: 20})
     const titled = addTree({title: 'Postgres notes'})
     addExchange(titled, {prompt: 'unrelated', daysAgo: 40})
@@ -220,11 +228,13 @@ describe('matching', () => {
 describe('a hit', () => {
   it('shows the first matching Reply, and every matching Turn in the Tree’s order', () => {
     const tree = addTree()
+
     const first = addExchange(tree, {
       prompt: 'kafka first',
       reply: 'no',
       daysAgo: 3,
     })
+
     const second = addExchange(tree, {
       prompt: 'then',
       reply: 'Kafka partitions',
@@ -284,6 +294,7 @@ describe('filters and sort', () => {
       .values({name: 'Work'})
       .returning()
       .get()
+
     const inWork = addTree({collectionId: collection.id})
     addExchange(inWork, {prompt: 'deploy', daysAgo: 20, provider: 'chatgpt'})
     const topLevel = addTree()
@@ -292,12 +303,8 @@ describe('filters and sort', () => {
     expect(treeIds('deploy', {collection: collection.id})).toEqual([
       inWork.tree.id,
     ])
-    expect(treeIds('deploy', {collection: 'none'})).toEqual([
-      topLevel.tree.id,
-    ])
-    expect(treeIds('deploy', {provider: 'chatgpt'})).toEqual([
-      inWork.tree.id,
-    ])
+    expect(treeIds('deploy', {collection: 'none'})).toEqual([topLevel.tree.id])
+    expect(treeIds('deploy', {provider: 'chatgpt'})).toEqual([inWork.tree.id])
     expect(treeIds('deploy', {date: 'week'})).toEqual([topLevel.tree.id])
     expect(treeIds('deploy', {date: 'month'})).toHaveLength(2)
   })

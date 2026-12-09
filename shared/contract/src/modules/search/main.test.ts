@@ -41,7 +41,10 @@ describe('parseQuery', () => {
 describe('findMatches', () => {
   it('marks words that start with a typed word, ignoring case and accents', () => {
     expect(
-      marked('We put PgBouncer in front of the Café, a résumé', 'pgbounc cafe resume')
+      marked(
+        'We put PgBouncer in front of the Café, a résumé',
+        'pgbounc cafe resume'
+      )
     ).toEqual(['PgBounc', 'Café', 'résumé'])
   })
 

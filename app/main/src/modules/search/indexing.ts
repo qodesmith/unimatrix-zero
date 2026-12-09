@@ -88,7 +88,10 @@ export function indexTitle(tx: Writer, treeId: string) {
     .where(eq(trees.id, treeId))
     .get()?.title
 
-  const isTitle = and(eq(searchDocs.treeId, treeId), eq(searchDocs.kind, 'title'))
+  const isTitle = and(
+    eq(searchDocs.treeId, treeId),
+    eq(searchDocs.kind, 'title')
+  )
 
   if (!title) {
     tx.delete(searchDocs).where(isTitle).run()

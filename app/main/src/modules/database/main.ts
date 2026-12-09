@@ -7,9 +7,11 @@ import fs from 'node:fs'
 import path from 'node:path'
 import {DatabaseSync} from 'node:sqlite'
 
+import * as tables from './schema'
 import {keepSearchIndexInStep} from './search-index'
+import * as searchTables from './search-schema'
 
-export * as schema from './schema'
+export const schema = {...tables, ...searchTables}
 
 export type Database = NodeSQLiteDatabase & {$client: DatabaseSync}
 

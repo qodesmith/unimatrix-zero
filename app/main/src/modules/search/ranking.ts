@@ -29,29 +29,27 @@ function score(tree: Ranked, now: Date) {
   )
 }
 
+/** Newest first; ties keep a stable order by id. */
+function newestFirst(time: (tree: Ranked) => Date) {
+  return (a: Ranked, b: Ranked) =>
+    time(b).getTime() - time(a).getTime() || b.treeId.localeCompare(a.treeId)
+}
+
+const byLastActive = newestFirst(tree => tree.lastActiveAt)
+
 export function ranked<T extends Ranked>(
   trees: T[],
   sort: SearchSort,
   now: Date
 ): T[] {
-  const byTime = (pick: (tree: T) => Date) => (a: T, b: T) =>
-    pick(b).getTime() - pick(a).getTime() || b.treeId.localeCompare(a.treeId)
+  if (sort === 'created')
+    return trees.toSorted(newestFirst(tree => tree.createdAt))
 
-  switch (sort) {
-    case 'best': {
-      const scores = new Map(trees.map(tree => [tree, score(tree, now)]))
+  if (sort === 'last-active') return trees.toSorted(byLastActive)
 
-      return trees.toSorted(
-        (a, b) =>
-          (scores.get(b) ?? 0) - (scores.get(a) ?? 0) ||
-          byTime(tree => tree.lastActiveAt)(a, b)
-      )
-    }
+  const scores = new Map(trees.map(tree => [tree, score(tree, now)]))
 
-    case 'last-active':
-      return trees.toSorted(byTime(tree => tree.lastActiveAt))
-
-    case 'created':
-      return trees.toSorted(byTime(tree => tree.createdAt))
-  }
+  return trees.toSorted(
+    (a, b) => (scores.get(b) ?? 0) - (scores.get(a) ?? 0) || byLastActive(a, b)
+  )
 }

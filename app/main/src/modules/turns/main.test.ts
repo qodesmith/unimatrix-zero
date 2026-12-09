@@ -968,15 +968,15 @@ describe('a host crash and quitting', () => {
   })
 })
 
-describe('search', () => {
-  function found(query: string) {
-    return searchTrees(
-      db,
-      {query, filters: NO_SEARCH_FILTERS, sort: 'best'},
-      clock
-    ).flatMap(hit => hit.matches.map(match => match.replyId ?? 'prompt'))
-  }
+function found(query: string) {
+  return searchTrees(
+    db,
+    {query, filters: NO_SEARCH_FILTERS, sort: 'best'},
+    clock
+  ).flatMap(hit => hit.matches.map(match => match.replyId ?? 'prompt'))
+}
 
+describe('search', () => {
   it('finds a Prompt once it is sent, and its Reply only once it finishes', () => {
     const replyId = sendPrompt(null, 'Tell me about Kafka')
     fromHost(replyId, {type: 'TEXT_DELTA', delta: 'Partitions'})

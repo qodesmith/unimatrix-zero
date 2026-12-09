@@ -1,20 +1,28 @@
 import type {Command, CommandOutcome, CommandType} from '@uz/contract/commands'
 import type {AppEvent} from '@uz/contract/events'
+import type {SearchHit} from '@uz/contract/search'
 import type {Collection, Tree} from '@uz/contract/trees'
 
 /** Collections, and the commands on several Trees at once. */
 export type TreesCommand = Extract<
   Command,
-  {type: `collection.${string}` | `trees.${string}`}
+  {type: `collection.${string}` | `trees.${string}` | 'search.trees'}
 >
 
 export function isTreesCommand(command: Command): command is TreesCommand {
   return (
-    command.type.startsWith('collection.') || command.type.startsWith('trees.')
+    command.type.startsWith('collection.') ||
+    command.type.startsWith('trees.') ||
+    command.type === 'search.trees'
   )
 }
 
-interface FakeTreesInput {
+export interface FakeSearch {
+  /** What any search finds. */
+  searchHits?: SearchHit[]
+}
+
+interface FakeTreesInput extends FakeSearch {
   collections: Collection[]
   trees: Tree[]
   publish: (event: AppEvent) => void
@@ -22,7 +30,12 @@ interface FakeTreesInput {
 
 const GONE = {ok: false, error: {code: 'not-found', message: 'Gone'}} as const
 
-export function fakeTrees({collections, trees, publish}: FakeTreesInput) {
+export function fakeTrees({
+  collections,
+  trees,
+  publish,
+  searchHits = [],
+}: FakeTreesInput) {
   function listChanged() {
     publish({type: 'COLLECTIONS_CHANGED', collections: [...collections]})
   }
@@ -46,6 +59,10 @@ export function fakeTrees({collections, trees, publish}: FakeTreesInput) {
   }
 
   return function answer(command: TreesCommand): CommandOutcome<CommandType> {
+    if (command.type === 'search.trees') {
+      return {ok: true, value: {hits: searchHits}}
+    }
+
     if (command.type === 'trees.use-global-permission-mode') {
       changeTrees(command.treeIds, {permissionMode: null})
 

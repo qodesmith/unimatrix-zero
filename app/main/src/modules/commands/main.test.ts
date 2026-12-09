@@ -15,8 +15,8 @@ import {createConnections} from '#modules/connections/main'
 import {openDatabase} from '#modules/database/main'
 import {createLayout} from '#modules/layout/main'
 import {createMcp, createMcpServers} from '#modules/mcp-servers/main'
-import {createSettings} from '#modules/settings/main'
 import {createSearch} from '#modules/search/main'
+import {createSettings} from '#modules/settings/main'
 import {createSkills} from '#modules/skills/main'
 import {createSystemPrompts} from '#modules/system-prompts/main'
 import {createTreeRows, createTrees} from '#modules/trees/main'
@@ -29,6 +29,7 @@ import {
 } from '@uz/contract/commands'
 import {DEFAULT_LAYOUT} from '@uz/contract/layout'
 import {McpServerLibrarySchema} from '@uz/contract/mcp-servers'
+import {NO_SEARCH_FILTERS} from '@uz/contract/search'
 import {
   OwnSkillSchema,
   PluginEntrySchema,
@@ -36,7 +37,6 @@ import {
   SkillFolderEntrySchema,
   SkillLibrarySchema,
 } from '@uz/contract/skills'
-import {NO_SEARCH_FILTERS} from '@uz/contract/search'
 import {PRESETS, SystemPromptEntrySchema} from '@uz/contract/system-prompts'
 import {DEFAULT_TREE_TOOLS} from '@uz/contract/tools'
 import {
@@ -437,7 +437,10 @@ describe('Trees', () => {
         filters: NO_SEARCH_FILTERS,
         sort: 'best',
       })
-    ).toMatchObject({ok: true, value: {hits: [{treeId: tree.id, titleMatch: true}]}})
+    ).toMatchObject({
+      ok: true,
+      value: {hits: [{treeId: tree.id, titleMatch: true}]},
+    })
   })
 
   it('keeps a Tree’s Setup command trimmed, tells every window, and takes it away when it is blank', async () => {

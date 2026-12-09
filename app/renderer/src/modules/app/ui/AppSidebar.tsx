@@ -4,6 +4,7 @@ import type {ReactNode} from 'react'
 
 import {SidebarSections} from '#modules/layout/main'
 import {PermissionsSection} from '#modules/permissions/main'
+import {SearchTreesButton} from '#modules/search/main'
 import {SettingsPage, useSettingsSheet} from '#modules/settings/main'
 import {SystemPromptsSection} from '#modules/system-prompts/main'
 import {ToolsSection} from '#modules/tools/main'
@@ -36,10 +37,11 @@ import {SettingsIcon} from 'lucide-react'
 
 interface AppSidebarProps {
   trees: ReturnType<typeof useTrees>
+  onSearch: () => void
   connections: ReactNode
 }
 
-export function AppSidebar({trees, connections}: AppSidebarProps) {
+export function AppSidebar({trees, onSearch, connections}: AppSidebarProps) {
   const sheet = useSettingsSheet()
   const {openTree, panel} = trees
 
@@ -54,6 +56,7 @@ export function AppSidebar({trees, connections}: AppSidebarProps) {
             title: 'Trees',
             actions: (
               <>
+                <SearchTreesButton onSearch={onSearch} />
                 <NewTreeButton onCreate={() => void trees.create()} />
                 <NewCollectionButton
                   onCreate={() =>

@@ -9,8 +9,15 @@ import {
   LayoutProvider,
   LayoutSidebar,
   SidebarToggle,
+  useLayout,
+  useUpdateLayout,
 } from '#modules/layout/main'
 import {McpServersProvider} from '#modules/mcp-servers/main'
+import {
+  SearchPalette,
+  useSearchShortcut,
+  withRecent,
+} from '#modules/search/main'
 import {
   CompactionSettings,
   FollowFontSize,
@@ -79,6 +86,13 @@ function AppLayout() {
   const {hasTrees, openTree, create} = trees
 
   const firstLaunch = useFirstLaunch(connections.state, create)
+  const [searching, setSearching] = useState(false)
+  const {recentSearchTreeIds} = useLayout()
+  const updateLayout = useUpdateLayout()
+
+  useSearchShortcut(() => {
+    if (firstLaunch.status === 'ready') setSearching(true)
+  })
 
   switch (firstLaunch.status) {
     case 'loading':
@@ -102,6 +116,7 @@ function AppLayout() {
         sidebar={
           <AppSidebar
             trees={trees}
+            onSearch={() => setSearching(true)}
             connections={
               <ProviderTabs
                 connections={connections}
@@ -121,6 +136,7 @@ function AppLayout() {
                 <Canvas
                   key={openTree.id}
                   treeId={openTree.id}
+                  searchMark={trees.searchMark}
                   systemPromptId={openTree.systemPrompt.id}
                   title={<TreeTitle tree={openTree} />}
                   sidebarToggle={<SidebarToggle />}
@@ -143,6 +159,23 @@ function AppLayout() {
           <TreeFilePreview container={inset} />
         </SidebarInset>
       </LayoutSidebar>
+      <SearchPalette
+        open={searching}
+        onOpenChange={setSearching}
+        trees={trees.trees}
+        collections={trees.collections}
+        recentIds={recentSearchTreeIds}
+        onOpenResult={({treeId, match}, query) => {
+          void updateLayout({
+            recentSearchTreeIds: withRecent(recentSearchTreeIds, treeId),
+          })
+          void trees.openFromSearch(
+            treeId,
+            match && (match.replyId ?? match.promptId),
+            query
+          )
+        }}
+      />
     </TreesContext>
   )
 }

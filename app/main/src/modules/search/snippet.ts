@@ -35,7 +35,7 @@ export function snippetOf(text: string, ranges: MatchRange[]): MarkedText {
 
   if (at < end) out.push(segment(text.slice(at, end), false))
 
-  const first = out[0]
+  const [first] = out
   const last = out.at(-1)
 
   if (first) {
