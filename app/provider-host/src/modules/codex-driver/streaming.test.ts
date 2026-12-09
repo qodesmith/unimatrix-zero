@@ -4309,10 +4309,28 @@ it('stops a Subagent the Reply started whose own turn begins after the Stop, onc
       lineOf(parsed, 'turn/completed', second.id),
     ]
 
-    const firstEnded = lineOf(parsed, 'turn/completed', first.id)
+    const replyInterrupted = parsed.findIndex(
+      line =>
+        line.kind === 'in' &&
+        line.message?.method === 'turn/interrupt' &&
+        line.message.params?.threadId === threadId
+    )
+
+    const replyAnswered = parsed.findIndex(
+      line =>
+        line.kind === 'out' &&
+        line.message?.method === undefined &&
+        line.message?.id === parsed[replyInterrupted]?.message?.id
+    )
+
+    // The harness awaits the Stop, which waits for the Reply's interrupt to be answered.
+    const lateAfter = Math.max(
+      lineOf(parsed, 'turn/completed', first.id),
+      replyAnswered
+    )
 
     return lines.flatMap((line, at) => {
-      if (at === firstEnded)
+      if (at === lateAfter)
         return [line, ...late.map(each => lines[each] ?? '')]
 
       if (parsed[at]?.message?.params?.threadId === second.id) return []
