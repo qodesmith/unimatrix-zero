@@ -19,8 +19,4 @@ main (SQLite via Drizzle, hub, saves then forwards, SNAPSHOT on connect)
 
 ## Verify while building
 
-- That `thread/revert` leaves the earlier part of a rollout intact for forks pointing into it; else fork at the leaf ([ADR 0004](../../adr/0004-app-keeps-provider-session-data.md)).
-- Whether a crashed Turn's partial output is in the vendor's session at all before Retry rewinds ([#38](https://github.com/qodesmith/unimatrix-zero/issues/38)).
-- That no Provider host launches our binary as Node; Claude's 2 s graceful refresh wait when the utility process dies ([#39](https://github.com/qodesmith/unimatrix-zero/issues/39), [#40](https://github.com/qodesmith/unimatrix-zero/issues/40)).
-- Claude's `mcp-needs-auth-cache.json` is cleared after an MCP sign-in ([#38](https://github.com/qodesmith/unimatrix-zero/issues/38)).
-- How Codex is pointed at the app's Skill library: `app-server`'s `skills/extraRoots/set` looks like the way ([#83](https://github.com/qodesmith/unimatrix-zero/issues/83)).
+- Claude's 2 s graceful refresh wait when the utility process dies ([#393](https://github.com/qodesmith/unimatrix-zero/issues/393)).
