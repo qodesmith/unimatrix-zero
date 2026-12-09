@@ -243,7 +243,6 @@ export function readRecording(name: string) {
 
   return {
     subagents,
-    /** Where `thread/read` said a thread's rollout is, under `CODEX_HOME`. */
     rolloutOf(threadId: string) {
       const read = resultsOf('thread/read').flatMap(result => {
         const {thread} = ThreadResultSchema.parse(result)

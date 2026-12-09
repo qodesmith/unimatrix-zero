@@ -36,7 +36,6 @@ async function reload(
   return loadThread(running.threads, opened, thread.turns, config)
 }
 
-/** Opens a Reply's session on a running app-server, as its request asks. */
 export function createRestore(deps: RestoreDeps) {
   // The new rollout points into the old one, maybe past the app's copy, so
   // save the old one again.

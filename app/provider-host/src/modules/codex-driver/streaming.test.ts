@@ -4233,9 +4233,11 @@ it('resumes a Thread from the app’s copies alone, writing each Subagent’s ro
     subagentIds: [alpha.id],
   })
 
-  const methods = codex.reports()[0]?.methods ?? []
+  const [report] = codex.reports()
+  const methods = report?.methods ?? []
   const resumedAt = methods.indexOf('thread/resume')
 
+  expect(report?.reads[0]).toBe(alpha.id)
   expect(methods.slice(0, resumedAt)).toContain('thread/read')
   expect(finishedIn(followedUp)).toEqual([`${alpha.id} complete`])
 
