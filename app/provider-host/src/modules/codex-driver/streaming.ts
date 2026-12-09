@@ -11,6 +11,7 @@ import type {OpenAppServer} from './app-server'
 import type {Received} from './asking'
 import type {UserInput} from './protocol/v2/UserInput'
 import type {Restored} from './rebuild'
+import type {RunFinished} from './replies'
 import type {Running} from './running'
 import type {LoadedThread, ThreadConfig} from './threads'
 import type {Notification, ParamsOf, RateLimits} from './wire'
@@ -21,7 +22,6 @@ import type {
   ReplySession,
   SignInRequest,
 } from '@uz/contract/host'
-import type {ReplyEvent} from '@uz/contract/turns'
 
 import {createInbox} from '#modules/inbox/main'
 import {ProgramCrashed, createReplyRuns} from '#modules/reply-runs/main'
@@ -52,8 +52,6 @@ export interface CodexRepliesDeps {
 }
 
 type CutRequest = Parameters<ProviderDriver['cutSession']>[0]
-
-type RunFinished = Extract<ReplyEvent, {type: 'RUN_FINISHED'}>
 
 /** A Stop after the Reply's own turn completed still cut its Subagents short. */
 function stoppedIf(cutShort: boolean, finished: RunFinished): RunFinished {

@@ -74,7 +74,7 @@ function AskingCard({
 }) {
   const {action, subagentId} = card
 
-  const subagent =
+  const askedBy =
     subagentId === null ? null : subagentName(subagents, subagentId)
 
   const command = useCommand()
@@ -114,9 +114,9 @@ function AskingCard({
       <CardHeader>
         {subagentId !== null && (
           <CardDescription className="text-xs">
-            {subagent === null
+            {askedBy === null
               ? 'Asked by a Subagent'
-              : `Asked by a Subagent: ${subagent}`}
+              : `Asked by a Subagent: ${askedBy}`}
           </CardDescription>
         )}
         <CardTitle>The AI wants to {whatItDoes(action, serverName)}</CardTitle>

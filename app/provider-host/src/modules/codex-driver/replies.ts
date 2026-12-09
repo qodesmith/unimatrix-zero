@@ -31,7 +31,7 @@ function mcpResultText(content: unknown[]) {
 
 export type ReplyIds = Pick<ReplyRequest, 'treeId' | 'replyId'>
 
-type RunFinished = Extract<ReplyEvent, {type: 'RUN_FINISHED'}>
+export type RunFinished = Extract<ReplyEvent, {type: 'RUN_FINISHED'}>
 
 type CodexTurn = Extract<
   Notification,

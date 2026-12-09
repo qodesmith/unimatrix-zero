@@ -254,7 +254,6 @@ export function createSubagents({
 
     startedBy,
 
-    /** A Subagent's own notification: its steps, tokens and end. */
     map(
       subagent: TrackedSubagent,
       notification: Notification,

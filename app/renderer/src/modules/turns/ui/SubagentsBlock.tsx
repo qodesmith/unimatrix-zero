@@ -40,16 +40,18 @@ const STATUS_WORDS: Record<SubagentStatus, string> = {
 const TRIGGER =
   'flex w-full cursor-pointer items-center gap-1.5 text-left select-none'
 
-function Chevron({group}: {group: 'subagents' | 'subagent' | 'steps'}) {
+const CHEVRON_TURN = {
+  subagents: 'group-aria-expanded/subagents-trigger:rotate-90',
+  subagent: 'group-aria-expanded/subagent-trigger:rotate-90',
+  steps: 'group-aria-expanded/steps-trigger:rotate-90',
+} as const
+
+function Chevron({group}: {group: keyof typeof CHEVRON_TURN}) {
   return (
     <ChevronRightIcon
       className={cn(
         'size-3 shrink-0 transition-transform',
-        group === 'subagents' &&
-          'group-aria-expanded/subagents-trigger:rotate-90',
-        group === 'subagent' &&
-          'group-aria-expanded/subagent-trigger:rotate-90',
-        group === 'steps' && 'group-aria-expanded/steps-trigger:rotate-90'
+        CHEVRON_TURN[group]
       )}
     />
   )
