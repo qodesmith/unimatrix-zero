@@ -11,7 +11,7 @@ import type {SubagentStatus} from '@uz/contract/turns'
 
 import {ToolInputSchema, actionOf} from './permissions'
 
-type ReplyIds = Pick<ReplyRequest, 'treeId' | 'replyId'>
+export type ReplyIds = Pick<ReplyRequest, 'treeId' | 'replyId'>
 
 type AssistantPart = SDKAssistantMessage['message']['content'][number]
 
@@ -20,7 +20,7 @@ type ToolResultContent = Extract<
   {type: 'tool_result'}
 >['content']
 
-const SYNTHETIC_MODEL = '<synthetic>'
+export const SYNTHETIC_MODEL = '<synthetic>'
 
 const FINISHED: Record<
   SDKTaskNotificationMessage['status'],
@@ -84,7 +84,7 @@ export function createSubagentMapper(ids: ReplyIds, workingCopy: string) {
     ]
   }
 
-  function modelOf(subagentId: string, model: string): ContentEvent[] {
+  function firstModel(subagentId: string, model: string): ContentEvent[] {
     if (modeled.has(subagentId)) return []
 
     modeled.add(subagentId)
@@ -155,7 +155,7 @@ export function createSubagentMapper(ids: ReplyIds, workingCopy: string) {
       .join('')
 
     return [
-      ...modelOf(subagentId, message.model),
+      ...firstModel(subagentId, message.model),
       ...(text === ''
         ? []
         : [{...ids, subagentId, type: 'TEXT_DELTA' as const, delta: text}]),

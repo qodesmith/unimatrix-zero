@@ -31,7 +31,7 @@ it('names each Subagent by its task, or by its place in the Reply where the task
   ])
 
   function names(of: typeof rows): unknown[] {
-    return of.map(({name, rows: under}) =>
+    return of.map(({name, started: under}) =>
       under.length === 0 ? name : [name, names(under)]
     )
   }

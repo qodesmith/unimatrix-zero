@@ -116,7 +116,7 @@ function Row({
   provider: ProviderId
   steps: SubagentSteps
 }) {
-  const {subagent, name, rows} = row
+  const {subagent, name, started} = row
   const own = steps[subagent.id] ?? []
 
   return (
@@ -149,9 +149,9 @@ function Row({
           )}
         </CollapsibleContent>
       </Collapsible>
-      {rows.length > 0 && (
+      {started.length > 0 && (
         <RowList
-          rows={rows}
+          rows={started}
           provider={provider}
           steps={steps}
           className="ml-1.5 border-l border-border pl-3"

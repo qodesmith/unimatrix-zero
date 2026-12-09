@@ -18,8 +18,7 @@ export function subagentName(subagents: Subagent[], id: string) {
 export interface SubagentRow {
   subagent: Subagent
   name: string
-  /** The Subagents it started. */
-  rows: SubagentRow[]
+  started: SubagentRow[]
 }
 
 export function subagentRows(subagents: Subagent[]): SubagentRow[] {
@@ -33,7 +32,7 @@ export function subagentRows(subagents: Subagent[]): SubagentRow[] {
           : null
 
       return parent === parentId
-        ? [{subagent, name: nameOf(subagent, at), rows: under(subagent.id)}]
+        ? [{subagent, name: nameOf(subagent, at), started: under(subagent.id)}]
         : []
     })
   }

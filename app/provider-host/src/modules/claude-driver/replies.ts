@@ -1,5 +1,6 @@
 import type {ClaudeSignals} from '#modules/failures/main'
 import type {ContentEvent} from '#modules/reply-runs/main'
+import type {ReplyIds} from './subagents'
 import type {
   ModelUsage,
   SDKAssistantMessage,
@@ -8,14 +9,13 @@ import type {
   SDKResultMessage,
   SDKUserMessage,
 } from '@anthropic-ai/claude-agent-sdk'
-import type {ReplyRequest} from '@uz/contract/host'
 import type {ReplyEvent} from '@uz/contract/turns'
 
 import {claudeFailureOf, isBusyStatus} from '#modules/failures/main'
 import {z} from 'zod'
 
 import {ToolInputSchema, actionOf} from './permissions'
-import {createSubagentMapper, resultText} from './subagents'
+import {SYNTHETIC_MODEL, createSubagentMapper, resultText} from './subagents'
 
 type StreamEvent = SDKPartialAssistantMessage['event']
 
@@ -28,10 +28,6 @@ type RunFinished = Extract<ReplyEvent, {type: 'RUN_FINISHED'}>
 type AssistantPart = SDKAssistantMessage['message']['content'][number]
 
 type ToolUse = Extract<AssistantPart, {type: 'tool_use'}>
-
-const SYNTHETIC_MODEL = '<synthetic>'
-
-type ReplyIds = Pick<ReplyRequest, 'treeId' | 'replyId'>
 
 interface Cut {
   text: string
