@@ -63,3 +63,15 @@ it('refuses a Subagent of any type but the app’s own, such as claude’s fork,
   )
   expect(await decided(untyped)).toEqual(refused('subagent_type "general"'))
 })
+
+it('turns off claude’s fork type in claude’s environment with Subagents on, and leaves the environment alone with them off', () => {
+  const on = subagentOptions({tools: DEFAULT_TREE_TOOLS, systemPrompt: ''})
+
+  const off = subagentOptions({
+    tools: {...DEFAULT_TREE_TOOLS, subagents: false},
+    systemPrompt: '',
+  })
+
+  expect(on.env).toMatchObject({CLAUDE_CODE_FORK_SUBAGENT: '0'})
+  expect(off.env).not.toHaveProperty('CLAUDE_CODE_FORK_SUBAGENT')
+})

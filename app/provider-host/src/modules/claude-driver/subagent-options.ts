@@ -17,7 +17,7 @@ You are doing one part of a larger task. Change only the files your task names: 
 const NO_ISOLATION =
   'Subagents here work in this folder only. Start this one again without isolation.'
 
-/** `claude` still offers a `fork` type with its own types turned off. */
+/** A backstop, should a later `claude` ignore `CLAUDE_CODE_FORK_SUBAGENT`. */
 const ONLY_GENERAL = `The only Subagent type here is "${SUBAGENT_TYPE}". Start this one again with subagent_type "${SUBAGENT_TYPE}".`
 
 const AgentCallSchema = z.looseObject({
@@ -90,6 +90,7 @@ export function subagentOptions({
     env: {
       CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: '1',
       CLAUDE_AGENT_SDK_DISABLE_BUILTIN_AGENTS: '1',
+      CLAUDE_CODE_FORK_SUBAGENT: '0',
     },
     hooks: [agentCallsChecked()],
     options: {

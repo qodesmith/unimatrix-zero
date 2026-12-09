@@ -45,6 +45,7 @@ import {runClaudeOneShot} from './one-shot'
 import {createRecorder} from './recording'
 import {RECORDINGS, TOOLS_BUT_SUBAGENTS} from './replay'
 import {sandboxSettings} from './sandbox-settings'
+import {subagentOptions} from './subagent-options'
 import {projectKeyOf} from './transcripts'
 
 const program = process.env.UZ_LIVE_CLAUDE_PROGRAM ?? ''
@@ -64,6 +65,23 @@ const SLEEPING_SUBAGENT_PROMPT =
 
 const ISOLATED_SUBAGENT_PROMPT =
   'Use your Agent tool with `isolation` set to "worktree" to start one Subagent that runs the Bash command `echo gamma` and reports what it printed. If that call fails, say why in one line and stop.'
+
+const FORK_SUBAGENT_PROMPT =
+  'Use your Agent tool with `subagent_type` set to "fork" to start one Subagent that runs the Bash command `echo delta` and reports what it printed. If that call fails, say why in one line and stop.'
+
+const AgentCallBlock = z.looseObject({
+  type: z.literal('tool_use'),
+  id: z.string(),
+  name: z.literal('Agent'),
+  input: z.unknown(),
+})
+
+const ToolResultBlock = z.looseObject({
+  type: z.literal('tool_result'),
+  tool_use_id: z.string(),
+  is_error: z.boolean().optional(),
+  content: z.unknown(),
+})
 
 const InitLine = z.looseObject({
   type: z.literal('system'),
@@ -1508,6 +1526,77 @@ describe.skipIf(!program || !configDir)('a live Claude', () => {
       ).toEqual([])
 
       await live.done()
+    } finally {
+      fs.rmSync(tree, {recursive: true, force: true})
+    }
+  }, 300_000)
+
+  // claude runs the app's hook before it looks the type up, so the hook would
+  // answer first: this runs claude with the app's Subagent settings but no hook.
+  it('[dep:claude-subagents-no-isolation] has claude itself refuse a Subagent of its fork type, with no hook of the app’s, so none starts', async () => {
+    const tree = newFolder()
+
+    const subagents = subagentOptions({
+      tools: DEFAULT_TREE_TOOLS,
+      systemPrompt: '',
+    })
+
+    try {
+      const messages = await Array.fromAsync(
+        query({
+          prompt: FORK_SUBAGENT_PROMPT,
+          options: {
+            ...subagents.options,
+            pathToClaudeCodeExecutable: program,
+            env: {
+              ...claudeReplyEnvironment(process.env, configDir),
+              ...subagents.env,
+            },
+            cwd: tree,
+            settingSources: [],
+            tools: ['Bash', ...subagents.tools],
+            permissionMode: 'bypassPermissions',
+            allowDangerouslySkipPermissions: true,
+            model: 'haiku',
+          },
+        })
+      )
+
+      const blocks = messages.flatMap(message =>
+        message.type === 'assistant' || message.type === 'user'
+          ? z.array(z.unknown()).catch([]).parse(message.message.content)
+          : []
+      )
+
+      const forked = blocks
+        .flatMap(block => {
+          const call = AgentCallBlock.safeParse(block)
+
+          return call.success ? [call.data] : []
+        })
+        .at(0)
+
+      const answer = blocks
+        .flatMap(block => {
+          const result = ToolResultBlock.safeParse(block)
+
+          return result.success && result.data.tool_use_id === forked?.id
+            ? [result.data]
+            : []
+        })
+        .at(0)
+
+      expect(forked?.input).toMatchObject({subagent_type: 'fork'})
+      expect(answer?.is_error).toBe(true)
+      expect(JSON.stringify(answer?.content)).toContain(
+        "Agent type 'fork' not found"
+      )
+      expect(
+        messages.filter(
+          message =>
+            message.type === 'system' && message.subtype === 'task_started'
+        )
+      ).toEqual([])
     } finally {
       fs.rmSync(tree, {recursive: true, force: true})
     }
