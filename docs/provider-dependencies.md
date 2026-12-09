@@ -737,6 +737,17 @@ An entry that goes stale on the app side in a PR that moves no pin and leaves th
 - **Changed by:** upgrade
 - **Check:** `[dep:codex-subagent-stop]` in `codex-driver`: a Stop while two Subagents run `sleep 20` ends the Reply stopped and both Subagents interrupted.
 
+### Codex's Subagent rollouts
+
+- **Id:** `codex-subagent-rollouts`
+- **Kind:** D
+- **Provider:** ChatGPT
+- **Relies on:** `thread/read` with a Subagent's thread id names its own rollout (`Thread.path`) under `sessions/`, named with that id. The rollout is written as the Subagent runs and is whole once its `turn/completed` arrives, and it never points into the parent's rollout: a Subagent that forks its parent's history copies it in. A later turn that gives an earlier Reply's Subagent more work appends to the same rollout. A parent's `thread/resume` finds its Subagents only among rollouts Codex has indexed: those on disk when the app-server started, and any whose thread was read since. With a Subagent's rollout missing or not indexed, the resume still succeeds, and the parent's follow-up to that Subagent fails with ``live agent path `/root/<name>` not found``. A revert of the parent's turn leaves its Subagents' rollouts as they were. (Codex 0.163.0, checked in [#382](https://github.com/qodesmith/unimatrix-zero/issues/382).)
+- **App side:** once a Reply ends, `codex-driver` saves the rollout of each Subagent with a turn in it in a copy of its own, keyed by the Subagent's id. Before resuming or forking a thread Codex hasn't loaded, it writes back the saved copy of each Subagent on the Thread (main sends their ids with the Reply) and reads each one's thread. Deleting a Reply deletes its Subagents' copies.
+- **User would see:** after the app restarts, the AI can't reach a Subagent an earlier Reply started, and its Reply says so. A renamed or moved rollout isn't saved, and nothing says so.
+- **Changed by:** upgrade
+- **Check:** `[dep:codex-subagent-rollouts]` in `codex-driver`: a Reply starts one Subagent, whose saved copy is one rollout under `sessions/` named with its id. On a new app-server, in a home holding only what the app writes back, the Thread resumes, a follow-up reaches the same Subagent, and its copy is saved again, longer.
+
 ### A Tree folder's own Codex config left out
 
 - **Id:** `codex-project-config-untrusted`

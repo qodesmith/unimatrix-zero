@@ -306,6 +306,14 @@ export function createSubagents({
       return anyRunning()
     },
 
+    /**
+     * Every Subagent with a turn in this Reply, including ones an earlier Reply
+     * started.
+     */
+    get ids() {
+      return [...subagents.keys()]
+    },
+
     /** Whether a Stop came before the Reply's turn or a Subagent's had ended. */
     get cutShort() {
       return cutShort

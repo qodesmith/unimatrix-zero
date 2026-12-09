@@ -125,7 +125,7 @@ One contiguous run of the Model's reasoning, streamed by the Provider before a c
 _Avoid_: Reasoning, chain of thought, thinking summary, round
 
 **Subagent**:
-A helper the AI starts during a Reply to work on part of the task; several can run at once. A Subagent can do exactly what its Tree allows, no more. Its work belongs to the Reply that started it: it is not a Turn, and it never outlives that Reply.
+A helper the AI starts during a Reply to work on part of the task; several can run at once. A Subagent can do exactly what its Tree allows, no more. Its work belongs to the Reply that started it and is not a Turn. On ChatGPT a later Reply in the same Thread can give it more work, which stays the Subagent's and not that later Reply's.
 _Avoid_: Helper, agent, worker, child thread
 
 **Thread**:

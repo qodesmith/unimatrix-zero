@@ -1,3 +1,4 @@
+import type {SessionStoreClient} from '#modules/session-store/main'
 import type {AppServer} from './app-server'
 import type {ResponseOf} from './wire'
 import type {SessionFile, SessionFolder} from '@uz/contract/host'
@@ -17,7 +18,12 @@ function relativeIn(home: string, file: string) {
   return relative.split(path.sep).join('/')
 }
 
-export function rolloutAt(codexHome: string, file: string): SessionFile | null {
+export function rolloutAt(
+  codexHome: string,
+  file: string | null
+): SessionFile | null {
+  if (file === null) return null
+
   const home = fs.realpathSync(codexHome)
   const relative = relativeIn(home, file)
 
@@ -46,7 +52,7 @@ export async function readRollouts(
       {threadId: next}
     )
 
-    const file = thread.path === null ? null : rolloutAt(codexHome, thread.path)
+    const file = rolloutAt(codexHome, thread.path)
 
     if (file !== null) files.push(file)
 
@@ -86,5 +92,57 @@ export function writeRolloutsBack(
 
     fs.mkdirSync(path.dirname(target), {recursive: true, mode: 0o700})
     fs.writeFileSync(target, saved, {mode: 0o600})
+  }
+}
+
+type Store = Pick<SessionStoreClient, 'saveFiles' | 'loadFiles'>
+
+interface SessionCopy {
+  codexHome: string
+  threadId: string
+  subagentIds: string[]
+}
+
+/**
+ * Each Subagent's rollout holds its whole history, even one that forked its
+ * parent's.
+ */
+export async function saveSession(
+  server: Pick<AppServer, 'request'>,
+  store: Store,
+  {codexHome, threadId, subagentIds}: SessionCopy
+) {
+  const files = await readRollouts(server, codexHome, threadId)
+  await store.saveFiles(folderOf(threadId), files)
+
+  for (const id of subagentIds) {
+    const {thread} = await server.request('thread/read', {threadId: id})
+    const file = rolloutAt(codexHome, thread.path)
+
+    if (file) await store.saveFiles(folderOf(id), [file])
+  }
+}
+
+/**
+ * Codex finds a parent's Subagents from rollouts it has indexed: those on disk
+ * when it started, and any thread read since.
+ */
+export async function writeSessionBack(
+  server: Pick<AppServer, 'request'>,
+  store: Store,
+  {codexHome, threadId, subagentIds}: SessionCopy,
+  {rewind}: {rewind: boolean}
+) {
+  writeRolloutsBack(codexHome, await store.loadFiles(folderOf(threadId)), {
+    rewind,
+  })
+
+  for (const id of subagentIds) {
+    const files = await store.loadFiles(folderOf(id))
+
+    if (files.length === 0) continue
+
+    writeRolloutsBack(codexHome, files, {rewind: false})
+    await server.request('thread/read', {threadId: id})
   }
 }

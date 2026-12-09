@@ -120,6 +120,7 @@ function request(
     workingCopy: tree,
     session: null,
     thread: [],
+    subagentIds: [],
     compactionSettings: {auto: true, threshold: null},
     systemPromptChanged: false,
     tools: TOOLS_BUT_SUBAGENTS,

@@ -281,6 +281,7 @@ function liveDriver(
       workingCopy: workingCopy(),
       session,
       thread: [],
+      subagentIds: [],
       compactionSettings,
       systemPromptChanged: false,
       tools: TOOLS_BUT_SUBAGENTS,

@@ -358,6 +358,7 @@ async function setUp(
       workingCopy,
       session: session && {type: 'continue', ...session},
       thread,
+      subagentIds: [],
       compactionSettings,
       systemPromptChanged: false,
       tools: TOOLS_BUT_SUBAGENTS,

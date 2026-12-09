@@ -3,6 +3,8 @@ import type {PromptRecorded, SessionCutReport} from '@uz/contract/host'
 import type {ProviderId} from '@uz/contract/providers'
 
 import {schema} from '#modules/database/main'
+import {deleteSessionFiles} from '#modules/sessions/main'
+import {SubagentsSchema} from '@uz/contract/turns'
 import {and, asc, eq, inArray, isNull} from 'drizzle-orm'
 
 import {continuation, cutBelow, recovery} from './continuation'
@@ -13,9 +15,16 @@ type ReplyRow = typeof replies.$inferSelect
 
 type Writer = Pick<Database, 'update' | 'delete'>
 
+interface SubagentSession {
+  provider: ProviderId
+  sessionId: string
+}
+
 export interface Removal {
   promptIds: string[]
   cut: ReturnType<typeof cutBelow>
+  /** A Reply's own session stays: the Replies above it may share it. */
+  subagentSessions: SubagentSession[]
 }
 
 /**
@@ -27,7 +36,20 @@ export interface Replacement extends Removal {
   userEdit: unknown[]
 }
 
-export function removeTurns(tx: Writer, {promptIds, cut}: Removal) {
+function subagentSessionsOf(rows: ReplyRow[]): SubagentSession[] {
+  return rows.flatMap(({provider, subagents}) =>
+    SubagentsSchema.parse(subagents).map(({id}) => ({provider, sessionId: id}))
+  )
+}
+
+export function removeTurns(
+  tx: Writer,
+  {promptIds, cut, subagentSessions}: Removal
+) {
+  for (const {provider, sessionId} of subagentSessions) {
+    deleteSessionFiles(tx, provider, sessionId)
+  }
+
   if (cut) {
     tx.update(replies)
       .set({sessionDropFrom: cut.session.dropFrom})
@@ -89,7 +111,13 @@ export function deleteBelow(db: Database, treeId: string, promptId: string) {
 
   const cut = cutBelow(db, treeId, prompt, deleted.replies)
 
-  db.transaction(tx => removeTurns(tx, {promptIds: [promptId], cut}))
+  db.transaction(tx =>
+    removeTurns(tx, {
+      promptIds: [promptId],
+      cut,
+      subagentSessions: subagentSessionsOf(deleted.replies),
+    })
+  )
 
   return {
     promptIds: deleted.promptIds,
@@ -145,6 +173,7 @@ export function failedToReplace(
     session: recovered?.session ?? null,
     filesFrom: counted?.filesFrom ?? null,
     userEdit: counted?.userEdit ?? [],
+    subagentSessions: subagentSessionsOf(removedReplies),
     snapshots: removedReplies.map(({id, snapshotCommit, noSnapshot}) => ({
       id,
       snapshotCommit,

@@ -47,6 +47,7 @@ export async function recordFakeReply(): Promise<ReplyEvent[]> {
     workingCopy: '/fake-tree',
     session: null,
     thread: [],
+    subagentIds: [],
     compactionSettings: {auto: true, threshold: null},
     systemPromptChanged: false,
     tools: DEFAULT_TREE_TOOLS,

@@ -143,6 +143,11 @@ export const ReplyRequestSchema = z.strictObject({
   workingCopy: z.string().min(1),
   session: ReplySessionSchema.nullable(),
   thread: ThreadSchema,
+  /**
+   * The Subagents of this Provider's Replies on the Thread, nested ones too:
+   * Codex keeps each one's rollout apart from its Reply's session.
+   */
+  subagentIds: z.array(z.string().min(1)),
   compactionSettings: CompactionSettingsSchema,
   /** Codex keeps a thread's first System prompt for good; Claude ignores this. */
   systemPromptChanged: z.boolean(),

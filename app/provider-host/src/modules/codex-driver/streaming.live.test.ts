@@ -288,6 +288,7 @@ function compactionReplies(program: string, home: string, spawn: SpawnCodex) {
         workingCopy: workingCopy(),
         session: session && {...session, type: 'continue'},
         thread: [],
+        subagentIds: [],
         compactionSettings: {auto: true, threshold},
         systemPromptChanged: false,
         tools: DEFAULT_TREE_TOOLS,
@@ -395,6 +396,7 @@ function threadReplies(program: string, home: string) {
         workingCopy: workingCopy(),
         session,
         thread,
+        subagentIds: [],
         compactionSettings: DEFAULT_COMPACTION_SETTINGS,
         systemPromptChanged: false,
         tools: DEFAULT_TREE_TOOLS,
@@ -559,6 +561,7 @@ function approvalReplies(
       workingCopy: tree,
       session: session && {type: 'continue', ...session},
       thread: [],
+      subagentIds: [],
       compactionSettings: DEFAULT_COMPACTION_SETTINGS,
       systemPromptChanged: false,
       tools: DEFAULT_TREE_TOOLS,
@@ -805,6 +808,7 @@ function codedReplies(
         workingCopy: workingCopy(),
         session: session && {...session, type: 'continue'},
         thread: [],
+        subagentIds: [],
         compactionSettings: DEFAULT_COMPACTION_SETTINGS,
         systemPromptChanged: false,
         tools,
@@ -1176,6 +1180,7 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
           workingCopy: workingCopy(),
           session: session && {...session, type: fork ? 'fork' : 'continue'},
           thread: [],
+          subagentIds: [],
           compactionSettings: DEFAULT_COMPACTION_SETTINGS,
           systemPromptChanged: false,
           tools: DEFAULT_TREE_TOOLS,
@@ -1351,6 +1356,7 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
           type: rewind ? 'rewind' : 'continue',
         },
         thread: [],
+        subagentIds: [],
         compactionSettings: DEFAULT_COMPACTION_SETTINGS,
         systemPromptChanged: false,
         tools: DEFAULT_TREE_TOOLS,
@@ -1525,6 +1531,7 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
           workingCopy: workingCopy(),
           session: session && {...session, type: 'continue'},
           thread: [],
+          subagentIds: [],
           compactionSettings: DEFAULT_COMPACTION_SETTINGS,
           systemPromptChanged: false,
           tools: DEFAULT_TREE_TOOLS,
@@ -1664,6 +1671,7 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
           workingCopy: workingCopy(),
           session,
           thread: [],
+          subagentIds: [],
           compactionSettings: DEFAULT_COMPACTION_SETTINGS,
           systemPromptChanged: false,
           tools: DEFAULT_TREE_TOOLS,
@@ -1827,6 +1835,7 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
         workingCopy: workingCopy(),
         session: null,
         thread: [],
+        subagentIds: [],
         compactionSettings: DEFAULT_COMPACTION_SETTINGS,
         systemPromptChanged: false,
         tools: DEFAULT_TREE_TOOLS,
@@ -2429,6 +2438,7 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
           workingCopy: workingCopy(),
           session: session && {...session, type: 'continue'},
           thread: [],
+          subagentIds: [],
           compactionSettings: DEFAULT_COMPACTION_SETTINGS,
           systemPromptChanged: false,
           tools: DEFAULT_TREE_TOOLS,
@@ -2638,6 +2648,7 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
           workingCopy: workingCopy(),
           session: session && {...session, type: 'continue'},
           thread: [],
+          subagentIds: [],
           compactionSettings: DEFAULT_COMPACTION_SETTINGS,
           systemPromptChanged: changed,
           tools: DEFAULT_TREE_TOOLS,
@@ -2857,6 +2868,7 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
           workingCopy: tree,
           session: null,
           thread: [],
+          subagentIds: [],
           compactionSettings: DEFAULT_COMPACTION_SETTINGS,
           systemPromptChanged: false,
           tools: DEFAULT_TREE_TOOLS,
@@ -2952,6 +2964,7 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
           workingCopy: tree,
           session: session && {...session, type: 'continue'},
           thread: [],
+          subagentIds: [],
           compactionSettings: DEFAULT_COMPACTION_SETTINGS,
           systemPromptChanged: false,
           tools: DEFAULT_TREE_TOOLS,
@@ -3878,6 +3891,7 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
           workingCopy: trees[at] ?? '',
           session: session && {...session, type: 'continue'},
           thread: [],
+          subagentIds: [],
           compactionSettings: DEFAULT_COMPACTION_SETTINGS,
           systemPromptChanged: false,
           tools: DEFAULT_TREE_TOOLS,
@@ -4035,6 +4049,170 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
       await live.closed()
     } finally {
       fs.rmSync(home, {recursive: true, force: true})
+    }
+  }, 300_000)
+
+  it('[records] [dep:codex-subagent-rollouts] saves a Subagent’s rollout under sessions/ in a copy of its own, then resumes the Thread from the app’s copies alone on a new app-server, where a follow-up reaches the same Subagent, whose copy is saved again', async () => {
+    if (!folder || !signedIn) return
+
+    const store = fakeStore()
+    const recording = process.env.UZ_RECORD === 'yes'
+
+    const recorder = createRecorder(
+      ['subagent-saved.ndjson', 'subagent-resumed.ndjson'].map(name =>
+        path.join(RECORDINGS, name)
+      )
+    )
+
+    const homes = [homeFrom(signedIn), homeFrom(signedIn)] as const
+    const treeId = crypto.randomUUID()
+    const idle = heldIdle()
+    const exits: Promise<unknown>[] = []
+    const start = recording ? recorder.spawn : spawnCodex
+
+    function driver() {
+      return createCodexDriver({
+        store: store.client,
+        spawn: (command, options) => {
+          const child = start(command, options)
+          exits.push(once(child, 'exit').catch(() => undefined))
+
+          return child
+        },
+        env: withEmptyHome(),
+        whenIdle: idle.whenIdle,
+      })
+    }
+
+    async function closed() {
+      idle.pass()
+      await Promise.all(exits)
+    }
+
+    function savedCopy(subagentId: string) {
+      const [file, ...others] = store.filesOf('codex', subagentId).values()
+
+      expect(others).toEqual([])
+
+      if (!file) throw new Error(`The app has no copy of ${subagentId}`)
+
+      return {
+        path: file.path,
+        text: Buffer.from(file.base64, 'base64').toString('utf8'),
+      }
+    }
+
+    async function reply(
+      home: string,
+      text: string,
+      {
+        session,
+        subagentIds,
+      }: {session: SessionRef | null; subagentIds: string[]}
+    ) {
+      const events = await Array.fromAsync(
+        driver().startReply({
+          treeId,
+          replyId: crypto.randomUUID(),
+          model: CHEAPEST_MODEL,
+          systemPrompt: 'You answer in as few words as you can.',
+          prompt: {text, attachments: [], messageId: crypto.randomUUID()},
+          vendorProgram: {
+            program: {
+              path: folder ?? '',
+              build: {
+                url: 'https://example.com/codex.tar.gz',
+                sha256: '0'.repeat(64),
+                size: 1,
+                archive: {format: 'tar.gz', entrypoint: 'bin/codex-app-server'},
+              },
+            },
+            configDir: home,
+          },
+          workingCopy: workingCopy(),
+          session: session && {...session, type: 'continue'},
+          thread: [],
+          subagentIds,
+          compactionSettings: DEFAULT_COMPACTION_SETTINGS,
+          systemPromptChanged: false,
+          tools: DEFAULT_TREE_TOOLS,
+          permissionMode: 'full-access',
+          hiddenFolders: [],
+          treesFolder: '/trees',
+          workingCopiesFolder: '/working-copies',
+          attachmentFolders: {
+            own: '/tree-attachments/own',
+            all: '/tree-attachments',
+          },
+          mcpServers: [],
+          skills: [],
+          skillRoots: [],
+          grants: [],
+        })
+      )
+
+      expectComplete(events)
+
+      const recorded = events.find(
+        (event): event is ReplyRecorded => event.type === 'REPLY_RECORDED'
+      )
+
+      if (!recorded) throw new Error('The Reply was not recorded')
+
+      const finished = events.flatMap(event =>
+        event.type === 'SUBAGENT_FINISHED' ? [event] : []
+      )
+
+      return {session: recorded.session, finished}
+    }
+
+    try {
+      const [home, otherHome] = homes
+
+      const started = await reply(
+        home,
+        'Start one subagent named alpha, on the model gpt-6-luna with reasoning effort low, that replies with exactly the word HERON. Wait for it, then reply with its answer.',
+        {session: null, subagentIds: []}
+      )
+
+      expect(started.finished).toEqual([
+        expect.objectContaining({result: expect.stringMatching(/HERON/)}),
+      ])
+
+      const alphaId = started.finished.map(each => each.subagentId).join()
+      const saved = savedCopy(alphaId)
+
+      expect(saved.path).toMatch(
+        new RegExp(`^sessions/.+/rollout-[^/]+${alphaId}\\.jsonl$`)
+      )
+      expect(saved.text).toContain('HERON')
+
+      await closed()
+
+      const followedUp = await reply(
+        otherHome,
+        'Send alpha a follow-up, without starting a new subagent: it replies with exactly the word EGRET. Wait for it, then reply with its answer.',
+        {session: started.session, subagentIds: [alphaId]}
+      )
+
+      expect(followedUp.session.sessionId).toBe(started.session.sessionId)
+      expect(followedUp.finished).toEqual([
+        expect.objectContaining({
+          subagentId: alphaId,
+          status: 'complete',
+          result: expect.stringMatching(/EGRET/),
+        }),
+      ])
+
+      const resaved = savedCopy(alphaId)
+
+      expect(resaved.path).toBe(saved.path)
+      expect(resaved.text.startsWith(saved.text)).toBe(true)
+      expect(resaved.text).toContain('EGRET')
+
+      await closed()
+    } finally {
+      for (const home of homes) fs.rmSync(home, {recursive: true, force: true})
     }
   }, 300_000)
 
@@ -4225,6 +4403,7 @@ describe.skipIf(!folder)('a live Codex nobody signed in to', () => {
           workingCopy: workingCopy(),
           session: null,
           thread: [],
+          subagentIds: [],
           compactionSettings: DEFAULT_COMPACTION_SETTINGS,
           systemPromptChanged: false,
           tools: DEFAULT_TREE_TOOLS,
