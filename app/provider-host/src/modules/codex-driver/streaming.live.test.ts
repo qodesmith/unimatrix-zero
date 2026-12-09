@@ -4064,6 +4064,8 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
 
       if (!body) throw new Error('The Reply sent the Model nothing')
 
+      if (!sent.session) throw new Error('The Reply was not recorded')
+
       return {session: sent.session, body}
     }
 
@@ -4095,11 +4097,12 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
 
       const offAgain = await requestWith('Say hi again.', on.session, false)
 
-      expect(offResumed.session?.sessionId).toBe(off.session?.sessionId)
-      expect(offForked.session?.sessionId).not.toBe(off.session?.sessionId)
-      expect(offAgain.session?.sessionId).toBe(on.session?.sessionId)
-      expect(onForkedOffResumed.session?.sessionId).toBe(
-        onForkedOff.session?.sessionId
+      expect(offResumed.session.sessionId).toBe(off.session.sessionId)
+      expect(offForked.session.sessionId).not.toBe(off.session.sessionId)
+      expect(offAgain.session.sessionId).toBe(on.session.sessionId)
+      expect(onForkedOff.session.sessionId).not.toBe(on.session.sessionId)
+      expect(onForkedOffResumed.session.sessionId).toBe(
+        onForkedOff.session.sessionId
       )
       expect(offersSubagents(off.body)).toBe(false)
       expect(offersSubagents(offResumed.body)).toBe(false)
