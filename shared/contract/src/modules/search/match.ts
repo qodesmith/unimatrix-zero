@@ -1,0 +1,114 @@
+/**
+ * Splits text into words the way the index's `unicode61` tokenizer does, so a
+ * word marked on screen is one the index matched.
+ */
+const NOT_WORD = /[^\p{L}\p{N}\p{Co}]+/u
+
+const NOT_WORD_BEFORE = '(?<![\\p{L}\\p{N}\\p{Co}])'
+
+/** The index splits Chinese and Japanese into no words, so these scan instead. */
+const NO_SPACES_SCRIPT = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u
+
+const SHORTEST_INDEXED_QUERY = 3
+
+export interface ParsedQuery {
+  /** `prefix`: each word starts a word. `anywhere`: each word appears anywhere. */
+  mode: 'prefix' | 'anywhere'
+  terms: string[]
+}
+
+export interface MatchRange {
+  start: number
+  end: number
+}
+
+function fold(text: string) {
+  return text.normalize('NFD').replaceAll(/\p{M}/gu, '').toLowerCase()
+}
+
+/** Null when nothing in the query can match. */
+export function parseQuery(query: string): ParsedQuery | null {
+  const trimmed = query.trim()
+  const anywhere =
+    [...trimmed].length < SHORTEST_INDEXED_QUERY ||
+    NO_SPACES_SCRIPT.test(trimmed)
+
+  const terms = anywhere
+    ? fold(trimmed).split(/\s+/u)
+    : fold(trimmed).split(NOT_WORD)
+
+  const kept = [...new Set(terms.filter(term => term !== ''))]
+
+  return kept.length === 0
+    ? null
+    : {mode: anywhere ? 'anywhere' : 'prefix', terms: kept}
+}
+
+/** The folded text, and for each of its code units the original range. */
+function folded(text: string) {
+  let out = ''
+  const starts: number[] = []
+  const ends: number[] = []
+  let index = 0
+
+  for (const char of text) {
+    const next = index + char.length
+    const piece = fold(char)
+
+    if (piece === '' && ends.length > 0) {
+      ends[ends.length - 1] = next
+    }
+
+    for (let unit = 0; unit < piece.length; unit += 1) {
+      starts.push(index)
+      ends.push(next)
+    }
+
+    out += piece
+    index = next
+  }
+
+  return {out, starts, ends}
+}
+
+function escaped(term: string) {
+  return term.replaceAll(/[$()*+.?[\\\]^{|}]/gu, '\\$&')
+}
+
+function merged(ranges: MatchRange[]) {
+  const sorted = ranges.toSorted((a, b) => a.start - b.start)
+  const out: MatchRange[] = []
+
+  for (const range of sorted) {
+    const last = out.at(-1)
+
+    if (last && range.start <= last.end) {
+      last.end = Math.max(last.end, range.end)
+    } else {
+      out.push({...range})
+    }
+  }
+
+  return out
+}
+
+/** Every place a word of the query matches, in order and never overlapping. */
+export function findMatches(text: string, query: ParsedQuery): MatchRange[] {
+  const {out, starts, ends} = folded(text)
+  const before = query.mode === 'prefix' ? NOT_WORD_BEFORE : ''
+  const ranges: MatchRange[] = []
+
+  for (const term of query.terms) {
+    for (const found of out.matchAll(
+      new RegExp(before + escaped(term), 'gu')
+    )) {
+      const start = starts[found.index]
+      const end = ends[found.index + found[0].length - 1]
+
+      if (start !== undefined && end !== undefined) ranges.push({start, end})
+    }
+  }
+
+  return merged(ranges)
+}
+

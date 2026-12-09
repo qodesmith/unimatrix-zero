@@ -132,6 +132,8 @@ const TREE_SYSTEM_PROMPT_MIGRATION = '20261124125258_plain_the_fallen'
 
 const SKILL_NAMESPACES_MIGRATION = '20261208135719_name_skills_like_codex'
 
+const SEARCH_MIGRATION = '20261209004330_bored_human_robot'
+
 const EMPTY_HASH =
   'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'
 
@@ -355,6 +357,85 @@ describe('migrating', () => {
       {id: 'p-1', name: 'Kit', skillNames: ['review'], skillNamespaces: {}},
     ])
     expect(count('tree_plugin_skills')).toBe(1)
+  })
+
+  describe('indexing for search', () => {
+    function matching(client: DatabaseSync, query: string) {
+      return client
+        .prepare(
+          `SELECT search_docs.kind FROM search_fts
+           JOIN search_docs ON search_docs.rowid = search_fts.rowid
+           WHERE search_fts MATCH ? ORDER BY search_docs.kind`
+        )
+        .all(query)
+        .map(row => row.kind)
+    }
+
+    it('indexes the titles, Prompts, attachment names and finished Reply text an older version wrote', () => {
+      const {client, migrate} = openBefore(SEARCH_MIGRATION)
+      client.exec(`
+        INSERT INTO trees (id, title, system_prompt_id, created_at)
+          VALUES ('t-1', 'Pooling notes', (SELECT id FROM system_prompts), 0);
+        INSERT INTO prompts (id, tree_id, text, created_at) VALUES ('p-1', 't-1', 'Why PgBouncer?', 0);
+        INSERT INTO attachments (id, name, media_type, size, created_at)
+          VALUES ('a-1', 'pool-config.txt', 'text/plain', 1, 0);
+        INSERT INTO prompt_attachments (id, prompt_id, attachment_id, position) VALUES ('pa-1', 'p-1', 'a-1', 0);
+        INSERT INTO replies (id, tree_id, prompt_id, provider, model, status, content, system_prompt_id, created_at)
+          VALUES ('r-1', 't-1', 'p-1', 'claude', 'fake', 'complete',
+            '[{"type":"text","text":"It pools"},{"type":"tool-call","toolCallId":"c","toolName":"Bash","args":"ls hiddenword","result":null},{"type":"text","text":"connections cheaply"}]',
+            (SELECT id FROM system_prompts), 0);
+        INSERT INTO prompts (id, tree_id, parent_reply_id, text, created_at) VALUES ('p-2', 't-1', 'r-1', 'And then?', 1);
+        INSERT INTO replies (id, tree_id, prompt_id, provider, model, status, content, system_prompt_id, created_at)
+          VALUES ('r-2', 't-1', 'p-2', 'claude', 'fake', 'failed', '[{"type":"text","text":"cheaply failed"}]',
+            (SELECT id FROM system_prompts), 1);
+      `)
+      client.close()
+
+      const migrated = migrate()
+
+      expect(matching(migrated, 'pooling')).toEqual(['title'])
+      expect(matching(migrated, 'pgbouncer')).toEqual(['prompt'])
+      expect(matching(migrated, '"pool"*')).toEqual(['prompt', 'reply', 'title'])
+      expect(matching(migrated, 'pools connections')).toEqual(['reply'])
+      expect(matching(migrated, 'cheaply')).toEqual(['reply'])
+      expect(matching(migrated, 'hiddenword')).toEqual([])
+    })
+
+    it('keeps the index in step after a migration rebuilds the indexed table', () => {
+      withTreeAndPrompt()
+      const db = open()
+      const [prompt] = db.select().from(schema.prompts).all()
+      db.insert(schema.searchDocs)
+        .values({
+          treeId: prompt?.treeId ?? '',
+          kind: 'prompt',
+          promptId: prompt?.id,
+          body: 'PgBouncer pools',
+        })
+        .run()
+
+      expect(matching(db.$client, 'pgbouncer')).toEqual(['prompt'])
+      db.$client.close()
+      addMigration(
+        '29990101000000_rebuild_search_docs',
+        [
+          "CREATE TABLE `__new_search_docs` (`rowid` integer PRIMARY KEY, `tree_id` text NOT NULL REFERENCES `trees`(`id`) ON DELETE CASCADE, `kind` text NOT NULL, `prompt_id` text REFERENCES `prompts`(`id`) ON DELETE CASCADE, `reply_id` text REFERENCES `replies`(`id`) ON DELETE CASCADE, `body` text NOT NULL, `names` text DEFAULT '' NOT NULL);",
+          'INSERT INTO `__new_search_docs` SELECT * FROM `search_docs`;',
+          'DROP TABLE `search_docs`;',
+          'ALTER TABLE `__new_search_docs` RENAME TO `search_docs`;',
+        ].join('--> statement-breakpoint\n')
+      )
+
+      const reopened = open()
+      reopened.delete(schema.trees).run()
+
+      expect(matching(reopened.$client, 'pgbouncer')).toEqual([])
+      expect(() =>
+        reopened.$client.exec(
+          "INSERT INTO search_fts (search_fts, rank) VALUES ('integrity-check', 1)"
+        )
+      ).not.toThrow()
+    })
   })
 
   it('restores the backup when the foreign-key check fails', () => {

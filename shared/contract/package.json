@@ -19,6 +19,7 @@
     "./permissions": "./src/modules/permissions/main.ts",
     "./provider-capabilities": "./src/modules/provider-capabilities/main.ts",
     "./providers": "./src/modules/providers/main.ts",
+    "./search": "./src/modules/search/main.ts",
     "./sizes": "./src/modules/sizes/main.ts",
     "./skills": "./src/modules/skills/main.ts",
     "./settings": "./src/modules/settings/main.ts",
