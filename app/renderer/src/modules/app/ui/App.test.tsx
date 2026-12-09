@@ -1257,6 +1257,10 @@ function palette() {
   return page.getByRole('dialog', {name: 'Search all Trees'})
 }
 
+function searchInput() {
+  return palette().getByRole('combobox', {name: 'Search all Trees'})
+}
+
 function option(name: RegExp) {
   return palette().getByRole('option', {name})
 }
@@ -1297,6 +1301,7 @@ describe('search', () => {
 
     await userEvent.keyboard('{Meta>}k{/Meta}')
 
+    await expect.element(searchInput()).toHaveFocus()
     await expect
       .element(palette().getByRole('group', {name: 'Recent'}))
       .toBeVisible()
@@ -1340,6 +1345,7 @@ describe('search', () => {
     await renderApp()
 
     await userEvent.keyboard('{Meta>}k{/Meta}')
+    await expect.element(searchInput()).toHaveFocus()
     await userEvent.keyboard('trip')
 
     await expect
@@ -1384,9 +1390,7 @@ describe('search', () => {
     await renderApp()
     await page.getByRole('button', {name: 'Search all Trees'}).click()
 
-    await palette()
-      .getByRole('combobox', {name: 'Search all Trees'})
-      .fill('lisbon')
+    await searchInput().fill('lisbon')
 
     await expect
       .element(palette().getByRole('button', {name: '▸ 1 more in this Tree'}))
@@ -1447,9 +1451,7 @@ describe('search', () => {
     await renderApp()
     await page.getByRole('button', {name: 'Search all Trees'}).click()
 
-    await palette()
-      .getByRole('combobox', {name: 'Search all Trees'})
-      .fill('lisbon')
+    await searchInput().fill('lisbon')
 
     await expect.element(option(/Trip planning/)).toBeVisible()
     await userEvent.keyboard('{Enter}')
@@ -1504,9 +1506,7 @@ describe('search', () => {
     await renderApp()
     await page.getByRole('button', {name: 'Search all Trees'}).click()
 
-    await palette()
-      .getByRole('combobox', {name: 'Search all Trees'})
-      .fill('lisbon')
+    await searchInput().fill('lisbon')
 
     await expect.element(option(/Trip planning/)).toBeVisible()
     await userEvent.keyboard('{Enter}')
@@ -1550,9 +1550,7 @@ describe('search', () => {
     await userEvent.keyboard('{Meta>}k{/Meta}')
     await palette().getByRole('button', {name: 'Titles only'}).click()
 
-    await palette()
-      .getByRole('combobox', {name: 'Search all Trees'})
-      .fill('zzz')
+    await searchInput().fill('zzz')
 
     await expect
       .element(
