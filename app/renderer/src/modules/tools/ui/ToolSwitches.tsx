@@ -8,7 +8,7 @@ interface ToolSwitchesProps {
   subagentsNote?: string
 }
 
-const SUBAGENTS = 'Subagents can use your plan’s limits faster.'
+const SUBAGENTS_DESCRIPTION = "Subagents can use your plan's limits faster."
 
 export function ToolSwitches({
   tools,
@@ -26,7 +26,9 @@ export function ToolSwitches({
       <Toggle
         label="Subagents"
         description={
-          subagentsNote ? `${SUBAGENTS} ${subagentsNote}` : SUBAGENTS
+          subagentsNote
+            ? `${SUBAGENTS_DESCRIPTION} ${subagentsNote}`
+            : SUBAGENTS_DESCRIPTION
         }
         checked={tools.subagents}
         onChange={subagents => onChange({subagents})}

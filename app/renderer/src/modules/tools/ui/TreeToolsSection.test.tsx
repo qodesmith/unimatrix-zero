@@ -87,13 +87,13 @@ it('shows the Tree’s own Tools and when they apply, and a flip sends that one 
     ])
 })
 
-it('says under the Subagents switch that a ChatGPT Thread started with it off keeps them off, and how to get them', async () => {
+it('says in its Tools that a ChatGPT Thread started without Subagents never gets them, and how to get them', async () => {
   await renderSection(savedTree(), [])
 
   await expect
     .element(
       section().getByText(
-        'Subagents can use your plan’s limits faster. On ChatGPT, a Thread started with this off never gets them: start a new Tree to use them.'
+        "Subagents can use your plan's limits faster. On ChatGPT, a Thread started while this was off, or before this switch existed, never gets them: start a new Tree to use them."
       )
     )
     .toBeVisible()

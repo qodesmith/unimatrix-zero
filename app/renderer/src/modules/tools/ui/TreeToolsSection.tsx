@@ -45,7 +45,7 @@ export function TreeToolsSection({
       </h3>
       <ToolSwitches
         tools={tools}
-        subagentsNote="On ChatGPT, a Thread started with this off never gets them: start a new Tree to use them."
+        subagentsNote="On ChatGPT, a Thread started while this was off, or before this switch existed, never gets them: start a new Tree to use them."
         onChange={changes =>
           void setTools.run({type: 'tree.set-tools', treeId, changes})
         }
