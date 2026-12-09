@@ -76,6 +76,7 @@ export function createSubagents({
   let heardTurn: string | null = null
   let replyEnded = false
   let stopping = false
+  let cutShort = false
   const rootTurnOf = new Map<string, string | null | undefined>()
   const subagents = new Map<string, TrackedSubagent>()
   const running = new Map<string, TrackedSubagent>()
@@ -279,6 +280,11 @@ export function createSubagents({
       return running.size > 0 || notYetStarted.size > 0
     },
 
+    /** Whether a Stop came before the Reply's turn or a Subagent's had ended. */
+    get cutShort() {
+      return cutShort
+    },
+
     /** Codex's interrupt of a turn leaves the Subagents it started running. */
     async stop() {
       stopping = true
@@ -287,6 +293,9 @@ export function createSubagents({
         replyTurn === null || replyEnded
           ? undefined
           : interrupt(threadId, replyTurn)
+
+      cutShort ||=
+        reply !== undefined || running.size > 0 || notYetStarted.size > 0
 
       const subagentTurns = [...running].map(async ([turnId, subagent]) =>
         interrupt(subagent.id, turnId)

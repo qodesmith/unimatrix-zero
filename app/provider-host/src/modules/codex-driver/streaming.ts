@@ -55,6 +55,13 @@ type CutRequest = Parameters<ProviderDriver['cutSession']>[0]
 
 type RunFinished = Extract<ReplyEvent, {type: 'RUN_FINISHED'}>
 
+/** A Stop after the Reply's own turn completed still cut its Subagents short. */
+function stoppedIf(cutShort: boolean, finished: RunFinished): RunFinished {
+  return cutShort && finished.status === 'complete'
+    ? {...finished, status: 'stopped'}
+    : finished
+}
+
 /** A thread keeps the instructions it started with through any resume. */
 function resumable(request: ReplyRequest) {
   return request.systemPromptChanged ? null : request.session
@@ -392,7 +399,7 @@ export function createCodexReplies(deps: CodexRepliesDeps) {
         await deps.store.saveFiles(folderOf(thread.id), files)
 
         return {
-          finished,
+          finished: stoppedIf(subagents.cutShort, finished),
           recorded: {
             ...ids,
             type: 'REPLY_RECORDED',

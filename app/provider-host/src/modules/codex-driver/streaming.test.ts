@@ -4301,6 +4301,69 @@ it('stops a Subagent the Reply started whose own turn begins after the Stop, onc
   })
 })
 
+it('stops only the running Subagents’ turns when a Stop comes after the Reply’s own turn completed, and ends the Reply and both Subagents stopped', async () => {
+  const {id: threadId} = STOPPED_SUBAGENTS.thread('thread/start')
+  const recorded = STOPPED_SUBAGENTS.subagents()
+
+  const file = rearranged('subagents-stopped.ndjson', (lines, parsed) => {
+    const replyInterrupted = parsed.findIndex(
+      line =>
+        line.kind === 'in' &&
+        line.message?.method === 'turn/interrupt' &&
+        line.message.params?.threadId === threadId
+    )
+
+    const answered = parsed.findIndex(
+      line =>
+        line.kind === 'out' &&
+        line.message?.method === undefined &&
+        line.message?.id === parsed[replyInterrupted]?.message?.id
+    )
+
+    const replyEnded = lineOf(parsed, 'turn/completed', threadId)
+
+    const completed = withParams(lines[replyEnded], params => ({
+      ...params,
+      turn: {...params.turn, status: 'completed'},
+    }))
+
+    const lastStep = parsed.findLastIndex(
+      (line, at) =>
+        at < replyInterrupted && line.message?.method === 'item/started'
+    )
+
+    return lines.flatMap((line, at) => {
+      if ([replyInterrupted, answered, replyEnded].includes(at)) return []
+
+      if (at === lastStep) return [completed, line]
+
+      return [line]
+    })
+  })
+
+  const codex = await setUp([file])
+
+  const events = await codex.reply(STOPPED_SUBAGENTS_PROMPT, null, {
+    model: CHEAPEST_MODEL,
+    stopWhen: seen => subagentsRunningIn(seen) === 2,
+  })
+
+  await codex.allClosed()
+
+  expect(codex.reports()[0]?.interrupts).toEqual(
+    recorded.map(subagent => ({threadId: subagent.id, turnId: subagent.turnId}))
+  )
+  expect(finishedIn(events)).toEqual(
+    recorded
+      .map(subagent => `${subagent.id} stopped`)
+      .toSorted((a, b) => a.localeCompare(b))
+  )
+  expect(events.at(-1)).toMatchObject({
+    type: 'RUN_FINISHED',
+    status: 'stopped',
+  })
+})
+
 it('interrupts the running Subagents of a Reply whose own turn failed', async () => {
   const {id: threadId} = STOPPED_SUBAGENTS.thread('thread/start')
   const recorded = STOPPED_SUBAGENTS.subagents()

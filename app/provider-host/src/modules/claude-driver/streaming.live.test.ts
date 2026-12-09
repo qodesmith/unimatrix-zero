@@ -1439,6 +1439,7 @@ describe.skipIf(!program || !configDir)('a live Claude', () => {
     }
 
     const events: Streamed[] = []
+    let stoppedAt = Infinity
 
     try {
       for await (const event of live.driver.startReply(request)) {
@@ -1448,10 +1449,13 @@ describe.skipIf(!program || !configDir)('a live Claude', () => {
           event.type === 'TOOL_CALL_START' &&
           event.subagentId !== undefined
         ) {
+          stoppedAt = Date.now()
           await live.driver.stop(request.replyId)
         }
       }
 
+      // The Subagent's command sleeps 60 s.
+      expect(Date.now() - stoppedAt).toBeLessThan(30_000)
       expect(events.at(-1)).toMatchObject({status: 'stopped'})
 
       const reply = events
