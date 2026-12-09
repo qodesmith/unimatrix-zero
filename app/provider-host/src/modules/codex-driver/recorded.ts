@@ -73,6 +73,41 @@ const RateLimitsSchema = z.looseObject({
   }),
 })
 
+const SubagentStartedSchema = z.looseObject({
+  threadId: z.string(),
+  item: z.looseObject({
+    type: z.literal('subAgentActivity'),
+    kind: z.literal('started'),
+    agentThreadId: z.string(),
+    model: z.string().nullable(),
+  }),
+})
+
+const InThreadSchema = z.looseObject({threadId: z.string()})
+
+const TurnStartedSchema = z.looseObject({
+  threadId: z.string(),
+  turn: z.looseObject({id: z.string()}),
+})
+
+const FinalAnswerSchema = z.looseObject({
+  item: z.looseObject({
+    type: z.literal('agentMessage'),
+    text: z.string(),
+    phase: z.literal('final_answer'),
+  }),
+})
+
+const CommandSchema = z.looseObject({
+  item: z.looseObject({type: z.literal('commandExecution'), id: z.string()}),
+})
+
+const TotalUsageSchema = z.looseObject({
+  tokenUsage: z.looseObject({
+    total: z.looseObject({totalTokens: z.number()}),
+  }),
+})
+
 type ThreadMethod = 'thread/start' | 'thread/fork' | 'thread/revert'
 
 export function readRecording(name: string) {
@@ -156,7 +191,58 @@ export function readRecording(name: string) {
     }
   }
 
+  function onThread(method: string, threadId: string) {
+    return sent(method, false).filter(
+      params => InThreadSchema.safeParse(params).data?.threadId === threadId
+    )
+  }
+
+  /** Each Subagent in the order Codex reported it, with what its thread sent. */
+  function subagents() {
+    return sent('item/completed', false).flatMap(params => {
+      const started = SubagentStartedSchema.safeParse(params)
+
+      if (!started.success) return []
+
+      const {threadId: startedOn, item} = started.data
+      const id = item.agentThreadId
+
+      const answers = onThread('item/completed', id).flatMap(each => {
+        const answer = FinalAnswerSchema.safeParse(each)
+
+        return answer.success ? [answer.data.item.text] : []
+      })
+
+      const totals = onThread('thread/tokenUsage/updated', id).map(
+        each => TotalUsageSchema.parse(each).tokenUsage.total.totalTokens
+      )
+
+      return [
+        {
+          id,
+          startedOn,
+          model: item.model,
+          turnId: nth(
+            onThread('turn/started', id).map(
+              each => TurnStartedSchema.parse(each).turn.id
+            ),
+            0,
+            `turn/started on ${id}`
+          ),
+          result: answers.at(-1) ?? null,
+          tokens: totals.at(-1) ?? null,
+          commands: onThread('item/started', id).flatMap(each => {
+            const command = CommandSchema.safeParse(each)
+
+            return command.success ? [command.data.item.id] : []
+          }),
+        },
+      ]
+    })
+  }
+
   return {
+    subagents,
     thread(method: ThreadMethod) {
       const {thread} = ThreadResultSchema.parse(
         nth(resultsOf(method), 0, `${method} result`)

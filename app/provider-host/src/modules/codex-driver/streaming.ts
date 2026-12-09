@@ -21,6 +21,7 @@ import type {
   ReplySession,
   SignInRequest,
 } from '@uz/contract/host'
+import type {ReplyEvent} from '@uz/contract/turns'
 
 import {createInbox} from '#modules/inbox/main'
 import {ProgramCrashed, createReplyRuns} from '#modules/reply-runs/main'
@@ -31,12 +32,13 @@ import {codexContent} from './input'
 import {readModels} from './models'
 import {limitLifts} from './rate-limits'
 import {openThread, resumeForCut, settingsOf, turnAccessOf} from './rebuild'
-import {createReplyMapper, turnOf} from './replies'
+import {createReplyMapper} from './replies'
 import {requestRevert} from './revert'
 import {createTurnReviews} from './reviews'
 import {folderOf, readRollouts, rolloutAt, writeRolloutsBack} from './rollouts'
 import {createAppServers} from './running'
 import {skillRulesOf} from './skills'
+import {createSubagents} from './subagents'
 import {configOf, loadThread} from './threads'
 
 export const IDLE_CLOSE_MS = 10 * 60 * 1000
@@ -50,6 +52,8 @@ export interface CodexRepliesDeps {
 }
 
 type CutRequest = Parameters<ProviderDriver['cutSession']>[0]
+
+type RunFinished = Extract<ReplyEvent, {type: 'RUN_FINISHED'}>
 
 /** A thread keeps the instructions it started with through any resume. */
 function resumable(request: ReplyRequest) {
@@ -278,13 +282,24 @@ export function createCodexReplies(deps: CodexRepliesDeps) {
     const inbox = createInbox<Received>()
     void server.exited.then(() => inbox.push({method: 'exited'}))
 
-    const unlisten = server.listen(notification => inbox.push(notification))
+    const subagents = createSubagents({
+      server,
+      ids,
+      workingCopy: request.workingCopy,
+      threadId: thread.id,
+    })
+
+    const unlisten = server.listen(notification => {
+      subagents.heard(notification)
+      inbox.push(notification)
+    })
 
     const asking = createTurnAsking({
       server,
       approvals: deps.approvals,
       request,
       threadId: thread.id,
+      asksFor: from => subagents.asksFor(from),
       push: received => inbox.push(received),
       platform: deps.platform,
     })
@@ -305,6 +320,7 @@ export function createCodexReplies(deps: CodexRepliesDeps) {
 
       const turnId = started.turn.id
       thread.turns.push(turnId)
+      subagents.begin(turnId)
 
       yield {
         ...ids,
@@ -312,12 +328,11 @@ export function createCodexReplies(deps: CodexRepliesDeps) {
         session: {sessionId: thread.id, messageId: turnId},
       }
 
-      unstoppable = run.stoppable(async () => {
-        await server.request('turn/interrupt', {threadId: thread.id, turnId})
-      })
+      unstoppable = run.stoppable(async () => subagents.stop())
 
       const mapper = createReplyMapper(ids, request.workingCopy)
       const reviews = createTurnReviews({ids, workingCopy: request.workingCopy})
+      let finished: RunFinished | null = null
 
       for (;;) {
         const notification = await inbox.next()
@@ -334,28 +349,43 @@ export function createCodexReplies(deps: CodexRepliesDeps) {
         if (asking.took(notification)) continue
 
         // Other threads' notifications arrive here too, and a resume repeats the last turn's token count.
-        if (turnOf(notification) !== turnId) continue
+        const owner = subagents.ownerOf(notification)
+
+        if (owner === null) continue
 
         asking.seen(notification)
-        yield* reviews.seen(notification)
 
-        if (notification.method === 'turn/completed') {
-          yield* reviews.ended(
-            notification.params.turn.status === 'interrupted'
-          )
-          yield* mapper.neverAllowed(asking.unansweredEdits())
+        if (owner === 'reply') {
+          yield* subagents.startedBy(notification)
+          yield* reviews.seen(notification)
+
+          if (notification.method === 'turn/completed') {
+            yield* reviews.ended(
+              notification.params.turn.status === 'interrupted'
+            )
+            yield* mapper.neverAllowed(asking.unansweredEdits())
+          }
+
+          yield* mapper.map(notification)
+
+          if (notification.method === 'turn/completed') {
+            finished = mapper.finished(
+              notification.params.turn,
+              limitLifts(limits)
+            )
+          }
+        } else {
+          yield* subagents.map(owner, notification, asking.unansweredEdits())
         }
 
-        yield* mapper.map(notification)
+        if (finished?.status === 'failed') {
+          subagents.abandon()
 
-        if (notification.method !== 'turn/completed') continue
+          return {finished}
+        }
 
-        const finished = mapper.finished(
-          notification.params.turn,
-          limitLifts(limits)
-        )
-
-        if (finished.status === 'failed') return {finished}
+        // The Reply ends once its turn and every Subagent's have.
+        if (finished === null || subagents.running) continue
 
         const {configDir} = request.vendorProgram
         const files = await readRollouts(server, configDir, thread.id)

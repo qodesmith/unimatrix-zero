@@ -75,7 +75,7 @@ function actionOf(action: ReviewAction, workingCopy: string): ApprovalAction {
 }
 
 interface TurnReviewsOptions {
-  ids: {treeId: string; replyId: string}
+  ids: {treeId: string; replyId: string; subagentId?: string}
   workingCopy: string
 }
 
@@ -123,11 +123,13 @@ export function createTurnReviews({ids, workingCopy}: TurnReviewsOptions) {
 
     ended(stopped: boolean): ReviewEvent[] {
       const unanswered = stopped ? [] : [...open]
+      const {treeId, replyId, subagentId} = ids
       open.clear()
 
       return unanswered.map(reviewId => ({
-        treeId: ids.treeId,
-        replyId: ids.replyId,
+        treeId,
+        replyId,
+        subagentId,
         type: 'REVIEW_FINISHED',
         reviewId,
         decision: 'unanswered',

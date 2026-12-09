@@ -264,11 +264,11 @@ An entry that goes stale on the app side in a PR that moves no pin and leaves th
 - **Id:** `claude-tools-full-access`
 - **Kind:** D
 - **Provider:** Claude
-- **Relies on:** `claude` offers the Model exactly the tools named in the SDK's `tools` list that the machine can run, `disallowedTools: ['Agent']` keeps the Subagent tool (listed as `Task`) out, and `permissionMode: 'bypassPermissions'` with `allowDangerouslySkipPermissions` runs every tool call in `cwd` without asking. The `claude_code` tool preset would add tools that outlive a Reply or leave the folder (cron jobs, worktrees, remote triggers). On Windows with no Git Bash, `claude` offers no `Bash` though it is named.
-- **App side:** `claude-driver` names its tools for files and commands, on Windows `PowerShell` among them (ADR 0026), adds the web tools when the Tools panel has web search on (`claude-tool-switches`), and runs every Reply in its Thread's Working copy, under Full access with no `canUseTool` and one `PreToolUse` hook, on edits, that refuses another Branch's Working copy (`claude-hook-under-full-access`). Its Reply mapper shows each tool call and its result.
+- **Relies on:** `claude` offers the Model exactly the tools named in the SDK's `tools` list that the machine can run, `disallowedTools: ['Agent']` keeps the Subagent tool (listed as `Task`) out when the Tree has Subagents off, and `permissionMode: 'bypassPermissions'` with `allowDangerouslySkipPermissions` runs every tool call in `cwd` without asking. The `claude_code` tool preset would add tools that outlive a Reply or leave the folder (cron jobs, worktrees, remote triggers). On Windows with no Git Bash, `claude` offers no `Bash` though it is named.
+- **App side:** `claude-driver` names its tools for files and commands, on Windows `PowerShell` among them (ADR 0026), adds the web tools when the Tools panel has web search on (`claude-tool-switches`) and `Agent` when it has Subagents on (`claude-subagents`), and runs every Reply in its Thread's Working copy, under Full access with no `canUseTool` and one `PreToolUse` hook, on edits, that refuses another Branch's Working copy (`claude-hook-under-full-access`). Its Reply mapper shows each tool call and its result.
 - **User would see:** a Reply that can't open, write or run anything, that stalls on a permission request nothing answers, or that starts Subagents or background jobs the app can't show.
 - **Changed by:** upgrade
-- **Check:** `[dep:claude-tools-full-access]` in `claude-driver`: a Reply writes a file in the Tree's folder and runs a command there, `claude` lists exactly the named tools, so no `Agent` or `Task`, and sends no control request but the edit hook's callback. On a Mac or Linux only: the tools on Windows are covered by `windows-powershell-keeps-path`.
+- **Check:** `[dep:claude-tools-full-access]` in `claude-driver`: a Reply with Subagents off writes a file in the Tree's folder and runs a command there, `claude` lists exactly the named tools, so no `Agent` or `Task`, and sends no control request but the edit hook's callback. On a Mac or Linux only: the tools on Windows are covered by `windows-powershell-keeps-path`.
 
 ### Claude's hook under full access
 
@@ -301,7 +301,29 @@ An entry that goes stale on the app side in a PR that moves no pin and leaves th
 - **App side:** under Supervised `claude-driver` starts `claude` in `default` mode with a `PreToolUse` hook that allows Read, Glob and Grep, so reads never ask (and one for read-only MCP tools, `claude-mcp-servers`), but for one of another Tree's files, which it refuses (`claude-sandbox`), a second that gives no decision for a Write, Edit or NotebookEdit but one it refuses, and a `canUseTool` that asks the app's approvals for the Reply now written on that `claude`. The card sits at the tool call whose id `claude` gives, and shows once that call's `assistant` message has been taken. Answers never pass the suggestions back. A warm `claude` started under another Permission mode is closed, and the next Reply resumes the session.
 - **User would see:** under Supervised, a Write or command that runs with no card, a card for a read, a card shown away from its tool call or never shown while the Reply waits, a denied call that ends the Reply, or a Stop that leaves the Reply waiting.
 - **Changed by:** upgrade
-- **Check:** `[dep:claude-supervised-asks]` in `claude-driver`: a Write in the Tree's folder asks at its tool call and runs once allowed, and the next Reply on the same `claude` asks at that Reply. Two Writes ask once after Always allow, and `claude` still sends `can_use_tool` for a Reply that carries the grant. A denied Write isn't made and the Reply completes. A Stop while a card waits ends the Reply stopped with no file. A Read outside the folder sends only `hook_callback`, and without the hook `claude` asks about it. Inside the Sandbox, `ls`, `cat`, `grep` and `head` run with no card and `touch` asks. A Subagent's `agentID` has no check: the app keeps Subagents out.
+- **Check:** `[dep:claude-supervised-asks]` in `claude-driver`: a Write in the Tree's folder asks at its tool call and runs once allowed, and the next Reply on the same `claude` asks at that Reply. Two Writes ask once after Always allow, and `claude` still sends `can_use_tool` for a Reply that carries the grant. A denied Write isn't made and the Reply completes. A Stop while a card waits ends the Reply stopped with no file. A Read outside the folder sends only `hook_callback`, and without the hook `claude` asks about it. Inside the Sandbox, `ls`, `cat`, `grep` and `head` run with no card and `touch` asks. A Subagent's `agentID` has no live check yet: it needs a Supervised Reply whose Subagent writes a file.
+
+### Claude's Subagents
+
+- **Id:** `claude-subagents`
+- **Kind:** D
+- **Provider:** Claude
+- **Relies on:** with `Agent` in `tools`, `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1` and `CLAUDE_AGENT_SDK_DISABLE_BUILTIN_AGENTS=1`, `claude` offers only the Subagents in the SDK's `agents` option, runs each in the foreground, and ends the turn only once every one has. For each it sends `system/task_started` (`task_id`, the Agent call's `tool_use_id`, the `description`, and `parent_task_id` for a nested one), `task_progress` with `usage.total_tokens`, and `task_notification` with its `status`, its final report as `summary` and its `usage`. On a stop the `summary` is the task line, with no `usage`. With `forwardSubagentText: true` a Subagent's own messages arrive whole, tagged `agent_id`, with its Model, and no stream deltas. An interrupt kills every Subagent. (`claude` 2.1.307, checked in [#84](https://github.com/qodesmith/unimatrix-zero/issues/84).)
+- **App side:** `claude-driver` turns Subagents on when the Tree's Tools panel has them on, defines one Subagent of its own, `general`, under the Tree's System prompt, and maps the task messages to the Reply's Subagent rows and a Subagent's messages to its steps, never to the Reply's content or Context size.
+- **User would see:** Subagent rows missing, stuck running or with no result; a Reply that ends while a Subagent still works, or starts a turn with no Prompt; Subagents of `claude`'s own types; or a Stop that leaves one running.
+- **Changed by:** upgrade
+- **Check:** `[dep:claude-subagents]` in `claude-driver`: a Reply starts two Subagents at once and one inside the other, offers only the app's own, and finishes once all three have, each with its task, Model, tokens and result. A Stop while a Subagent runs a command ends the Reply stopped at once, the Subagent stopped with no result.
+
+### Claude's Subagents kept in the folder
+
+- **Id:** `claude-subagents-no-isolation`
+- **Kind:** D
+- **Provider:** Claude
+- **Relies on:** the Agent tool takes `isolation: 'worktree' | 'remote'`, which would run a Subagent in a git worktree or in the cloud, and offers a `fork` type even with `claude`'s own types turned off. A `PreToolUse` hook on `Agent` that answers `permissionDecision: 'deny'` refuses the call before any Subagent starts, and the Model gets the reason.
+- **App side:** `claude-driver` refuses an Agent call that sets `isolation`, or a `subagent_type` other than its own `general`, telling the Model how to start it again.
+- **User would see:** a Subagent whose work happens outside the Tree's folder or the Reply, or one that runs without the app's Subagent section.
+- **Changed by:** upgrade
+- **Check:** `[dep:claude-subagents-no-isolation]` in `claude-driver`: a Subagent asked to run in a worktree is refused with the hook's reason, and none starts there. The refused `fork` type has no live check: the Model can't be made to pick it.
 
 ### Claude runs commands inside the Sandbox under Supervised
 
@@ -687,11 +709,33 @@ An entry that goes stale on the app side in a PR that moves no pin and leaves th
 - **Id:** `codex-subagents-off`
 - **Kind:** D
 - **Provider:** ChatGPT
-- **Relies on:** Codex offers the Model Subagents (`spawn_agent` and its other agent tools) by default, and `agents.enabled=false` takes them away. `features.multi_agent=false` alone does not: Models that Codex's list marks `multi_agent_version: v2` override it (Codex 0.163.0, found in [#80](https://github.com/qodesmith/unimatrix-zero/issues/80)).
-- **App side:** `codex-driver`'s environment sets both, as `claude-driver` leaves out Claude's `Agent` tool, until the app can show Subagents. Under full access a Subagent could write and run anything, with nothing in the Reply to show it.
-- **User would see:** a Reply that hands work to Subagents the Reply never shows.
+- **Relies on:** Codex offers the Model Subagents (`spawn_agent` and its other agent tools) by default, and `agents.enabled=false` in a thread's config takes them away, on `thread/start` and on a resume of a loaded thread. `features.multi_agent=false` alone does not: Models that Codex's list marks `multi_agent_version: v2` override it (Codex 0.163.0, found in [#80](https://github.com/qodesmith/unimatrix-zero/issues/80)). Off is for good: a thread started with it off records `multi_agent_version: disabled`, and no later config turns Subagents back on (checked in [#84](https://github.com/qodesmith/unimatrix-zero/issues/84)).
+- **App side:** `codex-driver` sets `agents.enabled=false` on a thread whose Tree has Subagents off in the Tools panel, as `claude-driver` leaves out Claude's `Agent` tool. A Thread that started with them off keeps them off after the switch is turned on.
+- **User would see:** Subagents in a Tree that has them switched off.
 - **Changed by:** upgrade
-- **Check:** `[dep:codex-subagents-off]` in `codex-driver`: through a stand-in for OpenAI's API, a Reply offers the Model no `spawn_agent`, and one from an app-server started without `agents.enabled=false` still offers it, so a renamed tool can't pass.
+- **Check:** `[dep:codex-subagents-off]` in `codex-driver`: through a stand-in for OpenAI's API, a thread started off offers the Model no `spawn_agent`, one started on offers it, so a renamed tool can't pass, and turning it off on the loaded thread offers none again.
+
+### Codex's Subagent turns
+
+- **Id:** `codex-subagent-turns`
+- **Kind:** D
+- **Provider:** ChatGPT
+- **Relies on:** each Subagent runs as its own thread, with no `thread/started`. Its `turn/started` names the turn that started it as `rootTurnId`, nested ones too. The parent thread gets a `subAgentActivity` item, `kind: "started"`, with the Subagent's `agentThreadId` and `model`. The Subagent's own items, deltas, `thread/tokenUsage/updated` totals, approval requests and `turn/completed` carry its thread and turn ids, and its result is its `agentMessage` with `phase: "final_answer"`. Its task text is encrypted, never streamed. A spawn that fails sends no item. (Codex 0.163.0, checked in [#84](https://github.com/qodesmith/unimatrix-zero/issues/84).)
+- **App side:** `codex-driver` takes every turn whose `rootTurnId` is the Reply's as a Subagent's, maps it to the Reply's Subagent rows and its steps, never to the Reply's content or Context size, tags its approvals with its id, and ends the Reply only once the Reply's turn and every Subagent turn have completed, in either order. Items on a turn that already ended are dropped.
+- **User would see:** Subagent rows or steps missing, a Subagent's approval refused, or a Reply that ends while a Subagent still works.
+- **Changed by:** upgrade
+- **Check:** `[dep:codex-subagent-turns]` in `codex-driver`: under Supervised, a Reply starts two Subagents at once, each asks before a command, and the Reply ends once both have, each row with its Model, tokens and result.
+
+### Stop reaches Codex's Subagents one by one
+
+- **Id:** `codex-subagent-stop`
+- **Kind:** D/W
+- **Provider:** ChatGPT
+- **Relies on:** `turn/interrupt` on a Reply's turn does not stop its Subagents; interrupting each Subagent's turn by its thread and turn id ends it `interrupted`. A command running at the interrupt keeps running, and its `item/completed` arrives later on the ended turn, as it does without Subagents.
+- **App side:** a Stop in `codex-driver` interrupts the Reply's turn, then each running Subagent's turn and any that starts after.
+- **User would see:** a Stop that leaves Subagents working, or a Reply that never ends.
+- **Changed by:** upgrade
+- **Check:** `[dep:codex-subagent-stop]` in `codex-driver`: a Stop while two Subagents run `sleep 20` ends the Reply stopped and both Subagents interrupted.
 
 ### A Tree folder's own Codex config left out
 

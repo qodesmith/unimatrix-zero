@@ -106,6 +106,9 @@ export const FakeCodexRunSchema = z.strictObject({
   changed: NullableStringSchema,
   forkedThrough: NullableStringSchema,
   interrupted: NullableStringSchema,
+  interrupts: z.array(
+    z.strictObject({threadId: z.string(), turnId: z.string()})
+  ),
   reverted: NullableStringSchema,
   ended: z
     .union([
@@ -136,7 +139,7 @@ const standIn = ${JSON.stringify(CODEX_HOME_STAND_IN)}
 const treeStandIn = ${JSON.stringify(TREE_FOLDER_STAND_IN)}
 let workingCopy = null
 const vendorVariables = Object.keys(process.env).filter(name => /^(OPENAI|CODEX|ANTHROPIC|CLAUDE)_/i.test(name))
-const report = {args: process.argv.slice(2), home, cwd: process.cwd(), vendorVariables, methods: [], answers: [], prompts: [], inputs: [], threadModels: [], threadConfigs: [], threadInstructions: [], threadAccess: [], turnModels: [], turnAccess: [], modelLists: [], resumedFrom: [], contexts: [], injected: [], changed: null, forkedThrough: null, interrupted: null, reverted: null, ended: null}
+const report = {args: process.argv.slice(2), home, cwd: process.cwd(), vendorVariables, methods: [], answers: [], prompts: [], inputs: [], threadModels: [], threadConfigs: [], threadInstructions: [], threadAccess: [], turnModels: [], turnAccess: [], modelLists: [], resumedFrom: [], contexts: [], injected: [], changed: null, forkedThrough: null, interrupted: null, interrupts: [], reverted: null, ended: null}
 
 function save() {
   fs.writeFileSync(reportFile, JSON.stringify(report))
@@ -213,9 +216,10 @@ function write(message) {
     fs.writeFileSync(thread.path, JSON.stringify({type: 'session_meta', id: thread.id, ...(reverting && {history_base: reverting})}) + '\\n')
   }
   if ('id' in message) reverting = null
+  // A Subagent's thread has a rollout no request named.
   if (message.method === 'turn/completed') {
     const rollout = rolloutOf(message.params.threadId)
-    fs.appendFileSync(rollout, JSON.stringify({type: 'turn', id: message.params.turn.id}) + '\\n')
+    if (rollout) fs.appendFileSync(rollout, JSON.stringify({type: 'turn', id: message.params.turn.id}) + '\\n')
   }
   process.stdout.write(text + '\\n')
 }
@@ -295,7 +299,10 @@ process.stdin.on('data', chunk => {
     }
     if (message.method === 'model/list') report.modelLists.push(message.params)
     if (message.method === 'thread/inject_items') report.injected.push(...message.params.items)
-    if (message.method === 'turn/interrupt') report.interrupted = message.params.turnId
+    if (message.method === 'turn/interrupt') {
+      report.interrupted = message.params.turnId
+      report.interrupts.push({threadId: message.params.threadId, turnId: message.params.turnId})
+    }
     if (message.method === 'thread/revert') {
       report.reverted = message.params.beforeTurnId
       reverting = cutBefore(message.params.threadId, message.params.beforeTurnId)

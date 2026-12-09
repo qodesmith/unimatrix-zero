@@ -405,6 +405,13 @@ export const NotificationSchema = z.discriminatedUnion('method', [
     >
   ),
   notification(
+    'turn/started',
+    z.looseObject({
+      threadId: z.string(),
+      turn: z.looseObject({id: z.string(), rootTurnId: z.string().nullish()}),
+    })
+  ),
+  notification(
     'turn/completed',
     z.looseObject({threadId: z.string(), turn: TurnSchema})
   ),
