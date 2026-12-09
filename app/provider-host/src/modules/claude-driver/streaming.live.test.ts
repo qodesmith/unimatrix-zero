@@ -332,6 +332,9 @@ type Live = ReturnType<typeof liveDriver>
 const SUPERVISED_WRITE =
   'Create a file named notes.txt in the current folder holding the single word HERON, with your Write tool, then reply with only the word DONE.'
 
+const SUBAGENT_WRITE =
+  'Use your Agent tool to start one Subagent that creates a file named notes.txt in the current folder holding the single word HERON, with its Write tool, and reports DONE. Then reply with only the word DONE.'
+
 const SKILL_NAME = 'heron-word'
 
 const SKILL_WORD = 'ZEBRA-HERON-42'
@@ -1698,6 +1701,38 @@ describe.skipIf(!program || !configDir)('a live Claude', () => {
       expect(controlRequestsIn(granted)).toContain('can_use_tool')
 
       await granted.done()
+    } finally {
+      fs.rmSync(tree, {recursive: true, force: true})
+    }
+  }, 300_000)
+
+  it('[dep:claude-supervised-asks] under Supervised, asks before a Subagent’s Write on a card naming that Subagent’s row, and writes the file once allowed', async () => {
+    const live = liveDriver([])
+    const tree = newFolder()
+
+    try {
+      const events = await answering(
+        live.driver,
+        {
+          ...supervised(live, SUBAGENT_WRITE, tree),
+          tools: DEFAULT_TREE_TOOLS,
+        },
+        ['allow-once']
+      )
+
+      expect(events.at(-1)).toMatchObject({status: 'complete'})
+      expect(readIn(tree, 'notes.txt')).toBe('HERON')
+
+      const {subagents} = events
+        .filter(isReplyEvent)
+        .reduce(foldReplyEvent, NEW_REPLY)
+
+      const asked = events.find(event => event.type === 'APPROVAL_REQUESTED')
+
+      expect(subagents).toHaveLength(1)
+      expect(asked).toMatchObject({subagentId: subagents[0]?.id})
+
+      await live.done()
     } finally {
       fs.rmSync(tree, {recursive: true, force: true})
     }

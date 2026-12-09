@@ -48,6 +48,7 @@ interface TrackedSubagent {
   reviews: ReturnType<typeof createTurnReviews>
   result: string | null
   tokens: number | undefined
+  ended: boolean
 }
 
 type TurnOwner = 'reply' | TrackedSubagent
@@ -92,6 +93,7 @@ export function createSubagents({
       reviews: createTurnReviews({ids: {...ids, subagentId: id}, workingCopy}),
       result: null,
       tokens: undefined,
+      ended: false,
     }
 
     subagents.set(id, subagent)
@@ -107,15 +109,37 @@ export function createSubagents({
     await server.request('turn/interrupt', {threadId: thread, turnId})
   }
 
-  function turnStarted({threadId: thread, turn}: TurnStarted['params']) {
-    if (replyTurn === null || thread === threadId) return
+  function turnStarted({
+    threadId: thread,
+    turn,
+  }: TurnStarted['params']): TrackedSubagent | null {
+    if (replyTurn === null || thread === threadId) return null
 
-    if (turn.rootTurnId !== replyTurn) return
+    if (turn.rootTurnId !== replyTurn) return null
 
     notYetStarted.delete(thread)
-    running.set(turn.id, subagentOf(thread))
+    const subagent = subagentOf(thread)
+    running.set(turn.id, subagent)
 
     if (stopping) void interrupt(thread, turn.id).catch(() => undefined)
+
+    return subagent
+  }
+
+  function startedAgain(subagent: TrackedSubagent): ContentEvent[] {
+    if (!subagent.ended) return []
+
+    subagent.ended = false
+    subagent.result = null
+
+    return [
+      {
+        ...ids,
+        type: 'SUBAGENT_UPDATED',
+        subagentId: subagent.id,
+        status: 'running',
+      },
+    ]
   }
 
   function startedBy(
@@ -188,6 +212,7 @@ export function createSubagents({
   ): ContentEvent[] {
     const {turn} = completed.params
     running.delete(turn.id)
+    subagent.ended = true
 
     return [
       ...subagent.reviews.ended(turn.status === 'interrupted'),
@@ -234,9 +259,7 @@ export function createSubagents({
      */
     track(notification: Notification): TurnOwner | null {
       if (notification.method === 'turn/started') {
-        turnStarted(notification.params)
-
-        return null
+        return turnStarted(notification.params)
       }
 
       const turn = turnOf(notification)
@@ -259,6 +282,8 @@ export function createSubagents({
       notification: Notification,
       unansweredEdits: string[]
     ): ContentEvent[] {
+      if (notification.method === 'turn/started') return startedAgain(subagent)
+
       if (notification.method === 'thread/tokenUsage/updated') {
         return usage(subagent, notification)
       }

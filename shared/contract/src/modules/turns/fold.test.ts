@@ -300,6 +300,21 @@ it('marks a Subagent still running when its Reply ends as stopped', () => {
   expect(reply.subagents[0]?.status).toBe('stopped')
 })
 
+it('shows a finished Subagent given another turn running again, with no answer until its new one', () => {
+  const reply = fold(
+    {type: 'SUBAGENT_STARTED', subagentId: 's1', task: null, model: null},
+    {
+      type: 'SUBAGENT_FINISHED',
+      subagentId: 's1',
+      status: 'complete',
+      result: 'First answer.',
+    },
+    {type: 'SUBAGENT_UPDATED', subagentId: 's1', status: 'running'}
+  )
+
+  expect(reply.subagents[0]).toMatchObject({status: 'running', result: null})
+})
+
 it('folds a Subagent’s own tool calls and messages into its steps alone', () => {
   const events = [
     {...ids, type: 'TEXT_DELTA', delta: 'Main thread'},

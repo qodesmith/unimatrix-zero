@@ -4180,7 +4180,7 @@ it('ends a Reply whose own turn finished before any Subagent it started had begu
   })
 })
 
-it('keeps a Reply open while a Subagent given more work runs another turn, and finishes it again with its new answer', async () => {
+it('keeps a Reply open while a Subagent given more work runs another turn, shows it running again, and finishes it again with its new answer', async () => {
   const {id: threadId} = SUBAGENTS.thread('thread/start')
   const recorded = SUBAGENTS.subagents()
   const [first, second] = recorded
@@ -4230,6 +4230,16 @@ it('keeps a Reply open while a Subagent given more work runs another turn, and f
       `${second.id} complete`,
     ].toSorted((a, b) => a.localeCompare(b))
   )
+
+  const followUpFinished = events.findLastIndex(
+    event => event.type === 'SUBAGENT_FINISHED' && event.subagentId === first.id
+  )
+
+  expect(
+    shown(events.slice(0, followUpFinished)).subagents.find(
+      subagent => subagent.id === first.id
+    )?.status
+  ).toBe('running')
   expect(
     shown(events).subagents.find(subagent => subagent.id === first.id)?.result
   ).toBe('FOLLOW-UP')

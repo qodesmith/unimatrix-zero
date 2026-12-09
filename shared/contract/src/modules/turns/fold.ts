@@ -169,6 +169,9 @@ function foldSubagents(subagents: Subagent[], event: SubagentEvent) {
       ...subagent,
       model: event.model ?? subagent.model,
       tokens: event.tokens ?? subagent.tokens,
+      ...(event.status === undefined
+        ? {}
+        : {status: event.status, result: null}),
     }))
   }
 

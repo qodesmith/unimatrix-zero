@@ -324,6 +324,8 @@ export const SubagentUpdatedEvent = z.strictObject({
   subagentId: z.string(),
   model: z.string().optional(),
   tokens: z.number().int().nonnegative().optional(),
+  /** A finished Subagent given another turn runs again, its answer to come. */
+  status: z.literal('running').optional(),
 })
 
 export const SubagentFinishedEvent = z.strictObject({
