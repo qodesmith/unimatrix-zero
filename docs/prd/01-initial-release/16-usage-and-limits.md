@@ -9,5 +9,5 @@ Source: [What usage data each Provider reports](https://github.com/qodesmith/uni
 
 ## Verify while building
 
-- A real limit hit on either Provider; Codex windows on plans other than Plus ([#35](https://github.com/qodesmith/unimatrix-zero/issues/35)).
-- Whether `get_usage` answers on a session that has carried no Turn ([#35](https://github.com/qodesmith/unimatrix-zero/issues/35), [#40](https://github.com/qodesmith/unimatrix-zero/issues/40)).
+- A real limit hit on either Provider ([#105](https://github.com/qodesmith/unimatrix-zero/issues/105)); Codex windows on plans other than Plus ([#104](https://github.com/qodesmith/unimatrix-zero/issues/104)).
+- Whether `get_usage` answers on a session that has carried no Turn ([#104](https://github.com/qodesmith/unimatrix-zero/issues/104)).

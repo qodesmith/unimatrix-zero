@@ -12,10 +12,8 @@ Source: [Distribution and update strategy](https://github.com/qodesmith/unimatri
 
 ## Verify while building
 
-- Whether the standalone `codex-app-server` build covers sign-in, the Sandbox and the file tools, or the full `codex` folder is needed ([#20](https://github.com/qodesmith/unimatrix-zero/issues/20), [#41](https://github.com/qodesmith/unimatrix-zero/issues/41)).
-- Whether Codex's model list exposes the minimum Codex version for gated models; else catch the error and show "Needs an app update" on the Reply ([#20](https://github.com/qodesmith/unimatrix-zero/issues/20)).
-- Quarantine, translocation and privacy-grant behavior on macOS 27 (experiments ran on 26.6) ([#13](https://github.com/qodesmith/unimatrix-zero/issues/13)).
-- Whether PowerShell downloads avoid SmartScreen, deciding `install.ps1`; Smart App Control re-enable wording against Microsoft's current docs ([#13](https://github.com/qodesmith/unimatrix-zero/issues/13)).
-- The loader never requires an unverified bundle, including last-known-good and the built-in copy ([#39](https://github.com/qodesmith/unimatrix-zero/issues/39)).
-- Where each vendor stores MCP OAuth tokens under our config folders, and that an app update after an MCP sign-in causes no Keychain prompt ([ADR 0006](../../adr/0006-unsigned-distribution.md)).
-- The x64 AppImage on a real Ubuntu 24.04 desktop, started by a click on Files' Executable as Program switch and a double-click; the test used an arm64 server image with a virtual display ([#285](https://github.com/qodesmith/unimatrix-zero/issues/285)).
+- Quarantine, translocation and privacy-grant behavior on macOS 27 (experiments ran on 26.6) ([#110](https://github.com/qodesmith/unimatrix-zero/issues/110)).
+- Whether PowerShell downloads avoid SmartScreen, deciding `install.ps1`; Smart App Control re-enable wording against Microsoft's current docs ([#115](https://github.com/qodesmith/unimatrix-zero/issues/115)).
+- The loader never requires an unverified bundle, including last-known-good and the built-in copy ([#110](https://github.com/qodesmith/unimatrix-zero/issues/110)).
+- That an app update after a Claude MCP sign-in causes no Keychain prompt; Codex keeps its MCP tokens in a file ([#391](https://github.com/qodesmith/unimatrix-zero/issues/391)).
+- The x64 AppImage on a real Ubuntu 24.04 desktop, started by a click on Files' Executable as Program switch and a double-click; the test used an arm64 server image with a virtual display ([#392](https://github.com/qodesmith/unimatrix-zero/issues/392)).

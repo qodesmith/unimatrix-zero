@@ -8,7 +8,3 @@ Source: [Canvas mode UX](https://github.com/qodesmith/unimatrix-zero/issues/14),
 - **Saved as it goes.** The Reply row is written at start, per finished part, about every second for partial text, and at the end (`complete` / `stopped` / `failed`; `interrupted` is set at launch, above). A Claude stream that breaks and is silently re-sent replaces the streamed text (`TEXT_REPLACE`) rather than appending, and takes back a tool call it threw away (`CONTENT_CUT_BACK`).
 - **Automatic title.** Written once, after the first Reply finishes, by the smallest Model the first Reply's Provider offers on the user's plan, as a tiny tool-free request outside the Tree. Never regenerated; renaming is final.
 - **Not stored, display only:** thinking summaries, durations and timings, approval history, "files changed" summaries (computed from Snapshots).
-
-## Verify while building
-
-- Streamdown's default plugin list (it must not include `rehype-raw`) and a custom image component for the click-to-load chip ([#39](https://github.com/qodesmith/unimatrix-zero/issues/39)).

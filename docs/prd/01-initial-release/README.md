@@ -8,7 +8,7 @@ This document is the v1 spec, assembled from the decisions on the [Unimatrix Zer
 
 ## Sections
 
-Each section is its own file, sized to be read alone by whoever works one implementation issue. Sections that rest on unverified facts end with a "Verify while building" list for that issue to inherit.
+Each section is its own file, sized to be read alone by whoever works one implementation issue. Sections that still rest on unverified facts end with a "Verify while building" list for that issue to inherit, each item linking the open ticket that checks it.
 
 1. [Product](./01-product.md)
 2. [Scope](./02-scope.md)
