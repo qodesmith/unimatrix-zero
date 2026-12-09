@@ -5,7 +5,7 @@ type KeyPress = Pick<
   'key' | 'metaKey' | 'ctrlKey' | 'altKey' | 'shiftKey'
 >
 
-/** ⌘K on a Mac, Ctrl+K elsewhere. */
+/** ⌘K or Ctrl+K, on any platform. */
 function isSearchShortcut(press: KeyPress) {
   return (
     (press.metaKey || press.ctrlKey) &&

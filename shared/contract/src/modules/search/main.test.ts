@@ -25,7 +25,7 @@ describe('parseQuery', () => {
 
   it('scans anywhere for Chinese or Japanese', () => {
     expect(parseQuery('全文搜索')?.mode).toBe('anywhere')
-    expect(parseQuery('ラーメン屋')?.mode).toBe('anywhere')
+    expect(parseQuery('ひらがな')?.mode).toBe('anywhere')
   })
 
   it('splits words at punctuation, as the index does', () => {

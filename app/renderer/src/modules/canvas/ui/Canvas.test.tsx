@@ -2499,6 +2499,21 @@ it('stops the slideout’s streaming Reply with Esc from its Input rather than c
   await expect.element(slideout()).not.toBeInTheDocument()
 })
 
+it('leaves a streaming Reply going when Esc closes the slideout’s Model picker', async () => {
+  const {main} = await renderCanvas(endingIn('streaming', ''))
+  await expect.element(page.getByText('Writing…')).toBeVisible()
+
+  await openChatAt('Writing…')
+  await slideout().getByRole('combobox', {name: 'Model'}).click()
+  const option = page.getByRole('option', {name: 'Fake'})
+  await expect.element(option).toBeVisible()
+
+  await userEvent.keyboard('{Escape}')
+
+  await expect.element(option).not.toBeInTheDocument()
+  expect(main.sent.map(command => command.type)).not.toContain('reply.stop')
+})
+
 it('leaves a streaming Reply going on Esc with the Setting off, on the canvas and in the slideout, which Esc closes', async () => {
   const {main} = await renderCanvas({
     ...endingIn('streaming', ''),

@@ -4,7 +4,7 @@ import type {ParsedQuery} from '@uz/contract/search'
 import {findMatches, parseQuery} from '@uz/contract/search'
 import {useEffect, useEffectEvent, useState} from 'react'
 
-import {dialogOpen} from './dialog-open'
+import {escapeTakenElsewhere} from './dialog-open'
 import {replyOf} from './tree'
 
 /** The `::highlight()` name `styles.css` draws. */
@@ -108,23 +108,7 @@ function useSearchMarks(
 
     /** The first Esc takes the marks away and nothing else. */
     function onKeyDown(event: KeyboardEvent) {
-      if (event.key !== 'Escape' || event.defaultPrevented || dialogOpen()) {
-        return
-      }
-
-      const {target} = event
-
-      // Esc in a field or an open menu belongs to it, but the slideout's Input has no use for Esc.
-      if (
-        (target instanceof Element &&
-          target.closest('input, textarea') &&
-          !target.closest('[data-slideout]')) ||
-        document.querySelector(
-          '[role="menu"][data-open], [role="listbox"][data-open]'
-        )
-      ) {
-        return
-      }
+      if (event.key !== 'Escape' || escapeTakenElsewhere(event)) return
 
       event.preventDefault()
       event.stopPropagation()

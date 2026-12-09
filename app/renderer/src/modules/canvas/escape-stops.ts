@@ -5,7 +5,7 @@ import {useSettings} from '#modules/settings/main'
 import {useReply, useReplyRun} from '#modules/turns/main'
 import {useEffect} from 'react'
 
-import {dialogOpen} from './dialog-open'
+import {escapeTakenElsewhere} from './dialog-open'
 import {replyInView} from './reply-in-view'
 
 interface EscapeStops {
@@ -40,20 +40,7 @@ export function useEscapeStops({
     if (streaming === null || !escStopsReply) return undefined
 
     function onKeyDown(event: KeyboardEvent) {
-      if (event.key !== 'Escape' || event.defaultPrevented || dialogOpen()) {
-        return
-      }
-
-      const {target} = event
-
-      // Esc in a field belongs to it, but the slideout's Input has no use for Esc.
-      if (
-        target instanceof Element &&
-        target.closest('input, textarea') &&
-        !target.closest('[data-slideout]')
-      ) {
-        return
-      }
+      if (event.key !== 'Escape' || escapeTakenElsewhere(event)) return
 
       event.preventDefault()
       stop()
