@@ -37,12 +37,18 @@ export function PermissionModeLabel({
     if (mode.error !== null) toast(mode.error)
   }, [mode.error])
 
+  async function pick(choice: TreeModeChoice) {
+    const chosen = await mode.choose(choice)
+
+    if (chosen !== null) sandbox.chosen(chosen)
+  }
+
   return (
     <>
       <Select<TreeModeChoice>
         value={mode.choice}
         onValueChange={choice => {
-          if (choice !== null) sandbox.chosen(mode.choose(choice))
+          if (choice !== null) void pick(choice)
         }}
       >
         <SelectTrigger

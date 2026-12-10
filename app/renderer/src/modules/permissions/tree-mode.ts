@@ -23,12 +23,14 @@ export function useTreeMode(treeId: string, ownMode: PermissionMode | null) {
     },
   ]
 
-  function choose(choice: TreeModeChoice): PermissionMode {
-    void command.run({
+  async function choose(choice: TreeModeChoice) {
+    const done = await command.run({
       type: 'tree.set-permission-mode',
       treeId,
       mode: choice === 'global' ? null : choice,
     })
+
+    if (!done) return null
 
     return choice === 'global' ? globalMode : choice
   }

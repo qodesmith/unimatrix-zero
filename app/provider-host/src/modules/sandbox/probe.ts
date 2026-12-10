@@ -1,4 +1,4 @@
-import type {SignInRequest} from '@uz/contract/host'
+import type {ProviderDriver, SignInRequest} from '@uz/contract/host'
 import type {SandboxAvailability} from '@uz/contract/providers'
 import type {ProgramTarget} from '@uz/vendor-program'
 
@@ -319,14 +319,12 @@ export function probeDeps(platform: NodeJS.Platform): ProbeDeps {
 }
 
 /** Each probe's result reaches every listener, so the Settings line follows it. */
-export function createProbeFeed<Args extends unknown[]>(
-  probe: (...args: Args) => Promise<SandboxAvailability>
-) {
+export function createProbeFeed(probe: ProviderDriver['probeSandbox']) {
   const listeners = new Set<(sandbox: SandboxAvailability) => void>()
 
   return {
-    probeSandbox: async (...args: Args) => {
-      const sandbox = await probe(...args)
+    probeSandbox: async (vendorProgram: SignInRequest) => {
+      const sandbox = await probe(vendorProgram)
 
       for (const listener of listeners) listener(sandbox)
 

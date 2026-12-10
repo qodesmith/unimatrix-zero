@@ -430,6 +430,36 @@ describe('the Permission mode label beside the Input', () => {
     await expect.element(notice).not.toBeInTheDocument()
   })
 
+  it('tells nothing of the Sandbox, and saves nothing as told, when main refuses this Tree’s mode', async () => {
+    const main = fakeMain({noSandbox: true})
+    await openNewTree(main)
+    globalThis.window.uz = {
+      ...main,
+      send: (async (command: Command) =>
+        command.type === 'tree.set-permission-mode'
+          ? {
+              ok: false,
+              error: {code: 'handler-failed', message: 'The Tree is gone.'},
+            }
+          : main.send(command)) as Bridge['send'],
+    }
+
+    await label('Full access').click()
+    await menuMode('Supervised').click()
+    await expect
+      .element(page.getByText('The Tree is gone.', {exact: true}))
+      .toBeVisible()
+
+    await expect
+      .element(
+        page.getByRole('dialog', {
+          name: 'Commands can reach more on this computer',
+        })
+      )
+      .not.toBeInTheDocument()
+    expect(sentOf(main, 'settings.update')).toEqual([])
+  })
+
   it('shows a toast for each refusal, even when two in a row say the same', async () => {
     const main = fakeMain()
     await openNewTree(main)
