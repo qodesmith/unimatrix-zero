@@ -848,10 +848,10 @@ An entry that goes stale on the app side in a PR that moves no pin and leaves th
 - **Kind:** D
 - **Provider:** Claude
 - **Relies on:** on Linux, `claude` 2.1.307 finds `bwrap` and `socat` on the `PATH` it starts with, and holds its own ripgrep and seccomp filter. With `failIfUnavailable: false` and either missing, it runs commands with no Sandbox. Where unprivileged user namespaces are blocked, as Ubuntu 24.04's AppArmor does by default, it starts normally and every command inside the Sandbox fails with `setting up uid map: Permission denied`, with no fallback.
-- **App side:** `claude-driver` puts the helpers folder first on `claude`'s `PATH`, and before each session the `sandbox` module checks both helpers are there and runs `bwrap --unshare-user --ro-bind / / true`. When that fails, the driver turns the Sandbox off and Settings tells the user once (ADR 0018).
+- **App side:** `claude-driver` puts the helpers folder first on `claude`'s `PATH`, and before each session the `sandbox` module downloads any helper not in place, the static builds the app's own CI publishes, checks both helpers are there and runs `bwrap --unshare-user --ro-bind / / true`. When that fails, the driver turns the Sandbox off and Settings tells the user once (ADR 0018).
 - **User would see:** on Linux, every command failing under a mode that uses the Sandbox, or commands running with no Sandbox and nothing said.
 - **Changed by:** upgrade
-- **Check:** none: the Provider checks run on the maintainer's Mac. Checked by hand on Ubuntu 24.04 arm64 with Ubuntu's `bwrap` 0.9.0 and `socat` in [#93](https://github.com/qodesmith/unimatrix-zero/issues/93): with AppArmor's restriction on, the probe failed and a Supervised Reply's allowed command ran with no Sandbox; with it off, a write outside the Tree failed with `Read-only file system` and a connection asked on a host card.
+- **Check:** none: the Provider checks run on the maintainer's Mac. Checked by hand on Ubuntu 24.04 arm64, with Ubuntu's own `bwrap` 0.9.0 and `socat` and then with the app's static bubblewrap 0.13.1 and socat 1.8.1.3 downloaded by the probe, in [#93](https://github.com/qodesmith/unimatrix-zero/issues/93): with AppArmor's restriction on, the probe failed and a Supervised Reply's allowed command ran with no Sandbox; with it off, a write outside the Tree failed with `Read-only file system` and a connection asked on a host card.
 
 ### Codex's Sandbox on Linux
 
