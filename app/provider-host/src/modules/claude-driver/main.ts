@@ -102,7 +102,7 @@ export function createClaudeDriver({
   async function hostEnv(vendorProgram: SignInRequest) {
     return withFolderFirst(
       await withAppFolders(env, vendorProgram, hasDeveloperTools),
-      vendorProgram.helpersFolder
+      vendorProgram.helpers?.folder
     )
   }
 

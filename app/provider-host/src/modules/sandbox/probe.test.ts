@@ -16,6 +16,7 @@ interface Machine {
   apparmor?: string | null
   windows?: WindowsBuild | null
   drives?: WindowsDrive[] | null
+  downloads?: boolean
 }
 
 const SYSTEM_DRIVE = {DeviceID: 'C:', DriveType: 3, Size: 66_693_623_808}
@@ -27,8 +28,10 @@ function machine({
   apparmor = null,
   windows = null,
   drives = [SYSTEM_DRIVE],
+  downloads = true,
 }: Machine) {
   const ran: string[][] = []
+  const readied: string[] = []
 
   const deps: ProbeDeps = {
     platform,
@@ -38,15 +41,28 @@ function machine({
       return bwrapRuns
     },
     isExecutable: async file => executables.includes(file),
+    ready: async targets => {
+      readied.push(...targets.map(target => target.path))
+
+      return downloads
+    },
     readText: async file => (file === APPARMOR ? apparmor : null),
     windowsBuild: async () => windows,
     windowsDrives: async () => drives,
   }
 
-  return {deps, ran}
+  return {deps, ran, readied}
 }
 
 const HELPERS_PRESENT = ['bwrap', 'socat'].map(name => path.join(HELPERS, name))
+
+const DOWNLOADS = {
+  folder: HELPERS,
+  programs: HELPERS_PRESENT.map(file => ({
+    path: file,
+    build: {url: 'https://example.com/helper', sha256: 'b'.repeat(64), size: 1},
+  })),
+}
 
 const PROBE = ['--unshare-user', '--ro-bind', '/', '/', 'true']
 
@@ -55,34 +71,36 @@ describe('Claude', () => {
     const mac = machine({platform: 'darwin'})
     const windows = machine({platform: 'win32'})
 
+    expect(await probeClaudeSandbox({helpers: DOWNLOADS}, mac.deps)).toEqual({
+      available: true,
+    })
     expect(
-      await probeClaudeSandbox({helpersFolder: HELPERS}, mac.deps)
-    ).toEqual({available: true})
-    expect(
-      await probeClaudeSandbox({helpersFolder: HELPERS}, windows.deps)
+      await probeClaudeSandbox({helpers: DOWNLOADS}, windows.deps)
     ).toEqual({available: false, reason: 'none-here'})
     expect([...mac.ran, ...windows.ran]).toEqual([])
   })
 
-  it('on Linux, runs the app’s own bubblewrap in a new user namespace, and has the Sandbox when it can', async () => {
-    const {deps, ran} = machine({executables: HELPERS_PRESENT})
+  it('on Linux, gets both helpers ready, runs the app’s own bubblewrap in a new user namespace, and has the Sandbox when it can', async () => {
+    const {deps, ran, readied} = machine({executables: HELPERS_PRESENT})
 
-    expect(await probeClaudeSandbox({helpersFolder: HELPERS}, deps)).toEqual({
+    expect(await probeClaudeSandbox({helpers: DOWNLOADS}, deps)).toEqual({
       available: true,
     })
+    expect(readied).toEqual(HELPERS_PRESENT)
     expect(ran).toEqual([[path.join(HELPERS, 'bwrap'), ...PROBE]])
   })
 
   it.each([
-    ['no helpers folder', undefined, HELPERS_PRESENT],
-    ['no bubblewrap', HELPERS, [path.join(HELPERS, 'socat')]],
-    ['no socat', HELPERS, [path.join(HELPERS, 'bwrap')]],
+    ['no helpers named', undefined, HELPERS_PRESENT, true],
+    ['helpers that couldn’t download', DOWNLOADS, HELPERS_PRESENT, false],
+    ['no bubblewrap', DOWNLOADS, [path.join(HELPERS, 'socat')], true],
+    ['no socat', DOWNLOADS, [path.join(HELPERS, 'bwrap')], true],
   ])(
     'on Linux with %s, has no Sandbox and runs nothing',
-    async (_case, helpersFolder, executables) => {
-      const {deps, ran} = machine({executables})
+    async (_case, helpers, executables, downloads) => {
+      const {deps, ran} = machine({executables, downloads})
 
-      expect(await probeClaudeSandbox({helpersFolder}, deps)).toEqual({
+      expect(await probeClaudeSandbox({helpers}, deps)).toEqual({
         available: false,
         reason: 'helpers-missing',
       })
@@ -103,7 +121,7 @@ describe('Claude', () => {
         apparmor,
       })
 
-      expect(await probeClaudeSandbox({helpersFolder: HELPERS}, deps)).toEqual({
+      expect(await probeClaudeSandbox({helpers: DOWNLOADS}, deps)).toEqual({
         available: false,
         reason,
       })
@@ -227,7 +245,10 @@ it.runIf(process.platform === 'linux' && expected !== undefined)(
   'on this Linux machine, runs the app’s own bubblewrap and finds what the job set up',
   async () => {
     expect(
-      await probeClaudeSandbox({helpersFolder}, probeDeps('linux'))
+      await probeClaudeSandbox(
+        {helpers: {folder: helpersFolder ?? '', programs: []}},
+        probeDeps('linux')
+      )
     ).toEqual(
       expected === 'available'
         ? {available: true}

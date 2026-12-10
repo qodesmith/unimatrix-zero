@@ -32,11 +32,24 @@ export const VendorProgramSchema = z.strictObject({
 
 export type VendorProgram = z.infer<typeof VendorProgramSchema>
 
+/** Built by the app's own CI, for Linux alone (ADR 0018). */
+const LinuxHelperSchema = z.strictObject({
+  version: z.string().min(1),
+  builds: z.strictObject({
+    'linux-arm64': VendorBuildSchema,
+    'linux-x64': VendorBuildSchema,
+  }),
+})
+
 export const ManifestSchema = z.strictObject({
   vendorPrograms: z.strictObject({
     claude: VendorProgramSchema,
     codex: VendorProgramSchema,
     git: VendorProgramSchema,
+  }),
+  linuxHelpers: z.strictObject({
+    bubblewrap: LinuxHelperSchema,
+    socat: LinuxHelperSchema,
   }),
 })
 

@@ -314,7 +314,7 @@ async function setUp(
     configDir,
     developerDir: path.join(configDir, 'developer'),
     gitFolder: path.join(configDir, 'git'),
-    helpersFolder: path.join(configDir, 'helpers'),
+    helpers: {folder: path.join(configDir, 'helpers'), programs: []},
   }
 
   function answering(replyId: string, answers: ReplyOptions['answers'] = []) {
@@ -1178,7 +1178,7 @@ it('puts the folder of the app’s bubblewrap and socat first and its own git la
   claude.developerTools.present = false
 
   const last = [
-    claude.vendorProgram.helpersFolder,
+    claude.vendorProgram.helpers.folder,
     process.env.PATH ?? '',
     claude.vendorProgram.gitFolder,
   ].join(path.delimiter)

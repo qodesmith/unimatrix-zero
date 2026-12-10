@@ -99,7 +99,10 @@ const BumpableManifest = z.looseObject({
 
 const BUMPED = Object.keys(BumpableManifest.shape.vendorPrograms.shape)
 
-const NOT_BUMPED = {} satisfies Record<string, string>
+const NOT_BUMPED = {
+  bubblewrap: '#400',
+  socat: '#400',
+} satisfies Record<string, string>
 
 const Pinned = z.looseObject({version: z.string(), builds: z.json()})
 const Section = z.record(z.string(), z.json())

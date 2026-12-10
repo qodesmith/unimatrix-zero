@@ -48,11 +48,14 @@ export const SessionRefSchema = z.strictObject({
 
 export type SessionRef = z.infer<typeof SessionRefSchema>
 
+const ProgramTargetSchema = z.strictObject({
+  path: z.string().min(1),
+  build: VendorBuildSchema,
+})
+
 export const SignInRequestSchema = z.strictObject({
   /** Null when the manifest names none; only the fake driver accepts that. */
-  program: z
-    .strictObject({path: z.string().min(1), build: VendorBuildSchema})
-    .nullable(),
+  program: ProgramTargetSchema.nullable(),
   configDir: z.string().min(1),
   developerDir: z.string().min(1).optional(),
   /** Windows and Linux: goes last on `PATH`, so the user's own `git` wins. */
@@ -60,7 +63,12 @@ export const SignInRequestSchema = z.strictObject({
   /** Goes last on `PATH`. */
   adminFolder: z.string().min(1).optional(),
   /** Linux: bubblewrap and socat, first on `claude`'s `PATH` (ADR 0018). */
-  helpersFolder: z.string().min(1).optional(),
+  helpers: z
+    .strictObject({
+      folder: z.string().min(1),
+      programs: z.array(ProgramTargetSchema),
+    })
+    .optional(),
 })
 
 export type SignInRequest = z.infer<typeof SignInRequestSchema>

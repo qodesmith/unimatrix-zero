@@ -1,6 +1,8 @@
 import type {SignInRequest} from '@uz/contract/host'
 import type {Sandbox} from '@uz/contract/providers'
+import type {ProgramTarget} from '@uz/vendor-program'
 
+import {getProgramReady} from '@uz/vendor-program'
 import {execFile} from 'node:child_process'
 import fs from 'node:fs/promises'
 import os from 'node:os'
@@ -12,6 +14,8 @@ export interface ProbeDeps {
   /** Resolves true when the program exits 0. */
   succeeds: (file: string, args: string[]) => Promise<boolean>
   isExecutable: (file: string) => Promise<boolean>
+  /** Downloads each that isn't in place; false when one couldn't be. */
+  ready: (targets: ProgramTarget[]) => Promise<boolean>
   readText: (file: string) => Promise<string | null>
   windowsBuild: () => Promise<WindowsBuild | null>
   windowsDrives: () => Promise<WindowsDrive[] | null>
@@ -79,7 +83,7 @@ async function probeBubblewrap(
 }
 
 export async function probeClaudeSandbox(
-  {helpersFolder}: Pick<SignInRequest, 'helpersFolder'>,
+  {helpers}: Pick<SignInRequest, 'helpers'>,
   deps: ProbeDeps
 ): Promise<Sandbox> {
   if (deps.platform === 'darwin') return AVAILABLE
@@ -90,10 +94,10 @@ export async function probeClaudeSandbox(
 
   const missing: Sandbox = {available: false, reason: 'helpers-missing'}
 
-  if (helpersFolder === undefined) return missing
+  if (!helpers || !(await deps.ready(helpers.programs))) return missing
 
-  const bwrap = path.join(helpersFolder, 'bwrap')
-  const socat = path.join(helpersFolder, 'socat')
+  const bwrap = path.join(helpers.folder, 'bwrap')
+  const socat = path.join(helpers.folder, 'socat')
 
   if (!(await deps.isExecutable(bwrap)) || !(await deps.isExecutable(socat))) {
     return missing
@@ -169,6 +173,20 @@ async function succeeds(file: string, args: string[]) {
 async function isExecutable(file: string) {
   try {
     await fs.access(file, fs.constants.X_OK)
+
+    return true
+  } catch {
+    return false
+  }
+}
+
+async function ready(targets: ProgramTarget[]) {
+  try {
+    for (const target of targets) {
+      const signal = AbortSignal.timeout(120_000)
+
+      for await (const _progress of getProgramReady(target, {signal}));
+    }
 
     return true
   } catch {
@@ -252,6 +270,7 @@ export function probeDeps(platform: NodeJS.Platform): ProbeDeps {
     platform,
     succeeds,
     isExecutable,
+    ready,
     readText,
     // The build changes only across a restart of Windows.
     windowsBuild: async () => (windows ??= readWindowsBuild()),

@@ -65,18 +65,38 @@ it('puts the Codex folder for ChatGPT under userData, beside its own configurati
   })
 })
 
-it('names the folder of the app’s bubblewrap and socat to Claude on Linux alone, which Codex and the other platforms don’t need', () => {
+it('names the app’s bubblewrap and socat for this Linux’s architecture to Claude, in one folder per version pair, which Codex and the other platforms don’t need', () => {
+  const {bubblewrap, socat} = DEV_MANIFEST.linuxHelpers
+
+  const folder = path.join(
+    userData,
+    'vendor',
+    'linux-helpers',
+    `bubblewrap-${bubblewrap.version}-socat-${socat.version}`
+  )
+
+  expect(
+    signInRequestFor('claude', {userData, platform: 'linux', arch: 'x64'})
+      .helpers
+  ).toEqual({
+    folder,
+    programs: [
+      {
+        path: path.join(folder, 'bwrap'),
+        build: bubblewrap.builds['linux-x64'],
+      },
+      {path: path.join(folder, 'socat'), build: socat.builds['linux-x64']},
+    ],
+  })
+
   const linux = {userData, platform: 'linux', arch: 'arm64'} as const
 
-  expect(signInRequestFor('claude', linux).helpersFolder).toBe(
-    path.join(userData, 'helpers')
-  )
-  expect(signInRequestFor('chatgpt', linux)).not.toHaveProperty('helpersFolder')
+  expect(signInRequestFor('chatgpt', linux)).not.toHaveProperty('helpers')
 
   for (const platform of ['darwin', 'win32'] as const) {
     expect(
       signInRequestFor('claude', {userData, platform, arch: 'arm64'})
-    ).not.toHaveProperty('helpersFolder')
+    ).not.toHaveProperty('helpers')
   }
 })
 
