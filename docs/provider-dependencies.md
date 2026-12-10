@@ -858,7 +858,7 @@ An entry that goes stale on the app side in a PR that moves no pin and leaves th
 - **Id:** `codex-sandbox-linux`
 - **Kind:** D
 - **Provider:** ChatGPT
-- **Relies on:** on Linux, Codex 0.163.0 runs the first `bwrap` on its `PATH` that takes `--perms`, and otherwise the one in its own `codex-resources`, and enforces a profile's `deny` and `write` entries there as on macOS (`Read-only file system`, and `Could not resolve host` with the network off). Where unprivileged user namespaces are blocked, every command fails, with no fallback and nothing sent to the app.
+- **Relies on:** on Linux, Codex 0.163.0 runs the first `bwrap` on its `PATH`, if its `--help` lists `--perms` and `--as-pid-1`, and otherwise the one in its own `codex-resources`, and enforces a profile's `deny` and `write` entries there as on macOS (`Read-only file system`, and `Could not resolve host` with the network off). Where unprivileged user namespaces are blocked, every command fails, with no fallback and nothing sent to the app.
 - **App side:** before each Reply the `sandbox` module runs `bwrap --unshare-user --ro-bind / / true` with the `bwrap` Codex would pick, and `codex-driver` uses the profile only when that works.
 - **User would see:** on Linux, every command failing under a mode that uses the Sandbox.
 - **Changed by:** upgrade

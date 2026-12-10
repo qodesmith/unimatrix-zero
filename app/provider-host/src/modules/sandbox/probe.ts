@@ -13,6 +13,8 @@ export interface ProbeDeps {
   platform: NodeJS.Platform
   succeeds: (file: string, args: string[]) => Promise<boolean>
   isExecutable: (file: string) => Promise<boolean>
+  /** What `--help` prints, on either stream; empty when it couldn't run. */
+  helpText: (file: string) => Promise<string>
   /** Downloads each that isn't in place; false when one couldn't be. */
   ready: (targets: ProgramTarget[]) => Promise<boolean>
   readText: (file: string) => Promise<string | null>
@@ -51,7 +53,7 @@ function outOfReach({DriveType, Size}: WindowsDrive) {
 const AVAILABLE: SandboxAvailability = {available: true}
 
 // Neither vendor notices that bubblewrap can't run: every command fails with
-// `No permissions to create new namespace` instead (ADR 0018).
+// `setting up uid map: Permission denied` instead (ADR 0018).
 const BWRAP_PROBE = ['--unshare-user', '--ro-bind', '/', '/', 'true']
 
 const APPARMOR_USERNS = '/proc/sys/kernel/apparmor_restrict_unprivileged_userns'
@@ -142,10 +144,28 @@ async function probeMxc(deps: ProbeDeps): Promise<SandboxAvailability> {
     : {available: false, reason: 'drive-out-of-reach'}
 }
 
-/**
- * Codex runs the `bwrap` on its `PATH` before the one in its own folder, so the
- * probe runs that one too.
- */
+/** Codex keeps the first `bwrap` on its `PATH` only when its help lists both. */
+const CODEX_BWRAP_FLAGS = ['--as-pid-1', '--perms']
+
+/** The `bwrap` Codex runs, so the probe runs that one too. */
+async function codexBwrap(
+  programPath: string,
+  searchPath: string | undefined,
+  deps: ProbeDeps
+) {
+  const onPath = await firstOnPath('bwrap', searchPath, deps)
+
+  if (onPath) {
+    const help = await deps.helpText(onPath)
+
+    if (CODEX_BWRAP_FLAGS.every(flag => help.includes(flag))) return onPath
+  }
+
+  const own = posix.join(programPath, 'codex-resources', 'bwrap')
+
+  return (await deps.isExecutable(own)) ? own : null
+}
+
 export async function probeCodexSandbox(
   {program}: Pick<SignInRequest, 'program'>,
   searchPath: string | undefined,
@@ -159,11 +179,7 @@ export async function probeCodexSandbox(
     return {available: false, reason: 'not-on-this-platform'}
   }
 
-  const own = posix.join(program.path, 'codex-resources', 'bwrap')
-
-  const bwrap =
-    (await firstOnPath('bwrap', searchPath, deps)) ??
-    ((await deps.isExecutable(own)) ? own : null)
+  const bwrap = await codexBwrap(program.path, searchPath, deps)
 
   if (!bwrap) return {available: false, reason: 'helpers-missing'}
 
@@ -175,6 +191,19 @@ async function succeeds(file: string, args: string[]) {
     execFile(file, args, {timeout: 10_000, windowsHide: true}, error => {
       resolve(error === null)
     })
+  })
+}
+
+async function helpText(file: string) {
+  return new Promise<string>(resolve => {
+    execFile(
+      file,
+      ['--help'],
+      {timeout: 10_000, windowsHide: true},
+      (_error, stdout, stderr) => {
+        resolve(stdout + stderr)
+      }
+    )
   })
 }
 
@@ -278,6 +307,7 @@ export function probeDeps(platform: NodeJS.Platform): ProbeDeps {
     platform,
     succeeds,
     isExecutable,
+    helpText,
     ready,
     readText,
     // The build changes only across a restart of Windows.

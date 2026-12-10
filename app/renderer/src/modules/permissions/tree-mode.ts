@@ -23,8 +23,7 @@ export function useTreeMode(treeId: string, ownMode: PermissionMode | null) {
     },
   ]
 
-  /** Returns the mode the Tree then runs under. */
-  function choose(choice: TreeModeChoice) {
+  function choose(choice: TreeModeChoice): PermissionMode {
     void command.run({
       type: 'tree.set-permission-mode',
       treeId,

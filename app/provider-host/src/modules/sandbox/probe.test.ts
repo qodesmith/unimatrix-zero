@@ -13,6 +13,7 @@ interface Machine {
   platform?: NodeJS.Platform
   executables?: string[]
   bwrapRuns?: boolean
+  bwrapHelp?: string
   apparmor?: string | null
   windows?: WindowsBuild | null
   drives?: WindowsDrive[] | null
@@ -25,6 +26,7 @@ function machine({
   platform = 'linux',
   executables = [],
   bwrapRuns = true,
+  bwrapHelp = '--as-pid-1 --perms',
   apparmor = null,
   windows = null,
   drives = [SYSTEM_DRIVE],
@@ -41,6 +43,7 @@ function machine({
       return bwrapRuns
     },
     isExecutable: async file => executables.includes(file),
+    helpText: async () => bwrapHelp,
     ready: async targets => {
       readied.push(...targets.map(target => target.path))
 
@@ -218,6 +221,24 @@ describe('Codex', () => {
     expect(ran).toEqual([[onPath, ...PROBE]])
   })
 
+  it.each([
+    ['--perms', '--as-pid-1'],
+    ['--as-pid-1', '--perms'],
+  ])(
+    'on Linux, skips a bubblewrap on PATH whose help lacks %s and runs Codex’s own, as Codex does',
+    async (_missing, bwrapHelp) => {
+      const {deps, ran} = machine({
+        executables: ['/usr/bin/bwrap', OWN_BWRAP],
+        bwrapHelp,
+      })
+
+      expect(await probeCodexSandbox(CODEX_PROGRAM, '/usr/bin', deps)).toEqual({
+        available: true,
+      })
+      expect(ran).toEqual([[OWN_BWRAP, ...PROBE]])
+    }
+  )
+
   it('on Linux with no bubblewrap on PATH, runs Codex’s own, and has no Sandbox when it can’t run', async () => {
     const {deps, ran} = machine({
       executables: [OWN_BWRAP],
@@ -249,18 +270,22 @@ const helpersFolder = process.env.UZ_SANDBOX_HELPERS
 const windowsBuild = process.env.UZ_WINDOWS_BUILD
 
 it.runIf(process.platform === 'linux' && expected !== undefined)(
-  'on this Linux machine, runs the app’s own bubblewrap and finds what the job set up',
+  'on this Linux machine, runs the app’s own bubblewrap for both Providers, Codex’s from its PATH, and finds what the job set up',
   async () => {
+    const want =
+      expected === 'available'
+        ? {available: true}
+        : {available: false, reason: expected}
+
     expect(
       await probeClaudeSandbox(
         {helpers: {folder: helpersFolder ?? '', programs: []}},
         probeDeps('linux')
       )
-    ).toEqual(
-      expected === 'available'
-        ? {available: true}
-        : {available: false, reason: expected}
-    )
+    ).toEqual(want)
+    expect(
+      await probeCodexSandbox(CODEX_PROGRAM, helpersFolder, probeDeps('linux'))
+    ).toEqual(want)
   }
 )
 
@@ -274,5 +299,17 @@ it.runIf(process.platform === 'win32' && windowsBuild !== undefined)(
     expect(await deps.windowsDrives()).toContainEqual(
       expect.objectContaining({DeviceID: process.env.SystemDrive, DriveType: 3})
     )
+  }
+)
+
+it.runIf(process.platform === 'win32' && windowsBuild !== undefined)(
+  'on this Windows machine, with no network drive or disc, gives Codex the Sandbox or asks for a Windows update',
+  async () => {
+    expect(
+      await probeCodexSandbox(CODEX_PROGRAM, undefined, probeDeps('win32'))
+    ).toBeOneOf([
+      {available: true},
+      {available: false, reason: 'update-windows'},
+    ])
   }
 )
