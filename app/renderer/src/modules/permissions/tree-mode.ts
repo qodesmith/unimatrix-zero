@@ -1,15 +1,18 @@
 import type {PermissionMode} from '@uz/contract/permissions'
+import type {ProviderId} from '@uz/contract/providers'
 
 import {useCommand} from '#modules/bridge/main'
 import {useSettings} from '#modules/settings/main'
 
 import {MODES, MODE_NAMES} from './modes'
+import {useSandboxNotice} from './use-sandbox-notice'
 
 export type TreeModeChoice = PermissionMode | 'global'
 
 export function useTreeMode(treeId: string, ownMode: PermissionMode | null) {
   const {permissionMode: globalMode} = useSettings()
   const command = useCommand()
+  const sandbox = useSandboxNotice()
 
   const choices: {
     value: TreeModeChoice
@@ -23,21 +26,25 @@ export function useTreeMode(treeId: string, ownMode: PermissionMode | null) {
     },
   ]
 
-  function choose(choice: TreeModeChoice) {
-    void command.run({
+  async function choose(choice: TreeModeChoice) {
+    const done = await command.run({
       type: 'tree.set-permission-mode',
       treeId,
       mode: choice === 'global' ? null : choice,
     })
+
+    if (done) sandbox.chosen(choice === 'global' ? globalMode : choice)
   }
 
   const choice: TreeModeChoice = ownMode ?? 'global'
+  const effective = ownMode ?? globalMode
 
   return {
-    effective: ownMode ?? globalMode,
+    effective,
     choice,
     choices,
     choose,
+    sent: (provider: ProviderId) => sandbox.sent(effective, provider),
     error: command.error,
   }
 }

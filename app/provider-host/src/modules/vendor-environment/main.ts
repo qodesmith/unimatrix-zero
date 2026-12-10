@@ -69,10 +69,10 @@ export async function withDeveloperDir(
   return {...base, DEVELOPER_DIR: developerDir}
 }
 
-/** Last, so the user's own program of the same name wins (ADR 0026). */
-export function withFolderLast(
+function withFolderOnPath(
   base: NodeJS.ProcessEnv,
-  folder: string | undefined
+  folder: string | undefined,
+  place: 'first' | 'last'
 ) {
   if (!folder) return base
 
@@ -82,10 +82,34 @@ export function withFolderLast(
 
   const own = base[name]
 
+  if (!own) return {...base, [name]: folder}
+
   return {
     ...base,
-    [name]: own ? `${own}${path.delimiter}${folder}` : folder,
+    [name]:
+      place === 'first'
+        ? `${folder}${path.delimiter}${own}`
+        : `${own}${path.delimiter}${folder}`,
   }
+}
+
+/** Last, so the user's own program of the same name wins (ADR 0026). */
+export function withFolderLast(
+  base: NodeJS.ProcessEnv,
+  folder: string | undefined
+) {
+  return withFolderOnPath(base, folder, 'last')
+}
+
+/**
+ * First, so `claude` runs the app's bubblewrap and socat rather than none or
+ * the user's own (ADR 0018).
+ */
+export function withFolderFirst(
+  base: NodeJS.ProcessEnv,
+  folder: string | undefined
+) {
+  return withFolderOnPath(base, folder, 'first')
 }
 
 export async function withAppFolders(

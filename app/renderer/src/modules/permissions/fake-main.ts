@@ -1,6 +1,8 @@
 import type {Bridge} from '@uz/contract/bridge'
 import type {Command, CommandOutcome, CommandType} from '@uz/contract/commands'
 import type {AppEvent} from '@uz/contract/events'
+import type {Layout} from '@uz/contract/layout'
+import type {ProviderStatus} from '@uz/contract/providers'
 import type {Settings} from '@uz/contract/settings'
 import type {Tree} from '@uz/contract/trees'
 
@@ -35,15 +37,25 @@ export function savedTree(fields: Partial<Tree> = {}): Tree {
 interface FakeMainOptions {
   settings?: Partial<Settings>
   refusesSettings?: boolean
+  providers?: ProviderStatus[]
+  layout?: Partial<Layout>
 }
 
 export function fakeMain(options: FakeMainOptions = {}) {
   const settings: Settings = {...DEFAULT_SETTINGS, ...options.settings}
+  const layout: Layout = {...DEFAULT_LAYOUT, ...options.layout}
   const sent: Command[] = []
+  const listeners: ((event: AppEvent) => void)[] = []
 
   function answer(command: Command): CommandOutcome<CommandType> {
     if (command.type === 'trees.use-global-permission-mode') {
       return {ok: true, value: {}}
+    }
+
+    if (command.type === 'layout.update') {
+      Object.assign(layout, command.changes)
+
+      return {ok: true, value: {...layout}}
     }
 
     if (command.type !== 'settings.update') throw new Error('Not faked')
@@ -71,7 +83,7 @@ export function fakeMain(options: FakeMainOptions = {}) {
         replies: [],
         approvals: [],
         adminAsks: [],
-        providers: [],
+        providers: options.providers ?? [],
         models: {claude: [], chatgpt: []},
         lastModel: null,
         signIn: null,
@@ -81,13 +93,20 @@ export function fakeMain(options: FakeMainOptions = {}) {
         mcpServerStatus: [],
         missingPrograms: [],
         skills: {folders: [], plugins: []},
-        layout: DEFAULT_LAYOUT,
+        layout: {...layout},
       })
+      listeners.push(listener)
 
-      return () => undefined
+      return () => {
+        listeners.splice(listeners.indexOf(listener), 1)
+      }
     },
     registerDroppedFile: async () => ({ok: true, id: crypto.randomUUID()}),
   }
 
-  return {...bridge, sent}
+  function emit(event: AppEvent) {
+    for (const listener of listeners) listener(event)
+  }
+
+  return {...bridge, sent, emit}
 }

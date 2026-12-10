@@ -34,6 +34,7 @@ export const NOT_LOADED: ConnectionsState = {
     status: 'not-connected',
     account: null,
     capabilities: null,
+    sandbox: null,
   })),
   signIn: null,
   pasting: false,

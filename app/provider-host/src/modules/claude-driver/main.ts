@@ -7,8 +7,14 @@ import type {ProviderDriver, SignInRequest} from '@uz/contract/host'
 import {createApprovals} from '#modules/approvals/main'
 import {idleFor} from '#modules/idle/main'
 import {
+  createProbeFeed,
+  probeClaudeSandbox,
+  probeDeps,
+} from '#modules/sandbox/main'
+import {
   macHasDeveloperTools,
   withAppFolders,
+  withFolderFirst,
 } from '#modules/vendor-environment/main'
 import {query} from '@anthropic-ai/claude-agent-sdk'
 import {PROVIDER_CAPABILITIES} from '@uz/contract/provider-capabilities'
@@ -72,12 +78,14 @@ type ClaudeDriverOptions = Pick<ClaudeRepliesDeps, 'store'> &
       | 'learnModels'
       | 'resolveModel'
       | 'hostEnv'
+      | 'probeSandbox'
       | 'approvals'
       | 'mcpStatus'
     >
   > & {
     env?: NodeJS.ProcessEnv
     hasDeveloperTools?: typeof macHasDeveloperTools
+    probe?: ProviderDriver['probeSandbox']
   }
 
 export function createClaudeDriver({
@@ -90,11 +98,18 @@ export function createClaudeDriver({
   whenIdle = idleFor(IDLE_CLOSE_MS),
   maxWarm = MAX_WARM,
   whenSilent = idleFor(HEARD_WITHIN_MS),
+  probe = async vendorProgram =>
+    probeClaudeSandbox(vendorProgram, probeDeps(platform)),
 }: ClaudeDriverOptions): ProviderDriver {
   // Every `claude` runs `git` as it starts, a one-shot's with no tools too.
   async function hostEnv(vendorProgram: SignInRequest) {
-    return withAppFolders(env, vendorProgram, hasDeveloperTools)
+    return withFolderFirst(
+      await withAppFolders(env, vendorProgram, hasDeveloperTools),
+      vendorProgram.helpers?.folder
+    )
   }
+
+  const {probeSandbox, onSandboxProbed} = createProbeFeed(probe)
 
   const models = createModelList(readModelsWith(hostEnv))
   const approvals = createApprovals()
@@ -105,6 +120,7 @@ export function createClaudeDriver({
     query: run,
     spawn: start,
     hostEnv,
+    probeSandbox,
     whenIdle,
     maxWarm,
     whenSilent,
@@ -130,6 +146,8 @@ export function createClaudeDriver({
     readConnection: notYet,
     listModels: models.list,
     onModelsChanged: models.onChanged,
+    probeSandbox,
+    onSandboxProbed,
     smallestModel: async () => SMALLEST_MODEL,
     readUsage: notYet,
     startReply: replies.startReply,

@@ -181,6 +181,63 @@ jobs:
 
           bun run test:node app/main/src/modules/git-wrapper
 
+  sandbox-probe-linux:
+    name: The Sandbox's probe on Linux
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+      - run: bun install --frozen-lockfile
+      - name: Probe where AppArmor blocks user namespaces, as Ubuntu 24.04 ships
+        env:
+          UZ_SANDBOX_HELPERS: ${{ runner.temp }}/helpers
+          UZ_SANDBOX_EXPECTED: blocked-by-apparmor
+        run: |
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=1
+          bun run test:node app/provider-host/src/modules/sandbox
+      - name: Probe where they're allowed
+        env:
+          UZ_SANDBOX_HELPERS: ${{ runner.temp }}/helpers
+          UZ_SANDBOX_EXPECTED: available
+        run: |
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          bun run test:node app/provider-host/src/modules/sandbox
+
+  sandbox-probe-windows:
+    name: The Sandbox's probe on Windows
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+      - run: bun install --frozen-lockfile
+      - name: Read the build as PowerShell reads it
+        shell: pwsh
+        run: |
+          $version = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion'
+          "UZ_WINDOWS_BUILD=$($version.CurrentBuildNumber).$($version.UBR)" >> $env:GITHUB_ENV
+          "UZ_WINDOWS_INSTALLATION=$($version.InstallationType)" >> $env:GITHUB_ENV
+      - name: Probe with no network drive or disc
+        run: bun run test:node app/provider-host/src/modules/sandbox
+      # A share on the runner itself, since a hosted runner reaches no other.
+      - name: Probe with a network drive
+        shell: pwsh
+        env:
+          UZ_SANDBOX_EXPECTED: drive-out-of-reach
+        run: |
+          net use Z: '\\localhost\C$' /persistent:no
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          bun run test:node app/provider-host/src/modules/sandbox
+
   provider-checks:
     name: Provider checks on a vendor bump or a live test change
     runs-on: ubuntu-latest
@@ -244,6 +301,8 @@ jobs:
         no-developer-tools,
         linux-no-git,
         windows-no-git,
+        sandbox-probe-linux,
+        sandbox-probe-windows,
         provider-checks,
         interaction-limits-renewal,
       ]
@@ -255,6 +314,8 @@ jobs:
           echo "no-developer-tools: ${{ needs.no-developer-tools.result }}"
           echo "linux-no-git: ${{ needs.linux-no-git.result }}"
           echo "windows-no-git: ${{ needs.windows-no-git.result }}"
+          echo "sandbox-probe-linux: ${{ needs.sandbox-probe-linux.result }}"
+          echo "sandbox-probe-windows: ${{ needs.sandbox-probe-windows.result }}"
           echo "provider-checks: ${{ needs.provider-checks.result }}"
           echo "interaction-limits-renewal: ${{ needs.interaction-limits-renewal.result }}"
-          test "${{ needs.checks.result }}" = success && test "${{ needs.unit.result }}" = success && test "${{ needs.no-developer-tools.result }}" = success && test "${{ needs.linux-no-git.result }}" = success && test "${{ needs.windows-no-git.result }}" = success && test "${{ needs.provider-checks.result }}" = success && test "${{ needs.interaction-limits-renewal.result }}" = success
+          test "${{ needs.checks.result }}" = success && test "${{ needs.unit.result }}" = success && test "${{ needs.no-developer-tools.result }}" = success && test "${{ needs.linux-no-git.result }}" = success && test "${{ needs.windows-no-git.result }}" = success && test "${{ needs.sandbox-probe-linux.result }}" = success && test "${{ needs.sandbox-probe-windows.result }}" = success && test "${{ needs.provider-checks.result }}" = success && test "${{ needs.interaction-limits-renewal.result }}" = success

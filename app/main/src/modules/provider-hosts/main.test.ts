@@ -5,6 +5,7 @@ import type {
   PromptDropped,
   PromptRecorded,
   ReplyRecorded,
+  SandboxProbed,
   SessionCutReport,
   SessionStoreRequest,
 } from '@uz/contract/host'
@@ -88,6 +89,7 @@ let signInUpdates: SignInUpdate[]
 let statuses: HostStatus[]
 let crashes: ProviderId[]
 let modelLists: {provider: ProviderId; models: Model[]}[]
+let sandboxes: {provider: ProviderId; probed: SandboxProbed}[]
 let mcpStatuses: unknown[]
 
 let capabilityReports: {
@@ -127,6 +129,7 @@ function setUp(loginPath = Promise.withResolvers<string | null>().promise) {
     onStatus: (_provider, status) => statuses.push(status),
     onCrash: provider => crashes.push(provider),
     onModels: (provider, models) => modelLists.push({provider, models}),
+    onSandbox: (provider, probed) => sandboxes.push({provider, probed}),
     onMcpServerStatus: status => mcpStatuses.push(status),
   })
 }
@@ -152,6 +155,7 @@ beforeEach(() => {
   statuses = []
   crashes = []
   modelLists = []
+  sandboxes = []
   mcpStatuses = []
   capabilityReports = []
 })
@@ -238,6 +242,21 @@ it('passes on the Models a host lists', () => {
   latest().say({type: 'MODELS_CHANGED', models})
 
   expect(modelLists).toEqual([{provider: 'claude', models}])
+  expect(events).toEqual([])
+})
+
+it('passes on what a host’s probe found of its Sandbox, with the mode of the Reply it ran for', () => {
+  const hosts = setUp()
+  hosts.connect('claude')
+  const sandbox = {available: false, reason: 'blocked-by-apparmor'} as const
+
+  latest().say({type: 'SANDBOX_PROBED', sandbox})
+  latest().say({type: 'SANDBOX_PROBED', sandbox, replyMode: 'auto'})
+
+  expect(sandboxes).toEqual([
+    {provider: 'claude', probed: {sandbox}},
+    {provider: 'claude', probed: {sandbox, replyMode: 'auto'}},
+  ])
   expect(events).toEqual([])
 })
 
@@ -532,6 +551,7 @@ it('does not restart a host that was stopped while its crash was handled', () =>
     onReplyRecorded: () => undefined,
     onSignInUpdate: () => undefined,
     onModels: () => undefined,
+    onSandbox: () => undefined,
     onSessionStore: () => null,
     onCapabilities: () => undefined,
     onStatus: (_provider, status) => statuses.push(status),

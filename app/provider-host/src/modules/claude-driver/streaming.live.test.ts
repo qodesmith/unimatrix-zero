@@ -2512,7 +2512,8 @@ describe.skipIf(!program || !configDir)('a live Claude', () => {
         treesFolder: trees.root,
         permissionMode: 'supervised',
       },
-      'darwin'
+      {available: true},
+      process.platform
     )
 
     async function retriesAsked(ask: string[]) {

@@ -1,3 +1,4 @@
+import {ProviderIdSchema} from '#modules/providers/main'
 import {z} from 'zod'
 
 export const SIDEBAR_MIN_WIDTH = 290
@@ -21,7 +22,7 @@ export const TreeSortSchema = z.enum(['last-active', 'created', 'name'])
 
 export type TreeSort = z.infer<typeof TreeSortSchema>
 
-/** How the window is arranged, restored on its own; never a Setting (ADR 0021). */
+/** What the app remembers and restores on its own; never a Setting (ADR 0021). */
 export const LayoutSchema = z.strictObject({
   sidebarOpen: z.boolean(),
   sidebarWidth: z.number().min(SIDEBAR_MIN_WIDTH).max(SIDEBAR_MAX_WIDTH),
@@ -29,6 +30,8 @@ export const LayoutSchema = z.strictObject({
   treeSort: TreeSortSchema,
   /** The Trees last opened from search, newest first. */
   recentSearchTreeIds: z.array(z.uuid()).max(RECENT_SEARCH_TREES),
+  /** Each Provider the user was told its Sandbox can't run here (ADR 0018). */
+  sandboxNoticeShownFor: z.array(ProviderIdSchema).readonly(),
 })
 
 export type Layout = z.infer<typeof LayoutSchema>
@@ -45,6 +48,7 @@ export const DEFAULT_LAYOUT: Layout = {
   sidebarSections: DEFAULT_SIDEBAR_SECTIONS,
   treeSort: 'last-active',
   recentSearchTreeIds: [],
+  sandboxNoticeShownFor: [],
 }
 
 export const LayoutUpdateSchema = LayoutSchema.partial()

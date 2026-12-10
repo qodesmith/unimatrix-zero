@@ -6,9 +6,15 @@ import type {
   ProviderDriver,
   SignInRequest,
 } from '@uz/contract/host'
+import type {SandboxAvailability} from '@uz/contract/providers'
 
 import {createApprovals} from '#modules/approvals/main'
 import {idleFor} from '#modules/idle/main'
+import {
+  createProbeFeed,
+  probeCodexSandbox,
+  probeDeps,
+} from '#modules/sandbox/main'
 import {
   macHasDeveloperTools,
   withAppFolders,
@@ -53,6 +59,10 @@ interface CodexDriverOptions {
   loginPath?: Promise<string | undefined>
   whenIdle?: WhenIdle
   timeoutMs?: number
+  probe?: (
+    vendorProgram: SignInRequest,
+    searchPath: string | undefined
+  ) => Promise<SandboxAvailability>
 }
 
 export function createCodexDriver({
@@ -65,6 +75,8 @@ export function createCodexDriver({
   loginPath = Promise.resolve(undefined),
   whenIdle = idleFor(IDLE_CLOSE_MS),
   timeoutMs = SIGN_IN_TIMEOUT_MS,
+  probe = async (vendorProgram, searchPath) =>
+    probeCodexSandbox(vendorProgram, searchPath, probeDeps(platform)),
 }: CodexDriverOptions): ProviderDriver {
   const mcpStatuses = createMcpStatuses()
 
@@ -78,6 +90,15 @@ export function createCodexDriver({
     return found === undefined ? base : {...base, PATH: found}
   }
 
+  async function envOf(request: SignInRequest) {
+    return withAppFolders(await withLoginPath(env), request, hasDeveloperTools)
+  }
+
+  const {probeSandbox, onSandboxProbed} = createProbeFeed(
+    async (vendorProgram: SignInRequest) =>
+      probe(vendorProgram, (await envOf(vendorProgram)).PATH)
+  )
+
   async function open(request: SignInRequest, statuses = mcpStatuses) {
     const {program, configDir} = request
 
@@ -87,11 +108,7 @@ export function createCodexDriver({
 
     const {command, args} = commandFor(programOf(program))
 
-    const base = await withAppFolders(
-      await withLoginPath(env),
-      request,
-      hasDeveloperTools
-    )
+    const base = await envOf(request)
 
     const server = await startAppServer(
       start,
@@ -111,6 +128,7 @@ export function createCodexDriver({
     open,
     whenIdle,
     approvals,
+    probeSandbox,
     platform,
   })
 
@@ -144,6 +162,8 @@ export function createCodexDriver({
     readConnection: notYet,
     listModels: replies.listModels,
     onModelsChanged: () => undefined,
+    probeSandbox,
+    onSandboxProbed,
     smallestModel: async () => null,
     readUsage: notYet,
     startReply: request => {

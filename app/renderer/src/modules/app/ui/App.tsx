@@ -13,6 +13,7 @@ import {
   useUpdateLayout,
 } from '#modules/layout/main'
 import {McpServersProvider} from '#modules/mcp-servers/main'
+import {SandboxNoticeProvider} from '#modules/permissions/main'
 import {
   SearchPalette,
   useSearchShortcut,
@@ -59,17 +60,19 @@ export function App() {
           <McpServersProvider>
             <SkillsProvider>
               <LayoutProvider>
-                <ConnectionsProvider>
-                  <LiveReplies>
-                    <TreeFilesProvider>
-                      <TooltipProvider>
-                        <AppLayout />
-                      </TooltipProvider>
-                    </TreeFilesProvider>
-                    <SnapshotsWaiting />
-                    <Toaster />
-                  </LiveReplies>
-                </ConnectionsProvider>
+                <SandboxNoticeProvider>
+                  <ConnectionsProvider>
+                    <LiveReplies>
+                      <TreeFilesProvider>
+                        <TooltipProvider>
+                          <AppLayout />
+                        </TooltipProvider>
+                      </TreeFilesProvider>
+                      <SnapshotsWaiting />
+                      <Toaster />
+                    </LiveReplies>
+                  </ConnectionsProvider>
+                </SandboxNoticeProvider>
               </LayoutProvider>
             </SkillsProvider>
           </McpServersProvider>

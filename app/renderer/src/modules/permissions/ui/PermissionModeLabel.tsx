@@ -38,7 +38,7 @@ export function PermissionModeLabel({
     <Select<TreeModeChoice>
       value={mode.choice}
       onValueChange={choice => {
-        if (choice !== null) mode.choose(choice)
+        if (choice !== null) void mode.choose(choice)
       }}
     >
       <SelectTrigger

@@ -1,0 +1,100 @@
+name: Linux helpers
+
+# Claude's Sandbox on Linux needs bubblewrap and socat, and no maintained source
+# ships them static, so this builds them from pinned source and publishes each
+# version pair once, as a release the manifest names by hash (ADR 0018).
+on:
+  push:
+    paths:
+      - scripts/build-linux-helpers.sh
+      - .github/workflows/linux-helpers.yml
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}
+
+jobs:
+  build:
+    name: Build bubblewrap and socat (${{ matrix.arch }})
+    if: github.repository == 'qodesmith/unimatrix-zero'
+    strategy:
+      matrix:
+        include:
+          - {arch: x64, os: ubuntu-24.04}
+          - {arch: arm64, os: ubuntu-24.04-arm}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build in Alpine, statically
+        run: |
+          set -euo pipefail
+          docker run --rm -v "$PWD/scripts:/scripts:ro" -v "$RUNNER_TEMP/out:/out" \
+            docker.io/library/alpine:3.25.0@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc \
+            sh /scripts/build-linux-helpers.sh /out
+          mkdir -p "$RUNNER_TEMP/assets"
+          for program in bwrap socat; do
+            cp "$RUNNER_TEMP/out/$program" "$RUNNER_TEMP/assets/$program-linux-${{ matrix.arch }}"
+          done
+      - name: Run each on this runner's glibc
+        run: |
+          set -euo pipefail
+          "$RUNNER_TEMP/assets/bwrap-linux-${{ matrix.arch }}" --version
+          "$RUNNER_TEMP/assets/socat-linux-${{ matrix.arch }}" -V | head -n 2
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: linux-helpers-${{ matrix.arch }}
+          path: ${{ runner.temp }}/assets/
+          if-no-files-found: error
+
+  publish:
+    name: Publish the release, once per version pair
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: linux-helpers-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/assets
+      # A published release never changes: the manifest pins its files by hash.
+      - name: Publish, or show the release this pair already has
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          bwrap=$(sed -n 's/^BWRAP_VERSION=//p' scripts/build-linux-helpers.sh)
+          socat=$(sed -n 's/^SOCAT_VERSION=//p' scripts/build-linux-helpers.sh)
+          tag="linux-helpers-bubblewrap-$bwrap-socat-$socat"
+
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "$tag is already published, so this build is left out." >>"$GITHUB_STEP_SUMMARY"
+            gh release download "$tag" --repo "$GITHUB_REPOSITORY" --dir "$RUNNER_TEMP/published"
+            assets="$RUNNER_TEMP/published"
+          else
+            gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+              --title "Linux helpers: bubblewrap $bwrap, socat $socat" \
+              --notes "Static builds for Claude's Sandbox on Linux, from scripts/build-linux-helpers.sh at $GITHUB_SHA. Never changed once published: the app's manifest pins each file by hash." \
+              "$RUNNER_TEMP"/assets/*
+            assets="$RUNNER_TEMP/assets"
+          fi
+
+          {
+            echo '| File | sha256 | Size |'
+            echo '| --- | --- | --- |'
+            for file in "$assets"/*; do
+              echo "| $(basename "$file") | $(sha256sum "$file" | cut -d' ' -f1) | $(stat -c %s "$file") |"
+            done
+          } >>"$GITHUB_STEP_SUMMARY"

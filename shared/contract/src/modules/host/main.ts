@@ -1,14 +1,16 @@
+import type {PermissionMode} from '#modules/permissions/main'
 import type {
   Capabilities,
   Connection,
   Model,
+  SandboxAvailability,
   SignInUpdate,
   Usage,
 } from '#modules/providers/main'
 import type {ApprovalAnswer, ReplyEvent} from '#modules/turns/main'
+import type {SignInRequest} from './sign-in-request'
 
 import {HostAttachmentSchema} from '#modules/attachments/main'
-import {VendorBuildSchema} from '#modules/manifest/main'
 import {McpServerConfigSchema} from '#modules/mcp-servers/main'
 import {
   ApprovalGrantSchema,
@@ -18,6 +20,7 @@ import {
   CapabilitiesSchema,
   McpServerStatusEvent,
   ModelSchema,
+  SandboxAvailabilitySchema,
   SignInUpdateSchema,
 } from '#modules/providers/main'
 import {CompactionSettingsSchema} from '#modules/settings/main'
@@ -36,8 +39,11 @@ import {
   SessionStoreRequestSchema,
   SessionStoreValueSchema,
 } from './session-store'
+import {SignInRequestSchema} from './sign-in-request'
 
 export * from './session-store'
+
+export type {SignInRequest} from './sign-in-request'
 
 export const SessionRefSchema = z.strictObject({
   sessionId: z.string(),
@@ -45,21 +51,6 @@ export const SessionRefSchema = z.strictObject({
 })
 
 export type SessionRef = z.infer<typeof SessionRefSchema>
-
-export const SignInRequestSchema = z.strictObject({
-  /** Null when the manifest names none; only the fake driver accepts that. */
-  program: z
-    .strictObject({path: z.string().min(1), build: VendorBuildSchema})
-    .nullable(),
-  configDir: z.string().min(1),
-  developerDir: z.string().min(1).optional(),
-  /** Windows and Linux: goes last on `PATH`, so the user's own `git` wins. */
-  gitFolder: z.string().min(1).optional(),
-  /** Goes last on `PATH`. */
-  adminFolder: z.string().min(1).optional(),
-})
-
-export type SignInRequest = z.infer<typeof SignInRequestSchema>
 
 export const SessionCutSchema = SessionRefSchema.extend({
   type: z.literal('cut'),
@@ -270,6 +261,15 @@ export interface ProviderDriver {
   cancelSignIn(): void
   listModels(vendorProgram: SignInRequest): Promise<Model[]>
   onModelsChanged(listener: (models: Model[]) => void): void
+  /**
+   * Also run before each session, whose result reaches the same listeners with
+   * the mode of the Reply it runs for.
+   */
+  probeSandbox(
+    vendorProgram: SignInRequest,
+    replyMode?: PermissionMode
+  ): Promise<SandboxAvailability>
+  onSandboxProbed(listener: (probed: SandboxProbed) => void): void
   smallestModel(): Promise<string | null>
   readUsage(): Promise<Usage>
   /** Ends with `RUN_FINISHED`, even after `stop`. */
@@ -355,6 +355,10 @@ export const HostCommandSchema = z.discriminatedUnion('type', [
     vendorProgram: SignInRequestSchema,
   }),
   z.strictObject({
+    type: z.literal('sandbox.probe'),
+    vendorProgram: SignInRequestSchema,
+  }),
+  z.strictObject({
     type: z.literal('session-store.result'),
     requestId: z.string(),
     outcome: z.discriminatedUnion('ok', [
@@ -376,6 +380,15 @@ export const HostModelsChangedMessage = z.strictObject({
   type: z.literal('MODELS_CHANGED'),
   models: z.array(ModelSchema),
 })
+
+export const SandboxProbedMessage = z.strictObject({
+  type: z.literal('SANDBOX_PROBED'),
+  sandbox: SandboxAvailabilitySchema,
+  /** Only on the probe a Reply runs before its session (ADR 0018). */
+  replyMode: PermissionModeSchema.optional(),
+})
+
+export type SandboxProbed = Omit<z.infer<typeof SandboxProbedMessage>, 'type'>
 
 export const OneShotFinishedMessage = z.strictObject({
   type: z.literal('ONE_SHOT_FINISHED'),
@@ -414,6 +427,7 @@ export const SessionStoreMessage = z.strictObject({
 export const HostMessageSchema = z.discriminatedUnion('type', [
   HostReadyMessage,
   HostModelsChangedMessage,
+  SandboxProbedMessage,
   ReplyEventSchema,
   PromptRecordedMessage,
   PromptDroppedMessage,

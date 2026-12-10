@@ -108,6 +108,7 @@ it('says in an SSE entry and in the form which Providers can use SSE, from their
     status: 'ready',
     account: null,
     capabilities: {...CAPABILITIES.chatgpt, sseMcp: true},
+    sandbox: null,
   })
 
   await expect

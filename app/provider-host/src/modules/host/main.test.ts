@@ -4,6 +4,7 @@ import type {
   HostMessage,
   McpCheckRequest,
   ProviderDriver,
+  SandboxProbed,
 } from '@uz/contract/host'
 import type {Model} from '@uz/contract/providers'
 
@@ -234,6 +235,26 @@ it('tells main each list the driver learns on its own', async () => {
   expect(main.sent.slice(1)).toEqual([
     {type: 'MODELS_CHANGED', models: [pro]},
     {type: 'MODELS_CHANGED', models: []},
+  ])
+})
+
+it('tells main what each probe of the Sandbox finds, with the mode of the Reply it ran for', async () => {
+  const main = fakeMain()
+  const listeners: ((probed: SandboxProbed) => void)[] = []
+  const off = {available: false, reason: 'blocked'} as const
+
+  await runHost(main.port, () => ({
+    ...createFakeDriver({delayMs: 0}),
+    onSandboxProbed: listener => listeners.push(listener),
+  }))
+
+  const [probed] = listeners
+  probed?.({sandbox: off})
+  probed?.({sandbox: off, replyMode: 'supervised'})
+
+  expect(main.sent.slice(1)).toEqual([
+    {type: 'SANDBOX_PROBED', sandbox: off},
+    {type: 'SANDBOX_PROBED', sandbox: off, replyMode: 'supervised'},
   ])
 })
 

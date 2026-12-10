@@ -6,12 +6,19 @@ import {foundNothingText, sseNote} from './words'
 
 it('names in an SSE server’s note only the Providers whose capabilities are known', () => {
   const known = knownCapabilities([
-    {provider: 'claude', status: 'ready', account: null, capabilities: null},
+    {
+      provider: 'claude',
+      status: 'ready',
+      account: null,
+      capabilities: null,
+      sandbox: null,
+    },
     {
       provider: 'chatgpt',
       status: 'ready',
       account: null,
       capabilities: {...CAPABILITIES.chatgpt, sseMcp: false},
+      sandbox: null,
     },
   ])
 

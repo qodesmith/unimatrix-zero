@@ -62,6 +62,7 @@ it('under Supervised, hides the hidden folder that holds claude’s config folde
       ...folders,
       vendorProgram: {program: null, configDir: folders.configDir},
     },
+    {available: true},
     'darwin'
   )
 
@@ -89,6 +90,7 @@ it.each([
         ...folders,
         vendorProgram: {program: null, configDir: folders.configDir},
       },
+      {available: true},
       'darwin'
     )
 
@@ -113,6 +115,7 @@ it('from a later Working copy, lets commands write only there and read this Tree
       workingCopy: branch,
       vendorProgram: {program: null, configDir: folders.configDir},
     },
+    {available: true},
     'darwin'
   )
 
@@ -140,7 +143,55 @@ it('under Full access, sets no Sandbox and no permission rules', () => {
         ...folders,
         vendorProgram: {program: null, configDir: folders.configDir},
       },
+      {available: true},
       'darwin'
     )
   ).toEqual({})
+})
+
+it('on Linux, lets commands write the package caches where Linux keeps them, and hides the keyrings from commands and Read', () => {
+  const folders = trees()
+  const home = os.homedir()
+
+  const {sandbox, permissions} = sandboxSettings(
+    {
+      permissionMode: 'supervised',
+      ...folders,
+      vendorProgram: {program: null, configDir: folders.configDir},
+    },
+    {available: true},
+    'linux'
+  )
+
+  expect(sandbox?.filesystem?.allowWrite).toEqual(
+    expect.arrayContaining([
+      path.join(home, '.cache'),
+      path.join(home, '.local', 'share', 'pnpm', 'store'),
+    ])
+  )
+  expect(sandbox?.filesystem?.allowWrite).not.toContain(
+    path.join(home, 'Library', 'Caches')
+  )
+  expect(sandbox?.filesystem?.denyRead).toContain(
+    path.join(home, '.local', 'share', 'keyrings')
+  )
+  expect(permissions?.deny).toContain(
+    `Read(/${path.join(home, '.local', 'share', 'keyrings')}/**)`
+  )
+})
+
+it('on Windows, names a folder in a Read deny rule as `claude` matches it, with its drive letter lowercased and / between its parts', () => {
+  const folders = {...trees(), hiddenFolders: [String.raw`C:\Users\alice\.uz`]}
+
+  const {permissions} = sandboxSettings(
+    {
+      permissionMode: 'supervised',
+      ...folders,
+      vendorProgram: {program: null, configDir: folders.configDir},
+    },
+    {available: false, reason: 'not-on-this-platform'},
+    'win32'
+  )
+
+  expect(permissions?.deny).toContain('Read(//c/Users/alice/.uz/**)')
 })

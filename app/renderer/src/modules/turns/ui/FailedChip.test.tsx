@@ -83,12 +83,14 @@ function fakeMain(claude: ProviderStatus['status'] = 'ready') {
             account: null,
             capabilities:
               claude === 'not-connected' ? null : CAPABILITIES.claude,
+            sandbox: null,
           },
           {
             provider: 'chatgpt',
             status: 'not-connected',
             account: null,
             capabilities: null,
+            sandbox: null,
           },
         ],
         models: {claude: [], chatgpt: []},

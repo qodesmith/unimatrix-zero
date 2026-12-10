@@ -1,13 +1,10 @@
+import type {UserHome} from '#modules/sandbox/main'
 import type {SkillRules} from './skills'
 import type {ReplyRequest} from '@uz/contract/host'
+import type {SandboxAvailability} from '@uz/contract/providers'
 
-import {
-  credentialFolders,
-  hasSandbox,
-  packageCaches,
-} from '#modules/sandbox/main'
+import {credentialFolders, packageCaches, userHome} from '#modules/sandbox/main'
 import {otherTreeFolders, workingCopySplits} from '#modules/tree-folder/main'
-import os from 'node:os'
 
 import {mcpConfigOf} from './mcp-servers'
 
@@ -36,20 +33,20 @@ type Configured = Pick<
 
 export function isSandboxed(
   {permissionMode}: Pick<ReplyRequest, 'permissionMode'>,
-  platform: NodeJS.Platform
+  sandbox: SandboxAvailability
 ) {
-  return permissionMode !== 'full-access' && hasSandbox(platform)
+  return permissionMode !== 'full-access' && sandbox.available
 }
 
 const PROFILE = 'uz'
 
 // A denied read is what stops Codex rerunning a blocked command outside the
 // Sandbox unasked (ADR 0018). `:workspace` writes in `cwd` and temp, offline.
-function sandboxProfile(request: Configured, home: string) {
+function sandboxProfile(request: Configured, user: UserHome) {
   const {workingCopy, hiddenFolders, attachmentFolders} = request
 
   const denied = [
-    ...credentialFolders(home),
+    ...credentialFolders(user),
     ...hiddenFolders,
     // A command the user lets out of the Sandbox keeps only the denied
     // folders, so denying the folder of every Tree would hide this one too.
@@ -57,7 +54,7 @@ function sandboxProfile(request: Configured, home: string) {
     ...otherTreeFolders(attachmentFolders),
   ]
 
-  const writable = [workingCopy, ...packageCaches(home)]
+  const writable = [workingCopy, ...packageCaches(user)]
 
   return {
     default_permissions: PROFILE,
@@ -79,6 +76,7 @@ function sandboxProfile(request: Configured, home: string) {
  */
 export function configOf(
   request: Configured,
+  sandbox: SandboxAvailability,
   platform: NodeJS.Platform,
   skillRules: SkillRules = {}
 ) {
@@ -96,8 +94,8 @@ export function configOf(
     'features.apps': tools.chatgptRemotePlugins,
     ...mcpConfigOf(request.mcpServers),
     ...skillRules,
-    ...(isSandboxed(request, platform)
-      ? sandboxProfile(request, os.homedir())
+    ...(isSandboxed(request, sandbox)
+      ? sandboxProfile(request, userHome(platform))
       : {}),
   }
 }

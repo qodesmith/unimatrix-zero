@@ -92,6 +92,38 @@ export function adminFolderFor({userData}: Machine) {
   return path.join(userData, 'admin')
 }
 
+const HELPER_FILES = {bubblewrap: 'bwrap', socat: 'socat'} as const
+
+/**
+ * Linux: bubblewrap and socat, which Claude's Sandbox needs, in one folder per
+ * version pair (ADR 0018).
+ */
+function helpersFor(
+  {userData, platform, arch}: Machine,
+  {linuxHelpers}: Manifest
+): SignInRequest['helpers'] {
+  const target = `${platform}-${arch}`
+
+  if (target !== 'linux-x64' && target !== 'linux-arm64') return undefined
+
+  const {bubblewrap, socat} = linuxHelpers
+
+  const folder = path.join(
+    userData,
+    'vendor',
+    'linux-helpers',
+    `bubblewrap-${bubblewrap.version}-socat-${socat.version}`
+  )
+
+  return {
+    folder,
+    programs: (['bubblewrap', 'socat'] as const).map(name => ({
+      path: path.join(folder, HELPER_FILES[name]),
+      build: linuxHelpers[name].builds[target],
+    })),
+  }
+}
+
 /**
  * MacOS and Linux. Temp is writable inside either vendor's Sandbox (ADR 0018);
  * the name keeps two copies of the app from sharing it.
@@ -114,11 +146,15 @@ export function signInRequestFor(
   const gitFolder = gitFolderFor(machine, manifest)
   const adminFolder = adminFolderFor(machine)
 
+  const helpers =
+    provider === 'claude' ? helpersFor(machine, manifest) : undefined
+
   const folders = {
     configDir: path.join(providersFolderOf(userData), provider),
     ...(developerDir && {developerDir}),
     ...(gitFolder && {gitFolder}),
     adminFolder,
+    ...(helpers && {helpers}),
   }
 
   const name = PROGRAMS[provider]

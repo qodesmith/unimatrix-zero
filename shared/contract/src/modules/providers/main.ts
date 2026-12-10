@@ -91,6 +91,41 @@ export const UsageSchema = z.strictObject({
 
 export type Usage = z.infer<typeof UsageSchema>
 
+/** Only picks which notice the user sees (ADR 0018). */
+export const SandboxOffReasonSchema = z.enum([
+  /**
+   * Claude on native Windows, and Codex on a Windows Server below MXC's minimum
+   * build: no step the user can take brings it.
+   */
+  'not-on-this-platform',
+  /** Codex on Windows 11 below MXC's minimum build. */
+  'update-windows',
+  /** Codex on Windows 10, which MXC never comes to. */
+  'update-to-windows-11',
+  /**
+   * Codex on Windows with a network drive, or a disc in a drive: MXC can't
+   * open it, and then refuses every command.
+   */
+  'drive-out-of-reach',
+  'helpers-missing',
+  /** Ubuntu's `kernel.apparmor_restrict_unprivileged_userns`. */
+  'blocked-by-apparmor',
+  'blocked',
+])
+
+export type SandboxOffReason = z.infer<typeof SandboxOffReasonSchema>
+
+/**
+ * Whether the Provider's program can run commands inside its Sandbox on this
+ * computer (ADR 0018).
+ */
+export const SandboxAvailabilitySchema = z.discriminatedUnion('available', [
+  z.strictObject({available: z.literal(true)}),
+  z.strictObject({available: z.literal(false), reason: SandboxOffReasonSchema}),
+])
+
+export type SandboxAvailability = z.infer<typeof SandboxAvailabilitySchema>
+
 export const ProviderStatusSchema = z.strictObject({
   provider: ProviderIdSchema,
   status: z.enum([
@@ -104,6 +139,8 @@ export const ProviderStatusSchema = z.strictObject({
   account: AccountSchema.nullable(),
   /** Null while disconnected, and until its host has started once this launch. */
   capabilities: CapabilitiesSchema.nullable(),
+  /** Null while disconnected, and until its host has probed this launch. */
+  sandbox: SandboxAvailabilitySchema.nullable(),
 })
 
 export type ProviderStatus = z.infer<typeof ProviderStatusSchema>

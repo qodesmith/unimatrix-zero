@@ -15,8 +15,10 @@ import {useState} from 'react'
 
 import {MODES} from '../modes'
 import {listedOnNarrowing} from '../narrowing'
+import {useSandboxNotice} from '../use-sandbox-notice'
 import {NarrowingPrompt} from './NarrowingPrompt'
 import {OwnMode} from './OwnMode'
+import {SandboxLine} from './SandboxNotice'
 
 interface PermissionsSectionProps {
   trees: readonly Tree[]
@@ -38,11 +40,14 @@ export function PermissionsSection({
   const update = useUpdateSettings()
   const toGlobal = useCommand()
   const [narrowing, setNarrowing] = useState<Narrowing | null>(null)
+  const sandbox = useSandboxNotice()
 
   async function changeGlobal(mode: PermissionMode) {
     const wide = listedOnNarrowing(trees, permissionMode, mode)
 
     if (!(await update({permissionMode: mode}))) return
+
+    sandbox.chosen(mode)
 
     if (wide.length > 0) setNarrowing({to: mode, trees: wide})
   }
@@ -60,6 +65,7 @@ export function PermissionsSection({
         options={MODES}
         onChange={mode => void changeGlobal(mode)}
       />
+      <SandboxLine line={sandbox.lineFor(permissionMode)} />
       <OwnModeTrees
         trees={trees.filter(tree => tree.permissionMode !== null)}
         TreeTitle={TreeTitle}
@@ -67,7 +73,7 @@ export function PermissionsSection({
         onReset={switchToGlobal}
       />
       <Refusal error={toGlobal.error} />
-      {narrowing && (
+      {narrowing && !sandbox.notice && (
         <NarrowingPrompt
           newGlobalMode={narrowing.to}
           trees={narrowing.trees}

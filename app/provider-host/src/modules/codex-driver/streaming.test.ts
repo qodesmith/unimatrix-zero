@@ -6,6 +6,7 @@ import type {
   ReplyRecorded,
   ReplyRequest,
   ReplySession,
+  SandboxProbed,
   SessionRef,
   SignInRequest,
   StartReplyEvent,
@@ -13,6 +14,7 @@ import type {
 } from '@uz/contract/host'
 import type {McpServerConfig} from '@uz/contract/mcp-servers'
 import type {ApprovalGrant, PermissionMode} from '@uz/contract/permissions'
+import type {SandboxAvailability} from '@uz/contract/providers'
 import type {CompactionSettings} from '@uz/contract/settings'
 import type {TreeTools} from '@uz/contract/tools'
 import type {ApprovalAnswer} from '@uz/contract/turns'
@@ -223,12 +225,14 @@ async function setUp(
   {
     store = fakeStore(),
     platform = 'darwin',
+    sandbox = {available: true},
     loginPath,
     workingCopy = folder('uz-codex-tree-'),
     ...behavior
   }: {
     store?: ReturnType<typeof fakeStore>
     platform?: NodeJS.Platform
+    sandbox?: SandboxAvailability
     loginPath?: Promise<string | undefined>
     workingCopy?: string
   } & FakeCodexOptions = {}
@@ -247,6 +251,7 @@ async function setUp(
     hasDeveloperTools: async () => developerTools.present,
     loginPath,
     platform,
+    probe: async () => sandbox,
     spawn: (command, options) => {
       environments.push(options.env)
       const child = spawnCodex(command, options)
@@ -654,20 +659,25 @@ it('gives the app-server on Linux the PATH main read from the user’s login she
   }
 })
 
-it('tells the app-server to run commands without a login shell on Linux, and on no other platform', async () => {
-  const settings: boolean[] = []
+it('tells the app-server to run commands without a login shell on Linux, and to prefer MXC for its Sandbox on Windows, each on no other platform', async () => {
+  const settings: [boolean, boolean][] = []
 
   for (const platform of ['linux', 'darwin', 'win32'] as const) {
     const codex = await setUp(['started.ndjson'], {platform})
     await codex.reply(FIRST_PROMPT)
-    const [report] = codex.reports()
-    settings.push(
-      report?.args.join(' ').includes('-c allow_login_shell=false') ?? false
-    )
+    const args = codex.reports()[0]?.args.join(' ') ?? ''
+    settings.push([
+      args.includes('-c allow_login_shell=false'),
+      args.includes('-c features.prefer_mxc=true'),
+    ])
     await codex.allClosed()
   }
 
-  expect(settings).toEqual([true, false, false])
+  expect(settings).toEqual([
+    [true, false],
+    [false, false],
+    [false, true],
+  ])
 })
 
 it('gives the app-server none of git’s login settings, on any platform', async () => {
@@ -2173,23 +2183,33 @@ it('under Supervised, denies each other Tree’s folder, and its folder of attac
   ).toEqual(['thread/start', 'thread/unsubscribe', 'thread/resume'])
 })
 
-it('where the Sandbox can’t run, starts a Supervised thread in workspace-write that asks before anything that isn’t trusted, on no permission profile, its turns writing only in the Tree’s folder with the network off, and a later turn under full access goes back to it', async () => {
+it('where the Sandbox can’t run, starts an Auto-accept edits thread with full access that still asks before anything that isn’t trusted, on no permission profile, and a later turn under Full access stops asking, each Reply saying what its probe found under its mode', async () => {
+  const off = {available: false, reason: 'blocked-by-apparmor'} as const
+
   const codex = await setUp(['started.ndjson'], {
-    platform: 'linux',
+    sandbox: off,
     skip: RECORDED_UNDER_FULL_ACCESS,
   })
 
+  const probed: SandboxProbed[] = []
+  codex.driver.onSandboxProbed(found => probed.push(found))
+
   const first = await codex.reply(FIRST_PROMPT, null, {
-    permissionMode: 'supervised',
+    permissionMode: 'auto-accept-edits',
   })
 
   await codex.reply(SECOND_PROMPT, recordedIn(first))
   const [report] = codex.reports()
 
+  expect(probed).toEqual([
+    {sandbox: off, replyMode: 'auto-accept-edits'},
+    {sandbox: off, replyMode: 'full-access'},
+  ])
+
   expect(report?.threadAccess).toEqual([
     {
       cwd: codex.workingCopy,
-      sandbox: 'workspace-write',
+      sandbox: 'danger-full-access',
       approvalPolicy: 'untrusted',
       approvalsReviewer: 'user',
     },
@@ -2199,13 +2219,7 @@ it('where the Sandbox can’t run, starts a Supervised thread in workspace-write
   expect(report?.turnAccess).toEqual([
     {
       cwd: codex.workingCopy,
-      sandboxPolicy: {
-        type: 'workspaceWrite',
-        writableRoots: [codex.workingCopy],
-        networkAccess: false,
-        excludeTmpdirEnvVar: false,
-        excludeSlashTmp: false,
-      },
+      sandboxPolicy: {type: 'dangerFullAccess'},
       approvalPolicy: 'untrusted',
       approvalsReviewer: 'user',
     },

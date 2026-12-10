@@ -1,8 +1,12 @@
 import type {PermissionMode} from '@uz/contract/permissions'
+import type {ProviderStatus} from '@uz/contract/providers'
 import type {Settings} from '@uz/contract/settings'
 import type {Tree} from '@uz/contract/trees'
 
+import {ConnectionsProvider} from '#modules/connections/main'
+import {LayoutProvider} from '#modules/layout/main'
 import {SettingsProvider} from '#modules/settings/main'
+import {CAPABILITIES} from '#modules/test-providers/main'
 import {describe, expect, it} from 'vitest'
 import {render} from 'vitest-browser-react'
 import {page, userEvent} from 'vitest/browser'
@@ -10,22 +14,30 @@ import {page, userEvent} from 'vitest/browser'
 import {fakeMain, savedTree} from '../fake-main'
 import {MODES} from '../modes'
 import {PermissionsSection} from './PermissionsSection'
+import {SandboxNoticeProvider} from './SandboxNotice'
 
 async function renderSection(
   saved: Partial<Settings> = {},
   trees: readonly Tree[] = [],
-  refusesSettings = false
+  refusesSettings = false,
+  providers: ProviderStatus[] = []
 ) {
-  const main = fakeMain({settings: saved, refusesSettings})
+  const main = fakeMain({settings: saved, refusesSettings, providers})
   globalThis.window.uz = main
 
   const screen = await render(
     <SettingsProvider>
-      <PermissionsSection
-        trees={trees}
-        TreeTitle={Title}
-        onOpenTreePanel={() => undefined}
-      />
+      <LayoutProvider>
+        <SandboxNoticeProvider>
+          <ConnectionsProvider>
+            <PermissionsSection
+              trees={trees}
+              TreeTitle={Title}
+              onOpenTreePanel={() => undefined}
+            />
+          </ConnectionsProvider>
+        </SandboxNoticeProvider>
+      </LayoutProvider>
     </SettingsProvider>
   )
 
@@ -127,11 +139,17 @@ describe('the Trees that use their own mode', () => {
 
     await screen.rerender(
       <SettingsProvider>
-        <PermissionsSection
-          trees={[onMode('Trip', null)]}
-          TreeTitle={Title}
-          onOpenTreePanel={() => undefined}
-        />
+        <LayoutProvider>
+          <SandboxNoticeProvider>
+            <ConnectionsProvider>
+              <PermissionsSection
+                trees={[onMode('Trip', null)]}
+                TreeTitle={Title}
+                onOpenTreePanel={() => undefined}
+              />
+            </ConnectionsProvider>
+          </SandboxNoticeProvider>
+        </LayoutProvider>
       </SettingsProvider>
     )
 
@@ -143,6 +161,10 @@ describe('the Trees that use their own mode', () => {
 
 function prompt() {
   return page.getByRole('dialog')
+}
+
+function line() {
+  return page.getByRole('alert')
 }
 
 async function pickGlobal(name: string) {
@@ -220,5 +242,73 @@ describe('the narrowing prompt', () => {
 
     await expect.poll(() => main.sent).toHaveLength(1)
     await expect.element(prompt()).not.toBeInTheDocument()
+  })
+})
+
+describe('where the Sandbox can’t run', () => {
+  const NO_SANDBOX: ProviderStatus[] = [
+    {
+      provider: 'claude',
+      status: 'ready',
+      account: null,
+      capabilities: CAPABILITIES.claude,
+      sandbox: {available: false, reason: 'not-on-this-platform'},
+    },
+    {
+      provider: 'chatgpt',
+      status: 'ready',
+      account: null,
+      capabilities: CAPABILITIES.chatgpt,
+      sandbox: {available: true},
+    },
+  ]
+
+  const LINE =
+    'On this computer, Claude’s commands aren’t kept to the Tree’s files and off the internet.'
+
+  it('tells the user once, on picking a mode that uses the Sandbox, what commands can reach and what still asks, and keeps a line beside the mode while it’s picked', async () => {
+    const {main} = await renderSection({}, [], false, NO_SANDBOX)
+
+    await expect.element(line()).not.toBeInTheDocument()
+
+    await pickGlobal('Supervised')
+
+    await expect
+      .element(prompt())
+      .toHaveAccessibleName('Commands can reach more on this computer')
+    await expect
+      .element(prompt())
+      .toHaveAccessibleDescription(
+        `${LINE} Under Supervised, you’re still asked before a command runs, unless it only reads.`
+      )
+    expect(sentOf(main, 'layout.update')).toEqual([
+      {type: 'layout.update', changes: {sandboxNoticeShownFor: ['claude']}},
+    ])
+
+    await prompt().getByRole('button', {name: 'Got it'}).click()
+    await expect.element(prompt()).not.toBeInTheDocument()
+    await expect.element(line()).toHaveTextContent(LINE)
+
+    await pickGlobal('Auto')
+    await expect.element(line()).toBeVisible()
+    await expect.element(prompt()).not.toBeInTheDocument()
+
+    await pickGlobal('Full access')
+    await expect.element(line()).not.toBeInTheDocument()
+  })
+
+  it('shows the notice before the narrowing prompt, which follows once it closes', async () => {
+    await renderSection({}, [onMode('Wide', 'full-access')], false, NO_SANDBOX)
+
+    await pickGlobal('Supervised')
+    await expect
+      .element(prompt())
+      .toHaveAccessibleName('Commands can reach more on this computer')
+
+    await prompt().getByRole('button', {name: 'Got it'}).click()
+
+    await expect
+      .element(prompt())
+      .toHaveAccessibleName('Switch these Trees to Supervised too?')
   })
 })

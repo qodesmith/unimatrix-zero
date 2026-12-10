@@ -20,6 +20,7 @@ import type {
   ReplyRequest,
   SignInRequest,
 } from '@uz/contract/host'
+import type {SandboxAvailability} from '@uz/contract/providers'
 
 import {createInbox} from '#modules/inbox/main'
 import {ProgramCrashed, createReplyRuns} from '#modules/reply-runs/main'
@@ -45,6 +46,7 @@ export interface CodexRepliesDeps {
   open: OpenAppServer
   whenIdle: WhenIdle
   approvals: Approvals
+  probeSandbox: ProviderDriver['probeSandbox']
   platform: NodeJS.Platform
 }
 
@@ -148,7 +150,11 @@ export function createCodexReplies(deps: CodexRepliesDeps) {
   async function* send(
     running: Running,
     request: ReplyRequest,
-    {thread, input}: {thread: LoadedThread; input: UserInput[]},
+    {
+      thread,
+      input,
+      sandbox,
+    }: {thread: LoadedThread; input: UserInput[]; sandbox: SandboxAvailability},
     run: ReplyRun
   ): AsyncGenerator<ContentEvent | PromptRecorded, Ending> {
     const ids = {treeId: request.treeId, replyId: request.replyId}
@@ -175,7 +181,7 @@ export function createCodexReplies(deps: CodexRepliesDeps) {
       threadId: thread.id,
       isSubagentThread: from => subagents.isSubagentThread(from),
       push: received => inbox.push(received),
-      platform: deps.platform,
+      sandbox,
     })
 
     let unstoppable: (() => void) | null = null
@@ -187,7 +193,7 @@ export function createCodexReplies(deps: CodexRepliesDeps) {
         model: request.model,
         // Every turn too: a deletion cut resumes its thread read-only in the
         // config folder, and a loaded thread may have run under another mode.
-        ...turnAccessOf(request, deps.platform),
+        ...turnAccessOf(request, sandbox),
       })
 
       thread.model = request.model
@@ -297,6 +303,11 @@ export function createCodexReplies(deps: CodexRepliesDeps) {
 
     const content = await codexContent(request)
 
+    const sandbox = await deps.probeSandbox(
+      request.vendorProgram,
+      request.permissionMode
+    )
+
     for (let attempt = 1; ; attempt++) {
       const running = await claim(request.vendorProgram)
       let heard = false
@@ -306,15 +317,17 @@ export function createCodexReplies(deps: CodexRepliesDeps) {
 
         const config = configOf(
           request,
+          sandbox,
           deps.platform,
           await skillRulesOf(server, request)
         )
 
         const opened = await openThread(
-          {server, threads, platform: deps.platform, config},
+          {server, threads, sandbox, config},
           request,
           session &&
-            (async () => restore(running, request, {session, dropFrom}, config))
+            (async () =>
+              restore(running, request, {session, dropFrom, sandbox}, config))
         )
 
         if (opened.rebuilt) yield {type: 'SESSION_REBUILT', treeId, replyId}
@@ -325,7 +338,13 @@ export function createCodexReplies(deps: CodexRepliesDeps) {
         }
 
         const input = await content.input(opened.replay)
-        const sent = send(running, request, {thread: opened.thread, input}, run)
+
+        const sent = send(
+          running,
+          request,
+          {thread: opened.thread, input, sandbox},
+          run
+        )
 
         for (;;) {
           const step = await sent.next()

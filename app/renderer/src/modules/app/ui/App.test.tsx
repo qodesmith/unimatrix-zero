@@ -410,6 +410,56 @@ describe('the Permission mode label beside the Input', () => {
     ])
   })
 
+  it('tells the user, when this Tree is given a mode that uses the Sandbox where it can’t run', async () => {
+    const main = fakeMain({noSandbox: true})
+    await openNewTree(main)
+
+    await label('Full access').click()
+    await menuMode('Supervised').click()
+
+    const notice = page.getByRole('dialog', {
+      name: 'Commands can reach more on this computer',
+    })
+
+    await expect
+      .element(notice)
+      .toHaveAccessibleDescription(
+        'On this computer, Claude’s commands aren’t kept to the Tree’s files and off the internet. Under Supervised, you’re still asked before a command runs, unless it only reads.'
+      )
+    await notice.getByRole('button', {name: 'Got it'}).click()
+    await expect.element(notice).not.toBeInTheDocument()
+  })
+
+  it('tells nothing of the Sandbox, and saves nothing as told, when main refuses this Tree’s mode', async () => {
+    const main = fakeMain({noSandbox: true})
+    await openNewTree(main)
+    globalThis.window.uz = {
+      ...main,
+      send: (async (command: Command) =>
+        command.type === 'tree.set-permission-mode'
+          ? {
+              ok: false,
+              error: {code: 'handler-failed', message: 'The Tree is gone.'},
+            }
+          : main.send(command)) as Bridge['send'],
+    }
+
+    await label('Full access').click()
+    await menuMode('Supervised').click()
+    await expect
+      .element(page.getByText('The Tree is gone.', {exact: true}))
+      .toBeVisible()
+
+    await expect
+      .element(
+        page.getByRole('dialog', {
+          name: 'Commands can reach more on this computer',
+        })
+      )
+      .not.toBeInTheDocument()
+    expect(sentOf(main, 'layout.update')).toEqual([])
+  })
+
   it('shows a toast for each refusal, even when two in a row say the same', async () => {
     const main = fakeMain()
     await openNewTree(main)
@@ -963,6 +1013,7 @@ describe('connecting a Provider', () => {
       status: 'ready',
       account,
       capabilities: CAPABILITIES.claude,
+      sandbox: null,
     })
     await expect.element(claudeCard().getByText('Connected')).toBeVisible()
     await expect
@@ -1001,6 +1052,7 @@ describe('connecting a Provider', () => {
       status: 'ready',
       account,
       capabilities: CAPABILITIES.claude,
+      sandbox: null,
     })
 
     const start = page.getByRole('button', {name: 'Start chatting →'})

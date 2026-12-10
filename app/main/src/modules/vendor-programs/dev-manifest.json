@@ -153,5 +153,37 @@
         }
       }
     }
+  },
+  "linuxHelpers": {
+    "bubblewrap": {
+      "version": "0.13.1",
+      "builds": {
+        "linux-arm64": {
+          "url": "https://github.com/qodesmith/unimatrix-zero/releases/download/linux-helpers-bubblewrap-0.13.1-socat-1.8.1.3/bwrap-linux-arm64",
+          "sha256": "986c3c7be90ea34995eb5eaab3e8abd6ff134c2570650227442e7b8666ef8a94",
+          "size": 198952
+        },
+        "linux-x64": {
+          "url": "https://github.com/qodesmith/unimatrix-zero/releases/download/linux-helpers-bubblewrap-0.13.1-socat-1.8.1.3/bwrap-linux-x64",
+          "sha256": "7f97f0162215f1f8ebad837710d7b613d7455dc1f5c305bb833c66a04ec899c1",
+          "size": 154024
+        }
+      }
+    },
+    "socat": {
+      "version": "1.8.1.3",
+      "builds": {
+        "linux-arm64": {
+          "url": "https://github.com/qodesmith/unimatrix-zero/releases/download/linux-helpers-bubblewrap-0.13.1-socat-1.8.1.3/socat-linux-arm64",
+          "sha256": "fba8391a2063654b64368ef0a0a71f33e5f20ed0a170f7401a650803dc7373af",
+          "size": 593208
+        },
+        "linux-x64": {
+          "url": "https://github.com/qodesmith/unimatrix-zero/releases/download/linux-helpers-bubblewrap-0.13.1-socat-1.8.1.3/socat-linux-x64",
+          "sha256": "ff357bcb75105fdfb79c11d873a202ad50cfdc38cb6b96e9e6fb04109f41c50e",
+          "size": 593144
+        }
+      }
+    }
   }
 }

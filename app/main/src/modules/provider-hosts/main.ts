@@ -9,6 +9,7 @@ import type {
   PromptDropped,
   PromptRecorded,
   ReplyRecorded,
+  SandboxProbed,
   SessionCutReport,
   SessionStoreRequest,
   SessionStoreValue,
@@ -84,6 +85,7 @@ interface ProviderHostsOptions {
   onReplyRecorded: (provider: ProviderId, recorded: ReplyRecorded) => void
   onSignInUpdate: (provider: ProviderId, update: SignInUpdate) => void
   onModels: (provider: ProviderId, models: Model[]) => void
+  onSandbox: (provider: ProviderId, probed: SandboxProbed) => void
   onSessionStore: (
     provider: ProviderId,
     request: SessionStoreRequest
@@ -106,6 +108,7 @@ export function createProviderHosts({
   onReplyRecorded,
   onSignInUpdate,
   onModels,
+  onSandbox,
   onSessionStore,
   onCapabilities,
   onStatus,
@@ -197,6 +200,7 @@ export function createProviderHosts({
 
     void tellLoginPath(host, child)
 
+    // oxlint-disable-next-line complexity -- one branch per host message
     child.onMessage(raw => {
       const parsed = HostMessageSchema.safeParse(raw)
 
@@ -216,6 +220,10 @@ export function createProviderHosts({
         onStatus(provider, 'ready')
       } else if (message.type === 'MODELS_CHANGED') {
         onModels(provider, message.models)
+      } else if (message.type === 'SANDBOX_PROBED') {
+        const {type: _type, ...probed} = message
+
+        onSandbox(provider, probed)
       } else if (
         message.type === 'SIGN_IN_STEP' ||
         message.type === 'SIGN_IN_FINISHED'

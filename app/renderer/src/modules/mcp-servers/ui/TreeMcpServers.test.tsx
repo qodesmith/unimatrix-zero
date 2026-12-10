@@ -38,7 +38,13 @@ function providerStatus(
   provider: ProviderStatus['provider'],
   capabilities: ProviderStatus['capabilities']
 ): ProviderStatus {
-  return {provider, status: 'ready', account: null, capabilities}
+  return {
+    provider,
+    status: 'ready',
+    account: null,
+    capabilities,
+    sandbox: null,
+  }
 }
 
 const sseEntry = webEntry({

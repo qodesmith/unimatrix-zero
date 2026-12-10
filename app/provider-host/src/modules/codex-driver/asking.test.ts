@@ -1,6 +1,7 @@
 import type {ApprovalRequest} from './approval-wire'
 import type {Received} from './asking'
 import type {ApprovalGrant} from '@uz/contract/permissions'
+import type {SandboxAvailability} from '@uz/contract/providers'
 
 import {createApprovals} from '#modules/approvals/main'
 import {ReplyRequestSchema} from '@uz/contract/host'
@@ -28,7 +29,7 @@ type CommandParams = Extract<
 
 function setUp(
   grants: ApprovalGrant[] = [],
-  platform: NodeJS.Platform = 'linux'
+  sandbox: SandboxAvailability = {available: false, reason: 'blocked'}
 ) {
   const responses: unknown[] = []
   const shown: Extract<Received, {method: 'shown'}>['event'][] = []
@@ -45,7 +46,7 @@ function setUp(
       },
     },
     approvals: createApprovals(),
-    platform,
+    sandbox,
     request: ReplyRequestSchema.parse({
       treeId: '01a16096-00ad-7d3b-8205-6b76ddc26ce0',
       replyId: '01a16096-00ad-7d3b-8205-6b76ddc26ce1',
@@ -176,14 +177,14 @@ it('keeps a host request a host card, whatever its reason', () => {
 })
 
 it('marks a command outside the Sandbox as still kept from the credential folders where the Sandbox’s profile denies them', () => {
-  const mac = setUp([], 'darwin')
-  const linux = setUp([], 'linux')
+  const inside = setUp([], {available: true})
+  const without = setUp([], {available: false, reason: 'blocked'})
 
-  mac.command({reason: REASON})
-  linux.command({reason: REASON})
+  inside.command({reason: REASON})
+  without.command({reason: REASON})
 
-  expect(mac.cards()).toEqual([{...OUTSIDE_GRANT, credentialsDenied: true}])
-  expect(linux.cards()).toEqual([OUTSIDE_GRANT])
+  expect(inside.cards()).toEqual([{...OUTSIDE_GRANT, credentialsDenied: true}])
+  expect(without.cards()).toEqual([OUTSIDE_GRANT])
 })
 
 it('runs a read with no card, but asks before one that would leave the Sandbox', async () => {

@@ -60,12 +60,14 @@ const BOTH_KNOWN: ProviderStatus[] = [
     status: 'ready',
     account: null,
     capabilities: CAPABILITIES.claude,
+    sandbox: null,
   },
   {
     provider: 'chatgpt',
     status: 'ready',
     account: null,
     capabilities: CAPABILITIES.chatgpt,
+    sandbox: null,
   },
 ]
 

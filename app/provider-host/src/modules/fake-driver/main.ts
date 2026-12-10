@@ -1,8 +1,13 @@
 import type {ContentEvent, Ending, ReplyRun} from '#modules/reply-runs/main'
 import type {ProviderDriver, ReplyRequest} from '@uz/contract/host'
-import type {Capabilities, Model} from '@uz/contract/providers'
+import type {
+  Capabilities,
+  Model,
+  SandboxAvailability,
+} from '@uz/contract/providers'
 
 import {createReplyRuns} from '#modules/reply-runs/main'
+import {createProbeFeed} from '#modules/sandbox/main'
 import {PROVIDER_CAPABILITIES} from '@uz/contract/provider-capabilities'
 import {randomUUID} from 'node:crypto'
 import os from 'node:os'
@@ -105,13 +110,17 @@ interface FakeDriverOptions {
   delayMs?: number
   signInAnswerMs?: number | null
   capabilities?: Capabilities
+  sandbox?: SandboxAvailability
 }
 
 export function createFakeDriver({
   delayMs = 40,
   signInAnswerMs = 3000,
   capabilities = PROVIDER_CAPABILITIES.claude,
+  sandbox = {available: true},
 }: FakeDriverOptions = {}): ProviderDriver {
+  const probed = createProbeFeed(async () => sandbox)
+
   async function* write(
     request: ReplyRequest,
     run: ReplyRun
@@ -259,6 +268,7 @@ export function createFakeDriver({
     }),
     listModels: async () => FAKE_MODELS,
     onModelsChanged: () => undefined,
+    ...probed,
     smallestModel: async () => 'fake-small',
     readUsage: async () => ({windows: []}),
     ...createFakeSignIn({delayMs, answerMs: signInAnswerMs}),

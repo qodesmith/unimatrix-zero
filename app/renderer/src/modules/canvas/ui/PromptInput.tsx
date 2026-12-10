@@ -5,7 +5,7 @@ import type {ComponentProps, DragEvent, KeyboardEvent, Ref} from 'react'
 
 import {AttachmentList, useAttachmentAdds} from '#modules/attachments/main'
 import {ModelPicker, useModelPick} from '#modules/models/main'
-import {PermissionModeLabel} from '#modules/permissions/main'
+import {PermissionModeLabel, useTreeMode} from '#modules/permissions/main'
 import {useSettings} from '#modules/settings/main'
 import {WorkInFolderDialog} from '#modules/tree-files/main'
 import {useTree} from '#modules/trees/main'
@@ -82,10 +82,12 @@ function DraftAttachments(props: ComponentProps<typeof AttachmentList>) {
   )
 }
 
-function TreePermissionModeLabel({treeId}: {treeId: string}) {
-  const ownMode = useTree(treeId)?.permissionMode ?? null
+function useOwnMode(treeId: string) {
+  return useTree(treeId)?.permissionMode ?? null
+}
 
-  return <PermissionModeLabel treeId={treeId} ownMode={ownMode} />
+function TreePermissionModeLabel({treeId}: {treeId: string}) {
+  return <PermissionModeLabel treeId={treeId} ownMode={useOwnMode(treeId)} />
 }
 
 export function PromptInput({
@@ -101,6 +103,7 @@ export function PromptInput({
 }: PromptInputProps) {
   const promptSend = usePromptSend(treeId, parentReplyId)
   const {sendKey} = useSettings()
+  const tellSent = useTreeMode(treeId, useOwnMode(treeId)).sent
   const form = useRef<HTMLFormElement>(null)
   const [ownDraft, setOwnDraft] = useState(EMPTY_DRAFT)
   const [fieldSize, setFieldSize] = useState<FieldSize | null>(null)
@@ -161,6 +164,7 @@ export function PromptInput({
           attachments: withoutAttachments(now.attachments, attachmentIds),
         })
         setFieldSize(null)
+        tellSent(provider)
         onSent?.(replyId)
       },
     })
