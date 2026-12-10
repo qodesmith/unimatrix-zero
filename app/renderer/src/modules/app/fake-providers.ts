@@ -5,7 +5,7 @@ import {CAPABILITIES} from '#modules/test-providers/main'
 /** Claude is connected unless it's the first launch; ChatGPT never is. */
 export function fakeProviders(
   account: Account,
-  firstLaunch: boolean
+  {firstLaunch = false, noSandbox = false}
 ): ProviderStatus[] {
   return [
     {
@@ -13,7 +13,7 @@ export function fakeProviders(
       status: firstLaunch ? 'not-connected' : 'ready',
       account: firstLaunch ? null : account,
       capabilities: firstLaunch ? null : CAPABILITIES.claude,
-      sandbox: null,
+      sandbox: noSandbox ? {available: false, reason: 'none-here'} : null,
     },
     {
       provider: 'chatgpt',

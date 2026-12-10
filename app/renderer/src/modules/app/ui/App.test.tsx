@@ -410,6 +410,32 @@ describe('the Permission mode label beside the Input', () => {
     ])
   })
 
+  it('tells the user once, when this Tree is given a mode that uses the Sandbox where it can’t run, and not again for the next', async () => {
+    const main = fakeMain({noSandbox: true})
+    await openNewTree(main)
+
+    await label('Full access').click()
+    await menuMode('Supervised').click()
+
+    const notice = page.getByRole('dialog', {
+      name: 'Commands can reach more on this computer',
+    })
+
+    await expect
+      .element(notice)
+      .toHaveAccessibleDescription(
+        'On this computer, Claude’s commands aren’t kept to the Tree’s files and off the internet. Under Supervised, you’re still asked before a command runs, unless it only reads.'
+      )
+    await notice.getByRole('button', {name: 'Got it'}).click()
+    await expect.element(notice).not.toBeInTheDocument()
+
+    await label('Supervised · this Tree').click()
+    await menuMode('Auto').click()
+
+    await expect.element(label('Auto · this Tree')).toBeVisible()
+    await expect.element(notice).not.toBeInTheDocument()
+  })
+
   it('shows a toast for each refusal, even when two in a row say the same', async () => {
     const main = fakeMain()
     await openNewTree(main)
