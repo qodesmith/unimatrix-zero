@@ -122,13 +122,16 @@ function deniedGh(root: string, user: UserHome) {
   ]
 }
 
-it('on Windows, leaves out a denied folder whose parent is missing, keeps one whose parent exists, and on a Mac keeps one whose parent is missing', () => {
+it('on Windows, leaves out a denied folder whose parent is missing or a file, keeps one whose parent exists, and on a Mac keeps one whose parent is missing', () => {
   const root = madeFolder()
   const bare = madeFolder()
   const configured = madeFolder()
   fs.mkdirSync(path.join(configured, '.config'))
+  const stray = madeFolder()
+  fs.writeFileSync(path.join(stray, '.config'), '')
 
   expect(deniedGh(root, {home: bare, platform: 'win32'})).toBeUndefined()
+  expect(deniedGh(root, {home: stray, platform: 'win32'})).toBeUndefined()
   expect(deniedGh(root, {home: configured, platform: 'win32'})).toBe('deny')
   expect(deniedGh(root, {home: bare, platform: 'darwin'})).toBe('deny')
 })

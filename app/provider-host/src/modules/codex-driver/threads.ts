@@ -61,7 +61,12 @@ function sandboxProfile(request: Configured, user: UserHome) {
   // MXC starts no command at all while a denied folder's parent is missing.
   const deniable =
     user.platform === 'win32'
-      ? denied.filter(folder => fs.existsSync(path.dirname(folder)))
+      ? denied.filter(
+          folder =>
+            fs
+              .statSync(path.dirname(folder), {throwIfNoEntry: false})
+              ?.isDirectory() === true
+        )
       : denied
 
   return {
