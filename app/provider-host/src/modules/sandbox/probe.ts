@@ -6,7 +6,7 @@ import {getProgramReady} from '@uz/vendor-program'
 import {execFile} from 'node:child_process'
 import fs from 'node:fs/promises'
 import os from 'node:os'
-import path from 'node:path'
+import {posix} from 'node:path'
 import {z} from 'zod'
 
 export interface ProbeDeps {
@@ -103,8 +103,8 @@ export async function probeClaudeSandbox(
 
   if (!helpers || !(await deps.ready(helpers.programs))) return missing
 
-  const bwrap = path.join(helpers.folder, 'bwrap')
-  const socat = path.join(helpers.folder, 'socat')
+  const bwrap = posix.join(helpers.folder, 'bwrap')
+  const socat = posix.join(helpers.folder, 'socat')
 
   if (!(await deps.isExecutable(bwrap)) || !(await deps.isExecutable(socat))) {
     return missing
@@ -118,8 +118,8 @@ async function firstOnPath(
   searchPath: string | undefined,
   deps: ProbeDeps
 ) {
-  for (const folder of (searchPath ?? '').split(path.delimiter)) {
-    const file = path.join(folder, name)
+  for (const folder of (searchPath ?? '').split(posix.delimiter)) {
+    const file = posix.join(folder, name)
 
     if (folder !== '' && (await deps.isExecutable(file))) return file
   }
@@ -159,7 +159,7 @@ export async function probeCodexSandbox(
     return {available: false, reason: 'not-on-this-platform'}
   }
 
-  const own = path.join(program.path, 'codex-resources', 'bwrap')
+  const own = posix.join(program.path, 'codex-resources', 'bwrap')
 
   const bwrap =
     (await firstOnPath('bwrap', searchPath, deps)) ??
