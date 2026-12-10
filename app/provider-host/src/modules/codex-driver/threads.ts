@@ -3,8 +3,10 @@ import type {SkillRules} from './skills'
 import type {ReplyRequest} from '@uz/contract/host'
 import type {SandboxAvailability} from '@uz/contract/providers'
 
-import {credentialFolders, packageCaches, userHome} from '#modules/sandbox/main'
+import {credentialFolders, packageCaches} from '#modules/sandbox/main'
 import {otherTreeFolders, workingCopySplits} from '#modules/tree-folder/main'
+import fs from 'node:fs'
+import path from 'node:path'
 
 import {mcpConfigOf} from './mcp-servers'
 
@@ -56,13 +58,19 @@ function sandboxProfile(request: Configured, user: UserHome) {
 
   const writable = [workingCopy, ...packageCaches(user)]
 
+  // MXC starts no command at all while a denied folder's parent is missing.
+  const deniable =
+    user.platform === 'win32'
+      ? denied.filter(folder => fs.existsSync(path.dirname(folder)))
+      : denied
+
   return {
     default_permissions: PROFILE,
     permissions: {
       [PROFILE]: {
         extends: ':workspace',
         filesystem: Object.fromEntries([
-          ...denied.map(folder => [folder, 'deny']),
+          ...deniable.map(folder => [folder, 'deny']),
           ...writable.map(folder => [folder, 'write']),
         ]),
       },
@@ -77,7 +85,7 @@ function sandboxProfile(request: Configured, user: UserHome) {
 export function configOf(
   request: Configured,
   sandbox: SandboxAvailability,
-  platform: NodeJS.Platform,
+  user: UserHome,
   skillRules: SkillRules = {}
 ) {
   const {threshold} = request.compactionSettings
@@ -94,9 +102,7 @@ export function configOf(
     'features.apps': tools.chatgptRemotePlugins,
     ...mcpConfigOf(request.mcpServers),
     ...skillRules,
-    ...(isSandboxed(request, sandbox)
-      ? sandboxProfile(request, userHome(platform))
-      : {}),
+    ...(isSandboxed(request, sandbox) ? sandboxProfile(request, user) : {}),
   }
 }
 

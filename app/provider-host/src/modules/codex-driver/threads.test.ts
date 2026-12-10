@@ -25,6 +25,24 @@ function madeFolder() {
   return folder
 }
 
+function request(root: string): Parameters<typeof configOf>[0] {
+  return {
+    compactionSettings: {auto: true, threshold: null},
+    tools: DEFAULT_TREE_TOOLS,
+    permissionMode: 'supervised',
+    treeId: 'own',
+    workingCopy: path.join(root, 'trees', 'own'),
+    treesFolder: path.join(root, 'trees'),
+    workingCopiesFolder: path.join(root, 'working-copies'),
+    hiddenFolders: [],
+    attachmentFolders: {
+      own: path.join(root, 'tree-attachments', 'own'),
+      all: path.join(root, 'tree-attachments'),
+    },
+    mcpServers: [],
+  }
+}
+
 const Profile = z.object({
   permissions: z.object({
     uz: z.object({filesystem: z.record(z.string(), z.string())}),
@@ -64,7 +82,7 @@ it('under Supervised, writes only in a later Working copy, leaves this Tree’s 
       mcpServers: [],
     },
     {available: true},
-    'darwin'
+    {home: os.homedir(), platform: 'darwin'}
   )
 
   expect(
@@ -81,26 +99,19 @@ it('under Supervised, writes only in a later Working copy, leaves this Tree’s 
 
 it('on Windows, lets commands write the package caches under AppData, and denies Windows’ own credential stores and the GitHub CLI’s', () => {
   const root = madeFolder()
-  const home = os.homedir()
+  const home = madeFolder()
+
+  for (const parent of [
+    ['Roaming', 'Microsoft'],
+    ['Local', 'Microsoft'],
+  ]) {
+    fs.mkdirSync(path.join(home, 'AppData', ...parent), {recursive: true})
+  }
 
   const config = configOf(
-    {
-      compactionSettings: {auto: true, threshold: null},
-      tools: DEFAULT_TREE_TOOLS,
-      permissionMode: 'auto-accept-edits',
-      treeId: 'own',
-      workingCopy: path.join(root, 'trees', 'own'),
-      treesFolder: path.join(root, 'trees'),
-      workingCopiesFolder: path.join(root, 'working-copies'),
-      hiddenFolders: [],
-      attachmentFolders: {
-        own: path.join(root, 'tree-attachments', 'own'),
-        all: path.join(root, 'tree-attachments'),
-      },
-      mcpServers: [],
-    },
+    request(root),
     {available: true},
-    'win32'
+    {home, platform: 'win32'}
   )
 
   const {filesystem} = Profile.parse(config).permissions.uz
@@ -113,4 +124,23 @@ it('on Windows, lets commands write the package caches under AppData, and denies
     [path.join(home, 'AppData', 'Roaming', 'GitHub CLI')]: 'deny',
   })
   expect(filesystem).not.toHaveProperty(path.join(home, 'Library', 'Caches'))
+})
+
+function deniedGh(root: string, home: string, platform: NodeJS.Platform) {
+  const config = configOf(request(root), {available: true}, {home, platform})
+
+  return Profile.parse(config).permissions.uz.filesystem[
+    path.join(home, '.config', 'gh')
+  ]
+}
+
+it('on Windows, leaves out a denied folder whose parent is missing, keeps one whose parent exists, and on a Mac keeps both', () => {
+  const root = madeFolder()
+  const bare = madeFolder()
+  const configured = madeFolder()
+  fs.mkdirSync(path.join(configured, '.config'))
+
+  expect(deniedGh(root, bare, 'win32')).toBeUndefined()
+  expect(deniedGh(root, configured, 'win32')).toBe('deny')
+  expect(deniedGh(root, bare, 'darwin')).toBe('deny')
 })
