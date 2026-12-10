@@ -47,6 +47,7 @@ export interface CodexRepliesDeps {
   whenIdle: WhenIdle
   approvals: Approvals
   probeSandbox: ProviderDriver['probeSandbox']
+  platform: NodeJS.Platform
 }
 
 type CutRequest = Parameters<ProviderDriver['cutSession']>[0]
@@ -313,6 +314,7 @@ export function createCodexReplies(deps: CodexRepliesDeps) {
         const config = configOf(
           request,
           sandbox,
+          deps.platform,
           await skillRulesOf(server, request)
         )
 

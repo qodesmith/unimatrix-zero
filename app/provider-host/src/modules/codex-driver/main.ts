@@ -133,6 +133,7 @@ export function createCodexDriver({
     whenIdle,
     approvals,
     probeSandbox,
+    platform,
   })
 
   /** On an app-server of its own: Codex keeps the tokens in `CODEX_HOME`. */

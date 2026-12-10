@@ -62,7 +62,8 @@ it('under Supervised, hides the hidden folder that holds claude’s config folde
       ...folders,
       vendorProgram: {program: null, configDir: folders.configDir},
     },
-    {available: true}
+    {available: true},
+    'darwin'
   )
 
   expect(sandbox?.filesystem?.denyRead).toEqual(
@@ -89,7 +90,8 @@ it.each([
         ...folders,
         vendorProgram: {program: null, configDir: folders.configDir},
       },
-      {available: true}
+      {available: true},
+      'darwin'
     )
 
     expect(sandbox).toMatchObject({
@@ -113,7 +115,8 @@ it('from a later Working copy, lets commands write only there and read this Tree
       workingCopy: branch,
       vendorProgram: {program: null, configDir: folders.configDir},
     },
-    {available: true}
+    {available: true},
+    'darwin'
   )
 
   expect(sandbox?.filesystem?.allowWrite?.[0]).toBe(branch)
@@ -140,7 +143,39 @@ it('under Full access, sets no Sandbox and no permission rules', () => {
         ...folders,
         vendorProgram: {program: null, configDir: folders.configDir},
       },
-      {available: true}
+      {available: true},
+      'darwin'
     )
   ).toEqual({})
+})
+
+it('on Linux, lets commands write the package caches where Linux keeps them, and hides the keyrings from commands and Read', () => {
+  const folders = trees()
+  const home = os.homedir()
+
+  const {sandbox, permissions} = sandboxSettings(
+    {
+      permissionMode: 'supervised',
+      ...folders,
+      vendorProgram: {program: null, configDir: folders.configDir},
+    },
+    {available: true},
+    'linux'
+  )
+
+  expect(sandbox?.filesystem?.allowWrite).toEqual(
+    expect.arrayContaining([
+      path.join(home, '.cache'),
+      path.join(home, '.local', 'share', 'pnpm', 'store'),
+    ])
+  )
+  expect(sandbox?.filesystem?.allowWrite).not.toContain(
+    path.join(home, 'Library', 'Caches')
+  )
+  expect(sandbox?.filesystem?.denyRead).toContain(
+    path.join(home, '.local', 'share', 'keyrings')
+  )
+  expect(permissions?.deny).toContain(
+    `Read(/${path.join(home, '.local', 'share', 'keyrings')}/**)`
+  )
 })

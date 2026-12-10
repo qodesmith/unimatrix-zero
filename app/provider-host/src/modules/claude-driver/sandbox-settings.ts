@@ -1,9 +1,10 @@
+import type {UserHome} from '#modules/sandbox/main'
 import type {SandboxFolders} from './permissions'
 import type {SandboxSettings} from '@anthropic-ai/claude-agent-sdk'
 import type {ReplyRequest} from '@uz/contract/host'
 import type {Sandbox} from '@uz/contract/providers'
 
-import {credentialFolders, packageCaches} from '#modules/sandbox/main'
+import {credentialFolders, packageCaches, userHome} from '#modules/sandbox/main'
 import {isAtOrUnder, workingCopySplits} from '#modules/tree-folder/main'
 import os from 'node:os'
 
@@ -23,7 +24,7 @@ function readDenied(folder: string) {
 /** Every Branch's Working copy can be read, so the AI can combine them. */
 function sandboxOf(
   folders: SandboxFolders,
-  home: string,
+  user: UserHome,
   autoAllowBashIfSandboxed: boolean
 ): SandboxSettings {
   const {
@@ -41,12 +42,12 @@ function sandboxOf(
     autoAllowBashIfSandboxed,
     network: {allowedDomains: []},
     filesystem: {
-      allowWrite: [workingCopy, os.tmpdir(), ...packageCaches(home)],
+      allowWrite: [workingCopy, os.tmpdir(), ...packageCaches(user)],
       denyRead: [
         treesFolder,
         workingCopiesFolder,
         attachmentFolders.all,
-        ...credentialFolders(home),
+        ...credentialFolders(user),
         ...hiddenFolders,
       ],
       allowRead: [
@@ -64,11 +65,12 @@ function sandboxOf(
 export function sandboxSettings(
   request: Pick<ReplyRequest, 'permissionMode' | 'vendorProgram'> &
     SandboxFolders,
-  probed: Sandbox
+  probed: Sandbox,
+  platform: NodeJS.Platform
 ) {
   if (request.permissionMode === 'full-access') return {}
 
-  const home = os.homedir()
+  const user = userHome(platform)
   const {hiddenFolders, vendorProgram} = request
   const mode = SANDBOXED_MODES[request.permissionMode]
 
@@ -78,10 +80,10 @@ export function sandboxSettings(
 
   return {
     sandbox: probed.available
-      ? sandboxOf(request, home, mode.autoAllowBashIfSandboxed)
+      ? sandboxOf(request, user, mode.autoAllowBashIfSandboxed)
       : {enabled: false},
     permissions: {
-      deny: [...credentialFolders(home), ...denied].map(readDenied),
+      deny: [...credentialFolders(user), ...denied].map(readDenied),
       ask: mode.asksToLeave ? [LEAVING_THE_SANDBOX] : [],
     },
   }

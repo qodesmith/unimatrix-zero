@@ -1,10 +1,10 @@
+import type {UserHome} from '#modules/sandbox/main'
 import type {SkillRules} from './skills'
 import type {ReplyRequest} from '@uz/contract/host'
 import type {Sandbox} from '@uz/contract/providers'
 
-import {credentialFolders, packageCaches} from '#modules/sandbox/main'
+import {credentialFolders, packageCaches, userHome} from '#modules/sandbox/main'
 import {otherTreeFolders, workingCopySplits} from '#modules/tree-folder/main'
-import os from 'node:os'
 
 import {mcpConfigOf} from './mcp-servers'
 
@@ -42,11 +42,11 @@ const PROFILE = 'uz'
 
 // A denied read is what stops Codex rerunning a blocked command outside the
 // Sandbox unasked (ADR 0018). `:workspace` writes in `cwd` and temp, offline.
-function sandboxProfile(request: Configured, home: string) {
+function sandboxProfile(request: Configured, user: UserHome) {
   const {workingCopy, hiddenFolders, attachmentFolders} = request
 
   const denied = [
-    ...credentialFolders(home),
+    ...credentialFolders(user),
     ...hiddenFolders,
     // A command the user lets out of the Sandbox keeps only the denied
     // folders, so denying the folder of every Tree would hide this one too.
@@ -54,7 +54,7 @@ function sandboxProfile(request: Configured, home: string) {
     ...otherTreeFolders(attachmentFolders),
   ]
 
-  const writable = [workingCopy, ...packageCaches(home)]
+  const writable = [workingCopy, ...packageCaches(user)]
 
   return {
     default_permissions: PROFILE,
@@ -77,6 +77,7 @@ function sandboxProfile(request: Configured, home: string) {
 export function configOf(
   request: Configured,
   sandbox: Sandbox,
+  platform: NodeJS.Platform,
   skillRules: SkillRules = {}
 ) {
   const {threshold} = request.compactionSettings
@@ -94,7 +95,7 @@ export function configOf(
     ...mcpConfigOf(request.mcpServers),
     ...skillRules,
     ...(isSandboxed(request, sandbox)
-      ? sandboxProfile(request, os.homedir())
+      ? sandboxProfile(request, userHome(platform))
       : {}),
   }
 }

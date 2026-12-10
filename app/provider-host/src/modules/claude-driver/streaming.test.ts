@@ -2773,7 +2773,7 @@ it('runs claude with no Sandbox where the Sandbox can’t run, and under Full ac
       ['--settings.sandbox']
     ),
     fakeStore(),
-    'linux',
+    'darwin',
     undefined,
     {available: false, reason: 'blocked-by-apparmor'}
   )

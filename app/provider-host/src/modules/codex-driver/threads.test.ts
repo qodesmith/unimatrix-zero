@@ -63,7 +63,8 @@ it('under Supervised, writes only in a later Working copy, leaves this Tree’s 
       },
       mcpServers: [],
     },
-    {available: true}
+    {available: true},
+    'darwin'
   )
 
   expect(
@@ -76,4 +77,39 @@ it('under Supervised, writes only in a later Working copy, leaves this Tree’s 
     [path.join(workingCopiesFolder, 'other'), 'deny'],
     [branch, 'write'],
   ])
+})
+
+it('on Windows, lets commands write the package caches under AppData, and denies Windows’ own credential stores and the GitHub CLI’s', () => {
+  const root = madeFolder()
+  const home = os.homedir()
+
+  const config = configOf(
+    {
+      compactionSettings: {auto: true, threshold: null},
+      tools: DEFAULT_TREE_TOOLS,
+      permissionMode: 'auto-accept-edits',
+      treeId: 'own',
+      workingCopy: path.join(root, 'trees', 'own'),
+      treesFolder: path.join(root, 'trees'),
+      workingCopiesFolder: path.join(root, 'working-copies'),
+      hiddenFolders: [],
+      attachmentFolders: {
+        own: path.join(root, 'tree-attachments', 'own'),
+        all: path.join(root, 'tree-attachments'),
+      },
+      mcpServers: [],
+    },
+    {available: true},
+    'win32'
+  )
+
+  const {filesystem} = Profile.parse(config).permissions.uz
+
+  expect(filesystem).toMatchObject({
+    [path.join(home, 'AppData', 'Local', 'npm-cache')]: 'write',
+    [path.join(home, 'AppData', 'Local', 'pip', 'Cache')]: 'write',
+    [path.join(home, 'AppData', 'Roaming', 'Microsoft', 'Credentials')]: 'deny',
+    [path.join(home, 'AppData', 'Roaming', 'GitHub CLI')]: 'deny',
+  })
+  expect(filesystem).not.toHaveProperty(path.join(home, 'Library', 'Caches'))
 })

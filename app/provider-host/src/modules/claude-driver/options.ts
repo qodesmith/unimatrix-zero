@@ -98,7 +98,7 @@ export function replyOptions(
   asking: SessionApprovals,
   mcpTools: SessionMcpTools
 ): Options {
-  const {sandbox, permissions} = sandboxSettings(request, probed)
+  const {sandbox, permissions} = sandboxSettings(request, probed, platform)
   const subagents = subagentOptions(request)
 
   const asked = permissionOptions(
