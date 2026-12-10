@@ -3,7 +3,7 @@ import type {ProbeDeps, WindowsBuild} from './probe'
 import path from 'node:path'
 import {describe, expect, it} from 'vitest'
 
-import {probeClaudeSandbox, probeCodexSandbox} from './probe'
+import {probeClaudeSandbox, probeCodexSandbox, probeDeps} from './probe'
 
 const HELPERS = '/data/helpers'
 const CODEX = '/data/vendor/chatgpt/0.163.0'
@@ -180,3 +180,30 @@ describe('Codex', () => {
     expect(ran).toEqual([])
   })
 })
+
+// Only CI's Sandbox probe jobs set these, on a machine each job set up.
+const expected = process.env.UZ_SANDBOX_EXPECTED
+const helpersFolder = process.env.UZ_SANDBOX_HELPERS
+const windowsBuild = process.env.UZ_WINDOWS_BUILD
+
+it.runIf(process.platform === 'linux' && expected !== undefined)(
+  'on this Linux machine, runs the app’s own bubblewrap and finds what the job set up',
+  async () => {
+    expect(
+      await probeClaudeSandbox({helpersFolder}, probeDeps('linux'))
+    ).toEqual(
+      expected === 'available'
+        ? {available: true}
+        : {available: false, reason: expected}
+    )
+  }
+)
+
+it.runIf(process.platform === 'win32' && windowsBuild !== undefined)(
+  'on this Windows machine, reads the build and its revision PowerShell reads',
+  async () => {
+    const build = await probeDeps('win32').windowsBuild()
+
+    expect(build && `${build.build}.${build.revision}`).toBe(windowsBuild)
+  }
+)
