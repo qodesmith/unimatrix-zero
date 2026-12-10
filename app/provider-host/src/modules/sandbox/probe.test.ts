@@ -189,7 +189,7 @@ describe('Codex', () => {
     ],
     ['drives it couldn’t read', null, false],
   ])(
-    'on a Windows MXC runs on, with %s, has the Sandbox: %s',
+    'on a Windows MXC runs on, with %s, has the Sandbox only while every drive is in its reach',
     async (_case, drives, available) => {
       const {deps} = machine({
         platform: 'win32',
