@@ -104,6 +104,11 @@ export const SandboxSchema = z.discriminatedUnion('available', [
       'none-here',
       /** Codex on a Windows below MXC's minimum build. */
       'update-windows',
+      /**
+       * Codex on Windows with a network drive, or a disc in a drive: MXC can't
+       * open it, and then refuses every command.
+       */
+      'drive-out-of-reach',
       'helpers-missing',
       /** Ubuntu's `kernel.apparmor_restrict_unprivileged_userns`. */
       'blocked-by-apparmor',

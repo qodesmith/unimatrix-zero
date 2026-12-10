@@ -5,6 +5,7 @@ import {execFile} from 'node:child_process'
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
+import {z} from 'zod'
 
 export interface ProbeDeps {
   platform: NodeJS.Platform
@@ -13,11 +14,30 @@ export interface ProbeDeps {
   isExecutable: (file: string) => Promise<boolean>
   readText: (file: string) => Promise<string | null>
   windowsBuild: () => Promise<WindowsBuild | null>
+  windowsDrives: () => Promise<WindowsDrive[] | null>
 }
 
 export interface WindowsBuild {
   build: number
   revision: number
+}
+
+const WindowsDriveSchema = z.object({
+  DeviceID: z.string(),
+  /** `Win32_LogicalDisk`'s: 4 is a network drive, 5 a CD or DVD drive. */
+  DriveType: z.int(),
+  /** Null for a drive with no disc in it. */
+  Size: z.number().nullable(),
+})
+
+export type WindowsDrive = z.infer<typeof WindowsDriveSchema>
+
+/**
+ * Codex lets MXC read every drive letter, and MXC refuses a profile that
+ * denies any path once it can't open one of them (ADR 0018).
+ */
+function outOfReach({DriveType, Size}: WindowsDrive) {
+  return DriveType === 4 || (DriveType === 5 && Size !== null)
 }
 
 const AVAILABLE: Sandbox = {available: true}
@@ -96,6 +116,20 @@ async function firstOnPath(
   return null
 }
 
+async function probeMxc(deps: ProbeDeps): Promise<Sandbox> {
+  const build = await deps.windowsBuild()
+
+  if (!build || !hasMxc(build)) {
+    return {available: false, reason: 'update-windows'}
+  }
+
+  const drives = await deps.windowsDrives()
+
+  return drives && !drives.some(outOfReach)
+    ? AVAILABLE
+    : {available: false, reason: 'drive-out-of-reach'}
+}
+
 /**
  * Codex runs the `bwrap` on its `PATH` before the one in its own folder, so the
  * probe runs that one too.
@@ -107,13 +141,7 @@ export async function probeCodexSandbox(
 ): Promise<Sandbox> {
   if (deps.platform === 'darwin') return AVAILABLE
 
-  if (deps.platform === 'win32') {
-    const build = await deps.windowsBuild()
-
-    return build && hasMxc(build)
-      ? AVAILABLE
-      : {available: false, reason: 'update-windows'}
-  }
+  if (deps.platform === 'win32') return probeMxc(deps)
 
   if (deps.platform !== 'linux' || !program) {
     return {available: false, reason: 'none-here'}
@@ -181,6 +209,42 @@ async function readWindowsBuild(): Promise<WindowsBuild | null> {
   })
 }
 
+const DRIVES = [
+  '-NoProfile',
+  '-NonInteractive',
+  '-Command',
+  // Windows PowerShell 5.1 has no `-AsArray`; `-InputObject` keeps one drive a list.
+  'ConvertTo-Json -Compress -InputObject @(Get-CimInstance Win32_LogicalDisk | Select-Object DeviceID, DriveType, Size)',
+]
+
+/** A drive can be mapped or a disc put in at any time, so each probe reads them. */
+async function readWindowsDrives(): Promise<WindowsDrive[] | null> {
+  return new Promise(resolve => {
+    execFile(
+      'powershell.exe',
+      DRIVES,
+      {timeout: 20_000, windowsHide: true},
+      (error, stdout) => {
+        const parsed = z
+          .string()
+          .transform((text, context) => {
+            try {
+              return JSON.parse(text)
+            } catch {
+              context.addIssue({code: 'custom', message: 'Not JSON.'})
+
+              return z.NEVER
+            }
+          })
+          .pipe(z.array(WindowsDriveSchema))
+          .safeParse(stdout)
+
+        resolve(!error && parsed.success ? parsed.data : null)
+      }
+    )
+  })
+}
+
 export function probeDeps(platform: NodeJS.Platform): ProbeDeps {
   let windows: Promise<WindowsBuild | null> | null = null
 
@@ -191,5 +255,6 @@ export function probeDeps(platform: NodeJS.Platform): ProbeDeps {
     readText,
     // The build changes only across a restart of Windows.
     windowsBuild: async () => (windows ??= readWindowsBuild()),
+    windowsDrives: readWindowsDrives,
   }
 }

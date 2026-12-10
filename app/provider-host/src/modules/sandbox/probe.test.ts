@@ -1,4 +1,4 @@
-import type {ProbeDeps, WindowsBuild} from './probe'
+import type {ProbeDeps, WindowsBuild, WindowsDrive} from './probe'
 
 import path from 'node:path'
 import {describe, expect, it} from 'vitest'
@@ -15,7 +15,10 @@ interface Machine {
   bwrapRuns?: boolean
   apparmor?: string | null
   windows?: WindowsBuild | null
+  drives?: WindowsDrive[] | null
 }
+
+const SYSTEM_DRIVE = {DeviceID: 'C:', DriveType: 3, Size: 66_693_623_808}
 
 function machine({
   platform = 'linux',
@@ -23,6 +26,7 @@ function machine({
   bwrapRuns = true,
   apparmor = null,
   windows = null,
+  drives = [SYSTEM_DRIVE],
 }: Machine) {
   const ran: string[][] = []
 
@@ -36,6 +40,7 @@ function machine({
     isExecutable: async file => executables.includes(file),
     readText: async file => (file === APPARMOR ? apparmor : null),
     windowsBuild: async () => windows,
+    windowsDrives: async () => drives,
   }
 
   return {deps, ran}
@@ -141,6 +146,38 @@ describe('Codex', () => {
     }
   )
 
+  it.each([
+    [
+      'a network drive',
+      [SYSTEM_DRIVE, {DeviceID: 'Z:', DriveType: 4, Size: 1}],
+      false,
+    ],
+    [
+      'a disc in a drive',
+      [SYSTEM_DRIVE, {DeviceID: 'E:', DriveType: 5, Size: 146_122_752}],
+      false,
+    ],
+    [
+      'an empty CD drive',
+      [SYSTEM_DRIVE, {DeviceID: 'D:', DriveType: 5, Size: null}],
+      true,
+    ],
+    ['drives it couldn’t read', null, false],
+  ])(
+    'on a Windows MXC runs on, with %s, has the Sandbox: %s',
+    async (_case, drives, available) => {
+      const {deps} = machine({
+        platform: 'win32',
+        windows: {build: 26200, revision: 9278},
+        drives,
+      })
+
+      expect(await probeCodexSandbox(CODEX_PROGRAM, undefined, deps)).toEqual(
+        available ? {available} : {available, reason: 'drive-out-of-reach'}
+      )
+    }
+  )
+
   it('on Linux, runs the bubblewrap on Codex’s PATH, which Codex runs before its own', async () => {
     const onPath = '/usr/local/bin/bwrap'
 
@@ -200,10 +237,14 @@ it.runIf(process.platform === 'linux' && expected !== undefined)(
 )
 
 it.runIf(process.platform === 'win32' && windowsBuild !== undefined)(
-  'on this Windows machine, reads the build and its revision PowerShell reads',
+  'on this Windows machine, reads the build and its revision PowerShell reads, and its system drive as a fixed disk',
   async () => {
-    const build = await probeDeps('win32').windowsBuild()
+    const deps = probeDeps('win32')
+    const build = await deps.windowsBuild()
 
     expect(build && `${build.build}.${build.revision}`).toBe(windowsBuild)
+    expect(await deps.windowsDrives()).toContainEqual(
+      expect.objectContaining({DeviceID: process.env.SystemDrive, DriveType: 3})
+    )
   }
 )
