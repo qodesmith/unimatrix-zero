@@ -20,7 +20,7 @@ import type {
   ReplyRequest,
   SignInRequest,
 } from '@uz/contract/host'
-import type {Sandbox} from '@uz/contract/providers'
+import type {SandboxAvailability} from '@uz/contract/providers'
 
 import {createInbox} from '#modules/inbox/main'
 import {ProgramCrashed, createReplyRuns} from '#modules/reply-runs/main'
@@ -154,7 +154,7 @@ export function createCodexReplies(deps: CodexRepliesDeps) {
       thread,
       input,
       sandbox,
-    }: {thread: LoadedThread; input: UserInput[]; sandbox: Sandbox},
+    }: {thread: LoadedThread; input: UserInput[]; sandbox: SandboxAvailability},
     run: ReplyRun
   ): AsyncGenerator<ContentEvent | PromptRecorded, Ending> {
     const ids = {treeId: request.treeId, replyId: request.replyId}

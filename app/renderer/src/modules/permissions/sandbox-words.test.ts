@@ -4,7 +4,9 @@ import {sandboxLine, stillAsks} from './sandbox-words'
 
 it('names each Provider whose commands can reach more, in plain words, and says nothing where every Sandbox runs', () => {
   expect(sandboxLine([])).toBeNull()
-  expect(sandboxLine([{provider: 'claude', reason: 'none-here'}])).toBe(
+  expect(
+    sandboxLine([{provider: 'claude', reason: 'not-on-this-platform'}])
+  ).toBe(
     'On this computer, Claude’s commands aren’t kept to the Tree’s files and off the internet.'
   )
   expect(
@@ -20,7 +22,7 @@ it('names each Provider whose commands can reach more, in plain words, and says 
 it('says a Windows update would bring the Sandbox only for the Provider it would bring it to', () => {
   expect(
     sandboxLine([
-      {provider: 'claude', reason: 'none-here'},
+      {provider: 'claude', reason: 'not-on-this-platform'},
       {provider: 'chatgpt', reason: 'update-windows'},
     ])
   ).toBe(

@@ -2,7 +2,7 @@ import type {UserHome} from '#modules/sandbox/main'
 import type {SandboxFolders} from './permissions'
 import type {SandboxSettings} from '@anthropic-ai/claude-agent-sdk'
 import type {ReplyRequest} from '@uz/contract/host'
-import type {Sandbox} from '@uz/contract/providers'
+import type {SandboxAvailability} from '@uz/contract/providers'
 
 import {credentialFolders, packageCaches, userHome} from '#modules/sandbox/main'
 import {isAtOrUnder, workingCopySplits} from '#modules/tree-folder/main'
@@ -65,7 +65,7 @@ function sandboxOf(
 export function sandboxSettings(
   request: Pick<ReplyRequest, 'permissionMode' | 'vendorProgram'> &
     SandboxFolders,
-  probed: Sandbox,
+  probed: SandboxAvailability,
   platform: NodeJS.Platform
 ) {
   if (request.permissionMode === 'full-access') return {}

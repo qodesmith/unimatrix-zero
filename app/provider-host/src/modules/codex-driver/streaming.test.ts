@@ -13,7 +13,7 @@ import type {
 } from '@uz/contract/host'
 import type {McpServerConfig} from '@uz/contract/mcp-servers'
 import type {ApprovalGrant, PermissionMode} from '@uz/contract/permissions'
-import type {Sandbox} from '@uz/contract/providers'
+import type {SandboxAvailability} from '@uz/contract/providers'
 import type {CompactionSettings} from '@uz/contract/settings'
 import type {TreeTools} from '@uz/contract/tools'
 import type {ApprovalAnswer} from '@uz/contract/turns'
@@ -231,7 +231,7 @@ async function setUp(
   }: {
     store?: ReturnType<typeof fakeStore>
     platform?: NodeJS.Platform
-    sandbox?: Sandbox
+    sandbox?: SandboxAvailability
     loginPath?: Promise<string | undefined>
     workingCopy?: string
   } & FakeCodexOptions = {}
@@ -2806,7 +2806,7 @@ function toolCallsOf(events: Streamed[]) {
   )
 }
 
-it('under Supervised, asks about a command at its tool call as one that stays inside the Sandbox, and shows what it printed once allowed', async () => {
+it('under Supervised, asks about a command at its tool call as one that stays inside the SandboxAvailability, and shows what it printed once allowed', async () => {
   const codex = await sandboxSetUp()
   const [inside = []] = await sandboxReplies(codex, 1)
   const [ran] = toolCallsOf(inside)
@@ -2905,7 +2905,7 @@ async function acceptingReplies(codex: Awaited<ReturnType<typeof setUp>>) {
   return replies
 }
 
-it('under Auto-accept edits, shows no card for a read, a write in the Tree’s folder or a command inside the Sandbox, with the user to answer Codex’s asking on the thread and every turn', async () => {
+it('under Auto-accept edits, shows no card for a read, a write in the Tree’s folder or a command inside the SandboxAvailability, with the user to answer Codex’s asking on the thread and every turn', async () => {
   const codex = await setUp(['auto-accept-edits.ndjson'])
   const [read = [], wrote = [], inside = []] = await acceptingReplies(codex)
   const [report] = codex.reports()

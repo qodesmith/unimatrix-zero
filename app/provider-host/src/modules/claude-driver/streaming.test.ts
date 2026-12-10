@@ -19,7 +19,7 @@ import type {
 } from '@uz/contract/host'
 import type {McpServerConfig} from '@uz/contract/mcp-servers'
 import type {ApprovalGrant, PermissionMode} from '@uz/contract/permissions'
-import type {Model, Sandbox} from '@uz/contract/providers'
+import type {Model, SandboxAvailability} from '@uz/contract/providers'
 import type {CompactionSettings} from '@uz/contract/settings'
 import type {SkillConfig} from '@uz/contract/skills'
 import type {TreeTools} from '@uz/contract/tools'
@@ -225,7 +225,7 @@ async function setUp(
   store = fakeStore(),
   platform: NodeJS.Platform = 'darwin',
   workingCopy = folder('uz-claude-tree-'),
-  sandbox: Sandbox = {available: true}
+  sandbox: SandboxAvailability = {available: true}
 ) {
   const fake = await replayClaude()
   cleanUps.push(fake.cleanUp)
@@ -2685,7 +2685,7 @@ it('runs claude under Supervised in its default mode, with no full access, askin
   expect(report?.args).not.toContain('--allow-dangerously-skip-permissions')
 })
 
-it('runs claude under Supervised inside the Sandbox: it writes only in the Tree’s folder, temp and the package caches, reads no credentials, other Tree, app folder or another Tree’s attachments, reaches no host, and asks before every command and before leaving the Sandbox, while the Read tool’s deny rules leave out claude’s config folder', async () => {
+it('runs claude under Supervised inside the Sandbox: it writes only in the Tree’s folder, temp and the package caches, reads no credentials, other Tree, app folder or another Tree’s attachments, reaches no host, and asks before every command and before leaving the SandboxAvailability, while the Read tool’s deny rules leave out claude’s config folder', async () => {
   const claude = await setUp(
     ['read-outside.ndjson'],
     skipping(

@@ -109,6 +109,7 @@ it('on Windows, lets commands write the package caches under AppData, and denies
     [path.join(home, 'AppData', 'Local', 'npm-cache')]: 'write',
     [path.join(home, 'AppData', 'Local', 'pip', 'Cache')]: 'write',
     [path.join(home, 'AppData', 'Roaming', 'Microsoft', 'Credentials')]: 'deny',
+    [path.join(home, 'AppData', 'Local', 'Microsoft', 'Credentials')]: 'deny',
     [path.join(home, 'AppData', 'Roaming', 'GitHub CLI')]: 'deny',
   })
   expect(filesystem).not.toHaveProperty(path.join(home, 'Library', 'Caches'))

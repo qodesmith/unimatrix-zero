@@ -3,7 +3,7 @@ import type {AppServer} from './app-server'
 import type {ApprovalRequest} from './approval-wire'
 import type {Item, Notification} from './wire'
 import type {ReplyRequest} from '@uz/contract/host'
-import type {Sandbox} from '@uz/contract/providers'
+import type {SandboxAvailability} from '@uz/contract/providers'
 
 import {isInWorkingCopy, isOffLimits} from '#modules/tree-folder/main'
 import {z} from 'zod'
@@ -34,7 +34,7 @@ interface TurnAskingOptions {
   threadId: string
   isSubagentThread: (threadId: string) => boolean
   push: (received: Received) => void
-  sandbox: Sandbox
+  sandbox: SandboxAvailability
 }
 
 const ReasonSchema = z.string().min(1)

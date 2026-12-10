@@ -12,6 +12,7 @@ import type {
   Capabilities,
   Model,
   ProviderId,
+  SandboxAvailability,
   SignInUpdate,
 } from '@uz/contract/providers'
 import type {ReplyEvent} from '@uz/contract/turns'
@@ -88,6 +89,7 @@ let signInUpdates: SignInUpdate[]
 let statuses: HostStatus[]
 let crashes: ProviderId[]
 let modelLists: {provider: ProviderId; models: Model[]}[]
+let sandboxes: {provider: ProviderId; sandbox: SandboxAvailability}[]
 let mcpStatuses: unknown[]
 
 let capabilityReports: {
@@ -127,7 +129,7 @@ function setUp(loginPath = Promise.withResolvers<string | null>().promise) {
     onStatus: (_provider, status) => statuses.push(status),
     onCrash: provider => crashes.push(provider),
     onModels: (provider, models) => modelLists.push({provider, models}),
-    onSandbox: () => undefined,
+    onSandbox: (provider, sandbox) => sandboxes.push({provider, sandbox}),
     onMcpServerStatus: status => mcpStatuses.push(status),
   })
 }
@@ -153,6 +155,7 @@ beforeEach(() => {
   statuses = []
   crashes = []
   modelLists = []
+  sandboxes = []
   mcpStatuses = []
   capabilityReports = []
 })
@@ -239,6 +242,17 @@ it('passes on the Models a host lists', () => {
   latest().say({type: 'MODELS_CHANGED', models})
 
   expect(modelLists).toEqual([{provider: 'claude', models}])
+  expect(events).toEqual([])
+})
+
+it('passes on what a host’s probe found of its Sandbox', () => {
+  const hosts = setUp()
+  hosts.connect('claude')
+  const sandbox = {available: false, reason: 'blocked-by-apparmor'} as const
+
+  latest().say({type: 'SANDBOX_PROBED', sandbox})
+
+  expect(sandboxes).toEqual([{provider: 'claude', sandbox}])
   expect(events).toEqual([])
 })
 

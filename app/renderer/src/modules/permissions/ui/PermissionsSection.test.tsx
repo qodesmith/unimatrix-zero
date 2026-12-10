@@ -242,7 +242,7 @@ describe('where the Sandbox can’t run', () => {
       status: 'ready',
       account: null,
       capabilities: CAPABILITIES.claude,
-      sandbox: {available: false, reason: 'none-here'},
+      sandbox: {available: false, reason: 'not-on-this-platform'},
     },
     {
       provider: 'chatgpt',
@@ -256,7 +256,7 @@ describe('where the Sandbox can’t run', () => {
   const LINE =
     'On this computer, Claude’s commands aren’t kept to the Tree’s files and off the internet.'
 
-  it('tells the user once, on picking a mode that uses the Sandbox, what commands can reach and what still asks, and keeps a line beside the mode while it’s picked', async () => {
+  it('tells the user once, on picking a mode that uses the SandboxAvailability, what commands can reach and what still asks, and keeps a line beside the mode while it’s picked', async () => {
     const {main} = await renderSection({}, [], false, NO_SANDBOX)
 
     await expect.element(line()).not.toBeInTheDocument()
@@ -298,7 +298,13 @@ describe('where the Sandbox can’t run', () => {
 
     await pickGlobal('Supervised')
 
-    await expect.poll(() => main.sent).toHaveLength(1)
+    // Saved, so the notice would have been asked for by now.
+    await expect
+      .element(group().getByRole('radio', {name: 'Supervised'}))
+      .toBeChecked()
+    expect(main.sent).toEqual([
+      {type: 'settings.update', changes: {permissionMode: 'supervised'}},
+    ])
     await expect.element(prompt()).not.toBeInTheDocument()
     await expect.element(line()).not.toBeInTheDocument()
   })

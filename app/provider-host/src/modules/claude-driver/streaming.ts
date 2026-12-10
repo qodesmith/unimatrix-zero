@@ -19,7 +19,7 @@ import type {
 import type {ProviderDriver, ReplyRequest, SessionFile} from '@uz/contract/host'
 import type {McpServerConfig} from '@uz/contract/mcp-servers'
 import type {PermissionMode} from '@uz/contract/permissions'
-import type {Sandbox} from '@uz/contract/providers'
+import type {SandboxAvailability} from '@uz/contract/providers'
 import type {CompactionSettings} from '@uz/contract/settings'
 import type {SkillConfig} from '@uz/contract/skills'
 import type {TreeTools} from '@uz/contract/tools'
@@ -165,7 +165,11 @@ export function createClaudeReplies(deps: ClaudeRepliesDeps) {
       files,
       env,
       probed,
-    }: {files: SessionFile[]; env: NodeJS.ProcessEnv; probed: Sandbox},
+    }: {
+      files: SessionFile[]
+      env: NodeJS.ProcessEnv
+      probed: SandboxAvailability
+    },
     program: NonNullable<ReplyRequest['vendorProgram']['program']>
   ): Live {
     const {configDir} = request.vendorProgram

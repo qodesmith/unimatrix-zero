@@ -5,7 +5,6 @@ import {PROVIDER_NAMES} from '@uz/contract/providers'
 
 import {MODE_NAMES} from './modes'
 
-/** Full access is the only mode without the Sandbox (ADR 0022). */
 export function usesSandbox(mode: PermissionMode) {
   return mode !== 'full-access'
 }

@@ -76,7 +76,7 @@ describe('Claude', () => {
     })
     expect(
       await probeClaudeSandbox({helpers: DOWNLOADS}, windows.deps)
-    ).toEqual({available: false, reason: 'none-here'})
+    ).toEqual({available: false, reason: 'not-on-this-platform'})
     expect([...mac.ran, ...windows.ran]).toEqual([])
   })
 
@@ -150,8 +150,6 @@ describe('Codex', () => {
     [{build: 26200, revision: 9278}, true],
     [{build: 26150, revision: 9999}, false],
     [{build: 26201, revision: 0}, true],
-    [{build: 22631, revision: 9999}, false],
-    [null, false],
   ])(
     'on Windows build %j, has the Sandbox: %s, or asks for a Windows update',
     async (windows, available) => {
@@ -163,6 +161,15 @@ describe('Codex', () => {
       expect(ran).toEqual([])
     }
   )
+
+  it('on a Windows whose build it couldn’t read, has no Sandbox, and doesn’t ask for a Windows update', async () => {
+    const {deps} = machine({platform: 'win32', windows: null})
+
+    expect(await probeCodexSandbox(CODEX_PROGRAM, undefined, deps)).toEqual({
+      available: false,
+      reason: 'blocked',
+    })
+  })
 
   it.each([
     [

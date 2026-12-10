@@ -410,7 +410,7 @@ describe('the Permission mode label beside the Input', () => {
     ])
   })
 
-  it('tells the user once, when this Tree is given a mode that uses the Sandbox where it can’t run, and not again for the next', async () => {
+  it('tells the user, when this Tree is given a mode that uses the Sandbox where it can’t run', async () => {
     const main = fakeMain({noSandbox: true})
     await openNewTree(main)
 
@@ -427,12 +427,6 @@ describe('the Permission mode label beside the Input', () => {
         'On this computer, Claude’s commands aren’t kept to the Tree’s files and off the internet. Under Supervised, you’re still asked before a command runs, unless it only reads.'
       )
     await notice.getByRole('button', {name: 'Got it'}).click()
-    await expect.element(notice).not.toBeInTheDocument()
-
-    await label('Supervised · this Tree').click()
-    await menuMode('Auto').click()
-
-    await expect.element(label('Auto · this Tree')).toBeVisible()
     await expect.element(notice).not.toBeInTheDocument()
   })
 

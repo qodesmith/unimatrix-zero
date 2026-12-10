@@ -1,7 +1,12 @@
 import os from 'node:os'
 import path from 'node:path'
 
-export {probeClaudeSandbox, probeCodexSandbox, probeDeps} from './probe'
+export {
+  createProbeFeed,
+  probeClaudeSandbox,
+  probeCodexSandbox,
+  probeDeps,
+} from './probe'
 
 export interface UserHome {
   home: string

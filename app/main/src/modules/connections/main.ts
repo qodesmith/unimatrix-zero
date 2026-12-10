@@ -8,7 +8,7 @@ import type {
   Model,
   ProviderId,
   ProviderStatus,
-  Sandbox,
+  SandboxAvailability,
   SignInFinished,
   SignInStep,
   SignInUpdate,
@@ -51,7 +51,7 @@ export function createConnections({
   const {providers} = schema
   const hostStatuses = new Map<ProviderId, HostStatus>()
   const capabilities = new Map<ProviderId, Capabilities>()
-  const sandboxes = new Map<ProviderId, Sandbox>()
+  const sandboxes = new Map<ProviderId, SandboxAvailability>()
   let signIn: SignInStep | null = null
 
   function accountOf(provider: ProviderId): Account | null {
@@ -127,7 +127,7 @@ export function createConnections({
       .run()
   }
 
-  function applySandbox(provider: ProviderId, sandbox: Sandbox) {
+  function applySandbox(provider: ProviderId, sandbox: SandboxAvailability) {
     sandboxes.set(provider, sandbox)
     publishStatus(provider)
   }

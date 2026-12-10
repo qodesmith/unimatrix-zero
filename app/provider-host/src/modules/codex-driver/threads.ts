@@ -1,7 +1,7 @@
 import type {UserHome} from '#modules/sandbox/main'
 import type {SkillRules} from './skills'
 import type {ReplyRequest} from '@uz/contract/host'
-import type {Sandbox} from '@uz/contract/providers'
+import type {SandboxAvailability} from '@uz/contract/providers'
 
 import {credentialFolders, packageCaches, userHome} from '#modules/sandbox/main'
 import {otherTreeFolders, workingCopySplits} from '#modules/tree-folder/main'
@@ -33,7 +33,7 @@ type Configured = Pick<
 
 export function isSandboxed(
   {permissionMode}: Pick<ReplyRequest, 'permissionMode'>,
-  sandbox: Sandbox
+  sandbox: SandboxAvailability
 ) {
   return permissionMode !== 'full-access' && sandbox.available
 }
@@ -76,7 +76,7 @@ function sandboxProfile(request: Configured, user: UserHome) {
  */
 export function configOf(
   request: Configured,
-  sandbox: Sandbox,
+  sandbox: SandboxAvailability,
   platform: NodeJS.Platform,
   skillRules: SkillRules = {}
 ) {

@@ -1,5 +1,5 @@
 import type {SignInRequest} from '@uz/contract/host'
-import type {Sandbox} from '@uz/contract/providers'
+import type {SandboxAvailability} from '@uz/contract/providers'
 import type {ProgramTarget} from '@uz/vendor-program'
 
 import {getProgramReady} from '@uz/vendor-program'
@@ -11,7 +11,6 @@ import {z} from 'zod'
 
 export interface ProbeDeps {
   platform: NodeJS.Platform
-  /** Resolves true when the program exits 0. */
   succeeds: (file: string, args: string[]) => Promise<boolean>
   isExecutable: (file: string) => Promise<boolean>
   /** Downloads each that isn't in place; false when one couldn't be. */
@@ -26,9 +25,12 @@ export interface WindowsBuild {
   revision: number
 }
 
+/** `Win32_LogicalDisk`'s drive types. */
+const NETWORK_DRIVE = 4
+const DISC_DRIVE = 5
+
 const WindowsDriveSchema = z.object({
   DeviceID: z.string(),
-  /** `Win32_LogicalDisk`'s: 4 is a network drive, 5 a CD or DVD drive. */
   DriveType: z.int(),
   /** Null for a drive with no disc in it. */
   Size: z.number().nullable(),
@@ -41,10 +43,12 @@ export type WindowsDrive = z.infer<typeof WindowsDriveSchema>
  * denies any path once it can't open one of them (ADR 0018).
  */
 function outOfReach({DriveType, Size}: WindowsDrive) {
-  return DriveType === 4 || (DriveType === 5 && Size !== null)
+  return (
+    DriveType === NETWORK_DRIVE || (DriveType === DISC_DRIVE && Size !== null)
+  )
 }
 
-const AVAILABLE: Sandbox = {available: true}
+const AVAILABLE: SandboxAvailability = {available: true}
 
 // Neither vendor notices that bubblewrap can't run: every command fails with
 // `No permissions to create new namespace` instead (ADR 0018).
@@ -53,7 +57,7 @@ const BWRAP_PROBE = ['--unshare-user', '--ro-bind', '/', '/', 'true']
 const APPARMOR_USERNS = '/proc/sys/kernel/apparmor_restrict_unprivileged_userns'
 
 /** Windows 11 24H2 and 25H2: the builds where ChatGPT desktop prefers MXC. */
-const MXC_FROM = new Map([
+const MXC_FIRST_REVISION = new Map([
   [26100, 9278],
   [26200, 9278],
 ])
@@ -63,7 +67,7 @@ const LATEST_MXC_BUILD = 26200
 function hasMxc({build, revision}: WindowsBuild) {
   if (build > LATEST_MXC_BUILD) return true
 
-  const from = MXC_FROM.get(build)
+  const from = MXC_FIRST_REVISION.get(build)
 
   return from !== undefined && revision >= from
 }
@@ -71,7 +75,7 @@ function hasMxc({build, revision}: WindowsBuild) {
 async function probeBubblewrap(
   bwrap: string,
   deps: ProbeDeps
-): Promise<Sandbox> {
+): Promise<SandboxAvailability> {
   if (await deps.succeeds(bwrap, BWRAP_PROBE)) return AVAILABLE
 
   const restricted = (await deps.readText(APPARMOR_USERNS))?.trim() === '1'
@@ -85,14 +89,17 @@ async function probeBubblewrap(
 export async function probeClaudeSandbox(
   {helpers}: Pick<SignInRequest, 'helpers'>,
   deps: ProbeDeps
-): Promise<Sandbox> {
+): Promise<SandboxAvailability> {
   if (deps.platform === 'darwin') return AVAILABLE
 
   if (deps.platform !== 'linux') {
-    return {available: false, reason: 'none-here'}
+    return {available: false, reason: 'not-on-this-platform'}
   }
 
-  const missing: Sandbox = {available: false, reason: 'helpers-missing'}
+  const missing: SandboxAvailability = {
+    available: false,
+    reason: 'helpers-missing',
+  }
 
   if (!helpers || !(await deps.ready(helpers.programs))) return missing
 
@@ -120,12 +127,13 @@ async function firstOnPath(
   return null
 }
 
-async function probeMxc(deps: ProbeDeps): Promise<Sandbox> {
+async function probeMxc(deps: ProbeDeps): Promise<SandboxAvailability> {
   const build = await deps.windowsBuild()
 
-  if (!build || !hasMxc(build)) {
-    return {available: false, reason: 'update-windows'}
-  }
+  // A build it couldn't read is no reason to tell the user to update Windows.
+  if (!build) return {available: false, reason: 'blocked'}
+
+  if (!hasMxc(build)) return {available: false, reason: 'update-windows'}
 
   const drives = await deps.windowsDrives()
 
@@ -142,13 +150,13 @@ export async function probeCodexSandbox(
   {program}: Pick<SignInRequest, 'program'>,
   searchPath: string | undefined,
   deps: ProbeDeps
-): Promise<Sandbox> {
+): Promise<SandboxAvailability> {
   if (deps.platform === 'darwin') return AVAILABLE
 
   if (deps.platform === 'win32') return probeMxc(deps)
 
   if (deps.platform !== 'linux' || !program) {
-    return {available: false, reason: 'none-here'}
+    return {available: false, reason: 'not-on-this-platform'}
   }
 
   const own = path.join(program.path, 'codex-resources', 'bwrap')
@@ -275,5 +283,25 @@ export function probeDeps(platform: NodeJS.Platform): ProbeDeps {
     // The build changes only across a restart of Windows.
     windowsBuild: async () => (windows ??= readWindowsBuild()),
     windowsDrives: readWindowsDrives,
+  }
+}
+
+/** Each probe's result reaches every listener, so the Settings line follows it. */
+export function createProbeFeed<Args extends unknown[]>(
+  probe: (...args: Args) => Promise<SandboxAvailability>
+) {
+  const listeners = new Set<(sandbox: SandboxAvailability) => void>()
+
+  return {
+    probeSandbox: async (...args: Args) => {
+      const sandbox = await probe(...args)
+
+      for (const listener of listeners) listener(sandbox)
+
+      return sandbox
+    },
+    onSandboxProbed: (listener: (sandbox: SandboxAvailability) => void) => {
+      listeners.add(listener)
+    },
   }
 }

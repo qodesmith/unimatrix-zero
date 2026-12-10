@@ -4,7 +4,7 @@ import type {Running} from './running'
 import type {LoadedThread, ThreadConfig} from './threads'
 import type {ParamsOf} from './wire'
 import type {ReplyRequest, ReplySession} from '@uz/contract/host'
-import type {Sandbox} from '@uz/contract/providers'
+import type {SandboxAvailability} from '@uz/contract/providers'
 
 import {isDeepStrictEqual} from 'node:util'
 
@@ -79,7 +79,11 @@ export function createRestore(deps: RestoreDeps) {
       session,
       dropFrom,
       sandbox,
-    }: {session: ReplySession; dropFrom: string | null; sandbox: Sandbox},
+    }: {
+      session: ReplySession
+      dropFrom: string | null
+      sandbox: SandboxAvailability
+    },
     config: ThreadConfig
   ): Promise<Restored> {
     const {configDir} = request.vendorProgram

@@ -8,7 +8,7 @@ import type {
   SessionFile,
   Thread,
 } from '@uz/contract/host'
-import type {Sandbox} from '@uz/contract/providers'
+import type {SandboxAvailability} from '@uz/contract/providers'
 
 import {RequestRefused} from '#modules/failures/main'
 import {earlierPrompted} from '#modules/prompt-content/main'
@@ -53,7 +53,7 @@ function modeAskingOf({permissionMode}: ReplyRequest): Asking {
 
 // Where the Sandbox can't run, `on-request` has nothing to ask about, and
 // losing the Sandbox must not also remove the cards (ADR 0018).
-function askingOf(request: ReplyRequest, sandbox: Sandbox): Asking {
+function askingOf(request: ReplyRequest, sandbox: SandboxAvailability): Asking {
   const asking = modeAskingOf(request)
 
   return request.permissionMode === 'full-access' || sandbox.available
@@ -62,7 +62,7 @@ function askingOf(request: ReplyRequest, sandbox: Sandbox): Asking {
 }
 
 // A `sandbox` here would replace the profile in the thread's `config`.
-function threadAccessOf(request: ReplyRequest, sandbox: Sandbox) {
+function threadAccessOf(request: ReplyRequest, sandbox: SandboxAvailability) {
   const asking = askingOf(request, sandbox)
 
   return isSandboxed(request, sandbox)
@@ -74,7 +74,10 @@ function threadAccessOf(request: ReplyRequest, sandbox: Sandbox) {
  * A `sandboxPolicy` replaces the thread's profile for good, so a sandboxed turn
  * sends none.
  */
-export function turnAccessOf(request: ReplyRequest, sandbox: Sandbox) {
+export function turnAccessOf(
+  request: ReplyRequest,
+  sandbox: SandboxAvailability
+) {
   return {
     cwd: request.workingCopy,
     ...askingOf(request, sandbox),
@@ -84,7 +87,10 @@ export function turnAccessOf(request: ReplyRequest, sandbox: Sandbox) {
   } satisfies Omit<ParamsOf<'turn/start'>, 'threadId' | 'input'>
 }
 
-export function settingsOf(request: ReplyRequest, sandbox: Sandbox) {
+export function settingsOf(
+  request: ReplyRequest,
+  sandbox: SandboxAvailability
+) {
   return {
     cwd: request.workingCopy,
     ...threadAccessOf(request, sandbox),
@@ -97,7 +103,7 @@ export function settingsOf(request: ReplyRequest, sandbox: Sandbox) {
 export interface Opening {
   server: Pick<AppServer, 'request'>
   threads: Map<string, LoadedThread>
-  sandbox: Sandbox
+  sandbox: SandboxAvailability
   config: ThreadConfig
 }
 

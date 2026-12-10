@@ -100,7 +100,6 @@ interface Saved extends FakeSearch {
   replies?: Reply[]
   streaming?: StreamingReply[]
   firstLaunch?: boolean
-  /** Claude's host found its Sandbox can't run on this computer. */
   noSandbox?: boolean
   settings?: Partial<Settings>
   systemPrompts?: SystemPromptEntry[]

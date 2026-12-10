@@ -1,4 +1,8 @@
-import type {ProviderId, ProviderStatus, Sandbox} from '@uz/contract/providers'
+import type {
+  ProviderId,
+  ProviderStatus,
+  SandboxAvailability,
+} from '@uz/contract/providers'
 
 import {useSelector} from '@tanstack/react-store'
 
@@ -6,7 +10,7 @@ import {useConnectionsStore} from './use-connections'
 
 export interface Unsandboxed {
   provider: ProviderId
-  reason: Extract<Sandbox, {available: false}>['reason']
+  reason: Extract<SandboxAvailability, {available: false}>['reason']
 }
 
 /** Each connected Provider whose host found its Sandbox can't run here. */

@@ -343,7 +343,7 @@ it('keeps a Model marked as needing an app update when the Provider lists it aga
   })
 })
 
-it('asks a connected Provider for its Models and to probe its Sandbox, and says it is ready, once connected and whenever its host is ready', () => {
+it('asks a connected Provider for its Models and to probe its SandboxAvailability, and says it is ready, once connected and whenever its host is ready', () => {
   const connections = setUp()
   connections.connect('claude')
   connections.applyHostStatus('claude', 'ready')

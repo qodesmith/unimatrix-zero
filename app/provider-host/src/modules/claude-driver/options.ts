@@ -3,7 +3,7 @@ import type {SessionApprovals} from './permissions'
 import type {Options} from '@anthropic-ai/claude-agent-sdk'
 import type {ReplyRequest} from '@uz/contract/host'
 import type {McpServerConfig} from '@uz/contract/mcp-servers'
-import type {Sandbox} from '@uz/contract/providers'
+import type {SandboxAvailability} from '@uz/contract/providers'
 import type {CompactionSettings} from '@uz/contract/settings'
 import type {SkillConfig} from '@uz/contract/skills'
 import type {TreeTools} from '@uz/contract/tools'
@@ -94,7 +94,7 @@ export function replyOptions(
   programPath: string,
   env: NodeJS.ProcessEnv,
   platform: NodeJS.Platform,
-  probed: Sandbox,
+  probed: SandboxAvailability,
   asking: SessionApprovals,
   mcpTools: SessionMcpTools
 ): Options {

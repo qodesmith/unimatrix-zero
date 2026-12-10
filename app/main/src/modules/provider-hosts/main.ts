@@ -19,7 +19,7 @@ import type {
   Model,
   ProviderId,
   ProviderStatus,
-  Sandbox,
+  SandboxAvailability,
   SignInUpdate,
 } from '@uz/contract/providers'
 import type {ReplyEvent} from '@uz/contract/turns'
@@ -85,7 +85,7 @@ interface ProviderHostsOptions {
   onReplyRecorded: (provider: ProviderId, recorded: ReplyRecorded) => void
   onSignInUpdate: (provider: ProviderId, update: SignInUpdate) => void
   onModels: (provider: ProviderId, models: Model[]) => void
-  onSandbox: (provider: ProviderId, sandbox: Sandbox) => void
+  onSandbox: (provider: ProviderId, sandbox: SandboxAvailability) => void
   onSessionStore: (
     provider: ProviderId,
     request: SessionStoreRequest

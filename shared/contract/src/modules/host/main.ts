@@ -2,7 +2,7 @@ import type {
   Capabilities,
   Connection,
   Model,
-  Sandbox,
+  SandboxAvailability,
   SignInUpdate,
   Usage,
 } from '#modules/providers/main'
@@ -19,7 +19,7 @@ import {
   CapabilitiesSchema,
   McpServerStatusEvent,
   ModelSchema,
-  SandboxSchema,
+  SandboxAvailabilitySchema,
   SignInUpdateSchema,
 } from '#modules/providers/main'
 import {CompactionSettingsSchema} from '#modules/settings/main'
@@ -283,8 +283,8 @@ export interface ProviderDriver {
   listModels(vendorProgram: SignInRequest): Promise<Model[]>
   onModelsChanged(listener: (models: Model[]) => void): void
   /** Also run before each session, whose result reaches the same listeners. */
-  probeSandbox(vendorProgram: SignInRequest): Promise<Sandbox>
-  onSandboxProbed(listener: (sandbox: Sandbox) => void): void
+  probeSandbox(vendorProgram: SignInRequest): Promise<SandboxAvailability>
+  onSandboxProbed(listener: (sandbox: SandboxAvailability) => void): void
   smallestModel(): Promise<string | null>
   readUsage(): Promise<Usage>
   /** Ends with `RUN_FINISHED`, even after `stop`. */
@@ -398,7 +398,7 @@ export const HostModelsChangedMessage = z.strictObject({
 
 export const SandboxProbedMessage = z.strictObject({
   type: z.literal('SANDBOX_PROBED'),
-  sandbox: SandboxSchema,
+  sandbox: SandboxAvailabilitySchema,
 })
 
 export const OneShotFinishedMessage = z.strictObject({

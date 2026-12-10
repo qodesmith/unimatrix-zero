@@ -1,8 +1,13 @@
 import type {ContentEvent, Ending, ReplyRun} from '#modules/reply-runs/main'
 import type {ProviderDriver, ReplyRequest} from '@uz/contract/host'
-import type {Capabilities, Model, Sandbox} from '@uz/contract/providers'
+import type {
+  Capabilities,
+  Model,
+  SandboxAvailability,
+} from '@uz/contract/providers'
 
 import {createReplyRuns} from '#modules/reply-runs/main'
+import {createProbeFeed} from '#modules/sandbox/main'
 import {PROVIDER_CAPABILITIES} from '@uz/contract/provider-capabilities'
 import {randomUUID} from 'node:crypto'
 import os from 'node:os'
@@ -105,7 +110,7 @@ interface FakeDriverOptions {
   delayMs?: number
   signInAnswerMs?: number | null
   capabilities?: Capabilities
-  sandbox?: Sandbox
+  sandbox?: SandboxAvailability
 }
 
 export function createFakeDriver({
@@ -114,7 +119,7 @@ export function createFakeDriver({
   capabilities = PROVIDER_CAPABILITIES.claude,
   sandbox = {available: true},
 }: FakeDriverOptions = {}): ProviderDriver {
-  const probedListeners = new Set<(probed: Sandbox) => void>()
+  const probed = createProbeFeed(async () => sandbox)
 
   async function* write(
     request: ReplyRequest,
@@ -263,14 +268,7 @@ export function createFakeDriver({
     }),
     listModels: async () => FAKE_MODELS,
     onModelsChanged: () => undefined,
-    probeSandbox: async () => {
-      for (const listener of probedListeners) listener(sandbox)
-
-      return sandbox
-    },
-    onSandboxProbed: listener => {
-      probedListeners.add(listener)
-    },
+    ...probed,
     smallestModel: async () => 'fake-small',
     readUsage: async () => ({windows: []}),
     ...createFakeSignIn({delayMs, answerMs: signInAnswerMs}),

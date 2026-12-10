@@ -3,11 +3,15 @@ import type {ClaudeSignInDeps} from './sign-in'
 import type {ClaudeRepliesDeps} from './streaming'
 import type {SpawnOptions} from '@anthropic-ai/claude-agent-sdk'
 import type {ProviderDriver, SignInRequest} from '@uz/contract/host'
-import type {Sandbox} from '@uz/contract/providers'
+import type {SandboxAvailability} from '@uz/contract/providers'
 
 import {createApprovals} from '#modules/approvals/main'
 import {idleFor} from '#modules/idle/main'
-import {probeClaudeSandbox, probeDeps} from '#modules/sandbox/main'
+import {
+  createProbeFeed,
+  probeClaudeSandbox,
+  probeDeps,
+} from '#modules/sandbox/main'
 import {
   macHasDeveloperTools,
   withAppFolders,
@@ -82,7 +86,7 @@ type ClaudeDriverOptions = Pick<ClaudeRepliesDeps, 'store'> &
   > & {
     env?: NodeJS.ProcessEnv
     hasDeveloperTools?: typeof macHasDeveloperTools
-    probe?: (vendorProgram: SignInRequest) => Promise<Sandbox>
+    probe?: (vendorProgram: SignInRequest) => Promise<SandboxAvailability>
   }
 
 export function createClaudeDriver({
@@ -106,15 +110,7 @@ export function createClaudeDriver({
     )
   }
 
-  const probedListeners = new Set<(sandbox: Sandbox) => void>()
-
-  async function probeSandbox(vendorProgram: SignInRequest) {
-    const sandbox = await probe(vendorProgram)
-
-    for (const listener of probedListeners) listener(sandbox)
-
-    return sandbox
-  }
+  const {probeSandbox, onSandboxProbed} = createProbeFeed(probe)
 
   const models = createModelList(readModelsWith(hostEnv))
   const approvals = createApprovals()
@@ -152,9 +148,7 @@ export function createClaudeDriver({
     listModels: models.list,
     onModelsChanged: models.onChanged,
     probeSandbox,
-    onSandboxProbed: listener => {
-      probedListeners.add(listener)
-    },
+    onSandboxProbed,
     smallestModel: async () => SMALLEST_MODEL,
     readUsage: notYet,
     startReply: replies.startReply,

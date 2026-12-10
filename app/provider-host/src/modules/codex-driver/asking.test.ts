@@ -1,7 +1,7 @@
 import type {ApprovalRequest} from './approval-wire'
 import type {Received} from './asking'
 import type {ApprovalGrant} from '@uz/contract/permissions'
-import type {Sandbox} from '@uz/contract/providers'
+import type {SandboxAvailability} from '@uz/contract/providers'
 
 import {createApprovals} from '#modules/approvals/main'
 import {ReplyRequestSchema} from '@uz/contract/host'
@@ -29,7 +29,7 @@ type CommandParams = Extract<
 
 function setUp(
   grants: ApprovalGrant[] = [],
-  sandbox: Sandbox = {available: false, reason: 'blocked'}
+  sandbox: SandboxAvailability = {available: false, reason: 'blocked'}
 ) {
   const responses: unknown[] = []
   const shown: Extract<Received, {method: 'shown'}>['event'][] = []

@@ -6,11 +6,15 @@ import type {
   ProviderDriver,
   SignInRequest,
 } from '@uz/contract/host'
-import type {Sandbox} from '@uz/contract/providers'
+import type {SandboxAvailability} from '@uz/contract/providers'
 
 import {createApprovals} from '#modules/approvals/main'
 import {idleFor} from '#modules/idle/main'
-import {probeCodexSandbox, probeDeps} from '#modules/sandbox/main'
+import {
+  createProbeFeed,
+  probeCodexSandbox,
+  probeDeps,
+} from '#modules/sandbox/main'
 import {
   macHasDeveloperTools,
   withAppFolders,
@@ -58,7 +62,7 @@ interface CodexDriverOptions {
   probe?: (
     vendorProgram: SignInRequest,
     searchPath: string | undefined
-  ) => Promise<Sandbox>
+  ) => Promise<SandboxAvailability>
 }
 
 export function createCodexDriver({
@@ -90,18 +94,10 @@ export function createCodexDriver({
     return withAppFolders(await withLoginPath(env), request, hasDeveloperTools)
   }
 
-  const probedListeners = new Set<(sandbox: Sandbox) => void>()
-
-  async function probeSandbox(vendorProgram: SignInRequest) {
-    const sandbox = await probe(
-      vendorProgram,
-      (await envOf(vendorProgram)).PATH
-    )
-
-    for (const listener of probedListeners) listener(sandbox)
-
-    return sandbox
-  }
+  const {probeSandbox, onSandboxProbed} = createProbeFeed(
+    async (vendorProgram: SignInRequest) =>
+      probe(vendorProgram, (await envOf(vendorProgram)).PATH)
+  )
 
   async function open(request: SignInRequest, statuses = mcpStatuses) {
     const {program, configDir} = request
@@ -167,9 +163,7 @@ export function createCodexDriver({
     listModels: replies.listModels,
     onModelsChanged: () => undefined,
     probeSandbox,
-    onSandboxProbed: listener => {
-      probedListeners.add(listener)
-    },
+    onSandboxProbed,
     smallestModel: async () => null,
     readUsage: notYet,
     startReply: request => {
