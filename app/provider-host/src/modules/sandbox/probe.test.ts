@@ -1,6 +1,6 @@
 import type {ProbeDeps, WindowsBuild, WindowsDrive} from './probe'
 
-import path from 'node:path'
+import {posix} from 'node:path'
 import {describe, expect, it} from 'vitest'
 
 import {probeClaudeSandbox, probeCodexSandbox, probeDeps} from './probe'
@@ -57,7 +57,9 @@ function machine({
   return {deps, ran, readied}
 }
 
-const HELPERS_PRESENT = ['bwrap', 'socat'].map(name => path.join(HELPERS, name))
+const HELPERS_PRESENT = ['bwrap', 'socat'].map(name =>
+  posix.join(HELPERS, name)
+)
 
 const DOWNLOADS = {
   folder: HELPERS,
@@ -90,14 +92,14 @@ describe('Claude', () => {
       available: true,
     })
     expect(readied).toEqual(HELPERS_PRESENT)
-    expect(ran).toEqual([[path.join(HELPERS, 'bwrap'), ...PROBE]])
+    expect(ran).toEqual([[posix.join(HELPERS, 'bwrap'), ...PROBE]])
   })
 
   it.each([
     ['no helpers named', undefined, HELPERS_PRESENT, true],
     ['helpers that couldn’t download', DOWNLOADS, HELPERS_PRESENT, false],
-    ['no bubblewrap', DOWNLOADS, [path.join(HELPERS, 'socat')], true],
-    ['no socat', DOWNLOADS, [path.join(HELPERS, 'bwrap')], true],
+    ['no bubblewrap', DOWNLOADS, [posix.join(HELPERS, 'socat')], true],
+    ['no socat', DOWNLOADS, [posix.join(HELPERS, 'bwrap')], true],
   ])(
     'on Linux with %s, has no Sandbox and runs nothing',
     async (_case, helpers, executables, downloads) => {
@@ -143,7 +145,7 @@ const CODEX_PROGRAM = {
   },
 }
 
-const OWN_BWRAP = path.join(CODEX, 'codex-resources', 'bwrap')
+const OWN_BWRAP = posix.join(CODEX, 'codex-resources', 'bwrap')
 
 describe('Codex', () => {
   it.each([
@@ -226,7 +228,7 @@ describe('Codex', () => {
     expect(
       await probeCodexSandbox(
         CODEX_PROGRAM,
-        ['', '/home/sam/bin', '/usr/local/bin'].join(path.delimiter),
+        ['', '/home/sam/bin', '/usr/local/bin'].join(posix.delimiter),
         deps
       )
     ).toEqual({available: true})
