@@ -1,12 +1,11 @@
 import type {Draft} from '../drafts'
 import type {FieldSize} from './PromptField'
 import type {Attachment} from '@uz/contract/attachments'
-import type {ProviderId} from '@uz/contract/providers'
 import type {ComponentProps, DragEvent, KeyboardEvent, Ref} from 'react'
 
 import {AttachmentList, useAttachmentAdds} from '#modules/attachments/main'
 import {ModelPicker, useModelPick} from '#modules/models/main'
-import {PermissionModeLabel, useSandboxNotice} from '#modules/permissions/main'
+import {PermissionModeLabel, useTreeMode} from '#modules/permissions/main'
 import {useSettings} from '#modules/settings/main'
 import {WorkInFolderDialog} from '#modules/tree-files/main'
 import {useTree} from '#modules/trees/main'
@@ -83,19 +82,12 @@ function DraftAttachments(props: ComponentProps<typeof AttachmentList>) {
   )
 }
 
-/** Tells the user at the first Reply sent to a Provider whose Sandbox can't run. */
-function useSentSandboxNotice(treeId: string) {
-  const {permissionMode} = useSettings()
-  const mode = useTree(treeId)?.permissionMode ?? permissionMode
-  const sandbox = useSandboxNotice()
-
-  return (provider: ProviderId) => sandbox.sent(mode, provider)
+function useOwnMode(treeId: string) {
+  return useTree(treeId)?.permissionMode ?? null
 }
 
 function TreePermissionModeLabel({treeId}: {treeId: string}) {
-  const ownMode = useTree(treeId)?.permissionMode ?? null
-
-  return <PermissionModeLabel treeId={treeId} ownMode={ownMode} />
+  return <PermissionModeLabel treeId={treeId} ownMode={useOwnMode(treeId)} />
 }
 
 export function PromptInput({
@@ -111,7 +103,7 @@ export function PromptInput({
 }: PromptInputProps) {
   const promptSend = usePromptSend(treeId, parentReplyId)
   const {sendKey} = useSettings()
-  const tellSent = useSentSandboxNotice(treeId)
+  const tellSent = useTreeMode(treeId, useOwnMode(treeId)).sent
   const form = useRef<HTMLFormElement>(null)
   const [ownDraft, setOwnDraft] = useState(EMPTY_DRAFT)
   const [fieldSize, setFieldSize] = useState<FieldSize | null>(null)

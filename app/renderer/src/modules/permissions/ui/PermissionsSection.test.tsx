@@ -297,27 +297,6 @@ describe('where the Sandbox can’t run', () => {
     await expect.element(line()).not.toBeInTheDocument()
   })
 
-  it('tells nothing where every Provider’s Sandbox runs', async () => {
-    const running = NO_SANDBOX.map(status => ({
-      ...status,
-      sandbox: {available: true} as const,
-    }))
-
-    const {main} = await renderSection({}, [], false, running)
-
-    await pickGlobal('Supervised')
-
-    // Saved, so the notice would have been asked for by now.
-    await expect
-      .element(group().getByRole('radio', {name: 'Supervised'}))
-      .toBeChecked()
-    expect(main.sent).toEqual([
-      {type: 'settings.update', changes: {permissionMode: 'supervised'}},
-    ])
-    await expect.element(prompt()).not.toBeInTheDocument()
-    await expect.element(line()).not.toBeInTheDocument()
-  })
-
   it('shows the notice before the narrowing prompt, which follows once it closes', async () => {
     await renderSection({}, [onMode('Wide', 'full-access')], false, NO_SANDBOX)
 

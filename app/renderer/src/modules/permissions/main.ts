@@ -6,4 +6,4 @@ export {TreePermissions} from './ui/TreePermissions'
 
 export {SandboxNoticeProvider} from './ui/SandboxNotice'
 
-export {useSandboxNotice} from './use-sandbox-notice'
+export {useTreeMode} from './tree-mode'

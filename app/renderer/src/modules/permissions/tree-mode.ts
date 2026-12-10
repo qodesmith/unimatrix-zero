@@ -1,4 +1,5 @@
 import type {PermissionMode} from '@uz/contract/permissions'
+import type {ProviderId} from '@uz/contract/providers'
 
 import {useCommand} from '#modules/bridge/main'
 import {useSettings} from '#modules/settings/main'
@@ -36,12 +37,14 @@ export function useTreeMode(treeId: string, ownMode: PermissionMode | null) {
   }
 
   const choice: TreeModeChoice = ownMode ?? 'global'
+  const effective = ownMode ?? globalMode
 
   return {
-    effective: ownMode ?? globalMode,
+    effective,
     choice,
     choices,
     choose,
+    sent: (provider: ProviderId) => sandbox.sent(effective, provider),
     error: command.error,
   }
 }

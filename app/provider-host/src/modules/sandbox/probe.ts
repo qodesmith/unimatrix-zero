@@ -221,7 +221,7 @@ async function isExecutable(file: string) {
   }
 }
 
-async function downloadMissing(targets: ProgramTarget[]) {
+async function readyAll(targets: ProgramTarget[]) {
   try {
     for (const target of targets) {
       const signal = AbortSignal.timeout(120_000)
@@ -233,6 +233,24 @@ async function downloadMissing(targets: ProgramTarget[]) {
   } catch {
     return false
   }
+}
+
+const downloading = new Map<string, Promise<boolean>>()
+
+/**
+ * Main's probe and each session's can overlap, and two downloads of one helper
+ * delete each other's file, so a probe joins the one already running.
+ */
+async function downloadMissing(targets: ProgramTarget[]) {
+  const key = targets.map(target => target.path).join('\0')
+  let running = downloading.get(key)
+
+  if (!running) {
+    running = readyAll(targets).finally(() => downloading.delete(key))
+    downloading.set(key, running)
+  }
+
+  return running
 }
 
 async function readText(file: string) {

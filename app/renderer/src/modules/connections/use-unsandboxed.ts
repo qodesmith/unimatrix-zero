@@ -14,7 +14,7 @@ export interface Unsandboxed {
 }
 
 /** Each connected Provider whose host found its Sandbox can't run here. */
-function unsandboxed(statuses: readonly ProviderStatus[]) {
+export function unsandboxed(statuses: readonly ProviderStatus[]) {
   return statuses.flatMap(({provider, sandbox}): Unsandboxed[] =>
     sandbox?.available === false ? [{provider, reason: sandbox.reason}] : []
   )

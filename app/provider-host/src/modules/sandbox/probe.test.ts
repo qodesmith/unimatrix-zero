@@ -1,9 +1,11 @@
 import type {ProbeDeps, WindowsBuild, WindowsDrive} from './probe'
 
 import {ManifestSchema} from '@uz/contract/manifest'
+import {createHash} from 'node:crypto'
 import fs from 'node:fs/promises'
+import os from 'node:os'
 import path, {posix} from 'node:path'
-import {describe, expect, it} from 'vitest'
+import {describe, expect, it, onTestFinished, vi} from 'vitest'
 
 import {probeClaudeSandbox, probeCodexSandbox, probeDeps} from './probe'
 
@@ -114,6 +116,52 @@ describe('Claude', () => {
       expect(ran).toEqual([])
     }
   )
+
+  it('on Linux, downloads each helper once when two probes overlap, and both have the Sandbox', async () => {
+    const folder = await fs.mkdtemp(path.join(os.tmpdir(), 'uz-helpers-'))
+    onTestFinished(async () => fs.rm(folder, {recursive: true, force: true}))
+
+    const programs = ['bwrap', 'socat'].map(name => {
+      const bytes = new TextEncoder().encode(name)
+
+      return {
+        path: posix.join(folder, name),
+        bytes,
+        build: {
+          url: `https://example.com/${name}`,
+          sha256: createHash('sha256').update(bytes).digest('hex'),
+          size: bytes.byteLength,
+        },
+      }
+    })
+
+    const fetched: string[] = []
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => {
+        fetched.push(url)
+
+        const program = programs.find(({build}) => build.url === url)
+
+        return new Response(program?.bytes)
+      })
+    )
+    onTestFinished(() => {
+      vi.unstubAllGlobals()
+    })
+
+    const deps = {...probeDeps('linux'), succeeds: async () => true}
+    const helpers = {folder, programs}
+
+    expect(
+      await Promise.all([
+        probeClaudeSandbox({helpers}, deps),
+        probeClaudeSandbox({helpers}, deps),
+      ])
+    ).toEqual([{available: true}, {available: true}])
+    expect(fetched).toEqual(programs.map(({build}) => build.url))
+  })
 
   it.each([
     ['1\n', 'blocked-by-apparmor'],
