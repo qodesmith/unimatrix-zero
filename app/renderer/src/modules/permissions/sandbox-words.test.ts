@@ -1,6 +1,6 @@
-import {expect, it} from 'vitest'
+import {describe, expect, it} from 'vitest'
 
-import {sandboxLine, stillAsks} from './sandbox-words'
+import {sandboxLine, sandboxNoticeFor, stillAsks} from './sandbox-words'
 
 it('names each Provider whose commands can reach more, in plain words, and says nothing where every Sandbox runs', () => {
   expect(sandboxLine([])).toBeNull()
@@ -28,6 +28,30 @@ it('says a Windows update would bring the Sandbox only for the Provider it would
   ).toBe(
     'On this computer, Claude’s and ChatGPT’s commands aren’t kept to the Tree’s files and off the internet. Update Windows, and ChatGPT’s will be.'
   )
+})
+
+describe('the notice on picking a mode', () => {
+  const both = [
+    {provider: 'claude', reason: 'not-on-this-platform'},
+    {provider: 'chatgpt', reason: 'update-windows'},
+  ] as const
+
+  it('shows nothing under Full access, which doesn’t use the Sandbox', () => {
+    expect(sandboxNoticeFor('full-access', both, [])).toBeNull()
+  })
+
+  it('shows nothing once every Provider has been told', () => {
+    expect(
+      sandboxNoticeFor('supervised', both, ['claude', 'chatgpt'])
+    ).toBeNull()
+  })
+
+  it('names only the Provider not yet told, and adds it to those told', () => {
+    expect(sandboxNoticeFor('supervised', both, ['claude'])).toEqual({
+      line: 'On this computer, ChatGPT’s commands aren’t kept to the Tree’s files and off the internet. Update Windows, and ChatGPT’s will be.',
+      toldFor: ['claude', 'chatgpt'],
+    })
+  })
 })
 
 it('says the Reviewer still decides under Auto, and that every other mode still asks', () => {

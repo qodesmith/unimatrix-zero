@@ -4,7 +4,12 @@ import {useUnsandboxed} from '#modules/connections/main'
 import {useSettings, useUpdateSettings} from '#modules/settings/main'
 import {useState} from 'react'
 
-import {sandboxLine, stillAsks, usesSandbox} from './sandbox-words'
+import {
+  sandboxLine,
+  sandboxNoticeFor,
+  stillAsks,
+  usesSandbox,
+} from './sandbox-words'
 
 export interface SandboxNoticeWords {
   line: string
@@ -29,21 +34,12 @@ export function useSandboxNotice() {
   const line = sandboxLine(found)
 
   function chosen(mode: PermissionMode) {
-    const untold = found.filter(
-      ({provider}) => !sandboxNoticeShownFor.includes(provider)
-    )
+    const told = sandboxNoticeFor(mode, found, sandboxNoticeShownFor)
 
-    const untoldLine = sandboxLine(untold)
+    if (told === null) return
 
-    if (!usesSandbox(mode) || untoldLine === null) return
-
-    setShown({mode, line: untoldLine})
-    void update({
-      sandboxNoticeShownFor: [
-        ...sandboxNoticeShownFor,
-        ...untold.map(({provider}) => provider),
-      ],
-    })
+    setShown({mode, line: told.line})
+    void update({sandboxNoticeShownFor: told.toldFor})
   }
 
   const notice: SandboxNoticeWords | null =

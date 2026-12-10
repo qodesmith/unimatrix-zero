@@ -1,5 +1,6 @@
 import type {Unsandboxed} from '#modules/connections/main'
 import type {PermissionMode} from '@uz/contract/permissions'
+import type {ProviderId} from '@uz/contract/providers'
 
 import {PROVIDER_NAMES} from '@uz/contract/providers'
 
@@ -27,6 +28,22 @@ export function sandboxLine(found: readonly Unsandboxed[]) {
       : ` Update Windows, and ${possessive(fixable)} will be.`
 
   return `On this computer, ${possessive(found)} commands aren’t kept to the Tree’s files and off the internet.${update}`
+}
+
+/** Names only the Providers not yet told, once each (ADR 0018). */
+export function sandboxNoticeFor(
+  mode: PermissionMode,
+  found: readonly Unsandboxed[],
+  toldFor: readonly ProviderId[]
+) {
+  if (!usesSandbox(mode)) return null
+
+  const untold = found.filter(({provider}) => !toldFor.includes(provider))
+  const line = sandboxLine(untold)
+
+  if (line === null) return null
+
+  return {line, toldFor: [...toldFor, ...untold.map(({provider}) => provider)]}
 }
 
 export function stillAsks(mode: PermissionMode) {
