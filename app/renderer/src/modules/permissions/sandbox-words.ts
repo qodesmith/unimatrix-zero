@@ -6,7 +6,9 @@ import {PROVIDER_NAMES} from '@uz/contract/providers'
 
 import {MODE_NAMES} from './modes'
 
-export function usesSandbox(mode: PermissionMode) {
+type SandboxMode = Exclude<PermissionMode, 'full-access'>
+
+export function usesSandbox(mode: PermissionMode): mode is SandboxMode {
   return mode !== 'full-access'
 }
 
@@ -52,18 +54,21 @@ export function sandboxNoticeFor(
 
   if (line === null) return null
 
-  return {line, toldFor: [...toldFor, ...untold.map(({provider}) => provider)]}
+  return {
+    line,
+    stillAsks: stillAsks(mode),
+    toldFor: [...toldFor, ...untold.map(({provider}) => provider)],
+  }
 }
 
 /** Says no more than both Providers keep to with the Sandbox off. */
-export function stillAsks(mode: PermissionMode) {
+export function stillAsks(mode: SandboxMode) {
   switch (mode) {
     case 'auto':
       return 'Under Auto, the Reviewer still decides before a command runs.'
     case 'auto-accept-edits':
       return 'Under Auto-accept edits, you’re still asked before a command runs, unless it only reads or only changes files in the Tree’s folder.'
     case 'supervised':
-    case 'full-access':
       return `Under ${MODE_NAMES[mode]}, you’re still asked before a command runs, unless it only reads.`
     default:
       throw new Error('Unknown permission mode.')

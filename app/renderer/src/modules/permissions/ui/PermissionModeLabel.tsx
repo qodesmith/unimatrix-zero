@@ -16,7 +16,6 @@ import {toast} from 'sonner'
 
 import {MODE_NAMES} from '../modes'
 import {useTreeMode} from '../tree-mode'
-import {useSandboxNotice} from '../use-sandbox-notice'
 
 interface PermissionModeLabelProps {
   treeId: string
@@ -28,7 +27,6 @@ export function PermissionModeLabel({
   ownMode,
 }: PermissionModeLabelProps) {
   const mode = useTreeMode(treeId, ownMode)
-  const sandbox = useSandboxNotice()
   const name = MODE_NAMES[mode.effective]
   const shown = ownMode === null ? name : `${name} · this Tree`
 
@@ -36,17 +34,11 @@ export function PermissionModeLabel({
     if (mode.error !== null) toast(mode.error)
   }, [mode.error])
 
-  async function pick(choice: TreeModeChoice) {
-    const chosen = await mode.choose(choice)
-
-    if (chosen !== null) sandbox.chosen(chosen)
-  }
-
   return (
     <Select<TreeModeChoice>
       value={mode.choice}
       onValueChange={choice => {
-        if (choice !== null) void pick(choice)
+        if (choice !== null) void mode.choose(choice)
       }}
     >
       <SelectTrigger

@@ -4,12 +4,14 @@ import {useCommand} from '#modules/bridge/main'
 import {useSettings} from '#modules/settings/main'
 
 import {MODES, MODE_NAMES} from './modes'
+import {useSandboxNotice} from './use-sandbox-notice'
 
 export type TreeModeChoice = PermissionMode | 'global'
 
 export function useTreeMode(treeId: string, ownMode: PermissionMode | null) {
   const {permissionMode: globalMode} = useSettings()
   const command = useCommand()
+  const sandbox = useSandboxNotice()
 
   const choices: {
     value: TreeModeChoice
@@ -30,9 +32,7 @@ export function useTreeMode(treeId: string, ownMode: PermissionMode | null) {
       mode: choice === 'global' ? null : choice,
     })
 
-    if (!done) return null
-
-    return choice === 'global' ? globalMode : choice
+    if (done) sandbox.chosen(choice === 'global' ? globalMode : choice)
   }
 
   const choice: TreeModeChoice = ownMode ?? 'global'

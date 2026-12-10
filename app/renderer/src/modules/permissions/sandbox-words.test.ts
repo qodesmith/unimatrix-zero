@@ -60,6 +60,8 @@ describe('the notice', () => {
   it('names only the Provider not yet told, and adds it to those told', () => {
     expect(sandboxNoticeFor('supervised', both, ['claude'])).toEqual({
       line: 'On this computer, ChatGPT’s commands aren’t kept to the Tree’s files and off the internet. Update Windows, and ChatGPT’s will be.',
+      stillAsks:
+        'Under Supervised, you’re still asked before a command runs, unless it only reads.',
       toldFor: ['claude', 'chatgpt'],
     })
   })

@@ -1,4 +1,3 @@
-import type {TreeModeChoice} from '../tree-mode'
 import type {ApprovalGrant} from '@uz/contract/permissions'
 import type {Tree} from '@uz/contract/trees'
 
@@ -20,12 +19,6 @@ export function TreePermissions({tree}: TreePermissionsProps) {
   const mode = useTreeMode(tree.id, tree.permissionMode)
   const sandbox = useSandboxNotice()
 
-  async function pick(choice: TreeModeChoice) {
-    const chosen = await mode.choose(choice)
-
-    if (chosen !== null) sandbox.chosen(chosen)
-  }
-
   return (
     <>
       <div className="flex flex-col gap-3">
@@ -34,7 +27,7 @@ export function TreePermissions({tree}: TreePermissionsProps) {
           reachNote="Applies to this Tree from its next Reply."
           value={mode.choice}
           options={mode.choices}
-          onChange={choice => void pick(choice)}
+          onChange={choice => void mode.choose(choice)}
         />
         <SandboxLine line={sandbox.lineFor(mode.effective)} />
         <Refusal error={mode.error} />

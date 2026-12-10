@@ -3,7 +3,6 @@ import type {ClaudeSignInDeps} from './sign-in'
 import type {ClaudeRepliesDeps} from './streaming'
 import type {SpawnOptions} from '@anthropic-ai/claude-agent-sdk'
 import type {ProviderDriver, SignInRequest} from '@uz/contract/host'
-import type {SandboxAvailability} from '@uz/contract/providers'
 
 import {createApprovals} from '#modules/approvals/main'
 import {idleFor} from '#modules/idle/main'
@@ -86,7 +85,7 @@ type ClaudeDriverOptions = Pick<ClaudeRepliesDeps, 'store'> &
   > & {
     env?: NodeJS.ProcessEnv
     hasDeveloperTools?: typeof macHasDeveloperTools
-    probe?: (vendorProgram: SignInRequest) => Promise<SandboxAvailability>
+    probe?: ProviderDriver['probeSandbox']
   }
 
 export function createClaudeDriver({

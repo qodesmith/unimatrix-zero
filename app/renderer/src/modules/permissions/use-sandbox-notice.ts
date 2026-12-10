@@ -6,12 +6,7 @@ import {useUnsandboxed} from '#modules/connections/main'
 import {useLayout, useUpdateLayout} from '#modules/layout/main'
 import {createContext, use} from 'react'
 
-import {
-  sandboxLine,
-  sandboxNoticeFor,
-  stillAsks,
-  usesSandbox,
-} from './sandbox-words'
+import {sandboxLine, sandboxNoticeFor, usesSandbox} from './sandbox-words'
 
 export interface SandboxNoticeWords {
   line: string
@@ -53,7 +48,7 @@ export function useSandboxNotice() {
 
     if (told === null) return
 
-    show({line: told.line, stillAsks: stillAsks(mode)})
+    show({line: told.line, stillAsks: told.stillAsks})
     void update({sandboxNoticeShownFor: told.toldFor})
   }
 
