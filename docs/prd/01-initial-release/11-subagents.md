@@ -11,4 +11,3 @@ Source: [Subagents on both Providers](https://github.com/qodesmith/unimatrix-zer
 ## Verify while building
 
 - Several Subagents writing to one working copy at once ([#389](https://github.com/qodesmith/unimatrix-zero/issues/389)).
-- Whether a Codex Branch can give more work to a Subagent started before its Fork, which "cannot resume them" above assumes it can't ([#387](https://github.com/qodesmith/unimatrix-zero/issues/387)).
