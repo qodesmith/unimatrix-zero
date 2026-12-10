@@ -13,7 +13,9 @@ function isSettingKey(key: string): key is SettingKey {
 
 const KEYS = Object.keys(SettingsSchema.shape).filter(isSettingKey)
 
-function isPlainObject(value: unknown): value is object {
+function isPlainObject<T>(
+  value: T
+): value is Exclude<T & object, readonly unknown[]> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 

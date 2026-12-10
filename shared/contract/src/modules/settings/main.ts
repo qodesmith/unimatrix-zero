@@ -1,6 +1,7 @@
 import type {ProviderId} from '#modules/providers/main'
 
 import {PermissionModeSchema} from '#modules/permissions/main'
+import {ProviderIdSchema} from '#modules/providers/main'
 import {SystemPromptEntryIdSchema} from '#modules/system-prompts/main'
 import {DEFAULT_TREE_TOOLS, TreeToolsSchema} from '#modules/tools/main'
 import {z} from 'zod'
@@ -63,8 +64,11 @@ export const SettingsSchema = z.strictObject({
   defaultSystemPromptId: SystemPromptEntryIdSchema,
   toolDefaults: TreeToolsSchema,
   permissionMode: PermissionModeSchema,
-  /** Where the Sandbox can't run, the user is told once (ADR 0018). */
-  sandboxNoticeShown: z.boolean(),
+  /**
+   * Where a Provider's Sandbox can't run, the user is told once for that
+   * Provider (ADR 0018).
+   */
+  sandboxNoticeShownFor: z.array(ProviderIdSchema).readonly(),
 })
 
 export type Settings = z.infer<typeof SettingsSchema>
@@ -85,7 +89,7 @@ export const DEFAULT_SETTINGS: Settings = {
   defaultSystemPromptId: 'default',
   toolDefaults: DEFAULT_TREE_TOOLS,
   permissionMode: 'full-access',
-  sandboxNoticeShown: false,
+  sandboxNoticeShownFor: [],
 }
 
 export const SettingsUpdateSchema = SettingsSchema.partial()

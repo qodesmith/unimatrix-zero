@@ -256,7 +256,7 @@ describe('where the Sandbox can’t run', () => {
   const LINE =
     'On this computer, Claude’s commands aren’t kept to the Tree’s files and off the internet.'
 
-  it('tells the user once, on picking a mode that uses the SandboxAvailability, what commands can reach and what still asks, and keeps a line beside the mode while it’s picked', async () => {
+  it('tells the user once, on picking a mode that uses the Sandbox, what commands can reach and what still asks, and keeps a line beside the mode while it’s picked', async () => {
     const {main} = await renderSection({}, [], false, NO_SANDBOX)
 
     await expect.element(line()).not.toBeInTheDocument()
@@ -273,7 +273,7 @@ describe('where the Sandbox can’t run', () => {
       )
     expect(sentOf(main, 'settings.update')).toContainEqual({
       type: 'settings.update',
-      changes: {sandboxNoticeShown: true},
+      changes: {sandboxNoticeShownFor: ['claude']},
     })
 
     await prompt().getByRole('button', {name: 'Got it'}).click()
@@ -286,6 +286,43 @@ describe('where the Sandbox can’t run', () => {
 
     await pickGlobal('Full access')
     await expect.element(line()).not.toBeInTheDocument()
+  })
+
+  it('tells the user of a Provider whose Sandbox can’t run once for that Provider, though another’s notice already showed', async () => {
+    const both = NO_SANDBOX.map(status =>
+      status.provider === 'chatgpt'
+        ? {
+            ...status,
+            sandbox: {available: false, reason: 'update-windows'} as const,
+          }
+        : status
+    )
+
+    const {main} = await renderSection(
+      {sandboxNoticeShownFor: ['claude']},
+      [],
+      false,
+      both
+    )
+
+    await pickGlobal('Supervised')
+
+    await expect
+      .element(prompt())
+      .toHaveAccessibleDescription(
+        'On this computer, ChatGPT’s commands aren’t kept to the Tree’s files and off the internet. Update Windows, and ChatGPT’s will be. Under Supervised, you’re still asked before a command runs, unless it only reads.'
+      )
+    expect(sentOf(main, 'settings.update')).toContainEqual({
+      type: 'settings.update',
+      changes: {sandboxNoticeShownFor: ['claude', 'chatgpt']},
+    })
+
+    await prompt().getByRole('button', {name: 'Got it'}).click()
+    await expect
+      .element(line())
+      .toHaveTextContent(
+        'On this computer, Claude’s and ChatGPT’s commands aren’t kept to the Tree’s files and off the internet. Update Windows, and ChatGPT’s will be.'
+      )
   })
 
   it('tells nothing where every Provider’s Sandbox runs', async () => {

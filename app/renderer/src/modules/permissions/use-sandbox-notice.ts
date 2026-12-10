@@ -11,33 +11,48 @@ export interface SandboxNoticeWords {
   stillAsks: string
 }
 
+interface Shown {
+  mode: PermissionMode
+  line: string
+}
+
 /**
- * Told once, when a mode that needs the Sandbox is chosen where it can't run;
- * the line stays beside that mode while it's picked (ADR 0018).
+ * Told once for each Provider, when a mode that needs the Sandbox is chosen
+ * where its Sandbox can't run; the line stays beside that mode while it's
+ * picked (ADR 0018).
  */
 export function useSandboxNotice() {
   const found = useUnsandboxed()
-  const {sandboxNoticeShown} = useSettings()
+  const {sandboxNoticeShownFor} = useSettings()
   const update = useUpdateSettings()
-  const [shownFor, setShownFor] = useState<PermissionMode | null>(null)
+  const [shown, setShown] = useState<Shown | null>(null)
   const line = sandboxLine(found)
 
   function chosen(mode: PermissionMode) {
-    if (sandboxNoticeShown || !usesSandbox(mode) || line === null) return
+    const untold = found.filter(
+      ({provider}) => !sandboxNoticeShownFor.includes(provider)
+    )
 
-    setShownFor(mode)
-    void update({sandboxNoticeShown: true})
+    const untoldLine = sandboxLine(untold)
+
+    if (!usesSandbox(mode) || untoldLine === null) return
+
+    setShown({mode, line: untoldLine})
+    void update({
+      sandboxNoticeShownFor: [
+        ...sandboxNoticeShownFor,
+        ...untold.map(({provider}) => provider),
+      ],
+    })
   }
 
   const notice: SandboxNoticeWords | null =
-    shownFor === null || line === null
-      ? null
-      : {line, stillAsks: stillAsks(shownFor)}
+    shown === null ? null : {line: shown.line, stillAsks: stillAsks(shown.mode)}
 
   return {
     lineFor: (mode: PermissionMode) => (usesSandbox(mode) ? line : null),
     notice,
     chosen,
-    close: () => setShownFor(null),
+    close: () => setShown(null),
   }
 }
