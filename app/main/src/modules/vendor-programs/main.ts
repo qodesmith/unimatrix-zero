@@ -92,6 +92,11 @@ export function adminFolderFor({userData}: Machine) {
   return path.join(userData, 'admin')
 }
 
+/** Linux: bubblewrap and socat, which Claude's Sandbox needs (ADR 0018). */
+export function helpersFolderFor({userData, platform}: Machine) {
+  return platform === 'linux' ? path.join(userData, 'helpers') : null
+}
+
 /**
  * MacOS and Linux. Temp is writable inside either vendor's Sandbox (ADR 0018);
  * the name keeps two copies of the app from sharing it.
@@ -113,12 +118,14 @@ export function signInRequestFor(
   const developerDir = developerFolderFor(machine)
   const gitFolder = gitFolderFor(machine, manifest)
   const adminFolder = adminFolderFor(machine)
+  const helpersFolder = provider === 'claude' && helpersFolderFor(machine)
 
   const folders = {
     configDir: path.join(providersFolderOf(userData), provider),
     ...(developerDir && {developerDir}),
     ...(gitFolder && {gitFolder}),
     adminFolder,
+    ...(helpersFolder && {helpersFolder}),
   }
 
   const name = PROGRAMS[provider]

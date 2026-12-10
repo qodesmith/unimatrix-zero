@@ -65,6 +65,21 @@ it('puts the Codex folder for ChatGPT under userData, beside its own configurati
   })
 })
 
+it('names the folder of the app’s bubblewrap and socat to Claude on Linux alone, which Codex and the other platforms don’t need', () => {
+  const linux = {userData, platform: 'linux', arch: 'arm64'} as const
+
+  expect(signInRequestFor('claude', linux).helpersFolder).toBe(
+    path.join(userData, 'helpers')
+  )
+  expect(signInRequestFor('chatgpt', linux)).not.toHaveProperty('helpersFolder')
+
+  for (const platform of ['darwin', 'win32'] as const) {
+    expect(
+      signInRequestFor('claude', {userData, platform, arch: 'arm64'})
+    ).not.toHaveProperty('helpersFolder')
+  }
+})
+
 it('puts the app’s own git under userData, with the other vendor programs, as the folder it unpacks to', () => {
   const target = gitTargetFor({userData, platform: 'win32', arch: 'x64'})
 
