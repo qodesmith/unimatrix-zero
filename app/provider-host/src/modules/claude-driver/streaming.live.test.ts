@@ -1929,7 +1929,7 @@ describe.skipIf(!program || !configDir)('a live Claude', () => {
     }
   }, 300_000)
 
-  it('[records] [dep:claude-sandbox] under Supervised, asks before a command, then runs it inside the SandboxAvailability, where it writes in the Tree’s folder though every other Tree is hidden', async () => {
+  it('[records] [dep:claude-sandbox] under Supervised, asks before a command, then runs it inside the Sandbox, where it writes in the Tree’s folder though every other Tree is hidden', async () => {
     const live = liveDriver(['sandboxed.ndjson'])
     const trees = sandboxedTrees()
 
@@ -1962,7 +1962,7 @@ describe.skipIf(!program || !configDir)('a live Claude', () => {
     }
   }, 300_000)
 
-  it('[records] [dep:claude-sandbox] under Supervised, a write outside the Tree’s folder fails inside the SandboxAvailability, and its retry outside asks on a card of its own', async () => {
+  it('[records] [dep:claude-sandbox] under Supervised, a write outside the Tree’s folder fails inside the Sandbox, and its retry outside asks on a card of its own', async () => {
     const live = liveDriver(['left-sandbox.ndjson'])
     const trees = sandboxedTrees()
 

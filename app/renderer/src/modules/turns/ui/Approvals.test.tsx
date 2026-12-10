@@ -214,7 +214,7 @@ it('names an MCP server by its name in the library, not its id', async () => {
 })
 
 const UNSANDBOXED =
-  'Outside the SandboxAvailability, it could read and change any of your files, use your saved logins and reach the internet.'
+  'Outside the Sandbox, it could read and change any of your files, use your saved logins and reach the internet.'
 
 it('leads a command that would leave the Sandbox with what it could then reach, which a command inside it leaves out', async () => {
   const screen = await renderReply(
