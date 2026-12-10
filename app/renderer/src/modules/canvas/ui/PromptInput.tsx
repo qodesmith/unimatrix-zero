@@ -6,11 +6,7 @@ import type {ComponentProps, DragEvent, KeyboardEvent, Ref} from 'react'
 
 import {AttachmentList, useAttachmentAdds} from '#modules/attachments/main'
 import {ModelPicker, useModelPick} from '#modules/models/main'
-import {
-  PermissionModeLabel,
-  SandboxNotice,
-  useSandboxNotice,
-} from '#modules/permissions/main'
+import {PermissionModeLabel, useSandboxNotice} from '#modules/permissions/main'
 import {useSettings} from '#modules/settings/main'
 import {WorkInFolderDialog} from '#modules/tree-files/main'
 import {useTree} from '#modules/trees/main'
@@ -93,13 +89,7 @@ function useSentSandboxNotice(treeId: string) {
   const mode = useTree(treeId)?.permissionMode ?? permissionMode
   const sandbox = useSandboxNotice()
 
-  return {
-    sending: (provider: ProviderId) => sandbox.sending(mode, provider),
-    dialog:
-      sandbox.notice === null ? null : (
-        <SandboxNotice words={sandbox.notice} onClose={sandbox.close} />
-      ),
-  }
+  return (provider: ProviderId) => sandbox.sending(mode, provider)
 }
 
 function TreePermissionModeLabel({treeId}: {treeId: string}) {
@@ -121,7 +111,7 @@ export function PromptInput({
 }: PromptInputProps) {
   const promptSend = usePromptSend(treeId, parentReplyId)
   const {sendKey} = useSettings()
-  const sentNotice = useSentSandboxNotice(treeId)
+  const tellSending = useSentSandboxNotice(treeId)
   const form = useRef<HTMLFormElement>(null)
   const [ownDraft, setOwnDraft] = useState(EMPTY_DRAFT)
   const [fieldSize, setFieldSize] = useState<FieldSize | null>(null)
@@ -182,7 +172,7 @@ export function PromptInput({
           attachments: withoutAttachments(now.attachments, attachmentIds),
         })
         setFieldSize(null)
-        sentNotice.sending(provider)
+        tellSending(provider)
         onSent?.(replyId)
       },
     })
@@ -285,7 +275,6 @@ export function PromptInput({
         </InputGroupAddon>
       </InputGroup>
       <WorkInFolderDialog {...folderChip.dialog} />
-      {sentNotice.dialog}
     </form>
   )
 }

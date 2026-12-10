@@ -18,7 +18,7 @@ import {listedOnNarrowing} from '../narrowing'
 import {useSandboxNotice} from '../use-sandbox-notice'
 import {NarrowingPrompt} from './NarrowingPrompt'
 import {OwnMode} from './OwnMode'
-import {SandboxLine, SandboxNotice} from './SandboxNotice'
+import {SandboxLine} from './SandboxNotice'
 
 interface PermissionsSectionProps {
   trees: readonly Tree[]
@@ -73,9 +73,6 @@ export function PermissionsSection({
         onReset={switchToGlobal}
       />
       <Refusal error={toGlobal.error} />
-      {sandbox.notice && (
-        <SandboxNotice words={sandbox.notice} onClose={sandbox.close} />
-      )}
       {narrowing && !sandbox.notice && (
         <NarrowingPrompt
           newGlobalMode={narrowing.to}

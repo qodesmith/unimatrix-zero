@@ -14,6 +14,7 @@ import {page, userEvent} from 'vitest/browser'
 import {fakeMain, savedTree} from '../fake-main'
 import {MODES} from '../modes'
 import {PermissionsSection} from './PermissionsSection'
+import {SandboxNoticeProvider} from './SandboxNotice'
 
 async function renderSection(
   saved: Partial<Settings> = {},
@@ -27,13 +28,15 @@ async function renderSection(
   const screen = await render(
     <SettingsProvider>
       <LayoutProvider>
-        <ConnectionsProvider>
-          <PermissionsSection
-            trees={trees}
-            TreeTitle={Title}
-            onOpenTreePanel={() => undefined}
-          />
-        </ConnectionsProvider>
+        <SandboxNoticeProvider>
+          <ConnectionsProvider>
+            <PermissionsSection
+              trees={trees}
+              TreeTitle={Title}
+              onOpenTreePanel={() => undefined}
+            />
+          </ConnectionsProvider>
+        </SandboxNoticeProvider>
       </LayoutProvider>
     </SettingsProvider>
   )
@@ -137,13 +140,15 @@ describe('the Trees that use their own mode', () => {
     await screen.rerender(
       <SettingsProvider>
         <LayoutProvider>
-          <ConnectionsProvider>
-            <PermissionsSection
-              trees={[onMode('Trip', null)]}
-              TreeTitle={Title}
-              onOpenTreePanel={() => undefined}
-            />
-          </ConnectionsProvider>
+          <SandboxNoticeProvider>
+            <ConnectionsProvider>
+              <PermissionsSection
+                trees={[onMode('Trip', null)]}
+                TreeTitle={Title}
+                onOpenTreePanel={() => undefined}
+              />
+            </ConnectionsProvider>
+          </SandboxNoticeProvider>
         </LayoutProvider>
       </SettingsProvider>
     )

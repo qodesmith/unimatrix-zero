@@ -13,6 +13,7 @@ import type {Locator} from 'vitest/browser'
 import {ConnectionsProvider} from '#modules/connections/main'
 import {LayoutProvider} from '#modules/layout/main'
 import {McpServersProvider} from '#modules/mcp-servers/main'
+import {SandboxNoticeProvider} from '#modules/permissions/main'
 import {SettingsProvider} from '#modules/settings/main'
 import {CAPABILITIES} from '#modules/test-providers/main'
 import {LinkedFolderContext, TreeFilesProvider} from '#modules/tree-files/main'
@@ -47,6 +48,7 @@ interface Saved {
   prompts: Prompt[]
   replies: Reply[]
   settings?: Partial<Settings>
+  providers?: ProviderStatus[]
 }
 
 function prompt(n: number, parent: number | null, text: string): Prompt {
@@ -201,7 +203,7 @@ function fakeMain(saved: Saved) {
       replies: [],
       approvals: [],
       adminAsks: [],
-      providers: PROVIDERS,
+      providers: saved.providers ?? PROVIDERS,
       models: {
         claude: [
           {
@@ -403,16 +405,18 @@ function Providers({children}: {children: ReactNode}) {
     <QueryClientProvider client={new QueryClient()}>
       <SettingsProvider>
         <LayoutProvider>
-          <ConnectionsProvider>
-            <McpServersProvider>
-              <LiveReplies>
-                <TreeFilesProvider>
-                  <RenderProbe />
-                  <div style={{height: '100vh'}}>{children}</div>
-                </TreeFilesProvider>
-              </LiveReplies>
-            </McpServersProvider>
-          </ConnectionsProvider>
+          <SandboxNoticeProvider>
+            <ConnectionsProvider>
+              <McpServersProvider>
+                <LiveReplies>
+                  <TreeFilesProvider>
+                    <RenderProbe />
+                    <div style={{height: '100vh'}}>{children}</div>
+                  </TreeFilesProvider>
+                </LiveReplies>
+              </McpServersProvider>
+            </ConnectionsProvider>
+          </SandboxNoticeProvider>
         </LayoutProvider>
       </SettingsProvider>
     </QueryClientProvider>
@@ -1446,6 +1450,35 @@ it.each([
     expect(stop()).toEqual([held])
   }
 )
+
+it('keeps the Sandbox notice told at an empty Tree’s first Reply on screen once that Reply is on the canvas', async () => {
+  await renderCanvas({
+    prompts: [],
+    replies: [],
+    settings: {permissionMode: 'supervised'},
+    providers: [
+      {
+        provider: 'claude',
+        status: 'ready',
+        account: {email: 'sam@example.com', plan: 'Max'},
+        capabilities: CAPABILITIES.claude,
+        sandbox: {available: false, reason: 'blocked-by-apparmor'},
+      },
+    ],
+  })
+
+  await page.getByRole('textbox', {name: 'Prompt'}).fill('Hello?')
+  await userEvent.keyboard('{Enter}')
+
+  await expect.element(canvas().getByText('Writing…')).toBeVisible()
+  await expect
+    .element(
+      page.getByRole('dialog', {
+        name: 'Commands can reach more on this computer',
+      })
+    )
+    .toBeVisible()
+})
 
 function slideout() {
   return page.getByRole('dialog', {name: 'Chat'})

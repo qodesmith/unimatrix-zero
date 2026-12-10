@@ -1,4 +1,5 @@
 import type {SandboxNoticeWords} from '../use-sandbox-notice'
+import type {ReactNode} from 'react'
 
 import {Alert, AlertDescription} from '#shadcn/ui/alert'
 import {Button} from '#shadcn/ui/button'
@@ -12,6 +13,9 @@ import {
   DialogTitle,
 } from '#shadcn/ui/dialog'
 import {TriangleAlertIcon} from 'lucide-react'
+import {useMemo, useState} from 'react'
+
+import {SandboxNoticeContext} from '../use-sandbox-notice'
 
 export function SandboxLine({line}: {line: string | null}) {
   if (line === null) return null
@@ -29,7 +33,7 @@ interface SandboxNoticeProps {
   onClose: () => void
 }
 
-export function SandboxNotice({words, onClose}: SandboxNoticeProps) {
+function SandboxNotice({words, onClose}: SandboxNoticeProps) {
   return (
     <Dialog
       open
@@ -49,5 +53,23 @@ export function SandboxNotice({words, onClose}: SandboxNoticeProps) {
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  )
+}
+
+/**
+ * Holds the notice above the Canvas, so it stays when the Input that told it
+ * goes.
+ */
+export function SandboxNoticeProvider({children}: {children: ReactNode}) {
+  const [notice, setNotice] = useState<SandboxNoticeWords | null>(null)
+  const shown = useMemo(() => ({notice, show: setNotice}), [notice])
+
+  return (
+    <SandboxNoticeContext value={shown}>
+      {children}
+      {notice && (
+        <SandboxNotice words={notice} onClose={() => setNotice(null)} />
+      )}
+    </SandboxNoticeContext>
   )
 }

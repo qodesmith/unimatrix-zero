@@ -70,7 +70,7 @@ it('says the Reviewer still decides under Auto, and that every other mode still 
     'Under Auto, the Reviewer still decides before a command runs.'
   )
   expect(stillAsks('auto-accept-edits')).toBe(
-    'Under Auto-accept edits, you’re still asked before a command runs, unless it only reads.'
+    'Under Auto-accept edits, you’re still asked before a command runs, unless it only reads or only changes files in the Tree’s folder.'
   )
   expect(stillAsks('supervised')).toBe(
     'Under Supervised, you’re still asked before a command runs, unless it only reads.'

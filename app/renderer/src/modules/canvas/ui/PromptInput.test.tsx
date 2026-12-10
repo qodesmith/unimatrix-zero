@@ -17,6 +17,7 @@ import type {ReactNode} from 'react'
 
 import {ConnectionsProvider} from '#modules/connections/main'
 import {LayoutProvider} from '#modules/layout/main'
+import {SandboxNoticeProvider} from '#modules/permissions/main'
 import {SettingsProvider} from '#modules/settings/main'
 import {CAPABILITIES} from '#modules/test-providers/main'
 import {LinkedFolderContext} from '#modules/tree-files/main'
@@ -340,11 +341,13 @@ async function renderInput(setup: Setup = {}) {
       <QueryClientProvider client={new QueryClient()}>
         <SettingsProvider>
           <LayoutProvider>
-            <ConnectionsProvider>
-              <LinkedFolderContext value={linkedFolder}>
-                <CanvasContext value={canvas}>{children}</CanvasContext>
-              </LinkedFolderContext>
-            </ConnectionsProvider>
+            <SandboxNoticeProvider>
+              <ConnectionsProvider>
+                <LinkedFolderContext value={linkedFolder}>
+                  <CanvasContext value={canvas}>{children}</CanvasContext>
+                </LinkedFolderContext>
+              </ConnectionsProvider>
+            </SandboxNoticeProvider>
           </LayoutProvider>
         </SettingsProvider>
       </QueryClientProvider>

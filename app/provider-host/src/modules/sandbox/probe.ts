@@ -302,9 +302,23 @@ async function readWindowsDrives(): Promise<WindowsDrive[] | null> {
   })
 }
 
-export function probeDeps(platform: NodeJS.Platform): ProbeDeps {
-  let windows: Promise<WindowsBuild | null> | null = null
+let windows: Promise<WindowsBuild | null> | null = null
 
+/**
+ * The build changes only across a restart of Windows, so the host reads it
+ * once; a failed read is tried again.
+ */
+async function windowsBuild() {
+  windows ??= readWindowsBuild()
+
+  const build = await windows
+
+  if (!build) windows = null
+
+  return build
+}
+
+export function probeDeps(platform: NodeJS.Platform): ProbeDeps {
   return {
     platform,
     succeeds,
@@ -312,8 +326,7 @@ export function probeDeps(platform: NodeJS.Platform): ProbeDeps {
     helpText,
     ready,
     readText,
-    // The build changes only across a restart of Windows.
-    windowsBuild: async () => (windows ??= readWindowsBuild()),
+    windowsBuild,
     windowsDrives: readWindowsDrives,
   }
 }

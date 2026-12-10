@@ -4,7 +4,7 @@ import type {ProviderId} from '@uz/contract/providers'
 
 import {useUnsandboxed} from '#modules/connections/main'
 import {useLayout, useUpdateLayout} from '#modules/layout/main'
-import {useState} from 'react'
+import {createContext, use} from 'react'
 
 import {
   sandboxLine,
@@ -18,9 +18,21 @@ export interface SandboxNoticeWords {
   stillAsks: string
 }
 
-interface Shown {
-  mode: PermissionMode
-  line: string
+interface ShownNotice {
+  notice: SandboxNoticeWords | null
+  show: (notice: SandboxNoticeWords) => void
+}
+
+export const SandboxNoticeContext = createContext<ShownNotice | null>(null)
+
+function useShownNotice() {
+  const shown = use(SandboxNoticeContext)
+
+  if (!shown) {
+    throw new Error('useSandboxNotice needs <SandboxNoticeProvider> above it')
+  }
+
+  return shown
 }
 
 /**
@@ -30,10 +42,10 @@ interface Shown {
  * 0018).
  */
 export function useSandboxNotice() {
+  const {notice, show} = useShownNotice()
   const found = useUnsandboxed()
   const {sandboxNoticeShownFor} = useLayout()
   const update = useUpdateLayout()
-  const [shown, setShown] = useState<Shown | null>(null)
   const line = sandboxLine(found)
 
   function tell(mode: PermissionMode, among: readonly Unsandboxed[]) {
@@ -41,12 +53,9 @@ export function useSandboxNotice() {
 
     if (told === null) return
 
-    setShown({mode, line: told.line})
+    show({line: told.line, stillAsks: stillAsks(mode)})
     void update({sandboxNoticeShownFor: told.toldFor})
   }
-
-  const notice: SandboxNoticeWords | null =
-    shown === null ? null : {line: shown.line, stillAsks: stillAsks(shown.mode)}
 
   return {
     lineFor: (mode: PermissionMode) => (usesSandbox(mode) ? line : null),
@@ -57,6 +66,5 @@ export function useSandboxNotice() {
         mode,
         found.filter(unsandboxed => unsandboxed.provider === provider)
       ),
-    close: () => setShown(null),
   }
 }

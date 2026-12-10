@@ -10,7 +10,7 @@ import {useId} from 'react'
 
 import {useTreeMode} from '../tree-mode'
 import {useSandboxNotice} from '../use-sandbox-notice'
-import {SandboxLine, SandboxNotice} from './SandboxNotice'
+import {SandboxLine} from './SandboxNotice'
 
 interface TreePermissionsProps {
   tree: Pick<Tree, 'id' | 'permissionMode' | 'grants'>
@@ -39,9 +39,6 @@ export function TreePermissions({tree}: TreePermissionsProps) {
         <SandboxLine line={sandbox.lineFor(mode.effective)} />
         <Refusal error={mode.error} />
       </div>
-      {sandbox.notice && (
-        <SandboxNotice words={sandbox.notice} onClose={sandbox.close} />
-      )}
       <TreeGrants treeId={tree.id} grants={tree.grants} />
     </>
   )
