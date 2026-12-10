@@ -16,9 +16,22 @@ import {SANDBOXED_MODES} from './modes'
  */
 const LEAVING_THE_SANDBOX = 'Bash(dangerouslyDisableSandbox:true)'
 
-/** `//` names an absolute path; with one `/` the rule matches nothing. */
-function readDenied(folder: string) {
-  return `Read(/${folder}/**)`
+/**
+ * `//` names an absolute path; with one `/` the rule matches nothing. On
+ * Windows `claude` matches `C:\Users` as `/c/Users`.
+ */
+function readDenied(folder: string, platform: NodeJS.Platform) {
+  const posix =
+    platform === 'win32'
+      ? folder
+          .replace(
+            /^([A-Za-z]):/,
+            (_, drive: string) => `/${drive.toLowerCase()}`
+          )
+          .replaceAll('\\', '/')
+      : folder
+
+  return `Read(/${posix}/**)`
 }
 
 /** Every Branch's Working copy can be read, so the AI can combine them. */
@@ -83,7 +96,9 @@ export function sandboxSettings(
       ? sandboxOf(request, user, mode.autoAllowBashIfSandboxed)
       : {enabled: false},
     permissions: {
-      deny: [...credentialFolders(user), ...denied].map(readDenied),
+      deny: [...credentialFolders(user), ...denied].map(folder =>
+        readDenied(folder, platform)
+      ),
       ask: mode.asksToLeave ? [LEAVING_THE_SANDBOX] : [],
     },
   }

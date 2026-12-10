@@ -37,4 +37,7 @@ it('says the Reviewer still decides under Auto, and that every other mode still 
   expect(stillAsks('auto-accept-edits')).toBe(
     'Under Auto-accept edits, you’re still asked before a command runs, unless it only reads.'
   )
+  expect(stillAsks('supervised')).toBe(
+    'Under Supervised, you’re still asked before a command runs, unless it only reads.'
+  )
 })

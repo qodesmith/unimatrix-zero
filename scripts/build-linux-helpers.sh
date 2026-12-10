@@ -1,7 +1,6 @@
 #!/bin/sh
 # Builds static bubblewrap and socat for the machine it runs on, inside the
-# Alpine image the Linux helpers workflow pins: Claude's Sandbox on Linux needs
-# both, and no maintained source ships them static (ADR 0018).
+# Alpine image the Linux helpers workflow pins.
 #   sh scripts/build-linux-helpers.sh <out folder>
 set -eu
 

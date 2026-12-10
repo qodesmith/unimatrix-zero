@@ -179,3 +179,19 @@ it('on Linux, lets commands write the package caches where Linux keeps them, and
     `Read(/${path.join(home, '.local', 'share', 'keyrings')}/**)`
   )
 })
+
+it('on Windows, names a folder in a Read deny rule as `claude` matches it, with its drive letter lowercased and / between its parts', () => {
+  const folders = {...trees(), hiddenFolders: [String.raw`C:\Users\alice\.uz`]}
+
+  const {permissions} = sandboxSettings(
+    {
+      permissionMode: 'supervised',
+      ...folders,
+      vendorProgram: {program: null, configDir: folders.configDir},
+    },
+    {available: false, reason: 'not-on-this-platform'},
+    'win32'
+  )
+
+  expect(permissions?.deny).toContain('Read(//c/Users/alice/.uz/**)')
+})
