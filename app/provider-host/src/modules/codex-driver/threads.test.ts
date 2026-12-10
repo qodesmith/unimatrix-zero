@@ -1,3 +1,5 @@
+import type {UserHome} from '#modules/sandbox/main'
+
 import {DEFAULT_TREE_TOOLS} from '@uz/contract/tools'
 import fs from 'node:fs'
 import os from 'node:os'
@@ -66,21 +68,7 @@ it('under Supervised, writes only in a later Working copy, leaves this Tree’s 
   }
 
   const config = configOf(
-    {
-      compactionSettings: {auto: true, threshold: null},
-      tools: DEFAULT_TREE_TOOLS,
-      permissionMode: 'supervised',
-      treeId: 'own',
-      workingCopy: branch,
-      treesFolder,
-      workingCopiesFolder,
-      hiddenFolders: [],
-      attachmentFolders: {
-        own: path.join(root, 'tree-attachments', 'own'),
-        all: path.join(root, 'tree-attachments'),
-      },
-      mcpServers: [],
-    },
+    {...request(root), workingCopy: branch},
     {available: true},
     {home: os.homedir(), platform: 'darwin'}
   )
@@ -126,21 +114,21 @@ it('on Windows, lets commands write the package caches under AppData, and denies
   expect(filesystem).not.toHaveProperty(path.join(home, 'Library', 'Caches'))
 })
 
-function deniedGh(root: string, home: string, platform: NodeJS.Platform) {
-  const config = configOf(request(root), {available: true}, {home, platform})
+function deniedGh(root: string, user: UserHome) {
+  const config = configOf(request(root), {available: true}, user)
 
   return Profile.parse(config).permissions.uz.filesystem[
-    path.join(home, '.config', 'gh')
+    path.join(user.home, '.config', 'gh')
   ]
 }
 
-it('on Windows, leaves out a denied folder whose parent is missing, keeps one whose parent exists, and on a Mac keeps both', () => {
+it('on Windows, leaves out a denied folder whose parent is missing, keeps one whose parent exists, and on a Mac keeps one whose parent is missing', () => {
   const root = madeFolder()
   const bare = madeFolder()
   const configured = madeFolder()
   fs.mkdirSync(path.join(configured, '.config'))
 
-  expect(deniedGh(root, bare, 'win32')).toBeUndefined()
-  expect(deniedGh(root, configured, 'win32')).toBe('deny')
-  expect(deniedGh(root, bare, 'darwin')).toBe('deny')
+  expect(deniedGh(root, {home: bare, platform: 'win32'})).toBeUndefined()
+  expect(deniedGh(root, {home: configured, platform: 'win32'})).toBe('deny')
+  expect(deniedGh(root, {home: bare, platform: 'darwin'})).toBe('deny')
 })
