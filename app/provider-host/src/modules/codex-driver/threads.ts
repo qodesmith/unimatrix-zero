@@ -58,7 +58,7 @@ function sandboxProfile(request: Configured, user: UserHome) {
 
   const writable = [workingCopy, ...packageCaches(user)]
 
-  // MXC starts no command at all while a denied folder's parent is missing.
+  // MXC starts no command at all while a denied folder's parent folder is missing.
   const deniable =
     user.platform === 'win32'
       ? denied.filter(
