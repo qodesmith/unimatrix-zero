@@ -89,7 +89,7 @@ function useSentSandboxNotice(treeId: string) {
   const mode = useTree(treeId)?.permissionMode ?? permissionMode
   const sandbox = useSandboxNotice()
 
-  return (provider: ProviderId) => sandbox.sending(mode, provider)
+  return (provider: ProviderId) => sandbox.sent(mode, provider)
 }
 
 function TreePermissionModeLabel({treeId}: {treeId: string}) {
@@ -111,7 +111,7 @@ export function PromptInput({
 }: PromptInputProps) {
   const promptSend = usePromptSend(treeId, parentReplyId)
   const {sendKey} = useSettings()
-  const tellSending = useSentSandboxNotice(treeId)
+  const tellSent = useSentSandboxNotice(treeId)
   const form = useRef<HTMLFormElement>(null)
   const [ownDraft, setOwnDraft] = useState(EMPTY_DRAFT)
   const [fieldSize, setFieldSize] = useState<FieldSize | null>(null)
@@ -172,7 +172,7 @@ export function PromptInput({
           attachments: withoutAttachments(now.attachments, attachmentIds),
         })
         setFieldSize(null)
-        tellSending(provider)
+        tellSent(provider)
         onSent?.(replyId)
       },
     })

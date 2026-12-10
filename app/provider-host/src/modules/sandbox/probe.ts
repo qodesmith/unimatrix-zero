@@ -15,8 +15,8 @@ export interface ProbeDeps {
   isExecutable: (file: string) => Promise<boolean>
   /** What `--help` prints, on either stream; empty when it couldn't run. */
   helpText: (file: string) => Promise<string>
-  /** Downloads each that isn't in place; false when one couldn't be. */
-  ready: (targets: ProgramTarget[]) => Promise<boolean>
+  /** False when one couldn't be downloaded. */
+  downloadMissing: (targets: ProgramTarget[]) => Promise<boolean>
   readText: (file: string) => Promise<string | null>
   windowsBuild: () => Promise<WindowsBuild | null>
   windowsDrives: () => Promise<WindowsDrive[] | null>
@@ -103,7 +103,9 @@ export async function probeClaudeSandbox(
     reason: 'helpers-missing',
   }
 
-  if (!helpers || !(await deps.ready(helpers.programs))) return missing
+  if (!helpers || !(await deps.downloadMissing(helpers.programs))) {
+    return missing
+  }
 
   const bwrap = posix.join(helpers.folder, 'bwrap')
   const socat = posix.join(helpers.folder, 'socat')
@@ -219,7 +221,7 @@ async function isExecutable(file: string) {
   }
 }
 
-async function ready(targets: ProgramTarget[]) {
+async function downloadMissing(targets: ProgramTarget[]) {
   try {
     for (const target of targets) {
       const signal = AbortSignal.timeout(120_000)
@@ -302,18 +304,18 @@ async function readWindowsDrives(): Promise<WindowsDrive[] | null> {
   })
 }
 
-let windows: Promise<WindowsBuild | null> | null = null
+let buildRead: Promise<WindowsBuild | null> | null = null
 
 /**
  * The build changes only across a restart of Windows, so the host reads it
  * once; a failed read is tried again.
  */
 async function windowsBuild() {
-  windows ??= readWindowsBuild()
+  buildRead ??= readWindowsBuild()
 
-  const build = await windows
+  const build = await buildRead
 
-  if (!build) windows = null
+  if (!build) buildRead = null
 
   return build
 }
@@ -324,7 +326,7 @@ export function probeDeps(platform: NodeJS.Platform): ProbeDeps {
     succeeds,
     isExecutable,
     helpText,
-    ready,
+    downloadMissing,
     readText,
     windowsBuild,
     windowsDrives: readWindowsDrives,

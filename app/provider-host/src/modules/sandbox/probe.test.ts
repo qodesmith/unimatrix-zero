@@ -1,6 +1,8 @@
 import type {ProbeDeps, WindowsBuild, WindowsDrive} from './probe'
 
-import {posix} from 'node:path'
+import {ManifestSchema} from '@uz/contract/manifest'
+import fs from 'node:fs/promises'
+import path, {posix} from 'node:path'
 import {describe, expect, it} from 'vitest'
 
 import {probeClaudeSandbox, probeCodexSandbox, probeDeps} from './probe'
@@ -44,7 +46,7 @@ function machine({
     },
     isExecutable: async file => executables.includes(file),
     helpText: async () => bwrapHelp,
-    ready: async targets => {
+    downloadMissing: async targets => {
       readied.push(...targets.map(target => target.path))
 
       return downloads
@@ -278,22 +280,41 @@ describe('Codex', () => {
   })
 })
 
+const MANIFEST = path.resolve(
+  import.meta.dirname,
+  '../../../../main/src/modules/vendor-programs/dev-manifest.json'
+)
+
 // Only CI's Sandbox probe jobs set these, on a machine each job set up.
 const expected = process.env.UZ_SANDBOX_EXPECTED
 const helpersFolder = process.env.UZ_SANDBOX_HELPERS
 const windowsBuild = process.env.UZ_WINDOWS_BUILD
 
 it.runIf(process.platform === 'linux' && expected !== undefined)(
-  'on this Linux machine, runs the app’s own bubblewrap for both Providers, Codex’s from its PATH, and finds what the job set up',
+  'on this Linux machine, downloads the helpers the manifest pins, runs the app’s own bubblewrap for both Providers, Codex’s from its PATH, and finds what the job set up',
   async () => {
     const want =
       expected === 'available'
         ? {available: true}
         : {available: false, reason: expected}
 
+    const folder = helpersFolder ?? ''
+
+    const {bubblewrap, socat} = ManifestSchema.parse(
+      JSON.parse(await fs.readFile(MANIFEST, 'utf8'))
+    ).linuxHelpers
+
+    const programs = [
+      {
+        path: posix.join(folder, 'bwrap'),
+        build: bubblewrap.builds['linux-x64'],
+      },
+      {path: posix.join(folder, 'socat'), build: socat.builds['linux-x64']},
+    ]
+
     expect(
       await probeClaudeSandbox(
-        {helpers: {folder: helpersFolder ?? '', programs: []}},
+        {helpers: {folder, programs}},
         probeDeps('linux')
       )
     ).toEqual(want)

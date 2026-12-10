@@ -65,9 +65,9 @@ export function sandboxNoticeFor(
 export function stillAsks(mode: SandboxMode) {
   switch (mode) {
     case 'auto':
-      return 'Under Auto, the Reviewer still decides before a command runs.'
+      return `Under ${MODE_NAMES[mode]}, the Reviewer still decides before a command runs.`
     case 'auto-accept-edits':
-      return 'Under Auto-accept edits, you’re still asked before a command runs, unless it only reads or only changes files in the Tree’s folder.'
+      return `Under ${MODE_NAMES[mode]}, you’re still asked before a command runs, unless it only reads or only changes files in the Tree’s folder.`
     case 'supervised':
       return `Under ${MODE_NAMES[mode]}, you’re still asked before a command runs, unless it only reads.`
     default:

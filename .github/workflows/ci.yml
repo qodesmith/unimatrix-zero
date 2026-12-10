@@ -193,20 +193,6 @@ jobs:
         with:
           node-version-file: .node-version
       - run: bun install --frozen-lockfile
-      - name: Download the helpers the manifest pins
-        timeout-minutes: 5
-        run: |
-          set -euo pipefail
-          manifest=app/main/src/modules/vendor-programs/dev-manifest.json
-          mkdir -p "$RUNNER_TEMP/helpers"
-
-          for pair in bubblewrap:bwrap socat:socat; do
-            build=$(jq -c ".linuxHelpers.${pair%%:*}.builds[\"linux-x64\"]" "$manifest")
-            file="$RUNNER_TEMP/helpers/${pair##*:}"
-            curl -fsSL -o "$file" "$(jq -r .url <<<"$build")"
-            echo "$(jq -r .sha256 <<<"$build")  $file" | sha256sum -c -
-            chmod +x "$file"
-          done
       - name: Probe where AppArmor blocks user namespaces, as Ubuntu 24.04 ships
         env:
           UZ_SANDBOX_HELPERS: ${{ runner.temp }}/helpers

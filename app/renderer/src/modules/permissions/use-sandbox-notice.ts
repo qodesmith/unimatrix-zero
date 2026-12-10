@@ -56,7 +56,7 @@ export function useSandboxNotice() {
     lineFor: (mode: PermissionMode) => (usesSandbox(mode) ? line : null),
     notice,
     chosen: (mode: PermissionMode) => tell(mode, found),
-    sending: (mode: PermissionMode, provider: ProviderId) =>
+    sent: (mode: PermissionMode, provider: ProviderId) =>
       tell(
         mode,
         found.filter(unsandboxed => unsandboxed.provider === provider)
