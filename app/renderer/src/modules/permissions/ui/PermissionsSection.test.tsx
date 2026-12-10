@@ -4,6 +4,7 @@ import type {Settings} from '@uz/contract/settings'
 import type {Tree} from '@uz/contract/trees'
 
 import {ConnectionsProvider} from '#modules/connections/main'
+import {LayoutProvider} from '#modules/layout/main'
 import {SettingsProvider} from '#modules/settings/main'
 import {CAPABILITIES} from '#modules/test-providers/main'
 import {describe, expect, it} from 'vitest'
@@ -25,13 +26,15 @@ async function renderSection(
 
   const screen = await render(
     <SettingsProvider>
-      <ConnectionsProvider>
-        <PermissionsSection
-          trees={trees}
-          TreeTitle={Title}
-          onOpenTreePanel={() => undefined}
-        />
-      </ConnectionsProvider>
+      <LayoutProvider>
+        <ConnectionsProvider>
+          <PermissionsSection
+            trees={trees}
+            TreeTitle={Title}
+            onOpenTreePanel={() => undefined}
+          />
+        </ConnectionsProvider>
+      </LayoutProvider>
     </SettingsProvider>
   )
 
@@ -133,13 +136,15 @@ describe('the Trees that use their own mode', () => {
 
     await screen.rerender(
       <SettingsProvider>
-        <ConnectionsProvider>
-          <PermissionsSection
-            trees={[onMode('Trip', null)]}
-            TreeTitle={Title}
-            onOpenTreePanel={() => undefined}
-          />
-        </ConnectionsProvider>
+        <LayoutProvider>
+          <ConnectionsProvider>
+            <PermissionsSection
+              trees={[onMode('Trip', null)]}
+              TreeTitle={Title}
+              onOpenTreePanel={() => undefined}
+            />
+          </ConnectionsProvider>
+        </LayoutProvider>
       </SettingsProvider>
     )
 
@@ -271,10 +276,9 @@ describe('where the Sandbox can’t run', () => {
       .toHaveAccessibleDescription(
         `${LINE} Under Supervised, you’re still asked before a command runs, unless it only reads.`
       )
-    expect(sentOf(main, 'settings.update')).toContainEqual({
-      type: 'settings.update',
-      changes: {sandboxNoticeShownFor: ['claude']},
-    })
+    expect(sentOf(main, 'layout.update')).toEqual([
+      {type: 'layout.update', changes: {sandboxNoticeShownFor: ['claude']}},
+    ])
 
     await prompt().getByRole('button', {name: 'Got it'}).click()
     await expect.element(prompt()).not.toBeInTheDocument()

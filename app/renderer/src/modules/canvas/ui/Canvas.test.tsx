@@ -11,6 +11,7 @@ import type {ReactNode} from 'react'
 import type {Locator} from 'vitest/browser'
 
 import {ConnectionsProvider} from '#modules/connections/main'
+import {LayoutProvider} from '#modules/layout/main'
 import {McpServersProvider} from '#modules/mcp-servers/main'
 import {SettingsProvider} from '#modules/settings/main'
 import {CAPABILITIES} from '#modules/test-providers/main'
@@ -401,16 +402,18 @@ function Providers({children}: {children: ReactNode}) {
   return (
     <QueryClientProvider client={new QueryClient()}>
       <SettingsProvider>
-        <ConnectionsProvider>
-          <McpServersProvider>
-            <LiveReplies>
-              <TreeFilesProvider>
-                <RenderProbe />
-                <div style={{height: '100vh'}}>{children}</div>
-              </TreeFilesProvider>
-            </LiveReplies>
-          </McpServersProvider>
-        </ConnectionsProvider>
+        <LayoutProvider>
+          <ConnectionsProvider>
+            <McpServersProvider>
+              <LiveReplies>
+                <TreeFilesProvider>
+                  <RenderProbe />
+                  <div style={{height: '100vh'}}>{children}</div>
+                </TreeFilesProvider>
+              </LiveReplies>
+            </McpServersProvider>
+          </ConnectionsProvider>
+        </LayoutProvider>
       </SettingsProvider>
     </QueryClientProvider>
   )

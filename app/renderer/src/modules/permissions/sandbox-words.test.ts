@@ -30,7 +30,18 @@ it('says a Windows update would bring the Sandbox only for the Provider it would
   )
 })
 
-describe('the notice on picking a mode', () => {
+it('says to disconnect the network drive or take out the disc, for the Provider a drive keeps out', () => {
+  expect(
+    sandboxLine([
+      {provider: 'claude', reason: 'not-on-this-platform'},
+      {provider: 'chatgpt', reason: 'drive-out-of-reach'},
+    ])
+  ).toBe(
+    'On this computer, Claude’s and ChatGPT’s commands aren’t kept to the Tree’s files and off the internet. Disconnect the network drive or take out the disc, and ChatGPT’s will be.'
+  )
+})
+
+describe('the notice', () => {
   const both = [
     {provider: 'claude', reason: 'not-on-this-platform'},
     {provider: 'chatgpt', reason: 'update-windows'},

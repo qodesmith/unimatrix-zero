@@ -457,7 +457,7 @@ describe('the Permission mode label beside the Input', () => {
         })
       )
       .not.toBeInTheDocument()
-    expect(sentOf(main, 'settings.update')).toEqual([])
+    expect(sentOf(main, 'layout.update')).toEqual([])
   })
 
   it('shows a toast for each refusal, even when two in a row say the same', async () => {

@@ -16,18 +16,27 @@ function possessive(found: readonly Unsandboxed[]) {
     .join(' and ')
 }
 
+/** What the user can do to bring the Sandbox back, for the reasons they can fix. */
+const NEXT_STEPS: Partial<Record<Unsandboxed['reason'], string>> = {
+  'update-windows': 'Update Windows',
+  'drive-out-of-reach': 'Disconnect the network drive or take out the disc',
+}
+
+function nextSteps(found: readonly Unsandboxed[]) {
+  return Object.entries(NEXT_STEPS).flatMap(([reason, step]) => {
+    const fixable = found.filter(unsandboxed => unsandboxed.reason === reason)
+
+    return fixable.length === 0
+      ? []
+      : [` ${step}, and ${possessive(fixable)} will be.`]
+  })
+}
+
 /** Plain words only: the reason picks the words, and is never named (ADR 0018). */
 export function sandboxLine(found: readonly Unsandboxed[]) {
   if (found.length === 0) return null
 
-  const fixable = found.filter(({reason}) => reason === 'update-windows')
-
-  const update =
-    fixable.length === 0
-      ? ''
-      : ` Update Windows, and ${possessive(fixable)} will be.`
-
-  return `On this computer, ${possessive(found)} commands aren’t kept to the Tree’s files and off the internet.${update}`
+  return `On this computer, ${possessive(found)} commands aren’t kept to the Tree’s files and off the internet.${nextSteps(found).join('')}`
 }
 
 /** Names only the Providers not yet told, once each (ADR 0018). */

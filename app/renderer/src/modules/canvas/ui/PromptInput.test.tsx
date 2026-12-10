@@ -16,6 +16,7 @@ import type {Prompt, Reply} from '@uz/contract/turns'
 import type {ReactNode} from 'react'
 
 import {ConnectionsProvider} from '#modules/connections/main'
+import {LayoutProvider} from '#modules/layout/main'
 import {SettingsProvider} from '#modules/settings/main'
 import {CAPABILITIES} from '#modules/test-providers/main'
 import {LinkedFolderContext} from '#modules/tree-files/main'
@@ -113,6 +114,7 @@ interface Setup {
   models?: Record<ProviderId, Model[]>
   sendKey?: Settings['sendKey']
   reReadNote?: Settings['reReadNote']
+  permissionMode?: Settings['permissionMode']
   attachments?: Attachment[]
   systemPromptId?: string
   linkedFolder?: Tree['linkedFolder']
@@ -162,6 +164,7 @@ function fakeMain({
   models = MODELS,
   sendKey = DEFAULT_SETTINGS.sendKey,
   reReadNote = DEFAULT_SETTINGS.reReadNote,
+  permissionMode = DEFAULT_SETTINGS.permissionMode,
 }: Setup) {
   const sent: Command[] = []
   const listeners: ((event: AppEvent) => void)[] = []
@@ -223,6 +226,10 @@ function fakeMain({
         return {ok: true, value: {outcome: 'linked'}}
       }
 
+      if (command.type === 'layout.update') {
+        return {ok: true, value: {...DEFAULT_LAYOUT, ...command.changes}}
+      }
+
       if (command.type !== 'prompt.send') return {ok: true, value: {}}
 
       if (sends.hold) {
@@ -276,7 +283,7 @@ function fakeMain({
         models,
         lastModel,
         signIn: null,
-        settings: {...DEFAULT_SETTINGS, sendKey, reReadNote},
+        settings: {...DEFAULT_SETTINGS, sendKey, reReadNote, permissionMode},
         systemPrompts: {entries: [...PRESETS]},
         mcpServers: {entries: []},
         mcpServerStatus: [],
@@ -332,11 +339,13 @@ async function renderInput(setup: Setup = {}) {
     return (
       <QueryClientProvider client={new QueryClient()}>
         <SettingsProvider>
-          <ConnectionsProvider>
-            <LinkedFolderContext value={linkedFolder}>
-              <CanvasContext value={canvas}>{children}</CanvasContext>
-            </LinkedFolderContext>
-          </ConnectionsProvider>
+          <LayoutProvider>
+            <ConnectionsProvider>
+              <LinkedFolderContext value={linkedFolder}>
+                <CanvasContext value={canvas}>{children}</CanvasContext>
+              </LinkedFolderContext>
+            </ConnectionsProvider>
+          </LayoutProvider>
         </SettingsProvider>
       </QueryClientProvider>
     )
@@ -1214,4 +1223,50 @@ it('keeps sizing the Prompt field to what is typed after a click on its handle t
   dragFieldHandle(0)
   await input.fill('')
   await expect.poll(() => promptField().offsetHeight).toBe(empty)
+})
+
+const UNSANDBOXED: ProviderStatus[] = [
+  {
+    provider: 'claude',
+    status: 'ready',
+    account,
+    capabilities: CAPABILITIES.claude,
+    sandbox: {available: false, reason: 'blocked-by-apparmor'},
+  },
+  {
+    provider: 'chatgpt',
+    status: 'ready',
+    account,
+    capabilities: CAPABILITIES.chatgpt,
+    sandbox: {available: false, reason: 'blocked-by-apparmor'},
+  },
+]
+
+it('tells the user once, at the first Reply sent to a Provider whose Sandbox can’t run under a mode that uses it, naming only that Provider', async () => {
+  const main = await renderInput({
+    permissionMode: 'supervised',
+    providers: UNSANDBOXED,
+  })
+
+  await send(main)
+
+  const notice = page.getByRole('dialog', {
+    name: 'Commands can reach more on this computer',
+  })
+
+  await expect
+    .element(notice)
+    .toHaveAccessibleDescription(
+      'On this computer, Claude’s commands aren’t kept to the Tree’s files and off the internet. Under Supervised, you’re still asked before a command runs, unless it only reads.'
+    )
+  expect(main.sent.filter(({type}) => type === 'layout.update')).toEqual([
+    {type: 'layout.update', changes: {sandboxNoticeShownFor: ['claude']}},
+  ])
+
+  await notice.getByRole('button', {name: 'Got it'}).click()
+  await page.getByRole('textbox', {name: 'Prompt'}).fill('Again?')
+  await userEvent.keyboard('{Enter}')
+  await expect.poll(() => sentModels(main).length).toBe(2)
+
+  await expect.element(notice).not.toBeInTheDocument()
 })
