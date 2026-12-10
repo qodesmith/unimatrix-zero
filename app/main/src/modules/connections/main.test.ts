@@ -178,7 +178,7 @@ it('reports no capabilities and no Sandbox for a Provider whose sign-in was canc
   const connections = setUp()
   connections.connect('claude')
   connections.applyCapabilities('claude', capabilities)
-  connections.applySandbox('claude', {available: true})
+  connections.applySandbox('claude', {sandbox: {available: true}})
   connections.applyHostStatus('claude', 'ready')
 
   connections.applySignInUpdate('claude', SIGN_IN_CANCELED)
@@ -267,7 +267,7 @@ it('reports a connected Provider’s Sandbox once its host probes it, and its ho
 
   connections.applyCapabilities('claude', capabilities)
   connections.applyHostStatus('claude', 'ready')
-  connections.applySandbox('claude', sandbox)
+  connections.applySandbox('claude', {sandbox})
 
   expect(published.at(-1)).toMatchObject({type: 'PROVIDER_STATUS', sandbox})
 
@@ -341,6 +341,30 @@ it('keeps a Model marked as needing an app update when the Provider lists it aga
     provider: 'claude',
     models: [{...opus, needsAppUpdate: true}, sonnet],
   })
+})
+
+it('tells the window once a Reply’s own probe finds the Sandbox off, naming the Reply’s mode, and not when main’s probe does or the Sandbox runs', () => {
+  const connections = setUp()
+  connected(connections)
+  const off = {available: false, reason: 'drive-out-of-reach'} as const
+
+  connections.applySandbox('claude', {sandbox: off})
+  connections.applySandbox('claude', {
+    sandbox: {available: true},
+    replyMode: 'supervised',
+  })
+  connections.applySandbox('claude', {sandbox: off, replyMode: 'auto'})
+
+  expect(published.filter(({type}) => type === 'SANDBOX_OFF_AT_REPLY')).toEqual(
+    [
+      {
+        type: 'SANDBOX_OFF_AT_REPLY',
+        provider: 'claude',
+        reason: 'drive-out-of-reach',
+        permissionMode: 'auto',
+      },
+    ]
+  )
 })
 
 it('asks a connected Provider for its Models and to probe its Sandbox, and says it is ready, once connected and whenever its host is ready', () => {

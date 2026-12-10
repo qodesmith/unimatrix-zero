@@ -15,7 +15,7 @@ import {
 import {TriangleAlertIcon} from 'lucide-react'
 import {useMemo, useState} from 'react'
 
-import {SandboxNoticeContext} from '../use-sandbox-notice'
+import {SandboxNoticeContext, useTellAtReplyProbe} from '../use-sandbox-notice'
 
 export function SandboxLine({line}: {line: string | null}) {
   if (line === null) return null
@@ -63,6 +63,8 @@ function SandboxNotice({words, onClose}: SandboxNoticeProps) {
 export function SandboxNoticeProvider({children}: {children: ReactNode}) {
   const [notice, setNotice] = useState<SandboxNoticeWords | null>(null)
   const shown = useMemo(() => ({notice, show: setNotice}), [notice])
+
+  useTellAtReplyProbe(setNotice)
 
   return (
     <SandboxNoticeContext value={shown}>

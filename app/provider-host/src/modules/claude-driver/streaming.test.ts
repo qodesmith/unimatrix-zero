@@ -13,6 +13,7 @@ import type {
   ReplyRecorded,
   ReplyRequest,
   ReplySession,
+  SandboxProbed,
   SessionRef,
   StartReplyEvent,
   Thread,
@@ -2765,7 +2766,9 @@ it('runs claude under Supervised inside the Sandbox: it writes only in the Tree�
   })
 })
 
-it('runs claude with no Sandbox where the Sandbox can’t run, and under Full access', async () => {
+it('runs claude with no Sandbox where the Sandbox can’t run, saying what the Reply’s probe found under the Reply’s mode, and under Full access', async () => {
+  const off = {available: false, reason: 'blocked-by-apparmor'} as const
+
   const elsewhere = await setUp(
     ['read-outside.ndjson'],
     skipping(
@@ -2775,12 +2778,17 @@ it('runs claude with no Sandbox where the Sandbox can’t run, and under Full ac
     fakeStore(),
     'darwin',
     undefined,
-    {available: false, reason: 'blocked-by-apparmor'}
+    off
   )
+
+  const probed: SandboxProbed[] = []
+  elsewhere.driver.onSandboxProbed(found => probed.push(found))
 
   await elsewhere.reply('Read the file outside.', null, {
     permissionMode: 'supervised',
   })
+
+  expect(probed).toEqual([{sandbox: off, replyMode: 'supervised'}])
 
   const fullAccess = await setUp(['warm.ndjson'])
   await fullAccess.reply(FIRST_PROMPT)

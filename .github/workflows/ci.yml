@@ -225,7 +225,18 @@ jobs:
         run: |
           $version = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion'
           "UZ_WINDOWS_BUILD=$($version.CurrentBuildNumber).$($version.UBR)" >> $env:GITHUB_ENV
-      - run: bun run test:node app/provider-host/src/modules/sandbox
+          "UZ_WINDOWS_INSTALLATION=$($version.InstallationType)" >> $env:GITHUB_ENV
+      - name: Probe with no network drive or disc
+        run: bun run test:node app/provider-host/src/modules/sandbox
+      # A share on the runner itself, since a hosted runner reaches no other.
+      - name: Probe with a network drive
+        shell: pwsh
+        env:
+          UZ_SANDBOX_EXPECTED: drive-out-of-reach
+        run: |
+          net use Z: '\\localhost\C$' /persistent:no
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          bun run test:node app/provider-host/src/modules/sandbox
 
   provider-checks:
     name: Provider checks on a vendor bump or a live test change

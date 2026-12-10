@@ -197,23 +197,48 @@ const CODEX_PROGRAM = {
 
 const OWN_BWRAP = posix.join(CODEX, 'codex-resources', 'bwrap')
 
+const MXC_BUILD = {build: 26200, revision: 9278, server: false}
+
 describe('Codex', () => {
   it.each([
-    [{build: 26100, revision: 9277}, false],
-    [{build: 26100, revision: 9278}, true],
-    [{build: 26200, revision: 9277}, false],
-    [{build: 26200, revision: 9278}, true],
-    [{build: 26150, revision: 9999}, false],
-    [{build: 26201, revision: 0}, true],
+    [{build: 26100, revision: 9277}, 'update-windows'],
+    [{build: 26100, revision: 9278}, null],
+    [{build: 26200, revision: 9277}, 'update-windows'],
+    [{build: 26200, revision: 9278}, null],
+    [{build: 26150, revision: 9999}, 'update-windows'],
+    [{build: 26201, revision: 0}, null],
+    [{build: 22000, revision: 0}, 'update-windows'],
+    [{build: 21999, revision: 9999}, 'update-to-windows-11'],
   ])(
-    'on Windows build %j, has the Sandbox: %s, or asks for a Windows update',
-    async (windows, available) => {
-      const {deps, ran} = machine({platform: 'win32', windows})
+    'on Windows build %j, has the Sandbox, or else says which update brings it: %s',
+    async (build, reason) => {
+      const {deps, ran} = machine({
+        platform: 'win32',
+        windows: {...build, server: false},
+      })
 
       expect(await probeCodexSandbox(CODEX_PROGRAM, undefined, deps)).toEqual(
-        available ? {available} : {available, reason: 'update-windows'}
+        reason === null ? {available: true} : {available: false, reason}
       )
       expect(ran).toEqual([])
+    }
+  )
+
+  it.each([
+    [{build: 20348, revision: 9999}, false],
+    [{build: 26100, revision: 9277}, false],
+    [{build: 26100, revision: 9278}, true],
+  ])(
+    'on Windows Server build %j, has the Sandbox: %s, and else names no update, since none brings it',
+    async (build, available) => {
+      const {deps} = machine({
+        platform: 'win32',
+        windows: {...build, server: true},
+      })
+
+      expect(await probeCodexSandbox(CODEX_PROGRAM, undefined, deps)).toEqual(
+        available ? {available} : {available, reason: 'not-on-this-platform'}
+      )
     }
   )
 
@@ -247,7 +272,7 @@ describe('Codex', () => {
     async (_case, drives, available) => {
       const {deps} = machine({
         platform: 'win32',
-        windows: {build: 26200, revision: 9278},
+        windows: MXC_BUILD,
         drives,
       })
 
@@ -260,7 +285,7 @@ describe('Codex', () => {
   it('on a Windows MXC runs on, whose drives it couldn’t read, has no Sandbox, and doesn’t say a drive is out of reach', async () => {
     const {deps} = machine({
       platform: 'win32',
-      windows: {build: 26200, revision: 9278},
+      windows: MXC_BUILD,
       drives: null,
     })
 
@@ -337,6 +362,7 @@ const MANIFEST = path.resolve(
 const expected = process.env.UZ_SANDBOX_EXPECTED
 const helpersFolder = process.env.UZ_SANDBOX_HELPERS
 const windowsBuild = process.env.UZ_WINDOWS_BUILD
+const windowsInstallation = process.env.UZ_WINDOWS_INSTALLATION
 
 it.runIf(process.platform === 'linux' && expected !== undefined)(
   'on this Linux machine, downloads the helpers the manifest pins, runs the app’s own bubblewrap for both Providers, Codex’s from its PATH, and finds what the job set up',
@@ -373,26 +399,56 @@ it.runIf(process.platform === 'linux' && expected !== undefined)(
 )
 
 it.runIf(process.platform === 'win32' && windowsBuild !== undefined)(
-  'on this Windows machine, reads the build and its revision PowerShell reads, and its system drive as a fixed disk',
+  'on this Windows machine, reads the build, its revision and whether it’s Windows Server as PowerShell reads them, and its system drive as a fixed disk',
   async () => {
     const deps = probeDeps('win32')
     const build = await deps.windowsBuild()
 
-    expect(build && `${build.build}.${build.revision}`).toBe(windowsBuild)
+    expect(build && `${build.build}.${build.revision} ${build.server}`).toBe(
+      `${windowsBuild} ${windowsInstallation !== 'Client'}`
+    )
     expect(await deps.windowsDrives()).toContainEqual(
       expect.objectContaining({DeviceID: process.env.SystemDrive, DriveType: 3})
     )
   }
 )
 
-it.runIf(process.platform === 'win32' && windowsBuild !== undefined)(
-  'on this Windows machine, with no network drive or disc, gives Codex the Sandbox or asks for a Windows update',
+it.runIf(
+  process.platform === 'win32' &&
+    windowsBuild !== undefined &&
+    expected === undefined
+)(
+  'on this Windows machine, with no network drive or disc, gives Codex the Sandbox or else the reason its build gives',
   async () => {
+    const withoutMxc =
+      windowsInstallation === 'Client'
+        ? ['update-windows', 'update-to-windows-11']
+        : ['not-on-this-platform']
+
     expect(
       await probeCodexSandbox(CODEX_PROGRAM, undefined, probeDeps('win32'))
     ).toBeOneOf([
       {available: true},
-      {available: false, reason: 'update-windows'},
+      ...withoutMxc.map(reason => ({available: false, reason})),
     ])
+  }
+)
+
+it.runIf(process.platform === 'win32' && expected !== undefined)(
+  'on this Windows machine, reads the drive the job mapped as a network drive, and finds what the job set up',
+  async () => {
+    const deps = probeDeps('win32')
+
+    expect(await deps.windowsDrives()).toContainEqual(
+      expect.objectContaining({DriveType: 4})
+    )
+    // MXC_BUILD, since the drives are read only on a build MXC runs on, which
+    // the runner's may not be.
+    expect(
+      await probeCodexSandbox(CODEX_PROGRAM, undefined, {
+        ...deps,
+        windowsBuild: async () => MXC_BUILD,
+      })
+    ).toEqual({available: false, reason: expected})
   }
 )

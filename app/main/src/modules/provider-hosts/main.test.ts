@@ -5,6 +5,7 @@ import type {
   PromptDropped,
   PromptRecorded,
   ReplyRecorded,
+  SandboxProbed,
   SessionCutReport,
   SessionStoreRequest,
 } from '@uz/contract/host'
@@ -12,7 +13,6 @@ import type {
   Capabilities,
   Model,
   ProviderId,
-  SandboxAvailability,
   SignInUpdate,
 } from '@uz/contract/providers'
 import type {ReplyEvent} from '@uz/contract/turns'
@@ -89,7 +89,7 @@ let signInUpdates: SignInUpdate[]
 let statuses: HostStatus[]
 let crashes: ProviderId[]
 let modelLists: {provider: ProviderId; models: Model[]}[]
-let sandboxes: {provider: ProviderId; sandbox: SandboxAvailability}[]
+let sandboxes: {provider: ProviderId; probed: SandboxProbed}[]
 let mcpStatuses: unknown[]
 
 let capabilityReports: {
@@ -129,7 +129,7 @@ function setUp(loginPath = Promise.withResolvers<string | null>().promise) {
     onStatus: (_provider, status) => statuses.push(status),
     onCrash: provider => crashes.push(provider),
     onModels: (provider, models) => modelLists.push({provider, models}),
-    onSandbox: (provider, sandbox) => sandboxes.push({provider, sandbox}),
+    onSandbox: (provider, probed) => sandboxes.push({provider, probed}),
     onMcpServerStatus: status => mcpStatuses.push(status),
   })
 }
@@ -245,14 +245,18 @@ it('passes on the Models a host lists', () => {
   expect(events).toEqual([])
 })
 
-it('passes on what a host’s probe found of its Sandbox', () => {
+it('passes on what a host’s probe found of its Sandbox, with the mode of the Reply it ran for', () => {
   const hosts = setUp()
   hosts.connect('claude')
   const sandbox = {available: false, reason: 'blocked-by-apparmor'} as const
 
   latest().say({type: 'SANDBOX_PROBED', sandbox})
+  latest().say({type: 'SANDBOX_PROBED', sandbox, replyMode: 'auto'})
 
-  expect(sandboxes).toEqual([{provider: 'claude', sandbox}])
+  expect(sandboxes).toEqual([
+    {provider: 'claude', probed: {sandbox}},
+    {provider: 'claude', probed: {sandbox, replyMode: 'auto'}},
+  ])
   expect(events).toEqual([])
 })
 

@@ -9,6 +9,7 @@ import type {
   PromptDropped,
   PromptRecorded,
   ReplyRecorded,
+  SandboxProbed,
   SessionCutReport,
   SessionStoreRequest,
   SessionStoreValue,
@@ -19,7 +20,6 @@ import type {
   Model,
   ProviderId,
   ProviderStatus,
-  SandboxAvailability,
   SignInUpdate,
 } from '@uz/contract/providers'
 import type {ReplyEvent} from '@uz/contract/turns'
@@ -85,7 +85,7 @@ interface ProviderHostsOptions {
   onReplyRecorded: (provider: ProviderId, recorded: ReplyRecorded) => void
   onSignInUpdate: (provider: ProviderId, update: SignInUpdate) => void
   onModels: (provider: ProviderId, models: Model[]) => void
-  onSandbox: (provider: ProviderId, sandbox: SandboxAvailability) => void
+  onSandbox: (provider: ProviderId, probed: SandboxProbed) => void
   onSessionStore: (
     provider: ProviderId,
     request: SessionStoreRequest
@@ -221,7 +221,9 @@ export function createProviderHosts({
       } else if (message.type === 'MODELS_CHANGED') {
         onModels(provider, message.models)
       } else if (message.type === 'SANDBOX_PROBED') {
-        onSandbox(provider, message.sandbox)
+        const {type: _type, ...probed} = message
+
+        onSandbox(provider, probed)
       } else if (
         message.type === 'SIGN_IN_STEP' ||
         message.type === 'SIGN_IN_FINISHED'

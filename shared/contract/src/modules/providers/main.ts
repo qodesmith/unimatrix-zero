@@ -91,30 +91,37 @@ export const UsageSchema = z.strictObject({
 
 export type Usage = z.infer<typeof UsageSchema>
 
+/** Only picks which notice the user sees (ADR 0018). */
+export const SandboxOffReasonSchema = z.enum([
+  /**
+   * Claude on native Windows, and Codex on a Windows Server below MXC's minimum
+   * build: no step the user can take brings it.
+   */
+  'not-on-this-platform',
+  /** Codex on Windows 11 below MXC's minimum build. */
+  'update-windows',
+  /** Codex on Windows 10, which MXC never comes to. */
+  'update-to-windows-11',
+  /**
+   * Codex on Windows with a network drive, or a disc in a drive: MXC can't
+   * open it, and then refuses every command.
+   */
+  'drive-out-of-reach',
+  'helpers-missing',
+  /** Ubuntu's `kernel.apparmor_restrict_unprivileged_userns`. */
+  'blocked-by-apparmor',
+  'blocked',
+])
+
+export type SandboxOffReason = z.infer<typeof SandboxOffReasonSchema>
+
 /**
  * Whether the Provider's program can run commands inside its Sandbox on this
- * computer (ADR 0018). The reason only picks which notice the user sees.
+ * computer (ADR 0018).
  */
 export const SandboxAvailabilitySchema = z.discriminatedUnion('available', [
   z.strictObject({available: z.literal(true)}),
-  z.strictObject({
-    available: z.literal(false),
-    reason: z.enum([
-      /** Claude on native Windows. */
-      'not-on-this-platform',
-      /** Codex on a Windows below MXC's minimum build. */
-      'update-windows',
-      /**
-       * Codex on Windows with a network drive, or a disc in a drive: MXC can't
-       * open it, and then refuses every command.
-       */
-      'drive-out-of-reach',
-      'helpers-missing',
-      /** Ubuntu's `kernel.apparmor_restrict_unprivileged_userns`. */
-      'blocked-by-apparmor',
-      'blocked',
-    ]),
-  }),
+  z.strictObject({available: z.literal(false), reason: SandboxOffReasonSchema}),
 ])
 
 export type SandboxAvailability = z.infer<typeof SandboxAvailabilitySchema>

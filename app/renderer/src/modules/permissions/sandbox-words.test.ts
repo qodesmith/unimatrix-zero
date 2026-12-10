@@ -30,6 +30,17 @@ it('says a Windows update would bring the Sandbox only for the Provider it would
   )
 })
 
+it('says to update to Windows 11, for the Provider only Windows 11 would bring the Sandbox to', () => {
+  expect(
+    sandboxLine([
+      {provider: 'claude', reason: 'not-on-this-platform'},
+      {provider: 'chatgpt', reason: 'update-to-windows-11'},
+    ])
+  ).toBe(
+    'On this computer, Claude’s and ChatGPT’s commands aren’t kept to the Tree’s files and off the internet. Update to Windows 11, and ChatGPT’s will be.'
+  )
+})
+
 it('says to disconnect the network drive or take out the disc, for the Provider a drive keeps out', () => {
   expect(
     sandboxLine([

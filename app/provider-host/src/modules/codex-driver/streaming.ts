@@ -302,7 +302,11 @@ export function createCodexReplies(deps: CodexRepliesDeps) {
     if (session) await cuts.get(session.sessionId)
 
     const content = await codexContent(request)
-    const sandbox = await deps.probeSandbox(request.vendorProgram)
+
+    const sandbox = await deps.probeSandbox(
+      request.vendorProgram,
+      request.permissionMode
+    )
 
     for (let attempt = 1; ; attempt++) {
       const running = await claim(request.vendorProgram)

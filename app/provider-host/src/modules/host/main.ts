@@ -274,8 +274,8 @@ export async function runHost(
     port.postMessage({type: 'MODELS_CHANGED', models})
   })
 
-  driver.onSandboxProbed(sandbox => {
-    port.postMessage({type: 'SANDBOX_PROBED', sandbox})
+  driver.onSandboxProbed(probed => {
+    port.postMessage({type: 'SANDBOX_PROBED', ...probed})
   })
 
   driver.onMcpServerStatus(status => {

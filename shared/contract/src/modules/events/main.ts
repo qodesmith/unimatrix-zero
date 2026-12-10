@@ -3,6 +3,7 @@ import {
   McpMissingProgramSchema,
   McpServerLibrarySchema,
 } from '#modules/mcp-servers/main'
+import {PermissionModeSchema} from '#modules/permissions/main'
 import {
   McpServerStatusEvent,
   ModelChoiceSchema,
@@ -10,6 +11,7 @@ import {
   ProviderEventSchema,
   ProviderIdSchema,
   ProviderStatusSchema,
+  SandboxOffReasonSchema,
   SignInStepEvent,
 } from '#modules/providers/main'
 import {SettingsSchema} from '#modules/settings/main'
@@ -129,6 +131,14 @@ export const SnapshotsNeedNewerLinuxEvent = z.strictObject({
   type: z.literal('SNAPSHOTS_NEED_NEWER_LINUX'),
 })
 
+/** A Reply's own probe found its Provider's Sandbox off (ADR 0018). */
+export const SandboxOffAtReplyEvent = z.strictObject({
+  type: z.literal('SANDBOX_OFF_AT_REPLY'),
+  provider: ProviderIdSchema,
+  reason: SandboxOffReasonSchema,
+  permissionMode: PermissionModeSchema,
+})
+
 export const EventSchema = z.discriminatedUnion('type', [
   SnapshotEvent,
   TreeCreatedEvent,
@@ -149,6 +159,7 @@ export const EventSchema = z.discriminatedUnion('type', [
   SnapshotsDownloadFailedEvent,
   SnapshotsDownloadedEvent,
   SnapshotsNeedNewerLinuxEvent,
+  SandboxOffAtReplyEvent,
   ProviderEventSchema,
 ])
 

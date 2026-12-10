@@ -21,6 +21,7 @@ function possessive(found: readonly Unsandboxed[]) {
 /** What the user can do to bring the Sandbox back, for the reasons they can fix. */
 const NEXT_STEPS: Partial<Record<Unsandboxed['reason'], string>> = {
   'update-windows': 'Update Windows',
+  'update-to-windows-11': 'Update to Windows 11',
   'drive-out-of-reach': 'Disconnect the network drive or take out the disc',
 }
 

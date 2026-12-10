@@ -6,6 +6,7 @@ import type {
   ReplyRecorded,
   ReplyRequest,
   ReplySession,
+  SandboxProbed,
   SessionRef,
   SignInRequest,
   StartReplyEvent,
@@ -2182,11 +2183,16 @@ it('under Supervised, denies each other Tree’s folder, and its folder of attac
   ).toEqual(['thread/start', 'thread/unsubscribe', 'thread/resume'])
 })
 
-it('where the Sandbox can’t run, starts an Auto-accept edits thread with full access that still asks before anything that isn’t trusted, on no permission profile, and a later turn under Full access stops asking', async () => {
+it('where the Sandbox can’t run, starts an Auto-accept edits thread with full access that still asks before anything that isn’t trusted, on no permission profile, and a later turn under Full access stops asking, each Reply saying what its probe found under its mode', async () => {
+  const off = {available: false, reason: 'blocked-by-apparmor'} as const
+
   const codex = await setUp(['started.ndjson'], {
-    sandbox: {available: false, reason: 'blocked-by-apparmor'},
+    sandbox: off,
     skip: RECORDED_UNDER_FULL_ACCESS,
   })
+
+  const probed: SandboxProbed[] = []
+  codex.driver.onSandboxProbed(found => probed.push(found))
 
   const first = await codex.reply(FIRST_PROMPT, null, {
     permissionMode: 'auto-accept-edits',
@@ -2194,6 +2200,11 @@ it('where the Sandbox can’t run, starts an Auto-accept edits thread with full 
 
   await codex.reply(SECOND_PROMPT, recordedIn(first))
   const [report] = codex.reports()
+
+  expect(probed).toEqual([
+    {sandbox: off, replyMode: 'auto-accept-edits'},
+    {sandbox: off, replyMode: 'full-access'},
+  ])
 
   expect(report?.threadAccess).toEqual([
     {

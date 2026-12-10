@@ -1,5 +1,13 @@
-import type {ProviderDriver, SignInRequest} from '@uz/contract/host'
-import type {SandboxAvailability} from '@uz/contract/providers'
+import type {
+  ProviderDriver,
+  SandboxProbed,
+  SignInRequest,
+} from '@uz/contract/host'
+import type {PermissionMode} from '@uz/contract/permissions'
+import type {
+  SandboxAvailability,
+  SandboxOffReason,
+} from '@uz/contract/providers'
 import type {ProgramTarget} from '@uz/vendor-program'
 
 import {getProgramReady} from '@uz/vendor-program'
@@ -25,6 +33,7 @@ export interface ProbeDeps {
 export interface WindowsBuild {
   build: number
   revision: number
+  server: boolean
 }
 
 /** `Win32_LogicalDisk`'s drive types. */
@@ -65,6 +74,14 @@ const MXC_FIRST_REVISION = new Map([
 ])
 
 const LATEST_MXC_BUILD = 26200
+
+const WINDOWS_11 = 22000
+
+function withoutMxc({build, server}: WindowsBuild): SandboxOffReason {
+  if (server) return 'not-on-this-platform'
+
+  return build < WINDOWS_11 ? 'update-to-windows-11' : 'update-windows'
+}
 
 function hasMxc({build, revision}: WindowsBuild) {
   if (build > LATEST_MXC_BUILD) return true
@@ -137,7 +154,7 @@ async function probeMxc(deps: ProbeDeps): Promise<SandboxAvailability> {
   // A build it couldn't read is no reason to tell the user to update Windows.
   if (!build) return {available: false, reason: 'blocked'}
 
-  if (!hasMxc(build)) return {available: false, reason: 'update-windows'}
+  if (!hasMxc(build)) return {available: false, reason: withoutMxc(build)}
 
   const drives = await deps.windowsDrives()
 
@@ -257,29 +274,51 @@ async function readText(file: string) {
   return fs.readFile(file, 'utf8').catch(() => null)
 }
 
-const UBR = /\bUBR\s+REG_DWORD\s+0x([0-9a-f]+)/i
+/** A value line of `reg query`: its name, type and data, four spaces apart. */
+const REG_VALUE = /^ {4}(.+?) {4}REG_\w+ {4}(.*)$/
 
-/** `os.release()` stops at the build; the revision is only in the registry. */
+const CurrentVersionSchema = z.object({
+  UBR: z
+    .string()
+    .regex(/^0x[0-9a-f]+$/i)
+    .transform(hex => Number.parseInt(hex, 16)),
+  /** `Client`, or `Server` or `Server Core` on Windows Server. */
+  InstallationType: z.string(),
+})
+
+function regValues(stdout: string) {
+  return Object.fromEntries(
+    stdout.split(/\r?\n/).flatMap(line => {
+      const value = REG_VALUE.exec(line)
+
+      return value ? [[value[1], value[2]]] : []
+    })
+  )
+}
+
+/**
+ * `os.release()` stops at the build; the revision, and whether it's Windows
+ * Server, are only in the registry.
+ */
 async function readWindowsBuild(): Promise<WindowsBuild | null> {
   const build = Number(os.release().split('.')[2])
 
   return new Promise(resolve => {
     execFile(
       'reg',
-      [
-        'query',
-        String.raw`HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion`,
-        '/v',
-        'UBR',
-      ],
+      ['query', String.raw`HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion`],
       {timeout: 10_000, windowsHide: true},
       (error, stdout) => {
-        const revision = UBR.exec(stdout)?.[1]
+        const parsed = CurrentVersionSchema.safeParse(regValues(stdout))
 
         resolve(
-          error || revision === undefined || !Number.isInteger(build)
+          error || !parsed.success || !Number.isInteger(build)
             ? null
-            : {build, revision: Number.parseInt(revision, 16)}
+            : {
+                build,
+                revision: parsed.data.UBR,
+                server: parsed.data.InstallationType.includes('Server'),
+              }
         )
       }
     )
@@ -352,19 +391,24 @@ export function probeDeps(platform: NodeJS.Platform): ProbeDeps {
 }
 
 /** Each probe's result reaches every listener, so the Settings line follows it. */
-export function createProbeFeed(probe: ProviderDriver['probeSandbox']) {
-  const listeners = new Set<(sandbox: SandboxAvailability) => void>()
+export function createProbeFeed(
+  probe: (vendorProgram: SignInRequest) => Promise<SandboxAvailability>
+) {
+  const listeners = new Set<(probed: SandboxProbed) => void>()
 
   return {
-    probeSandbox: async (vendorProgram: SignInRequest) => {
+    probeSandbox: async (
+      vendorProgram: SignInRequest,
+      replyMode?: PermissionMode
+    ) => {
       const sandbox = await probe(vendorProgram)
 
-      for (const listener of listeners) listener(sandbox)
+      for (const listener of listeners) listener({sandbox, replyMode})
 
       return sandbox
     },
-    onSandboxProbed: (listener: (sandbox: SandboxAvailability) => void) => {
+    onSandboxProbed: (listener: (probed: SandboxProbed) => void) => {
       listeners.add(listener)
     },
-  }
+  } satisfies Pick<ProviderDriver, 'probeSandbox' | 'onSandboxProbed'>
 }

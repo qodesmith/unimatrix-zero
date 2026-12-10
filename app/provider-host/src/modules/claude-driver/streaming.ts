@@ -142,7 +142,7 @@ export function createClaudeReplies(deps: ClaudeRepliesDeps) {
         Promise.all([
           filesOf(request, restore),
           deps.hostEnv(request.vendorProgram),
-          deps.probeSandbox(request.vendorProgram),
+          deps.probeSandbox(request.vendorProgram, request.permissionMode),
         ]),
         stop.promise,
       ])

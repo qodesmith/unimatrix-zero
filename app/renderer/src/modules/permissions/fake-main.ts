@@ -38,12 +38,14 @@ interface FakeMainOptions {
   settings?: Partial<Settings>
   refusesSettings?: boolean
   providers?: ProviderStatus[]
+  layout?: Partial<Layout>
 }
 
 export function fakeMain(options: FakeMainOptions = {}) {
   const settings: Settings = {...DEFAULT_SETTINGS, ...options.settings}
-  const layout: Layout = {...DEFAULT_LAYOUT}
+  const layout: Layout = {...DEFAULT_LAYOUT, ...options.layout}
   const sent: Command[] = []
+  const listeners: ((event: AppEvent) => void)[] = []
 
   function answer(command: Command): CommandOutcome<CommandType> {
     if (command.type === 'trees.use-global-permission-mode') {
@@ -93,11 +95,18 @@ export function fakeMain(options: FakeMainOptions = {}) {
         skills: {folders: [], plugins: []},
         layout: {...layout},
       })
+      listeners.push(listener)
 
-      return () => undefined
+      return () => {
+        listeners.splice(listeners.indexOf(listener), 1)
+      }
     },
     registerDroppedFile: async () => ({ok: true, id: crypto.randomUUID()}),
   }
 
-  return {...bridge, sent}
+  function emit(event: AppEvent) {
+    for (const listener of listeners) listener(event)
+  }
+
+  return {...bridge, sent, emit}
 }

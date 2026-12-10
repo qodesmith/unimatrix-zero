@@ -1,7 +1,7 @@
 import type {Database} from '#modules/database/main'
 import type {HostStatus, ProviderHosts} from '#modules/provider-hosts/main'
 import type {AppEvent} from '@uz/contract/events'
-import type {SignInRequest} from '@uz/contract/host'
+import type {SandboxProbed, SignInRequest} from '@uz/contract/host'
 import type {
   Account,
   Capabilities,
@@ -127,9 +127,21 @@ export function createConnections({
       .run()
   }
 
-  function applySandbox(provider: ProviderId, sandbox: SandboxAvailability) {
+  function applySandbox(
+    provider: ProviderId,
+    {sandbox, replyMode}: SandboxProbed
+  ) {
     sandboxes.set(provider, sandbox)
     publishStatus(provider)
+
+    if (replyMode !== undefined && !sandbox.available) {
+      publish({
+        type: 'SANDBOX_OFF_AT_REPLY',
+        provider,
+        reason: sandbox.reason,
+        permissionMode: replyMode,
+      })
+    }
   }
 
   function ask(provider: ProviderId, type: 'models.list' | 'sandbox.probe') {
