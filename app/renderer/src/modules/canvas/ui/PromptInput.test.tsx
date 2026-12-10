@@ -21,6 +21,7 @@ import {SandboxNoticeProvider} from '#modules/permissions/main'
 import {SettingsProvider} from '#modules/settings/main'
 import {CAPABILITIES} from '#modules/test-providers/main'
 import {LinkedFolderContext} from '#modules/tree-files/main'
+import {TreesContext} from '#modules/trees/main'
 import {QueryClient, QueryClientProvider} from '@tanstack/react-query'
 import {fromPartial} from '@total-typescript/shoehorn'
 import {
@@ -116,6 +117,7 @@ interface Setup {
   sendKey?: Settings['sendKey']
   reReadNote?: Settings['reReadNote']
   permissionMode?: Settings['permissionMode']
+  treeMode?: Tree['permissionMode']
   attachments?: Attachment[]
   systemPromptId?: string
   linkedFolder?: Tree['linkedFolder']
@@ -329,12 +331,15 @@ async function renderInput(setup: Setup = {}) {
     attachments = [],
     systemPromptId = SYSTEM_PROMPT_ID,
     linkedFolder = null,
+    treeMode = null,
   } = setup
 
   const canvas = fromPartial<CanvasState>({
     index: indexTurns({prompts, replies: attachedTo ? [attachedTo] : []}),
     systemPromptId,
   })
+
+  const trees = [fromPartial<Tree>({id: treeId, permissionMode: treeMode})]
 
   function Providers({children}: {children: ReactNode}) {
     return (
@@ -343,9 +348,11 @@ async function renderInput(setup: Setup = {}) {
           <LayoutProvider>
             <SandboxNoticeProvider>
               <ConnectionsProvider>
-                <LinkedFolderContext value={linkedFolder}>
-                  <CanvasContext value={canvas}>{children}</CanvasContext>
-                </LinkedFolderContext>
+                <TreesContext value={trees}>
+                  <LinkedFolderContext value={linkedFolder}>
+                    <CanvasContext value={canvas}>{children}</CanvasContext>
+                  </LinkedFolderContext>
+                </TreesContext>
               </ConnectionsProvider>
             </SandboxNoticeProvider>
           </LayoutProvider>
@@ -1272,4 +1279,25 @@ it('tells the user once, at the first Reply sent to a Provider whose Sandbox can
   await expect.poll(() => sentModels(main).length).toBe(2)
 
   await expect.element(notice).not.toBeInTheDocument()
+})
+
+it('tells the user at the first Reply under the Tree’s own Sandbox mode when the global mode is Full access', async () => {
+  const main = await renderInput({
+    permissionMode: 'full-access',
+    treeMode: 'supervised',
+    providers: UNSANDBOXED,
+  })
+
+  await send(main)
+
+  await expect
+    .element(
+      page.getByRole('dialog', {
+        name: 'Commands can reach more on this computer',
+      })
+    )
+    .toBeVisible()
+  expect(main.sent.filter(({type}) => type === 'layout.update')).toEqual([
+    {type: 'layout.update', changes: {sandboxNoticeShownFor: ['claude']}},
+  ])
 })
