@@ -93,7 +93,7 @@ export function adminFolderFor({userData}: Machine) {
 }
 
 /** Linux: bubblewrap and socat, which Claude's Sandbox needs (ADR 0018). */
-export function helpersFolderFor({userData, platform}: Machine) {
+function helpersFolderFor({userData, platform}: Machine) {
   return platform === 'linux' ? path.join(userData, 'helpers') : null
 }
 

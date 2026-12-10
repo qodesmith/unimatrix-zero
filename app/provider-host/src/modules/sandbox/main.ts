@@ -12,23 +12,23 @@ export function userHome(platform: NodeJS.Platform): UserHome {
   return {home: os.homedir(), platform}
 }
 
+/** Linux's, which other Unix-like platforms share. */
+const UNIX_CACHES = {
+  pnpm: ['.local', 'share', 'pnpm', 'store'],
+  os: [['.cache']],
+}
+
 // pip's and pnpm's caches sit in the OS cache folder on macOS and Linux.
-function platformCaches(platform: NodeJS.Platform) {
-  switch (platform) {
-    case 'darwin':
-      return {pnpm: ['Library', 'pnpm', 'store'], os: [['Library', 'Caches']]}
-    case 'win32':
-      return {
-        pnpm: ['AppData', 'Local', 'pnpm'],
-        os: [
-          ['AppData', 'Local', 'npm-cache'],
-          ['AppData', 'Local', 'Yarn'],
-          ['AppData', 'Local', 'pip', 'Cache'],
-        ],
-      }
-    default:
-      return {pnpm: ['.local', 'share', 'pnpm', 'store'], os: [['.cache']]}
-  }
+const PLATFORM_CACHES: Partial<Record<NodeJS.Platform, typeof UNIX_CACHES>> = {
+  darwin: {pnpm: ['Library', 'pnpm', 'store'], os: [['Library', 'Caches']]},
+  win32: {
+    pnpm: ['AppData', 'Local', 'pnpm'],
+    os: [
+      ['AppData', 'Local', 'npm-cache'],
+      ['AppData', 'Local', 'Yarn'],
+      ['AppData', 'Local', 'pip', 'Cache'],
+    ],
+  },
 }
 
 /**
@@ -36,7 +36,7 @@ function platformCaches(platform: NodeJS.Platform) {
  * (ADR 0018).
  */
 export function packageCaches({home, platform}: UserHome) {
-  const {pnpm, os: osCaches} = platformCaches(platform)
+  const {pnpm, os: osCaches} = PLATFORM_CACHES[platform] ?? UNIX_CACHES
 
   return [
     ['.bun', 'install', 'cache'],
@@ -57,24 +57,24 @@ const COMMON_CREDENTIALS = [
   ['.gnupg'],
 ]
 
-function platformCredentials(platform: NodeJS.Platform) {
-  switch (platform) {
-    case 'darwin':
-      return [['Library', 'Keychains']]
-    case 'win32':
-      return [
-        ['AppData', 'Roaming', 'GitHub CLI'],
-        ['AppData', 'Roaming', 'Microsoft', 'Credentials'],
-        ['AppData', 'Local', 'Microsoft', 'Credentials'],
-      ]
-    default:
-      return [['.local', 'share', 'keyrings']]
-  }
+/** Linux's, which other Unix-like platforms share. */
+const UNIX_CREDENTIALS = [['.local', 'share', 'keyrings']]
+
+const PLATFORM_CREDENTIALS: Partial<
+  Record<NodeJS.Platform, typeof UNIX_CREDENTIALS>
+> = {
+  darwin: [['Library', 'Keychains']],
+  win32: [
+    ['AppData', 'Roaming', 'GitHub CLI'],
+    ['AppData', 'Roaming', 'Microsoft', 'Credentials'],
+    ['AppData', 'Local', 'Microsoft', 'Credentials'],
+  ],
 }
 
 /** The user's credentials, which nothing the AI runs or reads may open. */
 export function credentialFolders({home, platform}: UserHome) {
-  return [...COMMON_CREDENTIALS, ...platformCredentials(platform)].map(parts =>
-    path.join(home, ...parts)
-  )
+  return [
+    ...COMMON_CREDENTIALS,
+    ...(PLATFORM_CREDENTIALS[platform] ?? UNIX_CREDENTIALS),
+  ].map(parts => path.join(home, ...parts))
 }
