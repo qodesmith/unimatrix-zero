@@ -190,7 +190,6 @@ describe('Codex', () => {
       [SYSTEM_DRIVE, {DeviceID: 'D:', DriveType: 5, Size: null}],
       true,
     ],
-    ['drives it couldn’t read', null, false],
   ])(
     'on a Windows MXC runs on, with %s, has the Sandbox only while every drive is in its reach',
     async (_case, drives, available) => {
@@ -205,6 +204,19 @@ describe('Codex', () => {
       )
     }
   )
+
+  it('on a Windows MXC runs on, whose drives it couldn’t read, has no Sandbox, and doesn’t say a drive is out of reach', async () => {
+    const {deps} = machine({
+      platform: 'win32',
+      windows: {build: 26200, revision: 9278},
+      drives: null,
+    })
+
+    expect(await probeCodexSandbox(CODEX_PROGRAM, undefined, deps)).toEqual({
+      available: false,
+      reason: 'blocked',
+    })
+  })
 
   it('on Linux, runs the bubblewrap on Codex’s PATH, which Codex runs before its own', async () => {
     const onPath = '/usr/local/bin/bwrap'

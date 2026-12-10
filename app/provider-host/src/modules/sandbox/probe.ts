@@ -139,9 +139,11 @@ async function probeMxc(deps: ProbeDeps): Promise<SandboxAvailability> {
 
   const drives = await deps.windowsDrives()
 
-  return drives && !drives.some(outOfReach)
-    ? AVAILABLE
-    : {available: false, reason: 'drive-out-of-reach'}
+  if (!drives) return {available: false, reason: 'blocked'}
+
+  return drives.some(outOfReach)
+    ? {available: false, reason: 'drive-out-of-reach'}
+    : AVAILABLE
 }
 
 /** Codex keeps the first `bwrap` on its `PATH` only when its help lists both. */
