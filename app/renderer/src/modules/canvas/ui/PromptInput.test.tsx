@@ -73,12 +73,14 @@ const READY: ProviderStatus[] = [
     status: 'ready',
     account,
     capabilities: CAPABILITIES.claude,
+    sandbox: null,
   },
   {
     provider: 'chatgpt',
     status: 'ready',
     account,
     capabilities: CAPABILITIES.chatgpt,
+    sandbox: null,
   },
 ]
 
@@ -529,12 +531,14 @@ it('offers to sign in again beside a signed-out Provider’s Model, holding Send
         status: 'signed-out',
         account,
         capabilities: CAPABILITIES.claude,
+        sandbox: null,
       },
       {
         provider: 'chatgpt',
         status: 'ready',
         account,
         capabilities: CAPABILITIES.chatgpt,
+        sandbox: null,
       },
     ],
   })

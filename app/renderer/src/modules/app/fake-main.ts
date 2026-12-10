@@ -22,7 +22,6 @@ import type {TreeFile, TreeFileDetails} from '@uz/contract/tree-files'
 import type {Collection, Tree} from '@uz/contract/trees'
 import type {Prompt, Reply, StreamingReply} from '@uz/contract/turns'
 
-import {CAPABILITIES} from '#modules/test-providers/main'
 import {
   AttachmentMediaTypeSchema,
   FOLDER_MEDIA_TYPE,
@@ -34,6 +33,7 @@ import {DEFAULT_TREE_TOOLS} from '@uz/contract/tools'
 
 import {fakeLinkedFolder, isLinkedFolderCommand} from './fake-linked-folder'
 import {fakeMcpServers, isMcpServerCommand} from './fake-mcp-servers'
+import {fakeProviders} from './fake-providers'
 import {fakeSkills, isSkillCommand, skillsForNewTree} from './fake-skills'
 import {fakeSystemPrompts} from './fake-system-prompts'
 import {fakeTreeFiles, isTreeFileCommand} from './fake-tree-files'
@@ -425,20 +425,7 @@ export function fakeMain(saved: Saved = {}) {
         replies: saved.streaming ?? [],
         approvals: [],
         adminAsks: [],
-        providers: [
-          {
-            provider: 'claude',
-            status: saved.firstLaunch ? 'not-connected' : 'ready',
-            account: saved.firstLaunch ? null : account,
-            capabilities: saved.firstLaunch ? null : CAPABILITIES.claude,
-          },
-          {
-            provider: 'chatgpt',
-            status: 'not-connected',
-            account: null,
-            capabilities: null,
-          },
-        ],
+        providers: fakeProviders(account, saved.firstLaunch === true),
         models: {claude: [fakeModel], chatgpt: []},
         lastModel: null,
         signIn: null,

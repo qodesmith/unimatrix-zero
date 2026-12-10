@@ -93,12 +93,14 @@ function fakeMain() {
             status: 'ready',
             account: null,
             capabilities: CAPABILITIES.claude,
+            sandbox: null,
           },
           {
             provider: 'chatgpt',
             status: 'not-connected',
             account: null,
             capabilities: null,
+            sandbox: null,
           },
         ],
         models: {

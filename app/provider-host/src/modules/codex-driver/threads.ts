@@ -1,11 +1,8 @@
 import type {SkillRules} from './skills'
 import type {ReplyRequest} from '@uz/contract/host'
+import type {Sandbox} from '@uz/contract/providers'
 
-import {
-  credentialFolders,
-  hasSandbox,
-  packageCaches,
-} from '#modules/sandbox/main'
+import {credentialFolders, packageCaches} from '#modules/sandbox/main'
 import {otherTreeFolders, workingCopySplits} from '#modules/tree-folder/main'
 import os from 'node:os'
 
@@ -36,9 +33,9 @@ type Configured = Pick<
 
 export function isSandboxed(
   {permissionMode}: Pick<ReplyRequest, 'permissionMode'>,
-  platform: NodeJS.Platform
+  sandbox: Sandbox
 ) {
-  return permissionMode !== 'full-access' && hasSandbox(platform)
+  return permissionMode !== 'full-access' && sandbox.available
 }
 
 const PROFILE = 'uz'
@@ -79,7 +76,7 @@ function sandboxProfile(request: Configured, home: string) {
  */
 export function configOf(
   request: Configured,
-  platform: NodeJS.Platform,
+  sandbox: Sandbox,
   skillRules: SkillRules = {}
 ) {
   const {threshold} = request.compactionSettings
@@ -96,7 +93,7 @@ export function configOf(
     'features.apps': tools.chatgptRemotePlugins,
     ...mcpConfigOf(request.mcpServers),
     ...skillRules,
-    ...(isSandboxed(request, platform)
+    ...(isSandboxed(request, sandbox)
       ? sandboxProfile(request, os.homedir())
       : {}),
   }

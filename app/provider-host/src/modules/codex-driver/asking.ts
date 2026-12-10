@@ -3,6 +3,7 @@ import type {AppServer} from './app-server'
 import type {ApprovalRequest} from './approval-wire'
 import type {Item, Notification} from './wire'
 import type {ReplyRequest} from '@uz/contract/host'
+import type {Sandbox} from '@uz/contract/providers'
 
 import {isInWorkingCopy, isOffLimits} from '#modules/tree-folder/main'
 import {z} from 'zod'
@@ -33,7 +34,7 @@ interface TurnAskingOptions {
   threadId: string
   isSubagentThread: (threadId: string) => boolean
   push: (received: Received) => void
-  platform: NodeJS.Platform
+  sandbox: Sandbox
 }
 
 const ReasonSchema = z.string().min(1)
@@ -118,11 +119,11 @@ export function createTurnAsking({
   threadId,
   isSubagentThread,
   push,
-  platform,
+  sandbox,
 }: TurnAskingOptions) {
   // Under the Sandbox's profile, a command Codex runs outside still can't read
   // the folders the profile denies (ADR 0018).
-  const credentialsDenied = isSandboxed(request, platform)
+  const credentialsDenied = isSandboxed(request, sandbox)
   const toolCalls = new Set<string>()
   const changedPaths = new Map<string, string[]>()
   const offLimitsChanges = new Set<string>()

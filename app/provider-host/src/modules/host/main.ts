@@ -217,6 +217,7 @@ export async function runHost(
     }
   }
 
+  // oxlint-disable-next-line complexity -- one case per host command
   function run(command: HostCommand) {
     if (isConnect(command)) {
       connect(command)
@@ -263,11 +264,18 @@ export async function runHost(
       case 'models.list':
         void listModels(command.vendorProgram)
         break
+      case 'sandbox.probe':
+        void driver.probeSandbox(command.vendorProgram).catch(() => undefined)
+        break
     }
   }
 
   driver.onModelsChanged(models => {
     port.postMessage({type: 'MODELS_CHANGED', models})
+  })
+
+  driver.onSandboxProbed(sandbox => {
+    port.postMessage({type: 'SANDBOX_PROBED', sandbox})
   })
 
   driver.onMcpServerStatus(status => {

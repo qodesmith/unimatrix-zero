@@ -126,6 +126,7 @@ it('saves the account once connected and reports the Provider’s status', () =>
       status: 'ready',
       account,
       capabilities: null,
+      sandbox: null,
     },
   ])
   expect(connections.snapshot()).toMatchObject({
@@ -151,6 +152,7 @@ it('remembers connected Providers and starts their hosts next time', () => {
     status: 'starting',
     account,
     capabilities: null,
+    sandbox: null,
   })
 })
 
@@ -172,10 +174,11 @@ it('stops the host again when connecting fails or is canceled', () => {
   }
 })
 
-it('reports no capabilities for a Provider whose sign-in was canceled after its host started', () => {
+it('reports no capabilities and no Sandbox for a Provider whose sign-in was canceled after its host started', () => {
   const connections = setUp()
   connections.connect('claude')
   connections.applyCapabilities('claude', capabilities)
+  connections.applySandbox('claude', {available: true})
   connections.applyHostStatus('claude', 'ready')
 
   connections.applySignInUpdate('claude', SIGN_IN_CANCELED)
@@ -185,6 +188,7 @@ it('reports no capabilities for a Provider whose sign-in was canceled after its 
     status: 'not-connected',
     account: null,
     capabilities: null,
+    sandbox: null,
   })
 })
 
@@ -256,12 +260,17 @@ it('fails connecting when the host crashes', () => {
   })
 })
 
-it('reports a connected Provider’s host as it restarts, keeping the capabilities its host said it has', () => {
+it('reports a connected Provider’s Sandbox once its host probes it, and its host as it restarts, keeping the capabilities and the Sandbox its host reported', () => {
   const connections = setUp()
   connected(connections)
+  const sandbox = {available: false, reason: 'update-windows'} as const
 
   connections.applyCapabilities('claude', capabilities)
   connections.applyHostStatus('claude', 'ready')
+  connections.applySandbox('claude', sandbox)
+
+  expect(published.at(-1)).toMatchObject({type: 'PROVIDER_STATUS', sandbox})
+
   connections.applyHostStatus('claude', 'restarting')
 
   expect(published.at(-1)).toEqual({
@@ -270,6 +279,7 @@ it('reports a connected Provider’s host as it restarts, keeping the capabiliti
     status: 'restarting',
     account,
     capabilities,
+    sandbox,
   })
   expect(connections.snapshot().providers).toMatchObject([
     {provider: 'claude', capabilities},
@@ -333,17 +343,18 @@ it('keeps a Model marked as needing an app update when the Provider lists it aga
   })
 })
 
-it('asks a connected Provider for its Models, and says it is ready, once connected and whenever its host is ready', () => {
+it('asks a connected Provider for its Models and to probe its Sandbox, and says it is ready, once connected and whenever its host is ready', () => {
   const connections = setUp()
   connections.connect('claude')
   connections.applyHostStatus('claude', 'ready')
 
-  const list = {
+  const asked = ['models.list', 'sandbox.probe'].map(type => ({
     provider: 'claude',
-    command: {type: 'models.list', vendorProgram: request},
-  }
+    command: {type, vendorProgram: request},
+  }))
 
-  expect(sent).not.toContainEqual(list)
+  expect(sent).not.toContainEqual(asked[0])
+  expect(sent).not.toContainEqual(asked[1])
   expect(readied).toEqual([])
 
   connections.applySignInUpdate('claude', {
@@ -354,7 +365,7 @@ it('asks a connected Provider for its Models, and says it is ready, once connect
   connections.applyHostStatus('claude', 'restarting')
   connections.applyHostStatus('claude', 'ready')
 
-  expect(sent.slice(1)).toEqual([list, list])
+  expect(sent.slice(1)).toEqual([...asked, ...asked])
   expect(readied).toEqual(['claude', 'claude'])
 })
 

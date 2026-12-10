@@ -63,6 +63,8 @@ export const SettingsSchema = z.strictObject({
   defaultSystemPromptId: SystemPromptEntryIdSchema,
   toolDefaults: TreeToolsSchema,
   permissionMode: PermissionModeSchema,
+  /** Where the Sandbox can't run, the user is told once (ADR 0018). */
+  sandboxNoticeShown: z.boolean(),
 })
 
 export type Settings = z.infer<typeof SettingsSchema>
@@ -83,6 +85,7 @@ export const DEFAULT_SETTINGS: Settings = {
   defaultSystemPromptId: 'default',
   toolDefaults: DEFAULT_TREE_TOOLS,
   permissionMode: 'full-access',
+  sandboxNoticeShown: false,
 }
 
 export const SettingsUpdateSchema = SettingsSchema.partial()

@@ -91,6 +91,29 @@ export const UsageSchema = z.strictObject({
 
 export type Usage = z.infer<typeof UsageSchema>
 
+/**
+ * Whether the Provider's program can run commands inside its Sandbox on this
+ * computer (ADR 0018). The reason only picks which notice the user sees.
+ */
+export const SandboxSchema = z.discriminatedUnion('available', [
+  z.strictObject({available: z.literal(true)}),
+  z.strictObject({
+    available: z.literal(false),
+    reason: z.enum([
+      /** Claude on native Windows. */
+      'none-here',
+      /** Codex on a Windows below MXC's minimum build. */
+      'update-windows',
+      'helpers-missing',
+      /** Ubuntu's `kernel.apparmor_restrict_unprivileged_userns`. */
+      'blocked-by-apparmor',
+      'blocked',
+    ]),
+  }),
+])
+
+export type Sandbox = z.infer<typeof SandboxSchema>
+
 export const ProviderStatusSchema = z.strictObject({
   provider: ProviderIdSchema,
   status: z.enum([
@@ -104,6 +127,8 @@ export const ProviderStatusSchema = z.strictObject({
   account: AccountSchema.nullable(),
   /** Null while disconnected, and until its host has started once this launch. */
   capabilities: CapabilitiesSchema.nullable(),
+  /** Null while disconnected, and until its host has probed this launch. */
+  sandbox: SandboxSchema.nullable(),
 })
 
 export type ProviderStatus = z.infer<typeof ProviderStatusSchema>

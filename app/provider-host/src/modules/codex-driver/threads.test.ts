@@ -63,7 +63,7 @@ it('under Supervised, writes only in a later Working copy, leaves this Tree’s 
       },
       mcpServers: [],
     },
-    'darwin'
+    {available: true}
   )
 
   expect(

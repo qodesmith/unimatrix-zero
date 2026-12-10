@@ -2,6 +2,7 @@ import type {
   Capabilities,
   Connection,
   Model,
+  Sandbox,
   SignInUpdate,
   Usage,
 } from '#modules/providers/main'
@@ -18,6 +19,7 @@ import {
   CapabilitiesSchema,
   McpServerStatusEvent,
   ModelSchema,
+  SandboxSchema,
   SignInUpdateSchema,
 } from '#modules/providers/main'
 import {CompactionSettingsSchema} from '#modules/settings/main'
@@ -57,6 +59,8 @@ export const SignInRequestSchema = z.strictObject({
   gitFolder: z.string().min(1).optional(),
   /** Goes last on `PATH`. */
   adminFolder: z.string().min(1).optional(),
+  /** Linux: bubblewrap and socat, first on `claude`'s `PATH` (ADR 0018). */
+  helpersFolder: z.string().min(1).optional(),
 })
 
 export type SignInRequest = z.infer<typeof SignInRequestSchema>
@@ -270,6 +274,9 @@ export interface ProviderDriver {
   cancelSignIn(): void
   listModels(vendorProgram: SignInRequest): Promise<Model[]>
   onModelsChanged(listener: (models: Model[]) => void): void
+  /** Also run before each session, whose result reaches the same listeners. */
+  probeSandbox(vendorProgram: SignInRequest): Promise<Sandbox>
+  onSandboxProbed(listener: (sandbox: Sandbox) => void): void
   smallestModel(): Promise<string | null>
   readUsage(): Promise<Usage>
   /** Ends with `RUN_FINISHED`, even after `stop`. */
@@ -355,6 +362,10 @@ export const HostCommandSchema = z.discriminatedUnion('type', [
     vendorProgram: SignInRequestSchema,
   }),
   z.strictObject({
+    type: z.literal('sandbox.probe'),
+    vendorProgram: SignInRequestSchema,
+  }),
+  z.strictObject({
     type: z.literal('session-store.result'),
     requestId: z.string(),
     outcome: z.discriminatedUnion('ok', [
@@ -375,6 +386,11 @@ export const HostReadyMessage = z.strictObject({
 export const HostModelsChangedMessage = z.strictObject({
   type: z.literal('MODELS_CHANGED'),
   models: z.array(ModelSchema),
+})
+
+export const SandboxProbedMessage = z.strictObject({
+  type: z.literal('SANDBOX_PROBED'),
+  sandbox: SandboxSchema,
 })
 
 export const OneShotFinishedMessage = z.strictObject({
@@ -414,6 +430,7 @@ export const SessionStoreMessage = z.strictObject({
 export const HostMessageSchema = z.discriminatedUnion('type', [
   HostReadyMessage,
   HostModelsChangedMessage,
+  SandboxProbedMessage,
   ReplyEventSchema,
   PromptRecordedMessage,
   PromptDroppedMessage,

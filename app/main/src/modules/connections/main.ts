@@ -8,6 +8,7 @@ import type {
   Model,
   ProviderId,
   ProviderStatus,
+  Sandbox,
   SignInFinished,
   SignInStep,
   SignInUpdate,
@@ -50,6 +51,7 @@ export function createConnections({
   const {providers} = schema
   const hostStatuses = new Map<ProviderId, HostStatus>()
   const capabilities = new Map<ProviderId, Capabilities>()
+  const sandboxes = new Map<ProviderId, Sandbox>()
   let signIn: SignInStep | null = null
 
   function accountOf(provider: ProviderId): Account | null {
@@ -107,6 +109,7 @@ export function createConnections({
         : 'not-connected',
       account,
       capabilities: account ? (capabilities.get(provider) ?? null) : null,
+      sandbox: account ? (sandboxes.get(provider) ?? null) : null,
     }
   }
 
@@ -124,13 +127,18 @@ export function createConnections({
       .run()
   }
 
-  function listModels(provider: ProviderId) {
+  function applySandbox(provider: ProviderId, sandbox: Sandbox) {
+    sandboxes.set(provider, sandbox)
+    publishStatus(provider)
+  }
+
+  function ask(provider: ProviderId, type: 'models.list' | 'sandbox.probe') {
     const vendorProgram = requestFor(provider)
 
     if (!vendorProgram) return
 
     try {
-      hosts.send(provider, {type: 'models.list', vendorProgram})
+      hosts.send(provider, {type, vendorProgram})
     } catch {
       // The next time the host is ready asks again.
     }
@@ -150,7 +158,8 @@ export function createConnections({
 
     if (update.outcome === 'connected') {
       publishStatus(provider)
-      listModels(provider)
+      ask(provider, 'models.list')
+      ask(provider, 'sandbox.probe')
       onReady(provider)
     }
   }
@@ -263,11 +272,13 @@ export function createConnections({
 
       if (status !== 'ready') return
 
-      listModels(provider)
+      ask(provider, 'models.list')
+      ask(provider, 'sandbox.probe')
       onReady(provider)
     },
 
     applyModels,
+    applySandbox,
 
     markNeedsAppUpdate(provider: ProviderId, modelId: string) {
       const models = modelsOf(provider)

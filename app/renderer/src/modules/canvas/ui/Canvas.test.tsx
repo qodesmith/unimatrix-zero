@@ -108,12 +108,14 @@ const PROVIDERS: ProviderStatus[] = [
     status: 'ready',
     account: {email: 'sam@example.com', plan: 'Max'},
     capabilities: CAPABILITIES.claude,
+    sandbox: null,
   },
   {
     provider: 'chatgpt',
     status: 'not-connected',
     account: null,
     capabilities: null,
+    sandbox: null,
   },
 ]
 

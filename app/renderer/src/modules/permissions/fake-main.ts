@@ -1,6 +1,7 @@
 import type {Bridge} from '@uz/contract/bridge'
 import type {Command, CommandOutcome, CommandType} from '@uz/contract/commands'
 import type {AppEvent} from '@uz/contract/events'
+import type {ProviderStatus} from '@uz/contract/providers'
 import type {Settings} from '@uz/contract/settings'
 import type {Tree} from '@uz/contract/trees'
 
@@ -35,6 +36,7 @@ export function savedTree(fields: Partial<Tree> = {}): Tree {
 interface FakeMainOptions {
   settings?: Partial<Settings>
   refusesSettings?: boolean
+  providers?: ProviderStatus[]
 }
 
 export function fakeMain(options: FakeMainOptions = {}) {
@@ -71,7 +73,7 @@ export function fakeMain(options: FakeMainOptions = {}) {
         replies: [],
         approvals: [],
         adminAsks: [],
-        providers: [],
+        providers: options.providers ?? [],
         models: {claude: [], chatgpt: []},
         lastModel: null,
         signIn: null,

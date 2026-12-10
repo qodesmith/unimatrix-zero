@@ -8,6 +8,8 @@ import {Button} from '#shadcn/ui/button'
 import {useId} from 'react'
 
 import {useTreeMode} from '../tree-mode'
+import {useSandboxNotice} from '../use-sandbox-notice'
+import {SandboxLine, SandboxNotice} from './SandboxNotice'
 
 interface TreePermissionsProps {
   tree: Pick<Tree, 'id' | 'permissionMode' | 'grants'>
@@ -15,6 +17,7 @@ interface TreePermissionsProps {
 
 export function TreePermissions({tree}: TreePermissionsProps) {
   const mode = useTreeMode(tree.id, tree.permissionMode)
+  const sandbox = useSandboxNotice()
 
   return (
     <>
@@ -24,10 +27,14 @@ export function TreePermissions({tree}: TreePermissionsProps) {
           reachNote="Applies to this Tree from its next Reply."
           value={mode.choice}
           options={mode.choices}
-          onChange={mode.choose}
+          onChange={choice => sandbox.chosen(mode.choose(choice))}
         />
+        <SandboxLine line={sandbox.lineFor(mode.effective)} />
         <Refusal error={mode.error} />
       </div>
+      {sandbox.notice && (
+        <SandboxNotice words={sandbox.notice} onClose={sandbox.close} />
+      )}
       <TreeGrants treeId={tree.id} grants={tree.grants} />
     </>
   )

@@ -3,12 +3,15 @@ import type {ClaudeSignInDeps} from './sign-in'
 import type {ClaudeRepliesDeps} from './streaming'
 import type {SpawnOptions} from '@anthropic-ai/claude-agent-sdk'
 import type {ProviderDriver, SignInRequest} from '@uz/contract/host'
+import type {Sandbox} from '@uz/contract/providers'
 
 import {createApprovals} from '#modules/approvals/main'
 import {idleFor} from '#modules/idle/main'
+import {probeClaudeSandbox, probeDeps} from '#modules/sandbox/main'
 import {
   macHasDeveloperTools,
   withAppFolders,
+  withFolderFirst,
 } from '#modules/vendor-environment/main'
 import {query} from '@anthropic-ai/claude-agent-sdk'
 import {PROVIDER_CAPABILITIES} from '@uz/contract/provider-capabilities'
@@ -72,12 +75,14 @@ type ClaudeDriverOptions = Pick<ClaudeRepliesDeps, 'store'> &
       | 'learnModels'
       | 'resolveModel'
       | 'hostEnv'
+      | 'probeSandbox'
       | 'approvals'
       | 'mcpStatus'
     >
   > & {
     env?: NodeJS.ProcessEnv
     hasDeveloperTools?: typeof macHasDeveloperTools
+    probe?: (vendorProgram: SignInRequest) => Promise<Sandbox>
   }
 
 export function createClaudeDriver({
@@ -90,10 +95,25 @@ export function createClaudeDriver({
   whenIdle = idleFor(IDLE_CLOSE_MS),
   maxWarm = MAX_WARM,
   whenSilent = idleFor(HEARD_WITHIN_MS),
+  probe = async vendorProgram =>
+    probeClaudeSandbox(vendorProgram, probeDeps(platform)),
 }: ClaudeDriverOptions): ProviderDriver {
   // Every `claude` runs `git` as it starts, a one-shot's with no tools too.
   async function hostEnv(vendorProgram: SignInRequest) {
-    return withAppFolders(env, vendorProgram, hasDeveloperTools)
+    return withFolderFirst(
+      await withAppFolders(env, vendorProgram, hasDeveloperTools),
+      vendorProgram.helpersFolder
+    )
+  }
+
+  const probedListeners = new Set<(sandbox: Sandbox) => void>()
+
+  async function probeSandbox(vendorProgram: SignInRequest) {
+    const sandbox = await probe(vendorProgram)
+
+    for (const listener of probedListeners) listener(sandbox)
+
+    return sandbox
   }
 
   const models = createModelList(readModelsWith(hostEnv))
@@ -105,6 +125,7 @@ export function createClaudeDriver({
     query: run,
     spawn: start,
     hostEnv,
+    probeSandbox,
     whenIdle,
     maxWarm,
     whenSilent,
@@ -130,6 +151,10 @@ export function createClaudeDriver({
     readConnection: notYet,
     listModels: models.list,
     onModelsChanged: models.onChanged,
+    probeSandbox,
+    onSandboxProbed: listener => {
+      probedListeners.add(listener)
+    },
     smallestModel: async () => SMALLEST_MODEL,
     readUsage: notYet,
     startReply: replies.startReply,

@@ -40,6 +40,7 @@
     }
   },
   "ignoreDependencies": ["electron"],
+  "ignoreBinaries": ["reg"],
   "ignoreIssues": {
     "app/renderer/package.json": ["subpaths"]
   }

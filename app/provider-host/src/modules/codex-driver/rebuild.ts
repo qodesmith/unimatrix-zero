@@ -8,6 +8,7 @@ import type {
   SessionFile,
   Thread,
 } from '@uz/contract/host'
+import type {Sandbox} from '@uz/contract/providers'
 
 import {RequestRefused} from '#modules/failures/main'
 import {earlierPrompted} from '#modules/prompt-content/main'
@@ -35,7 +36,7 @@ type Asking = Pick<
 
 // Every mode but Full access names its Reviewer: a turn's choice holds for
 // its thread from then on (ADR 0022).
-function askingOf({permissionMode}: ReplyRequest): Asking {
+function modeAskingOf({permissionMode}: ReplyRequest): Asking {
   switch (permissionMode) {
     case 'full-access':
       return {approvalPolicy: 'never'}
@@ -50,57 +51,43 @@ function askingOf({permissionMode}: ReplyRequest): Asking {
   }
 }
 
-// A `sandbox` here would replace the profile in the thread's `config`. Where
-// the profile can't run, `workspace-write` stands in (ADR 0018).
-function threadAccessOf(request: ReplyRequest, platform: NodeJS.Platform) {
-  const asking = askingOf(request)
+// Where the Sandbox can't run, `on-request` has nothing to ask about, and
+// losing the Sandbox must not also remove the cards (ADR 0018).
+function askingOf(request: ReplyRequest, sandbox: Sandbox): Asking {
+  const asking = modeAskingOf(request)
 
-  if (request.permissionMode === 'full-access') {
-    return {sandbox: 'danger-full-access', ...asking} as const
-  }
-
-  return isSandboxed(request, platform)
+  return request.permissionMode === 'full-access' || sandbox.available
     ? asking
-    : ({sandbox: 'workspace-write', ...asking} as const)
+    : {...asking, approvalPolicy: 'untrusted'}
 }
 
-function turnSandboxOf(
-  request: ReplyRequest,
-  platform: NodeJS.Platform
-): Pick<ParamsOf<'turn/start'>, 'sandboxPolicy'> {
-  if (request.permissionMode === 'full-access') {
-    return {sandboxPolicy: {type: 'dangerFullAccess'}}
-  }
+// A `sandbox` here would replace the profile in the thread's `config`.
+function threadAccessOf(request: ReplyRequest, sandbox: Sandbox) {
+  const asking = askingOf(request, sandbox)
 
-  return isSandboxed(request, platform)
-    ? {}
-    : {
-        sandboxPolicy: {
-          type: 'workspaceWrite',
-          writableRoots: [request.workingCopy],
-          networkAccess: false,
-          excludeTmpdirEnvVar: false,
-          excludeSlashTmp: false,
-        },
-      }
+  return isSandboxed(request, sandbox)
+    ? asking
+    : ({sandbox: 'danger-full-access', ...asking} as const)
 }
 
 /**
  * A `sandboxPolicy` replaces the thread's profile for good, so a sandboxed turn
  * sends none.
  */
-export function turnAccessOf(request: ReplyRequest, platform: NodeJS.Platform) {
+export function turnAccessOf(request: ReplyRequest, sandbox: Sandbox) {
   return {
     cwd: request.workingCopy,
-    ...askingOf(request),
-    ...turnSandboxOf(request, platform),
+    ...askingOf(request, sandbox),
+    ...(isSandboxed(request, sandbox)
+      ? {}
+      : {sandboxPolicy: {type: 'dangerFullAccess'}}),
   } satisfies Omit<ParamsOf<'turn/start'>, 'threadId' | 'input'>
 }
 
-export function settingsOf(request: ReplyRequest, platform: NodeJS.Platform) {
+export function settingsOf(request: ReplyRequest, sandbox: Sandbox) {
   return {
     cwd: request.workingCopy,
-    ...threadAccessOf(request, platform),
+    ...threadAccessOf(request, sandbox),
     model: request.model,
     developerInstructions:
       explainingLabels(request.systemPrompt, request.thread) || null,
@@ -110,7 +97,7 @@ export function settingsOf(request: ReplyRequest, platform: NodeJS.Platform) {
 export interface Opening {
   server: Pick<AppServer, 'request'>
   threads: Map<string, LoadedThread>
-  platform: NodeJS.Platform
+  sandbox: Sandbox
   config: ThreadConfig
 }
 
@@ -165,10 +152,10 @@ async function injectThread(
 }
 
 async function newThread(
-  {server, threads, platform, config}: Opening,
+  {server, threads, sandbox, config}: Opening,
   request: ReplyRequest
 ): Promise<Opened> {
-  const settings = settingsOf(request, platform)
+  const settings = settingsOf(request, sandbox)
   const items = await itemsOf(request.thread)
 
   async function open() {

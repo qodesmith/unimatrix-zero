@@ -6,9 +6,11 @@ import type {
   ProviderDriver,
   SignInRequest,
 } from '@uz/contract/host'
+import type {Sandbox} from '@uz/contract/providers'
 
 import {createApprovals} from '#modules/approvals/main'
 import {idleFor} from '#modules/idle/main'
+import {probeCodexSandbox, probeDeps} from '#modules/sandbox/main'
 import {
   macHasDeveloperTools,
   withAppFolders,
@@ -53,6 +55,10 @@ interface CodexDriverOptions {
   loginPath?: Promise<string | undefined>
   whenIdle?: WhenIdle
   timeoutMs?: number
+  probe?: (
+    vendorProgram: SignInRequest,
+    searchPath: string | undefined
+  ) => Promise<Sandbox>
 }
 
 export function createCodexDriver({
@@ -65,6 +71,8 @@ export function createCodexDriver({
   loginPath = Promise.resolve(undefined),
   whenIdle = idleFor(IDLE_CLOSE_MS),
   timeoutMs = SIGN_IN_TIMEOUT_MS,
+  probe = async (vendorProgram, searchPath) =>
+    probeCodexSandbox(vendorProgram, searchPath, probeDeps(platform)),
 }: CodexDriverOptions): ProviderDriver {
   const mcpStatuses = createMcpStatuses()
 
@@ -78,6 +86,23 @@ export function createCodexDriver({
     return found === undefined ? base : {...base, PATH: found}
   }
 
+  async function envOf(request: SignInRequest) {
+    return withAppFolders(await withLoginPath(env), request, hasDeveloperTools)
+  }
+
+  const probedListeners = new Set<(sandbox: Sandbox) => void>()
+
+  async function probeSandbox(vendorProgram: SignInRequest) {
+    const sandbox = await probe(
+      vendorProgram,
+      (await envOf(vendorProgram)).PATH
+    )
+
+    for (const listener of probedListeners) listener(sandbox)
+
+    return sandbox
+  }
+
   async function open(request: SignInRequest, statuses = mcpStatuses) {
     const {program, configDir} = request
 
@@ -87,11 +112,7 @@ export function createCodexDriver({
 
     const {command, args} = commandFor(programOf(program))
 
-    const base = await withAppFolders(
-      await withLoginPath(env),
-      request,
-      hasDeveloperTools
-    )
+    const base = await envOf(request)
 
     const server = await startAppServer(
       start,
@@ -111,7 +132,7 @@ export function createCodexDriver({
     open,
     whenIdle,
     approvals,
-    platform,
+    probeSandbox,
   })
 
   /** On an app-server of its own: Codex keeps the tokens in `CODEX_HOME`. */
@@ -144,6 +165,10 @@ export function createCodexDriver({
     readConnection: notYet,
     listModels: replies.listModels,
     onModelsChanged: () => undefined,
+    probeSandbox,
+    onSandboxProbed: listener => {
+      probedListeners.add(listener)
+    },
     smallestModel: async () => null,
     readUsage: notYet,
     startReply: request => {

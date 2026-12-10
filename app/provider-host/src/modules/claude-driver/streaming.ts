@@ -16,9 +16,10 @@ import type {
   SpawnOptions,
   SpawnedProcess,
 } from '@anthropic-ai/claude-agent-sdk'
-import type {ReplyRequest, SessionFile} from '@uz/contract/host'
+import type {ProviderDriver, ReplyRequest, SessionFile} from '@uz/contract/host'
 import type {McpServerConfig} from '@uz/contract/mcp-servers'
 import type {PermissionMode} from '@uz/contract/permissions'
+import type {Sandbox} from '@uz/contract/providers'
 import type {CompactionSettings} from '@uz/contract/settings'
 import type {SkillConfig} from '@uz/contract/skills'
 import type {TreeTools} from '@uz/contract/tools'
@@ -51,6 +52,7 @@ export interface ClaudeRepliesDeps {
   query: QueryFn
   spawn: (options: SpawnOptions) => SpawnedProcess
   hostEnv: ClaudeSignInDeps['hostEnv']
+  probeSandbox: ProviderDriver['probeSandbox']
   whenIdle: WhenIdle
   maxWarm: number
   whenSilent: WhenSilent
@@ -140,6 +142,7 @@ export function createClaudeReplies(deps: ClaudeRepliesDeps) {
         Promise.all([
           filesOf(request, restore),
           deps.hostEnv(request.vendorProgram),
+          deps.probeSandbox(request.vendorProgram),
         ]),
         stop.promise,
       ])
@@ -147,9 +150,9 @@ export function createClaudeReplies(deps: ClaudeRepliesDeps) {
       // A Stop can lose the race to a `filesOf` with nothing to wait for.
       if ('silent' in ready || stop.asked) return {silent: 'stopped'}
 
-      const [files, env] = ready
+      const [files, env, probed] = ready
 
-      return start(request, restore, {files, env}, program)
+      return start(request, restore, {files, env, probed}, program)
     } finally {
       unstoppable()
     }
@@ -158,7 +161,11 @@ export function createClaudeReplies(deps: ClaudeRepliesDeps) {
   function start(
     request: ReplyRequest,
     restore: Restore,
-    {files, env}: {files: SessionFile[]; env: NodeJS.ProcessEnv},
+    {
+      files,
+      env,
+      probed,
+    }: {files: SessionFile[]; env: NodeJS.ProcessEnv; probed: Sandbox},
     program: NonNullable<ReplyRequest['vendorProgram']['program']>
   ): Live {
     const {configDir} = request.vendorProgram
@@ -189,6 +196,7 @@ export function createClaudeReplies(deps: ClaudeRepliesDeps) {
         program.path,
         env,
         deps.platform,
+        probed,
         asking,
         mcpTools
       ),

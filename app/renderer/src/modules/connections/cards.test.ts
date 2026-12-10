@@ -28,12 +28,14 @@ const snapshot: AppEvent = {
       status: 'not-connected',
       account: null,
       capabilities: null,
+      sandbox: null,
     },
     {
       provider: 'chatgpt',
       status: 'not-connected',
       account: null,
       capabilities: null,
+      sandbox: null,
     },
   ],
   models: {claude: [], chatgpt: []},
@@ -87,6 +89,7 @@ it('follows the steps of connecting, then shows the account', () => {
       status: 'ready',
       account,
       capabilities: CAPABILITIES.claude,
+      sandbox: null,
     },
   ])
 

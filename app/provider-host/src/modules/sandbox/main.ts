@@ -1,12 +1,6 @@
 import path from 'node:path'
 
-/**
- * Where the vendor's Sandbox runs; elsewhere the cards still come first (ADR
- * 0018).
- */
-export function hasSandbox(platform: NodeJS.Platform) {
-  return platform === 'darwin'
-}
+export {probeClaudeSandbox, probeCodexSandbox, probeDeps} from './probe'
 
 /**
  * Writable, or `bun add` fails inside the Sandbox before it reaches the network

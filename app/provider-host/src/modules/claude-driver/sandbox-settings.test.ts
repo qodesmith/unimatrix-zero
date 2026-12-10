@@ -62,7 +62,7 @@ it('under Supervised, hides the hidden folder that holds claude’s config folde
       ...folders,
       vendorProgram: {program: null, configDir: folders.configDir},
     },
-    'darwin'
+    {available: true}
   )
 
   expect(sandbox?.filesystem?.denyRead).toEqual(
@@ -89,7 +89,7 @@ it.each([
         ...folders,
         vendorProgram: {program: null, configDir: folders.configDir},
       },
-      'darwin'
+      {available: true}
     )
 
     expect(sandbox).toMatchObject({
@@ -113,7 +113,7 @@ it('from a later Working copy, lets commands write only there and read this Tree
       workingCopy: branch,
       vendorProgram: {program: null, configDir: folders.configDir},
     },
-    'darwin'
+    {available: true}
   )
 
   expect(sandbox?.filesystem?.allowWrite?.[0]).toBe(branch)
@@ -140,7 +140,7 @@ it('under Full access, sets no Sandbox and no permission rules', () => {
         ...folders,
         vendorProgram: {program: null, configDir: folders.configDir},
       },
-      'darwin'
+      {available: true}
     )
   ).toEqual({})
 })

@@ -15,10 +15,15 @@ const CODEX_ARGS = [
 ]
 
 // Debian's `/etc/profile` drops the app's `git` from a login shell's `PATH`
-// (ADR 0026). A Mac needs the login shell to find the user's tools.
+// (ADR 0026). A Mac needs the login shell to find the user's tools. On Windows
+// MXC needs no administrator setup, and is ChatGPT desktop's choice (ADR 0018).
 export function codexArgs(platform: NodeJS.Platform) {
-  return platform === 'linux'
-    ? [...CODEX_ARGS, '-c', 'allow_login_shell=false']
+  if (platform === 'linux') {
+    return [...CODEX_ARGS, '-c', 'allow_login_shell=false']
+  }
+
+  return platform === 'win32'
+    ? [...CODEX_ARGS, '-c', 'features.prefer_mxc=true']
     : CODEX_ARGS
 }
 

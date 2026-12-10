@@ -127,6 +127,7 @@ function setUp(loginPath = Promise.withResolvers<string | null>().promise) {
     onStatus: (_provider, status) => statuses.push(status),
     onCrash: provider => crashes.push(provider),
     onModels: (provider, models) => modelLists.push({provider, models}),
+    onSandbox: () => undefined,
     onMcpServerStatus: status => mcpStatuses.push(status),
   })
 }
@@ -532,6 +533,7 @@ it('does not restart a host that was stopped while its crash was handled', () =>
     onReplyRecorded: () => undefined,
     onSignInUpdate: () => undefined,
     onModels: () => undefined,
+    onSandbox: () => undefined,
     onSessionStore: () => null,
     onCapabilities: () => undefined,
     onStatus: (_provider, status) => statuses.push(status),

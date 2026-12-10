@@ -2,6 +2,8 @@ export type {ConnectionsState} from './cards'
 
 export type {KnownCapabilities} from './use-provider-capabilities'
 
+export type {Unsandboxed} from './use-unsandboxed'
+
 export {Connections} from './ui/Connections'
 
 export {ConnectionsProvider} from './ui/ConnectionsProvider'
@@ -22,3 +24,5 @@ export {
 } from './use-provider-capabilities'
 
 export {useProviderStatus} from './use-provider-status'
+
+export {useUnsandboxed} from './use-unsandboxed'

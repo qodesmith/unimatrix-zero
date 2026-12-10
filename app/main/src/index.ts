@@ -234,6 +234,7 @@ function openWindow(db: Database) {
     onSignInUpdate: (provider, update) =>
       connections.applySignInUpdate(provider, update),
     onModels: (provider, models) => connections.applyModels(provider, models),
+    onSandbox: (...probed) => connections.applySandbox(...probed),
     onCapabilities: (provider, capabilities) =>
       connections.applyCapabilities(provider, capabilities),
     onStatus: (provider, status) =>

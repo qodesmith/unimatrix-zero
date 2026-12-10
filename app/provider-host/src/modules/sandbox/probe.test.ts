@@ -1,0 +1,182 @@
+import type {ProbeDeps, WindowsBuild} from './probe'
+
+import path from 'node:path'
+import {describe, expect, it} from 'vitest'
+
+import {probeClaudeSandbox, probeCodexSandbox} from './probe'
+
+const HELPERS = '/data/helpers'
+const CODEX = '/data/vendor/chatgpt/0.163.0'
+const APPARMOR = '/proc/sys/kernel/apparmor_restrict_unprivileged_userns'
+
+interface Machine {
+  platform?: NodeJS.Platform
+  executables?: string[]
+  bwrapRuns?: boolean
+  apparmor?: string | null
+  windows?: WindowsBuild | null
+}
+
+function machine({
+  platform = 'linux',
+  executables = [],
+  bwrapRuns = true,
+  apparmor = null,
+  windows = null,
+}: Machine) {
+  const ran: string[][] = []
+
+  const deps: ProbeDeps = {
+    platform,
+    succeeds: async (file, args) => {
+      ran.push([file, ...args])
+
+      return bwrapRuns
+    },
+    isExecutable: async file => executables.includes(file),
+    readText: async file => (file === APPARMOR ? apparmor : null),
+    windowsBuild: async () => windows,
+  }
+
+  return {deps, ran}
+}
+
+const HELPERS_PRESENT = ['bwrap', 'socat'].map(name => path.join(HELPERS, name))
+
+const PROBE = ['--unshare-user', '--ro-bind', '/', '/', 'true']
+
+describe('Claude', () => {
+  it('has the Sandbox on macOS and none on Windows, without running anything', async () => {
+    const mac = machine({platform: 'darwin'})
+    const windows = machine({platform: 'win32'})
+
+    expect(
+      await probeClaudeSandbox({helpersFolder: HELPERS}, mac.deps)
+    ).toEqual({available: true})
+    expect(
+      await probeClaudeSandbox({helpersFolder: HELPERS}, windows.deps)
+    ).toEqual({available: false, reason: 'none-here'})
+    expect([...mac.ran, ...windows.ran]).toEqual([])
+  })
+
+  it('on Linux, runs the app’s own bubblewrap in a new user namespace, and has the Sandbox when it can', async () => {
+    const {deps, ran} = machine({executables: HELPERS_PRESENT})
+
+    expect(await probeClaudeSandbox({helpersFolder: HELPERS}, deps)).toEqual({
+      available: true,
+    })
+    expect(ran).toEqual([[path.join(HELPERS, 'bwrap'), ...PROBE]])
+  })
+
+  it.each([
+    ['no helpers folder', undefined, HELPERS_PRESENT],
+    ['no bubblewrap', HELPERS, [path.join(HELPERS, 'socat')]],
+    ['no socat', HELPERS, [path.join(HELPERS, 'bwrap')]],
+  ])(
+    'on Linux with %s, has no Sandbox and runs nothing',
+    async (_case, helpersFolder, executables) => {
+      const {deps, ran} = machine({executables})
+
+      expect(await probeClaudeSandbox({helpersFolder}, deps)).toEqual({
+        available: false,
+        reason: 'helpers-missing',
+      })
+      expect(ran).toEqual([])
+    }
+  )
+
+  it.each([
+    ['1\n', 'blocked-by-apparmor'],
+    ['0\n', 'blocked'],
+    [null, 'blocked'],
+  ] as const)(
+    'on Linux where bubblewrap can’t run, with AppArmor’s user namespace setting %j, has no Sandbox for the reason %s',
+    async (apparmor, reason) => {
+      const {deps} = machine({
+        executables: HELPERS_PRESENT,
+        bwrapRuns: false,
+        apparmor,
+      })
+
+      expect(await probeClaudeSandbox({helpersFolder: HELPERS}, deps)).toEqual({
+        available: false,
+        reason,
+      })
+    }
+  )
+})
+
+const CODEX_PROGRAM = {
+  program: {
+    path: CODEX,
+    build: {
+      url: 'https://example.com/codex.tar.gz',
+      sha256: 'a'.repeat(64),
+      size: 1,
+    },
+  },
+}
+
+const OWN_BWRAP = path.join(CODEX, 'codex-resources', 'bwrap')
+
+describe('Codex', () => {
+  it.each([
+    [{build: 26100, revision: 9277}, false],
+    [{build: 26100, revision: 9278}, true],
+    [{build: 26200, revision: 9277}, false],
+    [{build: 26200, revision: 9278}, true],
+    [{build: 26150, revision: 9999}, false],
+    [{build: 26201, revision: 0}, true],
+    [{build: 22631, revision: 9999}, false],
+    [null, false],
+  ])(
+    'on Windows build %j, has the Sandbox: %s, or asks for a Windows update',
+    async (windows, available) => {
+      const {deps, ran} = machine({platform: 'win32', windows})
+
+      expect(await probeCodexSandbox(CODEX_PROGRAM, undefined, deps)).toEqual(
+        available ? {available} : {available, reason: 'update-windows'}
+      )
+      expect(ran).toEqual([])
+    }
+  )
+
+  it('on Linux, runs the bubblewrap on Codex’s PATH, which Codex runs before its own', async () => {
+    const onPath = '/usr/local/bin/bwrap'
+
+    const {deps, ran} = machine({executables: [onPath, OWN_BWRAP]})
+
+    expect(
+      await probeCodexSandbox(
+        CODEX_PROGRAM,
+        ['', '/home/sam/bin', '/usr/local/bin'].join(path.delimiter),
+        deps
+      )
+    ).toEqual({available: true})
+    expect(ran).toEqual([[onPath, ...PROBE]])
+  })
+
+  it('on Linux with no bubblewrap on PATH, runs Codex’s own, and has no Sandbox when it can’t run', async () => {
+    const {deps, ran} = machine({
+      executables: [OWN_BWRAP],
+      bwrapRuns: false,
+      apparmor: '1',
+    })
+
+    expect(await probeCodexSandbox(CODEX_PROGRAM, '/usr/bin', deps)).toEqual({
+      available: false,
+      reason: 'blocked-by-apparmor',
+    })
+    expect(ran).toEqual([[OWN_BWRAP, ...PROBE]])
+  })
+
+  it('on Linux with no bubblewrap at all, has no Sandbox and runs nothing', async () => {
+    const {deps, ran} = machine({})
+
+    expect(await probeCodexSandbox(CODEX_PROGRAM, '/usr/bin', deps)).toEqual({
+      available: false,
+      reason: 'helpers-missing',
+    })
+    expect(ran).toEqual([])
+  })
+})

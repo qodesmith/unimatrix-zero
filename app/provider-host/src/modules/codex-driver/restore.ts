@@ -4,6 +4,7 @@ import type {Running} from './running'
 import type {LoadedThread, ThreadConfig} from './threads'
 import type {ParamsOf} from './wire'
 import type {ReplyRequest, ReplySession} from '@uz/contract/host'
+import type {Sandbox} from '@uz/contract/providers'
 
 import {isDeepStrictEqual} from 'node:util'
 
@@ -14,7 +15,6 @@ import {loadThread} from './threads'
 
 interface RestoreDeps {
   store: SessionStoreClient
-  platform: NodeJS.Platform
 }
 
 /** Codex ignores `config` on resuming a thread a client is subscribed to. */
@@ -75,11 +75,15 @@ export function createRestore(deps: RestoreDeps) {
   async function restore(
     running: Running,
     request: ReplyRequest,
-    {session, dropFrom}: {session: ReplySession; dropFrom: string | null},
+    {
+      session,
+      dropFrom,
+      sandbox,
+    }: {session: ReplySession; dropFrom: string | null; sandbox: Sandbox},
     config: ThreadConfig
   ): Promise<Restored> {
     const {configDir} = request.vendorProgram
-    const settings = settingsOf(request, deps.platform)
+    const settings = settingsOf(request, sandbox)
 
     const {sessionId: id, messageId, type} = session
     const fork = type === 'fork'

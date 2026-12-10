@@ -19,7 +19,7 @@ import type {
 } from '@uz/contract/host'
 import type {McpServerConfig} from '@uz/contract/mcp-servers'
 import type {ApprovalGrant, PermissionMode} from '@uz/contract/permissions'
-import type {Model} from '@uz/contract/providers'
+import type {Model, Sandbox} from '@uz/contract/providers'
 import type {CompactionSettings} from '@uz/contract/settings'
 import type {SkillConfig} from '@uz/contract/skills'
 import type {TreeTools} from '@uz/contract/tools'
@@ -224,7 +224,8 @@ async function setUp(
   behavior: FakeClaudeOptions = {},
   store = fakeStore(),
   platform: NodeJS.Platform = 'darwin',
-  workingCopy = folder('uz-claude-tree-')
+  workingCopy = folder('uz-claude-tree-'),
+  sandbox: Sandbox = {available: true}
 ) {
   const fake = await replayClaude()
   cleanUps.push(fake.cleanUp)
@@ -276,6 +277,7 @@ async function setUp(
     },
     hasDeveloperTools: async () => developerTools.present,
     platform,
+    probe: async () => sandbox,
     whenIdle: idle.whenIdle,
     whenSilent: silence.whenIdle,
   })
@@ -312,6 +314,7 @@ async function setUp(
     configDir,
     developerDir: path.join(configDir, 'developer'),
     gitFolder: path.join(configDir, 'git'),
+    helpersFolder: path.join(configDir, 'helpers'),
   }
 
   function answering(replyId: string, answers: ReplyOptions['answers'] = []) {
@@ -1170,11 +1173,15 @@ it('names the app’s developer folder to a claude that starts on a Mac with no 
   await claude.allClosed()
 })
 
-it('puts the folder of the app’s own git last on the PATH of a Reply’s claude and a one-shot’s, names none of git’s own folders, and names the app’s developer folder to both on a Mac with no developer tools', async () => {
+it('puts the folder of the app’s bubblewrap and socat first and its own git last on the PATH of a Reply’s claude and a one-shot’s, names none of git’s own folders, and names the app’s developer folder to both on a Mac with no developer tools', async () => {
   const claude = await setUp(['warm.ndjson', 'warm.ndjson'], noRecordingOf(1))
   claude.developerTools.present = false
 
-  const last = `${process.env.PATH ?? ''}${path.delimiter}${claude.vendorProgram.gitFolder}`
+  const last = [
+    claude.vendorProgram.helpersFolder,
+    process.env.PATH ?? '',
+    claude.vendorProgram.gitFolder,
+  ].join(path.delimiter)
 
   await claude.reply(FIRST_PROMPT)
   await claude.driver.runOneShot(
@@ -2766,7 +2773,9 @@ it('runs claude with no Sandbox where the Sandbox can’t run, and under Full ac
       ['--settings.sandbox']
     ),
     fakeStore(),
-    'linux'
+    'linux',
+    undefined,
+    {available: false, reason: 'blocked-by-apparmor'}
   )
 
   await elsewhere.reply('Read the file outside.', null, {
