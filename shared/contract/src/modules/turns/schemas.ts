@@ -387,6 +387,17 @@ export const ReconnectingEvent = z.strictObject({
   busy: z.boolean(),
 })
 
+/**
+ * A command the user let out of the Sandbox never ran, because a drive was
+ * empty (#405).
+ */
+export const OutsideSandboxBlockedEvent = z.strictObject({
+  ...replyIds,
+  type: z.literal('OUTSIDE_SANDBOX_BLOCKED'),
+  provider: ProviderIdSchema,
+  emptyDrives: z.array(z.string()).nonempty(),
+})
+
 export const RunFinishedEvent = z.strictObject({
   ...replyIds,
   type: z.literal('RUN_FINISHED'),
@@ -419,6 +430,7 @@ export const ReplyEventSchema = z.discriminatedUnion('type', [
   ContextCompactedEvent,
   SessionRebuiltEvent,
   ReconnectingEvent,
+  OutsideSandboxBlockedEvent,
   RunFinishedEvent,
 ])
 

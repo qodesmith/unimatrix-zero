@@ -120,7 +120,15 @@ export type SandboxOffReason = z.infer<typeof SandboxOffReasonSchema>
  * computer (ADR 0018).
  */
 export const SandboxAvailabilitySchema = z.discriminatedUnion('available', [
-  z.strictObject({available: z.literal(true)}),
+  z.strictObject({
+    available: z.literal(true),
+    /**
+     * Codex on Windows: drive letters with nothing in them, such as a disc
+     * drive with no disc. MXC refuses a command let out of the Sandbox while
+     * one is there (#405).
+     */
+    emptyDrives: z.array(z.string()).nonempty().optional(),
+  }),
   z.strictObject({available: z.literal(false), reason: SandboxOffReasonSchema}),
 ])
 
