@@ -42,7 +42,7 @@ function started(
   })
 }
 
-function completed(status: string) {
+function completed(status: string, action: ReviewAction = COMMAND) {
   return NotificationSchema.parse({
     method: 'item/autoApprovalReview/completed',
     params: {
@@ -59,7 +59,7 @@ function completed(status: string) {
         userAuthorization: 'high',
         rationale: RATIONALE,
       },
-      action: COMMAND,
+      action,
     },
   })
 }
@@ -170,6 +170,26 @@ it.each([
     expect(reviews.seen(completed(status))).toEqual([shown])
     expect(reviews.seen(completed(status))).toEqual([])
     expect(reviews.ended(false)).toEqual([])
+  }
+)
+
+it.each([
+  ['an approved command', COMMAND, 'approved', [TARGET]],
+  ['a denied command', COMMAND, 'denied', []],
+  [
+    'an approved edit',
+    {type: 'applyPatch', cwd: TREE, files: [`${TREE}/notes.txt`]},
+    'approved',
+    [],
+  ],
+])(
+  'counts %s as let out of the Sandbox only if it is a command the Reviewer approved',
+  (_, action, status, letOut) => {
+    const reviews = createTurnReviews({ids: IDS, workingCopy: TREE})
+    reviews.seen(started(action))
+    reviews.seen(completed(status, action))
+
+    expect(reviews.letOut()).toEqual(letOut)
   }
 )
 

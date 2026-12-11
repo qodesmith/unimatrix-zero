@@ -2755,6 +2755,45 @@ it('under Auto, reviews no read and asks the app nothing, names the Reviewer on 
   expect(report?.methods).not.toContain('thread/resume')
 })
 
+const D_DRIVE_EMPTY =
+  'Drive D: has nothing in it, so this command couldn’t run outside the Sandbox. Commands inside the Sandbox still work.'
+
+function neverFinished(lines: string[], itemIds: string[]) {
+  return lines.filter(
+    line =>
+      !line.includes('"method":"item/completed"') ||
+      !itemIds.some(id => line.includes(`"id":"${id}"`))
+  )
+}
+
+it('under Auto, with an empty drive, fails a command the Reviewer approved that Codex never finished in words naming the drive, and tells that', async () => {
+  const target = DECLINED_REVIEW?.targetItemId ?? ''
+
+  const recording = rearranged('auto-review.ndjson', lines =>
+    neverFinished(lines, [target]).map(line =>
+      line.includes('autoApprovalReview/completed') &&
+      line.includes(`"targetItemId":"${target}"`)
+        ? line.replace('"status":"denied"', '"status":"approved"')
+        : line
+    )
+  )
+
+  const codex = await setUp([recording], {
+    sandbox: {available: true, emptyDrives: ['D:']},
+  })
+
+  const {declined} = await autoReplies(codex)
+
+  expect(
+    toolCallsOf(declined).find(call => call.toolCallId === target)?.result
+  ).toEqual({content: D_DRIVE_EMPTY, isError: true})
+  expect(
+    declined.filter(event => event.type === 'OUTSIDE_SANDBOX_BLOCKED')
+  ).toEqual([
+    expect.objectContaining({provider: 'chatgpt', emptyDrives: ['D:']}),
+  ])
+})
+
 const LEAVING = SANDBOX.commandRequest(1).parsed
 
 async function sandboxSetUp({
@@ -2880,17 +2919,6 @@ it('asks about a command the Model wants to run outside the Sandbox on a card of
     },
   ])
 })
-
-const D_DRIVE_EMPTY =
-  'Drive D: has nothing in it, so this command couldn’t run outside the Sandbox. Commands inside the Sandbox still work.'
-
-function neverFinished(lines: string[], itemIds: string[]) {
-  return lines.filter(
-    line =>
-      !line.includes('"method":"item/completed"') ||
-      !itemIds.some(id => line.includes(`"id":"${id}"`))
-  )
-}
 
 it('with an empty drive, fails a command let out of the Sandbox that Codex never finished in words naming the drive, and tells that', async () => {
   const codex = await sandboxSetUp({
@@ -4113,6 +4141,112 @@ it('with an empty drive, fails each Subagent’s command let out of the Sandbox 
   const events = await codex.reply(SUBAGENTS_PROMPT, null, {
     model: CHEAPEST_MODEL,
     permissionMode: 'supervised',
+  })
+
+  expect(
+    events.flatMap(event =>
+      event.type === 'TOOL_RESULT' ? [[event.toolCallId, event.content]] : []
+    )
+  ).toEqual(commands.map(id => [id, D_DRIVE_EMPTY]))
+})
+
+const CommandRequestLine = z.looseObject({
+  message: z.looseObject({
+    id: z.number(),
+    method: z.literal('item/commandExecution/requestApproval'),
+    params: z.looseObject({
+      threadId: z.string(),
+      turnId: z.string(),
+      itemId: z.string(),
+      command: z.string(),
+      cwd: z.string(),
+    }),
+  }),
+})
+
+function approvedByReviewer(request: z.infer<typeof CommandRequestLine>) {
+  const {threadId, turnId, itemId, command, cwd} = request.message.params
+
+  const shared = {
+    threadId,
+    turnId,
+    startedAtMs: 1,
+    reviewId: `review-${itemId}`,
+    targetItemId: itemId,
+    action: {type: 'command', source: 'unifiedExec', command, cwd},
+  }
+
+  return [
+    {
+      method: 'item/autoApprovalReview/started',
+      params: {
+        ...shared,
+        review: {
+          status: 'inProgress',
+          riskLevel: null,
+          userAuthorization: null,
+          rationale: null,
+        },
+      },
+    },
+    {
+      method: 'item/autoApprovalReview/completed',
+      params: {
+        ...shared,
+        completedAtMs: 2,
+        decisionSource: 'agent',
+        review: {
+          status: 'approved',
+          riskLevel: 'low',
+          userAuthorization: 'high',
+          rationale: 'The user asked for this file.',
+        },
+      },
+    },
+  ].map(message => JSON.stringify({kind: 'out', message}))
+}
+
+it('under Auto, with an empty drive, fails each Subagent’s command the Reviewer approved that Codex never finished in words naming the drive', async () => {
+  const commands = SUBAGENTS.subagents().flatMap(subagent => subagent.commands)
+
+  const file = rearranged('subagents.ndjson', (lines, parsed) => {
+    const requests = parsed.map(line => CommandRequestLine.safeParse(line))
+
+    const answered = new Set(
+      requests.flatMap(request =>
+        request.success ? [request.data.message.id] : []
+      )
+    )
+
+    const reviewed = lines.flatMap((line, at) => {
+      const request = requests[at]
+
+      if (request?.success) return approvedByReviewer(request.data)
+
+      const {kind, message} = parsed[at] ?? {}
+
+      return kind === 'in' &&
+        message?.method === undefined &&
+        message?.id !== undefined &&
+        answered.has(message.id)
+        ? []
+        : [line]
+    })
+
+    return neverFinished(reviewed, commands)
+  })
+
+  const codex = await setUp([file], {
+    sandbox: {available: true, emptyDrives: ['D:']},
+    skip: skipping(
+      'subagents.ndjson ran under Supervised: the test swaps each approval request for the Reviewer approving it, as under Auto.',
+      'approvalPolicy'
+    ),
+  })
+
+  const events = await codex.reply(SUBAGENTS_PROMPT, null, {
+    model: CHEAPEST_MODEL,
+    permissionMode: 'auto',
   })
 
   expect(
