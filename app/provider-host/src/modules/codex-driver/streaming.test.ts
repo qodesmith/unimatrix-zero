@@ -2758,63 +2758,57 @@ it('under Auto, reviews no read and asks the app nothing, names the Reviewer on 
 const D_DRIVE_EMPTY =
   'Drive D: has nothing in it, so this command couldn’t run outside the Sandbox. Commands inside the Sandbox still work.'
 
-const RAN = 'registered'
-
-function reviewedCommand(
-  status: 'approved' | 'denied',
-  {finished}: {finished: boolean}
-) {
-  const target = DECLINED_REVIEW?.targetItemId ?? ''
-
-  return edited('auto-review.ndjson', text =>
-    text
-      .split('\n')
-      .flatMap(line => {
-        if (!line.includes(`"id":"${target}"`)) {
-          return line.includes('autoApprovalReview/completed') &&
-            line.includes(`"targetItemId":"${target}"`)
-            ? [line.replace('"status":"denied"', `"status":"${status}"`)]
-            : [line]
-        }
-
-        if (!line.includes('"method":"item/completed"')) return [line]
-
-        if (!finished) return []
-
-        return status === 'approved'
-          ? [
-              line
-                .replace('"status":"declined"', '"status":"completed"')
-                .replace(
-                  '"aggregatedOutput":null',
-                  `"aggregatedOutput":"${RAN}"`
-                )
-                .replace('"exitCode":null', '"exitCode":0'),
-            ]
-          : [line]
-      })
-      .join('\n')
+function neverFinished(lines: string[], itemIds: string[]) {
+  return lines.filter(
+    line =>
+      !line.includes('"method":"item/completed"') ||
+      !itemIds.some(id => line.includes(`"id":"${id}"`))
   )
 }
 
-async function reviewedCommandReply(recording: string) {
+function reviewedUnfinished(
+  review: typeof DECLINED_REVIEW,
+  status: 'approved' | 'denied'
+) {
+  const target = review?.targetItemId ?? ''
+
+  return rearranged('auto-review.ndjson', lines =>
+    neverFinished(lines, [target]).map(line =>
+      line.includes('autoApprovalReview/completed') &&
+      line.includes(`"targetItemId":"${target}"`)
+        ? line.replace(/"status":"(approved|denied)"/, `"status":"${status}"`)
+        : line
+    )
+  )
+}
+
+async function autoRepliesWithEmptyDrive(recording: string) {
   const codex = await setUp([recording], {
     sandbox: {available: true, emptyDrives: ['D:']},
   })
 
-  const {declined: events} = await autoReplies(codex)
-  const target = DECLINED_REVIEW?.targetItemId
+  return autoReplies(codex)
+}
 
+function resultAndTelling(
+  events: Streamed[],
+  toolCallId: string | null | undefined
+) {
   return {
-    result: toolCallsOf(events).find(call => call.toolCallId === target)
+    result: toolCallsOf(events).find(call => call.toolCallId === toolCallId)
       ?.result,
     told: events.filter(event => event.type === 'OUTSIDE_SANDBOX_BLOCKED'),
   }
 }
 
 it('under Auto, with an empty drive, fails a command the Reviewer approved that Codex never finished in words naming the drive, and tells that', async () => {
-  const {result, told} = await reviewedCommandReply(
-    reviewedCommand('approved', {finished: false})
+  const {declined} = await autoRepliesWithEmptyDrive(
+    reviewedUnfinished(DECLINED_REVIEW, 'approved')
+  )
+
+  const {result, told} = resultAndTelling(
+    declined,
+    DECLINED_REVIEW?.targetItemId
   )
 
   expect(result).toEqual({content: D_DRIVE_EMPTY, isError: true})
@@ -2823,25 +2817,23 @@ it('under Auto, with an empty drive, fails a command the Reviewer approved that 
   ])
 })
 
-it('under Auto, with an empty drive, tells nothing of the drive for a command the Reviewer declined that Codex never finished', async () => {
-  const {result, told} = await reviewedCommandReply(
-    reviewedCommand('denied', {finished: false})
+it('under Auto, with an empty drive, tells nothing of the drive for a command the Reviewer declined, or an edit it approved, that Codex never finished', async () => {
+  const {declined} = await autoRepliesWithEmptyDrive(
+    reviewedUnfinished(DECLINED_REVIEW, 'denied')
   )
 
-  expect(result).toEqual({
-    content: 'This command didn’t run to the end.',
-    isError: true,
+  const {approved} = await autoRepliesWithEmptyDrive(
+    reviewedUnfinished(APPROVED_REVIEW, 'approved')
+  )
+
+  expect(resultAndTelling(declined, DECLINED_REVIEW?.targetItemId)).toEqual({
+    result: {content: 'This command didn’t run to the end.', isError: true},
+    told: [],
   })
-  expect(told).toEqual([])
-})
-
-it('under Auto, with an empty drive, keeps the result of a command the Reviewer approved that ran to the end, and tells nothing of the drive', async () => {
-  const {result, told} = await reviewedCommandReply(
-    reviewedCommand('approved', {finished: true})
-  )
-
-  expect(result).toEqual({content: RAN, isError: false})
-  expect(told).toEqual([])
+  expect(resultAndTelling(approved, APPROVED_REVIEW?.targetItemId)).toEqual({
+    result: {content: 'This edit didn’t finish.', isError: true},
+    told: [],
+  })
 })
 
 const LEAVING = SANDBOX.commandRequest(1).parsed
@@ -2969,14 +2961,6 @@ it('asks about a command the Model wants to run outside the Sandbox on a card of
     },
   ])
 })
-
-function neverFinished(lines: string[], itemIds: string[]) {
-  return lines.filter(
-    line =>
-      !line.includes('"method":"item/completed"') ||
-      !itemIds.some(id => line.includes(`"id":"${id}"`))
-  )
-}
 
 it('with an empty drive, fails a command let out of the Sandbox that Codex never finished in words naming the drive, and tells that', async () => {
   const codex = await sandboxSetUp({
