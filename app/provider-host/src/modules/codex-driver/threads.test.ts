@@ -1,3 +1,5 @@
+import type {UserHome} from '#modules/sandbox/main'
+
 import {DEFAULT_TREE_TOOLS} from '@uz/contract/tools'
 import fs from 'node:fs'
 import os from 'node:os'
@@ -25,6 +27,24 @@ function madeFolder() {
   return folder
 }
 
+function request(root: string): Parameters<typeof configOf>[0] {
+  return {
+    compactionSettings: {auto: true, threshold: null},
+    tools: DEFAULT_TREE_TOOLS,
+    permissionMode: 'supervised',
+    treeId: 'own',
+    workingCopy: path.join(root, 'trees', 'own'),
+    treesFolder: path.join(root, 'trees'),
+    workingCopiesFolder: path.join(root, 'working-copies'),
+    hiddenFolders: [],
+    attachmentFolders: {
+      own: path.join(root, 'tree-attachments', 'own'),
+      all: path.join(root, 'tree-attachments'),
+    },
+    mcpServers: [],
+  }
+}
+
 const Profile = z.object({
   permissions: z.object({
     uz: z.object({filesystem: z.record(z.string(), z.string())}),
@@ -48,23 +68,9 @@ it('under Supervised, writes only in a later Working copy, leaves this Tree’s 
   }
 
   const config = configOf(
-    {
-      compactionSettings: {auto: true, threshold: null},
-      tools: DEFAULT_TREE_TOOLS,
-      permissionMode: 'supervised',
-      treeId: 'own',
-      workingCopy: branch,
-      treesFolder,
-      workingCopiesFolder,
-      hiddenFolders: [],
-      attachmentFolders: {
-        own: path.join(root, 'tree-attachments', 'own'),
-        all: path.join(root, 'tree-attachments'),
-      },
-      mcpServers: [],
-    },
+    {...request(root), workingCopy: branch},
     {available: true},
-    'darwin'
+    {home: os.homedir(), platform: 'darwin'}
   )
 
   expect(
@@ -81,26 +87,19 @@ it('under Supervised, writes only in a later Working copy, leaves this Tree’s 
 
 it('on Windows, lets commands write the package caches under AppData, and denies Windows’ own credential stores and the GitHub CLI’s', () => {
   const root = madeFolder()
-  const home = os.homedir()
+  const home = madeFolder()
+
+  for (const parent of [
+    ['Roaming', 'Microsoft'],
+    ['Local', 'Microsoft'],
+  ]) {
+    fs.mkdirSync(path.join(home, 'AppData', ...parent), {recursive: true})
+  }
 
   const config = configOf(
-    {
-      compactionSettings: {auto: true, threshold: null},
-      tools: DEFAULT_TREE_TOOLS,
-      permissionMode: 'auto-accept-edits',
-      treeId: 'own',
-      workingCopy: path.join(root, 'trees', 'own'),
-      treesFolder: path.join(root, 'trees'),
-      workingCopiesFolder: path.join(root, 'working-copies'),
-      hiddenFolders: [],
-      attachmentFolders: {
-        own: path.join(root, 'tree-attachments', 'own'),
-        all: path.join(root, 'tree-attachments'),
-      },
-      mcpServers: [],
-    },
+    request(root),
     {available: true},
-    'win32'
+    {home, platform: 'win32'}
   )
 
   const {filesystem} = Profile.parse(config).permissions.uz
@@ -113,4 +112,26 @@ it('on Windows, lets commands write the package caches under AppData, and denies
     [path.join(home, 'AppData', 'Roaming', 'GitHub CLI')]: 'deny',
   })
   expect(filesystem).not.toHaveProperty(path.join(home, 'Library', 'Caches'))
+})
+
+function deniedGh(root: string, user: UserHome) {
+  const config = configOf(request(root), {available: true}, user)
+
+  return Profile.parse(config).permissions.uz.filesystem[
+    path.join(user.home, '.config', 'gh')
+  ]
+}
+
+it('on Windows, leaves out a denied folder whose parent is missing or a file, keeps one whose parent exists, and on a Mac keeps one whose parent is missing', () => {
+  const root = madeFolder()
+  const bare = madeFolder()
+  const configured = madeFolder()
+  fs.mkdirSync(path.join(configured, '.config'))
+  const stray = madeFolder()
+  fs.writeFileSync(path.join(stray, '.config'), '')
+
+  expect(deniedGh(root, {home: bare, platform: 'win32'})).toBeUndefined()
+  expect(deniedGh(root, {home: stray, platform: 'win32'})).toBeUndefined()
+  expect(deniedGh(root, {home: configured, platform: 'win32'})).toBe('deny')
+  expect(deniedGh(root, {home: bare, platform: 'darwin'})).toBe('deny')
 })

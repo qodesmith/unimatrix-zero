@@ -24,6 +24,7 @@ import type {SandboxAvailability} from '@uz/contract/providers'
 
 import {createInbox} from '#modules/inbox/main'
 import {ProgramCrashed, createReplyRuns} from '#modules/reply-runs/main'
+import {userHome} from '#modules/sandbox/main'
 
 import {createTurnAsking} from './asking'
 import {codexContent} from './input'
@@ -318,7 +319,7 @@ export function createCodexReplies(deps: CodexRepliesDeps) {
         const config = configOf(
           request,
           sandbox,
-          deps.platform,
+          userHome(deps.platform),
           await skillRulesOf(server, request)
         )
 
