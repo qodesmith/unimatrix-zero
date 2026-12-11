@@ -21,7 +21,7 @@ let cards: Card[]
 let elevated: string[]
 let uac: 'yes' | 'no' | 'never-starts'
 let placed: string[]
-let secured: string[]
+let admitted: string[]
 
 let givingUp: (() => void)[]
 let admin: ReturnType<typeof createWindowsAdmin>
@@ -66,7 +66,7 @@ beforeEach(async () => {
   cards = []
   elevated = []
   placed = []
-  secured = []
+  admitted = []
   givingUp = []
   uac = 'yes'
 
@@ -92,12 +92,10 @@ beforeEach(async () => {
       return uac !== 'no'
     },
     newNonce: () => `nonce-${elevated.length + 1}`,
-    // As the shipped helper does: it opens the pipe, sets its security, and
-    // closes it having said nothing.
-    secure: async name =>
+    admitMxc: async name =>
       new Promise<void>((resolve, reject) => {
         const helper = net.connect(name, () => {
-          secured.push(name)
+          admitted.push(name)
           helper.end()
           resolve()
         })
@@ -130,8 +128,8 @@ async function cardNumber(count: number) {
   return cards[count - 1]
 }
 
-it('lets the Sandbox open the pipe once it listens', () => {
-  expect(secured).toEqual([pipe])
+it('opens the pipe to commands under MXC once it listens', () => {
+  expect(admitted).toEqual([pipe])
 })
 
 it('shows the card first, and brings up UAC only after Allow', async () => {

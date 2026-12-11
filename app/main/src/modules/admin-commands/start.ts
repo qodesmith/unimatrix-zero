@@ -6,9 +6,9 @@ import {SUDO, runAsAdmin} from './as-admin'
 import {writeUnixClient} from './client'
 import {createUnixAdmin} from './unix'
 import {
+  admitMxcToPipe,
   createWindowsAdmin,
   elevateHelper,
-  securePipe,
   shippedAdminExe,
   writeWindowsAdmin,
 } from './windows'
@@ -61,7 +61,7 @@ function startWindows(
     replyAt,
     pipe,
     elevate: async nonce => elevateHelper(shipped, pipe, nonce),
-    secure: async name => securePipe(shipped, name),
+    admitMxc: async name => admitMxcToPipe(shipped, name),
     newNonce: randomUUID,
     wait,
   })

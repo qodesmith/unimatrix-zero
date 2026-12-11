@@ -41,8 +41,8 @@ export interface WindowsAdminDeps {
   ask: AdminAsks['ask']
   replyAt: (folder: string) => PlacedReply | null
   elevate: (nonce: string) => Promise<boolean>
-  /** Lets a command inside MXC open the pipe, which Node makes with no way to. */
-  secure: (pipe: string) => Promise<void>
+  /** Node's `net` can't set a pipe's security, which a command under MXC needs. */
+  admitMxc: (pipe: string) => Promise<void>
   newNonce: () => string
   wait: (ms: number) => Promise<void>
 }
@@ -189,7 +189,7 @@ export function createWindowsAdmin(deps: WindowsAdminDeps) {
         server.once('error', reject)
         server.listen(deps.pipe, resolve)
       })
-      await deps.secure(deps.pipe)
+      await deps.admitMxc(deps.pipe)
     },
 
     stop() {
@@ -226,15 +226,11 @@ export async function elevateHelper(
   })
 }
 
-/**
- * The shipped copy, as for UAC: the one beside the AI's commands is theirs to
- * replace.
- */
-export async function securePipe(program: string, pipe: string) {
+export async function admitMxcToPipe(program: string, pipe: string) {
   return new Promise<void>((resolve, reject) => {
     execFile(
       program,
-      ['--secure', pipe],
+      ['--admit-mxc', pipe],
       {windowsHide: true},
       (error, _stdout, stderr) => {
         if (error) {

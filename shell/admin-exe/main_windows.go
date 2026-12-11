@@ -29,8 +29,8 @@ func run(args []string) int {
 		return runElevated(args[1:])
 	}
 
-	if args[0] == "--secure" {
-		return runSecure(args[1:])
+	if args[0] == "--admit-mxc" {
+		return runAdmitMxc(args[1:])
 	}
 
 	s, err := readSettings()
@@ -80,13 +80,13 @@ func runElevated(args []string) int {
 	})
 }
 
-func runSecure(args []string) int {
+func runAdmitMxc(args []string) int {
 	if len(args) != 1 {
 		return 2
 	}
 
-	if err := secure(args[0]); err != nil {
-		fmt.Fprintf(os.Stderr, "uz-admin: couldn't let commands inside the Sandbox reach the app: %v\n", err)
+	if err := admitMxc(args[0]); err != nil {
+		fmt.Fprintf(os.Stderr, "uz-admin: couldn't open the app's pipe to commands under MXC: %v\n", err)
 		return 1
 	}
 

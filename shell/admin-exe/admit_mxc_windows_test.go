@@ -8,6 +8,7 @@ import (
 )
 
 var (
+	kernel32        = syscall.NewLazyDLL("kernel32.dll")
 	createNamedPipe = kernel32.NewProc("CreateNamedPipeW")
 	sdToString      = advapi32.NewProc("ConvertSecurityDescriptorToStringSecurityDescriptorW")
 	getSecurityInfo = advapi32.NewProc("GetSecurityInfo")
@@ -64,49 +65,30 @@ func daclOf(t *testing.T, name string) string {
 	return syscall.UTF16ToString(unsafe.Slice(text, 1024))
 }
 
-func currentUser(t *testing.T) string {
-	t.Helper()
-
-	token, err := syscall.OpenCurrentProcessToken()
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer token.Close()
-
-	user, err := token.GetTokenUser()
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	sid, err := user.User.Sid.String()
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	return sid
-}
-
-func TestSecureLetsAppPackagesReadAndWriteDataOnly(t *testing.T) {
-	name := `\\.\pipe\uz-admin-secure-test-` + t.Name()
+func TestAdmitMxcLetsAppPackagesReadAndWriteDataOnly(t *testing.T) {
+	name := `\\.\pipe\uz-admin-admit-test-` + t.Name()
 	listen(t, name, 3)
 
-	if err := secure(name); err != nil {
+	if err := admitMxc(name); err != nil {
 		t.Fatal(err)
 	}
 
-	// Seen live (#406): a command inside MXC opens the pipe only with an entry
-	// for the user and one for all app packages.
-	want := "D:P(A;;0x12019f;;;" + currentUser(t) + ")(A;;0x12008b;;;AC)"
+	user, err := currentUserSid()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	want := "D:P(A;;0x12019f;;;" + user + ")(A;;0x12019f;;;BA)(A;;0x12008b;;;AC)"
 	if got := daclOf(t, name); !strings.EqualFold(got, want) {
 		t.Errorf("the pipe's security is %q, want %q", got, want)
 	}
 }
 
-func TestDialOpensASecuredPipe(t *testing.T) {
+func TestDialOpensAPipeMxcIsAdmittedTo(t *testing.T) {
 	name := `\\.\pipe\uz-admin-dial-test-` + t.Name()
 	listen(t, name, 2)
 
-	if err := secure(name); err != nil {
+	if err := admitMxc(name); err != nil {
 		t.Fatal(err)
 	}
 

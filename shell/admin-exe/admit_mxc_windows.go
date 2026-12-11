@@ -16,7 +16,6 @@ const (
 )
 
 var (
-	kernel32 = syscall.NewLazyDLL("kernel32.dll")
 	advapi32 = syscall.NewLazyDLL("advapi32.dll")
 
 	sdFromString    = advapi32.NewProc("ConvertStringSecurityDescriptorToSecurityDescriptorW")
@@ -24,17 +23,18 @@ var (
 	setSecurityInfo = advapi32.NewProc("SetSecurityInfo")
 )
 
-// pipeSecurity keeps read and write for the user: Node needs them to make each
-// new instance, and the elevated helper to answer. A command inside MXC runs
-// in an AppContainer and opens the pipe only through the entry for all app
-// packages, so that entry reads and writes data and nothing more (#406).
+// pipeSecurity keeps read and write for the user, as Node needs them to make
+// each new instance, and for administrators, as the elevated helper runs as
+// the administrator whose password UAC took. A command under MXC runs in an
+// AppContainer and opens the pipe only through the entry for all app
+// packages, so that entry reads and writes data and nothing more (ADR 0029).
 func pipeSecurity(user string) string {
-	return "D:P(A;;GRGW;;;" + user + ")(A;;0x12008B;;;AC)"
+	return "D:P(A;;GRGW;;;" + user + ")(A;;GRGW;;;BA)(A;;0x12008B;;;AC)"
 }
 
-// secure sets the security of a pipe the app already serves. Every instance of
-// a pipe shares it, including the ones Node makes later.
-func secure(pipe string) error {
+// admitMxc sets the security of a pipe the app already serves. Every instance
+// of a pipe shares it, including the ones Node makes later.
+func admitMxc(pipe string) error {
 	user, err := currentUserSid()
 	if err != nil {
 		return err
