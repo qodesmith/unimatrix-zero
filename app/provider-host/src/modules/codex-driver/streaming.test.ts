@@ -4164,8 +4164,7 @@ const CommandRequestLine = z.looseObject({
   }),
 })
 
-/** The Reviewer's approval of a command Codex asked the app about. */
-function reviewedInstead(request: z.infer<typeof CommandRequestLine>) {
+function approvedByReviewer(request: z.infer<typeof CommandRequestLine>) {
   const {threadId, turnId, itemId, command, cwd} = request.message.params
 
   const shared = {
@@ -4207,22 +4206,24 @@ function reviewedInstead(request: z.infer<typeof CommandRequestLine>) {
   ].map(message => JSON.stringify({kind: 'out', message}))
 }
 
-it('with an empty drive, fails each Subagent’s command the Reviewer approved that Codex never finished in words naming the drive', async () => {
+it('under Auto, with an empty drive, fails each Subagent’s command the Reviewer approved that Codex never finished in words naming the drive', async () => {
   const commands = SUBAGENTS.subagents().flatMap(subagent => subagent.commands)
 
   const file = rearranged('subagents.ndjson', (lines, parsed) => {
-    const requests = lines.flatMap(line => {
-      const request = CommandRequestLine.safeParse(JSON.parse(line))
+    const requests = lines.map(line =>
+      CommandRequestLine.safeParse(JSON.parse(line))
+    )
 
-      return request.success ? [request.data] : []
-    })
-
-    const answered = new Set(requests.map(request => request.message.id))
+    const answered = new Set(
+      requests.flatMap(request =>
+        request.success ? [request.data.message.id] : []
+      )
+    )
 
     const reviewed = lines.flatMap((line, at) => {
-      const request = CommandRequestLine.safeParse(JSON.parse(line))
+      const request = requests[at]
 
-      if (request.success) return reviewedInstead(request.data)
+      if (request?.success) return approvedByReviewer(request.data)
 
       const {kind, message} = parsed[at] ?? {}
 
@@ -4239,11 +4240,15 @@ it('with an empty drive, fails each Subagent’s command the Reviewer approved t
 
   const codex = await setUp([file], {
     sandbox: {available: true, emptyDrives: ['D:']},
+    skip: skipping(
+      'subagents.ndjson ran under Supervised: the test swaps each approval request for the Reviewer approving it, as under Auto.',
+      'approvalPolicy'
+    ),
   })
 
   const events = await codex.reply(SUBAGENTS_PROMPT, null, {
     model: CHEAPEST_MODEL,
-    permissionMode: 'supervised',
+    permissionMode: 'auto',
   })
 
   expect(
