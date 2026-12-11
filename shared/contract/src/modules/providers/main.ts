@@ -124,7 +124,6 @@ export const EmptyDrivesSchema = z.array(z.string()).nonempty()
 
 export type EmptyDrives = z.infer<typeof EmptyDrivesSchema>
 
-/** `D:`, `D: and E:`, or `D:, E: and F:`. */
 function drivesListed(drives: EmptyDrives) {
   const last = drives.at(-1)
   const before = drives.slice(0, -1).join(', ')
