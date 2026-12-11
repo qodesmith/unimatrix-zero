@@ -14,15 +14,16 @@ var (
 	getSecurityInfo = advapi32.NewProc("GetSecurityInfo")
 )
 
-// listen makes instances the way Node does, with Windows' default security.
-func listen(t *testing.T, name string, instances int) []syscall.Handle {
+// listen makes instances the way Node does. A nil sa gives them Windows'
+// default security.
+func listen(t *testing.T, name string, instances int, sa *syscall.SecurityAttributes) {
 	t.Helper()
 
 	p, _ := syscall.UTF16PtrFromString(name)
 	handles := make([]syscall.Handle, 0, instances)
 
 	for range instances {
-		h, _, err := createNamedPipe.Call(uintptr(unsafe.Pointer(p)), 3, 0, 255, 4096, 4096, 0, 0)
+		h, _, err := createNamedPipe.Call(uintptr(unsafe.Pointer(p)), 3, 0, 255, 4096, 4096, 0, uintptr(unsafe.Pointer(sa)))
 		if syscall.Handle(h) == syscall.InvalidHandle {
 			t.Fatalf("couldn't make the pipe: %v", err)
 		}
@@ -35,8 +36,6 @@ func listen(t *testing.T, name string, instances int) []syscall.Handle {
 			syscall.CloseHandle(h)
 		}
 	})
-
-	return handles
 }
 
 func daclOf(t *testing.T, name string) string {
@@ -67,7 +66,7 @@ func daclOf(t *testing.T, name string) string {
 
 func TestAdmitMxcLetsAppPackagesReadAndWriteDataOnly(t *testing.T) {
 	name := `\\.\pipe\uz-admin-admit-test-` + t.Name()
-	listen(t, name, 3)
+	listen(t, name, 3, nil)
 
 	if err := admitMxc(name); err != nil {
 		t.Fatal(err)
@@ -84,13 +83,26 @@ func TestAdmitMxcLetsAppPackagesReadAndWriteDataOnly(t *testing.T) {
 	}
 }
 
-func TestDialOpensAPipeMxcIsAdmittedTo(t *testing.T) {
-	name := `\\.\pipe\uz-admin-dial-test-` + t.Name()
-	listen(t, name, 2)
-
-	if err := admitMxc(name); err != nil {
+// The user holds only what the entry for app packages grants, so a dial that
+// asks for more is refused, as it would be under MXC.
+func TestDialAsksForNoMoreThanAppPackagesGet(t *testing.T) {
+	user, err := currentUserSid()
+	if err != nil {
 		t.Fatal(err)
 	}
+
+	sddl, _ := syscall.UTF16PtrFromString("D:P(A;;0x12008B;;;" + user + ")")
+
+	var sd uintptr
+	if r, _, err := sdFromString.Call(uintptr(unsafe.Pointer(sddl)), 1, uintptr(unsafe.Pointer(&sd)), 0); r == 0 {
+		t.Fatalf("couldn't build the pipe's security: %v", err)
+	}
+	defer syscall.LocalFree(syscall.Handle(sd))
+
+	name := `\\.\pipe\uz-admin-dial-test-` + t.Name()
+	sa := syscall.SecurityAttributes{SecurityDescriptor: sd}
+	sa.Length = uint32(unsafe.Sizeof(sa))
+	listen(t, name, 1, &sa)
 
 	conn, err := dial(name)
 	if err != nil {

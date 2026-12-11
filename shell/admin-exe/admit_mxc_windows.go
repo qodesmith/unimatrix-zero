@@ -9,7 +9,6 @@ import (
 const (
 	readControl             = 0x00020000
 	writeDac                = 0x00040000
-	fileWriteData           = 0x2
 	seKernelObject          = 6
 	daclSecurityInformation = 0x4
 	protectedDacl           = 0x80000000

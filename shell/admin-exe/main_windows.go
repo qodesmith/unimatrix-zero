@@ -13,6 +13,7 @@ import (
 const (
 	createNoWindow = 0x08000000
 	pipeBusy       = syscall.Errno(231)
+	fileWriteData  = 0x2
 )
 
 func main() {
