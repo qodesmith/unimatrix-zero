@@ -29,6 +29,10 @@ func run(args []string) int {
 		return runElevated(args[1:])
 	}
 
+	if args[0] == "--secure" {
+		return runSecure(args[1:])
+	}
+
 	s, err := readSettings()
 	if err != nil {
 		fmt.Fprintln(os.Stderr, notRunning)
@@ -76,17 +80,45 @@ func runElevated(args []string) int {
 	})
 }
 
-// dial waits out a busy pipe: the app's pipe is busy for a moment between one
-// caller and the next.
+func runSecure(args []string) int {
+	if len(args) != 1 {
+		return 2
+	}
+
+	if err := secure(args[0]); err != nil {
+		fmt.Fprintf(os.Stderr, "uz-admin: couldn't let commands inside the Sandbox reach the app: %v\n", err)
+		return 1
+	}
+
+	return 0
+}
+
+// dial asks for no more than the pipe grants a command inside MXC.
 func dial(pipe string) (*os.File, error) {
+	h, err := open(pipe, syscall.GENERIC_READ|fileWriteData)
+	if err != nil {
+		return nil, err
+	}
+
+	return os.NewFile(uintptr(h), pipe), nil
+}
+
+// open waits out a busy pipe: the app's pipe is busy for a moment between one
+// caller and the next.
+func open(pipe string, access uint32) (syscall.Handle, error) {
+	name, err := syscall.UTF16PtrFromString(pipe)
+	if err != nil {
+		return syscall.InvalidHandle, err
+	}
+
 	for range 20 {
-		conn, err := os.OpenFile(pipe, os.O_RDWR, 0)
+		h, err := syscall.CreateFile(name, access, 0, nil, syscall.OPEN_EXISTING, 0, 0)
 		if !errors.Is(err, pipeBusy) {
-			return conn, err
+			return h, err
 		}
 
 		time.Sleep(100 * time.Millisecond)
 	}
 
-	return nil, pipeBusy
+	return syscall.InvalidHandle, pipeBusy
 }

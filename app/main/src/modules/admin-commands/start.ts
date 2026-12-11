@@ -8,6 +8,7 @@ import {createUnixAdmin} from './unix'
 import {
   createWindowsAdmin,
   elevateHelper,
+  securePipe,
   shippedAdminExe,
   writeWindowsAdmin,
 } from './windows'
@@ -60,6 +61,7 @@ function startWindows(
     replyAt,
     pipe,
     elevate: async nonce => elevateHelper(shipped, pipe, nonce),
+    secure: async name => securePipe(shipped, name),
     newNonce: randomUUID,
     wait,
   })
