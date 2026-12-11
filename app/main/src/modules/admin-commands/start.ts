@@ -61,7 +61,12 @@ function startWindows(
     replyAt,
     pipe,
     elevate: async nonce => elevateHelper(shipped, pipe, nonce),
-    admitMxc: async name => admitMxcToPipe(shipped, name),
+    admitMxc: async name =>
+      admitMxcToPipe(shipped, name).catch((error: Error) => {
+        process.stderr.write(
+          `commands under MXC can't reach uz-admin: ${error.message}\n`
+        )
+      }),
     newNonce: randomUUID,
     wait,
   })

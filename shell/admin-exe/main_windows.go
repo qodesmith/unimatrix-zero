@@ -87,7 +87,7 @@ func runAdmitMxc(args []string) int {
 	}
 
 	if err := admitMxc(args[0]); err != nil {
-		fmt.Fprintf(os.Stderr, "uz-admin: couldn't open the app's pipe to commands under MXC: %v\n", err)
+		fmt.Fprintf(os.Stderr, "couldn't set the pipe's security: %v\n", err)
 		return 1
 	}
 

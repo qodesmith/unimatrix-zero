@@ -61,12 +61,13 @@ func daclOf(t *testing.T, name string) string {
 	defer syscall.LocalFree(syscall.Handle(sd))
 
 	var text *uint16
-	if r, _, err := sdToString.Call(sd, sddlRevision1, daclSecurityInformation, uintptr(unsafe.Pointer(&text)), 0); r == 0 {
+	var n uint32
+	if r, _, err := sdToString.Call(sd, sddlRevision1, daclSecurityInformation, uintptr(unsafe.Pointer(&text)), uintptr(unsafe.Pointer(&n))); r == 0 {
 		t.Fatalf("couldn't print the pipe's security: %v", err)
 	}
 	defer syscall.LocalFree(syscall.Handle(unsafe.Pointer(text)))
 
-	return syscall.UTF16ToString(unsafe.Slice(text, 1024))
+	return syscall.UTF16ToString(unsafe.Slice(text, n))
 }
 
 func TestAdmitMxcLetsAppPackagesReadAndWriteDataOnly(t *testing.T) {
