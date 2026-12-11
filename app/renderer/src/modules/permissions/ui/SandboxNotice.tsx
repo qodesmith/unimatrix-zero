@@ -28,12 +28,13 @@ export function SandboxLine({line}: {line: string | null}) {
   )
 }
 
-interface SandboxNoticeProps {
-  words: SandboxNoticeWords
+interface NoticeProps {
+  title: string
+  body: string
   onClose: () => void
 }
 
-function SandboxNotice({words, onClose}: SandboxNoticeProps) {
+export function Notice({title, body, onClose}: NoticeProps) {
   return (
     <Dialog
       open
@@ -43,10 +44,8 @@ function SandboxNotice({words, onClose}: SandboxNoticeProps) {
     >
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Commands can reach more on this computer</DialogTitle>
-          <DialogDescription>
-            {words.line} {words.stillAsks}
-          </DialogDescription>
+          <DialogTitle>{title}</DialogTitle>
+          <DialogDescription>{body}</DialogDescription>
         </DialogHeader>
         <DialogFooter>
           <DialogClose render={<Button />}>Got it</DialogClose>
@@ -70,7 +69,11 @@ export function SandboxNoticeProvider({children}: {children: ReactNode}) {
     <SandboxNoticeContext value={shown}>
       {children}
       {notice && (
-        <SandboxNotice words={notice} onClose={() => setNotice(null)} />
+        <Notice
+          title="Commands can reach more on this computer"
+          body={`${notice.line} ${notice.stillAsks}`}
+          onClose={() => setNotice(null)}
+        />
       )}
     </SandboxNoticeContext>
   )
