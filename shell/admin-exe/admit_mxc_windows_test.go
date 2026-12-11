@@ -7,6 +7,12 @@ import (
 	"unsafe"
 )
 
+const (
+	pipeAccessDuplex       = 3
+	pipeTypeByte           = 0
+	pipeUnlimitedInstances = 255
+)
+
 var (
 	kernel32        = syscall.NewLazyDLL("kernel32.dll")
 	createNamedPipe = kernel32.NewProc("CreateNamedPipeW")
@@ -14,8 +20,7 @@ var (
 	getSecurityInfo = advapi32.NewProc("GetSecurityInfo")
 )
 
-// listen makes instances the way Node does. A nil sa gives them Windows'
-// default security.
+// listen makes instances the way Node does.
 func listen(t *testing.T, name string, instances int, sa *syscall.SecurityAttributes) {
 	t.Helper()
 
@@ -23,7 +28,7 @@ func listen(t *testing.T, name string, instances int, sa *syscall.SecurityAttrib
 	handles := make([]syscall.Handle, 0, instances)
 
 	for range instances {
-		h, _, err := createNamedPipe.Call(uintptr(unsafe.Pointer(p)), 3, 0, 255, 4096, 4096, 0, uintptr(unsafe.Pointer(sa)))
+		h, _, err := createNamedPipe.Call(uintptr(unsafe.Pointer(p)), pipeAccessDuplex, pipeTypeByte, pipeUnlimitedInstances, 4096, 4096, 0, uintptr(unsafe.Pointer(sa)))
 		if syscall.Handle(h) == syscall.InvalidHandle {
 			t.Fatalf("couldn't make the pipe: %v", err)
 		}
@@ -56,7 +61,7 @@ func daclOf(t *testing.T, name string) string {
 	defer syscall.LocalFree(syscall.Handle(sd))
 
 	var text *uint16
-	if r, _, err := sdToString.Call(sd, 1, daclSecurityInformation, uintptr(unsafe.Pointer(&text)), 0); r == 0 {
+	if r, _, err := sdToString.Call(sd, sddlRevision1, daclSecurityInformation, uintptr(unsafe.Pointer(&text)), 0); r == 0 {
 		t.Fatalf("couldn't print the pipe's security: %v", err)
 	}
 	defer syscall.LocalFree(syscall.Handle(unsafe.Pointer(text)))
@@ -91,10 +96,10 @@ func TestDialAsksForNoMoreThanAppPackagesGet(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	sddl, _ := syscall.UTF16PtrFromString("D:P(A;;0x12008B;;;" + user + ")")
+	sddl, _ := syscall.UTF16PtrFromString("D:P(A;;" + appPackageAccess + ";;;" + user + ")")
 
 	var sd uintptr
-	if r, _, err := sdFromString.Call(uintptr(unsafe.Pointer(sddl)), 1, uintptr(unsafe.Pointer(&sd)), 0); r == 0 {
+	if r, _, err := sdFromString.Call(uintptr(unsafe.Pointer(sddl)), sddlRevision1, uintptr(unsafe.Pointer(&sd)), 0); r == 0 {
 		t.Fatalf("couldn't build the pipe's security: %v", err)
 	}
 	defer syscall.LocalFree(syscall.Handle(sd))

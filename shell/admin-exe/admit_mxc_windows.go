@@ -12,6 +12,9 @@ const (
 	seKernelObject          = 6
 	daclSecurityInformation = 0x4
 	protectedDacl           = 0x80000000
+	sddlRevision1           = 1
+
+	appPackageAccess = "0x12008B"
 )
 
 var (
@@ -28,7 +31,7 @@ var (
 // AppContainer and opens the pipe only through the entry for all app
 // packages, so that entry reads and writes data and nothing more (ADR 0029).
 func pipeSecurity(user string) string {
-	return "D:P(A;;GRGW;;;" + user + ")(A;;GRGW;;;BA)(A;;0x12008B;;;AC)"
+	return "D:P(A;;GRGW;;;" + user + ")(A;;GRGW;;;BA)(A;;" + appPackageAccess + ";;;AC)"
 }
 
 // admitMxc sets the security of a pipe the app already serves. Every instance
@@ -45,7 +48,7 @@ func admitMxc(pipe string) error {
 	}
 
 	var sd uintptr
-	if r, _, err := sdFromString.Call(uintptr(unsafe.Pointer(sddl)), 1, uintptr(unsafe.Pointer(&sd)), 0); r == 0 {
+	if r, _, err := sdFromString.Call(uintptr(unsafe.Pointer(sddl)), sddlRevision1, uintptr(unsafe.Pointer(&sd)), 0); r == 0 {
 		return err
 	}
 	defer syscall.LocalFree(syscall.Handle(sd))
