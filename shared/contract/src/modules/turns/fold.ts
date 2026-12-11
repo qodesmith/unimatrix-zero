@@ -218,7 +218,12 @@ export function foldReplyEvent<T extends ReplyProgress>(
 
   if (event.type === 'SESSION_REBUILT') return {...reply, rebuilt: true}
 
-  if (event.type === 'RECONNECTING') return reply
+  if (
+    event.type === 'RECONNECTING' ||
+    event.type === 'OUTSIDE_SANDBOX_BLOCKED'
+  ) {
+    return reply
+  }
 
   if (event.subagentId !== undefined) return reply
 

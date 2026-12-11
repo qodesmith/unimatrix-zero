@@ -32,6 +32,11 @@ export const LayoutSchema = z.strictObject({
   recentSearchTreeIds: z.array(z.uuid()).max(RECENT_SEARCH_TREES),
   /** Each Provider the user was told its Sandbox can't run here (ADR 0018). */
   sandboxNoticeShownFor: z.array(ProviderIdSchema).readonly(),
+  /**
+   * Each Provider the user was told an empty drive keeps its commands in the
+   * Sandbox (ADR 0018).
+   */
+  outsideSandboxNoticeShownFor: z.array(ProviderIdSchema).readonly(),
 })
 
 export type Layout = z.infer<typeof LayoutSchema>
@@ -49,6 +54,7 @@ export const DEFAULT_LAYOUT: Layout = {
   treeSort: 'last-active',
   recentSearchTreeIds: [],
   sandboxNoticeShownFor: [],
+  outsideSandboxNoticeShownFor: [],
 }
 
 export const LayoutUpdateSchema = LayoutSchema.partial()

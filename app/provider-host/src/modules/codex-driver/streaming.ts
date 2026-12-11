@@ -31,7 +31,7 @@ import {codexContent} from './input'
 import {readModels} from './models'
 import {limitLifts} from './rate-limits'
 import {openThread, resumeForCut, turnAccessOf} from './rebuild'
-import {createReplyMapper} from './replies'
+import {createOutsideSandboxTelling, createReplyMapper} from './replies'
 import {createRestore} from './restore'
 import {createTurnReviews} from './reviews'
 import {folderOf, readRollouts, saveSession} from './rollouts'
@@ -163,11 +163,14 @@ export function createCodexReplies(deps: CodexRepliesDeps) {
     const inbox = createInbox<Received>()
     void server.exited.then(() => inbox.push({method: 'exited'}))
 
+    const outside = createOutsideSandboxTelling(ids, sandbox)
+
     const subagents = createSubagents({
       server,
       ids,
       workingCopy: request.workingCopy,
       threadId: thread.id,
+      outside,
     })
 
     const unlisten = server.listen(notification => {
@@ -245,6 +248,11 @@ export function createCodexReplies(deps: CodexRepliesDeps) {
               notification.params.turn.status === 'interrupted'
             )
             yield* mapper.neverAllowed(asking.unansweredEdits())
+            yield* outside.turnEnded(
+              mapper,
+              notification.params.turn,
+              asking.letOut()
+            )
           }
 
           yield* mapper.map(notification)
@@ -256,7 +264,7 @@ export function createCodexReplies(deps: CodexRepliesDeps) {
             )
           }
         } else {
-          yield* subagents.map(owner, notification, asking.unansweredEdits())
+          yield* subagents.map(owner, notification, asking)
         }
 
         if (finished?.status === 'failed') {

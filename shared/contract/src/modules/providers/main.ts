@@ -116,11 +116,39 @@ export const SandboxOffReasonSchema = z.enum([
 export type SandboxOffReason = z.infer<typeof SandboxOffReasonSchema>
 
 /**
+ * Codex on Windows: drive letters with nothing in them, such as a disc drive
+ * with no disc. MXC refuses a command let out of the Sandbox while one is there
+ * (ADR 0018).
+ */
+export const EmptyDrivesSchema = z.array(z.string()).nonempty()
+
+export type EmptyDrives = z.infer<typeof EmptyDrivesSchema>
+
+function drivesListed(drives: EmptyDrives) {
+  const last = drives.at(-1)
+  const before = drives.slice(0, -1).join(', ')
+
+  return before === '' ? `${last}` : `${before} and ${last}`
+}
+
+/** `Drive D: has nothing in it`, or `Drives D: and E: have nothing in them`. */
+export function emptyDrivesSentence(emptyDrives: EmptyDrives) {
+  const drives = drivesListed(emptyDrives)
+
+  return emptyDrives.length === 1
+    ? `Drive ${drives} has nothing in it`
+    : `Drives ${drives} have nothing in them`
+}
+
+/**
  * Whether the Provider's program can run commands inside its Sandbox on this
  * computer (ADR 0018).
  */
 export const SandboxAvailabilitySchema = z.discriminatedUnion('available', [
-  z.strictObject({available: z.literal(true)}),
+  z.strictObject({
+    available: z.literal(true),
+    emptyDrives: EmptyDrivesSchema.optional(),
+  }),
   z.strictObject({available: z.literal(false), reason: SandboxOffReasonSchema}),
 ])
 

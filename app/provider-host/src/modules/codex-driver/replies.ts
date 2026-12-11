@@ -1,10 +1,12 @@
 import type {ContentEvent} from '#modules/reply-runs/main'
 import type {Item, Notification, ToolItem} from './wire'
 import type {ReplyRequest} from '@uz/contract/host'
+import type {EmptyDrives, SandboxAvailability} from '@uz/contract/providers'
 import type {ReplyEvent} from '@uz/contract/turns'
 
 import {codexFailureOf, isBusyStatus} from '#modules/failures/main'
 import {isInWorkingCopy} from '#modules/tree-folder/main'
+import {emptyDrivesSentence} from '@uz/contract/providers'
 import {z} from 'zod'
 
 import {
@@ -288,6 +290,22 @@ export function createReplyMapper(
     return failed
   }
 
+  function failEach(toolCallIds: string[], content: string): ContentEvent[] {
+    return toolCallIds.flatMap(toolCallId => {
+      if (!unfinished.delete(toolCallId)) return []
+
+      return [
+        {
+          ...ids,
+          type: 'TOOL_RESULT' as const,
+          toolCallId,
+          content,
+          isError: true,
+        },
+      ]
+    })
+  }
+
   return {
     map(notification: Notification): ContentEvent[] {
       const {method, params} = notification
@@ -357,19 +375,20 @@ export function createReplyMapper(
     // Codex sends no `item/completed` for an edit whose approval request a
     // Stop dropped. A cut-off edit may have changed its files; this one didn't.
     neverAllowed(edits: string[]): ContentEvent[] {
-      return edits.flatMap(toolCallId => {
-        if (!unfinished.delete(toolCallId)) return []
+      return failEach(edits, NEVER_ALLOWED)
+    },
 
-        return [
-          {
-            ...ids,
-            type: 'TOOL_RESULT' as const,
-            toolCallId,
-            content: NEVER_ALLOWED,
-            isError: true,
-          },
-        ]
-      })
+    blockedOutside(
+      turn: CodexTurn,
+      letOut: string[],
+      emptyDrives: EmptyDrives
+    ): ContentEvent[] {
+      if (turn.status !== 'completed') return []
+
+      return failEach(
+        letOut,
+        `${emptyDrivesSentence(emptyDrives)}, so this command couldn’t run outside the Sandbox. Commands inside the Sandbox still work.`
+      )
     },
 
     finished(turn: CodexTurn, resetsAt?: number): RunFinished {
@@ -390,6 +409,47 @@ export function createReplyMapper(
           {resetsAt, retryErrorInfo, codexErrorInfo: turn.error?.codexErrorInfo}
         ),
       }
+    },
+  }
+}
+
+type ReplyMapper = ReturnType<typeof createReplyMapper>
+
+/**
+ * MXC refuses a command let out of the Sandbox while a drive is empty, and
+ * Codex never finishes it (ADR 0018). A Reply tells that once, its Subagents
+ * included.
+ */
+export function createOutsideSandboxTelling(
+  replyIds: ReplyIds,
+  sandbox: SandboxAvailability
+) {
+  const emptyDrives = sandbox.available ? sandbox.emptyDrives : undefined
+  let told = false
+
+  return {
+    turnEnded(
+      mapper: ReplyMapper,
+      turn: CodexTurn,
+      letOut: string[]
+    ): ContentEvent[] {
+      if (emptyDrives === undefined) return []
+
+      const blocked = mapper.blockedOutside(turn, letOut, emptyDrives)
+
+      if (blocked.length === 0 || told) return blocked
+
+      told = true
+
+      return [
+        ...blocked,
+        {
+          ...replyIds,
+          type: 'OUTSIDE_SANDBOX_BLOCKED',
+          provider: 'chatgpt',
+          emptyDrives,
+        },
+      ]
     },
   }
 }

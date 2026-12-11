@@ -130,6 +130,7 @@ export function createTurnAsking({
   const mcpCalls = new Map<string, {server: string; tool: string}>()
   const waiting = new Map<ApprovalRequest['id'], AbortController>()
   const unansweredEdits = new Set<string>()
+  const letOut = new Set<string>()
 
   const cards = approvals.forReply(request, event =>
     push({method: 'shown', event})
@@ -251,6 +252,14 @@ export function createTurnAsking({
     server.respond(asked.id, approvalAnswer(asked, allowed))
 
     if (edit !== null) unansweredEdits.delete(edit)
+
+    if (
+      allowed &&
+      asked.method === 'item/commandExecution/requestApproval' &&
+      leavesSandbox(asked.params)
+    ) {
+      letOut.add(asked.params.itemId)
+    }
   }
 
   function started(item: Item) {
@@ -311,6 +320,10 @@ export function createTurnAsking({
     /** Codex writes an edit it asked about only once it's answered. */
     unansweredEdits() {
       return [...unansweredEdits]
+    },
+
+    letOut() {
+      return [...letOut]
     },
 
     close() {

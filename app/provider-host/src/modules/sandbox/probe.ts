@@ -43,7 +43,7 @@ const DISC_DRIVE = 5
 const WindowsDriveSchema = z.object({
   DeviceID: z.string(),
   DriveType: z.int(),
-  /** Null for a drive with no disc in it. */
+  /** Null for a drive with nothing in it, such as a disc drive with no disc. */
   Size: z.number().nullable(),
 })
 
@@ -160,9 +160,15 @@ async function probeMxc(deps: ProbeDeps): Promise<SandboxAvailability> {
 
   if (!drives) return {available: false, reason: 'blocked'}
 
-  return drives.some(outOfReach)
-    ? {available: false, reason: 'drive-out-of-reach'}
-    : AVAILABLE
+  if (drives.some(outOfReach)) {
+    return {available: false, reason: 'drive-out-of-reach'}
+  }
+
+  const emptyDrives = drives.flatMap(drive =>
+    drive.Size === null ? [drive.DeviceID] : []
+  )
+
+  return emptyDrives.length === 0 ? AVAILABLE : {available: true, emptyDrives}
 }
 
 /** Codex keeps the first `bwrap` on its `PATH` only when its help lists both. */

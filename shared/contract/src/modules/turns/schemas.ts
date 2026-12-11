@@ -1,5 +1,5 @@
 import {AttachmentSchema} from '#modules/attachments/main'
-import {ProviderIdSchema} from '#modules/providers/main'
+import {EmptyDrivesSchema, ProviderIdSchema} from '#modules/providers/main'
 import {z} from 'zod'
 
 export const ChangedFileSchema = z.strictObject({
@@ -387,6 +387,14 @@ export const ReconnectingEvent = z.strictObject({
   busy: z.boolean(),
 })
 
+/** A command the user let out of the Sandbox never ran: a drive was empty. */
+export const OutsideSandboxBlockedEvent = z.strictObject({
+  ...replyIds,
+  type: z.literal('OUTSIDE_SANDBOX_BLOCKED'),
+  provider: ProviderIdSchema,
+  emptyDrives: EmptyDrivesSchema,
+})
+
 export const RunFinishedEvent = z.strictObject({
   ...replyIds,
   type: z.literal('RUN_FINISHED'),
@@ -419,6 +427,7 @@ export const ReplyEventSchema = z.discriminatedUnion('type', [
   ContextCompactedEvent,
   SessionRebuiltEvent,
   ReconnectingEvent,
+  OutsideSandboxBlockedEvent,
   RunFinishedEvent,
 ])
 

@@ -1,9 +1,10 @@
 import type {CodexErrorInfo} from './protocol/v2/CodexErrorInfo'
 import type {Notification} from './wire'
+import type {SandboxAvailability} from '@uz/contract/providers'
 
 import {expect, it} from 'vitest'
 
-import {createReplyMapper} from './replies'
+import {createOutsideSandboxTelling, createReplyMapper} from './replies'
 import {NotificationSchema} from './wire'
 
 const ids = {treeId: crypto.randomUUID(), replyId: crypto.randomUUID()}
@@ -96,16 +97,16 @@ function startedCommand(id: string): Notification {
   }
 }
 
-function turnEnds(
-  status: 'completed' | 'interrupted' | 'failed'
-): Notification {
+type TurnStatus = 'completed' | 'interrupted' | 'failed'
+
+function turnEnds(status: TurnStatus) {
   return {
     method: 'turn/completed',
     params: {
       threadId: inTurn.threadId,
       turn: {id: inTurn.turnId, status, error: null},
     },
-  }
+  } satisfies Notification
 }
 
 it('fails a command Codex never finished once its turn completes, and adds nothing to one it did finish', () => {
@@ -122,6 +123,105 @@ it('fails a command Codex never finished once its turn completes, and adds nothi
       toolCallId: 'refused',
       content: 'This command didn’t run to the end.',
       isError: true,
+    },
+  ])
+})
+
+const UNFINISHED_COMMAND = 'This command didn’t run to the end.'
+
+function letOutTurn(sandbox: SandboxAvailability, status: TurnStatus) {
+  const mapper = createReplyMapper(ids, '/tree')
+  const outside = createOutsideSandboxTelling(ids, sandbox)
+
+  mapper.map(startedCommand('kept-in'))
+  mapper.map(startedCommand('let-out'))
+
+  const ended = turnEnds(status)
+
+  return [
+    ...outside.turnEnded(mapper, ended.params.turn, ['let-out']),
+    ...mapper.map(ended),
+  ]
+}
+
+it('fails a command let out of the Sandbox that Codex never finished in words naming the empty drive, tells that, and fails one kept inside as before', () => {
+  expect(
+    letOutTurn({available: true, emptyDrives: ['D:']}, 'completed')
+  ).toEqual([
+    {
+      ...ids,
+      type: 'TOOL_RESULT',
+      toolCallId: 'let-out',
+      content:
+        'Drive D: has nothing in it, so this command couldn’t run outside the Sandbox. Commands inside the Sandbox still work.',
+      isError: true,
+    },
+    {
+      ...ids,
+      type: 'OUTSIDE_SANDBOX_BLOCKED',
+      provider: 'chatgpt',
+      emptyDrives: ['D:'],
+    },
+    {
+      ...ids,
+      type: 'TOOL_RESULT',
+      toolCallId: 'kept-in',
+      content: UNFINISHED_COMMAND,
+      isError: true,
+    },
+  ])
+})
+
+it('without an empty drive, fails a let-out command Codex never finished as before, and in a stopped turn fails nothing, telling nothing either way', () => {
+  const unfinished = {
+    ...ids,
+    type: 'TOOL_RESULT',
+    content: UNFINISHED_COMMAND,
+    isError: true,
+  }
+
+  expect(letOutTurn({available: true}, 'completed')).toEqual([
+    {...unfinished, toolCallId: 'kept-in'},
+    {...unfinished, toolCallId: 'let-out'},
+  ])
+  expect(
+    letOutTurn({available: true, emptyDrives: ['D:']}, 'interrupted')
+  ).toEqual([])
+})
+
+it('tells of an empty drive once across a Reply’s Subagents, and not for a let-out command that finished', () => {
+  const sandbox: SandboxAvailability = {available: true, emptyDrives: ['D:']}
+  const {turn} = turnEnds('completed').params
+  const finished = createReplyMapper(ids, '/tree')
+
+  finished.map(command('item/started'))
+  finished.map(command('item/completed'))
+
+  const outside = createOutsideSandboxTelling(ids, sandbox)
+
+  const subagents = ['alpha', 'beta'].map(id => {
+    const mapper = createReplyMapper(ids, '/tree', id)
+
+    mapper.map(startedCommand(`${id}-let-out`))
+
+    return mapper
+  })
+
+  const told = subagents
+    .flatMap(mapper =>
+      outside.turnEnded(mapper, turn, ['alpha-let-out', 'beta-let-out'])
+    )
+    .filter(event => event.type === 'OUTSIDE_SANDBOX_BLOCKED')
+
+  expect(
+    createOutsideSandboxTelling(ids, sandbox).turnEnded(finished, turn, ['cmd'])
+  ).toEqual([])
+  expect(told).toEqual([
+    {
+      ...ids,
+      type: 'OUTSIDE_SANDBOX_BLOCKED',
+      provider: 'chatgpt',
+      emptyDrives: ['D:'],
     },
   ])
 })
