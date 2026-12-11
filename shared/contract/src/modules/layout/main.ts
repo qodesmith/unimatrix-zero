@@ -33,8 +33,8 @@ export const LayoutSchema = z.strictObject({
   /** Each Provider the user was told its Sandbox can't run here (ADR 0018). */
   sandboxNoticeShownFor: z.array(ProviderIdSchema).readonly(),
   /**
-   * Each Provider the user was told an empty drive keeps its commands in
-   * (#405).
+   * Each Provider the user was told an empty drive keeps its commands in the
+   * Sandbox (ADR 0018).
    */
   outsideSandboxNoticeShownFor: z.array(ProviderIdSchema).readonly(),
 })

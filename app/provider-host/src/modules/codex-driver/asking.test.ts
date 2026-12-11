@@ -147,8 +147,11 @@ function setUp(
     letOut: () => asking.letOut(),
     answerCard(at: number, answer: ApprovalAnswer) {
       const asked = shown.filter(event => event.type === 'APPROVAL_REQUESTED')
+      const card = asked[at]
 
-      approvals.answer(asked[at]?.approvalId ?? '', answer)
+      if (!card) throw new Error(`No card ${at} to answer.`)
+
+      approvals.answer(card.approvalId, answer)
     },
     cards: () =>
       shown.flatMap(event =>

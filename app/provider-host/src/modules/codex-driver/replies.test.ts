@@ -1,11 +1,10 @@
 import type {CodexErrorInfo} from './protocol/v2/CodexErrorInfo'
-import type {EmptyDrives} from './replies'
 import type {Notification} from './wire'
-import type {SandboxAvailability} from '@uz/contract/providers'
+import type {EmptyDrives, SandboxAvailability} from '@uz/contract/providers'
 
 import {expect, it} from 'vitest'
 
-import {createOutsideSandbox, createReplyMapper} from './replies'
+import {createOutsideSandboxTelling, createReplyMapper} from './replies'
 import {NotificationSchema} from './wire'
 
 const ids = {treeId: crypto.randomUUID(), replyId: crypto.randomUUID()}
@@ -132,7 +131,7 @@ const UNFINISHED_COMMAND = 'This command didn’t run to the end.'
 
 function letOutTurn(sandbox: SandboxAvailability, status: TurnStatus) {
   const mapper = createReplyMapper(ids, '/tree')
-  const outside = createOutsideSandbox(ids, sandbox)
+  const outside = createOutsideSandboxTelling(ids, sandbox)
 
   mapper.map(startedCommand('kept-in'))
   mapper.map(startedCommand('let-out'))
@@ -202,7 +201,7 @@ it('tells of an empty drive once across a Reply’s Subagents, and not for a let
   finished.map(command('item/started'))
   finished.map(command('item/completed'))
 
-  const outside = createOutsideSandbox(ids, sandbox)
+  const outside = createOutsideSandboxTelling(ids, sandbox)
 
   const subagents = ['alpha', 'beta'].map(id => {
     const mapper = createReplyMapper(ids, '/tree', id)
@@ -219,7 +218,7 @@ it('tells of an empty drive once across a Reply’s Subagents, and not for a let
     .filter(event => event.type === 'OUTSIDE_SANDBOX_BLOCKED')
 
   expect(
-    createOutsideSandbox(ids, sandbox).turnEnded(finished, turn, ['cmd'])
+    createOutsideSandboxTelling(ids, sandbox).turnEnded(finished, turn, ['cmd'])
   ).toEqual([])
   expect(told).toEqual([
     {

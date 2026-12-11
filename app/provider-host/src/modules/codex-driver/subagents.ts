@@ -1,7 +1,7 @@
 import type {ContentEvent} from '#modules/reply-runs/main'
 import type {AppServer} from './app-server'
 import type {createTurnAsking} from './asking'
-import type {ReplyIds, createOutsideSandbox} from './replies'
+import type {ReplyIds, createOutsideSandboxTelling} from './replies'
 import type {Notification} from './wire'
 
 import {z} from 'zod'
@@ -54,7 +54,7 @@ interface TrackedSubagent {
 
 type TurnOwner = 'reply' | TrackedSubagent
 
-type Asked = Pick<
+type AskedInTurn = Pick<
   ReturnType<typeof createTurnAsking>,
   'unansweredEdits' | 'letOut'
 >
@@ -64,7 +64,7 @@ interface SubagentsOptions {
   ids: ReplyIds
   workingCopy: string
   threadId: string
-  outside: ReturnType<typeof createOutsideSandbox>
+  outside: ReturnType<typeof createOutsideSandboxTelling>
 }
 
 /**
@@ -216,7 +216,7 @@ export function createSubagents({
   function finished(
     subagent: TrackedSubagent,
     completed: TurnCompleted,
-    asked: Asked
+    asked: AskedInTurn
   ): ContentEvent[] {
     const {turn} = completed.params
     running.delete(turn.id)
@@ -289,7 +289,7 @@ export function createSubagents({
     map(
       subagent: TrackedSubagent,
       notification: Notification,
-      asked: Asked
+      asked: AskedInTurn
     ): ContentEvent[] {
       if (notification.method === 'turn/started') return startedAgain(subagent)
 

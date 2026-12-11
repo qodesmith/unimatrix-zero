@@ -31,7 +31,7 @@ import {codexContent} from './input'
 import {readModels} from './models'
 import {limitLifts} from './rate-limits'
 import {openThread, resumeForCut, turnAccessOf} from './rebuild'
-import {createOutsideSandbox, createReplyMapper} from './replies'
+import {createOutsideSandboxTelling, createReplyMapper} from './replies'
 import {createRestore} from './restore'
 import {createTurnReviews} from './reviews'
 import {folderOf, readRollouts, saveSession} from './rollouts'
@@ -163,7 +163,7 @@ export function createCodexReplies(deps: CodexRepliesDeps) {
     const inbox = createInbox<Received>()
     void server.exited.then(() => inbox.push({method: 'exited'}))
 
-    const outside = createOutsideSandbox(ids, sandbox)
+    const outside = createOutsideSandboxTelling(ids, sandbox)
 
     const subagents = createSubagents({
       server,

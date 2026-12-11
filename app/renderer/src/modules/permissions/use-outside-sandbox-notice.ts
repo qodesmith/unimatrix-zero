@@ -13,7 +13,7 @@ type OutsideSandboxBlocked = Extract<
 
 /**
  * Told once for each Provider, the first time an empty drive keeps a command
- * the user let out of the Sandbox from running (#405).
+ * the user let out of the Sandbox from running (ADR 0018).
  */
 export function useOutsideSandboxNotice() {
   const [body, setBody] = useState<string | null>(null)

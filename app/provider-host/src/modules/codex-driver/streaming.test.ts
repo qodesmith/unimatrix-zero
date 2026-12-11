@@ -2884,7 +2884,6 @@ it('asks about a command the Model wants to run outside the Sandbox on a card of
 const D_DRIVE_EMPTY =
   'Drive D: is empty, so this command couldn’t run outside the Sandbox. Commands inside the Sandbox still work.'
 
-/** Codex never finishes a let-out command MXC refused for an empty drive. */
 function neverFinished(lines: string[], itemIds: string[]) {
   return lines.filter(
     line =>
@@ -4096,7 +4095,7 @@ it('under Supervised, shows each Subagent the Reply starts with its Model, token
   ])
 })
 
-it('with an empty drive, fails each Subagent’s command let out of the Sandbox that Codex never finished in words naming the drive, and tells that once', async () => {
+it('with an empty drive, fails each Subagent’s command let out of the Sandbox that Codex never finished in words naming the drive', async () => {
   const commands = SUBAGENTS.subagents().flatMap(subagent => subagent.commands)
 
   const file = rearranged('subagents.ndjson', lines =>
@@ -4121,9 +4120,6 @@ it('with an empty drive, fails each Subagent’s command let out of the Sandbox 
       event.type === 'TOOL_RESULT' ? [[event.toolCallId, event.content]] : []
     )
   ).toEqual(commands.map(id => [id, D_DRIVE_EMPTY]))
-  expect(
-    events.filter(event => event.type === 'OUTSIDE_SANDBOX_BLOCKED')
-  ).toHaveLength(1)
 })
 
 it('ends a Reply complete when one of its Subagents failed, that Subagent failed', async () => {

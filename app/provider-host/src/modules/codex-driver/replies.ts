@@ -1,11 +1,12 @@
 import type {ContentEvent} from '#modules/reply-runs/main'
 import type {Item, Notification, ToolItem} from './wire'
 import type {ReplyRequest} from '@uz/contract/host'
-import type {SandboxAvailability} from '@uz/contract/providers'
+import type {EmptyDrives, SandboxAvailability} from '@uz/contract/providers'
 import type {ReplyEvent} from '@uz/contract/turns'
 
 import {codexFailureOf, isBusyStatus} from '#modules/failures/main'
 import {isInWorkingCopy} from '#modules/tree-folder/main'
+import {drivesListed} from '@uz/contract/providers'
 import {z} from 'zod'
 
 import {
@@ -97,14 +98,12 @@ const UNFINISHED = {
 
 const NEVER_ALLOWED = 'This edit was never allowed, so it changed nothing.'
 
-export type EmptyDrives = [string, ...string[]]
+function emptyDrivesSentence(emptyDrives: EmptyDrives) {
+  const drives = drivesListed(emptyDrives)
 
-function drivesAreEmpty([first, ...rest]: EmptyDrives) {
-  const last = rest.pop()
-
-  if (last === undefined) return `Drive ${first} is empty`
-
-  return `Drives ${[first, ...rest].join(', ')} and ${last} are empty`
+  return emptyDrives.length === 1
+    ? `Drive ${drives} is empty`
+    : `Drives ${drives} are empty`
 }
 
 type AccountNotification = Extract<Notification, {method: `account/${string}`}>
@@ -398,7 +397,7 @@ export function createReplyMapper(
             ...ids,
             type: 'TOOL_RESULT' as const,
             toolCallId,
-            content: `${drivesAreEmpty(emptyDrives)}, so this command couldn’t run outside the Sandbox. Commands inside the Sandbox still work.`,
+            content: `${emptyDrivesSentence(emptyDrives)}, so this command couldn’t run outside the Sandbox. Commands inside the Sandbox still work.`,
             isError: true,
           },
         ]
@@ -431,14 +430,14 @@ type ReplyMapper = ReturnType<typeof createReplyMapper>
 
 /**
  * MXC refuses a command let out of the Sandbox while a drive is empty, and
- * Codex never finishes it (#405). A Reply tells that once, its Subagents
+ * Codex never finishes it (ADR 0018). A Reply tells that once, its Subagents
  * included.
  */
-export function createOutsideSandbox(
+export function createOutsideSandboxTelling(
   replyIds: ReplyIds,
   sandbox: SandboxAvailability
 ) {
-  const [first, ...rest] = sandbox.available ? (sandbox.emptyDrives ?? []) : []
+  const emptyDrives = sandbox.available ? sandbox.emptyDrives : undefined
   let told = false
 
   return {
@@ -447,9 +446,8 @@ export function createOutsideSandbox(
       turn: CodexTurn,
       letOut: string[]
     ): ContentEvent[] {
-      if (first === undefined) return []
+      if (emptyDrives === undefined) return []
 
-      const emptyDrives: EmptyDrives = [first, ...rest]
       const blocked = mapper.blockedOutside(turn, letOut, emptyDrives)
 
       if (blocked.length === 0 || told) return blocked
