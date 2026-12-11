@@ -2,6 +2,7 @@ import type {ApprovalRequest} from './approval-wire'
 import type {Received} from './asking'
 import type {ApprovalGrant} from '@uz/contract/permissions'
 import type {SandboxAvailability} from '@uz/contract/providers'
+import type {ApprovalAnswer} from '@uz/contract/turns'
 
 import {createApprovals} from '#modules/approvals/main'
 import {ReplyRequestSchema} from '@uz/contract/host'
@@ -34,6 +35,7 @@ function setUp(
   const responses: unknown[] = []
   const shown: Extract<Received, {method: 'shown'}>['event'][] = []
   const taking: ((request: ApprovalRequest) => boolean)[] = []
+  const approvals = createApprovals()
   let nextId = 0
 
   const asking = createTurnAsking({
@@ -45,7 +47,7 @@ function setUp(
         return () => true
       },
     },
-    approvals: createApprovals(),
+    approvals,
     sandbox,
     request: ReplyRequestSchema.parse({
       treeId: '01a16096-00ad-7d3b-8205-6b76ddc26ce0',
@@ -142,6 +144,12 @@ function setUp(
       return nextId
     },
     unansweredEdits: () => asking.unansweredEdits(),
+    letOut: () => asking.letOut(),
+    answerCard(at: number, answer: ApprovalAnswer) {
+      const asked = shown.filter(event => event.type === 'APPROVAL_REQUESTED')
+
+      approvals.answer(asked[at]?.approvalId ?? '', answer)
+    },
     cards: () =>
       shown.flatMap(event =>
         event.type === 'APPROVAL_REQUESTED' ? [event.action] : []
@@ -250,4 +258,25 @@ it('names an edit as unanswered while its card waits, and no longer once it is a
     .toEqual([{id, result: {decision: 'accept'}}])
   expect(granted.unansweredEdits()).toEqual([])
   expect(waiting.unansweredEdits()).toEqual([`item-${id}`])
+})
+
+it('names a command it let out of the Sandbox by a grant or on its card, and not one it kept inside or one denied', async () => {
+  const granted = setUp([OUTSIDE_GRANT])
+  const carded = setUp()
+
+  const outside = granted.command({reason: REASON})
+  granted.command({
+    command: '/bin/zsh -lc ls',
+    commandActions: [{type: 'listFiles'}],
+  })
+
+  const allowed = carded.command({reason: REASON})
+  carded.command({reason: REASON})
+  carded.answerCard(0, 'allow-once')
+  carded.answerCard(1, 'deny')
+
+  await expect.poll(() => granted.responses).toHaveLength(2)
+  await expect.poll(() => carded.responses).toHaveLength(2)
+  expect(granted.letOut()).toEqual([`item-${outside}`])
+  expect(carded.letOut()).toEqual([`item-${allowed}`])
 })

@@ -1,6 +1,7 @@
 import type {ContentEvent} from '#modules/reply-runs/main'
 import type {Item, Notification, ToolItem} from './wire'
 import type {ReplyRequest} from '@uz/contract/host'
+import type {SandboxAvailability} from '@uz/contract/providers'
 import type {ReplyEvent} from '@uz/contract/turns'
 
 import {codexFailureOf, isBusyStatus} from '#modules/failures/main'
@@ -95,6 +96,16 @@ const UNFINISHED = {
 } as const satisfies Record<ToolItem['type'], string>
 
 const NEVER_ALLOWED = 'This edit was never allowed, so it changed nothing.'
+
+export type EmptyDrives = [string, ...string[]]
+
+function drivesAreEmpty([first, ...rest]: EmptyDrives) {
+  const last = rest.pop()
+
+  if (last === undefined) return `Drive ${first} is empty`
+
+  return `Drives ${[first, ...rest].join(', ')} and ${last} are empty`
+}
 
 type AccountNotification = Extract<Notification, {method: `account/${string}`}>
 
@@ -372,6 +383,28 @@ export function createReplyMapper(
       })
     },
 
+    blockedOutside(
+      turn: CodexTurn,
+      letOut: string[],
+      emptyDrives: EmptyDrives
+    ): ContentEvent[] {
+      if (turn.status !== 'completed') return []
+
+      return letOut.flatMap(toolCallId => {
+        if (!unfinished.delete(toolCallId)) return []
+
+        return [
+          {
+            ...ids,
+            type: 'TOOL_RESULT' as const,
+            toolCallId,
+            content: `${drivesAreEmpty(emptyDrives)}, so this command couldn’t run outside the Sandbox. Commands inside the Sandbox still work.`,
+            isError: true,
+          },
+        ]
+      })
+    },
+
     finished(turn: CodexTurn, resetsAt?: number): RunFinished {
       if (turn.status === 'completed') {
         return {...replyIds, type: 'RUN_FINISHED', status: 'complete'}
@@ -390,6 +423,48 @@ export function createReplyMapper(
           {resetsAt, retryErrorInfo, codexErrorInfo: turn.error?.codexErrorInfo}
         ),
       }
+    },
+  }
+}
+
+type ReplyMapper = ReturnType<typeof createReplyMapper>
+
+/**
+ * MXC refuses a command let out of the Sandbox while a drive is empty, and
+ * Codex never finishes it (#405). A Reply tells that once, its Subagents
+ * included.
+ */
+export function createOutsideSandbox(
+  replyIds: ReplyIds,
+  sandbox: SandboxAvailability
+) {
+  const [first, ...rest] = sandbox.available ? (sandbox.emptyDrives ?? []) : []
+  let told = false
+
+  return {
+    turnEnded(
+      mapper: ReplyMapper,
+      turn: CodexTurn,
+      letOut: string[]
+    ): ContentEvent[] {
+      if (first === undefined) return []
+
+      const emptyDrives: EmptyDrives = [first, ...rest]
+      const blocked = mapper.blockedOutside(turn, letOut, emptyDrives)
+
+      if (blocked.length === 0 || told) return blocked
+
+      told = true
+
+      return [
+        ...blocked,
+        {
+          ...replyIds,
+          type: 'OUTSIDE_SANDBOX_BLOCKED',
+          provider: 'chatgpt',
+          emptyDrives,
+        },
+      ]
     },
   }
 }

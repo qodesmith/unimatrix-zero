@@ -2757,7 +2757,10 @@ it('under Auto, reviews no read and asks the app nothing, names the Reviewer on 
 
 const LEAVING = SANDBOX.commandRequest(1).parsed
 
-async function sandboxSetUp() {
+async function sandboxSetUp({
+  recording = 'sandbox.ndjson',
+  sandbox,
+}: {recording?: string; sandbox?: SandboxAvailability} = {}) {
   const {otherTrees, hiddenFolders: recordedHidden} = SANDBOX.sandboxFolders()
   const treesFolder = folder('uz-codex-trees-')
   const workingCopy = path.join(treesFolder, 'own')
@@ -2767,7 +2770,8 @@ async function sandboxSetUp() {
     fs.mkdirSync(path.join(treesFolder, name))
   }
 
-  const codex = await setUp(['sandbox.ndjson'], {
+  const codex = await setUp([recording], {
+    sandbox,
     workingCopy,
     standIns: [
       [treesFolder, TREES_FOLDER_STAND_IN],
@@ -2874,6 +2878,38 @@ it('asks about a command the Model wants to run outside the Sandbox on a card of
       content: SANDBOX.commandOutput(SANDBOX.commandRequest(2).itemId) ?? '',
       isError: true,
     },
+  ])
+})
+
+const D_DRIVE_EMPTY =
+  'Drive D: is empty, so this command couldn’t run outside the Sandbox. Commands inside the Sandbox still work.'
+
+/** Codex never finishes a let-out command MXC refused for an empty drive. */
+function neverFinished(lines: string[], itemIds: string[]) {
+  return lines.filter(
+    line =>
+      !line.includes('"method":"item/completed"') ||
+      !itemIds.some(id => line.includes(`"id":"${id}"`))
+  )
+}
+
+it('with an empty drive, fails a command let out of the Sandbox that Codex never finished in words naming the drive, and tells that', async () => {
+  const codex = await sandboxSetUp({
+    recording: rearranged('sandbox.ndjson', lines =>
+      neverFinished(lines, [SANDBOX.commandRequest(2).itemId])
+    ),
+    sandbox: {available: true, emptyDrives: ['D:']},
+  })
+
+  const [, , leaving = []] = await sandboxReplies(codex, 3)
+
+  expect(toolCallsOf(leaving).map(call => call.result)).toEqual([
+    {content: D_DRIVE_EMPTY, isError: true},
+  ])
+  expect(
+    leaving.filter(event => event.type === 'OUTSIDE_SANDBOX_BLOCKED')
+  ).toEqual([
+    expect.objectContaining({provider: 'chatgpt', emptyDrives: ['D:']}),
   ])
 })
 
@@ -4058,6 +4094,36 @@ it('under Supervised, shows each Subagent the Reply starts with its Model, token
     {id: 0, result: {decision: 'accept'}},
     {id: 1, result: {decision: 'accept'}},
   ])
+})
+
+it('with an empty drive, fails each Subagent’s command let out of the Sandbox that Codex never finished in words naming the drive, and tells that once', async () => {
+  const commands = SUBAGENTS.subagents().flatMap(subagent => subagent.commands)
+
+  const file = rearranged('subagents.ndjson', lines =>
+    neverFinished(lines, commands).map(line =>
+      line.includes('"method":"item/commandExecution/requestApproval"')
+        ? line.replace('"params":{', '"params":{"reason":"Run it outside.",')
+        : line
+    )
+  )
+
+  const codex = await setUp([file], {
+    sandbox: {available: true, emptyDrives: ['D:']},
+  })
+
+  const events = await codex.reply(SUBAGENTS_PROMPT, null, {
+    model: CHEAPEST_MODEL,
+    permissionMode: 'supervised',
+  })
+
+  expect(
+    events.flatMap(event =>
+      event.type === 'TOOL_RESULT' ? [[event.toolCallId, event.content]] : []
+    )
+  ).toEqual(commands.map(id => [id, D_DRIVE_EMPTY]))
+  expect(
+    events.filter(event => event.type === 'OUTSIDE_SANDBOX_BLOCKED')
+  ).toHaveLength(1)
 })
 
 it('ends a Reply complete when one of its Subagents failed, that Subagent failed', async () => {

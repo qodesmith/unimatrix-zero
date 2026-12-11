@@ -391,7 +391,7 @@ export const ReconnectingEvent = z.strictObject({
  * A command the user let out of the Sandbox never ran, because a drive was
  * empty (#405).
  */
-export const OutsideSandboxBlockedEvent = z.strictObject({
+const OutsideSandboxBlockedEvent = z.strictObject({
   ...replyIds,
   type: z.literal('OUTSIDE_SANDBOX_BLOCKED'),
   provider: ProviderIdSchema,

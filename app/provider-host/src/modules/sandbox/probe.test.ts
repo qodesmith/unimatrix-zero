@@ -1,4 +1,5 @@
 import type {ProbeDeps, WindowsBuild, WindowsDrive} from './probe'
+import type {SandboxAvailability} from '@uz/contract/providers'
 
 import {ManifestSchema} from '@uz/contract/manifest'
 import {createHash} from 'node:crypto'
@@ -251,25 +252,29 @@ describe('Codex', () => {
     })
   })
 
-  it.each([
+  it.each<[string, WindowsDrive[], SandboxAvailability]>([
     [
       'a network drive',
       [SYSTEM_DRIVE, {DeviceID: 'Z:', DriveType: 4, Size: 1}],
-      false,
+      {available: false, reason: 'drive-out-of-reach'},
     ],
     [
       'a disc in a drive',
       [SYSTEM_DRIVE, {DeviceID: 'E:', DriveType: 5, Size: 146_122_752}],
-      false,
+      {available: false, reason: 'drive-out-of-reach'},
     ],
     [
-      'an empty CD drive',
-      [SYSTEM_DRIVE, {DeviceID: 'D:', DriveType: 5, Size: null}],
-      true,
+      'an empty CD drive and an empty card reader',
+      [
+        SYSTEM_DRIVE,
+        {DeviceID: 'D:', DriveType: 5, Size: null},
+        {DeviceID: 'F:', DriveType: 2, Size: null},
+      ],
+      {available: true, emptyDrives: ['D:', 'F:']},
     ],
   ])(
-    'on a Windows MXC runs on, with %s, has the Sandbox only while every drive is in its reach',
-    async (_case, drives, available) => {
+    'on a Windows MXC runs on, with %s, has the Sandbox only while every drive is in its reach, and names each empty one',
+    async (_case, drives, want) => {
       const {deps} = machine({
         platform: 'win32',
         windows: MXC_BUILD,
@@ -277,7 +282,7 @@ describe('Codex', () => {
       })
 
       expect(await probeCodexSandbox(CODEX_PROGRAM, undefined, deps)).toEqual(
-        available ? {available} : {available, reason: 'drive-out-of-reach'}
+        want
       )
     }
   )

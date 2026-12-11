@@ -1,6 +1,7 @@
 import type {ContentEvent} from '#modules/reply-runs/main'
 import type {AppServer} from './app-server'
-import type {ReplyIds} from './replies'
+import type {createTurnAsking} from './asking'
+import type {ReplyIds, createOutsideSandbox} from './replies'
 import type {Notification} from './wire'
 
 import {z} from 'zod'
@@ -53,11 +54,17 @@ interface TrackedSubagent {
 
 type TurnOwner = 'reply' | TrackedSubagent
 
+type Asked = Pick<
+  ReturnType<typeof createTurnAsking>,
+  'unansweredEdits' | 'letOut'
+>
+
 interface SubagentsOptions {
   server: Pick<AppServer, 'request'>
   ids: ReplyIds
   workingCopy: string
   threadId: string
+  outside: ReturnType<typeof createOutsideSandbox>
 }
 
 /**
@@ -70,6 +77,7 @@ export function createSubagents({
   ids,
   workingCopy,
   threadId,
+  outside,
 }: SubagentsOptions) {
   let replyTurn: string | null = null
   let heardTurn: string | null = null
@@ -208,7 +216,7 @@ export function createSubagents({
   function finished(
     subagent: TrackedSubagent,
     completed: TurnCompleted,
-    unansweredEdits: string[]
+    asked: Asked
   ): ContentEvent[] {
     const {turn} = completed.params
     running.delete(turn.id)
@@ -216,7 +224,8 @@ export function createSubagents({
 
     return [
       ...subagent.reviews.ended(turn.status === 'interrupted'),
-      ...subagent.mapper.neverAllowed(unansweredEdits),
+      ...subagent.mapper.neverAllowed(asked.unansweredEdits()),
+      ...outside.turnEnded(subagent.mapper, turn, asked.letOut()),
       ...subagent.mapper.map(completed),
       {
         ...ids,
@@ -280,7 +289,7 @@ export function createSubagents({
     map(
       subagent: TrackedSubagent,
       notification: Notification,
-      unansweredEdits: string[]
+      asked: Asked
     ): ContentEvent[] {
       if (notification.method === 'turn/started') return startedAgain(subagent)
 
@@ -296,7 +305,7 @@ export function createSubagents({
       ]
 
       if (notification.method === 'turn/completed') {
-        return [...events, ...finished(subagent, notification, unansweredEdits)]
+        return [...events, ...finished(subagent, notification, asked)]
       }
 
       return [...events, ...subagent.mapper.map(notification)]
