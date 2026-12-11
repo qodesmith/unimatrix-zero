@@ -225,7 +225,10 @@ export function createSubagents({
     return [
       ...subagent.reviews.ended(turn.status === 'interrupted'),
       ...subagent.mapper.neverAllowed(asked.unansweredEdits()),
-      ...outside.turnEnded(subagent.mapper, turn, asked.letOut()),
+      ...outside.turnEnded(subagent.mapper, turn, [
+        ...asked.letOut(),
+        ...subagent.reviews.letOut(),
+      ]),
       ...subagent.mapper.map(completed),
       {
         ...ids,

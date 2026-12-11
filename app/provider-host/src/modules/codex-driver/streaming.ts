@@ -248,11 +248,10 @@ export function createCodexReplies(deps: CodexRepliesDeps) {
               notification.params.turn.status === 'interrupted'
             )
             yield* mapper.neverAllowed(asking.unansweredEdits())
-            yield* outside.turnEnded(
-              mapper,
-              notification.params.turn,
-              asking.letOut()
-            )
+            yield* outside.turnEnded(mapper, notification.params.turn, [
+              ...asking.letOut(),
+              ...reviews.letOut(),
+            ])
           }
 
           yield* mapper.map(notification)

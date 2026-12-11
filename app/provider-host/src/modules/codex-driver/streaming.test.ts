@@ -2755,6 +2755,95 @@ it('under Auto, reviews no read and asks the app nothing, names the Reviewer on 
   expect(report?.methods).not.toContain('thread/resume')
 })
 
+const D_DRIVE_EMPTY =
+  'Drive D: has nothing in it, so this command couldn’t run outside the Sandbox. Commands inside the Sandbox still work.'
+
+const RAN = 'registered'
+
+function reviewedCommand(
+  status: 'approved' | 'denied',
+  {finished}: {finished: boolean}
+) {
+  const target = DECLINED_REVIEW?.targetItemId ?? ''
+
+  return edited('auto-review.ndjson', text =>
+    text
+      .split('\n')
+      .flatMap(line => {
+        if (!line.includes(`"id":"${target}"`)) {
+          return line.includes('autoApprovalReview/completed') &&
+            line.includes(`"targetItemId":"${target}"`)
+            ? [line.replace('"status":"denied"', `"status":"${status}"`)]
+            : [line]
+        }
+
+        if (!line.includes('"method":"item/completed"')) return [line]
+
+        if (!finished) return []
+
+        return status === 'approved'
+          ? [
+              line
+                .replace('"status":"declined"', '"status":"completed"')
+                .replace(
+                  '"aggregatedOutput":null',
+                  `"aggregatedOutput":"${RAN}"`
+                )
+                .replace('"exitCode":null', '"exitCode":0'),
+            ]
+          : [line]
+      })
+      .join('\n')
+  )
+}
+
+async function reviewedCommandReply(recording: string) {
+  const codex = await setUp([recording], {
+    sandbox: {available: true, emptyDrives: ['D:']},
+  })
+
+  const {declined: events} = await autoReplies(codex)
+  const target = DECLINED_REVIEW?.targetItemId
+
+  return {
+    result: toolCallsOf(events).find(call => call.toolCallId === target)
+      ?.result,
+    told: events.filter(event => event.type === 'OUTSIDE_SANDBOX_BLOCKED'),
+  }
+}
+
+it('under Auto, with an empty drive, fails a command the Reviewer approved that Codex never finished in words naming the drive, and tells that', async () => {
+  const {result, told} = await reviewedCommandReply(
+    reviewedCommand('approved', {finished: false})
+  )
+
+  expect(result).toEqual({content: D_DRIVE_EMPTY, isError: true})
+  expect(told).toEqual([
+    expect.objectContaining({provider: 'chatgpt', emptyDrives: ['D:']}),
+  ])
+})
+
+it('under Auto, with an empty drive, tells nothing of the drive for a command the Reviewer declined that Codex never finished', async () => {
+  const {result, told} = await reviewedCommandReply(
+    reviewedCommand('denied', {finished: false})
+  )
+
+  expect(result).toEqual({
+    content: 'This command didn’t run to the end.',
+    isError: true,
+  })
+  expect(told).toEqual([])
+})
+
+it('under Auto, with an empty drive, keeps the result of a command the Reviewer approved that ran to the end, and tells nothing of the drive', async () => {
+  const {result, told} = await reviewedCommandReply(
+    reviewedCommand('approved', {finished: true})
+  )
+
+  expect(result).toEqual({content: RAN, isError: false})
+  expect(told).toEqual([])
+})
+
 const LEAVING = SANDBOX.commandRequest(1).parsed
 
 async function sandboxSetUp({
@@ -2880,9 +2969,6 @@ it('asks about a command the Model wants to run outside the Sandbox on a card of
     },
   ])
 })
-
-const D_DRIVE_EMPTY =
-  'Drive D: has nothing in it, so this command couldn’t run outside the Sandbox. Commands inside the Sandbox still work.'
 
 function neverFinished(lines: string[], itemIds: string[]) {
   return lines.filter(

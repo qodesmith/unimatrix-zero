@@ -82,6 +82,7 @@ interface TurnReviewsOptions {
 
 export function createTurnReviews({ids, workingCopy}: TurnReviewsOptions) {
   const open = new Set<string>()
+  const approvedCommands = new Set<string>()
 
   return {
     seen(notification: Notification): ReviewEvent[] {
@@ -104,12 +105,20 @@ export function createTurnReviews({ids, workingCopy}: TurnReviewsOptions) {
         return []
       }
 
-      const {reviewId, review} = notification.params
+      const {reviewId, review, targetItemId, action} = notification.params
       const decision = DECISIONS.get(review.status)
 
       if (!open.has(reviewId) || decision === undefined) return []
 
       open.delete(reviewId)
+
+      if (
+        decision === 'approved' &&
+        targetItemId !== null &&
+        actionOf(action, workingCopy).kind === 'command'
+      ) {
+        approvedCommands.add(targetItemId)
+      }
 
       return [
         {
@@ -120,6 +129,15 @@ export function createTurnReviews({ids, workingCopy}: TurnReviewsOptions) {
           reason: decision === 'unanswered' ? null : review.rationale,
         },
       ]
+    },
+
+    /**
+     * Nothing Codex sends tells a command the Reviewer let out of the Sandbox
+     * from one it approved inside, so each could have been let out
+     * (`codex-auto-review`).
+     */
+    letOut() {
+      return [...approvedCommands]
     },
 
     ended(stopped: boolean): ReviewEvent[] {
