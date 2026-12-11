@@ -6,7 +6,7 @@ import type {ReplyEvent} from '@uz/contract/turns'
 
 import {codexFailureOf, isBusyStatus} from '#modules/failures/main'
 import {isInWorkingCopy} from '#modules/tree-folder/main'
-import {drivesListed} from '@uz/contract/providers'
+import {emptyDrivesSentence} from '@uz/contract/providers'
 import {z} from 'zod'
 
 import {
@@ -97,14 +97,6 @@ const UNFINISHED = {
 } as const satisfies Record<ToolItem['type'], string>
 
 const NEVER_ALLOWED = 'This edit was never allowed, so it changed nothing.'
-
-function emptyDrivesSentence(emptyDrives: EmptyDrives) {
-  const drives = drivesListed(emptyDrives)
-
-  return emptyDrives.length === 1
-    ? `Drive ${drives} is empty`
-    : `Drives ${drives} are empty`
-}
 
 type AccountNotification = Extract<Notification, {method: `account/${string}`}>
 
@@ -298,6 +290,22 @@ export function createReplyMapper(
     return failed
   }
 
+  function failEach(toolCallIds: string[], content: string): ContentEvent[] {
+    return toolCallIds.flatMap(toolCallId => {
+      if (!unfinished.delete(toolCallId)) return []
+
+      return [
+        {
+          ...ids,
+          type: 'TOOL_RESULT' as const,
+          toolCallId,
+          content,
+          isError: true,
+        },
+      ]
+    })
+  }
+
   return {
     map(notification: Notification): ContentEvent[] {
       const {method, params} = notification
@@ -367,19 +375,7 @@ export function createReplyMapper(
     // Codex sends no `item/completed` for an edit whose approval request a
     // Stop dropped. A cut-off edit may have changed its files; this one didn't.
     neverAllowed(edits: string[]): ContentEvent[] {
-      return edits.flatMap(toolCallId => {
-        if (!unfinished.delete(toolCallId)) return []
-
-        return [
-          {
-            ...ids,
-            type: 'TOOL_RESULT' as const,
-            toolCallId,
-            content: NEVER_ALLOWED,
-            isError: true,
-          },
-        ]
-      })
+      return failEach(edits, NEVER_ALLOWED)
     },
 
     blockedOutside(
@@ -389,19 +385,10 @@ export function createReplyMapper(
     ): ContentEvent[] {
       if (turn.status !== 'completed') return []
 
-      return letOut.flatMap(toolCallId => {
-        if (!unfinished.delete(toolCallId)) return []
-
-        return [
-          {
-            ...ids,
-            type: 'TOOL_RESULT' as const,
-            toolCallId,
-            content: `${emptyDrivesSentence(emptyDrives)}, so this command couldn’t run outside the Sandbox. Commands inside the Sandbox still work.`,
-            isError: true,
-          },
-        ]
-      })
+      return failEach(
+        letOut,
+        `${emptyDrivesSentence(emptyDrives)}, so this command couldn’t run outside the Sandbox. Commands inside the Sandbox still work.`
+      )
     },
 
     finished(turn: CodexTurn, resetsAt?: number): RunFinished {

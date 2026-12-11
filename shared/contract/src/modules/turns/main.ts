@@ -28,6 +28,7 @@ export {
   ContextCompactedEvent,
   FilesChangedEvent,
   FolderChangedEvent,
+  OutsideSandboxBlockedEvent,
   PromptSchema,
   ReasoningDeltaEvent,
   ReconnectingEvent,

@@ -1,14 +1,6 @@
 import type {EmptyDrives, ProviderId} from '@uz/contract/providers'
 
-import {PROVIDER_NAMES, drivesListed} from '@uz/contract/providers'
-
-function emptyDrivesSentence(emptyDrives: EmptyDrives) {
-  const drives = drivesListed(emptyDrives)
-
-  return emptyDrives.length === 1
-    ? `Drive ${drives} has nothing in it`
-    : `Drives ${drives} have nothing in them`
-}
+import {PROVIDER_NAMES, emptyDrivesSentence} from '@uz/contract/providers'
 
 export function outsideSandboxNoticeFor(
   provider: ProviderId,

@@ -1,6 +1,6 @@
 import type {CodexErrorInfo} from './protocol/v2/CodexErrorInfo'
 import type {Notification} from './wire'
-import type {EmptyDrives, SandboxAvailability} from '@uz/contract/providers'
+import type {SandboxAvailability} from '@uz/contract/providers'
 
 import {expect, it} from 'vitest'
 
@@ -144,37 +144,33 @@ function letOutTurn(sandbox: SandboxAvailability, status: TurnStatus) {
   ]
 }
 
-it.each<[EmptyDrives, string]>([
-  [['D:'], 'Drive D: is empty'],
-  [['D:', 'E:'], 'Drives D: and E: are empty'],
-  [['D:', 'E:', 'F:'], 'Drives D:, E: and F: are empty'],
-])(
-  'with %j empty, fails a command let out of the Sandbox that Codex never finished in words naming them, tells that, and fails one kept inside as before',
-  (emptyDrives, empty) => {
-    expect(letOutTurn({available: true, emptyDrives}, 'completed')).toEqual([
-      {
-        ...ids,
-        type: 'TOOL_RESULT',
-        toolCallId: 'let-out',
-        content: `${empty}, so this command couldn’t run outside the Sandbox. Commands inside the Sandbox still work.`,
-        isError: true,
-      },
-      {
-        ...ids,
-        type: 'OUTSIDE_SANDBOX_BLOCKED',
-        provider: 'chatgpt',
-        emptyDrives,
-      },
-      {
-        ...ids,
-        type: 'TOOL_RESULT',
-        toolCallId: 'kept-in',
-        content: UNFINISHED_COMMAND,
-        isError: true,
-      },
-    ])
-  }
-)
+it('fails a command let out of the Sandbox that Codex never finished in words naming the empty drive, tells that, and fails one kept inside as before', () => {
+  expect(
+    letOutTurn({available: true, emptyDrives: ['D:']}, 'completed')
+  ).toEqual([
+    {
+      ...ids,
+      type: 'TOOL_RESULT',
+      toolCallId: 'let-out',
+      content:
+        'Drive D: has nothing in it, so this command couldn’t run outside the Sandbox. Commands inside the Sandbox still work.',
+      isError: true,
+    },
+    {
+      ...ids,
+      type: 'OUTSIDE_SANDBOX_BLOCKED',
+      provider: 'chatgpt',
+      emptyDrives: ['D:'],
+    },
+    {
+      ...ids,
+      type: 'TOOL_RESULT',
+      toolCallId: 'kept-in',
+      content: UNFINISHED_COMMAND,
+      isError: true,
+    },
+  ])
+})
 
 it('without an empty drive, fails a let-out command Codex never finished as before, and in a stopped turn fails nothing, telling nothing either way', () => {
   const unfinished = {

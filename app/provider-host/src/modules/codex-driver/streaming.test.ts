@@ -2882,7 +2882,7 @@ it('asks about a command the Model wants to run outside the Sandbox on a card of
 })
 
 const D_DRIVE_EMPTY =
-  'Drive D: is empty, so this command couldn’t run outside the Sandbox. Commands inside the Sandbox still work.'
+  'Drive D: has nothing in it, so this command couldn’t run outside the Sandbox. Commands inside the Sandbox still work.'
 
 function neverFinished(lines: string[], itemIds: string[]) {
   return lines.filter(

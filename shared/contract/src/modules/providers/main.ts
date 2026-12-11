@@ -125,11 +125,20 @@ export const EmptyDrivesSchema = z.array(z.string()).nonempty()
 export type EmptyDrives = z.infer<typeof EmptyDrivesSchema>
 
 /** `D:`, `D: and E:`, or `D:, E: and F:`. */
-export function drivesListed(drives: EmptyDrives) {
+function drivesListed(drives: EmptyDrives) {
   const last = drives.at(-1)
   const before = drives.slice(0, -1).join(', ')
 
   return before === '' ? `${last}` : `${before} and ${last}`
+}
+
+/** `Drive D: has nothing in it`, or `Drives D: and E: have nothing in them`. */
+export function emptyDrivesSentence(emptyDrives: EmptyDrives) {
+  const drives = drivesListed(emptyDrives)
+
+  return emptyDrives.length === 1
+    ? `Drive ${drives} has nothing in it`
+    : `Drives ${drives} have nothing in them`
 }
 
 /**
