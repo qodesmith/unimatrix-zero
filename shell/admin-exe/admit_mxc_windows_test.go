@@ -46,9 +46,7 @@ func listen(t *testing.T, name string, instances int, sa *syscall.SecurityAttrib
 func daclOf(t *testing.T, name string) string {
 	t.Helper()
 
-	p, _ := syscall.UTF16PtrFromString(name)
-
-	h, err := syscall.CreateFile(p, readControl, 0, nil, syscall.OPEN_EXISTING, 0, 0)
+	h, err := open(name, readControl)
 	if err != nil {
 		t.Fatalf("couldn't open the pipe to read its security: %v", err)
 	}

@@ -138,7 +138,7 @@ it('opens the pipe to commands under MXC once it listens', () => {
   expect(admitted).toEqual([pipe])
 })
 
-it('still serves commands outside the Sandbox when it can’t open the pipe to commands under MXC', async () => {
+it('still serves commands not under MXC when it can’t open the pipe to them', async () => {
   admin.stop()
   pipe = pipeName()
   admin = adminThat(async () => {
