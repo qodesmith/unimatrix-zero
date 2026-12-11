@@ -4210,9 +4210,7 @@ it('under Auto, with an empty drive, fails each Subagent’s command the Reviewe
   const commands = SUBAGENTS.subagents().flatMap(subagent => subagent.commands)
 
   const file = rearranged('subagents.ndjson', (lines, parsed) => {
-    const requests = lines.map(line =>
-      CommandRequestLine.safeParse(JSON.parse(line))
-    )
+    const requests = parsed.map(line => CommandRequestLine.safeParse(line))
 
     const answered = new Set(
       requests.flatMap(request =>
