@@ -2,11 +2,10 @@ import type {TreeIndex} from './tree'
 import type {ModelChoice, ProviderId} from '@uz/contract/providers'
 import type {Reply} from '@uz/contract/turns'
 
+import {reReadNoteText} from '#modules/turns/main'
 import {PROVIDER_NAMES} from '@uz/contract/providers'
 
 import {branchesOf, previousReply} from './tree'
-
-export const RE_READ_NOTE_FROM = 20_000
 
 /**
  * Tokens of the vendor program's own instructions a new session carries before
@@ -76,15 +75,11 @@ export function reReadNote({
   const tokens =
     context.size - SETUP_TOKENS[context.provider] + SETUP_TOKENS[to.provider]
 
-  if (tokens < RE_READ_NOTE_FROM) return null
-
-  const thousands = Math.round(tokens / 1000)
-
   const cause = switching
     ? `Switching to ${PROVIDER_NAMES[to.provider]}`
     : newSystemPrompt
       ? 'The new System prompt'
       : 'Branching here'
 
-  return `${cause} will re-read ~${thousands}k tokens of this conversation (uses more of your limit).`
+  return reReadNoteText(cause, tokens)
 }

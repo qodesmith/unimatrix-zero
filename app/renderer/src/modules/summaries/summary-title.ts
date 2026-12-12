@@ -1,4 +1,4 @@
-const TITLE_WORDS_MAX = 32
+const TITLE_CHARACTERS_MAX = 32
 
 export function treeSummaryTitle(treeName: string) {
   return `Summary of “${treeName}”`
@@ -12,10 +12,10 @@ export function threadSummaryTitle(promptText: string) {
     ({segment}) => segment
   )
 
-  const words =
-    characters.length > TITLE_WORDS_MAX
-      ? `${characters.slice(0, TITLE_WORDS_MAX).join('').trimEnd()}…`
+  const shortened =
+    characters.length > TITLE_CHARACTERS_MAX
+      ? `${characters.slice(0, TITLE_CHARACTERS_MAX).join('').trimEnd()}…`
       : firstLine
 
-  return `Summary up to “${words}”`
+  return `Summary up to “${shortened}”`
 }

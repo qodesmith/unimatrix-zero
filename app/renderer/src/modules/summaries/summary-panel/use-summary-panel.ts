@@ -6,6 +6,7 @@ import {createContext, use, useCallback} from 'react'
 
 import {sendPanel} from '../summaries-store'
 import {closeSummary, saveSummary, startSummary, stopSummary} from './actions'
+import {asksToDiscard} from './machine'
 
 export const SummariesStoreContext = createContext<SummariesStore | null>(null)
 
@@ -36,6 +37,11 @@ export function useStartSummary() {
   return (run: Omit<SummaryRun, 'summaryId'>) => start(store, run)
 }
 
+/** True when starting a Summary now would discard text not yet copied or saved. */
+export function useStartDiscards() {
+  return useSelector(useSummariesStore(), asksToDiscard)
+}
+
 export function useSummaryPanel() {
   const store = useSummariesStore()
   const state = useSelector(store, current => current)
@@ -64,7 +70,7 @@ export function useSummaryPanel() {
     retry: () => {
       if (state.status === 'failed') start(store, state.run)
     },
-    kept: () => send({type: 'kept'}),
+    copied: () => send({type: 'copied'}),
     close: () => {
       const run = runOf(state)
 

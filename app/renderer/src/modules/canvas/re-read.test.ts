@@ -1,15 +1,10 @@
 import type {ModelChoice, ProviderId} from '@uz/contract/providers'
 import type {Prompt, Reply} from '@uz/contract/turns'
 
+import {RE_READ_NOTE_FROM} from '#modules/turns/main'
 import {expect, it} from 'vitest'
 
-import {
-  RE_READ_NOTE_FROM,
-  SETUP_TOKENS,
-  contextSizeAt,
-  forksAt,
-  reReadNote,
-} from './re-read'
+import {SETUP_TOKENS, contextSizeAt, forksAt, reReadNote} from './re-read'
 import {indexTurns} from './tree'
 
 const treeId = '01a16096-00ad-7d3b-8205-6b76ddc26ce0'

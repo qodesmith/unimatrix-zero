@@ -1,11 +1,9 @@
 import type {WantedModel} from '#modules/models/main'
-import type {SummaryPlan} from '@uz/contract/commands'
 import type {SummaryTarget} from '@uz/contract/summaries'
 
 import {Refusal} from '#modules/bridge/main'
 import {ModelPicker, useModelPick} from '#modules/models/main'
 import {useSettings} from '#modules/settings/main'
-import {formatTokens} from '#modules/turns/main'
 import {Button} from '#shadcn/ui/button'
 import {
   Dialog,
@@ -17,7 +15,12 @@ import {
 } from '#shadcn/ui/dialog'
 import {useState} from 'react'
 
-import {useStartSummary} from '../summary-panel/use-summary-panel'
+import {readsLine} from '../parts-line'
+import {summaryReReadNote} from '../re-read-note'
+import {
+  useStartDiscards,
+  useStartSummary,
+} from '../summary-panel/use-summary-panel'
 import {useSummaryPlan} from '../use-summary-plan'
 
 interface SummaryDialogProps {
@@ -50,12 +53,6 @@ export function SummaryDialog({
   )
 }
 
-function readsLine({tokens, parts}: SummaryPlan) {
-  const split = parts > 1 ? `, in ${parts} parts` : ''
-
-  return `Reads ~${formatTokens(tokens)} tokens${split}.`
-}
-
 function SummaryForm({
   treeId,
   target,
@@ -66,6 +63,7 @@ function SummaryForm({
 }) {
   const [picked, setPicked] = useState<WantedModel | null>(null)
   const start = useStartSummary()
+  const discards = useStartDiscards()
   const {reReadNote} = useSettings()
 
   const first = useSummaryPlan({treeId, target, model: null})
@@ -79,7 +77,7 @@ function SummaryForm({
   const planned = first.data && {...first.data.model, entry: null}
   const model = picked ?? planned ?? null
   const pick = useModelPick(model, null)
-  const rereads = target.kind === 'thread' && plan.data?.forksSession === false
+  const note = reReadNote && plan.data && summaryReReadNote(target, plan.data)
 
   return (
     <div className="flex flex-col gap-3 text-sm">
@@ -100,16 +98,20 @@ function SummaryForm({
           <p className="text-muted-foreground">{readsLine(plan.data)}</p>
         )
       )}
-      {rereads && reReadNote && (
+      {note && (
         <p role="note" className="text-xs text-muted-foreground">
-          This Model can’t pick up where the Reply left off, so it reads the
-          whole Thread again (uses more of your limit).
+          {note}
         </p>
       )}
       <p className="text-xs text-muted-foreground">
         Made outside the Tree. The AI in this Tree never sees it. Prompt:
         Settings → Chat → Summary prompts.
       </p>
+      {discards && (
+        <p className="text-xs">
+          The open Summary hasn’t been copied or saved, and will be discarded.
+        </p>
+      )}
       <DialogFooter>
         <DialogClose render={<Button variant="outline" />}>Cancel</DialogClose>
         <Button
@@ -127,7 +129,7 @@ function SummaryForm({
             onStarted()
           }}
         >
-          Summarize
+          {discards ? 'Discard and summarize' : 'Summarize'}
         </Button>
       </DialogFooter>
     </div>

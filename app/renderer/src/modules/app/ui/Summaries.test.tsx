@@ -66,9 +66,9 @@ function lastStarted(main: FakeMain) {
   return started.summaryId
 }
 
-async function startSummary(main: FakeMain) {
+async function startSummary(main: FakeMain, label = 'Summarize') {
   await openSummarize()
-  await dialog().getByRole('button', {name: 'Summarize'}).click()
+  await dialog().getByRole('button', {name: label, exact: true}).click()
   await expect.element(panel()).toBeVisible()
 
   return lastStarted(main)
@@ -143,14 +143,12 @@ it('plans a Tree summary on main’s Model, plans again for a picked one, and st
   ])
 })
 
-it('reads a one-part plan without parts, and shows a plan main refused in its words, with nothing to start', async () => {
-  const main = withDraft()
-  await renderApp(main)
-  await openSummarize()
-  await expect.element(dialog().getByText('Reads ~12.0k tokens.')).toBeVisible()
-  await dialog().getByRole('button', {name: 'Cancel'}).click()
+it('shows a plan main refused in its words, with nothing to start', async () => {
+  const main = withDraft({
+    summaryPlan: {refusal: 'This Tree has no Turns to summarize.'},
+  })
 
-  main.summaries.plan = {refusal: 'This Tree has no Turns to summarize.'}
+  await renderApp(main)
   await openSummarize()
 
   await expect
@@ -161,11 +159,18 @@ it('reads a one-part plan without parts, and shows a plan main refused in its wo
     .toBeDisabled()
 })
 
-it('shows the parts read, then combining them, with the text streaming in as Markdown', async () => {
+it('shows the parts read past one part, then combining them, with the text streaming in as Markdown', async () => {
   const main = withDraft()
   await renderApp(main)
   const summaryId = await startSummary(main)
   const progress = {type: 'SUMMARY_PROGRESS', summaryId} as const
+
+  main.publish({...progress, read: 0, parts: 1, atOnce: 1, combining: false})
+  main.publish({type: 'SUMMARY_TEXT', summaryId, delta: '## Where it landed'})
+  await expect
+    .element(panel().getByRole('heading', {name: 'Where it landed'}))
+    .toBeVisible()
+  expect(panel().getByRole('progressbar').query()).toBeNull()
 
   main.publish({...progress, read: 3, parts: 7, atOnce: 3, combining: false})
   await expect
@@ -178,31 +183,8 @@ it('shows the parts read, then combining them, with the text streaming in as Mar
   main.publish({...progress, read: 7, parts: 7, atOnce: 0, combining: true})
   await expect.element(panel().getByText('Combining parts…')).toBeVisible()
 
-  main.publish({type: 'SUMMARY_TEXT', summaryId, delta: '## Where it landed'})
   main.publish({type: 'SUMMARY_TEXT', summaryId, delta: '\n\nNear the station'})
-  await expect
-    .element(panel().getByRole('heading', {name: 'Where it landed'}))
-    .toBeVisible()
   await expect.element(panel().getByText('Near the station')).toBeVisible()
-})
-
-it('leaves out the progress of a run read in one part', async () => {
-  const main = withDraft()
-  await renderApp(main)
-  const summaryId = await startSummary(main)
-
-  main.publish({
-    type: 'SUMMARY_PROGRESS',
-    summaryId,
-    read: 0,
-    parts: 1,
-    atOnce: 1,
-    combining: false,
-  })
-  main.publish({type: 'SUMMARY_TEXT', summaryId, delta: 'One part'})
-
-  await expect.element(panel().getByText('One part')).toBeVisible()
-  expect(panel().getByRole('progressbar').query()).toBeNull()
 })
 
 it('stops by its button, keeping the text with a note, then copies it and closes without asking', async () => {
@@ -220,7 +202,7 @@ it('stops by its button, keeping the text with a note, then copies it and closes
   main.publish({type: 'SUMMARY_FINISHED', summaryId, status: 'stopped'})
   await expect
     .element(
-      panel().getByText('Stopped. What’s here is kept until you close it.')
+      panel().getByText('Stopped. What’s here stays until you close it.')
     )
     .toBeVisible()
   await expect.element(panel().getByText('Half of it')).toBeVisible()
@@ -232,6 +214,24 @@ it('stops by its button, keeping the text with a note, then copies it and closes
 
   await expect.element(panel()).not.toBeInTheDocument()
   expect(written).toEqual(['Half of it'])
+  expect(sentOf(main, 'summary.close')).toEqual([
+    {type: 'summary.close', summaryId},
+  ])
+})
+
+it('offers only Close on a Summary stopped before any text, closing without asking', async () => {
+  const main = withDraft()
+  await renderApp(main)
+  const summaryId = await startSummary(main)
+
+  main.publish({type: 'SUMMARY_FINISHED', summaryId, status: 'stopped'})
+  await expect
+    .element(panel().getByText('Stopped before any text.'))
+    .toBeVisible()
+  expect(panel().getByRole('button').elements()).toHaveLength(1)
+
+  await button('Close').click()
+  await expect.element(panel()).not.toBeInTheDocument()
   expect(sentOf(main, 'summary.close')).toEqual([
     {type: 'summary.close', summaryId},
   ])
@@ -364,14 +364,23 @@ it('shows a start main refused in its words', async () => {
   await expect.element(button('Retry')).toBeVisible()
 })
 
-it('replaces the open panel with a new Summary, closing the old one in main and ignoring its late text', async () => {
+it('says starting over a Summary not yet copied or saved discards it, then replaces it, closing the old one in main and ignoring its late text', async () => {
   const main = withDraft()
   await renderApp(main)
   const first = await startSummary(main)
   main.publish({type: 'SUMMARY_TEXT', summaryId: first, delta: 'Old text'})
   await expect.element(panel().getByText('Old text')).toBeVisible()
 
-  const second = await startSummary(main)
+  await openSummarize()
+  await expect
+    .element(
+      dialog().getByText(
+        'The open Summary hasn’t been copied or saved, and will be discarded.'
+      )
+    )
+    .toBeVisible()
+  await dialog().getByRole('button', {name: 'Cancel'}).click()
+  const second = await startSummary(main, 'Discard and summarize')
   main.publish({type: 'SUMMARY_TEXT', summaryId: first, delta: ' late'})
   main.publish({type: 'SUMMARY_TEXT', summaryId: second, delta: 'New text'})
 

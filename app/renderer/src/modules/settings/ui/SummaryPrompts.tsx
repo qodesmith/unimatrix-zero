@@ -21,9 +21,7 @@ const LABELS: Record<SummaryKind, string> = {
 
 /** Null keeps the app's default. */
 function changeOf(kind: SummaryKind, text: string | null): SettingsUpdate {
-  return kind === 'thread'
-    ? {threadSummaryPrompt: text}
-    : {treeSummaryPrompt: text}
+  return {[summaryPromptSetting(kind)]: text}
 }
 
 export function SummaryPrompts() {

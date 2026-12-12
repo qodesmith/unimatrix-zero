@@ -3326,7 +3326,7 @@ function summarizeDialog() {
 }
 
 const RE_READ =
-  'This Model can’t pick up where the Reply left off, so it reads the whole Thread again (uses more of your limit).'
+  'Summarizing with another Model will re-read ~30k tokens of this conversation (uses more of your limit).'
 
 async function summarizeUpTo(replyText: string) {
   await copyIn(replyText, 'Reply actions').click()

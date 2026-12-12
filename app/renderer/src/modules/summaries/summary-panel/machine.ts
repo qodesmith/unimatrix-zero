@@ -1,17 +1,13 @@
 import type {Transitions} from '#modules/state-machine/main'
-import type {ModelChoice} from '@uz/contract/providers'
-import type {SummaryProgress, SummaryTarget} from '@uz/contract/summaries'
+import type {Command} from '@uz/contract/commands'
+import type {SummaryFinished, SummaryProgress} from '@uz/contract/summaries'
 
 import {machine} from '#modules/state-machine/main'
 
-export interface SummaryRun {
-  summaryId: string
-  treeId: string
-  target: SummaryTarget
-  model: ModelChoice
-  modelName: string
-  title: string
-}
+export type SummaryRun = Omit<
+  Extract<Command, {type: 'summary.start'}>,
+  'type'
+> & {modelName: string; title: string}
 
 export type PartsRead = Omit<SummaryProgress, 'type' | 'summaryId'>
 
@@ -27,22 +23,22 @@ export type SummaryPanelState =
       status: 'complete' | 'stopped'
       run: SummaryRun
       text: string
-      kept: boolean
+      copiedOrSaved: boolean
     }
   | {status: 'failed'; run: SummaryRun; message: string}
 
-type Finished = {summaryId: string} & (
-  | {status: 'complete'; text: string}
-  | {status: 'stopped'}
-  | {status: 'failed'; message: string}
-)
+/** `Omit` on each member, keeping the union `status` narrows. */
+type WithoutType<Event> = Event extends unknown ? Omit<Event, 'type'> : never
+
+type Finished = WithoutType<SummaryFinished>
 
 export type SummaryPanelEvent =
   | {type: 'started'; run: SummaryRun}
   | {type: 'progressed'; summaryId: string; progress: PartsRead}
   | {type: 'streamed'; summaryId: string; delta: string}
   | ({type: 'finished'} & Finished)
-  | {type: 'kept'}
+  | {type: 'copied'}
+  | {type: 'saved'}
   | {type: 'closed'}
 
 export const initialSummaryPanel: SummaryPanelState = {status: 'closed'}
@@ -66,9 +62,9 @@ function finished(state: Running, event: Finished): SummaryPanelState {
 
   switch (event.status) {
     case 'complete':
-      return {status: 'complete', run, text: event.text, kept: false}
+      return {status: 'complete', run, text: event.text, copiedOrSaved: false}
     case 'stopped':
-      return {status: 'stopped', run, text, kept: false}
+      return {status: 'stopped', run, text, copiedOrSaved: false}
     case 'failed':
       return {status: 'failed', run, message: event.message}
     default:
@@ -76,11 +72,11 @@ function finished(state: Running, event: Finished): SummaryPanelState {
   }
 }
 
-const done = {
-  started,
-  kept: (state: Done) => ({...state, kept: true}),
-  closed,
+function copiedOrSaved(state: Done) {
+  return {...state, copiedOrSaved: true}
 }
+
+const done = {started, copied: copiedOrSaved, saved: copiedOrSaved, closed}
 
 const transitions = {
   closed: {started},
@@ -112,11 +108,15 @@ export function asksToDiscard(state: SummaryPanelState) {
       return state.text !== ''
     case 'complete':
     case 'stopped':
-      return state.text !== '' && !state.kept
+      return offersCopyAndSave(state) && !state.copiedOrSaved
     case 'closed':
     case 'failed':
       return false
     default:
       throw new Error('Unknown Summary panel state.')
   }
+}
+
+export function offersCopyAndSave(state: Done) {
+  return state.text !== ''
 }

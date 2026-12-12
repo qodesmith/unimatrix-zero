@@ -3,6 +3,7 @@ import type {PartsRead, SummaryPanelState} from '../summary-panel/machine'
 import {Refusal} from '#modules/bridge/main'
 import {useCopy} from '#modules/clipboard/main'
 import {ReplyMarkdown} from '#modules/markdown/main'
+import {overlayOwnsEscape} from '#modules/overlays/main'
 import {Button} from '#shadcn/ui/button'
 import {Card} from '#shadcn/ui/card'
 import {Kbd} from '#shadcn/ui/kbd'
@@ -10,23 +11,13 @@ import {Progress} from '#shadcn/ui/progress'
 import {useMutation} from '@tanstack/react-query'
 import {useEffect, useId, useState} from 'react'
 
-import {partsLine} from '../parts-line'
-import {asksToDiscard} from '../summary-panel/machine'
+import {partsLine, partsShown} from '../parts-line'
+import {asksToDiscard, offersCopyAndSave} from '../summary-panel/machine'
 import {useSummaryPanel} from '../summary-panel/use-summary-panel'
 
 type Open = Exclude<SummaryPanelState, {status: 'closed'}>
 
 type Panel = ReturnType<typeof useSummaryPanel>
-
-/** A modal dialog, a menu or a list that is open owns Esc. */
-function escapeTakenElsewhere(event: KeyboardEvent) {
-  return (
-    event.defaultPrevented ||
-    document.querySelector(
-      '[role="dialog"][data-open]:not([data-slideout]), [role="alertdialog"][data-open], [role="menu"][data-open], [data-open] > [role="listbox"]'
-    ) !== null
-  )
-}
 
 /**
  * Takes Esc in the capture phase, marking it handled so the slideout stays
@@ -38,7 +29,13 @@ function useEscapeStops(running: boolean, stop: () => void) {
     if (!running) return undefined
 
     function onKeyDown(event: KeyboardEvent) {
-      if (event.key !== 'Escape' || escapeTakenElsewhere(event)) return
+      if (
+        event.key !== 'Escape' ||
+        event.defaultPrevented ||
+        overlayOwnsEscape()
+      ) {
+        return
+      }
 
       event.preventDefault()
       stop()
@@ -127,9 +124,7 @@ function Body({state}: {state: Open}) {
     case 'running':
       return (
         <>
-          {state.progress && state.progress.parts > 1 && (
-            <PartsProgress progress={state.progress} />
-          )}
+          <PartsProgress progress={state.progress} />
           {state.text === '' ? (
             <p className="text-muted-foreground">Reading…</p>
           ) : (
@@ -144,7 +139,9 @@ function Body({state}: {state: Open}) {
           <ReplyMarkdown text={state.text} streaming={false} />
           {state.status === 'stopped' && (
             <p className="text-xs text-muted-foreground">
-              Stopped. What’s here is kept until you close it.
+              {offersCopyAndSave(state)
+                ? 'Stopped. What’s here stays until you close it.'
+                : 'Stopped before any text.'}
             </p>
           )}
         </>
@@ -154,7 +151,9 @@ function Body({state}: {state: Open}) {
   }
 }
 
-function PartsProgress({progress}: {progress: PartsRead}) {
+function PartsProgress({progress}: {progress: PartsRead | null}) {
+  if (progress === null || !partsShown(progress)) return null
+
   const {read, parts, combining} = progress
 
   return (
@@ -185,13 +184,15 @@ function Actions({state, panel}: {state: Open; panel: Panel}) {
       )
     case 'complete':
     case 'stopped':
-      return <KeepActions text={state.text} panel={panel} />
+      return offersCopyAndSave(state) ? (
+        <CopyAndSave text={state.text} panel={panel} />
+      ) : null
     default:
       throw new Error('Unknown Summary panel state.')
   }
 }
 
-function KeepActions({text, panel}: {text: string; panel: Panel}) {
+function CopyAndSave({text, panel}: {text: string; panel: Panel}) {
   const {copied, copy} = useCopy()
   const save = useMutation({mutationFn: panel.save})
 
@@ -202,7 +203,7 @@ function KeepActions({text, panel}: {text: string; panel: Panel}) {
         size="sm"
         onClick={() => {
           copy(text)
-          panel.kept()
+          panel.copied()
         }}
       >
         {copied ? 'Copied' : 'Copy'}

@@ -56,7 +56,7 @@ export async function saveSummary({
 
   if (!outcome.ok) throw new Error(outcome.error.message)
 
-  if (outcome.value.saved) send({type: 'kept'})
+  if (outcome.value.saved) send({type: 'saved'})
 }
 
 export async function closeSummary({

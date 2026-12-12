@@ -1,5 +1,9 @@
-import type {Command, CommandOutcome, CommandType} from '@uz/contract/commands'
-import type {ModelChoice} from '@uz/contract/providers'
+import type {
+  Command,
+  CommandOutcome,
+  CommandType,
+  SummaryPlan,
+} from '@uz/contract/commands'
 
 export type SummaryCommand = Extract<Command, {type: `summary.${string}`}>
 
@@ -7,12 +11,11 @@ export function isSummaryCommand(command: Command): command is SummaryCommand {
   return command.type.startsWith('summary.')
 }
 
-export interface FakeSummaryPlan {
-  model?: ModelChoice
+export type FakeSummaryPlan = Partial<
+  Pick<SummaryPlan, 'model' | 'parts' | 'forksSession'>
+> & {
   /** By the Model's id, so a test can plan each picked Model its own way. */
   tokens?: Record<string, number>
-  parts?: number
-  forksSession?: boolean
   refusal?: string
 }
 

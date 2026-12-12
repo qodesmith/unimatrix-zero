@@ -5,6 +5,7 @@ import {describe, expect, it} from 'vitest'
 import {
   asksToDiscard,
   initialSummaryPanel,
+  offersCopyAndSave,
   summaryPanelTransition,
 } from './machine'
 
@@ -37,14 +38,14 @@ const complete = {
   status: 'complete',
   run,
   text: 'All of it',
-  kept: false,
+  copiedOrSaved: false,
 } satisfies SummaryPanelState
 
 const stopped = {
   status: 'stopped',
   run,
   text: 'Half',
-  kept: false,
+  copiedOrSaved: false,
 } satisfies SummaryPanelState
 
 const failed = {
@@ -63,8 +64,8 @@ const startedNext = {
 // @ts-expect-error a failed Summary keeps no text
 void ({...failed, text: 'Half'} satisfies SummaryPanelState)
 
-// @ts-expect-error a running Summary can’t be kept yet: Copy and Save come after
-void ({...running, kept: true} satisfies SummaryPanelState)
+// @ts-expect-error a running Summary can’t be copied or saved yet: Copy and Save come after
+void ({...running, copiedOrSaved: true} satisfies SummaryPanelState)
 
 const EVENTS = {
   started: {type: 'started', run: next},
@@ -80,7 +81,8 @@ const EVENTS = {
     status: 'complete',
     text: 'So far, all of it',
   },
-  kept: {type: 'kept'},
+  copied: {type: 'copied'},
+  saved: {type: 'saved'},
   closed: {type: 'closed'},
 } satisfies Record<SummaryPanelEvent['type'], SummaryPanelEvent>
 
@@ -126,7 +128,7 @@ describe('the Summary panel machine', () => {
         status: 'complete',
         run,
         text: 'So far, all of it',
-        kept: false,
+        copiedOrSaved: false,
       })
     })
 
@@ -137,7 +139,7 @@ describe('the Summary panel machine', () => {
           summaryId: run.summaryId,
           status: 'stopped',
         })
-      ).toEqual({status: 'stopped', run, text: 'So far', kept: false})
+      ).toEqual({status: 'stopped', run, text: 'So far', copiedOrSaved: false})
     })
 
     it('drops the text that streamed when it fails, holding main’s words', () => {
@@ -172,8 +174,9 @@ describe('the Summary panel machine', () => {
       )
     })
 
-    it('ignores kept, since Copy and Save come after', () => {
-      expect(summaryPanelTransition(running, EVENTS.kept)).toBe(running)
+    it('ignores copied and saved, since Copy and Save come after', () => {
+      expect(summaryPanelTransition(running, EVENTS.copied)).toBe(running)
+      expect(summaryPanelTransition(running, EVENTS.saved)).toBe(running)
     })
   })
 
@@ -181,12 +184,16 @@ describe('the Summary panel machine', () => {
     ['complete', complete],
     ['stopped', stopped],
   ] as const)('%s', (_, done) => {
-    it('marks the text kept once copied or saved, and stays put on a second', () => {
-      const kept = summaryPanelTransition(done, EVENTS.kept)
+    it.each(['copied', 'saved'] as const)(
+      'marks the text copied or saved once %s, and stays put on either after',
+      type => {
+        const taken = summaryPanelTransition(done, EVENTS[type])
 
-      expect(kept).toEqual({...done, kept: true})
-      expect(summaryPanelTransition(kept, EVENTS.kept)).toBe(kept)
-    })
+        expect(taken).toEqual({...done, copiedOrSaved: true})
+        expect(summaryPanelTransition(taken, EVENTS.copied)).toBe(taken)
+        expect(summaryPanelTransition(taken, EVENTS.saved)).toBe(taken)
+      }
+    )
 
     it('is replaced by a new Summary, and closes', () => {
       expect(summaryPanelTransition(done, EVENTS.started)).toEqual(startedNext)
@@ -196,7 +203,9 @@ describe('the Summary panel machine', () => {
     })
 
     it('ignores main’s events that come after it ended', () => {
-      expect(movedBy(done, ['kept', 'started', 'closed'])).toEqual([])
+      expect(movedBy(done, ['copied', 'saved', 'started', 'closed'])).toEqual(
+        []
+      )
     })
   })
 
@@ -223,14 +232,25 @@ describe('asking to discard on Close', () => {
     expect(asksToDiscard(stopped)).toBe(true)
   })
 
-  it('closes at once on text that was kept', () => {
-    expect(asksToDiscard({...complete, kept: true})).toBe(false)
-    expect(asksToDiscard({...stopped, kept: true})).toBe(false)
+  it('closes at once on text that was copied or saved', () => {
+    expect(asksToDiscard({...complete, copiedOrSaved: true})).toBe(false)
+    expect(asksToDiscard({...stopped, copiedOrSaved: true})).toBe(false)
   })
 
   it('closes at once with no text to lose', () => {
     expect(asksToDiscard({...running, text: ''})).toBe(false)
     expect(asksToDiscard({...stopped, text: ''})).toBe(false)
     expect(asksToDiscard(failed)).toBe(false)
+  })
+})
+
+describe('offering Copy and Save as Markdown…', () => {
+  it('offers them on a complete Summary, and on a stopped one with text', () => {
+    expect(offersCopyAndSave(complete)).toBe(true)
+    expect(offersCopyAndSave(stopped)).toBe(true)
+  })
+
+  it('offers neither on a Summary stopped before any text', () => {
+    expect(offersCopyAndSave({...stopped, text: ''})).toBe(false)
   })
 })
