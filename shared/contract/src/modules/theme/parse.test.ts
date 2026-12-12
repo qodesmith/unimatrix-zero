@@ -2,7 +2,7 @@ import type {ThemeUpgrade} from './parse'
 
 import {describe, expect, it} from 'vitest'
 
-import {hearth} from './hearth'
+import {BUILT_IN_THEMES} from './hearth'
 import {parseThemeFile, upgradeTheme} from './parse'
 
 const ocean = {
@@ -25,12 +25,15 @@ describe('parseThemeFile', () => {
     ).toEqual({ok: true, value: {version: 1, name: 'Ocean', dark: ocean}})
   })
 
-  it('reads every built-in Theme back unchanged', () => {
-    expect(parseThemeFile(JSON.stringify(hearth))).toEqual({
-      ok: true,
-      value: hearth,
-    })
-  })
+  it.each(BUILT_IN_THEMES)(
+    'reads the built-in Theme $theme.name back unchanged',
+    ({theme}) => {
+      expect(parseThemeFile(JSON.stringify(theme))).toEqual({
+        ok: true,
+        value: theme,
+      })
+    }
+  )
 
   it('drops keys it does not know instead of refusing the file', () => {
     const parsed = parseThemeFile(
