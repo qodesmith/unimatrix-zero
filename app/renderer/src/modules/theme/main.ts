@@ -9,7 +9,7 @@ export {fontStack, resolveTheme, type ShownTheme} from './resolve'
 
 export {flatten} from './color'
 
-export {BUILT_IN_THEMES, themeFor} from './themes-store'
+export {shownEntry, themeFor} from './themes-store'
 
 export {useThemes} from './use-themes'
 

@@ -8,7 +8,6 @@ const RADIUS = /^(?<amount>\d+(?:\.\d+)?)(?<unit>rem|px)$/u
 
 const MAX_RADIUS = {rem: 2, px: 32}
 
-/** A length in `rem` or `px`, up to `MAX_RADIUS`. */
 const radius = z.string().refine(value => {
   const {amount, unit} = RADIUS.exec(value)?.groups ?? {}
 

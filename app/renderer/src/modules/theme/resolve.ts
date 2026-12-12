@@ -103,7 +103,7 @@ function follow(colors: Omit<Colors, Followers>): Pick<Colors, Followers> {
   }
 }
 
-function given(set: ThemeSet): Partial<ThemeTokens> {
+function givenTokens(set: ThemeSet): Partial<ThemeTokens> {
   const tokens: Partial<ThemeTokens> = {}
 
   for (const key of TOKEN_KEYS) {
@@ -116,10 +116,8 @@ function given(set: ThemeSet): Partial<ThemeTokens> {
 }
 
 /**
- * Picks the set to show (a single-set Theme shows its one set in every mode),
- * keeps every token the Theme gives, blends each missing color from the set's
- * own three, and takes a missing radius, font or code theme from Hearth's set
- * of the same name.
+ * A missing radius, font or code theme comes from Hearth's set of the same name
+ * (ADR 0009).
  */
 export function resolveTheme(
   theme: Theme,
@@ -127,7 +125,7 @@ export function resolveTheme(
 ): ShownTheme {
   const set = onlySet(theme) ?? mode
   const authored = theme[set] ?? hearth[set]
-  const own = given(authored)
+  const own = givenTokens(authored)
   const blended = {...blend(authored), ...own}
   const {radius, font, shiki} = hearth[set]
 

@@ -1,16 +1,14 @@
 import type {Database} from '#modules/database/main'
 import type {Desktop} from '#modules/tree-files/main'
-import type {Theme, ThemeEntry, ThemeList} from '@uz/contract/theme'
+import type {Theme, ThemeEntry, ThemeId, ThemeList} from '@uz/contract/theme'
 
 import {schema} from '#modules/database/main'
 import {safeName, saving} from '#modules/exports/main'
-import {hearth, parseThemeFile} from '@uz/contract/theme'
+import {BUILT_IN_THEMES, parseThemeFile} from '@uz/contract/theme'
 import {asc, eq} from 'drizzle-orm'
 import fs from 'node:fs/promises'
 
 const {themes} = schema
-
-const BUILT_IN: ThemeEntry[] = [{id: 'hearth', builtIn: true, theme: hearth}]
 
 type ThemeRow = typeof themes.$inferSelect
 
@@ -26,7 +24,7 @@ function sameName(a: Theme, b: Theme) {
 }
 
 function refuseBuiltInName(theme: Theme) {
-  const builtIn = BUILT_IN.find(entry => sameName(entry.theme, theme))
+  const builtIn = BUILT_IN_THEMES.find(entry => sameName(entry.theme, theme))
 
   if (builtIn) {
     throw new Error(
@@ -49,7 +47,7 @@ export function createThemes(
       .all()
       .flatMap(row => toEntry(row) ?? [])
 
-    return [...BUILT_IN, ...own]
+    return [...BUILT_IN_THEMES, ...own]
   }
 
   return {
@@ -80,8 +78,11 @@ export function createThemes(
       return {entry: {id, builtIn: false, theme}, replaced: false}
     },
 
-    /** Null for a Theme the list doesn't have. */
-    async export(id: string): Promise<{saved: boolean} | null> {
+    /**
+     * Writes the Theme as its author wrote it, never blended colors (ADR 0009).
+     * Null for a Theme the list doesn't have.
+     */
+    async export(id: ThemeId): Promise<{saved: boolean} | null> {
       const theme = list().find(entry => entry.id === id)?.theme
 
       if (!theme) return null

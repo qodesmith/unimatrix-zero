@@ -2,13 +2,12 @@ import type {Theme} from './schema'
 
 import {z} from 'zod'
 
-import {REQUIRED_COLORS, ThemeSchema} from './schema'
+import {REQUIRED_COLORS, ResolvedThemeModeSchema, ThemeSchema} from './schema'
 
 const VersionedSchema = z.looseObject({version: z.int().positive()})
 
 type VersionedTheme = z.infer<typeof VersionedSchema>
 
-/** Turns a Theme of one version into the next. */
 export type ThemeUpgrade = (older: VersionedTheme) => VersionedTheme
 
 /**
@@ -21,7 +20,6 @@ type Parsed<T> = {ok: true; value: T} | {ok: false; error: string}
 
 const NOT_A_THEME = 'This file isn’t a theme.'
 
-/** Brings a Theme an older app wrote up to the current version. */
 export function upgradeTheme(
   theme: VersionedTheme,
   upgrades: readonly ThemeUpgrade[] = UPGRADES
@@ -43,8 +41,6 @@ export function upgradeTheme(
 }
 
 const SET_NAMES = {light: 'The light set', dark: 'The dark set'}
-
-const SetNameSchema = z.enum(['light', 'dark'])
 
 function isRequiredColor(key: PropertyKey) {
   return REQUIRED_COLORS.some(required => required === key)
@@ -83,7 +79,7 @@ function describe(issue: z.core.$ZodIssue): string {
       : 'The theme’s “name” must be text of 1 to 60 characters.'
   }
 
-  const set = SetNameSchema.safeParse(first)
+  const set = ResolvedThemeModeSchema.safeParse(first)
 
   if (!set.success) {
     return issue.code === 'custom' ? issue.message : NOT_A_THEME
@@ -97,12 +93,11 @@ function describe(issue: z.core.$ZodIssue): string {
 }
 
 interface ParseOptions {
-  /** Refuses a `shiki` name this returns false for. */
   isShikiTheme?: (name: string) => boolean
 }
 
 function unknownShiki(theme: Theme, isShikiTheme: (name: string) => boolean) {
-  for (const name of SetNameSchema.options) {
+  for (const name of ResolvedThemeModeSchema.options) {
     const shiki = theme[name]?.shiki
 
     if (shiki !== undefined && !isShikiTheme(shiki)) {

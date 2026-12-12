@@ -1,12 +1,8 @@
 import type {AppEvent} from '@uz/contract/events'
-import type {Theme, ThemeList} from '@uz/contract/theme'
+import type {Theme, ThemeEntry, ThemeId, ThemeList} from '@uz/contract/theme'
 
 import {Store} from '@tanstack/react-store'
-import {hearth} from '@uz/contract/theme'
-
-export const BUILT_IN_THEMES: ThemeList = [
-  {id: 'hearth', builtIn: true, theme: hearth},
-]
+import {BUILT_IN_THEMES, HEARTH_ENTRY} from '@uz/contract/theme'
 
 export type ThemesStore = Store<ThemeList>
 
@@ -20,7 +16,10 @@ export function applyThemesEvent(store: ThemesStore, event: AppEvent) {
   }
 }
 
-/** A Theme the list no longer has shows as Hearth. */
-export function themeFor(themes: ThemeList, id: string): Theme {
-  return themes.find(entry => entry.id === id)?.theme ?? hearth
+export function shownEntry(themes: ThemeList, id: ThemeId): ThemeEntry {
+  return themes.find(entry => entry.id === id) ?? HEARTH_ENTRY
+}
+
+export function themeFor(themes: ThemeList, id: ThemeId): Theme {
+  return shownEntry(themes, id).theme
 }

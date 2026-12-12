@@ -1,10 +1,10 @@
 import type {AppEvent} from '@uz/contract/events'
 
 import {CAPABILITIES} from '#modules/test-providers/main'
-import {BUILT_IN_THEMES} from '#modules/theme/main'
 import {DEFAULT_LAYOUT} from '@uz/contract/layout'
 import {DEFAULT_SETTINGS} from '@uz/contract/settings'
 import {PRESETS} from '@uz/contract/system-prompts'
+import {BUILT_IN_THEMES} from '@uz/contract/theme'
 import {expect, it} from 'vitest'
 
 import {NOT_LOADED, applyConnectionEvent, cardOf, withFailure} from './cards'

@@ -3,11 +3,11 @@ import type {AppEvent} from '@uz/contract/events'
 import type {ApprovalAction} from '@uz/contract/permissions'
 import type {Prompt, Reply} from '@uz/contract/turns'
 
-import {BUILT_IN_THEMES} from '#modules/theme/main'
 import {QueryObserver} from '@tanstack/react-query'
 import {DEFAULT_LAYOUT} from '@uz/contract/layout'
 import {DEFAULT_SETTINGS} from '@uz/contract/settings'
 import {PRESETS} from '@uz/contract/system-prompts'
+import {BUILT_IN_THEMES} from '@uz/contract/theme'
 import {expect, it} from 'vitest'
 
 import {markStreamingWaiting} from './live-replies'

@@ -47,7 +47,6 @@ function thresholdSchema({min, max}: CompactionThresholdRange) {
  */
 export const SettingsSchema = z.strictObject({
   themeMode: ThemeModeSchema,
-  /** A Theme the list no longer has shows as Hearth. */
   themeId: ThemeIdSchema,
   canvasOrientation: CanvasOrientationSchema,
   limitTurnHeight: z.boolean(),

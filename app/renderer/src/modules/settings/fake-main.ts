@@ -4,10 +4,10 @@ import type {AppEvent} from '@uz/contract/events'
 import type {Settings} from '@uz/contract/settings'
 import type {Theme, ThemeList} from '@uz/contract/theme'
 
-import {BUILT_IN_THEMES} from '#modules/theme/main'
 import {DEFAULT_LAYOUT} from '@uz/contract/layout'
 import {DEFAULT_SETTINGS} from '@uz/contract/settings'
 import {PRESETS} from '@uz/contract/system-prompts'
+import {BUILT_IN_THEMES} from '@uz/contract/theme'
 
 export function fakeMain(
   saved: Partial<Settings> = {},

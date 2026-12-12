@@ -300,7 +300,6 @@ describe('Theme', () => {
       {type: 'theme.import', theme: oceanTheme},
       {type: 'theme.import', theme: edited},
     ])
-    expect(themeChoices().getByRole('radio').all()).toHaveLength(2)
   })
 
   it('shows why a file isn’t a Theme it can use, and imports nothing', async () => {

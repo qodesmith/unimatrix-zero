@@ -5,7 +5,12 @@ import type {
 } from '@uz/contract/theme'
 import type {CSSProperties, DragEvent} from 'react'
 
-import {resolveTheme, useSystemMode, useThemes} from '#modules/theme/main'
+import {
+  resolveTheme,
+  shownEntry,
+  useSystemMode,
+  useThemes,
+} from '#modules/theme/main'
 import {Button} from '#shadcn/ui/button'
 import {
   Field,
@@ -115,9 +120,7 @@ export function ThemeGroup() {
   const legendId = useId()
   const chooser = useRef<HTMLInputElement>(null)
 
-  const shownId = themes.some(entry => entry.id === themeId)
-    ? themeId
-    : 'hearth'
+  const shownId = shownEntry(themes, themeId).id
 
   function importFirst(picked: FileList | null) {
     const file = picked?.[0]

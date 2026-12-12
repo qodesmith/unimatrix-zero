@@ -1,4 +1,4 @@
-import type {BuiltInTheme} from './schema'
+import type {BuiltInTheme, ThemeEntry, ThemeList} from './schema'
 
 const font = "'Figtree Variable'"
 
@@ -86,3 +86,12 @@ export const hearth: BuiltInTheme = {
     shiki: 'rose-pine',
   },
 }
+
+/** Shown when the chosen Theme isn't in the list. */
+export const HEARTH_ENTRY: ThemeEntry = {
+  id: 'hearth',
+  builtIn: true,
+  theme: hearth,
+}
+
+export const BUILT_IN_THEMES: ThemeList = [HEARTH_ENTRY]

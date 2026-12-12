@@ -1,5 +1,5 @@
 export * from './schema'
 
-export {hearth} from './hearth'
+export {BUILT_IN_THEMES, HEARTH_ENTRY, hearth} from './hearth'
 
 export {parseThemeFile, upgradeTheme, type ThemeUpgrade} from './parse'

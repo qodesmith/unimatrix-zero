@@ -1,3 +1,5 @@
+import type {ThemeId} from '@uz/contract/theme'
+
 import {bridge} from '#modules/bridge/main'
 import {isShikiTheme} from '#modules/markdown/main'
 import {parseThemeFile} from '@uz/contract/theme'
@@ -44,7 +46,7 @@ export function useThemeFiles() {
     await update({themeId: entry.id})
   }
 
-  async function exportTheme(id: string) {
+  async function exportTheme(id: ThemeId) {
     const outcome = await bridge().send({type: 'theme.export', id})
 
     setMessage(outcome.ok ? null : {kind: 'error', text: outcome.error.message})

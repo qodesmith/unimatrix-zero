@@ -30,7 +30,6 @@ import type {TreeFileDetails} from '@uz/contract/tree-files'
 import type {Collection, Tree} from '@uz/contract/trees'
 import type {Prompt, Reply, StreamingReply} from '@uz/contract/turns'
 
-import {BUILT_IN_THEMES} from '#modules/theme/main'
 import {
   AttachmentMediaTypeSchema,
   FOLDER_MEDIA_TYPE,
@@ -38,6 +37,7 @@ import {
 import {DEFAULT_LAYOUT} from '@uz/contract/layout'
 import {DEFAULT_SETTINGS} from '@uz/contract/settings'
 import {PRESETS, defaultEntry} from '@uz/contract/system-prompts'
+import {BUILT_IN_THEMES} from '@uz/contract/theme'
 
 import {fakeExports, isExportCommand} from './fake-exports'
 import {fakeLinkedFolder, isLinkedFolderCommand} from './fake-linked-folder'

@@ -11,7 +11,6 @@ const ThemeImportCommand = z.strictObject({
   theme: ThemeSchema,
 })
 
-/** Writes the Theme as its author wrote it, never the blended colors. */
 const ThemeExportCommand = z.strictObject({
   type: z.literal('theme.export'),
   id: ThemeIdSchema,

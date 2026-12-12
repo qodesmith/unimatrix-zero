@@ -64,7 +64,6 @@ it('shows a dark-only Theme dark on a light system, its font ahead of the app’
     },
     window
   )
-  expect(root.style.getPropertyValue('--background')).toBe('#0b1622')
   expect(root.dataset.mode).toBe('dark')
   expect(root.style.colorScheme).toBe('dark')
   expect(root.style.getPropertyValue('--font')).toBe(

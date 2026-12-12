@@ -1,6 +1,6 @@
 import type {ShownTheme} from '#modules/theme/main'
 import type {MermaidConfig, createMermaidPlugin} from '@streamdown/mermaid'
-import type {Theme} from '@uz/contract/theme'
+import type {ResolvedThemeMode, Theme} from '@uz/contract/theme'
 import type {BundledLanguage} from 'shiki/langs'
 import type {BundledTheme} from 'shiki/themes'
 import type {
@@ -27,7 +27,7 @@ export function isCodeLanguage(name: string): name is BundledLanguage {
   return Object.hasOwn(bundledLanguages, name)
 }
 
-function codeTheme(theme: Theme, mode: 'light' | 'dark'): BundledTheme {
+function codeTheme(theme: Theme, mode: ResolvedThemeMode): BundledTheme {
   const {set, tokens} = resolveTheme(theme, mode)
   const fallback = hearth[set].shiki
 
@@ -112,7 +112,7 @@ export function loadedMermaid() {
 export function mermaidConfig({set, tokens}: ShownTheme): MermaidConfig {
   const fontFamily = fontStack(tokens.font)
 
-  function on(color: string) {
+  function opaque(color: string) {
     return flatten(color, tokens.background)
   }
 
@@ -123,19 +123,19 @@ export function mermaidConfig({set, tokens}: ShownTheme): MermaidConfig {
     themeVariables: {
       darkMode: set === 'dark',
       fontFamily,
-      background: on(tokens.background),
-      textColor: on(tokens.foreground),
-      primaryColor: on(tokens.card),
-      primaryTextColor: on(tokens['card-foreground']),
-      primaryBorderColor: on(tokens.primary),
-      lineColor: on(tokens['muted-foreground']),
-      secondaryColor: on(tokens.secondary),
-      tertiaryColor: on(tokens.muted),
-      clusterBkg: on(tokens.muted),
-      clusterBorder: on(tokens.border),
-      noteBkgColor: on(tokens.prompt),
-      noteTextColor: on(tokens['prompt-foreground']),
-      noteBorderColor: on(tokens.primary),
+      background: opaque(tokens.background),
+      textColor: opaque(tokens.foreground),
+      primaryColor: opaque(tokens.card),
+      primaryTextColor: opaque(tokens['card-foreground']),
+      primaryBorderColor: opaque(tokens.primary),
+      lineColor: opaque(tokens['muted-foreground']),
+      secondaryColor: opaque(tokens.secondary),
+      tertiaryColor: opaque(tokens.muted),
+      clusterBkg: opaque(tokens.muted),
+      clusterBorder: opaque(tokens.border),
+      noteBkgColor: opaque(tokens.prompt),
+      noteTextColor: opaque(tokens['prompt-foreground']),
+      noteBorderColor: opaque(tokens.primary),
     },
   }
 }

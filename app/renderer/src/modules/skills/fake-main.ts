@@ -16,10 +16,10 @@ import type {
 } from '@uz/contract/skills'
 
 import {CAPABILITIES} from '#modules/test-providers/main'
-import {BUILT_IN_THEMES} from '#modules/theme/main'
 import {DEFAULT_LAYOUT} from '@uz/contract/layout'
 import {DEFAULT_SETTINGS} from '@uz/contract/settings'
 import {PRESETS} from '@uz/contract/system-prompts'
+import {BUILT_IN_THEMES} from '@uz/contract/theme'
 
 export function skill(name: string, fields: Partial<Skill> = {}): Skill {
   return {
