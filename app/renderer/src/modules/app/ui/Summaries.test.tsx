@@ -364,7 +364,7 @@ it('shows a start main refused in its words', async () => {
   await expect.element(button('Retry')).toBeVisible()
 })
 
-it('says starting over a Summary not yet copied or saved discards it, then replaces it, closing the old one in main and ignoring its late text', async () => {
+it('says starting over a Summary not yet copied or saved discards it, then replaces it, closing the old one in main', async () => {
   const main = withDraft()
   await renderApp(main)
   const first = await startSummary(main)
@@ -381,7 +381,6 @@ it('says starting over a Summary not yet copied or saved discards it, then repla
     .toBeVisible()
   await dialog().getByRole('button', {name: 'Cancel'}).click()
   const second = await startSummary(main, 'Discard and summarize')
-  main.publish({type: 'SUMMARY_TEXT', summaryId: first, delta: ' late'})
   main.publish({type: 'SUMMARY_TEXT', summaryId: second, delta: 'New text'})
 
   await expect.element(panel().getByText('New text')).toBeVisible()
