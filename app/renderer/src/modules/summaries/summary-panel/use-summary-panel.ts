@@ -1,6 +1,8 @@
 import type {SummariesStore} from '../summaries-store'
 import type {SummaryPanelEvent, SummaryPanelState, SummaryRun} from './machine'
+import type {Command} from '@uz/contract/commands'
 
+import {bridge} from '#modules/bridge/main'
 import {useSelector} from '@tanstack/react-store'
 import {createContext, use, useCallback} from 'react'
 
@@ -18,6 +20,10 @@ function useSummariesStore() {
   return store
 }
 
+async function command<C extends Command>(next: C) {
+  return bridge().send(next)
+}
+
 function runOf(state: SummaryPanelState) {
   return state.status === 'closed' ? null : state.run
 }
@@ -26,6 +32,7 @@ function start(store: SummariesStore, run: Omit<SummaryRun, 'summaryId'>) {
   void startSummary({
     run: {...run, summaryId: crypto.randomUUID()},
     replacing: runOf(store.state)?.summaryId ?? null,
+    command,
     send: (event: SummaryPanelEvent) => sendPanel(store, event),
   })
 }
@@ -55,7 +62,7 @@ export function useSummaryPanel() {
     const current = store.state
 
     if (current.status === 'running') {
-      void stopSummary({summaryId: current.run.summaryId})
+      void stopSummary({summaryId: current.run.summaryId, command})
     }
   }, [store])
 
@@ -65,7 +72,7 @@ export function useSummaryPanel() {
     save: async () => {
       const run = runOf(store.state)
 
-      if (run) await saveSummary({summaryId: run.summaryId, send})
+      if (run) await saveSummary({summaryId: run.summaryId, command, send})
     },
     retry: () => {
       if (state.status === 'failed') start(store, state.run)
@@ -74,7 +81,7 @@ export function useSummaryPanel() {
     close: () => {
       const run = runOf(state)
 
-      if (run) void closeSummary({summaryId: run.summaryId, send})
+      if (run) void closeSummary({summaryId: run.summaryId, command, send})
     },
   }
 }

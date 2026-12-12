@@ -4,6 +4,7 @@ import type {SettingsStore} from '#modules/settings/main'
 import type {Desktop} from '#modules/tree-files/main'
 import type {Turns} from '#modules/turns/main'
 import type {ReadingPlan} from './plan'
+import type {SummaryRunEvent, SummaryRunState} from './summary-run/machine'
 import type {Command, SummaryPlan} from '@uz/contract/commands'
 import type {AppEvent} from '@uz/contract/events'
 import type {OneShotFork, SignInRequest} from '@uz/contract/host'
@@ -25,6 +26,7 @@ import fs from 'node:fs/promises'
 import {FALLBACK_CONTEXT_WINDOW, partBudget, planThread, planTree} from './plan'
 import {combiningPrompt, partPrompt, wholePrompt} from './prompts'
 import {readParts} from './read-parts'
+import {initialSummaryRun, summaryRunTransition} from './summary-run/machine'
 
 export interface SummariesDeps {
   exports: Pick<Exports, 'source'>
@@ -55,7 +57,7 @@ interface Header {
 }
 
 interface Summary {
-  status: 'running' | 'stopping' | SummaryFinished['status']
+  state: SummaryRunState
   text: string
   aborter: AbortController
   header: Header
@@ -205,14 +207,16 @@ export function createSummaries({
     }
   }
 
-  function finished(
-    summaryId: string,
-    summary: Summary,
-    event: SummaryFinished
-  ) {
-    summary.status = event.status
+  /** Whether the state took the event. */
+  function send(summary: Summary, event: SummaryRunEvent) {
+    const before = summary.state
+    summary.state = summaryRunTransition(before, event)
 
-    if (summaries.get(summaryId) === summary) publish(event)
+    return summary.state !== before
+  }
+
+  function finished(summary: Summary, event: SummaryFinished) {
+    if (summaries.get(event.summaryId) === summary) publish(event)
   }
 
   async function run(
@@ -271,6 +275,41 @@ export function createSummaries({
       })
     }
 
+    function ended(message: string) {
+      switch (summary.state.status) {
+        case 'stopped':
+          finished(summary, {
+            type: 'SUMMARY_FINISHED',
+            summaryId,
+            status: 'stopped',
+          })
+          break
+        case 'failed': {
+          // A host that went down says so in words meant for developers.
+          const said = hosts.ready(model.provider)
+            ? message
+            : `${PROVIDER_NAMES[model.provider]} stopped while writing it.`
+
+          summary.aborter.abort()
+          finished(summary, {
+            type: 'SUMMARY_FINISHED',
+            summaryId,
+            status: 'failed',
+            message: failure(said),
+          })
+
+          break
+        }
+
+        case 'running':
+        case 'stopping':
+        case 'complete':
+          break
+        default:
+          throw new Error('Unknown Summary run state.')
+      }
+    }
+
     try {
       const [only, ...more] = plan.parts
       let text: string
@@ -290,47 +329,26 @@ export function createSummaries({
       }
 
       summary.text = text
-      finished(summaryId, summary, {
-        type: 'SUMMARY_FINISHED',
-        summaryId,
-        status: 'complete',
-        text,
-      })
-    } catch (error) {
-      if (summary.status === 'stopping') {
-        finished(summaryId, summary, {
+
+      if (send(summary, {type: 'answered'})) {
+        finished(summary, {
           type: 'SUMMARY_FINISHED',
           summaryId,
-          status: 'stopped',
+          status: 'complete',
+          text,
         })
-
-        return
       }
-
-      const message = error instanceof Error ? error.message : String(error)
-
-      // A host that went down says so in words meant for developers.
-      const said = hosts.ready(model.provider)
-        ? message
-        : `${PROVIDER_NAMES[model.provider]} stopped while writing it.`
-
-      summary.aborter.abort()
-      finished(summaryId, summary, {
-        type: 'SUMMARY_FINISHED',
-        summaryId,
-        status: 'failed',
-        message: failure(said),
-      })
+    } catch (error) {
+      if (send(summary, {type: 'failed'})) {
+        ended(error instanceof Error ? error.message : String(error))
+      }
     }
   }
 
   function stop(summaryId: string) {
     const summary = summaries.get(summaryId)
 
-    if (summary?.status !== 'running') return
-
-    summary.status = 'stopping'
-    summary.aborter.abort()
+    if (summary && send(summary, {type: 'stopAsked'})) summary.aborter.abort()
   }
 
   return {
@@ -363,7 +381,7 @@ export function createSummaries({
       }
 
       const summary: Summary = {
-        status: 'running',
+        state: initialSummaryRun,
         text: '',
         aborter: new AbortController(),
         header: {
@@ -393,7 +411,10 @@ export function createSummaries({
 
       if (!summary) return null
 
-      if (summary.status !== 'complete' && summary.status !== 'stopped') {
+      if (
+        summary.state.status !== 'complete' &&
+        summary.state.status !== 'stopped'
+      ) {
         throw new Error('Only a finished Summary can be saved.')
       }
 

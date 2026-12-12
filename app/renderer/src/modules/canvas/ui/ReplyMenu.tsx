@@ -65,7 +65,7 @@ export function ReplyMenu({
         onOpenChange={setSummarizing}
         treeId={reply.treeId}
         target={{kind: 'thread', replyId: reply.id}}
-        title={threadSummaryTitle(prompt?.text ?? '')}
+        title={threadSummaryTitle(prompt)}
       />
     </>
   )
