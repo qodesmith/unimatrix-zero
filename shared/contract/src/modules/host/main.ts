@@ -248,6 +248,20 @@ export const OneShotRequestSchema = z.strictObject({
   model: z.string().min(1),
   prompt: z.string().min(1),
   vendorProgram: SignInRequestSchema,
+  /**
+   * Asked inside a copy of this Provider session, made at `messageId` and
+   * thrown away after: the session itself is never changed. With none, a fresh
+   * session with no tools.
+   */
+  fork: SessionRefSchema.extend({
+    messageId: z.string(),
+    /** As on a Reply's fork: set when the session compacted after `messageId`. */
+    servedThrough: z.string().min(1).optional(),
+    /** As on `ReplyRequest`: Codex writes their rollouts back too. */
+    subagentIds: z.array(z.string().min(1)),
+  }).optional(),
+  /** Sends the answer as it's written, in `ONE_SHOT_TEXT` messages. */
+  stream: z.boolean().optional(),
 })
 
 export type OneShotRequest = z.infer<typeof OneShotRequestSchema>
@@ -288,8 +302,15 @@ export interface ProviderDriver {
     session: DeletionCut
     vendorProgram: SignInRequest
   }): Promise<boolean>
-  /** Once `signal` aborts, a driver still waiting ends its vendor program. */
-  runOneShot(input: OneShotRequest, signal: AbortSignal): Promise<string>
+  /**
+   * Once `signal` aborts, a driver still waiting ends its vendor program.
+   * `onText` gets the answer as it's written; the result is the whole of it.
+   */
+  runOneShot(
+    input: OneShotRequest,
+    signal: AbortSignal,
+    onText?: (delta: string) => void
+  ): Promise<string>
   /** Resolves once the vendor program holds the server's tokens. */
   mcpSignIn(
     request: McpSignInRequest,
@@ -401,6 +422,13 @@ export const OneShotFinishedMessage = z.strictObject({
 
 export type OneShotFinished = z.infer<typeof OneShotFinishedMessage>
 
+/** Only for a request with `stream` set. */
+export const OneShotTextMessage = z.strictObject({
+  type: z.literal('ONE_SHOT_TEXT'),
+  requestId: z.string().min(1),
+  delta: z.string().min(1),
+})
+
 export const McpSignInPageMessage = z.strictObject({
   type: z.literal('MCP_SIGN_IN_PAGE'),
   requestId: z.string().min(1),
@@ -434,6 +462,7 @@ export const HostMessageSchema = z.discriminatedUnion('type', [
   ReplyRecordedMessage,
   SessionCutMessage,
   OneShotFinishedMessage,
+  OneShotTextMessage,
   SignInUpdateSchema,
   SessionStoreMessage,
   HostMcpServerStatusMessage,

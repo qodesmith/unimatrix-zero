@@ -20,6 +20,7 @@ import {
   SkillClashSchema,
   SkillLibrarySchema,
 } from '#modules/skills/main'
+import {SUMMARY_EVENTS} from '#modules/summaries/main'
 import {SystemPromptLibrarySchema} from '#modules/system-prompts/main'
 import {CollectionSchema, TreeSchema} from '#modules/trees/main'
 import {
@@ -160,6 +161,7 @@ export const EventSchema = z.discriminatedUnion('type', [
   SnapshotsDownloadedEvent,
   SnapshotsNeedNewerLinuxEvent,
   SandboxOffAtReplyEvent,
+  ...SUMMARY_EVENTS,
   ProviderEventSchema,
 ])
 
