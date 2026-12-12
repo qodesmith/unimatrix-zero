@@ -2,6 +2,7 @@ import type {ProviderId} from '#modules/providers/main'
 
 import {PermissionModeSchema} from '#modules/permissions/main'
 import {SystemPromptEntryIdSchema} from '#modules/system-prompts/main'
+import {ThemeIdSchema} from '#modules/theme/main'
 import {DEFAULT_TREE_TOOLS, TreeToolsSchema} from '#modules/tools/main'
 import {z} from 'zod'
 
@@ -46,6 +47,8 @@ function thresholdSchema({min, max}: CompactionThresholdRange) {
  */
 export const SettingsSchema = z.strictObject({
   themeMode: ThemeModeSchema,
+  /** A Theme the list no longer has shows as Hearth. */
+  themeId: ThemeIdSchema,
   canvasOrientation: CanvasOrientationSchema,
   limitTurnHeight: z.boolean(),
   contextSizeMeter: z.boolean(),
@@ -73,6 +76,7 @@ export type Settings = z.infer<typeof SettingsSchema>
 
 export const DEFAULT_SETTINGS: Settings = {
   themeMode: 'system',
+  themeId: 'hearth',
   canvasOrientation: 'vertical',
   limitTurnHeight: true,
   contextSizeMeter: true,

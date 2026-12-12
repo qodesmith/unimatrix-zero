@@ -1,8 +1,8 @@
-import type {Theme} from '@uz/contract/theme'
+import type {BuiltInTheme} from './schema'
 
-const font = "'Figtree Variable', ui-sans-serif, system-ui, sans-serif"
+const font = "'Figtree Variable'"
 
-export const hearth: Theme = {
+export const hearth: BuiltInTheme = {
   version: 1,
   name: 'Hearth',
   light: {
