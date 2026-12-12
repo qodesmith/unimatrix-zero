@@ -1,7 +1,11 @@
+/* oxlint-disable uz/no-hardcoded-colors -- the colors of a user's Theme file, which the app never draws with directly */
+import type {Command} from '@uz/contract/commands'
 import type {Settings} from '@uz/contract/settings'
+import type {Theme, ThemeEntry, ThemeList, ThemeSet} from '@uz/contract/theme'
 
+import {ThemesProvider} from '#modules/theme/main'
 import {SUMMARY_PROMPTS} from '@uz/contract/summaries'
-import {expect, it} from 'vitest'
+import {describe, expect, it} from 'vitest'
 import {render} from 'vitest-browser-react'
 import {page} from 'vitest/browser'
 
@@ -9,18 +13,23 @@ import {fakeMain} from '../fake-main'
 import {SettingsPage} from './SettingsPage'
 import {SettingsProvider} from './SettingsProvider'
 
-async function renderSettings(saved: Partial<Settings> = {}) {
-  const main = fakeMain(saved)
+async function renderSettings(
+  saved: Partial<Settings> = {},
+  userThemes: ThemeList = []
+) {
+  const main = fakeMain(saved, userThemes)
   globalThis.window.uz = main
 
   await render(
     <SettingsProvider>
-      <SettingsPage
-        connections={<p>The Provider cards</p>}
-        systemPrompts={<p>The library</p>}
-        permissions={<p>The Permission mode</p>}
-        tools={<p>The Tools defaults</p>}
-      />
+      <ThemesProvider>
+        <SettingsPage
+          connections={<p>The Provider cards</p>}
+          systemPrompts={<p>The library</p>}
+          permissions={<p>The Permission mode</p>}
+          tools={<p>The Tools defaults</p>}
+        />
+      </ThemesProvider>
     </SettingsProvider>
   )
 
@@ -188,4 +197,155 @@ it('edits the Summary prompts in Chat from the default, saving the change and re
     },
     {type: 'settings.update', changes: {treeSummaryPrompt: null}},
   ])
+})
+
+function themeFile(theme: Theme) {
+  return new File([JSON.stringify(theme)], 'theme.json', {
+    type: 'application/json',
+  })
+}
+
+function themeChoices() {
+  return page.getByRole('radiogroup', {name: 'Theme'})
+}
+
+function sentOf(main: {sent: Command[]}, type: Command['type']) {
+  return main.sent.filter(command => command.type === type)
+}
+
+describe('Theme', () => {
+  const oceanDark = {
+    background: '#0b1622',
+    foreground: '#dce7f2',
+    primary: '#4fa3e0',
+  } satisfies ThemeSet
+
+  const oceanTheme: Theme = {version: 1, name: 'Ocean', dark: oceanDark}
+
+  const ocean: ThemeEntry = {
+    id: '0199a3b4-5c6d-7e8f-9a0b-1c2d3e4f5a6b',
+    builtIn: false,
+    theme: oceanTheme,
+  }
+
+  it('draws each Theme in its own colors, and saves the one picked', async () => {
+    const main = await renderSettings({}, [ocean])
+    const card = themeChoices().getByRole('radio', {name: 'Ocean'})
+
+    const swatch = card
+      .element()
+      .closest('label')
+      ?.querySelector('[aria-hidden]')
+
+    expect(swatch && getComputedStyle(swatch).backgroundColor).toBe(
+      'rgb(11, 22, 34)'
+    )
+    await expect
+      .element(themeChoices().getByRole('radio', {name: 'Hearth'}))
+      .toBeChecked()
+
+    await card.click()
+
+    await expect.element(card).toBeChecked()
+    expect(main.sent).toEqual([
+      {type: 'settings.update', changes: {themeId: ocean.id}},
+    ])
+  })
+
+  it('disables Mode for a Theme with one set, saying which', async () => {
+    await renderSettings({themeId: ocean.id}, [ocean])
+
+    const mode = page.getByRole('radiogroup', {name: 'Mode'})
+
+    await expect
+      .element(mode.getByRole('radio', {name: 'Light'}))
+      .toBeDisabled()
+    await expect
+      .element(mode)
+      .toHaveAccessibleDescription('This theme has a dark version only.')
+  })
+
+  it('imports a picked Theme file, selects it and says so, then replaces it when dropped again', async () => {
+    const main = await renderSettings()
+
+    await page.getByLabelText('Theme file').upload(themeFile(oceanTheme))
+
+    await expect
+      .element(page.getByRole('status'))
+      .toHaveTextContent('Imported Ocean')
+    await expect
+      .element(themeChoices().getByRole('radio', {name: 'Ocean'}))
+      .toBeChecked()
+    expect(sentOf(main, 'theme.import')).toEqual([
+      {type: 'theme.import', theme: oceanTheme},
+    ])
+
+    const edited = {...oceanTheme, dark: {...oceanDark, card: '#123456'}}
+    const data = new DataTransfer()
+    data.items.add(themeFile(edited))
+    themeChoices()
+      .element()
+      .dispatchEvent(
+        new DragEvent('drop', {
+          dataTransfer: data,
+          bubbles: true,
+          cancelable: true,
+        })
+      )
+
+    await expect
+      .element(page.getByRole('status'))
+      .toHaveTextContent('Replaced Ocean')
+    expect(sentOf(main, 'theme.import')).toEqual([
+      {type: 'theme.import', theme: oceanTheme},
+      {type: 'theme.import', theme: edited},
+    ])
+    expect(themeChoices().getByRole('radio').all()).toHaveLength(2)
+  })
+
+  it('shows why a file isn’t a Theme it can use, and imports nothing', async () => {
+    const main = await renderSettings()
+
+    await page.getByLabelText('Theme file').upload(
+      themeFile({
+        ...oceanTheme,
+        dark: {...oceanDark, shiki: 'rose-pine-mon'},
+      })
+    )
+
+    await expect
+      .element(page.getByRole('alert'))
+      .toHaveTextContent(
+        'The dark set’s `shiki` names a code theme the app doesn’t have: "rose-pine-mon".'
+      )
+    expect(sentOf(main, 'theme.import')).toEqual([])
+  })
+
+  it('shows main’s words when it refuses an import', async () => {
+    await renderSettings()
+
+    await page
+      .getByLabelText('Theme file')
+      .upload(themeFile({...oceanTheme, name: 'Hearth'}))
+
+    await expect
+      .element(page.getByRole('alert'))
+      .toHaveTextContent(
+        'Hearth is the name of a built-in theme. Give yours another name in the file, then import it again.'
+      )
+  })
+
+  it('exports any Theme, a built-in one too', async () => {
+    const main = await renderSettings({}, [ocean])
+
+    await page.getByRole('button', {name: 'Export Hearth'}).click()
+    await page.getByRole('button', {name: 'Export Ocean'}).click()
+
+    await expect
+      .poll(() => sentOf(main, 'theme.export'))
+      .toEqual([
+        {type: 'theme.export', id: 'hearth'},
+        {type: 'theme.export', id: ocean.id},
+      ])
+  })
 })

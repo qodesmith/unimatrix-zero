@@ -16,6 +16,7 @@ import type {
 } from '@uz/contract/skills'
 
 import {CAPABILITIES} from '#modules/test-providers/main'
+import {BUILT_IN_THEMES} from '#modules/theme/main'
 import {DEFAULT_LAYOUT} from '@uz/contract/layout'
 import {DEFAULT_SETTINGS} from '@uz/contract/settings'
 import {PRESETS} from '@uz/contract/system-prompts'
@@ -346,6 +347,7 @@ export function fakeMain(saved: Saved = {}) {
         missingPrograms: [...(saved.missingPrograms ?? [])],
         skills: library(),
         layout: DEFAULT_LAYOUT,
+        themes: BUILT_IN_THEMES,
       })
 
       return () => listeners.delete(listener)

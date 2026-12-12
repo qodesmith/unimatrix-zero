@@ -7,6 +7,7 @@ import type {ReactNode} from 'react'
 
 import {ConnectionsProvider} from '#modules/connections/main'
 import {CAPABILITIES} from '#modules/test-providers/main'
+import {BUILT_IN_THEMES} from '#modules/theme/main'
 import {TreeFilesProvider} from '#modules/tree-files/main'
 import {QueryClient, QueryClientProvider} from '@tanstack/react-query'
 import {DEFAULT_LAYOUT} from '@uz/contract/layout'
@@ -108,6 +109,7 @@ function fakeMain() {
         missingPrograms: [],
         skills: {folders: [], plugins: []},
         layout: DEFAULT_LAYOUT,
+        themes: BUILT_IN_THEMES,
       })
 
       return () => listeners.delete(listener)

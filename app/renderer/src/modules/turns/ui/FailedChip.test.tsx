@@ -6,6 +6,7 @@ import type {ReactNode} from 'react'
 
 import {ConnectionsProvider} from '#modules/connections/main'
 import {CAPABILITIES} from '#modules/test-providers/main'
+import {BUILT_IN_THEMES} from '#modules/theme/main'
 import {QueryClient, QueryClientProvider} from '@tanstack/react-query'
 import {DEFAULT_LAYOUT} from '@uz/contract/layout'
 import {DEFAULT_SETTINGS} from '@uz/contract/settings'
@@ -103,6 +104,7 @@ function fakeMain(claude: ProviderStatus['status'] = 'ready') {
         missingPrograms: [],
         skills: {folders: [], plugins: []},
         layout: DEFAULT_LAYOUT,
+        themes: BUILT_IN_THEMES,
       })
 
       return () => undefined

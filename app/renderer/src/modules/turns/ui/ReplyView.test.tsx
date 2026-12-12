@@ -7,7 +7,7 @@ import type {Locator} from 'vitest/browser'
 
 import {ConnectionsProvider} from '#modules/connections/main'
 import {CAPABILITIES} from '#modules/test-providers/main'
-import {followColorScheme} from '#modules/theme/main'
+import {BUILT_IN_THEMES, followColorScheme} from '#modules/theme/main'
 import {TreeFilesProvider} from '#modules/tree-files/main'
 import {QueryClient, QueryClientProvider} from '@tanstack/react-query'
 import {EventSchema} from '@uz/contract/events'
@@ -124,6 +124,7 @@ function fakeMain() {
         missingPrograms: [],
         skills: {folders: [], plugins: []},
         layout: DEFAULT_LAYOUT,
+        themes: BUILT_IN_THEMES,
       })
 
       return () => listeners.delete(listener)

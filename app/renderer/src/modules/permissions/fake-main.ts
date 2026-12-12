@@ -6,6 +6,7 @@ import type {ProviderStatus} from '@uz/contract/providers'
 import type {Settings} from '@uz/contract/settings'
 import type {Tree} from '@uz/contract/trees'
 
+import {BUILT_IN_THEMES} from '#modules/theme/main'
 import {DEFAULT_LAYOUT} from '@uz/contract/layout'
 import {DEFAULT_SETTINGS} from '@uz/contract/settings'
 import {DEFAULT_TREE_TOOLS} from '@uz/contract/tools'
@@ -94,6 +95,7 @@ export function fakeMain(options: FakeMainOptions = {}) {
         missingPrograms: [],
         skills: {folders: [], plugins: []},
         layout: {...layout},
+        themes: BUILT_IN_THEMES,
       })
       listeners.push(listener)
 

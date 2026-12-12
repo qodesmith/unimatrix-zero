@@ -11,6 +11,7 @@ import type {
 import type {McpServerStatus, ProviderStatus} from '@uz/contract/providers'
 
 import {CAPABILITIES} from '#modules/test-providers/main'
+import {BUILT_IN_THEMES} from '#modules/theme/main'
 import {DEFAULT_LAYOUT} from '@uz/contract/layout'
 import {newMcpServerId} from '@uz/contract/mcp-servers'
 import {DEFAULT_SETTINGS} from '@uz/contract/settings'
@@ -219,6 +220,7 @@ export function fakeMain(saved: Saved = {}) {
         missingPrograms: [...(saved.missingPrograms ?? [])],
         skills: {folders: [], plugins: []},
         layout: DEFAULT_LAYOUT,
+        themes: BUILT_IN_THEMES,
       })
 
       return () => listeners.delete(listener)

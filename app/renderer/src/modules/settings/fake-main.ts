@@ -2,27 +2,70 @@ import type {Bridge} from '@uz/contract/bridge'
 import type {Command} from '@uz/contract/commands'
 import type {AppEvent} from '@uz/contract/events'
 import type {Settings} from '@uz/contract/settings'
+import type {Theme, ThemeList} from '@uz/contract/theme'
 
+import {BUILT_IN_THEMES} from '#modules/theme/main'
 import {DEFAULT_LAYOUT} from '@uz/contract/layout'
 import {DEFAULT_SETTINGS} from '@uz/contract/settings'
 import {PRESETS} from '@uz/contract/system-prompts'
 
-export function fakeMain(saved: Partial<Settings> = {}) {
+export function fakeMain(
+  saved: Partial<Settings> = {},
+  userThemes: ThemeList = []
+) {
   const settings: Settings = {...DEFAULT_SETTINGS, ...saved}
+  const themes = [...BUILT_IN_THEMES, ...userThemes]
   const sent: Command[] = []
+  const listeners = new Set<(event: AppEvent) => void>()
+
+  /** Replaces a user Theme of the same name, and refuses a built-in's. */
+  function importTheme(theme: Theme) {
+    const index = themes.findIndex(entry => entry.theme.name === theme.name)
+    const named = themes[index]
+
+    if (named?.builtIn) {
+      return {
+        ok: false,
+        error: {
+          code: 'handler-failed',
+          message: `${theme.name} is the name of a built-in theme. Give yours another name in the file, then import it again.`,
+        },
+      }
+    }
+
+    const entry = {id: named?.id ?? crypto.randomUUID(), builtIn: false, theme}
+
+    if (named) themes[index] = entry
+    else themes.push(entry)
+
+    for (const listener of listeners) {
+      listener({type: 'THEMES_CHANGED', themes: [...themes]})
+    }
+
+    return {ok: true, value: {entry, replaced: named !== undefined}}
+  }
+
+  function answer(command: Command) {
+    if (command.type === 'theme.import') return importTheme(command.theme)
+
+    if (command.type === 'theme.export') return {ok: true, value: {saved: true}}
+
+    if (command.type !== 'settings.update') throw new Error('Not faked')
+
+    Object.assign(settings, command.changes)
+
+    return {ok: true, value: {...settings}}
+  }
 
   const bridge: Bridge = {
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a test fake: it answers settings.update alone, with its Settings
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a test fake: it answers Settings and Theme commands alone
     send: (async (command: Command) => {
       sent.push(command)
 
-      if (command.type !== 'settings.update') throw new Error('Not faked')
-
-      Object.assign(settings, command.changes)
-
-      return {ok: true, value: {...settings}}
+      return answer(command)
     }) as Bridge['send'],
     subscribe: (listener: (event: AppEvent) => void) => {
+      listeners.add(listener)
       listener({
         type: 'SNAPSHOT',
         app: {version: '0.0.0'},
@@ -40,9 +83,10 @@ export function fakeMain(saved: Partial<Settings> = {}) {
         missingPrograms: [],
         skills: {folders: [], plugins: []},
         layout: DEFAULT_LAYOUT,
+        themes: [...themes],
       })
 
-      return () => undefined
+      return () => listeners.delete(listener)
     },
     registerDroppedFile: async () => ({ok: true, id: crypto.randomUUID()}),
   }

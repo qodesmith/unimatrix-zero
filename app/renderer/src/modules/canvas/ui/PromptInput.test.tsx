@@ -20,6 +20,7 @@ import {LayoutProvider} from '#modules/layout/main'
 import {SandboxNoticeProvider} from '#modules/permissions/main'
 import {SettingsProvider} from '#modules/settings/main'
 import {CAPABILITIES} from '#modules/test-providers/main'
+import {BUILT_IN_THEMES} from '#modules/theme/main'
 import {LinkedFolderContext} from '#modules/tree-files/main'
 import {TreesContext} from '#modules/trees/main'
 import {QueryClient, QueryClientProvider} from '@tanstack/react-query'
@@ -293,6 +294,7 @@ function fakeMain({
         missingPrograms: [],
         skills: {folders: [], plugins: []},
         layout: DEFAULT_LAYOUT,
+        themes: BUILT_IN_THEMES,
       })
 
       return () => undefined

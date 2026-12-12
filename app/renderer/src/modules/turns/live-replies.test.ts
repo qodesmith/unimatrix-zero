@@ -3,6 +3,7 @@ import type {AppEvent} from '@uz/contract/events'
 import type {ApprovalAction} from '@uz/contract/permissions'
 import type {Prompt, Reply} from '@uz/contract/turns'
 
+import {BUILT_IN_THEMES} from '#modules/theme/main'
 import {QueryObserver} from '@tanstack/react-query'
 import {DEFAULT_LAYOUT} from '@uz/contract/layout'
 import {DEFAULT_SETTINGS} from '@uz/contract/settings'
@@ -396,6 +397,7 @@ it('keeps a Reply waiting across a snapshot only while the snapshot still stream
       missingPrograms: [],
       skills: {folders: [], plugins: []},
       layout: DEFAULT_LAYOUT,
+      themes: BUILT_IN_THEMES,
     },
   ])
 
@@ -540,6 +542,7 @@ function snapshotOf(
     missingPrograms: [],
     skills: {folders: [], plugins: []},
     layout: DEFAULT_LAYOUT,
+    themes: BUILT_IN_THEMES,
   }
 }
 

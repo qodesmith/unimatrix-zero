@@ -1,50 +1,16 @@
-import type {ResolvedThemeMode, Theme, ThemeSet} from '@uz/contract/theme'
+export {
+  followColorScheme,
+  showTheme,
+  useShownTheme,
+  useSystemMode,
+} from './shown-theme'
 
-import {hearth} from './hearth'
+export {fontStack, resolveTheme, type ShownTheme} from './resolve'
 
-function setForMode(theme: Theme, mode: ResolvedThemeMode): ThemeSet {
-  const set = theme[mode] ?? theme.light ?? theme.dark
+export {flatten} from './color'
 
-  if (!set) throw new Error(`Theme "${theme.name}" has no token set`)
+export {BUILT_IN_THEMES, themeFor} from './themes-store'
 
-  return set
-}
+export {useThemes} from './use-themes'
 
-export function shikiThemes(): [string, string] {
-  return [setForMode(hearth, 'light').shiki, setForMode(hearth, 'dark').shiki]
-}
-
-function applyThemeSet(
-  set: ThemeSet,
-  mode: ResolvedThemeMode,
-  root: HTMLElement
-) {
-  for (const [token, value] of Object.entries(set)) {
-    root.style.setProperty(`--${token}`, value)
-  }
-
-  root.dataset.mode = mode
-  root.style.colorScheme = mode
-}
-
-/** Follows `prefers-color-scheme`, which main points at the mode Setting. */
-export function followColorScheme(
-  theme: Theme = hearth,
-  window: Window = globalThis.window
-) {
-  const query = window.matchMedia('(prefers-color-scheme: dark)')
-
-  function apply() {
-    const mode: ResolvedThemeMode = query.matches ? 'dark' : 'light'
-    applyThemeSet(
-      setForMode(theme, mode),
-      mode,
-      window.document.documentElement
-    )
-  }
-
-  apply()
-  query.addEventListener('change', apply)
-
-  return () => query.removeEventListener('change', apply)
-}
+export {ThemesProvider} from './ui/ThemesProvider'

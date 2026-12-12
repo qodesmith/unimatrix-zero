@@ -7,6 +7,7 @@ import type {
   FakeSummaryPlan,
   SummaryCommand,
 } from './fake-summaries'
+import type {ThemeCommand} from './fake-themes'
 import type {FakeSnapshot, TreeFileCommand} from './fake-tree-files'
 import type {TreePanelCommand} from './fake-tree-panel'
 import type {FakeSearch, TreesCommand} from './fake-trees'
@@ -24,10 +25,12 @@ import type {Model, ProviderId} from '@uz/contract/providers'
 import type {Settings} from '@uz/contract/settings'
 import type {PluginEntry, SkillFolderEntry} from '@uz/contract/skills'
 import type {SystemPromptEntry} from '@uz/contract/system-prompts'
+import type {ThemeList} from '@uz/contract/theme'
 import type {TreeFileDetails} from '@uz/contract/tree-files'
 import type {Collection, Tree} from '@uz/contract/trees'
 import type {Prompt, Reply, StreamingReply} from '@uz/contract/turns'
 
+import {BUILT_IN_THEMES} from '#modules/theme/main'
 import {
   AttachmentMediaTypeSchema,
   FOLDER_MEDIA_TYPE,
@@ -35,15 +38,16 @@ import {
 import {DEFAULT_LAYOUT} from '@uz/contract/layout'
 import {DEFAULT_SETTINGS} from '@uz/contract/settings'
 import {PRESETS, defaultEntry} from '@uz/contract/system-prompts'
-import {DEFAULT_TREE_TOOLS} from '@uz/contract/tools'
 
 import {fakeExports, isExportCommand} from './fake-exports'
 import {fakeLinkedFolder, isLinkedFolderCommand} from './fake-linked-folder'
 import {fakeMcpServers, isMcpServerCommand} from './fake-mcp-servers'
 import {fakeProviders} from './fake-providers'
+import {receivedAt, savedTree} from './fake-saved-tree'
 import {fakeSkills, isSkillCommand, skillsForNewTree} from './fake-skills'
 import {fakeSummaries, isSummaryCommand} from './fake-summaries'
 import {fakeSystemPrompts, isLibraryCommand} from './fake-system-prompts'
+import {fakeThemes, isThemeCommand} from './fake-themes'
 import {fakeTreeFiles, isTreeFileCommand} from './fake-tree-files'
 import {fakeTreePanel, isTreePanelCommand} from './fake-tree-panel'
 import {fakeTrees, isTreesCommand} from './fake-trees'
@@ -52,9 +56,9 @@ export type {FakeSnapshot} from './fake-tree-files'
 
 export {treeFile} from './fake-tree-files'
 
-type AttachmentAdd = Extract<Command, {type: 'attachment.add'}>
+export {receivedAt, savedTree} from './fake-saved-tree'
 
-export const receivedAt = '2026-10-19T12:00:00.000Z'
+type AttachmentAdd = Extract<Command, {type: 'attachment.add'}>
 
 export const account = {email: 'sam@example.com', plan: 'Max'}
 
@@ -64,30 +68,6 @@ const fakeModel: Model = {
   isDefault: true,
   resolvesTo: null,
   needsAppUpdate: false,
-}
-
-export function savedTree(fields: Partial<Tree> = {}): Tree {
-  return {
-    id: crypto.randomUUID(),
-    title: null,
-    firstLine: null,
-    createdAt: receivedAt,
-    lastActiveAt: receivedAt,
-    unseenFailure: false,
-    collectionId: null,
-    systemPrompt: {id: crypto.randomUUID(), text: ''},
-    tools: DEFAULT_TREE_TOOLS,
-    mcpServerIds: [],
-    folderSkills: [],
-    pluginSkills: [],
-    wholePluginIds: [],
-    ownSkills: [],
-    setupCommand: null,
-    linkedFolder: null,
-    permissionMode: null,
-    grants: [],
-    ...fields,
-  }
 }
 
 interface Saved extends FakeSearch {
@@ -112,6 +92,7 @@ interface Saved extends FakeSearch {
   notEmptyFolders?: string[]
   summaryPlan?: FakeSummaryPlan
   models?: Record<ProviderId, Model[]>
+  themes?: ThemeList
 }
 
 function mediaTypeOf(type = '') {
@@ -140,6 +121,7 @@ export function fakeMain(saved: Saved = {}) {
   const attachments = new Map<string, Attachment>()
   const dropped = new Map<string, File>()
   const pickedFolders = [...(saved.pickedFolders ?? [])]
+  const themes = [...BUILT_IN_THEMES, ...(saved.themes ?? [])]
 
   function keep({file, shrunk}: AttachmentAdd) {
     const from = file.type === 'dropped' ? dropped.get(file.fileId) : null
@@ -223,6 +205,8 @@ export function fakeMain(saved: Saved = {}) {
     changeTree,
   })
 
+  const answerTheme = fakeThemes({themes, publish})
+
   const {systemPrompts, changeLibrary} = fakeSystemPrompts({
     library,
     settings,
@@ -248,6 +232,7 @@ export function fakeMain(saved: Saved = {}) {
       | LinkedFolderCommand
       | ExportCommand
       | SummaryCommand
+      | ThemeCommand
     >
   ): CommandOutcome<CommandType> {
     if ('provider' in command) return {ok: true, value: {}}
@@ -424,6 +409,8 @@ export function fakeMain(saved: Saved = {}) {
 
       if (isLibraryCommand(command)) return changeLibrary(command)
 
+      if (isThemeCommand(command)) return answerTheme(command)
+
       return answer(command)
     }) as Bridge['send'],
     subscribe: listener => {
@@ -445,6 +432,7 @@ export function fakeMain(saved: Saved = {}) {
         missingPrograms: [],
         skills: structuredClone({folders: skillFolders, plugins}),
         layout: {...layout},
+        themes: structuredClone(themes),
       })
 
       return () => listeners.delete(listener)
