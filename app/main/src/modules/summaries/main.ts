@@ -411,11 +411,16 @@ export function createSummaries({
 
       if (!summary) return null
 
-      if (
-        summary.state.status !== 'complete' &&
-        summary.state.status !== 'stopped'
-      ) {
-        throw new Error('Only a finished Summary can be saved.')
+      switch (summary.state.status) {
+        case 'complete':
+        case 'stopped':
+          break
+        case 'running':
+        case 'stopping':
+        case 'failed':
+          throw new Error('Only a finished Summary can be saved.')
+        default:
+          throw new Error('Unknown Summary run state.')
       }
 
       const target = await desktop.pickSaveFile(
