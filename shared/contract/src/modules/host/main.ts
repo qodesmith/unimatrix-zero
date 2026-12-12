@@ -295,6 +295,15 @@ export interface ProviderDriver {
     vendorProgram: SignInRequest
   }): Promise<boolean>
   /**
+   * Deletes the vendor program's own copy of each session, through its official
+   * API, best-effort: a session it no longer has, or won't delete yet, is
+   * skipped. Never touches the app's copy.
+   */
+  deleteSessions(input: {
+    sessionIds: string[]
+    vendorProgram: SignInRequest
+  }): Promise<void>
+  /**
    * Once `signal` aborts, a driver still waiting ends its vendor program.
    * `onText` gets the answer as it's written; the result is the whole of it.
    */
@@ -327,6 +336,11 @@ export const HostCommandSchema = z.discriminatedUnion('type', [
     treeId: z.uuid(),
     replyId: z.uuid(),
     session: DeletionCutSchema,
+    vendorProgram: SignInRequestSchema,
+  }),
+  z.strictObject({
+    type: z.literal('session.delete'),
+    sessionIds: z.array(z.string().min(1)).min(1),
     vendorProgram: SignInRequestSchema,
   }),
   z.strictObject({

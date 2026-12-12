@@ -36,6 +36,7 @@ import {EXPORT_COMMANDS, EXPORT_RESULTS} from './exports'
 import {MCP_SERVER_COMMANDS, MCP_SERVER_RESULTS} from './mcp-servers'
 import {SIGN_IN_COMMANDS} from './sign-in'
 import {SKILL_COMMANDS, SKILL_RESULTS} from './skills'
+import {STORAGE_COMMANDS, STORAGE_RESULTS} from './storage'
 import {SUMMARY_COMMANDS, SUMMARY_RESULTS} from './summaries'
 import {THEME_COMMANDS, THEME_RESULTS} from './themes'
 import {TREE_FOLDER_COMMANDS, TreeWorkInFolderResult} from './tree-folder'
@@ -48,6 +49,16 @@ export type {
   ExportFormat,
   ExportOptions,
 } from './exports'
+
+export type {
+  StorageBreakdown,
+  StorageCategory,
+  StorageOverview,
+  StorageTarget,
+  TreeStorage,
+} from './storage'
+
+export {STORAGE_CATEGORIES} from './storage'
 
 export type {SummaryPlan} from './summaries'
 
@@ -347,6 +358,7 @@ export const CommandSchema = z.discriminatedUnion('type', [
   ...TREE_FOLDER_COMMANDS,
   ...EXPORT_COMMANDS,
   ...SUMMARY_COMMANDS,
+  ...STORAGE_COMMANDS,
   PromptSendCommand,
   PromptDeleteCommand,
   ReplyStopCommand,
@@ -398,6 +410,7 @@ const resultSchemas = {
   'tree.stop-working-in-folder': Done,
   ...EXPORT_RESULTS,
   ...SUMMARY_RESULTS,
+  ...STORAGE_RESULTS,
   'prompt.send': PromptSendResult,
   'prompt.delete': PromptDeleteResult,
   'reply.stop': Done,
