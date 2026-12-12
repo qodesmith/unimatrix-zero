@@ -83,9 +83,19 @@ describe('parseThemeFile', () => {
       'The theme needs a “name”.',
     ],
     [
+      'a name that is not text',
+      file({version: 1, name: 5, dark: ocean}),
+      'The theme’s “name” must be text of 1 to 60 characters.',
+    ],
+    [
       'a set missing a required color',
       file({version: 1, name: 'Ocean', dark: {...ocean, primary: undefined}}),
       'The dark set needs a “primary” color.',
+    ],
+    [
+      'a required color that is not text',
+      file({version: 1, name: 'Ocean', dark: {...ocean, primary: 5}}),
+      'The dark set’s “primary” isn’t a color. Colors look like #1c1916.',
     ],
     [
       'a set that is not an object',

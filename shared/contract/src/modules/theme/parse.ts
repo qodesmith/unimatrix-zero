@@ -158,7 +158,7 @@ export function parseThemeFile(
 
   if (!upgraded.ok) return upgraded
 
-  const parsed = ThemeSchema.safeParse(upgraded.value)
+  const parsed = ThemeSchema.safeParse(upgraded.value, {reportInput: true})
 
   if (!parsed.success) {
     const [issue] = parsed.error.issues
