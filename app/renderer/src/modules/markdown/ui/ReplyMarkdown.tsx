@@ -2,6 +2,7 @@ import type {Components, DiagramPlugin, MermaidOptions} from 'streamdown'
 
 import 'katex/dist/katex.min.css'
 
+import {useShownTheme} from '#modules/theme/main'
 import {useEffect, useState} from 'react'
 import {Streamdown} from 'streamdown'
 
@@ -9,8 +10,9 @@ import {
   hasDiagram,
   loadMermaid,
   loadedMermaid,
-  plugins,
+  pluginsFor,
   rehypePlugins,
+  themedMermaid,
 } from '../plugins'
 import {DiagramError} from './DiagramError'
 import {RemoteImage} from './RemoteImage'
@@ -18,18 +20,18 @@ import {RemoteImage} from './RemoteImage'
 const components: Components = {img: RemoteImage}
 const mermaidOptions: MermaidOptions = {errorComponent: DiagramError}
 
-function useMermaid(needed: boolean): DiagramPlugin | null {
-  const [mermaid, setMermaid] = useState(loadedMermaid)
+function useMermaid(needed: boolean) {
+  const [createMermaid, setCreateMermaid] = useState(loadedMermaid)
 
   useEffect(() => {
-    if (!needed || mermaid) return undefined
+    if (!needed || createMermaid) return undefined
 
     let current = true
 
     async function load() {
       const loaded = await loadMermaid()
 
-      if (current) setMermaid(loaded)
+      if (current) setCreateMermaid(() => loaded)
     }
 
     void load()
@@ -37,9 +39,9 @@ function useMermaid(needed: boolean): DiagramPlugin | null {
     return () => {
       current = false
     }
-  }, [needed, mermaid])
+  }, [needed, createMermaid])
 
-  return mermaid
+  return createMermaid
 }
 
 interface ReplyMarkdownProps {
@@ -48,7 +50,12 @@ interface ReplyMarkdownProps {
 }
 
 export function ReplyMarkdown({text, streaming}: ReplyMarkdownProps) {
-  const mermaid = useMermaid(hasDiagram(text))
+  const shown = useShownTheme()
+  const createMermaid = useMermaid(hasDiagram(text))
+  const plugins = pluginsFor(shown.theme)
+
+  const mermaid: DiagramPlugin | null =
+    createMermaid && themedMermaid(createMermaid, shown)
 
   return (
     <Streamdown

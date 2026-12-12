@@ -40,6 +40,7 @@ import {createSettings} from '#modules/settings/main'
 import {createSkills} from '#modules/skills/main'
 import {createSummaries} from '#modules/summaries/main'
 import {createSystemPrompts} from '#modules/system-prompts/main'
+import {createThemes} from '#modules/themes/main'
 import {createTitles} from '#modules/titles/main'
 import {
   clearCopies,
@@ -61,7 +62,7 @@ import {
 } from '#modules/vendor-programs/main'
 import {
   createWindow,
-  followThemeMode,
+  followTheme,
   hardenSession,
   isTopLevelAppFrame,
   openLink,
@@ -103,8 +104,12 @@ function openWindow(db: Database) {
     return isTopLevelAppFrame(event, url)
   }
 
-  const settings = createSettings(db, saved => followThemeMode(saved.themeMode))
-  followThemeMode(settings.read().themeMode)
+  function followChosenTheme() {
+    const {themeId, themeMode} = settings.read()
+    followTheme(themes.chosen(themeId), themeMode)
+  }
+
+  const settings = createSettings(db, followChosenTheme)
   const systemPrompts = createSystemPrompts(db, settings)
   const layout = createLayout(db)
 
@@ -118,6 +123,7 @@ function openWindow(db: Database) {
     lastModel: turns.lastModel(),
     settings: settings.read(),
     systemPrompts: systemPrompts.list(),
+    themes: themes.list(),
     ...mcp.snapshot(),
     skills: skills.list(),
     layout: layout.read(),
@@ -140,6 +146,8 @@ function openWindow(db: Database) {
 
   let appWindow: BrowserWindow | null = null
   const desktop = createDesktop(() => appWindow)
+  const themes = createThemes(db, desktop, followChosenTheme)
+  followChosenTheme()
 
   const skills = createSkills({
     db,
@@ -391,6 +399,7 @@ function openWindow(db: Database) {
       images: createRemoteImages(globalThis.fetch),
       settings,
       systemPrompts,
+      themes,
       mcpServers: mcp.library,
       mcp,
       skills,

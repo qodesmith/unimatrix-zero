@@ -2,6 +2,7 @@ import type {Command} from '@uz/contract/commands'
 import type {SystemPromptEntry} from '@uz/contract/system-prompts'
 
 import {Refusal, bridge, useCommand} from '#modules/bridge/main'
+import {useDialogCommand} from '#modules/dialog-command/main'
 import {Group, useSettings, useUpdateSettings} from '#modules/settings/main'
 import {Badge} from '#shadcn/ui/badge'
 import {Button} from '#shadcn/ui/button'
@@ -21,7 +22,6 @@ import {
 } from '@uz/contract/system-prompts'
 import {useId, useState} from 'react'
 
-import {useDialogCommand} from '../dialog-command/use-dialog-command'
 import {isTooLong} from '../too-long'
 import {useLibrary} from '../use-library'
 import {DeleteEntryDialog} from './DeleteEntryDialog'

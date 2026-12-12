@@ -22,6 +22,7 @@ import {
 } from '#modules/skills/main'
 import {SUMMARY_EVENTS} from '#modules/summaries/main'
 import {SystemPromptLibrarySchema} from '#modules/system-prompts/main'
+import {ThemeListSchema} from '#modules/theme/main'
 import {CollectionSchema, TreeSchema} from '#modules/trees/main'
 import {
   AdminAskRequestedEvent,
@@ -46,6 +47,7 @@ export const SnapshotEvent = z.strictObject({
   signIn: SignInStepEvent.nullable(),
   settings: SettingsSchema,
   systemPrompts: SystemPromptLibrarySchema,
+  themes: ThemeListSchema,
   mcpServers: McpServerLibrarySchema,
   mcpServerStatus: z.array(McpServerStatusEvent),
   missingPrograms: z.array(McpMissingProgramSchema),
@@ -56,6 +58,11 @@ export const SnapshotEvent = z.strictObject({
 export const SettingsChangedEvent = z.strictObject({
   type: z.literal('SETTINGS_CHANGED'),
   settings: SettingsSchema,
+})
+
+export const ThemesChangedEvent = z.strictObject({
+  type: z.literal('THEMES_CHANGED'),
+  themes: ThemeListSchema,
 })
 
 export const SystemPromptsChangedEvent = z.strictObject({
@@ -148,6 +155,7 @@ export const EventSchema = z.discriminatedUnion('type', [
   CollectionsChangedEvent,
   SettingsChangedEvent,
   SystemPromptsChangedEvent,
+  ThemesChangedEvent,
   McpServersChangedEvent,
   SkillsChangedEvent,
   LayoutChangedEvent,

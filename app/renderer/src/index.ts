@@ -1,11 +1,11 @@
 import './styles.css'
 
 import {App} from '#modules/app/main'
-import {followColorScheme} from '#modules/theme/main'
+import {rememberedTheme, showTheme} from '#modules/theme/main'
 import {createElement} from 'react'
 import {createRoot} from 'react-dom/client'
 
-followColorScheme()
+showTheme(rememberedTheme())
 
 const root = document.getElementById('root')
 

@@ -24,6 +24,7 @@ import {attachmentUrl} from '@uz/contract/attachments'
 import {DEFAULT_LAYOUT} from '@uz/contract/layout'
 import {DEFAULT_SETTINGS} from '@uz/contract/settings'
 import {PRESETS} from '@uz/contract/system-prompts'
+import {BUILT_IN_THEMES} from '@uz/contract/theme'
 import {useLayoutEffect, useState} from 'react'
 import {expect, it, onTestFinished, vi} from 'vitest'
 import {render} from 'vitest-browser-react'
@@ -233,6 +234,7 @@ function fakeMain(saved: Saved) {
       missingPrograms: [],
       skills: {folders: [], plugins: []},
       layout: DEFAULT_LAYOUT,
+      themes: BUILT_IN_THEMES,
     }
   }
 

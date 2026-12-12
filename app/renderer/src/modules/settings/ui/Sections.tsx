@@ -1,11 +1,14 @@
+import {themeFor, useThemes} from '#modules/theme/main'
 import {Button} from '#shadcn/ui/button'
 import {Kbd, KbdGroup} from '#shadcn/ui/kbd'
 import {DEFAULT_SETTINGS, FONT_SIZE} from '@uz/contract/settings'
+import {onlySet} from '@uz/contract/theme'
 import {useId} from 'react'
 
 import {useSettings, useUpdateSettings} from '../use-settings'
 import {Choice, ChoiceOptions, Group, Toggle} from './Controls'
 import {SummaryPrompts} from './SummaryPrompts'
+import {ThemeGroup} from './ThemeGroup'
 
 const FONT_SIZES = Array.from(
   {length: (FONT_SIZE.max - FONT_SIZE.min) / FONT_SIZE.step + 1},
@@ -25,11 +28,19 @@ export function AppearanceSection() {
   const settings = useSettings()
   const update = useUpdateSettings()
   const fontSizeId = useId()
+  const onlyOne = onlySet(themeFor(useThemes(), settings.themeId))
 
   return (
     <>
+      <ThemeGroup />
       <Choice
         legend="Mode"
+        disabled={onlyOne !== null}
+        note={
+          onlyOne === null
+            ? undefined
+            : `This theme has a ${onlyOne} version only.`
+        }
         value={settings.themeMode}
         options={[
           {value: 'system', label: 'System'},

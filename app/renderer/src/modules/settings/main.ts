@@ -8,6 +8,8 @@ export {SettingsProvider} from './ui/SettingsProvider'
 
 export {FollowFontSize} from './ui/FollowFontSize'
 
+export {FollowTheme} from './ui/FollowTheme'
+
 export {useSettings, useUpdateSettings} from './use-settings'
 
 export {useSettingsSheet} from './settings-sheet'

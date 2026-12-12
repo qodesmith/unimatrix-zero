@@ -8,6 +8,7 @@ import type {Tree} from '@uz/contract/trees'
 
 import {DEFAULT_LAYOUT} from '@uz/contract/layout'
 import {DEFAULT_SETTINGS} from '@uz/contract/settings'
+import {BUILT_IN_THEMES} from '@uz/contract/theme'
 import {DEFAULT_TREE_TOOLS} from '@uz/contract/tools'
 
 export function savedTree(fields: Partial<Tree> = {}): Tree {
@@ -94,6 +95,7 @@ export function fakeMain(options: FakeMainOptions = {}) {
         missingPrograms: [],
         skills: {folders: [], plugins: []},
         layout: {...layout},
+        themes: BUILT_IN_THEMES,
       })
       listeners.push(listener)
 

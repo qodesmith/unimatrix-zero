@@ -47,18 +47,29 @@ interface ChoiceProps<T extends number | string> extends Omit<
 > {
   legend: string
   reachNote?: string
+  /** Says why the choice is disabled, or what it does. */
+  note?: string
 }
 
 export function Choice<T extends number | string>({
   legend,
   reachNote,
+  note,
   ...choice
 }: ChoiceProps<T>) {
   const legendId = useId()
+  const noteId = useId()
 
   return (
     <Group legend={legend} legendId={legendId} reachNote={reachNote}>
-      <ChoiceOptions legendId={legendId} {...choice} />
+      <ChoiceOptions
+        legendId={legendId}
+        describedBy={note === undefined ? undefined : noteId}
+        {...choice}
+      />
+      {note !== undefined && (
+        <FieldDescription id={noteId}>{note}</FieldDescription>
+      )}
     </Group>
   )
 }
@@ -69,6 +80,8 @@ interface ChoiceOptionsProps<T extends number | string> {
   options: readonly {value: T; label: string; description?: string}[]
   onChange: (value: T) => void
   inline?: boolean
+  disabled?: boolean
+  describedBy?: string
 }
 
 export function ChoiceOptions<T extends number | string>({
@@ -77,14 +90,18 @@ export function ChoiceOptions<T extends number | string>({
   options,
   onChange,
   inline = false,
+  disabled = false,
+  describedBy,
 }: ChoiceOptionsProps<T>) {
   const optionId = useId()
 
   return (
     <RadioGroup
       aria-labelledby={legendId}
+      aria-describedby={describedBy}
       className={cn('gap-2', inline && 'flex w-auto flex-wrap gap-x-5')}
       value={value}
+      disabled={disabled}
       onValueChange={onChange}
     >
       {options.map(option => {
@@ -95,6 +112,7 @@ export function ChoiceOptions<T extends number | string>({
           <Field
             key={option.value}
             orientation="horizontal"
+            data-disabled={disabled}
             className={cn(inline && 'w-auto gap-2')}
           >
             <RadioGroupItem

@@ -19,12 +19,14 @@ import {createSearch} from '#modules/search/main'
 import {createSettings} from '#modules/settings/main'
 import {createSkills} from '#modules/skills/main'
 import {createSystemPrompts} from '#modules/system-prompts/main'
+import {createThemes} from '#modules/themes/main'
 import {createTreeRows, createTrees} from '#modules/trees/main'
 import {createTurns} from '#modules/turns/main'
 import {fromPartial} from '@total-typescript/shoehorn'
 import {
   AttachmentAddResult,
   PromptSendResult,
+  ThemeImportResult,
   TreeListResult,
   TreeTurnsResult,
 } from '@uz/contract/commands'
@@ -285,6 +287,7 @@ beforeEach(async () => {
     },
     settings,
     systemPrompts: createSystemPrompts(db, settings),
+    themes: createThemes(db, {pickSaveFile: async () => null}),
     mcpServers: createMcpServers(db),
     mcp: {...mcp, import: async () => imported},
     skills,
@@ -3519,5 +3522,101 @@ describe('Plugins', () => {
       },
     ])
     expect(clashesTold()).toEqual(told)
+  })
+})
+
+describe('Themes', () => {
+  const ocean = {
+    version: 1,
+    name: 'Ocean',
+    dark: {background: '#101820', foreground: '#e0e6ee', primary: '#4fa3ff'},
+  } as const
+
+  async function importOcean() {
+    const outcome = await send({type: 'theme.import', theme: ocean})
+
+    if (!outcome.ok) throw new Error(outcome.error.message)
+
+    return ThemeImportResult.parse(outcome.value).entry.id
+  }
+
+  it('imports a Theme and tells every window the list', async () => {
+    const outcome = await send({type: 'theme.import', theme: ocean})
+
+    expect(outcome).toEqual({
+      ok: true,
+      value: {
+        entry: {id: expect.any(String), builtIn: false, theme: ocean},
+        replaced: false,
+      },
+    })
+    expect(published).toEqual([
+      {
+        type: 'THEMES_CHANGED',
+        themes: [
+          expect.objectContaining({id: 'hearth'}),
+          expect.objectContaining({theme: ocean}),
+        ],
+      },
+    ])
+  })
+
+  it.each([
+    ['the Theme', {...ocean, extra: true}],
+    ['a set', {...ocean, dark: {...ocean.dark, extra: '#000000'}}],
+  ])('refuses an import carrying an unknown key in %s', async (_, theme) => {
+    const outcome = await send({type: 'theme.import', theme})
+
+    expect(outcome).toMatchObject({ok: false, error: {code: 'invalid-command'}})
+    expect(published).toEqual([])
+  })
+
+  it('deletes a Theme, and puts Hearth back when it was the chosen one', async () => {
+    const id = await importOcean()
+    await send({type: 'settings.update', changes: {themeId: id}})
+    published.length = 0
+
+    expect(await send({type: 'theme.delete', id})).toEqual({
+      ok: true,
+      value: {},
+    })
+    expect(published).toEqual([
+      {
+        type: 'THEMES_CHANGED',
+        themes: [expect.objectContaining({id: 'hearth'})],
+      },
+      {
+        type: 'SETTINGS_CHANGED',
+        settings: expect.objectContaining({themeId: 'hearth'}),
+      },
+    ])
+  })
+
+  it('keeps the chosen Theme when another one is deleted', async () => {
+    const id = await importOcean()
+    published.length = 0
+
+    expect(await send({type: 'theme.delete', id})).toEqual({
+      ok: true,
+      value: {},
+    })
+    expect(published).toEqual([
+      {
+        type: 'THEMES_CHANGED',
+        themes: [expect.objectContaining({id: 'hearth'})],
+      },
+    ])
+  })
+
+  it('says a Theme no longer in the list can’t be exported', async () => {
+    expect(await send({type: 'theme.export', id: crypto.randomUUID()})).toEqual(
+      {
+        ok: false,
+        error: {
+          code: 'not-found',
+          message: 'That theme is no longer in the list.',
+        },
+      }
+    )
   })
 })

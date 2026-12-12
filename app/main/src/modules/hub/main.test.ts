@@ -41,6 +41,7 @@ function setUp() {
     signIn: null,
     settings: DEFAULT_SETTINGS,
     systemPrompts: {entries: []},
+    themes: [],
     mcpServers: {entries: []},
     mcpServerStatus: [],
     missingPrograms: [],

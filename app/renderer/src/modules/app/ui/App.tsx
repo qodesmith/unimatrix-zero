@@ -25,11 +25,13 @@ import {
 import {
   CompactionSettings,
   FollowFontSize,
+  FollowTheme,
   SettingsProvider,
 } from '#modules/settings/main'
 import {SkillsProvider} from '#modules/skills/main'
 import {SummariesProvider, SummaryPanel} from '#modules/summaries/main'
 import {SystemPromptsProvider} from '#modules/system-prompts/main'
+import {ThemesProvider} from '#modules/theme/main'
 import {
   LinkedFolderContext,
   TreeFilePreview,
@@ -60,30 +62,33 @@ export function App() {
     <QueryClientProvider client={queryClient}>
       <SettingsProvider>
         <FollowFontSize />
-        <SystemPromptsProvider>
-          <McpServersProvider>
-            <SkillsProvider>
-              <LayoutProvider>
-                <SandboxNoticeProvider>
-                  <ConnectionsProvider>
-                    <LiveReplies>
-                      <TreeFilesProvider>
-                        <SummariesProvider>
-                          <TooltipProvider>
-                            <AppLayout />
-                          </TooltipProvider>
-                        </SummariesProvider>
-                      </TreeFilesProvider>
-                      <SnapshotsWaiting />
-                      <OutsideSandboxNotice />
-                      <Toaster />
-                    </LiveReplies>
-                  </ConnectionsProvider>
-                </SandboxNoticeProvider>
-              </LayoutProvider>
-            </SkillsProvider>
-          </McpServersProvider>
-        </SystemPromptsProvider>
+        <ThemesProvider>
+          <FollowTheme />
+          <SystemPromptsProvider>
+            <McpServersProvider>
+              <SkillsProvider>
+                <LayoutProvider>
+                  <SandboxNoticeProvider>
+                    <ConnectionsProvider>
+                      <LiveReplies>
+                        <TreeFilesProvider>
+                          <SummariesProvider>
+                            <TooltipProvider>
+                              <AppLayout />
+                            </TooltipProvider>
+                          </SummariesProvider>
+                        </TreeFilesProvider>
+                        <SnapshotsWaiting />
+                        <OutsideSandboxNotice />
+                        <Toaster />
+                      </LiveReplies>
+                    </ConnectionsProvider>
+                  </SandboxNoticeProvider>
+                </LayoutProvider>
+              </SkillsProvider>
+            </McpServersProvider>
+          </SystemPromptsProvider>
+        </ThemesProvider>
       </SettingsProvider>
     </QueryClientProvider>
   )

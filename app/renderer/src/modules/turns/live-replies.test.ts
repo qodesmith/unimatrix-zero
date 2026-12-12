@@ -7,6 +7,7 @@ import {QueryObserver} from '@tanstack/react-query'
 import {DEFAULT_LAYOUT} from '@uz/contract/layout'
 import {DEFAULT_SETTINGS} from '@uz/contract/settings'
 import {PRESETS} from '@uz/contract/system-prompts'
+import {BUILT_IN_THEMES} from '@uz/contract/theme'
 import {expect, it} from 'vitest'
 
 import {markStreamingWaiting} from './live-replies'
@@ -396,6 +397,7 @@ it('keeps a Reply waiting across a snapshot only while the snapshot still stream
       missingPrograms: [],
       skills: {folders: [], plugins: []},
       layout: DEFAULT_LAYOUT,
+      themes: BUILT_IN_THEMES,
     },
   ])
 
@@ -540,6 +542,7 @@ function snapshotOf(
     missingPrograms: [],
     skills: {folders: [], plugins: []},
     layout: DEFAULT_LAYOUT,
+    themes: BUILT_IN_THEMES,
   }
 }
 

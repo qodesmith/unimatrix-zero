@@ -15,6 +15,7 @@ import {DEFAULT_LAYOUT} from '@uz/contract/layout'
 import {newMcpServerId} from '@uz/contract/mcp-servers'
 import {DEFAULT_SETTINGS} from '@uz/contract/settings'
 import {PRESETS} from '@uz/contract/system-prompts'
+import {BUILT_IN_THEMES} from '@uz/contract/theme'
 
 export function webEntry(fields: Partial<McpServerEntry> = {}): McpServerEntry {
   return {
@@ -219,6 +220,7 @@ export function fakeMain(saved: Saved = {}) {
         missingPrograms: [...(saved.missingPrograms ?? [])],
         skills: {folders: [], plugins: []},
         layout: DEFAULT_LAYOUT,
+        themes: BUILT_IN_THEMES,
       })
 
       return () => listeners.delete(listener)

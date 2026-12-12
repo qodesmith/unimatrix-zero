@@ -37,6 +37,7 @@ import {MCP_SERVER_COMMANDS, MCP_SERVER_RESULTS} from './mcp-servers'
 import {SIGN_IN_COMMANDS} from './sign-in'
 import {SKILL_COMMANDS, SKILL_RESULTS} from './skills'
 import {SUMMARY_COMMANDS, SUMMARY_RESULTS} from './summaries'
+import {THEME_COMMANDS, THEME_RESULTS} from './themes'
 import {TREE_FOLDER_COMMANDS, TreeWorkInFolderResult} from './tree-folder'
 import {TREE_LIST_COMMANDS, TREE_LIST_RESULTS} from './tree-list'
 import {TREE_PERMISSION_COMMANDS} from './tree-permissions'
@@ -51,6 +52,8 @@ export type {
 export type {SummaryPlan} from './summaries'
 
 export {TREE_FOLDER_COMMANDS} from './tree-folder'
+
+export {ThemeImportResult} from './themes'
 
 export {TreeListResult} from './tree-list'
 
@@ -357,6 +360,7 @@ export const CommandSchema = z.discriminatedUnion('type', [
   SystemPromptCreateCommand,
   SystemPromptUpdateCommand,
   SystemPromptDeleteCommand,
+  ...THEME_COMMANDS,
   LayoutUpdateCommand,
   SnapshotsDownloadAgainCommand,
   TreeFilesListCommand,
@@ -410,6 +414,7 @@ const resultSchemas = {
   'system-prompt.create': SystemPromptEntrySchema,
   'system-prompt.update': SystemPromptEntrySchema,
   'system-prompt.delete': Done,
+  ...THEME_RESULTS,
   ...MCP_SERVER_RESULTS,
   ...SKILL_RESULTS,
   'layout.update': LayoutSchema,

@@ -1,8 +1,8 @@
 import type {PluginEntry} from '@uz/contract/skills'
 
 import {Refusal, bridge} from '#modules/bridge/main'
+import {useDialogCommand} from '#modules/dialog-command/main'
 import {ServerItem} from '#modules/mcp-servers/main'
-import {useDialogCommand} from '#modules/system-prompts/main'
 import {
   AlertDialog,
   AlertDialogAction,

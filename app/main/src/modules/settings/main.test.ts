@@ -18,6 +18,7 @@ beforeEach(() => {
 it('keeps a change across reopening and leaves the other Settings alone', () => {
   const others = {
     themeMode: 'dark',
+    themeId: '01a16096-00ad-7d3b-8205-6b76ddc26ce1',
     limitTurnHeight: false,
     contextSizeMeter: false,
     fontSize: 20,
