@@ -1,4 +1,4 @@
-import type {ReplyPart, Subagent} from '@uz/contract/turns'
+import type {ReplyPart, Subagent} from './schemas'
 
 /**
  * Codex keeps the task unreadable, so its Subagents go by their place in the

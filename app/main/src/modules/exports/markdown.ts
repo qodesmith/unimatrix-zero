@@ -11,7 +11,10 @@ import type {
   Reply,
   ReplyPart,
   Subagent,
+  SubagentRow,
 } from '@uz/contract/turns'
+
+import {subagentRows, subagentsPlace} from '@uz/contract/turns'
 
 export interface ExportSource {
   title: string
@@ -79,12 +82,8 @@ const SUBAGENT_MARKS: Partial<Record<Subagent['status'], string>> = {
 function subagentBlock(
   source: ExportSource,
   reply: Reply,
-  {task, model, result, status}: Subagent,
-  at: number,
-  started: string[]
-) {
-  const name = task ?? `Subagent ${at + 1}`
-
+  {subagent: {model, result, status}, name, started}: SubagentRow
+): string {
   const by =
     model === null ? '' : ` · ${source.modelName(reply.provider, model)}`
 
@@ -95,54 +94,30 @@ function subagentBlock(
     ...[result?.trim(), SUBAGENT_MARKS[status]].flatMap(text =>
       text ? [text, ''] : []
     ),
-    ...started.flatMap(block => [block, '']),
+    ...started.flatMap(row => [subagentBlock(source, reply, row), '']),
     '</details>',
   ].join('\n')
 }
 
-/** Each Subagent nests the ones it started, as the app shows them. */
-function subagentBlocks(source: ExportSource, reply: Reply): string[] {
-  const ids = new Set(reply.subagents.map(({id}) => id))
+function partBlock(part: ReplyPart) {
+  if (part.type === 'tool-call') return [toolLine(part)]
 
-  function under(parentId: string | null): string[] {
-    return reply.subagents.flatMap((subagent, at) => {
-      const parent =
-        subagent.parentId !== null && ids.has(subagent.parentId)
-          ? subagent.parentId
-          : null
-
-      return parent === parentId
-        ? [subagentBlock(source, reply, subagent, at, under(subagent.id))]
-        : []
-    })
-  }
-
-  return under(null)
+  return part.text.trim() === '' ? [] : [part.text.trim()]
 }
 
-/**
- * Subagents sit where the first call that started one was, as the app shows
- * them.
- */
 function contentBlocks(source: ExportSource, reply: Reply): string[] {
-  const starting = new Set(reply.subagents.map(({toolCallId}) => toolCallId))
-  const blocks: string[] = []
-  let placed = reply.subagents.length === 0
+  const place = subagentsPlace(reply.content, reply.subagents)
 
-  for (const part of reply.content) {
-    if (part.type === 'text') {
-      if (part.text.trim() !== '') blocks.push(part.text.trim())
-    } else if (!starting.has(part.toolCallId)) {
-      blocks.push(toolLine(part))
-    } else if (!placed) {
-      blocks.push(...subagentBlocks(source, reply))
-      placed = true
-    }
-  }
+  const subagents = subagentRows(reply.subagents).map(row =>
+    subagentBlock(source, reply, row)
+  )
 
-  if (!placed) blocks.push(...subagentBlocks(source, reply))
+  const parts = reply.content.flatMap((part, at) => [
+    ...(at === place?.at ? subagents : []),
+    ...(place?.hidden.has(at) ? [] : partBlock(part)),
+  ])
 
-  return blocks
+  return place?.at === reply.content.length ? [...parts, ...subagents] : parts
 }
 
 const STATUS_MARKS: Record<Reply['status'], string | null> = {
@@ -283,8 +258,11 @@ function threadMarkdown(
  * The whole Tree in one file, depth-first, each Branch a heading under its
  * Fork.
  */
-function outlineMarkdown(source: ExportSource, options: ExportOptions) {
-  const index = indexTree(source)
+function outlineMarkdown(
+  source: ExportSource,
+  options: ExportOptions,
+  index: TreeIndex
+) {
   const out = header(source)
   const writing = {source, options, label: outlineLabel}
 
@@ -378,7 +356,7 @@ function leafName({text, attachments}: Prompt) {
 
   return named === ''
     ? safeName(attachments[0]?.name ?? '', 'Thread')
-    : firstWords(named)
+    : trimEnds(firstWords(named))
 }
 
 function leaves(index: TreeIndex): Exchange[] {
@@ -436,7 +414,7 @@ export function exportFiles(
   const markdown =
     format.kind === 'thread'
       ? threadMarkdown(source, options, threadTo(source, index, format.replyId))
-      : outlineMarkdown(source, options)
+      : outlineMarkdown(source, options, index)
 
   return {folder: null, files: [{name: `${name}.md`, markdown}]}
 }

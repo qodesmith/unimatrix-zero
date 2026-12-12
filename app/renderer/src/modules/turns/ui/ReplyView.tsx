@@ -14,10 +14,10 @@ import {
   CollapsibleTrigger,
 } from '#shadcn/ui/collapsible'
 import {Marker, MarkerContent} from '#shadcn/ui/marker'
+import {subagentsPlace} from '@uz/contract/turns'
 import {ChevronRightIcon} from 'lucide-react'
 import {Fragment} from 'react'
 
-import {subagentsPlace} from '../subagents'
 import {
   useAdminAsks,
   useApprovals,

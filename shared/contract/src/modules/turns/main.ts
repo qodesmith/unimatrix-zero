@@ -16,6 +16,8 @@ export type {
 
 export type {SubagentSteps} from './fold'
 
+export type {SubagentRow} from './subagents'
+
 export {
   AdminAskRequestedEvent,
   AdminAskResolvedEvent,
@@ -65,3 +67,5 @@ export {
 } from './schemas'
 
 export {NEW_REPLY, foldReplyEvent, foldSubagentSteps} from './fold'
+
+export {subagentName, subagentRows, subagentsPlace} from './subagents'

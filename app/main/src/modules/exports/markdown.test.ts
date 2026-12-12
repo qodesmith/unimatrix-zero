@@ -237,6 +237,24 @@ describe('exportFiles', () => {
     ])
   })
 
+  test('a file name cut after a sentence drops its dot, so it never ends in two', () => {
+    const {files} = exportFiles(
+      {
+        ...source,
+        prompts: [
+          prompt(1, null, 'We should plan a long and lovely trip. Then we go'),
+        ],
+        replies: [reply(2, 1, {})],
+      },
+      {kind: 'per-thread'},
+      {includeSystemPrompt: false}
+    )
+
+    expect(files.map(file => file.name)).toEqual([
+      '01 - We should plan a long and lovely trip.md',
+    ])
+  })
+
   test('a long non-Latin Tree name is cut to fit a Linux folder name, never mid-character', () => {
     const {folder} = exportFiles(
       {...source, title: '旅'.repeat(200)},
