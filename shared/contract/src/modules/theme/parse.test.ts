@@ -72,12 +72,12 @@ describe('parseThemeFile', () => {
     [
       'a Theme with no name',
       file({version: 1, dark: ocean}),
-      'The theme needs a `name`.',
+      'The theme needs a “name”.',
     ],
     [
       'a set missing a required color',
       file({version: 1, name: 'Ocean', dark: {...ocean, primary: undefined}}),
-      'The dark set needs a `primary` color.',
+      'The dark set needs a “primary” color.',
     ],
     [
       'a set that is not an object',
@@ -87,17 +87,17 @@ describe('parseThemeFile', () => {
     [
       'a color written as CSS',
       file({version: 1, name: 'Ocean', dark: {...ocean, card: 'url(data:x)'}}),
-      'The dark set’s `card` isn’t a color. Colors look like #1c1916.',
+      'The dark set’s “card” isn’t a color. Colors look like #1c1916.',
     ],
     [
       'a radius past the largest',
       file({version: 1, name: 'Ocean', dark: {...ocean, radius: '3rem'}}),
-      'The dark set’s `radius` isn’t a size. Sizes look like 0.75rem or 12px, up to 2rem or 32px.',
+      'The dark set’s “radius” isn’t a size. Sizes look like 0.75rem or 12px, up to 2rem or 32px.',
     ],
     [
       'a radius in a unit other than rem or px',
       file({version: 1, name: 'Ocean', dark: {...ocean, radius: '1em'}}),
-      'The dark set’s `radius` isn’t a size. Sizes look like 0.75rem or 12px, up to 2rem or 32px.',
+      'The dark set’s “radius” isn’t a size. Sizes look like 0.75rem or 12px, up to 2rem or 32px.',
     ],
     [
       'a font that smuggles in a declaration',
@@ -106,7 +106,7 @@ describe('parseThemeFile', () => {
         name: 'Ocean',
         dark: {...ocean, font: 'Inter; color: red'},
       }),
-      'The dark set’s `font` isn’t a list of font names. Fonts look like "Inter", sans-serif.',
+      'The dark set’s “font” isn’t a list of font names. Fonts look like "Inter", sans-serif.',
     ],
   ])('refuses %s in plain words', (_, text, error) => {
     expect(parseThemeFile(text)).toEqual({ok: false, error})
@@ -156,7 +156,7 @@ describe('parseThemeFile', () => {
     ).toEqual({
       ok: false,
       error:
-        'The dark set’s `shiki` names a code theme the app doesn’t have: "rose-pine-mon".',
+        'The dark set’s “shiki” names a code theme the app doesn’t have: rose-pine-mon.',
     })
   })
 })

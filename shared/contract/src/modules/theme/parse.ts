@@ -64,7 +64,7 @@ function ruleFor(key: PropertyKey) {
 }
 
 function describeToken(set: string, key: PropertyKey, missing: boolean) {
-  const token = `\`${String(key)}\``
+  const token = `“${String(key)}”`
 
   if (missing && isRequiredColor(key)) {
     return `${set} needs a ${token} color.`
@@ -79,8 +79,8 @@ function describe(issue: z.core.$ZodIssue): string {
 
   if (first === 'name') {
     return missing
-      ? 'The theme needs a `name`.'
-      : 'The theme’s `name` must be text of 1 to 60 characters.'
+      ? 'The theme needs a “name”.'
+      : 'The theme’s “name” must be text of 1 to 60 characters.'
   }
 
   const set = SetNameSchema.safeParse(first)
@@ -106,7 +106,7 @@ function unknownShiki(theme: Theme, isShikiTheme: (name: string) => boolean) {
     const shiki = theme[name]?.shiki
 
     if (shiki !== undefined && !isShikiTheme(shiki)) {
-      return `${SET_NAMES[name]}’s \`shiki\` names a code theme the app doesn’t have: "${shiki}".`
+      return `${SET_NAMES[name]}’s “shiki” names a code theme the app doesn’t have: ${shiki}.`
     }
   }
 
