@@ -78,6 +78,14 @@ const REPLY_GONE = 'That Reply no longer exists.'
 
 const EMPTY_ANSWER = 'The AI answered with no text.'
 
+function written(answer: string) {
+  const whole = answer.trim()
+
+  if (whole === '') throw new Error(EMPTY_ANSWER)
+
+  return whole
+}
+
 const COVERED_WORDS = 8
 
 function opening(text: string) {
@@ -250,11 +258,7 @@ export function createSummaries({
     }
 
     async function answer(text: string, fork?: OneShotFork) {
-      const whole = (await ask(text, fork, show)).trim()
-
-      if (whole === '') throw new Error(EMPTY_ANSWER)
-
-      return whole
+      return written(await ask(text, fork, show))
     }
 
     let shown = ''
@@ -320,7 +324,9 @@ export function createSummaries({
         const read = await readParts(
           plan.parts,
           async (part, parentSummary) =>
-            ask(partPrompt(kind, part, parentSummary), part.fork),
+            written(
+              await ask(partPrompt(kind, part, parentSummary), part.fork)
+            ),
           reading => progress(reading.read, reading.atOnce, false)
         )
 

@@ -336,6 +336,23 @@ describe('a Tree too big for one part', () => {
       'Only a finished Summary can be saved.'
     )
   })
+  test('with a part the AI answers with no text fails, saying so, and never combines', async () => {
+    await started(TREE_TARGET, GPT)
+
+    await expect.poll(reading).toEqual(['T1'])
+    askedFor('T1').answer(' \n')
+
+    await expect.poll(finished).toEqual([
+      {
+        type: 'SUMMARY_FINISHED',
+        summaryId: SUMMARY,
+        status: 'failed',
+        message:
+          'The Summary couldn’t be written: The AI answered with no text. Try again, or pick another Model.',
+      },
+    ])
+    expect(asked).toHaveLength(1)
+  })
 })
 
 describe('a Summary in one part', () => {
