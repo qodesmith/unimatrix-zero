@@ -85,16 +85,27 @@ export const MAX_THEME_NAME = 60
 
 const ThemeNameSchema = z.string().trim().min(1).max(MAX_THEME_NAME)
 
-export const ThemeSchema = z
-  .object({
+function themeSchemaOf<Set extends z.ZodType>(
+  set: Set,
+  object: typeof z.object | typeof z.strictObject
+) {
+  return object({
     version: z.literal(THEME_VERSION),
     name: ThemeNameSchema,
-    light: ThemeSetSchema.optional(),
-    dark: ThemeSetSchema.optional(),
-  })
-  .refine(theme => theme.light !== undefined || theme.dark !== undefined, {
+    light: set.optional(),
+    dark: set.optional(),
+  }).refine(theme => theme.light !== undefined || theme.dark !== undefined, {
     error: 'A theme needs a light set, a dark set, or both.',
   })
+}
+
+export const ThemeSchema = themeSchemaOf(ThemeSetSchema, z.object)
+
+/** For the import command, which refuses unknown keys instead of dropping them. */
+export const StrictThemeSchema = themeSchemaOf(
+  z.strictObject(ThemeSetSchema.shape),
+  z.strictObject
+)
 
 export type Theme = z.infer<typeof ThemeSchema>
 

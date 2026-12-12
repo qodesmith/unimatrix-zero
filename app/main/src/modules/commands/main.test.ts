@@ -3561,6 +3561,16 @@ describe('Themes', () => {
     ])
   })
 
+  it.each([
+    ['the Theme', {...ocean, extra: true}],
+    ['a set', {...ocean, dark: {...ocean.dark, extra: '#000000'}}],
+  ])('refuses an import carrying an unknown key in %s', async (_, theme) => {
+    const outcome = await send({type: 'theme.import', theme})
+
+    expect(outcome).toMatchObject({ok: false, error: {code: 'invalid-command'}})
+    expect(published).toEqual([])
+  })
+
   it('deletes a Theme, and puts Hearth back when it was the chosen one', async () => {
     const id = await importOcean()
     await send({type: 'settings.update', changes: {themeId: id}})

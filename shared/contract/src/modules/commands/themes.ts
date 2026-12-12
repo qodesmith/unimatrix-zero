@@ -1,4 +1,8 @@
-import {ThemeEntrySchema, ThemeIdSchema, ThemeSchema} from '#modules/theme/main'
+import {
+  StrictThemeSchema,
+  ThemeEntrySchema,
+  ThemeIdSchema,
+} from '#modules/theme/main'
 import {z} from 'zod'
 
 /**
@@ -7,7 +11,7 @@ import {z} from 'zod'
  */
 const ThemeImportCommand = z.strictObject({
   type: z.literal('theme.import'),
-  theme: ThemeSchema,
+  theme: StrictThemeSchema,
 })
 
 const ThemeExportCommand = z.strictObject({
