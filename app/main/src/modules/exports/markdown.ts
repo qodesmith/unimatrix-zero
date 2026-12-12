@@ -258,10 +258,6 @@ function threadMarkdown(
   return asFile(out)
 }
 
-/**
- * The whole Tree in one file, depth-first, each Branch a heading under its
- * Fork.
- */
 function outlineMarkdown(
   source: ExportSource,
   options: ExportOptions,
@@ -330,7 +326,6 @@ function withinBytes(text: string) {
   return space > 0 ? kept.slice(0, space) : kept
 }
 
-/** What's left once a drive's refused characters go, never empty. */
 function safeName(text: string, fallback: string) {
   const cleaned = trimEnds(
     text.replaceAll(UNSAFE_IN_NAMES, '').replaceAll(/\s+/g, ' ')
@@ -341,18 +336,22 @@ function safeName(text: string, fallback: string) {
   return safe === '' ? fallback : safe
 }
 
+function graphemes(text: string) {
+  return Array.from(GRAPHEMES.segment(text), ({segment}) => segment)
+}
+
 function firstWords(text: string) {
   let words = ''
 
   for (const word of text.split(' ')) {
     const longer = words === '' ? word : `${words} ${word}`
 
-    if (words !== '' && longer.length > FILE_WORDS_LENGTH) break
+    if (words !== '' && graphemes(longer).length > FILE_WORDS_LENGTH) break
 
     words = longer
   }
 
-  return words.slice(0, FILE_WORDS_LENGTH)
+  return graphemes(words).slice(0, FILE_WORDS_LENGTH).join('')
 }
 
 function leafName({text, attachments}: Prompt) {
@@ -386,18 +385,12 @@ function perThreadFiles(
 
   return ends.map(({prompt, reply}, at) => ({
     name: `${String(at + 1).padStart(width, '0')} - ${leafName(prompt)}.md`,
-    markdown: threadMarkdown(
-      source,
-      options,
-      reply
-        ? threadTo(index, reply.id)
-        : [
-            ...(prompt.parentReplyId === null
-              ? []
-              : threadTo(index, prompt.parentReplyId)),
-            {prompt, reply},
-          ]
-    ),
+    markdown: threadMarkdown(source, options, [
+      ...(prompt.parentReplyId === null
+        ? []
+        : threadTo(index, prompt.parentReplyId)),
+      {prompt, reply},
+    ]),
   }))
 }
 

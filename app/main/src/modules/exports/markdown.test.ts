@@ -255,6 +255,22 @@ describe('exportFiles', () => {
     ])
   })
 
+  test('a file name led by emoji keeps 40 whole characters, never half an emoji', () => {
+    const {files} = exportFiles(
+      {
+        ...source,
+        prompts: [prompt(1, null, `😀x${'😀'.repeat(45)}`)],
+        replies: [reply(2, 1, {})],
+      },
+      {kind: 'per-thread'},
+      {includeSystemPrompt: false}
+    )
+
+    expect(files.map(file => file.name)).toEqual([
+      `01 - 😀x${'😀'.repeat(38)}.md`,
+    ])
+  })
+
   test('a long non-Latin Tree name is cut to fit a Linux folder name, never mid-character', () => {
     const {folder} = exportFiles(
       {...source, title: '旅'.repeat(200)},
