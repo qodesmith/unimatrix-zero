@@ -15,11 +15,7 @@ import {createAttachments} from '#modules/attachments/main'
 import {bundleFolders} from '#modules/bundle-folders/main'
 import {registerCommandChannel} from '#modules/commands/main'
 import {createConnections} from '#modules/connections/main'
-import {
-  DatabaseOpenError,
-  dataFolderOf,
-  openDatabase,
-} from '#modules/database/main'
+import {dataFolderOf, openAppData} from '#modules/database/main'
 import {createDesktop} from '#modules/desktop/main'
 import {readDevRun} from '#modules/dev/main'
 import {writeProgramFolders} from '#modules/developer-folder/main'
@@ -90,27 +86,6 @@ process.on('uncaughtException', error => {
 app.setName('Unimatrix Zero')
 
 registerAppSchemes()
-
-function openData(): Database | null {
-  try {
-    return openDatabase({
-      file: path.join(
-        dataFolderOf(app.getPath('userData')),
-        'unimatrix.sqlite'
-      ),
-      migrationsFolder: bundle.migrationsFolder,
-    })
-  } catch (error) {
-    dialog.showErrorBox(
-      'Unimatrix Zero can’t open your data',
-      error instanceof DatabaseOpenError
-        ? error.message
-        : `Something unexpected went wrong while opening it (${String(error)}).`
-    )
-
-    return null
-  }
-}
 
 function openWindow(db: Database) {
   const loginEnvironment = readLoginEnvironment(process.env, process.platform)
@@ -441,7 +416,12 @@ function openWindow(db: Database) {
 
 async function start() {
   await app.whenReady()
-  const db = openData()
+
+  const db = openAppData(
+    app.getPath('userData'),
+    bundle.migrationsFolder,
+    (title, message) => dialog.showErrorBox(title, message)
+  )
 
   if (!db) {
     app.quit()

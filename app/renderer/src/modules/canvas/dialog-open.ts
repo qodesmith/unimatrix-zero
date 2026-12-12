@@ -10,12 +10,17 @@ function dialogOpen() {
   )
 }
 
+/** A running Summary takes Esc to stop it, whichever listener runs first. */
+function summaryRunning() {
+  return document.querySelector('[data-summary-running]') !== null
+}
+
 /**
  * Esc that an open dialog, menu or field takes for itself, leaving the
  * canvas's own uses of Esc alone. The slideout's Input has no use for Esc.
  */
 export function escapeTakenElsewhere(event: KeyboardEvent) {
-  if (event.defaultPrevented || dialogOpen()) return true
+  if (event.defaultPrevented || dialogOpen() || summaryRunning()) return true
 
   const {target} = event
 

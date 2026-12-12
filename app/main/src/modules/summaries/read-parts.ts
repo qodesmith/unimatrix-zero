@@ -1,6 +1,6 @@
 import type {PlannedPart} from './plan'
 
-export const AT_ONCE = 3
+const AT_ONCE = 3
 
 export interface Reading {
   read: number

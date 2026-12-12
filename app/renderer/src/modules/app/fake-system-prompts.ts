@@ -5,6 +5,12 @@ import type {SystemPromptEntry} from '@uz/contract/system-prompts'
 
 import {DEFAULT_SETTINGS} from '@uz/contract/settings'
 
+type LibraryCommand = Extract<Command, {type: `system-prompt.${string}`}>
+
+export function isLibraryCommand(command: Command): command is LibraryCommand {
+  return command.type.startsWith('system-prompt.')
+}
+
 interface FakeSystemPromptsInput {
   library: SystemPromptEntry[]
   settings: Settings
@@ -20,9 +26,7 @@ export function fakeSystemPrompts({
     return {entries: library.map(entry => ({...entry}))}
   }
 
-  function changeLibrary(
-    command: Extract<Command, {type: `system-prompt.${string}`}>
-  ): CommandOutcome<CommandType> {
+  function changeLibrary(command: LibraryCommand): CommandOutcome<CommandType> {
     const index = library.findIndex(
       entry => 'id' in command && entry.id === command.id && !entry.preset
     )

@@ -29,7 +29,7 @@ const BETWEEN = '\n\n'
 
 export const FALLBACK_CONTEXT_WINDOW = 200_000
 
-export function estimateTokens(text: string) {
+function estimateTokens(text: string) {
   return Math.ceil(text.length / CHARACTERS_PER_TOKEN)
 }
 

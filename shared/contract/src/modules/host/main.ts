@@ -8,6 +8,7 @@ import type {
   Usage,
 } from '#modules/providers/main'
 import type {ApprovalAnswer, ReplyEvent} from '#modules/turns/main'
+import type {OneShotRequest} from './one-shot'
 import type {SignInRequest} from './sign-in-request'
 
 import {HostAttachmentSchema} from '#modules/attachments/main'
@@ -36,12 +37,25 @@ import {
 import {z} from 'zod'
 
 import {
+  OneShotFinishedMessage,
+  OneShotRequestSchema,
+  OneShotTextMessage,
+} from './one-shot'
+import {
   SessionStoreRequestSchema,
   SessionStoreValueSchema,
 } from './session-store'
 import {SignInRequestSchema} from './sign-in-request'
 
 export * from './session-store'
+
+export {
+  OneShotFinishedMessage,
+  OneShotRequestSchema,
+  OneShotTextMessage,
+} from './one-shot'
+
+export type {OneShotFinished, OneShotRequest} from './one-shot'
 
 export type {SignInRequest} from './sign-in-request'
 
@@ -244,28 +258,6 @@ export const HostMcpServerStatusMessage = McpServerStatusEvent.omit({
 
 export type HostMcpServerStatus = z.infer<typeof HostMcpServerStatusMessage>
 
-export const OneShotRequestSchema = z.strictObject({
-  model: z.string().min(1),
-  prompt: z.string().min(1),
-  vendorProgram: SignInRequestSchema,
-  /**
-   * Asked inside a copy of this Provider session, made at `messageId` and
-   * thrown away after: the session itself is never changed. With none, a fresh
-   * session with no tools.
-   */
-  fork: SessionRefSchema.extend({
-    messageId: z.string(),
-    /** As on a Reply's fork: set when the session compacted after `messageId`. */
-    servedThrough: z.string().min(1).optional(),
-    /** As on `ReplyRequest`: Codex writes their rollouts back too. */
-    subagentIds: z.array(z.string().min(1)),
-  }).optional(),
-  /** Sends the answer as it's written, in `ONE_SHOT_TEXT` messages. */
-  stream: z.boolean().optional(),
-})
-
-export type OneShotRequest = z.infer<typeof OneShotRequestSchema>
-
 export interface ProviderDriver {
   readonly capabilities: Capabilities
   readConnection(): Promise<Connection>
@@ -410,24 +402,6 @@ export const SandboxProbedMessage = z.strictObject({
 })
 
 export type SandboxProbed = Omit<z.infer<typeof SandboxProbedMessage>, 'type'>
-
-export const OneShotFinishedMessage = z.strictObject({
-  type: z.literal('ONE_SHOT_FINISHED'),
-  requestId: z.string().min(1),
-  outcome: z.discriminatedUnion('ok', [
-    z.strictObject({ok: z.literal(true), text: z.string()}),
-    z.strictObject({ok: z.literal(false), message: z.string()}),
-  ]),
-})
-
-export type OneShotFinished = z.infer<typeof OneShotFinishedMessage>
-
-/** Only for a request with `stream` set. */
-export const OneShotTextMessage = z.strictObject({
-  type: z.literal('ONE_SHOT_TEXT'),
-  requestId: z.string().min(1),
-  delta: z.string().min(1),
-})
 
 export const McpSignInPageMessage = z.strictObject({
   type: z.literal('MCP_SIGN_IN_PAGE'),

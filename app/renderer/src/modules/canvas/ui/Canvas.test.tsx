@@ -15,6 +15,7 @@ import {LayoutProvider} from '#modules/layout/main'
 import {McpServersProvider} from '#modules/mcp-servers/main'
 import {SandboxNoticeProvider} from '#modules/permissions/main'
 import {SettingsProvider} from '#modules/settings/main'
+import {SummariesProvider, SummaryPanel} from '#modules/summaries/main'
 import {CAPABILITIES} from '#modules/test-providers/main'
 import {LinkedFolderContext, TreeFilesProvider} from '#modules/tree-files/main'
 import {LiveReplies} from '#modules/turns/main'
@@ -236,6 +237,7 @@ function fakeMain(saved: Saved) {
   }
 
   const bridge: Bridge = {
+    // oxlint-disable-next-line complexity -- a fake main: one case per command it answers
     send: (async (command: Command) => {
       sent.push(command)
 
@@ -298,6 +300,22 @@ function fakeMain(saved: Saved) {
 
         return {ok: true, value: {prompt: sentPrompt, reply: started, removed}}
       }
+
+      if (command.type === 'summary.plan') {
+        const model = command.model ?? {provider: 'claude', model: 'fake'}
+
+        return {
+          ok: true,
+          value: {
+            model,
+            tokens: 30_000,
+            parts: 1,
+            forks: model.model === 'fake',
+          },
+        }
+      }
+
+      if (command.type.startsWith('summary.')) return {ok: true, value: {}}
 
       if (command.type === 'reply.stop') {
         return stops.refusal === null
@@ -410,8 +428,11 @@ function Providers({children}: {children: ReactNode}) {
               <McpServersProvider>
                 <LiveReplies>
                   <TreeFilesProvider>
-                    <RenderProbe />
-                    <div style={{height: '100vh'}}>{children}</div>
+                    <SummariesProvider>
+                      <RenderProbe />
+                      <div style={{height: '100vh'}}>{children}</div>
+                      <SummaryPanel />
+                    </SummariesProvider>
                   </TreeFilesProvider>
                 </LiveReplies>
               </McpServersProvider>
@@ -3222,7 +3243,7 @@ it('copies a Prompt’s text exactly as sent and a Reply’s text without its to
     ])
 })
 
-it('opens Export Thread for a Reply from its ⋯ menu, on the canvas and in the chat, and gives a failed Reply no menu', async () => {
+it('opens Summarize up to here… and Export Thread… for a Reply from its ⋯ menu, on the canvas and in the chat, and gives a failed Reply no menu', async () => {
   const saved = forkedTree()
 
   saved.replies = saved.replies.map(one =>
@@ -3236,6 +3257,12 @@ it('opens Export Thread for a Reply from its ⋯ menu, on the canvas and in the 
   ).toHaveLength(4)
 
   await copyIn('Reply two', 'Reply actions').click()
+  expect(
+    page
+      .getByRole('menuitem')
+      .elements()
+      .map(item => item.textContent)
+  ).toEqual(['Summarize up to here…', 'Export Thread…'])
   await page.getByRole('menuitem', {name: 'Export Thread…'}).click()
 
   await expect
@@ -3253,6 +3280,13 @@ it('opens Export Thread for a Reply from its ⋯ menu, on the canvas and in the 
   ])
   await userEvent.keyboard('{Escape}')
 
+  await copyIn('Reply two', 'Reply actions').click()
+  await page.getByRole('menuitem', {name: 'Summarize up to here…'}).click()
+  await expect
+    .element(page.getByRole('dialog', {name: 'Summarize up to here'}))
+    .toBeVisible()
+  await userEvent.keyboard('{Escape}')
+
   await openChatAt('Reply four')
   await slideout().getByRole('button', {name: 'Reply actions'}).last().click()
   await page.getByRole('menuitem', {name: 'Export Thread…'}).click()
@@ -3263,6 +3297,114 @@ it('opens Export Thread for a Reply from its ⋯ menu, on the canvas and in the 
   expect(
     main.sent.findLast(command => command.type === 'export.preview')
   ).toMatchObject({format: {kind: 'thread', replyId: uuid(14)}})
+  await userEvent.keyboard('{Escape}')
+
+  await slideout().getByRole('button', {name: 'Reply actions'}).last().click()
+  await page.getByRole('menuitem', {name: 'Summarize up to here…'}).click()
+
+  await expect
+    .element(page.getByRole('dialog', {name: 'Summarize up to here'}))
+    .toBeVisible()
+  expect(main.sent.filter(command => command.type === 'summary.plan')).toEqual([
+    {
+      type: 'summary.plan',
+      treeId,
+      target: {kind: 'thread', replyId: uuid(12)},
+      model: null,
+    },
+    {
+      type: 'summary.plan',
+      treeId,
+      target: {kind: 'thread', replyId: uuid(14)},
+      model: null,
+    },
+  ])
+})
+
+function summarizeDialog() {
+  return page.getByRole('dialog', {name: 'Summarize up to here'})
+}
+
+const RE_READ =
+  'This Model can’t pick up where the Reply left off, so it reads the whole Thread again (uses more of your limit).'
+
+async function summarizeUpTo(replyText: string) {
+  await copyIn(replyText, 'Reply actions').click()
+  await page.getByRole('menuitem', {name: 'Summarize up to here…'}).click()
+  await expect
+    .element(summarizeDialog().getByText('Reads ~30.0k tokens.'))
+    .toBeVisible()
+}
+
+async function pickSwift() {
+  await summarizeDialog().getByRole('combobox', {name: 'Model'}).click()
+  await page.getByRole('option', {name: 'Swift'}).click()
+}
+
+it('warns a Thread summary on a Model that can’t fork the Reply’s session will re-read it, and titles the panel with the Reply’s Prompt', async () => {
+  const {main} = await renderCanvas(forkedTree())
+  await expect.element(page.getByText('Reply two')).toBeVisible()
+  await summarizeUpTo('Reply two')
+  expect(summarizeDialog().getByRole('note').query()).toBeNull()
+
+  await pickSwift()
+
+  await expect
+    .element(summarizeDialog().getByRole('note'))
+    .toHaveTextContent(RE_READ)
+  await summarizeDialog().getByRole('button', {name: 'Summarize'}).click()
+
+  const panel = page.getByRole('region', {name: 'Summary up to “Prompt two”'})
+  await expect.element(panel.getByText('Swift', {exact: true})).toBeVisible()
+  expect(main.sent.filter(command => command.type === 'summary.start')).toEqual(
+    [
+      {
+        type: 'summary.start',
+        summaryId: expect.any(String),
+        treeId,
+        target: {kind: 'thread', replyId: uuid(12)},
+        model: {provider: 'claude', model: 'swift'},
+      },
+    ]
+  )
+})
+
+it('leaves the re-read note off a Thread summary with the Setting off', async () => {
+  await renderCanvas({...forkedTree(), settings: {reReadNote: false}})
+  await expect.element(page.getByText('Reply two')).toBeVisible()
+  await summarizeUpTo('Reply two')
+
+  await pickSwift()
+  await expect
+    .element(summarizeDialog().getByText('Reads ~30.0k tokens.'))
+    .toBeVisible()
+
+  expect(summarizeDialog().getByRole('note').query()).toBeNull()
+})
+
+it('stops a running Summary with Esc rather than the streaming Reply, on the canvas and in the slideout, which stays open', async () => {
+  const {main} = await renderCanvas(endingIn('streaming', ''))
+  await expect.element(page.getByText('Writing…')).toBeVisible()
+  await summarizeUpTo('Reply one')
+  await summarizeDialog().getByRole('button', {name: 'Summarize'}).click()
+  await expect.element(summarizeDialog()).not.toBeInTheDocument()
+
+  await page.getByRole('button', {name: 'Zoom in'}).click()
+  await userEvent.keyboard('{Escape}')
+
+  await openChatAt('Writing…')
+  await expect.element(slideoutInput()).toHaveFocus()
+  await userEvent.keyboard('{Escape}')
+
+  const started = main.sent.find(command => command.type === 'summary.start')
+  const summaryId = started?.type === 'summary.start' && started.summaryId
+
+  expect(main.sent.filter(command => command.type === 'summary.stop')).toEqual([
+    {type: 'summary.stop', summaryId},
+    {type: 'summary.stop', summaryId},
+  ])
+  expect(main.sent.map(command => command.type)).not.toContain('reply.stop')
+  expect(slideout().element()).toHaveAttribute('data-open')
 })
 
 it('shows a Prompt’s copy icon only while the pointer is over it, and a Reply’s always, in both orientations', async () => {

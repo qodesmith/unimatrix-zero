@@ -291,16 +291,14 @@ describe('a Tree too big for one part', () => {
 
     combining?.answer('The whole Tree.', ['The whole ', 'Tree.'])
 
-    await expect
-      .poll(finished)
-      .toEqual([
-        {
-          type: 'SUMMARY_FINISHED',
-          summaryId: SUMMARY,
-          status: 'complete',
-          text: 'The whole Tree.',
-        },
-      ])
+    await expect.poll(finished).toEqual([
+      {
+        type: 'SUMMARY_FINISHED',
+        summaryId: SUMMARY,
+        status: 'complete',
+        text: 'The whole Tree.',
+      },
+    ])
     expect(streamed()).toBe('The whole Tree.')
     expect(progress()).toEqual([
       [0, 7, 1, false],
