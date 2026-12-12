@@ -45,10 +45,19 @@ export function fakeMain(
   }
 
   function deleteTheme(id: string) {
-    themes.splice(
-      themes.findIndex(entry => entry.id === id),
-      1
-    )
+    const index = themes.findIndex(entry => entry.id === id)
+
+    if (index === -1) {
+      return {
+        ok: false,
+        error: {
+          code: 'not-found',
+          message: 'That theme is no longer in the list.',
+        },
+      }
+    }
+
+    themes.splice(index, 1)
 
     for (const listener of listeners) {
       listener({type: 'THEMES_CHANGED', themes: [...themes]})

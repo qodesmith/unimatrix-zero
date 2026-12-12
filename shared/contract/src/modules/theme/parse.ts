@@ -59,7 +59,7 @@ function ruleFor(key: PropertyKey) {
     case 'font':
       return 'isn’t a list of font names. Fonts look like "Inter", sans-serif.'
     case 'shiki':
-      return 'isn’t the name of a code theme.'
+      return 'isn’t the name of a code theme. Check its spelling, or leave “shiki” out to use the app’s own code colors.'
     default:
       return 'isn’t a color. Colors look like #1c1916.'
   }
@@ -107,7 +107,7 @@ function unknownShiki(theme: Theme, isShikiTheme: (name: string) => boolean) {
     const shiki = theme[name]?.shiki
 
     if (shiki !== undefined && !isShikiTheme(shiki)) {
-      return `${SET_NAMES[name]}’s “shiki” names a code theme the app doesn’t have: ${shiki}.`
+      return `${SET_NAMES[name]}’s “shiki” names a code theme the app doesn’t have: ${shiki}. Check its spelling, or leave “shiki” out to use the app’s own code colors.`
     }
   }
 

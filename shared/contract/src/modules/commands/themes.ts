@@ -3,8 +3,7 @@ import {z} from 'zod'
 
 /**
  * The window reads the file and checks its Shiki names, which main can't; main
- * checks the rest again. A Theme named like one of the user's replaces it; a
- * built-in Theme's name is refused.
+ * checks the rest again.
  */
 const ThemeImportCommand = z.strictObject({
   type: z.literal('theme.import'),

@@ -340,7 +340,7 @@ describe('Theme', () => {
     await expect
       .element(page.getByRole('alert'))
       .toHaveTextContent(
-        'The dark set’s “shiki” names a code theme the app doesn’t have: rose-pine-mon.'
+        'The dark set’s “shiki” names a code theme the app doesn’t have: rose-pine-mon. Check its spelling, or leave “shiki” out to use the app’s own code colors.'
       )
     expect(sentOf(main, 'theme.import')).toEqual([])
   })

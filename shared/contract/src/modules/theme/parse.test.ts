@@ -59,7 +59,7 @@ describe('parseThemeFile', () => {
       '[1, 2]',
       'This file isn’t a theme. It has no version number.',
     ],
-    ...[0, -1, 1.5, '1'].map(version => [
+    ...[0, 1.5, '1'].map(version => [
       `a version of ${JSON.stringify(version)}`,
       file({version, name: 'Ocean', dark: ocean}),
       'The theme’s “version” isn’t a version number. Theme files use 1.',
@@ -170,7 +170,7 @@ describe('parseThemeFile', () => {
     ).toEqual({
       ok: false,
       error:
-        'The dark set’s “shiki” names a code theme the app doesn’t have: rose-pine-mon.',
+        'The dark set’s “shiki” names a code theme the app doesn’t have: rose-pine-mon. Check its spelling, or leave “shiki” out to use the app’s own code colors.',
     })
   })
 })

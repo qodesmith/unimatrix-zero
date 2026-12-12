@@ -150,7 +150,6 @@ export function resolveTheme(
   }
 }
 
-/** The app's own fallbacks follow a Theme's font names. */
 export function fontStack(font: string) {
   return `${font}, ui-sans-serif, system-ui, sans-serif`
 }
