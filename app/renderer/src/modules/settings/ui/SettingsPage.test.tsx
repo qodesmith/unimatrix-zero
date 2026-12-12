@@ -4,8 +4,9 @@ import type {Settings} from '@uz/contract/settings'
 import type {Theme, ThemeEntry, ThemeList, ThemeSet} from '@uz/contract/theme'
 
 import {ThemesProvider} from '#modules/theme/main'
+import {fromPartial} from '@total-typescript/shoehorn'
 import {SUMMARY_PROMPTS} from '@uz/contract/summaries'
-import {describe, expect, it} from 'vitest'
+import {describe, expect, it, onTestFinished, vi} from 'vitest'
 import {render} from 'vitest-browser-react'
 import {page} from 'vitest/browser'
 
@@ -250,6 +251,34 @@ describe('Theme', () => {
     expect(main.sent).toEqual([
       {type: 'settings.update', changes: {themeId: ocean.id}},
     ])
+  })
+
+  it('draws the other Themes in the chosen Mode while a Theme with one set is shown', async () => {
+    const matchMedia = globalThis.matchMedia.bind(globalThis)
+
+    const spy = vi.spyOn(globalThis, 'matchMedia').mockImplementation(query =>
+      query === '(prefers-color-scheme: dark)'
+        ? fromPartial<MediaQueryList>({
+            matches: true,
+            addEventListener: () => undefined,
+            removeEventListener: () => undefined,
+          })
+        : matchMedia(query)
+    )
+
+    onTestFinished(() => spy.mockRestore())
+
+    await renderSettings({themeId: ocean.id, themeMode: 'light'}, [ocean])
+
+    const swatch = themeChoices()
+      .getByRole('radio', {name: 'Hearth'})
+      .element()
+      .closest('label')
+      ?.querySelector('[aria-hidden]')
+
+    expect(swatch && getComputedStyle(swatch).backgroundColor).toBe(
+      'rgb(250, 248, 245)'
+    )
   })
 
   it('disables Mode for a Theme with one set, saying which', async () => {

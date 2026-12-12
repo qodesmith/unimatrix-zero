@@ -120,10 +120,11 @@ function carriesFiles(event: DragEvent) {
 }
 
 export function ThemeGroup() {
-  const {themeId} = useSettings()
+  const {themeId, themeMode} = useSettings()
   const update = useUpdateSettings()
   const themes = useThemes()
-  const mode = useSystemMode()
+  const systemMode = useSystemMode()
+  const mode = themeMode === 'system' ? systemMode : themeMode
   const files = useThemeFiles()
   const legendId = useId()
   const chooser = useRef<HTMLInputElement>(null)

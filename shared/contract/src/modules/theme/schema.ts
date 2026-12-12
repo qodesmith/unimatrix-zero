@@ -83,7 +83,7 @@ export const THEME_VERSION = 1
 
 export const MAX_THEME_NAME = 60
 
-export const ThemeNameSchema = z.string().trim().min(1).max(MAX_THEME_NAME)
+const ThemeNameSchema = z.string().trim().min(1).max(MAX_THEME_NAME)
 
 export const ThemeSchema = z
   .object({
@@ -103,7 +103,7 @@ export interface BuiltInTheme extends Theme {
   dark: ThemeTokens
 }
 
-export const BuiltInThemeIdSchema = z.enum(['hearth'])
+const BuiltInThemeIdSchema = z.enum(['hearth'])
 
 export const ThemeIdSchema = z.union([BuiltInThemeIdSchema, z.uuid()])
 

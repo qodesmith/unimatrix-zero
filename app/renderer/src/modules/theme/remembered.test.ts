@@ -21,18 +21,18 @@ function memory() {
   }
 }
 
-it('paints the Theme shown last', () => {
+it('remembers the Theme shown last', () => {
   const storage = memory()
   rememberTheme(ocean, storage)
 
   expect(rememberedTheme(storage)).toEqual(ocean)
 })
 
-it('paints Hearth on a first launch', () => {
+it('falls back to Hearth on a first launch', () => {
   expect(rememberedTheme(memory())).toBe(hearth)
 })
 
-it('paints Hearth when the remembered copy no longer reads as a Theme', () => {
+it('falls back to Hearth when the remembered copy no longer reads as a Theme', () => {
   const storage = memory()
   rememberTheme(ocean, storage)
 
