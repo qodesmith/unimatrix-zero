@@ -101,17 +101,13 @@ function tokensOf(parts: PlannedPart[]) {
   return parts.reduce((sum, {text}) => sum + estimateTokens(text), 0)
 }
 
-interface Reading {
-  parent: number | null
-  depth: number
-  branch: string | null
-}
+type Placement = Pick<PlannedPart, 'parent' | 'depth' | 'branch'>
 
 /** Each chunk reads the summary of the one before it. */
 function chain(
   parts: PlannedPart[],
   chunks: string[],
-  {parent, depth, branch}: Reading
+  {parent, depth, branch}: Placement
 ) {
   let last = parent
 
@@ -123,7 +119,7 @@ function chain(
   return last
 }
 
-interface ThreadInput {
+interface ThreadToPlan {
   /** The Thread's Markdown units: its header, then each Turn. */
   units: string[]
   budget: number
@@ -137,7 +133,7 @@ export function planThread({
   budget,
   fork,
   contextSize,
-}: ThreadInput): ReadingPlan {
+}: ThreadToPlan): ReadingPlan {
   if (fork) {
     return {
       parts: [{text: '', parent: null, depth: 0, branch: null, fork}],
@@ -161,15 +157,15 @@ export function planTree(root: OutlineBranch, budget: number): ReadingPlan {
 
   function read(branch: OutlineBranch, parent: number | null, depth: number) {
     const whole = joined(outlineUnits(branch))
-    const reading = {parent, depth, branch: branch.name}
+    const placement = {parent, depth, branch: branch.name}
 
     if (estimateTokens(whole) <= budget) {
-      chain(parts, [whole], reading)
+      chain(parts, [whole], placement)
 
       return
     }
 
-    const last = chain(parts, chunked(branch.units, budget), reading)
+    const last = chain(parts, chunked(branch.units, budget), placement)
 
     for (const below of branch.branches) read(below, last, depth + 1)
   }

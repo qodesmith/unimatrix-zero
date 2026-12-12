@@ -55,9 +55,8 @@ interface Header {
 }
 
 interface Summary {
-  status: 'running' | SummaryFinished['status']
+  status: 'running' | 'stopping' | SummaryFinished['status']
   text: string
-  stopping: boolean
   aborter: AbortController
   header: Header
 }
@@ -298,7 +297,7 @@ export function createSummaries({
         text,
       })
     } catch (error) {
-      if (summary.stopping) {
+      if (summary.status === 'stopping') {
         finished(summaryId, summary, {
           type: 'SUMMARY_FINISHED',
           summaryId,
@@ -308,14 +307,19 @@ export function createSummaries({
         return
       }
 
+      const message = error instanceof Error ? error.message : String(error)
+
+      // A host that went down says so in words meant for developers.
+      const said = hosts.ready(model.provider)
+        ? message
+        : `${PROVIDER_NAMES[model.provider]} stopped while writing it.`
+
       summary.aborter.abort()
       finished(summaryId, summary, {
         type: 'SUMMARY_FINISHED',
         summaryId,
         status: 'failed',
-        message: failure(
-          error instanceof Error ? error.message : String(error)
-        ),
+        message: failure(said),
       })
     }
   }
@@ -325,7 +329,7 @@ export function createSummaries({
 
     if (summary?.status !== 'running') return
 
-    summary.stopping = true
+    summary.status = 'stopping'
     summary.aborter.abort()
   }
 
@@ -361,7 +365,6 @@ export function createSummaries({
       const summary: Summary = {
         status: 'running',
         text: '',
-        stopping: false,
         aborter: new AbortController(),
         header: {
           title: resolved.title,

@@ -19,12 +19,12 @@ function readingAsText(tokens: number): SummaryPlan {
   }
 }
 
-it('says how much of the Thread another Model will re-read, from about 20k tokens and not below', () => {
+it('says how much of the Thread a Summary read as text will re-read, from about 20k tokens and not below', () => {
   expect(summaryReReadNote(thread, readingAsText(47_600))).toBe(
-    'Summarizing with another Model will re-read ~48k tokens of this conversation (uses more of your limit).'
+    'Summarizing will re-read ~48k tokens of this conversation (uses more of your limit).'
   )
   expect(summaryReReadNote(thread, readingAsText(RE_READ_NOTE_FROM))).toBe(
-    'Summarizing with another Model will re-read ~20k tokens of this conversation (uses more of your limit).'
+    'Summarizing will re-read ~20k tokens of this conversation (uses more of your limit).'
   )
   expect(
     summaryReReadNote(thread, readingAsText(RE_READ_NOTE_FROM - 1))

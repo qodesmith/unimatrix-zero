@@ -439,6 +439,27 @@ test('a Summary the AI answers with no text fails, saying so', async () => {
   ])
 })
 
+test('a Summary whose Provider stops mid-run fails, naming the Provider', async () => {
+  contextWindow = 200_000
+  let ready = true
+  deps.hosts = {ready: () => ready, runOneShot}
+  await started(THREAD, OPUS)
+
+  await expect.poll(() => asked).toHaveLength(1)
+  ready = false
+  asked[0]?.fail('The claude host stopped unexpectedly.')
+
+  await expect.poll(finished).toEqual([
+    {
+      type: 'SUMMARY_FINISHED',
+      summaryId: SUMMARY,
+      status: 'failed',
+      message:
+        'The Summary couldn’t be written: Claude stopped while writing it. Try again, or pick another Model.',
+    },
+  ])
+})
+
 describe('Stop', () => {
   test('ends a running Summary as stopped, keeping what streamed so far to save', async () => {
     contextWindow = 200_000

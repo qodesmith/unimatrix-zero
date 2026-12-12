@@ -104,8 +104,8 @@ function SummaryForm({
         </p>
       )}
       <p className="text-xs text-muted-foreground">
-        Made outside the Tree. The AI in this Tree never sees it. Prompt:
-        Settings → Chat → Summary prompts.
+        Made outside the Tree. The AI in this Tree never sees it. Edit the
+        Summary prompt in Settings → Chat.
       </p>
       {discards && (
         <p className="text-xs">
