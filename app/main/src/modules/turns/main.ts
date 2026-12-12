@@ -7,7 +7,7 @@ import type {
   ReplyRecorded,
   SessionCutReport,
 } from '@uz/contract/host'
-import type {ProviderId} from '@uz/contract/providers'
+import type {ModelChoice, ProviderId} from '@uz/contract/providers'
 import type {Reply, ReplyEvent} from '@uz/contract/turns'
 
 import {refuseTooManyImages} from '#modules/attachments/main'
@@ -19,7 +19,7 @@ import {PROVIDER_NAMES} from '@uz/contract/providers'
 import {eq} from 'drizzle-orm'
 import {randomUUID} from 'node:crypto'
 
-import {continuation, recovery} from './continuation'
+import {continuation, forkAt, recovery} from './continuation'
 import {
   clearCutOnDrop,
   clearCutOnPrompt,
@@ -31,6 +31,7 @@ import {createInFlight} from './in-flight'
 import {
   effectivePermissionMode,
   insertExchange,
+  lastContextWindow,
   lastModel,
   listTurns,
   resetReply,
@@ -137,6 +138,22 @@ export function createTurns({
       inFlight.waitingApproval(treeId, replyId, approvalId),
 
     lastModel: () => lastModel(db),
+
+    contextWindow: (model: ModelChoice) => lastContextWindow(db, model),
+
+    /**
+     * Null when the Reply's session isn't on `to`'s Provider, or has nothing of
+     * it.
+     */
+    summaryFork(treeId: string, replyId: string, to: ModelChoice) {
+      const at = forkAt(db, treeId, replyId)
+
+      if (at?.provider !== to.provider) return null
+
+      const {subagentIds} = threadTo(db, treeId, replyId, to, listedModels)
+
+      return {...at.fork, subagentIds}
+    },
 
     /** Null when the Reply it answers is gone. */
     sendPrompt({

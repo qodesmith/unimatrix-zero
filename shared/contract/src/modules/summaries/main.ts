@@ -63,10 +63,21 @@ export const SummaryTextEvent = z.strictObject({
 })
 
 export const SummaryFinishedEvent = z.discriminatedUnion('status', [
+  /**
+   * `text` is the whole answer, which the panel shows in place of what
+   * streamed: a Provider may stream text it then leaves out of its answer.
+   */
   z.strictObject({
     type: z.literal('SUMMARY_FINISHED'),
     summaryId: z.uuid(),
-    status: z.enum(['complete', 'stopped']),
+    status: z.literal('complete'),
+    text: z.string().min(1),
+  }),
+  /** The text that streamed before the Stop is kept. */
+  z.strictObject({
+    type: z.literal('SUMMARY_FINISHED'),
+    summaryId: z.uuid(),
+    status: z.literal('stopped'),
   }),
   /** A failed run keeps no text: the panel drops what streamed. */
   z.strictObject({

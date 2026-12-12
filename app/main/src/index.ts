@@ -42,6 +42,7 @@ import {createSearch} from '#modules/search/main'
 import {createSessions} from '#modules/sessions/main'
 import {createSettings} from '#modules/settings/main'
 import {createSkills} from '#modules/skills/main'
+import {createSummaries} from '#modules/summaries/main'
 import {createSystemPrompts} from '#modules/system-prompts/main'
 import {createTitles} from '#modules/titles/main'
 import {
@@ -380,6 +381,15 @@ function openWindow(db: Database) {
 
   connections.startConnected()
 
+  const exports = createExports({
+    trees,
+    turns,
+    treeFiles,
+    listedModels: provider => connections.models(provider),
+    desktop,
+    systemPromptText: id => systemPrompts.sentText(id),
+  })
+
   registerCommandChannel(
     ipcMain,
     event => ({isTopLevelAppFrame: fromAppWindow(event)}),
@@ -391,13 +401,17 @@ function openWindow(db: Database) {
       treeFiles,
       connections,
       attachments,
-      exports: createExports({
-        trees,
+      exports,
+      summaries: createSummaries({
+        exports,
         turns,
-        treeFiles,
         listedModels: provider => connections.models(provider),
+        settings,
+        hosts,
+        vendorProgramFor: provider => signInRequestFor(provider, machine),
+        publish: hub.publish,
         desktop,
-        systemPromptText: id => systemPrompts.sentText(id),
+        now: () => new Date(),
       }),
       images: createRemoteImages(globalThis.fetch),
       settings,

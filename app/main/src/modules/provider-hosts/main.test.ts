@@ -700,6 +700,67 @@ describe('a one-shot', () => {
       requestId,
     })
   })
+
+  it('runs on the Model asked for, in a fork, passing its answer on as it’s written', async () => {
+    const hosts = readyHost()
+    const fork = {sessionId: 's-1', messageId: 'm-4', subagentIds: []}
+    const written: string[] = []
+
+    const pending = hosts.runOneShot(
+      'claude',
+      {prompt: 'Summary?', vendorProgram, model: 'claude-opus-5', fork},
+      {signal: new AbortController().signal, onText: d => written.push(d)}
+    )
+
+    const {requestId, request} = asked()
+    latest().say({type: 'ONE_SHOT_TEXT', requestId, delta: 'Trip '})
+    latest().say({type: 'ONE_SHOT_TEXT', requestId: 'other', delta: 'No'})
+    latest().say({type: 'ONE_SHOT_TEXT', requestId, delta: 'plans'})
+    finish(requestId, {ok: true, text: 'Trip plans'})
+
+    expect(request).toEqual({
+      prompt: 'Summary?',
+      vendorProgram,
+      model: 'claude-opus-5',
+      fork,
+      stream: true,
+    })
+    expect(written).toEqual(['Trip ', 'plans'])
+    await expect(pending).resolves.toBe('Trip plans')
+  })
+
+  it('that can be stopped never takes too long, and once stopped tells its host to cancel it', async () => {
+    const hosts = readyHost()
+    const stop = new AbortController()
+
+    const pending = hosts.runOneShot(
+      'claude',
+      {prompt: 'Summary?', vendorProgram},
+      {signal: stop.signal}
+    )
+
+    const {requestId} = asked()
+    vi.advanceTimersByTime(ONE_SHOT_TIMEOUT_MS * 10)
+    vi.useRealTimers()
+
+    await expect(
+      Promise.race([
+        pending,
+        new Promise(resolve => {
+          setTimeout(() => resolve('pending'), 0)
+        }),
+      ])
+    ).resolves.toBe('pending')
+
+    stop.abort()
+    finish(requestId, {ok: true, text: 'Too late'})
+
+    await expect(pending).rejects.toThrow('stopped')
+    expect(latest().received.at(-1)).toEqual({
+      type: 'one-shot.cancel',
+      requestId,
+    })
+  })
 })
 
 it('passes on each MCP server’s status with the Provider whose host reported it', () => {
