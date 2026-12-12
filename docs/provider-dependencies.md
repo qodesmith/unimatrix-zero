@@ -1144,6 +1144,17 @@ An entry that goes stale on the app side in a PR that moves no pin and leaves th
 - **Changed by:** upgrade
 - **Check:** none: needs a Reply under Supervised that answers an Approval card, which no live test does yet. Run by hand on a Mac under Supervised, with a stand-in for the app, on `claude` (Sonnet 4.6) and Codex (GPT-6.1 Terra): each command reached it from inside the Sandbox on the Approval card, and got its output and exit code back ([#320](https://github.com/qodesmith/unimatrix-zero/issues/320)). Run by hand on Ubuntu 24.04 under Supervised with bubblewrap allowed its user namespace, on `claude` 2.1.307 (Fable 5.2) and Codex 0.163.0 (GPT-6.1 Terra): both Sandboxes write the real `/tmp`, `uz-admin whoami` brought the card with the password field, a wrong password reached `sudo` on both, and the right one printed `root` on `claude` ([#324](https://github.com/qodesmith/unimatrix-zero/issues/324)).
 
+### On Windows, a command inside MXC reaches the app through a pipe that admits app packages
+
+- **Id:** `mxc-command-opens-app-pipe`
+- **Kind:** D
+- **Provider:** ChatGPT
+- **Relies on:** a command Codex 0.163.0 runs under MXC (`codex-mxc`) runs in an AppContainer at Low integrity, with no restricting SIDs. That includes a command the user lets out of the Sandbox, which runs in a new MXC profile. Such a command can open a named pipe only when the pipe's DACL grants both the user and all app packages (`AC`); all restricted app packages (`S-1-15-2-2`) stands in for `AC`. Neither one alone is enough, and the pipe needs no Low integrity label. A pipe the command makes lands in its container's own namespace, `\\.\pipe\Sessions\<n>\AppContainerNamedObjects\<container SID>\`, so it can't add an instance to a pipe of the same name outside.
+- **App side:** on Windows, `uz-admin` asks over a named pipe that `admin-commands` in main makes with a random name (ADR 0029). Node gives it the default security, which admits no app package, so once it listens main has the shipped `uz-admin.exe` set the pipe's security: read and write for the user and for administrators, and only read and write-data for all app packages. Every instance of the pipe shares it, including the ones Node makes later, and `uz-admin.exe` asks for no more than that when it opens the pipe.
+- **User would see:** under Supervised, Auto or Auto-accept edits on ChatGPT on Windows, an admin command fails with "Unimatrix Zero isn't running" and no Admin card.
+- **Changed by:** upgrade
+- **Check:** none: needs a signed-in Windows PC and a Reply under Supervised that answers an Approval card. Checked by hand in [#406](https://github.com/qodesmith/unimatrix-zero/issues/406) on Windows 11 build 26300 arm64 with UAC on, under Supervised on GPT-6.1 Sol: a probe run inside MXC opened pipes with each DACL (the table is on the issue), and `uz-admin net session` brought the Approval card, then the Admin card, then UAC, and its output came back. Full access on ChatGPT and Supervised on Claude worked as before.
+
 ### `claude` keeps a folder added last to `PATH`
 
 - **Id:** `claude-keeps-path`

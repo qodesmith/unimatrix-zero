@@ -21,6 +21,7 @@ let cards: Card[]
 let elevated: string[]
 let uac: 'yes' | 'no' | 'never-starts'
 let placed: string[]
+let admitted: string[]
 
 let givingUp: (() => void)[]
 let admin: ReturnType<typeof createWindowsAdmin>
@@ -60,15 +61,8 @@ async function runElevated(nonce: string) {
   })
 }
 
-beforeEach(async () => {
-  pipe = pipeName()
-  cards = []
-  elevated = []
-  placed = []
-  givingUp = []
-  uac = 'yes'
-
-  admin = createWindowsAdmin({
+function adminThat(admitMxc: (name: string) => Promise<void>) {
+  return createWindowsAdmin({
     pipe,
     ask: async request =>
       new Promise(resolve => {
@@ -90,11 +84,35 @@ beforeEach(async () => {
       return uac !== 'no'
     },
     newNonce: () => `nonce-${elevated.length + 1}`,
+    admitMxc,
     wait: async () =>
       new Promise(resolve => {
         givingUp.push(resolve)
       }),
   })
+}
+
+beforeEach(async () => {
+  pipe = pipeName()
+  cards = []
+  elevated = []
+  placed = []
+  admitted = []
+  givingUp = []
+  uac = 'yes'
+
+  admin = adminThat(
+    async name =>
+      new Promise<void>((resolve, reject) => {
+        const helper = net.connect(name, () => {
+          admitted.push(name)
+          helper.end()
+          resolve()
+        })
+
+        helper.once('error', reject)
+      })
+  )
 
   await admin.start()
 })
@@ -115,6 +133,25 @@ async function cardNumber(count: number) {
 
   return cards[count - 1]
 }
+
+it('opens the pipe to commands under MXC once it listens', () => {
+  expect(admitted).toEqual([pipe])
+})
+
+it('still serves commands not under MXC when it can’t open the pipe to them', async () => {
+  admin.stop()
+  pipe = pipeName()
+  admin = adminThat(async () => {
+    throw new Error('uz-admin.exe is missing')
+  })
+
+  await expect(admin.start()).rejects.toThrow('uz-admin.exe is missing')
+
+  const asker = await connect(ASK)
+
+  expect((await cardNumber(1))?.request.command).toBe('net session')
+  asker.destroy()
+})
 
 it('shows the card first, and brings up UAC only after Allow', async () => {
   const asker = await connect(ASK)

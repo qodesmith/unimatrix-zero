@@ -41,6 +41,8 @@ export interface WindowsAdminDeps {
   ask: AdminAsks['ask']
   replyAt: (folder: string) => PlacedReply | null
   elevate: (nonce: string) => Promise<boolean>
+  /** Node's `net` can't set a pipe's security, which a command under MXC needs. */
+  admitMxc: (pipe: string) => Promise<void>
   newNonce: () => string
   wait: (ms: number) => Promise<void>
 }
@@ -183,10 +185,11 @@ export function createWindowsAdmin(deps: WindowsAdminDeps) {
 
   return {
     async start() {
-      return new Promise<void>((resolve, reject) => {
+      await new Promise<void>((resolve, reject) => {
         server.once('error', reject)
         server.listen(deps.pipe, resolve)
       })
+      await deps.admitMxc(deps.pipe)
     },
 
     stop() {
@@ -218,6 +221,25 @@ export async function elevateHelper(
       {windowsHide: true},
       error => {
         resolve(!error)
+      }
+    )
+  })
+}
+
+export async function admitMxcToPipe(program: string, pipe: string) {
+  return new Promise<void>((resolve, reject) => {
+    execFile(
+      program,
+      ['--admit-mxc', pipe],
+      {windowsHide: true},
+      (error, _stdout, stderr) => {
+        if (error) {
+          reject(new Error(stderr.trim() || error.message))
+
+          return
+        }
+
+        resolve()
       }
     )
   })
