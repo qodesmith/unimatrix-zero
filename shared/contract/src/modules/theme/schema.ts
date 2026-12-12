@@ -14,9 +14,15 @@ const radius = z.string().refine(value => {
   return (unit === 'rem' || unit === 'px') && Number(amount) <= MAX_RADIUS[unit]
 })
 
-const FAMILY = String.raw`(?:'[^'\\;{}]+'|"[^"\\;{}]+"|[\p{L}\d _-]+)`
+/** CSS refuses these as a bare family name, which drops the whole stack. */
+const KEYWORD = String.raw`\s*(?:inherit|initial|unset|revert|revert-layer|default)\s*(?:,|$)`
 
-const FONT = new RegExp(String.raw`^\s*${FAMILY}(?:\s*,\s*${FAMILY})*\s*$`, 'u')
+const FAMILY = String.raw`(?:'[^'\\;{}]+'|"[^"\\;{}]+"|(?!${KEYWORD})[\p{L}\d _-]+)`
+
+const FONT = new RegExp(
+  String.raw`^\s*${FAMILY}(?:\s*,\s*${FAMILY})*\s*$`,
+  'iu'
+)
 
 /** Family names only: the app adds its own fallback stack after them. */
 const font = z.string().max(200).regex(FONT)
@@ -75,7 +81,9 @@ export type ThemeTokens = Required<ThemeSet>
 
 export const THEME_VERSION = 1
 
-export const ThemeNameSchema = z.string().trim().min(1).max(60)
+export const MAX_THEME_NAME = 60
+
+export const ThemeNameSchema = z.string().trim().min(1).max(MAX_THEME_NAME)
 
 export const ThemeSchema = z
   .object({

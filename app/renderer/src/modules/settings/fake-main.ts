@@ -18,7 +18,6 @@ export function fakeMain(
   const sent: Command[] = []
   const listeners = new Set<(event: AppEvent) => void>()
 
-  /** Replaces a user Theme of the same name, and refuses a built-in's. */
   function importTheme(theme: Theme) {
     const index = themes.findIndex(entry => entry.theme.name === theme.name)
     const named = themes[index]

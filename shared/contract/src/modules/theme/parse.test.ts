@@ -59,6 +59,11 @@ describe('parseThemeFile', () => {
       '[1, 2]',
       'This file isn’t a theme. It has no version number.',
     ],
+    ...[0, -1, 1.5, '1'].map(version => [
+      `a version of ${JSON.stringify(version)}`,
+      file({version, name: 'Ocean', dark: ocean}),
+      'The theme’s “version” isn’t a version number. Theme files use 1.',
+    ]),
     [
       'a Theme from a newer app',
       file({version: 2, name: 'Ocean', dark: ocean}),
@@ -105,6 +110,15 @@ describe('parseThemeFile', () => {
         version: 1,
         name: 'Ocean',
         dark: {...ocean, font: 'Inter; color: red'},
+      }),
+      'The dark set’s “font” isn’t a list of font names. Fonts look like "Inter", sans-serif.',
+    ],
+    [
+      'a font that is a CSS keyword',
+      file({
+        version: 1,
+        name: 'Ocean',
+        dark: {...ocean, font: 'Inter, Inherit'},
       }),
       'The dark set’s “font” isn’t a list of font names. Fonts look like "Inter", sans-serif.',
     ],

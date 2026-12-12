@@ -2,7 +2,13 @@ import type {Theme} from './schema'
 
 import {z} from 'zod'
 
-import {REQUIRED_COLORS, ResolvedThemeModeSchema, ThemeSchema} from './schema'
+import {
+  MAX_THEME_NAME,
+  REQUIRED_COLORS,
+  ResolvedThemeModeSchema,
+  THEME_VERSION,
+  ThemeSchema,
+} from './schema'
 
 const VersionedSchema = z.looseObject({version: z.int().positive()})
 
@@ -76,7 +82,7 @@ function describe(issue: z.core.$ZodIssue): string {
   if (first === 'name') {
     return missing
       ? 'The theme needs a “name”.'
-      : 'The theme’s “name” must be text of 1 to 60 characters.'
+      : `The theme’s “name” must be text of 1 to ${MAX_THEME_NAME} characters.`
   }
 
   const set = ResolvedThemeModeSchema.safeParse(first)
@@ -117,11 +123,20 @@ function parseVersioned(text: string): Parsed<VersionedTheme> {
     return {ok: false, error: `${NOT_A_THEME} It isn’t valid JSON.`}
   }
 
-  const versioned = VersionedSchema.safeParse(json)
+  const versioned = VersionedSchema.safeParse(json, {reportInput: true})
 
-  return versioned.success
-    ? {ok: true, value: versioned.data}
-    : {ok: false, error: `${NOT_A_THEME} It has no version number.`}
+  if (versioned.success) return {ok: true, value: versioned.data}
+
+  const hasVersion = versioned.error.issues.some(
+    issue => issue.path[0] === 'version' && issue.input !== undefined
+  )
+
+  return {
+    ok: false,
+    error: hasVersion
+      ? `The theme’s “version” isn’t a version number. Theme files use ${THEME_VERSION}.`
+      : `${NOT_A_THEME} It has no version number.`,
+  }
 }
 
 /**

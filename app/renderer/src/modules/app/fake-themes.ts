@@ -21,7 +21,6 @@ interface FakeThemesInput {
   publish: (event: AppEvent) => void
 }
 
-/** Imports replace a user Theme of the same name, as main does. */
 export function fakeThemes({themes, settings, publish}: FakeThemesInput) {
   function importTheme(theme: Theme): CommandOutcome<'theme.import'> {
     const index = themes.findIndex(entry => sameName(entry.theme, theme))
