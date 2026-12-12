@@ -5,8 +5,8 @@ import type {
 } from '@uz/contract/skills'
 
 import {Refusal, bridge, useCommand} from '#modules/bridge/main'
+import {useDialogCommand} from '#modules/dialog-command/main'
 import {Group, Toggle} from '#modules/settings/main'
-import {useDialogCommand} from '#modules/system-prompts/main'
 import {Button} from '#shadcn/ui/button'
 import {useId, useState} from 'react'
 

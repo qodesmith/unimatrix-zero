@@ -26,6 +26,7 @@ import {fromPartial} from '@total-typescript/shoehorn'
 import {
   AttachmentAddResult,
   PromptSendResult,
+  ThemeImportResult,
   TreeListResult,
   TreeTurnsResult,
 } from '@uz/contract/commands'
@@ -3531,6 +3532,14 @@ describe('Themes', () => {
     dark: {background: '#101820', foreground: '#e0e6ee', primary: '#4fa3ff'},
   } as const
 
+  async function importOcean() {
+    const outcome = await send({type: 'theme.import', theme: ocean})
+
+    if (!outcome.ok) throw new Error(outcome.error.message)
+
+    return ThemeImportResult.parse(outcome.value).entry.id
+  }
+
   it('imports a Theme and tells every window the list', async () => {
     const outcome = await send({type: 'theme.import', theme: ocean})
 
@@ -3548,6 +3557,43 @@ describe('Themes', () => {
           expect.objectContaining({id: 'hearth'}),
           expect.objectContaining({theme: ocean}),
         ],
+      },
+    ])
+  })
+
+  it('deletes a Theme, and puts Hearth back when it was the chosen one', async () => {
+    const id = await importOcean()
+    await send({type: 'settings.update', changes: {themeId: id}})
+    published.length = 0
+
+    expect(await send({type: 'theme.delete', id})).toEqual({
+      ok: true,
+      value: {},
+    })
+    expect(published).toEqual([
+      {
+        type: 'THEMES_CHANGED',
+        themes: [expect.objectContaining({id: 'hearth'})],
+      },
+      {
+        type: 'SETTINGS_CHANGED',
+        settings: expect.objectContaining({themeId: 'hearth'}),
+      },
+    ])
+  })
+
+  it('keeps the chosen Theme when another one is deleted', async () => {
+    const id = await importOcean()
+    published.length = 0
+
+    expect(await send({type: 'theme.delete', id})).toEqual({
+      ok: true,
+      value: {},
+    })
+    expect(published).toEqual([
+      {
+        type: 'THEMES_CHANGED',
+        themes: [expect.objectContaining({id: 'hearth'})],
       },
     ])
   })

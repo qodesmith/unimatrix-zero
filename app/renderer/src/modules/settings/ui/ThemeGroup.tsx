@@ -25,6 +25,7 @@ import {useId, useRef} from 'react'
 import {useSettings, useUpdateSettings} from '../use-settings'
 import {useThemeFiles} from '../use-theme-files'
 import {Group} from './Controls'
+import {DeleteTheme} from './DeleteTheme'
 
 const GALLERY = 'https://qodesmith.github.io/unimatrix-zero/themes/'
 
@@ -77,10 +78,11 @@ function ThemeSwatch({tokens}: {tokens: ThemeTokens}) {
 interface ThemeCardProps {
   entry: ThemeEntry
   mode: ResolvedThemeMode
+  chosen: boolean
   onExport: () => void
 }
 
-function ThemeCard({entry, mode, onExport}: ThemeCardProps) {
+function ThemeCard({entry, mode, chosen, onExport}: ThemeCardProps) {
   const id = useId()
   const {name} = entry.theme
 
@@ -95,14 +97,19 @@ function ThemeCard({entry, mode, onExport}: ThemeCardProps) {
           <RadioGroupItem id={id} value={entry.id} />
         </Field>
       </FieldLabel>
-      <Button
-        variant="ghost"
-        size="xs"
-        aria-label={`Export ${name}`}
-        onClick={onExport}
-      >
-        Export
-      </Button>
+      <div className="flex gap-1">
+        <Button
+          variant="ghost"
+          size="xs"
+          aria-label={`Export ${name}`}
+          onClick={onExport}
+        >
+          Export
+        </Button>
+        {!entry.builtIn && (
+          <DeleteTheme id={entry.id} name={name} chosen={chosen} />
+        )}
+      </div>
     </div>
   )
 }
@@ -156,6 +163,7 @@ export function ThemeGroup() {
               key={entry.id}
               entry={entry}
               mode={mode}
+              chosen={entry.id === shownId}
               onExport={() => void files.exportTheme(entry.id)}
             />
           ))}

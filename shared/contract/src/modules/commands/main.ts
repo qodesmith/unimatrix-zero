@@ -53,6 +53,8 @@ export type {SummaryPlan} from './summaries'
 
 export {TREE_FOLDER_COMMANDS} from './tree-folder'
 
+export {ThemeImportResult} from './themes'
+
 export {TreeListResult} from './tree-list'
 
 export const AppPingCommand = z.strictObject({

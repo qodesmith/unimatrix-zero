@@ -265,6 +265,31 @@ describe('Theme', () => {
       .toHaveAccessibleDescription('This theme has a dark version only.')
   })
 
+  it('deletes one of your Themes once you confirm, and offers no Delete for a built-in one', async () => {
+    const main = await renderSettings({themeId: ocean.id}, [ocean])
+
+    await expect
+      .element(page.getByRole('button', {name: 'Export Hearth'}))
+      .toBeVisible()
+    expect(page.getByRole('button', {name: 'Delete Hearth'}).query()).toBeNull()
+
+    await page.getByRole('button', {name: 'Delete Ocean'}).click()
+
+    await expect
+      .element(page.getByRole('alertdialog'))
+      .toHaveAccessibleDescription(
+        '“Ocean” leaves the list. Export it first to keep a copy. The app goes back to Hearth.'
+      )
+    expect(main.sent).toEqual([])
+
+    await page.getByRole('button', {name: 'Delete', exact: true}).click()
+
+    await expect
+      .element(themeChoices().getByRole('radio', {name: 'Ocean'}))
+      .not.toBeInTheDocument()
+    expect(main.sent).toEqual([{type: 'theme.delete', id: ocean.id}])
+  })
+
   it('imports a picked Theme file, selects it and says so, then replaces it when dropped again', async () => {
     const main = await renderSettings()
 

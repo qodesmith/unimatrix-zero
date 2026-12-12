@@ -16,12 +16,25 @@ const ThemeExportCommand = z.strictObject({
   id: ThemeIdSchema,
 })
 
-export const THEME_COMMANDS = [ThemeImportCommand, ThemeExportCommand] as const
+/** Only the user's own Themes have uuid ids; a built-in can't be deleted. */
+const ThemeDeleteCommand = z.strictObject({
+  type: z.literal('theme.delete'),
+  id: z.uuid(),
+})
+
+export const THEME_COMMANDS = [
+  ThemeImportCommand,
+  ThemeExportCommand,
+  ThemeDeleteCommand,
+] as const
+
+export const ThemeImportResult = z.strictObject({
+  entry: ThemeEntrySchema,
+  replaced: z.boolean(),
+})
 
 export const THEME_RESULTS = {
-  'theme.import': z.strictObject({
-    entry: ThemeEntrySchema,
-    replaced: z.boolean(),
-  }),
+  'theme.import': ThemeImportResult,
   'theme.export': z.strictObject({saved: z.boolean()}),
+  'theme.delete': z.strictObject({}),
 } as const

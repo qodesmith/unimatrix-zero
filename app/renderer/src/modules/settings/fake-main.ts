@@ -45,10 +45,25 @@ export function fakeMain(
     return {ok: true, value: {entry, replaced: named !== undefined}}
   }
 
+  function deleteTheme(id: string) {
+    themes.splice(
+      themes.findIndex(entry => entry.id === id),
+      1
+    )
+
+    for (const listener of listeners) {
+      listener({type: 'THEMES_CHANGED', themes: [...themes]})
+    }
+
+    return {ok: true, value: {}}
+  }
+
   function answer(command: Command) {
     if (command.type === 'theme.import') return importTheme(command.theme)
 
     if (command.type === 'theme.export') return {ok: true, value: {saved: true}}
+
+    if (command.type === 'theme.delete') return deleteTheme(command.id)
 
     if (command.type !== 'settings.update') throw new Error('Not faked')
 

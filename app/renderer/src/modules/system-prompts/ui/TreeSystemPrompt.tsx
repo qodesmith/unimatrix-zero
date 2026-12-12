@@ -1,11 +1,11 @@
 import type {TreeSystemPrompt as Saved} from '@uz/contract/system-prompts'
 
 import {Refusal, bridge, useCommand} from '#modules/bridge/main'
+import {useDialogCommand} from '#modules/dialog-command/main'
 import {Button} from '#shadcn/ui/button'
 import {Textarea} from '#shadcn/ui/textarea'
 import {useId, useState} from 'react'
 
-import {useDialogCommand} from '../dialog-command/use-dialog-command'
 import {isTooLong} from '../too-long'
 import {SaveToLibraryDialog} from './SaveToLibraryDialog'
 import {TooLong} from './TooLong'

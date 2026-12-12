@@ -3,8 +3,8 @@ import type {McpServerEntry} from '@uz/contract/mcp-servers'
 
 import {Refusal, bridge, useCommand} from '#modules/bridge/main'
 import {useProviderCapabilities} from '#modules/connections/main'
+import {useDialogCommand} from '#modules/dialog-command/main'
 import {Group, Toggle} from '#modules/settings/main'
-import {useDialogCommand} from '#modules/system-prompts/main'
 import {Button} from '#shadcn/ui/button'
 import {useId} from 'react'
 

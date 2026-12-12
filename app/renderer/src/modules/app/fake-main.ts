@@ -205,7 +205,7 @@ export function fakeMain(saved: Saved = {}) {
     changeTree,
   })
 
-  const answerTheme = fakeThemes({themes, publish})
+  const answerTheme = fakeThemes({themes, settings, publish})
 
   const {systemPrompts, changeLibrary} = fakeSystemPrompts({
     library,

@@ -78,6 +78,17 @@ export function createThemes(
       return {entry: {id, builtIn: false, theme}, replaced: false}
     },
 
+    /** False for a Theme the table doesn't have. */
+    delete(id: string): boolean {
+      return (
+        db
+          .delete(themes)
+          .where(eq(themes.id, id))
+          .returning({id: themes.id})
+          .get() !== undefined
+      )
+    },
+
     /**
      * Writes the Theme as its author wrote it, never blended colors (ADR 0009).
      * Null for a Theme the list doesn't have.
