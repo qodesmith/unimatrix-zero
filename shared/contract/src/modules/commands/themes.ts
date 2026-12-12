@@ -2,8 +2,9 @@ import {ThemeEntrySchema, ThemeIdSchema, ThemeSchema} from '#modules/theme/main'
 import {z} from 'zod'
 
 /**
- * The window reads and checks the file; main checks it again. A Theme named
- * like one of the user's replaces it; a built-in Theme's name is refused.
+ * The window reads the file and checks its Shiki names, which main can't; main
+ * checks the rest again. A Theme named like one of the user's replaces it; a
+ * built-in Theme's name is refused.
  */
 const ThemeImportCommand = z.strictObject({
   type: z.literal('theme.import'),
