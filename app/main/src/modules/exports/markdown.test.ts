@@ -237,6 +237,17 @@ describe('exportFiles', () => {
     ])
   })
 
+  test('a long non-Latin Tree name is cut to fit a Linux folder name, never mid-character', () => {
+    const {folder} = exportFiles(
+      {...source, title: '旅'.repeat(200)},
+      {kind: 'per-thread'},
+      {includeSystemPrompt: false}
+    )
+
+    expect(Buffer.byteLength(folder ?? '')).toBeLessThanOrEqual(200)
+    expect(folder).toBe('旅'.repeat(66))
+  })
+
   test('a Reply missing from the Tree is refused', () => {
     expect(() =>
       exportFiles(

@@ -43,6 +43,8 @@ function outlineLabel(name: string) {
 
 const FILE_WORDS_LENGTH = 40
 const UNSAFE_IN_NAMES = /[/\\:*?"<>|\p{Cc}]/gu
+const NAME_BYTES = 200
+const GRAPHEMES = new Intl.Segmenter(undefined, {granularity: 'grapheme'})
 
 const REPLY_GONE = 'That Reply no longer exists.'
 
@@ -322,12 +324,37 @@ function outlineMarkdown(source: ExportSource, options: ExportOptions) {
   return asFile(out)
 }
 
+function trimEnds(text: string) {
+  return text.replaceAll(/^[\s.]+|[\s.]+$/g, '')
+}
+
+/** Linux allows 255 bytes a name: room left for ` 2`, `01 - ` and `.md`. */
+function withinBytes(text: string) {
+  if (Buffer.byteLength(text) <= NAME_BYTES) return text
+
+  let kept = ''
+  let bytes = 0
+
+  for (const {segment} of GRAPHEMES.segment(text)) {
+    bytes += Buffer.byteLength(segment)
+
+    if (bytes > NAME_BYTES) break
+
+    kept += segment
+  }
+
+  const space = kept.lastIndexOf(' ')
+
+  return space > 0 ? kept.slice(0, space) : kept
+}
+
 /** What's left once a drive's refused characters go, never empty. */
 function safeName(text: string, fallback: string) {
-  const safe = text
-    .replaceAll(UNSAFE_IN_NAMES, '')
-    .replaceAll(/\s+/g, ' ')
-    .replaceAll(/^[\s.]+|[\s.]+$/g, '')
+  const cleaned = trimEnds(
+    text.replaceAll(UNSAFE_IN_NAMES, '').replaceAll(/\s+/g, ' ')
+  )
+
+  const safe = trimEnds(withinBytes(cleaned))
 
   return safe === '' ? fallback : safe
 }

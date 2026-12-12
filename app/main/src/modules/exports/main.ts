@@ -89,7 +89,6 @@ export function createExports({
   desktop,
   systemPromptText,
 }: ExportsDeps) {
-  /** Null when the Tree is gone. */
   async function sourceOf(treeId: string): Promise<ExportSource | null> {
     const tree = trees.get(treeId)
 
