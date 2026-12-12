@@ -39,7 +39,7 @@ import {TREE_FOLDER_COMMANDS, TreeWorkInFolderResult} from './tree-folder'
 import {TREE_LIST_COMMANDS, TREE_LIST_RESULTS} from './tree-list'
 import {TREE_PERMISSION_COMMANDS} from './tree-permissions'
 
-export type {ExportFile, ExportFormat} from './exports'
+export type {ExportFile, ExportFiles, ExportFormat} from './exports'
 
 export {TREE_FOLDER_COMMANDS} from './tree-folder'
 

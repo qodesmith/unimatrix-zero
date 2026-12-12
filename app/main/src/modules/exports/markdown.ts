@@ -1,4 +1,4 @@
-import type {ExportFile, ExportFormat} from '@uz/contract/commands'
+import type {ExportFile, ExportFiles, ExportFormat} from '@uz/contract/commands'
 import type {ProviderId} from '@uz/contract/providers'
 import type {
   ChangedFile,
@@ -16,11 +16,6 @@ export interface ExportSource {
   modelName: (provider: ProviderId, model: string) => string
   systemPromptText: (id: string) => string | null
 }
-
-/** One file, or a folder of them. */
-type ExportFiles =
-  | {folder: null; files: [ExportFile]}
-  | {folder: string; files: ExportFile[]}
 
 export interface ExportOptions {
   includeSystemPrompt: boolean

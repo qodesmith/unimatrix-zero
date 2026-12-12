@@ -8,6 +8,7 @@ import type {Model, ProviderId} from '@uz/contract/providers'
 import {modelName} from '@uz/contract/providers'
 import fs from 'node:fs/promises'
 import path from 'node:path'
+import {z} from 'zod'
 
 import {exportFiles} from './markdown'
 
@@ -24,6 +25,41 @@ export type Exports = ReturnType<typeof createExports>
 
 const DATE = new Intl.DateTimeFormat('en-US', {dateStyle: 'long'})
 
+const PICK_ANOTHER = 'Pick another place to save it.'
+
+const KnownFailureSchema = z.object({
+  code: z.enum(['ENOSPC', 'EACCES', 'EPERM', 'EROFS']),
+})
+
+const WRITE_FAILURES: Record<
+  z.infer<typeof KnownFailureSchema>['code'],
+  string
+> = {
+  ENOSPC: `The disk is full. Free some space, or ${PICK_ANOTHER.toLowerCase()}`,
+  EACCES: `The app isn’t allowed to save there. ${PICK_ANOTHER}`,
+  EPERM: `The app isn’t allowed to save there. ${PICK_ANOTHER}`,
+  EROFS: `That place can’t be written to. ${PICK_ANOTHER}`,
+}
+
+const FailureSchema = z.object({code: z.string(), message: z.string()})
+
+/** A failed write ends in words the user can act on. */
+async function saving(write: () => Promise<void>) {
+  try {
+    await write()
+  } catch (error) {
+    const known = KnownFailureSchema.safeParse(error).data
+    const message = FailureSchema.safeParse(error).data?.message
+
+    throw new Error(
+      known
+        ? WRITE_FAILURES[known.code]
+        : `The Export couldn’t be saved (${message ?? 'unknown error'}). ${PICK_ANOTHER}`,
+      {cause: error}
+    )
+  }
+}
+
 /** A folder already there keeps its files: the Export takes the next free name. */
 async function newFolder(parent: string, name: string) {
   for (let n = 1; ; n++) {
@@ -34,11 +70,7 @@ async function newFolder(parent: string, name: string) {
 
       return folder
     } catch (error) {
-      if (
-        !(error instanceof Error && 'code' in error && error.code === 'EEXIST')
-      ) {
-        throw error
-      }
+      if (FailureSchema.safeParse(error).data?.code !== 'EEXIST') throw error
     }
   }
 }
@@ -69,7 +101,7 @@ export function createExports({
     }
   }
 
-  /** Null when the Tree is gone. The outline is what the Summaries read. */
+  /** Null when the Tree is gone. */
   async function preview(
     treeId: string,
     format: ExportFormat,
@@ -85,7 +117,7 @@ export function createExports({
 
     if (target === null) return {saved: false}
 
-    await fs.writeFile(target, markdown)
+    await saving(async () => fs.writeFile(target, markdown))
 
     return {saved: true}
   }
@@ -95,11 +127,13 @@ export function createExports({
 
     if (parent === null) return {saved: false}
 
-    const target = await newFolder(parent, folder)
+    await saving(async () => {
+      const target = await newFolder(parent, folder)
 
-    for (const {name, markdown} of files) {
-      await fs.writeFile(path.join(target, name), markdown, {flag: 'wx'})
-    }
+      for (const {name, markdown} of files) {
+        await fs.writeFile(path.join(target, name), markdown, {flag: 'wx'})
+      }
+    })
 
     return {saved: true}
   }

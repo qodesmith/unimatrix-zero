@@ -36,11 +36,16 @@ const ExportFileSchema = z.strictObject({
 
 export type ExportFile = z.infer<typeof ExportFileSchema>
 
-/** `folder` names the folder `per-thread` makes; null for one file. */
-const ExportPreviewResult = z.strictObject({
-  folder: z.string().min(1).nullable(),
-  files: z.array(ExportFileSchema).min(1),
-})
+/** One file, or a folder of them named after the Tree. */
+const ExportPreviewResult = z.union([
+  z.strictObject({folder: z.null(), files: z.tuple([ExportFileSchema])}),
+  z.strictObject({
+    folder: z.string().min(1),
+    files: z.array(ExportFileSchema).min(1),
+  }),
+])
+
+export type ExportFiles = z.infer<typeof ExportPreviewResult>
 
 export const EXPORT_COMMANDS = [
   ExportPreviewCommand,

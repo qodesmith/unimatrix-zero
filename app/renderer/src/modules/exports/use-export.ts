@@ -8,7 +8,7 @@ export type ExportTarget =
   | {kind: 'thread'; replyId: string}
   | {kind: 'tree'; treeName: string}
 
-export type TreeFormat = 'outline' | 'per-thread'
+export type TreeFormat = Exclude<ExportFormat['kind'], 'thread'>
 
 export interface ExportChoice {
   treeId: string

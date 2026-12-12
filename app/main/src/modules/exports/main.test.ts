@@ -129,6 +129,20 @@ describe('saving an Export', () => {
     ])
   })
 
+  test('a place the app can’t write to ends in words and a next step', async () => {
+    fs.chmodSync(dir, 0o500)
+
+    await expect(
+      createExports(deps).save(
+        TREE,
+        {kind: 'thread', replyId: ROOT_REPLY},
+        options
+      )
+    ).rejects.toThrow(
+      'The app isn’t allowed to save there. Pick another place to save it.'
+    )
+  })
+
   test('canceling the picker writes nothing', async () => {
     picked = null
 

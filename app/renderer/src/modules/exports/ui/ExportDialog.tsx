@@ -167,8 +167,6 @@ function Preview({preview}: {preview: ReturnType<typeof useExportPreview>}) {
   const {folder, files} = preview.data
   const [first] = files
 
-  if (!first) return null
-
   return (
     <section aria-label="Preview" className="flex min-h-0 flex-col gap-2">
       <p className="text-sm text-muted-foreground">
