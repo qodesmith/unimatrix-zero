@@ -560,6 +560,36 @@ it('answers main with the message when a one-shot fails', async () => {
   })
 })
 
+it('sends main a One-shot’s text as it’s written only when main asks for a stream', async () => {
+  const main = fakeMain()
+
+  const driver: ProviderDriver = {
+    ...createFakeDriver({delayMs: 0}),
+    async runOneShot(_input, _signal, onText) {
+      onText?.('Otters')
+
+      return 'Otters'
+    },
+  }
+
+  await runHost(main.port, () => driver)
+
+  main.command(oneShot)
+  await oneShotFinished(main.sent)
+  main.command({
+    ...oneShot,
+    requestId: 'summary-1',
+    request: {...oneShot.request, stream: true},
+  })
+  await expect
+    .poll(() => main.sent.filter(m => m.type === 'ONE_SHOT_FINISHED').length)
+    .toBe(2)
+
+  expect(main.sent.filter(m => m.type === 'ONE_SHOT_TEXT')).toEqual([
+    {type: 'ONE_SHOT_TEXT', requestId: 'summary-1', delta: 'Otters'},
+  ])
+})
+
 async function untilAborted(signal: AbortSignal): Promise<string> {
   return new Promise((_resolve, reject) => {
     signal.addEventListener('abort', () => reject(new Error('Canceled.')))

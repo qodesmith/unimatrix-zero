@@ -1,5 +1,9 @@
 import type {ContentEvent, Ending, ReplyRun} from '#modules/reply-runs/main'
-import type {ProviderDriver, ReplyRequest} from '@uz/contract/host'
+import type {
+  OneShotRequest,
+  ProviderDriver,
+  ReplyRequest,
+} from '@uz/contract/host'
 import type {
   Capabilities,
   Model,
@@ -50,6 +54,13 @@ flowchart LR
 ![The Reply's path, as a picture](https://example.com/fake-reply-path.png)
 
 That's the end of the fake Reply.`
+
+const SUMMARY = `**A canned summary** from the fake Provider. It streams word by word, the way a real Summary would, so the panel can be tried without an account.
+
+- The conversation covered a fake Prompt and a fake Reply.
+- Nothing in it was decided, since nothing in it was real.
+
+A Prompt containing \`/fail\` fails partway; \`/hang\` stops sending until the Summary is stopped.`
 
 const WORDS_BEFORE_TROUBLE = 12
 
@@ -120,6 +131,45 @@ export function createFakeDriver({
   sandbox = {available: true},
 }: FakeDriverOptions = {}): ProviderDriver {
   const probed = createProbeFeed(async () => sandbox)
+
+  /** A title asks for no stream, and gets a short answer at once. */
+  async function runOneShot(
+    request: OneShotRequest,
+    signal: AbortSignal,
+    onText: (delta: string) => void = () => undefined
+  ) {
+    if (!request.stream) return 'A fake one-shot answer.'
+
+    const behavior = behaviorOf(request.prompt)
+    const all = words(SUMMARY)
+
+    for (const word of all.slice(
+      0,
+      behavior === 'complete' ? undefined : WORDS_BEFORE_TROUBLE
+    )) {
+      await sleep(delayMs, signal)
+
+      if (signal.aborted) throw new Error('The fake Provider stopped.')
+
+      onText(word)
+    }
+
+    if (behavior === 'fail') {
+      throw new Error('The fake Provider failed on purpose.')
+    }
+
+    if (behavior === 'hang') {
+      if (!signal.aborted) {
+        await new Promise(resolve => {
+          signal.addEventListener('abort', resolve, {once: true})
+        })
+      }
+
+      throw new Error('The fake Provider stopped.')
+    }
+
+    return SUMMARY
+  }
 
   async function* write(
     request: ReplyRequest,
@@ -276,7 +326,7 @@ export function createFakeDriver({
     answerApproval: async () => undefined,
     forkSession: async () => ({sessionId: randomUUID(), messageId: null}),
     cutSession: async () => true,
-    runOneShot: async () => 'A fake one-shot answer.',
+    runOneShot,
     mcpSignIn: async () => undefined,
     checkMcpServers: async () => undefined,
     onMcpServerStatus: () => undefined,
