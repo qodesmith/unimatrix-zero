@@ -47,6 +47,8 @@ export const SummaryProgressEvent = z.strictObject({
   summaryId: z.uuid(),
   read: z.int().nonnegative(),
   parts: z.int().positive(),
+  /** How many parts are being read right now. */
+  atOnce: z.int().nonnegative(),
   /** True once every part is read and the combining pass runs. */
   combining: z.boolean(),
 })
