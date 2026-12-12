@@ -1,9 +1,11 @@
-import type {BrowserWindow, Session, WebContents} from 'electron'
+import type {Theme} from '@uz/contract/theme'
+import type {BrowserWindow, NativeTheme, Session, WebContents} from 'electron'
 
 import {fromPartial} from '@total-typescript/shoehorn'
+import {hearth} from '@uz/contract/theme'
 import {expect, it, vi} from 'vitest'
 
-import {hardenSession, lockWebRtc, showWhenReady} from './main'
+import {followTheme, hardenSession, lockWebRtc, showWhenReady} from './main'
 
 function fakeSession() {
   return {
@@ -81,4 +83,26 @@ it('keeps the window hidden on a Mac until its first paint', () => {
   fire('ready-to-show')
 
   expect(window.show).toHaveBeenCalledOnce()
+})
+
+it('darkens the title bar, menus and dialogs around a dark-only Theme in light mode', () => {
+  const native: Pick<NativeTheme, 'themeSource'> = {themeSource: 'light'}
+
+  const ocean: Theme = {
+    version: 1,
+    name: 'Ocean',
+    dark: {background: '#0b1622', foreground: '#dce7f2', primary: '#4fa3e0'},
+  }
+
+  followTheme(ocean, 'light', native)
+
+  expect(native.themeSource).toBe('dark')
+})
+
+it('leaves the title bar, menus and dialogs to the Mode when the Theme has both sets', () => {
+  const native: Pick<NativeTheme, 'themeSource'> = {themeSource: 'light'}
+
+  followTheme(hearth, 'system', native)
+
+  expect(native.themeSource).toBe('system')
 })
