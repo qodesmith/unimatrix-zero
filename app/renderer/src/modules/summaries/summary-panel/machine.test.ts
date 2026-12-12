@@ -226,8 +226,12 @@ describe('the Summary panel machine', () => {
 })
 
 describe('asking to discard on Close', () => {
-  it('asks for text neither copied nor saved, while running too', () => {
+  it('asks while running, with or without text yet', () => {
     expect(asksToDiscard(running)).toBe(true)
+    expect(asksToDiscard({...running, text: ''})).toBe(true)
+  })
+
+  it('asks for text neither copied nor saved', () => {
     expect(asksToDiscard(complete)).toBe(true)
     expect(asksToDiscard(stopped)).toBe(true)
   })
@@ -238,7 +242,6 @@ describe('asking to discard on Close', () => {
   })
 
   it('closes at once with no text to lose', () => {
-    expect(asksToDiscard({...running, text: ''})).toBe(false)
     expect(asksToDiscard({...stopped, text: ''})).toBe(false)
     expect(asksToDiscard(failed)).toBe(false)
   })

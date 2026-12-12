@@ -25,6 +25,7 @@ The layout, and which packages cross between processes, are in [README.md](../..
 - A machine has four parts: a state union, events named in the past tense (`opened`, `dismissed`), a pure transition that looks at the state first, and effects outside the machine.
 - Time, ids and random values come in the event (`{type: 'answered', answer, at}`), so the same events always give the same state.
 - Data from the query cache and from main stays out of machine state. The runner reads it beside the machine and sends an event when it changes what the machine should do.
+- Text main streams in and the window can't read back stays in the machine when its life matches the machine's. `summaries/summary-panel/machine.ts` is the example.
 
 ## Write the transitions with `machine()`, and run them with `useStateMachine`
 

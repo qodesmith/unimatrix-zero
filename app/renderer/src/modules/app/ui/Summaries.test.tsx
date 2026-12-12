@@ -349,6 +349,7 @@ it('shows a failure in main’s words, and retries under a new id on the same ta
   ])
 
   await button('Close').click()
+  await button('Discard').click()
   await expect.element(panel()).not.toBeInTheDocument()
 })
 

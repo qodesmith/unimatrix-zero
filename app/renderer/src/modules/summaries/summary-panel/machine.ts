@@ -101,11 +101,14 @@ export const summaryPanelTransition = machine<
   SummaryPanelEvent
 >(transitions)
 
-/** Close asks first only when it would lose text not yet copied or saved. */
+/**
+ * Close asks first while a Summary runs, or when it would lose text not yet
+ * copied or saved.
+ */
 export function asksToDiscard(state: SummaryPanelState) {
   switch (state.status) {
     case 'running':
-      return state.text !== ''
+      return true
     case 'complete':
     case 'stopped':
       return offersCopyAndSave(state) && !state.copiedOrSaved
