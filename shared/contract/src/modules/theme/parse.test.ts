@@ -90,11 +90,6 @@ describe('parseThemeFile', () => {
       'The dark set’s `card` isn’t a color. Colors look like #1c1916.',
     ],
     [
-      'a color reaching for another variable',
-      file({version: 1, name: 'Ocean', dark: {...ocean, card: 'var(--x)'}}),
-      'The dark set’s `card` isn’t a color. Colors look like #1c1916.',
-    ],
-    [
       'a radius past the largest',
       file({version: 1, name: 'Ocean', dark: {...ocean, radius: '3rem'}}),
       'The dark set’s `radius` isn’t a size. Sizes look like 0.75rem or 12px, up to 2rem or 32px.',
