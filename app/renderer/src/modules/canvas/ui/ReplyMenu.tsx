@@ -13,7 +13,6 @@ import {cn} from 'cn'
 import {MoreHorizontalIcon} from 'lucide-react'
 import {useState} from 'react'
 
-/** Hidden while the Reply streams, and on a failed one. */
 export function ReplyMenu({
   reply,
   className,

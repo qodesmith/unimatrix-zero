@@ -1,8 +1,12 @@
 import type {Desktop, TreeFiles} from '#modules/tree-files/main'
 import type {Trees} from '#modules/trees/main'
 import type {Turns} from '#modules/turns/main'
-import type {ExportOptions, ExportSource} from './markdown'
-import type {ExportFile, ExportFormat} from '@uz/contract/commands'
+import type {ExportSource} from './markdown'
+import type {
+  ExportFile,
+  ExportFormat,
+  ExportOptions,
+} from '@uz/contract/commands'
 import type {Model, ProviderId} from '@uz/contract/providers'
 
 import {modelName} from '@uz/contract/providers'
@@ -41,15 +45,16 @@ const WRITE_FAILURES: Record<
   EROFS: `That place can’t be written to. ${PICK_ANOTHER}`,
 }
 
-const FailureSchema = z.object({code: z.string(), message: z.string()})
+const MessageSchema = z.object({message: z.string()})
 
-/** A failed write ends in words the user can act on. */
+const CodeSchema = z.object({code: z.string()})
+
 async function saving(write: () => Promise<void>) {
   try {
     await write()
   } catch (error) {
     const known = KnownFailureSchema.safeParse(error).data
-    const message = FailureSchema.safeParse(error).data?.message
+    const message = MessageSchema.safeParse(error).data?.message
 
     throw new Error(
       known
@@ -70,7 +75,7 @@ async function newFolder(parent: string, name: string) {
 
       return folder
     } catch (error) {
-      if (FailureSchema.safeParse(error).data?.code !== 'EEXIST') throw error
+      if (CodeSchema.safeParse(error).data?.code !== 'EEXIST') throw error
     }
   }
 }

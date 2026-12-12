@@ -37,7 +37,6 @@ function reply(n: number, promptN: number): Reply {
   })
 }
 
-/** A root Turn, then a Fork into two Branches. */
 const turns = {
   prompts: [
     prompt(1, null, 'Plan a trip'),

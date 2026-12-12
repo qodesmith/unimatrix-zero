@@ -5,7 +5,7 @@ import {
   INLINE_IMAGE_SIZE_LIMIT,
 } from '#modules/attachments/main'
 import {LayoutSchema, LayoutUpdateSchema} from '#modules/layout/main'
-import {ModelChoiceSchema, ProviderIdSchema} from '#modules/providers/main'
+import {ModelChoiceSchema} from '#modules/providers/main'
 import {SearchTreesCommand, SearchTreesResult} from '#modules/search/main'
 import {SettingsSchema, SettingsUpdateSchema} from '#modules/settings/main'
 import {
@@ -34,12 +34,18 @@ import {z} from 'zod'
 
 import {EXPORT_COMMANDS, EXPORT_RESULTS} from './exports'
 import {MCP_SERVER_COMMANDS, MCP_SERVER_RESULTS} from './mcp-servers'
+import {SIGN_IN_COMMANDS} from './sign-in'
 import {SKILL_COMMANDS, SKILL_RESULTS} from './skills'
 import {TREE_FOLDER_COMMANDS, TreeWorkInFolderResult} from './tree-folder'
 import {TREE_LIST_COMMANDS, TREE_LIST_RESULTS} from './tree-list'
 import {TREE_PERMISSION_COMMANDS} from './tree-permissions'
 
-export type {ExportFile, ExportFiles, ExportFormat} from './exports'
+export type {
+  ExportFile,
+  ExportFiles,
+  ExportFormat,
+  ExportOptions,
+} from './exports'
 
 export {TREE_FOLDER_COMMANDS} from './tree-folder'
 
@@ -177,27 +183,6 @@ export const ReplyRetryCommand = z.strictObject({
 
 export const ReplyRetryResult = z.strictObject({
   reply: ReplySchema,
-})
-
-export const ProviderConnectCommand = z.strictObject({
-  type: z.literal('provider.connect'),
-  provider: ProviderIdSchema,
-})
-
-export const SignInOpenPageCommand = z.strictObject({
-  type: z.literal('sign-in.open-page'),
-  provider: ProviderIdSchema,
-})
-
-export const SignInCodeCommand = z.strictObject({
-  type: z.literal('sign-in.code'),
-  provider: ProviderIdSchema,
-  code: z.string().trim().min(1),
-})
-
-export const SignInCancelCommand = z.strictObject({
-  type: z.literal('sign-in.cancel'),
-  provider: ProviderIdSchema,
 })
 
 export const ImageLoadCommand = z.strictObject({
@@ -361,10 +346,7 @@ export const CommandSchema = z.discriminatedUnion('type', [
   ReplyRetryCommand,
   ReplyAnswerApprovalCommand,
   ReplyAnswerAdminAskCommand,
-  ProviderConnectCommand,
-  SignInOpenPageCommand,
-  SignInCodeCommand,
-  SignInCancelCommand,
+  ...SIGN_IN_COMMANDS,
   ImageLoadCommand,
   AttachmentAddCommand,
   SettingsUpdateCommand,

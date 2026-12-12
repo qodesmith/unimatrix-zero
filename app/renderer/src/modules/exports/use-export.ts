@@ -1,20 +1,19 @@
-import type {ExportFormat} from '@uz/contract/commands'
+import type {ExportFormat, ExportOptions} from '@uz/contract/commands'
 
 import {bridge} from '#modules/bridge/main'
 import {useMutation, useQuery} from '@tanstack/react-query'
 
 /** A Thread ends at its Reply; a Tree is exported whole. */
 export type ExportTarget =
-  | {kind: 'thread'; replyId: string}
+  | Extract<ExportFormat, {kind: 'thread'}>
   | {kind: 'tree'; treeName: string}
 
 export type TreeFormat = Exclude<ExportFormat['kind'], 'thread'>
 
-export interface ExportChoice {
+export interface ExportChoice extends ExportOptions {
   treeId: string
   target: ExportTarget
   treeFormat: TreeFormat
-  includeSystemPrompt: boolean
 }
 
 function asCommand({

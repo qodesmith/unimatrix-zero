@@ -67,11 +67,6 @@ function reply(n: number, promptN: number, extra: Partial<Reply>): Reply {
   }
 }
 
-/**
- * Root, then a Fork at its Reply: one Branch has Subagents and Forks again
- * into a stopped Reply and a complete one, the other ends in a failed Reply
- * under a new System prompt.
- */
 const source: ExportSource = {
   title: 'Lisbon trip',
   date: 'December 1, 2026',
@@ -247,5 +242,15 @@ describe('exportFiles', () => {
         {includeSystemPrompt: false}
       )
     ).toThrow('That Reply no longer exists.')
+  })
+
+  test('a Tree with no Prompts is refused', () => {
+    expect(() =>
+      exportFiles(
+        {...source, prompts: [], replies: []},
+        {kind: 'outline'},
+        {includeSystemPrompt: false}
+      )
+    ).toThrow('This Tree has nothing to export yet. Send a Prompt first.')
   })
 })

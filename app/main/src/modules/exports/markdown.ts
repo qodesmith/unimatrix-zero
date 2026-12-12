@@ -1,4 +1,9 @@
-import type {ExportFile, ExportFiles, ExportFormat} from '@uz/contract/commands'
+import type {
+  ExportFile,
+  ExportFiles,
+  ExportFormat,
+  ExportOptions,
+} from '@uz/contract/commands'
 import type {ProviderId} from '@uz/contract/providers'
 import type {
   ChangedFile,
@@ -15,10 +20,6 @@ export interface ExportSource {
   replies: Reply[]
   modelName: (provider: ProviderId, model: string) => string
   systemPromptText: (id: string) => string | null
-}
-
-export interface ExportOptions {
-  includeSystemPrompt: boolean
 }
 
 interface Exchange {
@@ -178,7 +179,7 @@ function replyBlocks(source: ExportSource, reply: Reply): string[] {
   ]
 }
 
-interface Writing {
+interface ExportContext {
   source: ExportSource
   options: ExportOptions
   label: Label
@@ -187,7 +188,7 @@ interface Writing {
 /** Returns the System prompt in effect after this exchange. */
 function writeExchange(
   out: string[],
-  {source, options, label}: Writing,
+  {source, options, label}: ExportContext,
   {prompt, reply}: Exchange,
   systemPromptId: string | null
 ) {

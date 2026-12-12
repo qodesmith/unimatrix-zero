@@ -1,6 +1,7 @@
 import type {ExportChoice, ExportTarget, TreeFormat} from '../use-export'
 
 import {Refusal} from '#modules/bridge/main'
+import {useCopy} from '#modules/clipboard/main'
 import {Button} from '#shadcn/ui/button'
 import {Checkbox} from '#shadcn/ui/checkbox'
 import {
@@ -20,11 +21,9 @@ import {
 } from '#shadcn/ui/field'
 import {Label} from '#shadcn/ui/label'
 import {RadioGroup, RadioGroupItem} from '#shadcn/ui/radio-group'
-import {useEffect, useId, useState} from 'react'
+import {useId, useState} from 'react'
 
 import {useExportPreview, useExportSave} from '../use-export'
-
-const COPIED_MS = 1500
 
 const TREE_FORMATS = [
   {
@@ -182,24 +181,14 @@ function Preview({preview}: {preview: ReturnType<typeof useExportPreview>}) {
 }
 
 function CopyButton({text}: {text: string | null}) {
-  const [copied, setCopied] = useState(false)
-
-  useEffect(() => {
-    if (!copied) return undefined
-
-    const timer = setTimeout(() => setCopied(false), COPIED_MS)
-
-    return () => clearTimeout(timer)
-  }, [copied])
+  const {copied, copy} = useCopy()
 
   return (
     <Button
       variant="outline"
       disabled={text === null}
       onClick={() => {
-        if (text === null) return
-
-        void navigator.clipboard.writeText(text).then(() => setCopied(true))
+        if (text !== null) copy(text)
       }}
     >
       {copied ? 'Copied' : 'Copy'}

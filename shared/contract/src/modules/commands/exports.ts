@@ -12,10 +12,14 @@ const ExportFormatSchema = z.discriminatedUnion('kind', [
 
 export type ExportFormat = z.infer<typeof ExportFormatSchema>
 
+const ExportOptionsSchema = z.strictObject({includeSystemPrompt: z.boolean()})
+
+export type ExportOptions = z.infer<typeof ExportOptionsSchema>
+
 const exportOf = {
   treeId: z.uuid(),
   format: ExportFormatSchema,
-  includeSystemPrompt: z.boolean(),
+  ...ExportOptionsSchema.shape,
 }
 
 const ExportPreviewCommand = z.strictObject({
