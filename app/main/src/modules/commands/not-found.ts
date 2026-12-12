@@ -1,11 +1,9 @@
-import type {Tree} from '@uz/contract/trees'
-
 export class NotFoundError extends Error {
   override name = 'NotFoundError'
 }
 
-export function found(tree: Tree | null): Tree {
-  if (!tree) throw new NotFoundError('That Tree no longer exists.')
+export function found<T>(value: T | null): T {
+  if (value === null) throw new NotFoundError('That Tree no longer exists.')
 
-  return tree
+  return value
 }

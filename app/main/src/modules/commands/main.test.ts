@@ -21,6 +21,7 @@ import {createSkills} from '#modules/skills/main'
 import {createSystemPrompts} from '#modules/system-prompts/main'
 import {createTreeRows, createTrees} from '#modules/trees/main'
 import {createTurns} from '#modules/turns/main'
+import {fromPartial} from '@total-typescript/shoehorn'
 import {
   AttachmentAddResult,
   PromptSendResult,
@@ -273,6 +274,7 @@ beforeEach(async () => {
       droppedPath: () => null,
       extract: async () => ({type: 'unsupported'}),
     }),
+    exports: fromPartial({}),
     images: {
       load: async url => {
         loaded.push(url)

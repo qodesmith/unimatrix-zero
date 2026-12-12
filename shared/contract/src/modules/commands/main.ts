@@ -32,11 +32,14 @@ import {
 } from '#modules/turns/main'
 import {z} from 'zod'
 
+import {EXPORT_COMMANDS, EXPORT_RESULTS} from './exports'
 import {MCP_SERVER_COMMANDS, MCP_SERVER_RESULTS} from './mcp-servers'
 import {SKILL_COMMANDS, SKILL_RESULTS} from './skills'
 import {TREE_FOLDER_COMMANDS, TreeWorkInFolderResult} from './tree-folder'
 import {TREE_LIST_COMMANDS, TREE_LIST_RESULTS} from './tree-list'
 import {TREE_PERMISSION_COMMANDS} from './tree-permissions'
+
+export type {ExportFile, ExportShape} from './exports'
 
 export {TREE_FOLDER_COMMANDS} from './tree-folder'
 
@@ -351,6 +354,7 @@ export const CommandSchema = z.discriminatedUnion('type', [
   ...MCP_SERVER_COMMANDS,
   ...SKILL_COMMANDS,
   ...TREE_FOLDER_COMMANDS,
+  ...EXPORT_COMMANDS,
   PromptSendCommand,
   PromptDeleteCommand,
   ReplyStopCommand,
@@ -402,6 +406,7 @@ const resultSchemas = {
   'tree.put-thread-in-folder': Done,
   'tree.set-folder-sync': TreeSchema,
   'tree.stop-working-in-folder': Done,
+  ...EXPORT_RESULTS,
   'prompt.send': PromptSendResult,
   'prompt.delete': PromptDeleteResult,
   'reply.stop': Done,

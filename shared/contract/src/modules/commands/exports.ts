@@ -1,0 +1,53 @@
+import {z} from 'zod'
+
+/**
+ * `thread`: root to `replyId` in one file. `outline`: the whole Tree in one
+ * file. `per-thread`: one file per Thread, in a folder named after the Tree.
+ */
+const ExportShapeSchema = z.discriminatedUnion('kind', [
+  z.strictObject({kind: z.literal('thread'), replyId: z.uuid()}),
+  z.strictObject({kind: z.literal('outline')}),
+  z.strictObject({kind: z.literal('per-thread')}),
+])
+
+export type ExportShape = z.infer<typeof ExportShapeSchema>
+
+const exportOf = {
+  treeId: z.uuid(),
+  shape: ExportShapeSchema,
+  includeSystemPrompt: z.boolean(),
+}
+
+const ExportPreviewCommand = z.strictObject({
+  type: z.literal('export.preview'),
+  ...exportOf,
+})
+
+/** Main writes the Export it builds itself, never text the window sends. */
+const ExportSaveCommand = z.strictObject({
+  type: z.literal('export.save'),
+  ...exportOf,
+})
+
+const ExportFileSchema = z.strictObject({
+  name: z.string().min(1),
+  markdown: z.string(),
+})
+
+export type ExportFile = z.infer<typeof ExportFileSchema>
+
+/** `folder` names the folder `per-thread` makes; null for one file. */
+const ExportPreviewResult = z.strictObject({
+  folder: z.string().min(1).nullable(),
+  files: z.array(ExportFileSchema).min(1),
+})
+
+export const EXPORT_COMMANDS = [
+  ExportPreviewCommand,
+  ExportSaveCommand,
+] as const
+
+export const EXPORT_RESULTS = {
+  'export.preview': ExportPreviewResult,
+  'export.save': z.strictObject({saved: z.boolean()}),
+} as const

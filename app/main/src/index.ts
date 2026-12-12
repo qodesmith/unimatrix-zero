@@ -24,6 +24,7 @@ import {createDesktop} from '#modules/desktop/main'
 import {readDevRun} from '#modules/dev/main'
 import {writeDeveloperFolder} from '#modules/developer-folder/main'
 import {createDroppedFiles} from '#modules/dropped-files/main'
+import {createExports} from '#modules/exports/main'
 import {
   extractionSession,
   extractionWindows,
@@ -407,6 +408,14 @@ function openWindow(db: Database) {
       treeFiles,
       connections,
       attachments,
+      exports: createExports({
+        trees,
+        turns,
+        treeFiles,
+        listedModels: provider => connections.models(provider),
+        desktop,
+        systemPromptText: id => systemPrompts.sentText(id),
+      }),
       images: createRemoteImages(globalThis.fetch),
       settings,
       systemPrompts,
