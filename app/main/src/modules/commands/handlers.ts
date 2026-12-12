@@ -10,6 +10,7 @@ import type {SettingsStore} from '#modules/settings/main'
 import type {Skills} from '#modules/skills/main'
 import type {Summaries} from '#modules/summaries/main'
 import type {SystemPrompts} from '#modules/system-prompts/main'
+import type {Themes} from '#modules/themes/main'
 import type {TreeFiles} from '#modules/tree-files/main'
 import type {Trees} from '#modules/trees/main'
 import type {Turns} from '#modules/turns/main'
@@ -20,6 +21,8 @@ import {collectionHandlers} from './collections'
 import {mcpServerHandlers} from './mcp-servers'
 import {NotFoundError, found} from './not-found'
 import {skillHandlers} from './skills'
+import {systemPromptHandlers} from './system-prompts'
+import {themeHandlers} from './themes'
 
 export {NotFoundError} from './not-found'
 
@@ -57,6 +60,7 @@ export interface HandlerDeps {
   images: RemoteImages
   settings: SettingsStore
   systemPrompts: SystemPrompts
+  themes: Themes
   mcpServers: McpServers
   mcp: Pick<
     Mcp,
@@ -95,15 +99,6 @@ function fileFound<T>(file: T | null | false): T {
   }
 
   return file
-}
-
-const GONE_FROM_LIBRARY = 'That System prompt is no longer in the library.'
-
-function publishLibrary(
-  systemPrompts: SystemPrompts,
-  publish: HandlerDeps['publish']
-) {
-  publish({type: 'SYSTEM_PROMPTS_CHANGED', systemPrompts: systemPrompts.list()})
 }
 
 export const handlers: Handlers = {
@@ -415,40 +410,13 @@ export const handlers: Handlers = {
     return saved
   },
 
-  'system-prompt.create': ({name, text}, {now, systemPrompts, publish}) => {
-    const entry = systemPrompts.create({name, text}, now())
-    publishLibrary(systemPrompts, publish)
-
-    return entry
-  },
-
-  'system-prompt.update': ({id, name, text}, {systemPrompts, publish}) => {
-    const entry = systemPrompts.update(id, {name, text})
-
-    if (!entry) throw new NotFoundError(GONE_FROM_LIBRARY)
-
-    publishLibrary(systemPrompts, publish)
-
-    return entry
-  },
-
-  'system-prompt.delete': ({id}, {systemPrompts, publish}) => {
-    const deleted = systemPrompts.delete(id)
-
-    if (!deleted) throw new NotFoundError(GONE_FROM_LIBRARY)
-
-    publishLibrary(systemPrompts, publish)
-
-    if (deleted.settings) {
-      publish({type: 'SETTINGS_CHANGED', settings: deleted.settings})
-    }
-
-    return {}
-  },
+  ...systemPromptHandlers,
 
   ...mcpServerHandlers,
 
   ...skillHandlers,
+
+  ...themeHandlers,
 
   'layout.update': ({changes}, {layout, publish}) => {
     const saved = layout.update(changes)

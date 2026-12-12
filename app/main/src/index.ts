@@ -40,6 +40,7 @@ import {createSettings} from '#modules/settings/main'
 import {createSkills} from '#modules/skills/main'
 import {createSummaries} from '#modules/summaries/main'
 import {createSystemPrompts} from '#modules/system-prompts/main'
+import {createThemes} from '#modules/themes/main'
 import {createTitles} from '#modules/titles/main'
 import {
   clearCopies,
@@ -118,6 +119,7 @@ function openWindow(db: Database) {
     lastModel: turns.lastModel(),
     settings: settings.read(),
     systemPrompts: systemPrompts.list(),
+    themes: themes.list(),
     ...mcp.snapshot(),
     skills: skills.list(),
     layout: layout.read(),
@@ -140,6 +142,7 @@ function openWindow(db: Database) {
 
   let appWindow: BrowserWindow | null = null
   const desktop = createDesktop(() => appWindow)
+  const themes = createThemes(db, desktop)
 
   const skills = createSkills({
     db,
@@ -391,6 +394,7 @@ function openWindow(db: Database) {
       images: createRemoteImages(globalThis.fetch),
       settings,
       systemPrompts,
+      themes,
       mcpServers: mcp.library,
       mcp,
       skills,

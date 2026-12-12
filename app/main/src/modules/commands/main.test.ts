@@ -19,6 +19,7 @@ import {createSearch} from '#modules/search/main'
 import {createSettings} from '#modules/settings/main'
 import {createSkills} from '#modules/skills/main'
 import {createSystemPrompts} from '#modules/system-prompts/main'
+import {createThemes} from '#modules/themes/main'
 import {createTreeRows, createTrees} from '#modules/trees/main'
 import {createTurns} from '#modules/turns/main'
 import {fromPartial} from '@total-typescript/shoehorn'
@@ -285,6 +286,7 @@ beforeEach(async () => {
     },
     settings,
     systemPrompts: createSystemPrompts(db, settings),
+    themes: createThemes(db, {pickSaveFile: async () => null}),
     mcpServers: createMcpServers(db),
     mcp: {...mcp, import: async () => imported},
     skills,
@@ -3519,5 +3521,46 @@ describe('Plugins', () => {
       },
     ])
     expect(clashesTold()).toEqual(told)
+  })
+})
+
+describe('Themes', () => {
+  const ocean = {
+    version: 1,
+    name: 'Ocean',
+    dark: {background: '#101820', foreground: '#e0e6ee', primary: '#4fa3ff'},
+  } as const
+
+  it('imports a Theme and tells every window the list', async () => {
+    const outcome = await send({type: 'theme.import', theme: ocean})
+
+    expect(outcome).toEqual({
+      ok: true,
+      value: {
+        entry: {id: expect.any(String), builtIn: false, theme: ocean},
+        replaced: false,
+      },
+    })
+    expect(published).toEqual([
+      {
+        type: 'THEMES_CHANGED',
+        themes: [
+          expect.objectContaining({id: 'hearth'}),
+          expect.objectContaining({theme: ocean}),
+        ],
+      },
+    ])
+  })
+
+  it('says a Theme no longer in the list can’t be exported', async () => {
+    expect(await send({type: 'theme.export', id: crypto.randomUUID()})).toEqual(
+      {
+        ok: false,
+        error: {
+          code: 'not-found',
+          message: 'That theme is no longer in the list.',
+        },
+      }
+    )
   })
 })
