@@ -28,6 +28,7 @@ import {
   SettingsProvider,
 } from '#modules/settings/main'
 import {SkillsProvider} from '#modules/skills/main'
+import {SummariesProvider, SummaryPanel} from '#modules/summaries/main'
 import {SystemPromptsProvider} from '#modules/system-prompts/main'
 import {
   LinkedFolderContext,
@@ -67,9 +68,11 @@ export function App() {
                   <ConnectionsProvider>
                     <LiveReplies>
                       <TreeFilesProvider>
-                        <TooltipProvider>
-                          <AppLayout />
-                        </TooltipProvider>
+                        <SummariesProvider>
+                          <TooltipProvider>
+                            <AppLayout />
+                          </TooltipProvider>
+                        </SummariesProvider>
                       </TreeFilesProvider>
                       <SnapshotsWaiting />
                       <OutsideSandboxNotice />
@@ -164,6 +167,7 @@ function AppLayout() {
             </>
           )}
           <TreeFilePreview container={inset} />
+          <SummaryPanel />
         </SidebarInset>
       </LayoutSidebar>
       <SearchPalette

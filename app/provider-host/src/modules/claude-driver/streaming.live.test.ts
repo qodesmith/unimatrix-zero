@@ -2902,30 +2902,30 @@ describe.skipIf(!program || !configDir)('a live Claude', () => {
     fs.rmSync(own, {recursive: true, force: true})
   }, 300_000)
 
-  it('[dep:claude-one-shot-no-tools] runs a one-shot with no tools at all', async () => {
+  it('[dep:claude-one-shot-no-tools] runs a one-shot with no tools at all on the Model it is given, streaming its answer', async () => {
     const inits: unknown[] = []
+    const written: string[] = []
 
-    const answer = await runClaudeOneShot(
-      {
-        query: params => {
-          const running = query(params)
+    function watchingInits(params: Parameters<typeof query>[0]) {
+      const running = query(params)
 
-          async function* watched() {
-            for await (const message of running) {
-              if (message.type === 'system' && message.subtype === 'init') {
-                inits.push(message.tools)
-              }
-
-              yield message
-            }
+      async function* watched() {
+        for await (const message of running) {
+          if (message.type === 'system' && message.subtype === 'init') {
+            inits.push({tools: message.tools, model: message.model})
           }
 
-          return Object.assign(watched(), {close: () => running.close()})
-        },
-        env: process.env,
-      },
+          yield message
+        }
+      }
+
+      return Object.assign(watched(), {close: () => running.close()})
+    }
+
+    const answer = await runClaudeOneShot(
+      {query: watchingInits, env: process.env, store: fakeStore().client},
       {
-        model: 'haiku',
+        model: 'sonnet',
         prompt:
           'Run `pwd`, then reply with what it printed, or NONE if you can’t.',
         vendorProgram: {
@@ -2936,12 +2936,129 @@ describe.skipIf(!program || !configDir)('a live Claude', () => {
           configDir,
         },
       },
-      new AbortController().signal
+      new AbortController().signal,
+      delta => written.push(delta)
     )
 
-    expect(inits).toEqual([[]])
+    expect(inits).toEqual([{tools: [], model: expect.stringMatching(/sonnet/)}])
     expect(answer).not.toContain(configDir)
+    expect(written.join('')).toBe(answer)
   }, 120_000)
+
+  it('[dep:claude-fork-one-shot] answers in a fork of a Reply’s session with no tools, remembering the Thread up to that Reply, appending nothing to the app’s copy and leaving no transcript behind', async () => {
+    const live = liveDriver([])
+    const store = fakeStore()
+    const idle = heldIdle()
+    const exits: Promise<unknown>[] = []
+    const inits: unknown[] = []
+    const written: string[] = []
+
+    function watchingInits(params: Parameters<typeof query>[0]) {
+      const running = query(params)
+
+      async function* watched() {
+        for await (const message of running) {
+          if (message.type === 'system' && message.subtype === 'init') {
+            inits.push({tools: message.tools, model: message.model})
+          }
+
+          yield message
+        }
+      }
+
+      return Object.assign(watched(), {close: () => running.close()})
+    }
+
+    const driver = createClaudeDriver({
+      store: store.client,
+      whenIdle: idle.whenIdle,
+      spawn: options => {
+        const child = spawnClaude(options)
+        exits.push(
+          new Promise(resolve => {
+            child.on('exit', resolve)
+          })
+        )
+
+        return child
+      },
+    })
+
+    const told = await Array.fromAsync(
+      driver.startReply(
+        live.request(
+          'Run `echo TEAL` with your Bash tool, then reply with only what it printed.',
+          null
+        )
+      )
+    )
+
+    const {session} = recordedIn(told)
+
+    const later = await Array.fromAsync(
+      driver.startReply(
+        live.request(
+          'Now reply with the single word PLUM.',
+          continuing(session)
+        )
+      )
+    )
+
+    expect(toolCallsIn(told).map(call => call.toolName)).toContain('Bash')
+    expect(later.at(-1)).toMatchObject({status: 'complete'})
+
+    idle.pass()
+    await Promise.all(exits)
+
+    const projects = path.join(configDir, 'projects')
+    const filesBefore = fs.readdirSync(projects, {recursive: true})
+    const kept = store.entriesOf(projectKeyOf(configDir), session.sessionId)
+    const asked = store.asked.length
+    const resumedBefore = new Set(fs.readdirSync(os.tmpdir()))
+
+    const answer = await runClaudeOneShot(
+      {query: watchingInits, env: process.env, store: store.client},
+      {
+        model: 'haiku',
+        prompt:
+          'List every word you have replied with in this conversation, in order, and nothing else.',
+        vendorProgram: live.request('', null).vendorProgram,
+        fork: {...session, subagentIds: []},
+      },
+      new AbortController().signal,
+      delta => written.push(delta)
+    )
+
+    expect(inits).toEqual([{tools: [], model: expect.stringMatching(/haiku/)}])
+    expect(answer).toMatch(/TEAL/)
+    expect(answer).not.toMatch(/PLUM/)
+    expect(answer).not.toContain(configDir)
+    expect(written.join('')).toBe(answer)
+    expect(store.asked.slice(asked)).not.toContain('append')
+    expect(store.entriesOf(projectKeyOf(configDir), session.sessionId)).toEqual(
+      kept
+    )
+    expect(fs.readdirSync(projects, {recursive: true})).toEqual(filesBefore)
+    // The SDK's temporary config folder, which it empties once `claude` exits.
+    await expect
+      .poll(() =>
+        fs
+          .readdirSync(os.tmpdir())
+          .filter(
+            name =>
+              name.startsWith('claude-resume-') && !resumedBefore.has(name)
+          )
+          .flatMap(name =>
+            fs
+              .readdirSync(path.join(os.tmpdir(), name), {
+                recursive: true,
+                withFileTypes: true,
+              })
+              .filter(entry => entry.isFile())
+          )
+      )
+      .toEqual([])
+  }, 300_000)
 
   it('[dep:synthetic-model-name] marks the message it makes up for a failed Reply by the Model name <synthetic>, with no isSynthetic flag', async () => {
     const live = liveDriver([])

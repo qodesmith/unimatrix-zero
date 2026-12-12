@@ -29,6 +29,7 @@ import {codexArgs, codexEnvironment} from './environment'
 import {MCP_CHECK_TIMEOUT_MS, checkMcpServers} from './mcp-check'
 import {createMcpStatuses} from './mcp-servers'
 import {MCP_SIGN_IN_TIMEOUT_MS, signInToMcp} from './mcp-sign-in'
+import {runCodexOneShot} from './one-shot'
 import {portFree} from './port'
 import {SIGN_IN_TIMEOUT_MS, createCodexSignIn} from './sign-in'
 import {IDLE_CLOSE_MS, createCodexReplies} from './streaming'
@@ -177,7 +178,16 @@ export function createCodexDriver({
     },
     forkSession: notYet,
     cutSession: replies.cutSession,
-    runOneShot: notYet,
+    runOneShot: async (request, signal, onText) =>
+      runCodexOneShot(
+        {
+          open: async vendorProgram => open(vendorProgram, createMcpStatuses()),
+          store,
+        },
+        request,
+        signal,
+        onText
+      ),
     mcpSignIn,
     checkMcpServers: async ({servers, vendorProgram}) =>
       checkMcpServers(

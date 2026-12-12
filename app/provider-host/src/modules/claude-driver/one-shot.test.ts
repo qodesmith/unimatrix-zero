@@ -1,8 +1,14 @@
 import type {OneShotMessage, OneShotQuery} from './one-shot'
+import type {SessionEntry} from '@uz/contract/host'
 
+import {fakeStore} from '#modules/test-store/main'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
 import {expect, it} from 'vitest'
 
 import {runClaudeOneShot} from './one-shot'
+import {projectKeyOf} from './transcripts'
 
 const request = {
   model: 'haiku',
@@ -57,7 +63,7 @@ it('asks claude once, with no tools, settings or saved session and the prompt de
   const claude = fakeClaude(answered)
 
   const text = await runClaudeOneShot(
-    {query: claude.query, env: {PATH: '/bin'}},
+    {query: claude.query, env: {PATH: '/bin'}, store: fakeStore().client},
     request,
     notCanceled
   )
@@ -81,6 +87,7 @@ it('asks claude once, with no tools, settings or saved session and the prompt de
         persistSession: false,
         maxTurns: 1,
         verbatimPrompts: true,
+        includePartialMessages: true,
         model: 'haiku',
       },
     },
@@ -94,7 +101,11 @@ it('rejects with the message of a success result marked as an error', async () =
   ])
 
   await expect(
-    runClaudeOneShot({query: claude.query, env: {}}, request, notCanceled)
+    runClaudeOneShot(
+      {query: claude.query, env: {}, store: fakeStore().client},
+      request,
+      notCanceled
+    )
   ).rejects.toThrow('Limit hit.')
 })
 
@@ -103,7 +114,7 @@ it('answers only once claude has exited by itself', async () => {
   const claude = fakeClaude(answered, exit.promise)
 
   const text = runClaudeOneShot(
-    {query: claude.query, env: {}},
+    {query: claude.query, env: {}, store: fakeStore().client},
     request,
     notCanceled
   )
@@ -128,7 +139,7 @@ it('ends a claude that hangs once main cancels the one-shot', async () => {
   const cancel = new AbortController()
 
   const text = runClaudeOneShot(
-    {query: claude.query, env: {}},
+    {query: claude.query, env: {}, store: fakeStore().client},
     request,
     cancel.signal
   )
@@ -144,7 +155,7 @@ it('lets claude exit by itself when the cancel comes after its answer', async ()
   const cancel = new AbortController()
 
   const text = runClaudeOneShot(
-    {query: claude.query, env: {}},
+    {query: claude.query, env: {}, store: fakeStore().client},
     request,
     cancel.signal
   )
@@ -155,4 +166,107 @@ it('lets claude exit by itself when the cancel comes after its answer', async ()
 
   await expect(text).resolves.toBe('Otters')
   expect(claude.closes()).toBe(0)
+})
+
+function textDelta(text: string): OneShotMessage {
+  return {
+    type: 'stream_event',
+    event: {
+      type: 'content_block_delta',
+      index: 0,
+      delta: {type: 'text_delta', text},
+    },
+  }
+}
+
+it('hands on the answer’s text as claude writes it, not its thinking, and answers with the whole', async () => {
+  const claude = fakeClaude([
+    {type: 'system'},
+    {
+      type: 'stream_event',
+      event: {
+        type: 'content_block_delta',
+        index: 0,
+        delta: {
+          type: 'thinking_delta',
+          thinking: 'Hmm',
+          estimated_tokens: null,
+        },
+      },
+    },
+    textDelta('Ott'),
+    textDelta('ers'),
+    {type: 'result', subtype: 'success', is_error: false, result: 'Otters'},
+  ])
+
+  const written: string[] = []
+
+  const text = await runClaudeOneShot(
+    {query: claude.query, env: {}, store: fakeStore().client},
+    request,
+    notCanceled,
+    delta => written.push(delta)
+  )
+
+  expect(written).toEqual(['Ott', 'ers'])
+  expect(text).toBe('Otters')
+})
+
+function entry(uuid: string): SessionEntry {
+  return {type: 'user', uuid}
+}
+
+it('answers in a fork of the Reply’s session read from the app’s copy through the served entry, keeping nothing of the fork', async () => {
+  const configDir = fs.mkdtempSync(path.join(os.tmpdir(), 'uz-one-shot-'))
+  const store = fakeStore()
+  const projectKey = projectKeyOf(configDir)
+  const session = {projectKey, sessionId: 'thread'}
+
+  try {
+    await store.client.append(session, [entry('a'), entry('b'), entry('c')])
+    const claude = fakeClaude(answered)
+
+    await runClaudeOneShot(
+      {query: claude.query, env: {}, store: store.client},
+      {
+        ...request,
+        vendorProgram: {...request.vendorProgram, configDir},
+        fork: {
+          sessionId: 'thread',
+          messageId: 'b',
+          servedThrough: 'b',
+          subagentIds: [],
+        },
+      },
+      notCanceled
+    )
+
+    const options = claude.asked[0]?.options
+
+    expect(options).toMatchObject({
+      tools: [],
+      resume: 'thread',
+      forkSession: true,
+      resumeSessionAt: 'b',
+    })
+    expect(options).not.toHaveProperty('persistSession')
+
+    const appCopy = options?.sessionStore
+
+    await expect(
+      appCopy?.load({projectKey: 'elsewhere', sessionId: 'thread'})
+    ).resolves.toEqual([entry('a'), entry('b')])
+
+    await appCopy?.append({projectKey, sessionId: 'thread'}, [entry('d')])
+    await appCopy?.append({projectKey, sessionId: 'fork'}, [entry('d')])
+
+    expect(store.entriesOf(projectKey, 'thread')).toEqual([
+      entry('a'),
+      entry('b'),
+      entry('c'),
+    ])
+    expect(store.entriesOf(projectKey, 'fork')).toEqual([])
+  } finally {
+    fs.rmSync(configDir, {recursive: true, force: true})
+  }
 })

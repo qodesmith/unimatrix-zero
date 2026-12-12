@@ -8,6 +8,7 @@ import type {
   Usage,
 } from '#modules/providers/main'
 import type {ApprovalAnswer, ReplyEvent} from '#modules/turns/main'
+import type {OneShotRequest} from './one-shot'
 import type {SignInRequest} from './sign-in-request'
 
 import {HostAttachmentSchema} from '#modules/attachments/main'
@@ -36,12 +37,25 @@ import {
 import {z} from 'zod'
 
 import {
+  OneShotFinishedMessage,
+  OneShotRequestSchema,
+  OneShotTextMessage,
+} from './one-shot'
+import {
   SessionStoreRequestSchema,
   SessionStoreValueSchema,
 } from './session-store'
 import {SignInRequestSchema} from './sign-in-request'
 
 export * from './session-store'
+
+export {
+  OneShotFinishedMessage,
+  OneShotRequestSchema,
+  OneShotTextMessage,
+} from './one-shot'
+
+export type {OneShotFinished, OneShotFork, OneShotRequest} from './one-shot'
 
 export type {SignInRequest} from './sign-in-request'
 
@@ -244,14 +258,6 @@ export const HostMcpServerStatusMessage = McpServerStatusEvent.omit({
 
 export type HostMcpServerStatus = z.infer<typeof HostMcpServerStatusMessage>
 
-export const OneShotRequestSchema = z.strictObject({
-  model: z.string().min(1),
-  prompt: z.string().min(1),
-  vendorProgram: SignInRequestSchema,
-})
-
-export type OneShotRequest = z.infer<typeof OneShotRequestSchema>
-
 export interface ProviderDriver {
   readonly capabilities: Capabilities
   readConnection(): Promise<Connection>
@@ -288,8 +294,15 @@ export interface ProviderDriver {
     session: DeletionCut
     vendorProgram: SignInRequest
   }): Promise<boolean>
-  /** Once `signal` aborts, a driver still waiting ends its vendor program. */
-  runOneShot(input: OneShotRequest, signal: AbortSignal): Promise<string>
+  /**
+   * Once `signal` aborts, a driver still waiting ends its vendor program.
+   * `onText` gets the answer as it's written; the result is the whole of it.
+   */
+  runOneShot(
+    input: OneShotRequest,
+    signal: AbortSignal,
+    onText?: (delta: string) => void
+  ): Promise<string>
   /** Resolves once the vendor program holds the server's tokens. */
   mcpSignIn(
     request: McpSignInRequest,
@@ -390,17 +403,6 @@ export const SandboxProbedMessage = z.strictObject({
 
 export type SandboxProbed = Omit<z.infer<typeof SandboxProbedMessage>, 'type'>
 
-export const OneShotFinishedMessage = z.strictObject({
-  type: z.literal('ONE_SHOT_FINISHED'),
-  requestId: z.string().min(1),
-  outcome: z.discriminatedUnion('ok', [
-    z.strictObject({ok: z.literal(true), text: z.string()}),
-    z.strictObject({ok: z.literal(false), message: z.string()}),
-  ]),
-})
-
-export type OneShotFinished = z.infer<typeof OneShotFinishedMessage>
-
 export const McpSignInPageMessage = z.strictObject({
   type: z.literal('MCP_SIGN_IN_PAGE'),
   requestId: z.string().min(1),
@@ -434,6 +436,7 @@ export const HostMessageSchema = z.discriminatedUnion('type', [
   ReplyRecordedMessage,
   SessionCutMessage,
   OneShotFinishedMessage,
+  OneShotTextMessage,
   SignInUpdateSchema,
   SessionStoreMessage,
   HostMcpServerStatusMessage,

@@ -5,6 +5,7 @@ import {useId} from 'react'
 
 import {useSettings, useUpdateSettings} from '../use-settings'
 import {Choice, ChoiceOptions, Group, Toggle} from './Controls'
+import {SummaryPrompts} from './SummaryPrompts'
 
 const FONT_SIZES = Array.from(
   {length: (FONT_SIZE.max - FONT_SIZE.min) / FONT_SIZE.step + 1},
@@ -127,6 +128,7 @@ export function ChatSection() {
         checked={settings.escStopsReply}
         onChange={escStopsReply => void update({escStopsReply})}
       />
+      <SummaryPrompts />
     </>
   )
 }

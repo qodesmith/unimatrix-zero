@@ -913,6 +913,73 @@ describe('a stopped Reply its Provider never saved, whose Turn compacted the ses
   })
 })
 
+describe('a Thread summary on the Reply’s own Model', () => {
+  it('reads a fork of the Reply’s session, served only through it once the session compacted after it, and asks the host nothing', () => {
+    const {first, third} = compactedThread()
+
+    expect(turns.summaryFork(treeId, first, HAIKU)).toEqual({
+      sessionId: 's1',
+      messageId: 'm1',
+      servedThrough: 'm1',
+      subagentIds: [],
+    })
+    expect(turns.summaryFork(treeId, third, HAIKU)).toEqual({
+      sessionId: 's1',
+      messageId: 'm3',
+      subagentIds: [],
+    })
+    expect(hostCommands).toEqual([])
+  })
+
+  it('carries the ids of the Thread’s Subagents on that Provider', () => {
+    const root = sendPrompt(null)
+    fromHost(root, {
+      type: 'SUBAGENT_STARTED',
+      subagentId: 'a1',
+      task: null,
+      model: null,
+    })
+    record(root)
+    finish(root)
+
+    expect(turns.summaryFork(treeId, root, HAIKU)?.subagentIds).toEqual(['a1'])
+    expect(
+      turns.summaryFork(treeId, root, {provider: 'chatgpt', model: 'gpt-5'})
+    ).toBeNull()
+  })
+
+  it('has nothing to fork from a Reply its Provider never saved', () => {
+    const cutShort = sendPrompt(null)
+    stopUnrecorded(cutShort)
+
+    expect(turns.summaryFork(treeId, cutShort, picked)).toBeNull()
+  })
+})
+
+describe('the Context window of a Model', () => {
+  it('is the one the newest Reply on that Provider and Model reported', () => {
+    const older = sendPrompt(null)
+    fromHost(older, {
+      type: 'RUN_FINISHED',
+      status: 'complete',
+      contextWindow: 200_000,
+    })
+    clock = new Date(clock.getTime() + 1000)
+    const newer = sendPrompt(older)
+    fromHost(newer, {
+      type: 'RUN_FINISHED',
+      status: 'complete',
+      contextWindow: 1_000_000,
+    })
+    clock = new Date(clock.getTime() + 1000)
+    const unreported = sendPrompt(newer)
+    finish(unreported)
+
+    expect(turns.contextWindow(picked)).toBe(1_000_000)
+    expect(turns.contextWindow(HAIKU)).toBeNull()
+  })
+})
+
 describe('a Reply after a Compaction in its Claude session', () => {
   it('still rewinds for a Retry, cuts after deleting Turns and forks the whole session for a Branch', () => {
     const first = savedRoot()

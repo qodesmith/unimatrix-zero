@@ -16,6 +16,13 @@ import path from 'node:path'
 import {z} from 'zod'
 
 import {exportFiles} from './markdown'
+import {saving} from './saving'
+
+export type {ExportSource, OutlineBranch} from './markdown'
+
+export {outlineTree, outlineUnits, safeName, threadTurns} from './markdown'
+
+export {saving} from './saving'
 
 export interface ExportsDeps {
   trees: Pick<Trees, 'get'>
@@ -30,41 +37,12 @@ export type Exports = ReturnType<typeof createExports>
 
 const DATE = new Intl.DateTimeFormat('en-US', {dateStyle: 'long'})
 
-const PICK_ANOTHER = 'Pick another place to save it.'
-
-const KnownFailureSchema = z.object({
-  code: z.enum(['ENOSPC', 'EACCES', 'EPERM', 'EROFS']),
-})
-
-const WRITE_FAILURES: Record<
-  z.infer<typeof KnownFailureSchema>['code'],
-  string
-> = {
-  ENOSPC: `The disk is full. Free some space, or ${PICK_ANOTHER.toLowerCase()}`,
-  EACCES: `The app isn’t allowed to save there. ${PICK_ANOTHER}`,
-  EPERM: `The app isn’t allowed to save there. ${PICK_ANOTHER}`,
-  EROFS: `That place can’t be written to. ${PICK_ANOTHER}`,
+/** How an Export or a Summary dates itself. */
+export function longDate(at: Date) {
+  return DATE.format(at)
 }
-
-const MessageSchema = z.object({message: z.string()})
 
 const CodeSchema = z.object({code: z.string()})
-
-async function saving(write: () => Promise<void>) {
-  try {
-    await write()
-  } catch (error) {
-    const known = KnownFailureSchema.safeParse(error).data
-    const message = MessageSchema.safeParse(error).data?.message
-
-    throw new Error(
-      known
-        ? WRITE_FAILURES[known.code]
-        : `The Export couldn’t be saved (${message ?? 'unknown error'}). ${PICK_ANOTHER}`,
-      {cause: error}
-    )
-  }
-}
 
 /** A folder already there keeps its files: the Export takes the next free name. */
 async function newFolder(parent: string, name: string) {
@@ -98,7 +76,7 @@ export function createExports({
 
     return {
       title: treeName(tree),
-      date: DATE.format(new Date(tree.createdAt)),
+      date: longDate(new Date(tree.createdAt)),
       prompts,
       replies: await treeFiles.withChangedFiles(treeId, replies),
       modelName: (provider, model) => modelName(listedModels(provider), model),
@@ -122,7 +100,7 @@ export function createExports({
 
     if (target === null) return {saved: false}
 
-    await saving(async () => fs.writeFile(target, markdown))
+    await saving('Export', async () => fs.writeFile(target, markdown))
 
     return {saved: true}
   }
@@ -132,7 +110,7 @@ export function createExports({
 
     if (parent === null) return {saved: false}
 
-    await saving(async () => {
+    await saving('Export', async () => {
       const target = await newFolder(parent, folder)
 
       try {
@@ -149,6 +127,8 @@ export function createExports({
   }
 
   return {
+    source: sourceOf,
+
     preview,
 
     async save(treeId: string, format: ExportFormat, options: ExportOptions) {

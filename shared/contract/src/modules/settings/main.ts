@@ -41,7 +41,8 @@ function thresholdSchema({min, max}: CompactionThresholdRange) {
  * The Permission mode reaches every Tree from its next Reply; the Compaction
  * Settings reach every Thread from its next Reply, and no Tree has its own; the
  * default System prompt and the Tools defaults reach only Trees created later;
- * every other key never reaches the AI.
+ * the Summary prompts reach every Summary made later; every other key never
+ * reaches the AI.
  */
 export const SettingsSchema = z.strictObject({
   themeMode: ThemeModeSchema,
@@ -56,6 +57,9 @@ export const SettingsSchema = z.strictObject({
   sendKey: SendKeySchema,
   reReadNote: z.boolean(),
   escStopsReply: z.boolean(),
+  /** Null is the app's default (`summaryPrompt` in `summaries`). */
+  threadSummaryPrompt: z.string().trim().min(1).nullable(),
+  treeSummaryPrompt: z.string().trim().min(1).nullable(),
   openFilesAs: OpenFilesAsSchema,
   claudeAutoCompaction: z.boolean(),
   claudeCompactionThreshold: thresholdSchema(COMPACTION_THRESHOLD.claude),
@@ -76,6 +80,8 @@ export const DEFAULT_SETTINGS: Settings = {
   sendKey: 'enter',
   reReadNote: true,
   escStopsReply: true,
+  threadSummaryPrompt: null,
+  treeSummaryPrompt: null,
   openFilesAs: 'source',
   claudeAutoCompaction: true,
   claudeCompactionThreshold: null,

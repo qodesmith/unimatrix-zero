@@ -24,6 +24,7 @@
     "./skills": "./src/modules/skills/main.ts",
     "./settings": "./src/modules/settings/main.ts",
     "./state-machine": "./src/modules/state-machine/main.ts",
+    "./summaries": "./src/modules/summaries/main.ts",
     "./system-prompts": "./src/modules/system-prompts/main.ts",
     "./theme": "./src/modules/theme/main.ts",
     "./tools": "./src/modules/tools/main.ts",

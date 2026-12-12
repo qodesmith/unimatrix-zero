@@ -34,6 +34,29 @@ interface OpenOptions {
   migrationsFolder: string
 }
 
+/** Null once `tell` has told the user why their data can't be opened. */
+export function openAppData(
+  userData: string,
+  migrationsFolder: string,
+  tell: (title: string, message: string) => void
+): Database | null {
+  try {
+    return openDatabase({
+      file: path.join(dataFolderOf(userData), 'unimatrix.sqlite'),
+      migrationsFolder,
+    })
+  } catch (error) {
+    tell(
+      'Unimatrix Zero can’t open your data',
+      error instanceof DatabaseOpenError
+        ? error.message
+        : `Something unexpected went wrong while opening it (${String(error)}).`
+    )
+
+    return null
+  }
+}
+
 export function openDatabase({file, migrationsFolder}: OpenOptions): Database {
   const onDisk = file !== ':memory:'
 

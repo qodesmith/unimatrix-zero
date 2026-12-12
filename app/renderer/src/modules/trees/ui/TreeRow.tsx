@@ -3,6 +3,7 @@ import type {Collection, Tree} from '@uz/contract/trees'
 import type {KeyboardEvent, MouseEvent} from 'react'
 
 import {ExportDialog} from '#modules/exports/main'
+import {SummaryDialog, treeSummaryTitle} from '#modules/summaries/main'
 import {
   WorkInFolderDialog,
   useShownReplyOf,
@@ -77,6 +78,7 @@ export function TreeRow({
   const moveFiles = useWorkInFolder(tree.id, shownReply, {move: true})
   const linking = workInFolder.linking || moveFiles.linking
   const [exporting, setExporting] = useState(false)
+  const [summarizing, setSummarizing] = useState(false)
 
   function onKeyDown(event: KeyboardEvent) {
     if (event.key === 'F2') onStartRename()
@@ -173,6 +175,9 @@ export function TreeRow({
               />
             </DropdownMenuSubContent>
           </DropdownMenuSub>
+          <DropdownMenuItem onClick={() => setSummarizing(true)}>
+            Summarize this Tree…
+          </DropdownMenuItem>
           <DropdownMenuItem onClick={() => setExporting(true)}>
             Export Tree…
           </DropdownMenuItem>
@@ -189,6 +194,13 @@ export function TreeRow({
         onOpenChange={setExporting}
         treeId={tree.id}
         target={{kind: 'tree', treeName: treeName(tree)}}
+      />
+      <SummaryDialog
+        open={summarizing}
+        onOpenChange={setSummarizing}
+        treeId={tree.id}
+        target={{kind: 'tree'}}
+        title={treeSummaryTitle(treeName(tree))}
       />
     </SidebarMenuItem>
   )

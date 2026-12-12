@@ -1,6 +1,7 @@
 import type {Reply} from '@uz/contract/turns'
 
 import {ExportDialog} from '#modules/exports/main'
+import {SummaryDialog, threadSummaryTitle} from '#modules/summaries/main'
 import {useReply} from '#modules/turns/main'
 import {Button} from '#shadcn/ui/button'
 import {
@@ -11,7 +12,9 @@ import {
 } from '#shadcn/ui/dropdown-menu'
 import {cn} from 'cn'
 import {MoreHorizontalIcon} from 'lucide-react'
-import {useState} from 'react'
+import {use, useState} from 'react'
+
+import {CanvasContext} from '../canvas-context'
 
 export function ReplyMenu({
   reply,
@@ -22,6 +25,8 @@ export function ReplyMenu({
 }) {
   const {status} = useReply(reply)
   const [exporting, setExporting] = useState(false)
+  const [summarizing, setSummarizing] = useState(false)
+  const prompt = use(CanvasContext)?.index.promptById.get(reply.promptId)
 
   if (status === 'streaming' || status === 'failed') return null
 
@@ -41,6 +46,9 @@ export function ReplyMenu({
           <MoreHorizontalIcon className="size-3.5" />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-auto">
+          <DropdownMenuItem onClick={() => setSummarizing(true)}>
+            Summarize up to here…
+          </DropdownMenuItem>
           <DropdownMenuItem onClick={() => setExporting(true)}>
             Export Thread…
           </DropdownMenuItem>
@@ -51,6 +59,13 @@ export function ReplyMenu({
         onOpenChange={setExporting}
         treeId={reply.treeId}
         target={{kind: 'thread', replyId: reply.id}}
+      />
+      <SummaryDialog
+        open={summarizing}
+        onOpenChange={setSummarizing}
+        treeId={reply.treeId}
+        target={{kind: 'thread', replyId: reply.id}}
+        title={threadSummaryTitle(prompt?.text ?? '')}
       />
     </>
   )

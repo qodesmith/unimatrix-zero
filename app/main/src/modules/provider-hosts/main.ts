@@ -42,7 +42,19 @@ export const ONE_SHOT_TIMEOUT_MS = 60_000
 interface PendingOneShot {
   resolve: (text: string) => void
   reject: (error: Error) => void
-  timer: ReturnType<typeof setTimeout>
+  timer: ReturnType<typeof setTimeout> | undefined
+  onText: ((delta: string) => void) | undefined
+}
+
+export interface OneShotRun {
+  /** Once it aborts, the host cancels the one-shot. Without one it times out. */
+  signal?: AbortSignal
+  onText?: (delta: string) => void
+}
+
+/** The host's smallest Model unless `model` names another. */
+export type OneShotAsk = Omit<OneShotRequest, 'model' | 'stream'> & {
+  model?: string
 }
 
 interface Host {
@@ -239,6 +251,8 @@ export function createProviderHosts({
         onReplyRecorded(provider, message)
       } else if (message.type === 'ONE_SHOT_FINISHED') {
         settleOneShot(host, message)
+      } else if (message.type === 'ONE_SHOT_TEXT') {
+        host.oneShots.get(message.requestId)?.onText?.(message.delta)
       } else if (message.type === 'SESSION_STORE') {
         child.post({
           type: 'session-store.result',
@@ -333,30 +347,54 @@ export function createProviderHosts({
 
     async runOneShot(
       provider: ProviderId,
-      request: Omit<OneShotRequest, 'model'>
+      {model: asked, ...request}: OneShotAsk,
+      {signal, onText}: OneShotRun = {}
     ): Promise<string> {
       const host = hosts.get(provider)
 
-      if (host?.state.status !== 'ready' || !host.state.smallestModel) {
+      const model =
+        host?.state.status === 'ready'
+          ? (asked ?? host.state.smallestModel)
+          : null
+
+      if (host?.state.status !== 'ready' || !model) {
         throw new Error(`The ${provider} host can’t run a one-shot.`)
       }
 
-      const {child, smallestModel: model} = host.state
+      signal?.throwIfAborted()
 
+      const {child} = host.state
+      const {oneShots} = host
       const requestId = randomUUID()
 
       return new Promise<string>((resolve, reject) => {
-        const timer = setTimeout(() => {
-          host.oneShots.delete(requestId)
-          reject(new Error(`The ${provider} host took too long to answer.`))
-          child.post({type: 'one-shot.cancel', requestId})
-        }, ONE_SHOT_TIMEOUT_MS)
+        function cancel(error: Error) {
+          if (!oneShots.delete(requestId)) return
 
-        host.oneShots.set(requestId, {resolve, reject, timer})
+          reject(error)
+          child.post({type: 'one-shot.cancel', requestId})
+        }
+
+        const timer = signal
+          ? undefined
+          : setTimeout(() => {
+              cancel(new Error(`The ${provider} host took too long to answer.`))
+            }, ONE_SHOT_TIMEOUT_MS)
+
+        signal?.addEventListener(
+          'abort',
+          () => {
+            clearTimeout(timer)
+            cancel(new Error('The one-shot was stopped.'))
+          },
+          {once: true}
+        )
+
+        oneShots.set(requestId, {resolve, reject, timer, onText})
         child.post({
           type: 'one-shot.run',
           requestId,
-          request: {...request, model},
+          request: {...request, model, ...(onText ? {stream: true} : {})},
         })
       })
     },
