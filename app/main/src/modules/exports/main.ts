@@ -2,7 +2,7 @@ import type {Desktop, TreeFiles} from '#modules/tree-files/main'
 import type {Trees} from '#modules/trees/main'
 import type {Turns} from '#modules/turns/main'
 import type {ExportOptions, ExportSource} from './markdown'
-import type {ExportFile, ExportShape} from '@uz/contract/commands'
+import type {ExportFile, ExportFormat} from '@uz/contract/commands'
 import type {Model, ProviderId} from '@uz/contract/providers'
 
 import {modelName} from '@uz/contract/providers'
@@ -72,12 +72,12 @@ export function createExports({
   /** Null when the Tree is gone. The outline is what the Summaries read. */
   async function preview(
     treeId: string,
-    shape: ExportShape,
+    format: ExportFormat,
     options: ExportOptions
   ) {
     const source = await sourceOf(treeId)
 
-    return source && exportFiles(source, shape, options)
+    return source && exportFiles(source, format, options)
   }
 
   async function saveFile({name, markdown}: ExportFile) {
@@ -107,8 +107,8 @@ export function createExports({
   return {
     preview,
 
-    async save(treeId: string, shape: ExportShape, options: ExportOptions) {
-      const built = await preview(treeId, shape, options)
+    async save(treeId: string, format: ExportFormat, options: ExportOptions) {
+      const built = await preview(treeId, format, options)
 
       if (!built) return null
 

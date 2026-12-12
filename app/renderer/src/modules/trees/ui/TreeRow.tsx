@@ -2,6 +2,7 @@ import type {TreeSort} from '@uz/contract/layout'
 import type {Collection, Tree} from '@uz/contract/trees'
 import type {KeyboardEvent, MouseEvent} from 'react'
 
+import {ExportDialog} from '#modules/exports/main'
 import {
   WorkInFolderDialog,
   useShownReplyOf,
@@ -24,7 +25,7 @@ import {
 } from '#shadcn/ui/sidebar'
 import {TREE_TITLE_MAX_LENGTH} from '@uz/contract/trees'
 import {MoreHorizontalIcon} from 'lucide-react'
-import {useId, useRef} from 'react'
+import {useId, useRef, useState} from 'react'
 
 import {relativeTime} from '../relative-time'
 import {useTreeDelete} from '../tree-delete/use-tree-delete'
@@ -76,6 +77,7 @@ export function TreeRow({
   const workInFolder = useWorkInFolder(tree.id, shownReply)
   const moveFiles = useWorkInFolder(tree.id, shownReply, {move: true})
   const linking = workInFolder.linking || moveFiles.linking
+  const [exporting, setExporting] = useState(false)
 
   function onKeyDown(event: KeyboardEvent) {
     if (event.key === 'F2') onStartRename()
@@ -172,6 +174,9 @@ export function TreeRow({
               />
             </DropdownMenuSubContent>
           </DropdownMenuSub>
+          <DropdownMenuItem onClick={() => setExporting(true)}>
+            Export Tree…
+          </DropdownMenuItem>
           <DropdownMenuItem variant="destructive" onClick={ask}>
             Delete…
           </DropdownMenuItem>
@@ -180,6 +185,12 @@ export function TreeRow({
       <DeleteTreeDialog {...dialog} linkedFolder={tree.linkedFolder !== null} />
       <WorkInFolderDialog {...workInFolder.dialog} />
       <WorkInFolderDialog {...moveFiles.dialog} />
+      <ExportDialog
+        open={exporting}
+        onOpenChange={setExporting}
+        treeId={tree.id}
+        target={{kind: 'tree', treeName: treeName(tree)}}
+      />
     </SidebarMenuItem>
   )
 }

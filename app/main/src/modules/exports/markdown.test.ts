@@ -10,8 +10,9 @@ const TREE = '00000000-0000-4000-8000-000000000000'
 const PLAIN = '00000000-0000-4000-8000-0000000000a1'
 const PIRATE = '00000000-0000-4000-8000-0000000000a2'
 
-const id = (n: number) =>
-  `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`
+function id(n: number) {
+  return `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`
+}
 
 function attachment(name: string): Attachment {
   return {
@@ -167,7 +168,9 @@ const source: ExportSource = {
     ] ?? null,
 }
 
-const snapshot = (name: string) => `./__snapshots__/${name}`
+function snapshot(name: string) {
+  return `./__snapshots__/${name}`
+}
 
 describe('exportFiles', () => {
   test('a Thread is one file from the root to its Reply, Subagents as details', async () => {
@@ -179,7 +182,7 @@ describe('exportFiles', () => {
 
     expect(folder).toBeNull()
     expect(files.map(file => file.name)).toEqual(['Lisbon trip.md'])
-    await expect(files[0]?.markdown).toMatchFileSnapshot(snapshot('thread.md'))
+    await expect(files[0].markdown).toMatchFileSnapshot(snapshot('thread.md'))
   })
 
   test('the outline holds every Branch as nested headings, with the System prompt where it changes', async () => {
@@ -191,7 +194,7 @@ describe('exportFiles', () => {
 
     expect(folder).toBeNull()
     expect(files.map(file => file.name)).toEqual(['Lisbon trip.md'])
-    await expect(files[0]?.markdown).toMatchFileSnapshot(snapshot('outline.md'))
+    await expect(files[0].markdown).toMatchFileSnapshot(snapshot('outline.md'))
   })
 
   test('one file per Thread fills a folder named after the Tree, depth-first', async () => {

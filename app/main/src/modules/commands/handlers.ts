@@ -473,11 +473,11 @@ export const handlers: Handlers = {
     return replyFound(await treeFiles.saveFilesCopy(treeId, replyId))
   },
 
-  'export.preview': async ({treeId, shape, includeSystemPrompt}, {exports}) =>
-    found(await exports.preview(treeId, shape, {includeSystemPrompt})),
+  'export.preview': async ({treeId, format, includeSystemPrompt}, {exports}) =>
+    found(await exports.preview(treeId, format, {includeSystemPrompt})),
 
-  'export.save': async ({treeId, shape, includeSystemPrompt}, {exports}) =>
-    found(await exports.save(treeId, shape, {includeSystemPrompt})),
+  'export.save': async ({treeId, format, includeSystemPrompt}, {exports}) =>
+    found(await exports.save(treeId, format, {includeSystemPrompt})),
 
   'tree-files.show': ({shown}, {treeFiles}) => {
     treeFiles.showFiles(shown)

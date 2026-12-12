@@ -1,4 +1,4 @@
-import type {ExportFile, ExportShape} from '@uz/contract/commands'
+import type {ExportFile, ExportFormat} from '@uz/contract/commands'
 import type {ProviderId} from '@uz/contract/providers'
 import type {
   ChangedFile,
@@ -37,8 +37,13 @@ interface Exchange {
  */
 type Label = (name: string) => string
 
-const threadLabel: Label = name => `## ${name}`
-const outlineLabel: Label = name => `**${name}**`
+function threadLabel(name: string) {
+  return `## ${name}`
+}
+
+function outlineLabel(name: string) {
+  return `**${name}**`
+}
 
 const FILE_WORDS_LENGTH = 40
 const UNSAFE_IN_NAMES = /[/\\:*?"<>|\p{Cc}]/gu
@@ -73,37 +78,46 @@ const SUBAGENT_MARKS: Partial<Record<Subagent['status'], string>> = {
   failed: '_Failed_',
 }
 
+function subagentBlock(
+  source: ExportSource,
+  reply: Reply,
+  {task, model, result, status}: Subagent,
+  at: number,
+  started: string[]
+) {
+  const name = task ?? `Subagent ${at + 1}`
+
+  const by =
+    model === null ? '' : ` · ${source.modelName(reply.provider, model)}`
+
+  return [
+    '<details>',
+    `<summary>Subagent: ${escapeHtml(name + by)}</summary>`,
+    '',
+    ...[result?.trim(), SUBAGENT_MARKS[status]].flatMap(text =>
+      text ? [text, ''] : []
+    ),
+    ...started.flatMap(block => [block, '']),
+    '</details>',
+  ].join('\n')
+}
+
+/** Each Subagent nests the ones it started, as the app shows them. */
 function subagentBlocks(source: ExportSource, reply: Reply): string[] {
   const ids = new Set(reply.subagents.map(({id}) => id))
 
-  const under = (parentId: string | null): string[] =>
-    reply.subagents.flatMap((subagent, at) => {
+  function under(parentId: string | null): string[] {
+    return reply.subagents.flatMap((subagent, at) => {
       const parent =
         subagent.parentId !== null && ids.has(subagent.parentId)
           ? subagent.parentId
           : null
 
-      if (parent !== parentId) return []
-
-      const name = subagent.task ?? `Subagent ${at + 1}`
-      const model =
-        subagent.model === null
-          ? ''
-          : ` · ${source.modelName(reply.provider, subagent.model)}`
-      const result = subagent.result?.trim()
-      const mark = SUBAGENT_MARKS[subagent.status]
-
-      return [
-        [
-          '<details>',
-          `<summary>Subagent: ${escapeHtml(name)}${escapeHtml(model)}</summary>`,
-          '',
-          ...[result, mark].flatMap(text => (text ? [text, ''] : [])),
-          ...under(subagent.id).flatMap(block => [block, '']),
-          '</details>',
-        ].join('\n'),
-      ]
+      return parent === parentId
+        ? [subagentBlock(source, reply, subagent, at, under(subagent.id))]
+        : []
     })
+  }
 
   return under(null)
 }
@@ -133,19 +147,18 @@ function contentBlocks(source: ExportSource, reply: Reply): string[] {
   return blocks
 }
 
+const STATUS_MARKS: Record<Reply['status'], string | null> = {
+  complete: null,
+  stopped: '_Stopped_',
+  interrupted: '_Interrupted when the app quit_',
+  failed: '_Failed_',
+  streaming: '_Still writing_',
+}
+
 function statusMark({status, failure}: Reply) {
-  switch (status) {
-    case 'stopped':
-      return '_Stopped_'
-    case 'interrupted':
-      return '_Interrupted when the app quit_'
-    case 'failed':
-      return failure ? `_Failed: ${failure.message}_` : '_Failed_'
-    case 'streaming':
-      return '_Still writing_'
-    case 'complete':
-      return null
-  }
+  return status === 'failed' && failure
+    ? `_Failed: ${failure.message}_`
+    : STATUS_MARKS[status]
 }
 
 function promptBlocks({text, attachments, userEdit}: Prompt): string[] {
@@ -277,12 +290,12 @@ function outlineMarkdown(source: ExportSource, options: ExportOptions) {
   const out = header(source)
   const writing = {source, options, label: outlineLabel}
 
-  const walk = (
+  function walk(
     prompts: Prompt[],
     depth: number,
     branch: string,
     systemPromptId: string | null
-  ) => {
+  ) {
     const forks = prompts.length > 1
 
     for (const [at, prompt] of prompts.entries()) {
@@ -318,7 +331,7 @@ function safeName(text: string, fallback: string) {
   const safe = text
     .replaceAll(UNSAFE_IN_NAMES, '')
     .replaceAll(/\s+/g, ' ')
-    .replace(/^[\s.]+|[\s.]+$/g, '')
+    .replaceAll(/^[\s.]+|[\s.]+$/g, '')
 
   return safe === '' ? fallback : safe
 }
@@ -346,13 +359,14 @@ function leafName({text, attachments}: Prompt) {
 }
 
 function leaves(index: TreeIndex): Exchange[] {
-  const walk = (prompts: Prompt[]): Exchange[] =>
-    prompts.flatMap(prompt => {
+  function walk(prompts: Prompt[]): Exchange[] {
+    return prompts.flatMap(prompt => {
       const exchange = index.exchange(prompt)
       const below = exchange.reply ? index.children(exchange.reply.id) : []
 
       return below.length === 0 ? [exchange] : walk(below)
     })
+  }
 
   return walk(index.children(null))
 }
@@ -377,7 +391,7 @@ function perThreadFiles(
 
 export function exportFiles(
   source: ExportSource,
-  shape: ExportShape,
+  format: ExportFormat,
   options: ExportOptions
 ): ExportFiles {
   if (source.prompts.length === 0) throw new Error(NOTHING_YET)
@@ -385,29 +399,14 @@ export function exportFiles(
   const name = safeName(source.title, 'Untitled Tree')
   const index = indexTree(source)
 
-  switch (shape.kind) {
-    case 'thread':
-      return {
-        folder: null,
-        files: [
-          {
-            name: `${name}.md`,
-            markdown: threadMarkdown(
-              source,
-              options,
-              threadTo(source, index, shape.replyId)
-            ),
-          },
-        ],
-      }
-    case 'outline':
-      return {
-        folder: null,
-        files: [
-          {name: `${name}.md`, markdown: outlineMarkdown(source, options)},
-        ],
-      }
-    case 'per-thread':
-      return {folder: name, files: perThreadFiles(source, options, index)}
+  if (format.kind === 'per-thread') {
+    return {folder: name, files: perThreadFiles(source, options, index)}
   }
+
+  const markdown =
+    format.kind === 'thread'
+      ? threadMarkdown(source, options, threadTo(source, index, format.replyId))
+      : outlineMarkdown(source, options)
+
+  return {folder: null, files: [{name: `${name}.md`, markdown}]}
 }

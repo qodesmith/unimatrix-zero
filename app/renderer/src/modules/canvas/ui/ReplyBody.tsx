@@ -12,6 +12,7 @@ import {CappedText} from './CappedText'
 import {ReplyCopyButton} from './CopyButton'
 import {ForkPill} from './ForkPill'
 import {ReplyHeader} from './ReplyHeader'
+import {ReplyMenu} from './ReplyMenu'
 import {StopButton} from './StopButton'
 import {SubagentsChip} from './SubagentsChip'
 import {TooltipButton} from './TooltipButton'
@@ -57,6 +58,7 @@ export function ReplyBody({reply}: {reply: Reply}) {
               />
             )}
             <ReplyCopyButton reply={reply} className={REPLY_COPY} />
+            <ReplyMenu reply={reply} className={REPLY_COPY} />
             <OpenChatButton ref={bottomChatButton} replyId={reply.id} />
           </>
         }

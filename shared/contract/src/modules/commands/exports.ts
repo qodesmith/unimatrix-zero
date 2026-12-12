@@ -4,17 +4,17 @@ import {z} from 'zod'
  * `thread`: root to `replyId` in one file. `outline`: the whole Tree in one
  * file. `per-thread`: one file per Thread, in a folder named after the Tree.
  */
-const ExportShapeSchema = z.discriminatedUnion('kind', [
+const ExportFormatSchema = z.discriminatedUnion('kind', [
   z.strictObject({kind: z.literal('thread'), replyId: z.uuid()}),
   z.strictObject({kind: z.literal('outline')}),
   z.strictObject({kind: z.literal('per-thread')}),
 ])
 
-export type ExportShape = z.infer<typeof ExportShapeSchema>
+export type ExportFormat = z.infer<typeof ExportFormatSchema>
 
 const exportOf = {
   treeId: z.uuid(),
-  shape: ExportShapeSchema,
+  format: ExportFormatSchema,
   includeSystemPrompt: z.boolean(),
 }
 

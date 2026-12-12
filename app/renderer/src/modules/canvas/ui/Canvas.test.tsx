@@ -3222,6 +3222,49 @@ it('copies a Prompt’s text exactly as sent and a Reply’s text without its to
     ])
 })
 
+it('opens Export Thread for a Reply from its ⋯ menu, on the canvas and in the chat, and gives a failed Reply no menu', async () => {
+  const saved = forkedTree()
+
+  saved.replies = saved.replies.map(one =>
+    one.id === uuid(15) ? {...one, status: 'failed'} : one
+  )
+
+  const {main} = await renderCanvas(saved)
+  await expect.element(page.getByText('Reply four')).toBeVisible()
+  expect(
+    canvas().getByRole('button', {name: 'Reply actions'}).elements()
+  ).toHaveLength(4)
+
+  await copyIn('Reply two', 'Reply actions').click()
+  await page.getByRole('menuitem', {name: 'Export Thread…'}).click()
+
+  await expect
+    .element(page.getByRole('dialog', {name: 'Export Thread'}))
+    .toBeVisible()
+  expect(
+    main.sent.filter(command => command.type === 'export.preview')
+  ).toEqual([
+    {
+      type: 'export.preview',
+      treeId,
+      format: {kind: 'thread', replyId: uuid(12)},
+      includeSystemPrompt: false,
+    },
+  ])
+  await userEvent.keyboard('{Escape}')
+
+  await openChatAt('Reply four')
+  await slideout().getByRole('button', {name: 'Reply actions'}).last().click()
+  await page.getByRole('menuitem', {name: 'Export Thread…'}).click()
+
+  await expect
+    .element(page.getByRole('dialog', {name: 'Export Thread'}))
+    .toBeVisible()
+  expect(
+    main.sent.findLast(command => command.type === 'export.preview')
+  ).toMatchObject({format: {kind: 'thread', replyId: uuid(14)}})
+})
+
 it('shows a Prompt’s copy icon only while the pointer is over it, and a Reply’s always, in both orientations', async () => {
   await renderCanvas(forkedTree())
   await expect.element(page.getByText('Reply five')).toBeVisible()
