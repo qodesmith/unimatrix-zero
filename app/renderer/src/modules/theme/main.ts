@@ -11,6 +11,8 @@ export {flatten} from './color'
 
 export {shownEntry, themeFor} from './themes-store'
 
-export {useThemes} from './use-themes'
+export {useLoadedThemes, useThemes} from './use-themes'
+
+export {rememberTheme, rememberedTheme} from './remembered'
 
 export {ThemesProvider} from './ui/ThemesProvider'

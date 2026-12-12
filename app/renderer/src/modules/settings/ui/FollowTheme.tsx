@@ -1,13 +1,25 @@
-import {followColorScheme, themeFor, useThemes} from '#modules/theme/main'
+import {
+  followColorScheme,
+  rememberTheme,
+  themeFor,
+  useLoadedThemes,
+} from '#modules/theme/main'
 import {useLayoutEffect} from 'react'
 
 import {useSettings} from '../use-settings'
 
 export function FollowTheme() {
   const {themeId} = useSettings()
-  const theme = themeFor(useThemes(), themeId)
+  const themes = useLoadedThemes()
+  const theme = themes && themeFor(themes, themeId)
 
-  useLayoutEffect(() => followColorScheme(theme), [theme])
+  useLayoutEffect(() => {
+    if (!theme) return undefined
+
+    rememberTheme(theme)
+
+    return followColorScheme(theme)
+  }, [theme])
 
   return null
 }

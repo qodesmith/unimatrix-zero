@@ -1,13 +1,11 @@
 import './styles.css'
 
 import {App} from '#modules/app/main'
-import {showTheme} from '#modules/theme/main'
-import {hearth} from '@uz/contract/theme'
+import {rememberedTheme, showTheme} from '#modules/theme/main'
 import {createElement} from 'react'
 import {createRoot} from 'react-dom/client'
 
-// The chosen Theme arrives with main's snapshot; until then the window shows Hearth.
-showTheme(hearth)
+showTheme(rememberedTheme())
 
 const root = document.getElementById('root')
 

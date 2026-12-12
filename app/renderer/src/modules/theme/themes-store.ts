@@ -2,12 +2,13 @@ import type {AppEvent} from '@uz/contract/events'
 import type {Theme, ThemeEntry, ThemeId, ThemeList} from '@uz/contract/theme'
 
 import {Store} from '@tanstack/react-store'
-import {BUILT_IN_THEMES, HEARTH_ENTRY} from '@uz/contract/theme'
+import {HEARTH_ENTRY} from '@uz/contract/theme'
 
-export type ThemesStore = Store<ThemeList>
+/** Null until main's snapshot arrives. */
+export type ThemesStore = Store<ThemeList | null>
 
 export function createThemesStore(): ThemesStore {
-  return new Store<ThemeList>(BUILT_IN_THEMES)
+  return new Store<ThemeList | null>(null)
 }
 
 export function applyThemesEvent(store: ThemesStore, event: AppEvent) {
