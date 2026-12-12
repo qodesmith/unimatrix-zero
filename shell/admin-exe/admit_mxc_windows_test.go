@@ -1,7 +1,6 @@
 package main
 
 import (
-	"strings"
 	"syscall"
 	"testing"
 	"unsafe"
@@ -58,10 +57,32 @@ func daclOf(t *testing.T, name string) string {
 	}
 	defer syscall.LocalFree(syscall.Handle(sd))
 
+	return daclText(t, sd)
+}
+
+// printed writes a DACL the way Windows prints one, which names some accounts
+// by alias, such as SY for SYSTEM.
+func printed(t *testing.T, sddl string) string {
+	t.Helper()
+
+	p, _ := syscall.UTF16PtrFromString(sddl)
+
+	var sd uintptr
+	if r, _, err := sdFromString.Call(uintptr(unsafe.Pointer(p)), sddlRevision1, uintptr(unsafe.Pointer(&sd)), 0); r == 0 {
+		t.Fatalf("couldn't read %q: %v", sddl, err)
+	}
+	defer syscall.LocalFree(syscall.Handle(sd))
+
+	return daclText(t, sd)
+}
+
+func daclText(t *testing.T, sd uintptr) string {
+	t.Helper()
+
 	var text *uint16
 	var n uint32
 	if r, _, err := sdToString.Call(sd, sddlRevision1, daclSecurityInformation, uintptr(unsafe.Pointer(&text)), uintptr(unsafe.Pointer(&n))); r == 0 {
-		t.Fatalf("couldn't print the pipe's security: %v", err)
+		t.Fatalf("couldn't print the security: %v", err)
 	}
 	defer syscall.LocalFree(syscall.Handle(unsafe.Pointer(text)))
 
@@ -81,8 +102,8 @@ func TestAdmitMxcLetsAppPackagesReadAndWriteDataOnly(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	want := "D:P(A;;0x12019f;;;" + user + ")(A;;0x12019f;;;BA)(A;;0x12008b;;;AC)"
-	if got := daclOf(t, name); !strings.EqualFold(got, want) {
+	want := printed(t, "D:P(A;;0x12019f;;;"+user+")(A;;0x12019f;;;BA)(A;;0x12008b;;;AC)")
+	if got := daclOf(t, name); got != want {
 		t.Errorf("the pipe's security is %q, want %q", got, want)
 	}
 }
