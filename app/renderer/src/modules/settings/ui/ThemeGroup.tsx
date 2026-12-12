@@ -1,17 +1,8 @@
-import type {
-  ResolvedThemeMode,
-  ThemeEntry,
-  ThemeTokens,
-} from '@uz/contract/theme'
+import type {Theme, ThemeEntry, ThemeTokens} from '@uz/contract/theme'
 import type {CSSProperties, DragEvent} from 'react'
 
 import {Refusal} from '#modules/bridge/main'
-import {
-  resolveTheme,
-  shownEntry,
-  useSystemMode,
-  useThemes,
-} from '#modules/theme/main'
+import {resolveTheme, shownEntry, useThemes} from '#modules/theme/main'
 import {Button} from '#shadcn/ui/button'
 import {
   Field,
@@ -21,6 +12,8 @@ import {
 } from '#shadcn/ui/field'
 import {Input} from '#shadcn/ui/input'
 import {RadioGroup, RadioGroupItem} from '#shadcn/ui/radio-group'
+import {onlySet} from '@uz/contract/theme'
+import {cn} from 'cn'
 import {useId, useRef} from 'react'
 
 import {useSettings, useUpdateSettings} from '../use-settings'
@@ -58,12 +51,20 @@ function swatchStyle(tokens: ThemeTokens) {
   return style
 }
 
-function ThemeSwatch({tokens}: {tokens: ThemeTokens}) {
+function SetSwatch({
+  tokens,
+  className,
+}: {
+  tokens: ThemeTokens
+  className?: string
+}) {
   return (
     <div
-      aria-hidden
       style={swatchStyle(tokens)}
-      className="flex w-full flex-col gap-1.5 rounded-md border border-border bg-background p-2"
+      className={cn(
+        'col-start-1 row-start-1 flex flex-col gap-1.5 bg-background p-2',
+        className
+      )}
     >
       <div className="flex items-center gap-1.5 rounded-sm bg-card p-1.5">
         <span className="size-2 shrink-0 rounded-full bg-primary" />
@@ -76,14 +77,40 @@ function ThemeSwatch({tokens}: {tokens: ThemeTokens}) {
   )
 }
 
+/**
+ * A Theme with both sets shows its light set on the left and its dark set on
+ * the right, so no card depends on the Mode.
+ */
+function ThemeSwatch({theme}: {theme: Theme}) {
+  const one = onlySet(theme)
+
+  return (
+    <div
+      aria-hidden
+      className="grid w-full overflow-hidden rounded-md border border-border"
+    >
+      {one ? (
+        <SetSwatch tokens={resolveTheme(theme, one).tokens} />
+      ) : (
+        <>
+          <SetSwatch tokens={resolveTheme(theme, 'light').tokens} />
+          <SetSwatch
+            tokens={resolveTheme(theme, 'dark').tokens}
+            className="[clip-path:inset(0_0_0_50%)]"
+          />
+        </>
+      )}
+    </div>
+  )
+}
+
 interface ThemeCardProps {
   entry: ThemeEntry
-  mode: ResolvedThemeMode
   chosen: boolean
   onExport: () => void
 }
 
-function ThemeCard({entry, mode, chosen, onExport}: ThemeCardProps) {
+function ThemeCard({entry, chosen, onExport}: ThemeCardProps) {
   const id = useId()
   const {name} = entry.theme
 
@@ -92,7 +119,7 @@ function ThemeCard({entry, mode, chosen, onExport}: ThemeCardProps) {
       <FieldLabel htmlFor={id}>
         <Field orientation="horizontal" className="items-start">
           <FieldContent className="gap-2">
-            <ThemeSwatch tokens={resolveTheme(entry.theme, mode).tokens} />
+            <ThemeSwatch theme={entry.theme} />
             <span>{name}</span>
           </FieldContent>
           <RadioGroupItem id={id} value={entry.id} />
@@ -120,11 +147,9 @@ function carriesFiles(event: DragEvent) {
 }
 
 export function ThemeGroup() {
-  const {themeId, themeMode} = useSettings()
+  const {themeId} = useSettings()
   const update = useUpdateSettings()
   const themes = useThemes()
-  const systemMode = useSystemMode()
-  const mode = themeMode === 'system' ? systemMode : themeMode
   const files = useThemeFiles()
   const legendId = useId()
   const chooser = useRef<HTMLInputElement>(null)
@@ -164,7 +189,6 @@ export function ThemeGroup() {
             <ThemeCard
               key={entry.id}
               entry={entry}
-              mode={mode}
               chosen={entry.id === shownId}
               onExport={() => void files.exportTheme(entry.id)}
             />

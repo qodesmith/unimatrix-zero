@@ -4,9 +4,8 @@ import type {Settings} from '@uz/contract/settings'
 import type {Theme, ThemeEntry, ThemeList, ThemeSet} from '@uz/contract/theme'
 
 import {ThemesProvider} from '#modules/theme/main'
-import {fromPartial} from '@total-typescript/shoehorn'
 import {SUMMARY_PROMPTS} from '@uz/contract/summaries'
-import {describe, expect, it, onTestFinished, vi} from 'vitest'
+import {describe, expect, it} from 'vitest'
 import {render} from 'vitest-browser-react'
 import {page} from 'vitest/browser'
 
@@ -210,6 +209,19 @@ function themeChoices() {
   return page.getByRole('radiogroup', {name: 'Theme'})
 }
 
+/** The background of each set a Theme's card draws, light first. */
+function swatchColors(name: string) {
+  const swatch = themeChoices()
+    .getByRole('radio', {name})
+    .element()
+    .closest('label')
+    ?.querySelector('[aria-hidden]')
+
+  return [...(swatch?.children ?? [])].map(
+    half => getComputedStyle(half).backgroundColor
+  )
+}
+
 function sentOf(main: {sent: Command[]}, type: Command['type']) {
   return main.sent.filter(command => command.type === type)
 }
@@ -233,14 +245,7 @@ describe('Theme', () => {
     const main = await renderSettings({}, [ocean])
     const card = themeChoices().getByRole('radio', {name: 'Ocean'})
 
-    const swatch = card
-      .element()
-      .closest('label')
-      ?.querySelector('[aria-hidden]')
-
-    expect(swatch && getComputedStyle(swatch).backgroundColor).toBe(
-      'rgb(11, 22, 34)'
-    )
+    expect(swatchColors('Ocean')).toEqual(['rgb(11, 22, 34)'])
     await expect
       .element(themeChoices().getByRole('radio', {name: 'Hearth'}))
       .toBeChecked()
@@ -253,32 +258,13 @@ describe('Theme', () => {
     ])
   })
 
-  it('draws the other Themes in the chosen Mode while a Theme with one set is shown', async () => {
-    const matchMedia = globalThis.matchMedia.bind(globalThis)
+  it('draws a Theme with both sets half light and half dark, whatever the Mode', async () => {
+    await renderSettings({themeId: ocean.id}, [ocean])
 
-    const spy = vi.spyOn(globalThis, 'matchMedia').mockImplementation(query =>
-      query === '(prefers-color-scheme: dark)'
-        ? fromPartial<MediaQueryList>({
-            matches: true,
-            addEventListener: () => undefined,
-            removeEventListener: () => undefined,
-          })
-        : matchMedia(query)
-    )
-
-    onTestFinished(() => spy.mockRestore())
-
-    await renderSettings({themeId: ocean.id, themeMode: 'light'}, [ocean])
-
-    const swatch = themeChoices()
-      .getByRole('radio', {name: 'Hearth'})
-      .element()
-      .closest('label')
-      ?.querySelector('[aria-hidden]')
-
-    expect(swatch && getComputedStyle(swatch).backgroundColor).toBe(
-      'rgb(250, 248, 245)'
-    )
+    expect(swatchColors('Hearth')).toEqual([
+      'rgb(250, 248, 245)',
+      'rgb(28, 25, 22)',
+    ])
   })
 
   it('disables Mode for a Theme with one set, saying which', async () => {

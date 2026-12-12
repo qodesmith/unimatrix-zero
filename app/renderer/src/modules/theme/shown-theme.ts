@@ -3,7 +3,6 @@ import type {ResolvedThemeMode, Theme} from '@uz/contract/theme'
 
 import {Store, useSelector} from '@tanstack/react-store'
 import {hearth} from '@uz/contract/theme'
-import {useSyncExternalStore} from 'react'
 
 import {fontStack, resolveTheme} from './resolve'
 
@@ -29,18 +28,6 @@ function apply(shown: ShownTheme, root: HTMLElement) {
 
 function systemMode(window: Window): ResolvedThemeMode {
   return window.matchMedia(QUERY).matches ? 'dark' : 'light'
-}
-
-function subscribe(onChange: () => void) {
-  const media = globalThis.matchMedia(QUERY)
-  media.addEventListener('change', onChange)
-
-  return () => media.removeEventListener('change', onChange)
-}
-
-/** The mode main points `prefers-color-scheme` at. */
-export function useSystemMode(): ResolvedThemeMode {
-  return useSyncExternalStore(subscribe, () => systemMode(globalThis.window))
 }
 
 /** Shows `theme` once, for the mode main points `prefers-color-scheme` at. */

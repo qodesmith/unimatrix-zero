@@ -1,9 +1,4 @@
-export {
-  followColorScheme,
-  showTheme,
-  useShownTheme,
-  useSystemMode,
-} from './shown-theme'
+export {followColorScheme, showTheme, useShownTheme} from './shown-theme'
 
 export {fontStack, resolveTheme, type ShownTheme} from './resolve'
 
