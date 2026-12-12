@@ -1,4 +1,5 @@
-import type {ExportChoice, ExportTarget, TreeFormat} from '../use-export'
+import type {ExportTarget, TreeFormat} from '../use-export'
+import type {ExportFormat} from '@uz/contract/commands'
 
 import {Refusal} from '#modules/bridge/main'
 import {useCopy} from '#modules/clipboard/main'
@@ -81,10 +82,16 @@ function ExportForm({
   const systemPromptId = useId()
   const [treeFormat, setTreeFormat] = useState<TreeFormat>('outline')
   const [includeSystemPrompt, setIncludeSystemPrompt] = useState(false)
-  const choice: ExportChoice = {treeId, target, treeFormat, includeSystemPrompt}
-  const preview = useExportPreview(choice)
+
+  const format: ExportFormat =
+    target.kind === 'thread'
+      ? {kind: 'thread', replyId: target.replyId}
+      : {kind: treeFormat}
+
+  const request = {treeId, format, includeSystemPrompt}
+  const preview = useExportPreview(request)
   const save = useExportSave()
-  const oneFile = target.kind === 'thread' || treeFormat === 'outline'
+  const oneFile = format.kind !== 'per-thread'
 
   return (
     <div className="flex min-h-0 flex-col gap-4">
@@ -110,7 +117,7 @@ function ExportForm({
         <Button
           disabled={!preview.isSuccess || save.isPending}
           onClick={() => {
-            save.mutate(choice, {
+            save.mutate(request, {
               onSuccess: saved => {
                 if (saved) onSaved()
               },

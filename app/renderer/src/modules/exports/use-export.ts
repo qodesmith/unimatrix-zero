@@ -1,4 +1,4 @@
-import type {ExportFormat, ExportOptions} from '@uz/contract/commands'
+import type {Command, ExportFormat} from '@uz/contract/commands'
 
 import {bridge} from '#modules/bridge/main'
 import {useMutation, useQuery} from '@tanstack/react-query'
@@ -9,38 +9,18 @@ export type ExportTarget =
 
 export type TreeFormat = Exclude<ExportFormat['kind'], 'thread'>
 
-export interface ExportChoice extends ExportOptions {
-  treeId: string
-  target: ExportTarget
-  treeFormat: TreeFormat
-}
-
-function asCommand({
-  treeId,
-  target,
-  treeFormat,
-  includeSystemPrompt,
-}: ExportChoice) {
-  const format: ExportFormat =
-    target.kind === 'thread'
-      ? {kind: 'thread', replyId: target.replyId}
-      : {kind: treeFormat}
-
-  return {treeId, format, includeSystemPrompt}
-}
+type ExportRequest = Omit<Extract<Command, {type: 'export.preview'}>, 'type'>
 
 /**
  * Built again each time the dialog opens, so it holds the Turns as they are
  * now.
  */
-export function useExportPreview(choice: ExportChoice) {
-  const command = asCommand(choice)
-
+export function useExportPreview(request: ExportRequest) {
   return useQuery({
-    queryKey: ['export', command],
+    queryKey: ['export', request],
     gcTime: 0,
     queryFn: async () => {
-      const outcome = await bridge().send({type: 'export.preview', ...command})
+      const outcome = await bridge().send({type: 'export.preview', ...request})
 
       if (!outcome.ok) throw new Error(outcome.error.message)
 
@@ -52,11 +32,8 @@ export function useExportPreview(choice: ExportChoice) {
 /** Resolves true once saved, false when the user canceled the picker. */
 export function useExportSave() {
   return useMutation({
-    mutationFn: async (choice: ExportChoice) => {
-      const outcome = await bridge().send({
-        type: 'export.save',
-        ...asCommand(choice),
-      })
+    mutationFn: async (request: ExportRequest) => {
+      const outcome = await bridge().send({type: 'export.save', ...request})
 
       if (!outcome.ok) throw new Error(outcome.error.message)
 

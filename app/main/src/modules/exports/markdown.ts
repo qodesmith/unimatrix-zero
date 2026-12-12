@@ -203,6 +203,7 @@ function asFile(blocks: string[]) {
 
 function indexTree(source: ExportSource) {
   const replyOf = new Map(source.replies.map(reply => [reply.promptId, reply]))
+  const replyById = new Map(source.replies.map(reply => [reply.id, reply]))
   const promptOf = new Map(source.prompts.map(prompt => [prompt.id, prompt]))
   const sorted = source.prompts.toSorted(byCreated)
 
@@ -212,6 +213,7 @@ function indexTree(source: ExportSource) {
       reply: replyOf.get(prompt.id),
     }),
     promptOf,
+    replyById,
     children: (replyId: string | null) =>
       sorted.filter(prompt => prompt.parentReplyId === replyId),
   }
@@ -219,9 +221,9 @@ function indexTree(source: ExportSource) {
 
 type TreeIndex = ReturnType<typeof indexTree>
 
-function threadTo(source: ExportSource, index: TreeIndex, replyId: string) {
+function threadTo(index: TreeIndex, replyId: string) {
   const exchanges: Exchange[] = []
-  let reply = source.replies.find(({id}) => id === replyId)
+  let reply = index.replyById.get(replyId)
 
   if (!reply) throw new Error(REPLY_GONE)
 
@@ -231,8 +233,10 @@ function threadTo(source: ExportSource, index: TreeIndex, replyId: string) {
     if (!prompt) break
 
     exchanges.unshift({prompt, reply})
-    const parentId = prompt.parentReplyId
-    reply = source.replies.find(({id}) => id === parentId)
+    reply =
+      prompt.parentReplyId === null
+        ? undefined
+        : index.replyById.get(prompt.parentReplyId)
   }
 
   return exchanges
@@ -386,11 +390,11 @@ function perThreadFiles(
       source,
       options,
       reply
-        ? threadTo(source, index, reply.id)
+        ? threadTo(index, reply.id)
         : [
             ...(prompt.parentReplyId === null
               ? []
-              : threadTo(source, index, prompt.parentReplyId)),
+              : threadTo(index, prompt.parentReplyId)),
             {prompt, reply},
           ]
     ),
@@ -413,7 +417,7 @@ export function exportFiles(
 
   const markdown =
     format.kind === 'thread'
-      ? threadMarkdown(source, options, threadTo(source, index, format.replyId))
+      ? threadMarkdown(source, options, threadTo(index, format.replyId))
       : outlineMarkdown(source, options, index)
 
   return {folder: null, files: [{name: `${name}.md`, markdown}]}
