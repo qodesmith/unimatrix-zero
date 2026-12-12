@@ -23,6 +23,6 @@ export {nextCollectionName} from './tree-order'
 
 export {relativeTime} from './relative-time'
 
-export {treeName} from './tree-name'
+export {treeName} from '@uz/contract/trees'
 
 export {useNow} from './use-now'

@@ -40,7 +40,6 @@ const ExportFileSchema = z.strictObject({
 
 export type ExportFile = z.infer<typeof ExportFileSchema>
 
-/** One file, or a folder of them named after the Tree. */
 const ExportPreviewResult = z.union([
   z.strictObject({folder: z.null(), files: z.tuple([ExportFileSchema])}),
   z.strictObject({

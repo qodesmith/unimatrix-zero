@@ -380,7 +380,14 @@ function perThreadFiles(
     markdown: threadMarkdown(
       source,
       options,
-      reply ? threadTo(source, index, reply.id) : [{prompt, reply}]
+      reply
+        ? threadTo(source, index, reply.id)
+        : [
+            ...(prompt.parentReplyId === null
+              ? []
+              : threadTo(source, index, prompt.parentReplyId)),
+            {prompt, reply},
+          ]
     ),
   }))
 }

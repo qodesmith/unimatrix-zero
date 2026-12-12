@@ -3,7 +3,6 @@ import type {ExportFormat, ExportOptions} from '@uz/contract/commands'
 import {bridge} from '#modules/bridge/main'
 import {useMutation, useQuery} from '@tanstack/react-query'
 
-/** A Thread ends at its Reply; a Tree is exported whole. */
 export type ExportTarget =
   | Extract<ExportFormat, {kind: 'thread'}>
   | {kind: 'tree'; treeName: string}

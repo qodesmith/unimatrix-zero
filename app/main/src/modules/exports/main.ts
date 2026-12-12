@@ -10,6 +10,7 @@ import type {
 import type {Model, ProviderId} from '@uz/contract/providers'
 
 import {modelName} from '@uz/contract/providers'
+import {treeName} from '@uz/contract/trees'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import {z} from 'zod'
@@ -97,7 +98,7 @@ export function createExports({
     const {prompts, replies} = turns.list(treeId)
 
     return {
-      title: tree.title ?? tree.firstLine ?? 'Untitled Tree',
+      title: treeName(tree),
       date: DATE.format(new Date(tree.createdAt)),
       prompts,
       replies: await treeFiles.withChangedFiles(treeId, replies),
@@ -135,8 +136,13 @@ export function createExports({
     await saving(async () => {
       const target = await newFolder(parent, folder)
 
-      for (const {name, markdown} of files) {
-        await fs.writeFile(path.join(target, name), markdown, {flag: 'wx'})
+      try {
+        for (const {name, markdown} of files) {
+          await fs.writeFile(path.join(target, name), markdown, {flag: 'wx'})
+        }
+      } catch (error) {
+        await fs.rm(target, {recursive: true, force: true})
+        throw error
       }
     })
 

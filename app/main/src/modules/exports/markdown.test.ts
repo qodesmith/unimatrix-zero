@@ -101,7 +101,10 @@ const source: ExportSource = {
         },
         {type: 'text', text: 'Spring is mild. I saved a plan to `notes.md`.'},
       ],
-      files: [{path: 'notes.md', change: 'created', size: 30}],
+      files: [
+        {path: 'notes.md', change: 'created', size: 30},
+        {path: 'packing.md', change: 'created', size: 12},
+      ],
     }),
     reply(4, 3, {
       content: [

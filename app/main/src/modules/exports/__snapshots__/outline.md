@@ -22,7 +22,7 @@ I looked up the season first.
 
 Spring is mild. I saved a plan to `notes.md`.
 
-Files changed: `notes.md`
+Files changed: `notes.md`, `packing.md`
 
 ## Branch 1
 

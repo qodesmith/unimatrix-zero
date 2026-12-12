@@ -3,9 +3,10 @@ import type {Prompt, Reply} from '@uz/contract/turns'
 
 import {fromPartial} from '@total-typescript/shoehorn'
 import fs from 'node:fs'
+import fsp from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
-import {afterEach, beforeEach, describe, expect, test} from 'vitest'
+import {afterEach, beforeEach, describe, expect, test, vi} from 'vitest'
 
 import {createExports} from './main'
 
@@ -91,6 +92,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  vi.restoreAllMocks()
   fs.rmSync(dir, {recursive: true, force: true})
 })
 
@@ -146,6 +148,36 @@ describe('saving an Export', () => {
       } finally {
         fs.chmodSync(dir, 0o700)
       }
+    }
+  )
+
+  test.each([
+    {
+      failure: Object.assign(new Error('full'), {code: 'ENOSPC'}),
+      words:
+        'The disk is full. Free some space, or pick another place to save it.',
+    },
+    {
+      failure: Object.assign(new Error('read-only'), {code: 'EROFS'}),
+      words: 'That place can’t be written to. Pick another place to save it.',
+    },
+    {
+      failure: new Error('boom'),
+      words:
+        'The Export couldn’t be saved (boom). Pick another place to save it.',
+    },
+  ])(
+    'one file per Thread failing with $failure.message ends in words and a next step, and leaves no folder',
+    async ({failure, words}) => {
+      const realWrite = fsp.writeFile
+      vi.spyOn(fsp, 'writeFile')
+        .mockImplementationOnce(realWrite)
+        .mockRejectedValueOnce(failure)
+
+      await expect(
+        createExports(deps).save(TREE, {kind: 'per-thread'}, options)
+      ).rejects.toThrow(words)
+      expect(fs.readdirSync(dir)).toEqual([])
     }
   )
 

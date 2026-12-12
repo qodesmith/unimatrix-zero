@@ -23,13 +23,12 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
 } from '#shadcn/ui/sidebar'
-import {TREE_TITLE_MAX_LENGTH} from '@uz/contract/trees'
+import {TREE_TITLE_MAX_LENGTH, treeName} from '@uz/contract/trees'
 import {MoreHorizontalIcon} from 'lucide-react'
 import {useId, useRef, useState} from 'react'
 
 import {relativeTime} from '../relative-time'
 import {useTreeDelete} from '../tree-delete/use-tree-delete'
-import {treeName} from '../tree-name'
 import {useNow} from '../use-now'
 import {startTreeDrag} from '../use-tree-drop'
 import {DeleteTreeDialog} from './DeleteTreeDialog'

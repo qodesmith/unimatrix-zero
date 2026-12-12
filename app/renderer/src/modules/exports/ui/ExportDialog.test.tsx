@@ -15,10 +15,6 @@ const REPLY = '00000000-0000-4000-8000-000000000002'
 
 type Save = CommandOutcome<'export.save'>
 
-/**
- * Previews name the choice they were built for; a save answers what the test
- * says.
- */
 function fakeMain(saves: Save[] = []) {
   const sent: Command[] = []
 

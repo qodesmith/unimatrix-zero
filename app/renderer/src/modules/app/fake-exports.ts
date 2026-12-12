@@ -1,6 +1,8 @@
 import type {Command, CommandOutcome, CommandType} from '@uz/contract/commands'
 import type {Tree} from '@uz/contract/trees'
 
+import {treeName} from '@uz/contract/trees'
+
 export type ExportCommand = Extract<
   Command,
   {type: 'export.preview' | 'export.save'}
@@ -10,7 +12,6 @@ export function isExportCommand(command: Command): command is ExportCommand {
   return command.type === 'export.preview' || command.type === 'export.save'
 }
 
-/** A preview names the Tree and the choice it was built for. */
 export function fakeExports(trees: readonly Tree[]) {
   return function answer(command: ExportCommand): CommandOutcome<CommandType> {
     const found = trees.find(tree => tree.id === command.treeId)
@@ -20,7 +21,7 @@ export function fakeExports(trees: readonly Tree[]) {
     if (command.type === 'export.save') return {ok: true, value: {saved: true}}
 
     const {format, includeSystemPrompt} = command
-    const title = found.title ?? 'Untitled Tree'
+    const title = treeName(found)
     const markdown = `# ${title} as ${format.kind}${includeSystemPrompt ? ', with its System prompt' : ''}\n`
 
     return {
