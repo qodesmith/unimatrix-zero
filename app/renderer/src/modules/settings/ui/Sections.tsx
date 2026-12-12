@@ -1,8 +1,7 @@
-import {themeFor, useThemes} from '#modules/theme/main'
+import {onlySet, themeFor, useThemes} from '#modules/theme/main'
 import {Button} from '#shadcn/ui/button'
 import {Kbd, KbdGroup} from '#shadcn/ui/kbd'
 import {DEFAULT_SETTINGS, FONT_SIZE} from '@uz/contract/settings'
-import {onlySet} from '@uz/contract/theme'
 import {useId} from 'react'
 
 import {useSettings, useUpdateSettings} from '../use-settings'

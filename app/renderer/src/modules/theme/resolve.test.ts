@@ -57,7 +57,7 @@ describe('resolveTheme', () => {
       {
         version: 1,
         name: 'Short',
-        light: {background: '#fff', foreground: '#000', primary: '#f00c'},
+        light: {background: '#fff', foreground: '#000', primary: '#f00'},
       },
       'light'
     ).tokens
@@ -69,7 +69,7 @@ describe('resolveTheme', () => {
         light: {
           background: '#ffffff',
           foreground: '#000000',
-          primary: '#ff0000cc',
+          primary: '#ff0000',
         },
       },
       'light'
@@ -87,7 +87,6 @@ describe('resolveTheme', () => {
     const background = channels(oceanDark.background)
     const foreground = channels(oceanDark.foreground)
 
-    // A small step from Ocean's background toward its foreground.
     for (const [index, channel] of card.entries()) {
       const from = background[index] ?? 0
       const to = foreground[index] ?? 0

@@ -1,5 +1,6 @@
 import type {Database} from '#modules/database/main'
 import type {Desktop} from '#modules/tree-files/main'
+import type {CommandResult} from '@uz/contract/commands'
 import type {Theme, ThemeEntry, ThemeId, ThemeList} from '@uz/contract/theme'
 
 import {schema} from '#modules/database/main'
@@ -12,7 +13,6 @@ const {themes} = schema
 
 type ThemeRow = typeof themes.$inferSelect
 
-/** Null for a row that no longer reads as a Theme. */
 function toEntry({id, json}: ThemeRow): ThemeEntry | null {
   const parsed = parseThemeFile(json)
 
@@ -78,7 +78,6 @@ export function createThemes(
       return {entry: {id, builtIn: false, theme}, replaced: false}
     },
 
-    /** False for a Theme the table doesn't have. */
     delete(id: string): boolean {
       return (
         db
@@ -89,11 +88,8 @@ export function createThemes(
       )
     },
 
-    /**
-     * Writes the Theme as its author wrote it, never blended colors (ADR 0009).
-     * Null for a Theme the list doesn't have.
-     */
-    async export(id: ThemeId): Promise<{saved: boolean} | null> {
+    /** Writes the Theme as its author wrote it, never blended colors (ADR 0009). */
+    async export(id: ThemeId): Promise<CommandResult<'theme.export'> | null> {
       const theme = list().find(entry => entry.id === id)?.theme
 
       if (!theme) return null

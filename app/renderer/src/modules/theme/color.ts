@@ -6,7 +6,7 @@ interface Rgba {
   alpha: number
 }
 
-/** Reads `#rgb`, `#rgba`, `#rrggbb` or `#rrggbbaa`, the forms a Theme allows. */
+/** Reads `#rgb`, `#rrggbb` or `#rrggbbaa`, the forms a Theme allows. */
 function parse(hex: string): Rgba {
   const digits = hex.slice(1)
 

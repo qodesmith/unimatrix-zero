@@ -16,7 +16,6 @@ export const themeHandlers = {
     return imported
   },
 
-  /** Deleting the chosen Theme puts Hearth back. */
   'theme.delete': ({id}, {themes, settings, publish}) => {
     if (!themes.delete(id)) throw new NotFoundError(GONE)
 

@@ -5,6 +5,7 @@ import type {
 } from '@uz/contract/theme'
 import type {CSSProperties, DragEvent} from 'react'
 
+import {Refusal} from '#modules/bridge/main'
 import {
   resolveTheme,
   shownEntry,
@@ -197,11 +198,9 @@ export function ThemeGroup() {
           </a>
         </div>
         <FieldDescription>Or drop a theme file here.</FieldDescription>
-        {files.message?.kind === 'error' && (
-          <p role="alert" className="text-sm text-destructive">
-            {files.message.text}
-          </p>
-        )}
+        <Refusal
+          error={files.message?.kind === 'error' ? files.message.text : null}
+        />
         {files.message?.kind === 'note' && (
           <p role="status" className="text-sm text-muted-foreground">
             {files.message.text}
