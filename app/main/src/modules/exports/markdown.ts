@@ -162,13 +162,23 @@ interface ExportContext {
   label: Label
 }
 
-/** Returns the System prompt in effect after this exchange. */
+interface WrittenExchange {
+  /** A System prompt shown here, then the Prompt, then the Reply. */
+  units: string[]
+  systemPromptId: string | null
+}
+
+function joined(blocks: string[]) {
+  return blocks.join('\n\n')
+}
+
 function writeExchange(
-  out: string[],
   {source, options, label}: ExportContext,
   {prompt, reply}: Exchange,
   systemPromptId: string | null
-) {
+): WrittenExchange {
+  const units: string[] = []
+
   if (
     options.includeSystemPrompt &&
     reply &&
@@ -177,28 +187,30 @@ function writeExchange(
     const text = source.systemPromptText(reply.systemPromptId)?.trim()
 
     if (text) {
-      out.push(label('System prompt'), text.replaceAll(/^/gm, '> '))
+      units.push(joined([label('System prompt'), text.replaceAll(/^/gm, '> ')]))
     }
   }
 
-  out.push(label('You'), ...promptBlocks(prompt))
+  units.push(joined([label('You'), ...promptBlocks(prompt)]))
 
   if (reply) {
-    out.push(
-      label(source.modelName(reply.provider, reply.model)),
-      ...replyBlocks(source, reply)
+    units.push(
+      joined([
+        label(source.modelName(reply.provider, reply.model)),
+        ...replyBlocks(source, reply),
+      ])
     )
   }
 
-  return reply?.systemPromptId ?? systemPromptId
+  return {units, systemPromptId: reply?.systemPromptId ?? systemPromptId}
 }
 
 function header({title, date}: ExportSource) {
-  return [`# ${title}`, `_${date}_`]
+  return joined([`# ${title}`, `_${date}_`])
 }
 
-function asFile(blocks: string[]) {
-  return `${blocks.join('\n\n')}\n`
+function asFile(units: string[]) {
+  return `${joined(units)}\n`
 }
 
 function indexTree(source: ExportSource) {
@@ -242,64 +254,108 @@ function threadTo(index: TreeIndex, replyId: string) {
   return exchanges
 }
 
-function threadMarkdown(
+function threadUnits(
   source: ExportSource,
   options: ExportOptions,
   exchanges: Exchange[]
 ) {
-  const out = header(source)
+  const units = [header(source)]
   const writing = {source, options, label: threadLabel}
   let systemPromptId: string | null = null
 
   for (const exchange of exchanges) {
-    systemPromptId = writeExchange(out, writing, exchange, systemPromptId)
+    const {units: written, systemPromptId: shown} = writeExchange(
+      writing,
+      exchange,
+      systemPromptId
+    )
+
+    units.push(...written)
+    systemPromptId = shown
   }
 
-  return asFile(out)
+  return units
 }
 
-function outlineMarkdown(
+/** The part of the outline from one Prompt down to the Fork it reaches, if any. */
+export interface OutlineBranch {
+  /** As its heading names it, such as `1.2`; null for the root. */
+  name: string | null
+  units: string[]
+  branches: OutlineBranch[]
+}
+
+function branchName(parent: string | null, at: number) {
+  return parent === null ? String(at + 1) : `${parent}.${at + 1}`
+}
+
+function branchHeading(name: string) {
+  const depth = name.split('.').length
+
+  return `${'#'.repeat(Math.min(depth + 1, 6))} Branch ${name}`
+}
+
+function outlineOf(
   source: ExportSource,
   options: ExportOptions,
   index: TreeIndex
-) {
-  const out = header(source)
+): OutlineBranch {
   const writing = {source, options, label: outlineLabel}
 
-  function walk(
+  function branches(
     prompts: Prompt[],
-    depth: number,
-    branch: string,
+    parent: string | null,
     systemPromptId: string | null
   ) {
-    const forks = prompts.length > 1
+    return prompts.map((prompt, at) => {
+      const name = branchName(parent, at)
+      const branch = from(prompt, name, systemPromptId)
+      const [first = '', ...rest] = branch.units
 
-    for (const [at, prompt] of prompts.entries()) {
-      const here = forks ? `${branch}${at + 1}.` : branch
+      return {...branch, units: [joined([branchHeading(name), first]), ...rest]}
+    })
+  }
 
-      if (forks) {
-        out.push(
-          `${'#'.repeat(Math.min(depth + 2, 6))} Branch ${here.slice(0, -1)}`
-        )
-      }
+  function from(
+    first: Prompt,
+    name: string | null,
+    systemPromptId: string | null
+  ): OutlineBranch {
+    const units: string[] = []
+    let prompt = first
+    let shown = systemPromptId
 
+    for (;;) {
       const exchange = index.exchange(prompt)
-      const next = writeExchange(out, writing, exchange, systemPromptId)
+      const written = writeExchange(writing, exchange, shown)
 
-      if (exchange.reply) {
-        walk(
-          index.children(exchange.reply.id),
-          forks ? depth + 1 : depth,
-          here,
-          next
-        )
+      units.push(...written.units)
+      shown = written.systemPromptId
+
+      const below = exchange.reply ? index.children(exchange.reply.id) : []
+      const [only] = below
+
+      if (below.length !== 1 || !only) {
+        return {name, units, branches: branches(below, name, shown)}
       }
+
+      prompt = only
     }
   }
 
-  walk(index.children(null), 0, '', null)
+  const roots = index.children(null)
+  const [root] = roots
 
-  return asFile(out)
+  const tree =
+    roots.length === 1 && root
+      ? from(root, null, null)
+      : {name: null, units: [], branches: branches(roots, null, null)}
+
+  return {...tree, units: [header(source), ...tree.units]}
+}
+
+export function outlineUnits({units, branches}: OutlineBranch): string[] {
+  return [...units, ...branches.flatMap(outlineUnits)]
 }
 
 function trimEnds(text: string) {
@@ -326,7 +382,7 @@ function withinBytes(text: string) {
   return space > 0 ? kept.slice(0, space) : kept
 }
 
-function safeName(text: string, fallback: string) {
+export function safeName(text: string, fallback: string) {
   const cleaned = trimEnds(
     text.replaceAll(UNSAFE_IN_NAMES, '').replaceAll(/\s+/g, ' ')
   )
@@ -385,12 +441,14 @@ function perThreadFiles(
 
   return ends.map(({prompt, reply}, at) => ({
     name: `${String(at + 1).padStart(width, '0')} - ${leafName(prompt)}.md`,
-    markdown: threadMarkdown(source, options, [
-      ...(prompt.parentReplyId === null
-        ? []
-        : threadTo(index, prompt.parentReplyId)),
-      {prompt, reply},
-    ]),
+    markdown: asFile(
+      threadUnits(source, options, [
+        ...(prompt.parentReplyId === null
+          ? []
+          : threadTo(index, prompt.parentReplyId)),
+        {prompt, reply},
+      ])
+    ),
   }))
 }
 
@@ -408,10 +466,27 @@ export function exportFiles(
     return {folder: name, files: perThreadFiles(source, options, index)}
   }
 
-  const markdown =
+  const markdown = asFile(
     format.kind === 'thread'
-      ? threadMarkdown(source, options, threadTo(index, format.replyId))
-      : outlineMarkdown(source, options, index)
+      ? threadUnits(source, options, threadTo(index, format.replyId))
+      : outlineUnits(outlineOf(source, options, index))
+  )
 
   return {folder: null, files: [{name: `${name}.md`, markdown}]}
+}
+
+const WITHOUT_SYSTEM_PROMPT = {includeSystemPrompt: false}
+
+/** The Thread to `replyId` as Markdown units: its header, then each Turn. */
+export function threadTurns(source: ExportSource, replyId: string) {
+  return threadUnits(
+    source,
+    WITHOUT_SYSTEM_PROMPT,
+    threadTo(indexTree(source), replyId)
+  )
+}
+
+/** The outline Export cut at Forks, its header first in the root. */
+export function outlineTree(source: ExportSource) {
+  return outlineOf(source, WITHOUT_SYSTEM_PROMPT, indexTree(source))
 }

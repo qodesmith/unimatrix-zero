@@ -138,7 +138,10 @@ export async function runHost(
     const cancel = new AbortController()
     oneShotsRunning.set(requestId, cancel)
 
-    const outcome = await oneShotOutcome(request, cancel.signal)
+    const outcome = await oneShotOutcome(request, cancel.signal, delta => {
+      port.postMessage({type: 'ONE_SHOT_TEXT', requestId, delta})
+    })
+
     oneShotsRunning.delete(requestId)
 
     port.postMessage({type: 'ONE_SHOT_FINISHED', requestId, outcome})
@@ -146,10 +149,16 @@ export async function runHost(
 
   async function oneShotOutcome(
     request: OneShotRequest,
-    signal: AbortSignal
+    signal: AbortSignal,
+    onText: (delta: string) => void
   ): Promise<OneShotFinished['outcome']> {
+    const streamed = request.stream ? onText : undefined
+
     try {
-      return {ok: true, text: await driver.runOneShot(request, signal)}
+      return {
+        ok: true,
+        text: await driver.runOneShot(request, signal, streamed),
+      }
     } catch (error) {
       return {
         ok: false,

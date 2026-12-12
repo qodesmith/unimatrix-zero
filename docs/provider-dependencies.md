@@ -478,11 +478,22 @@ An entry that goes stale on the app side in a PR that moves no pin and leaves th
 - **Id:** `claude-one-shot-no-tools`
 - **Kind:** D
 - **Provider:** Claude
-- **Relies on:** `tools: []` starts `claude` with no tools at all.
-- **App side:** `claude-driver` runs titles and Summaries as one-shots outside any Tree, in the configuration folder, with no tools.
-- **User would see:** a title or Summary that reads or runs something on the user's machine.
+- **Relies on:** `tools: []` starts `claude` with no tools at all, on the `model` it's given. With `includePartialMessages`, the answer's text comes as `text_delta` stream events before the result that holds it whole.
+- **App side:** `claude-driver` runs titles and Summaries as one-shots outside any Tree, in the configuration folder, with no tools, on the Model main names, and hands a Summary's text to main as it's written.
+- **User would see:** a title or Summary that reads or runs something on the user's machine, or that another Model wrote; a Summary that shows up only once it's whole.
 - **Changed by:** upgrade
-- **Check:** `[dep:claude-one-shot-no-tools]` in `claude-driver`: a one-shot asked to run a command reports no tools at its start.
+- **Check:** `[dep:claude-one-shot-no-tools]` in `claude-driver`: a one-shot asked to run a command reports no tools and the Model it was given at its start, and streams the answer it returns.
+
+### A Claude Summary in a fork thrown away
+
+- **Id:** `claude-fork-one-shot`
+- **Kind:** D
+- **Provider:** Claude
+- **Relies on:** `resume` with `forkSession: true` and `resumeSessionAt` loads a session from the SDK's session store, which the SDK refuses alongside `persistSession: false`. With `tools: []`, the fork's Model reads the session up to that entry, tool calls included. The SDK mirrors the fork's entries to the store's `append`, and `claude` writes its own transcript only in the temporary `claude-resume-*` folder, which the SDK empties once `claude` exits: nothing lands under the configuration folder.
+- **App side:** `claude-driver` answers a Thread summary in a fork of the Reply's session, made at the Reply, with no tools, through a store whose `append` writes nothing.
+- **User would see:** a Summary that forgets the Thread or tells of Turns after the Reply; a Summary written into the Thread's session, which the AI then reads on the next Reply; or transcripts piling up in the configuration folder.
+- **Changed by:** upgrade
+- **Check:** `[dep:claude-fork-one-shot]` in `claude-driver`: after a Reply that ran a command and a Reply after it, a fork of the first with no tools names the word it replied and not the later one, reports no tools at its start, appends nothing to the app's copy, and leaves no new file under the configuration folder's `projects` or in a `claude-resume-*` folder.
 
 ### Resuming through a swapped config folder
 
@@ -648,6 +659,28 @@ An entry that goes stale on the app side in a PR that moves no pin and leaves th
 - **User would see:** a switch in the Tools panel that changes nothing: web search, the built-in Skills or the remote plugins offered while off, or missing while on.
 - **Changed by:** upgrade + drift. OpenAI's servers decide which remote plugins and connectors there are.
 - **Check:** `[dep:codex-tool-switches]` in `codex-driver`: through a stand-in for OpenAI's API, a thread offers the Model web search and the built-in Skills, and after both switches go off, a turn on the same thread adds neither, while the Skills listed before stay in its history; once web search goes back on, the next turn offers it again. Remote plugins have no live check: their list comes from chatgpt.com, which the stand-in can't serve. Instead, a hand check on Codex 0.163.0 ([#294](https://github.com/qodesmith/unimatrix-zero/issues/294)) turned them off on a thread that had used the account's Google Drive connector, and the next turn's `ALL_TOOLS` held none of its tools. Repeat it by hand after an upgrade, following #294's steps. The live check looks for Codex's own names for the web tool (`web__run`) and the Skills list (`<skills_instructions>`), which an upgrade may rename.
+
+### Codex One-shots with no tools
+
+- **Id:** `codex-one-shot-no-tools`
+- **Kind:** D
+- **Provider:** ChatGPT
+- **Relies on:** in a thread's `config`, besides the Tools panel's keys (`codex-tool-switches`, `codex-subagents-off`), `features.shell_tool`, `features.view_image`, `features.sleep_tool`, `features.goals` and `features.image_generation` set to `false` take away `exec_command` and `write_stdin`, `view_image`, the clock's `sleep`, the goal tools and `imagegen`. No key takes away `apply_patch`, which the Model's catalog entry names (`apply_patch_tool_type`), nor the MCP resource tools, `clock__curr_time`, code mode's `exec` and `wait`, or `request_user_input`. With `sandbox: 'read-only'` and `approvalPolicy: 'never'`, Codex refuses an `apply_patch` edit. A thread started with `ephemeral: true` writes no rollout. `item/agentMessage/delta` carries the answer as it's written, and `item/completed` the whole message (Codex 0.163.0, checked in [#98](https://github.com/qodesmith/unimatrix-zero/issues/98)).
+- **App side:** `codex-driver` runs a Summary that forks no Provider session on an app-server of its own: an ephemeral thread in the configuration folder with those keys off, read-only and never asking, on the Model main names. It hands the answer to main as it's written, then unsubscribes and closes the app-server.
+- **User would see:** a Summary that reads, edits or runs something on the user's machine, searches the web or starts Subagents; or Summaries piling up in Codex's history.
+- **Changed by:** upgrade + drift. The Model's catalog entry, which OpenAI's servers send, decides `apply_patch` and the tool mode.
+- **Check:** `[dep:codex-one-shot-no-tools]` in `codex-driver`: through a stand-in for OpenAI's API, a One-shot asks for the Model it was given and offers none of the tools above but `apply_patch`, with no Skills listed. Then a real One-shot asked to create a file with `apply_patch` creates none, streams its answer and leaves no `sessions` folder.
+
+### A Codex Summary in an ephemeral fork
+
+- **Id:** `codex-fork-one-shot`
+- **Kind:** D
+- **Provider:** ChatGPT
+- **Relies on:** `thread/fork` with `ephemeral: true` and `lastTurnId` answers from the thread's history through that turn, whether another app-server holds the thread loaded or its rollout was written back from the app's copy. It writes no rollout of its own and leaves the thread's rollout as it was. It takes the One-shot's `config`, `sandbox` and `approvalPolicy`.
+- **App side:** `codex-driver` answers a Thread summary on an app-server of its own, in an ephemeral fork of the Reply's thread at the Reply's turn, with the One-shot's tools off (`codex-one-shot-no-tools`). It first writes the thread and its Subagents back, as a Reply's fork does (`codex-rollout-files`, `codex-subagent-rollouts`).
+- **User would see:** a Summary that forgets the Thread or tells of Turns after the Reply; a thread whose rollout holds the Summary, which the AI then reads on the next Reply; or forks piling up in Codex's history.
+- **Changed by:** upgrade
+- **Check:** `[dep:codex-fork-one-shot]` in `codex-driver`: after two Replies, a One-shot forked at the first names the word it replied and not the second's, on the thread still loaded and on one written back from the app's copy alone, and leaves under `sessions` only the thread's rollout, as it was.
 
 ### Codex keeps each thread to its own Skills
 

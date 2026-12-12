@@ -4,7 +4,7 @@ import type {
   CommandResult,
   CommandType,
 } from '@uz/contract/commands'
-import type {TreeFileDetails} from '@uz/contract/tree-files'
+import type {TreeFile, TreeFileDetails} from '@uz/contract/tree-files'
 
 export type TreeFileCommand = Extract<Command, {type: `tree-file${string}`}>
 
@@ -12,6 +12,19 @@ export function isTreeFileCommand(
   command: Command
 ): command is TreeFileCommand {
   return command.type.startsWith('tree-file')
+}
+
+export function treeFile(
+  path: string,
+  fields: Partial<TreeFile> = {}
+): TreeFile {
+  return {
+    id: crypto.randomUUID().replaceAll('-', ''),
+    path,
+    size: 12,
+    change: null,
+    ...fields,
+  }
 }
 
 export type FakeSnapshot = CommandResult<'tree-files.list'>

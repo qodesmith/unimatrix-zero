@@ -15,11 +15,7 @@ import {createAttachments} from '#modules/attachments/main'
 import {bundleFolders} from '#modules/bundle-folders/main'
 import {registerCommandChannel} from '#modules/commands/main'
 import {createConnections} from '#modules/connections/main'
-import {
-  DatabaseOpenError,
-  dataFolderOf,
-  openDatabase,
-} from '#modules/database/main'
+import {dataFolderOf, openAppData} from '#modules/database/main'
 import {createDesktop} from '#modules/desktop/main'
 import {readDevRun} from '#modules/dev/main'
 import {writeProgramFolders} from '#modules/developer-folder/main'
@@ -42,6 +38,7 @@ import {createSearch} from '#modules/search/main'
 import {createSessions} from '#modules/sessions/main'
 import {createSettings} from '#modules/settings/main'
 import {createSkills} from '#modules/skills/main'
+import {createSummaries} from '#modules/summaries/main'
 import {createSystemPrompts} from '#modules/system-prompts/main'
 import {createTitles} from '#modules/titles/main'
 import {
@@ -89,27 +86,6 @@ process.on('uncaughtException', error => {
 app.setName('Unimatrix Zero')
 
 registerAppSchemes()
-
-function openData(): Database | null {
-  try {
-    return openDatabase({
-      file: path.join(
-        dataFolderOf(app.getPath('userData')),
-        'unimatrix.sqlite'
-      ),
-      migrationsFolder: bundle.migrationsFolder,
-    })
-  } catch (error) {
-    dialog.showErrorBox(
-      'Unimatrix Zero can’t open your data',
-      error instanceof DatabaseOpenError
-        ? error.message
-        : `Something unexpected went wrong while opening it (${String(error)}).`
-    )
-
-    return null
-  }
-}
 
 function openWindow(db: Database) {
   const loginEnvironment = readLoginEnvironment(process.env, process.platform)
@@ -380,6 +356,15 @@ function openWindow(db: Database) {
 
   connections.startConnected()
 
+  const exports = createExports({
+    trees,
+    turns,
+    treeFiles,
+    listedModels: provider => connections.models(provider),
+    desktop,
+    systemPromptText: id => systemPrompts.sentText(id),
+  })
+
   registerCommandChannel(
     ipcMain,
     event => ({isTopLevelAppFrame: fromAppWindow(event)}),
@@ -391,13 +376,17 @@ function openWindow(db: Database) {
       treeFiles,
       connections,
       attachments,
-      exports: createExports({
-        trees,
+      exports,
+      summaries: createSummaries({
+        exports,
         turns,
-        treeFiles,
         listedModels: provider => connections.models(provider),
+        settings,
+        hosts,
+        vendorProgramFor: provider => signInRequestFor(provider, machine),
+        publish: hub.publish,
         desktop,
-        systemPromptText: id => systemPrompts.sentText(id),
+        now: () => new Date(),
       }),
       images: createRemoteImages(globalThis.fetch),
       settings,
@@ -427,7 +416,12 @@ function openWindow(db: Database) {
 
 async function start() {
   await app.whenReady()
-  const db = openData()
+
+  const db = openAppData(
+    app.getPath('userData'),
+    bundle.migrationsFolder,
+    (title, message) => dialog.showErrorBox(title, message)
+  )
 
   if (!db) {
     app.quit()

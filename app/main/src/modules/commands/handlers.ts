@@ -8,6 +8,7 @@ import type {RemoteImages} from '#modules/remote-images/main'
 import type {Search} from '#modules/search/main'
 import type {SettingsStore} from '#modules/settings/main'
 import type {Skills} from '#modules/skills/main'
+import type {Summaries} from '#modules/summaries/main'
 import type {SystemPrompts} from '#modules/system-prompts/main'
 import type {TreeFiles} from '#modules/tree-files/main'
 import type {Trees} from '#modules/trees/main'
@@ -52,6 +53,7 @@ export interface HandlerDeps {
   >
   attachments: Pick<Attachments, 'add' | 'withMissingCopies' | 'makeTreeLinks'>
   exports: Exports
+  summaries: Summaries
   images: RemoteImages
   settings: SettingsStore
   systemPrompts: SystemPrompts
@@ -478,6 +480,32 @@ export const handlers: Handlers = {
 
   'export.save': async ({treeId, format, includeSystemPrompt}, {exports}) =>
     found(await exports.save(treeId, format, {includeSystemPrompt})),
+
+  'summary.plan': async ({treeId, target, model}, {summaries}) =>
+    found(await summaries.plan({treeId, target, model})),
+
+  'summary.start': async ({summaryId, treeId, target, model}, {summaries}) =>
+    found(await summaries.start({summaryId, treeId, target, model})),
+
+  'summary.stop': ({summaryId}, {summaries}) => {
+    summaries.stop(summaryId)
+
+    return {}
+  },
+
+  'summary.save': async ({summaryId}, {summaries}) => {
+    const saved = await summaries.save(summaryId)
+
+    if (!saved) throw new NotFoundError('That Summary was closed.')
+
+    return saved
+  },
+
+  'summary.close': ({summaryId}, {summaries}) => {
+    summaries.close(summaryId)
+
+    return {}
+  },
 
   'tree-files.show': ({shown}, {treeFiles}) => {
     treeFiles.showFiles(shown)

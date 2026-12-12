@@ -18,7 +18,7 @@ import {
   SubagentsSchema,
   UserEditSchema,
 } from '@uz/contract/turns'
-import {and, asc, desc, eq, isNull} from 'drizzle-orm'
+import {and, asc, desc, eq, isNotNull, isNull} from 'drizzle-orm'
 import {z} from 'zod'
 
 import {removeTurns} from './deletion'
@@ -116,6 +116,28 @@ export function lastModel(db: Database): ModelChoice | null {
     .get()
 
   return row ?? null
+}
+
+/** The newest one reported on this Provider and Model, in any Tree. */
+export function lastContextWindow(
+  db: Database,
+  {provider, model}: ModelChoice
+): number | null {
+  const row = db
+    .select({contextWindow: replies.contextWindow})
+    .from(replies)
+    .where(
+      and(
+        eq(replies.provider, provider),
+        eq(replies.model, model),
+        isNotNull(replies.contextWindow)
+      )
+    )
+    .orderBy(desc(replies.createdAt), desc(replies.id))
+    .limit(1)
+    .get()
+
+  return row?.contextWindow ?? null
 }
 
 export function savedReply(db: Database, replyId: string): Reply {

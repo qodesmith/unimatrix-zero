@@ -157,11 +157,12 @@ export function createClaudeDriver({
     },
     forkSession: notYet,
     cutSession: replies.cutSession,
-    runOneShot: async (request, signal) =>
+    runOneShot: async (request, signal, onText) =>
       runClaudeOneShot(
-        {query: run, env: await hostEnv(request.vendorProgram)},
+        {query: run, env: await hostEnv(request.vendorProgram), store},
         request,
-        signal
+        signal,
+        onText
       ),
     mcpSignIn: async (request, openPage, signal) => {
       await signInToMcpServer(

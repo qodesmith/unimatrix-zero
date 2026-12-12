@@ -36,6 +36,7 @@ import {EXPORT_COMMANDS, EXPORT_RESULTS} from './exports'
 import {MCP_SERVER_COMMANDS, MCP_SERVER_RESULTS} from './mcp-servers'
 import {SIGN_IN_COMMANDS} from './sign-in'
 import {SKILL_COMMANDS, SKILL_RESULTS} from './skills'
+import {SUMMARY_COMMANDS, SUMMARY_RESULTS} from './summaries'
 import {TREE_FOLDER_COMMANDS, TreeWorkInFolderResult} from './tree-folder'
 import {TREE_LIST_COMMANDS, TREE_LIST_RESULTS} from './tree-list'
 import {TREE_PERMISSION_COMMANDS} from './tree-permissions'
@@ -46,6 +47,8 @@ export type {
   ExportFormat,
   ExportOptions,
 } from './exports'
+
+export type {SummaryPlan} from './summaries'
 
 export {TREE_FOLDER_COMMANDS} from './tree-folder'
 
@@ -340,6 +343,7 @@ export const CommandSchema = z.discriminatedUnion('type', [
   ...SKILL_COMMANDS,
   ...TREE_FOLDER_COMMANDS,
   ...EXPORT_COMMANDS,
+  ...SUMMARY_COMMANDS,
   PromptSendCommand,
   PromptDeleteCommand,
   ReplyStopCommand,
@@ -389,6 +393,7 @@ const resultSchemas = {
   'tree.set-folder-sync': TreeSchema,
   'tree.stop-working-in-folder': Done,
   ...EXPORT_RESULTS,
+  ...SUMMARY_RESULTS,
   'prompt.send': PromptSendResult,
   'prompt.delete': PromptDeleteResult,
   'reply.stop': Done,

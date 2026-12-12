@@ -275,6 +275,7 @@ beforeEach(async () => {
       extract: async () => ({type: 'unsupported'}),
     }),
     exports: fromPartial({}),
+    summaries: fromPartial({}),
     images: {
       load: async url => {
         loaded.push(url)

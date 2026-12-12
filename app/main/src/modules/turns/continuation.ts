@@ -13,7 +13,7 @@ import {schema} from '#modules/database/main'
 import {positionOf} from '#modules/sessions/main'
 import {and, eq, ne} from 'drizzle-orm'
 
-import {reaching, targetOf} from './reach'
+import {compactedAfter, reaching, targetOf} from './reach'
 
 const {prompts, replies, systemPrompts} = schema
 
@@ -204,6 +204,31 @@ export function continuation(
         session,
         session.type === 'continue' ? plan.lastKept : targetOf(session)
       ),
+  }
+}
+
+/** Where a thrown-away copy of the Reply's session holds its whole Thread. */
+export function forkAt(db: Database, treeId: string, replyId: string) {
+  const plan = planned(db, treeId, replyId)
+
+  if (!plan?.session) return null
+
+  const {provider, session} = plan
+
+  const messageId =
+    session.type === 'continue' ? plan.lastKept : targetOf(session)
+
+  if (messageId === null) return null
+
+  return {
+    provider,
+    fork: {
+      sessionId: session.sessionId,
+      messageId,
+      ...(compactedAfter(db, session.sessionId, messageId)
+        ? {servedThrough: messageId}
+        : {}),
+    },
   }
 }
 

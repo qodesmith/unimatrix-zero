@@ -8,7 +8,7 @@ import {eq} from 'drizzle-orm'
 const {compactions} = schema
 
 /** Only Claude reports a boundary entry, so only its sessions match. */
-function compactedAfter(db: Database, sessionId: string, uuid: string) {
+export function compactedAfter(db: Database, sessionId: string, uuid: string) {
   const at = positionOf(db, sessionId, uuid)
 
   if (at === null) return false

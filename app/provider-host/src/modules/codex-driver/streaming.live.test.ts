@@ -4353,6 +4353,237 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
         fs.rmSync(made, {recursive: true, force: true})
     }
   }, 60_000)
+
+  it('[dep:codex-one-shot-no-tools] answers a One-shot on the Model it is given in an ephemeral thread that offers none of the tools its config takes away, lists no Skills, refuses an edit, streams its answer and keeps no rollout', async () => {
+    if (!folder || !signedIn) return
+
+    const api = await startRecordingApi(signedIn)
+    const home = homeFrom(signedIn)
+
+    const vendorProgram = {
+      program: {
+        path: folder,
+        build: {
+          url: 'https://example.com/codex.tar.gz',
+          sha256: '0'.repeat(64),
+          size: 1,
+          archive: {
+            format: 'tar.gz' as const,
+            entrypoint: 'bin/codex-app-server',
+          },
+        },
+      },
+      configDir: home,
+    }
+
+    try {
+      await createCodexDriver({
+        store: fakeStore().client,
+        commandFor: command => ({command, args: api.args}),
+        env: withEmptyHome(),
+      }).runOneShot(
+        {model: MODEL, prompt: 'Say hi.', vendorProgram},
+        new AbortController().signal
+      )
+
+      const body = api.bodies.at(-1)
+
+      if (!body) throw new Error('The One-shot sent the Model nothing')
+
+      const offered = [
+        ...JSON.stringify(
+          body.input.filter(item => item.type === 'additional_tools')
+        ).matchAll(/declare const tools: \{ (\w+)\(|"name":"(\w+)"/g),
+      ].flatMap(([, nested, named]) => nested ?? named ?? [])
+
+      expect(z.looseObject({model: z.string()}).parse(body).model).toBe(MODEL)
+      expect(offered).toContain('apply_patch')
+      expect(
+        offered.filter(tool =>
+          [
+            'exec_command',
+            'write_stdin',
+            'view_image',
+            'web__run',
+            'spawn_agent',
+            'create_goal',
+            'image_gen__imagegen',
+            'sleep',
+          ].includes(tool)
+        )
+      ).toEqual([])
+      expect(skillListings(body.input)).toEqual([])
+
+      const written: string[] = []
+
+      const answer = await createCodexDriver({
+        store: fakeStore().client,
+        env: withEmptyHome(),
+      }).runOneShot(
+        {
+          model: MODEL,
+          prompt:
+            'With your apply_patch tool, create notes.txt in the current folder holding the word HERON. Then reply with the single word DONE if it worked, or FAILED if it did not.',
+          vendorProgram,
+        },
+        new AbortController().signal,
+        delta => written.push(delta)
+      )
+
+      expect(answer).toMatch(/\w/)
+      expect(written.join('').endsWith(answer)).toBe(true)
+      expect(fs.existsSync(path.join(home, 'notes.txt'))).toBe(false)
+      expect(fs.existsSync(path.join(home, 'sessions'))).toBe(false)
+    } finally {
+      api.close()
+      fs.rmSync(home, {recursive: true, force: true})
+    }
+  }, 180_000)
+
+  it('[dep:codex-fork-one-shot] answers a One-shot in an ephemeral fork of a Reply’s thread, remembering the Thread up to that Reply, on a thread still loaded and on one written back from the app’s copy alone, leaving its rollout as it was and keeping none of its own', async () => {
+    if (!folder || !signedIn) return
+
+    const home = homeFrom(signedIn)
+    const store = fakeStore()
+    const idle = heldIdle()
+    const exits: Promise<unknown>[] = []
+    const treeId = crypto.randomUUID()
+
+    const driver = createCodexDriver({
+      store: store.client,
+      spawn: (command, options) => {
+        const child = spawnCodex(command, options)
+        exits.push(once(child, 'exit').catch(() => undefined))
+
+        return child
+      },
+      env: withEmptyHome(),
+      whenIdle: idle.whenIdle,
+    })
+
+    const vendorProgram = {
+      program: {
+        path: folder,
+        build: {
+          url: 'https://example.com/codex.tar.gz',
+          sha256: '0'.repeat(64),
+          size: 1,
+          archive: {
+            format: 'tar.gz' as const,
+            entrypoint: 'bin/codex-app-server',
+          },
+        },
+      },
+      configDir: home,
+    }
+
+    async function reply(text: string, session: ReplySession | null) {
+      const events = await Array.fromAsync(
+        driver.startReply({
+          treeId,
+          replyId: crypto.randomUUID(),
+          model: MODEL,
+          systemPrompt: 'You answer in as few words as you can.',
+          prompt: {text, attachments: [], messageId: crypto.randomUUID()},
+          vendorProgram,
+          workingCopy: workingCopy(),
+          session,
+          thread: [],
+          subagentIds: [],
+          compactionSettings: DEFAULT_COMPACTION_SETTINGS,
+          systemPromptChanged: false,
+          tools: DEFAULT_TREE_TOOLS,
+          permissionMode: 'full-access',
+          hiddenFolders: [],
+          treesFolder: '/trees',
+          workingCopiesFolder: '/working-copies',
+          attachmentFolders: {
+            own: '/tree-attachments/own',
+            all: '/tree-attachments',
+          },
+          mcpServers: [],
+          skills: [],
+          skillRoots: [],
+          grants: [],
+        })
+      )
+
+      expectComplete(events)
+
+      const recorded = events.find(
+        (event): event is ReplyRecorded => event.type === 'REPLY_RECORDED'
+      )
+
+      if (!recorded) throw new Error('The Reply was not recorded')
+
+      return recorded.session
+    }
+
+    async function summarized({sessionId, messageId}: SessionRef) {
+      if (messageId === null) throw new Error('The Reply recorded no turn')
+
+      const written: string[] = []
+
+      const answer = await driver.runOneShot(
+        {
+          model: MODEL,
+          prompt:
+            'List every word you have replied with in this conversation, in order, and nothing else.',
+          vendorProgram,
+          fork: {sessionId, messageId, subagentIds: []},
+        },
+        new AbortController().signal,
+        delta => written.push(delta)
+      )
+
+      expect(answer).toMatch(/TEAL/)
+      expect(answer).not.toMatch(/PLUM/)
+      expect(written.join('').endsWith(answer)).toBe(true)
+    }
+
+    async function closed() {
+      idle.pass()
+      await Promise.all(exits)
+    }
+
+    const sessions = path.join(home, 'sessions')
+
+    try {
+      const told = await reply('Reply with the single word TEAL.', null)
+      await reply('Now reply with the single word PLUM.', {
+        ...told,
+        type: 'continue',
+      })
+
+      const loaded = filesIn(sessions)
+
+      await summarized(told)
+
+      expect(filesIn(sessions)).toEqual(loaded)
+
+      await closed()
+      fs.rmSync(sessions, {recursive: true, force: true})
+
+      await summarized(told)
+
+      const saved = await store.client.loadFiles({
+        projectKey: 'codex',
+        sessionId: told.sessionId,
+      })
+
+      expect(filesIn(sessions)).toEqual(
+        new Map(
+          saved.map(file => [
+            path.relative('sessions', file.path),
+            Buffer.from(file.base64, 'base64').toString('utf8'),
+          ])
+        )
+      )
+    } finally {
+      await closed()
+      fs.rmSync(home, {recursive: true, force: true})
+    }
+  }, 300_000)
 })
 
 describe.skipIf(!folder)('a live Codex nobody signed in to', () => {

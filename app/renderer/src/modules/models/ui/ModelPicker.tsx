@@ -12,6 +12,7 @@ import {
   SelectValue,
 } from '#shadcn/ui/select'
 import {PROVIDER_NAMES} from '@uz/contract/providers'
+import {cn} from 'cn'
 
 import {pickedFrom} from '../pick-model'
 
@@ -22,9 +23,10 @@ function sameEntry(a: WantedModel, b: WantedModel) {
 interface ModelPickerProps {
   pick: ModelPick
   onPick: (picked: WantedModel) => void
+  className?: string
 }
 
-export function ModelPicker({pick, onPick}: ModelPickerProps) {
+export function ModelPicker({pick, onPick, className}: ModelPickerProps) {
   const {connect} = useConnections()
   const {selected, groups, signInAgain} = pick
 
@@ -47,7 +49,10 @@ export function ModelPicker({pick, onPick}: ModelPickerProps) {
       >
         <SelectTrigger
           aria-label="Model"
-          className="h-6 max-w-48 gap-1 border-transparent bg-transparent px-1.5 shadow-none hover:bg-muted aria-expanded:bg-muted dark:bg-transparent dark:hover:bg-muted/50"
+          className={cn(
+            'h-6 max-w-48 gap-1 border-transparent bg-transparent px-1.5 shadow-none hover:bg-muted aria-expanded:bg-muted dark:bg-transparent dark:hover:bg-muted/50',
+            className
+          )}
         >
           <SelectValue>
             {selected ? (

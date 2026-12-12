@@ -1,13 +1,8 @@
-/**
- * An open dialog (Base UI's `data-open`) owns Esc; the slideout shares it, so
- * it doesn't count.
- */
-function dialogOpen() {
-  return (
-    document.querySelector(
-      '[role="dialog"][data-open]:not([data-slideout]), [role="alertdialog"][data-open]'
-    ) !== null
-  )
+import {overlayOwnsEscape} from '#modules/overlays/main'
+
+/** A running Summary takes Esc to stop it, whichever listener runs first. */
+function summaryRunning() {
+  return document.querySelector('[data-summary-running]') !== null
 }
 
 /**
@@ -15,17 +10,16 @@ function dialogOpen() {
  * canvas's own uses of Esc alone. The slideout's Input has no use for Esc.
  */
 export function escapeTakenElsewhere(event: KeyboardEvent) {
-  if (event.defaultPrevented || dialogOpen()) return true
+  if (event.defaultPrevented || overlayOwnsEscape() || summaryRunning()) {
+    return true
+  }
 
   const {target} = event
 
   return (
-    (target instanceof Element &&
-      target.closest('input, textarea') !== null &&
-      target.closest('[data-slideout]') === null) ||
-    document.querySelector(
-      '[role="menu"][data-open], [data-open] > [role="listbox"]'
-    ) !== null
+    target instanceof Element &&
+    target.closest('input, textarea') !== null &&
+    target.closest('[data-slideout]') === null
   )
 }
 

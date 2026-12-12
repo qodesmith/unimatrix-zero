@@ -2,6 +2,11 @@ import type {ExportCommand} from './fake-exports'
 import type {LinkedFolderCommand} from './fake-linked-folder'
 import type {McpServerCommand} from './fake-mcp-servers'
 import type {SkillCommand} from './fake-skills'
+import type {
+  FakeSummaries,
+  FakeSummaryPlan,
+  SummaryCommand,
+} from './fake-summaries'
 import type {FakeSnapshot, TreeFileCommand} from './fake-tree-files'
 import type {TreePanelCommand} from './fake-tree-panel'
 import type {FakeSearch, TreesCommand} from './fake-trees'
@@ -15,11 +20,11 @@ import type {
   McpImportSource,
   McpServerEntry,
 } from '@uz/contract/mcp-servers'
-import type {Model} from '@uz/contract/providers'
+import type {Model, ProviderId} from '@uz/contract/providers'
 import type {Settings} from '@uz/contract/settings'
 import type {PluginEntry, SkillFolderEntry} from '@uz/contract/skills'
 import type {SystemPromptEntry} from '@uz/contract/system-prompts'
-import type {TreeFile, TreeFileDetails} from '@uz/contract/tree-files'
+import type {TreeFileDetails} from '@uz/contract/tree-files'
 import type {Collection, Tree} from '@uz/contract/trees'
 import type {Prompt, Reply, StreamingReply} from '@uz/contract/turns'
 
@@ -37,27 +42,17 @@ import {fakeLinkedFolder, isLinkedFolderCommand} from './fake-linked-folder'
 import {fakeMcpServers, isMcpServerCommand} from './fake-mcp-servers'
 import {fakeProviders} from './fake-providers'
 import {fakeSkills, isSkillCommand, skillsForNewTree} from './fake-skills'
-import {fakeSystemPrompts} from './fake-system-prompts'
+import {fakeSummaries, isSummaryCommand} from './fake-summaries'
+import {fakeSystemPrompts, isLibraryCommand} from './fake-system-prompts'
 import {fakeTreeFiles, isTreeFileCommand} from './fake-tree-files'
 import {fakeTreePanel, isTreePanelCommand} from './fake-tree-panel'
 import {fakeTrees, isTreesCommand} from './fake-trees'
 
 export type {FakeSnapshot} from './fake-tree-files'
 
-type AttachmentAdd = Extract<Command, {type: 'attachment.add'}>
+export {treeFile} from './fake-tree-files'
 
-export function treeFile(
-  path: string,
-  fields: Partial<TreeFile> = {}
-): TreeFile {
-  return {
-    id: crypto.randomUUID().replaceAll('-', ''),
-    path,
-    size: 12,
-    change: null,
-    ...fields,
-  }
-}
+type AttachmentAdd = Extract<Command, {type: 'attachment.add'}>
 
 export const receivedAt = '2026-10-19T12:00:00.000Z'
 
@@ -115,6 +110,8 @@ interface Saved extends FakeSearch {
   fileDetails?: Record<string, Partial<TreeFileDetails>>
   pickedFolders?: string[]
   notEmptyFolders?: string[]
+  summaryPlan?: FakeSummaryPlan
+  models?: Record<ProviderId, Model[]>
 }
 
 function mediaTypeOf(type = '') {
@@ -197,6 +194,8 @@ export function fakeMain(saved: Saved = {}) {
 
   const answerExport = fakeExports(trees)
 
+  const {summaries, answerSummary} = fakeSummaries(saved.summaryPlan)
+
   const answerTrees = fakeTrees({...saved, collections, trees, publish})
 
   const answerSkills = fakeSkills({
@@ -248,6 +247,7 @@ export function fakeMain(saved: Saved = {}) {
       | TreeFileCommand
       | LinkedFolderCommand
       | ExportCommand
+      | SummaryCommand
     >
   ): CommandOutcome<CommandType> {
     if ('provider' in command) return {ok: true, value: {}}
@@ -416,17 +416,13 @@ export function fakeMain(saved: Saved = {}) {
 
       if (isExportCommand(command)) return answerExport(command)
 
+      if (isSummaryCommand(command)) return answerSummary(command)
+
       if (command.type === 'image.load') {
         return {ok: true, value: {dataUrl: 'data:image/png;base64,'}}
       }
 
-      if (
-        command.type === 'system-prompt.create' ||
-        command.type === 'system-prompt.update' ||
-        command.type === 'system-prompt.delete'
-      ) {
-        return changeLibrary(command)
-      }
+      if (isLibraryCommand(command)) return changeLibrary(command)
 
       return answer(command)
     }) as Bridge['send'],
@@ -439,7 +435,7 @@ export function fakeMain(saved: Saved = {}) {
         approvals: [],
         adminAsks: [],
         providers: fakeProviders(account, saved),
-        models: {claude: [fakeModel], chatgpt: []},
+        models: saved.models ?? {claude: [fakeModel], chatgpt: []},
         lastModel: null,
         signIn: null,
         settings: {...settings},
@@ -470,6 +466,7 @@ export function fakeMain(saved: Saved = {}) {
     replies,
     layout,
     snapshots,
+    summaries: summaries satisfies FakeSummaries,
     publish,
   }
 }
