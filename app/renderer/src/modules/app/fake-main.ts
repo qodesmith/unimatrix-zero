@@ -1,3 +1,4 @@
+import type {ExportCommand} from './fake-exports'
 import type {LinkedFolderCommand} from './fake-linked-folder'
 import type {McpServerCommand} from './fake-mcp-servers'
 import type {SkillCommand} from './fake-skills'
@@ -31,6 +32,7 @@ import {DEFAULT_SETTINGS} from '@uz/contract/settings'
 import {PRESETS, defaultEntry} from '@uz/contract/system-prompts'
 import {DEFAULT_TREE_TOOLS} from '@uz/contract/tools'
 
+import {fakeExports, isExportCommand} from './fake-exports'
 import {fakeLinkedFolder, isLinkedFolderCommand} from './fake-linked-folder'
 import {fakeMcpServers, isMcpServerCommand} from './fake-mcp-servers'
 import {fakeProviders} from './fake-providers'
@@ -193,6 +195,8 @@ export function fakeMain(saved: Saved = {}) {
 
   const answerTreePanel = fakeTreePanel(changeTree)
 
+  const answerExport = fakeExports(trees)
+
   const answerTrees = fakeTrees({...saved, collections, trees, publish})
 
   const answerSkills = fakeSkills({
@@ -243,6 +247,7 @@ export function fakeMain(saved: Saved = {}) {
       | {type: `system-prompt.${string}`}
       | TreeFileCommand
       | LinkedFolderCommand
+      | ExportCommand
     >
   ): CommandOutcome<CommandType> {
     if ('provider' in command) return {ok: true, value: {}}
@@ -370,6 +375,17 @@ export function fakeMain(saved: Saved = {}) {
     return {ok: false, error: {code: 'not-found', message: 'Gone'}}
   }
 
+  function answerAdminAsk({
+    decision,
+    ...ask
+  }: Extract<Command, {type: 'reply.answer-admin-ask'}>) {
+    const outcome = decision.answer === 'allow' ? 'allowed' : 'denied'
+
+    publish({...ask, type: 'ADMIN_ASK_RESOLVED', answer: outcome})
+
+    return {ok: true, value: {}} as const
+  }
+
   const bridge: Bridge = {
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a test fake: each answer matches its command by hand
     send: (async (command: Command) => {
@@ -391,18 +407,14 @@ export function fakeMain(saved: Saved = {}) {
 
       if (isSkillCommand(command)) return answerSkills.answer(command)
 
-      if (command.type === 'reply.answer-admin-ask') {
-        const {decision, ...ask} = command
-        const outcome = decision.answer === 'allow' ? 'allowed' : 'denied'
-
-        publish({...ask, type: 'ADMIN_ASK_RESOLVED', answer: outcome})
-
-        return {ok: true, value: {}}
-      }
+      if (command.type === 'reply.answer-admin-ask')
+        return answerAdminAsk(command)
 
       if (isTreeFileCommand(command)) return answerTreeFile(command)
 
       if (isLinkedFolderCommand(command)) return answerLinkedFolder(command)
+
+      if (isExportCommand(command)) return answerExport(command)
 
       if (command.type === 'image.load') {
         return {ok: true, value: {dataUrl: 'data:image/png;base64,'}}

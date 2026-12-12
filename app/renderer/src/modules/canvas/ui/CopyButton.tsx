@@ -1,12 +1,10 @@
 import type {Reply} from '@uz/contract/turns'
 
+import {useCopy} from '#modules/clipboard/main'
 import {replyText, useReply} from '#modules/turns/main'
 import {CheckIcon, CopyIcon} from 'lucide-react'
-import {useEffect, useState} from 'react'
 
 import {TooltipButton} from './TooltipButton'
-
-const COPIED_MS = 1500
 
 interface CopyButtonProps {
   text: string
@@ -14,15 +12,7 @@ interface CopyButtonProps {
 }
 
 export function CopyButton({text, className}: CopyButtonProps) {
-  const [copied, setCopied] = useState(false)
-
-  useEffect(() => {
-    if (!copied) return undefined
-
-    const timer = setTimeout(() => setCopied(false), COPIED_MS)
-
-    return () => clearTimeout(timer)
-  }, [copied])
+  const {copied, copy} = useCopy()
 
   if (text === '') return null
 
@@ -30,9 +20,7 @@ export function CopyButton({text, className}: CopyButtonProps) {
     <TooltipButton
       label={copied ? 'Copied' : 'Copy'}
       className={className}
-      onClick={() => {
-        void navigator.clipboard.writeText(text).then(() => setCopied(true))
-      }}
+      onClick={() => copy(text)}
     >
       {copied ? (
         <CheckIcon className="size-3.5" />

@@ -117,6 +117,17 @@ export function createSystemPrompts(db: Database, settings: SettingsStore) {
       }
     },
 
+    /** The text a Reply was sent with, by the id it keeps. */
+    sentText(id: string): string | null {
+      return (
+        db
+          .select({text: systemPrompts.text})
+          .from(systemPrompts)
+          .where(eq(systemPrompts.id, id))
+          .get()?.text ?? null
+      )
+    },
+
     defaultText(): string {
       return defaultEntry(list().entries, settings.read().defaultSystemPromptId)
         .text

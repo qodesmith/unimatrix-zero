@@ -1,4 +1,4 @@
-import type {ReplyPart, Subagent} from '@uz/contract/turns'
+import type {ReplyPart, Subagent} from './schemas'
 
 import {expect, it} from 'vitest'
 

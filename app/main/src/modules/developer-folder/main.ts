@@ -1,4 +1,14 @@
-import {quoted, runningBuild, writeScript} from '#modules/git-wrapper/main'
+import type {Machine} from '#modules/vendor-programs/main'
+import type {ProgramTarget} from '@uz/vendor-program'
+
+import {
+  quoted,
+  runningBuild,
+  writeGitWrapperFor,
+  writeScript,
+} from '#modules/git-wrapper/main'
+import {developerFolderFor, gitFolderFor} from '#modules/vendor-programs/main'
+import {programOf} from '@uz/vendor-program'
 import path from 'node:path'
 
 /** Worded for the AI, so it finds another way rather than urge an install. */
@@ -49,4 +59,29 @@ export function writeDeveloperFolder(
   gitProgram: string | null
 ) {
   writeScript(path.join(folder, 'usr', 'bin', 'xcrun'), xcrunScript(gitProgram))
+}
+
+/**
+ * Writes the folders `claude` and Codex reach the app's `git` through. Call it
+ * before any host starts, so the stubs find the script.
+ */
+export function writeProgramFolders(
+  machine: Machine,
+  gitTarget: ProgramTarget | null,
+  gitExes: string
+) {
+  const developerFolder = developerFolderFor(machine)
+
+  if (developerFolder) {
+    writeDeveloperFolder(developerFolder, gitTarget && programOf(gitTarget))
+  }
+
+  const gitFolder = gitFolderFor(machine)
+
+  if (gitFolder && gitTarget) {
+    writeGitWrapperFor(gitFolder, programOf(gitTarget), {
+      ...machine,
+      builds: gitExes,
+    })
+  }
 }

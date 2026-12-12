@@ -1,6 +1,7 @@
 import type {AdminAsks} from '#modules/admin-asks/main'
 import type {Attachments} from '#modules/attachments/main'
 import type {Connections} from '#modules/connections/main'
+import type {Exports} from '#modules/exports/main'
 import type {LayoutStore} from '#modules/layout/main'
 import type {Mcp, McpServers} from '#modules/mcp-servers/main'
 import type {RemoteImages} from '#modules/remote-images/main'
@@ -50,6 +51,7 @@ export interface HandlerDeps {
     'connect' | 'openPage' | 'submitCode' | 'cancel'
   >
   attachments: Pick<Attachments, 'add' | 'withMissingCopies' | 'makeTreeLinks'>
+  exports: Exports
   images: RemoteImages
   settings: SettingsStore
   systemPrompts: SystemPrompts
@@ -470,6 +472,12 @@ export const handlers: Handlers = {
 
     return replyFound(await treeFiles.saveFilesCopy(treeId, replyId))
   },
+
+  'export.preview': async ({treeId, format, includeSystemPrompt}, {exports}) =>
+    found(await exports.preview(treeId, format, {includeSystemPrompt})),
+
+  'export.save': async ({treeId, format, includeSystemPrompt}, {exports}) =>
+    found(await exports.save(treeId, format, {includeSystemPrompt})),
 
   'tree-files.show': ({shown}, {treeFiles}) => {
     treeFiles.showFiles(shown)

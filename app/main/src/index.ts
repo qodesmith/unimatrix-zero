@@ -22,15 +22,15 @@ import {
 } from '#modules/database/main'
 import {createDesktop} from '#modules/desktop/main'
 import {readDevRun} from '#modules/dev/main'
-import {writeDeveloperFolder} from '#modules/developer-folder/main'
+import {writeProgramFolders} from '#modules/developer-folder/main'
 import {createDroppedFiles} from '#modules/dropped-files/main'
+import {createExports} from '#modules/exports/main'
 import {
   extractionSession,
   extractionWindows,
 } from '#modules/extraction-window/main'
 import {runExtraction} from '#modules/extraction/main'
 import {GIT_NEWS_EVENTS, createGitProgram} from '#modules/git-program/main'
-import {writeGitWrapperFor} from '#modules/git-wrapper/main'
 import {utilityHost} from '#modules/host-process/main'
 import {createHub, registerSubscribeChannel} from '#modules/hub/main'
 import {createLayout} from '#modules/layout/main'
@@ -56,8 +56,6 @@ import {createTurns} from '#modules/turns/main'
 import {
   adminAsksFolderOf,
   adminFolderFor,
-  developerFolderFor,
-  gitFolderFor,
   gitTargetFor,
   needsNewerLinux,
   providersFolderOf,
@@ -73,7 +71,7 @@ import {
   setAppMenu,
 } from '#modules/window/main'
 import {compactionSettingsFor} from '@uz/contract/settings'
-import {getProgramReady, programOf} from '@uz/vendor-program'
+import {getProgramReady} from '@uz/vendor-program'
 import {app, dialog, ipcMain, protocol, session} from 'electron'
 import {randomUUID} from 'node:crypto'
 import os from 'node:os'
@@ -272,21 +270,7 @@ function openWindow(db: Database) {
   })
 
   const gitTarget = gitTargetFor(machine)
-  const developerFolder = developerFolderFor(machine)
-
-  // Before any host starts, so the stubs find the script.
-  if (developerFolder) {
-    writeDeveloperFolder(developerFolder, gitTarget && programOf(gitTarget))
-  }
-
-  const gitFolder = gitFolderFor(machine)
-
-  if (gitFolder && gitTarget) {
-    writeGitWrapperFor(gitFolder, programOf(gitTarget), {
-      ...machine,
-      builds: bundle.gitExes,
-    })
-  }
+  writeProgramFolders(machine, gitTarget, bundle.gitExes)
 
   const gitProgram = createGitProgram({
     target: gitTarget,
@@ -407,6 +391,14 @@ function openWindow(db: Database) {
       treeFiles,
       connections,
       attachments,
+      exports: createExports({
+        trees,
+        turns,
+        treeFiles,
+        listedModels: provider => connections.models(provider),
+        desktop,
+        systemPromptText: id => systemPrompts.sentText(id),
+      }),
       images: createRemoteImages(globalThis.fetch),
       settings,
       systemPrompts,

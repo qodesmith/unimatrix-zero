@@ -19,11 +19,11 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from '#shadcn/ui/collapsible'
+import {subagentName} from '@uz/contract/turns'
 import {cn} from 'cn'
 import {ChevronRightIcon} from 'lucide-react'
 import {useState} from 'react'
 
-import {subagentName} from '../subagents'
 import {landsOutsideTree, whatItCouldReach, whatItDoes} from './approval-words'
 import {PasswordField} from './PasswordField'
 

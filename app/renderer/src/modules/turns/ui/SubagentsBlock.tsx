@@ -1,8 +1,8 @@
-import type {SubagentRow} from '../subagents'
 import type {ProviderId} from '@uz/contract/providers'
 import type {
   ReplyPart,
   Subagent,
+  SubagentRow,
   SubagentStatus,
   SubagentSteps,
 } from '@uz/contract/turns'
@@ -15,12 +15,12 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from '#shadcn/ui/collapsible'
+import {subagentRows} from '@uz/contract/turns'
 import {cn} from 'cn'
 import {ChevronRightIcon} from 'lucide-react'
 import {Fragment} from 'react'
 
 import {formatTokens} from '../format-tokens'
-import {subagentRows} from '../subagents'
 import {useSubagentSteps} from '../use-live-reply'
 import {ToolCallView} from './ToolCallView'
 

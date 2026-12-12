@@ -1,7 +1,7 @@
 import type {TreeSort} from '@uz/contract/layout'
 import type {Collection, Tree} from '@uz/contract/trees'
 
-import {treeName} from './tree-name'
+import {treeName} from '@uz/contract/trees'
 
 interface CollectionTrees {
   collection: Collection

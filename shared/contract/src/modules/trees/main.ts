@@ -72,3 +72,7 @@ export const TreeSchema = z.strictObject({
 })
 
 export type Tree = z.infer<typeof TreeSchema>
+
+export function treeName(tree: Tree) {
+  return tree.title ?? tree.firstLine ?? 'Untitled Tree'
+}

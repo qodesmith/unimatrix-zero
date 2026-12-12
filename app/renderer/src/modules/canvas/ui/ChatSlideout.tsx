@@ -17,6 +17,7 @@ import {pathTo} from '../tree'
 import {CopyButton, ReplyCopyButton} from './CopyButton'
 import {PromptInput} from './PromptInput'
 import {ReplyHeader} from './ReplyHeader'
+import {ReplyMenu} from './ReplyMenu'
 import {SentAttachments} from './SentAttachments'
 import {TooltipButton} from './TooltipButton'
 
@@ -290,6 +291,10 @@ function ChatReply({reply}: {reply: Reply}) {
             </div>
             <footer className="-mr-2 flex justify-end empty:hidden">
               <ReplyCopyButton
+                reply={reply}
+                className="size-6 text-muted-foreground"
+              />
+              <ReplyMenu
                 reply={reply}
                 className="size-6 text-muted-foreground"
               />
