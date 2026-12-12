@@ -1,6 +1,8 @@
 import type {ThemeMode} from '@uz/contract/settings'
+import type {Theme} from '@uz/contract/theme'
 import type {Session, WebContents, WebPreferences} from 'electron'
 
+import {onlySet} from '@uz/contract/theme'
 import {BrowserWindow, Menu, clipboard, nativeTheme, shell} from 'electron'
 
 import {isAppUrl} from './app-url'
@@ -114,9 +116,12 @@ export function setAppMenu() {
   )
 }
 
-/** Call before the window opens: `prefers-color-scheme` follows `themeSource`. */
-export function followThemeMode(mode: ThemeMode) {
-  nativeTheme.themeSource = mode
+/**
+ * Call before the window opens: `prefers-color-scheme`, the title bar, menus
+ * and dialogs follow `themeSource`, so a single-set Theme sets it.
+ */
+export function followTheme(theme: Theme, mode: ThemeMode) {
+  nativeTheme.themeSource = onlySet(theme) ?? mode
 }
 
 export function openLink(url: string) {

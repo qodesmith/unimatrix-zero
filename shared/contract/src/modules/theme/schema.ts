@@ -124,3 +124,10 @@ export type ThemeList = z.infer<typeof ThemeListSchema>
 export const ResolvedThemeModeSchema = z.enum(['light', 'dark'])
 
 export type ResolvedThemeMode = z.infer<typeof ResolvedThemeModeSchema>
+
+/** The one set a single-set Theme shows in every mode, else null. */
+export function onlySet(theme: Theme): ResolvedThemeMode | null {
+  if (theme.light && theme.dark) return null
+
+  return theme.light ? 'light' : 'dark'
+}

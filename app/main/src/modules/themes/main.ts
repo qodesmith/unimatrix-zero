@@ -5,7 +5,7 @@ import type {Theme, ThemeEntry, ThemeId, ThemeList} from '@uz/contract/theme'
 
 import {schema} from '#modules/database/main'
 import {safeName, saving} from '#modules/exports/main'
-import {BUILT_IN_THEMES, parseThemeFile} from '@uz/contract/theme'
+import {BUILT_IN_THEMES, hearth, parseThemeFile} from '@uz/contract/theme'
 import {asc, eq} from 'drizzle-orm'
 import fs from 'node:fs/promises'
 
@@ -37,7 +37,8 @@ export type Themes = ReturnType<typeof createThemes>
 
 export function createThemes(
   db: Database,
-  desktop: Pick<Desktop, 'pickSaveFile'>
+  desktop: Pick<Desktop, 'pickSaveFile'>,
+  onChanged?: () => void
 ) {
   function list(): ThemeList {
     const own = db
@@ -53,6 +54,10 @@ export function createThemes(
   return {
     list,
 
+    chosen(id: ThemeId): Theme {
+      return list().find(entry => entry.id === id)?.theme ?? hearth
+    },
+
     /** A Theme named like one of the user's replaces it and keeps its id. */
     import(theme: Theme, now: Date) {
       refuseBuiltInName(theme)
@@ -65,6 +70,7 @@ export function createThemes(
 
       if (named) {
         db.update(themes).set({json}).where(eq(themes.id, named.id)).run()
+        onChanged?.()
 
         return {entry: {...named, theme}, replaced: true}
       }
@@ -75,17 +81,22 @@ export function createThemes(
         .returning({id: themes.id})
         .get()
 
+      onChanged?.()
+
       return {entry: {id, builtIn: false, theme}, replaced: false}
     },
 
     delete(id: string): boolean {
-      return (
+      const deleted =
         db
           .delete(themes)
           .where(eq(themes.id, id))
           .returning({id: themes.id})
           .get() !== undefined
-      )
+
+      if (deleted) onChanged?.()
+
+      return deleted
     },
 
     /** Writes the Theme as its author wrote it, never blended colors (ADR 0009). */

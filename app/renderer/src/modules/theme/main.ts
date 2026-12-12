@@ -5,7 +5,7 @@ export {
   useSystemMode,
 } from './shown-theme'
 
-export {fontStack, onlySet, resolveTheme, type ShownTheme} from './resolve'
+export {fontStack, resolveTheme, type ShownTheme} from './resolve'
 
 export {flatten} from './color'
 

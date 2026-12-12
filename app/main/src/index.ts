@@ -62,7 +62,7 @@ import {
 } from '#modules/vendor-programs/main'
 import {
   createWindow,
-  followThemeMode,
+  followTheme,
   hardenSession,
   isTopLevelAppFrame,
   openLink,
@@ -104,8 +104,12 @@ function openWindow(db: Database) {
     return isTopLevelAppFrame(event, url)
   }
 
-  const settings = createSettings(db, saved => followThemeMode(saved.themeMode))
-  followThemeMode(settings.read().themeMode)
+  function followChosenTheme() {
+    const {themeId, themeMode} = settings.read()
+    followTheme(themes.chosen(themeId), themeMode)
+  }
+
+  const settings = createSettings(db, followChosenTheme)
   const systemPrompts = createSystemPrompts(db, settings)
   const layout = createLayout(db)
 
@@ -142,7 +146,8 @@ function openWindow(db: Database) {
 
   let appWindow: BrowserWindow | null = null
   const desktop = createDesktop(() => appWindow)
-  const themes = createThemes(db, desktop)
+  const themes = createThemes(db, desktop, followChosenTheme)
+  followChosenTheme()
 
   const skills = createSkills({
     db,

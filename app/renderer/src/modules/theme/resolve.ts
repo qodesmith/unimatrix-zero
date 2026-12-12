@@ -5,7 +5,7 @@ import type {
   ThemeTokens,
 } from '@uz/contract/theme'
 
-import {ThemeSetSchema, hearth} from '@uz/contract/theme'
+import {ThemeSetSchema, hearth, onlySet} from '@uz/contract/theme'
 
 import {contrast, flatten, isDarker, mix, tint} from './color'
 
@@ -113,13 +113,6 @@ function givenTokens(set: ThemeSet): Partial<ThemeTokens> {
   }
 
   return tokens
-}
-
-/** The one set a single-set Theme shows in every mode, else null. */
-export function onlySet(theme: Theme): ResolvedThemeMode | null {
-  if (theme.light && theme.dark) return null
-
-  return theme.light ? 'light' : 'dark'
 }
 
 /**

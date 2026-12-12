@@ -14,14 +14,18 @@ let db: Database
 let dir: string
 let picked: string | null
 let themes: ReturnType<typeof createThemes>
+let changes: number
 
 beforeEach(() => {
   db = openDatabase({file: ':memory:', migrationsFolder})
   dir = fs.mkdtempSync(path.join(os.tmpdir(), 'uz-themes-'))
   picked = dir
-  themes = createThemes(db, {
-    pickSaveFile: async name => picked && path.join(picked, name),
-  })
+  changes = 0
+  themes = createThemes(
+    db,
+    {pickSaveFile: async name => picked && path.join(picked, name)},
+    () => changes++
+  )
 })
 
 afterEach(() => {
@@ -92,6 +96,26 @@ describe('importing', () => {
       'Hearth is the name of a built-in theme. Give yours another name in the file, then import it again.'
     )
     expect(names()).toEqual(['Hearth'])
+  })
+})
+
+describe('the chosen Theme', () => {
+  it('is the Theme with that id, or Hearth once it’s gone', () => {
+    const {entry} = themes.import(darkOnly('Ocean'), new Date())
+
+    expect(themes.chosen(entry.id)).toEqual(darkOnly('Ocean'))
+
+    themes.delete(entry.id)
+
+    expect(themes.chosen(entry.id).name).toBe('Hearth')
+  })
+
+  it('tells main each time a Theme is added, replaced or deleted', () => {
+    const {entry} = themes.import(darkOnly('Ocean'), new Date(1))
+    themes.import(darkOnly('Ocean', '#000000'), new Date(2))
+    themes.delete(entry.id)
+
+    expect(changes).toBe(3)
   })
 })
 
