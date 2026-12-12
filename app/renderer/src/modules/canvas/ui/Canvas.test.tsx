@@ -310,7 +310,7 @@ function fakeMain(saved: Saved) {
             model,
             tokens: 30_000,
             parts: 1,
-            forks: model.model === 'fake',
+            forksSession: model.model === 'fake',
           },
         }
       }

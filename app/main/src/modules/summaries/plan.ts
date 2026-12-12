@@ -1,26 +1,25 @@
 import type {OutlineBranch} from '#modules/exports/main'
-import type {OneShotRequest} from '@uz/contract/host'
+import type {OneShotFork} from '@uz/contract/host'
 
 import {outlineUnits} from '#modules/exports/main'
-
-export type SummaryFork = NonNullable<OneShotRequest['fork']>
 
 export interface PlannedPart {
   /** Empty for a fork, which reads the Reply's own session instead. */
   text: string
   /** The part whose summary this one reads first. */
   parent: number | null
+  /** How many Forks lie above the Branch it reads. */
   depth: number
   /** The outline's name for the Branch it reads, such as `1.2`. */
   branch: string | null
-  fork?: SummaryFork
+  fork?: OneShotFork
 }
 
 export interface ReadingPlan {
   /** In Tree order, the order the combining pass reads them in. */
   parts: PlannedPart[]
   tokens: number
-  forks: boolean
+  forksSession: boolean
 }
 
 const CHARACTERS_PER_TOKEN = 4
@@ -102,17 +101,21 @@ function tokensOf(parts: PlannedPart[]) {
   return parts.reduce((sum, {text}) => sum + estimateTokens(text), 0)
 }
 
+interface Reading {
+  parent: number | null
+  depth: number
+  branch: string | null
+}
+
+/** Each chunk reads the summary of the one before it. */
 function chain(
   parts: PlannedPart[],
   chunks: string[],
-  parent: number | null,
-  branch: string | null
+  {parent, depth, branch}: Reading
 ) {
   let last = parent
 
   for (const text of chunks) {
-    const depth = last === null ? 0 : (parts[last]?.depth ?? 0) + 1
-
     parts.push({text, parent: last, depth, branch})
     last = parts.length - 1
   }
@@ -125,7 +128,7 @@ interface ThreadInput {
   units: string[]
   budget: number
   /** The Reply's own session, when the summary runs on the Reply's own Model. */
-  fork: SummaryFork | null
+  fork: OneShotFork | null
   contextSize: number | null
 }
 
@@ -139,14 +142,14 @@ export function planThread({
     return {
       parts: [{text: '', parent: null, depth: 0, branch: null, fork}],
       tokens: contextSize ?? estimateTokens(joined(units)),
-      forks: true,
+      forksSession: true,
     }
   }
 
   const parts: PlannedPart[] = []
-  chain(parts, chunked(units, budget), null, null)
+  chain(parts, chunked(units, budget), {parent: null, depth: 0, branch: null})
 
-  return {parts, tokens: tokensOf(parts), forks: false}
+  return {parts, tokens: tokensOf(parts), forksSession: false}
 }
 
 /**
@@ -156,26 +159,22 @@ export function planThread({
 export function planTree(root: OutlineBranch, budget: number): ReadingPlan {
   const parts: PlannedPart[] = []
 
-  function read(branch: OutlineBranch, parent: number | null) {
+  function read(branch: OutlineBranch, parent: number | null, depth: number) {
     const whole = joined(outlineUnits(branch))
+    const reading = {parent, depth, branch: branch.name}
 
     if (estimateTokens(whole) <= budget) {
-      chain(parts, [whole], parent, branch.name)
+      chain(parts, [whole], reading)
 
       return
     }
 
-    const last = chain(
-      parts,
-      chunked(branch.units, budget),
-      parent,
-      branch.name
-    )
+    const last = chain(parts, chunked(branch.units, budget), reading)
 
-    for (const below of branch.branches) read(below, last)
+    for (const below of branch.branches) read(below, last, depth + 1)
   }
 
-  read(root, null)
+  read(root, null, 0)
 
-  return {parts, tokens: tokensOf(parts), forks: false}
+  return {parts, tokens: tokensOf(parts), forksSession: false}
 }

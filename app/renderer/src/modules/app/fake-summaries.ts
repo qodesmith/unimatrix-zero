@@ -12,7 +12,7 @@ export interface FakeSummaryPlan {
   /** By the Model's id, so a test can plan each picked Model its own way. */
   tokens?: Record<string, number>
   parts?: number
-  forks?: boolean
+  forksSession?: boolean
   refusal?: string
 }
 
@@ -51,7 +51,7 @@ export function fakeSummaries(plan: FakeSummaryPlan = {}) {
             model,
             tokens: planned.tokens?.[model.model] ?? 12_000,
             parts: planned.parts ?? 1,
-            forks: planned.forks ?? true,
+            forksSession: planned.forksSession ?? true,
           },
         }
       }

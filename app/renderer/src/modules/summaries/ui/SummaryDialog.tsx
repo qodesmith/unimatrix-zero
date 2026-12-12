@@ -79,7 +79,7 @@ function SummaryForm({
   const planned = first.data && {...first.data.model, entry: null}
   const model = picked ?? planned ?? null
   const pick = useModelPick(model, null)
-  const rereads = target.kind === 'thread' && plan.data?.forks === false
+  const rereads = target.kind === 'thread' && plan.data?.forksSession === false
 
   return (
     <div className="flex flex-col gap-3 text-sm">

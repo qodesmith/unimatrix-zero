@@ -55,7 +55,7 @@ export {
   OneShotTextMessage,
 } from './one-shot'
 
-export type {OneShotFinished, OneShotRequest} from './one-shot'
+export type {OneShotFinished, OneShotFork, OneShotRequest} from './one-shot'
 
 export type {SignInRequest} from './sign-in-request'
 

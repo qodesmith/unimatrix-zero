@@ -37,6 +37,11 @@ export type Exports = ReturnType<typeof createExports>
 
 const DATE = new Intl.DateTimeFormat('en-US', {dateStyle: 'long'})
 
+/** How an Export or a Summary dates itself. */
+export function longDate(at: Date) {
+  return DATE.format(at)
+}
+
 const CodeSchema = z.object({code: z.string()})
 
 /** A folder already there keeps its files: the Export takes the next free name. */
@@ -71,7 +76,7 @@ export function createExports({
 
     return {
       title: treeName(tree),
-      date: DATE.format(new Date(tree.createdAt)),
+      date: longDate(new Date(tree.createdAt)),
       prompts,
       replies: await treeFiles.withChangedFiles(treeId, replies),
       modelName: (provider, model) => modelName(listedModels(provider), model),

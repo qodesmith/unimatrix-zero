@@ -345,7 +345,12 @@ describe('a Summary in one part', () => {
 
     await expect(
       summaries.plan({treeId: TREE, target: THREAD, model: null})
-    ).resolves.toEqual({model: OPUS, tokens: 48_000, parts: 1, forks: true})
+    ).resolves.toEqual({
+      model: OPUS,
+      tokens: 48_000,
+      parts: 1,
+      forksSession: true,
+    })
 
     await summaries.start({
       summaryId: SUMMARY,
@@ -375,7 +380,7 @@ describe('a Summary in one part', () => {
 
     await expect(
       summaries.plan({treeId: TREE, target: THREAD, model: GPT})
-    ).resolves.toMatchObject({model: GPT, parts: 1, forks: false})
+    ).resolves.toMatchObject({model: GPT, parts: 1, forksSession: false})
 
     await summaries.start({
       summaryId: SUMMARY,
@@ -412,7 +417,7 @@ describe('a Summary in one part', () => {
         target: TREE_TARGET,
         model: null,
       })
-    ).resolves.toMatchObject({model: GPT, parts: 1, forks: false})
+    ).resolves.toMatchObject({model: GPT, parts: 1, forksSession: false})
   })
 })
 

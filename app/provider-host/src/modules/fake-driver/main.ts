@@ -132,7 +132,6 @@ export function createFakeDriver({
 }: FakeDriverOptions = {}): ProviderDriver {
   const probed = createProbeFeed(async () => sandbox)
 
-  /** A title asks for no stream, and gets a short answer at once. */
   async function runOneShot(
     request: OneShotRequest,
     signal: AbortSignal,

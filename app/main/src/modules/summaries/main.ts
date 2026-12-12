@@ -3,19 +3,21 @@ import type {ProviderHosts} from '#modules/provider-hosts/main'
 import type {SettingsStore} from '#modules/settings/main'
 import type {Desktop} from '#modules/tree-files/main'
 import type {Turns} from '#modules/turns/main'
-import type {ReadingPlan, SummaryFork} from './plan'
-import type {SummaryPlan} from '@uz/contract/commands'
+import type {ReadingPlan} from './plan'
+import type {Command, SummaryPlan} from '@uz/contract/commands'
 import type {AppEvent} from '@uz/contract/events'
-import type {SignInRequest} from '@uz/contract/host'
+import type {OneShotFork, SignInRequest} from '@uz/contract/host'
 import type {Model, ModelChoice, ProviderId} from '@uz/contract/providers'
-import type {
-  SummaryFinished,
-  SummaryKind,
-  SummaryTarget,
-} from '@uz/contract/summaries'
+import type {SummaryFinished, SummaryKind} from '@uz/contract/summaries'
 import type {Reply} from '@uz/contract/turns'
 
-import {outlineTree, safeName, saving, threadTurns} from '#modules/exports/main'
+import {
+  longDate,
+  outlineTree,
+  safeName,
+  saving,
+  threadTurns,
+} from '#modules/exports/main'
 import {PROVIDER_NAMES, concreteId, modelName} from '@uz/contract/providers'
 import {summaryPrompt} from '@uz/contract/summaries'
 import fs from 'node:fs/promises'
@@ -38,10 +40,12 @@ export interface SummariesDeps {
 
 export type Summaries = ReturnType<typeof createSummaries>
 
-interface SummaryOf {
-  treeId: string
-  target: SummaryTarget
-}
+type SummaryCommand<T extends Command['type']> = Omit<
+  Extract<Command, {type: T}>,
+  'type'
+>
+
+type SummaryOf = Omit<SummaryCommand<'summary.plan'>, 'model'>
 
 interface Header {
   title: string
@@ -54,11 +58,11 @@ interface Summary {
   status: 'running' | SummaryFinished['status']
   text: string
   stopping: boolean
-  stop: AbortController
+  aborter: AbortController
   header: Header
 }
 
-interface Resolved {
+interface PlannedSummary {
   kind: SummaryKind
   model: ModelChoice
   plan: ReadingPlan
@@ -72,8 +76,6 @@ const NOTHING_YET =
 const REPLY_GONE = 'That Reply no longer exists.'
 
 const EMPTY_ANSWER = 'The AI answered with no text.'
-
-const DATE = new Intl.DateTimeFormat('en-US', {dateStyle: 'long'})
 
 const COVERED_WORDS = 8
 
@@ -151,7 +153,7 @@ export function createSummaries({
     source: ExportSource,
     replyId: string,
     picked: ModelChoice | null
-  ): Resolved {
+  ): PlannedSummary {
     const reply = source.replies.find(({id}) => id === replyId)
 
     if (!reply) throw new Error(REPLY_GONE)
@@ -180,7 +182,7 @@ export function createSummaries({
   async function resolve(
     {treeId, target}: SummaryOf,
     picked: ModelChoice | null
-  ): Promise<Resolved | null> {
+  ): Promise<PlannedSummary | null> {
     const source = await exports.source(treeId)
 
     if (!source) return null
@@ -217,14 +219,14 @@ export function createSummaries({
   async function run(
     summaryId: string,
     summary: Summary,
-    {kind, model, plan}: Resolved
+    {kind, model, plan}: PlannedSummary
   ) {
-    const {signal} = summary.stop
+    const {signal} = summary.aborter
     const prompt = summaryPrompt(settings.read(), kind)
 
     async function ask(
       text: string,
-      fork: SummaryFork | undefined,
+      fork: OneShotFork | undefined,
       onText?: (delta: string) => void
     ) {
       return hosts.runOneShot(
@@ -244,7 +246,7 @@ export function createSummaries({
       publish({type: 'SUMMARY_TEXT', summaryId, delta})
     }
 
-    async function answer(text: string, fork?: SummaryFork) {
+    async function answer(text: string, fork?: OneShotFork) {
       const whole = (await ask(text, fork, show)).trim()
 
       if (whole === '') throw new Error(EMPTY_ANSWER)
@@ -306,7 +308,7 @@ export function createSummaries({
         return
       }
 
-      summary.stop.abort()
+      summary.aborter.abort()
       finished(summaryId, summary, {
         type: 'SUMMARY_FINISHED',
         summaryId,
@@ -324,13 +326,13 @@ export function createSummaries({
     if (summary?.status !== 'running') return
 
     summary.stopping = true
-    summary.stop.abort()
+    summary.aborter.abort()
   }
 
   return {
     /** Null when the Tree is gone. */
     async plan(
-      of: SummaryOf & {model: ModelChoice | null}
+      of: SummaryCommand<'summary.plan'>
     ): Promise<SummaryPlan | null> {
       const resolved = await resolve(of, of.model)
 
@@ -339,17 +341,13 @@ export function createSummaries({
           model: resolved.model,
           tokens: resolved.plan.tokens,
           parts: resolved.plan.parts.length,
-          forks: resolved.plan.forks,
+          forksSession: resolved.plan.forksSession,
         }
       )
     },
 
     /** Null when the Tree is gone; the Summary itself arrives in events. */
-    async start({
-      summaryId,
-      model,
-      ...of
-    }: SummaryOf & {summaryId: string; model: ModelChoice}) {
+    async start({summaryId, model, ...of}: SummaryCommand<'summary.start'>) {
       const resolved = await resolve(of, model)
 
       if (!resolved) return null
@@ -364,11 +362,11 @@ export function createSummaries({
         status: 'running',
         text: '',
         stopping: false,
-        stop: new AbortController(),
+        aborter: new AbortController(),
         header: {
           title: resolved.title,
           model: modelName(listedModels(model.provider), model.model),
-          date: DATE.format(now()),
+          date: longDate(now()),
           covers: resolved.covers,
         },
       }

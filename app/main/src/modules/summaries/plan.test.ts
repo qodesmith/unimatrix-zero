@@ -92,12 +92,12 @@ describe('a Tree summary', () => {
       }))
     ).toEqual([
       {turns: ['T1'], parent: null, depth: 0, branch: null},
-      {turns: ['T2'], parent: 0, depth: 1, branch: null},
-      {turns: ['T3', 'T4'], parent: 1, depth: 2, branch: '1'},
-      {turns: ['T7', 'T8'], parent: 2, depth: 3, branch: '1'},
-      {turns: ['T9', 'T10'], parent: 3, depth: 4, branch: '1.1'},
-      {turns: ['T11', 'T12'], parent: 3, depth: 4, branch: '1.2'},
-      {turns: ['T5', 'T6'], parent: 1, depth: 2, branch: '2'},
+      {turns: ['T2'], parent: 0, depth: 0, branch: null},
+      {turns: ['T3', 'T4'], parent: 1, depth: 1, branch: '1'},
+      {turns: ['T7', 'T8'], parent: 2, depth: 1, branch: '1'},
+      {turns: ['T9', 'T10'], parent: 3, depth: 2, branch: '1.1'},
+      {turns: ['T11', 'T12'], parent: 3, depth: 2, branch: '1.2'},
+      {turns: ['T5', 'T6'], parent: 1, depth: 1, branch: '2'},
     ])
     expect(parts[0]?.text).toContain('# Lisbon trip')
     expect(parts[4]?.text).toContain('### Branch 1.1')
@@ -153,7 +153,7 @@ describe('a Thread summary', () => {
     ).toEqual({
       parts: [{text: '', parent: null, depth: 0, branch: null, fork}],
       tokens: 48_000,
-      forks: true,
+      forksSession: true,
     })
   })
 
@@ -181,7 +181,7 @@ describe('a Thread summary', () => {
       contextSize: 48_000,
     })
 
-    expect(plan.forks).toBe(false)
+    expect(plan.forksSession).toBe(false)
     expect(
       plan.parts.map(({text, parent, depth}) => ({
         turns: markersIn(text),
@@ -190,9 +190,9 @@ describe('a Thread summary', () => {
       }))
     ).toEqual([
       {turns: ['T1'], parent: null, depth: 0},
-      {turns: ['T2', 'T3'], parent: 0, depth: 1},
-      {turns: ['T4', 'T7'], parent: 1, depth: 2},
-      {turns: ['T8', 'T11', 'T12'], parent: 2, depth: 3},
+      {turns: ['T2', 'T3'], parent: 0, depth: 0},
+      {turns: ['T4', 'T7'], parent: 1, depth: 0},
+      {turns: ['T8', 'T11', 'T12'], parent: 2, depth: 0},
     ])
     expect(plan.parts[0]?.text).toContain('# Lisbon trip')
     expect(plan.parts.every(({fork}) => fork === undefined)).toBe(true)

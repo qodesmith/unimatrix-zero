@@ -6,7 +6,7 @@ import type {
   SDKResultError,
   SDKResultSuccess,
 } from '@anthropic-ai/claude-agent-sdk'
-import type {OneShotRequest} from '@uz/contract/host'
+import type {OneShotFork, OneShotRequest} from '@uz/contract/host'
 
 import {setTimeout as delay} from 'node:timers/promises'
 
@@ -79,7 +79,7 @@ async function closeOnExit(running: Running) {
 function forkOptions(
   store: SessionStoreClient,
   configDir: string,
-  fork: NonNullable<OneShotRequest['fork']>
+  fork: OneShotFork
 ): Options {
   const appCopy = appSessionStore(
     underOneKey(store, projectKeyOf(configDir)),

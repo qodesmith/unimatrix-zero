@@ -27,6 +27,8 @@ export const OneShotRequestSchema = z.strictObject({
 
 export type OneShotRequest = z.infer<typeof OneShotRequestSchema>
 
+export type OneShotFork = NonNullable<OneShotRequest['fork']>
+
 export const OneShotFinishedMessage = z.strictObject({
   type: z.literal('ONE_SHOT_FINISHED'),
   requestId: z.string().min(1),

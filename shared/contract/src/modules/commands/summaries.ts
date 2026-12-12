@@ -20,7 +20,7 @@ const SummaryPlanResult = z.strictObject({
    * True when the AI reads a fork of the Reply's own session; false when it
    * reads the conversation as text, which the re-read note warns of.
    */
-  forks: z.boolean(),
+  forksSession: z.boolean(),
 })
 
 export type SummaryPlan = z.infer<typeof SummaryPlanResult>

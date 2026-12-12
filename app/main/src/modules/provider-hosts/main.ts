@@ -49,7 +49,6 @@ interface PendingOneShot {
 export interface OneShotRun {
   /** Once it aborts, the host cancels the one-shot. Without one it times out. */
   signal?: AbortSignal
-  /** Gets the answer as it's written. */
   onText?: (delta: string) => void
 }
 
