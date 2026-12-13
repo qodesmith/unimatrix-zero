@@ -1,9 +1,59 @@
+import {MIB} from '@uz/contract/sizes'
 import {expect, it} from 'vitest'
 
-import {archiveLine} from './archive-words'
+import {archiveLine, partRows} from './archive-words'
+
+const TREE = '00000000-0000-4000-8000-000000000000'
 
 it('says an Archive of everything holds one Tree in the singular', () => {
   expect(archiveLine({kind: 'everything'}, 1)).toBe(
     'Your 1 Tree plus your Settings, in one file you can restore later. Sign-ins are never included.'
   )
+})
+
+it('says an Archive of everything holds more Trees in the plural', () => {
+  expect(archiveLine({kind: 'everything'}, 3)).toBe(
+    'All 3 Trees plus your Settings, in one file you can restore later. Sign-ins are never included.'
+  )
+})
+
+it('lists one Tree’s parts with its own files, says none for an empty part, and leaves out the app’s data', () => {
+  expect(
+    partRows(
+      {kind: 'tree', treeId: TREE, treeName: 'Lisbon trip'},
+      {
+        turns: 2 * MIB,
+        attachments: 0,
+        treeFiles: 30 * MIB,
+        providerSessions: 4 * MIB,
+        appData: null,
+      }
+    )
+  ).toEqual([
+    ['Turns and System prompts', '2 MiB'],
+    ['Attachments', 'none'],
+    ['The Tree’s files, every version', '30 MiB'],
+    ['Provider sessions, so Threads continue exactly', '4 MiB'],
+  ])
+})
+
+it('lists everything’s parts with each Tree’s files and the app’s data', () => {
+  expect(
+    partRows(
+      {kind: 'everything'},
+      {
+        turns: 5 * MIB,
+        attachments: 12 * MIB,
+        treeFiles: 300 * MIB,
+        providerSessions: 20 * MIB,
+        appData: 40 * 1024,
+      }
+    )
+  ).toEqual([
+    ['Turns and System prompts', '5 MiB'],
+    ['Attachments', '12 MiB'],
+    ['Each Tree’s files, every version', '300 MiB'],
+    ['Provider sessions, so Threads continue exactly', '20 MiB'],
+    ['Settings, System prompt library and Themes', '40 KiB'],
+  ])
 })

@@ -137,8 +137,8 @@ const ArchivedSessionSchema = z.strictObject({
 export type ArchivedSession = z.infer<typeof ArchivedSessionSchema>
 
 /**
- * The Tree's Skill, Plugin and MCP server switches name this computer's
- * library, so the Archive leaves them out.
+ * The library Skill, Plugin and MCP server switches point at this computer's
+ * library rows, so the Archive leaves them out.
  */
 export const ArchivedTreeSchema = z.strictObject({
   id: z.uuid(),
@@ -166,6 +166,14 @@ export const ArchivedTreeSchema = z.strictObject({
   workingCopies: z.array(ArchivedWorkingCopySchema),
   compactions: z.array(ArchivedCompactionSchema),
   sessions: z.array(ArchivedSessionSchema),
+  ownSkills: z.array(
+    z.strictObject({
+      path: z.string(),
+      name: z.string(),
+      namespace: z.string().nullable(),
+      on: z.boolean(),
+    })
+  ),
 })
 
 export type ArchivedTree = z.infer<typeof ArchivedTreeSchema>

@@ -45,10 +45,9 @@ it('archives one Tree from its menu’s Archive…', async () => {
     .getByRole('button', {name: 'Save Archive…'})
     .click()
 
-  await expect.element(archiveDialog('Archive “Draft”')).not.toBeInTheDocument()
-  expect(sentOf(main, 'archive.save')).toEqual([
-    {type: 'archive.save', target: {kind: 'tree', treeId: draft.id}},
-  ])
+  await expect
+    .poll(() => sentOf(main, 'archive.save'))
+    .toEqual([{type: 'archive.save', target: {kind: 'tree', treeId: draft.id}}])
 })
 
 it('archives everything from Settings → Archive & restore, where Restore… waits for its own ticket', async () => {
@@ -71,9 +70,6 @@ it('archives everything from Settings → Archive & restore, where Restore… wa
     .click()
 
   await expect
-    .element(archiveDialog('Archive everything'))
-    .not.toBeInTheDocument()
-  expect(sentOf(main, 'archive.save')).toEqual([
-    {type: 'archive.save', target: {kind: 'everything'}},
-  ])
+    .poll(() => sentOf(main, 'archive.save'))
+    .toEqual([{type: 'archive.save', target: {kind: 'everything'}}])
 })

@@ -15,11 +15,11 @@ const {
   prompts,
   replies,
   systemPrompts,
+  treeOwnSkills,
   trees,
   workingCopies,
 } = schema
 
-/** The database, or a transaction on it. */
 type Reader = Pick<Database, 'select' | 'all'>
 
 function iso(at: Date) {
@@ -122,6 +122,20 @@ function compactionsOf(db: Reader, sessions: ArchivedTree['sessions']) {
     .map(row => dated(row))
 }
 
+function ownSkillsOf(db: Reader, treeId: string) {
+  return db
+    .select({
+      path: treeOwnSkills.path,
+      name: treeOwnSkills.name,
+      namespace: treeOwnSkills.namespace,
+      on: treeOwnSkills.on,
+    })
+    .from(treeOwnSkills)
+    .where(eq(treeOwnSkills.treeId, treeId))
+    .orderBy(asc(treeOwnSkills.path))
+    .all()
+}
+
 function systemPromptsOf(db: Reader, ids: string[]) {
   return db
     .select({id: systemPrompts.id, text: systemPrompts.text})
@@ -205,6 +219,7 @@ export function treeDocument(
       workingCopies: workingCopiesOf(tx, treeId),
       compactions: compactionsOf(tx, sessions),
       sessions,
+      ownSkills: ownSkillsOf(tx, treeId),
     }
   })
 }

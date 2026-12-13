@@ -3,13 +3,11 @@ import type {Git} from './git'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 
-import {largeFilesOf} from './large-files'
+import {isStoredLargeFile, largeFilesOf} from './large-files'
 import {snapshotRefs} from './snapshot-refs'
 import {storeExists} from './store'
 
 const OWN_REFS = 'refs/uz/'
-
-const HASH = /^[\da-f]{64}$/u
 
 interface BundleDeps {
   git: Git
@@ -38,13 +36,12 @@ async function bytesIn(folder: string): Promise<number> {
   return sizes.reduce<number>((sum, size) => sum + (size ?? 0), 0)
 }
 
-/** A file still being written there has a temporary name, not a hash. */
 async function largeFilesIn(store: string) {
   const folder = largeFilesOf(store)
   const names = await fs.readdir(folder).catch(() => [])
   const found: {hash: string; file: string; size: number}[] = []
 
-  for (const hash of names.filter(name => HASH.test(name))) {
+  for (const hash of names.filter(isStoredLargeFile)) {
     const file = path.join(folder, hash)
     const size = await sizeOf(file)
 

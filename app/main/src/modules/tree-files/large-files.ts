@@ -44,6 +44,13 @@ export function largeFilesOf(store: string) {
   )
 }
 
+const HASH = /^[\da-f]{64}$/u
+
+/** A copy still being written has a temporary name, not its hash. */
+export function isStoredLargeFile(name: string) {
+  return HASH.test(name)
+}
+
 /** Read-only, named by its hash, in a folder beside the store (ADR 0010). */
 export function largeFileIn(store: string, hash: string) {
   return path.join(largeFilesOf(store), hash)

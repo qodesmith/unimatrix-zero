@@ -1,5 +1,5 @@
 import type {ArchiveOf} from '../use-archive'
-import type {ArchiveContents, ArchivePart} from '@uz/contract/archives'
+import type {ArchiveContents} from '@uz/contract/archives'
 
 import {Refusal} from '#modules/bridge/main'
 import {Alert, AlertDescription} from '#shadcn/ui/alert'
@@ -14,21 +14,11 @@ import {
 } from '#shadcn/ui/dialog'
 import {Spinner} from '#shadcn/ui/spinner'
 import {Table, TableBody, TableCell, TableRow} from '#shadcn/ui/table'
-import {ARCHIVE_PARTS, archiveFits, notEnoughSpace} from '@uz/contract/archives'
+import {archiveFits, notEnoughSpace} from '@uz/contract/archives'
 import {formatSize} from '@uz/contract/sizes'
 
-import {archiveLine} from '../archive-words'
+import {archiveLine, partRows} from '../archive-words'
 import {targetOf, useArchiveContents, useArchiveSave} from '../use-archive'
-
-const PART_LABELS: Record<ArchivePart, string> = {
-  turns: 'Turns and System prompts',
-  attachments: 'Attachments',
-  treeFiles: 'The Tree’s files, every version',
-  providerSessions: 'Provider sessions, so Threads continue exactly',
-  appData: 'Settings, System prompt library and Themes',
-}
-
-const EVERY_TREES_FILES = 'Each Tree’s files, every version'
 
 interface ArchiveDialogProps {
   open: boolean
@@ -133,30 +123,15 @@ function saveLabel(saving: boolean, fits: boolean) {
 }
 
 function Parts({of, contents}: {of: ArchiveOf; contents: ArchiveContents}) {
-  const labels =
-    of.kind === 'tree'
-      ? PART_LABELS
-      : {...PART_LABELS, treeFiles: EVERY_TREES_FILES}
-
   return (
     <Table>
       <TableBody>
-        {ARCHIVE_PARTS.map(part => {
-          const bytes = contents.parts[part]
-
-          if (bytes === null) return null
-
-          return (
-            <TableRow key={part}>
-              <TableCell className="text-muted-foreground">
-                {labels[part]}
-              </TableCell>
-              <TableCell className="text-right tabular-nums">
-                {bytes === 0 ? 'none' : formatSize(bytes)}
-              </TableCell>
-            </TableRow>
-          )
-        })}
+        {partRows(of, contents.parts).map(([label, size]) => (
+          <TableRow key={label}>
+            <TableCell className="text-muted-foreground">{label}</TableCell>
+            <TableCell className="text-right tabular-nums">{size}</TableCell>
+          </TableRow>
+        ))}
         <TableRow className="font-medium">
           <TableCell>About</TableCell>
           <TableCell className="text-right tabular-nums">

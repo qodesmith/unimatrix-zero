@@ -7,7 +7,12 @@ import {eq} from 'drizzle-orm'
 import fs from 'node:fs'
 
 import {indexIn, indexedWorkingCopies, namesIn} from './folder'
-import {largeFileIn, largeFilesAmong, largeFilesOf} from './large-files'
+import {
+  isStoredLargeFile,
+  largeFileIn,
+  largeFilesAmong,
+  largeFilesOf,
+} from './large-files'
 import {
   INDEX_REFS,
   NO_TURNS,
@@ -17,8 +22,6 @@ import {
 } from './snapshot-refs'
 
 const {workingCopies} = schema
-
-const HASH = /^[\da-f]{64}$/u
 
 interface Deps {
   db: Database
@@ -30,9 +33,9 @@ interface TreeStore {
   store: string
 }
 
-/** By hash; never a copy still being written, which has no hash for a name. */
+/** By hash. */
 function storedLargeFiles(store: string) {
-  return namesIn(largeFilesOf(store)).filter(name => HASH.test(name))
+  return namesIn(largeFilesOf(store)).filter(isStoredLargeFile)
 }
 
 /** By hash. */

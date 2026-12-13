@@ -289,6 +289,16 @@ async function fixtureTree(title: string) {
     })
     .run()
 
+  db.insert(schema.treeOwnSkills)
+    .values({
+      treeId,
+      path: '.agents/skills/review',
+      name: 'review',
+      namespace: null,
+      on: false,
+    })
+    .run()
+
   return {treeId, replyId}
 }
 
@@ -310,7 +320,7 @@ function bundleHeads(bundle: Uint8Array | undefined) {
 }
 
 describe('archiving one Tree', () => {
-  it('holds exactly the documented pieces: the Tree’s document, its store as a bundle with its large files, each attachment once under every name with its shrunk copy, and its session with its Compaction, but no Extraction', async () => {
+  it('holds exactly the documented pieces: the Tree’s document, its store as a bundle with its large files, each attachment once under every name with its shrunk copy, its session with its Compaction, and its own Skill switches, but no Extraction', async () => {
     const {treeId, replyId} = await fixtureTree('Budget')
 
     expect(await newArchives().save({kind: 'tree', treeId})).toEqual({
@@ -369,6 +379,14 @@ describe('archiving one Tree', () => {
           sessionId: 'session-Budget',
           boundaryId: 'boundary-1',
           replyId,
+        },
+      ],
+      ownSkills: [
+        {
+          path: '.agents/skills/review',
+          name: 'review',
+          namespace: null,
+          on: false,
         },
       ],
     })
