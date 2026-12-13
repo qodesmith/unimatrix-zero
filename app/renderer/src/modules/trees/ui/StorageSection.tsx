@@ -80,7 +80,7 @@ function Overview({overview}: {overview: StorageOverview}) {
                 key={tree.treeId}
                 storage={tree}
                 breakdown={breakdown}
-                reveal={REVEAL[overview.fileManager]}
+                revealLabel={REVEAL[overview.fileManager]}
               />
             ))}
           </ul>
@@ -93,14 +93,10 @@ function Overview({overview}: {overview: StorageOverview}) {
 interface StorageRowProps {
   storage: TreeStorage
   breakdown: boolean
-  reveal: string
+  revealLabel: string
 }
 
-function StorageRow({
-  storage,
-  breakdown,
-  reveal: revealLabel,
-}: StorageRowProps) {
+function StorageRow({storage, breakdown, revealLabel}: StorageRowProps) {
   const tree = useTree(storage.treeId)
   const name = tree ? treeName(tree) : (storage.title ?? 'Untitled Tree')
   const {ask, dialog} = useTreeDelete([storage.treeId])

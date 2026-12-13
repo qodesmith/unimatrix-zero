@@ -112,7 +112,7 @@ export function deleteUnreferencedSessions(
 
     const removed = new Map<ProviderId, Set<string>>()
 
-    function remove({provider, sessionId}: KeptSession) {
+    function markRemoved({provider, sessionId}: KeptSession) {
       removed.set(provider, (removed.get(provider) ?? new Set()).add(sessionId))
     }
 
@@ -127,12 +127,12 @@ export function deleteUnreferencedSessions(
           .run()
       }
 
-      remove({provider, sessionId})
+      markRemoved({provider, sessionId})
     }
 
     for (const session of formerlyReferenced) {
       if (!referenced.has(sessionKey(session.provider, session.sessionId))) {
-        remove(session)
+        markRemoved(session)
       }
     }
 
