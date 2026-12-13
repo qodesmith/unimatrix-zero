@@ -23,6 +23,8 @@ export function archiveLine(of: ArchiveOf, trees: number) {
     return `Everything in this Tree, ${KEPT}, on this computer or another. ${NO_SIGN_INS}`
   }
 
+  if (trees === 0) return `Your Settings, ${KEPT}. ${NO_SIGN_INS}`
+
   const which = trees === 1 ? 'Your 1 Tree' : `All ${trees} Trees`
 
   return `${which} plus your Settings, ${KEPT}. ${NO_SIGN_INS}`

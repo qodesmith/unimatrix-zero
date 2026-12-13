@@ -10,7 +10,10 @@ import {ARCHIVE_PATHS} from './format'
 
 export interface ArchiveEntry {
   path: string
-  /** Known only for files on disk; yazl refuses a stream of another length. */
+  /**
+   * Absent for a session's stream, whose length isn't known up front; yazl
+   * refuses a stream of another length.
+   */
   size?: number
   /** Text compresses; attachments, bundles and large files mostly don't. */
   compress: boolean

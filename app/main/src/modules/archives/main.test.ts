@@ -483,6 +483,7 @@ describe('archiving one Tree', () => {
         providerSessions: session,
         appData: null,
       },
+      free: 100 * GIB,
     })
     expect(measured).toEqual([userData])
     expect(contents.parts.treeFiles).toBeGreaterThan(LARGE)
