@@ -578,7 +578,7 @@ describe('cleanup after deleting a Prompt', () => {
     await finish(treeId, first.replyId)
     const second = await send(treeId, first.replyId)
 
-    for (const name of ['gone', 'named', 'indexed']) {
+    for (const name of ['gone', 'named', 'edited', 'linked', 'indexed']) {
       aiWritesLarge(second.replyId, `${name}.mp4`, `${name}-`)
     }
 
@@ -591,16 +591,18 @@ describe('cleanup after deleting a Prompt', () => {
     const store = path.join(userData, 'tree-stores', `${treeId}.git`)
     const deleted = snapshotOf(second.replyId)
 
-    const namedTree = git(
-      store,
-      ['mktree'],
-      `100644 blob ${pointerAt(store, deleted, 'named.mp4')}\tnamed.mp4\n`
-    ).trim()
+    function commitHolding(name: string) {
+      const tree = git(
+        store,
+        ['mktree'],
+        `100644 blob ${pointerAt(store, deleted, name)}\t${name}\n`
+      ).trim()
+
+      return git(store, ['commit-tree', tree, '-m', name]).trim()
+    }
 
     db.update(schema.replies)
-      .set({
-        filesFrom: git(store, ['commit-tree', namedTree, '-m', 'named']).trim(),
-      })
+      .set({filesFrom: commitHolding('named.mp4')})
       .where(eq(schema.replies.id, first.replyId))
       .run()
 
@@ -609,6 +611,14 @@ describe('cleanup after deleting a Prompt', () => {
       .from(schema.workingCopies)
       .where(eq(schema.workingCopies.headReplyId, sibling.replyId))
       .get()
+
+    db.update(schema.workingCopies)
+      .set({
+        handEdits: commitHolding('edited.mp4'),
+        linkSnapshot: commitHolding('linked.mp4'),
+      })
+      .where(eq(schema.workingCopies.id, siblingCopy?.id ?? ''))
+      .run()
 
     git(
       store,
@@ -624,12 +634,14 @@ describe('cleanup after deleting a Prompt', () => {
 
     const gone = largeHashAt(store, deleted, 'gone.mp4')
     const named = largeHashAt(store, deleted, 'named.mp4')
+    const edited = largeHashAt(store, deleted, 'edited.mp4')
+    const linked = largeHashAt(store, deleted, 'linked.mp4')
     const indexed = largeHashAt(store, deleted, 'indexed.mp4')
 
     const above = largeHashAt(store, snapshotOf(first.replyId), 'above.mp4')
 
     expect(largeFilesIn(treeId)).toEqual(
-      [above, gone, named, indexed].toSorted()
+      [above, gone, named, edited, linked, indexed].toSorted()
     )
 
     storage.deleting({kind: 'prompt', treeId, promptId: second.promptId}, () =>
@@ -637,7 +649,9 @@ describe('cleanup after deleting a Prompt', () => {
     )
     await storage.settled()
 
-    expect(largeFilesIn(treeId)).toEqual([above, named, indexed].toSorted())
+    expect(largeFilesIn(treeId)).toEqual(
+      [above, named, edited, linked, indexed].toSorted()
+    )
     expect(failures).toEqual([])
   })
 
