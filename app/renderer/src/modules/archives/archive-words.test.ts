@@ -5,9 +5,9 @@ import {archiveLine, partRows} from './archive-words'
 
 const TREE = '00000000-0000-4000-8000-000000000000'
 
-it('says an Archive of everything with no Trees holds only your Settings', () => {
+it('says an Archive of everything with no Trees holds your Settings, System prompt library and Themes', () => {
   expect(archiveLine({kind: 'everything'}, 0)).toBe(
-    'Your Settings, in one file you can restore later. Sign-ins are never included.'
+    'Your Settings, System prompt library and Themes, in one file you can restore later. Sign-ins are never included.'
   )
 })
 
