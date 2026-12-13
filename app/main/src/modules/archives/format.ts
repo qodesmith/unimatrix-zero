@@ -1,17 +1,35 @@
 import type {ProviderId} from '@uz/contract/providers'
 import type {Settings} from '@uz/contract/settings'
 
-import {PermissionModeSchema} from '@uz/contract/permissions'
 import {ProviderIdSchema} from '@uz/contract/providers'
 import {BytesSchema} from '@uz/contract/sizes'
 import {SystemPromptEntrySchema} from '@uz/contract/system-prompts'
 import {ThemeEntrySchema} from '@uz/contract/theme'
-import {ReplyStatusSchema} from '@uz/contract/turns'
 import {z} from 'zod'
 
 export const ARCHIVE_FORMAT_ID = 'unimatrix-zero-archive'
 
 export const ARCHIVE_FORMAT_VERSION = 1
+
+/**
+ * This and the Permission modes below are written out, not imported from the
+ * contract: a new value in the app then fails the typecheck in `repliesOf`
+ * until the format decides how to hold it.
+ */
+const ArchivedReplyStatusSchema = z.enum([
+  'streaming',
+  'complete',
+  'stopped',
+  'failed',
+  'interrupted',
+])
+
+const ArchivedPermissionModeSchema = z.enum([
+  'full-access',
+  'auto',
+  'auto-accept-edits',
+  'supervised',
+])
 
 const ShrunkMediaTypeSchema = z.enum(['image/png', 'image/jpeg'])
 
@@ -84,7 +102,7 @@ const ArchivedReplySchema = z.strictObject({
   promptId: z.uuid(),
   provider: ProviderIdSchema,
   model: z.string(),
-  status: ReplyStatusSchema,
+  status: ArchivedReplyStatusSchema,
   content: z.array(z.unknown()),
   subagents: z.array(z.unknown()),
   failure: z.unknown(),
@@ -100,7 +118,7 @@ const ArchivedReplySchema = z.strictObject({
   noSnapshot: z.enum(['no-files', 'failed']).nullable(),
   workingCopyId: z.string().nullable(),
   filesFrom: z.string().nullable(),
-  permissionMode: PermissionModeSchema.nullable(),
+  permissionMode: ArchivedPermissionModeSchema.nullable(),
   createdAt: Timestamp,
 })
 

@@ -17,7 +17,7 @@ import {Table, TableBody, TableCell, TableRow} from '#shadcn/ui/table'
 import {archiveFits, notEnoughSpace} from '@uz/contract/archives'
 import {formatSize} from '@uz/contract/sizes'
 
-import {archiveLine, partRows} from '../archive-words'
+import {archiveLine, missingAttachmentsLine, partRows} from '../archive-words'
 import {targetOf, useArchiveContents, useArchiveSave} from '../use-archive'
 
 interface ArchiveDialogProps {
@@ -80,6 +80,7 @@ function ArchiveBody({of, save, onSaved}: ArchiveBodyProps) {
 
   const {name, needed, free} = contents.data
   const fits = archiveFits(needed, free)
+  const missing = missingAttachmentsLine(contents.data.missingAttachments)
 
   return (
     <>
@@ -87,6 +88,7 @@ function ArchiveBody({of, save, onSaved}: ArchiveBodyProps) {
         {archiveLine(of, contents.data.trees)}
       </DialogDescription>
       <Parts of={of} contents={contents.data} />
+      {missing !== null && <p className="text-sm">{missing}</p>}
       {!fits && (
         <Alert variant="destructive">
           <AlertDescription>

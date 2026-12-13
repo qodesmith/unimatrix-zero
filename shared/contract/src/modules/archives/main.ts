@@ -33,6 +33,8 @@ export const ArchiveContentsSchema = z.strictObject({
   needed: BytesSchema,
   /** On the disk that holds the app's data. */
   free: BytesSchema,
+  /** Attachments whose original is gone from disk. */
+  missingAttachments: z.int().nonnegative(),
 })
 
 export type ArchiveContents = z.infer<typeof ArchiveContentsSchema>

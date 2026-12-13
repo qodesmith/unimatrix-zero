@@ -1,7 +1,7 @@
 import {MIB} from '@uz/contract/sizes'
 import {expect, it} from 'vitest'
 
-import {archiveLine, partRows} from './archive-words'
+import {archiveLine, missingAttachmentsLine, partRows} from './archive-words'
 
 const TREE = '00000000-0000-4000-8000-000000000000'
 
@@ -70,4 +70,20 @@ it('lists everything’s parts with each Tree’s files and the app’s data', (
     ['Provider sessions, so Threads continue exactly', '20 MiB'],
     ['Settings, System prompt library and Themes', '40 KiB'],
   ])
+})
+
+it('says nothing when no attachment is missing', () => {
+  expect(missingAttachmentsLine(0)).toBeNull()
+})
+
+it('says one attachment is missing in the singular', () => {
+  expect(missingAttachmentsLine(1)).toBe(
+    '1 attachment is missing and won’t be in the Archive.'
+  )
+})
+
+it('says more attachments are missing in the plural', () => {
+  expect(missingAttachmentsLine(3)).toBe(
+    '3 attachments are missing and won’t be in the Archive.'
+  )
 })

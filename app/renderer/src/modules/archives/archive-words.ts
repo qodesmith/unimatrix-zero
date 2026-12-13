@@ -45,3 +45,11 @@ export function partRows(of: ArchiveOf, parts: ArchiveContents['parts']) {
     return [[labels[part], bytes === 0 ? 'none' : formatSize(bytes)] as const]
   })
 }
+
+export function missingAttachmentsLine(missing: number) {
+  if (missing === 0) return null
+
+  return missing === 1
+    ? '1 attachment is missing and won’t be in the Archive.'
+    : `${missing} attachments are missing and won’t be in the Archive.`
+}

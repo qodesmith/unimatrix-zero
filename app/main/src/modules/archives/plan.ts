@@ -8,6 +8,7 @@ import {originalPath, shrunkPath} from '#modules/attachments/main'
 import {sessionKey, sessionSizes} from '#modules/sessions/main'
 import fs from 'node:fs/promises'
 import {Readable} from 'node:stream'
+import {z} from 'zod'
 
 import {treeDocument} from './document'
 import {ARCHIVE_PATHS} from './format'
@@ -20,10 +21,18 @@ export interface PlanDeps {
   treeFiles: Pick<TreeFiles, 'largeFilesSize' | 'storeSize'>
 }
 
-async function sizeOf(file: string) {
-  const stats = await fs.lstat(file).catch(() => null)
+const GoneSchema = z.object({code: z.literal('ENOENT')})
 
-  return stats?.isFile() ? stats.size : null
+async function sizeOf(file: string) {
+  try {
+    const stats = await fs.lstat(file)
+
+    return stats.isFile() ? stats.size : null
+  } catch (error) {
+    if (GoneSchema.safeParse(error).success) return null
+
+    throw error
+  }
 }
 
 /** Any of its names will do: they hold the same bytes. */
@@ -42,13 +51,14 @@ async function originalEntry(dir: string, sha256: string, names: string[]) {
 
 /**
  * Each attachment once by hash, with every shrunk copy. Extractions stay out:
- * Restore rebuilds them from the originals. One gone from disk is left out,
- * and the manifest's file list shows it.
+ * Restore rebuilds them from the originals. One gone from disk is left out and
+ * counted.
  */
 async function attachmentEntries(dir: string, documents: ArchivedTree[]) {
   const names = new Map<string, string[]>()
   const shrunk = new Map<string, ArchiveEntry>()
   const entries: ArchiveEntry[] = []
+  let missing = 0
 
   for (const attachment of documents.flatMap(({attachments}) => attachments)) {
     if (attachment.sha256 !== null) {
@@ -72,9 +82,10 @@ async function attachmentEntries(dir: string, documents: ArchivedTree[]) {
     const entry = await originalEntry(dir, sha256, known)
 
     if (entry) entries.push(entry)
+    else missing += known.length
   }
 
-  return [...entries, ...shrunk.values()]
+  return {entries: [...entries, ...shrunk.values()], missing}
 }
 
 function sessionsOf(documents: ArchivedTree[]) {
@@ -135,7 +146,7 @@ export async function planTrees(
 
   const parts: Omit<ArchiveContents['parts'], 'appData'> = {
     turns: sizeOfEntries(documentEntries),
-    attachments: sizeOfEntries(attachments),
+    attachments: sizeOfEntries(attachments.entries),
     treeFiles: largeFileBytes + storeBytes,
     providerSessions: sessionBytes(db, documents),
   }
@@ -144,10 +155,11 @@ export async function planTrees(
     documents,
     entries: [
       ...documentEntries,
-      ...attachments,
+      ...attachments.entries,
       ...sessionEntries(db, documents),
     ],
     parts,
     storeBytes,
+    missingAttachments: attachments.missing,
   }
 }

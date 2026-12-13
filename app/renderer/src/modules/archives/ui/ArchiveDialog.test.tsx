@@ -11,7 +11,7 @@ import {expect, it} from 'vitest'
 import {render} from 'vitest-browser-react'
 import {page, userEvent} from 'vitest/browser'
 
-import {archiveLine, partRows} from '../archive-words'
+import {archiveLine, missingAttachmentsLine, partRows} from '../archive-words'
 import {ArchiveDialog} from './ArchiveDialog'
 
 const TREE = '00000000-0000-4000-8000-000000000000'
@@ -31,6 +31,7 @@ const LISBON: ArchiveContents = {
   total: 36 * MIB,
   needed: 46 * MIB,
   free: 200 * GIB,
+  missingAttachments: 0,
 }
 
 function fakeMain(
@@ -139,7 +140,7 @@ it('lists what one Tree’s Archive holds, with sizes and a total, and asks main
   ])
 })
 
-it('archives everything, and when it doesn’t fit, says how much space it needs and offers another drive', async () => {
+it('archives everything, says how many attachments are missing, and when it doesn’t fit, says how much space it needs and offers another drive', async () => {
   const main = fakeMain({
     ok: true,
     value: {
@@ -155,6 +156,7 @@ it('archives everything, and when it doesn’t fit, says how much space it needs
       total: 337 * MIB + 40 * 1024,
       needed: 637 * MIB + 40 * 1024,
       free: 1.5 * GIB,
+      missingAttachments: 2,
     },
   })
 
@@ -166,6 +168,9 @@ it('archives everything, and when it doesn’t fit, says how much space it needs
   await expect
     .element(dialog())
     .toHaveAccessibleDescription(archiveLine({kind: 'everything'}, 3))
+  await expect
+    .element(dialog().getByText(missingAttachmentsLine(2) ?? ''))
+    .toBeVisible()
   await expect
     .element(dialog().getByRole('alert'))
     .toHaveTextContent(

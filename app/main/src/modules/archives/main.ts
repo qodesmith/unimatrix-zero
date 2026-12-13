@@ -4,6 +4,7 @@ import type {SystemPrompts} from '#modules/system-prompts/main'
 import type {Themes} from '#modules/themes/main'
 import type {Desktop, TreeFiles} from '#modules/tree-files/main'
 import type {Trees} from '#modules/trees/main'
+import type {Turns} from '#modules/turns/main'
 import type {ArchiveManifest} from './format'
 import type {ArchiveEntry} from './zip'
 import type {ArchiveContents, ArchiveTarget} from '@uz/contract/archives'
@@ -32,6 +33,7 @@ import {fileEntry, jsonEntry, sizeOfEntries, writeZip} from './zip'
 export interface ArchivesDeps {
   db: Database
   trees: Pick<Trees, 'get' | 'list'>
+  turns: Pick<Turns, 'streaming'>
   userData: string
   attachmentsDir: string
   treeFiles: Pick<TreeFiles, 'bundleStore' | 'largeFilesSize' | 'storeSize'>
@@ -122,6 +124,7 @@ export function createArchives(deps: ArchivesDeps) {
       parts,
       total,
       needed: total + planned.storeBytes,
+      missingAttachments: planned.missingAttachments,
     }
   }
 
@@ -200,12 +203,19 @@ export function createArchives(deps: ArchivesDeps) {
         total: planned.total,
         needed: planned.needed,
         free: await freeSpace(userData),
+        missingAttachments: planned.missingAttachments,
       }
     },
 
     /** Null when the Tree is gone. */
     async save(target: ArchiveTarget) {
-      if (treeIdsOf(target) === null) return null
+      const treeIds = treeIdsOf(target)
+
+      if (treeIds === null) return null
+
+      if (deps.turns.streaming().some(({treeId}) => treeIds.includes(treeId))) {
+        throw new Error('Wait for the Reply to finish, then archive.')
+      }
 
       const file = await desktop.pickSaveFile(nameOf(target))
 

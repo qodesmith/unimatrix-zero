@@ -44,6 +44,7 @@ export function fakeArchives(trees: readonly Tree[]) {
         total,
         needed: total,
         free: FREE,
+        missingAttachments: 0,
       }
     }
 
@@ -60,6 +61,7 @@ export function fakeArchives(trees: readonly Tree[]) {
       total,
       needed: total,
       free: FREE,
+      missingAttachments: 0,
     }
   }
 

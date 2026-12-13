@@ -165,6 +165,7 @@ function newArchives(overrides: Partial<ArchivesDeps> = {}) {
     settings: settings(),
     systemPrompts: createSystemPrompts(db, settings()),
     themes: createThemes(db, {pickSaveFile: async () => null}),
+    turns,
     desktop: {pickSaveFile: async () => picked},
     now: () => new Date('2026-12-14T04:30:00.000Z'),
     freeSpace: async folder => {
@@ -500,6 +501,48 @@ describe('archiving one Tree', () => {
     expect(contents.needed - contents.total).toBeLessThan(LARGE)
   })
 
+  it('counts an attachment gone from disk and still saves the rest', async () => {
+    const {treeId} = await fixtureTree('Budget')
+    fs.rmSync(path.join(attachmentsDir, sha256(PNG)), {recursive: true})
+
+    const contents = await newArchives().contents({kind: 'tree', treeId})
+
+    expect(contents?.missingAttachments).toBe(1)
+    expect(await newArchives().save({kind: 'tree', treeId})).toEqual({
+      saved: true,
+    })
+
+    const attached = Object.keys(readArchive(picked ?? '')).filter(name =>
+      name.startsWith('attachments/')
+    )
+
+    expect(attached.toSorted()).toEqual(
+      [
+        `attachments/${sha256(PDF)}`,
+        `attachments/shrunk/${sha256(JPEG)}.jpg`,
+      ].toSorted()
+    )
+  })
+
+  it.skipIf(process.platform === 'win32' || process.getuid?.() === 0)(
+    'writes nothing when an attachment can’t be read for a reason other than being gone',
+    async () => {
+      const {treeId} = await fixtureTree('Budget')
+      const locked = path.join(attachmentsDir, sha256(PNG))
+      fs.chmodSync(locked, 0o000)
+
+      try {
+        await expect(
+          newArchives().save({kind: 'tree', treeId})
+        ).rejects.toMatchObject({code: 'EACCES'})
+      } finally {
+        fs.chmodSync(locked, 0o755)
+      }
+
+      expect(fs.readdirSync(saveTo)).toEqual([])
+    }
+  )
+
   it('writes nothing to a disk without room for it and its bundles plus 1 GiB, and says so', async () => {
     const {treeId} = await fixtureTree('Budget')
     free = 1 * GIB
@@ -516,6 +559,22 @@ describe('archiving one Tree', () => {
       'Not enough space there'
     )
     expect(fs.readdirSync(saveTo)).toEqual([])
+  })
+
+  it('writes nothing while a Reply in that Tree is streaming, and says to wait, but archives another Tree', async () => {
+    const treeId = newTree('Budget')
+    const other = newTree('Lisbon')
+    const replyId = await send(treeId)
+
+    await expect(newArchives().save({kind: 'tree', treeId})).rejects.toThrow(
+      'Wait for the Reply to finish, then archive.'
+    )
+    expect(fs.readdirSync(saveTo)).toEqual([])
+
+    expect(await newArchives().save({kind: 'tree', treeId: other})).toEqual({
+      saved: true,
+    })
+    await finish(treeId, replyId)
   })
 
   it('writes nothing when the save is canceled', async () => {
@@ -595,6 +654,18 @@ describe('archiving everything', () => {
       ArchiveManifestSchema.parse(JSON.parse(text(entries['manifest.json'])))
         .kind
     ).toBe('everything')
+  })
+
+  it('writes nothing while a Reply in any Tree is streaming', async () => {
+    newTree('Budget')
+    const treeId = newTree('Lisbon')
+    const replyId = await send(treeId)
+
+    await expect(newArchives().save({kind: 'everything'})).rejects.toThrow(
+      'Wait for the Reply to finish, then archive.'
+    )
+    expect(fs.readdirSync(saveTo)).toEqual([])
+    await finish(treeId, replyId)
   })
 
   it('names the file by the day and counts the app’s data', async () => {
