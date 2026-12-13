@@ -288,9 +288,14 @@ function sessionDeletes() {
   return hostCommands.filter(command => command.type === 'session.delete')
 }
 
-function git(store: string, args: string[]) {
+function git(store: string, args: string[], input = '', index?: string) {
   return execFileSync(inject('gitProgram'), args, {
-    env: {...process.env, GIT_DIR: store},
+    env: {
+      ...process.env,
+      GIT_DIR: store,
+      ...(index === undefined ? {} : {GIT_INDEX_FILE: index}),
+    },
+    input,
     encoding: 'utf8',
   })
 }
@@ -347,6 +352,34 @@ function ageUnreachable(store: string) {
     fs.chmodSync(file, 0o600)
     fs.writeFileSync(file, mtimes)
   }
+}
+
+const LARGE = 100 * 1024 * 1024
+
+function aiWritesLarge(replyId: string, name: string, start: string) {
+  aiWrites(replyId, name, start)
+  fs.truncateSync(path.join(startOf(replyId)?.workingCopy ?? '', name), LARGE)
+}
+
+function largeFilesFolderOf(treeId: string) {
+  return path.join(userData, 'tree-stores', `${treeId}.large-files`)
+}
+
+function largeFilesIn(treeId: string) {
+  return fs.readdirSync(largeFilesFolderOf(treeId)).toSorted()
+}
+
+function pointerAt(store: string, commit: string, name: string) {
+  return git(store, ['rev-parse', `${commit}:${name}`]).trim()
+}
+
+/** The hash a Snapshot's pointer names for the file at `name`. */
+function largeHashAt(store: string, commit: string, name: string) {
+  return (
+    /sha256 (?<hash>[\da-f]{64})/u.exec(
+      git(store, ['cat-file', 'blob', pointerAt(store, commit, name)])
+    )?.groups?.hash ?? ''
+  )
 }
 
 describe('the figure for a Tree', () => {
@@ -452,6 +485,30 @@ describe('the figure for deleting a Prompt', () => {
     expect(measured?.fileHistory).toBeGreaterThan(0)
     expect(failures).toEqual([])
   })
+  it('counts each large file only its Snapshots point to once, and none a Reply above it holds too', async () => {
+    const treeId = newTree()
+    const first = await send(treeId, null)
+    aiWritesLarge(first.replyId, 'above.mp4', 'above-')
+    await finish(treeId, first.replyId)
+    const second = await send(treeId, first.replyId)
+    aiWritesLarge(second.replyId, 'clip.mp4', 'clip-')
+    aiWritesLarge(second.replyId, 'copy.mp4', 'clip-')
+    await finish(treeId, second.replyId)
+    const store = path.join(userData, 'tree-stores', `${treeId}.git`)
+    const clip = largeHashAt(store, snapshotOf(second.replyId), 'clip.mp4')
+
+    const measured = await storage.breakdown({
+      kind: 'prompt',
+      treeId,
+      promptId: second.promptId,
+    })
+
+    expect(largeFilesIn(treeId)).toHaveLength(2)
+    expect(measured?.largeFiles).toBe(
+      onDisk(path.join(largeFilesFolderOf(treeId), clip))
+    )
+    expect(failures).toEqual([])
+  })
 })
 
 describe('cleanup after deleting a Prompt', () => {
@@ -511,6 +568,76 @@ describe('cleanup after deleting a Prompt', () => {
     expect(fs.readdirSync(path.join(attachmentsDir, 'extractions'))).toEqual([])
     expect(fs.readdirSync(path.join(attachmentsDir, 'shrunk'))).toEqual([])
     expect(fs.readdirSync(path.join(linksDir, treeId))).toEqual([keptSha])
+    expect(failures).toEqual([])
+  })
+
+  it('removes a large file only its Snapshots point to, and keeps one a remaining Snapshot, a named commit or a Working copy’s index points to', async () => {
+    const treeId = newTree()
+    const first = await send(treeId, null)
+    aiWritesLarge(first.replyId, 'above.mp4', 'above-')
+    await finish(treeId, first.replyId)
+    const second = await send(treeId, first.replyId)
+
+    for (const name of ['gone', 'named', 'indexed']) {
+      aiWritesLarge(second.replyId, `${name}.mp4`, `${name}-`)
+    }
+
+    await finish(treeId, second.replyId)
+    const sibling = await send(treeId, first.replyId)
+    fs.rmSync(
+      path.join(startOf(sibling.replyId)?.workingCopy ?? '', 'above.mp4')
+    )
+    await finish(treeId, sibling.replyId)
+    const store = path.join(userData, 'tree-stores', `${treeId}.git`)
+    const deleted = snapshotOf(second.replyId)
+
+    const namedTree = git(
+      store,
+      ['mktree'],
+      `100644 blob ${pointerAt(store, deleted, 'named.mp4')}\tnamed.mp4\n`
+    ).trim()
+
+    db.update(schema.replies)
+      .set({
+        filesFrom: git(store, ['commit-tree', namedTree, '-m', 'named']).trim(),
+      })
+      .where(eq(schema.replies.id, first.replyId))
+      .run()
+
+    const siblingCopy = db
+      .select({id: schema.workingCopies.id})
+      .from(schema.workingCopies)
+      .where(eq(schema.workingCopies.headReplyId, sibling.replyId))
+      .get()
+
+    git(
+      store,
+      [
+        'update-index',
+        '--add',
+        '--cacheinfo',
+        `100644,${pointerAt(store, deleted, 'indexed.mp4')},indexed.mp4`,
+      ],
+      '',
+      path.join(store, 'uz-indexes', siblingCopy?.id ?? '')
+    )
+
+    const gone = largeHashAt(store, deleted, 'gone.mp4')
+    const named = largeHashAt(store, deleted, 'named.mp4')
+    const indexed = largeHashAt(store, deleted, 'indexed.mp4')
+
+    const above = largeHashAt(store, snapshotOf(first.replyId), 'above.mp4')
+
+    expect(largeFilesIn(treeId)).toEqual(
+      [above, gone, named, indexed].toSorted()
+    )
+
+    storage.deleting({kind: 'prompt', treeId, promptId: second.promptId}, () =>
+      turns.deletePrompt(treeId, second.promptId)
+    )
+    await storage.settled()
+
+    expect(largeFilesIn(treeId)).toEqual([above, named, indexed].toSorted())
     expect(failures).toEqual([])
   })
 

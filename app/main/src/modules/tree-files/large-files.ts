@@ -95,6 +95,35 @@ async function pointersAmong(
   return found
 }
 
+/** The hashes of the large files these objects' pointers name. */
+export async function largeFilesAmong(
+  git: Git,
+  store: string,
+  objects: string[]
+) {
+  const asked = [...new Set(objects)].filter(object => object !== '')
+
+  if (asked.length === 0) return new Set<string>()
+
+  const output = await git(
+    {store},
+    ['cat-file', '--batch-check=%(objectname) %(objecttype) %(objectsize)'],
+    asked.map(object => `${object}\n`).join('')
+  )
+
+  const blobs = output.split('\n').flatMap(line => {
+    const [object, type, size] = line.split(' ')
+
+    return object && type === 'blob' && mayBePointer(Number(size))
+      ? [object]
+      : []
+  })
+
+  const pointers = await pointersAmong(git, store, blobs)
+
+  return new Set([...pointers.values()].map(({hash}) => hash))
+}
+
 /** Each blob's size, a large file's its own and not its pointer's. */
 export async function sizesOf(git: Git, store: string, blobs: string[]) {
   if (blobs.length === 0) return new Map<string, number>()
