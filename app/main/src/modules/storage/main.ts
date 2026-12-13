@@ -45,6 +45,8 @@ export function createStorage({
     ...figures,
 
     async overview() {
+      await cleanup.settled()
+
       return {
         ...(await figures.overview()),
         fileManager: fileManagerOf(desktop.platform),

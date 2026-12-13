@@ -17,7 +17,6 @@ function bytesOf(column: Column) {
   return sql`coalesce(length(CAST(${column} AS BLOB)), 0)`
 }
 
-/** Every Turn of the Trees, which own them together. */
 export function treeTurns(db: Database, treeIds: string[]) {
   return {
     prompts: db
@@ -159,14 +158,12 @@ export function ownedAttachments({links}: Census, owner: TurnIds) {
     }
   }
 
-  const files = [
-    ...owned(originals, outside.originals),
-    ...owned(shrunk, outside.shrunk),
-  ]
+  const ownedOriginals = owned(originals, outside.originals)
+  const files = [...ownedOriginals, ...owned(shrunk, outside.shrunk)]
 
   return {
     bytes: files.reduce((sum, [, size]) => sum + size, 0),
-    sha256s: owned(originals, outside.originals).map(([sha256]) => sha256),
+    sha256s: ownedOriginals.map(([sha256]) => sha256),
   }
 }
 

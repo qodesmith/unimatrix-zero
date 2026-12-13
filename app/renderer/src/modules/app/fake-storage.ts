@@ -34,7 +34,6 @@ const NONE: StorageBreakdown = {
   workingCopies: 0,
 }
 
-/** The app's own files beside its Trees, such as its database. */
 const APP_ITSELF = MIB
 
 export function isStorageCommand(command: Command): command is StorageCommand {

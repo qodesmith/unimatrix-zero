@@ -142,10 +142,6 @@ export function adminAsksFolderOf(userData: string, temp: string, uid: number) {
   return path.join(temp, `uz-admin-${uid}-${path.basename(userData)}`)
 }
 
-/**
- * Windows runs the build's own program; MacOS and Linux read asks from a
- * folder.
- */
 export function adminSystemFor(machine: Machine, windowsBuilds: string) {
   return machine.platform === 'win32'
     ? {windows: {builds: windowsBuilds}}

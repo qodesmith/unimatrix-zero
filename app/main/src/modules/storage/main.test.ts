@@ -19,6 +19,7 @@ import {randomUUIDv7} from 'node:crypto'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import {setTimeout as sleep} from 'node:timers/promises'
 import {afterEach, beforeEach, describe, expect, inject, it, vi} from 'vitest'
 
 import {createStorage} from './main'
@@ -117,11 +118,11 @@ beforeEach(() => {
   storage = newStorage()
 })
 
-function newStorage() {
+function newStorage(files: TreeFiles = treeFiles) {
   return createStorage({
     db,
     userData,
-    treeFiles,
+    treeFiles: files,
     attachments,
     hosts,
     vendorProgramFor: () => VENDOR_PROGRAM,
@@ -687,6 +688,32 @@ describe('cleanup after deleting a Tree', () => {
     expect(folders.filter(folder => fs.existsSync(folder))).toEqual([])
     expect(fs.existsSync(path.join(userData, 'trees', other))).toBe(true)
     expect(fs.existsSync(path.join(linksDir, other))).toBe(true)
+  })
+
+  it('leaves the overview’s total without what it freed', async () => {
+    const treeId = newTree()
+    const first = await send(treeId, null)
+    aiWrites(first.replyId, 'a.txt', 'one')
+    await finish(treeId, first.replyId)
+    const before = await storage.overview()
+
+    storage = newStorage({
+      ...treeFiles,
+      removeTree: async id => {
+        await sleep(200)
+        await treeFiles.removeTree(id)
+      },
+    })
+    storage.deleting({kind: 'trees', treeIds: [treeId]}, () => {
+      turns.stopAll(treeId)
+      treeFiles.treeDeleted(treeId)
+      createTrees(db).delete(treeId)
+    })
+    const after = await storage.overview()
+    await storage.settled()
+
+    expect(after.total).toBeLessThan(before.total)
+    expect(after.total).toBe((await storage.overview()).total)
   })
 })
 
