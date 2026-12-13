@@ -18,7 +18,6 @@ export function storeOfTree(userData: string, treeId: string) {
   return path.join(storesFolderOf(userData), `${treeId}.git`)
 }
 
-/** Each Working copy's index, named by its id. */
 function indexesOf(store: string) {
   return path.join(store, 'uz-indexes')
 }

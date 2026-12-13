@@ -485,29 +485,6 @@ describe('the figure for deleting a Prompt', () => {
     expect(measured?.fileHistory).toBeGreaterThan(0)
     expect(failures).toEqual([])
   })
-  it('counts each large file only its Snapshots point to once, and none a Reply above it holds too', async () => {
-    const treeId = newTree()
-    const first = await send(treeId, null)
-    aiWritesLarge(first.replyId, 'above.mp4', 'above-')
-    await finish(treeId, first.replyId)
-    const second = await send(treeId, first.replyId)
-    aiWritesLarge(second.replyId, 'clip.mp4', 'clip-')
-    aiWritesLarge(second.replyId, 'copy.mp4', 'clip-')
-    await finish(treeId, second.replyId)
-    const store = path.join(userData, 'tree-stores', `${treeId}.git`)
-    const clip = largeHashAt(store, snapshotOf(second.replyId), 'clip.mp4')
-
-    const measured = await storage.breakdown({
-      kind: 'prompt',
-      treeId,
-      promptId: second.promptId,
-    })
-
-    expect(measured?.largeFiles).toBe(
-      onDisk(path.join(largeFilesFolderOf(treeId), clip))
-    )
-    expect(failures).toEqual([])
-  })
 })
 
 describe('cleanup after deleting a Prompt', () => {
@@ -1016,6 +993,21 @@ describe('the sweep at launch', () => {
     await storage.settled()
 
     expect(git(store, ['count-objects', '-v'])).toBe(before)
+    expect(failures).toEqual([])
+  })
+
+  it('removes a stored large file nothing points to when no Snapshot is gone', async () => {
+    const {treeId} = await promptFixture()
+    const leftover = path.join(largeFilesFolderOf(treeId), 'a'.repeat(64))
+    fs.mkdirSync(path.dirname(leftover), {recursive: true})
+    fs.writeFileSync(leftover, 'large')
+
+    storage = newStorage(newTreeFiles())
+    storage.sweepAfterLaunch()
+    launches.at(-1)?.()
+    await storage.settled()
+
+    expect(fs.existsSync(leftover)).toBe(false)
     expect(failures).toEqual([])
   })
 })

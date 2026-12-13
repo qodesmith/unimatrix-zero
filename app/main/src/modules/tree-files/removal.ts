@@ -331,7 +331,10 @@ export function createRemoval({db, userData, git, queue, report}: RemovalDeps) {
       }, 0)
     },
 
-    /** The large files only these Turns' Snapshots and User edits point to. */
+    /**
+     * The large files only these Turns and the Working copies they head point
+     * to.
+     */
     async ownLargeFilesOf(treeId: string, turns: TurnIds) {
       const store = storeOfTree(userData, treeId)
 
