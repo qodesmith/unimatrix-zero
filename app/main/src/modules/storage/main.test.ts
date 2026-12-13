@@ -19,7 +19,6 @@ import {randomUUIDv7} from 'node:crypto'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import {setTimeout as sleep} from 'node:timers/promises'
 import {afterEach, beforeEach, describe, expect, inject, it, vi} from 'vitest'
 
 import {createStorage} from './main'
@@ -149,6 +148,7 @@ function removeWritable(folder: string) {
 
 afterEach(async () => {
   vi.useRealTimers()
+  vi.restoreAllMocks()
   await Promise.all(snapshots)
   await storage.settled()
   db.$client.close()
@@ -696,11 +696,12 @@ describe('cleanup after deleting a Tree', () => {
     aiWrites(first.replyId, 'a.txt', 'one')
     await finish(treeId, first.replyId)
     const before = await storage.overview()
+    const removing = Promise.withResolvers<void>()
 
     storage = newStorage({
       ...treeFiles,
       removeTree: async id => {
-        await sleep(200)
+        await removing.promise
         await treeFiles.removeTree(id)
       },
     })
@@ -709,7 +710,13 @@ describe('cleanup after deleting a Tree', () => {
       treeFiles.treeDeleted(treeId)
       createTrees(db).delete(treeId)
     })
-    const after = await storage.overview()
+    const statfs = vi.spyOn(fs.promises, 'statfs')
+    const overview = storage.overview()
+
+    expect.soft(statfs).not.toHaveBeenCalled()
+
+    removing.resolve()
+    const after = await overview
     await storage.settled()
 
     expect(after.total).toBeLessThan(before.total)
