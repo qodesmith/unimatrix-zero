@@ -9,6 +9,8 @@ export {
   TreeSortMenu,
 } from './ui/TreeList'
 
+export {StorageSection} from './ui/StorageSection'
+
 export {TreePanel} from './ui/TreePanel'
 
 export {TreeTitle} from './ui/TreeTitle'

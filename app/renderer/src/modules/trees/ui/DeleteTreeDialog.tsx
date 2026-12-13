@@ -1,3 +1,4 @@
+import {FreedSpace} from '#modules/storage/main'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -13,6 +14,7 @@ import {deleteTreeWords} from './delete-tree-words'
 
 interface DeleteTreeDialogProps {
   open: boolean
+  treeIds: readonly string[]
   count?: number
   /** Whether any of the Trees works in a Linked folder. */
   linkedFolder?: boolean
@@ -24,6 +26,7 @@ interface DeleteTreeDialogProps {
 
 export function DeleteTreeDialog({
   open,
+  treeIds,
   count = 1,
   linkedFolder = false,
   deleting = false,
@@ -44,6 +47,7 @@ export function DeleteTreeDialog({
         <AlertDialogHeader>
           <AlertDialogTitle>{title}</AlertDialogTitle>
           <AlertDialogDescription>{description}</AlertDialogDescription>
+          <FreedSpace target={{kind: 'trees', treeIds: [...treeIds]}} />
         </AlertDialogHeader>
         {error !== null && (
           <p role="alert" className="text-sm text-destructive">

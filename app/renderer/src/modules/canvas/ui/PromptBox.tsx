@@ -1,6 +1,7 @@
 import type {PromptDeleteState} from '../prompt-delete/machine'
 import type {ReactNode} from 'react'
 
+import {FreedSpace} from '#modules/storage/main'
 import {useLinkedFolder} from '#modules/tree-files/main'
 import {DeleteTreeDialog, useTreeDelete} from '#modules/trees/main'
 import {
@@ -22,6 +23,7 @@ import {CopyButton} from './CopyButton'
 import {TooltipButton} from './TooltipButton'
 
 interface ConfirmationProps {
+  promptId: string
   state: PromptDeleteState
   turnCount: number
   onConfirm: () => void
@@ -44,11 +46,13 @@ function confirmationView(state: PromptDeleteState) {
 }
 
 function Confirmation({
+  promptId,
   state,
   turnCount,
   onConfirm,
   onCancel,
 }: ConfirmationProps) {
+  const {treeId} = useCanvas()
   const {open, deleting, error} = confirmationView(state)
 
   return (
@@ -64,6 +68,7 @@ function Confirmation({
             Delete {turnCount} {turnCount === 1 ? 'Turn' : 'Turns'}?
           </AlertDialogTitle>
           <AlertDialogDescription>This can’t be undone.</AlertDialogDescription>
+          <FreedSpace target={{kind: 'branch', treeId, promptId}} />
         </AlertDialogHeader>
         {error !== null && (
           <p role="alert" className="text-sm text-destructive">
@@ -140,6 +145,7 @@ function PromptDelete({promptId}: {promptId: string}) {
       onClick={arm}
     >
       <Confirmation
+        promptId={promptId}
         state={state}
         turnCount={turnCount}
         onConfirm={confirm}

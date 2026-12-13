@@ -2,6 +2,7 @@ import type {ExportCommand} from './fake-exports'
 import type {LinkedFolderCommand} from './fake-linked-folder'
 import type {McpServerCommand} from './fake-mcp-servers'
 import type {SkillCommand} from './fake-skills'
+import type {FakeStorage, StorageCommand} from './fake-storage'
 import type {
   FakeSummaries,
   FakeSummaryPlan,
@@ -45,6 +46,7 @@ import {fakeMcpServers, isMcpServerCommand} from './fake-mcp-servers'
 import {fakeProviders} from './fake-providers'
 import {receivedAt, savedTree} from './fake-saved-tree'
 import {fakeSkills, isSkillCommand, skillsForNewTree} from './fake-skills'
+import {fakeStorage, isStorageCommand} from './fake-storage'
 import {fakeSummaries, isSummaryCommand} from './fake-summaries'
 import {fakeSystemPrompts, isLibraryCommand} from './fake-system-prompts'
 import {fakeThemes, isThemeCommand} from './fake-themes'
@@ -93,6 +95,7 @@ interface Saved extends FakeSearch {
   summaryPlan?: FakeSummaryPlan
   models?: Record<ProviderId, Model[]>
   themes?: ThemeList
+  storage?: FakeStorage
 }
 
 function mediaTypeOf(type = '') {
@@ -176,6 +179,8 @@ export function fakeMain(saved: Saved = {}) {
 
   const answerExport = fakeExports(trees)
 
+  const answerStorage = fakeStorage(trees, saved.storage)
+
   const {summaries, answerSummary} = fakeSummaries(saved.summaryPlan)
 
   const answerTrees = fakeTrees({...saved, collections, trees, publish})
@@ -233,6 +238,7 @@ export function fakeMain(saved: Saved = {}) {
       | ExportCommand
       | SummaryCommand
       | ThemeCommand
+      | StorageCommand
     >
   ): CommandOutcome<CommandType> {
     if ('provider' in command) return {ok: true, value: {}}
@@ -372,7 +378,7 @@ export function fakeMain(saved: Saved = {}) {
   }
 
   const bridge: Bridge = {
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a test fake: each answer matches its command by hand
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion, complexity -- a test fake: one case per kind of command, each answer matched to its command by hand
     send: (async (command: Command) => {
       sent.push(command)
 
@@ -410,6 +416,8 @@ export function fakeMain(saved: Saved = {}) {
       if (isLibraryCommand(command)) return changeLibrary(command)
 
       if (isThemeCommand(command)) return answerTheme(command)
+
+      if (isStorageCommand(command)) return answerStorage(command)
 
       return answer(command)
     }) as Bridge['send'],

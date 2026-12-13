@@ -28,6 +28,7 @@ async function renderSettings(
           systemPrompts={<p>The library</p>}
           permissions={<p>The Permission mode</p>}
           tools={<p>The Tools defaults</p>}
+          storage={<p>The Trees by size</p>}
         />
       </ThemesProvider>
     </SettingsProvider>

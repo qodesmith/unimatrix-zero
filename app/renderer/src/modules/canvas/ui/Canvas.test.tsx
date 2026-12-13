@@ -163,6 +163,7 @@ function fakeMain(saved: Saved) {
   const stops = {refusal: null as string | null}
   const deletes = {refusal: null as string | null}
   const turnsLoads = {held: null as Promise<void> | null}
+  const figures = {held: null as Promise<void> | null}
   const sends = {failure: null as Reply['failure']}
 
   function cutFrom(promptId: string) {
@@ -336,6 +337,12 @@ function fakeMain(saved: Saved) {
         return {ok: true, value: cutFrom(command.promptId)}
       }
 
+      if (command.type === 'storage.figure') {
+        await figures.held
+
+        return {ok: true, value: {bytes: 3 * 1024 * 1024}}
+      }
+
       if (command.type === 'trees.delete') {
         return deletes.refusal === null
           ? {ok: true, value: {}}
@@ -391,6 +398,7 @@ function fakeMain(saved: Saved) {
     stops,
     deletes,
     turnsLoads,
+    figures,
     sends,
   }
 }
@@ -3021,6 +3029,42 @@ it('shows main’s refusal in the confirmation and keeps every Turn', async () =
     .element(page.getByRole('alertdialog', {name: 'Delete 6 Turns?'}))
     .toBeVisible()
   expect(nodeCount()).toBe(10)
+})
+
+it('says in the confirmation what deleting the Prompt’s Branch frees', async () => {
+  const {main} = await renderCanvas(forkedTree())
+  await expect.element(page.getByText('Reply five')).toBeVisible()
+
+  await armDelete('Prompt two')
+
+  await expect
+    .element(confirmation().getByText('Deleting frees up to 3 MiB.'))
+    .toBeVisible()
+  expect(
+    main.sent.filter(command => command.type === 'storage.figure')
+  ).toEqual([
+    {
+      type: 'storage.figure',
+      target: {kind: 'branch', treeId, promptId: uuid(2)},
+    },
+  ])
+})
+
+it('deletes the Prompt while main is still adding up what that frees', async () => {
+  const {main} = await renderCanvas(forkedTree())
+  await expect.element(page.getByText('Reply five')).toBeVisible()
+  main.figures.held = new Promise(() => {})
+
+  await armDelete('Prompt two')
+  await expect.element(confirmation()).toBeVisible()
+  expect(
+    confirmation()
+      .getByText(/Deleting frees/u)
+      .query()
+  ).toBeNull()
+  await confirmation().getByRole('button', {name: 'Delete'}).click()
+
+  await expect.element(page.getByText('Prompt two')).not.toBeInTheDocument()
 })
 
 function deleteTreeButton() {

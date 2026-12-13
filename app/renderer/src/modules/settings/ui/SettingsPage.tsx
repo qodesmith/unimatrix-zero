@@ -22,6 +22,7 @@ interface SettingsPageProps {
   systemPrompts: ReactNode
   permissions: ReactNode
   tools: ReactNode
+  storage: ReactNode
 }
 
 export function SettingsPage({
@@ -29,6 +30,7 @@ export function SettingsPage({
   systemPrompts,
   permissions,
   tools,
+  storage,
 }: SettingsPageProps) {
   const sheet = useSettingsSheet()
   const openSection = sheet.section
@@ -40,6 +42,7 @@ export function SettingsPage({
     Permissions: permissions,
     Tools: tools,
     Connections: connections,
+    Storage: storage,
   }
 
   return (
