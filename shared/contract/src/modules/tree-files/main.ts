@@ -29,6 +29,10 @@ export const TreeFilePreviewSchema = z.enum([
 
 export type TreeFilePreview = z.infer<typeof TreeFilePreviewSchema>
 
+export const FileManagerSchema = z.enum(['finder', 'explorer', 'other'])
+
+export type FileManager = z.infer<typeof FileManagerSchema>
+
 export const TreeFileDetailsSchema = z.strictObject({
   ...TreeFileSchema.shape,
   preview: TreeFilePreviewSchema,
@@ -39,7 +43,7 @@ export const TreeFileDetailsSchema = z.strictObject({
   inLinkedFolder: z.boolean(),
   editor: z.string().nullable(),
   quickLook: z.boolean(),
-  fileManager: z.enum(['finder', 'explorer', 'other']),
+  fileManager: FileManagerSchema,
   modified: z.iso.datetime().nullable(),
 })
 

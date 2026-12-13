@@ -50,16 +50,6 @@ export type {
   ExportOptions,
 } from './exports'
 
-export type {
-  StorageBreakdown,
-  StorageCategory,
-  StorageOverview,
-  StorageTarget,
-  TreeStorage,
-} from './storage'
-
-export {STORAGE_CATEGORIES} from './storage'
-
 export type {SummaryPlan} from './summaries'
 
 export {TREE_FOLDER_COMMANDS} from './tree-folder'
