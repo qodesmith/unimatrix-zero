@@ -17,7 +17,7 @@ export {
   deleteUnreferencedSessions,
   sessionKey,
   sessionReferences,
-  type SessionRef,
+  type KeptSession,
   sessionSizes,
 } from './references'
 

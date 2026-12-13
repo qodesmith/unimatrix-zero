@@ -83,7 +83,7 @@ describe('the figure in a delete confirmation', () => {
 
     const main = fakeMain({
       trees: [tree],
-      storage: {trees: {[tree.id]: {messages: MIB, providerSessions: 2 * MIB}}},
+      storage: {trees: {[tree.id]: {turns: MIB, providerSessions: 2 * MIB}}},
     })
 
     await renderApp(main)
@@ -116,7 +116,7 @@ describe('the figure in a delete confirmation', () => {
     const main = fakeMain({
       trees: [apples, bread],
       storage: {
-        trees: {[apples.id]: {messages: MIB}, [bread.id]: {messages: 4 * MIB}},
+        trees: {[apples.id]: {turns: MIB}, [bread.id]: {turns: 4 * MIB}},
       },
     })
 
@@ -192,7 +192,7 @@ describe('Settings → Storage', () => {
       storage: {
         free: 50 * 1024 * MIB,
         trees: {
-          [small.id]: {messages: MIB},
+          [small.id]: {turns: MIB},
           [big.id]: {workingCopies: 9 * MIB},
           [middle.id]: {fileHistory: 4 * MIB},
         },
@@ -225,7 +225,7 @@ describe('Settings → Storage', () => {
       storage: {
         trees: {
           [tree.id]: {
-            messages: 1 * MIB,
+            turns: 1 * MIB,
             providerSessions: 2 * MIB,
             attachments: 3 * MIB,
             extractions: 4 * MIB,
@@ -272,7 +272,7 @@ describe('Settings → Storage', () => {
 
     const main = fakeMain({
       trees: [kept, gone],
-      storage: {trees: {[gone.id]: {messages: 2 * MIB}}},
+      storage: {trees: {[gone.id]: {turns: 2 * MIB}}},
     })
 
     await renderApp(main)

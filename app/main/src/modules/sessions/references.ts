@@ -88,7 +88,7 @@ function keptSessions(db: Pick<Database, 'selectDistinct'>) {
   ]
 }
 
-export interface SessionRef {
+export interface KeptSession {
   provider: ProviderId
   sessionId: string
 }
@@ -101,7 +101,7 @@ export interface SessionRef {
  */
 export function deleteUnreferencedSessions(
   db: Database,
-  formerlyReferenced: SessionRef[] = []
+  formerlyReferenced: KeptSession[] = []
 ) {
   return db.transaction(tx => {
     const referenced = new Set(
@@ -111,6 +111,10 @@ export function deleteUnreferencedSessions(
     )
 
     const removed = new Map<ProviderId, Set<string>>()
+
+    function remove({provider, sessionId}: KeptSession) {
+      removed.set(provider, (removed.get(provider) ?? new Set()).add(sessionId))
+    }
 
     for (const {provider, sessionId} of keptSessions(tx)) {
       if (referenced.has(sessionKey(provider, sessionId))) continue
@@ -123,13 +127,13 @@ export function deleteUnreferencedSessions(
           .run()
       }
 
-      removed.set(provider, (removed.get(provider) ?? new Set()).add(sessionId))
+      remove({provider, sessionId})
     }
 
-    for (const {provider, sessionId} of formerlyReferenced) {
-      if (referenced.has(sessionKey(provider, sessionId))) continue
-
-      removed.set(provider, (removed.get(provider) ?? new Set()).add(sessionId))
+    for (const session of formerlyReferenced) {
+      if (!referenced.has(sessionKey(session.provider, session.sessionId))) {
+        remove(session)
+      }
     }
 
     return removed

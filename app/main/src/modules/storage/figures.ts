@@ -1,6 +1,6 @@
 import type {Attachments} from '#modules/attachments/main'
 import type {Database} from '#modules/database/main'
-import type {Branch, TreeFiles} from '#modules/tree-files/main'
+import type {TreeFiles, TurnIds} from '#modules/tree-files/main'
 import type {Census, TreeTurns} from './census'
 import type {
   StorageBreakdown,
@@ -11,17 +11,16 @@ import type {
 
 import {schema} from '#modules/database/main'
 import {branchWorkingCopies, treeFoldersOf} from '#modules/tree-files/main'
-import {STORAGE_CATEGORIES} from '@uz/contract/storage'
 import {eq} from 'drizzle-orm'
 import fs from 'node:fs'
 
 import {
   branchOf,
-  messagesOf,
   ownedAttachments,
   sessionBytesOf,
   takeCensus,
   treeTurns,
+  turnBytesOf,
   wholeTree,
 } from './census'
 import {diskUsage, diskUsageOf} from './disk-usage'
@@ -38,14 +37,6 @@ export interface FiguresDeps {
 
 export function totalOf(breakdown: StorageBreakdown) {
   return Object.values(breakdown).reduce((sum, bytes) => sum + bytes, 0)
-}
-
-function added(one: StorageBreakdown, other: StorageBreakdown) {
-  const sum = {...one}
-
-  for (const category of STORAGE_CATEGORIES) sum[category] += other[category]
-
-  return sum
 }
 
 /** Each figure counts only what deleting its target frees. */
@@ -69,12 +60,12 @@ export function createFigures({
   async function turnsBreakdown(
     census: Census,
     turns: TreeTurns,
-    owner: Branch
+    owner: TurnIds
   ) {
     const owned = ownedAttachments(census, owner)
 
     return {
-      messages: messagesOf(turns, owner),
+      turns: turnBytesOf(turns, owner),
       providerSessions: sessionBytesOf(census, owner),
       attachments: owned.bytes,
       extractions: await diskUsageOf(
@@ -83,22 +74,25 @@ export function createFigures({
     }
   }
 
-  async function treeBreakdown(
+  /** What one Tree's attachment shares only with the others counts too. */
+  async function treesBreakdown(
     census: Census,
-    treeId: string
+    treeIds: string[]
   ): Promise<StorageBreakdown> {
-    const turns = treeTurns(db, treeId)
-    const {first, others, store, largeFiles} = treeFoldersOf(userData, treeId)
+    const turns = treeTurns(db, treeIds)
+    const folders = treeIds.map(treeId => treeFoldersOf(userData, treeId))
 
     return {
       ...(await turnsBreakdown(census, turns, wholeTree(turns))),
-      fileHistory: await diskUsage(store),
-      largeFiles: await diskUsage(largeFiles),
-      workingCopies: await diskUsageOf([first, others]),
+      fileHistory: await diskUsageOf(folders.map(({store}) => store)),
+      largeFiles: await diskUsageOf(folders.map(({largeFiles}) => largeFiles)),
+      workingCopies: await diskUsageOf(
+        folders.flatMap(({first, others}) => [first, others])
+      ),
     }
   }
 
-  async function historyBytes(treeId: string, branch: Branch) {
+  async function historyBytes(treeId: string, branch: TurnIds) {
     try {
       return await treeFiles.branchHistoryBytes(treeId, branch)
     } catch (error) {
@@ -117,12 +111,12 @@ export function createFigures({
     treeId: string,
     promptId: string
   ): Promise<StorageBreakdown | null> {
-    const turns = treeTurns(db, treeId)
+    const turns = treeTurns(db, [treeId])
     const prompt = turns.prompts.find(({id}) => id === promptId)
 
     if (!prompt) return null
 
-    if (prompt.parentReplyId === null) return treeBreakdown(census, treeId)
+    if (prompt.parentReplyId === null) return treesBreakdown(census, [treeId])
 
     const branch = branchOf(turns, promptId)
 
@@ -146,14 +140,8 @@ export function createFigures({
       }
 
       const present = [...new Set(target.treeIds)].filter(treeExists)
-      let sum: StorageBreakdown | null = null
 
-      for (const treeId of present) {
-        const measured = await treeBreakdown(census, treeId)
-        sum = sum ? added(sum, measured) : measured
-      }
-
-      return sum
+      return present.length > 0 ? treesBreakdown(census, present) : null
     },
 
     async overview(): Promise<Omit<StorageOverview, 'fileManager'>> {
@@ -167,7 +155,7 @@ export function createFigures({
       const measured: TreeStorage[] = []
 
       for (const row of rows) {
-        const breakdown = await treeBreakdown(census, row.treeId)
+        const breakdown = await treesBreakdown(census, [row.treeId])
         measured.push({...row, bytes: totalOf(breakdown), breakdown})
       }
 

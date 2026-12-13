@@ -5,7 +5,7 @@ const Bytes = z.number().int().nonnegative()
 
 /** The order Settings → Storage lists them in. */
 export const STORAGE_CATEGORIES = [
-  'messages',
+  'turns',
   'providerSessions',
   'attachments',
   'extractions',
@@ -17,7 +17,7 @@ export const STORAGE_CATEGORIES = [
 export type StorageCategory = (typeof STORAGE_CATEGORIES)[number]
 
 const StorageBreakdownSchema = z.strictObject({
-  messages: Bytes,
+  turns: Bytes,
   providerSessions: Bytes,
   attachments: Bytes,
   extractions: Bytes,

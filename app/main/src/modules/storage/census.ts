@@ -1,5 +1,5 @@
 import type {Database} from '#modules/database/main'
-import type {Branch} from '#modules/tree-files/main'
+import type {TurnIds} from '#modules/tree-files/main'
 import type {Column} from 'drizzle-orm'
 
 import {schema} from '#modules/database/main'
@@ -17,7 +17,8 @@ function bytesOf(column: Column) {
   return sql`coalesce(length(CAST(${column} AS BLOB)), 0)`
 }
 
-export function treeTurns(db: Database, treeId: string) {
+/** Every Turn of the Trees, which own them together. */
+export function treeTurns(db: Database, treeIds: string[]) {
   return {
     prompts: db
       .select({
@@ -29,7 +30,7 @@ export function treeTurns(db: Database, treeId: string) {
           ),
       })
       .from(prompts)
-      .where(eq(prompts.treeId, treeId))
+      .where(inArray(prompts.treeId, treeIds))
       .all(),
     replies: db
       .select({
@@ -41,14 +42,14 @@ export function treeTurns(db: Database, treeId: string) {
           ),
       })
       .from(replies)
-      .where(eq(replies.treeId, treeId))
+      .where(inArray(replies.treeId, treeIds))
       .all(),
   }
 }
 
 export type TreeTurns = ReturnType<typeof treeTurns>
 
-export function wholeTree(turns: TreeTurns): Branch {
+export function wholeTree(turns: TreeTurns): TurnIds {
   return {
     promptIds: new Set(turns.prompts.map(({id}) => id)),
     replyIds: new Set(turns.replies.map(({id}) => id)),
@@ -56,7 +57,7 @@ export function wholeTree(turns: TreeTurns): Branch {
 }
 
 /** The Prompt and every Turn below it. */
-export function branchOf(turns: TreeTurns, promptId: string): Branch {
+export function branchOf(turns: TreeTurns, promptId: string): TurnIds {
   const answers = Map.groupBy(turns.replies, reply => reply.promptId)
   const below = Map.groupBy(turns.prompts, prompt => prompt.parentReplyId)
   const promptIds = new Set<string>()
@@ -75,7 +76,7 @@ export function branchOf(turns: TreeTurns, promptId: string): Branch {
   return {promptIds, replyIds}
 }
 
-export function messagesOf(turns: TreeTurns, {promptIds, replyIds}: Branch) {
+export function turnBytesOf(turns: TreeTurns, {promptIds, replyIds}: TurnIds) {
   const rows = [
     ...turns.prompts.filter(({id}) => promptIds.has(id)),
     ...turns.replies.filter(({id}) => replyIds.has(id)),
@@ -111,7 +112,7 @@ export type Census = ReturnType<typeof takeCensus>
 /** Sessions a Reply outside also references stay after a delete. */
 export function sessionBytesOf(
   {references, sessionBytes}: Census,
-  owner: Branch
+  owner: TurnIds
 ) {
   const inside = new Set<string>()
   const outside = new Set<string>()
@@ -136,7 +137,7 @@ function owned(sizes: Map<string, number>, outside: Set<string | null>) {
  * Files only the owner's Prompts carry, each once however many names it has;
  * a shrunk copy counts as its attachment.
  */
-export function ownedAttachments({links}: Census, owner: Branch) {
+export function ownedAttachments({links}: Census, owner: TurnIds) {
   const originals = new Map<string, number>()
   const shrunk = new Map<string, number>()
 

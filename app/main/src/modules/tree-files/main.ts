@@ -46,7 +46,7 @@ export type {Desktop} from './desktop'
 
 export type {Claim} from './working-copies'
 
-export type {Branch} from './removal'
+export type {TurnIds} from './removal'
 
 export {branchWorkingCopies, treeFoldersOf} from './removal'
 
@@ -353,7 +353,7 @@ export function createTreeFiles({
     onFolderChanged,
   })
 
-  const removal = createRemoval({db, userData, git, queue})
+  const removal = createRemoval({db, userData, git, queue, report})
 
   return {
     ...files,

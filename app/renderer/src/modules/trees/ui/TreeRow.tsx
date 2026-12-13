@@ -177,14 +177,14 @@ export function TreeRow({
               />
             </DropdownMenuSubContent>
           </DropdownMenuSub>
+          <DropdownMenuItem onClick={() => settingsSheet.show('Storage')}>
+            Storage…
+          </DropdownMenuItem>
           <DropdownMenuItem onClick={() => setSummarizing(true)}>
             Summarize this Tree…
           </DropdownMenuItem>
           <DropdownMenuItem onClick={() => setExporting(true)}>
             Export Tree…
-          </DropdownMenuItem>
-          <DropdownMenuItem onClick={() => settingsSheet.show('Storage')}>
-            Storage…
           </DropdownMenuItem>
           <DropdownMenuItem variant="destructive" onClick={ask}>
             Delete…

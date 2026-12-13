@@ -1,6 +1,6 @@
 import type {Attachments, Unlinked} from '#modules/attachments/main'
 import type {Database} from '#modules/database/main'
-import type {SessionRef} from '#modules/sessions/main'
+import type {KeptSession} from '#modules/sessions/main'
 import type {TreeFiles} from '#modules/tree-files/main'
 import type {ReplyHosts} from '#modules/turns/main'
 import type {SignInRequest} from '@uz/contract/host'
@@ -36,7 +36,7 @@ interface Leftovers {
   changedTrees: string[]
   attachments: Unlinked
   /** The sessions the Trees' Replies referenced before the deletion. */
-  sessions?: SessionRef[]
+  sessions?: KeptSession[]
 }
 
 // oxlint-disable-next-line anti-slop/no-unknown-parameters -- what a `catch` gives
@@ -57,7 +57,7 @@ export function createCleanup({
 }: CleanupDeps) {
   let chain = Promise.resolve()
   let retrying = false
-  let formerlyReferenced: SessionRef[] = []
+  let formerlyReferenced: KeptSession[] = []
 
   function step(work: () => Promise<void> | void) {
     chain = chain.then(work).catch(caught => onFailure(errorOf(caught)))

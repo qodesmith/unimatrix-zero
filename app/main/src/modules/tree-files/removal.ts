@@ -6,7 +6,7 @@ import {eq} from 'drizzle-orm'
 import fs from 'node:fs'
 import path from 'node:path'
 
-import {GitMissingError} from './failures'
+import {GitMissingError, errorOf} from './failures'
 import {
   branchFoldersOf,
   folderOf,
@@ -33,9 +33,10 @@ interface RemovalDeps {
   userData: string
   git: Git
   queue: Queue
+  report: (error: Error) => void
 }
 
-export interface Branch {
+export interface TurnIds {
   promptIds: ReadonlySet<string>
   replyIds: ReadonlySet<string>
 }
@@ -57,7 +58,7 @@ export function branchWorkingCopies(
   db: Database,
   userData: string,
   treeId: string,
-  {replyIds}: Pick<Branch, 'replyIds'>
+  {replyIds}: Pick<TurnIds, 'replyIds'>
 ) {
   return db
     .select()
@@ -113,7 +114,7 @@ async function snapshotRefs(
     })
 }
 
-function inBranch({promptIds, replyIds}: Branch, ref: string) {
+function inBranch({promptIds, replyIds}: TurnIds, ref: string) {
   if (ref.startsWith(REPLY_REFS)) {
     return replyIds.has(ref.slice(REPLY_REFS.length))
   }
@@ -128,7 +129,7 @@ function inBranch({promptIds, replyIds}: Branch, ref: string) {
  * A Reply can count its changes from another's Snapshot, and a Working copy
  * keeps the folder it left: those commits stay while their row does.
  */
-function namedCommits(db: Database, treeId: string, except: Branch) {
+function namedCommits(db: Database, treeId: string, except: TurnIds) {
   const fromReplies = db
     .select({
       id: replies.id,
@@ -158,7 +159,7 @@ function namedCommits(db: Database, treeId: string, except: Branch) {
   )
 }
 
-function liveTurns(db: Database, treeId: string): Branch {
+function liveTurns(db: Database, treeId: string): TurnIds {
   function ids(table: typeof prompts | typeof replies) {
     return new Set(
       db
@@ -221,7 +222,40 @@ async function unlessGitMissing<T>(work: () => Promise<T>, otherwise: T) {
   }
 }
 
-export function createRemoval({db, userData, git, queue}: RemovalDeps) {
+/** A Tree's store is collected at most this often; deletions wait for it. */
+const GC_INTERVAL_MS = 10 * 60_000
+
+export function createRemoval({db, userData, git, queue, report}: RemovalDeps) {
+  const collectedAt = new Map<string, number>()
+  const waiting = new Set<string>()
+
+  async function collect(treeId: string) {
+    collectedAt.set(treeId, Date.now())
+    const store = storeOfTree(userData, treeId)
+
+    if (storeExists(store)) await collectGarbage(git, store)
+  }
+
+  async function collectSoon(treeId: string) {
+    const since = Date.now() - (collectedAt.get(treeId) ?? -GC_INTERVAL_MS)
+
+    if (since >= GC_INTERVAL_MS) {
+      await collect(treeId)
+
+      return
+    }
+
+    if (waiting.has(treeId)) return
+
+    waiting.add(treeId)
+    setTimeout(() => {
+      waiting.delete(treeId)
+      queue(treeId, async () =>
+        unlessGitMissing(async () => collect(treeId), undefined)
+      ).catch(caught => report(errorOf(caught)))
+    }, GC_INTERVAL_MS - since).unref()
+  }
+
   async function dropGoneSnapshots(treeId: string) {
     const store = storeOfTree(userData, treeId)
 
@@ -246,7 +280,7 @@ export function createRemoval({db, userData, git, queue}: RemovalDeps) {
       store,
       gone.map(({ref}) => ref)
     )
-    await collectGarbage(git, store)
+    await collectSoon(treeId)
   }
 
   return {
@@ -272,7 +306,7 @@ export function createRemoval({db, userData, git, queue}: RemovalDeps) {
     },
 
     /** What only the Branch's Snapshots and User edits hold, as packed. */
-    async branchHistoryBytes(treeId: string, branch: Branch) {
+    async branchHistoryBytes(treeId: string, branch: TurnIds) {
       const store = storeOfTree(userData, treeId)
 
       if (!storeExists(store)) return 0

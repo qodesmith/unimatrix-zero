@@ -15,7 +15,7 @@ export interface FakeStorage {
 const GONE = {ok: false, error: {code: 'not-found', message: 'Gone'}} as const
 
 const SOME: StorageBreakdown = {
-  messages: 64 * 1024,
+  turns: 64 * 1024,
   providerSessions: 2 * MIB,
   attachments: 0,
   extractions: 0,
@@ -25,7 +25,7 @@ const SOME: StorageBreakdown = {
 }
 
 const NONE: StorageBreakdown = {
-  messages: 0,
+  turns: 0,
   providerSessions: 0,
   attachments: 0,
   extractions: 0,

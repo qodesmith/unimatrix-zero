@@ -297,6 +297,27 @@ describe('the figure for a Tree', () => {
     expect(otherFigure).toMatchObject({attachments: 0, extractions: 0})
     expect(fileManager).toBe('finder')
   })
+
+  it('counts a file several Trees carry once when deleting them together frees it', async () => {
+    const one = newTree()
+    const other = newTree()
+    const third = newTree()
+    const shared = await paste('shared.pdf', pdf('shared'))
+    const sharedAgain = await paste('shared.pdf', pdf('shared'))
+    const kept = await paste('kept.pdf', pdf('kept'))
+    const keptAgain = await paste('kept.pdf', pdf('kept'))
+
+    await send(one, null, [shared.id, kept.id])
+    await send(other, null, [sharedAgain.id])
+    await send(third, null, [keptAgain.id])
+
+    const together = await storage.breakdown({
+      kind: 'trees',
+      treeIds: [one, other],
+    })
+
+    expect(together?.attachments).toBe(pdf('shared').byteLength)
+  })
 })
 
 /**
