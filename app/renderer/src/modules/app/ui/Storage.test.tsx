@@ -256,7 +256,7 @@ describe('Settings → Storage', () => {
       )
 
     expect(shown).toEqual([
-      'Messages 1 MiB',
+      'Turns 1 MiB',
       'Provider sessions 2 MiB',
       'Attachments 3 MiB',
       'Extractions 4 MiB',

@@ -56,7 +56,7 @@ export function wholeTree(turns: TreeTurns): TurnIds {
 }
 
 /** The Prompt and every Turn below it. */
-export function branchOf(turns: TreeTurns, promptId: string): TurnIds {
+export function belowPrompt(turns: TreeTurns, promptId: string): TurnIds {
   const answers = Map.groupBy(turns.replies, reply => reply.promptId)
   const below = Map.groupBy(turns.prompts, prompt => prompt.parentReplyId)
   const promptIds = new Set<string>()

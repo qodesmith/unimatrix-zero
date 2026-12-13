@@ -80,7 +80,7 @@ export function createStorage({
         target.kind === 'trees' ? [...new Set(target.treeIds)] : [target.treeId]
 
       const drafted = new Set(
-        target.kind === 'branch'
+        target.kind === 'prompt'
           ? draftAttachmentIdsOf(db, target.promptId)
           : []
       )

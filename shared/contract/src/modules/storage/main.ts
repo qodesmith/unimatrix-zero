@@ -28,11 +28,11 @@ const StorageBreakdownSchema = z.strictObject({
 
 export type StorageBreakdown = z.infer<typeof StorageBreakdownSchema>
 
-/** Deleting a Prompt deletes its Branch: it and everything below it. */
+/** Deleting a Prompt deletes it and everything below it. */
 export const StorageTargetSchema = z.discriminatedUnion('kind', [
   z.strictObject({kind: z.literal('trees'), treeIds: z.array(z.uuid()).min(1)}),
   z.strictObject({
-    kind: z.literal('branch'),
+    kind: z.literal('prompt'),
     treeId: z.uuid(),
     promptId: z.uuid(),
   }),

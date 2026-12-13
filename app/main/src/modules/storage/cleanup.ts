@@ -37,7 +37,6 @@ interface Leftovers {
   attachments: Unlinked
   /** The sessions the Trees' Replies referenced before the deletion. */
   sessions?: KeptSession[]
-  collectLoose?: boolean
 }
 
 // oxlint-disable-next-line anti-slop/no-unknown-parameters -- what a `catch` gives
@@ -104,7 +103,6 @@ export function createCleanup({
     changedTrees,
     attachments: unused,
     sessions = [],
-    collectLoose = false,
   }: Leftovers) {
     formerlyReferenced = [...formerlyReferenced, ...sessions]
 
@@ -121,7 +119,7 @@ export function createCleanup({
     }
 
     for (const treeId of changedTrees) {
-      step(async () => treeFiles.dropGoneSnapshots(treeId, {collectLoose}))
+      step(async () => treeFiles.dropGoneSnapshots(treeId))
     }
 
     step(removeSessions)
@@ -145,7 +143,6 @@ export function createCleanup({
         removedTrees: [],
         changedTrees: treeIds,
         attachments: {before: launchedAt},
-        collectLoose: true,
       })
     },
 

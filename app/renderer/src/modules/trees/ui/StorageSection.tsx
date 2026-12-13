@@ -67,7 +67,7 @@ function Overview({overview}: {overview: StorageOverview}) {
         <>
           <Toggle
             label="Show breakdown"
-            description="What each Tree’s space holds, such as its messages and its file history."
+            description="What each Tree’s space holds, such as its Turns and its file history."
             checked={breakdown}
             onChange={setBreakdown}
           />

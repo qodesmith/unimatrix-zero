@@ -68,7 +68,7 @@ function Confirmation({
             Delete {turnCount} {turnCount === 1 ? 'Turn' : 'Turns'}?
           </AlertDialogTitle>
           <AlertDialogDescription>This can’t be undone.</AlertDialogDescription>
-          <FreedSpace target={{kind: 'branch', treeId, promptId}} />
+          <FreedSpace target={{kind: 'prompt', treeId, promptId}} />
         </AlertDialogHeader>
         {error !== null && (
           <p role="alert" className="text-sm text-destructive">

@@ -79,16 +79,7 @@ beforeEach(() => {
     }),
   })
 
-  treeFiles = createTreeFiles({
-    db,
-    userData,
-    tempDir: path.join(userData, 'file-copies'),
-    desktop: fromPartial({platform: process.platform}),
-    publish: () => undefined,
-    onFailure: error => failures.push(error),
-    gitProgram: () => inject('gitProgram'),
-    onWaitingForGit: () => undefined,
-  })
+  treeFiles = newTreeFiles()
 
   turns = createTurns({
     db,
@@ -116,6 +107,20 @@ beforeEach(() => {
 
   storage = newStorage()
 })
+
+/** A new one stands for the next launch: it knows nothing the last one did. */
+function newTreeFiles() {
+  return createTreeFiles({
+    db,
+    userData,
+    tempDir: path.join(userData, 'file-copies'),
+    desktop: fromPartial({platform: process.platform}),
+    publish: () => undefined,
+    onFailure: error => failures.push(error),
+    gitProgram: () => inject('gitProgram'),
+    onWaitingForGit: () => undefined,
+  })
+}
 
 function newStorage(files: TreeFiles = treeFiles) {
   return createStorage({
@@ -396,7 +401,7 @@ describe('the figure for a Tree', () => {
  * Root → R1 (session s1, writes a.txt) → P2 with three attachments → R2
  * (s1, writes b.txt) → P3 → R3 (forked session s2, writes c.txt).
  */
-async function branchFixture() {
+async function promptFixture() {
   const treeId = newTree()
   const kept = await paste('kept.txt', new TextEncoder().encode('kept'))
   const report = await paste('report.pdf', pdf('report'))
@@ -433,12 +438,12 @@ async function branchFixture() {
   return {treeId, first, second, third, kept, report, photo}
 }
 
-describe('the figure for a Branch', () => {
+describe('the figure for deleting a Prompt', () => {
   it('leaves out a session a Reply above it also uses, and counts the files only its Snapshots hold', async () => {
-    const {treeId, second} = await branchFixture()
+    const {treeId, second} = await promptFixture()
 
     const measured = await storage.breakdown({
-      kind: 'branch',
+      kind: 'prompt',
       treeId,
       promptId: second.promptId,
     })
@@ -449,9 +454,9 @@ describe('the figure for a Branch', () => {
   })
 })
 
-describe('cleanup after deleting a Branch', () => {
+describe('cleanup after deleting a Prompt', () => {
   it('deletes its Snapshot refs and collects garbage, the sessions and attachments only it used with their files and the Tree’s links, and asks the host to delete those sessions', async () => {
-    const {treeId, first, second, kept, report, photo} = await branchFixture()
+    const {treeId, first, second, kept, report, photo} = await promptFixture()
     const sibling = await send(treeId, first.replyId)
     aiWrites(sibling.replyId, 'd.txt', 'four')
     await finish(treeId, sibling.replyId)
@@ -468,7 +473,7 @@ describe('cleanup after deleting a Branch', () => {
     )
     expect(fs.readdirSync(packs)).toEqual([])
 
-    storage.deleting({kind: 'branch', treeId, promptId: second.promptId}, () =>
+    storage.deleting({kind: 'prompt', treeId, promptId: second.promptId}, () =>
       turns.deletePrompt(treeId, second.promptId)
     )
     await storage.settled()
@@ -524,13 +529,13 @@ describe('cleanup after deleting a Branch', () => {
 
     expect(
       await storage.breakdown({
-        kind: 'branch',
+        kind: 'prompt',
         treeId,
         promptId: failed.promptId,
       })
     ).toMatchObject({attachments: 0})
 
-    storage.deleting({kind: 'branch', treeId, promptId: failed.promptId}, () =>
+    storage.deleting({kind: 'prompt', treeId, promptId: failed.promptId}, () =>
       turns.deletePrompt(treeId, failed.promptId)
     )
     await storage.settled()
@@ -541,12 +546,12 @@ describe('cleanup after deleting a Branch', () => {
   })
 
   it('frees its Snapshots once they’re an hour old, which the first gc keeps', async () => {
-    const {treeId, second} = await branchFixture()
+    const {treeId, second} = await promptFixture()
     const store = path.join(userData, 'tree-stores', `${treeId}.git`)
     const commit = snapshotOf(second.replyId)
-    vi.useFakeTimers({toFake: ['setTimeout', 'clearTimeout']})
+    vi.useFakeTimers({toFake: ['setTimeout', 'clearTimeout', 'Date']})
 
-    storage.deleting({kind: 'branch', treeId, promptId: second.promptId}, () =>
+    storage.deleting({kind: 'prompt', treeId, promptId: second.promptId}, () =>
       turns.deletePrompt(treeId, second.promptId)
     )
     await storage.settled()
@@ -555,13 +560,14 @@ describe('cleanup after deleting a Branch', () => {
 
     ageUnreachable(store)
     vi.advanceTimersByTime(60 * 60_000)
+    await treeFiles.dropGoneSnapshots(treeId)
 
-    await expect.poll(() => hasObject(store, commit)).toBe(false)
+    expect(hasObject(store, commit)).toBe(false)
     expect(failures).toEqual([])
   })
 
   it('keeps a deleted Reply’s Snapshot while a remaining Reply counts its changes from it', async () => {
-    const {treeId, first, second} = await branchFixture()
+    const {treeId, first, second} = await promptFixture()
     const store = path.join(userData, 'tree-stores', `${treeId}.git`)
 
     const {snapshotCommit} =
@@ -576,7 +582,7 @@ describe('cleanup after deleting a Branch', () => {
       .where(eq(schema.replies.id, first.replyId))
       .run()
 
-    storage.deleting({kind: 'branch', treeId, promptId: second.promptId}, () =>
+    storage.deleting({kind: 'prompt', treeId, promptId: second.promptId}, () =>
       turns.deletePrompt(treeId, second.promptId)
     )
     await storage.settled()
@@ -587,7 +593,7 @@ describe('cleanup after deleting a Branch', () => {
   })
 
   it('asks the host to delete a deleted Codex Reply’s Subagent session, keeps a remaining one’s, and never names a Claude Subagent', async () => {
-    const {treeId, first, second, third} = await branchFixture()
+    const {treeId, first, second, third} = await promptFixture()
     const above = await send(treeId, first.replyId, [], 'chatgpt')
     await finish(treeId, above.replyId, 'chatgpt')
     const below = await send(treeId, second.replyId, [], 'chatgpt')
@@ -619,7 +625,7 @@ describe('cleanup after deleting a Branch', () => {
         .run()
     }
 
-    storage.deleting({kind: 'branch', treeId, promptId: second.promptId}, () =>
+    storage.deleting({kind: 'prompt', treeId, promptId: second.promptId}, () =>
       turns.deletePrompt(treeId, second.promptId)
     )
     await storage.settled()
@@ -652,7 +658,7 @@ describe('cleanup after deleting a Branch', () => {
     sessionOf(second.replyId, 's2')
     const streaming = await send(treeId, first.replyId)
 
-    storage.deleting({kind: 'branch', treeId, promptId: second.promptId}, () =>
+    storage.deleting({kind: 'prompt', treeId, promptId: second.promptId}, () =>
       turns.deletePrompt(treeId, second.promptId)
     )
     await storage.settled()
@@ -793,13 +799,13 @@ describe('the sweep at launch', () => {
     expect(fs.existsSync(attachments.original(draft.id)?.path ?? '')).toBe(true)
   })
 
-  it('frees a deleted Branch’s Snapshots that a gc before the quit kept for being under an hour old', async () => {
-    vi.useFakeTimers({toFake: ['Date']})
-    const {treeId, second} = await branchFixture()
+  it('frees the Snapshots below a deleted Prompt that a gc before the quit kept for being under an hour old', async () => {
+    const {treeId, second} = await promptFixture()
     const store = path.join(userData, 'tree-stores', `${treeId}.git`)
     const commit = snapshotOf(second.replyId)
+    vi.useFakeTimers({toFake: ['setTimeout', 'clearTimeout', 'Date']})
 
-    storage.deleting({kind: 'branch', treeId, promptId: second.promptId}, () =>
+    storage.deleting({kind: 'prompt', treeId, promptId: second.promptId}, () =>
       turns.deletePrompt(treeId, second.promptId)
     )
     await storage.settled()
@@ -808,11 +814,28 @@ describe('the sweep at launch', () => {
 
     ageUnreachable(store)
     vi.setSystemTime(Date.now() + 60 * 60_000)
+    storage = newStorage(newTreeFiles())
     storage.sweepAfterLaunch()
-    launches[0]?.()
+    launches.at(-1)?.()
     await storage.settled()
 
     expect(hasObject(store, commit)).toBe(false)
+    expect(failures).toEqual([])
+  })
+
+  it('leaves alone a store no deletion owes a gc', async () => {
+    const {treeId} = await promptFixture()
+    const store = path.join(userData, 'tree-stores', `${treeId}.git`)
+    const before = git(store, ['count-objects', '-v'])
+
+    expect(before).toMatch(/^count: [1-9]/mu)
+
+    storage = newStorage(newTreeFiles())
+    storage.sweepAfterLaunch()
+    launches.at(-1)?.()
+    await storage.settled()
+
+    expect(git(store, ['count-objects', '-v'])).toBe(before)
     expect(failures).toEqual([])
   })
 })

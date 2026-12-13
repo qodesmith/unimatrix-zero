@@ -82,7 +82,7 @@ export function fakeStorage(trees: readonly Tree[], saved: FakeStorage = {}) {
 
     const {target} = command
 
-    if (target.kind === 'branch') {
+    if (target.kind === 'prompt') {
       return {ok: true, value: {bytes: Math.round(bytesOf(target.treeId) / 3)}}
     }
 

@@ -48,7 +48,7 @@ export type {Claim} from './working-copies'
 
 export type {TurnIds} from './removal'
 
-export {branchWorkingCopies, treeFoldersOf} from './removal'
+export {treeFoldersOf, workingCopiesOf} from './removal'
 
 export {fileManagerOf} from './files'
 

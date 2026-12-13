@@ -3,7 +3,7 @@ import type {StorageCategory} from '@uz/contract/storage'
 import {formatSize} from '@uz/contract/sizes'
 
 export const CATEGORY_LABELS = {
-  turns: 'Messages',
+  turns: 'Turns',
   providerSessions: 'Provider sessions',
   attachments: 'Attachments',
   extractions: 'Extractions',

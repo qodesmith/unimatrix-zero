@@ -3031,7 +3031,7 @@ it('shows main’s refusal in the confirmation and keeps every Turn', async () =
   expect(nodeCount()).toBe(10)
 })
 
-it('says in the confirmation what deleting the Prompt’s Branch frees', async () => {
+it('says in the confirmation what deleting the Prompt frees', async () => {
   const {main} = await renderCanvas(forkedTree())
   await expect.element(page.getByText('Reply five')).toBeVisible()
 
@@ -3045,7 +3045,7 @@ it('says in the confirmation what deleting the Prompt’s Branch frees', async (
   ).toEqual([
     {
       type: 'storage.figure',
-      target: {kind: 'branch', treeId, promptId: uuid(2)},
+      target: {kind: 'prompt', treeId, promptId: uuid(2)},
     },
   ])
 })

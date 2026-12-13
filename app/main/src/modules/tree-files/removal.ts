@@ -25,6 +25,7 @@ const TREE_ID = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/u
 const REPLY_REFS = 'refs/uz/replies/'
 const USER_EDIT_REFS = 'refs/uz/user-edits/'
 const INDEX_REFS = 'refs/uz/indexes/'
+const OWED_GC = 'uz-gc-owed'
 
 /** A gc keeps unreachable objects younger than this. */
 const PRUNE_WINDOW_MS = 60 * 60_000
@@ -56,8 +57,8 @@ export function treeFoldersOf(userData: string, treeId: string) {
   return {first, others, store, largeFiles: largeFilesOf(store)}
 }
 
-/** The Working copies the Branch's Replies last ran in; never a Linked folder. */
-export function branchWorkingCopies(
+/** The Working copies these Replies last ran in; never a Linked folder. */
+export function workingCopiesOf(
   db: Database,
   userData: string,
   treeId: string,
@@ -117,7 +118,7 @@ async function snapshotRefs(
     })
 }
 
-function inBranch({promptIds, replyIds}: TurnIds, ref: string) {
+function inTurns({promptIds, replyIds}: TurnIds, ref: string) {
   if (ref.startsWith(REPLY_REFS)) {
     return replyIds.has(ref.slice(REPLY_REFS.length))
   }
@@ -220,19 +221,15 @@ async function collectGarbage(git: Git, store: string) {
 }
 
 /**
- * Git keeps the unreachable objects a gc spared in a cruft pack, beside its
- * `.mtimes`.
+ * When the store last dropped refs, while a gc still owes it the objects they
+ * held: it outlives a quit, so the next launch can finish.
  */
-async function hasUncollected(git: Git, store: string) {
-  const counted = await git({store}, ['count-objects', '-v'])
-  const loose = Number(/^count: (?<loose>\d+)$/mu.exec(counted)?.groups?.loose)
-
-  return (
-    loose > 0 ||
-    namesIn(path.join(store, 'objects', 'pack')).some(name =>
-      name.endsWith('.mtimes')
-    )
-  )
+function owedSince(store: string) {
+  try {
+    return Number(fs.readFileSync(path.join(store, OWED_GC), 'utf8'))
+  } catch {
+    return null
+  }
 }
 
 async function unlessGitMissing<T>(work: () => Promise<T>, otherwise: T) {
@@ -251,7 +248,6 @@ const GC_INTERVAL_MS = 10 * 60_000
 export function createRemoval({db, userData, git, queue, report}: RemovalDeps) {
   const collectedAt = new Map<string, number>()
   const waiting = new Set<string>()
-  const refsDropped = new Set<string>()
   const followUps = new Map<string, NodeJS.Timeout>()
 
   function collectQueued(treeId: string) {
@@ -260,25 +256,37 @@ export function createRemoval({db, userData, git, queue, report}: RemovalDeps) {
     ).catch(caught => report(errorOf(caught)))
   }
 
-  /** The gc after dropped refs keeps their newest objects: one more frees them. */
+  /** A gc keeps the newest objects of refs just dropped: a later one frees them. */
   async function collect(treeId: string) {
-    collectedAt.set(treeId, Date.now())
-    const followUp = refsDropped.delete(treeId)
+    const startedAt = Date.now()
+    collectedAt.set(treeId, startedAt)
     const store = storeOfTree(userData, treeId)
 
     if (!storeExists(store)) return
 
+    const owed = owedSince(store)
     await collectGarbage(git, store)
 
-    if (!followUp) return
+    if (owed === null) return
 
     clearTimeout(followUps.get(treeId))
+    followUps.delete(treeId)
+
+    if (owed <= startedAt - PRUNE_WINDOW_MS) {
+      fs.rmSync(path.join(store, OWED_GC), {force: true})
+
+      return
+    }
+
     followUps.set(
       treeId,
-      setTimeout(() => {
-        followUps.delete(treeId)
-        collectQueued(treeId)
-      }, PRUNE_WINDOW_MS).unref()
+      setTimeout(
+        () => {
+          followUps.delete(treeId)
+          collectQueued(treeId)
+        },
+        owed + PRUNE_WINDOW_MS - Date.now()
+      ).unref()
     )
   }
 
@@ -300,7 +308,7 @@ export function createRemoval({db, userData, git, queue, report}: RemovalDeps) {
     }, GC_INTERVAL_MS - since).unref()
   }
 
-  async function dropGoneSnapshots(treeId: string, collectLoose: boolean) {
+  async function dropGoneSnapshots(treeId: string) {
     const store = storeOfTree(userData, treeId)
 
     if (!storeExists(store)) return
@@ -314,7 +322,7 @@ export function createRemoval({db, userData, git, queue, report}: RemovalDeps) {
     })
 
     const gone = refs.filter(
-      ({ref, commit}) => !inBranch(live, ref) && !named.has(commit)
+      ({ref, commit}) => !inTurns(live, ref) && !named.has(commit)
     )
 
     if (gone.length > 0) {
@@ -323,9 +331,9 @@ export function createRemoval({db, userData, git, queue, report}: RemovalDeps) {
         store,
         gone.map(({ref}) => ref)
       )
-      refsDropped.add(treeId)
+      fs.writeFileSync(path.join(store, OWED_GC), String(Date.now()))
       await collectSoon(treeId)
-    } else if (collectLoose && (await hasUncollected(git, store))) {
+    } else if (!followUps.has(treeId) && owedSince(store) !== null) {
       await collectSoon(treeId)
     }
   }
@@ -344,34 +352,31 @@ export function createRemoval({db, userData, git, queue, report}: RemovalDeps) {
 
     /**
      * Deletes the refs of Snapshots whose Reply or Prompt is gone, unless a
-     * row still names their commit, then frees what nothing reaches. With
-     * `collectLoose`, a store a gc hasn't finished with is collected even
-     * when no ref is gone: an earlier run can quit before its last gc.
+     * row still names their commit, then frees what nothing reaches. A store
+     * still owed a gc gets it even when no ref is gone: an earlier run can
+     * quit before its last gc.
      */
-    async dropGoneSnapshots(treeId: string, {collectLoose = false} = {}) {
+    async dropGoneSnapshots(treeId: string) {
       await queue(treeId, async () =>
-        unlessGitMissing(
-          async () => dropGoneSnapshots(treeId, collectLoose),
-          undefined
-        )
+        unlessGitMissing(async () => dropGoneSnapshots(treeId), undefined)
       )
     },
 
-    /** What only the Branch's Snapshots and User edits hold, as packed. */
-    async branchHistoryBytes(treeId: string, branch: TurnIds) {
+    /** What only these Turns' Snapshots and User edits hold, as packed. */
+    async historyBytesOf(treeId: string, turns: TurnIds) {
       const store = storeOfTree(userData, treeId)
 
       if (!storeExists(store)) return 0
 
       return unlessGitMissing(async () => {
         const refs = await snapshotRefs(git, store, ['refs/uz/'])
-        const own = refs.filter(({ref}) => inBranch(branch, ref))
+        const own = refs.filter(({ref}) => inTurns(turns, ref))
 
         if (own.length === 0) return 0
 
         const kept = [
-          ...refs.filter(({ref}) => !inBranch(branch, ref)).map(r => r.commit),
-          ...namedCommits(db, treeId, branch),
+          ...refs.filter(({ref}) => !inTurns(turns, ref)).map(r => r.commit),
+          ...namedCommits(db, treeId, turns),
         ]
 
         const revisions = [

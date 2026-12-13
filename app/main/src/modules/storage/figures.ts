@@ -10,12 +10,12 @@ import type {
 } from '@uz/contract/storage'
 
 import {schema} from '#modules/database/main'
-import {branchWorkingCopies, treeFoldersOf} from '#modules/tree-files/main'
+import {treeFoldersOf, workingCopiesOf} from '#modules/tree-files/main'
 import {eq} from 'drizzle-orm'
 import fs from 'node:fs'
 
 import {
-  branchOf,
+  belowPrompt,
   draftAttachmentIdsOf,
   ownedAttachments,
   sessionBytesOf,
@@ -32,7 +32,7 @@ const {trees} = schema
 export interface FiguresDeps {
   db: Database
   userData: string
-  treeFiles: Pick<TreeFiles, 'branchHistoryBytes'>
+  treeFiles: Pick<TreeFiles, 'historyBytesOf'>
   attachments: Pick<Attachments, 'extractionsOf'>
   onFailure: (error: Error) => void
 }
@@ -95,9 +95,9 @@ export function createFigures({
     }
   }
 
-  async function historyBytes(treeId: string, branch: TurnIds) {
+  async function historyBytes(treeId: string, below: TurnIds) {
     try {
-      return await treeFiles.branchHistoryBytes(treeId, branch)
+      return await treeFiles.historyBytesOf(treeId, below)
     } catch (error) {
       onFailure(errorOf(error))
 
@@ -106,10 +106,10 @@ export function createFigures({
   }
 
   /**
-   * Nothing cleans a Branch's large files, so deleting one frees none. A failed
-   * Prompt's attachments stay for its draft.
+   * Deleting a Prompt frees none of the large files below it: nothing cleans
+   * them yet. A failed Prompt's attachments stay for its draft.
    */
-  async function branchBreakdown(
+  async function promptBreakdown(
     census: Census,
     treeId: string,
     promptId: string
@@ -119,24 +119,24 @@ export function createFigures({
 
     if (!prompt) return null
 
-    const branch = branchOf(turns, promptId)
+    const below = belowPrompt(turns, promptId)
 
     const attachmentOwner =
       draftAttachmentIdsOf(db, promptId).length > 0
         ? {
-            ...branch,
+            ...below,
             promptIds: new Set(
-              [...branch.promptIds].filter(id => id !== promptId)
+              [...below.promptIds].filter(id => id !== promptId)
             ),
           }
-        : branch
+        : below
 
     return {
-      ...(await turnsBreakdown(census, turns, branch, attachmentOwner)),
-      fileHistory: await historyBytes(treeId, branch),
+      ...(await turnsBreakdown(census, turns, below, attachmentOwner)),
+      fileHistory: await historyBytes(treeId, below),
       largeFiles: 0,
       workingCopies: await diskUsageOf(
-        branchWorkingCopies(db, userData, treeId, branch)
+        workingCopiesOf(db, userData, treeId, below)
       ),
     }
   }
@@ -146,8 +146,8 @@ export function createFigures({
     async breakdown(target: StorageTarget): Promise<StorageBreakdown | null> {
       const census = takeCensus(db)
 
-      if (target.kind === 'branch') {
-        return branchBreakdown(census, target.treeId, target.promptId)
+      if (target.kind === 'prompt') {
+        return promptBreakdown(census, target.treeId, target.promptId)
       }
 
       const present = [...new Set(target.treeIds)].filter(treeExists)

@@ -702,7 +702,7 @@ describe('a Tree’s row', () => {
     const lastActiveAt = '2026-10-19T13:00:00.000Z'
 
     expect(cleanedAfter).toEqual([
-      {kind: 'branch', treeId: tree.id, promptId: next.prompt.id},
+      {kind: 'prompt', treeId: tree.id, promptId: next.prompt.id},
     ])
     expect(changed().at(-1)).toMatchObject({id: tree.id, lastActiveAt})
     expect((await listed())[0]?.lastActiveAt).toBe(lastActiveAt)

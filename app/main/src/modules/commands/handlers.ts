@@ -307,7 +307,7 @@ export const handlers: Handlers = {
   'prompt.delete': ({treeId, promptId}, {trees, turns, storage}) => {
     found(trees.get(treeId))
 
-    const deleted = storage.deleting({kind: 'branch', treeId, promptId}, () =>
+    const deleted = storage.deleting({kind: 'prompt', treeId, promptId}, () =>
       turns.deletePrompt(treeId, promptId)
     )
 
