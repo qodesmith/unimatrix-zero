@@ -509,6 +509,29 @@ describe('cleanup after deleting a Branch', () => {
     expect(failures).toEqual([])
   })
 
+  it('keeps a failed Prompt’s attachments, which its draft in the Input still holds', async () => {
+    const treeId = newTree()
+    const photo = await paste('photo.png', PNG)
+    const failed = await send(treeId, null, [photo.id])
+
+    turns.hostEvent('claude', {
+      type: 'RUN_FINISHED',
+      treeId,
+      replyId: failed.replyId,
+      status: 'failed',
+      failure: {code: 'host-crashed', message: 'Claude stopped unexpectedly.'},
+    })
+
+    storage.deleting({kind: 'branch', treeId, promptId: failed.promptId}, () =>
+      turns.deletePrompt(treeId, failed.promptId)
+    )
+    await storage.settled()
+
+    expect(attachments.original(photo.id)).not.toBeNull()
+    expect(fs.existsSync(attachments.original(photo.id)?.path ?? '')).toBe(true)
+    expect(failures).toEqual([])
+  })
+
   it('frees its Snapshots once they’re an hour old, which the first gc keeps', async () => {
     const {treeId, second} = await branchFixture()
     const store = path.join(userData, 'tree-stores', `${treeId}.git`)

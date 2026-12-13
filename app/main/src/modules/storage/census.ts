@@ -8,7 +8,7 @@ import {
   sessionReferences,
   sessionSizes,
 } from '#modules/sessions/main'
-import {eq, inArray, sql} from 'drizzle-orm'
+import {and, eq, inArray, sql} from 'drizzle-orm'
 
 const {attachments, promptAttachments, prompts, replies} = schema
 
@@ -173,6 +173,25 @@ export function attachmentIdsOf(db: Database, treeIds: string[]) {
     .from(promptAttachments)
     .innerJoin(prompts, eq(prompts.id, promptAttachments.promptId))
     .where(inArray(prompts.treeId, treeIds))
+    .all()
+    .map(({id}) => id)
+}
+
+/**
+ * A failed Reply's Prompt goes back to its Input as a draft, attachments and
+ * all.
+ */
+export function draftAttachmentIdsOf(db: Database, promptId: string) {
+  return db
+    .selectDistinct({id: promptAttachments.attachmentId})
+    .from(promptAttachments)
+    .innerJoin(replies, eq(replies.promptId, promptAttachments.promptId))
+    .where(
+      and(
+        eq(promptAttachments.promptId, promptId),
+        eq(replies.status, 'failed')
+      )
+    )
     .all()
     .map(({id}) => id)
 }

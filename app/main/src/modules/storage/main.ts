@@ -11,7 +11,7 @@ import {
 } from '#modules/tree-files/main'
 import fs from 'node:fs'
 
-import {attachmentIdsOf} from './census'
+import {attachmentIdsOf, draftAttachmentIdsOf} from './census'
 import {createCleanup} from './cleanup'
 import {createFigures, totalOf} from './figures'
 
@@ -72,13 +72,22 @@ export function createStorage({
     /**
      * Runs `remove`, then cleans up after it. The attachments the Prompts
      * carried and the sessions the Replies referenced are read first: their
-     * links go with them, and a Subagent's copy with its Reply.
+     * links go with them, and a Subagent's copy with its Reply. A failed
+     * Prompt's attachments stay for its draft, or until the next launch.
      */
     deleting<T>(target: StorageTarget, remove: () => T): T {
       const treeIds =
         target.kind === 'trees' ? [...new Set(target.treeIds)] : [target.treeId]
 
-      const attachments = {ids: attachmentIdsOf(db, treeIds)}
+      const drafted = new Set(
+        target.kind === 'branch'
+          ? draftAttachmentIdsOf(db, target.promptId)
+          : []
+      )
+
+      const attachments = {
+        ids: attachmentIdsOf(db, treeIds).filter(id => !drafted.has(id)),
+      }
 
       const sessions = sessionReferences(db)
         .filter(({treeId}) => treeIds.includes(treeId))
