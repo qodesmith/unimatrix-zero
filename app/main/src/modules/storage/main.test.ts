@@ -574,7 +574,16 @@ describe('cleanup after deleting a Prompt', () => {
         `100644 blob ${pointerAt(store, deleted, name)}\t${name}\n`
       ).trim()
 
-      return git(store, ['commit-tree', tree, '-m', name]).trim()
+      return git(store, [
+        '-c',
+        'user.name=Test',
+        '-c',
+        'user.email=test@example.invalid',
+        'commit-tree',
+        tree,
+        '-m',
+        name,
+      ]).trim()
     }
 
     db.update(schema.replies)
