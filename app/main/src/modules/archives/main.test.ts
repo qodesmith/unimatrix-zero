@@ -422,7 +422,7 @@ describe('archiving one Tree', () => {
     expect(fs.readdirSync(saveTo)).toEqual([])
   })
 
-  it('writes nothing when the save is cancelled', async () => {
+  it('writes nothing when the save is canceled', async () => {
     const treeId = newTree('Budget')
     picked = null
 

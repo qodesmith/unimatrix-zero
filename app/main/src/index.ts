@@ -11,7 +11,6 @@ import {
   serveBundle,
   serveFiles,
 } from '#modules/app-protocol/main'
-import {createArchives} from '#modules/archives/main'
 import {createAttachments} from '#modules/attachments/main'
 import {bundleFolders} from '#modules/bundle-folders/main'
 import {registerCommandChannel} from '#modules/commands/main'
@@ -21,7 +20,6 @@ import {createDesktop} from '#modules/desktop/main'
 import {readDevRun} from '#modules/dev/main'
 import {writeProgramFolders} from '#modules/developer-folder/main'
 import {createDroppedFiles} from '#modules/dropped-files/main'
-import {createExports} from '#modules/exports/main'
 import {
   extractionSession,
   extractionWindows,
@@ -39,8 +37,6 @@ import {createSearch} from '#modules/search/main'
 import {createSessions} from '#modules/sessions/main'
 import {createSettings} from '#modules/settings/main'
 import {createSkills} from '#modules/skills/main'
-import {createStorage} from '#modules/storage/main'
-import {createSummaries} from '#modules/summaries/main'
 import {createSystemPrompts} from '#modules/system-prompts/main'
 import {createThemes} from '#modules/themes/main'
 import {createTitles} from '#modules/titles/main'
@@ -76,6 +72,8 @@ import {app, dialog, ipcMain, protocol, session} from 'electron'
 import {randomUUID} from 'node:crypto'
 import os from 'node:os'
 import path from 'node:path'
+
+import {createDataTools} from './data-tools'
 
 const dev = readDevRun(process.env)
 
@@ -352,29 +350,21 @@ function openWindow(db: Database) {
 
   connections.startConnected()
 
-  const storage = createStorage({
+  const {storage, exports, summaries, archives} = createDataTools({
     db,
-    userData: machine.userData,
-    treeFiles,
-    attachments,
-    hosts,
-    vendorProgramFor: provider => signInRequestFor(provider, machine),
-    streaming: () => turns.streaming().length > 0,
-    desktop,
-    onFailure: ({message}) => {
-      process.stderr.write(`Storage cleanup: ${message}\n`)
-    },
-  })
-
-  storage.sweepAfterLaunch()
-
-  const exports = createExports({
+    machine,
+    attachmentsDir,
     trees,
     turns,
     treeFiles,
-    listedModels: provider => connections.models(provider),
+    attachments,
+    hosts,
+    connections,
+    settings,
+    systemPrompts,
+    themes,
     desktop,
-    systemPromptText: id => systemPrompts.sentText(id),
+    publish: hub.publish,
   })
 
   registerCommandChannel(
@@ -389,31 +379,9 @@ function openWindow(db: Database) {
       connections,
       attachments,
       exports,
-      archives: createArchives({
-        db,
-        trees,
-        userData: machine.userData,
-        attachmentsDir,
-        tempDir: app.getPath('temp'),
-        treeFiles,
-        settings,
-        systemPrompts,
-        themes,
-        desktop,
-        now: () => new Date(),
-      }),
+      archives,
       storage,
-      summaries: createSummaries({
-        exports,
-        turns,
-        listedModels: provider => connections.models(provider),
-        settings,
-        hosts,
-        vendorProgramFor: provider => signInRequestFor(provider, machine),
-        publish: hub.publish,
-        desktop,
-        now: () => new Date(),
-      }),
+      summaries,
       images: createRemoteImages(globalThis.fetch),
       settings,
       systemPrompts,
