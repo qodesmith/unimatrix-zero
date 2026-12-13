@@ -1,4 +1,4 @@
-import type {ArchiveDocument, ArchiveManifest} from '@uz/contract/archives'
+import type {ArchiveDocument, ArchiveManifest} from './format'
 
 import {createHash} from 'node:crypto'
 import fs from 'node:fs'

@@ -1,0 +1,221 @@
+import type {ProviderId} from '@uz/contract/providers'
+import type {Settings} from '@uz/contract/settings'
+
+import {PermissionModeSchema} from '@uz/contract/permissions'
+import {ProviderIdSchema} from '@uz/contract/providers'
+import {SystemPromptEntrySchema} from '@uz/contract/system-prompts'
+import {ThemeEntrySchema} from '@uz/contract/theme'
+import {ReplyStatusSchema} from '@uz/contract/turns'
+import {z} from 'zod'
+
+export const ARCHIVE_FORMAT_ID = 'unimatrix-zero-archive'
+
+export const ARCHIVE_FORMAT_VERSION = 1
+
+const ShrunkMediaTypeSchema = z.enum(['image/png', 'image/jpeg'])
+
+const SHRUNK_EXTENSIONS = {
+  'image/png': 'png',
+  'image/jpeg': 'jpg',
+} as const satisfies Record<z.infer<typeof ShrunkMediaTypeSchema>, string>
+
+/**
+ * The manifest is written last. `store.bundle` is absent while its Tree has no
+ * Snapshot, and the app-data files are only in an Archive of everything
+ * (ADR 0011).
+ */
+export const ARCHIVE_PATHS = {
+  manifest: 'manifest.json',
+  tree: (treeId: string) => `trees/${treeId}/tree.json`,
+  bundle: (treeId: string) => `trees/${treeId}/store.bundle`,
+  largeFile: (treeId: string, sha256: string) =>
+    `trees/${treeId}/large-files/${sha256}`,
+  attachment: (sha256: string) => `attachments/${sha256}`,
+  shrunk: (sha256: string, mediaType: z.infer<typeof ShrunkMediaTypeSchema>) =>
+    `attachments/shrunk/${sha256}.${SHRUNK_EXTENSIONS[mediaType]}`,
+  session: (provider: ProviderId, sessionId: string) =>
+    `sessions/${provider}/${sessionId}.jsonl`,
+  settings: 'settings.json',
+  systemPromptLibrary: 'system-prompt-library.json',
+  themes: 'themes.json',
+}
+
+const Bytes = z.number().int().nonnegative()
+
+export const SHA256 = /^[\da-f]{64}$/u
+
+const Sha256 = z.string().regex(SHA256)
+
+const Timestamp = z.iso.datetime()
+
+const ArchivedAttachmentSchema = z.strictObject({
+  id: z.uuid(),
+  /** Null for an attached folder, which is kept by its path alone. */
+  sha256: Sha256.nullable(),
+  name: z.string(),
+  mediaType: z.string(),
+  size: Bytes,
+  shrunk: z
+    .strictObject({
+      sha256: Sha256,
+      mediaType: ShrunkMediaTypeSchema,
+      size: Bytes,
+    })
+    .nullable(),
+  folderPath: z.string().nullable(),
+  createdAt: Timestamp,
+})
+
+const ArchivedPromptSchema = z.strictObject({
+  id: z.uuid(),
+  parentReplyId: z.uuid().nullable(),
+  text: z.string(),
+  userEdit: z.array(z.unknown()),
+  /** Attachment ids, in the order the Prompt shows them. */
+  attachmentIds: z.array(z.uuid()),
+  createdAt: Timestamp,
+})
+
+/** As the app stores it: `content`, `subagents` and `failure` are its own. */
+const ArchivedReplySchema = z.strictObject({
+  id: z.uuid(),
+  promptId: z.uuid(),
+  provider: ProviderIdSchema,
+  model: z.string(),
+  status: ReplyStatusSchema,
+  content: z.array(z.unknown()),
+  subagents: z.array(z.unknown()),
+  failure: z.unknown(),
+  systemPromptId: z.uuid(),
+  sessionId: z.string().nullable(),
+  sessionMessageId: z.string().nullable(),
+  sessionPromptId: z.string().nullable(),
+  sessionDropFrom: z.string().nullable(),
+  contextSize: z.int().nullable(),
+  contextWindow: z.int().nullable(),
+  rebuilt: z.boolean(),
+  snapshotCommit: z.string().nullable(),
+  noSnapshot: z.enum(['no-files', 'failed']).nullable(),
+  workingCopyId: z.string().nullable(),
+  filesFrom: z.string().nullable(),
+  permissionMode: PermissionModeSchema.nullable(),
+  createdAt: Timestamp,
+})
+
+const ArchivedWorkingCopySchema = z.strictObject({
+  id: z.uuid(),
+  /** Relative to the app's data folder, or absolute for the Linked folder. */
+  folder: z.string(),
+  linked: z.boolean(),
+  linkSnapshot: z.string().nullable(),
+  handEdits: z.string().nullable(),
+  headReplyId: z.string().nullable(),
+  missingFiles: z.array(z.string()),
+  missingUnknown: z.boolean(),
+  olderSnapshot: z.boolean(),
+  setupFailure: z.string().nullable(),
+  filled: z.boolean(),
+  createdAt: Timestamp,
+})
+
+const ArchivedCompactionSchema = z.strictObject({
+  id: z.uuid(),
+  provider: ProviderIdSchema,
+  sessionId: z.string(),
+  boundaryId: z.string().nullable(),
+  replyId: z.uuid().nullable(),
+  createdAt: Timestamp,
+})
+
+const ArchivedSessionSchema = z.strictObject({
+  provider: ProviderIdSchema,
+  sessionId: z.string(),
+})
+
+/**
+ * The Tree's Skill, Plugin and MCP server switches name this computer's
+ * library, so the Archive leaves them out.
+ */
+export const ArchivedTreeSchema = z.strictObject({
+  id: z.uuid(),
+  title: z.string().nullable(),
+  createdAt: Timestamp,
+  collection: z.strictObject({id: z.uuid(), name: z.string()}).nullable(),
+  systemPromptId: z.uuid(),
+  tools: z.strictObject({
+    webSearch: z.boolean(),
+    subagents: z.boolean(),
+    claudeConnectors: z.boolean(),
+    claudeBuiltInSkills: z.boolean(),
+    chatgptBuiltInSkills: z.boolean(),
+    chatgptRemotePlugins: z.boolean(),
+  }),
+  setupCommand: z.string().nullable(),
+  linkedFolder: z
+    .strictObject({path: z.string(), sync: z.boolean()})
+    .nullable(),
+  /** Every System prompt text the Tree and its Replies point at, by id. */
+  systemPrompts: z.array(z.strictObject({id: z.uuid(), text: z.string()})),
+  prompts: z.array(ArchivedPromptSchema),
+  replies: z.array(ArchivedReplySchema),
+  attachments: z.array(ArchivedAttachmentSchema),
+  workingCopies: z.array(ArchivedWorkingCopySchema),
+  compactions: z.array(ArchivedCompactionSchema),
+  sessions: z.array(ArchivedSessionSchema),
+})
+
+export type ArchivedTree = z.infer<typeof ArchivedTreeSchema>
+
+/** Each session's bytes are base64, never parsed (ADR 0004). */
+export const ArchivedSessionLineSchema = z.discriminatedUnion('kind', [
+  z.strictObject({
+    kind: z.literal('entry'),
+    projectKey: z.string(),
+    subpath: z.string(),
+    position: z.int(),
+    uuid: z.string().nullable(),
+    data: z.base64(),
+  }),
+  z.strictObject({
+    kind: z.literal('file'),
+    projectKey: z.string(),
+    path: z.string(),
+    data: z.base64(),
+  }),
+])
+
+export type ArchivedSessionLine = z.infer<typeof ArchivedSessionLineSchema>
+
+/** Parsing drops the fields that only this computer's list has. */
+export const ArchivedSystemPromptLibrarySchema = z.array(
+  SystemPromptEntrySchema.omit({preset: true}).strip()
+)
+
+export const ArchivedThemesSchema = z.array(
+  ThemeEntrySchema.omit({builtIn: true}).strip()
+)
+
+/** Every JSON document an Archive holds but the manifest. */
+export type ArchiveDocument =
+  | ArchivedTree
+  | Settings
+  | z.infer<typeof ArchivedSystemPromptLibrarySchema>
+  | z.infer<typeof ArchivedThemesSchema>
+
+/** Every entry but the manifest, hashed as it was written. */
+const ArchivedFileSchema = z.strictObject({
+  path: z.string(),
+  size: Bytes,
+  sha256: Sha256,
+})
+
+export const ArchiveManifestSchema = z.strictObject({
+  id: z.literal(ARCHIVE_FORMAT_ID),
+  version: z.int().positive(),
+  kind: z.enum(['tree', 'everything']),
+  createdAt: Timestamp,
+  trees: z.array(z.strictObject({id: z.uuid(), title: z.string().nullable()})),
+  files: z.array(ArchivedFileSchema),
+})
+
+export type ArchiveManifest = z.infer<typeof ArchiveManifestSchema>

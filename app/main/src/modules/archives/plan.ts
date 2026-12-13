@@ -1,16 +1,17 @@
 import type {Database} from '#modules/database/main'
+import type {ArchivedTree} from './format'
 import type {ArchiveEntry} from './zip'
-import type {ArchiveContents, ArchivedTree} from '@uz/contract/archives'
+import type {ArchiveContents} from '@uz/contract/archives'
 
 import {originalPath, shrunkPath} from '#modules/attachments/main'
 import {sessionKey, sessionSizes} from '#modules/sessions/main'
 import {treeFoldersOf} from '#modules/tree-files/main'
-import {ARCHIVE_PATHS, SHA256} from '@uz/contract/archives'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import {Readable} from 'node:stream'
 
 import {treeDocument} from './document'
+import {ARCHIVE_PATHS, SHA256} from './format'
 import {sessionLines} from './sessions'
 import {fileEntry, jsonEntry, sizeOfEntries} from './zip'
 
@@ -165,17 +166,18 @@ export async function planTrees(
 
   const attachments = await attachmentEntries(attachmentsDir, documents)
 
-  const storeBytes = await Promise.all(
+  const stores = await Promise.all(
     documents.map(async ({id}) =>
       bytesIn(path.join(treeFoldersOf(userData, id).store, 'objects'))
     )
   )
 
+  const storeBytes = stores.reduce((sum, n) => sum + n, 0)
+
   const parts: Omit<ArchiveContents['parts'], 'appData'> = {
     turns: sizeOfEntries(documentEntries),
     attachments: sizeOfEntries(attachments),
-    treeFiles:
-      sizeOfEntries(largeFiles) + storeBytes.reduce((sum, n) => sum + n, 0),
+    treeFiles: sizeOfEntries(largeFiles) + storeBytes,
     providerSessions: sessionBytes(db, documents),
   }
 
@@ -188,5 +190,6 @@ export async function planTrees(
       ...sessionEntries(db, documents),
     ],
     parts,
+    storeBytes,
   }
 }

@@ -4,21 +4,13 @@ import type {SystemPrompts} from '#modules/system-prompts/main'
 import type {Themes} from '#modules/themes/main'
 import type {Desktop, TreeFiles} from '#modules/tree-files/main'
 import type {Trees} from '#modules/trees/main'
+import type {ArchiveManifest} from './format'
 import type {ArchiveEntry} from './zip'
-import type {
-  ArchiveContents,
-  ArchiveManifest,
-  ArchiveTarget,
-} from '@uz/contract/archives'
+import type {ArchiveContents, ArchiveTarget} from '@uz/contract/archives'
 
 import {safeName, saving} from '#modules/exports/main'
 import {
   ARCHIVE_EXTENSION,
-  ARCHIVE_FORMAT_ID,
-  ARCHIVE_FORMAT_VERSION,
-  ARCHIVE_PATHS,
-  ArchivedSystemPromptLibrarySchema,
-  ArchivedThemesSchema,
   archiveFits,
   spaceNeededFor,
 } from '@uz/contract/archives'
@@ -28,6 +20,13 @@ import {randomUUID} from 'node:crypto'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 
+import {
+  ARCHIVE_FORMAT_ID,
+  ARCHIVE_FORMAT_VERSION,
+  ARCHIVE_PATHS,
+  ArchivedSystemPromptLibrarySchema,
+  ArchivedThemesSchema,
+} from './format'
 import {planTrees} from './plan'
 import {fileEntry, jsonEntry, sizeOfEntries, writeZip} from './zip'
 
@@ -59,7 +58,7 @@ function day(at: Date) {
 
 function notEnoughSpace(needed: number, free: number) {
   return new Error(
-    `Not enough space there: saving the Archive needs ${formatSize(spaceNeededFor(needed))} free, with 1 GB to spare, and only ${formatSize(free)} is free. Save it to another drive, or free up space.`
+    `Not enough space there: saving the Archive needs ${formatSize(spaceNeededFor(needed))} free, with 1 GiB to spare, and only ${formatSize(free)} is free. Save it to another drive, or free up space.`
   )
 }
 
@@ -117,11 +116,18 @@ export function createArchives(deps: ArchivesDeps) {
       appData: appData ? sizeOfEntries(appData) : null,
     }
 
+    const total = Object.values(parts).reduce<number>(
+      (sum, n) => sum + (n ?? 0),
+      0
+    )
+
     return {
-      ...planned,
+      documents: planned.documents,
       entries: [...planned.entries, ...(appData ?? [])],
       parts,
-      total: Object.values(parts).reduce<number>((sum, n) => sum + (n ?? 0), 0),
+      total,
+      // The bundles wait beside the Archive until they are zipped.
+      needed: total + planned.storeBytes,
     }
   }
 
@@ -191,6 +197,7 @@ export function createArchives(deps: ArchivesDeps) {
         trees: planned.documents.length,
         parts: planned.parts,
         total: planned.total,
+        needed: planned.needed,
         free: await freeSpace(userData),
       }
     },
@@ -209,11 +216,8 @@ export function createArchives(deps: ArchivesDeps) {
 
       const free = await freeSpace(path.dirname(file))
 
-      // The bundles wait beside it until they are zipped.
-      const needed = planned.total + planned.parts.treeFiles
-
-      if (!archiveFits(needed, free)) {
-        throw notEnoughSpace(needed, free)
+      if (!archiveFits(planned.needed, free)) {
+        throw notEnoughSpace(planned.needed, free)
       }
 
       await saving('Archive', async () => write(target, planned, file))

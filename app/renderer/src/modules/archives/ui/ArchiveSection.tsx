@@ -20,7 +20,7 @@ export function ArchiveSection() {
         }
       >
         Every Tree, with its files and history, plus these Settings, your System
-        prompt library and Themes, in one file. Sign-ins aren’t included. To
+        prompt library and Themes, in one file. Sign-ins are never included. To
         archive one Tree, use its menu.
       </Block>
       <Block

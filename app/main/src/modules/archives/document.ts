@@ -1,5 +1,5 @@
 import type {Database} from '#modules/database/main'
-import type {ArchivedTree} from '@uz/contract/archives'
+import type {ArchivedTree} from './format'
 
 import {schema} from '#modules/database/main'
 import {sessionKey, sessionReferences} from '#modules/sessions/main'

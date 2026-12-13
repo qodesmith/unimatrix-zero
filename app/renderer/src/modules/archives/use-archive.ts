@@ -5,8 +5,8 @@ import {useMutation, useQuery} from '@tanstack/react-query'
 
 /** What to archive, with the Tree's name for the dialog's title. */
 export type ArchiveOf =
-  | {kind: 'tree'; treeId: string; treeName: string}
-  | {kind: 'everything'}
+  | (Extract<ArchiveTarget, {kind: 'tree'}> & {treeName: string})
+  | Extract<ArchiveTarget, {kind: 'everything'}>
 
 export function targetOf(of: ArchiveOf): ArchiveTarget {
   return of.kind === 'tree' ? {kind: 'tree', treeId: of.treeId} : of

@@ -29,6 +29,7 @@ const LISBON: ArchiveContents = {
     appData: null,
   },
   total: 36 * MIB,
+  needed: 46 * MIB,
   free: 200 * GIB,
 }
 
@@ -100,7 +101,7 @@ function rows() {
 }
 
 const NO_ROOM =
-  'Not enough space there: the Archive needs 1 GiB free (its size plus 1 GB to spare), and only 500 MiB is free. Save it to another drive, or free up space.'
+  'Not enough space there: the Archive needs 1 GiB free (its size plus 1 GiB to spare), and only 500 MiB is free. Save it to another drive, or free up space.'
 
 const LISBON_TREE: ArchiveOf = {
   kind: 'tree',
@@ -141,7 +142,8 @@ it('archives everything with the app’s own data, and when it doesn’t fit, sa
         appData: 40 * 1024,
       },
       total: 337 * MIB + 40 * 1024,
-      free: GIB,
+      needed: 637 * MIB + 40 * 1024,
+      free: 1.5 * GIB,
     },
   })
 
@@ -166,7 +168,7 @@ it('archives everything with the app’s own data, and when it doesn’t fit, sa
   await expect
     .element(dialog().getByRole('alert'))
     .toHaveTextContent(
-      'Not enough space: this needs 1.3 GiB free (the Archive plus 1 GB to spare), and only 1 GiB is free. Save it to another drive, or free up space.'
+      'Not enough space: this needs 1.6 GiB free (the Archive plus 1 GiB to spare), and only 1.5 GiB is free. Save it to another drive, or free up space.'
     )
   expect(
     dialog().getByRole('button', {name: 'Save Archive…'}).query()

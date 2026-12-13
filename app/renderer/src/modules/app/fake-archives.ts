@@ -7,7 +7,6 @@ import {treeName} from '@uz/contract/trees'
 
 export type ArchiveCommand = Extract<Command, {type: `archive.${string}`}>
 
-/** What each Tree adds to an Archive. */
 const PER_TREE = {
   turns: 96 * 1024,
   attachments: 3 * MIB,
@@ -36,11 +35,14 @@ export function fakeArchives(trees: readonly Tree[]) {
         appData: APP_DATA,
       }
 
+      const total = Object.values(parts).reduce((sum, bytes) => sum + bytes, 0)
+
       return {
         name: `Unimatrix Zero 2026-12-13${ARCHIVE_EXTENSION}`,
         trees: n,
         parts,
-        total: Object.values(parts).reduce((sum, bytes) => sum + bytes, 0),
+        total,
+        needed: total,
         free: FREE,
       }
     }
@@ -49,11 +51,14 @@ export function fakeArchives(trees: readonly Tree[]) {
 
     if (!tree) return null
 
+    const total = Object.values(PER_TREE).reduce((sum, bytes) => sum + bytes, 0)
+
     return {
       name: `${treeName(tree)}${ARCHIVE_EXTENSION}`,
       trees: 1,
       parts: {...PER_TREE, appData: null},
-      total: Object.values(PER_TREE).reduce((sum, bytes) => sum + bytes, 0),
+      total,
+      needed: total,
       free: FREE,
     }
   }

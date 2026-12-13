@@ -13,11 +13,7 @@ import {createTreeFiles} from '#modules/tree-files/main'
 import {createTrees} from '#modules/trees/main'
 import {createTurns} from '#modules/turns/main'
 import {fromPartial} from '@total-typescript/shoehorn'
-import {
-  ArchiveManifestSchema,
-  ArchivedSessionLineSchema,
-  ArchivedTreeSchema,
-} from '@uz/contract/archives'
+import {spaceNeededFor} from '@uz/contract/archives'
 import {MIB} from '@uz/contract/sizes'
 import {hearth} from '@uz/contract/theme'
 import {DEFAULT_TREE_TOOLS} from '@uz/contract/tools'
@@ -30,6 +26,11 @@ import os from 'node:os'
 import path from 'node:path'
 import {afterEach, beforeEach, describe, expect, inject, it} from 'vitest'
 
+import {
+  ArchiveManifestSchema,
+  ArchivedSessionLineSchema,
+  ArchivedTreeSchema,
+} from './format'
 import {createArchives} from './main'
 
 const migrationsFolder = path.resolve(import.meta.dirname, '../../../drizzle')
@@ -52,6 +53,7 @@ let attachmentsDir: string
 let saveTo: string
 let picked: string | null
 let free: number
+let measured: string[]
 let hostCommands: HostCommand[]
 let snapshots: Promise<void>[]
 let treeFiles: TreeFiles
@@ -65,6 +67,7 @@ beforeEach(() => {
   saveTo = fs.mkdtempSync(path.join(os.tmpdir(), 'uz-archive-saved-'))
   picked = path.join(saveTo, 'saved.uzarchive')
   free = 100 * GIB
+  measured = []
   hostCommands = []
   snapshots = []
 
@@ -164,7 +167,11 @@ function newArchives() {
     themes: createThemes(db, {pickSaveFile: async () => null}),
     desktop: {pickSaveFile: async () => picked},
     now: () => new Date('2026-12-13T10:00:00.000Z'),
-    freeSpace: async () => free,
+    freeSpace: async folder => {
+      measured.push(folder)
+
+      return free
+    },
   })
 }
 
@@ -386,7 +393,7 @@ describe('archiving one Tree', () => {
     )
   })
 
-  it('lists what it would hold with sizes and a total, and the free space', async () => {
+  it('lists what it would hold with sizes, a total, the space its bundles add, and the free space on the app’s data disk', async () => {
     const {treeId} = await fixtureTree('Budget')
 
     const contents = await newArchives().contents({kind: 'tree', treeId})
@@ -400,8 +407,8 @@ describe('archiving one Tree', () => {
           Buffer.from('{"type":"user"}').toString('base64').length,
         appData: null,
       },
-      free: 100 * GIB,
     })
+    expect(measured).toEqual([userData])
     expect(contents?.parts.treeFiles).toBeGreaterThan(LARGE)
     expect(contents?.parts.turns).toBeGreaterThan(0)
     expect(contents?.total).toBe(
@@ -410,14 +417,24 @@ describe('archiving one Tree', () => {
         0
       )
     )
+    expect((contents?.needed ?? 0) - (contents?.total ?? 0)).toBeGreaterThan(0)
+    expect((contents?.needed ?? 0) - (contents?.total ?? 0)).toBeLessThan(LARGE)
   })
 
-  it('writes nothing to a disk without room for it and its bundles plus 1 GB, and says so', async () => {
+  it('writes nothing to a disk without room for it and its bundles plus 1 GiB, and says so', async () => {
     const {treeId} = await fixtureTree('Budget')
     free = 1 * GIB
 
     await expect(newArchives().save({kind: 'tree', treeId})).rejects.toThrow(
-      'Not enough space there: saving the Archive needs 1.2 GiB free, with 1 GB to spare, and only 1 GiB is free. Save it to another drive, or free up space.'
+      'Not enough space there: saving the Archive needs 1.1 GiB free, with 1 GiB to spare, and only 1 GiB is free. Save it to another drive, or free up space.'
+    )
+    expect(measured).toEqual([path.dirname(picked ?? '')])
+
+    const contents = await newArchives().contents({kind: 'tree', treeId})
+    free = spaceNeededFor(contents?.total ?? 0)
+
+    await expect(newArchives().save({kind: 'tree', treeId})).rejects.toThrow(
+      'Not enough space there'
     )
     expect(fs.readdirSync(saveTo)).toEqual([])
   })

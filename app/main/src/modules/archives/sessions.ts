@@ -1,5 +1,5 @@
 import type {Database} from '#modules/database/main'
-import type {ArchivedSessionLine, ArchivedTree} from '@uz/contract/archives'
+import type {ArchivedSessionLine, ArchivedTree} from './format'
 
 import {schema} from '#modules/database/main'
 import {and, asc, eq} from 'drizzle-orm'

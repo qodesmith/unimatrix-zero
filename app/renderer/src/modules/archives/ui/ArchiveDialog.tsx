@@ -88,8 +88,8 @@ function ArchiveBody({of, save, onSaved}: ArchiveBodyProps) {
     )
   }
 
-  const {name, total, free} = contents.data
-  const fits = archiveFits(total, free)
+  const {name, needed, free} = contents.data
+  const fits = archiveFits(needed, free)
 
   return (
     <>
@@ -100,7 +100,7 @@ function ArchiveBody({of, save, onSaved}: ArchiveBodyProps) {
       {!fits && (
         <Alert variant="destructive">
           <AlertDescription>
-            {`Not enough space: this needs ${formatSize(spaceNeededFor(total))} free (the Archive plus 1 GB to spare), and only ${formatSize(free)} is free. Save it to another drive, or free up space.`}
+            {`Not enough space: this needs ${formatSize(spaceNeededFor(needed))} free (the Archive plus 1 GiB to spare), and only ${formatSize(free)} is free. Save it to another drive, or free up space.`}
           </AlertDescription>
         </Alert>
       )}
