@@ -29,6 +29,7 @@ async function renderSettings(
           permissions={<p>The Permission mode</p>}
           tools={<p>The Tools defaults</p>}
           storage={<p>The Trees by size</p>}
+          archive={<p>Archive everything</p>}
         />
       </ThemesProvider>
     </SettingsProvider>
