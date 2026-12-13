@@ -28,7 +28,7 @@ export function archiveLine(of: ArchiveOf, trees: number) {
 
   const which = trees === 1 ? 'Your 1 Tree' : `All ${trees} Trees`
 
-  return `${which} plus your Settings, ${KEPT}. ${NO_SIGN_INS}`
+  return `${which} plus your Settings, System prompt library and Themes, ${KEPT}. ${NO_SIGN_INS}`
 }
 
 export function partRows(of: ArchiveOf, parts: ArchiveContents['parts']) {

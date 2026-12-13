@@ -203,7 +203,7 @@ export function createArchives(deps: ArchivesDeps) {
       }
     },
 
-    /** Null when the Tree is gone. Building re-hashes every file. */
+    /** Null when the Tree is gone. */
     async save(target: ArchiveTarget) {
       if (treeIdsOf(target) === null) return null
 

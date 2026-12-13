@@ -13,13 +13,13 @@ it('says an Archive of everything with no Trees holds your Settings, System prom
 
 it('says an Archive of everything holds one Tree in the singular', () => {
   expect(archiveLine({kind: 'everything'}, 1)).toBe(
-    'Your 1 Tree plus your Settings, in one file you can restore later. Sign-ins are never included.'
+    'Your 1 Tree plus your Settings, System prompt library and Themes, in one file you can restore later. Sign-ins are never included.'
   )
 })
 
 it('says an Archive of everything holds more Trees in the plural', () => {
   expect(archiveLine({kind: 'everything'}, 3)).toBe(
-    'All 3 Trees plus your Settings, in one file you can restore later. Sign-ins are never included.'
+    'All 3 Trees plus your Settings, System prompt library and Themes, in one file you can restore later. Sign-ins are never included.'
   )
 })
 
