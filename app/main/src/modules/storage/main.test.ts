@@ -522,6 +522,14 @@ describe('cleanup after deleting a Branch', () => {
       failure: {code: 'host-crashed', message: 'Claude stopped unexpectedly.'},
     })
 
+    expect(
+      await storage.breakdown({
+        kind: 'branch',
+        treeId,
+        promptId: failed.promptId,
+      })
+    ).toMatchObject({attachments: 0})
+
     storage.deleting({kind: 'branch', treeId, promptId: failed.promptId}, () =>
       turns.deletePrompt(treeId, failed.promptId)
     )

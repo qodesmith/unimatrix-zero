@@ -16,6 +16,7 @@ import fs from 'node:fs'
 
 import {
   branchOf,
+  draftAttachmentIdsOf,
   ownedAttachments,
   sessionBytesOf,
   takeCensus,
@@ -61,9 +62,10 @@ export function createFigures({
   async function turnsBreakdown(
     census: Census,
     turns: TreeTurns,
-    owner: TurnIds
+    owner: TurnIds,
+    attachmentOwner = owner
   ) {
-    const owned = ownedAttachments(census, owner)
+    const owned = ownedAttachments(census, attachmentOwner)
 
     return {
       turns: turnBytesOf(turns, owner),
@@ -104,8 +106,8 @@ export function createFigures({
   }
 
   /**
-   * A root Prompt's Branch is the Tree. Nothing cleans a Branch's large files,
-   * so deleting one frees none.
+   * Nothing cleans a Branch's large files, so deleting one frees none. A failed
+   * Prompt's attachments stay for its draft.
    */
   async function branchBreakdown(
     census: Census,
@@ -117,12 +119,20 @@ export function createFigures({
 
     if (!prompt) return null
 
-    if (prompt.parentReplyId === null) return treesBreakdown(census, [treeId])
-
     const branch = branchOf(turns, promptId)
 
+    const attachmentOwner =
+      draftAttachmentIdsOf(db, promptId).length > 0
+        ? {
+            ...branch,
+            promptIds: new Set(
+              [...branch.promptIds].filter(id => id !== promptId)
+            ),
+          }
+        : branch
+
     return {
-      ...(await turnsBreakdown(census, turns, branch)),
+      ...(await turnsBreakdown(census, turns, branch, attachmentOwner)),
       fileHistory: await historyBytes(treeId, branch),
       largeFiles: 0,
       workingCopies: await diskUsageOf(
