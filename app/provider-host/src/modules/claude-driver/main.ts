@@ -22,6 +22,7 @@ import {getProgramReady} from '@uz/vendor-program'
 import {spawn} from 'node:child_process'
 
 import {readAccount} from './account'
+import {createSessionDeletion} from './deletion'
 import {claudeEnvironment} from './environment'
 import {HEARD_WITHIN_MS} from './heard'
 import {signOut, startLogin} from './login'
@@ -157,6 +158,7 @@ export function createClaudeDriver({
     },
     forkSession: notYet,
     cutSession: replies.cutSession,
+    deleteSessions: createSessionDeletion(),
     runOneShot: async (request, signal, onText) =>
       runClaudeOneShot(
         {query: run, env: await hostEnv(request.vendorProgram), store},

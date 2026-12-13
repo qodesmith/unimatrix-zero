@@ -489,6 +489,30 @@ it('tells main nothing when the driver leaves the cut for later or fails it', as
   ])
 })
 
+it('has the driver delete the sessions main names, leaving no unhandled rejection when a deletion fails', async () => {
+  const main = fakeMain()
+  const asked: unknown[] = []
+
+  await runHost(main.port, () => ({
+    ...createFakeDriver({delayMs: 0}),
+    async deleteSessions(input) {
+      asked.push(input)
+
+      throw new Error('codex would not start')
+    },
+  }))
+
+  const deletion = {sessionIds: ['s', 't'], vendorProgram}
+
+  const unhandled = await unhandledDuring(async () => {
+    main.command({type: 'session.delete', ...deletion})
+    await expect.poll(() => asked).toEqual([deletion])
+  })
+
+  expect(unhandled).toEqual([])
+  expect(main.sent.slice(1)).toEqual([])
+})
+
 const oneShot = {
   type: 'one-shot.run',
   requestId: 'title-1',

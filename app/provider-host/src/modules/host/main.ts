@@ -255,6 +255,14 @@ export async function runHost(
       case 'session.cut':
         void cut(command)
         break
+      case 'session.delete':
+        void driver
+          .deleteSessions({
+            sessionIds: command.sessionIds,
+            vendorProgram: command.vendorProgram,
+          })
+          .catch(() => undefined)
+        break
       case 'one-shot.run':
         void oneShot(command)
         break
