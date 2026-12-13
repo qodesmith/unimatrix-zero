@@ -2,8 +2,10 @@ import type {Database} from '#modules/database/main'
 import type {ArchivedTree} from './format'
 
 import {schema} from '#modules/database/main'
-import {sessionKey, sessionReferences} from '#modules/sessions/main'
+import {sessionReferences} from '#modules/sessions/main'
 import {and, asc, eq, inArray, or} from 'drizzle-orm'
+
+import {uniqueSessions} from './sessions'
 
 const {
   attachments,
@@ -91,13 +93,12 @@ function workingCopiesOf(db: Reader, treeId: string) {
 }
 
 function sessionsOf(db: Reader, treeId: string) {
-  const seen = new Map<string, ArchivedTree['sessions'][number]>()
-
-  for (const {provider, sessionId} of sessionReferences(db, treeId)) {
-    seen.set(sessionKey(provider, sessionId), {provider, sessionId})
-  }
-
-  return [...seen.values()]
+  return uniqueSessions(
+    sessionReferences(db, treeId).map(({provider, sessionId}) => ({
+      provider,
+      sessionId,
+    }))
+  )
 }
 
 function compactionsOf(db: Reader, sessions: ArchivedTree['sessions']) {

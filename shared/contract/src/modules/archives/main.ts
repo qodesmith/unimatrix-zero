@@ -1,9 +1,7 @@
-import {GIB, formatSize} from '#modules/sizes/main'
+import {BytesSchema, GIB, formatSize} from '#modules/sizes/main'
 import {z} from 'zod'
 
 export const ARCHIVE_EXTENSION = '.uzarchive'
-
-const Bytes = z.number().int().nonnegative()
 
 export const ArchiveTargetSchema = z.discriminatedUnion('kind', [
   z.strictObject({kind: z.literal('tree'), treeId: z.uuid()}),
@@ -14,12 +12,12 @@ export type ArchiveTarget = z.infer<typeof ArchiveTargetSchema>
 
 /** The order the Archive dialog lists them in. */
 const ArchivePartsSchema = z.strictObject({
-  turns: Bytes,
-  attachments: Bytes,
-  treeFiles: Bytes,
-  providerSessions: Bytes,
+  turns: BytesSchema,
+  attachments: BytesSchema,
+  treeFiles: BytesSchema,
+  providerSessions: BytesSchema,
   /** Settings, the library and Themes; null for one Tree. */
-  appData: Bytes.nullable(),
+  appData: BytesSchema.nullable(),
 })
 
 export const ARCHIVE_PARTS = ArchivePartsSchema.keyof().options
@@ -30,11 +28,11 @@ export const ArchiveContentsSchema = z.strictObject({
   name: z.string().min(1),
   trees: z.int().nonnegative(),
   parts: ArchivePartsSchema,
-  total: Bytes,
+  total: BytesSchema,
   /** The Archive plus the bundles that wait beside it until they are zipped. */
-  needed: Bytes,
+  needed: BytesSchema,
   /** On the disk that holds the app's data. */
-  free: Bytes,
+  free: BytesSchema,
 })
 
 export type ArchiveContents = z.infer<typeof ArchiveContentsSchema>

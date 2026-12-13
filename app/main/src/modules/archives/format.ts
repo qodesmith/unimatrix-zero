@@ -3,6 +3,7 @@ import type {Settings} from '@uz/contract/settings'
 
 import {PermissionModeSchema} from '@uz/contract/permissions'
 import {ProviderIdSchema} from '@uz/contract/providers'
+import {BytesSchema} from '@uz/contract/sizes'
 import {SystemPromptEntrySchema} from '@uz/contract/system-prompts'
 import {ThemeEntrySchema} from '@uz/contract/theme'
 import {ReplyStatusSchema} from '@uz/contract/turns'
@@ -40,9 +41,7 @@ export const ARCHIVE_PATHS = {
   themes: 'themes.json',
 }
 
-const Bytes = z.number().int().nonnegative()
-
-export const SHA256 = /^[\da-f]{64}$/u
+const SHA256 = /^[\da-f]{64}$/u
 
 const Sha256 = z.string().regex(SHA256)
 
@@ -54,12 +53,12 @@ const ArchivedAttachmentSchema = z.strictObject({
   sha256: Sha256.nullable(),
   name: z.string(),
   mediaType: z.string(),
-  size: Bytes,
+  size: BytesSchema,
   shrunk: z
     .strictObject({
       sha256: Sha256,
       mediaType: ShrunkMediaTypeSchema,
-      size: Bytes,
+      size: BytesSchema,
     })
     .nullable(),
   folderPath: z.string().nullable(),
@@ -76,7 +75,10 @@ const ArchivedPromptSchema = z.strictObject({
   createdAt: Timestamp,
 })
 
-/** As the app stores it: `content`, `subagents` and `failure` are its own. */
+/**
+ * `content`, `subagents` and `failure` are the app's own JSON, copied as
+ * stored.
+ */
 const ArchivedReplySchema = z.strictObject({
   id: z.uuid(),
   promptId: z.uuid(),
@@ -131,6 +133,8 @@ const ArchivedSessionSchema = z.strictObject({
   provider: ProviderIdSchema,
   sessionId: z.string(),
 })
+
+export type ArchivedSession = z.infer<typeof ArchivedSessionSchema>
 
 /**
  * The Tree's Skill, Plugin and MCP server switches name this computer's
@@ -205,7 +209,7 @@ export type ArchiveDocument =
 /** Every entry but the manifest, hashed as it was written. */
 const ArchivedFileSchema = z.strictObject({
   path: z.string(),
-  size: Bytes,
+  size: BytesSchema,
   sha256: Sha256,
 })
 

@@ -1,6 +1,10 @@
+import {z} from 'zod'
+
 export const MIB = 1024 * 1024
 
 export const GIB = 1024 * MIB
+
+export const BytesSchema = z.number().int().nonnegative()
 
 const UNITS = ['KiB', 'MiB', 'GiB']
 

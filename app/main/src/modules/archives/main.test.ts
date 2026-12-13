@@ -2,6 +2,7 @@ import type {Attachments} from '#modules/attachments/main'
 import type {Database} from '#modules/database/main'
 import type {TreeFiles} from '#modules/tree-files/main'
 import type {Turns} from '#modules/turns/main'
+import type {ArchivesDeps} from './main'
 import type {HostCommand} from '@uz/contract/host'
 
 import {createAttachments} from '#modules/attachments/main'
@@ -154,7 +155,7 @@ function settings() {
   return createSettings(db)
 }
 
-function newArchives() {
+function newArchives(overrides: Partial<ArchivesDeps> = {}) {
   return createArchives({
     db,
     trees: createTrees(db),
@@ -171,6 +172,7 @@ function newArchives() {
 
       return free
     },
+    ...overrides,
   })
 }
 
@@ -192,11 +194,19 @@ function startOf(replyId: string) {
   return started?.type === 'reply.start' ? started.request : null
 }
 
-async function send(treeId: string, attachmentIds: string[] = []) {
+interface SendOptions {
+  attachmentIds?: string[]
+  parentReplyId?: string | null
+}
+
+async function send(
+  treeId: string,
+  {attachmentIds = [], parentReplyId = null}: SendOptions = {}
+) {
   const sent = turns.sendPrompt({
     model: {provider: 'claude', model: 'fake'},
     treeId,
-    parentReplyId: null,
+    parentReplyId,
     text: 'Hi',
     attachmentIds,
   })
@@ -241,10 +251,6 @@ function sha256(bytes: Uint8Array) {
   return createHash('sha256').update(bytes).digest('hex')
 }
 
-/**
- * A Tree with one attachment under two names, an image with its shrunk copy,
- * a Snapshot holding a large file, and a session with a Compaction.
- */
 async function fixtureTree(title: string) {
   const treeId = newTree(title)
 
@@ -263,7 +269,10 @@ async function fixtureTree(title: string) {
     JPEG
   )
 
-  const replyId = await send(treeId, [report.id, renamed.id, photo.id])
+  const replyId = await send(treeId, {
+    attachmentIds: [report.id, renamed.id, photo.id],
+  })
+
   const folder = startOf(replyId)?.workingCopy ?? ''
   fs.writeFileSync(path.join(folder, 'notes.md'), 'Remember')
   fs.writeFileSync(path.join(folder, 'film.mp4'), 'film-')
@@ -409,32 +418,67 @@ describe('archiving one Tree', () => {
     )
   })
 
+  it('holds the large file of a Snapshot taken after its size was checked', async () => {
+    const {treeId, replyId: first} = await fixtureTree('Budget')
+
+    const archives = newArchives({
+      freeSpace: async () => {
+        const replyId = await send(treeId, {parentReplyId: first})
+        const folder = startOf(replyId)?.workingCopy ?? ''
+        fs.writeFileSync(path.join(folder, 'clip.mp4'), 'clip-')
+        fs.truncateSync(path.join(folder, 'clip.mp4'), LARGE)
+        await finish(treeId, replyId)
+
+        return free
+      },
+    })
+
+    expect(await archives.save({kind: 'tree', treeId})).toEqual({saved: true})
+
+    const stored = fs.readdirSync(
+      path.join(userData, 'tree-stores', `${treeId}.large-files`)
+    )
+
+    expect(stored).toHaveLength(2)
+    expect(
+      Object.keys(readArchive(picked ?? ''))
+        .filter(name => name.includes('/large-files/'))
+        .toSorted()
+    ).toEqual(
+      stored.map(hash => `trees/${treeId}/large-files/${hash}`).toSorted()
+    )
+  })
+
   it('lists what it would hold with sizes, a total, the space its bundles add, and the free space on the app’s data disk', async () => {
     const {treeId} = await fixtureTree('Budget')
 
     const contents = await newArchives().contents({kind: 'tree', treeId})
+    const session = Buffer.from('{"type":"user"}').toString('base64').length
+
+    if (!contents) throw new Error('The Tree is gone')
 
     expect(contents).toMatchObject({
       name: 'Budget.uzarchive',
       trees: 1,
       parts: {
         attachments: PDF.length + PNG.length + JPEG.length,
-        providerSessions:
-          Buffer.from('{"type":"user"}').toString('base64').length,
+        providerSessions: session,
         appData: null,
       },
     })
     expect(measured).toEqual([userData])
-    expect(contents?.parts.treeFiles).toBeGreaterThan(LARGE)
-    expect(contents?.parts.turns).toBeGreaterThan(0)
-    expect(contents?.total).toBe(
-      Object.values(contents?.parts ?? {}).reduce<number>(
-        (sum, bytes) => sum + (bytes ?? 0),
-        0
-      )
+    expect(contents.parts.treeFiles).toBeGreaterThan(LARGE)
+    expect(contents.parts.turns).toBeGreaterThan(0)
+    expect(contents.total).toBe(
+      PDF.length +
+        PNG.length +
+        JPEG.length +
+        session +
+        contents.parts.turns +
+        contents.parts.treeFiles
     )
-    expect((contents?.needed ?? 0) - (contents?.total ?? 0)).toBeGreaterThan(0)
-    expect((contents?.needed ?? 0) - (contents?.total ?? 0)).toBeLessThan(LARGE)
+    expect(contents.needed - contents.total).toBeGreaterThan(0)
+    expect(contents.needed - contents.total).toBeLessThan(LARGE)
   })
 
   it('writes nothing to a disk without room for it and its bundles plus 1 GiB, and says so', async () => {

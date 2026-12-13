@@ -6,6 +6,8 @@ import {Readable, Transform} from 'node:stream'
 import {pipeline} from 'node:stream/promises'
 import {ZipFile} from 'yazl'
 
+import {ARCHIVE_PATHS} from './format'
+
 export interface ArchiveEntry {
   path: string
   /** Known only for files on disk; yazl refuses a stream of another length. */
@@ -41,8 +43,7 @@ function hashing(path: string, done: (file: ArchivedFile) => void) {
 export async function writeZip(
   target: string,
   entries: ArchiveEntry[],
-  manifestOf: (files: ArchivedFile[]) => ArchiveManifest,
-  manifestPath: string
+  manifestOf: (files: ArchivedFile[]) => ArchiveManifest
 ) {
   const zip = new ZipFile()
   const files: ArchivedFile[] = []
@@ -71,7 +72,7 @@ export async function writeZip(
     })
   }
 
-  zip.addReadStreamLazy(manifestPath, {compress: true}, callback => {
+  zip.addReadStreamLazy(ARCHIVE_PATHS.manifest, {compress: true}, callback => {
     const manifest = `${JSON.stringify(manifestOf(files), null, 2)}\n`
     callback(null, Readable.from([Buffer.from(manifest)]))
   })

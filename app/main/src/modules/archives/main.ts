@@ -34,7 +34,7 @@ export interface ArchivesDeps {
   trees: Pick<Trees, 'get' | 'list'>
   userData: string
   attachmentsDir: string
-  treeFiles: Pick<TreeFiles, 'bundleStore'>
+  treeFiles: Pick<TreeFiles, 'bundleStore' | 'largeFilesSize' | 'storeSize'>
   settings: Pick<SettingsStore, 'read'>
   systemPrompts: Pick<SystemPrompts, 'list'>
   themes: Pick<Themes, 'list'>
@@ -131,9 +131,21 @@ export function createArchives(deps: ArchivesDeps) {
     for (const treeId of treeIds) {
       const file = path.join(folder, `${treeId}.bundle`)
 
-      if (await treeFiles.bundleStore(treeId, file)) {
+      const bundled = await treeFiles.bundleStore(treeId, file)
+
+      if (bundled) {
         const {size} = await fs.stat(file)
         entries.push(fileEntry(ARCHIVE_PATHS.bundle(treeId), file, size))
+
+        for (const large of bundled.largeFiles) {
+          entries.push(
+            fileEntry(
+              ARCHIVE_PATHS.largeFile(treeId, large.hash),
+              large.file,
+              large.size
+            )
+          )
+        }
       }
     }
 
@@ -166,12 +178,7 @@ export function createArchives(deps: ArchivesDeps) {
         folder
       )
 
-      await writeZip(
-        part,
-        [...planned.entries, ...stores],
-        manifestOf,
-        ARCHIVE_PATHS.manifest
-      )
+      await writeZip(part, [...planned.entries, ...stores], manifestOf)
       await fs.rename(part, file)
     } finally {
       await fs.rm(part, {force: true})

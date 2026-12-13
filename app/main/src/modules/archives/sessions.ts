@@ -1,19 +1,31 @@
 import type {Database} from '#modules/database/main'
-import type {ArchivedSessionLine, ArchivedTree} from './format'
+import type {ArchivedSession, ArchivedSessionLine} from './format'
 
 import {schema} from '#modules/database/main'
+import {sessionKey} from '#modules/sessions/main'
 import {and, asc, eq} from 'drizzle-orm'
 
 const {sessionEntries, sessionFiles} = schema
 
-type Session = ArchivedTree['sessions'][number]
+export function uniqueSessions(sessions: ArchivedSession[]) {
+  const unique = new Map<string, ArchivedSession>()
+
+  for (const session of sessions) {
+    unique.set(sessionKey(session.provider, session.sessionId), session)
+  }
+
+  return [...unique.values()]
+}
 
 function lineOf(line: ArchivedSessionLine) {
   return `${JSON.stringify(line)}\n`
 }
 
 /** The app's copy of a session, as opaque bytes (ADR 0004). */
-export function sessionLines(db: Database, {provider, sessionId}: Session) {
+export function sessionLines(
+  db: Database,
+  {provider, sessionId}: ArchivedSession
+) {
   const entries = db
     .select()
     .from(sessionEntries)
