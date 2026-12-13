@@ -85,7 +85,7 @@ export async function writeZip(
   ])
 }
 
-export function bufferEntry(path: string, bytes: Buffer): ArchiveEntry {
+function bufferEntry(path: string, bytes: Buffer): ArchiveEntry {
   return {
     path,
     size: bytes.length,
