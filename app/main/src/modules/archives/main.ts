@@ -52,7 +52,10 @@ async function freeOn(folder: string) {
 }
 
 function day(at: Date) {
-  return at.toISOString().slice(0, 10)
+  const month = String(at.getMonth() + 1).padStart(2, '0')
+  const date = String(at.getDate()).padStart(2, '0')
+
+  return `${at.getFullYear()}-${month}-${date}`
 }
 
 /** Settings, the System prompt library and Themes: never sign-ins or tokens. */
@@ -119,7 +122,6 @@ export function createArchives(deps: ArchivesDeps) {
       entries: [...planned.entries, ...(appData ?? [])],
       parts,
       total,
-      // The bundles wait beside the Archive until they are zipped.
       needed: total + planned.storeBytes,
     }
   }

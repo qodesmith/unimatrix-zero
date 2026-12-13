@@ -24,7 +24,6 @@ function iso(at: Date) {
   return at.toISOString()
 }
 
-/** A row as the Archive dates it. */
 function dated<Row extends {createdAt: Date}>({createdAt, ...row}: Row) {
   return Object.assign(row, {createdAt: iso(createdAt)})
 }

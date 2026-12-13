@@ -164,7 +164,7 @@ function newArchives() {
     systemPrompts: createSystemPrompts(db, settings()),
     themes: createThemes(db, {pickSaveFile: async () => null}),
     desktop: {pickSaveFile: async () => picked},
-    now: () => new Date('2026-12-13T10:00:00.000Z'),
+    now: () => new Date('2026-12-13T12:00:00.000Z'),
     freeSpace: async folder => {
       measured.push(folder)
 
