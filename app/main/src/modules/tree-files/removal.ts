@@ -11,6 +11,8 @@ import {GitMissingError, errorOf} from './failures'
 import {
   branchFoldersOf,
   folderOf,
+  indexesOf,
+  namesIn,
   storeOfTree,
   storesFolderOf,
   treesFolderOf,
@@ -91,10 +93,6 @@ async function removeAll(folder: string) {
   await fs.promises.rm(folder, {recursive: true, force: true})
 }
 
-function namesIn(folder: string) {
-  return fs.existsSync(folder) ? fs.readdirSync(folder) : []
-}
-
 function liveTurns(db: Database, treeId: string): TurnIds {
   function ids(table: typeof prompts | typeof replies) {
     return new Set(
@@ -125,7 +123,7 @@ async function deleteRefs(git: Git, store: string, refs: string[]) {
  * blobs only it names: a ref to each index's tree keeps them.
  */
 async function collectGarbage(git: Git, store: string) {
-  const indexes = path.join(store, 'uz-indexes')
+  const indexes = indexesOf(store)
 
   try {
     for (const [at, name] of namesIn(indexes).entries()) {
@@ -266,7 +264,7 @@ export function createRemoval({db, userData, git, queue, report}: RemovalDeps) {
       await collectSoon(treeId)
     }
 
-    await removeUnusedLargeFiles({db, git}, treeId, store)
+    await removeUnusedLargeFiles({db, git}, {treeId, store})
   }
 
   return {

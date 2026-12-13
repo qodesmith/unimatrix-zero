@@ -95,7 +95,7 @@ export function createFigures({
     }
   }
 
-  async function orNothing(measure: () => Promise<number>) {
+  async function orZero(measure: () => Promise<number>) {
     try {
       return await measure()
     } catch (error) {
@@ -130,10 +130,10 @@ export function createFigures({
 
     return {
       ...(await turnsBreakdown(census, turns, below, attachmentOwner)),
-      fileHistory: await orNothing(async () =>
+      fileHistory: await orZero(async () =>
         treeFiles.historyBytesOf(treeId, below)
       ),
-      largeFiles: await orNothing(async () =>
+      largeFiles: await orZero(async () =>
         diskUsageOf(await treeFiles.ownLargeFilesOf(treeId, below))
       ),
       workingCopies: await diskUsageOf(

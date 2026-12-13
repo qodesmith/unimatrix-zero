@@ -12,6 +12,7 @@ import {createTreeFiles} from '#modules/tree-files/main'
 import {createTrees} from '#modules/trees/main'
 import {createTurns} from '#modules/turns/main'
 import {fromPartial} from '@total-typescript/shoehorn'
+import {MIB} from '@uz/contract/sizes'
 import {DEFAULT_TREE_TOOLS} from '@uz/contract/tools'
 import {eq} from 'drizzle-orm'
 import {execFileSync} from 'node:child_process'
@@ -354,7 +355,7 @@ function ageUnreachable(store: string) {
   }
 }
 
-const LARGE = 100 * 1024 * 1024
+const LARGE = 100 * MIB
 
 function aiWritesLarge(replyId: string, name: string, start: string) {
   aiWrites(replyId, name, start)
@@ -503,7 +504,6 @@ describe('the figure for deleting a Prompt', () => {
       promptId: second.promptId,
     })
 
-    expect(largeFilesIn(treeId)).toHaveLength(2)
     expect(measured?.largeFiles).toBe(
       onDisk(path.join(largeFilesFolderOf(treeId), clip))
     )

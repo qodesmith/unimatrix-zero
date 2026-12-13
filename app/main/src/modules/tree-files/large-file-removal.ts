@@ -5,8 +5,8 @@ import type {TurnIds} from './snapshot-refs'
 import {schema} from '#modules/database/main'
 import {eq} from 'drizzle-orm'
 import fs from 'node:fs'
-import path from 'node:path'
 
+import {indexIn, indexesOf, namesIn} from './folder'
 import {largeFileIn, largeFilesAmong, largeFilesOf} from './large-files'
 import {NO_TURNS, inTurns, namedCommits, snapshotRefs} from './snapshot-refs'
 
@@ -19,13 +19,14 @@ interface Deps {
   git: Git
 }
 
-/** By hash; never a copy still being written, which has no hash for a name. */
-function keptLargeFiles(store: string) {
-  const folder = largeFilesOf(store)
+interface TreeStore {
+  treeId: string
+  store: string
+}
 
-  return fs.existsSync(folder)
-    ? fs.readdirSync(folder).filter(name => HASH.test(name))
-    : []
+/** By hash; never a copy still being written, which has no hash for a name. */
+function storedLargeFiles(store: string) {
+  return namesIn(largeFilesOf(store)).filter(name => HASH.test(name))
 }
 
 /** The large files these commits reach, by hash. */
@@ -45,8 +46,7 @@ async function largeFilesReached(git: Git, store: string, commits: string[]) {
   )
 }
 
-/** The Working copies that go with these Replies. */
-function copiesOf(db: Database, treeId: string, {replyIds}: TurnIds) {
+function workingCopiesWith(db: Database, treeId: string, {replyIds}: TurnIds) {
   return new Set(
     db
       .select({id: workingCopies.id, headReplyId: workingCopies.headReplyId})
@@ -59,22 +59,18 @@ function copiesOf(db: Database, treeId: string, {replyIds}: TurnIds) {
   )
 }
 
-/**
- * Git doesn't count a Working copy's index as reachable. Each index is named
- * by its Working copy's id.
- */
+/** Git doesn't count a Working copy's index as reachable. */
 async function largeFilesIndexed(
   git: Git,
   store: string,
-  except: ReadonlySet<string>
+  exceptWorkingCopies: ReadonlySet<string>
 ) {
-  const indexes = path.join(store, 'uz-indexes')
-  const names = fs.existsSync(indexes) ? fs.readdirSync(indexes) : []
   const blobs: string[] = []
+  const ids = namesIn(indexesOf(store))
 
-  for (const name of names.filter(id => !except.has(id))) {
+  for (const id of ids.filter(name => !exceptWorkingCopies.has(name))) {
     const staged = await git(
-      {store, checkout: {folder: store, index: path.join(indexes, name)}},
+      {store, checkout: {folder: store, index: indexIn(store, id)}},
       ['ls-files', '--stage', '-z']
     )
 
@@ -88,11 +84,10 @@ async function largeFilesIndexed(
   return largeFilesAmong(git, store, blobs)
 }
 
-/** What a ref, a row or a Working copy's index outside these Turns points to. */
-async function largeFilesKept(
+async function largeFilesInUseOutside(
+  except: TurnIds,
   {db, git}: Deps,
-  {treeId, store}: {treeId: string; store: string},
-  except: TurnIds
+  {treeId, store}: TreeStore
 ) {
   const refs = await snapshotRefs(git, store, [])
 
@@ -103,17 +98,21 @@ async function largeFilesKept(
 
   return new Set([
     ...(await largeFilesReached(git, store, commits)),
-    ...(await largeFilesIndexed(git, store, copiesOf(db, treeId, except))),
+    ...(await largeFilesIndexed(
+      git,
+      store,
+      workingCopiesWith(db, treeId, except)
+    )),
   ])
 }
 
-/** Each by its path, once; none while the folder holds none. */
+/** Each by its path, once. */
 export async function ownLargeFiles(
   deps: Deps,
-  tree: {treeId: string; store: string},
+  tree: TreeStore,
   turns: TurnIds
 ) {
-  if (keptLargeFiles(tree.store).length === 0) return []
+  if (storedLargeFiles(tree.store).length === 0) return []
 
   const own = await snapshotRefs(deps.git, tree.store, ['refs/uz/'])
 
@@ -125,7 +124,7 @@ export async function ownLargeFiles(
 
   if (reached.size === 0) return []
 
-  const kept = await largeFilesKept(deps, tree, turns)
+  const kept = await largeFilesInUseOutside(turns, deps, tree)
 
   return [...reached].flatMap(hash =>
     kept.has(hash) ? [] : [largeFileIn(tree.store, hash)]
@@ -133,19 +132,15 @@ export async function ownLargeFiles(
 }
 
 /** The app keeps each copy read-only, and Windows won't delete one. */
-export async function removeUnusedLargeFiles(
-  deps: Deps,
-  treeId: string,
-  store: string
-) {
-  const kept = keptLargeFiles(store)
+export async function removeUnusedLargeFiles(deps: Deps, tree: TreeStore) {
+  const stored = storedLargeFiles(tree.store)
 
-  if (kept.length === 0) return
+  if (stored.length === 0) return
 
-  const used = await largeFilesKept(deps, {treeId, store}, NO_TURNS)
+  const used = await largeFilesInUseOutside(NO_TURNS, deps, tree)
 
-  for (const hash of kept.filter(name => !used.has(name))) {
-    const file = largeFileIn(store, hash)
+  for (const hash of stored.filter(name => !used.has(name))) {
+    const file = largeFileIn(tree.store, hash)
 
     if (process.platform === 'win32') {
       await fs.promises.chmod(file, 0o600).catch(() => undefined)
