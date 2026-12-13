@@ -16,7 +16,6 @@ import {createExports} from '#modules/exports/main'
 import {createStorage} from '#modules/storage/main'
 import {createSummaries} from '#modules/summaries/main'
 import {signInRequestFor} from '#modules/vendor-programs/main'
-import {app} from 'electron'
 
 function now() {
   return new Date()
@@ -88,7 +87,6 @@ export function createDataTools(deps: DataToolsDeps) {
     archives: createArchives({
       ...deps,
       userData: machine.userData,
-      tempDir: app.getPath('temp'),
       now,
     }),
   }

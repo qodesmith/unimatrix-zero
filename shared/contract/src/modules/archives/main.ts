@@ -1,8 +1,10 @@
 import type {Settings} from '#modules/settings/main'
 
+import {PermissionModeSchema} from '#modules/permissions/main'
 import {ProviderIdSchema} from '#modules/providers/main'
 import {SystemPromptEntrySchema} from '#modules/system-prompts/main'
 import {ThemeEntrySchema} from '#modules/theme/main'
+import {ReplyStatusSchema} from '#modules/turns/main'
 import {z} from 'zod'
 
 /**
@@ -47,13 +49,11 @@ export const ARCHIVE_PATHS = {
 
 const Bytes = z.number().int().nonnegative()
 
-const Sha256 = z.string().regex(/^[\da-f]{64}$/u)
+export const SHA256 = /^[\da-f]{64}$/u
+
+const Sha256 = z.string().regex(SHA256)
 
 const Timestamp = z.iso.datetime()
-
-const PermissionModeRun = z
-  .enum(['full-access', 'auto', 'auto-accept-edits', 'supervised'])
-  .nullable()
 
 const ArchivedAttachmentSchema = z.strictObject({
   id: z.uuid(),
@@ -89,7 +89,7 @@ const ArchivedReplySchema = z.strictObject({
   promptId: z.uuid(),
   provider: ProviderIdSchema,
   model: z.string(),
-  status: z.enum(['streaming', 'complete', 'stopped', 'failed', 'interrupted']),
+  status: ReplyStatusSchema,
   content: z.array(z.unknown()),
   subagents: z.array(z.unknown()),
   failure: z.unknown(),
@@ -105,7 +105,7 @@ const ArchivedReplySchema = z.strictObject({
   noSnapshot: z.enum(['no-files', 'failed']).nullable(),
   workingCopyId: z.string().nullable(),
   filesFrom: z.string().nullable(),
-  permissionMode: PermissionModeRun,
+  permissionMode: PermissionModeSchema.nullable(),
   createdAt: Timestamp,
 })
 
@@ -140,8 +140,8 @@ const ArchivedSessionSchema = z.strictObject({
 })
 
 /**
- * A Tree's own Permission mode and its grants are #270's. The Tree's Skill,
- * Plugin and MCP server switches name this computer's library, so they stay.
+ * The Tree's Skill, Plugin and MCP server switches name this computer's
+ * library, so they stay.
  */
 export const ArchivedTreeSchema = z.strictObject({
   id: z.uuid(),
@@ -209,8 +209,6 @@ export type ArchiveDocument =
   | z.infer<typeof ArchivedSystemPromptLibrarySchema>
   | z.infer<typeof ArchivedThemesSchema>
 
-const ArchiveKindSchema = z.enum(['tree', 'everything'])
-
 /** Every entry but the manifest, hashed as it was written. */
 const ArchivedFileSchema = z.strictObject({
   path: z.string(),
@@ -221,7 +219,7 @@ const ArchivedFileSchema = z.strictObject({
 export const ArchiveManifestSchema = z.strictObject({
   id: z.literal(ARCHIVE_FORMAT_ID),
   version: z.int().positive(),
-  kind: ArchiveKindSchema,
+  kind: z.enum(['tree', 'everything']),
   createdAt: Timestamp,
   trees: z.array(z.strictObject({id: z.uuid(), title: z.string().nullable()})),
   files: z.array(ArchivedFileSchema),
@@ -267,11 +265,10 @@ export type ArchiveContents = z.infer<typeof ArchiveContentsSchema>
 
 const GIB = 1024 * 1024 * 1024
 
-/** The fit check: the Archive plus 1 GB to spare (PRD §15). */
-export function archiveFits(bytes: number, free: number) {
-  return bytes + GIB <= free
-}
-
 export function spaceNeededFor(bytes: number) {
   return bytes + GIB
+}
+
+export function archiveFits(bytes: number, free: number) {
+  return spaceNeededFor(bytes) <= free
 }

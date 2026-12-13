@@ -113,3 +113,7 @@ export function fileEntry(
     open: () => fs.createReadStream(file),
   }
 }
+
+export function sizeOfEntries(entries: ArchiveEntry[]) {
+  return entries.reduce((sum, {size}) => sum + (size ?? 0), 0)
+}

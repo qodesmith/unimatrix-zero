@@ -26,7 +26,6 @@ export function ArchiveSection() {
       <Block
         title="Restore from an Archive"
         action={
-          // Restore (#101) wires this.
           <Button variant="outline" disabled>
             Restore…
           </Button>

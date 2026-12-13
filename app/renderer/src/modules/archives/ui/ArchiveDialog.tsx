@@ -24,7 +24,7 @@ const PART_LABELS: Record<ArchivePart, string> = {
   turns: 'Turns and System prompts',
   attachments: 'Attachments',
   treeFiles: 'The Tree’s files, every version',
-  providerSessions: 'AI session data, so Threads continue exactly',
+  providerSessions: 'Provider sessions, so Threads continue exactly',
   appData: 'Settings, System prompt library and Themes',
 }
 

@@ -119,7 +119,7 @@ it('lists what one Tree’s Archive holds, with sizes and a total, and asks main
     ['Turns and System prompts', '2 MiB'],
     ['Attachments', 'none'],
     ['The Tree’s files, every version', '30 MiB'],
-    ['AI session data, so Threads continue exactly', '4 MiB'],
+    ['Provider sessions, so Threads continue exactly', '4 MiB'],
     ['About', '36 MiB'],
   ])
   expect(main.ofType('archive.contents')).toEqual([
@@ -159,7 +159,7 @@ it('archives everything with the app’s own data, and when it doesn’t fit, sa
     ['Turns and System prompts', '5 MiB'],
     ['Attachments', '12 MiB'],
     ['Each Tree’s files, every version', '300 MiB'],
-    ['AI session data, so Threads continue exactly', '20 MiB'],
+    ['Provider sessions, so Threads continue exactly', '20 MiB'],
     ['Settings, System prompt library and Themes', '40 KiB'],
     ['About', '337 MiB'],
   ])

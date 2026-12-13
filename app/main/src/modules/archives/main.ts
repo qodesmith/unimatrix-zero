@@ -29,15 +29,13 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 
 import {planTrees} from './plan'
-import {fileEntry, jsonEntry, writeZip} from './zip'
+import {fileEntry, jsonEntry, sizeOfEntries, writeZip} from './zip'
 
 export interface ArchivesDeps {
   db: Database
   trees: Pick<Trees, 'get' | 'list'>
   userData: string
   attachmentsDir: string
-  /** Bundles wait here until they are zipped. */
-  tempDir: string
   treeFiles: Pick<TreeFiles, 'bundleStore'>
   settings: Pick<SettingsStore, 'read'>
   systemPrompts: Pick<SystemPrompts, 'list'>
@@ -59,9 +57,9 @@ function day(at: Date) {
   return at.toISOString().slice(0, 10)
 }
 
-function notEnoughSpace(total: number, free: number) {
+function notEnoughSpace(needed: number, free: number) {
   return new Error(
-    `Not enough space there: the Archive needs ${formatSize(spaceNeededFor(total))} free (its size plus 1 GB to spare), and only ${formatSize(free)} is free. Save it to another drive, or free up space.`
+    `Not enough space there: saving the Archive needs ${formatSize(spaceNeededFor(needed))} free, with 1 GB to spare, and only ${formatSize(free)} is free. Save it to another drive, or free up space.`
   )
 }
 
@@ -84,7 +82,7 @@ function appDataEntries({settings, systemPrompts, themes}: ArchivesDeps) {
 
 /** One Tree, or every Tree plus the app's own data (ADR 0011). */
 export function createArchives(deps: ArchivesDeps) {
-  const {userData, tempDir, treeFiles, desktop, now} = deps
+  const {userData, treeFiles, desktop, now} = deps
   const freeSpace = deps.freeSpace ?? freeOn
 
   function treeIdsOf(target: ArchiveTarget) {
@@ -116,7 +114,7 @@ export function createArchives(deps: ArchivesDeps) {
 
     const parts = {
       ...planned.parts,
-      appData: appData?.reduce((sum, {size}) => sum + (size ?? 0), 0) ?? null,
+      appData: appData ? sizeOfEntries(appData) : null,
     }
 
     return {
@@ -147,8 +145,9 @@ export function createArchives(deps: ArchivesDeps) {
     planned: NonNullable<Awaited<ReturnType<typeof plan>>>,
     file: string
   ) {
-    const folder = await fs.mkdtemp(path.join(tempDir, 'archive-'))
     const part = path.join(path.dirname(file), `.${randomUUID()}.part`)
+    const folder = `${part}s`
+    await fs.mkdir(folder)
 
     function manifestOf(files: ArchiveManifest['files']): ArchiveManifest {
       return {
@@ -197,7 +196,7 @@ export function createArchives(deps: ArchivesDeps) {
     },
 
     /** Null when the Tree is gone. Building re-hashes every file. */
-    async save(target: ArchiveTarget): Promise<{saved: boolean} | null> {
+    async save(target: ArchiveTarget) {
       if (treeIdsOf(target) === null) return null
 
       const file = await desktop.pickSaveFile(nameOf(target))
@@ -210,8 +209,11 @@ export function createArchives(deps: ArchivesDeps) {
 
       const free = await freeSpace(path.dirname(file))
 
-      if (!archiveFits(planned.total, free)) {
-        throw notEnoughSpace(planned.total, free)
+      // The bundles wait beside it until they are zipped.
+      const needed = planned.total + planned.parts.treeFiles
+
+      if (!archiveFits(needed, free)) {
+        throw notEnoughSpace(needed, free)
       }
 
       await saving('Archive', async () => write(target, planned, file))

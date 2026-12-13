@@ -158,7 +158,6 @@ function newArchives() {
     trees: createTrees(db),
     userData,
     attachmentsDir,
-    tempDir: userData,
     treeFiles,
     settings: settings(),
     systemPrompts: createSystemPrompts(db, settings()),
@@ -397,7 +396,8 @@ describe('archiving one Tree', () => {
       trees: 1,
       parts: {
         attachments: PDF.length + PNG.length + JPEG.length,
-        providerSessions: '{"type":"user"}'.length,
+        providerSessions:
+          Buffer.from('{"type":"user"}').toString('base64').length,
         appData: null,
       },
       free: 100 * GIB,
@@ -412,12 +412,12 @@ describe('archiving one Tree', () => {
     )
   })
 
-  it('writes nothing to a disk without room for it plus 1 GB, and says so', async () => {
+  it('writes nothing to a disk without room for it and its bundles plus 1 GB, and says so', async () => {
     const {treeId} = await fixtureTree('Budget')
     free = 1 * GIB
 
     await expect(newArchives().save({kind: 'tree', treeId})).rejects.toThrow(
-      'Not enough space there: the Archive needs 1.1 GiB free (its size plus 1 GB to spare), and only 1 GiB is free. Save it to another drive, or free up space.'
+      'Not enough space there: saving the Archive needs 1.2 GiB free, with 1 GB to spare, and only 1 GiB is free. Save it to another drive, or free up space.'
     )
     expect(fs.readdirSync(saveTo)).toEqual([])
   })
