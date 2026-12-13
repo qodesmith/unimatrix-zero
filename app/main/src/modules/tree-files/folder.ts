@@ -18,8 +18,21 @@ export function storeOfTree(userData: string, treeId: string) {
   return path.join(storesFolderOf(userData), `${treeId}.git`)
 }
 
+function indexesOf(store: string) {
+  return path.join(store, 'uz-indexes')
+}
+
 export function indexIn(store: string, workingCopyId: string) {
-  return path.join(store, 'uz-indexes', workingCopyId)
+  return path.join(indexesOf(store), workingCopyId)
+}
+
+export function namesIn(folder: string) {
+  return fs.existsSync(folder) ? fs.readdirSync(folder) : []
+}
+
+/** Skips `<id>.lock` and the like: a Snapshot the app quit in leaves them. */
+export function indexedWorkingCopies(store: string) {
+  return namesIn(indexesOf(store)).filter(name => !name.includes('.'))
 }
 
 /** A Linked folder's row holds its absolute path. */

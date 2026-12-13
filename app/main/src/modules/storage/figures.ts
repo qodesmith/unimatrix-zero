@@ -32,7 +32,7 @@ const {trees} = schema
 export interface FiguresDeps {
   db: Database
   userData: string
-  treeFiles: Pick<TreeFiles, 'historyBytesOf'>
+  treeFiles: Pick<TreeFiles, 'historyBytesOf' | 'ownLargeFilesOf'>
   attachments: Pick<Attachments, 'extractionsOf'>
   onFailure: (error: Error) => void
 }
@@ -95,9 +95,9 @@ export function createFigures({
     }
   }
 
-  async function historyBytes(treeId: string, below: TurnIds) {
+  async function orZero(measure: () => Promise<number>) {
     try {
-      return await treeFiles.historyBytesOf(treeId, below)
+      return await measure()
     } catch (error) {
       onFailure(errorOf(error))
 
@@ -105,10 +105,7 @@ export function createFigures({
     }
   }
 
-  /**
-   * Deleting a Prompt frees none of the large files below it: nothing cleans
-   * them yet. A failed Prompt's attachments stay for its draft.
-   */
+  /** A failed Prompt's attachments stay for its draft. */
   async function promptBreakdown(
     census: Census,
     treeId: string,
@@ -133,8 +130,12 @@ export function createFigures({
 
     return {
       ...(await turnsBreakdown(census, turns, below, attachmentOwner)),
-      fileHistory: await historyBytes(treeId, below),
-      largeFiles: 0,
+      fileHistory: await orZero(async () =>
+        treeFiles.historyBytesOf(treeId, below)
+      ),
+      largeFiles: await orZero(async () =>
+        diskUsageOf(await treeFiles.ownLargeFilesOf(treeId, below))
+      ),
       workingCopies: await diskUsageOf(
         workingCopiesOf(db, userData, treeId, below)
       ),

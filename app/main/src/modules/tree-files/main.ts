@@ -46,7 +46,7 @@ export type {Desktop} from './desktop'
 
 export type {Claim} from './working-copies'
 
-export type {TurnIds} from './removal'
+export type {TurnIds} from './snapshot-refs'
 
 export {treeFoldersOf, workingCopiesOf} from './removal'
 

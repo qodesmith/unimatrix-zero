@@ -1,5 +1,6 @@
 import type {Database} from '#modules/database/main'
 import type {Git} from './git'
+import type {TurnIds} from './snapshot-refs'
 
 import {schema} from '#modules/database/main'
 import {eq} from 'drizzle-orm'
@@ -10,21 +11,31 @@ import {GitMissingError, errorOf} from './failures'
 import {
   branchFoldersOf,
   folderOf,
+  indexIn,
+  indexedWorkingCopies,
+  namesIn,
   storeOfTree,
   storesFolderOf,
   treesFolderOf,
   workingCopiesFolderOf,
 } from './folder'
+import {ownLargeFiles, removeUnusedLargeFiles} from './large-file-removal'
 import {largeFilesOf} from './large-files'
+import {
+  INDEX_REFS,
+  NO_TURNS,
+  REPLY_REFS,
+  USER_EDIT_REFS,
+  inTurns,
+  namedCommits,
+  snapshotRefs,
+} from './snapshot-refs'
 import {storeExists} from './store'
 
 const {prompts, replies, trees, workingCopies} = schema
 
 const TREE_ID = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/u
 
-const REPLY_REFS = 'refs/uz/replies/'
-const USER_EDIT_REFS = 'refs/uz/user-edits/'
-const INDEX_REFS = 'refs/uz/indexes/'
 const OWED_GC = 'uz-gc-owed'
 
 /** A gc keeps unreachable objects younger than this. */
@@ -38,16 +49,6 @@ interface RemovalDeps {
   git: Git
   queue: Queue
   report: (error: Error) => void
-}
-
-export interface TurnIds {
-  promptIds: ReadonlySet<string>
-  replyIds: ReadonlySet<string>
-}
-
-interface SnapshotRef {
-  commit: string
-  ref: string
 }
 
 export function treeFoldersOf(userData: string, treeId: string) {
@@ -93,76 +94,6 @@ async function removeAll(folder: string) {
   await fs.promises.rm(folder, {recursive: true, force: true})
 }
 
-function namesIn(folder: string) {
-  return fs.existsSync(folder) ? fs.readdirSync(folder) : []
-}
-
-async function snapshotRefs(
-  git: Git,
-  store: string,
-  prefixes: string[]
-): Promise<SnapshotRef[]> {
-  const listed = await git({store}, [
-    'for-each-ref',
-    '--format=%(objectname) %(refname)',
-    ...prefixes,
-  ])
-
-  return listed
-    .split('\n')
-    .filter(line => line !== '')
-    .map(line => {
-      const [commit = '', ref = ''] = line.split(' ')
-
-      return {commit, ref}
-    })
-}
-
-function inTurns({promptIds, replyIds}: TurnIds, ref: string) {
-  if (ref.startsWith(REPLY_REFS)) {
-    return replyIds.has(ref.slice(REPLY_REFS.length))
-  }
-
-  return (
-    ref.startsWith(USER_EDIT_REFS) &&
-    promptIds.has(ref.slice(USER_EDIT_REFS.length))
-  )
-}
-
-/**
- * A Reply can count its changes from another's Snapshot, and a Working copy
- * keeps the folder it left: those commits stay while their row does.
- */
-function namedCommits(db: Database, treeId: string, except: TurnIds) {
-  const fromReplies = db
-    .select({
-      id: replies.id,
-      snapshotCommit: replies.snapshotCommit,
-      filesFrom: replies.filesFrom,
-    })
-    .from(replies)
-    .where(eq(replies.treeId, treeId))
-    .all()
-    .filter(({id}) => !except.replyIds.has(id))
-    .flatMap(({snapshotCommit, filesFrom}) => [snapshotCommit, filesFrom])
-
-  const fromCopies = db
-    .select({
-      headReplyId: workingCopies.headReplyId,
-      linkSnapshot: workingCopies.linkSnapshot,
-      handEdits: workingCopies.handEdits,
-    })
-    .from(workingCopies)
-    .where(eq(workingCopies.treeId, treeId))
-    .all()
-    .filter(({headReplyId}) => !except.replyIds.has(headReplyId ?? ''))
-    .flatMap(({linkSnapshot, handEdits}) => [linkSnapshot, handEdits])
-
-  return new Set(
-    [...fromReplies, ...fromCopies].filter(commit => commit !== null)
-  )
-}
-
 function liveTurns(db: Database, treeId: string): TurnIds {
   function ids(table: typeof prompts | typeof replies) {
     return new Set(
@@ -193,12 +124,10 @@ async function deleteRefs(git: Git, store: string, refs: string[]) {
  * blobs only it names: a ref to each index's tree keeps them.
  */
 async function collectGarbage(git: Git, store: string) {
-  const indexes = path.join(store, 'uz-indexes')
-
   try {
-    for (const [at, name] of namesIn(indexes).entries()) {
+    for (const [at, id] of indexedWorkingCopies(store).entries()) {
       const tree = await git(
-        {store, checkout: {folder: store, index: path.join(indexes, name)}},
+        {store, checkout: {folder: store, index: indexIn(store, id)}},
         ['write-tree', '--missing-ok']
       )
 
@@ -316,25 +245,27 @@ export function createRemoval({db, userData, git, queue, report}: RemovalDeps) {
     const refs = await snapshotRefs(git, store, [REPLY_REFS, USER_EDIT_REFS])
     const live = liveTurns(db, treeId)
 
-    const named = namedCommits(db, treeId, {
-      promptIds: new Set(),
-      replyIds: new Set(),
-    })
+    const named = namedCommits(db, treeId, NO_TURNS)
 
     const gone = refs.filter(
       ({ref, commit}) => !inTurns(live, ref) && !named.has(commit)
     )
 
-    if (gone.length > 0) {
-      await deleteRefs(
-        git,
-        store,
-        gone.map(({ref}) => ref)
-      )
-      fs.writeFileSync(path.join(store, OWED_GC), String(Date.now()))
-      await collectSoon(treeId)
-    } else if (!followUps.has(treeId) && owedSince(store) !== null) {
-      await collectSoon(treeId)
+    // A gc that fails, as on a full disk, still frees the large files.
+    try {
+      if (gone.length > 0) {
+        await deleteRefs(
+          git,
+          store,
+          gone.map(({ref}) => ref)
+        )
+        fs.writeFileSync(path.join(store, OWED_GC), String(Date.now()))
+        await collectSoon(treeId)
+      } else if (!followUps.has(treeId) && owedSince(store) !== null) {
+        await collectSoon(treeId)
+      }
+    } finally {
+      await removeUnusedLargeFiles({db, git}, {treeId, store})
     }
   }
 
@@ -352,9 +283,9 @@ export function createRemoval({db, userData, git, queue, report}: RemovalDeps) {
 
     /**
      * Deletes the refs of Snapshots whose Reply or Prompt is gone, unless a
-     * row still names their commit, then frees what nothing reaches. A store
-     * still owed a gc gets it even when no ref is gone: an earlier run can
-     * quit before its last gc.
+     * row still names their commit, then frees what nothing reaches, large
+     * files too. A store still owed a gc gets it even when no ref is gone: an
+     * earlier run can quit before its last gc.
      */
     async dropGoneSnapshots(treeId: string) {
       await queue(treeId, async () =>
@@ -398,6 +329,21 @@ export function createRemoval({db, userData, git, queue, report}: RemovalDeps) {
 
         return Number(bytes.trim()) || 0
       }, 0)
+    },
+
+    /**
+     * The large files only these Turns and the Working copies they head point
+     * to.
+     */
+    async ownLargeFilesOf(treeId: string, turns: TurnIds) {
+      const store = storeOfTree(userData, treeId)
+
+      if (!storeExists(store)) return []
+
+      return unlessGitMissing(
+        async () => ownLargeFiles({db, git}, {treeId, store}, turns),
+        []
+      )
     },
 
     /** Read before the rows: a new Tree's row comes before its folders. */
