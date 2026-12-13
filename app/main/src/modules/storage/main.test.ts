@@ -374,7 +374,6 @@ function pointerAt(store: string, commit: string, name: string) {
   return git(store, ['rev-parse', `${commit}:${name}`]).trim()
 }
 
-/** The hash a Snapshot's pointer names for the file at `name`. */
 function largeHashAt(store: string, commit: string, name: string) {
   return (
     /sha256 (?<hash>[\da-f]{64})/u.exec(
@@ -652,6 +651,36 @@ describe('cleanup after deleting a Prompt', () => {
     expect(largeFilesIn(treeId)).toEqual(
       [above, named, edited, linked, indexed].toSorted()
     )
+    expect(failures).toEqual([])
+  })
+
+  it('removes its large files past a lock a Snapshot the app quit in left beside a Working copy’s index', async () => {
+    const treeId = newTree()
+    const first = await send(treeId, null)
+    await finish(treeId, first.replyId)
+    const second = await send(treeId, first.replyId)
+    aiWritesLarge(second.replyId, 'clip.mp4', 'clip-')
+    await finish(treeId, second.replyId)
+
+    const indexes = path.join(
+      userData,
+      'tree-stores',
+      `${treeId}.git`,
+      'uz-indexes'
+    )
+
+    for (const id of fs.readdirSync(indexes)) {
+      fs.writeFileSync(path.join(indexes, `${id}.lock`), '')
+    }
+
+    expect(largeFilesIn(treeId)).toHaveLength(1)
+
+    storage.deleting({kind: 'prompt', treeId, promptId: second.promptId}, () =>
+      turns.deletePrompt(treeId, second.promptId)
+    )
+    await storage.settled()
+
+    expect(largeFilesIn(treeId)).toEqual([])
     expect(failures).toEqual([])
   })
 

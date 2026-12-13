@@ -6,7 +6,7 @@ import {schema} from '#modules/database/main'
 import {eq} from 'drizzle-orm'
 import fs from 'node:fs'
 
-import {indexIn, indexesOf, namesIn} from './folder'
+import {indexIn, indexedWorkingCopies, namesIn} from './folder'
 import {largeFileIn, largeFilesAmong, largeFilesOf} from './large-files'
 import {NO_TURNS, inTurns, namedCommits, snapshotRefs} from './snapshot-refs'
 
@@ -29,7 +29,7 @@ function storedLargeFiles(store: string) {
   return namesIn(largeFilesOf(store)).filter(name => HASH.test(name))
 }
 
-/** The large files these commits reach, by hash. */
+/** By hash. */
 async function largeFilesReached(git: Git, store: string, commits: string[]) {
   if (commits.length === 0) return new Set<string>()
 
@@ -66,7 +66,7 @@ async function largeFilesIndexed(
   exceptWorkingCopies: ReadonlySet<string>
 ) {
   const blobs: string[] = []
-  const ids = namesIn(indexesOf(store))
+  const ids = indexedWorkingCopies(store)
 
   for (const id of ids.filter(name => !exceptWorkingCopies.has(name))) {
     const staged = await git(

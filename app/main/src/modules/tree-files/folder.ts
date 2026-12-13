@@ -19,7 +19,7 @@ export function storeOfTree(userData: string, treeId: string) {
 }
 
 /** Each Working copy's index, named by its id. */
-export function indexesOf(store: string) {
+function indexesOf(store: string) {
   return path.join(store, 'uz-indexes')
 }
 
@@ -29,6 +29,11 @@ export function indexIn(store: string, workingCopyId: string) {
 
 export function namesIn(folder: string) {
   return fs.existsSync(folder) ? fs.readdirSync(folder) : []
+}
+
+/** Skips `<id>.lock` and the like: a Snapshot the app quit in leaves them. */
+export function indexedWorkingCopies(store: string) {
+  return namesIn(indexesOf(store)).filter(name => !name.includes('.'))
 }
 
 /** A Linked folder's row holds its absolute path. */

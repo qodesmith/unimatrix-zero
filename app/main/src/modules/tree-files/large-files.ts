@@ -249,7 +249,7 @@ async function keepCopyOf(store: string, file: string): Promise<LargeFile> {
 
 /**
  * Only a Snapshot keeps the file: the live file tree stages a file the AI may
- * still be writing, and the app never deletes a version it kept.
+ * still be writing.
  */
 async function hashFor(
   store: string,

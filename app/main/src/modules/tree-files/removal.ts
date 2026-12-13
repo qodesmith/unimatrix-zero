@@ -11,7 +11,8 @@ import {GitMissingError, errorOf} from './failures'
 import {
   branchFoldersOf,
   folderOf,
-  indexesOf,
+  indexIn,
+  indexedWorkingCopies,
   namesIn,
   storeOfTree,
   storesFolderOf,
@@ -123,12 +124,10 @@ async function deleteRefs(git: Git, store: string, refs: string[]) {
  * blobs only it names: a ref to each index's tree keeps them.
  */
 async function collectGarbage(git: Git, store: string) {
-  const indexes = indexesOf(store)
-
   try {
-    for (const [at, name] of namesIn(indexes).entries()) {
+    for (const [at, id] of indexedWorkingCopies(store).entries()) {
       const tree = await git(
-        {store, checkout: {folder: store, index: path.join(indexes, name)}},
+        {store, checkout: {folder: store, index: indexIn(store, id)}},
         ['write-tree', '--missing-ok']
       )
 
