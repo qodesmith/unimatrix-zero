@@ -19,3 +19,5 @@ export {
   useShowTreeFiles,
   useShownReplyOf,
 } from './use-tree-files'
+
+export {REVEAL} from './ui/file-actions'

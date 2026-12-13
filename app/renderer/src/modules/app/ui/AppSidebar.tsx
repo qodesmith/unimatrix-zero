@@ -16,6 +16,7 @@ import {
 import {
   NewCollectionButton,
   NewTreeButton,
+  StorageSection,
   TreeList,
   TreePanel,
   TreeSortMenu,
@@ -144,6 +145,7 @@ export function AppSidebar({trees, onSearch, connections}: AppSidebarProps) {
                     />
                   }
                   tools={<ToolsSection openTreeId={openTree?.id ?? null} />}
+                  storage={<StorageSection />}
                 />
               </SheetContent>
             </Sheet>

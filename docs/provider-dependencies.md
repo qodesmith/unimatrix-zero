@@ -517,6 +517,17 @@ An entry that goes stale on the app side in a PR that moves no pin and leaves th
 - **Changed by:** upgrade
 - **Check:** `[dep:sdk-session-store-alpha]` in `claude-driver`: when the app's copy refuses every entry, the Reply completes unrecorded.
 
+### Claude's own copy of a session deleted
+
+- **Id:** `claude-delete-session`
+- **Kind:** D
+- **Provider:** Claude
+- **Relies on:** the SDK's `deleteSession`, called with no `sessionStore`, removes the session's `<id>.jsonl` and its `<id>/` folder from the project folders under `projects/` of the folder `CLAUDE_CONFIG_DIR` names in the host's own environment, the user's `~/.claude` when it's unset, and throws when it finds no such session. It takes no config folder of its own.
+- **App side:** once main has removed the app's copy of a session no Reply references, `claude-driver` deletes `claude`'s copy, with the host's `CLAUDE_CONFIG_DIR` set to the app's config folder until the deletions end, one request at a time, and never when that folder is the user's own `~/.claude`. A session it can't find counts as gone.
+- **User would see:** the app's config folder keeps growing after deletions, with no sign. If the SDK stopped reading `CLAUDE_CONFIG_DIR`, it would look in the user's own `~/.claude`, where the app's session ids never are, and delete nothing.
+- **Changed by:** upgrade
+- **Check:** `[dep:claude-delete-session]` in `claude-driver`: after a Reply, the session's transcript and its folder under the config folder are gone, and a copy of the transcript under the folder the host's `CLAUDE_CONFIG_DIR` named before the call is left, with the variable given back.
+
 ### The plan read from `subscriptionType`
 
 - **Id:** `plan-from-subscription-type`
@@ -604,6 +615,17 @@ An entry that goes stale on the app side in a PR that moves no pin and leaves th
 - **User would see:** resumes from the app's copy fail, or deleted Turns come back into what the AI remembers. If reverted turns stayed listed, every Retry after a failed attempt would fail.
 - **Changed by:** upgrade
 - **Check:** `[dep:codex-thread-revert]` in `codex-driver`: a rewind of a loaded thread, and a cut of an unloaded one resumed from the app's copy.
+
+### Codex's thread delete
+
+- **Id:** `codex-thread-delete`
+- **Kind:** D
+- **Provider:** ChatGPT
+- **Relies on:** `thread/delete` removes a thread's rollouts under `sessions/` (a revert's old one too) and its Subagents' threads, unloading a loaded thread first. It refuses with `cannot delete thread <id>: forked history still references it` while a rollout forks from the thread, and fails with `thread not found` once it's gone. `thread/archive` frees nothing. (Codex 0.163.0.)
+- **App side:** once main has removed the app's copy of a session no Reply references, `codex-driver` deletes the thread on its app-server, leaving out any thread a Reply is resuming or running on. It tries again, after the rest, each thread refused because a fork still points into it, until a round deletes nothing; any other refusal counts as done.
+- **User would see:** the ChatGPT home keeps growing after deletions, with no sign. If the refusal's wording changed, a fork's parent deleted in the same cleanup as the fork would be left.
+- **Changed by:** upgrade
+- **Check:** `[dep:codex-thread-delete]` in `codex-driver`: a thread and a fork of it, the parent's delete refused on the loaded thread, then both deleted, parent first, on a new app-server, and every rollout gone.
 
 ### Codex starts a message over after a reconnect
 

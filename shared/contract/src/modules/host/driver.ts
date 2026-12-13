@@ -1,0 +1,89 @@
+import type {PermissionMode} from '#modules/permissions/main'
+import type {
+  Capabilities,
+  Connection,
+  Model,
+  SandboxAvailability,
+  SignInUpdate,
+  Usage,
+} from '#modules/providers/main'
+import type {ApprovalAnswer} from '#modules/turns/main'
+import type {
+  DeletionCut,
+  ReplyRequest,
+  SandboxProbed,
+  SessionRef,
+  StartReplyEvent,
+} from './main'
+import type {
+  HostMcpServerStatus,
+  McpCheckRequest,
+  McpSignInRequest,
+} from './mcp'
+import type {OneShotRequest} from './one-shot'
+import type {SignInRequest} from './sign-in-request'
+
+export interface ProviderDriver {
+  readonly capabilities: Capabilities
+  readConnection(): Promise<Connection>
+  signIn(request: SignInRequest): AsyncIterable<SignInUpdate>
+  signInPageOpened(): void
+  submitSignInCode(code: string): void
+  cancelSignIn(): void
+  listModels(vendorProgram: SignInRequest): Promise<Model[]>
+  onModelsChanged(listener: (models: Model[]) => void): void
+  /**
+   * Also run before each session, whose result reaches the same listeners with
+   * the mode of the Reply it runs for.
+   */
+  probeSandbox(
+    vendorProgram: SignInRequest,
+    replyMode?: PermissionMode
+  ): Promise<SandboxAvailability>
+  onSandboxProbed(listener: (probed: SandboxProbed) => void): void
+  smallestModel(): Promise<string | null>
+  readUsage(): Promise<Usage>
+  /** Ends with `RUN_FINISHED`, even after `stop`. */
+  startReply(request: ReplyRequest): AsyncIterable<StartReplyEvent>
+  stop(replyId: string): Promise<void>
+  answerApproval(approvalId: string, answer: ApprovalAnswer): Promise<void>
+  forkSession(input: {
+    session: SessionRef
+    atMessageId: string
+  }): Promise<SessionRef>
+  /**
+   * True once the session no longer holds `dropFrom`; false when the cut waits
+   * for the next Reply.
+   */
+  cutSession(input: {
+    session: DeletionCut
+    vendorProgram: SignInRequest
+  }): Promise<boolean>
+  /**
+   * Deletes the vendor program's own copy of each session, through its official
+   * API, best-effort: a session it no longer has, or won't delete yet, is
+   * skipped. Never touches the app's copy.
+   */
+  deleteSessions(input: {
+    sessionIds: string[]
+    vendorProgram: SignInRequest
+  }): Promise<void>
+  /**
+   * Once `signal` aborts, a driver still waiting ends its vendor program.
+   * `onText` gets the answer as it's written; the result is the whole of it.
+   */
+  runOneShot(
+    input: OneShotRequest,
+    signal: AbortSignal,
+    onText?: (delta: string) => void
+  ): Promise<string>
+  /** Resolves once the vendor program holds the server's tokens. */
+  mcpSignIn(
+    request: McpSignInRequest,
+    openPage: (url: string) => void,
+    signal: AbortSignal
+  ): Promise<void>
+  /** Starts the vendor program with no Prompt; resolves once it has stopped. */
+  checkMcpServers(request: McpCheckRequest): Promise<void>
+  onMcpServerStatus(listener: (status: HostMcpServerStatus) => void): void
+}

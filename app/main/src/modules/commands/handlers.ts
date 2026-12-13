@@ -8,6 +8,7 @@ import type {RemoteImages} from '#modules/remote-images/main'
 import type {Search} from '#modules/search/main'
 import type {SettingsStore} from '#modules/settings/main'
 import type {Skills} from '#modules/skills/main'
+import type {Storage} from '#modules/storage/main'
 import type {Summaries} from '#modules/summaries/main'
 import type {SystemPrompts} from '#modules/system-prompts/main'
 import type {Themes} from '#modules/themes/main'
@@ -21,6 +22,7 @@ import {collectionHandlers} from './collections'
 import {mcpServerHandlers} from './mcp-servers'
 import {NotFoundError, found} from './not-found'
 import {skillHandlers} from './skills'
+import {storageHandlers} from './storage'
 import {systemPromptHandlers} from './system-prompts'
 import {themeHandlers} from './themes'
 
@@ -57,6 +59,7 @@ export interface HandlerDeps {
   attachments: Pick<Attachments, 'add' | 'withMissingCopies' | 'makeTreeLinks'>
   exports: Exports
   summaries: Summaries
+  storage: Pick<Storage, 'figure' | 'overview' | 'reveal' | 'deleting'>
   images: RemoteImages
   settings: SettingsStore
   systemPrompts: SystemPrompts
@@ -146,19 +149,21 @@ export const handlers: Handlers = {
     return tree
   },
 
-  'trees.delete': ({treeIds}, {trees, turns, treeFiles, publish}) => {
+  'trees.delete': ({treeIds}, {trees, turns, treeFiles, storage, publish}) => {
     const present = [...new Set(treeIds)].filter(id => trees.get(id))
 
     if (present.length === 0) {
       throw new NotFoundError('That Tree no longer exists.')
     }
 
-    for (const treeId of present) {
-      turns.stopAll(treeId)
-      treeFiles.treeDeleted(treeId)
-      trees.delete(treeId)
-      publish({type: 'TREE_DELETED', treeId})
-    }
+    storage.deleting({kind: 'trees', treeIds: present}, () => {
+      for (const treeId of present) {
+        turns.stopAll(treeId)
+        treeFiles.treeDeleted(treeId)
+        trees.delete(treeId)
+        publish({type: 'TREE_DELETED', treeId})
+      }
+    })
 
     return {}
   },
@@ -299,10 +304,12 @@ export const handlers: Handlers = {
     return {...sent, prompt}
   },
 
-  'prompt.delete': ({treeId, promptId}, {trees, turns}) => {
+  'prompt.delete': ({treeId, promptId}, {trees, turns, storage}) => {
     found(trees.get(treeId))
 
-    const deleted = turns.deletePrompt(treeId, promptId)
+    const deleted = storage.deleting({kind: 'prompt', treeId, promptId}, () =>
+      turns.deletePrompt(treeId, promptId)
+    )
 
     if (!deleted) throw new NotFoundError('That Prompt no longer exists.')
 
@@ -448,6 +455,8 @@ export const handlers: Handlers = {
 
   'export.save': async ({treeId, format, includeSystemPrompt}, {exports}) =>
     found(await exports.save(treeId, format, {includeSystemPrompt})),
+
+  ...storageHandlers,
 
   'summary.plan': async ({treeId, target, model}, {summaries}) =>
     found(await summaries.plan({treeId, target, model})),

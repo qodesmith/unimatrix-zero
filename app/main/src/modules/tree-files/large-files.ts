@@ -37,13 +37,16 @@ function mayBePointer(size: number) {
   return size === POINTER_BYTES
 }
 
-/** Read-only, named by its hash, in a folder beside the store (ADR 0010). */
-export function largeFileIn(store: string, hash: string) {
+export function largeFilesOf(store: string) {
   return path.join(
     path.dirname(store),
-    `${path.basename(store, '.git')}.large-files`,
-    hash
+    `${path.basename(store, '.git')}.large-files`
   )
+}
+
+/** Read-only, named by its hash, in a folder beside the store (ADR 0010). */
+export function largeFileIn(store: string, hash: string) {
+  return path.join(largeFilesOf(store), hash)
 }
 
 export async function startOfFile(file: string, bytes: number) {
@@ -194,7 +197,7 @@ async function hashOf(file: string) {
 
 /** The copy is hashed, not the file, which the AI may still be writing. */
 async function keepCopyOf(store: string, file: string): Promise<LargeFile> {
-  const folder = path.dirname(largeFileIn(store, '0'))
+  const folder = largeFilesOf(store)
   fs.mkdirSync(folder, {recursive: true, mode: 0o700})
   const part = path.join(folder, `.${randomUUID()}.part`)
 

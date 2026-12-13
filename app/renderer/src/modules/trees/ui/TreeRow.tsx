@@ -3,6 +3,7 @@ import type {Collection, Tree} from '@uz/contract/trees'
 import type {KeyboardEvent, MouseEvent} from 'react'
 
 import {ExportDialog} from '#modules/exports/main'
+import {useSettingsSheet} from '#modules/settings/main'
 import {SummaryDialog, treeSummaryTitle} from '#modules/summaries/main'
 import {
   WorkInFolderDialog,
@@ -79,6 +80,7 @@ export function TreeRow({
   const linking = workInFolder.linking || moveFiles.linking
   const [exporting, setExporting] = useState(false)
   const [summarizing, setSummarizing] = useState(false)
+  const settingsSheet = useSettingsSheet()
 
   function onKeyDown(event: KeyboardEvent) {
     if (event.key === 'F2') onStartRename()
@@ -175,6 +177,9 @@ export function TreeRow({
               />
             </DropdownMenuSubContent>
           </DropdownMenuSub>
+          <DropdownMenuItem onClick={() => settingsSheet.show('Storage')}>
+            Storage…
+          </DropdownMenuItem>
           <DropdownMenuItem onClick={() => setSummarizing(true)}>
             Summarize this Tree…
           </DropdownMenuItem>

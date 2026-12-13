@@ -1,15 +1,4 @@
-import type {PermissionMode} from '#modules/permissions/main'
-import type {
-  Capabilities,
-  Connection,
-  Model,
-  SandboxAvailability,
-  SignInUpdate,
-  Usage,
-} from '#modules/providers/main'
-import type {ApprovalAnswer, ReplyEvent} from '#modules/turns/main'
-import type {OneShotRequest} from './one-shot'
-import type {SignInRequest} from './sign-in-request'
+import type {ReplyEvent} from '#modules/turns/main'
 
 import {HostAttachmentSchema} from '#modules/attachments/main'
 import {McpServerConfigSchema} from '#modules/mcp-servers/main'
@@ -19,7 +8,6 @@ import {
 } from '#modules/permissions/main'
 import {
   CapabilitiesSchema,
-  McpServerStatusEvent,
   ModelSchema,
   SandboxAvailabilitySchema,
   SignInUpdateSchema,
@@ -37,6 +25,13 @@ import {
 import {z} from 'zod'
 
 import {
+  HostMcpServerStatusMessage,
+  McpCheckRequestSchema,
+  McpSignInFinishedMessage,
+  McpSignInPageMessage,
+  McpSignInRequestSchema,
+} from './mcp'
+import {
   OneShotFinishedMessage,
   OneShotRequestSchema,
   OneShotTextMessage,
@@ -46,6 +41,23 @@ import {
   SessionStoreValueSchema,
 } from './session-store'
 import {SignInRequestSchema} from './sign-in-request'
+
+export type {ProviderDriver} from './driver'
+
+export {
+  HostMcpServerStatusMessage,
+  McpCheckRequestSchema,
+  McpSignInFinishedMessage,
+  McpSignInPageMessage,
+  McpSignInRequestSchema,
+} from './mcp'
+
+export type {
+  HostMcpServerStatus,
+  McpCheckRequest,
+  McpSignInFinished,
+  McpSignInRequest,
+} from './mcp'
 
 export * from './session-store'
 
@@ -237,83 +249,6 @@ export function isReplyEvent(event: StartReplyEvent): event is ReplyEvent {
   return replyEventTypes.has(event.type)
 }
 
-export const McpSignInRequestSchema = z.strictObject({
-  server: McpServerConfigSchema,
-  vendorProgram: SignInRequestSchema,
-})
-
-export type McpSignInRequest = z.infer<typeof McpSignInRequestSchema>
-
-export const McpCheckRequestSchema = z.strictObject({
-  servers: z.array(McpServerConfigSchema).min(1),
-  vendorProgram: SignInRequestSchema,
-})
-
-export type McpCheckRequest = z.infer<typeof McpCheckRequestSchema>
-
-/** A host knows its own Provider: main adds it. */
-export const HostMcpServerStatusMessage = McpServerStatusEvent.omit({
-  provider: true,
-})
-
-export type HostMcpServerStatus = z.infer<typeof HostMcpServerStatusMessage>
-
-export interface ProviderDriver {
-  readonly capabilities: Capabilities
-  readConnection(): Promise<Connection>
-  signIn(request: SignInRequest): AsyncIterable<SignInUpdate>
-  signInPageOpened(): void
-  submitSignInCode(code: string): void
-  cancelSignIn(): void
-  listModels(vendorProgram: SignInRequest): Promise<Model[]>
-  onModelsChanged(listener: (models: Model[]) => void): void
-  /**
-   * Also run before each session, whose result reaches the same listeners with
-   * the mode of the Reply it runs for.
-   */
-  probeSandbox(
-    vendorProgram: SignInRequest,
-    replyMode?: PermissionMode
-  ): Promise<SandboxAvailability>
-  onSandboxProbed(listener: (probed: SandboxProbed) => void): void
-  smallestModel(): Promise<string | null>
-  readUsage(): Promise<Usage>
-  /** Ends with `RUN_FINISHED`, even after `stop`. */
-  startReply(request: ReplyRequest): AsyncIterable<StartReplyEvent>
-  stop(replyId: string): Promise<void>
-  answerApproval(approvalId: string, answer: ApprovalAnswer): Promise<void>
-  forkSession(input: {
-    session: SessionRef
-    atMessageId: string
-  }): Promise<SessionRef>
-  /**
-   * True once the session no longer holds `dropFrom`; false when the cut waits
-   * for the next Reply.
-   */
-  cutSession(input: {
-    session: DeletionCut
-    vendorProgram: SignInRequest
-  }): Promise<boolean>
-  /**
-   * Once `signal` aborts, a driver still waiting ends its vendor program.
-   * `onText` gets the answer as it's written; the result is the whole of it.
-   */
-  runOneShot(
-    input: OneShotRequest,
-    signal: AbortSignal,
-    onText?: (delta: string) => void
-  ): Promise<string>
-  /** Resolves once the vendor program holds the server's tokens. */
-  mcpSignIn(
-    request: McpSignInRequest,
-    openPage: (url: string) => void,
-    signal: AbortSignal
-  ): Promise<void>
-  /** Starts the vendor program with no Prompt; resolves once it has stopped. */
-  checkMcpServers(request: McpCheckRequest): Promise<void>
-  onMcpServerStatus(listener: (status: HostMcpServerStatus) => void): void
-}
-
 export const HostCommandSchema = z.discriminatedUnion('type', [
   z.strictObject({type: z.literal('reply.start'), request: ReplyRequestSchema}),
   z.strictObject({type: z.literal('reply.stop'), replyId: z.uuid()}),
@@ -327,6 +262,11 @@ export const HostCommandSchema = z.discriminatedUnion('type', [
     treeId: z.uuid(),
     replyId: z.uuid(),
     session: DeletionCutSchema,
+    vendorProgram: SignInRequestSchema,
+  }),
+  z.strictObject({
+    type: z.literal('session.delete'),
+    sessionIds: z.array(z.string().min(1)).min(1),
     vendorProgram: SignInRequestSchema,
   }),
   z.strictObject({
@@ -402,23 +342,6 @@ export const SandboxProbedMessage = z.strictObject({
 })
 
 export type SandboxProbed = Omit<z.infer<typeof SandboxProbedMessage>, 'type'>
-
-export const McpSignInPageMessage = z.strictObject({
-  type: z.literal('MCP_SIGN_IN_PAGE'),
-  requestId: z.string().min(1),
-  url: z.url(),
-})
-
-export const McpSignInFinishedMessage = z.strictObject({
-  type: z.literal('MCP_SIGN_IN_FINISHED'),
-  requestId: z.string().min(1),
-  outcome: z.discriminatedUnion('ok', [
-    z.strictObject({ok: z.literal(true)}),
-    z.strictObject({ok: z.literal(false), message: z.string()}),
-  ]),
-})
-
-export type McpSignInFinished = z.infer<typeof McpSignInFinishedMessage>
 
 export const SessionStoreMessage = z.strictObject({
   type: z.literal('SESSION_STORE'),

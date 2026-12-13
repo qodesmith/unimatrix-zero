@@ -178,6 +178,7 @@ export function createCodexDriver({
     },
     forkSession: notYet,
     cutSession: replies.cutSession,
+    deleteSessions: replies.deleteSessions,
     runOneShot: async (request, signal, onText) =>
       runCodexOneShot(
         {

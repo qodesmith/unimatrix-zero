@@ -44,6 +44,11 @@ export function useTreeDelete(treeIds: readonly string[]) {
 
   return {
     ask,
-    dialog: {...dialogView(state), onCancel: cancel, onConfirm: confirm},
+    dialog: {
+      ...dialogView(state),
+      treeIds,
+      onCancel: cancel,
+      onConfirm: confirm,
+    },
   }
 }

@@ -5,6 +5,7 @@ import type {ListedFile} from './listing'
 import type {Openable} from './opening'
 import type {TreeFileOpenWith} from '@uz/contract/commands'
 import type {
+  FileManager,
   TreeFile,
   TreeFileDetails,
   TreeFileId,
@@ -34,9 +35,14 @@ const {replies} = schema
 const GONE_FROM_DISK =
   'This Reply’s files are no longer in its folder. Open this version instead.'
 
-const FILE_MANAGERS: Partial<
-  Record<NodeJS.Platform, TreeFileDetails['fileManager']>
-> = {darwin: 'finder', win32: 'explorer'}
+const FILE_MANAGERS: Partial<Record<NodeJS.Platform, FileManager>> = {
+  darwin: 'finder',
+  win32: 'explorer',
+}
+
+export function fileManagerOf(platform: NodeJS.Platform): FileManager {
+  return FILE_MANAGERS[platform] ?? 'other'
+}
 
 export interface FilesContext {
   db: Database
@@ -321,7 +327,7 @@ export function createSnapshotFiles(context: FilesContext) {
           onDisk && context.linkedHead(file.treeId, file.replyId) !== null,
         editor: onDisk && !kind.link ? context.desktop.editor() : null,
         quickLook: context.desktop.platform === 'darwin' && !kind.link,
-        fileManager: FILE_MANAGERS[context.desktop.platform] ?? 'other',
+        fileManager: fileManagerOf(context.desktop.platform),
         modified: onDisk ? modifiedOf(file) : null,
       }
     },

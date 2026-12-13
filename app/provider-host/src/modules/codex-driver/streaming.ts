@@ -27,6 +27,7 @@ import {ProgramCrashed, createReplyRuns} from '#modules/reply-runs/main'
 import {userHome} from '#modules/sandbox/main'
 
 import {createTurnAsking} from './asking'
+import {deleteThreads} from './deletion'
 import {codexContent} from './input'
 import {readModels} from './models'
 import {limitLifts} from './rate-limits'
@@ -53,6 +54,8 @@ export interface CodexRepliesDeps {
 
 type CutRequest = Parameters<ProviderDriver['cutSession']>[0]
 
+type DeleteRequest = Parameters<ProviderDriver['deleteSessions']>[0]
+
 /** A Stop after the Reply's own turn completed still cut its Subagents short. */
 function stoppedIf(cutShort: boolean, finished: RunFinished): RunFinished {
   return cutShort && finished.status === 'complete'
@@ -68,6 +71,20 @@ function resumable(request: ReplyRequest) {
 export function createCodexReplies(deps: CodexRepliesDeps) {
   let limits: RateLimits = {primary: null, secondary: null}
   const cuts = new Map<string, Promise<unknown>>()
+  const replyingOn = new Map<string, number>()
+
+  function holdThread(threadId: string | undefined) {
+    if (threadId === undefined) return () => undefined
+
+    replyingOn.set(threadId, (replyingOn.get(threadId) ?? 0) + 1)
+
+    return () => {
+      const left = (replyingOn.get(threadId) ?? 1) - 1
+
+      if (left > 0) replyingOn.set(threadId, left)
+      else replyingOn.delete(threadId)
+    }
+  }
 
   function onRateLimits(notification: Notification) {
     if (notification.method !== 'account/rateLimits/updated') return
@@ -138,6 +155,20 @@ export function createCodexReplies(deps: CodexRepliesDeps) {
     return cutting
   }
 
+  async function deleteSessions({sessionIds, vendorProgram}: DeleteRequest) {
+    const unused = sessionIds.filter(id => !replyingOn.has(id))
+
+    if (unused.length === 0) return
+
+    const running = await claim(vendorProgram)
+
+    try {
+      await deleteThreads(running.server, unused)
+    } finally {
+      release(running)
+    }
+  }
+
   async function listModels(vendorProgram: SignInRequest) {
     const running = await claim(vendorProgram)
 
@@ -189,6 +220,7 @@ export function createCodexReplies(deps: CodexRepliesDeps) {
     })
 
     let unstoppable: (() => void) | null = null
+    const unhold = holdThread(thread.id)
 
     try {
       const started = await server.request('turn/start', {
@@ -291,6 +323,7 @@ export function createCodexReplies(deps: CodexRepliesDeps) {
         }
       }
     } finally {
+      unhold()
       unstoppable?.()
       asking.close()
       unlisten()
@@ -299,7 +332,7 @@ export function createCodexReplies(deps: CodexRepliesDeps) {
 
   // An app-server that exited while idle answers nothing, so try once more on
   // a new one. Codex keeps a cut on disk, so the retry doesn't cut again.
-  async function* write(
+  async function* writeHeld(
     request: ReplyRequest,
     run: ReplyRun
   ): AsyncGenerator<WriteReplyEvent, Ending> {
@@ -372,9 +405,23 @@ export function createCodexReplies(deps: CodexRepliesDeps) {
     }
   }
 
+  async function* write(
+    request: ReplyRequest,
+    run: ReplyRun
+  ): AsyncGenerator<WriteReplyEvent, Ending> {
+    const unhold = holdThread(request.session?.sessionId)
+
+    try {
+      return yield* writeHeld(request, run)
+    } finally {
+      unhold()
+    }
+  }
+
   return {
     ...createReplyRuns(write),
     cutSession,
+    deleteSessions,
     listModels,
     mcpSignedIn,
   }

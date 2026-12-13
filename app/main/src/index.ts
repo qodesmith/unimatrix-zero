@@ -38,6 +38,7 @@ import {createSearch} from '#modules/search/main'
 import {createSessions} from '#modules/sessions/main'
 import {createSettings} from '#modules/settings/main'
 import {createSkills} from '#modules/skills/main'
+import {createStorage} from '#modules/storage/main'
 import {createSummaries} from '#modules/summaries/main'
 import {createSystemPrompts} from '#modules/system-prompts/main'
 import {createThemes} from '#modules/themes/main'
@@ -52,13 +53,13 @@ import {
 import {createTreeRows, createTrees} from '#modules/trees/main'
 import {createTurns} from '#modules/turns/main'
 import {
-  adminAsksFolderOf,
   adminFolderFor,
+  adminSystemFor,
   gitTargetFor,
   needsNewerLinux,
   providersFolderOf,
-  readGlibcVersion,
   signInRequestFor,
+  thisMachine,
 } from '#modules/vendor-programs/main'
 import {
   createWindow,
@@ -228,26 +229,12 @@ function openWindow(db: Database) {
     },
   })
 
-  const machine = {
-    userData: app.getPath('userData'),
-    platform: process.platform,
-    arch: process.arch,
-    glibcVersion: readGlibcVersion(),
-  }
+  const machine = thisMachine(app.getPath('userData'))
 
   const adminCommands = startAdminCommands({
     arch: machine.arch,
     folder: adminFolderFor(machine),
-    system:
-      process.platform === 'win32'
-        ? {windows: {builds: bundle.adminExes}}
-        : {
-            asks: adminAsksFolderOf(
-              machine.userData,
-              os.tmpdir(),
-              os.userInfo().uid
-            ),
-          },
+    system: adminSystemFor(machine, bundle.adminExes),
     ask: async request => adminAsks.ask(request),
     replyAt: folder =>
       replyRunningAt(turns.streaming(), treeFiles.folderOfReply, folder),
@@ -364,6 +351,22 @@ function openWindow(db: Database) {
 
   connections.startConnected()
 
+  const storage = createStorage({
+    db,
+    userData: machine.userData,
+    treeFiles,
+    attachments,
+    hosts,
+    vendorProgramFor: provider => signInRequestFor(provider, machine),
+    streaming: () => turns.streaming().length > 0,
+    desktop,
+    onFailure: ({message}) => {
+      process.stderr.write(`Storage cleanup: ${message}\n`)
+    },
+  })
+
+  storage.sweepAfterLaunch()
+
   const exports = createExports({
     trees,
     turns,
@@ -385,6 +388,7 @@ function openWindow(db: Database) {
       connections,
       attachments,
       exports,
+      storage,
       summaries: createSummaries({
         exports,
         turns,

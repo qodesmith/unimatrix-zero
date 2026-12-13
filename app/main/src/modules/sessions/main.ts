@@ -13,6 +13,14 @@ import {schema} from '#modules/database/main'
 import {SessionEntrySchema} from '@uz/contract/host'
 import {and, asc, eq, isNotNull, lte, max} from 'drizzle-orm'
 
+export {
+  deleteUnreferencedSessions,
+  sessionKey,
+  sessionReferences,
+  type KeptSession,
+  sessionSizes,
+} from './references'
+
 const {sessionEntries, sessionFiles} = schema
 
 function encode(entry: SessionEntry) {

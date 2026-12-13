@@ -4,6 +4,7 @@ import type {ProviderId} from '@uz/contract/providers'
 import type {ProgramTarget} from '@uz/vendor-program'
 
 import {ManifestSchema, PlatformSchema} from '@uz/contract/manifest'
+import os from 'node:os'
 import path from 'node:path'
 import {z} from 'zod'
 
@@ -34,6 +35,15 @@ export function readGlibcVersion() {
   const parsed = ProcessReportSchema.safeParse(process.report.getReport())
 
   return parsed.success ? parsed.data.header.glibcVersionRuntime : undefined
+}
+
+export function thisMachine(userData: string): Machine {
+  return {
+    userData,
+    platform: process.platform,
+    arch: process.arch,
+    glibcVersion: readGlibcVersion(),
+  }
 }
 
 /** Dugite-native's Linux builds need glibc 2.34 or newer (ADR 0024). */
@@ -130,6 +140,18 @@ function helpersFor(
  */
 export function adminAsksFolderOf(userData: string, temp: string, uid: number) {
   return path.join(temp, `uz-admin-${uid}-${path.basename(userData)}`)
+}
+
+export function adminSystemFor(machine: Machine, windowsBuilds: string) {
+  return machine.platform === 'win32'
+    ? {windows: {builds: windowsBuilds}}
+    : {
+        asks: adminAsksFolderOf(
+          machine.userData,
+          os.tmpdir(),
+          os.userInfo().uid
+        ),
+      }
 }
 
 export function providersFolderOf(userData: string) {

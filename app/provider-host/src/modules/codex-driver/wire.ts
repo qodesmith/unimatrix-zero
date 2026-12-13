@@ -107,6 +107,7 @@ export const RESPONSES = {
   'thread/fork': OpenedThreadSchema,
   'thread/read': z.looseObject({thread: ThreadSchema}),
   'thread/unsubscribe': z.looseObject({}),
+  'thread/delete': z.looseObject({}),
   'thread/revert': z.looseObject({thread: ThreadSchema}),
   'thread/inject_items': z.looseObject({}),
   'thread/turns/list': z.looseObject({
@@ -385,10 +386,7 @@ export const NotificationSchema = z.discriminatedUnion('method', [
   notification('item/completed', z.looseObject({...inTurn, item: ItemSchema})),
   notification(
     'thread/tokenUsage/updated',
-    z.looseObject({
-      ...inTurn,
-      tokenUsage: ThreadTokenUsageSchema,
-    })
+    z.looseObject({...inTurn, tokenUsage: ThreadTokenUsageSchema})
   ),
   // One per retry of a failed request. When Codex gives up, the failure comes
   // with `turn/completed`.

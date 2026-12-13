@@ -15,7 +15,7 @@ const NOT_OPENED = {
     'The app opens only documents, and this kind of file can run as a program.',
 } satisfies Record<NonNullable<TreeFileDetails['notOpened']>, string>
 
-const REVEAL = {
+export const REVEAL = {
   finder: 'Reveal in Finder',
   explorer: 'Show in File Explorer',
   other: 'Show in folder',
