@@ -98,7 +98,6 @@ export function createArchives(deps: ArchivesDeps) {
     return `${safeName(tree ? treeName(tree) : '', 'Tree')}${ARCHIVE_EXTENSION}`
   }
 
-  /** Null when the Tree is gone. */
   async function plan(target: ArchiveTarget) {
     const treeIds = treeIdsOf(target)
 

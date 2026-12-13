@@ -24,7 +24,7 @@ import {createHash} from 'node:crypto'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import {afterEach, beforeEach, describe, expect, inject, it} from 'vitest'
+import {afterEach, beforeEach, describe, expect, inject, it, vi} from 'vitest'
 
 import {
   ArchiveManifestSchema,
@@ -143,6 +143,7 @@ function removeWritable(folder: string) {
 }
 
 afterEach(async () => {
+  vi.unstubAllEnvs()
   await Promise.all(snapshots)
   db.$client.close()
   removeWritable(userData)
@@ -164,7 +165,7 @@ function newArchives() {
     systemPrompts: createSystemPrompts(db, settings()),
     themes: createThemes(db, {pickSaveFile: async () => null}),
     desktop: {pickSaveFile: async () => picked},
-    now: () => new Date('2026-12-13T12:00:00.000Z'),
+    now: () => new Date('2026-12-14T04:30:00.000Z'),
     freeSpace: async folder => {
       measured.push(folder)
 
@@ -534,6 +535,7 @@ describe('archiving everything', () => {
   })
 
   it('names the file by the day and counts Settings, the library and Themes', async () => {
+    vi.stubEnv('TZ', 'America/New_York')
     const contents = await newArchives().contents({kind: 'everything'})
 
     expect(contents?.name).toBe('Unimatrix Zero 2026-12-13.uzarchive')

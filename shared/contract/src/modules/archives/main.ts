@@ -18,6 +18,7 @@ const ArchivePartsSchema = z.strictObject({
   attachments: Bytes,
   treeFiles: Bytes,
   providerSessions: Bytes,
+  /** Settings, the library and Themes; null for one Tree. */
   appData: Bytes.nullable(),
 })
 
@@ -25,7 +26,6 @@ export const ARCHIVE_PARTS = ArchivePartsSchema.keyof().options
 
 export type ArchivePart = keyof z.infer<typeof ArchivePartsSchema>
 
-/** `appData` (Settings, the library and Themes) is null for one Tree. */
 export const ArchiveContentsSchema = z.strictObject({
   name: z.string().min(1),
   trees: z.int().nonnegative(),
