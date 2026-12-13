@@ -11,6 +11,7 @@ import {expect, it} from 'vitest'
 import {render} from 'vitest-browser-react'
 import {page, userEvent} from 'vitest/browser'
 
+import {archiveLine, partRows} from '../archive-words'
 import {ArchiveDialog} from './ArchiveDialog'
 
 const TREE = '00000000-0000-4000-8000-000000000000'
@@ -72,18 +73,31 @@ function fakeMain(
   }
 }
 
-function Opened({of}: {of: ArchiveOf}) {
+function Opened({of, changes}: {of: ArchiveOf; changes: boolean[]}) {
   const [open, setOpen] = useState(true)
 
-  return <ArchiveDialog open={open} onOpenChange={setOpen} of={of} />
+  return (
+    <ArchiveDialog
+      open={open}
+      onOpenChange={next => {
+        changes.push(next)
+        setOpen(next)
+      }}
+      of={of}
+    />
+  )
 }
 
 async function renderDialog(of: ArchiveOf) {
+  const changes: boolean[] = []
+
   await render(
     <QueryClientProvider client={new QueryClient()}>
-      <Opened of={of} />
+      <Opened of={of} changes={changes} />
     </QueryClientProvider>
   )
+
+  return changes
 }
 
 function dialog() {
@@ -117,13 +131,9 @@ it('lists what one Tree’s Archive holds, with sizes and a total, and asks main
   await expect
     .element(dialog().getByRole('heading'))
     .toHaveTextContent('Archive “Lisbon trip”')
-  await expect.poll(rows).toEqual([
-    ['Turns and System prompts', '2 MiB'],
-    ['Attachments', 'none'],
-    ['The Tree’s files, every version', '30 MiB'],
-    ['Provider sessions, so Threads continue exactly', '4 MiB'],
-    ['About', '36 MiB'],
-  ])
+  await expect
+    .poll(rows)
+    .toEqual([...partRows(LISBON_TREE, LISBON.parts), ['About', '36 MiB']])
   expect(main.ofType('archive.contents')).toEqual([
     {type: 'archive.contents', target: {kind: 'tree', treeId: TREE}},
   ])
@@ -155,9 +165,7 @@ it('archives everything, and when it doesn’t fit, says how much space it needs
     .toHaveTextContent('Archive everything')
   await expect
     .element(dialog())
-    .toHaveAccessibleDescription(
-      'All 3 Trees plus your Settings, in one file you can restore later. Sign-ins are never included.'
-    )
+    .toHaveAccessibleDescription(archiveLine({kind: 'everything'}, 3))
   await expect
     .element(dialog().getByRole('alert'))
     .toHaveTextContent(
@@ -181,7 +189,7 @@ it('archives everything, and when it doesn’t fit, says how much space it needs
 it('saves the Tree’s Archive, reading Saving… and staying open until main answers, then closes', async () => {
   const {promise, resolve} = Promise.withResolvers<Save>()
   const main = fakeMain({ok: true, value: LISBON}, [promise])
-  await renderDialog(LISBON_TREE)
+  const changes = await renderDialog(LISBON_TREE)
   await expect
     .element(dialog().getByText('Lisbon trip.uzarchive'))
     .toBeVisible()
@@ -192,11 +200,12 @@ it('saves the Tree’s Archive, reading Saving… and staying open until main an
   const saving = dialog().getByRole('button', {name: 'Saving…'})
   await expect.element(saving).toBeDisabled()
   await userEvent.keyboard('{Escape}')
-  await expect.element(saving).toBeVisible()
+  expect(changes).toEqual([])
 
   resolve({ok: true, value: {saved: true}})
 
   await expect.element(dialog()).not.toBeInTheDocument()
+  expect(changes).toEqual([false])
   expect(main.ofType('archive.save')).toEqual([
     {type: 'archive.save', target: {kind: 'tree', treeId: TREE}},
   ])

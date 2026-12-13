@@ -17,6 +17,14 @@ it('says an Archive of everything holds more Trees in the plural', () => {
   )
 })
 
+it('says an Archive of one Tree holds everything in it and never sign-ins', () => {
+  expect(
+    archiveLine({kind: 'tree', treeId: TREE, treeName: 'Lisbon trip'}, 1)
+  ).toBe(
+    'Everything in this Tree, in one file you can restore later, on this computer or another. Sign-ins are never included.'
+  )
+})
+
 it('lists one Tree’s parts with its own files, says none for an empty part, and leaves out the app’s data', () => {
   expect(
     partRows(

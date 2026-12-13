@@ -596,7 +596,7 @@ describe('archiving everything', () => {
     ).toBe('everything')
   })
 
-  it('names the file by the day and counts Settings, the library and Themes', async () => {
+  it('names the file by the day and counts the app’s data', async () => {
     vi.stubEnv('TZ', 'America/New_York')
     const contents = await newArchives().contents({kind: 'everything'})
 
