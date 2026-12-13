@@ -1,4 +1,5 @@
 import type {Database} from '#modules/database/main'
+import type {Unlinked} from './cleanup'
 import type {Extractor} from './extractions'
 import type {FileMediaType} from './media-type'
 import type {Attachment} from '@uz/contract/attachments'
@@ -17,6 +18,13 @@ import {eq, inArray} from 'drizzle-orm'
 import {createHash} from 'node:crypto'
 import path from 'node:path'
 
+import {
+  extractionsOf,
+  pruneTreeLinks,
+  removeLinksWithoutTree,
+  removeTreeLinks,
+  removeUnlinked,
+} from './cleanup'
 import {extractionFor} from './extractions'
 import {makeTreeLinks} from './host'
 import {sniffMediaType} from './media-type'
@@ -30,6 +38,8 @@ import {
   readDropped,
 } from './originals'
 import {toAttachment} from './prompts'
+
+export type {Unlinked} from './cleanup'
 
 export {hostAttachments, treeLinksOf} from './host'
 
@@ -86,6 +96,9 @@ export function createAttachments({
   droppedPath,
   extract,
 }: AttachmentsDeps) {
+  /** The hashes of files written for a row not inserted yet. */
+  const adding: string[] = []
+
   function droppedPathOf(fileId: string) {
     const filePath = droppedPath(fileId)
 
@@ -121,11 +134,30 @@ export function createAttachments({
     refuseUnfit(file.bytes, file.name.trim() || 'the pasted file')
 
     const mediaType = sniffMediaType(file.bytes)
-    const name = safeName(file.name, mediaType)
     const sha256 = sha256Of(file.bytes)
-    await keepOriginal(dir, {sha256, name}, file.bytes)
-
     const shrunk = shrunkToKeep(mediaType, shrunkBytes)
+    const hashes = shrunk ? [sha256, shrunk.sha256] : [sha256]
+    adding.push(...hashes)
+
+    try {
+      return await keepFile({...file, mediaType, sha256}, shrunk)
+    } finally {
+      for (const hash of hashes) adding.splice(adding.indexOf(hash), 1)
+    }
+  }
+
+  async function keepFile(
+    file: {
+      name: string
+      bytes: Uint8Array
+      mediaType: FileMediaType
+      sha256: string
+    },
+    shrunk: ReturnType<typeof shrunkToKeep>
+  ) {
+    const {mediaType, sha256} = file
+    const name = safeName(file.name, mediaType)
+    await keepOriginal(dir, {sha256, name}, file.bytes)
 
     if (shrunk) await keepShrunk(dir, shrunk, shrunk.bytes)
 
@@ -224,5 +256,18 @@ export function createAttachments({
     makeTreeLinks(treeIds: string[]) {
       for (const treeId of treeIds) makeTreeLinks(links, treeId)
     },
+
+    /**
+     * A row no Prompt carries may be in an Input not sent yet: only one made
+     * before launch, or carried by a deleted Prompt, is known unused.
+     */
+    removeUnused(which: Unlinked) {
+      removeUnlinked(db, dir, new Set(adding), which)
+    },
+
+    extractionsOf: (sha256: string) => extractionsOf(dir, sha256),
+    pruneTreeLinks: (treeId: string) => pruneTreeLinks(db, links, treeId),
+    removeTreeLinks: (treeId: string) => removeTreeLinks(links, treeId),
+    removeLinksWithoutTree: () => removeLinksWithoutTree(db, links),
   }
 }

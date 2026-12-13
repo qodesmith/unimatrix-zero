@@ -23,6 +23,7 @@ import {MOST_LINKED_FILES, createLinking} from './linking'
 import {createLiveFolders} from './live-folders'
 import {notesOf} from './notes'
 import {createTreeQueue} from './queue'
+import {createRemoval} from './removal'
 import {createReplySnapshots} from './reply-snapshots'
 import {
   changesFrom,
@@ -44,6 +45,12 @@ import {
 export type {Desktop} from './desktop'
 
 export type {Claim} from './working-copies'
+
+export type {Branch} from './removal'
+
+export {branchWorkingCopies, treeFoldersOf} from './removal'
+
+export {fileManagerOf} from './files'
 
 export {clearCopies} from './location'
 
@@ -346,8 +353,11 @@ export function createTreeFiles({
     onFolderChanged,
   })
 
+  const removal = createRemoval({db, userData, git, queue})
+
   return {
     ...files,
+    ...removal,
     folderOfReply,
     threadFolder,
     workInFolder,

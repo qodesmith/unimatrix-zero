@@ -7,6 +7,7 @@ import type {
   McpTransport,
 } from '@uz/contract/mcp-servers'
 import type {ProviderId} from '@uz/contract/providers'
+import type {StorageTarget} from '@uz/contract/storage'
 import type {TreeTools} from '@uz/contract/tools'
 
 import {createAdminAsks} from '#modules/admin-asks/main'
@@ -79,6 +80,7 @@ let linkOutcome: 'linked' | 'canceled' | 'not-empty'
 let linkRequests: unknown[]
 let shownFiles: unknown[]
 let unwatchedTrees: string[]
+let cleanedAfter: StorageTarget[]
 let mcpSignIns: {provider: ProviderId; server: McpServerConfig}[]
 let mcpSignInsCanceled: {provider: ProviderId; serverId: string}[]
 let mcpChecks: {provider: ProviderId; serverIds: string[]}[]
@@ -103,6 +105,7 @@ beforeEach(async () => {
   linkRequests = []
   shownFiles = []
   unwatchedTrees = []
+  cleanedAfter = []
   downloadsAgain = 0
   const db = openDatabase({file: ':memory:', migrationsFolder})
   attachmentsDir = fs.mkdtempSync(path.join(os.tmpdir(), 'uz-commands-'))
@@ -278,6 +281,13 @@ beforeEach(async () => {
     }),
     exports: fromPartial({}),
     summaries: fromPartial({}),
+    storage: fromPartial({
+      deleting: <T>(target: StorageTarget, remove: () => T) => {
+        cleanedAfter.push(target)
+
+        return remove()
+      },
+    }),
     images: {
       load: async url => {
         loaded.push(url)
@@ -674,7 +684,7 @@ describe('a Tree’s row', () => {
     ])
   })
 
-  it('tells every window when a Prompt is deleted', async () => {
+  it('cleans up after a deleted Prompt and tells every window', async () => {
     const tree = await createTree()
     clock = new Date('2026-10-19T13:00:00.000Z')
     const root = await sendPrompt(tree.id, null)
@@ -691,6 +701,9 @@ describe('a Tree’s row', () => {
 
     const lastActiveAt = '2026-10-19T13:00:00.000Z'
 
+    expect(cleanedAfter).toEqual([
+      {kind: 'branch', treeId: tree.id, promptId: next.prompt.id},
+    ])
     expect(changed().at(-1)).toMatchObject({id: tree.id, lastActiveAt})
     expect((await listed())[0]?.lastActiveAt).toBe(lastActiveAt)
   })
@@ -733,7 +746,7 @@ describe('a Tree’s row', () => {
 })
 
 describe('deleting Trees', () => {
-  it('deletes several with their Turns, stops watching their folders and tells every window, skipping one already gone', async () => {
+  it('deletes several with their Turns, stops watching their folders, cleans up after them and tells every window, skipping one already gone', async () => {
     const [first, second, gone, kept] = [
       await createTree(),
       await createTree(),
@@ -747,6 +760,7 @@ describe('deleting Trees', () => {
     await send({type: 'trees.delete', treeIds: [gone.id]})
     published = []
     unwatchedTrees = []
+    cleanedAfter = []
 
     expect(
       await send({
@@ -754,6 +768,9 @@ describe('deleting Trees', () => {
         treeIds: [first.id, gone.id, second.id],
       })
     ).toEqual({ok: true, value: {}})
+    expect(cleanedAfter).toEqual([
+      {kind: 'trees', treeIds: [first.id, second.id]},
+    ])
     expect(published.filter(event => event.type === 'TREE_DELETED')).toEqual([
       {type: 'TREE_DELETED', treeId: first.id},
       {type: 'TREE_DELETED', treeId: second.id},
