@@ -251,19 +251,22 @@ export function createRemoval({db, userData, git, queue, report}: RemovalDeps) {
       ({ref, commit}) => !inTurns(live, ref) && !named.has(commit)
     )
 
-    if (gone.length > 0) {
-      await deleteRefs(
-        git,
-        store,
-        gone.map(({ref}) => ref)
-      )
-      fs.writeFileSync(path.join(store, OWED_GC), String(Date.now()))
-      await collectSoon(treeId)
-    } else if (!followUps.has(treeId) && owedSince(store) !== null) {
-      await collectSoon(treeId)
+    // A gc that fails, as on a full disk, still frees the large files.
+    try {
+      if (gone.length > 0) {
+        await deleteRefs(
+          git,
+          store,
+          gone.map(({ref}) => ref)
+        )
+        fs.writeFileSync(path.join(store, OWED_GC), String(Date.now()))
+        await collectSoon(treeId)
+      } else if (!followUps.has(treeId) && owedSince(store) !== null) {
+        await collectSoon(treeId)
+      }
+    } finally {
+      await removeUnusedLargeFiles({db, git}, {treeId, store})
     }
-
-    await removeUnusedLargeFiles({db, git}, {treeId, store})
   }
 
   return {

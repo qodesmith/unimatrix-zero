@@ -17,7 +17,7 @@ export interface TurnIds {
 
 export const NO_TURNS: TurnIds = {promptIds: new Set(), replyIds: new Set()}
 
-interface SnapshotRef {
+export interface SnapshotRef {
   commit: string
   ref: string
 }

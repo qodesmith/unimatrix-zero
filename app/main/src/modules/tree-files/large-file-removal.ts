@@ -1,6 +1,6 @@
 import type {Database} from '#modules/database/main'
 import type {Git} from './git'
-import type {TurnIds} from './snapshot-refs'
+import type {SnapshotRef, TurnIds} from './snapshot-refs'
 
 import {schema} from '#modules/database/main'
 import {eq} from 'drizzle-orm'
@@ -52,17 +52,22 @@ async function largeFilesReached(git: Git, store: string, commits: string[]) {
   )
 }
 
-function workingCopiesWith(db: Database, treeId: string, {replyIds}: TurnIds) {
-  return new Set(
-    db
-      .select({id: workingCopies.id, headReplyId: workingCopies.headReplyId})
-      .from(workingCopies)
-      .where(eq(workingCopies.treeId, treeId))
-      .all()
-      .flatMap(({id, headReplyId}) =>
-        replyIds.has(headReplyId ?? '') ? [id] : []
-      )
-  )
+function workingCopiesHeadedBy(
+  db: Database,
+  treeId: string,
+  {replyIds}: TurnIds
+) {
+  return db
+    .select({
+      id: workingCopies.id,
+      headReplyId: workingCopies.headReplyId,
+      linkSnapshot: workingCopies.linkSnapshot,
+      handEdits: workingCopies.handEdits,
+    })
+    .from(workingCopies)
+    .where(eq(workingCopies.treeId, treeId))
+    .all()
+    .filter(({headReplyId}) => replyIds.has(headReplyId ?? ''))
 }
 
 /** Git doesn't count a Working copy's index as reachable. */
@@ -92,11 +97,10 @@ async function largeFilesIndexed(
 
 async function largeFilesInUseOutside(
   except: TurnIds,
+  refs: SnapshotRef[],
   {db, git}: Deps,
   {treeId, store}: TreeStore
 ) {
-  const refs = await snapshotRefs(git, store, [])
-
   // A running gc's index refs would bring back the indexes `except` leaves out.
   const commits = [
     ...refs.flatMap(({ref, commit}) =>
@@ -110,7 +114,7 @@ async function largeFilesInUseOutside(
     ...(await largeFilesIndexed(
       git,
       store,
-      workingCopiesWith(db, treeId, except)
+      new Set(workingCopiesHeadedBy(db, treeId, except).map(({id}) => id))
     )),
   ])
 }
@@ -123,17 +127,18 @@ export async function ownLargeFiles(
 ) {
   if (storedLargeFiles(tree.store).length === 0) return []
 
-  const refs = await snapshotRefs(deps.git, tree.store, ['refs/uz/'])
+  const refs = await snapshotRefs(deps.git, tree.store, [])
 
-  const reached = await largeFilesReached(
-    deps.git,
-    tree.store,
-    refs.flatMap(({ref, commit}) => (inTurns(turns, ref) ? [commit] : []))
-  )
+  const reached = await largeFilesReached(deps.git, tree.store, [
+    ...refs.flatMap(({ref, commit}) => (inTurns(turns, ref) ? [commit] : [])),
+    ...workingCopiesHeadedBy(deps.db, tree.treeId, turns)
+      .flatMap(({linkSnapshot, handEdits}) => [linkSnapshot, handEdits])
+      .filter(commit => commit !== null),
+  ])
 
   if (reached.size === 0) return []
 
-  const kept = await largeFilesInUseOutside(turns, deps, tree)
+  const kept = await largeFilesInUseOutside(turns, refs, deps, tree)
 
   return [...reached].flatMap(hash =>
     kept.has(hash) ? [] : [largeFileIn(tree.store, hash)]
@@ -145,7 +150,12 @@ export async function removeUnusedLargeFiles(deps: Deps, tree: TreeStore) {
 
   if (stored.length === 0) return
 
-  const used = await largeFilesInUseOutside(NO_TURNS, deps, tree)
+  const used = await largeFilesInUseOutside(
+    NO_TURNS,
+    await snapshotRefs(deps.git, tree.store, []),
+    deps,
+    tree
+  )
 
   for (const hash of stored.filter(name => !used.has(name))) {
     const file = largeFileIn(tree.store, hash)
