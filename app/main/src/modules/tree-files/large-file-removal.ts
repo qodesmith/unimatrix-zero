@@ -114,12 +114,12 @@ export async function ownLargeFiles(
 ) {
   if (storedLargeFiles(tree.store).length === 0) return []
 
-  const own = await snapshotRefs(deps.git, tree.store, ['refs/uz/'])
+  const refs = await snapshotRefs(deps.git, tree.store, ['refs/uz/'])
 
   const reached = await largeFilesReached(
     deps.git,
     tree.store,
-    own.flatMap(({ref, commit}) => (inTurns(turns, ref) ? [commit] : []))
+    refs.flatMap(({ref, commit}) => (inTurns(turns, ref) ? [commit] : []))
   )
 
   if (reached.size === 0) return []
@@ -131,7 +131,6 @@ export async function ownLargeFiles(
   )
 }
 
-/** The app keeps each copy read-only, and Windows won't delete one. */
 export async function removeUnusedLargeFiles(deps: Deps, tree: TreeStore) {
   const stored = storedLargeFiles(tree.store)
 
@@ -142,6 +141,7 @@ export async function removeUnusedLargeFiles(deps: Deps, tree: TreeStore) {
   for (const hash of stored.filter(name => !used.has(name))) {
     const file = largeFileIn(tree.store, hash)
 
+    // The app keeps each copy read-only, and Windows won't delete one.
     if (process.platform === 'win32') {
       await fs.promises.chmod(file, 0o600).catch(() => undefined)
     }

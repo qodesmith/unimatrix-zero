@@ -570,7 +570,7 @@ describe('cleanup after deleting a Prompt', () => {
     expect(failures).toEqual([])
   })
 
-  it('removes a large file only its Snapshots point to, and keeps one a remaining Snapshot, a named commit or a Working copy’s index points to', async () => {
+  it('removes a large file only its Snapshots point to and counts only that one in its figure, and keeps one a remaining Snapshot, a named commit or a Working copy’s index points to', async () => {
     const treeId = newTree()
     const first = await send(treeId, null)
     aiWritesLarge(first.replyId, 'above.mp4', 'above-')
@@ -641,6 +641,16 @@ describe('cleanup after deleting a Prompt', () => {
 
     expect(largeFilesIn(treeId)).toEqual(
       [above, gone, named, edited, linked, indexed].toSorted()
+    )
+
+    const measured = await storage.breakdown({
+      kind: 'prompt',
+      treeId,
+      promptId: second.promptId,
+    })
+
+    expect(measured?.largeFiles).toBe(
+      onDisk(path.join(largeFilesFolderOf(treeId), gone))
     )
 
     storage.deleting({kind: 'prompt', treeId, promptId: second.promptId}, () =>
