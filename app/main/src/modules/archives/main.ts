@@ -12,9 +12,8 @@ import {safeName, saving} from '#modules/exports/main'
 import {
   ARCHIVE_EXTENSION,
   archiveFits,
-  spaceNeededFor,
+  notEnoughSpace,
 } from '@uz/contract/archives'
-import {formatSize} from '@uz/contract/sizes'
 import {treeName} from '@uz/contract/trees'
 import {randomUUID} from 'node:crypto'
 import fs from 'node:fs/promises'
@@ -54,12 +53,6 @@ async function freeOn(folder: string) {
 
 function day(at: Date) {
   return at.toISOString().slice(0, 10)
-}
-
-function notEnoughSpace(needed: number, free: number) {
-  return new Error(
-    `Not enough space there: saving the Archive needs ${formatSize(spaceNeededFor(needed))} free, with 1 GiB to spare, and only ${formatSize(free)} is free. Save it to another drive, or free up space.`
-  )
 }
 
 /** Settings, the System prompt library and Themes: never sign-ins or tokens. */
@@ -217,7 +210,9 @@ export function createArchives(deps: ArchivesDeps) {
       const free = await freeSpace(path.dirname(file))
 
       if (!archiveFits(planned.needed, free)) {
-        throw notEnoughSpace(planned.needed, free)
+        throw new Error(
+          `Not enough space there: ${notEnoughSpace(planned.needed, free)}`
+        )
       }
 
       await saving('Archive', async () => write(target, planned, file))

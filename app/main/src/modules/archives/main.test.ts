@@ -14,7 +14,7 @@ import {createTrees} from '#modules/trees/main'
 import {createTurns} from '#modules/turns/main'
 import {fromPartial} from '@total-typescript/shoehorn'
 import {spaceNeededFor} from '@uz/contract/archives'
-import {MIB} from '@uz/contract/sizes'
+import {GIB, MIB} from '@uz/contract/sizes'
 import {hearth} from '@uz/contract/theme'
 import {DEFAULT_TREE_TOOLS} from '@uz/contract/tools'
 import {eq} from 'drizzle-orm'
@@ -34,8 +34,6 @@ import {
 import {createArchives} from './main'
 
 const migrationsFolder = path.resolve(import.meta.dirname, '../../../drizzle')
-
-const GIB = 1024 * MIB
 
 const PNG = Uint8Array.from([
   0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0x0d,
@@ -244,7 +242,7 @@ function sha256(bytes: Uint8Array) {
 
 /**
  * A Tree with one attachment under two names, an image with its shrunk copy,
- * a Snapshot holding a large file, and a session.
+ * a Snapshot holding a large file, and a session with a Compaction.
  */
 async function fixtureTree(title: string) {
   const treeId = newTree(title)
@@ -272,6 +270,15 @@ async function fixtureTree(title: string) {
   await finish(treeId, replyId)
   keepSession(replyId, `session-${title}`)
 
+  db.insert(schema.compactions)
+    .values({
+      provider: 'claude',
+      sessionId: `session-${title}`,
+      boundaryId: 'boundary-1',
+      replyId,
+    })
+    .run()
+
   return {treeId, replyId}
 }
 
@@ -293,7 +300,7 @@ function bundleHeads(bundle: Uint8Array | undefined) {
 }
 
 describe('archiving one Tree', () => {
-  it('holds exactly the documented pieces: the Tree’s document, its store as a bundle with its large files, each attachment once under every name with its shrunk copy, and its session, but no Extraction', async () => {
+  it('holds exactly the documented pieces: the Tree’s document, its store as a bundle with its large files, each attachment once under every name with its shrunk copy, and its session with its Compaction, but no Extraction', async () => {
     const {treeId, replyId} = await fixtureTree('Budget')
 
     expect(await newArchives().save({kind: 'tree', treeId})).toEqual({
@@ -346,6 +353,14 @@ describe('archiving one Tree', () => {
       title: 'Budget',
       replies: [{id: replyId, sessionId: 'session-Budget'}],
       sessions: [{provider: 'claude', sessionId: 'session-Budget'}],
+      compactions: [
+        {
+          provider: 'claude',
+          sessionId: 'session-Budget',
+          boundaryId: 'boundary-1',
+          replyId,
+        },
+      ],
     })
     expect(document.prompts[0]?.attachmentIds).toEqual(
       document.attachments.map(({id}) => id)
@@ -451,7 +466,7 @@ describe('archiving one Tree', () => {
 })
 
 describe('archiving everything', () => {
-  it('holds every Tree plus Settings, the user’s own System prompts and Themes, and never a sign-in or an MCP token', async () => {
+  it('holds every Tree, each with only its own sessions, plus Settings, the user’s own System prompts and Themes, and never a sign-in or an MCP token', async () => {
     const first = await fixtureTree('Budget')
     const second = newTree('Empty')
     settings().update({fontSize: 20})
@@ -496,6 +511,11 @@ describe('archiving everything', () => {
         `trees/${second}/tree.json`,
       ].toSorted()
     )
+    expect(
+      ArchivedTreeSchema.parse(
+        JSON.parse(text(entries[`trees/${second}/tree.json`]))
+      ).sessions
+    ).toEqual([])
     expect(JSON.parse(text(entries['settings.json']))).toMatchObject({
       fontSize: 20,
     })

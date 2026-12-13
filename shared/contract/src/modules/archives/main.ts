@@ -1,3 +1,4 @@
+import {GIB, formatSize} from '#modules/sizes/main'
 import {z} from 'zod'
 
 export const ARCHIVE_EXTENSION = '.uzarchive'
@@ -42,10 +43,12 @@ export const ArchiveContentsSchema = z.strictObject({
 
 export type ArchiveContents = z.infer<typeof ArchiveContentsSchema>
 
-const GIB = 1024 * 1024 * 1024
-
 export function spaceNeededFor(bytes: number) {
   return bytes + GIB
+}
+
+export function notEnoughSpace(needed: number, free: number) {
+  return `saving the Archive needs ${formatSize(spaceNeededFor(needed))} free, with 1 GiB to spare, and only ${formatSize(free)} is free. Save it to another drive, or free up space.`
 }
 
 export function archiveFits(bytes: number, free: number) {

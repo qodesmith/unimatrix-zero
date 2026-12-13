@@ -14,7 +14,7 @@ import {
 } from '#shadcn/ui/dialog'
 import {Spinner} from '#shadcn/ui/spinner'
 import {Table, TableBody, TableCell, TableRow} from '#shadcn/ui/table'
-import {ARCHIVE_PARTS, archiveFits, spaceNeededFor} from '@uz/contract/archives'
+import {ARCHIVE_PARTS, archiveFits, notEnoughSpace} from '@uz/contract/archives'
 import {formatSize} from '@uz/contract/sizes'
 
 import {archiveLine} from '../archive-words'
@@ -100,7 +100,7 @@ function ArchiveBody({of, save, onSaved}: ArchiveBodyProps) {
       {!fits && (
         <Alert variant="destructive">
           <AlertDescription>
-            {`Not enough space: this needs ${formatSize(spaceNeededFor(needed))} free (the Archive plus 1 GiB to spare), and only ${formatSize(free)} is free. Save it to another drive, or free up space.`}
+            {`Not enough space: ${notEnoughSpace(needed, free)}`}
           </AlertDescription>
         </Alert>
       )}

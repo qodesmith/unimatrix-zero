@@ -4,7 +4,8 @@ import type {Bridge} from '@uz/contract/bridge'
 import type {Command, CommandOutcome} from '@uz/contract/commands'
 
 import {QueryClient, QueryClientProvider} from '@tanstack/react-query'
-import {MIB} from '@uz/contract/sizes'
+import {notEnoughSpace} from '@uz/contract/archives'
+import {GIB, MIB} from '@uz/contract/sizes'
 import {useState} from 'react'
 import {expect, it} from 'vitest'
 import {render} from 'vitest-browser-react'
@@ -13,8 +14,6 @@ import {page, userEvent} from 'vitest/browser'
 import {ArchiveDialog} from './ArchiveDialog'
 
 const TREE = '00000000-0000-4000-8000-000000000000'
-
-const GIB = 1024 * MIB
 
 type Save = CommandOutcome<'archive.save'>
 
@@ -100,8 +99,7 @@ function rows() {
     )
 }
 
-const NO_ROOM =
-  'Not enough space there: the Archive needs 1 GiB free (its size plus 1 GiB to spare), and only 500 MiB is free. Save it to another drive, or free up space.'
+const NO_ROOM = `Not enough space there: ${notEnoughSpace(LISBON.needed, 500 * MIB)}`
 
 const LISBON_TREE: ArchiveOf = {
   kind: 'tree',
@@ -168,7 +166,7 @@ it('archives everything with the app’s own data, and when it doesn’t fit, sa
   await expect
     .element(dialog().getByRole('alert'))
     .toHaveTextContent(
-      'Not enough space: this needs 1.6 GiB free (the Archive plus 1 GiB to spare), and only 1.5 GiB is free. Save it to another drive, or free up space.'
+      'Not enough space: saving the Archive needs 1.6 GiB free, with 1 GiB to spare, and only 1.5 GiB is free. Save it to another drive, or free up space.'
     )
   expect(
     dialog().getByRole('button', {name: 'Save Archive…'}).query()

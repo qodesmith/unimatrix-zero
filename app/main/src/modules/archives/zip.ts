@@ -17,7 +17,6 @@ export interface ArchiveEntry {
 
 type ArchivedFile = ArchiveManifest['files'][number]
 
-/** Hashes each entry's bytes as they pass, for the manifest. */
 function hashing(path: string, done: (file: ArchivedFile) => void) {
   const hash = createHash('sha256')
   let size = 0

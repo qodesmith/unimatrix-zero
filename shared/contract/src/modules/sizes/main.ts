@@ -1,5 +1,7 @@
 export const MIB = 1024 * 1024
 
+export const GIB = 1024 * MIB
+
 const UNITS = ['KiB', 'MiB', 'GiB']
 
 function rounded(value: number) {

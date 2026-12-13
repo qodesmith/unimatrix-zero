@@ -42,7 +42,7 @@ async function bytesIn(folder: string): Promise<number> {
   return sizes.reduce<number>((sum, size) => sum + (size ?? 0), 0)
 }
 
-/** The large-file folder holds each file under its hash (ADR 0010). */
+/** The large-file folder holds each file under its hash. */
 async function largeFileEntries(userData: string, treeId: string) {
   const {largeFiles} = treeFoldersOf(userData, treeId)
   const names = await fs.readdir(largeFiles).catch(() => [])
@@ -131,7 +131,6 @@ function sessionEntries(db: Database, documents: ArchivedTree[]) {
   )
 }
 
-/** Session bytes travel as base64. */
 function base64Length(bytes: number) {
   return Math.ceil(bytes / 3) * 4
 }

@@ -94,10 +94,8 @@ function workingCopiesOf(db: Reader, treeId: string) {
 function sessionsOf(db: Reader, treeId: string) {
   const seen = new Map<string, ArchivedTree['sessions'][number]>()
 
-  for (const {treeId: owner, provider, sessionId} of sessionReferences(db)) {
-    if (owner === treeId) {
-      seen.set(sessionKey(provider, sessionId), {provider, sessionId})
-    }
+  for (const {provider, sessionId} of sessionReferences(db, treeId)) {
+    seen.set(sessionKey(provider, sessionId), {provider, sessionId})
   }
 
   return [...seen.values()]

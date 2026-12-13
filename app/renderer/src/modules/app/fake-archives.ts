@@ -2,7 +2,7 @@ import type {Command, CommandOutcome, CommandType} from '@uz/contract/commands'
 import type {Tree} from '@uz/contract/trees'
 
 import {ARCHIVE_EXTENSION} from '@uz/contract/archives'
-import {MIB} from '@uz/contract/sizes'
+import {GIB, MIB} from '@uz/contract/sizes'
 import {treeName} from '@uz/contract/trees'
 
 export type ArchiveCommand = Extract<Command, {type: `archive.${string}`}>
@@ -16,7 +16,7 @@ const PER_TREE = {
 
 const APP_DATA = 40 * 1024
 
-const FREE = 120 * 1024 * MIB
+const FREE = 120 * GIB
 
 export function isArchiveCommand(command: Command): command is ArchiveCommand {
   return command.type.startsWith('archive.')
