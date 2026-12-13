@@ -8,7 +8,13 @@ import fs from 'node:fs'
 
 import {indexIn, indexedWorkingCopies, namesIn} from './folder'
 import {largeFileIn, largeFilesAmong, largeFilesOf} from './large-files'
-import {NO_TURNS, inTurns, namedCommits, snapshotRefs} from './snapshot-refs'
+import {
+  INDEX_REFS,
+  NO_TURNS,
+  inTurns,
+  namedCommits,
+  snapshotRefs,
+} from './snapshot-refs'
 
 const {workingCopies} = schema
 
@@ -91,8 +97,11 @@ async function largeFilesInUseOutside(
 ) {
   const refs = await snapshotRefs(git, store, [])
 
+  // A running gc's index refs would bring back the indexes `except` leaves out.
   const commits = [
-    ...refs.flatMap(({ref, commit}) => (inTurns(except, ref) ? [] : [commit])),
+    ...refs.flatMap(({ref, commit}) =>
+      inTurns(except, ref) || ref.startsWith(INDEX_REFS) ? [] : [commit]
+    ),
     ...namedCommits(db, treeId, except),
   ]
 

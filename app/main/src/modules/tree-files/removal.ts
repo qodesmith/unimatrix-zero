@@ -22,6 +22,7 @@ import {
 import {ownLargeFiles, removeUnusedLargeFiles} from './large-file-removal'
 import {largeFilesOf} from './large-files'
 import {
+  INDEX_REFS,
   NO_TURNS,
   REPLY_REFS,
   USER_EDIT_REFS,
@@ -35,7 +36,6 @@ const {prompts, replies, trees, workingCopies} = schema
 
 const TREE_ID = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/u
 
-const INDEX_REFS = 'refs/uz/indexes/'
 const OWED_GC = 'uz-gc-owed'
 
 /** A gc keeps unreachable objects younger than this. */

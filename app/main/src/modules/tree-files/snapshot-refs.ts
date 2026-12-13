@@ -6,6 +6,7 @@ import {eq} from 'drizzle-orm'
 
 const {replies, workingCopies} = schema
 
+export const INDEX_REFS = 'refs/uz/indexes/'
 export const REPLY_REFS = 'refs/uz/replies/'
 export const USER_EDIT_REFS = 'refs/uz/user-edits/'
 
