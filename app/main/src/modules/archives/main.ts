@@ -1,0 +1,222 @@
+import type {Database} from '#modules/database/main'
+import type {SettingsStore} from '#modules/settings/main'
+import type {SystemPrompts} from '#modules/system-prompts/main'
+import type {Themes} from '#modules/themes/main'
+import type {Desktop, TreeFiles} from '#modules/tree-files/main'
+import type {Trees} from '#modules/trees/main'
+import type {ArchiveEntry} from './zip'
+import type {
+  ArchiveContents,
+  ArchiveManifest,
+  ArchiveTarget,
+} from '@uz/contract/archives'
+
+import {safeName, saving} from '#modules/exports/main'
+import {
+  ARCHIVE_EXTENSION,
+  ARCHIVE_FORMAT_ID,
+  ARCHIVE_FORMAT_VERSION,
+  ARCHIVE_PATHS,
+  ArchivedSystemPromptLibrarySchema,
+  ArchivedThemesSchema,
+  archiveFits,
+  spaceNeededFor,
+} from '@uz/contract/archives'
+import {formatSize} from '@uz/contract/sizes'
+import {treeName} from '@uz/contract/trees'
+import {randomUUID} from 'node:crypto'
+import fs from 'node:fs/promises'
+import path from 'node:path'
+
+import {planTrees} from './plan'
+import {fileEntry, jsonEntry, writeZip} from './zip'
+
+export interface ArchivesDeps {
+  db: Database
+  trees: Pick<Trees, 'get' | 'list'>
+  userData: string
+  attachmentsDir: string
+  /** Bundles wait here until they are zipped. */
+  tempDir: string
+  treeFiles: Pick<TreeFiles, 'bundleStore'>
+  settings: Pick<SettingsStore, 'read'>
+  systemPrompts: Pick<SystemPrompts, 'list'>
+  themes: Pick<Themes, 'list'>
+  desktop: Pick<Desktop, 'pickSaveFile'>
+  now: () => Date
+  freeSpace?: (folder: string) => Promise<number>
+}
+
+export type Archives = ReturnType<typeof createArchives>
+
+async function freeOn(folder: string) {
+  const {bavail, bsize} = await fs.statfs(folder)
+
+  return bavail * bsize
+}
+
+function day(at: Date) {
+  return at.toISOString().slice(0, 10)
+}
+
+function notEnoughSpace(total: number, free: number) {
+  return new Error(
+    `Not enough space there: the Archive needs ${formatSize(spaceNeededFor(total))} free (its size plus 1 GB to spare), and only ${formatSize(free)} is free. Save it to another drive, or free up space.`
+  )
+}
+
+/** Settings, the System prompt library and Themes: never sign-ins or tokens. */
+function appDataEntries({settings, systemPrompts, themes}: ArchivesDeps) {
+  return [
+    jsonEntry(ARCHIVE_PATHS.settings, settings.read()),
+    jsonEntry(
+      ARCHIVE_PATHS.systemPromptLibrary,
+      ArchivedSystemPromptLibrarySchema.parse(
+        systemPrompts.list().entries.filter(({preset}) => !preset)
+      )
+    ),
+    jsonEntry(
+      ARCHIVE_PATHS.themes,
+      ArchivedThemesSchema.parse(themes.list().filter(({builtIn}) => !builtIn))
+    ),
+  ]
+}
+
+/** One Tree, or every Tree plus the app's own data (ADR 0011). */
+export function createArchives(deps: ArchivesDeps) {
+  const {userData, tempDir, treeFiles, desktop, now} = deps
+  const freeSpace = deps.freeSpace ?? freeOn
+
+  function treeIdsOf(target: ArchiveTarget) {
+    if (target.kind === 'everything') {
+      return deps.trees.list().map(({id}) => id)
+    }
+
+    return deps.trees.get(target.treeId) ? [target.treeId] : null
+  }
+
+  function nameOf(target: ArchiveTarget) {
+    if (target.kind === 'everything') {
+      return `Unimatrix Zero ${day(now())}${ARCHIVE_EXTENSION}`
+    }
+
+    const tree = deps.trees.get(target.treeId)
+
+    return `${safeName(tree ? treeName(tree) : '', 'Tree')}${ARCHIVE_EXTENSION}`
+  }
+
+  /** Null when the Tree is gone. */
+  async function plan(target: ArchiveTarget) {
+    const treeIds = treeIdsOf(target)
+
+    if (treeIds === null) return null
+
+    const planned = await planTrees(deps, treeIds)
+    const appData = target.kind === 'everything' ? appDataEntries(deps) : null
+
+    const parts = {
+      ...planned.parts,
+      appData: appData?.reduce((sum, {size}) => sum + (size ?? 0), 0) ?? null,
+    }
+
+    return {
+      ...planned,
+      entries: [...planned.entries, ...(appData ?? [])],
+      parts,
+      total: Object.values(parts).reduce<number>((sum, n) => sum + (n ?? 0), 0),
+    }
+  }
+
+  async function bundles(treeIds: string[], folder: string) {
+    const entries: ArchiveEntry[] = []
+
+    for (const treeId of treeIds) {
+      const file = path.join(folder, `${treeId}.bundle`)
+
+      if (await treeFiles.bundleStore(treeId, file)) {
+        const {size} = await fs.stat(file)
+        entries.push(fileEntry(ARCHIVE_PATHS.bundle(treeId), file, size))
+      }
+    }
+
+    return entries
+  }
+
+  async function write(
+    target: ArchiveTarget,
+    planned: NonNullable<Awaited<ReturnType<typeof plan>>>,
+    file: string
+  ) {
+    const folder = await fs.mkdtemp(path.join(tempDir, 'archive-'))
+    const part = path.join(path.dirname(file), `.${randomUUID()}.part`)
+
+    function manifestOf(files: ArchiveManifest['files']): ArchiveManifest {
+      return {
+        id: ARCHIVE_FORMAT_ID,
+        version: ARCHIVE_FORMAT_VERSION,
+        kind: target.kind,
+        createdAt: now().toISOString(),
+        trees: planned.documents.map(({id, title}) => ({id, title})),
+        files,
+      }
+    }
+
+    try {
+      const stores = await bundles(
+        planned.documents.map(({id}) => id),
+        folder
+      )
+
+      await writeZip(
+        part,
+        [...planned.entries, ...stores],
+        manifestOf,
+        ARCHIVE_PATHS.manifest
+      )
+      await fs.rename(part, file)
+    } finally {
+      await fs.rm(part, {force: true})
+      await fs.rm(folder, {recursive: true, force: true})
+    }
+  }
+
+  return {
+    /** Null when the Tree is gone. */
+    async contents(target: ArchiveTarget): Promise<ArchiveContents | null> {
+      const planned = await plan(target)
+
+      if (!planned) return null
+
+      return {
+        name: nameOf(target),
+        trees: planned.documents.length,
+        parts: planned.parts,
+        total: planned.total,
+        free: await freeSpace(userData),
+      }
+    },
+
+    /** Null when the Tree is gone. Building re-hashes every file. */
+    async save(target: ArchiveTarget): Promise<{saved: boolean} | null> {
+      if (treeIdsOf(target) === null) return null
+
+      const file = await desktop.pickSaveFile(nameOf(target))
+
+      if (file === null) return {saved: false}
+
+      const planned = await plan(target)
+
+      if (!planned) return null
+
+      const free = await freeSpace(path.dirname(file))
+
+      if (!archiveFits(planned.total, free)) {
+        throw notEnoughSpace(planned.total, free)
+      }
+
+      await saving('Archive', async () => write(target, planned, file))
+
+      return {saved: true}
+    },
+  }
+}

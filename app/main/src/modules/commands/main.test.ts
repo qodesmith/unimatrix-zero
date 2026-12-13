@@ -280,6 +280,7 @@ beforeEach(async () => {
       extract: async () => ({type: 'unsupported'}),
     }),
     exports: fromPartial({}),
+    archives: fromPartial({}),
     summaries: fromPartial({}),
     storage: fromPartial({
       deleting: <T>(target: StorageTarget, remove: () => T) => {

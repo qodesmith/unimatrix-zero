@@ -11,6 +11,7 @@ import {
   serveBundle,
   serveFiles,
 } from '#modules/app-protocol/main'
+import {createArchives} from '#modules/archives/main'
 import {createAttachments} from '#modules/attachments/main'
 import {bundleFolders} from '#modules/bundle-folders/main'
 import {registerCommandChannel} from '#modules/commands/main'
@@ -388,6 +389,19 @@ function openWindow(db: Database) {
       connections,
       attachments,
       exports,
+      archives: createArchives({
+        db,
+        trees,
+        userData: machine.userData,
+        attachmentsDir,
+        tempDir: app.getPath('temp'),
+        treeFiles,
+        settings,
+        systemPrompts,
+        themes,
+        desktop,
+        now: () => new Date(),
+      }),
       storage,
       summaries: createSummaries({
         exports,

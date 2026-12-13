@@ -12,6 +12,7 @@ import {schema} from '#modules/database/main'
 import {and, isNull, ne} from 'drizzle-orm'
 import fs from 'node:fs'
 
+import {createBundling} from './bundle'
 import {changedFiles} from './changes'
 import {GitMissingError, errorOf} from './failures'
 import {createSnapshotFiles} from './files'
@@ -358,6 +359,7 @@ export function createTreeFiles({
   return {
     ...files,
     ...removal,
+    ...createBundling({git, queue, storeOf}),
     folderOfReply,
     threadFolder,
     workInFolder,
