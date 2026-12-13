@@ -23,6 +23,7 @@ export interface StorageDeps extends CleanupDeps {
   treeFiles: CleanupDeps['treeFiles'] & FiguresDeps['treeFiles']
   attachments: CleanupDeps['attachments'] & FiguresDeps['attachments']
   desktop: Pick<Desktop, 'reveal' | 'platform'>
+  afterLaunch?: (run: () => void) => void
 }
 
 export type Storage = ReturnType<typeof createStorage>
@@ -31,7 +32,10 @@ export type Storage = ReturnType<typeof createStorage>
  * Figures of what a deletion frees, and the cleanup after one, which runs in
  * the background and never blocks or throws to the caller.
  */
-export function createStorage(deps: StorageDeps) {
+export function createStorage({
+  afterLaunch = run => setTimeout(run, LAUNCH_SWEEP_DELAY_MS),
+  ...deps
+}: StorageDeps) {
   const {db, userData, desktop} = deps
   const launchedAt = new Date()
   const figures = createFigures(deps)
@@ -54,7 +58,6 @@ export function createStorage(deps: StorageDeps) {
       return measured && totalOf(measured)
     },
 
-    /** The Tree's first Working copy, else its store, else every Tree's folder. */
     reveal(treeId: string) {
       const {first, store} = treeFoldersOf(userData, treeId)
 
@@ -92,10 +95,9 @@ export function createStorage(deps: StorageDeps) {
 
     /** No Input holds a draft from before launch. */
     sweepAfterLaunch() {
-      setTimeout(() => cleanup.sweep(launchedAt), LAUNCH_SWEEP_DELAY_MS)
+      afterLaunch(() => cleanup.sweep(launchedAt))
     },
 
-    sweep: (since: Date) => cleanup.sweep(since),
     settled: async () => cleanup.settled(),
   }
 }

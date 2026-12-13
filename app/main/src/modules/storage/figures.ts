@@ -23,6 +23,7 @@ import {
   turnBytesOf,
   wholeTree,
 } from './census'
+import {errorOf} from './cleanup'
 import {diskUsage, diskUsageOf} from './disk-usage'
 
 const {trees} = schema
@@ -96,7 +97,7 @@ export function createFigures({
     try {
       return await treeFiles.branchHistoryBytes(treeId, branch)
     } catch (error) {
-      if (error instanceof Error) onFailure(error)
+      onFailure(errorOf(error))
 
       return 0
     }

@@ -4,6 +4,7 @@ import type {TreeFiles} from '#modules/tree-files/main'
 import type {Turns} from '#modules/turns/main'
 import type {Storage} from './main'
 import type {HostCommand} from '@uz/contract/host'
+import type {ProviderId} from '@uz/contract/providers'
 
 import {createAttachments} from '#modules/attachments/main'
 import {openDatabase, schema} from '#modules/database/main'
@@ -39,11 +40,19 @@ let linksDir: string
 let hostCommands: HostCommand[]
 let failures: Error[]
 let retries: (() => void)[]
+let launches: (() => void)[]
 let snapshots: Promise<void>[]
 let treeFiles: TreeFiles
 let turns: Turns
 let attachments: Attachments
 let storage: Storage
+
+const hosts = {
+  ready: () => true,
+  send: (_provider: string, command: HostCommand) => {
+    hostCommands.push(command)
+  },
+}
 
 beforeEach(() => {
   db = openDatabase({file: ':memory:', migrationsFolder})
@@ -53,14 +62,8 @@ beforeEach(() => {
   hostCommands = []
   failures = []
   retries = []
+  launches = []
   snapshots = []
-
-  const hosts = {
-    ready: () => true,
-    send: (_provider: string, command: HostCommand) => {
-      hostCommands.push(command)
-    },
-  }
 
   attachments = createAttachments({
     db,
@@ -111,7 +114,11 @@ beforeEach(() => {
     toolLibrariesFor: () => ({skills: [], skillRoots: [], mcpServers: []}),
   })
 
-  storage = createStorage({
+  storage = newStorage()
+})
+
+function newStorage() {
+  return createStorage({
     db,
     userData,
     treeFiles,
@@ -122,8 +129,9 @@ beforeEach(() => {
     desktop: {reveal: () => undefined, platform: 'darwin'},
     onFailure: error => failures.push(error),
     later: run => retries.push(run),
+    afterLaunch: run => launches.push(run),
   })
-})
+}
 
 /** Git writes objects read-only, and Windows won't delete a read-only file. */
 function removeWritable(folder: string) {
@@ -165,10 +173,11 @@ function startOf(replyId: string) {
 async function send(
   treeId: string,
   parentReplyId: string | null,
-  attachmentIds: string[] = []
+  attachmentIds: string[] = [],
+  provider: ProviderId = 'claude'
 ) {
   const sent = turns.sendPrompt({
-    model: {provider: 'claude', model: 'fake'},
+    model: {provider, model: 'fake'},
     treeId,
     parentReplyId,
     text: 'Hi',
@@ -187,8 +196,12 @@ function aiWrites(replyId: string, name: string, text: string) {
   fs.writeFileSync(path.join(folder, name), text)
 }
 
-async function finish(treeId: string, replyId: string) {
-  turns.hostEvent('claude', {
+async function finish(
+  treeId: string,
+  replyId: string,
+  provider: ProviderId = 'claude'
+) {
+  turns.hostEvent(provider, {
     type: 'RUN_FINISHED',
     treeId,
     replyId,
@@ -226,10 +239,14 @@ function onDisk(folder: string): number {
     .reduce((sum, name) => sum + onDisk(path.join(folder, name)), own)
 }
 
-function keepSession(sessionId: string, bytes: number) {
+function keepSession(
+  sessionId: string,
+  bytes: number,
+  provider: ProviderId = 'claude'
+) {
   db.insert(schema.sessionEntries)
     .values({
-      provider: 'claude',
+      provider,
       projectKey: 'project',
       sessionId,
       subpath: '',
@@ -270,6 +287,60 @@ function git(store: string, args: string[]) {
     env: {...process.env, GIT_DIR: store},
     encoding: 'utf8',
   })
+}
+
+function hasObject(store: string, object: string) {
+  try {
+    git(store, ['cat-file', '-e', object])
+
+    return true
+  } catch {
+    return false
+  }
+}
+
+function snapshotOf(replyId: string) {
+  const row = db
+    .select({snapshotCommit: schema.replies.snapshotCommit})
+    .from(schema.replies)
+    .where(eq(schema.replies.id, replyId))
+    .get()
+
+  return row?.snapshotCommit ?? ''
+}
+
+/**
+ * Git prunes an unreachable object by its loose file's mtime, or by the one a
+ * cruft pack's `.mtimes` records after its 12-byte header.
+ */
+function ageUnreachable(store: string) {
+  const objects = path.join(store, 'objects')
+  const longAgo = new Date('2026-01-01T00:00:00.000Z')
+
+  for (const folder of fs.readdirSync(objects)) {
+    if (!/^[\da-f]{2}$/u.test(folder)) continue
+
+    for (const name of fs.readdirSync(path.join(objects, folder))) {
+      fs.utimesSync(path.join(objects, folder, name), longAgo, longAgo)
+    }
+  }
+
+  const packs = path.join(objects, 'pack')
+
+  for (const name of fs.readdirSync(packs)) {
+    if (!name.endsWith('.mtimes')) continue
+
+    const file = path.join(packs, name)
+    const mtimes = fs.readFileSync(file)
+    const trailer = mtimes.readUInt32BE(8) === 2 ? 64 : 40
+
+    for (let at = 12; at < mtimes.length - trailer; at += 4) {
+      mtimes.writeUInt32BE(longAgo.getTime() / 1000, at)
+    }
+
+    fs.chmodSync(file, 0o600)
+    fs.writeFileSync(file, mtimes)
+  }
 }
 
 describe('the figure for a Tree', () => {
@@ -350,31 +421,12 @@ async function branchFixture() {
 
   keepSession('s1', 1000)
   keepSession('s2', 300)
-  keepSession('subagent-1', 50)
   sessionOf(first.replyId, 's1')
   sessionOf(second.replyId, 's1')
   sessionOf(third.replyId, 's2')
 
   db.insert(schema.compactions)
     .values({provider: 'claude', sessionId: 's2', replyId: third.replyId})
-    .run()
-
-  db.update(schema.replies)
-    .set({
-      subagents: [
-        {
-          id: 'subagent-1',
-          parentId: null,
-          toolCallId: null,
-          task: null,
-          model: null,
-          status: 'complete',
-          tokens: null,
-          result: null,
-        },
-      ],
-    })
-    .where(eq(schema.replies.id, first.replyId))
     .run()
 
   return {treeId, first, second, third, kept, report, photo}
@@ -431,7 +483,7 @@ describe('cleanup after deleting a Branch', () => {
     expect(fs.readdirSync(packs).some(name => name.endsWith('.pack'))).toBe(
       true
     )
-    expect(keptSessions()).toEqual(['s1', 'subagent-1'])
+    expect(keptSessions()).toEqual(['s1'])
     expect(sessionDeletes()).toEqual([
       {
         type: 'session.delete',
@@ -453,6 +505,26 @@ describe('cleanup after deleting a Branch', () => {
     expect(fs.readdirSync(path.join(attachmentsDir, 'extractions'))).toEqual([])
     expect(fs.readdirSync(path.join(attachmentsDir, 'shrunk'))).toEqual([])
     expect(fs.readdirSync(path.join(linksDir, treeId))).toEqual([keptSha])
+    expect(failures).toEqual([])
+  })
+
+  it('frees its Snapshots once they’re an hour old, which the first gc keeps', async () => {
+    const {treeId, second} = await branchFixture()
+    const store = path.join(userData, 'tree-stores', `${treeId}.git`)
+    const commit = snapshotOf(second.replyId)
+    vi.useFakeTimers({toFake: ['setTimeout', 'clearTimeout']})
+
+    storage.deleting({kind: 'branch', treeId, promptId: second.promptId}, () =>
+      turns.deletePrompt(treeId, second.promptId)
+    )
+    await storage.settled()
+
+    expect(hasObject(store, commit)).toBe(true)
+
+    ageUnreachable(store)
+    vi.advanceTimersByTime(60 * 60_000)
+
+    await expect.poll(() => hasObject(store, commit)).toBe(false)
     expect(failures).toEqual([])
   })
 
@@ -482,39 +554,60 @@ describe('cleanup after deleting a Branch', () => {
     ).toContain(`refs/uz/replies/${second.replyId}`)
   })
 
-  it('asks the host to delete a deleted Reply’s Subagent session, whose copy went with the Reply', async () => {
-    const {treeId, second, third} = await branchFixture()
+  it('asks the host to delete a deleted Codex Reply’s Subagent session, keeps a remaining one’s, and never names a Claude Subagent', async () => {
+    const {treeId, first, second, third} = await branchFixture()
+    const above = await send(treeId, first.replyId, [], 'chatgpt')
+    await finish(treeId, above.replyId, 'chatgpt')
+    const below = await send(treeId, second.replyId, [], 'chatgpt')
+    await finish(treeId, below.replyId, 'chatgpt')
+    keepSession('kept-subagent', 50, 'chatgpt')
+    keepSession('gone-subagent', 50, 'chatgpt')
 
-    db.update(schema.replies)
-      .set({
-        subagents: [
-          {
-            id: 'subagent-2',
-            parentId: null,
-            toolCallId: null,
-            task: null,
-            model: null,
-            status: 'complete',
-            tokens: null,
-            result: null,
-          },
-        ],
-      })
-      .where(eq(schema.replies.id, third.replyId))
-      .run()
+    for (const [replyId, id] of [
+      [above.replyId, 'kept-subagent'],
+      [below.replyId, 'gone-subagent'],
+      [third.replyId, 'claude-task'],
+    ] as const) {
+      db.update(schema.replies)
+        .set({
+          subagents: [
+            {
+              id,
+              parentId: null,
+              toolCallId: null,
+              task: null,
+              model: null,
+              status: 'complete',
+              tokens: null,
+              result: null,
+            },
+          ],
+        })
+        .where(eq(schema.replies.id, replyId))
+        .run()
+    }
 
     storage.deleting({kind: 'branch', treeId, promptId: second.promptId}, () =>
       turns.deletePrompt(treeId, second.promptId)
     )
     await storage.settled()
 
-    expect(sessionDeletes()).toEqual([
-      {
-        type: 'session.delete',
-        sessionIds: ['s2', 'subagent-2'],
-        vendorProgram: VENDOR_PROGRAM,
-      },
-    ])
+    expect(keptSessions()).toEqual(['kept-subagent', 's1'])
+    expect(sessionDeletes()).toHaveLength(2)
+    expect(sessionDeletes()).toEqual(
+      expect.arrayContaining([
+        {
+          type: 'session.delete',
+          sessionIds: ['s2'],
+          vendorProgram: VENDOR_PROGRAM,
+        },
+        {
+          type: 'session.delete',
+          sessionIds: ['gone-subagent'],
+          vendorProgram: VENDOR_PROGRAM,
+        },
+      ])
+    )
   })
 
   it('leaves Provider session data while a Reply streams, and deletes it once none does', async () => {
@@ -617,10 +710,14 @@ describe('the sweep at launch', () => {
     const old = await paste('old.txt', new TextEncoder().encode('old'))
     const oldFile = path.dirname(attachments.original(old.id)?.path ?? '')
     vi.setSystemTime(new Date('2026-12-12T10:00:01.000Z'))
-    const launchedAt = new Date()
+    storage = newStorage()
+    storage.sweepAfterLaunch()
     const draft = await paste('draft.txt', new TextEncoder().encode('draft'))
+    vi.setSystemTime(new Date('2026-12-12T10:00:02.000Z'))
 
-    storage.sweep(launchedAt)
+    expect(launches).toHaveLength(1)
+
+    launches[0]?.()
     await storage.settled()
 
     expect(leftovers.filter(folder => fs.existsSync(folder))).toEqual([])
@@ -629,5 +726,28 @@ describe('the sweep at launch', () => {
     expect(fs.existsSync(oldFile)).toBe(false)
     expect(attachments.original(old.id)).toBeNull()
     expect(fs.existsSync(attachments.original(draft.id)?.path ?? '')).toBe(true)
+  })
+
+  it('frees a deleted Branch’s Snapshots that a gc before the quit kept for being under an hour old', async () => {
+    vi.useFakeTimers({toFake: ['Date']})
+    const {treeId, second} = await branchFixture()
+    const store = path.join(userData, 'tree-stores', `${treeId}.git`)
+    const commit = snapshotOf(second.replyId)
+
+    storage.deleting({kind: 'branch', treeId, promptId: second.promptId}, () =>
+      turns.deletePrompt(treeId, second.promptId)
+    )
+    await storage.settled()
+
+    expect(hasObject(store, commit)).toBe(true)
+
+    ageUnreachable(store)
+    vi.setSystemTime(Date.now() + 60 * 60_000)
+    storage.sweepAfterLaunch()
+    launches[0]?.()
+    await storage.settled()
+
+    expect(hasObject(store, commit)).toBe(false)
+    expect(failures).toEqual([])
   })
 })

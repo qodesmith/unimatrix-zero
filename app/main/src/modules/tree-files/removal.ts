@@ -26,6 +26,9 @@ const REPLY_REFS = 'refs/uz/replies/'
 const USER_EDIT_REFS = 'refs/uz/user-edits/'
 const INDEX_REFS = 'refs/uz/indexes/'
 
+/** A gc keeps unreachable objects younger than this. */
+const PRUNE_WINDOW_MS = 60 * 60_000
+
 type Queue = <T>(treeId: string, work: () => Promise<T>) => Promise<T>
 
 interface RemovalDeps {
@@ -201,7 +204,11 @@ async function collectGarbage(git: Git, store: string) {
       await git({store}, ['update-ref', `${INDEX_REFS}${at}`, tree.trim()])
     }
 
-    await git({store}, ['gc', '--quiet', '--prune=1.hour.ago'])
+    await git({store}, [
+      'gc',
+      '--quiet',
+      `--prune=${PRUNE_WINDOW_MS / 1000}.seconds.ago`,
+    ])
   } finally {
     const kept = await snapshotRefs(git, store, [INDEX_REFS])
     await deleteRefs(
@@ -210,6 +217,22 @@ async function collectGarbage(git: Git, store: string) {
       kept.map(({ref}) => ref)
     )
   }
+}
+
+/**
+ * Git keeps the unreachable objects a gc spared in a cruft pack, beside its
+ * `.mtimes`.
+ */
+async function hasUncollected(git: Git, store: string) {
+  const counted = await git({store}, ['count-objects', '-v'])
+  const loose = Number(/^count: (?<loose>\d+)$/mu.exec(counted)?.groups?.loose)
+
+  return (
+    loose > 0 ||
+    namesIn(path.join(store, 'objects', 'pack')).some(name =>
+      name.endsWith('.mtimes')
+    )
+  )
 }
 
 async function unlessGitMissing<T>(work: () => Promise<T>, otherwise: T) {
@@ -228,12 +251,35 @@ const GC_INTERVAL_MS = 10 * 60_000
 export function createRemoval({db, userData, git, queue, report}: RemovalDeps) {
   const collectedAt = new Map<string, number>()
   const waiting = new Set<string>()
+  const refsDropped = new Set<string>()
+  const followUps = new Map<string, NodeJS.Timeout>()
 
+  function collectQueued(treeId: string) {
+    queue(treeId, async () =>
+      unlessGitMissing(async () => collect(treeId), undefined)
+    ).catch(caught => report(errorOf(caught)))
+  }
+
+  /** The gc after dropped refs keeps their newest objects: one more frees them. */
   async function collect(treeId: string) {
     collectedAt.set(treeId, Date.now())
+    const followUp = refsDropped.delete(treeId)
     const store = storeOfTree(userData, treeId)
 
-    if (storeExists(store)) await collectGarbage(git, store)
+    if (!storeExists(store)) return
+
+    await collectGarbage(git, store)
+
+    if (!followUp) return
+
+    clearTimeout(followUps.get(treeId))
+    followUps.set(
+      treeId,
+      setTimeout(() => {
+        followUps.delete(treeId)
+        collectQueued(treeId)
+      }, PRUNE_WINDOW_MS).unref()
+    )
   }
 
   async function collectSoon(treeId: string) {
@@ -250,13 +296,11 @@ export function createRemoval({db, userData, git, queue, report}: RemovalDeps) {
     waiting.add(treeId)
     setTimeout(() => {
       waiting.delete(treeId)
-      queue(treeId, async () =>
-        unlessGitMissing(async () => collect(treeId), undefined)
-      ).catch(caught => report(errorOf(caught)))
+      collectQueued(treeId)
     }, GC_INTERVAL_MS - since).unref()
   }
 
-  async function dropGoneSnapshots(treeId: string) {
+  async function dropGoneSnapshots(treeId: string, collectLoose: boolean) {
     const store = storeOfTree(userData, treeId)
 
     if (!storeExists(store)) return
@@ -273,14 +317,17 @@ export function createRemoval({db, userData, git, queue, report}: RemovalDeps) {
       ({ref, commit}) => !inBranch(live, ref) && !named.has(commit)
     )
 
-    if (gone.length === 0) return
-
-    await deleteRefs(
-      git,
-      store,
-      gone.map(({ref}) => ref)
-    )
-    await collectSoon(treeId)
+    if (gone.length > 0) {
+      await deleteRefs(
+        git,
+        store,
+        gone.map(({ref}) => ref)
+      )
+      refsDropped.add(treeId)
+      await collectSoon(treeId)
+    } else if (collectLoose && (await hasUncollected(git, store))) {
+      await collectSoon(treeId)
+    }
   }
 
   return {
@@ -297,11 +344,16 @@ export function createRemoval({db, userData, git, queue, report}: RemovalDeps) {
 
     /**
      * Deletes the refs of Snapshots whose Reply or Prompt is gone, unless a
-     * row still names their commit, then frees what nothing reaches.
+     * row still names their commit, then frees what nothing reaches. With
+     * `collectLoose`, a store a gc hasn't finished with is collected even
+     * when no ref is gone: an earlier run can quit before its last gc.
      */
-    async dropGoneSnapshots(treeId: string) {
+    async dropGoneSnapshots(treeId: string, {collectLoose = false} = {}) {
       await queue(treeId, async () =>
-        unlessGitMissing(async () => dropGoneSnapshots(treeId), undefined)
+        unlessGitMissing(
+          async () => dropGoneSnapshots(treeId, collectLoose),
+          undefined
+        )
       )
     },
 

@@ -24,7 +24,7 @@ export function sessionReferences(db: Pick<Database, 'all'>) {
         UNION ALL
         SELECT r.tree_id, r.id, r.provider, json_extract(s.value, '$.id')
         FROM replies r, json_each(r.subagents) s
-        WHERE json_extract(s.value, '$.id') IS NOT NULL`
+        WHERE r.provider = 'chatgpt' AND json_extract(s.value, '$.id') IS NOT NULL`
     )
     .map(row => {
       const parsed = ReferenceRowSchema.parse(row)
