@@ -46,6 +46,9 @@ const PDF = new TextEncoder().encode('%PDF-1.4\nQuarterly numbers')
 
 const LARGE = 100 * MIB
 
+const CANT_READ_OWN_FILES =
+  'Unimatrix Zero can’t read some of its own files, so it can’t make this Archive. Restart the app and try again, and if that doesn’t help, report the problem.'
+
 let db: Database
 let userData: string
 let attachmentsDir: string
@@ -525,7 +528,7 @@ describe('archiving one Tree', () => {
   })
 
   it.skipIf(process.platform === 'win32' || process.getuid?.() === 0)(
-    'writes nothing when an attachment can’t be read for a reason other than being gone',
+    'says the app can’t read its own files, and writes nothing, when an attachment can’t be read for a reason other than being gone',
     async () => {
       const {treeId} = await fixtureTree('Budget')
       const locked = path.join(attachmentsDir, sha256(PNG))
@@ -533,10 +536,53 @@ describe('archiving one Tree', () => {
 
       try {
         await expect(
+          newArchives().contents({kind: 'tree', treeId})
+        ).rejects.toMatchObject({
+          message: CANT_READ_OWN_FILES,
+          cause: {code: 'EACCES'},
+        })
+        await expect(
           newArchives().save({kind: 'tree', treeId})
-        ).rejects.toMatchObject({code: 'EACCES'})
+        ).rejects.toThrow(CANT_READ_OWN_FILES)
       } finally {
         fs.chmodSync(locked, 0o755)
+      }
+
+      expect(fs.readdirSync(saveTo)).toEqual([])
+    }
+  )
+
+  it.skipIf(process.platform === 'win32' || process.getuid?.() === 0)(
+    'says the app can’t read its own files, not where it saves, and writes nothing, when an attachment it found can’t be opened',
+    async () => {
+      const {treeId} = await fixtureTree('Budget')
+      const locked = path.join(attachmentsDir, sha256(PNG), 'photo.png')
+      fs.chmodSync(locked, 0o000)
+
+      await expect(
+        newArchives().save({kind: 'tree', treeId})
+      ).rejects.toMatchObject({
+        message: CANT_READ_OWN_FILES,
+        cause: {code: 'EACCES'},
+      })
+      expect(fs.readdirSync(saveTo)).toEqual([])
+    }
+  )
+
+  it.skipIf(process.platform === 'win32' || process.getuid?.() === 0)(
+    'says it isn’t allowed to save to a folder it can’t write to',
+    async () => {
+      const {treeId} = await fixtureTree('Budget')
+      fs.chmodSync(saveTo, 0o555)
+
+      try {
+        await expect(
+          newArchives().save({kind: 'tree', treeId})
+        ).rejects.toThrow(
+          'The app isn’t allowed to save there. Pick another place to save it.'
+        )
+      } finally {
+        fs.chmodSync(saveTo, 0o755)
       }
 
       expect(fs.readdirSync(saveTo)).toEqual([])

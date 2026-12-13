@@ -28,6 +28,7 @@ import {
   ArchivedThemesSchema,
 } from './format'
 import {planTrees} from './plan'
+import {OwnFilesUnreadable} from './unreadable'
 import {fileEntry, jsonEntry, sizeOfEntries, writeZip} from './zip'
 
 export interface ArchivesDeps {
@@ -51,6 +52,19 @@ async function freeOn(folder: string) {
   const {bavail, bsize} = await fs.statfs(folder)
 
   return bavail * bsize
+}
+
+/** `saving` would blame the place picked for a read that failed. */
+async function savingArchive(write: () => Promise<void>) {
+  try {
+    await saving('Archive', write)
+  } catch (error) {
+    if (error instanceof Error && error.cause instanceof OwnFilesUnreadable) {
+      throw error.cause
+    }
+
+    throw error
+  }
 }
 
 function day(at: Date) {
@@ -233,7 +247,7 @@ export function createArchives(deps: ArchivesDeps) {
         )
       }
 
-      await saving('Archive', async () => write(target, planned, file))
+      await savingArchive(async () => write(target, planned, file))
 
       return {saved: true}
     },

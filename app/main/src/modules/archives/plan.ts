@@ -13,6 +13,7 @@ import {z} from 'zod'
 import {treeDocument} from './document'
 import {ARCHIVE_PATHS} from './format'
 import {sessionLines, uniqueSessions} from './sessions'
+import {OwnFilesUnreadable} from './unreadable'
 import {fileEntry, jsonEntry, sizeOfEntries} from './zip'
 
 export interface PlanDeps {
@@ -31,7 +32,7 @@ async function sizeOf(file: string) {
   } catch (error) {
     if (GoneSchema.safeParse(error).success) return null
 
-    throw error
+    throw new OwnFilesUnreadable(error)
   }
 }
 

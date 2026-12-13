@@ -7,6 +7,7 @@ import {pipeline} from 'node:stream/promises'
 import {ZipFile} from 'yazl'
 
 import {ARCHIVE_PATHS} from './format'
+import {OwnFilesUnreadable} from './unreadable'
 
 export interface ArchiveEntry {
   path: string
@@ -67,10 +68,10 @@ export async function writeZip(
 
       try {
         const source = entry.open()
-        source.on('error', error => tap.destroy(error))
+        source.on('error', error => tap.destroy(new OwnFilesUnreadable(error)))
         callback(null, source.pipe(tap))
       } catch (error) {
-        tap.destroy(error instanceof Error ? error : new Error(String(error)))
+        tap.destroy(new OwnFilesUnreadable(error))
       }
     })
   }
