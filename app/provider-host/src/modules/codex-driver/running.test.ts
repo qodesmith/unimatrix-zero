@@ -51,7 +51,7 @@ async function stillPending(promise: Promise<unknown>) {
   ])
 }
 
-it('starts the next app-server after an MCP sign-in only once the closed one has exited, so its thread has no other writer', async () => {
+it('starts the next app-server after an MCP sign-in only once the closed one has exited', async () => {
   const servers = pool()
   const first = await servers.claim(VENDOR_PROGRAM)
 

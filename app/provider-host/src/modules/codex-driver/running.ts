@@ -98,7 +98,7 @@ export function createAppServers({open, whenIdle, listen}: AppServersOptions) {
   }
 
   // Codex reconnects a server after a sign-in only on the app-server that signed in, and a
-  // same-`config` resume returns the loaded thread unchanged: resume on a new app-server.
+  // resume of a thread a client subscribes to returns it unchanged: resume on a new app-server.
   function mcpSignedIn(serverId: string) {
     const running = current
 

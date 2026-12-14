@@ -10,7 +10,13 @@ const CODE = 'fake-code'
 
 export const ACCESS_TOKEN = 'fake-access-token'
 
-export const OAUTH_PEEK_WORD = 'OSPREY'
+const PEEK_WORD = 'OSPREY'
+
+interface Served {
+  base: string
+  /** The tools called with the token, in order. */
+  calls: string[]
+}
 
 const RpcSchema = z.looseObject({
   id: z.union([z.string(), z.number()]).optional(),
@@ -96,7 +102,7 @@ function answerRpc(
       : method === 'tools/list'
         ? {tools: TOOLS}
         : method === 'tools/call'
-          ? {content: [{type: 'text', text: OAUTH_PEEK_WORD}]}
+          ? {content: [{type: 'text', text: PEEK_WORD}]}
           : null
 
   json(
@@ -118,7 +124,7 @@ function mcp(
   request: http.IncomingMessage,
   body: string,
   response: http.ServerResponse,
-  {base, calls}: {base: string; calls: string[]}
+  {base, calls}: Served
 ) {
   if (request.headers.authorization !== `Bearer ${ACCESS_TOKEN}`) {
     json(response, 401, JSON.stringify({error: 'unauthorized'}), {
@@ -142,7 +148,7 @@ function route(
   request: http.IncomingMessage,
   body: string,
   response: http.ServerResponse,
-  {base, calls}: {base: string; calls: string[]}
+  {base, calls}: Served
 ) {
   const url = new URL(request.url ?? '/', base)
   const {pathname} = url
