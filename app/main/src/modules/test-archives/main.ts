@@ -56,8 +56,13 @@ interface SendOptions {
  * Archive reads and a Restore writes, removed when the test ends.
  */
 export function archiveComputer() {
-  const db: Database = openDatabase({file: ':memory:', migrationsFolder})
   const userData = fs.mkdtempSync(path.join(os.tmpdir(), 'uz-archives-'))
+
+  const db: Database = openDatabase({
+    file: path.join(userData, 'data', 'unimatrix.sqlite'),
+    migrationsFolder,
+  })
+
   const attachmentsDir = path.join(userData, 'attachments')
   const links = path.join(userData, 'tree-attachments')
   const hostCommands: HostCommand[] = []

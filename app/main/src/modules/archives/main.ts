@@ -9,6 +9,7 @@ import type {ArchiveManifest} from './format'
 import type {ArchiveEntry} from './zip'
 import type {ArchiveContents, ArchiveTarget} from '@uz/contract/archives'
 
+import {openSnapshot} from '#modules/database/main'
 import {safeName, saving} from '#modules/exports/main'
 import {
   ARCHIVE_EXTENSION,
@@ -117,12 +118,12 @@ export function createArchives(deps: ArchivesDeps) {
     return `${safeName(tree ? treeName(tree) : '', 'Tree')}${ARCHIVE_EXTENSION}`
   }
 
-  async function plan(target: ArchiveTarget) {
+  async function plan(db: Database, target: ArchiveTarget) {
     const treeIds = treeIdsOf(target)
 
     if (treeIds === null) return null
 
-    const planned = await planTrees(deps, treeIds)
+    const planned = await planTrees({...deps, db}, treeIds)
     const appData = target.kind === 'everything' ? appDataEntries(deps) : null
 
     const parts = {
@@ -210,18 +211,24 @@ export function createArchives(deps: ArchivesDeps) {
   return {
     /** Null when the Tree is gone. */
     async contents(target: ArchiveTarget): Promise<ArchiveContents | null> {
-      const planned = await plan(target)
+      const snapshot = openSnapshot(deps.db)
 
-      if (!planned) return null
+      try {
+        const planned = await plan(snapshot.db, target)
 
-      return {
-        name: nameOf(target),
-        trees: planned.documents.length,
-        parts: planned.parts,
-        total: planned.total,
-        needed: planned.needed,
-        free: await freeSpace(userData),
-        missingAttachments: planned.missingAttachments,
+        if (!planned) return null
+
+        return {
+          name: nameOf(target),
+          trees: planned.documents.length,
+          parts: planned.parts,
+          total: planned.total,
+          needed: planned.needed,
+          free: await freeSpace(userData),
+          missingAttachments: planned.missingAttachments,
+        }
+      } finally {
+        snapshot.close()
       }
     },
 
@@ -235,25 +242,32 @@ export function createArchives(deps: ArchivesDeps) {
         throw new Error('Wait for the Reply to finish, then archive.')
       }
 
-      const file = await desktop.pickSaveFile(nameOf(target))
+      // Taken while nothing streams, so no session holds more than its Tree knows.
+      const snapshot = openSnapshot(deps.db)
 
-      if (file === null) return {saved: false}
+      try {
+        const file = await desktop.pickSaveFile(nameOf(target))
 
-      const planned = await plan(target)
+        if (file === null) return {saved: false}
 
-      if (!planned) return null
+        const planned = await plan(snapshot.db, target)
 
-      const free = await freeSpace(path.dirname(file))
+        if (!planned) return null
 
-      if (!archiveFits(planned.needed, free)) {
-        throw new Error(
-          `Not enough space there: ${notEnoughSpace(planned.needed, free)}`
-        )
+        const free = await freeSpace(path.dirname(file))
+
+        if (!archiveFits(planned.needed, free)) {
+          throw new Error(
+            `Not enough space there: ${notEnoughSpace(planned.needed, free)}`
+          )
+        }
+
+        await savingArchive(async () => write(target, planned, file))
+
+        return {saved: true}
+      } finally {
+        snapshot.close()
       }
-
-      await savingArchive(async () => write(target, planned, file))
-
-      return {saved: true}
     },
   }
 }

@@ -146,80 +146,75 @@ function systemPromptsOf(db: Reader, ids: string[]) {
 }
 
 /**
- * Every Turn of the Tree and what continuing it needs, read in one
- * transaction so a Reply finishing meanwhile can't split it. Null when the
- * Tree is gone.
+ * Every Turn of the Tree and what continuing it needs. Read it from a snapshot
+ * (`openSnapshot`) so a Reply finishing meanwhile can't split it. Null when
+ * the Tree is gone.
  */
-export function treeDocument(
-  db: Database,
-  treeId: string
-): ArchivedTree | null {
-  return db.transaction(tx => {
-    const tree = tx.select().from(trees).where(eq(trees.id, treeId)).get()
+export function treeDocument(db: Reader, treeId: string): ArchivedTree | null {
+  const tree = db.select().from(trees).where(eq(trees.id, treeId)).get()
 
-    if (!tree) return null
+  if (!tree) return null
 
-    const collection =
-      tree.collectionId === null
-        ? undefined
-        : tx
-            .select({id: collections.id, name: collections.name})
-            .from(collections)
-            .where(eq(collections.id, tree.collectionId))
-            .get()
+  const collection =
+    tree.collectionId === null
+      ? undefined
+      : db
+          .select({id: collections.id, name: collections.name})
+          .from(collections)
+          .where(eq(collections.id, tree.collectionId))
+          .get()
 
-    const promptRows = tx
-      .select()
-      .from(prompts)
-      .where(eq(prompts.treeId, treeId))
-      .orderBy(asc(prompts.createdAt), asc(prompts.id))
-      .all()
+  const promptRows = db
+    .select()
+    .from(prompts)
+    .where(eq(prompts.treeId, treeId))
+    .orderBy(asc(prompts.createdAt), asc(prompts.id))
+    .all()
 
-    const attached = attachmentsOf(
-      tx,
-      promptRows.map(({id}) => id)
-    )
+  const attached = attachmentsOf(
+    db,
+    promptRows.map(({id}) => id)
+  )
 
-    const replyRows = repliesOf(tx, treeId)
-    const sessions = sessionsOf(tx, treeId)
+  const replyRows = repliesOf(db, treeId)
+  const sessions = sessionsOf(db, treeId)
 
-    return {
-      id: tree.id,
-      title: tree.title,
-      createdAt: iso(tree.createdAt),
-      collection: collection ?? null,
-      systemPromptId: tree.systemPromptId,
-      tools: {
-        webSearch: tree.webSearch,
-        subagents: tree.subagents,
-        claudeConnectors: tree.claudeConnectors,
-        claudeBuiltInSkills: tree.claudeBuiltInSkills,
-        chatgptBuiltInSkills: tree.chatgptBuiltInSkills,
-        chatgptRemotePlugins: tree.chatgptRemotePlugins,
-      },
-      setupCommand: tree.setupCommand,
-      linkedFolder:
-        tree.linkedFolder === null
-          ? null
-          : {path: tree.linkedFolder, sync: tree.syncFolder},
-      systemPrompts: systemPromptsOf(tx, [
-        tree.systemPromptId,
-        ...replyRows.map(({systemPromptId}) => systemPromptId),
-      ]),
-      prompts: promptRows.map(prompt => ({
-        id: prompt.id,
-        parentReplyId: prompt.parentReplyId,
-        text: prompt.text,
-        userEdit: prompt.userEdit,
-        attachmentIds: attached.idsOf(prompt.id),
-        createdAt: iso(prompt.createdAt),
-      })),
-      replies: replyRows,
-      attachments: attached.archived,
-      workingCopies: workingCopiesOf(tx, treeId),
-      compactions: compactionsOf(tx, sessions),
-      sessions,
-      ownSkills: ownSkillsOf(tx, treeId),
-    }
-  })
+  return {
+    id: tree.id,
+    title: tree.title,
+    createdAt: iso(tree.createdAt),
+    collection: collection ?? null,
+    systemPromptId: tree.systemPromptId,
+    tools: {
+      webSearch: tree.webSearch,
+      subagents: tree.subagents,
+      claudeConnectors: tree.claudeConnectors,
+      claudeBuiltInSkills: tree.claudeBuiltInSkills,
+      chatgptBuiltInSkills: tree.chatgptBuiltInSkills,
+      chatgptRemotePlugins: tree.chatgptRemotePlugins,
+    },
+    setupCommand: tree.setupCommand,
+    linkedFolder:
+      tree.linkedFolder === null
+        ? null
+        : {path: tree.linkedFolder, sync: tree.syncFolder},
+    systemPrompts: systemPromptsOf(db, [
+      tree.systemPromptId,
+      ...replyRows.map(({systemPromptId}) => systemPromptId),
+    ]),
+    prompts: promptRows.map(prompt => ({
+      id: prompt.id,
+      parentReplyId: prompt.parentReplyId,
+      text: prompt.text,
+      userEdit: prompt.userEdit,
+      attachmentIds: attached.idsOf(prompt.id),
+      createdAt: iso(prompt.createdAt),
+    })),
+    replies: replyRows,
+    attachments: attached.archived,
+    workingCopies: workingCopiesOf(db, treeId),
+    compactions: compactionsOf(db, sessions),
+    sessions,
+    ownSkills: ownSkillsOf(db, treeId),
+  }
 }
