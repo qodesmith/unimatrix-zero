@@ -245,11 +245,15 @@ async function finish(
   await Promise.all(snapshots)
 }
 
-function keepSession(replyId: string, sessionId: string) {
+function linkSession(replyId: string, sessionId: string) {
   db.update(schema.replies)
     .set({sessionId})
     .where(eq(schema.replies.id, replyId))
     .run()
+}
+
+function keepSession(replyId: string, sessionId: string) {
+  linkSession(replyId, sessionId)
 
   db.insert(schema.sessionEntries)
     .values({
@@ -265,10 +269,7 @@ function keepSession(replyId: string, sessionId: string) {
 }
 
 function keepCodexSession(replyId: string, sessionId: string) {
-  db.update(schema.replies)
-    .set({sessionId})
-    .where(eq(schema.replies.id, replyId))
-    .run()
+  linkSession(replyId, sessionId)
 
   db.insert(schema.sessionFiles)
     .values({
@@ -286,6 +287,16 @@ function sessionLinesIn(bytes: Uint8Array | undefined) {
     .trim()
     .split('\n')
     .map(line => ArchivedSessionLineSchema.parse(JSON.parse(line)))
+}
+
+function checkpointAfterWrite(treeId: string) {
+  db.update(schema.trees)
+    .set({title: 'Budget 2'})
+    .where(eq(schema.trees.id, treeId))
+    .run()
+
+  // A reader still open keeps this write's frames, so the log can't be emptied.
+  return db.$client.prepare('PRAGMA wal_checkpoint(TRUNCATE)').get()
 }
 
 function sha256(bytes: Uint8Array) {
@@ -440,10 +451,7 @@ describe('archiving one Tree', () => {
     )
 
     expect(
-      text(entries['sessions/claude/session-Budget.jsonl'])
-        .trim()
-        .split('\n')
-        .map(line => ArchivedSessionLineSchema.parse(JSON.parse(line)))
+      sessionLinesIn(entries['sessions/claude/session-Budget.jsonl'])
     ).toEqual([
       {
         kind: 'entry',
@@ -844,15 +852,7 @@ describe('saving while the app keeps writing', () => {
       CANT_READ_OWN_FILES
     )
 
-    db.update(schema.trees)
-      .set({title: 'Budget 2'})
-      .where(eq(schema.trees.id, treeId))
-      .run()
-
-    // A reader still open keeps this write's frames, so the log can't be emptied.
-    expect(
-      db.$client.prepare('PRAGMA wal_checkpoint(TRUNCATE)').get()
-    ).toMatchObject({busy: 0})
+    expect(checkpointAfterWrite(treeId)).toMatchObject({busy: 0})
   })
 
   it('closes its read connection once it has sized an Archive', async () => {
@@ -860,14 +860,6 @@ describe('saving while the app keeps writing', () => {
 
     await newArchives().contents({kind: 'tree', treeId})
 
-    db.update(schema.trees)
-      .set({title: 'Budget 2'})
-      .where(eq(schema.trees.id, treeId))
-      .run()
-
-    // A reader still open keeps this write's frames, so the log can't be emptied.
-    expect(
-      db.$client.prepare('PRAGMA wal_checkpoint(TRUNCATE)').get()
-    ).toMatchObject({busy: 0})
+    expect(checkpointAfterWrite(treeId)).toMatchObject({busy: 0})
   })
 })
