@@ -184,6 +184,7 @@ export function createArchives(deps: ArchivesDeps) {
         version: ARCHIVE_FORMAT_VERSION,
         kind: target.kind,
         createdAt: now().toISOString(),
+        dataFolder: userData,
         trees: planned.documents.map(({id, title}) => ({id, title})),
         files,
       }

@@ -420,8 +420,9 @@ describe('archiving one Tree', () => {
 
     expect(manifest).toMatchObject({
       id: 'unimatrix-zero-archive',
-      version: 1,
+      version: 2,
       kind: 'tree',
+      dataFolder: userData,
       trees: [{id: treeId, title: 'Budget'}],
     })
     expect(

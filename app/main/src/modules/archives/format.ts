@@ -9,7 +9,8 @@ import {z} from 'zod'
 
 export const ARCHIVE_FORMAT_ID = 'unimatrix-zero-archive'
 
-export const ARCHIVE_FORMAT_VERSION = 1
+/** Version 2 adds the manifest's `dataFolder`. */
+export const ARCHIVE_FORMAT_VERSION = 2
 
 /**
  * This and the Permission modes below are written out, not imported from the
@@ -244,6 +245,11 @@ export const ArchiveManifestSchema = z.strictObject({
   version: z.int().positive(),
   kind: z.enum(['tree', 'everything']),
   createdAt: Timestamp,
+  /**
+   * The app's data folder where the Archive was made, which Provider sessions
+   * name in each attachment's path. Null for a version 1 Archive.
+   */
+  dataFolder: z.string().nullable(),
   trees: z.array(z.strictObject({id: z.uuid(), title: z.string().nullable()})),
   files: z.array(ArchivedFileSchema),
 })
