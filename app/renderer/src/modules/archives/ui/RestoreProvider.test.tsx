@@ -6,7 +6,6 @@ import type {AppEvent} from '@uz/contract/events'
 import {turnsKey} from '#modules/turns/main'
 import {Toaster} from '#shadcn/ui/sonner'
 import {QueryClient, QueryClientProvider} from '@tanstack/react-query'
-import {restoreNotEnoughSpace} from '@uz/contract/archives'
 import {GIB, MIB} from '@uz/contract/sizes'
 import {toast} from 'sonner'
 import {afterEach, expect, it} from 'vitest'
@@ -299,15 +298,15 @@ it('shows main’s words when a restore fails, and restores on another try', asy
 })
 
 it('won’t restore an Archive that doesn’t fit, and says how much space it needs', async () => {
-  const needed = 3 * GIB
-
   await renderRestore({
-    open: {ok: true, value: {...EVERYTHING, needed, free: 2 * GIB}},
+    open: {ok: true, value: {...EVERYTHING, needed: 3 * GIB, free: 2 * GIB}},
   })
 
   await expect
     .element(dialog().getByRole('alert'))
-    .toHaveTextContent(restoreNotEnoughSpace(needed, 2 * GIB))
+    .toHaveTextContent(
+      'Restoring this Archive needs 4 GiB free, with 1 GiB to spare, and only 2 GiB is free. Free up space, then try again.'
+    )
   await expect.element(restoreButton()).toBeDisabled()
 })
 

@@ -41,6 +41,7 @@ import {archiveFits, restoreNotEnoughSpace} from '@uz/contract/archives'
 import {useId} from 'react'
 
 import {
+  archivedChoiceLine,
   archivedOnLine,
   archivedTreeName,
   deleteTitle,
@@ -48,7 +49,6 @@ import {
   nothingToRestoreLine,
   restoreSpaceLine,
   turnCount,
-  useArchivedLine,
 } from '../restore-words'
 import {changesAnything, turnsDeleted} from '../restore/machine'
 
@@ -237,7 +237,7 @@ function TreeChoice({tree, useArchived, disabled, onChange}: TreeChoiceProps) {
     {
       value: 'archived',
       title: 'Use archived',
-      description: useArchivedLine(tree.localOnly),
+      description: archivedChoiceLine(tree.localOnly),
     },
   ] as const
 

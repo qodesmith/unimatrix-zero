@@ -265,6 +265,12 @@ export function createRestore(deps: RestoreDeps) {
     }
   }
 
+  function waitForReply(replacing: string[]) {
+    if (deps.turns.streaming().some(({treeId}) => replacing.includes(treeId))) {
+      throw new Error(WAIT_FOR_REPLY)
+    }
+  }
+
   async function write(reader: ArchiveReader, request: RestoreRequest) {
     const archived = await treesOf(reader)
     const appData = request.useSettings ? await readAppData(reader) : null
@@ -276,9 +282,7 @@ export function createRestore(deps: RestoreDeps) {
       throw new Error(restoreNotEnoughSpace(needed, free))
     }
 
-    if (deps.turns.streaming().some(({treeId}) => replacing.includes(treeId))) {
-      throw new Error(WAIT_FOR_REPLY)
-    }
+    waitForReply(replacing)
 
     const archivedSessions = uniqueSessions(
       writing.flatMap(tree => tree.sessions)
@@ -299,6 +303,8 @@ export function createRestore(deps: RestoreDeps) {
         stores.set(tree.id, await stageStore(reader, treeFiles, tree, staging))
       }
 
+      // A Reply may have started while the stores were staged.
+      waitForReply(replacing)
       writeRows(writing, replacing, {archived: archivedSessions, restored})
 
       if (appData) useAppData(appData)
@@ -320,7 +326,7 @@ export function createRestore(deps: RestoreDeps) {
   }
 
   return {
-    /** Null when the user cancels the open dialog. */
+    /** Its `preview` is null when the user cancels the open dialog. */
     async pick() {
       const file = await deps.desktop.pickFile({
         name: 'Archive',

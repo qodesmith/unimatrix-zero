@@ -78,7 +78,10 @@ export const RestorePreviewSchema = z.strictObject({
   same: z.array(RestoredTreeSchema),
   /** Only an Archive of everything holds Settings. */
   hasSettings: z.boolean(),
-  /** The Archive's files once unzipped. */
+  /**
+   * The Archive's files once unzipped, plus each Tree's store bundle again as
+   * it is fetched.
+   */
   needed: BytesSchema,
   /** On the disk that holds the app's data. */
   free: BytesSchema,

@@ -61,7 +61,7 @@ export function keepMineLine(archivedOnly: number) {
   return `Leaves out ${turnCount(archivedOnly)} only the Archive has.`
 }
 
-export function useArchivedLine(localOnly: number) {
+export function archivedChoiceLine(localOnly: number) {
   if (localOnly === 0)
     return 'Adds the archived Turns. None of yours are deleted.'
 

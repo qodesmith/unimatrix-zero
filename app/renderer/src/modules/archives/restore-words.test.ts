@@ -4,6 +4,7 @@ import {GIB, MIB} from '@uz/contract/sizes'
 import {describe, expect, it} from 'vitest'
 
 import {
+  archivedChoiceLine,
   archivedOnLine,
   droppedArchive,
   droppedFileRefusal,
@@ -11,7 +12,6 @@ import {
   nothingToRestoreLine,
   restoreSpaceLine,
   restoredLine,
-  useArchivedLine,
 } from './restore-words'
 
 const LISBON = '00000000-0000-4000-8000-000000000001'
@@ -75,12 +75,12 @@ describe('the choice for a Tree that differs', () => {
   })
 
   it('says Use archived deletes the Turns only you have', () => {
-    expect(useArchivedLine(1)).toBe('Deletes 1 Turn only you have.')
-    expect(useArchivedLine(2)).toBe('Deletes 2 Turns only you have.')
+    expect(archivedChoiceLine(1)).toBe('Deletes 1 Turn only you have.')
+    expect(archivedChoiceLine(2)).toBe('Deletes 2 Turns only you have.')
   })
 
   it('says Use archived deletes none of yours when you have none of your own', () => {
-    expect(useArchivedLine(0)).toBe(
+    expect(archivedChoiceLine(0)).toBe(
       'Adds the archived Turns. None of yours are deleted.'
     )
   })

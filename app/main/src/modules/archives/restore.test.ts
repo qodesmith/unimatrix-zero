@@ -368,8 +368,18 @@ describe('the preview', () => {
       .restoring({freeSpace: async () => 3 * GIB})
       .open(computer.drop(file))
 
+    const entries = unzipSync(fs.readFileSync(file))
+
+    const {files} = ArchiveManifestSchema.parse(
+      JSON.parse(new TextDecoder().decode(entries['manifest.json']))
+    )
+
+    const unzipped = files.reduce((sum, {size}) => sum + size, 0)
+    const bundle = entries[`trees/${treeId}/store.bundle`]?.length ?? 0
+
     expect(preview.free).toBe(3 * GIB)
-    expect(preview.needed).toBeGreaterThan(0)
+    expect(bundle).toBeGreaterThan(0)
+    expect(preview.needed).toBe(unzipped + bundle)
   })
 })
 
@@ -450,6 +460,32 @@ describe('a Tree that differs from yours', () => {
     expect(computer.events).toContainEqual(
       expect.objectContaining({type: 'TREE_CHANGED'})
     )
+  })
+
+  it('with Use archived, writes nothing while a Reply in that Tree is streaming, even one that starts while the stores are staged, and says to wait', async () => {
+    const computer = archiveComputer()
+    const {treeId, replyId} = await plainTree(computer, 'Busy')
+    const file = await computer.archive({kind: 'tree', treeId})
+
+    await computer.send(treeId, {parentReplyId: replyId})
+    const mine = turnsOf(computer, treeId)
+
+    let checks = 0
+
+    const startsWhileStaging = computer.restoring({
+      turns: {
+        streaming: () => (checks++ === 0 ? [] : computer.turns.streaming()),
+      },
+    })
+
+    for (const restore of [computer.restoring(), startsWhileStaging]) {
+      const {archiveId} = await restore.open(computer.drop(file))
+
+      await expect(
+        restore.restore({archiveId, useArchived: [treeId], useSettings: false})
+      ).rejects.toThrow('Wait for the Reply to finish, then restore.')
+      expect(turnsOf(computer, treeId)).toEqual(mine)
+    }
   })
 
   it('keeps the Linked folder when its Thread is in the Archive, its next Prompt counting the folder’s changes as a User edit, and otherwise stops working in it and leaves its files alone', async () => {
