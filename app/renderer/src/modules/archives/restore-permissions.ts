@@ -14,7 +14,6 @@ function globalModeAfter(
     : globalMode.here
 }
 
-/** The archived Trees with an own mode or grants that the Restore writes. */
 function writtenPermissions(
   preview: RestorePreview,
   {useArchived}: WriteChoices

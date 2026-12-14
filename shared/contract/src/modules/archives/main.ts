@@ -127,7 +127,6 @@ export const RestoreRequestSchema = z.strictObject({
   useSettings: z.boolean(),
   /** Restored Trees that keep an own mode wider than the global one. */
   keepOwnModes: z.array(z.uuid()),
-  /** Restored Trees that keep their "Always allow in this Tree" grants. */
   keepGrants: z.array(z.uuid()),
   /** Trees here that follow the archive's narrower global mode from now on. */
   switchToGlobal: z.array(z.uuid()),
