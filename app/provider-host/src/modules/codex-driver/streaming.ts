@@ -108,23 +108,19 @@ export function createCodexReplies(deps: CodexRepliesDeps) {
   const {revert, restore} = createRestore(deps)
 
   async function cutThread(
-    {session, vendorProgram}: CutRequest,
+    request: CutRequest,
     before: Promise<unknown> | undefined
   ) {
     await before
 
+    const {session, vendorProgram} = request
     const {configDir} = vendorProgram
     const running = await claim(vendorProgram)
 
     try {
       const thread =
         running.threads.get(session.sessionId) ??
-        (await resumeForCut(
-          running,
-          session,
-          configDir,
-          await deps.store.loadFiles(folderOf(session.sessionId))
-        ))
+        (await resumeForCut(running, deps.store, request))
 
       await revert(running, thread, session.dropFrom, configDir)
 

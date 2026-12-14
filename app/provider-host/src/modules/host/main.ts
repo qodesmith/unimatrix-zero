@@ -109,10 +109,10 @@ export async function runHost(
   }
 
   async function cut(command: Extract<HostCommand, {type: 'session.cut'}>) {
-    const {treeId, replyId, session, vendorProgram} = command
+    const {treeId, replyId, session, subagentIds, vendorProgram} = command
 
     const made = await driver
-      .cutSession({session, vendorProgram})
+      .cutSession({session, subagentIds, vendorProgram})
       .catch(() => false)
 
     if (made) {

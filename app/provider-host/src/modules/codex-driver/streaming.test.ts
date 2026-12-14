@@ -457,6 +457,7 @@ async function setUp(
         keepThrough: keptTurn,
         dropFrom,
       },
+      subagentIds: [],
       vendorProgram,
     })
   }
@@ -1979,6 +1980,70 @@ it('cuts an unloaded thread from a mid-Thread Prompt, dropping every Turn after 
   expect(report?.contexts).toEqual([[THANKED_THREAD_ID, HELLO_TURN]])
 })
 
+it('cuts an unloaded thread after writing each Subagent’s rollout back from the app’s copy and reading its thread, as a resume does', async () => {
+  const [alpha] = SUBAGENT_SAVED.subagents()
+
+  if (!alpha) throw new Error('The recording has a Subagent')
+
+  const rollout = SUBAGENT_SAVED.rolloutOf(alpha.id)
+  const opened = await setUp(['thanked.ndjson'])
+  const hi = await opened.reply(FIRST_PROMPT)
+  const bye = await opened.reply(SECOND_PROMPT, recordedIn(hi))
+  await opened.reply('Now say thanks in three words.', recordedIn(bye))
+  await opened.allClosed()
+
+  const saved = [
+    {type: 'session_meta', id: alpha.id},
+    {type: 'turn', id: 'alpha-turn'},
+  ]
+    .map(line => `${JSON.stringify(line)}\n`)
+    .join('')
+
+  await opened.store.client.saveFiles(folderOf(alpha.id), [
+    {path: rollout, base64: Buffer.from(saved).toString('base64')},
+  ])
+
+  const file = edited('cut.ndjson', text => {
+    const lines = text.split('\n').filter(Boolean)
+
+    const resumed = lines.findIndex(
+      line =>
+        line.startsWith('{"kind":"in"') &&
+        line.includes('"method":"thread/resume"')
+    )
+
+    return [
+      ...lines.slice(0, resumed),
+      ...readOf(alpha.id, rollout).map(step => JSON.stringify(step)),
+      ...lines.slice(resumed),
+    ].join('\n')
+  })
+
+  const cutter = await setUp([file], {store: opened.store})
+
+  await expect(
+    cutter.driver.cutSession({
+      session: {
+        type: 'cut',
+        sessionId: THANKED_THREAD_ID,
+        messageId: HELLO_TURN,
+        keepThrough: HELLO_TURN,
+        dropFrom: promptRecordedIn(bye).messageId,
+      },
+      subagentIds: [alpha.id],
+      vendorProgram: cutter.vendorProgram,
+    })
+  ).resolves.toBe(true)
+  await cutter.allClosed()
+  const [cut] = cutter.reports()
+
+  expect(cut?.reads[0]).toBe(alpha.id)
+  expect(cut?.reverted).toBe(GOODBYE_TURN)
+  expect(
+    fs.readFileSync(path.join(cutter.configDir, ...rollout.split('/')), 'utf8')
+  ).toBe(saved)
+})
+
 it('cuts deleted Turns from the loaded thread on the next Prompt, before Codex starts its turn', async () => {
   const codex = await setUp(['reverted.ndjson'])
   const hi = await codex.reply(FIRST_PROMPT)
@@ -3129,6 +3194,7 @@ it('fails a cut when Codex can’t start', async () => {
         keepThrough: FIRST_TURN,
         dropFrom: SECOND_TURN,
       },
+      subagentIds: [],
       vendorProgram: {program: null, configDir: codex.configDir},
     })
   ).rejects.toThrow('The manifest names no Codex program.')

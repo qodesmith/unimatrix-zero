@@ -2198,6 +2198,7 @@ it('leaves deleted Turns for the next Prompt, which resumes at the Reply it answ
   await expect(
     claude.driver.cutSession({
       session: cut,
+      subagentIds: [],
       vendorProgram: {program: null, configDir: claude.configDir},
     })
   ).resolves.toBe(false)

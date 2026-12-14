@@ -57,6 +57,7 @@ export interface ProviderDriver {
    */
   cutSession(input: {
     session: DeletionCut
+    subagentIds: string[]
     vendorProgram: SignInRequest
   }): Promise<boolean>
   /**

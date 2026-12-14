@@ -1600,6 +1600,7 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
             keepThrough: kept.messageId,
             dropFrom: bye.prompted.session.messageId,
           },
+          subagentIds: [],
           vendorProgram: vendorProgram(cutHome),
         })
       ).resolves.toBe(true)
@@ -3019,6 +3020,7 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
             keepThrough: kept.messageId,
             dropFrom: bye.prompted.session.messageId,
           },
+          subagentIds: [],
           vendorProgram,
         })
       ).resolves.toBe(true)
@@ -3826,6 +3828,7 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
             keepThrough: unrestricted.session.messageId,
             dropFrom: resumed.promptedAt,
           },
+          subagentIds: [],
           vendorProgram: live.vendorProgram,
         })
       ).resolves.toBe(true)

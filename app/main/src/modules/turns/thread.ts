@@ -40,6 +40,42 @@ function labelFor({provider, model}: ModelChoice, listed: ListedModels) {
   return replyLabel(modelName(listed(provider), model))
 }
 
+/** This Provider's Subagents on the Thread to `replyId`, nested ones too. */
+export function subagentIdsTo(
+  db: Database,
+  treeId: string,
+  replyId: string,
+  provider: ProviderId
+) {
+  const subagentIds: string[] = []
+  let next: string | null = replyId
+
+  while (next !== null) {
+    const row = db
+      .select({
+        provider: replies.provider,
+        subagents: replies.subagents,
+        parentReplyId: prompts.parentReplyId,
+      })
+      .from(replies)
+      .innerJoin(prompts, eq(prompts.id, replies.promptId))
+      .where(and(eq(replies.id, next), eq(replies.treeId, treeId)))
+      .get()
+
+    if (!row) break
+
+    if (row.provider === provider) {
+      subagentIds.unshift(
+        ...SubagentsSchema.parse(row.subagents).map(subagent => subagent.id)
+      )
+    }
+
+    next = row.parentReplyId
+  }
+
+  return subagentIds
+}
+
 export function threadTo(
   db: Database,
   treeId: string,
@@ -49,7 +85,6 @@ export function threadTo(
 ): WalkedThread {
   const thread: Thread = []
   const promptIds: string[] = []
-  const subagentIds: string[] = []
   const continuing = concreteId(listed(to.provider), to.model)
   let next = replyId
 
@@ -78,19 +113,13 @@ export function threadTo(
       provider === to.provider &&
       concreteId(listed(provider), model) === continuing
 
-    const subagents = SubagentsSchema.parse(row.subagents)
-
-    if (provider === to.provider) {
-      subagentIds.unshift(...subagents.map(subagent => subagent.id))
-    }
-
     thread.unshift({
       prompt: row.prompt,
       attachments: [],
       ...hostUserEdit(UserEditSchema.parse(row.userEdit)),
       reply: ContentSchema.parse(row.content),
       // A nested Subagent's result reached its parent Subagent, not the AI.
-      subagents: subagents
+      subagents: SubagentsSchema.parse(row.subagents)
         .filter(({parentId}) => parentId === null)
         .map(({toolCallId, task, result}) => ({toolCallId, task, result})),
       label: own ? null : labelFor({provider, model}, listed),
@@ -99,7 +128,12 @@ export function threadTo(
     next = row.parentReplyId
   }
 
-  return {thread, promptIds, subagentIds}
+  return {
+    thread,
+    promptIds,
+    subagentIds:
+      replyId === null ? [] : subagentIdsTo(db, treeId, replyId, to.provider),
+  }
 }
 
 export interface AttachmentDirs {

@@ -41,7 +41,7 @@ import {
   treeTools,
 } from './rows'
 import {createStarting} from './starting'
-import {threadTo, withAttachments} from './thread'
+import {subagentIdsTo, threadTo, withAttachments} from './thread'
 
 export {PARTIAL_SAVE_MS} from './in-flight'
 
@@ -150,9 +150,10 @@ export function createTurns({
 
       if (at?.provider !== to.provider) return null
 
-      const {subagentIds} = threadTo(db, treeId, replyId, to, listedModels)
-
-      return {...at.fork, subagentIds}
+      return {
+        ...at.fork,
+        subagentIds: subagentIdsTo(db, treeId, replyId, to.provider),
+      }
     },
 
     /** Null when the Reply it answers is gone. */
@@ -384,6 +385,7 @@ export function createTurns({
             treeId,
             replyId: cut.replyId,
             session: cut.session,
+            subagentIds: subagentIdsTo(db, treeId, cut.replyId, cut.provider),
             vendorProgram: vendorProgramFor(cut.provider),
           })
         } catch {

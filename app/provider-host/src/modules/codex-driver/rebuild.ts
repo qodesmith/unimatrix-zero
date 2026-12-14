@@ -1,13 +1,9 @@
+import type {SessionStoreClient} from '#modules/session-store/main'
 import type {AppServer} from './app-server'
 import type {ResponseItem} from './protocol/ResponseItem'
 import type {LoadedThread, ThreadConfig} from './threads'
 import type {ParamsOf} from './wire'
-import type {
-  DeletionCut,
-  ReplyRequest,
-  SessionFile,
-  Thread,
-} from '@uz/contract/host'
+import type {ProviderDriver, ReplyRequest, Thread} from '@uz/contract/host'
 import type {SandboxAvailability} from '@uz/contract/providers'
 
 import {RequestRefused} from '#modules/failures/main'
@@ -15,8 +11,10 @@ import {earlierPrompted} from '#modules/prompt-content/main'
 import {explainingLabels, replyText} from '#modules/thread-replay/main'
 
 import {messageContent, read} from './input'
-import {writeRolloutsBack} from './rollouts'
+import {writeSessionBack} from './rollouts'
 import {isSandboxed, loadThread} from './threads'
+
+type CutRequest = Parameters<ProviderDriver['cutSession']>[0]
 
 const SESSION_LOST = /no rollout found for thread id/
 
@@ -213,11 +211,17 @@ export async function openThread(
 
 export async function resumeForCut(
   {server, threads}: Pick<Opening, 'server' | 'threads'>,
-  {sessionId: id, messageId}: DeletionCut,
-  configDir: string,
-  files: SessionFile[]
+  store: SessionStoreClient,
+  {session: {sessionId: id, messageId}, subagentIds, vendorProgram}: CutRequest
 ) {
-  writeRolloutsBack(configDir, files, {rewind: false})
+  const {configDir} = vendorProgram
+
+  await writeSessionBack(
+    server,
+    store,
+    {codexHome: configDir, threadId: id, subagentIds},
+    {rewind: false}
+  )
 
   const opened = await server.request('thread/resume', {
     threadId: id,

@@ -415,6 +415,7 @@ const cut = {
     keepThrough: 'kept',
     dropFrom: 'deleted',
   },
+  subagentIds: ['subagent'],
   vendorProgram: {program: null, configDir: '/codex'},
 }
 
@@ -445,7 +446,11 @@ it('tells main once the driver has cut the session', async () => {
   await expect.poll(() => main.sent.at(-1)?.type).toBe('SESSION_CUT')
 
   expect(asked).toEqual([
-    {session: cut.session, vendorProgram: cut.vendorProgram},
+    {
+      session: cut.session,
+      subagentIds: cut.subagentIds,
+      vendorProgram: cut.vendorProgram,
+    },
   ])
   expect(main.sent.at(-1)).toEqual({
     type: 'SESSION_CUT',
