@@ -94,9 +94,17 @@ describe('a restored Tree’s own mode', () => {
   it('is compared against the archive’s mode once its Settings are used', () => {
     const widening = preview('supervised', 'full-access', 'full-access')
 
-    expect(wideningMode(widening)).toBe('full-access')
     expect(ids(widerRestored(widening, CHOICES))).toEqual([OSLO])
     expect(widerRestored(widening, {...CHOICES, useSettings: true})).toEqual([])
+  })
+})
+
+describe('the widening line', () => {
+  it('names the archive’s mode only when this computer’s doesn’t cover it', () => {
+    expect(wideningMode(preview('supervised', 'full-access'))).toBe(
+      'full-access'
+    )
+    expect(wideningMode(preview('full-access', 'supervised'))).toBeNull()
   })
 })
 
@@ -115,7 +123,6 @@ describe('the Trees here', () => {
   it('are listed when the archive’s Settings would narrow the global mode and are used', () => {
     const narrowing = preview('full-access', 'supervised')
 
-    expect(wideningMode(narrowing)).toBeNull()
     expect(narrowedHere(narrowing, CHOICES)).toEqual([])
     expect(
       ids(narrowedHere(narrowing, {...CHOICES, useSettings: true}))

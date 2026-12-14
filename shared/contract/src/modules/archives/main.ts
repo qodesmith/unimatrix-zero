@@ -79,7 +79,6 @@ const ArchivedPermissionsSchema = z.strictObject({
   title: z.string().nullable(),
   /** Null when it follows the global mode. */
   permissionMode: PermissionModeSchema.nullable(),
-  /** Its "Always allow in this Tree" grants. */
   grants: z.array(ApprovalGrantSchema),
 })
 

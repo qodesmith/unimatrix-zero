@@ -195,7 +195,6 @@ export const ArchivedTreeSchema = z.strictObject({
    * this nor the grants, so each of its Trees follows the global mode.
    */
   permissionMode: ArchivedPermissionModeSchema.nullable().default(null),
-  /** Its "Always allow in this Tree" grants. */
   grants: z.array(ArchivedGrantSchema).default([]),
   linkedFolder: z
     .strictObject({path: z.string(), sync: z.boolean()})
