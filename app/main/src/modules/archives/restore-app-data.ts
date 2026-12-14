@@ -10,13 +10,18 @@ import {
   ArchivedSystemPromptLibrarySchema,
   ArchivedThemesSchema,
 } from './format'
+import {UnreadableArchive} from './reader'
 
 /** The built-in ones are every computer's already. */
 function isUserMade(id: string) {
   return z.uuid().safeParse(id).success
 }
 
-/** Settings, the System prompt library and Themes from an Archive of everything. */
+/**
+ * Settings, the System prompt library and Themes from an Archive of
+ * everything. The app always writes its Settings into one, so one without
+ * them is refused.
+ */
 export async function readAppData(reader: ArchiveReader) {
   if (reader.manifest.kind !== 'everything') return null
 
@@ -29,7 +34,9 @@ export async function readAppData(reader: ArchiveReader) {
     reader.json(ARCHIVE_PATHS.themes, ArchivedThemesSchema),
   ])
 
-  return settings && {settings, library: library ?? [], themes: themes ?? []}
+  if (!settings) throw new UnreadableArchive()
+
+  return {settings, library: library ?? [], themes: themes ?? []}
 }
 
 export type AppData = NonNullable<Awaited<ReturnType<typeof readAppData>>>

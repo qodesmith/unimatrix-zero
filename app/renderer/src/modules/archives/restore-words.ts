@@ -9,7 +9,9 @@ import {changesAnything} from './restore/machine'
 
 const ARCHIVED_ON = new Intl.DateTimeFormat('en-US', {dateStyle: 'long'})
 
-const USE_SETTINGS = 'check Also use the Settings from this archive'
+export const USE_SETTINGS_LABEL = 'Also use the Settings from this archive'
+
+const USE_SETTINGS = `check ${USE_SETTINGS_LABEL}`
 
 const KEEPING_YOURS =
   'Nothing to restore yet: you’re keeping every Tree as yours.'

@@ -160,7 +160,7 @@ export function createRestore(deps: RestoreDeps) {
         name: path.basename(file),
         createdAt: reader.manifest.createdAt,
         ...compareTrees(db, archived),
-        hasSettings: reader.manifest.kind === 'everything',
+        hasSettings: (await readAppData(reader)) !== null,
         needed: bytesNeeded(reader, archived),
         free: await freeSpace(userData),
       }

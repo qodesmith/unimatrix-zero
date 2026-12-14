@@ -734,6 +734,20 @@ describe('an Archive Restore refuses', () => {
     await expect(previewOf(computer, changed)).rejects.toThrow(NOT_AN_ARCHIVE)
   })
 
+  it('an Archive of everything without its Settings, before Also use the Settings shows', async () => {
+    const computer = archiveComputer()
+    await plainTree(computer, 'Unsettled')
+
+    const unsettled = rewritten(
+      await computer.archive({kind: 'everything'}),
+      entries => {
+        delete entries['settings.json']
+      }
+    )
+
+    await expect(previewOf(computer, unsettled)).rejects.toThrow(NOT_AN_ARCHIVE)
+  })
+
   it('when the Trees don’t fit, saying how much space it needs', async () => {
     const computer = archiveComputer()
     const {treeId} = await plainTree(computer, 'Roomy')

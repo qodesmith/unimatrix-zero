@@ -97,7 +97,7 @@ function insertAttachments(tx: Writer, tree: ArchivedTree) {
 function insertTurns(
   tx: Writer,
   tree: ArchivedTree,
-  localPromptId: (id: string) => string
+  localSystemPromptId: (id: string) => string
 ) {
   const replyOf = new Map(tree.replies.map(reply => [reply.promptId, reply]))
   let below: (string | null)[] = [null]
@@ -143,7 +143,7 @@ function insertTurns(
           ...reply,
           treeId: tree.id,
           status: reply.status === 'streaming' ? 'interrupted' : reply.status,
-          systemPromptId: localPromptId(reply.systemPromptId),
+          systemPromptId: localSystemPromptId(reply.systemPromptId),
           createdAt: at(reply.createdAt),
         })
         .run()
@@ -202,7 +202,7 @@ export function insertTree(
   options: TreeRowsOptions
 ) {
   insertCollection(tx, tree, options.now)
-  const localPromptId = systemPromptIds(tx, tree)
+  const localSystemPromptId = systemPromptIds(tx, tree)
   insertAttachments(tx, tree)
 
   tx.insert(trees)
@@ -210,7 +210,7 @@ export function insertTree(
       id: tree.id,
       title: tree.title,
       collectionId: tree.collection?.id ?? null,
-      systemPromptId: localPromptId(tree.systemPromptId),
+      systemPromptId: localSystemPromptId(tree.systemPromptId),
       ...tree.tools,
       setupCommand: tree.setupCommand,
       linkedFolder: options.keptLink?.path ?? null,
@@ -220,7 +220,7 @@ export function insertTree(
     .run()
 
   indexTitle(tx, tree.id)
-  insertTurns(tx, tree, localPromptId)
+  insertTurns(tx, tree, localSystemPromptId)
 
   const rows = workingCopyRows(tree, options)
 

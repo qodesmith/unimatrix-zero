@@ -41,6 +41,7 @@ import {archiveFits, restoreNotEnoughSpace} from '@uz/contract/archives'
 import {useId} from 'react'
 
 import {
+  USE_SETTINGS_LABEL,
   archivedChoiceLine,
   archivedOnLine,
   archivedTreeName,
@@ -296,7 +297,7 @@ function UseSettings({state, restore}: {state: Shown; restore: Restore}) {
         onCheckedChange={restore.chooseSettings}
       />
       <Label htmlFor={id} className="font-normal">
-        Also use the Settings from this archive
+        {USE_SETTINGS_LABEL}
       </Label>
     </div>
   )

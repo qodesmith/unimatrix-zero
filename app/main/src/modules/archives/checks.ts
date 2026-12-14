@@ -64,7 +64,7 @@ function checkTurns(tree: ArchivedTree) {
   const promptIds = new Set(tree.prompts.map(({id}) => id))
   const replyIds = new Set(tree.replies.map(({id}) => id))
   const attachmentIds = new Set(tree.attachments.map(({id}) => id))
-  const textIds = new Set(tree.systemPrompts.map(({id}) => id))
+  const systemPromptIds = new Set(tree.systemPrompts.map(({id}) => id))
   const answered = tree.replies.map(({promptId}) => promptId)
 
   refuseUnless(
@@ -72,8 +72,10 @@ function checkTurns(tree: ArchivedTree) {
       replyIds.size === tree.replies.length &&
       new Set(answered).size === answered.length &&
       answered.every(id => promptIds.has(id)) &&
-      textIds.has(tree.systemPromptId) &&
-      tree.replies.every(({systemPromptId}) => textIds.has(systemPromptId))
+      systemPromptIds.has(tree.systemPromptId) &&
+      tree.replies.every(({systemPromptId}) =>
+        systemPromptIds.has(systemPromptId)
+      )
   )
 
   for (const prompt of tree.prompts) {
