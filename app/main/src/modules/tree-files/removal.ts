@@ -49,6 +49,8 @@ interface RemovalDeps {
   git: Git
   queue: Queue
   report: (error: Error) => void
+  /** The Trees a Restore has staged a store for and not yet put in place. */
+  staging: ReadonlySet<string>
 }
 
 export function treeFoldersOf(userData: string, treeId: string) {
@@ -186,7 +188,14 @@ async function unlessGitMissing<T>(work: () => Promise<T>, otherwise: T) {
 /** A Tree's store is collected at most this often; deletions wait for it. */
 const GC_INTERVAL_MS = 10 * 60_000
 
-export function createRemoval({db, userData, git, queue, report}: RemovalDeps) {
+export function createRemoval({
+  db,
+  userData,
+  git,
+  queue,
+  report,
+  staging,
+}: RemovalDeps) {
   const collectedAt = new Map<string, number>()
   const waiting = new Set<string>()
   const followUps = new Map<string, NodeJS.Timeout>()
@@ -362,10 +371,12 @@ export function createRemoval({db, userData, git, queue, report}: RemovalDeps) {
           treeId: name,
           folder: path.join(workingCopiesFolderOf(userData), name),
         })),
-        ...namesIn(storesFolderOf(userData)).map(name => ({
-          treeId: name.replace(/\.(?:git|large-files|restoring)$/u, ''),
-          folder: path.join(storesFolderOf(userData), name),
-        })),
+        ...namesIn(storesFolderOf(userData))
+          .filter(name => !staging.has(name.replace(/\.restoring$/u, '')))
+          .map(name => ({
+            treeId: name.replace(/\.(?:git|large-files|restoring)$/u, ''),
+            folder: path.join(storesFolderOf(userData), name),
+          })),
       ]
 
       const live = new Set(

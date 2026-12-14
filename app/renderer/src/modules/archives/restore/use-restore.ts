@@ -4,6 +4,7 @@ import type {Command} from '@uz/contract/commands'
 import {bridge} from '#modules/bridge/main'
 import {useStateMachine} from '#modules/state-machine/main'
 import {useQueryClient} from '@tanstack/react-query'
+import {useRef} from 'react'
 import {toast} from 'sonner'
 
 import {droppedArchive} from '../restore-words'
@@ -26,22 +27,25 @@ async function register(file: File) {
 export function useRestore() {
   const queryClient = useQueryClient()
 
-  const [state, send] = useStateMachine({
+  const [state, dispatch] = useStateMachine({
     transition: restoreTransition,
     initial: initialRestore,
   })
 
+  // A pick sends after the open dialog closes, when `state` may be stale.
+  const latest = useRef(state)
+
+  function send(event: RestoreEvent) {
+    latest.current = restoreTransition(latest.current, event)
+    dispatch(event)
+  }
+
   function accepts(event: RestoreEvent) {
-    return restoreTransition(state, event) !== state
+    return restoreTransition(latest.current, event) !== latest.current
   }
 
-  async function pick() {
-    if (!accepts({type: 'pickFailed', error: ''})) return
-
-    await pickArchive({command, send})
-  }
-
-  const takesArchive = accepts({type: 'openAsked', request: ''})
+  const takesArchive =
+    restoreTransition(state, {type: 'openAsked', request: ''}) !== state
 
   function asked() {
     const event = {type: 'openAsked', request: crypto.randomUUID()} as const
@@ -83,10 +87,18 @@ export function useRestore() {
     if (request !== null) void openArchive({fileId, request, command, send})
   }
 
-  function startRestore(event: RestoreEvent) {
-    const next = restoreTransition(state, event)
+  async function pick() {
+    if (!takesArchive) return
 
-    if (next === state) return
+    const fileId = await pickArchive({command, onFailed: toast})
+
+    if (fileId !== null) openFile(fileId)
+  }
+
+  function startRestore(event: RestoreEvent) {
+    const next = restoreTransition(latest.current, event)
+
+    if (next === latest.current) return
 
     send(event)
 

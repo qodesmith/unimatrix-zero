@@ -35,7 +35,15 @@ const EVERYTHING_HERE: RestorePreview = {
 const DIFFERENT = {
   ...EVERYTHING_HERE,
   same: [],
-  different: [{treeId: LISBON, title: 'Lisbon', archivedOnly: 2, localOnly: 1}],
+  different: [
+    {
+      treeId: LISBON,
+      title: 'Lisbon',
+      archivedOnly: 2,
+      localOnly: 1,
+      keepsLinkedFolder: false,
+    },
+  ],
 }
 
 function file(name: string) {
@@ -79,13 +87,28 @@ describe('the choice for a Tree that differs', () => {
   })
 
   it('says Use archived deletes the Turns only you have', () => {
-    expect(archivedChoiceLine(1)).toBe('Deletes 1 Turn only you have.')
-    expect(archivedChoiceLine(2)).toBe('Deletes 2 Turns only you have.')
+    const linked = {keepsLinkedFolder: true}
+
+    expect(archivedChoiceLine({...linked, localOnly: 1})).toBe(
+      'Deletes 1 Turn only you have.'
+    )
+    expect(archivedChoiceLine({...linked, localOnly: 2})).toBe(
+      'Deletes 2 Turns only you have.'
+    )
   })
 
-  it('says Use archived deletes none of yours when you have none of your own', () => {
-    expect(archivedChoiceLine(0)).toBe(
+  it('says Use archived deletes none of yours when you have none of your own and the Tree keeps its Linked folder', () => {
+    expect(archivedChoiceLine({localOnly: 0, keepsLinkedFolder: true})).toBe(
       'Adds the archived Turns. None of yours are deleted.'
+    )
+  })
+
+  it('says Use archived puts the files back to the archived Snapshots, and the title and Collection, when the Tree doesn’t keep its Linked folder', () => {
+    expect(archivedChoiceLine({localOnly: 0, keepsLinkedFolder: false})).toBe(
+      'Adds the archived Turns. Its files go back to the archived Snapshots, and its title and Collection to the archived ones.'
+    )
+    expect(archivedChoiceLine({localOnly: 2, keepsLinkedFolder: false})).toBe(
+      'Deletes 2 Turns only you have. Its files go back to the archived Snapshots, and its title and Collection to the archived ones.'
     )
   })
 })

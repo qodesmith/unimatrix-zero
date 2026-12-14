@@ -7,6 +7,8 @@ import {formatSize} from '@uz/contract/sizes'
 
 import {changesAnything} from './restore/machine'
 
+type DifferentTree = RestorePreview['different'][number]
+
 export const USE_SETTINGS_LABEL = 'Also use the Settings from this archive'
 
 const USE_SETTINGS = `check ${USE_SETTINGS_LABEL}`
@@ -61,11 +63,21 @@ export function keepMineLine(archivedOnly: number) {
   return `Leaves out ${turnCount(archivedOnly)} only the Archive has.`
 }
 
-export function archivedChoiceLine(localOnly: number) {
-  if (localOnly === 0)
-    return 'Adds the archived Turns. None of yours are deleted.'
+const BACK_TO_ARCHIVED =
+  'Its files go back to the archived Snapshots, and its title and Collection to the archived ones.'
 
-  return `Deletes ${turnCount(localOnly)} only you have.`
+export function archivedChoiceLine({
+  localOnly,
+  keepsLinkedFolder,
+}: Pick<DifferentTree, 'localOnly' | 'keepsLinkedFolder'>) {
+  const turns =
+    localOnly === 0
+      ? 'Adds the archived Turns.'
+      : `Deletes ${turnCount(localOnly)} only you have.`
+
+  if (!keepsLinkedFolder) return `${turns} ${BACK_TO_ARCHIVED}`
+
+  return localOnly === 0 ? `${turns} None of yours are deleted.` : turns
 }
 
 export function nothingToRestoreLine(

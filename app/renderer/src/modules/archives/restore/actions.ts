@@ -54,24 +54,23 @@ export async function openDroppedArchive({
   await openArchive({fileId: registered.id, request, command, send})
 }
 
+/** The picked Archive's id; null when the user cancels or main fails. */
 export async function pickArchive({
   command,
-  send,
+  onFailed,
 }: {
   command: Command
-  send: Send
+  onFailed: (error: string) => void
 }) {
   const outcome = await command({type: 'archive.pick'})
 
   if (!outcome.ok) {
-    send({type: 'pickFailed', error: outcome.error.message})
+    onFailed(outcome.error.message)
 
-    return
+    return null
   }
 
-  const {preview} = outcome.value
-
-  if (preview !== null) send({type: 'picked', preview})
+  return outcome.value.fileId
 }
 
 type RestoreInput = RestoreChoices & {

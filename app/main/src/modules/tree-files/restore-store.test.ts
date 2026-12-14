@@ -337,3 +337,35 @@ it('refuses a bundle holding a malformed object, keeping the store the Tree had 
   expect(await refsIn(userData)).toEqual([`refs/uz/replies/reply-1 ${mine}`])
   expect(fs.readdirSync(path.dirname(store))).toEqual([path.basename(store)])
 })
+
+it('keeps the sweep at launch off a store staged for a Tree whose rows aren’t written yet, and lets it remove one a quit Restore left', async () => {
+  const userData = path.join(root, 'user-data')
+  const archived = await snapshot(userData, 'reply-1', {'a.md': 'old'}, null)
+  const bundle = await bundleOf(userData, 'store.bundle', ['--all'])
+  const elsewhere = path.join(root, 'elsewhere')
+  const restoring = treeFilesIn(elsewhere)
+
+  const staged = await restoring.stageStore(treeId, {
+    bundle,
+    refs: ['refs/uz/replies/reply-1'],
+    largeFiles: [],
+  })
+
+  await restoring.removeFoldersWithoutTree()
+  await restoring.restoreStore(treeId, staged)
+
+  expect(await refsIn(elsewhere)).toEqual([
+    `refs/uz/replies/reply-1 ${archived}`,
+  ])
+
+  const quit = await treeFilesIn(userData).stageStore(treeId, {
+    bundle,
+    refs: ['refs/uz/replies/reply-1'],
+    largeFiles: [],
+  })
+
+  await treeFilesIn(userData).removeFoldersWithoutTree()
+
+  expect(quit.store).not.toBeNull()
+  expect(fs.existsSync(quit.store ?? '')).toBe(false)
+})

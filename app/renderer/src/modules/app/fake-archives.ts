@@ -21,8 +21,10 @@ const FREE = 120 * GIB
 
 type ContentsCommand = Extract<ArchiveCommand, {target: unknown}>
 
+export const PICKED_ARCHIVE = '00000000-0000-4000-8000-0000000000f2'
+
 export interface FakeRestore {
-  /** What picking or opening an Archive shows; picking without one is canceled. */
+  /** What opening an Archive shows; picking without one is canceled. */
   preview?: RestorePreview
   openError?: string
   restoreError?: string
@@ -40,7 +42,7 @@ function answerRestore(
   {preview, openError, restoreError}: FakeRestore
 ): CommandOutcome<CommandType> {
   if (command.type === 'archive.pick') {
-    return {ok: true, value: {preview: preview ?? null}}
+    return {ok: true, value: {fileId: preview ? PICKED_ARCHIVE : null}}
   }
 
   if (command.type === 'archive.open') {

@@ -26,6 +26,7 @@ interface RestoreDeps {
   git: Git
   queue: Queue
   forget: (treeId: string) => void
+  staging: Set<string>
 }
 
 export interface StoreSource {
@@ -140,6 +141,7 @@ export function createStoreRestore({
   git,
   queue,
   forget,
+  staging,
 }: RestoreDeps) {
   function freshOf(treeId: string) {
     return path.join(storesFolderOf(userData), `${treeId}.restoring`)
@@ -157,6 +159,7 @@ export function createStoreRestore({
       refuseUnknown(from)
 
       const fresh = freshOf(treeId)
+      staging.add(treeId)
 
       return queue(treeId, async () => {
         await removeAll(fresh)
@@ -167,6 +170,7 @@ export function createStoreRestore({
           return {store: made ? fresh : null, largeFiles: from.largeFiles}
         } catch (error) {
           await removeAll(fresh)
+          staging.delete(treeId)
           throw error
         }
       })
@@ -176,7 +180,10 @@ export function createStoreRestore({
     async dropStagedStore(treeId: string) {
       const fresh = freshOf(treeId)
 
-      await queue(treeId, async () => removeAll(fresh))
+      await queue(treeId, async () => {
+        await removeAll(fresh)
+        staging.delete(treeId)
+      })
     },
 
     /**
@@ -195,6 +202,7 @@ export function createStoreRestore({
             await fs.promises.rename(staged.store, store)
         } finally {
           await removeAll(freshOf(treeId))
+          staging.delete(treeId)
         }
 
         if (staged.largeFiles.length === 0) return

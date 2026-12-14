@@ -238,7 +238,7 @@ function TreeChoice({tree, useArchived, disabled, onChange}: TreeChoiceProps) {
     {
       value: 'archived',
       title: 'Use archived',
-      description: archivedChoiceLine(tree.localOnly),
+      description: archivedChoiceLine(tree),
     },
   ] as const
 

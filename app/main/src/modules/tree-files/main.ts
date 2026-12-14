@@ -357,7 +357,8 @@ export function createTreeFiles({
     onFolderChanged,
   })
 
-  const removal = createRemoval({db, userData, git, queue, report})
+  const staging = new Set<string>()
+  const removal = createRemoval({db, userData, git, queue, report, staging})
 
   return {
     ...files,
@@ -368,6 +369,7 @@ export function createTreeFiles({
       git,
       queue,
       forget: live.treeDeleted,
+      staging,
     }),
     folderOfReply,
     threadFolder,

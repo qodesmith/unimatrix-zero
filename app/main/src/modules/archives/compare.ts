@@ -1,11 +1,12 @@
 import type {Database} from '#modules/database/main'
 import type {ArchivedTree} from './format'
+import type {KeptLink} from './restore-rows'
 import type {RestorePreview} from '@uz/contract/archives'
 
 import {schema} from '#modules/database/main'
-import {eq} from 'drizzle-orm'
+import {and, eq} from 'drizzle-orm'
 
-const {prompts, replies, trees} = schema
+const {prompts, replies, trees, workingCopies} = schema
 
 type Reader = Pick<Database, 'select'>
 
@@ -42,6 +43,28 @@ function localTurns(db: Reader, treeId: string) {
   return new Set(ids.map(({id}) => id))
 }
 
+/** The Thread in this computer's Linked folder, when the Archive has it. */
+export function keptLinkOf(db: Reader, tree: ArchivedTree): KeptLink | null {
+  const local = db.select().from(trees).where(eq(trees.id, tree.id)).get()
+
+  if (!local?.linkedFolder) return null
+
+  const row = db
+    .select()
+    .from(workingCopies)
+    .where(
+      and(eq(workingCopies.treeId, tree.id), eq(workingCopies.linked, true))
+    )
+    .get()
+
+  const head = row?.headReplyId ?? null
+  const survives = tree.replies.some(reply => reply.id === head)
+
+  return row && survives
+    ? {path: local.linkedFolder, sync: local.syncFolder, row}
+    : null
+}
+
 function countMissing(from: Set<string>, other: Set<string>) {
   return [...from].filter(id => !other.has(id)).length
 }
@@ -74,6 +97,7 @@ export function compareTrees(db: Reader, archived: ArchivedTree[]) {
         title: tree.title,
         archivedOnly,
         localOnly,
+        keepsLinkedFolder: keptLinkOf(db, tree) !== null,
       })
     }
   }

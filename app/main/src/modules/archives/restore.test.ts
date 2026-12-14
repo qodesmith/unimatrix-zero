@@ -378,6 +378,7 @@ describe('the preview', () => {
     const computer = archiveComputer()
     const {treeId} = await plainTree(computer, 'Small')
     const file = await computer.archive({kind: 'tree', treeId})
+    await deleteTree(computer, treeId)
 
     const preview = await computer
       .restoring({freeSpace: async () => 3 * GIB})
@@ -395,6 +396,58 @@ describe('the preview', () => {
     expect(preview.free).toBe(3 * GIB)
     expect(bundle).toBeGreaterThan(0)
     expect(preview.needed).toBe(unzipped + bundle)
+  })
+
+  it('counts only the Trees a Restore can write: not one Already here, nor, when it writes, one kept as yours', async () => {
+    const computer = archiveComputer()
+    const big = await budgetTree(computer)
+    const small = await plainTree(computer, 'Small')
+    const file = await computer.archive({kind: 'everything'})
+    await deleteTree(computer, small.treeId)
+
+    const entries = unzipSync(fs.readFileSync(file))
+
+    function sizeOf(names: string[]) {
+      return names.reduce((sum, name) => sum + (entries[name]?.length ?? 0), 0)
+    }
+
+    const smallFiles = Object.keys(entries).filter(name =>
+      name.startsWith(`trees/${small.treeId}/`)
+    )
+
+    const settingsFiles = [
+      'settings.json',
+      'system-prompt-library.json',
+      'themes.json',
+    ]
+
+    const preview = await previewOf(computer, file)
+
+    expect(preview.same).toMatchObject([{treeId: big.treeId}])
+    expect(preview.needed).toBe(
+      sizeOf([
+        ...smallFiles,
+        `trees/${small.treeId}/store.bundle`,
+        ...settingsFiles,
+      ])
+    )
+
+    const below = await computer.send(big.treeId, {
+      parentReplyId: big.replyId,
+    })
+
+    await computer.finish(big.treeId, below)
+
+    const restore = computer.restoring({
+      freeSpace: async () => GIB + LARGE / 2,
+    })
+
+    const {archiveId} = await restore.open(computer.drop(file))
+
+    expect(
+      await restore.restore({archiveId, useArchived: [], useSettings: false})
+    ).toEqual({restored: 1})
+    expect(computer.trees.get(small.treeId)).not.toBeNull()
   })
 })
 
@@ -503,7 +556,7 @@ describe('a Tree that differs from yours', () => {
     }
   })
 
-  it('keeps the Linked folder when its Thread is in the Archive, its next Prompt counting the folder’s changes as a User edit, and otherwise stops working in it and leaves its files alone', async () => {
+  it('keeps the Linked folder when its Thread is in the Archive, its next Prompt counting the folder’s changes as a User edit, and otherwise stops working in it and leaves its files alone, the preview saying which', async () => {
     const computer = archiveComputer()
     const {treeId, replyId} = await plainTree(computer, 'Site')
     const file = await computer.archive({kind: 'tree', treeId})
@@ -543,6 +596,10 @@ describe('a Tree that differs from yours', () => {
     await computer.finish(treeId, below)
     link(replyId)
 
+    expect((await previewOf(computer, file)).different).toMatchObject([
+      {treeId, keepsLinkedFolder: true},
+    ])
+
     await restoreAll(computer, file, [treeId])
 
     expect(linkedNow()).toEqual({
@@ -562,6 +619,10 @@ describe('a Tree that differs from yours', () => {
 
     expect(JSON.stringify(edited?.userEdit)).toContain('index.html')
     link(again)
+
+    expect((await previewOf(computer, file)).different).toMatchObject([
+      {treeId, keepsLinkedFolder: false},
+    ])
 
     await restoreAll(computer, file, [treeId])
 
@@ -853,4 +914,25 @@ describe('an Archive the system opens the app with', () => {
       computer.events.filter(({type}) => type === 'ARCHIVE_OPENED')
     ).toHaveLength(2)
   })
+})
+
+it('gives an Archive picked in the open dialog an id the window opens it by, and none when the user cancels', async () => {
+  const computer = archiveComputer()
+  const {treeId} = await plainTree(computer, 'Picked')
+  const file = await computer.archive({kind: 'tree', treeId})
+  let picked: string | null = file
+
+  const restore = computer.restoring({
+    desktop: {pickFile: async () => picked},
+  })
+
+  const {fileId} = await restore.pick()
+
+  expect(await restore.open(fileId ?? '')).toMatchObject({
+    same: [{treeId}],
+  })
+
+  picked = null
+
+  expect(await restore.pick()).toEqual({fileId: null})
 })

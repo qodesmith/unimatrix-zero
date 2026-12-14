@@ -11,7 +11,6 @@ import type {ArchivedSession, ArchivedTree} from './format'
 import type {ArchiveReader} from './reader'
 import type {AppData} from './restore-app-data'
 import type {StagedAttachments, StagedStore} from './restore-files'
-import type {KeptLink} from './restore-rows'
 import type {RestoredSession} from './restore-sessions'
 import type {RestorePreview, RestoreRequest} from '@uz/contract/archives'
 import type {AppEvent} from '@uz/contract/events'
@@ -24,13 +23,13 @@ import {
   archiveFits,
   restoreNotEnoughSpace,
 } from '@uz/contract/archives'
-import {and, eq} from 'drizzle-orm'
+import {eq} from 'drizzle-orm'
 import {randomUUID} from 'node:crypto'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 
 import {checkAttachmentFiles, checkTree} from './checks'
-import {compareTrees} from './compare'
+import {compareTrees, keptLinkOf} from './compare'
 import {ARCHIVE_PATHS, ArchivedTreeSchema} from './format'
 import {freeOn} from './free-space'
 import {UnreadableArchive, readArchive} from './reader'
@@ -44,7 +43,7 @@ import {insertTree} from './restore-rows'
 import {insertSessions, readSessions, replaceSessions} from './restore-sessions'
 import {uniqueSessions} from './sessions'
 
-const {trees, workingCopies} = schema
+const {trees} = schema
 
 const REOPEN =
   'Unimatrix Zero lost track of that Archive. Open it again to restore it.'
@@ -99,34 +98,51 @@ async function treesOf(reader: ArchiveReader) {
   return read
 }
 
-/** The Archive unzipped, plus a copy of each store as it is fetched. */
-function bytesNeeded(reader: ArchiveReader, archived: ArchivedTree[]) {
-  return archived.reduce(
-    (sum, {id}) => sum + reader.sizeOf(ARCHIVE_PATHS.bundle(id)),
-    reader.unzippedSize
+/**
+ * The files these Trees and the Settings unzip to, each attachment and session
+ * once, plus a copy of each store as it is fetched.
+ */
+function bytesNeeded(
+  reader: ArchiveReader,
+  writing: ArchivedTree[],
+  withSettings: boolean
+) {
+  const files = new Set(
+    withSettings
+      ? [
+          ARCHIVE_PATHS.settings,
+          ARCHIVE_PATHS.systemPromptLibrary,
+          ARCHIVE_PATHS.themes,
+        ]
+      : []
   )
-}
 
-/** The Thread in this computer's Linked folder, when the Archive has it. */
-function keptLinkOf(db: Database, tree: ArchivedTree): KeptLink | null {
-  const local = db.select().from(trees).where(eq(trees.id, tree.id)).get()
+  const folders = writing.map(({id}) => `trees/${id}/`)
 
-  if (!local?.linkedFolder) return null
+  for (const listed of reader.manifest.files) {
+    if (folders.some(folder => listed.path.startsWith(folder))) {
+      files.add(listed.path)
+    }
+  }
 
-  const row = db
-    .select()
-    .from(workingCopies)
-    .where(
-      and(eq(workingCopies.treeId, tree.id), eq(workingCopies.linked, true))
-    )
-    .get()
+  for (const tree of writing) {
+    for (const {sha256, shrunk} of tree.attachments) {
+      if (sha256 !== null) files.add(ARCHIVE_PATHS.attachment(sha256))
 
-  const head = row?.headReplyId ?? null
-  const survives = tree.replies.some(reply => reply.id === head)
+      if (shrunk) {
+        files.add(ARCHIVE_PATHS.shrunk(shrunk.sha256, shrunk.mediaType))
+      }
+    }
 
-  return row && survives
-    ? {path: local.linkedFolder, sync: local.syncFolder, row}
-    : null
+    for (const {provider, sessionId} of tree.sessions) {
+      files.add(ARCHIVE_PATHS.session(provider, sessionId))
+    }
+  }
+
+  return [...files, ...writing.map(({id}) => ARCHIVE_PATHS.bundle(id))].reduce(
+    (sum, file) => sum + reader.sizeOf(file),
+    0
+  )
 }
 
 async function reading<T>(
@@ -157,6 +173,9 @@ export function createRestore(deps: RestoreDeps) {
   async function preview(file: string): Promise<RestorePreview> {
     return reading(file, async reader => {
       const archived = await treesOf(reader)
+      const compared = compareTrees(db, archived)
+      const here = new Set(compared.same.map(({treeId}) => treeId))
+      const hasSettings = (await readAppData(reader)) !== null
       const archiveId = randomUUID()
       opened.set(archiveId, file)
 
@@ -164,9 +183,13 @@ export function createRestore(deps: RestoreDeps) {
         archiveId,
         name: path.basename(file),
         createdAt: reader.manifest.createdAt,
-        ...compareTrees(db, archived),
-        hasSettings: (await readAppData(reader)) !== null,
-        needed: bytesNeeded(reader, archived),
+        ...compared,
+        hasSettings,
+        needed: bytesNeeded(
+          reader,
+          archived.filter(({id}) => !here.has(id)),
+          hasSettings
+        ),
         free: await freeSpace(userData),
       }
     })
@@ -280,7 +303,7 @@ export function createRestore(deps: RestoreDeps) {
     const appData = request.useSettings ? await readAppData(reader) : null
     const {writing, replacing} = chosen(archived, request.useArchived)
     const free = await freeSpace(userData)
-    const needed = bytesNeeded(reader, writing)
+    const needed = bytesNeeded(reader, writing, appData !== null)
 
     if (!archiveFits(needed, free)) {
       throw new Error(restoreNotEnoughSpace(needed, free))
@@ -332,14 +355,14 @@ export function createRestore(deps: RestoreDeps) {
   }
 
   return {
-    /** Its `preview` is null when the user cancels the open dialog. */
+    /** Its `fileId` is null when the user cancels the open dialog. */
     async pick() {
       const file = await deps.desktop.pickFile({
         name: 'Archive',
         extensions: [ARCHIVE_EXTENSION.slice(1)],
       })
 
-      return {preview: file === null ? null : await preview(file)}
+      return {fileId: file === null ? null : deps.register(file)}
     },
 
     /** A double-clicked Archive, or one the app was started with. */

@@ -20,8 +20,6 @@ export type RestoreEvent =
   | {type: 'openAsked'; request: string}
   | {type: 'opened'; request: string; preview: RestorePreview}
   | {type: 'openFailed'; request: string; error: string}
-  | {type: 'picked'; preview: RestorePreview}
-  | {type: 'pickFailed'; error: string}
   | {type: 'chose'; treeId: string; useArchived: boolean}
   | {type: 'settingsChosen'; useSettings: boolean}
   | {type: 'restorePressed'}
@@ -71,11 +69,7 @@ function openAsked(
 }
 
 const transitions = {
-  closed: {
-    openAsked,
-    picked: (_, {preview}) => choosing(preview),
-    pickFailed: (_, {error}) => ({status: 'refused', error}),
-  },
+  closed: {openAsked},
   opening: {
     opened: (state, {request, preview}) =>
       request === state.request ? choosing(preview) : state,

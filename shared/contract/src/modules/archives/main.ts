@@ -65,6 +65,8 @@ const DifferentTreeSchema = z.strictObject({
   archivedOnly: z.int().nonnegative(),
   /** What Use archived deletes. */
   localOnly: z.int().nonnegative(),
+  /** Whether Use archived leaves the Tree working in its Linked folder. */
+  keepsLinkedFolder: z.boolean(),
 })
 
 /** What a Restore would write, shown before anything is (ADR 0011). */
@@ -79,8 +81,9 @@ export const RestorePreviewSchema = z.strictObject({
   /** Only an Archive of everything holds Settings. */
   hasSettings: z.boolean(),
   /**
-   * The Archive's files once unzipped, plus each Tree's store bundle again as
-   * it is fetched.
+   * What the Trees not Already here and the Settings unzip to, plus each of
+   * those Trees' store bundles again as it is fetched. A Restore of fewer
+   * Trees needs less.
    */
   needed: BytesSchema,
   /** On the disk that holds the app's data. */

@@ -11,6 +11,7 @@ import {afterEach, expect, it} from 'vitest'
 import {render} from 'vitest-browser-react'
 import {page} from 'vitest/browser'
 
+import {PICKED_ARCHIVE} from '../fake-archives'
 import {fakeMain, savedTree} from '../fake-main'
 import {App} from './App'
 
@@ -115,7 +116,7 @@ async function openArchiveSettings() {
     .click()
 }
 
-it('restores an Archive picked in Settings → Archive & restore, showing its preview over Settings', async () => {
+it('restores an Archive picked in Settings → Archive & restore, opening it as a drop does and showing its preview over Settings', async () => {
   const main = fakeMain({restore: {preview: LISBON}})
   await renderApp(main)
   await openArchiveSettings()
@@ -127,6 +128,9 @@ it('restores an Archive picked in Settings → Archive & restore, showing its pr
 
   await expect.element(restoreDialog()).not.toBeInTheDocument()
   expect(sentOf(main, 'archive.pick')).toEqual([{type: 'archive.pick'}])
+  expect(sentOf(main, 'archive.open')).toEqual([
+    {type: 'archive.open', fileId: PICKED_ARCHIVE},
+  ])
   expect(sentOf(main, 'archive.restore')).toEqual([
     {
       type: 'archive.restore',

@@ -29,8 +29,20 @@ const EVERYTHING: RestorePreview = {
     {treeId: PARIS, title: null, turns: 1},
   ],
   different: [
-    {treeId: LISBON, title: 'Lisbon', archivedOnly: 2, localOnly: 1},
-    {treeId: ROME, title: 'Rome', archivedOnly: 0, localOnly: 3},
+    {
+      treeId: LISBON,
+      title: 'Lisbon',
+      archivedOnly: 2,
+      localOnly: 1,
+      keepsLinkedFolder: true,
+    },
+    {
+      treeId: ROME,
+      title: 'Rome',
+      archivedOnly: 0,
+      localOnly: 3,
+      keepsLinkedFolder: true,
+    },
   ],
   same: [
     {treeId: '00000000-0000-4000-8000-000000000005', title: 'Kyoto', turns: 4},

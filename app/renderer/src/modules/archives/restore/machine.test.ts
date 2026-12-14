@@ -16,8 +16,20 @@ const PREVIEW: RestorePreview = {
   createdAt: '2026-12-13T12:00:00.000Z',
   added: [],
   different: [
-    {treeId: LISBON, title: 'Lisbon', archivedOnly: 2, localOnly: 0},
-    {treeId: ROME, title: 'Rome', archivedOnly: 0, localOnly: 3},
+    {
+      treeId: LISBON,
+      title: 'Lisbon',
+      archivedOnly: 2,
+      localOnly: 0,
+      keepsLinkedFolder: true,
+    },
+    {
+      treeId: ROME,
+      title: 'Rome',
+      archivedOnly: 0,
+      localOnly: 3,
+      keepsLinkedFolder: true,
+    },
   ],
   same: [],
   hasSettings: true,
@@ -70,8 +82,6 @@ const ALL: RestoreEvent[] = [
   {type: 'openAsked', request: 'r2'},
   {type: 'opened', request: 'r1', preview: OTHER},
   {type: 'openFailed', request: 'r1', error: 'Unreadable.'},
-  {type: 'picked', preview: OTHER},
-  {type: 'pickFailed', error: 'Unreadable.'},
   {type: 'chose', treeId: LISBON, useArchived: true},
   {type: 'settingsChosen', useSettings: true},
   {type: 'restorePressed'},
@@ -88,26 +98,14 @@ function except(...types: RestoreEvent['type'][]) {
 
 describe('the Restore machine', () => {
   describe('closed', () => {
-    it('opens a dropped or system-opened Archive', () => {
+    it('opens a dropped, picked or system-opened Archive', () => {
       expect(
         restoreTransition(initialRestore, {type: 'openAsked', request: 'r2'})
       ).toEqual({status: 'opening', request: 'r2'})
     })
 
-    it('shows a picked Archive with every differing Tree kept as yours and the Settings left out', () => {
-      expect(
-        restoreTransition(initialRestore, {type: 'picked', preview: PREVIEW})
-      ).toEqual(choosing)
-    })
-
-    it('holds main’s refusal of a picked Archive', () => {
-      expect(
-        restoreTransition(initialRestore, {type: 'pickFailed', error: 'Old.'})
-      ).toEqual({status: 'refused', error: 'Old.'})
-    })
-
     it('ignores every other event', () => {
-      for (const event of except('openAsked', 'picked', 'pickFailed')) {
+      for (const event of except('openAsked')) {
         expect(restoreTransition(initialRestore, event)).toBe(initialRestore)
       }
     })

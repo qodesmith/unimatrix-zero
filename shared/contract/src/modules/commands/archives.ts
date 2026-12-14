@@ -18,7 +18,7 @@ const ArchiveSaveCommand = z.strictObject({
   target: ArchiveTargetSchema,
 })
 
-/** Main shows the open dialog; null when the user cancels. */
+/** Main shows the open dialog and gives the file an id, as a drop does. */
 const ArchivePickCommand = z.strictObject({type: z.literal('archive.pick')})
 
 /** A dropped Archive, or one the system opened the app with. */
@@ -42,7 +42,8 @@ export const ARCHIVE_COMMANDS = [
 export const ARCHIVE_RESULTS = {
   'archive.contents': ArchiveContentsSchema,
   'archive.save': z.strictObject({saved: z.boolean()}),
-  'archive.pick': z.strictObject({preview: RestorePreviewSchema.nullable()}),
+  /** Null when the user cancels. */
+  'archive.pick': z.strictObject({fileId: z.uuid().nullable()}),
   'archive.open': RestorePreviewSchema,
   'archive.restore': z.strictObject({restored: z.int().nonnegative()}),
 } as const
