@@ -827,7 +827,7 @@ describe('saving while the app keeps writing', () => {
     ])
   })
 
-  it('lets go of the data when a save fails partway', async () => {
+  it('closes its read connection when a save fails partway', async () => {
     const {treeId} = await fixtureTree('Budget')
 
     const archives = newArchives({

@@ -146,9 +146,9 @@ function systemPromptsOf(db: Reader, ids: string[]) {
 }
 
 /**
- * Every Turn of the Tree and what continuing it needs. Read it from a snapshot
- * (`openSnapshot`) so a Reply finishing meanwhile can't split it. Null when
- * the Tree is gone.
+ * Every Turn of the Tree and what continuing it needs. Read it through one
+ * read view (`openReadView`) so a Reply finishing meanwhile can't split it.
+ * Null when the Tree is gone.
  */
 export function treeDocument(db: Reader, treeId: string): ArchivedTree | null {
   const tree = db.select().from(trees).where(eq(trees.id, treeId)).get()

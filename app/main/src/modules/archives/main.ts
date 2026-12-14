@@ -9,7 +9,7 @@ import type {ArchiveManifest} from './format'
 import type {ArchiveEntry} from './zip'
 import type {ArchiveContents, ArchiveTarget} from '@uz/contract/archives'
 
-import {openSnapshot} from '#modules/database/main'
+import {openReadView} from '#modules/database/main'
 import {safeName, saving} from '#modules/exports/main'
 import {
   ARCHIVE_EXTENSION,
@@ -211,10 +211,10 @@ export function createArchives(deps: ArchivesDeps) {
   return {
     /** Null when the Tree is gone. */
     async contents(target: ArchiveTarget): Promise<ArchiveContents | null> {
-      const snapshot = openSnapshot(deps.db)
+      const view = openReadView(deps.db)
 
       try {
-        const planned = await plan(snapshot.db, target)
+        const planned = await plan(view.db, target)
 
         if (!planned) return null
 
@@ -228,7 +228,7 @@ export function createArchives(deps: ArchivesDeps) {
           missingAttachments: planned.missingAttachments,
         }
       } finally {
-        snapshot.close()
+        view.close()
       }
     },
 
@@ -243,14 +243,14 @@ export function createArchives(deps: ArchivesDeps) {
       }
 
       // Taken while nothing streams, so no session holds more than its Tree knows.
-      const snapshot = openSnapshot(deps.db)
+      const view = openReadView(deps.db)
 
       try {
         const file = await desktop.pickSaveFile(nameOf(target))
 
         if (file === null) return {saved: false}
 
-        const planned = await plan(snapshot.db, target)
+        const planned = await plan(view.db, target)
 
         if (!planned) return null
 
@@ -266,7 +266,7 @@ export function createArchives(deps: ArchivesDeps) {
 
         return {saved: true}
       } finally {
-        snapshot.close()
+        view.close()
       }
     },
   }

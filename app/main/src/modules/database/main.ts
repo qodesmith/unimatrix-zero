@@ -106,17 +106,17 @@ export function openDatabase({file, migrationsFolder}: OpenOptions): Database {
  * A second, read-only connection that sees the data as it stands now until
  * `close`, while the app keeps writing on its own (WAL). Needs `db` on disk.
  */
-export function openSnapshot(db: Database) {
+export function openReadView(db: Database) {
   const file = db.$client.location()
 
-  if (file === null) throw new Error('An in-memory database has no snapshot.')
+  if (file === null) throw new Error('An in-memory database has no read view.')
 
   const client = new DatabaseSync(file, {readOnly: true})
 
   try {
     client.exec('PRAGMA busy_timeout = 5000')
     client.exec('BEGIN')
-    // A transaction takes its snapshot at its first read.
+    // A transaction fixes what it sees at its first read.
     client.prepare('SELECT 1 FROM sqlite_master LIMIT 1').get()
   } catch (error) {
     client.close()
