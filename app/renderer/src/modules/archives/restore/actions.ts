@@ -1,26 +1,29 @@
 import type {RestoreChoices, RestoreEvent} from './machine'
 import type {QueryClient} from '@tanstack/react-query'
 import type {RestorePreview} from '@uz/contract/archives'
+import type {Bridge} from '@uz/contract/bridge'
 
-import {bridge} from '#modules/bridge/main'
 import {turnsKey} from '#modules/turns/main'
-import {toast} from 'sonner'
 
 import {droppedFileRefusal, restoredLine} from '../restore-words'
 
 type Send = (event: RestoreEvent) => void
 
+type Command = Bridge['send']
+
 interface OpenInput {
   request: string
+  command: Command
   send: Send
 }
 
 export async function openArchive({
   fileId,
   request,
+  command,
   send,
 }: OpenInput & {fileId: string}) {
-  const outcome = await bridge().send({type: 'archive.open', fileId})
+  const outcome = await command({type: 'archive.open', fileId})
 
   send(
     outcome.ok
@@ -32,9 +35,11 @@ export async function openArchive({
 export async function openDroppedArchive({
   file,
   request,
+  command,
+  register,
   send,
-}: OpenInput & {file: File}) {
-  const registered = await bridge().registerDroppedFile(file)
+}: OpenInput & {file: File; register: Bridge['registerDroppedFile']}) {
+  const registered = await register(file)
 
   if (!registered.ok) {
     send({
@@ -46,11 +51,17 @@ export async function openDroppedArchive({
     return
   }
 
-  await openArchive({fileId: registered.id, request, send})
+  await openArchive({fileId: registered.id, request, command, send})
 }
 
-export async function pickArchive({send}: {send: Send}) {
-  const outcome = await bridge().send({type: 'archive.pick'})
+export async function pickArchive({
+  command,
+  send,
+}: {
+  command: Command
+  send: Send
+}) {
+  const outcome = await command({type: 'archive.pick'})
 
   if (!outcome.ok) {
     send({type: 'pickFailed', error: outcome.error.message})
@@ -65,7 +76,9 @@ export async function pickArchive({send}: {send: Send}) {
 
 type RestoreInput = RestoreChoices & {
   preview: RestorePreview
+  command: Command
   send: Send
+  onRestored: (line: string) => void
   queryClient: QueryClient
 }
 
@@ -77,10 +90,12 @@ export async function restoreArchive({
   preview,
   useArchived,
   useSettings,
+  command,
   send,
+  onRestored,
   queryClient,
 }: RestoreInput) {
-  const outcome = await bridge().send({
+  const outcome = await command({
     type: 'archive.restore',
     archiveId: preview.archiveId,
     useArchived,
@@ -100,5 +115,5 @@ export async function restoreArchive({
   }
 
   send({type: 'restored'})
-  toast(restoredLine(outcome.value.restored, useSettings))
+  onRestored(restoredLine(outcome.value.restored, useSettings))
 }

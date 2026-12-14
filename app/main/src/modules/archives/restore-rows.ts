@@ -44,7 +44,7 @@ function at(iso: string) {
 }
 
 /** The same text is the same row, whatever id the Archive gave it. */
-function systemPromptIds(tx: Writer, tree: ArchivedTree) {
+function insertSystemPrompts(tx: Writer, tree: ArchivedTree) {
   const ids = new Map<string, string>()
 
   for (const {id, text} of tree.systemPrompts) {
@@ -202,7 +202,7 @@ export function insertTree(
   options: TreeRowsOptions
 ) {
   insertCollection(tx, tree, options.now)
-  const localSystemPromptId = systemPromptIds(tx, tree)
+  const localSystemPromptId = insertSystemPrompts(tx, tree)
   insertAttachments(tx, tree)
 
   tx.insert(trees)

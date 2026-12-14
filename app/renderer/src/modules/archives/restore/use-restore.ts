@@ -1,5 +1,7 @@
 import type {RestoreEvent} from './machine'
+import type {Command} from '@uz/contract/commands'
 
+import {bridge} from '#modules/bridge/main'
 import {useStateMachine} from '#modules/state-machine/main'
 import {useQueryClient} from '@tanstack/react-query'
 import {toast} from 'sonner'
@@ -12,6 +14,14 @@ import {
   restoreArchive,
 } from './actions'
 import {initialRestore, restoreTransition} from './machine'
+
+async function command<C extends Command>(next: C) {
+  return bridge().send(next)
+}
+
+async function register(file: File) {
+  return bridge().registerDroppedFile(file)
+}
 
 export function useRestore() {
   const queryClient = useQueryClient()
@@ -28,7 +38,7 @@ export function useRestore() {
   async function pick() {
     if (!accepts({type: 'pickFailed', error: ''})) return
 
-    await pickArchive({send})
+    await pickArchive({command, send})
   }
 
   const takesArchive = accepts({type: 'openAsked', request: ''})
@@ -57,14 +67,20 @@ export function useRestore() {
     const request = asked()
 
     if (request !== null) {
-      void openDroppedArchive({file: dropped.file, request, send})
+      void openDroppedArchive({
+        file: dropped.file,
+        request,
+        command,
+        register,
+        send,
+      })
     }
   }
 
   function openFile(fileId: string) {
     const request = asked()
 
-    if (request !== null) void openArchive({fileId, request, send})
+    if (request !== null) void openArchive({fileId, request, command, send})
   }
 
   function startRestore(event: RestoreEvent) {
@@ -75,7 +91,13 @@ export function useRestore() {
     send(event)
 
     if (next.status === 'restoring') {
-      void restoreArchive({...next, send, queryClient})
+      void restoreArchive({
+        ...next,
+        command,
+        send,
+        onRestored: toast,
+        queryClient,
+      })
     }
   }
 

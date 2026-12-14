@@ -46,7 +46,6 @@ function countMissing(from: Set<string>, other: Set<string>) {
   return [...from].filter(id => !other.has(id)).length
 }
 
-/** Which archived Trees are new here, which differ, and which are the same. */
 export function compareTrees(db: Reader, archived: ArchivedTree[]) {
   const compared: Pick<RestorePreview, 'added' | 'different' | 'same'> = {
     added: [],
