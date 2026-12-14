@@ -35,7 +35,7 @@ import {openThread, resumeForCut, turnAccessOf} from './rebuild'
 import {createOutsideSandboxTelling, createReplyMapper} from './replies'
 import {createRestore} from './restore'
 import {createTurnReviews} from './reviews'
-import {folderOf, readRollouts, saveSession} from './rollouts'
+import {folderOf, readRollouts, removeRollouts, saveSession} from './rollouts'
 import {createAppServers} from './running'
 import {skillRulesOf} from './skills'
 import {createSubagents} from './subagents'
@@ -55,6 +55,8 @@ export interface CodexRepliesDeps {
 type CutRequest = Parameters<ProviderDriver['cutSession']>[0]
 
 type DeleteRequest = Parameters<ProviderDriver['deleteSessions']>[0]
+
+type ForgetRequest = Parameters<ProviderDriver['forgetSessions']>[0]
 
 /** A Stop after the Reply's own turn completed still cut its Subagents short. */
 function stoppedIf(cutShort: boolean, finished: RunFinished): RunFinished {
@@ -99,7 +101,7 @@ export function createCodexReplies(deps: CodexRepliesDeps) {
     }
   }
 
-  const {claim, release, forget, mcpSignedIn} = createAppServers({
+  const {claim, release, forget, mcpSignedIn, unload} = createAppServers({
     open: deps.open,
     whenIdle: deps.whenIdle,
     listen: onRateLimits,
@@ -108,23 +110,19 @@ export function createCodexReplies(deps: CodexRepliesDeps) {
   const {revert, restore} = createRestore(deps)
 
   async function cutThread(
-    {session, vendorProgram}: CutRequest,
+    request: CutRequest,
     before: Promise<unknown> | undefined
   ) {
     await before
 
+    const {session, vendorProgram} = request
     const {configDir} = vendorProgram
     const running = await claim(vendorProgram)
 
     try {
       const thread =
         running.threads.get(session.sessionId) ??
-        (await resumeForCut(
-          running,
-          session,
-          configDir,
-          await deps.store.loadFiles(folderOf(session.sessionId))
-        ))
+        (await resumeForCut(running, deps.store, request))
 
       await revert(running, thread, session.dropFrom, configDir)
 
@@ -167,6 +165,16 @@ export function createCodexReplies(deps: CodexRepliesDeps) {
     } finally {
       release(running)
     }
+  }
+
+  // The next Reply writes the app's copy back, but leaves alone a longer
+  // rollout on disk, as the one before a Restore often is.
+  async function forgetSessions({sessionIds, vendorProgram}: ForgetRequest) {
+    const unused = sessionIds.filter(id => !replyingOn.has(id))
+
+    await unload(unused)
+
+    for (const id of unused) removeRollouts(vendorProgram.configDir, id)
   }
 
   async function listModels(vendorProgram: SignInRequest) {
@@ -422,6 +430,7 @@ export function createCodexReplies(deps: CodexRepliesDeps) {
     ...createReplyRuns(write),
     cutSession,
     deleteSessions,
+    forgetSessions,
     listModels,
     mcpSignedIn,
   }

@@ -10,4 +10,11 @@ export const archiveHandlers = {
 
   'archive.save': async ({target}, {archives}) =>
     found(await archives.save(target)),
+
+  'archive.pick': async (_command, {restore}) => restore.pick(),
+
+  'archive.open': async ({fileId}, {restore}) => restore.open(fileId),
+
+  'archive.restore': async ({type: _type, ...request}, {restore}) =>
+    restore.restore(request),
 } satisfies Pick<Handlers, Extract<keyof Handlers, ArchiveCommand>>

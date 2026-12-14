@@ -57,6 +57,7 @@ export interface ProviderDriver {
    */
   cutSession(input: {
     session: DeletionCut
+    subagentIds: string[]
     vendorProgram: SignInRequest
   }): Promise<boolean>
   /**
@@ -65,6 +66,15 @@ export interface ProviderDriver {
    * skipped. Never touches the app's copy.
    */
   deleteSessions(input: {
+    sessionIds: string[]
+    vendorProgram: SignInRequest
+  }): Promise<void>
+  /**
+   * The app's copy of each session was replaced: the next Reply on one resumes
+   * from that copy, not from what the vendor program holds. A session a Reply
+   * is writing now is left alone.
+   */
+  forgetSessions(input: {
     sessionIds: string[]
     vendorProgram: SignInRequest
   }): Promise<void>

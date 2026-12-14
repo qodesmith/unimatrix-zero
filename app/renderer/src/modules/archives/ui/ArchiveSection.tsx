@@ -2,12 +2,14 @@ import type {ReactNode} from 'react'
 
 import {Button} from '#shadcn/ui/button'
 import {ARCHIVE_EXTENSION} from '@uz/contract/archives'
-import {useState} from 'react'
+import {use, useState} from 'react'
 
+import {RestoreContext} from '../restore-context'
 import {ArchiveDialog} from './ArchiveDialog'
 
 export function ArchiveSection() {
   const [archiving, setArchiving] = useState(false)
+  const restore = use(RestoreContext)
 
   return (
     <div className="flex flex-col gap-3">
@@ -26,7 +28,13 @@ export function ArchiveSection() {
       <Block
         title="Restore from an Archive"
         action={
-          <Button variant="outline" disabled>
+          <Button
+            variant="outline"
+            disabled={restore === null}
+            onClick={() => {
+              void restore?.pick()
+            }}
+          >
             Restore…
           </Button>
         }

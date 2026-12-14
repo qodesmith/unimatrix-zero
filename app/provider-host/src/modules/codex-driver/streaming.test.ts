@@ -457,6 +457,7 @@ async function setUp(
         keepThrough: keptTurn,
         dropFrom,
       },
+      subagentIds: [],
       vendorProgram,
     })
   }
@@ -854,6 +855,97 @@ it('closes the app-server with a thread holding an MCP server signed in to mid-R
   })
 
   expect(textOf(third)).toBe(RESUMED.turn(0).text)
+})
+
+it('unsubscribes a thread forgotten after a Restore, and the next Prompt resumes it on the same app-server from the app’s copy, not the longer rollout left on disk', async () => {
+  const codex = await setUp([startedThenResumed()])
+  const {projectKey, sessionId} = folderOf(THREAD_ID)
+  const saved = codex.store.filesOf(projectKey, sessionId)
+
+  const first = await codex.reply(FIRST_PROMPT)
+  const archived = saved.get(ROLLOUT)
+  await codex.reply(SECOND_PROMPT, recordedIn(first))
+
+  if (!archived) throw new Error('The app has no copy of the rollout')
+
+  saved.set(ROLLOUT, archived)
+
+  await codex.driver.forgetSessions({
+    sessionIds: [THREAD_ID],
+    vendorProgram: codex.vendorProgram,
+  })
+
+  const third = await codex.reply(THIRD_PROMPT, recordedIn(first))
+  await codex.allClosed()
+
+  expect(textOf(third)).toBe(RESUMED.turn(0).text)
+  expect(codex.reports()).toHaveLength(1)
+  expect(
+    codex
+      .reports()[0]
+      ?.methods.filter(method =>
+        ['thread/unsubscribe', 'thread/resume'].includes(method)
+      )
+  ).toEqual(['thread/unsubscribe', 'thread/resume'])
+  expect(codex.reports()[0]?.resumedFrom.map(line => line.id)).toEqual([
+    THREAD_ID,
+    FIRST_TURN,
+  ])
+})
+
+function linesOf(name: string) {
+  return fs
+    .readFileSync(path.join(RECORDINGS, name), 'utf8')
+    .split('\n')
+    .filter(Boolean)
+}
+
+/** After `started`, the thread unsubscribed and resumed on the same app-server. */
+function startedThenResumed() {
+  const started = linesOf('started.ndjson')
+  const resumed = linesOf('resumed.ndjson')
+
+  const from = resumed.findIndex(line =>
+    line.includes('"method":"skills/extraRoots/set"')
+  )
+
+  const unsubscribe = [
+    {
+      kind: 'in',
+      message: {
+        id: 90,
+        method: 'thread/unsubscribe',
+        params: {threadId: THREAD_ID},
+      },
+    },
+    {kind: 'out', message: {id: 90, result: {status: 'unsubscribed'}}},
+  ].map(step => JSON.stringify(step))
+
+  const file = path.join(folder('uz-recording-'), 'started-resumed.ndjson')
+  fs.writeFileSync(
+    file,
+    [...started.slice(0, -1), ...unsubscribe, ...resumed.slice(from)].join('\n')
+  )
+
+  return file
+}
+
+it('leaves alone a thread a Reply is running on when told to forget it, and the next Prompt continues it on the same app-server', async () => {
+  const codex = await setUp(['started.ndjson'])
+
+  const first = await codex.reply(FIRST_PROMPT, null, {
+    onFirstText: async () =>
+      codex.driver.forgetSessions({
+        sessionIds: [THREAD_ID],
+        vendorProgram: codex.vendorProgram,
+      }),
+  })
+
+  const second = await codex.reply(SECOND_PROMPT, recordedIn(first))
+
+  expect(textOf(second)).toBe(STARTED.turn(1).text)
+  await codex.allClosed()
+  expect(codex.reports()).toHaveLength(1)
 })
 
 it('resumes the Provider session from the app’s copy alone, written back under its own name, with no Compaction limit in its config for the default threshold', async () => {
@@ -1977,6 +2069,70 @@ it('cuts an unloaded thread from a mid-Thread Prompt, dropping every Turn after 
     HELLO_TURN,
   ])
   expect(report?.contexts).toEqual([[THANKED_THREAD_ID, HELLO_TURN]])
+})
+
+it('cuts an unloaded thread after writing each Subagent’s rollout back from the app’s copy and reading its thread, as a resume does', async () => {
+  const [alpha] = SUBAGENT_SAVED.subagents()
+
+  if (!alpha) throw new Error('The recording has a Subagent')
+
+  const rollout = SUBAGENT_SAVED.rolloutOf(alpha.id)
+  const opened = await setUp(['thanked.ndjson'])
+  const hi = await opened.reply(FIRST_PROMPT)
+  const bye = await opened.reply(SECOND_PROMPT, recordedIn(hi))
+  await opened.reply('Now say thanks in three words.', recordedIn(bye))
+  await opened.allClosed()
+
+  const saved = [
+    {type: 'session_meta', id: alpha.id},
+    {type: 'turn', id: 'alpha-turn'},
+  ]
+    .map(line => `${JSON.stringify(line)}\n`)
+    .join('')
+
+  await opened.store.client.saveFiles(folderOf(alpha.id), [
+    {path: rollout, base64: Buffer.from(saved).toString('base64')},
+  ])
+
+  const file = edited('cut.ndjson', text => {
+    const lines = text.split('\n').filter(Boolean)
+
+    const resumed = lines.findIndex(
+      line =>
+        line.startsWith('{"kind":"in"') &&
+        line.includes('"method":"thread/resume"')
+    )
+
+    return [
+      ...lines.slice(0, resumed),
+      ...readOf(alpha.id, rollout).map(step => JSON.stringify(step)),
+      ...lines.slice(resumed),
+    ].join('\n')
+  })
+
+  const cutter = await setUp([file], {store: opened.store})
+
+  await expect(
+    cutter.driver.cutSession({
+      session: {
+        type: 'cut',
+        sessionId: THANKED_THREAD_ID,
+        messageId: HELLO_TURN,
+        keepThrough: HELLO_TURN,
+        dropFrom: promptRecordedIn(bye).messageId,
+      },
+      subagentIds: [alpha.id],
+      vendorProgram: cutter.vendorProgram,
+    })
+  ).resolves.toBe(true)
+  await cutter.allClosed()
+  const [cut] = cutter.reports()
+
+  expect(cut?.reads[0]).toBe(alpha.id)
+  expect(cut?.reverted).toBe(GOODBYE_TURN)
+  expect(
+    fs.readFileSync(path.join(cutter.configDir, ...rollout.split('/')), 'utf8')
+  ).toBe(saved)
 })
 
 it('cuts deleted Turns from the loaded thread on the next Prompt, before Codex starts its turn', async () => {
@@ -3129,6 +3285,7 @@ it('fails a cut when Codex can’t start', async () => {
         keepThrough: FIRST_TURN,
         dropFrom: SECOND_TURN,
       },
+      subagentIds: [],
       vendorProgram: {program: null, configDir: codex.configDir},
     })
   ).rejects.toThrow('The manifest names no Codex program.')

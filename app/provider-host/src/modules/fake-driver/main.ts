@@ -326,6 +326,7 @@ export function createFakeDriver({
     forkSession: async () => ({sessionId: randomUUID(), messageId: null}),
     cutSession: async () => true,
     deleteSessions: async () => undefined,
+    forgetSessions: async () => undefined,
     runOneShot,
     mcpSignIn: async () => undefined,
     checkMcpServers: async () => undefined,

@@ -2851,8 +2851,60 @@ describe('deleting a Prompt', () => {
         treeId,
         replyId: first,
         session: cutAtFirst,
+        subagentIds: [],
         vendorProgram,
       },
+    ])
+  })
+
+  it('sends the cut the Subagents of the Thread it keeps on the cut’s Provider, nested ones too, so a resume for it can reach them', () => {
+    const claudeRoot = sendPrompt(null)
+    fromHost(claudeRoot, {
+      type: 'SUBAGENT_STARTED',
+      subagentId: 'c1',
+      task: null,
+      model: null,
+    })
+    record(claudeRoot)
+    finish(claudeRoot)
+
+    function recordedWithSubagents(
+      parentReplyId: string,
+      subagentIds: string[],
+      messageId: string,
+      parents: Record<string, string> = {}
+    ) {
+      const replyId = withSubagents(parentReplyId, subagentIds, parents)
+
+      turns.hostPromptRecorded('chatgpt', {
+        type: 'PROMPT_RECORDED',
+        treeId,
+        replyId,
+        session: {sessionId: 't1', messageId: `p-${messageId}`},
+      })
+      turns.hostRecorded('chatgpt', {
+        type: 'REPLY_RECORDED',
+        treeId,
+        replyId,
+        model: 'gpt-6-sol',
+        session: {sessionId: 't1', messageId},
+      })
+
+      return replyId
+    }
+
+    const first = recordedWithSubagents(claudeRoot, ['a1', 'a2'], 'm1', {
+      a2: 'a1',
+    })
+
+    const second = recordedWithSubagents(first, ['b1'], 'm2')
+    recordedWithSubagents(second, ['b2'], 'm3')
+    hostCommands = []
+
+    turns.deletePrompt(treeId, promptOf(second))
+
+    expect(cutsAsked().map(command => command.subagentIds)).toEqual([
+      ['a1', 'a2'],
     ])
   })
 

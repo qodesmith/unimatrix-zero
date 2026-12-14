@@ -95,6 +95,26 @@ export function writeRolloutsBack(
   }
 }
 
+/** A revert's rollout carries the thread's id too, before its own. */
+export function removeRollouts(codexHome: string, threadId: string) {
+  const sessions = path.join(codexHome, 'sessions')
+
+  if (!fs.existsSync(sessions)) return
+
+  for (const entry of fs.readdirSync(sessions, {
+    recursive: true,
+    withFileTypes: true,
+  })) {
+    if (
+      entry.isFile() &&
+      entry.name.startsWith('rollout-') &&
+      entry.name.includes(threadId)
+    ) {
+      fs.rmSync(path.join(entry.parentPath, entry.name), {force: true})
+    }
+  }
+}
+
 type Store = Pick<SessionStoreClient, 'saveFiles' | 'loadFiles'>
 
 interface SessionCopy {

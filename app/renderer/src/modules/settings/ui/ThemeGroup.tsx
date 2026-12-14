@@ -164,6 +164,7 @@ export function ThemeGroup() {
 
   return (
     <div
+      data-takes-files
       onDragOver={event => {
         if (!carriesFiles(event)) return
 

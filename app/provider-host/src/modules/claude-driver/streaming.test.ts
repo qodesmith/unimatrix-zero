@@ -2198,6 +2198,7 @@ it('leaves deleted Turns for the next Prompt, which resumes at the Reply it answ
   await expect(
     claude.driver.cutSession({
       session: cut,
+      subagentIds: [],
       vendorProgram: {program: null, configDir: claude.configDir},
     })
   ).resolves.toBe(false)
@@ -2312,6 +2313,27 @@ it('closes the warm `claude` holding an MCP server once a sign-in to it works, a
   const third = await claude.reply(THIRD_PROMPT, recordedIn(second), {
     mcpServers,
   })
+
+  expect(textOf(third)).toBe(RESUMED_REPLY.text)
+  expect(claude.reports()[1]?.args).toContain(`--resume=${SESSION_ID}`)
+})
+
+it('closes the warm `claude` of a session forgotten after a Restore, and the next Prompt resumes the session in a new one', async () => {
+  const claude = await setUp(['warm.ndjson', 'resumed.ndjson'])
+
+  const first = await claude.reply(FIRST_PROMPT)
+  const second = await claude.reply(SECOND_PROMPT, recordedIn(first))
+
+  await claude.driver.forgetSessions({
+    sessionIds: [SESSION_ID],
+    vendorProgram: claude.vendorProgram,
+  })
+
+  await expect
+    .poll(() => claude.reports()[0]?.ended ?? null)
+    .toBe('input-closed')
+
+  const third = await claude.reply(THIRD_PROMPT, recordedIn(second))
 
   expect(textOf(third)).toBe(RESUMED_REPLY.text)
   expect(claude.reports()[1]?.args).toContain(`--resume=${SESSION_ID}`)

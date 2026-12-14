@@ -118,6 +118,12 @@ export const TreeDeletedEvent = z.strictObject({
   treeId: z.uuid(),
 })
 
+/** The system opened the app with an Archive, such as by a double-click. */
+export const ArchiveOpenedEvent = z.strictObject({
+  type: z.literal('ARCHIVE_OPENED'),
+  fileId: z.uuid(),
+})
+
 export const CollectionsChangedEvent = z.strictObject({
   type: z.literal('COLLECTIONS_CHANGED'),
   collections: z.array(CollectionSchema),
@@ -153,6 +159,7 @@ export const EventSchema = z.discriminatedUnion('type', [
   TreeChangedEvent,
   TreeDeletedEvent,
   CollectionsChangedEvent,
+  ArchiveOpenedEvent,
   SettingsChangedEvent,
   SystemPromptsChangedEvent,
   ThemesChangedEvent,

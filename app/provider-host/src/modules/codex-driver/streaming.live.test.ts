@@ -52,7 +52,7 @@ import {portFree} from './port'
 import {createRecorder} from './recording'
 import {RECORDINGS} from './replay'
 import {NOT_ENTITLED, SIGN_IN_PORT} from './sign-in'
-import {CONTEXT_COMPACTION} from './wire'
+import {AgentMessageItemSchema, CONTEXT_COMPACTION} from './wire'
 
 const folder = process.env.UZ_LIVE_CODEX_PROGRAM
 const signedIn = process.env.UZ_LIVE_CODEX_HOME
@@ -1600,6 +1600,7 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
             keepThrough: kept.messageId,
             dropFrom: bye.prompted.session.messageId,
           },
+          subagentIds: [],
           vendorProgram: vendorProgram(cutHome),
         })
       ).resolves.toBe(true)
@@ -1772,6 +1773,194 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
       idle.pass()
       await Promise.all(exits)
     } finally {
+      fs.rmSync(home, {recursive: true, force: true})
+    }
+  }, 180_000)
+
+  it('[dep:codex-unsubscribe-unloads-thread] answers from the first Reply once a forget follows the app’s copy set back to it, though the loaded thread and the rollout on disk hold a second', async () => {
+    if (!folder || !signedIn) return
+
+    const home = homeFrom(signedIn)
+    const store = fakeStore()
+    const treeId = crypto.randomUUID()
+
+    const idle = heldIdle()
+    const exits: Promise<unknown>[] = []
+
+    const driver = createCodexDriver({
+      store: store.client,
+      spawn: (command, options) => {
+        const child = spawnCodex(command, options)
+        exits.push(once(child, 'exit').catch(() => undefined))
+
+        return child
+      },
+      env: withEmptyHome(),
+      whenIdle: idle.whenIdle,
+    })
+
+    const vendorProgram: SignInRequest = {
+      program: {
+        path: folder,
+        build: {
+          url: 'https://example.com/codex.tar.gz',
+          sha256: '0'.repeat(64),
+          size: 1,
+          archive: {format: 'tar.gz', entrypoint: 'bin/codex-app-server'},
+        },
+      },
+      configDir: home,
+    }
+
+    async function reply(text: string, above: SessionRef | null) {
+      const events = await Array.fromAsync(
+        driver.startReply({
+          treeId,
+          replyId: crypto.randomUUID(),
+          model: MODEL,
+          systemPrompt: 'You answer in as few words as you can.',
+          prompt: {text, attachments: [], messageId: crypto.randomUUID()},
+          vendorProgram,
+          workingCopy: workingCopy(),
+          session: above && {...above, type: 'continue'},
+          thread: [],
+          subagentIds: [],
+          compactionSettings: DEFAULT_COMPACTION_SETTINGS,
+          systemPromptChanged: false,
+          tools: DEFAULT_TREE_TOOLS,
+          permissionMode: 'full-access',
+          hiddenFolders: [],
+          treesFolder: '/trees',
+          workingCopiesFolder: '/working-copies',
+          attachmentFolders: {
+            own: '/tree-attachments/own',
+            all: '/tree-attachments',
+          },
+          mcpServers: [],
+          skills: [],
+          skillRoots: [],
+          grants: [],
+        })
+      )
+
+      expectComplete(events)
+
+      const recorded = events.find(
+        (event): event is ReplyRecorded => event.type === 'REPLY_RECORDED'
+      )
+
+      if (!recorded) throw new Error('The Reply was not recorded')
+
+      const answer = events
+        .flatMap(event => (event.type === 'TEXT_DELTA' ? [event.delta] : []))
+        .join('')
+
+      return {session: recorded.session, answer}
+    }
+
+    try {
+      const first = await reply('Remember the word TEAL.', null)
+      const saved = store.filesOf('codex', first.session.sessionId)
+      const archived = new Map(saved)
+
+      await reply('Now remember the word MARMALADE.', first.session)
+
+      saved.clear()
+
+      for (const [file, copy] of archived) saved.set(file, copy)
+
+      await driver.forgetSessions({
+        sessionIds: [first.session.sessionId],
+        vendorProgram,
+      })
+
+      const third = await reply(
+        'What is the last word I told you to remember? Reply with that word alone.',
+        first.session
+      )
+
+      expect(third.answer).toMatch(/TEAL/i)
+      expect(third.answer).not.toMatch(/MARMALADE/i)
+
+      idle.pass()
+      await Promise.all(exits)
+    } finally {
+      fs.rmSync(home, {recursive: true, force: true})
+    }
+  }, 180_000)
+
+  it('[dep:codex-unsubscribe-unloads-thread] on one app-server, unloads an unsubscribed thread, so a resume answers from the first Reply’s rollout written back over the file', async () => {
+    if (!folder || !signedIn) return
+
+    const home = homeFrom(signedIn)
+
+    const server = await startAppServer(
+      spawnCodex,
+      {command: programIn(folder), args: codexArgs(process.platform)},
+      {cwd: home, env: codexEnvironment(withEmptyHome(), home)}
+    )
+
+    const settings = {
+      cwd: workingCopy(),
+      model: MODEL,
+      approvalPolicy: 'never',
+      sandbox: 'read-only',
+      developerInstructions: 'You answer in as few words as you can.',
+    } as const
+
+    async function answer(threadId: string, text: string) {
+      const done = Promise.withResolvers<string>()
+      let said = ''
+
+      const unlisten = server.listen(heard => {
+        if (heard.method === 'item/completed') {
+          const message = AgentMessageItemSchema.safeParse(heard.params.item)
+
+          if (message.success) said = message.data.text
+        }
+
+        if (heard.method === 'turn/completed') {
+          const {status, error} = heard.params.turn
+
+          if (status === 'completed') done.resolve(said)
+          else done.reject(new Error(error?.message ?? 'The turn failed'))
+        }
+      })
+
+      try {
+        await server.request('turn/start', {
+          threadId,
+          input: [{type: 'text', text, text_elements: []}],
+        })
+
+        return await done.promise
+      } finally {
+        unlisten()
+      }
+    }
+
+    try {
+      const {thread} = await server.request('thread/start', settings)
+
+      if (thread.path === null) throw new Error('Codex named no rollout')
+
+      await answer(thread.id, 'Remember the word TEAL.')
+      const firstReply = fs.readFileSync(thread.path)
+      await answer(thread.id, 'Now remember the word MARMALADE.')
+
+      await server.request('thread/unsubscribe', {threadId: thread.id})
+      fs.writeFileSync(thread.path, firstReply)
+      await server.request('thread/resume', {threadId: thread.id, ...settings})
+
+      const last = await answer(
+        thread.id,
+        'What is the last word I told you to remember? Reply with that word alone.'
+      )
+
+      expect(last).toMatch(/TEAL/i)
+      expect(last).not.toMatch(/MARMALADE/i)
+    } finally {
+      await server.close()
       fs.rmSync(home, {recursive: true, force: true})
     }
   }, 180_000)
@@ -3019,6 +3208,7 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
             keepThrough: kept.messageId,
             dropFrom: bye.prompted.session.messageId,
           },
+          subagentIds: [],
           vendorProgram,
         })
       ).resolves.toBe(true)
@@ -3826,6 +4016,7 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
             keepThrough: unrestricted.session.messageId,
             dropFrom: resumed.promptedAt,
           },
+          subagentIds: [],
           vendorProgram: live.vendorProgram,
         })
       ).resolves.toBe(true)

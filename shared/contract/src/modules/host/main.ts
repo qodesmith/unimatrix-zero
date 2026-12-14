@@ -262,10 +262,17 @@ export const HostCommandSchema = z.discriminatedUnion('type', [
     treeId: z.uuid(),
     replyId: z.uuid(),
     session: DeletionCutSchema,
+    /** As on `ReplyRequest`, for the Thread the cut keeps. */
+    subagentIds: z.array(z.string().min(1)),
     vendorProgram: SignInRequestSchema,
   }),
   z.strictObject({
     type: z.literal('session.delete'),
+    sessionIds: z.array(z.string().min(1)).min(1),
+    vendorProgram: SignInRequestSchema,
+  }),
+  z.strictObject({
+    type: z.literal('session.forget'),
     sessionIds: z.array(z.string().min(1)).min(1),
     vendorProgram: SignInRequestSchema,
   }),

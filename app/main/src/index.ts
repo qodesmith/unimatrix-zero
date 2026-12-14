@@ -1,4 +1,5 @@
 import type {Database} from '#modules/database/main'
+import type {ProviderId} from '@uz/contract/providers'
 import type {BrowserWindow} from 'electron'
 
 import {createAdminAsks} from '#modules/admin-asks/main'
@@ -74,6 +75,7 @@ import os from 'node:os'
 import path from 'node:path'
 
 import {createDataTools} from './data-tools'
+import {listenForOpenedFiles} from './opened-files'
 
 const dev = readDevRun(process.env)
 
@@ -219,8 +221,11 @@ function openWindow(db: Database) {
     onSandbox: (...probed) => connections.applySandbox(...probed),
     onCapabilities: (provider, capabilities) =>
       connections.applyCapabilities(provider, capabilities),
-    onStatus: (provider, status) =>
-      connections.applyHostStatus(provider, status),
+    onStatus: (provider, status) => {
+      connections.applyHostStatus(provider, status)
+
+      if (status === 'ready') hostReady(provider)
+    },
     onMcpServerStatus: mcp.statusChanged,
     onCrash: provider => {
       turns.hostCrashed(provider)
@@ -350,22 +355,30 @@ function openWindow(db: Database) {
 
   connections.startConnected()
 
-  const {storage, exports, summaries, archives} = createDataTools({
-    db,
-    machine,
-    attachmentsDir,
-    trees,
-    turns,
-    treeFiles,
-    attachments,
-    hosts,
-    connections,
-    settings,
-    systemPrompts,
-    themes,
-    desktop,
-    publish: hub.publish,
-  })
+  const {storage, exports, summaries, archives, restore, forgetting} =
+    createDataTools({
+      db,
+      machine,
+      attachmentsDir,
+      trees,
+      turns,
+      treeFiles,
+      attachments,
+      hosts,
+      connections,
+      settings,
+      systemPrompts,
+      themes,
+      desktop,
+      publish: hub.publish,
+      droppedFiles,
+    })
+
+  hub.whenConnected(() => restore.windowConnected())
+
+  function hostReady(provider: ProviderId) {
+    forgetting.hostReady(provider)
+  }
 
   registerCommandChannel(
     ipcMain,
@@ -380,6 +393,7 @@ function openWindow(db: Database) {
       attachments,
       exports,
       archives,
+      restore,
       storage,
       summaries,
       images: createRemoteImages(globalThis.fetch),
@@ -407,6 +421,11 @@ function openWindow(db: Database) {
     url,
     packaged: app.isPackaged,
   })
+  listenForOpenedFiles(
+    app,
+    () => appWindow,
+    file => restore.systemOpened(file)
+  )
 }
 
 async function start() {

@@ -49,6 +49,8 @@ interface RemovalDeps {
   git: Git
   queue: Queue
   report: (error: Error) => void
+  /** The Trees a Restore has staged a store for and not yet put in place. */
+  staging: ReadonlySet<string>
 }
 
 export function treeFoldersOf(userData: string, treeId: string) {
@@ -75,7 +77,7 @@ export function workingCopiesOf(
 }
 
 /** Git writes objects read-only, and Windows won't delete a read-only file. */
-async function removeAll(folder: string) {
+export async function removeAll(folder: string) {
   if (process.platform === 'win32' && fs.existsSync(folder)) {
     const entries = await fs.promises.readdir(folder, {
       recursive: true,
@@ -92,6 +94,18 @@ async function removeAll(folder: string) {
   }
 
   await fs.promises.rm(folder, {recursive: true, force: true})
+}
+
+/**
+ * Call from inside the Tree's queue. Never a Linked folder: the app refuses to
+ * link one inside its own.
+ */
+export async function removeTreeFolders(userData: string, treeId: string) {
+  const {first, others, store, largeFiles} = treeFoldersOf(userData, treeId)
+
+  for (const folder of [first, others, store, largeFiles]) {
+    await removeAll(folder)
+  }
 }
 
 function liveTurns(db: Database, treeId: string): TurnIds {
@@ -174,7 +188,14 @@ async function unlessGitMissing<T>(work: () => Promise<T>, otherwise: T) {
 /** A Tree's store is collected at most this often; deletions wait for it. */
 const GC_INTERVAL_MS = 10 * 60_000
 
-export function createRemoval({db, userData, git, queue, report}: RemovalDeps) {
+export function createRemoval({
+  db,
+  userData,
+  git,
+  queue,
+  report,
+  staging,
+}: RemovalDeps) {
   const collectedAt = new Map<string, number>()
   const waiting = new Set<string>()
   const followUps = new Map<string, NodeJS.Timeout>()
@@ -270,15 +291,8 @@ export function createRemoval({db, userData, git, queue, report}: RemovalDeps) {
   }
 
   return {
-    /** Never a Linked folder: the app refuses to link one inside its own. */
     async removeTree(treeId: string) {
-      const {first, others, store, largeFiles} = treeFoldersOf(userData, treeId)
-
-      await queue(treeId, async () => {
-        for (const folder of [first, others, store, largeFiles]) {
-          await removeAll(folder)
-        }
-      })
+      await queue(treeId, async () => removeTreeFolders(userData, treeId))
     },
 
     /**
@@ -357,10 +371,12 @@ export function createRemoval({db, userData, git, queue, report}: RemovalDeps) {
           treeId: name,
           folder: path.join(workingCopiesFolderOf(userData), name),
         })),
-        ...namesIn(storesFolderOf(userData)).map(name => ({
-          treeId: name.replace(/\.(?:git|large-files)$/u, ''),
-          folder: path.join(storesFolderOf(userData), name),
-        })),
+        ...namesIn(storesFolderOf(userData))
+          .filter(name => !staging.has(name.replace(/\.restoring$/u, '')))
+          .map(name => ({
+            treeId: name.replace(/\.(?:git|large-files|restoring)$/u, ''),
+            folder: path.join(storesFolderOf(userData), name),
+          })),
       ]
 
       const live = new Set(

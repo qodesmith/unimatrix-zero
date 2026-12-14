@@ -1,3 +1,4 @@
+import {RestoreProvider} from '#modules/archives/main'
 import {Canvas} from '#modules/canvas/main'
 import {
   Connections,
@@ -74,7 +75,9 @@ export function App() {
                         <TreeFilesProvider>
                           <SummariesProvider>
                             <TooltipProvider>
-                              <AppLayout />
+                              <RestoreProvider>
+                                <AppLayout />
+                              </RestoreProvider>
                             </TooltipProvider>
                           </SummariesProvider>
                         </TreeFilesProvider>

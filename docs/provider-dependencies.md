@@ -512,7 +512,7 @@ An entry that goes stale on the app side in a PR that moves no pin and leaves th
 - **Kind:** D
 - **Provider:** Claude
 - **Relies on:** the SDK's `@alpha` `SessionStore` contract: `append`, `load` and `listSubkeys` keyed by project, session and subpath; `uuid` as the key for skipping duplicates; a refused append retried, then dropped with a `system`/`mirror_error` message; and `load` run once before `claude` starts.
-- **App side:** `session-store` and `claude-driver` keep main's copy of the session through this store, main skips duplicates by `uuid`, and a `mirror_error` leaves the Reply unrecorded.
+- **App side:** `session-store` and `claude-driver` keep main's copy of the session through this store, main skips duplicates by `uuid`, and a `mirror_error` leaves the Reply unrecorded. When a Restore replaces main's copy of a session, `claude-driver` closes an idle warm `claude` holding it, since `claude` loads the session from the store only as it starts.
 - **User would see:** entries missing from the app's copy with no sign, or a Reply recorded at an entry the copy doesn't hold, so resumes lose Turns or fail.
 - **Changed by:** upgrade
 - **Check:** `[dep:sdk-session-store-alpha]` in `claude-driver`: when the app's copy refuses every entry, the Reply completes unrecorded.
@@ -599,11 +599,22 @@ An entry that goes stale on the app side in a PR that moves no pin and leaves th
 - **Id:** `codex-rollout-files`
 - **Kind:** D
 - **Provider:** ChatGPT
-- **Relies on:** `thread/read` names each thread's rollout file (`Thread.path`, marked `[UNSTABLE]`) and its fork parent, inside `CODEX_HOME` under `sessions/`. Codex only appends to a rollout it resumes, writes a compressed `.jsonl.zst` it resumes back out as plain `.jsonl`, and resumes a thread by id from files written back under their original names.
-- **App side:** after each Reply, `codex-driver` saves the files Codex names, following fork parents. Before a resume or fork it writes them back, leaving alone a file on disk that starts with the saved bytes, so a Reply cut short stays in the thread.
-- **User would see:** a moved or renamed rollout isn't saved and nothing says so; the next cold resume fails with "no rollout found for thread id". A rollout rewritten in place fails the prefix test, so the app's copy overwrites it and loses a Reply cut short.
+- **Relies on:** `thread/read` names each thread's rollout file (`Thread.path`, marked `[UNSTABLE]`) and its fork parent, inside `CODEX_HOME` under `sessions/`. Each rollout's file name starts `rollout-` and holds its thread's id, a revert's new one too. Codex only appends to a rollout it resumes, writes a compressed `.jsonl.zst` it resumes back out as plain `.jsonl`, and resumes a thread by id from files written back under their original names.
+- **App side:** after each Reply, `codex-driver` saves the files Codex names, following fork parents. Before a resume or fork it writes them back, leaving alone a file on disk that starts with the saved bytes, so a Reply cut short stays in the thread. Once a Restore replaces the app's copy of a session, it removes every rollout under `sessions/` whose name holds the thread's id, so the copy written back is the one resumed.
+- **User would see:** a moved or renamed rollout isn't saved and nothing says so; the next cold resume fails with "no rollout found for thread id". A rollout rewritten in place fails the prefix test, so the app's copy overwrites it and loses a Reply cut short. A rollout named without its thread's id outlives a Restore, and the AI remembers the Turns the Restore took out.
 - **Changed by:** upgrade
-- **Check:** `[dep:codex-rollout-files]` in `codex-driver`: one rollout under `sessions/`, appended to, then resumed from the app's copy. The `.zst` rewrite has no check: Codex compresses in background upkeep a test can't start.
+- **Check:** `[dep:codex-rollout-files]` in `codex-driver`: one rollout under `sessions/`, appended to, then resumed from the app's copy. The `.zst` rewrite has no check: Codex compresses in background upkeep a test can't start. `[dep:codex-unsubscribe-unloads-thread]` checks the file name: a rollout a Restore left on disk would be resumed in place of the app's copy.
+
+### Unsubscribing unloads a thread
+
+- **Id:** `codex-unsubscribe-unloads-thread`
+- **Kind:** D
+- **Provider:** ChatGPT
+- **Relies on:** `thread/unsubscribe` from a thread's only subscriber unloads it from its app-server (Codex reports `thread/status/changed` with `notLoaded`), so a `thread/resume` on that app-server reads the rollout on disk. A resume on another app-server while the first still holds the thread fails with "already has an active writer".
+- **App side:** once a Restore replaces the app's copy of a session, `codex-driver` unsubscribes the thread on the app-server holding it and removes its rollouts under `sessions/`. The next Reply resumes it on the same app-server from the app's copy. A thread a Reply is running on is left alone.
+- **User would see:** after a Restore with "Use archived", the AI remembers the Turns the Restore took out.
+- **Changed by:** upgrade
+- **Check:** `[dep:codex-unsubscribe-unloads-thread]` in `codex-driver`, in two tests. On one app-server: told a word, then a second, then unsubscribed, with the first Reply's rollout written back over the file, a resume answers the first word. Through the driver: with the app's copy set back to the first Reply's and the session forgotten, the next Reply answers the first word.
 
 ### Codex's thread revert
 
@@ -798,7 +809,7 @@ An entry that goes stale on the app side in a PR that moves no pin and leaves th
 - **Kind:** D
 - **Provider:** ChatGPT
 - **Relies on:** `thread/read` with a Subagent's thread id names its own rollout (`Thread.path`) under `sessions/`, named with that id. The rollout is written as the Subagent runs and is whole once its `turn/completed` arrives, and it never points into the parent's rollout: a Subagent that forks its parent's history copies it in. A later turn that gives an earlier Reply's Subagent more work appends to the same rollout. A parent's `thread/resume` finds its Subagents only among rollouts Codex has indexed: those on disk when the app-server started, and any whose thread was read since. With a Subagent's rollout missing or not indexed, the resume still succeeds, and the parent's follow-up to that Subagent fails with ``live agent path `/root/<name>` not found``. A revert of the parent's turn leaves its Subagents' rollouts as they were. (Codex 0.163.0, checked in [#382](https://github.com/qodesmith/unimatrix-zero/issues/382).)
-- **App side:** once a Reply ends, `codex-driver` saves the rollout of each Subagent with a turn in it in a copy of its own, keyed by the Subagent's id. Before resuming or forking a thread Codex hasn't loaded, it writes back the saved copy of each Subagent on the Thread (main sends their ids with the Reply) and reads each one's thread. Deleting a Reply deletes its Subagents' copies.
+- **App side:** once a Reply ends, `codex-driver` saves the rollout of each Subagent with a turn in it in a copy of its own, keyed by the Subagent's id. Before resuming or forking a thread Codex hasn't loaded, for a Reply or a deletion's cut, it writes back the saved copy of each Subagent on the Thread (main sends their ids with the Reply and with the cut) and reads each one's thread. Deleting a Reply deletes its Subagents' copies.
 - **User would see:** after the app restarts, the AI can't reach a Subagent an earlier Reply started, and its Reply says so. A renamed or moved rollout isn't saved, and nothing says so.
 - **Changed by:** upgrade
 - **Check:** `[dep:codex-subagent-rollouts]` in `codex-driver`: a Reply starts one Subagent, whose saved copy is one rollout under `sessions/` named with its id. On a new app-server, in a home holding only what the app writes back, the Thread resumes, a follow-up reaches the same Subagent, and its copy is saved again, longer.

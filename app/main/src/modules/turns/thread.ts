@@ -40,6 +40,42 @@ function labelFor({provider, model}: ModelChoice, listed: ListedModels) {
   return replyLabel(modelName(listed(provider), model))
 }
 
+/** This Provider's Subagents on the Thread to `replyId`, nested ones too. */
+export function subagentIdsTo(
+  db: Database,
+  treeId: string,
+  replyId: string,
+  provider: ProviderId
+) {
+  const subagentIds: string[] = []
+  let next: string | null = replyId
+
+  while (next !== null) {
+    const row = db
+      .select({
+        provider: replies.provider,
+        subagents: replies.subagents,
+        parentReplyId: prompts.parentReplyId,
+      })
+      .from(replies)
+      .innerJoin(prompts, eq(prompts.id, replies.promptId))
+      .where(and(eq(replies.id, next), eq(replies.treeId, treeId)))
+      .get()
+
+    if (!row) break
+
+    if (row.provider === provider) {
+      subagentIds.unshift(
+        ...SubagentsSchema.parse(row.subagents).map(subagent => subagent.id)
+      )
+    }
+
+    next = row.parentReplyId
+  }
+
+  return subagentIds
+}
+
 export function threadTo(
   db: Database,
   treeId: string,

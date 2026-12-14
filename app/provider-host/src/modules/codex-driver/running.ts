@@ -19,7 +19,7 @@ interface AppServersOptions {
   listen: (notification: Notification) => void
 }
 
-/** One app-server at a time, closed once idle. */
+/** One app-server at a time takes new work, and each closes once idle. */
 export function createAppServers({open, whenIdle, listen}: AppServersOptions) {
   let current: Running | null = null
   let starting: Promise<Running> | null = null
@@ -108,5 +108,27 @@ export function createAppServers({open, whenIdle, listen}: AppServersOptions) {
     if (running.writing === 0) close(running)
   }
 
-  return {claim, release, forget, mcpSignedIn}
+  // A resume on another app-server would find the thread's writer still here.
+  async function unload(threadIds: string[]) {
+    const running = current
+
+    if (!running) return
+
+    const held = threadIds.filter(id => running.threads.delete(id))
+
+    if (held.length === 0) return
+
+    running.wake?.()
+    running.writing += 1
+
+    try {
+      for (const threadId of held) {
+        await running.server.request('thread/unsubscribe', {threadId})
+      }
+    } finally {
+      release(running)
+    }
+  }
+
+  return {claim, release, forget, mcpSignedIn, unload}
 }

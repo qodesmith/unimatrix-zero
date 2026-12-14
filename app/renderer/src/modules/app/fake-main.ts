@@ -1,4 +1,4 @@
-import type {ArchiveCommand} from './fake-archives'
+import type {ArchiveCommand, FakeRestore} from './fake-archives'
 import type {ExportCommand} from './fake-exports'
 import type {LinkedFolderCommand} from './fake-linked-folder'
 import type {McpServerCommand} from './fake-mcp-servers'
@@ -98,6 +98,7 @@ interface Saved extends FakeSearch {
   models?: Record<ProviderId, Model[]>
   themes?: ThemeList
   storage?: FakeStorage
+  restore?: FakeRestore
 }
 
 function mediaTypeOf(type = '') {
@@ -181,7 +182,7 @@ export function fakeMain(saved: Saved = {}) {
 
   const answerExport = fakeExports(trees)
 
-  const answerArchive = fakeArchives(trees)
+  const answerArchive = fakeArchives(trees, saved.restore)
 
   const answerStorage = fakeStorage(trees, saved.storage)
 

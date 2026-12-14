@@ -496,3 +496,27 @@ it('closes each idle session holding a server signed in to, one writing a Reply 
   expect(writing.closed).toBe(true)
   expect(warm.size).toBe(1)
 })
+
+it('closes each idle session it is told to forget, leaving one writing a Reply and another session open', () => {
+  const warm = warmSessions(6)
+  const idle = session('s1', 'm1')
+  const writing = session('s1', 'm2')
+  const other = session('s2', 'm')
+
+  for (const each of [idle, writing, other]) warm.add(each)
+  warm.release(idle)
+  warm.release(other)
+
+  warm.closeIdle(['s1'])
+
+  expect([idle.closed, writing.closed, other.closed]).toEqual([
+    true,
+    false,
+    false,
+  ])
+
+  warm.release(writing)
+
+  expect(writing.closed).toBe(false)
+  expect(warm.size).toBe(2)
+})

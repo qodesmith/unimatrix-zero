@@ -1,3 +1,4 @@
+import type {RestorePreview} from '@uz/contract/archives'
 import type {Command, CommandOutcome, CommandType} from '@uz/contract/commands'
 import type {Tree} from '@uz/contract/trees'
 
@@ -18,12 +19,57 @@ const APP_DATA = 40 * 1024
 
 const FREE = 120 * GIB
 
+type ContentsCommand = Extract<ArchiveCommand, {target: unknown}>
+
+export const PICKED_ARCHIVE = '00000000-0000-4000-8000-0000000000f2'
+
+export interface FakeRestore {
+  /** What opening an Archive shows; picking without one is canceled. */
+  preview?: RestorePreview
+  openError?: string
+  restoreError?: string
+}
+
+const NOT_AN_ARCHIVE =
+  'This file isn’t an Archive Unimatrix Zero can restore. It may be damaged, or it may not be an Archive. Pick a .uzarchive file the app saved.'
+
+function refused(message: string): CommandOutcome<CommandType> {
+  return {ok: false, error: {code: 'handler-failed', message}}
+}
+
+function answerRestore(
+  command: Exclude<ArchiveCommand, ContentsCommand>,
+  {preview, openError, restoreError}: FakeRestore
+): CommandOutcome<CommandType> {
+  if (command.type === 'archive.pick') {
+    return {ok: true, value: {fileId: preview ? PICKED_ARCHIVE : null}}
+  }
+
+  if (command.type === 'archive.open') {
+    if (openError !== undefined) return refused(openError)
+
+    return preview ? {ok: true, value: preview} : refused(NOT_AN_ARCHIVE)
+  }
+
+  if (restoreError !== undefined) return refused(restoreError)
+
+  const added = preview?.added.length ?? 0
+
+  return {
+    ok: true,
+    value: {restored: added + command.useArchived.length},
+  }
+}
+
 export function isArchiveCommand(command: Command): command is ArchiveCommand {
   return command.type.startsWith('archive.')
 }
 
-export function fakeArchives(trees: readonly Tree[]) {
-  function contents(target: ArchiveCommand['target']) {
+export function fakeArchives(
+  trees: readonly Tree[],
+  restore: FakeRestore = {}
+) {
+  function contents(target: ContentsCommand['target']) {
     if (target.kind === 'everything') {
       const n = trees.length
 
@@ -66,6 +112,8 @@ export function fakeArchives(trees: readonly Tree[]) {
   }
 
   return function answer(command: ArchiveCommand): CommandOutcome<CommandType> {
+    if (!('target' in command)) return answerRestore(command, restore)
+
     const found = contents(command.target)
 
     if (!found) {

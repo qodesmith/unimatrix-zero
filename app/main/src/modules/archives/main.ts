@@ -27,9 +27,18 @@ import {
   ArchivedSystemPromptLibrarySchema,
   ArchivedThemesSchema,
 } from './format'
+import {freeOn} from './free-space'
 import {planTrees} from './plan'
 import {OwnFilesUnreadable} from './unreadable'
 import {fileEntry, jsonEntry, sizeOfEntries, writeZip} from './zip'
+
+export type {ArchivedSession} from './format'
+
+export type {Restore, RestoreDeps} from './restore'
+
+export {createRestore} from './restore'
+
+export {createForgetting} from './forgetting'
 
 export interface ArchivesDeps {
   db: Database
@@ -47,12 +56,6 @@ export interface ArchivesDeps {
 }
 
 export type Archives = ReturnType<typeof createArchives>
-
-async function freeOn(folder: string) {
-  const {bavail, bsize} = await fs.statfs(folder)
-
-  return bavail * bsize
-}
 
 /** `saving` would blame the place picked for a read that failed. */
 async function savingArchive(write: () => Promise<void>) {
@@ -184,6 +187,7 @@ export function createArchives(deps: ArchivesDeps) {
         version: ARCHIVE_FORMAT_VERSION,
         kind: target.kind,
         createdAt: now().toISOString(),
+        dataFolder: userData,
         trees: planned.documents.map(({id, title}) => ({id, title})),
         files,
       }

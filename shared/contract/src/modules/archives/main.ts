@@ -50,3 +50,57 @@ export function notEnoughSpace(needed: number, free: number) {
 export function archiveFits(bytes: number, free: number) {
   return spaceNeededFor(bytes) <= free
 }
+
+const TreeTurnsSchema = z.strictObject({
+  treeId: z.uuid(),
+  title: z.string().nullable(),
+  turns: z.int().nonnegative(),
+})
+
+/** A Tree here whose Turns differ from the archived one's. */
+const DifferentTreeSchema = z.strictObject({
+  treeId: z.uuid(),
+  title: z.string().nullable(),
+  /** What Keep mine leaves out. */
+  archivedOnly: z.int().nonnegative(),
+  /** What Use archived deletes. */
+  localOnly: z.int().nonnegative(),
+  /** Whether Use archived leaves the Tree working in its Linked folder. */
+  keepsLinkedFolder: z.boolean(),
+})
+
+/** What a Restore would write, shown before anything is (ADR 0011). */
+export const RestorePreviewSchema = z.strictObject({
+  /** Main keeps the file's path under this id; the window never sees it. */
+  archiveId: z.uuid(),
+  name: z.string().min(1),
+  createdAt: z.iso.datetime(),
+  added: z.array(TreeTurnsSchema),
+  different: z.array(DifferentTreeSchema),
+  same: z.array(TreeTurnsSchema),
+  /** Only an Archive of everything holds Settings. */
+  hasSettings: z.boolean(),
+  /**
+   * What the Trees not Already here and the Settings unzip to, plus each of
+   * those Trees' store bundles again as it is fetched. A Restore of fewer
+   * Trees needs less.
+   */
+  needed: BytesSchema,
+  /** On the disk that holds the app's data. */
+  free: BytesSchema,
+})
+
+export type RestorePreview = z.infer<typeof RestorePreviewSchema>
+
+export const RestoreRequestSchema = z.strictObject({
+  archiveId: z.uuid(),
+  /** The differing Trees to replace; every other one keeps yours. */
+  useArchived: z.array(z.uuid()),
+  useSettings: z.boolean(),
+})
+
+export type RestoreRequest = z.infer<typeof RestoreRequestSchema>
+
+export function restoreNotEnoughSpace(needed: number, free: number) {
+  return `Restoring this Archive needs ${formatSize(spaceNeededFor(needed))} free, with ${formatSize(GIB)} to spare, and only ${formatSize(free)} is free. Free up space, then try again.`
+}

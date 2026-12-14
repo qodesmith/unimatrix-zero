@@ -118,6 +118,21 @@ export function createDesktop(window: () => BrowserWindow | null): Desktop {
       return picked.canceled ? null : (picked.filePaths[0] ?? null)
     },
 
+    async pickFile(filter) {
+      const parent = window()
+
+      const options: Electron.OpenDialogOptions = {
+        properties: ['openFile'],
+        filters: [filter],
+      }
+
+      const picked = await (parent
+        ? dialog.showOpenDialog(parent, options)
+        : dialog.showOpenDialog(options))
+
+      return picked.canceled ? null : (picked.filePaths[0] ?? null)
+    },
+
     /**
      * MacOS only: on Windows a thumbnail can run another program's handler
      * inside the app.

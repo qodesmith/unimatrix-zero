@@ -415,6 +415,7 @@ const cut = {
     keepThrough: 'kept',
     dropFrom: 'deleted',
   },
+  subagentIds: ['subagent'],
   vendorProgram: {program: null, configDir: '/codex'},
 }
 
@@ -445,7 +446,11 @@ it('tells main once the driver has cut the session', async () => {
   await expect.poll(() => main.sent.at(-1)?.type).toBe('SESSION_CUT')
 
   expect(asked).toEqual([
-    {session: cut.session, vendorProgram: cut.vendorProgram},
+    {
+      session: cut.session,
+      subagentIds: cut.subagentIds,
+      vendorProgram: cut.vendorProgram,
+    },
   ])
   expect(main.sent.at(-1)).toEqual({
     type: 'SESSION_CUT',
@@ -507,6 +512,30 @@ it('has the driver delete the sessions main names, leaving no unhandled rejectio
   const unhandled = await unhandledDuring(async () => {
     main.command({type: 'session.delete', ...deletion})
     await expect.poll(() => asked).toEqual([deletion])
+  })
+
+  expect(unhandled).toEqual([])
+  expect(main.sent.slice(1)).toEqual([])
+})
+
+it('has the driver forget the sessions main names, leaving no unhandled rejection when it fails', async () => {
+  const main = fakeMain()
+  const asked: unknown[] = []
+
+  await runHost(main.port, () => ({
+    ...createFakeDriver({delayMs: 0}),
+    async forgetSessions(input) {
+      asked.push(input)
+
+      throw new Error('codex would not start')
+    },
+  }))
+
+  const forgetting = {sessionIds: ['s', 't'], vendorProgram}
+
+  const unhandled = await unhandledDuring(async () => {
+    main.command({type: 'session.forget', ...forgetting})
+    await expect.poll(() => asked).toEqual([forgetting])
   })
 
   expect(unhandled).toEqual([])
