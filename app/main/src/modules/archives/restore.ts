@@ -42,7 +42,7 @@ import {
 import {
   archivedPermissions,
   ownModesHere,
-  switchToGlobal,
+  switchTreesToGlobal,
   withKeptPermissions,
 } from './restore-permissions'
 import {insertTree} from './restore-rows'
@@ -192,7 +192,7 @@ export function createRestore(deps: RestoreDeps) {
         createdAt: reader.manifest.createdAt,
         ...compared,
         hasSettings,
-        permissionMode: {
+        globalMode: {
           here: deps.settings.read().permissionMode,
           archived: appData?.settings.permissionMode ?? null,
         },
@@ -251,7 +251,7 @@ export function createRestore(deps: RestoreDeps) {
 
         insertSessions(tx, sessions.restored)
 
-        return switchToGlobal(
+        return switchTreesToGlobal(
           tx,
           switching,
           writing.map(({id}) => id)

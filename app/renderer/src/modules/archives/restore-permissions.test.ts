@@ -9,7 +9,7 @@ import {
   grantsRestored,
   narrowedHere,
   permissionChoices,
-  settingsWiden,
+  wideningMode,
   widerRestored,
 } from './restore-permissions'
 
@@ -40,7 +40,7 @@ function preview(
     ],
     same: [],
     hasSettings: archived !== null,
-    permissionMode: {here, archived},
+    globalMode: {here, archived},
     archivedPermissions: [
       {treeId: OSLO, title: 'Oslo', permissionMode: restored, grants: []},
       {
@@ -94,7 +94,7 @@ describe('a restored Tree’s own mode', () => {
   it('is compared against the archive’s mode once its Settings are used', () => {
     const widening = preview('supervised', 'full-access', 'full-access')
 
-    expect(settingsWiden(widening)).toBe(true)
+    expect(wideningMode(widening)).toBe('full-access')
     expect(ids(widerRestored(widening, CHOICES))).toEqual([OSLO])
     expect(widerRestored(widening, {...CHOICES, useSettings: true})).toEqual([])
   })
@@ -115,7 +115,7 @@ describe('the Trees here', () => {
   it('are listed when the archive’s Settings would narrow the global mode and are used', () => {
     const narrowing = preview('full-access', 'supervised')
 
-    expect(settingsWiden(narrowing)).toBe(false)
+    expect(wideningMode(narrowing)).toBeNull()
     expect(narrowedHere(narrowing, CHOICES)).toEqual([])
     expect(
       ids(narrowedHere(narrowing, {...CHOICES, useSettings: true}))

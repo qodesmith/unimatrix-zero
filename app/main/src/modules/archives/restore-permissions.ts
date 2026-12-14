@@ -81,7 +81,7 @@ export function withKeptPermissions(
 }
 
 /** The Trees it switched; ones the Restore writes are left to it. */
-export function switchToGlobal(
+export function switchTreesToGlobal(
   tx: Writer,
   treeIds: string[],
   written: string[]

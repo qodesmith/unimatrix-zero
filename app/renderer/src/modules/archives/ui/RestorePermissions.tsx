@@ -1,6 +1,7 @@
-import type {RestoreState} from '../restore/machine'
+import type {PreviewState} from '../restore/machine'
 import type {Restore} from '../restore/use-restore'
 import type {ApprovalGrant, PermissionMode} from '@uz/contract/permissions'
+import type {ReactNode} from 'react'
 
 import {GrantText, OwnMode} from '#modules/permissions/main'
 import {Checkbox} from '#shadcn/ui/checkbox'
@@ -20,21 +21,19 @@ import {
 } from '../restore-words'
 import {PreviewGroup} from './PreviewGroup'
 
-type Shown = Extract<RestoreState, {preview: unknown}>
-
 interface PermissionsProps {
-  state: Shown
+  state: PreviewState
   restore: Restore
 }
 
-interface Box {
-  label: string
+interface LabeledBoxProps {
+  label: ReactNode
   checked: boolean
   disabled: boolean
   onChange: (checked: boolean) => void
 }
 
-function LabeledBox({label, checked, disabled, onChange}: Box) {
+function LabeledBox({label, checked, disabled, onChange}: LabeledBoxProps) {
   const id = useId()
 
   return (
@@ -60,7 +59,7 @@ interface RestoredTree {
   grants: ApprovalGrant[]
 }
 
-function restoredTrees(state: Shown): RestoredTree[] {
+function restoredTrees(state: PreviewState): RestoredTree[] {
   const wide = new Map(
     widerRestored(state.preview, state).map(tree => [
       tree.treeId,
@@ -153,7 +152,7 @@ export function RestoredPermissions({state, restore}: PermissionsProps) {
  */
 export function NarrowedHere({state, restore}: PermissionsProps) {
   const trees = narrowedHere(state.preview, state)
-  const mode = state.preview.permissionMode.archived
+  const mode = state.preview.globalMode.archived
 
   if (trees.length === 0 || mode === null) return null
 
@@ -163,8 +162,15 @@ export function NarrowedHere({state, restore}: PermissionsProps) {
       <ul className="flex flex-col gap-2">
         {trees.map(tree => (
           <li key={tree.treeId}>
-            <HereBox
-              tree={tree}
+            <LabeledBox
+              label={
+                <>
+                  <span className="truncate">
+                    {archivedTreeName(tree.title)}
+                  </span>
+                  <OwnMode mode={tree.permissionMode} />
+                </>
+              }
               checked={!state.keepHere.includes(tree.treeId)}
               disabled={state.status !== 'choosing'}
               onChange={switched => restore.switchHere(tree.treeId, switched)}
@@ -173,31 +179,5 @@ export function NarrowedHere({state, restore}: PermissionsProps) {
         ))}
       </ul>
     </PreviewGroup>
-  )
-}
-
-interface HereBoxProps {
-  tree: {title: string | null; permissionMode: PermissionMode}
-  checked: boolean
-  disabled: boolean
-  onChange: (checked: boolean) => void
-}
-
-function HereBox({tree, checked, disabled, onChange}: HereBoxProps) {
-  const id = useId()
-
-  return (
-    <div className="flex items-center gap-2">
-      <Checkbox
-        id={id}
-        checked={checked}
-        disabled={disabled}
-        onCheckedChange={onChange}
-      />
-      <Label htmlFor={id} className="font-normal">
-        <span className="truncate">{archivedTreeName(tree.title)}</span>
-        <OwnMode mode={tree.permissionMode} />
-      </Label>
-    </div>
   )
 }

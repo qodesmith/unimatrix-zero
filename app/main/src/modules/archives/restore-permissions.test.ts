@@ -39,7 +39,6 @@ async function deleteTree(computer: ArchiveComputer, treeId: string) {
   await computer.storage.settled()
 }
 
-/** Opens the Archive on `computer`, and restores it with `choices`. */
 async function restoring(
   computer: ArchiveComputer,
   file: string,
@@ -152,7 +151,7 @@ describe('a Tree’s own Permission mode and grants', () => {
 
     const preview = await restoring(other, file, {useSettings: true})
 
-    expect(preview.permissionMode).toEqual({
+    expect(preview.globalMode).toEqual({
       here: 'supervised',
       archived: 'full-access',
     })
@@ -187,7 +186,7 @@ describe('the Trees here with their own mode', () => {
       switchToGlobal: [wide],
     })
 
-    expect(preview.permissionMode).toEqual({
+    expect(preview.globalMode).toEqual({
       here: 'full-access',
       archived: 'supervised',
     })

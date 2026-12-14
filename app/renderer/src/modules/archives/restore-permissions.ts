@@ -7,15 +7,16 @@ type Choices = Pick<RestoreChoices, 'useArchived' | 'useSettings'>
 
 /** The global mode every comparison uses: the one after the Restore. */
 function globalModeAfter(
-  {permissionMode}: RestorePreview,
+  {globalMode}: RestorePreview,
   {useSettings}: Pick<RestoreChoices, 'useSettings'>
 ) {
-  return useSettings && permissionMode.archived !== null
-    ? permissionMode.archived
-    : permissionMode.here
+  return useSettings && globalMode.archived !== null
+    ? globalMode.archived
+    : globalMode.here
 }
 
-function restored(preview: RestorePreview, {useArchived}: Choices) {
+/** The archived Trees with an own mode or grants that the Restore writes. */
+function writtenPermissions(preview: RestorePreview, {useArchived}: Choices) {
   const written = new Set([
     ...preview.added.map(({treeId}) => treeId),
     ...useArchived,
@@ -28,7 +29,7 @@ function restored(preview: RestorePreview, {useArchived}: Choices) {
 export function widerRestored(preview: RestorePreview, choices: Choices) {
   const global = globalModeAfter(preview, choices)
 
-  return restored(preview, choices).flatMap(tree =>
+  return writtenPermissions(preview, choices).flatMap(tree =>
     tree.permissionMode !== null && !widerOrEqual(global, tree.permissionMode)
       ? [{...tree, permissionMode: tree.permissionMode}]
       : []
@@ -36,15 +37,16 @@ export function widerRestored(preview: RestorePreview, choices: Choices) {
 }
 
 export function grantsRestored(preview: RestorePreview, choices: Choices) {
-  return restored(preview, choices).filter(({grants}) => grants.length > 0)
+  return writtenPermissions(preview, choices).filter(
+    ({grants}) => grants.length > 0
+  )
 }
 
-/** True when the archive's Settings would set a mode this one doesn't cover. */
-export function settingsWiden({permissionMode}: RestorePreview) {
-  return (
-    permissionMode.archived !== null &&
-    !widerOrEqual(permissionMode.here, permissionMode.archived)
-  )
+/** The archive's global mode, when it sets one this one doesn't cover. */
+export function wideningMode({globalMode}: RestorePreview) {
+  const {here, archived} = globalMode
+
+  return archived !== null && !widerOrEqual(here, archived) ? archived : null
 }
 
 /**
@@ -52,7 +54,7 @@ export function settingsWiden({permissionMode}: RestorePreview) {
  * Tree the Restore replaces takes the archived one's mode instead.
  */
 export function narrowedHere(preview: RestorePreview, choices: Choices) {
-  const {here, archived} = preview.permissionMode
+  const {here, archived} = preview.globalMode
 
   if (!choices.useSettings || archived === null) return []
 
@@ -65,7 +67,10 @@ export function narrowedHere(preview: RestorePreview, choices: Choices) {
   )
 }
 
-function idsOf(trees: {treeId: string}[], keep: (treeId: string) => boolean) {
+function idsWhere(
+  trees: {treeId: string}[],
+  keep: (treeId: string) => boolean
+) {
   return trees.flatMap(({treeId}) => (keep(treeId) ? [treeId] : []))
 }
 
@@ -75,13 +80,13 @@ export function permissionChoices(
   choices: RestoreChoices
 ) {
   return {
-    keepOwnModes: idsOf(widerRestored(preview, choices), treeId =>
+    keepOwnModes: idsWhere(widerRestored(preview, choices), treeId =>
       choices.keepOwnModes.includes(treeId)
     ),
-    keepGrants: idsOf(grantsRestored(preview, choices), treeId =>
+    keepGrants: idsWhere(grantsRestored(preview, choices), treeId =>
       choices.keepGrants.includes(treeId)
     ),
-    switchToGlobal: idsOf(
+    switchToGlobal: idsWhere(
       narrowedHere(preview, choices),
       treeId => !choices.keepHere.includes(treeId)
     ),

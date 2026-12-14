@@ -28,7 +28,7 @@ const EVERYTHING_HERE: RestorePreview = {
   different: [],
   same: [{treeId: LISBON, title: 'Lisbon trip', turns: 4}],
   hasSettings: false,
-  permissionMode: {here: 'full-access', archived: null},
+  globalMode: {here: 'full-access', archived: null},
   archivedPermissions: [],
   ownModesHere: [],
   needed: 40 * MIB,

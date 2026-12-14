@@ -1,4 +1,4 @@
-import type {RestoreState} from '../restore/machine'
+import type {PreviewState} from '../restore/machine'
 import type {Restore} from '../restore/use-restore'
 import type {RestorePreview} from '@uz/contract/archives'
 
@@ -39,7 +39,7 @@ import {Table, TableBody, TableCell, TableRow} from '#shadcn/ui/table'
 import {archiveFits, restoreNotEnoughSpace} from '@uz/contract/archives'
 import {useId} from 'react'
 
-import {settingsWiden} from '../restore-permissions'
+import {wideningMode} from '../restore-permissions'
 import {
   USE_SETTINGS_LABEL,
   archivedChoiceLine,
@@ -56,10 +56,7 @@ import {changesAnything, turnsDeleted} from '../restore/machine'
 import {PreviewGroup} from './PreviewGroup'
 import {NarrowedHere, RestoredPermissions} from './RestorePermissions'
 
-type Shown = Extract<
-  RestoreState,
-  {status: 'choosing' | 'confirming' | 'restoring'}
->
+type Shown = PreviewState
 
 const FROM_AN_ARCHIVE = 'Restore from an Archive'
 
@@ -282,16 +279,14 @@ function Skipped({preview}: {preview: RestorePreview}) {
 
 function UseSettings({state, restore}: {state: Shown; restore: Restore}) {
   const id = useId()
-  const {permissionMode} = state.preview
-  const {archived} = permissionMode
-  const widens = archived !== null && settingsWiden(state.preview)
+  const widening = wideningMode(state.preview)
 
   return (
     <div className="flex flex-col gap-3">
       <div className="flex items-start gap-2">
         <Checkbox
           id={id}
-          aria-describedby={widens ? `${id}-mode` : undefined}
+          aria-describedby={widening === null ? undefined : `${id}-mode`}
           checked={state.useSettings}
           disabled={state.status !== 'choosing'}
           onCheckedChange={restore.chooseSettings}
@@ -300,9 +295,12 @@ function UseSettings({state, restore}: {state: Shown; restore: Restore}) {
           <Label htmlFor={id} className="font-normal">
             {USE_SETTINGS_LABEL}
           </Label>
-          {widens && (
+          {widening !== null && (
             <p id={`${id}-mode`} className="text-sm text-muted-foreground">
-              {settingsModeLine({...permissionMode, archived})}
+              {settingsModeLine({
+                here: state.preview.globalMode.here,
+                archived: widening,
+              })}
             </p>
           )}
         </div>

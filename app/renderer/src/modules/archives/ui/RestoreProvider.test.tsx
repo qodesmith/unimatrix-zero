@@ -49,7 +49,7 @@ const EVERYTHING: RestorePreview = {
     {treeId: '00000000-0000-4000-8000-000000000005', title: 'Kyoto', turns: 4},
   ],
   hasSettings: true,
-  permissionMode: {here: 'full-access', archived: 'full-access'},
+  globalMode: {here: 'full-access', archived: 'full-access'},
   archivedPermissions: [],
   ownModesHere: [],
   needed: 40 * MIB,
@@ -368,17 +368,13 @@ it('shows main’s words when it can’t open the Archive, and offers no restore
 
 const KYOTO = '00000000-0000-4000-8000-000000000005'
 
-/**
- * Oslo, added, on Full access of its own with a grant; Kyoto here on Full
- * access.
- */
 function withModes(
-  here: RestorePreview['permissionMode']['here'],
-  archived: RestorePreview['permissionMode']['archived']
+  here: RestorePreview['globalMode']['here'],
+  archived: RestorePreview['globalMode']['archived']
 ): RestorePreview {
   return {
     ...EVERYTHING,
-    permissionMode: {here, archived},
+    globalMode: {here, archived},
     archivedPermissions: [
       {
         treeId: OSLO,

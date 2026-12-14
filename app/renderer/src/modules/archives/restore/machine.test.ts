@@ -36,7 +36,7 @@ const PREVIEW: RestorePreview = {
   ],
   same: [],
   hasSettings: true,
-  permissionMode: {here: 'full-access', archived: 'supervised'},
+  globalMode: {here: 'full-access', archived: 'supervised'},
   archivedPermissions: [
     {
       treeId: LISBON,

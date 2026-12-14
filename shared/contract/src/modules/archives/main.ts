@@ -104,7 +104,7 @@ export const RestorePreviewSchema = z.strictObject({
   /** Only an Archive of everything holds Settings. */
   hasSettings: z.boolean(),
   /** The global Permission mode here, and the archive's when it holds one. */
-  permissionMode: z.strictObject({
+  globalMode: z.strictObject({
     here: PermissionModeSchema,
     archived: PermissionModeSchema.nullable(),
   }),

@@ -43,7 +43,7 @@ const LISBON: RestorePreview = {
   different: [],
   same: [],
   hasSettings: false,
-  permissionMode: {here: 'full-access', archived: null},
+  globalMode: {here: 'full-access', archived: null},
   archivedPermissions: [],
   ownModesHere: [],
   needed: 40 * MIB,
