@@ -4,6 +4,7 @@ import type {ArchiveManifest} from './format'
 import {schema} from '#modules/database/main'
 import {JPEG, PDF, PNG, archiveComputer} from '#modules/test-archives/main'
 import {GIB, MIB} from '@uz/contract/sizes'
+import {hearth} from '@uz/contract/theme'
 import {asc, eq} from 'drizzle-orm'
 import {unzipSync, zipSync} from 'fflate'
 import {execFileSync} from 'node:child_process'
@@ -369,6 +370,53 @@ describe('the preview', () => {
 
     expect(preview.free).toBe(3 * GIB)
     expect(preview.needed).toBeGreaterThan(0)
+  })
+})
+
+describe('Also use the Settings from this archive', () => {
+  it('puts back the Settings with the System prompts and Themes they name, adding only those this computer lacks', async () => {
+    const mine = archiveComputer()
+
+    const terse = mine.systemPrompts.create(
+      {name: 'Terse', text: 'Answer briefly.'},
+      new Date()
+    )
+
+    const {entry: dusk} = mine.themes.import(
+      {...hearth, name: 'Dusk'},
+      new Date()
+    )
+
+    mine.settings.update({
+      fontSize: 20,
+      themeId: dusk.id,
+      defaultSystemPromptId: terse.id,
+    })
+    const file = await mine.archive({kind: 'everything'})
+    const other = archiveComputer()
+    const restore = other.restoring()
+    const {archiveId} = await restore.open(other.drop(file))
+
+    await restore.restore({archiveId, useArchived: [], useSettings: false})
+    expect(other.settings.read().fontSize).not.toBe(20)
+
+    expect(
+      await restore.restore({archiveId, useArchived: [], useSettings: true})
+    ).toEqual({restored: 0})
+    expect(other.settings.read()).toMatchObject({
+      fontSize: 20,
+      themeId: dusk.id,
+      defaultSystemPromptId: terse.id,
+    })
+    expect(other.themes.list()).toContainEqual(dusk)
+    expect(other.systemPrompts.list().entries).toContainEqual(terse)
+    expect(other.events.map(({type}) => type)).toEqual(
+      expect.arrayContaining([
+        'SETTINGS_CHANGED',
+        'SYSTEM_PROMPTS_CHANGED',
+        'THEMES_CHANGED',
+      ])
+    )
   })
 })
 

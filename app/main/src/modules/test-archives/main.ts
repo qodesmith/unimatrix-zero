@@ -140,6 +140,8 @@ export function archiveComputer() {
   })
 
   const settings = createSettings(db)
+  const systemPrompts = createSystemPrompts(db, settings)
+  const themes = createThemes(db, {pickSaveFile: async () => null})
   const trees = createTrees(db)
 
   onTestFinished(async () => {
@@ -228,8 +230,8 @@ export function archiveComputer() {
       attachmentsDir,
       treeFiles,
       settings,
-      systemPrompts: createSystemPrompts(db, settings),
-      themes: createThemes(db, {pickSaveFile: async () => null}),
+      systemPrompts,
+      themes,
       desktop: {pickSaveFile: async () => file},
       now: () => new Date(),
       freeSpace: async () => 100 * GIB,
@@ -249,6 +251,8 @@ export function archiveComputer() {
       attachments,
       storage,
       settings,
+      systemPrompts,
+      themes,
       desktop: {pickFile: async () => null},
       droppedPath: fileId => dropped.get(fileId) ?? null,
       register: file => {
@@ -289,6 +293,8 @@ export function archiveComputer() {
     turns,
     trees,
     settings,
+    systemPrompts,
+    themes,
     storage,
     hostCommands,
     events,

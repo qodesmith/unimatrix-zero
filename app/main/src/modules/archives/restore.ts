@@ -2,11 +2,14 @@ import type {Attachments} from '#modules/attachments/main'
 import type {Database} from '#modules/database/main'
 import type {SettingsStore} from '#modules/settings/main'
 import type {Storage} from '#modules/storage/main'
+import type {SystemPrompts} from '#modules/system-prompts/main'
+import type {Themes} from '#modules/themes/main'
 import type {Desktop, TreeFiles} from '#modules/tree-files/main'
 import type {Trees} from '#modules/trees/main'
 import type {Turns} from '#modules/turns/main'
 import type {ArchivedSession, ArchivedTree} from './format'
 import type {ArchiveReader} from './reader'
+import type {AppData} from './restore-app-data'
 import type {StagedStore} from './restore-files'
 import type {KeptLink} from './restore-rows'
 import type {RestoredSession} from './restore-sessions'
@@ -21,7 +24,6 @@ import {
   archiveFits,
   restoreNotEnoughSpace,
 } from '@uz/contract/archives'
-import {SettingsSchema} from '@uz/contract/settings'
 import {and, eq} from 'drizzle-orm'
 import {randomUUID} from 'node:crypto'
 import fs from 'node:fs/promises'
@@ -32,6 +34,7 @@ import {compareTrees} from './compare'
 import {ARCHIVE_PATHS, ArchivedTreeSchema} from './format'
 import {freeOn} from './free-space'
 import {UnreadableArchive, readArchive} from './reader'
+import {insertLibraryAndThemes, readAppData} from './restore-app-data'
 import {restoreAttachmentFiles, stageStore} from './restore-files'
 import {insertTree} from './restore-rows'
 import {insertSessions, readSessions, replaceSessions} from './restore-sessions'
@@ -57,6 +60,8 @@ export interface RestoreDeps {
   >
   storage: Pick<Storage, 'replacing'>
   settings: Pick<SettingsStore, 'update'>
+  systemPrompts: Pick<SystemPrompts, 'list'>
+  themes: Pick<Themes, 'list'>
   desktop: Pick<Desktop, 'pickFile'>
   droppedPath: (fileId: string) => string | null
   /** Gives a path the system opened the app with an id, as a dropped file. */
@@ -84,12 +89,6 @@ async function treesOf(reader: ArchiveReader) {
   }
 
   return read
-}
-
-async function settingsOf(reader: ArchiveReader) {
-  return reader.manifest.kind === 'everything'
-    ? reader.json(ARCHIVE_PATHS.settings, SettingsSchema)
-    : null
 }
 
 /** The Archive unzipped, plus a copy of each store as it is fetched. */
@@ -224,6 +223,20 @@ export function createRestore(deps: RestoreDeps) {
     }
   }
 
+  function useAppData(appData: AppData) {
+    db.transaction(tx => insertLibraryAndThemes(tx, appData, now()))
+
+    publish({
+      type: 'SETTINGS_CHANGED',
+      settings: deps.settings.update(appData.settings),
+    })
+    publish({
+      type: 'SYSTEM_PROMPTS_CHANGED',
+      systemPrompts: deps.systemPrompts.list(),
+    })
+    publish({type: 'THEMES_CHANGED', themes: deps.themes.list()})
+  }
+
   /** A file that can't be read again stays without, as when it was added. */
   async function rebuildExtractions(writing: ArchivedTree[]) {
     try {
@@ -251,7 +264,7 @@ export function createRestore(deps: RestoreDeps) {
 
   async function write(reader: ArchiveReader, request: RestoreRequest) {
     const archived = await treesOf(reader)
-    const settings = request.useSettings ? await settingsOf(reader) : null
+    const appData = request.useSettings ? await readAppData(reader) : null
     const {writing, replacing} = chosen(archived, request.useArchived)
     const free = await freeSpace(userData)
     const needed = bytesNeeded(reader, writing)
@@ -286,7 +299,7 @@ export function createRestore(deps: RestoreDeps) {
 
       writeRows(writing, replacing, {archived: archivedSessions, restored})
 
-      if (settings) deps.settings.update(settings)
+      if (appData) useAppData(appData)
 
       deps.forgetSessions(archivedSessions)
       await putBackFiles(reader, writing, stores)
