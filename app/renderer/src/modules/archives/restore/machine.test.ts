@@ -359,6 +359,21 @@ describe('the Restore machine', () => {
       expect(
         restoreTransition(failed, {type: 'settingsChosen', useSettings: true})
       ).toEqual({...usingRome, useSettings: true})
+      expect(
+        restoreTransition(failed, {
+          type: 'keepChosen',
+          what: 'ownMode',
+          treeId: LISBON,
+          keep: true,
+        })
+      ).toEqual({...usingRome, keepOwnModes: [LISBON]})
+      expect(
+        restoreTransition(failed, {
+          type: 'switchChosen',
+          treeId: PARIS,
+          switched: false,
+        })
+      ).toEqual({...usingRome, keepHere: [PARIS]})
     })
 
     it('asks before a Use archived that deletes Turns', () => {

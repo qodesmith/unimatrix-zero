@@ -84,7 +84,6 @@ const ArchivedPermissionsSchema = z.strictObject({
 
 export type ArchivedPermissions = z.infer<typeof ArchivedPermissionsSchema>
 
-/** A Tree here that uses its own Permission mode. */
 const OwnModeHereSchema = z.strictObject({
   treeId: z.uuid(),
   title: z.string().nullable(),

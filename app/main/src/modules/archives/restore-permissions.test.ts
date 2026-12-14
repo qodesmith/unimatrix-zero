@@ -32,13 +32,6 @@ function permissionsOf(computer: ArchiveComputer, treeId: string) {
   return {permissionMode: tree?.permissionMode, grants: tree?.grants}
 }
 
-async function deleteTree(computer: ArchiveComputer, treeId: string) {
-  computer.storage.deleting({kind: 'trees', treeIds: [treeId]}, () =>
-    computer.trees.delete(treeId)
-  )
-  await computer.storage.settled()
-}
-
 async function restoring(
   computer: ArchiveComputer,
   file: string,
@@ -65,7 +58,7 @@ describe('a Tree’s own Permission mode and grants', () => {
     const computer = archiveComputer()
     const treeId = ownTree(computer, 'Edits', 'auto-accept-edits', GRANTS)
     const file = await computer.archive({kind: 'tree', treeId})
-    await deleteTree(computer, treeId)
+    await computer.deleteTree(treeId)
 
     const preview = await restoring(computer, file, {keepGrants: [treeId]})
 
@@ -105,11 +98,11 @@ describe('a Tree’s own Permission mode and grants', () => {
     const file = await computer.archive({kind: 'tree', treeId})
     computer.settings.update({permissionMode: 'supervised'})
 
-    await deleteTree(computer, treeId)
+    await computer.deleteTree(treeId)
     await restoring(computer, file)
     expect(permissionsOf(computer, treeId).permissionMode).toBeNull()
 
-    await deleteTree(computer, treeId)
+    await computer.deleteTree(treeId)
     await restoring(computer, file, {keepOwnModes: [treeId]})
     expect(permissionsOf(computer, treeId).permissionMode).toBe(
       'auto-accept-edits'
@@ -121,7 +114,7 @@ describe('a Tree’s own Permission mode and grants', () => {
     const treeId = ownTree(computer, 'Careful', 'supervised')
     const file = await computer.archive({kind: 'tree', treeId})
     computer.settings.update({permissionMode: 'auto'})
-    await deleteTree(computer, treeId)
+    await computer.deleteTree(treeId)
 
     await restoring(computer, file)
 
@@ -132,7 +125,7 @@ describe('a Tree’s own Permission mode and grants', () => {
     const computer = archiveComputer()
     const treeId = ownTree(computer, 'Granted', null, GRANTS)
     const file = await computer.archive({kind: 'tree', treeId})
-    await deleteTree(computer, treeId)
+    await computer.deleteTree(treeId)
 
     await restoring(computer, file)
 

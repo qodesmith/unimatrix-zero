@@ -1,5 +1,6 @@
 import type {RestoreChoices} from './restore/machine'
 import type {RestorePreview} from '@uz/contract/archives'
+import type {ApprovalGrant, PermissionMode} from '@uz/contract/permissions'
 
 import {listedOnNarrowing, widerOrEqual} from '@uz/contract/permissions'
 
@@ -39,6 +40,43 @@ export function widerRestored(preview: RestorePreview, choices: Choices) {
 export function grantsRestored(preview: RestorePreview, choices: Choices) {
   return writtenPermissions(preview, choices).filter(
     ({grants}) => grants.length > 0
+  )
+}
+
+interface RestoredTree {
+  treeId: string
+  title: string | null
+  /** Only when the global mode doesn't cover it. */
+  wideMode: PermissionMode | null
+  grants: ApprovalGrant[]
+}
+
+export function restoredTrees(
+  preview: RestorePreview,
+  choices: Choices
+): RestoredTree[] {
+  const wide = new Map(
+    widerRestored(preview, choices).map(tree => [
+      tree.treeId,
+      tree.permissionMode,
+    ])
+  )
+
+  const granted = new Map(
+    grantsRestored(preview, choices).map(tree => [tree.treeId, tree.grants])
+  )
+
+  return preview.archivedPermissions.flatMap(({treeId, title}) =>
+    wide.has(treeId) || granted.has(treeId)
+      ? [
+          {
+            treeId,
+            title,
+            wideMode: wide.get(treeId) ?? null,
+            grants: granted.get(treeId) ?? [],
+          },
+        ]
+      : []
   )
 }
 

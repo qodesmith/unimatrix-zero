@@ -221,6 +221,13 @@ export function archiveComputer() {
       .run()
   }
 
+  async function deleteTree(treeId: string) {
+    storage.deleting({kind: 'trees', treeIds: [treeId]}, () =>
+      trees.delete(treeId)
+    )
+    await storage.settled()
+  }
+
   /** Saves an Archive of `target` and returns its path. */
   async function archive(
     target: Parameters<ReturnType<typeof createArchives>['save']>[0]
@@ -309,6 +316,7 @@ export function archiveComputer() {
     finish,
     newTree,
     keepSession,
+    deleteTree,
     archive,
     restoring,
     drop,

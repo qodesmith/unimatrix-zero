@@ -16,7 +16,6 @@ const {trees} = schema
 
 type Reader = Pick<ReadOnlyDatabase, 'select'>
 
-/** The added and differing Trees with an own mode or grants. */
 export function archivedPermissions(
   archived: ArchivedTree[],
   {added, different}: Pick<RestorePreview, 'added' | 'different'>

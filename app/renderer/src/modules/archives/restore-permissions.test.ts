@@ -9,6 +9,7 @@ import {
   grantsRestored,
   narrowedHere,
   permissionChoices,
+  restoredTrees,
   wideningMode,
   widerRestored,
 } from './restore-permissions'
@@ -116,6 +117,29 @@ describe('a restored Tree’s grants', () => {
     expect(
       ids(grantsRestored(shown, {...CHOICES, useArchived: [LISBON]}))
     ).toEqual([LISBON])
+  })
+})
+
+describe('the Permissions list', () => {
+  it('lists a Tree’s wider mode and its grants together, and only its grants once the Settings used cover the mode', () => {
+    const widening = {
+      ...preview('supervised', 'full-access'),
+      archivedPermissions: [
+        {
+          treeId: OSLO,
+          title: 'Oslo',
+          permissionMode: 'full-access',
+          grants: [...GRANTS],
+        },
+      ],
+    } satisfies RestorePreview
+
+    expect(restoredTrees(widening, CHOICES)).toEqual([
+      {treeId: OSLO, title: 'Oslo', wideMode: 'full-access', grants: GRANTS},
+    ])
+    expect(restoredTrees(widening, {...CHOICES, useSettings: true})).toEqual([
+      {treeId: OSLO, title: 'Oslo', wideMode: null, grants: GRANTS},
+    ])
   })
 })
 

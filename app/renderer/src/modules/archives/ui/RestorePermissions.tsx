@@ -1,6 +1,5 @@
 import type {PreviewState} from '../restore/machine'
 import type {Restore} from '../restore/use-restore'
-import type {ApprovalGrant, PermissionMode} from '@uz/contract/permissions'
 import type {ReactNode} from 'react'
 
 import {GrantText, OwnMode} from '#modules/permissions/main'
@@ -8,11 +7,7 @@ import {Checkbox} from '#shadcn/ui/checkbox'
 import {Label} from '#shadcn/ui/label'
 import {useId} from 'react'
 
-import {
-  grantsRestored,
-  narrowedHere,
-  widerRestored,
-} from '../restore-permissions'
+import {narrowedHere, restoredTrees} from '../restore-permissions'
 import {
   archivedTreeName,
   ownModeLine,
@@ -51,46 +46,12 @@ function LabeledBox({label, checked, disabled, onChange}: LabeledBoxProps) {
   )
 }
 
-interface RestoredTree {
-  treeId: string
-  title: string | null
-  /** Only when the global mode doesn't cover it. */
-  wideMode: PermissionMode | null
-  grants: ApprovalGrant[]
-}
-
-function restoredTrees(state: PreviewState): RestoredTree[] {
-  const wide = new Map(
-    widerRestored(state.preview, state).map(tree => [
-      tree.treeId,
-      tree.permissionMode,
-    ])
-  )
-
-  const granted = new Map(
-    grantsRestored(state.preview, state).map(tree => [tree.treeId, tree.grants])
-  )
-
-  return state.preview.archivedPermissions.flatMap(({treeId, title}) =>
-    wide.has(treeId) || granted.has(treeId)
-      ? [
-          {
-            treeId,
-            title,
-            wideMode: wide.get(treeId) ?? null,
-            grants: granted.get(treeId) ?? [],
-          },
-        ]
-      : []
-  )
-}
-
 /**
  * Restored Trees whose own mode the global mode doesn't cover, or that hold
  * "Always allow in this Tree" grants: each is dropped unless kept.
  */
 export function RestoredPermissions({state, restore}: PermissionsProps) {
-  const trees = restoredTrees(state)
+  const trees = restoredTrees(state.preview, state)
 
   if (trees.length === 0) return null
 

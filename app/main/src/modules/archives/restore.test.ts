@@ -131,13 +131,6 @@ async function photoTree(computer: ArchiveComputer) {
   return {treeId, replyId}
 }
 
-async function deleteTree(computer: ArchiveComputer, treeId: string) {
-  computer.storage.deleting({kind: 'trees', treeIds: [treeId]}, () =>
-    computer.trees.delete(treeId)
-  )
-  await computer.storage.settled()
-}
-
 function turnsOf(computer: ArchiveComputer, treeId: string) {
   const {db} = computer
 
@@ -241,7 +234,7 @@ describe('restoring a Tree', () => {
     const {treeId, replyId} = await budgetTree(computer)
     const before = turnsOf(computer, treeId)
     const file = await computer.archive({kind: 'tree', treeId})
-    await deleteTree(computer, treeId)
+    await computer.deleteTree(treeId)
 
     expect(await previewOf(computer, file)).toMatchObject({
       added: [{treeId, title: 'Budget', turns: 2}],
@@ -373,7 +366,7 @@ describe('the preview', () => {
     })
 
     await computer.finish(changed.treeId, below)
-    await deleteTree(computer, gone.treeId)
+    await computer.deleteTree(gone.treeId)
 
     expect(await previewOf(computer, file)).toMatchObject({
       name: path.basename(file),
@@ -395,7 +388,7 @@ describe('the preview', () => {
     const computer = archiveComputer()
     const {treeId} = await plainTree(computer, 'Small')
     const file = await computer.archive({kind: 'tree', treeId})
-    await deleteTree(computer, treeId)
+    await computer.deleteTree(treeId)
 
     const preview = await computer
       .restoring({freeSpace: async () => 3 * GIB})
@@ -420,7 +413,7 @@ describe('the preview', () => {
     const big = await budgetTree(computer)
     const small = await plainTree(computer, 'Small')
     const file = await computer.archive({kind: 'everything'})
-    await deleteTree(computer, small.treeId)
+    await computer.deleteTree(small.treeId)
 
     const entries = unzipSync(fs.readFileSync(file))
 
@@ -706,7 +699,7 @@ describe('an Archive Restore refuses', () => {
       }
     )
 
-    await deleteTree(computer, treeId)
+    await computer.deleteTree(treeId)
 
     expect(await restoreAll(computer, older)).toEqual({restored: 1})
     expect(turnsOf(computer, treeId).replies).toEqual([
@@ -737,7 +730,7 @@ describe('an Archive Restore refuses', () => {
       }
     )
 
-    await deleteTree(computer, treeId)
+    await computer.deleteTree(treeId)
 
     expect(await restoreAll(computer, older)).toEqual({restored: 1})
     expect(computer.trees.get(treeId)).toMatchObject({
@@ -750,7 +743,7 @@ describe('an Archive Restore refuses', () => {
     const computer = archiveComputer()
     const {treeId} = await plainTree(computer, 'Hostile')
     const file = await computer.archive({kind: 'tree', treeId})
-    await deleteTree(computer, treeId)
+    await computer.deleteTree(treeId)
 
     const hostile = rewritten(file, entries => {
       const work = fs.mkdtempSync(path.join(os.tmpdir(), 'uz-hostile-'))
@@ -957,7 +950,7 @@ describe('an Archive Restore refuses', () => {
     const computer = archiveComputer()
     const {treeId} = await plainTree(computer, 'Roomy')
     const file = await computer.archive({kind: 'tree', treeId})
-    await deleteTree(computer, treeId)
+    await computer.deleteTree(treeId)
 
     const restore = computer.restoring({freeSpace: async () => 512 * MIB})
     const {archiveId} = await restore.open(computer.drop(file))

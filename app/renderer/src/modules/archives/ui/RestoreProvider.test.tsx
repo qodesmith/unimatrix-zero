@@ -395,7 +395,7 @@ function useSettingsBox() {
   })
 }
 
-it('lists a restored Tree’s wider own mode and its grants, each unticked, and compares against the archive’s mode once its Settings are ticked', async () => {
+it('lists a restored Tree’s wider own mode and its grants, each unticked', async () => {
   const main = await renderRestore({
     open: {ok: true, value: withModes('supervised', 'full-access')},
   })
@@ -421,11 +421,6 @@ it('lists a restored Tree’s wider own mode and its grants, each unticked, and 
     )
 
   await useSettingsBox().click()
-
-  await expect
-    .element(oslo.getByText('Uses its own Permission mode: Full access'))
-    .not.toBeInTheDocument()
-
   await oslo.getByRole('checkbox', {name: 'Keep them'}).click()
   await restoreButton().click()
 

@@ -42,7 +42,6 @@ export type RestoreEvent =
   | {type: 'restoreFailed'; error: string}
   | {type: 'dismissed'}
 
-/** Every state that shows the preview. */
 export type PreviewState = Extract<
   RestoreState,
   {status: 'choosing' | 'confirming' | 'restoring'}
