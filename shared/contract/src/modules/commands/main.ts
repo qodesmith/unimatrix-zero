@@ -32,6 +32,7 @@ import {
 } from '#modules/turns/main'
 import {z} from 'zod'
 
+import {ARCHIVE_COMMANDS, ARCHIVE_RESULTS} from './archives'
 import {EXPORT_COMMANDS, EXPORT_RESULTS} from './exports'
 import {MCP_SERVER_COMMANDS, MCP_SERVER_RESULTS} from './mcp-servers'
 import {SIGN_IN_COMMANDS} from './sign-in'
@@ -347,6 +348,7 @@ export const CommandSchema = z.discriminatedUnion('type', [
   ...SKILL_COMMANDS,
   ...TREE_FOLDER_COMMANDS,
   ...EXPORT_COMMANDS,
+  ...ARCHIVE_COMMANDS,
   ...SUMMARY_COMMANDS,
   ...STORAGE_COMMANDS,
   PromptSendCommand,
@@ -399,6 +401,7 @@ const resultSchemas = {
   'tree.set-folder-sync': TreeSchema,
   'tree.stop-working-in-folder': Done,
   ...EXPORT_RESULTS,
+  ...ARCHIVE_RESULTS,
   ...SUMMARY_RESULTS,
   ...STORAGE_RESULTS,
   'prompt.send': PromptSendResult,

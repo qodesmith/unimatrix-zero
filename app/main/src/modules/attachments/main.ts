@@ -45,6 +45,8 @@ export {hostAttachments, treeLinksOf} from './host'
 
 export {attachToPrompt, attachmentsOf, refuseTooManyImages} from './prompts'
 
+export {originalPath, shrunkPath} from './originals'
+
 type AttachmentAdd = Extract<Command, {type: 'attachment.add'}>
 
 export type AttachmentFile = AttachmentAdd['file']

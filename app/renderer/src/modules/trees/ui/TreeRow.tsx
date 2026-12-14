@@ -2,6 +2,7 @@ import type {TreeSort} from '@uz/contract/layout'
 import type {Collection, Tree} from '@uz/contract/trees'
 import type {KeyboardEvent, MouseEvent} from 'react'
 
+import {ArchiveDialog} from '#modules/archives/main'
 import {ExportDialog} from '#modules/exports/main'
 import {useSettingsSheet} from '#modules/settings/main'
 import {SummaryDialog, treeSummaryTitle} from '#modules/summaries/main'
@@ -79,6 +80,7 @@ export function TreeRow({
   const moveFiles = useWorkInFolder(tree.id, shownReply, {move: true})
   const linking = workInFolder.linking || moveFiles.linking
   const [exporting, setExporting] = useState(false)
+  const [archiving, setArchiving] = useState(false)
   const [summarizing, setSummarizing] = useState(false)
   const settingsSheet = useSettingsSheet()
 
@@ -186,6 +188,9 @@ export function TreeRow({
           <DropdownMenuItem onClick={() => setExporting(true)}>
             Export Tree…
           </DropdownMenuItem>
+          <DropdownMenuItem onClick={() => setArchiving(true)}>
+            Archive…
+          </DropdownMenuItem>
           <DropdownMenuItem variant="destructive" onClick={ask}>
             Delete…
           </DropdownMenuItem>
@@ -199,6 +204,11 @@ export function TreeRow({
         onOpenChange={setExporting}
         treeId={tree.id}
         target={{kind: 'tree', treeName: treeName(tree)}}
+      />
+      <ArchiveDialog
+        open={archiving}
+        onOpenChange={setArchiving}
+        of={{kind: 'tree', treeId: tree.id, treeName: treeName(tree)}}
       />
       <SummaryDialog
         open={summarizing}

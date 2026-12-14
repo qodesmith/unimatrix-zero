@@ -160,7 +160,7 @@ describe('renaming a Tree', () => {
     expect(sentOf(main, 'tree.rename')).toEqual([])
   })
 
-  it('renames it from its ⋯ menu, which holds Rename, Tree panel, Work in a folder…, Move the Tree’s files to a folder…, Move to Collection…, Storage…, Summarize this Tree…, Export Tree… and Delete…', async () => {
+  it('renames it from its ⋯ menu, which holds Rename, Tree panel, Work in a folder…, Move the Tree’s files to a folder…, Move to Collection…, Storage…, Summarize this Tree…, Export Tree…, Archive… and Delete…', async () => {
     await renderApp(
       fakeMain({
         trees: [savedTree({title: 'Draft'}), savedTree({title: 'Other'})],
@@ -188,6 +188,7 @@ describe('renaming a Tree', () => {
       'Storage…',
       'Summarize this Tree…',
       'Export Tree…',
+      'Archive…',
       'Delete…',
     ])
 

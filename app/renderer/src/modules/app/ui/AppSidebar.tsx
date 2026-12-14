@@ -2,6 +2,7 @@ import type {useTrees} from '#modules/trees/main'
 import type {Tree} from '@uz/contract/trees'
 import type {ReactNode} from 'react'
 
+import {ArchiveSection} from '#modules/archives/main'
 import {SidebarSections} from '#modules/layout/main'
 import {PermissionsSection} from '#modules/permissions/main'
 import {SearchTreesButton} from '#modules/search/main'
@@ -146,6 +147,7 @@ export function AppSidebar({trees, onSearch, connections}: AppSidebarProps) {
                   }
                   tools={<ToolsSection openTreeId={openTree?.id ?? null} />}
                   storage={<StorageSection />}
+                  archive={<ArchiveSection />}
                 />
               </SheetContent>
             </Sheet>

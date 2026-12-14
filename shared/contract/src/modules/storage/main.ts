@@ -1,7 +1,6 @@
+import {BytesSchema} from '#modules/sizes/main'
 import {FileManagerSchema} from '#modules/tree-files/main'
 import {z} from 'zod'
-
-const Bytes = z.number().int().nonnegative()
 
 /** The order Settings → Storage lists them in. */
 export const STORAGE_CATEGORIES = [
@@ -17,13 +16,13 @@ export const STORAGE_CATEGORIES = [
 export type StorageCategory = (typeof STORAGE_CATEGORIES)[number]
 
 const StorageBreakdownSchema = z.strictObject({
-  turns: Bytes,
-  providerSessions: Bytes,
-  attachments: Bytes,
-  extractions: Bytes,
-  fileHistory: Bytes,
-  largeFiles: Bytes,
-  workingCopies: Bytes,
+  turns: BytesSchema,
+  providerSessions: BytesSchema,
+  attachments: BytesSchema,
+  extractions: BytesSchema,
+  fileHistory: BytesSchema,
+  largeFiles: BytesSchema,
+  workingCopies: BytesSchema,
 }) satisfies z.ZodType<Record<StorageCategory, number>>
 
 export type StorageBreakdown = z.infer<typeof StorageBreakdownSchema>
@@ -40,12 +39,12 @@ export const StorageTargetSchema = z.discriminatedUnion('kind', [
 
 export type StorageTarget = z.infer<typeof StorageTargetSchema>
 
-export const StorageFigureSchema = z.strictObject({bytes: Bytes})
+export const StorageFigureSchema = z.strictObject({bytes: BytesSchema})
 
 const TreeStorageSchema = z.strictObject({
   treeId: z.uuid(),
   title: z.string().nullable(),
-  bytes: Bytes,
+  bytes: BytesSchema,
   breakdown: StorageBreakdownSchema,
 })
 
@@ -53,8 +52,8 @@ export type TreeStorage = z.infer<typeof TreeStorageSchema>
 
 /** `trees` is largest first; `fileManager` names Reveal. */
 export const StorageOverviewSchema = z.strictObject({
-  total: Bytes,
-  free: Bytes,
+  total: BytesSchema,
+  free: BytesSchema,
   trees: z.array(TreeStorageSchema),
   fileManager: FileManagerSchema,
 })

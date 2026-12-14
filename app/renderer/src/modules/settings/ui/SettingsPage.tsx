@@ -23,6 +23,7 @@ interface SettingsPageProps {
   permissions: ReactNode
   tools: ReactNode
   storage: ReactNode
+  archive: ReactNode
 }
 
 export function SettingsPage({
@@ -31,6 +32,7 @@ export function SettingsPage({
   permissions,
   tools,
   storage,
+  archive,
 }: SettingsPageProps) {
   const sheet = useSettingsSheet()
   const openSection = sheet.section
@@ -43,6 +45,7 @@ export function SettingsPage({
     Tools: tools,
     Connections: connections,
     Storage: storage,
+    'Archive & restore': archive,
   }
 
   return (

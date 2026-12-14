@@ -16,15 +16,18 @@ const ReferenceRowSchema = z.object({
 })
 
 /** A Codex Subagent's rollout is a session of its own, keyed by its id. */
-export function sessionReferences(db: Pick<Database, 'all'>) {
+export function sessionReferences(db: Pick<Database, 'all'>, treeId?: string) {
+  const ofTree = treeId === undefined ? sql`` : sql`AND r.tree_id = ${treeId}`
+
   return db
     .all(
-      sql`SELECT tree_id, id AS reply_id, provider, session_id FROM replies
-        WHERE session_id IS NOT NULL
+      sql`SELECT r.tree_id, r.id AS reply_id, r.provider, r.session_id
+        FROM replies r
+        WHERE r.session_id IS NOT NULL ${ofTree}
         UNION ALL
         SELECT r.tree_id, r.id, r.provider, json_extract(s.value, '$.id')
         FROM replies r, json_each(r.subagents) s
-        WHERE r.provider = 'chatgpt' AND json_extract(s.value, '$.id') IS NOT NULL`
+        WHERE r.provider = 'chatgpt' AND json_extract(s.value, '$.id') IS NOT NULL ${ofTree}`
     )
     .map(row => {
       const parsed = ReferenceRowSchema.parse(row)

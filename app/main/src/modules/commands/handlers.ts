@@ -1,4 +1,5 @@
 import type {AdminAsks} from '#modules/admin-asks/main'
+import type {Archives} from '#modules/archives/main'
 import type {Attachments} from '#modules/attachments/main'
 import type {Connections} from '#modules/connections/main'
 import type {Exports} from '#modules/exports/main'
@@ -18,6 +19,7 @@ import type {Turns} from '#modules/turns/main'
 import type {Command, CommandResult, CommandType} from '@uz/contract/commands'
 import type {AppEvent} from '@uz/contract/events'
 
+import {archiveHandlers} from './archives'
 import {collectionHandlers} from './collections'
 import {mcpServerHandlers} from './mcp-servers'
 import {NotFoundError, found} from './not-found'
@@ -58,6 +60,7 @@ export interface HandlerDeps {
   >
   attachments: Pick<Attachments, 'add' | 'withMissingCopies' | 'makeTreeLinks'>
   exports: Exports
+  archives: Pick<Archives, 'contents' | 'save'>
   summaries: Summaries
   storage: Pick<Storage, 'figure' | 'overview' | 'reveal' | 'deleting'>
   images: RemoteImages
@@ -457,6 +460,7 @@ export const handlers: Handlers = {
     found(await exports.save(treeId, format, {includeSystemPrompt})),
 
   ...storageHandlers,
+  ...archiveHandlers,
 
   'summary.plan': async ({treeId, target, model}, {summaries}) =>
     found(await summaries.plan({treeId, target, model})),

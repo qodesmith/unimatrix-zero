@@ -1,3 +1,4 @@
+import type {ArchiveCommand} from './fake-archives'
 import type {ExportCommand} from './fake-exports'
 import type {LinkedFolderCommand} from './fake-linked-folder'
 import type {McpServerCommand} from './fake-mcp-servers'
@@ -40,6 +41,7 @@ import {DEFAULT_SETTINGS} from '@uz/contract/settings'
 import {PRESETS, defaultEntry} from '@uz/contract/system-prompts'
 import {BUILT_IN_THEMES} from '@uz/contract/theme'
 
+import {fakeArchives, isArchiveCommand} from './fake-archives'
 import {fakeExports, isExportCommand} from './fake-exports'
 import {fakeLinkedFolder, isLinkedFolderCommand} from './fake-linked-folder'
 import {fakeMcpServers, isMcpServerCommand} from './fake-mcp-servers'
@@ -179,6 +181,8 @@ export function fakeMain(saved: Saved = {}) {
 
   const answerExport = fakeExports(trees)
 
+  const answerArchive = fakeArchives(trees)
+
   const answerStorage = fakeStorage(trees, saved.storage)
 
   const {summaries, answerSummary} = fakeSummaries(saved.summaryPlan)
@@ -236,6 +240,7 @@ export function fakeMain(saved: Saved = {}) {
       | TreeFileCommand
       | LinkedFolderCommand
       | ExportCommand
+      | ArchiveCommand
       | SummaryCommand
       | ThemeCommand
       | StorageCommand
@@ -406,6 +411,8 @@ export function fakeMain(saved: Saved = {}) {
       if (isLinkedFolderCommand(command)) return answerLinkedFolder(command)
 
       if (isExportCommand(command)) return answerExport(command)
+
+      if (isArchiveCommand(command)) return answerArchive(command)
 
       if (isSummaryCommand(command)) return answerSummary(command)
 

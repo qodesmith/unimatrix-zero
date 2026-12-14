@@ -236,7 +236,7 @@ The app-owned instructions used to write a Summary, one for Thread summaries and
 _Avoid_: System prompt (that is standing instructions inside a Tree)
 
 **Archive**:
-A single file holding one or more complete Trees that the app can _restore_, on the same computer or another one. With no sync, it is the user's only backup and only way to move computers. Always made by the user; the app never archives on its own.
+A single file that the app can _restore_, on the same computer or another one, holding one or more complete Trees, or everything: every Tree the user has, plus Settings, the System prompt library and Themes. With no sync, it is the user's only backup and only way to move computers. Always made by the user; the app never archives on its own.
 _Avoid_: Backup (reserved for the app's own pre-migration database copies), project file, export
 
 **Theme**:
