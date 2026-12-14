@@ -20,8 +20,6 @@ const {
   workingCopies,
 } = schema
 
-type Reader = ReadOnlyDatabase
-
 function iso(at: Date) {
   return at.toISOString()
 }
@@ -30,7 +28,7 @@ function dated<Row extends {createdAt: Date}>({createdAt, ...row}: Row) {
   return Object.assign(row, {createdAt: iso(createdAt)})
 }
 
-function attachmentsOf(db: Reader, promptIds: string[]) {
+function attachmentsOf(db: ReadOnlyDatabase, promptIds: string[]) {
   const links = db
     .select()
     .from(promptAttachments)
@@ -72,7 +70,10 @@ function attachmentsOf(db: Reader, promptIds: string[]) {
   }
 }
 
-function repliesOf(db: Reader, treeId: string): ArchivedTree['replies'] {
+function repliesOf(
+  db: ReadOnlyDatabase,
+  treeId: string
+): ArchivedTree['replies'] {
   return db
     .select()
     .from(replies)
@@ -82,7 +83,7 @@ function repliesOf(db: Reader, treeId: string): ArchivedTree['replies'] {
     .map(({treeId: _tree, ...reply}) => dated(reply))
 }
 
-function workingCopiesOf(db: Reader, treeId: string) {
+function workingCopiesOf(db: ReadOnlyDatabase, treeId: string) {
   return db
     .select()
     .from(workingCopies)
@@ -92,7 +93,7 @@ function workingCopiesOf(db: Reader, treeId: string) {
     .map(({treeId: _tree, ...row}) => dated(row))
 }
 
-function sessionsOf(db: Reader, treeId: string) {
+function sessionsOf(db: ReadOnlyDatabase, treeId: string) {
   return uniqueSessions(
     sessionReferences(db, treeId).map(({provider, sessionId}) => ({
       provider,
@@ -101,7 +102,10 @@ function sessionsOf(db: Reader, treeId: string) {
   )
 }
 
-function compactionsOf(db: Reader, sessions: ArchivedTree['sessions']) {
+function compactionsOf(
+  db: ReadOnlyDatabase,
+  sessions: ArchivedTree['sessions']
+) {
   if (sessions.length === 0) return []
 
   return db
@@ -122,7 +126,7 @@ function compactionsOf(db: Reader, sessions: ArchivedTree['sessions']) {
     .map(row => dated(row))
 }
 
-function ownSkillsOf(db: Reader, treeId: string) {
+function ownSkillsOf(db: ReadOnlyDatabase, treeId: string) {
   return db
     .select({
       path: treeOwnSkills.path,
@@ -136,7 +140,7 @@ function ownSkillsOf(db: Reader, treeId: string) {
     .all()
 }
 
-function systemPromptsOf(db: Reader, ids: string[]) {
+function systemPromptsOf(db: ReadOnlyDatabase, ids: string[]) {
   return db
     .select({id: systemPrompts.id, text: systemPrompts.text})
     .from(systemPrompts)
@@ -150,7 +154,10 @@ function systemPromptsOf(db: Reader, ids: string[]) {
  * read view (`openReadView`) so a Reply finishing meanwhile can't split it.
  * Null when the Tree is gone.
  */
-export function treeDocument(db: Reader, treeId: string): ArchivedTree | null {
+export function treeDocument(
+  db: ReadOnlyDatabase,
+  treeId: string
+): ArchivedTree | null {
   const tree = db.select().from(trees).where(eq(trees.id, treeId)).get()
 
   if (!tree) return null
