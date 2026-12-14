@@ -35,7 +35,7 @@ function withFileIdsPastNumberPrecision() {
   })
 }
 
-it('counts each file once when file IDs are past what a plain number holds exactly', async () => {
+it('counts every file when file IDs are past what a plain number holds exactly', async () => {
   const folder = path.join(root, 'extraction')
   fs.mkdirSync(folder)
   fs.writeFileSync(path.join(folder, 'text.md'), 'x'.repeat(10_000))

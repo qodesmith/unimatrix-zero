@@ -217,9 +217,7 @@ async function withLargeFiles(
 /** Keyed by the file itself, not its path (ADR 0010). */
 const hashed = new Map<string, string>()
 
-function statKey(file: string) {
-  const stat = fs.lstatSync(file, {bigint: true})
-
+function statKey(stat: fs.BigIntStats) {
   return [stat.dev, stat.ino, stat.size, stat.mtimeNs].join(':')
 }
 
@@ -262,21 +260,21 @@ async function keepCopyOf(store: string, file: string): Promise<LargeFile> {
  */
 async function hashFor(
   store: string,
-  {file, stat}: {file: string; stat: fs.Stats},
+  {file, stat}: {file: string; stat: fs.BigIntStats},
   keep: boolean
 ): Promise<LargeFile> {
-  const key = statKey(file)
+  const key = statKey(stat)
   const hash = hashed.get(key) ?? (await hashOf(file))
   hashed.set(key, hash)
 
   if (!keep || fs.existsSync(largeFileIn(store, hash))) {
-    return {hash, size: stat.size}
+    return {hash, size: Number(stat.size)}
   }
 
   return keepCopyOf(store, file)
 }
 
-function modeOf(stat: fs.Stats) {
+function modeOf(stat: fs.BigIntStats) {
   return hasExecuteBit(stat) ? PROGRAM_MODE : '100644'
 }
 
@@ -294,7 +292,7 @@ async function largeAmong(
 
   for (const filePath of paths) {
     const file = path.join(folder, ...filePath.split('/'))
-    const stat = fs.lstatSync(file, {throwIfNoEntry: false})
+    const stat = fs.lstatSync(file, {bigint: true, throwIfNoEntry: false})
 
     if (stat?.isFile() && stat.size >= LARGE_FILE_BYTES) {
       staged.push({
@@ -427,5 +425,5 @@ async function place(
     fs.rmSync(part, {force: true})
   }
 
-  hashed.set(statKey(file), hash)
+  hashed.set(statKey(fs.lstatSync(file, {bigint: true})), hash)
 }
