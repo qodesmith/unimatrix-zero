@@ -181,6 +181,7 @@ export function PromptInput({
     <form
       ref={form}
       className="nowheel nopan w-full"
+      data-takes-files
       onSubmit={event => {
         event.preventDefault()
         send()

@@ -1,0 +1,112 @@
+import type {RestoreChoices} from './restore/machine'
+import type {RestorePreview} from '@uz/contract/archives'
+import type {DroppedFileError} from '@uz/contract/bridge'
+
+import {ARCHIVE_EXTENSION} from '@uz/contract/archives'
+import {formatSize} from '@uz/contract/sizes'
+
+import {changesAnything} from './restore/machine'
+
+const ARCHIVED_ON = new Intl.DateTimeFormat('en-US', {dateStyle: 'long'})
+
+const USE_SETTINGS = 'tick Also use the Settings from this archive'
+
+const KEEPING_YOURS =
+  'Nothing to restore yet: you’re keeping every Tree as yours.'
+
+export function turnCount(turns: number) {
+  return turns === 1 ? '1 Turn' : `${turns} Turns`
+}
+
+export function treeCount(trees: number) {
+  return trees === 1 ? '1 Tree' : `${trees} Trees`
+}
+
+export function archivedTreeName(title: string | null) {
+  return title ?? 'Untitled Tree'
+}
+
+export function droppedArchive(
+  files: readonly File[]
+): {ok: true; file: File} | {ok: false; error: string} {
+  const archives = files.filter(({name}) =>
+    name.toLowerCase().endsWith(ARCHIVE_EXTENSION)
+  )
+
+  const [only] = archives
+
+  if (only === undefined) {
+    return {
+      ok: false,
+      error: `Only an Archive (a ${ARCHIVE_EXTENSION} file) can be dropped here. To attach a file to a Prompt, drop it on the Input.`,
+    }
+  }
+
+  if (archives.length > 1) {
+    return {ok: false, error: 'Drop one Archive at a time.'}
+  }
+
+  return {ok: true, file: only}
+}
+
+export function droppedFileRefusal(error: DroppedFileError) {
+  if (error.code !== 'no-path') return error.message
+
+  return 'This Archive can’t be opened from where it was dragged. Save it to a folder on this computer, then drop it again.'
+}
+
+export function keepMineLine(archivedOnly: number) {
+  if (archivedOnly === 0) return 'Leaves your Tree as it is.'
+
+  return `Leaves out ${turnCount(archivedOnly)} only the Archive has.`
+}
+
+export function useArchivedLine(localOnly: number) {
+  if (localOnly === 0)
+    return 'Adds the archived Turns. None of yours are deleted.'
+
+  return `Deletes ${turnCount(localOnly)} only you have.`
+}
+
+export function nothingToRestoreLine(
+  preview: RestorePreview,
+  choices: RestoreChoices
+) {
+  if (changesAnything(preview, choices)) return null
+
+  const differs = preview.different.length > 0
+
+  if (differs && preview.hasSettings) {
+    return `${KEEPING_YOURS} Choose Use archived for one, or ${USE_SETTINGS}.`
+  }
+
+  if (differs) {
+    return `${KEEPING_YOURS} Choose Use archived for one to restore it.`
+  }
+
+  if (preview.hasSettings) {
+    return `Every Tree in this Archive is already here. To restore its Settings, ${USE_SETTINGS}.`
+  }
+
+  return 'Every Tree in this Archive is already here, so there’s nothing to restore.'
+}
+
+export function restoreSpaceLine(needed: number, free: number) {
+  return `Needs ${formatSize(needed)} of space; ${formatSize(free)} is free.`
+}
+
+export function archivedOnLine(createdAt: string) {
+  return `Archived ${ARCHIVED_ON.format(new Date(createdAt))}`
+}
+
+export function restoredLine(restored: number, useSettings: boolean) {
+  if (!useSettings) return `Restored ${treeCount(restored)}.`
+
+  if (restored === 0) return 'Restored the Settings.'
+
+  return `Restored ${treeCount(restored)} and the Settings.`
+}
+
+export function deleteTitle(turns: number) {
+  return `Delete ${turnCount(turns)}?`
+}
