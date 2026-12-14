@@ -518,6 +518,30 @@ it('has the driver delete the sessions main names, leaving no unhandled rejectio
   expect(main.sent.slice(1)).toEqual([])
 })
 
+it('has the driver forget the sessions main names, leaving no unhandled rejection when it fails', async () => {
+  const main = fakeMain()
+  const asked: unknown[] = []
+
+  await runHost(main.port, () => ({
+    ...createFakeDriver({delayMs: 0}),
+    async forgetSessions(input) {
+      asked.push(input)
+
+      throw new Error('codex would not start')
+    },
+  }))
+
+  const forgetting = {sessionIds: ['s', 't'], vendorProgram}
+
+  const unhandled = await unhandledDuring(async () => {
+    main.command({type: 'session.forget', ...forgetting})
+    await expect.poll(() => asked).toEqual([forgetting])
+  })
+
+  expect(unhandled).toEqual([])
+  expect(main.sent.slice(1)).toEqual([])
+})
+
 const oneShot = {
   type: 'one-shot.run',
   requestId: 'title-1',

@@ -272,6 +272,11 @@ export const HostCommandSchema = z.discriminatedUnion('type', [
     vendorProgram: SignInRequestSchema,
   }),
   z.strictObject({
+    type: z.literal('session.forget'),
+    sessionIds: z.array(z.string().min(1)).min(1),
+    vendorProgram: SignInRequestSchema,
+  }),
+  z.strictObject({
     type: z.literal('one-shot.run'),
     requestId: z.string().min(1),
     request: OneShotRequestSchema,

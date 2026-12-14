@@ -70,6 +70,15 @@ export interface ProviderDriver {
     vendorProgram: SignInRequest
   }): Promise<void>
   /**
+   * The app's copy of each session was replaced: the next Reply on one resumes
+   * from that copy, not from what the vendor program holds. A session a Reply
+   * is writing now is left alone.
+   */
+  forgetSessions(input: {
+    sessionIds: string[]
+    vendorProgram: SignInRequest
+  }): Promise<void>
+  /**
    * Once `signal` aborts, a driver still waiting ends its vendor program.
    * `onText` gets the answer as it's written; the result is the whole of it.
    */

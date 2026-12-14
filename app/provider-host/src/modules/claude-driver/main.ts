@@ -159,6 +159,10 @@ export function createClaudeDriver({
     forkSession: notYet,
     cutSession: replies.cutSession,
     deleteSessions: createSessionDeletion(),
+    // A new `claude` resumes from the app's copy, never `claude`'s own.
+    forgetSessions: async ({sessionIds}) => {
+      replies.forgetSessions(sessionIds)
+    },
     runOneShot: async (request, signal, onText) =>
       runClaudeOneShot(
         {query: run, env: await hostEnv(request.vendorProgram), store},

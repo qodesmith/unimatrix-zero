@@ -599,11 +599,22 @@ An entry that goes stale on the app side in a PR that moves no pin and leaves th
 - **Id:** `codex-rollout-files`
 - **Kind:** D
 - **Provider:** ChatGPT
-- **Relies on:** `thread/read` names each thread's rollout file (`Thread.path`, marked `[UNSTABLE]`) and its fork parent, inside `CODEX_HOME` under `sessions/`. Codex only appends to a rollout it resumes, writes a compressed `.jsonl.zst` it resumes back out as plain `.jsonl`, and resumes a thread by id from files written back under their original names.
-- **App side:** after each Reply, `codex-driver` saves the files Codex names, following fork parents. Before a resume or fork it writes them back, leaving alone a file on disk that starts with the saved bytes, so a Reply cut short stays in the thread.
-- **User would see:** a moved or renamed rollout isn't saved and nothing says so; the next cold resume fails with "no rollout found for thread id". A rollout rewritten in place fails the prefix test, so the app's copy overwrites it and loses a Reply cut short.
+- **Relies on:** `thread/read` names each thread's rollout file (`Thread.path`, marked `[UNSTABLE]`) and its fork parent, inside `CODEX_HOME` under `sessions/`. Each rollout's file name starts `rollout-` and holds its thread's id, a revert's new one too. Codex only appends to a rollout it resumes, writes a compressed `.jsonl.zst` it resumes back out as plain `.jsonl`, and resumes a thread by id from files written back under their original names.
+- **App side:** after each Reply, `codex-driver` saves the files Codex names, following fork parents. Before a resume or fork it writes them back, leaving alone a file on disk that starts with the saved bytes, so a Reply cut short stays in the thread. Once a Restore replaces the app's copy of a session, it removes every rollout under `sessions/` whose name holds the thread's id, so the copy written back is the one resumed.
+- **User would see:** a moved or renamed rollout isn't saved and nothing says so; the next cold resume fails with "no rollout found for thread id". A rollout rewritten in place fails the prefix test, so the app's copy overwrites it and loses a Reply cut short. A rollout named without its thread's id outlives a Restore, and the AI remembers the Turns the Restore took out.
 - **Changed by:** upgrade
-- **Check:** `[dep:codex-rollout-files]` in `codex-driver`: one rollout under `sessions/`, appended to, then resumed from the app's copy. The `.zst` rewrite has no check: Codex compresses in background upkeep a test can't start.
+- **Check:** `[dep:codex-rollout-files]` in `codex-driver`: one rollout under `sessions/`, appended to, then resumed from the app's copy. The `.zst` rewrite has no check: Codex compresses in background upkeep a test can't start. The file name has no live check: see `codex-unsubscribed-thread-in-memory`.
+
+### A thread stays in memory once unsubscribed
+
+- **Id:** `codex-unsubscribed-thread-in-memory`
+- **Kind:** D/W
+- **Provider:** ChatGPT
+- **Relies on:** `thread/unsubscribe` leaves the thread loaded on its app-server (a second one answers `notSubscribed`, not `notLoaded`), and a `thread/resume` there continues from memory, ignoring a rollout written over on disk since. A new app-server resumes the thread from its rollout.
+- **App side:** once a Restore replaces the app's copy of a session, `codex-driver` drops the thread and stops sending new work to the app-server holding it, which closes at once, or once the Replies running on it end. The next Reply on the thread starts a new app-server and resumes from the app's copy. A thread a Reply is running on is left alone.
+- **User would see:** after a Restore with "Use archived", the AI remembers the Turns the Restore took out. If Codex came to unload a thread on unsubscribe, closing the app-server would be needless.
+- **Changed by:** upgrade
+- **Check:** none: checked by hand in [#101](https://github.com/qodesmith/unimatrix-zero/issues/101) with Codex 0.163.0. Told a word, then a second word, with the first Reply's rollout written back over the file after an unsubscribe, a resume on the same app-server answered the second word. Through the driver, with the app's copy set back to the first Reply's, a Reply after the forget answered the first word; with the rollouts left on disk, or the app-server kept, it answered the second.
 
 ### Codex's thread revert
 

@@ -263,6 +263,14 @@ export async function runHost(
           })
           .catch(() => undefined)
         break
+      case 'session.forget':
+        void driver
+          .forgetSessions({
+            sessionIds: command.sessionIds,
+            vendorProgram: command.vendorProgram,
+          })
+          .catch(() => undefined)
+        break
       case 'one-shot.run':
         void oneShot(command)
         break

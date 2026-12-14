@@ -479,5 +479,6 @@ export function createClaudeReplies(deps: ClaudeRepliesDeps) {
     /** `claude` cuts with `resumeSessionAt` when the next Prompt resumes. */
     cutSession: async () => false,
     mcpSignedIn: warm.closeHolding,
+    forgetSessions: warm.closeIdle,
   }
 }

@@ -857,6 +857,115 @@ it('closes the app-server with a thread holding an MCP server signed in to mid-R
   expect(textOf(third)).toBe(RESUMED.turn(0).text)
 })
 
+it('closes the app-server holding a thread forgotten after a Restore, and the next Prompt resumes it on a new one from the app’s copy, not the longer rollout left on disk', async () => {
+  const codex = await setUp(['started.ndjson', 'resumed.ndjson'])
+  const {projectKey, sessionId} = folderOf(THREAD_ID)
+  const saved = codex.store.filesOf(projectKey, sessionId)
+
+  const first = await codex.reply(FIRST_PROMPT)
+  const archived = saved.get(ROLLOUT)
+  await codex.reply(SECOND_PROMPT, recordedIn(first))
+
+  if (!archived) throw new Error('The app has no copy of the rollout')
+
+  saved.set(ROLLOUT, archived)
+
+  await codex.driver.forgetSessions({
+    sessionIds: [THREAD_ID],
+    vendorProgram: codex.vendorProgram,
+  })
+
+  await expect
+    .poll(() => codex.reports()[0]?.ended ?? null)
+    .toBe('input-closed')
+
+  const third = await codex.reply(THIRD_PROMPT, recordedIn(first))
+
+  expect(textOf(third)).toBe(RESUMED.turn(0).text)
+  expect(codex.reports()[1]?.resumedFrom.map(line => line.id)).toEqual([
+    THREAD_ID,
+    FIRST_TURN,
+  ])
+})
+
+function linesOf(name: string) {
+  return fs
+    .readFileSync(path.join(RECORDINGS, name), 'utf8')
+    .split('\n')
+    .filter(Boolean)
+}
+
+/** A second thread's first Reply on the same app-server, after `started`. */
+function startedThenThanked() {
+  const started = linesOf('started.ndjson')
+  const thanked = linesOf('thanked.ndjson')
+
+  const from = thanked.findIndex(line =>
+    line.includes('"method":"skills/extraRoots/set"')
+  )
+
+  const to = thanked.findIndex(
+    (line, at) => at > from && line.includes('"method":"skills/extraRoots/set"')
+  )
+
+  const file = path.join(folder('uz-recording-'), 'started-thanked.ndjson')
+  fs.writeFileSync(
+    file,
+    [
+      ...started.slice(0, -1),
+      ...thanked.slice(from, to),
+      '{"kind":"end"}',
+    ].join('\n')
+  )
+
+  return file
+}
+
+it('resumes a thread forgotten while another thread’s Reply runs on a new app-server, and closes the old one once that Reply ends', async () => {
+  const codex = await setUp([startedThenThanked(), 'resumed.ndjson'])
+
+  const first = await codex.reply(FIRST_PROMPT)
+  const second = await codex.reply(SECOND_PROMPT, recordedIn(first))
+  let third: Streamed[] = []
+  let closedMidReply: string | null = null
+
+  const other = await codex.reply(FIRST_PROMPT, null, {
+    onFirstText: async () => {
+      await codex.driver.forgetSessions({
+        sessionIds: [THREAD_ID],
+        vendorProgram: codex.vendorProgram,
+      })
+      third = await codex.reply(THIRD_PROMPT, recordedIn(second))
+      closedMidReply = codex.reports()[0]?.ended ?? null
+    },
+  })
+
+  expect(textOf(other)).toBe(THANKED.turn(0).text)
+  expect(textOf(third)).toBe(RESUMED.turn(0).text)
+  expect(closedMidReply).toBeNull()
+  await expect
+    .poll(() => codex.reports()[0]?.ended ?? null)
+    .toBe('input-closed')
+})
+
+it('leaves alone a thread a Reply is running on when told to forget it, and the next Prompt continues it on the same app-server', async () => {
+  const codex = await setUp(['started.ndjson'])
+
+  const first = await codex.reply(FIRST_PROMPT, null, {
+    onFirstText: async () =>
+      codex.driver.forgetSessions({
+        sessionIds: [THREAD_ID],
+        vendorProgram: codex.vendorProgram,
+      }),
+  })
+
+  const second = await codex.reply(SECOND_PROMPT, recordedIn(first))
+
+  expect(textOf(second)).toBe(STARTED.turn(1).text)
+  await codex.allClosed()
+  expect(codex.reports()).toHaveLength(1)
+})
+
 it('resumes the Provider session from the app’s copy alone, written back under its own name, with no Compaction limit in its config for the default threshold', async () => {
   const opened = await setUp(['started.ndjson'])
   const first = await opened.reply(FIRST_PROMPT)

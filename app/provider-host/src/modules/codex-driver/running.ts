@@ -19,7 +19,7 @@ interface AppServersOptions {
   listen: (notification: Notification) => void
 }
 
-/** One app-server at a time, closed once idle. */
+/** One app-server at a time takes new work, and each closes once idle. */
 export function createAppServers({open, whenIdle, listen}: AppServersOptions) {
   let current: Running | null = null
   let starting: Promise<Running> | null = null
@@ -108,5 +108,22 @@ export function createAppServers({open, whenIdle, listen}: AppServersOptions) {
     if (running.writing === 0) close(running)
   }
 
-  return {claim, release, forget, mcpSignedIn}
+  // Codex keeps a thread in memory once unsubscribed, and resumes it from
+  // there, so only a new app-server reads the rollout written back.
+  function unload(threadIds: string[]) {
+    const running = current
+
+    if (!running) return
+
+    const held = threadIds.filter(id => running.threads.delete(id))
+
+    if (held.length === 0) return
+
+    forget(running)
+    running.closeSoon = true
+
+    if (running.writing === 0) close(running)
+  }
+
+  return {claim, release, forget, mcpSignedIn, unload}
 }

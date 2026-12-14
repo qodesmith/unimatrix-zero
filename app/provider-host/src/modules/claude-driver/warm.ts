@@ -204,6 +204,17 @@ export function createWarmSessions<Session extends WarmSession>({
       }
     },
 
+    closeIdle: (sessionIds: string[]) => {
+      for (const session of idle.keys()) {
+        if (
+          session.sessionId !== null &&
+          sessionIds.includes(session.sessionId)
+        ) {
+          close(session)
+        }
+      }
+    },
+
     drop(session: Session) {
       close(session)
     },
