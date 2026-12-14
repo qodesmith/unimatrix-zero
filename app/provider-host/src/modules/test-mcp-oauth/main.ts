@@ -14,7 +14,6 @@ const PEEK_WORD = 'OSPREY'
 
 interface Served {
   base: string
-  /** The tools called with the token, in order. */
   calls: string[]
 }
 
@@ -148,8 +147,9 @@ function route(
   request: http.IncomingMessage,
   body: string,
   response: http.ServerResponse,
-  {base, calls}: Served
+  served: Served
 ) {
+  const {base} = served
   const url = new URL(request.url ?? '/', base)
   const {pathname} = url
 
@@ -185,7 +185,7 @@ function route(
       })
     )
   } else if (pathname === '/mcp') {
-    mcp(request, body, response, {base, calls})
+    mcp(request, body, response, served)
   } else {
     response.writeHead(404)
     response.end()
