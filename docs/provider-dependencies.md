@@ -603,7 +603,7 @@ An entry that goes stale on the app side in a PR that moves no pin and leaves th
 - **App side:** after each Reply, `codex-driver` saves the files Codex names, following fork parents. Before a resume or fork it writes them back, leaving alone a file on disk that starts with the saved bytes, so a Reply cut short stays in the thread. Once a Restore replaces the app's copy of a session, it removes every rollout under `sessions/` whose name holds the thread's id, so the copy written back is the one resumed.
 - **User would see:** a moved or renamed rollout isn't saved and nothing says so; the next cold resume fails with "no rollout found for thread id". A rollout rewritten in place fails the prefix test, so the app's copy overwrites it and loses a Reply cut short. A rollout named without its thread's id outlives a Restore, and the AI remembers the Turns the Restore took out.
 - **Changed by:** upgrade
-- **Check:** `[dep:codex-rollout-files]` in `codex-driver`: one rollout under `sessions/`, appended to, then resumed from the app's copy. The `.zst` rewrite has no check: Codex compresses in background upkeep a test can't start. The file name has no live check: see `codex-unsubscribed-thread-in-memory`.
+- **Check:** `[dep:codex-rollout-files]` in `codex-driver`: one rollout under `sessions/`, appended to, then resumed from the app's copy. The `.zst` rewrite has no check: Codex compresses in background upkeep a test can't start. `[dep:codex-unsubscribed-thread-in-memory]` checks the file name: a rollout a Restore left on disk would be resumed in place of the app's copy.
 
 ### A thread stays in memory once unsubscribed
 
@@ -614,7 +614,7 @@ An entry that goes stale on the app side in a PR that moves no pin and leaves th
 - **App side:** once a Restore replaces the app's copy of a session, `codex-driver` drops the thread and stops sending new work to the app-server holding it, which closes at once, or once the Replies running on it end. The next Reply on the thread starts a new app-server and resumes from the app's copy. A thread a Reply is running on is left alone.
 - **User would see:** after a Restore with "Use archived", the AI remembers the Turns the Restore took out. If Codex came to unload a thread on unsubscribe, closing the app-server would be needless.
 - **Changed by:** upgrade
-- **Check:** none: checked by hand in [#101](https://github.com/qodesmith/unimatrix-zero/issues/101) with Codex 0.163.0. Told a word, then a second word, with the first Reply's rollout written back over the file after an unsubscribe, a resume on the same app-server answered the second word. Through the driver, with the app's copy set back to the first Reply's, a Reply after the forget answered the first word; with the rollouts left on disk, or the app-server kept, it answered the second.
+- **Check:** `[dep:codex-unsubscribed-thread-in-memory]` in `codex-driver`: told a word, then a second, with the app's copy set back to the first Reply's and the session forgotten, the next Reply answers the first word. Checked by hand in [#101](https://github.com/qodesmith/unimatrix-zero/issues/101) with Codex 0.163.0: after an unsubscribe, a resume on the same app-server answered the second word though the first Reply's rollout was written back over the file; through the driver, with the rollouts left on disk or the app-server kept, the Reply after the forget answered the second word too.
 
 ### Codex's thread revert
 

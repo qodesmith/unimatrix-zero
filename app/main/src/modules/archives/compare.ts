@@ -9,7 +9,6 @@ const {prompts, replies, trees} = schema
 
 type Reader = Pick<Database, 'select'>
 
-/** Each Prompt and each Reply is a Turn. */
 function archivedTurns(tree: ArchivedTree) {
   return new Set([
     ...tree.prompts.map(({id}) => id),
