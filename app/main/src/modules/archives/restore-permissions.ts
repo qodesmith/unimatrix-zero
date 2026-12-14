@@ -80,8 +80,9 @@ export function withKeptPermissions(
 }
 
 /**
- * The Trees it switched: those the narrowing prompt lists for this change of
- * global mode, and ones the Restore writes are left to it.
+ * Switches the given Trees to the global mode, but only those the narrowing
+ * prompt lists for this change and not ones the Restore writes, so a stale list
+ * can't widen a Tree. Returns the ids switched.
  */
 export function switchTreesToGlobal(
   tx: Writer,

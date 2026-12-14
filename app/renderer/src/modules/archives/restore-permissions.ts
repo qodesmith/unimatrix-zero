@@ -4,7 +4,6 @@ import type {ApprovalGrant, PermissionMode} from '@uz/contract/permissions'
 
 import {listedOnNarrowing, widerOrEqual} from '@uz/contract/permissions'
 
-/** The global mode every comparison uses: the one after the Restore. */
 function globalModeAfter(
   {globalMode}: RestorePreview,
   {useSettings}: Pick<RestoreChoices, 'useSettings'>
