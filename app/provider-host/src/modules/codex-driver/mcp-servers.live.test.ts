@@ -45,6 +45,8 @@ const signedIn = process.env.UZ_LIVE_CODEX_HOME
 
 const MODEL = 'gpt-6.1-sol'
 
+const CHEAPEST_MODEL = 'gpt-6-luna'
+
 const KEYCHAIN_SERVICE = 'Codex MCP Credentials'
 
 function newFolder(prefix: string) {
@@ -117,10 +119,12 @@ function treeReplies(
       session,
       mcpServers,
       answer = 'allow-once',
+      model = MODEL,
     }: {
       session: SessionRef | null
       mcpServers: McpServerConfig[]
       answer?: ApprovalAnswer
+      model?: string
     }
   ) {
     const from = live.output.length
@@ -129,7 +133,7 @@ function treeReplies(
     for await (const event of live.driver.startReply({
       treeId,
       replyId: crypto.randomUUID(),
-      model: MODEL,
+      model,
       systemPrompt: 'You answer in as few words as you can.',
       prompt: {text, attachments: [], messageId: crypto.randomUUID()},
       vendorProgram: live.vendorProgram,
@@ -164,11 +168,13 @@ function treeReplies(
       (event): event is ReplyRecorded => event.type === 'REPLY_RECORDED'
     )
 
-    if (!recorded) throw new Error('The Reply was not recorded')
-
-    const {content, status} = events
+    const {content, status, failure} = events
       .filter(isReplyEvent)
       .reduce(foldReplyEvent, NEW_REPLY)
+
+    if (!recorded) {
+      throw new Error(`The Reply was not recorded: ${JSON.stringify(failure)}`)
+    }
 
     const lines = Buffer.concat(live.output.slice(from))
       .toString('utf8')
@@ -178,6 +184,7 @@ function treeReplies(
 
     return {
       status,
+      failure,
       session: recorded.session,
       calls: content.flatMap(part => (part.type === 'tool-call' ? [part] : [])),
       cards: events.flatMap(event =>
@@ -318,6 +325,52 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT with MCP servers', () => {
       fs.rmSync(path.dirname(calls), {recursive: true, force: true})
     }
   }, 600_000)
+
+  it('[dep:codex-mcp-sign-in] after a sign-in to an MCP server a Tree has on, the next Prompt sent at once gets a Reply that calls the server', async () => {
+    if (!folder || !signedIn) return
+
+    const home = homeFrom(signedIn)
+    const tree = newFolder('uz-live-tree-')
+    const oauth = await startOAuthMcpServer()
+    const live = liveDriver(folder, home, spawnCodex)
+    const reply = treeReplies(live, tree, crypto.randomUUID())
+    const mcpServers = [oauth.config]
+
+    try {
+      const first = await reply('Reply with only OK.', {
+        session: null,
+        mcpServers,
+        model: CHEAPEST_MODEL,
+      })
+
+      expect(live.statuses).toContainEqual(
+        expect.objectContaining({
+          serverId: oauth.config.id,
+          status: 'needs-sign-in',
+        })
+      )
+
+      await live.driver.mcpSignIn(
+        {server: oauth.config, vendorProgram: live.vendorProgram},
+        url => void actAsBrowser(url),
+        new AbortController().signal
+      )
+
+      const next = await reply(
+        `Call the \`peek\` tool of the \`${oauth.config.id}\` MCP server once, and reply with only what it returned.`,
+        {session: first.session, mcpServers, model: CHEAPEST_MODEL}
+      )
+
+      expect(next.failure).toBeNull()
+      expect(oauth.calls).toContain('peek')
+
+      await live.closed()
+    } finally {
+      await oauth.close()
+      fs.rmSync(home, {recursive: true, force: true})
+      fs.rmSync(tree, {recursive: true, force: true})
+    }
+  }, 300_000)
 })
 
 describe.skipIf(!folder)(

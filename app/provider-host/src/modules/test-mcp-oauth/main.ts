@@ -10,10 +10,22 @@ const CODE = 'fake-code'
 
 export const ACCESS_TOKEN = 'fake-access-token'
 
+const PEEK_WORD = 'OSPREY'
+
+interface Served {
+  base: string
+  calls: string[]
+}
+
 const RpcSchema = z.looseObject({
   id: z.union([z.string(), z.number()]).optional(),
   method: z.string(),
-  params: z.looseObject({protocolVersion: z.string().optional()}).optional(),
+  params: z
+    .looseObject({
+      protocolVersion: z.string().optional(),
+      name: z.string().optional(),
+    })
+    .optional(),
 })
 
 const TOOLS = [
@@ -63,7 +75,11 @@ function authorize(url: URL, response: http.ServerResponse) {
   response.end()
 }
 
-function answerRpc(body: string, response: http.ServerResponse) {
+function answerRpc(
+  body: string,
+  response: http.ServerResponse,
+  calls: string[]
+) {
   const {id, method, params} = RpcSchema.parse(JSON.parse(body))
 
   if (id === undefined) {
@@ -72,6 +88,8 @@ function answerRpc(body: string, response: http.ServerResponse) {
 
     return
   }
+
+  if (method === 'tools/call' && params?.name) calls.push(params.name)
 
   const result =
     method === 'initialize'
@@ -82,7 +100,9 @@ function answerRpc(body: string, response: http.ServerResponse) {
         }
       : method === 'tools/list'
         ? {tools: TOOLS}
-        : null
+        : method === 'tools/call'
+          ? {content: [{type: 'text', text: PEEK_WORD}]}
+          : null
 
   json(
     response,
@@ -103,7 +123,7 @@ function mcp(
   request: http.IncomingMessage,
   body: string,
   response: http.ServerResponse,
-  base: string
+  {base, calls}: Served
 ) {
   if (request.headers.authorization !== `Bearer ${ACCESS_TOKEN}`) {
     json(response, 401, JSON.stringify({error: 'unauthorized'}), {
@@ -120,15 +140,16 @@ function mcp(
     return
   }
 
-  answerRpc(body, response)
+  answerRpc(body, response, calls)
 }
 
 function route(
   request: http.IncomingMessage,
   body: string,
   response: http.ServerResponse,
-  base: string
+  served: Served
 ) {
+  const {base} = served
   const url = new URL(request.url ?? '/', base)
   const {pathname} = url
 
@@ -164,7 +185,7 @@ function route(
       })
     )
   } else if (pathname === '/mcp') {
-    mcp(request, body, response, base)
+    mcp(request, body, response, served)
   } else {
     response.writeHead(404)
     response.end()
@@ -174,9 +195,12 @@ function route(
 /** Answers 401 until a request carries the token `/token` gives for any code. */
 export async function startOAuthMcpServer() {
   let base = ''
+  const calls: string[] = []
 
   const server = http.createServer((request, response) => {
-    void bodyOf(request).then(body => route(request, body, response, base))
+    void bodyOf(request).then(body =>
+      route(request, body, response, {base, calls})
+    )
   })
 
   base = await listenLocally(server)
@@ -188,6 +212,8 @@ export async function startOAuthMcpServer() {
       id: OAUTH_MCP_SERVER_ID,
       transport: {type: 'http', url, headers: {}},
     } satisfies McpServerConfig,
+    /** The tools called with the token, in order. */
+    calls,
     async close() {
       server.closeAllConnections()
       await new Promise(resolve => {
