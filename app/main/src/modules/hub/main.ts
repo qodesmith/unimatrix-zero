@@ -15,10 +15,13 @@ export type Hub = ReturnType<typeof createHub>
  */
 export function createHub(snapshot: () => Snapshot) {
   const windows = new Map<number, Send>()
+  const connectedListeners: (() => void)[] = []
 
   function connect(windowId: number, send: Send) {
     windows.set(windowId, send)
     send(snapshot())
+
+    for (const listener of connectedListeners) listener()
   }
 
   function disconnect(windowId: number) {
@@ -31,7 +34,15 @@ export function createHub(snapshot: () => Snapshot) {
     return windows.size > 0
   }
 
-  return {connect, disconnect, publish}
+  return {
+    connect,
+    disconnect,
+    publish,
+    /** After each `SNAPSHOT`, for events a window not listening yet needs. */
+    whenConnected(listener: () => void) {
+      connectedListeners.push(listener)
+    },
+  }
 }
 
 export function registerSubscribeChannel(

@@ -281,6 +281,7 @@ beforeEach(async () => {
     }),
     exports: fromPartial({}),
     archives: fromPartial({}),
+    restore: fromPartial({}),
     summaries: fromPartial({}),
     storage: fromPartial({
       deleting: <T>(target: StorageTarget, remove: () => T) => {

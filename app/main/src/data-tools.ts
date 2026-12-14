@@ -1,6 +1,7 @@
 import type {Attachments} from '#modules/attachments/main'
 import type {Connections} from '#modules/connections/main'
 import type {Database} from '#modules/database/main'
+import type {DroppedFiles} from '#modules/dropped-files/main'
 import type {Hub} from '#modules/hub/main'
 import type {ProviderHosts} from '#modules/provider-hosts/main'
 import type {SettingsStore} from '#modules/settings/main'
@@ -11,7 +12,7 @@ import type {Trees} from '#modules/trees/main'
 import type {Turns} from '#modules/turns/main'
 import type {Machine} from '#modules/vendor-programs/main'
 
-import {createArchives} from '#modules/archives/main'
+import {createArchives, createRestore} from '#modules/archives/main'
 import {createExports} from '#modules/exports/main'
 import {createStorage} from '#modules/storage/main'
 import {createSummaries} from '#modules/summaries/main'
@@ -36,6 +37,7 @@ interface DataToolsDeps {
   themes: Themes
   desktop: Desktop
   publish: Hub['publish']
+  droppedFiles: Pick<DroppedFiles, 'pathOf' | 'register'>
 }
 
 /**
@@ -87,6 +89,37 @@ export function createDataTools(deps: DataToolsDeps) {
     archives: createArchives({
       ...deps,
       userData: machine.userData,
+      now,
+    }),
+    restore: createRestore({
+      ...deps,
+      droppedPath: deps.droppedFiles.pathOf,
+      register: file => {
+        const registered = deps.droppedFiles.register({path: file})
+
+        return registered.ok ? registered.id : null
+      },
+      userData: machine.userData,
+      collections: deps.trees.collections,
+      storage,
+      forgetSessions: sessions => {
+        for (const provider of ['claude', 'chatgpt'] as const) {
+          const sessionIds = sessions
+            .filter(session => session.provider === provider)
+            .map(({sessionId}) => sessionId)
+
+          if (sessionIds.length > 0 && hosts.ready(provider)) {
+            hosts.send(provider, {
+              type: 'session.forget',
+              sessionIds,
+              vendorProgram: signInRequestFor(provider, machine),
+            })
+          }
+        }
+      },
+      onFailure: ({message}) => {
+        process.stderr.write(`Restore: ${message}\n`)
+      },
       now,
     }),
   }

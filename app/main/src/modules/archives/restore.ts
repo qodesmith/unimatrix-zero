@@ -1,0 +1,343 @@
+import type {Attachments} from '#modules/attachments/main'
+import type {Database} from '#modules/database/main'
+import type {SettingsStore} from '#modules/settings/main'
+import type {Storage} from '#modules/storage/main'
+import type {Desktop, TreeFiles} from '#modules/tree-files/main'
+import type {Trees} from '#modules/trees/main'
+import type {Turns} from '#modules/turns/main'
+import type {ArchivedSession, ArchivedTree} from './format'
+import type {ArchiveReader} from './reader'
+import type {StagedStore} from './restore-files'
+import type {KeptLink} from './restore-rows'
+import type {RestoredSession} from './restore-sessions'
+import type {RestorePreview, RestoreRequest} from '@uz/contract/archives'
+import type {AppEvent} from '@uz/contract/events'
+import type {Collection} from '@uz/contract/trees'
+
+import {schema} from '#modules/database/main'
+import {newCopyFolder} from '#modules/tree-files/main'
+import {
+  ARCHIVE_EXTENSION,
+  archiveFits,
+  restoreNotEnoughSpace,
+} from '@uz/contract/archives'
+import {SettingsSchema} from '@uz/contract/settings'
+import {and, eq} from 'drizzle-orm'
+import {randomUUID} from 'node:crypto'
+import fs from 'node:fs/promises'
+import path from 'node:path'
+
+import {checkTree} from './checks'
+import {compareTrees} from './compare'
+import {ARCHIVE_PATHS, ArchivedTreeSchema} from './format'
+import {freeOn} from './free-space'
+import {UnreadableArchive, readArchive} from './reader'
+import {restoreAttachmentFiles, stageStore} from './restore-files'
+import {insertTree} from './restore-rows'
+import {insertSessions, readSessions, replaceSessions} from './restore-sessions'
+import {uniqueSessions} from './sessions'
+
+const {trees, workingCopies} = schema
+
+export const REOPEN =
+  'Unimatrix Zero lost track of that Archive. Open it again to restore it.'
+
+export const WAIT_FOR_REPLY = 'Wait for the Reply to finish, then restore.'
+
+export interface RestoreDeps {
+  db: Database
+  userData: string
+  trees: Pick<Trees, 'get'>
+  collections: {list: () => Collection[]}
+  turns: Pick<Turns, 'streaming'>
+  treeFiles: Pick<TreeFiles, 'bundleHeads' | 'restoreStore'>
+  attachments: Pick<
+    Attachments,
+    'restoreOriginal' | 'restoreShrunk' | 'rebuildExtractions' | 'makeTreeLinks'
+  >
+  storage: Pick<Storage, 'replacing'>
+  settings: Pick<SettingsStore, 'update'>
+  desktop: Pick<Desktop, 'pickFile'>
+  droppedPath: (fileId: string) => string | null
+  /** Gives a path the system opened the app with an id, as a dropped file. */
+  register: (file: string) => string | null
+  publish: (event: AppEvent) => void
+  /** The Providers' own copies of sessions this computer had, now replaced. */
+  forgetSessions: (sessions: ArchivedSession[]) => void
+  onFailure: (error: Error) => void
+  freeSpace?: (folder: string) => Promise<number>
+  now: () => Date
+}
+
+export type Restore = ReturnType<typeof createRestore>
+
+async function treesOf(reader: ArchiveReader) {
+  const read: ArchivedTree[] = []
+
+  for (const {id} of reader.manifest.trees) {
+    const tree = await reader.json(ARCHIVE_PATHS.tree(id), ArchivedTreeSchema)
+
+    if (!tree) throw new UnreadableArchive()
+
+    checkTree(tree, id)
+    read.push(tree)
+  }
+
+  return read
+}
+
+async function settingsOf(reader: ArchiveReader) {
+  return reader.manifest.kind === 'everything'
+    ? reader.json(ARCHIVE_PATHS.settings, SettingsSchema)
+    : null
+}
+
+/** The Archive unzipped, plus a copy of each store as it is fetched. */
+function bytesNeeded(reader: ArchiveReader, archived: ArchivedTree[]) {
+  return archived.reduce(
+    (sum, {id}) => sum + reader.sizeOf(ARCHIVE_PATHS.bundle(id)),
+    reader.total
+  )
+}
+
+/** The Thread in this computer's Linked folder, when the Archive has it. */
+function keptLinkOf(db: Database, tree: ArchivedTree): KeptLink | null {
+  const local = db.select().from(trees).where(eq(trees.id, tree.id)).get()
+
+  if (!local?.linkedFolder) return null
+
+  const row = db
+    .select()
+    .from(workingCopies)
+    .where(
+      and(eq(workingCopies.treeId, tree.id), eq(workingCopies.linked, true))
+    )
+    .get()
+
+  const head = row?.headReplyId ?? null
+  const survives = tree.replies.some(reply => reply.id === head)
+
+  return row && survives
+    ? {path: local.linkedFolder, sync: local.syncFolder, row}
+    : null
+}
+
+async function reading<T>(
+  file: string,
+  read: (reader: ArchiveReader) => Promise<T>
+) {
+  const reader = await readArchive(file)
+
+  try {
+    return await read(reader)
+  } finally {
+    reader.close()
+  }
+}
+
+/** Shows what a Restore would write, then writes the choices made (ADR 0011). */
+export function createRestore(deps: RestoreDeps) {
+  const {db, userData, treeFiles, attachments, publish, now} = deps
+  const freeSpace = deps.freeSpace ?? freeOn
+  const opened = new Map<string, string>()
+  /** Opened by the system, waiting for the window to ask for its preview. */
+  const waiting = new Set<string>()
+
+  function announceWaiting() {
+    for (const fileId of waiting) publish({type: 'ARCHIVE_OPENED', fileId})
+  }
+
+  async function preview(file: string): Promise<RestorePreview> {
+    return reading(file, async reader => {
+      const archived = await treesOf(reader)
+      const archiveId = randomUUID()
+      opened.set(archiveId, file)
+
+      return {
+        archiveId,
+        name: path.basename(file),
+        createdAt: reader.manifest.createdAt,
+        ...compareTrees(db, archived),
+        hasSettings: reader.manifest.kind === 'everything',
+        needed: bytesNeeded(reader, archived),
+        free: await freeSpace(userData),
+      }
+    })
+  }
+
+  function chosen(archived: ArchivedTree[], useArchived: string[]) {
+    const {added, different} = compareTrees(db, archived)
+    const adding = new Set(added.map(({treeId}) => treeId))
+
+    const replacing = new Set(
+      different
+        .map(({treeId}) => treeId)
+        .filter(treeId => useArchived.includes(treeId))
+    )
+
+    return {
+      writing: archived.filter(({id}) => adding.has(id) || replacing.has(id)),
+      replacing: [...replacing],
+    }
+  }
+
+  function writeRows(
+    writing: ArchivedTree[],
+    replacing: string[],
+    sessions: {archived: ArchivedSession[]; restored: RestoredSession[]}
+  ) {
+    const kept = new Map(writing.map(tree => [tree.id, keptLinkOf(db, tree)]))
+
+    return deps.storage.replacing(replacing, () =>
+      db.transaction(tx => {
+        for (const treeId of replacing) {
+          tx.delete(trees).where(eq(trees.id, treeId)).run()
+        }
+
+        replaceSessions(tx, sessions.archived)
+
+        for (const tree of writing) {
+          insertTree(tx, tree, {
+            keptLink: kept.get(tree.id) ?? null,
+            copyFolder: () => newCopyFolder(userData, tree.id),
+            now: now(),
+          })
+        }
+
+        insertSessions(tx, sessions.restored)
+      })
+    )
+  }
+
+  async function putBackFiles(
+    reader: ArchiveReader,
+    writing: ArchivedTree[],
+    stores: Map<string, StagedStore>
+  ) {
+    await restoreAttachmentFiles(reader, attachments, writing)
+    attachments.makeTreeLinks(writing.map(({id}) => id))
+
+    for (const tree of writing) {
+      const store = stores.get(tree.id)
+
+      if (store) await treeFiles.restoreStore(tree.id, store)
+    }
+  }
+
+  /** A file that can't be read again stays without, as when it was added. */
+  async function rebuildExtractions(writing: ArchivedTree[]) {
+    try {
+      await attachments.rebuildExtractions(writing.map(({id}) => id))
+    } catch (error) {
+      deps.onFailure(error instanceof Error ? error : new Error(String(error)))
+    }
+  }
+
+  function announce(writing: ArchivedTree[], replacing: string[]) {
+    publish({type: 'COLLECTIONS_CHANGED', collections: deps.collections.list()})
+
+    for (const {id} of writing) {
+      const tree = deps.trees.get(id)
+
+      if (!tree) continue
+
+      publish(
+        replacing.includes(id)
+          ? {type: 'TREE_CHANGED', tree}
+          : {type: 'TREE_CREATED', tree}
+      )
+    }
+  }
+
+  async function write(reader: ArchiveReader, request: RestoreRequest) {
+    const archived = await treesOf(reader)
+    const settings = request.useSettings ? await settingsOf(reader) : null
+    const {writing, replacing} = chosen(archived, request.useArchived)
+    const free = await freeSpace(userData)
+    const needed = bytesNeeded(reader, writing)
+
+    if (!archiveFits(needed, free)) {
+      throw new Error(restoreNotEnoughSpace(needed, free))
+    }
+
+    if (deps.turns.streaming().some(({treeId}) => replacing.includes(treeId))) {
+      throw new Error(WAIT_FOR_REPLY)
+    }
+
+    const archivedSessions = uniqueSessions(
+      writing.flatMap(tree => tree.sessions)
+    )
+
+    // Provider sessions name each attachment by its path under the data
+    // folder, so elsewhere they are rebuilt from the Thread instead.
+    const restored =
+      reader.manifest.dataFolder === userData
+        ? await readSessions(reader, writing)
+        : []
+
+    const staging = await fs.mkdtemp(path.join(userData, '.restoring-'))
+
+    try {
+      const stores = new Map<string, StagedStore>()
+
+      for (const tree of writing) {
+        stores.set(tree.id, await stageStore(reader, treeFiles, tree, staging))
+      }
+
+      writeRows(writing, replacing, {archived: archivedSessions, restored})
+
+      if (settings) deps.settings.update(settings)
+
+      deps.forgetSessions(archivedSessions)
+      await putBackFiles(reader, writing, stores)
+      announce(writing, replacing)
+
+      await rebuildExtractions(writing)
+
+      return {restored: writing.length}
+    } finally {
+      await fs.rm(staging, {recursive: true, force: true})
+    }
+  }
+
+  return {
+    /** Null when the user cancels the open dialog. */
+    async pick() {
+      const file = await deps.desktop.pickFile([ARCHIVE_EXTENSION.slice(1)])
+
+      return {preview: file === null ? null : await preview(file)}
+    },
+
+    /** A double-clicked Archive, or one the app was started with. */
+    systemOpened(file: string) {
+      if (!file.toLowerCase().endsWith(ARCHIVE_EXTENSION)) return
+
+      const fileId = deps.register(file)
+
+      if (fileId === null) return
+
+      waiting.add(fileId)
+      announceWaiting()
+    },
+
+    /** A window that connects late still hears of each Archive waiting. */
+    windowConnected: announceWaiting,
+
+    async open(fileId: string) {
+      waiting.delete(fileId)
+      const file = deps.droppedPath(fileId)
+
+      if (file === null) throw new Error(REOPEN)
+
+      return preview(file)
+    },
+
+    async restore(request: RestoreRequest) {
+      const file = opened.get(request.archiveId)
+
+      if (file === undefined) throw new Error(REOPEN)
+
+      return reading(file, async reader => write(reader, request))
+    },
+  }
+}

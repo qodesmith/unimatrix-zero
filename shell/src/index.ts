@@ -12,6 +12,23 @@ if (devDataFolder) {
   app.setPath('userData', path.join(app.getPath('appData'), devDataFolder))
 }
 
+/** MacOS may open the app with a file before main runs, so the shell keeps it. */
+const openedFiles: string[] = []
+
+function keepOpened(event: Electron.Event, file: string) {
+  event.preventDefault()
+  openedFiles.push(file)
+}
+
+app.on('open-file', keepOpened)
+
+const appEvents: NodeJS.EventEmitter = app
+
+appEvents.once('uz:take-opened-files', (take: (files: string[]) => void) => {
+  app.off('open-file', keepOpened)
+  take(openedFiles.splice(0))
+})
+
 if (!app.requestSingleInstanceLock()) {
   app.quit()
 } else if (__UZ_DEV_MAIN_BUNDLE__) {

@@ -38,8 +38,11 @@ import {
   readDropped,
 } from './originals'
 import {toAttachment} from './prompts'
+import {createRestoring} from './restoring'
 
 export type {Unlinked} from './cleanup'
+
+export type {WriteRestored} from './restoring'
 
 export {hostAttachments, treeLinksOf} from './host'
 
@@ -100,6 +103,8 @@ export function createAttachments({
 }: AttachmentsDeps) {
   /** The hashes of files written for a row not inserted yet. */
   const adding: string[] = []
+
+  const restoring = createRestoring({db, dir, extract})
 
   function droppedPathOf(fileId: string) {
     const filePath = droppedPath(fileId)
@@ -266,6 +271,8 @@ export function createAttachments({
     removeUnused(which: Unlinked) {
       removeUnlinked(db, dir, new Set(adding), which)
     },
+
+    ...restoring,
 
     extractionsOf: (sha256: string) => extractionsOf(dir, sha256),
     pruneTreeLinks: (treeId: string) => pruneTreeLinks(db, links, treeId),

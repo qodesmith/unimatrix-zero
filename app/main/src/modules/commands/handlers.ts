@@ -1,5 +1,5 @@
 import type {AdminAsks} from '#modules/admin-asks/main'
-import type {Archives} from '#modules/archives/main'
+import type {Archives, Restore} from '#modules/archives/main'
 import type {Attachments} from '#modules/attachments/main'
 import type {Connections} from '#modules/connections/main'
 import type {Exports} from '#modules/exports/main'
@@ -61,6 +61,7 @@ export interface HandlerDeps {
   attachments: Pick<Attachments, 'add' | 'withMissingCopies' | 'makeTreeLinks'>
   exports: Exports
   archives: Pick<Archives, 'contents' | 'save'>
+  restore: Pick<Restore, 'pick' | 'open' | 'restore'>
   summaries: Summaries
   storage: Pick<Storage, 'figure' | 'overview' | 'reveal' | 'deleting'>
   images: RemoteImages

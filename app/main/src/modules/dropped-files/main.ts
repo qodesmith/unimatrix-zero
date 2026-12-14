@@ -11,6 +11,8 @@ function refused(
   return {ok: false, error: {code, message}}
 }
 
+export type DroppedFiles = ReturnType<typeof createDroppedFiles>
+
 /** Real paths enter main only here, from the preload; the page gets an id. */
 export function createDroppedFiles() {
   const paths = new Map<string, string>()

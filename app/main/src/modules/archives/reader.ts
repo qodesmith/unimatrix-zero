@@ -117,20 +117,31 @@ async function bytesOf(stream: Readable) {
   return Buffer.concat(chunks)
 }
 
-function jsonOf(bytes: Buffer): unknown {
+function parsed<Schema extends z.ZodType>(
+  bytes: Buffer,
+  schema: Schema
+): z.infer<Schema> {
+  let raw: unknown
+
   try {
-    return JSON.parse(bytes.toString('utf8'))
+    raw = JSON.parse(bytes.toString('utf8'))
   } catch (error) {
     throw new UnreadableArchive(NOT_AN_ARCHIVE, error)
   }
-}
 
-/** Each step takes a manifest from its version to the next. */
-const UPGRADES: Record<number, (manifest: Header) => Header> = {
-  1: manifest => ({...manifest, version: 2, dataFolder: null}),
+  const result = schema.safeParse(raw)
+
+  if (!result.success) throw new UnreadableArchive()
+
+  return result.data
 }
 
 type Header = z.infer<typeof HeaderSchema>
+
+/** Step `n` takes a manifest from version `n + 1` to the next. */
+const UPGRADES = [
+  (manifest: Header): Header => ({...manifest, version: 2, dataFolder: null}),
+]
 
 /** An older Archive is brought up to this app's version, one step at a time. */
 function upgraded(header: Header): Header {
@@ -141,7 +152,7 @@ function upgraded(header: Header): Header {
   let manifest = header
 
   while (manifest.version < ARCHIVE_FORMAT_VERSION) {
-    const step = UPGRADES[manifest.version]
+    const step = UPGRADES[manifest.version - 1]
 
     if (!step) throw new UnreadableArchive()
 
@@ -151,12 +162,10 @@ function upgraded(header: Header): Header {
   return manifest
 }
 
-function manifestOf(raw: unknown): ArchiveManifest {
-  const header = HeaderSchema.safeParse(raw)
-
-  if (!header.success) throw new UnreadableArchive()
-
-  const manifest = ArchiveManifestSchema.safeParse(upgraded(header.data))
+function manifestOf(bytes: Buffer): ArchiveManifest {
+  const manifest = ArchiveManifestSchema.safeParse(
+    upgraded(parsed(bytes, HeaderSchema))
+  )
 
   if (!manifest.success) throw new UnreadableArchive()
 
@@ -196,7 +205,7 @@ export async function readArchive(file: string) {
     if (!manifestEntry) throw new UnreadableArchive()
 
     const manifest = manifestOf(
-      jsonOf(await bytesOf(await streamOf(zip, manifestEntry)))
+      await bytesOf(await streamOf(zip, manifestEntry))
     )
 
     checkListed(manifest, entries)
@@ -226,11 +235,7 @@ export async function readArchive(file: string) {
       async json<Schema extends z.ZodType>(path: string, schema: Schema) {
         if (!files.has(path)) return null
 
-        const parsed = schema.safeParse(jsonOf(await bytesOf(await open(path))))
-
-        if (!parsed.success) throw new UnreadableArchive()
-
-        return parsed.data
+        return parsed(await bytesOf(await open(path)), schema)
       },
 
       async lines(path: string) {

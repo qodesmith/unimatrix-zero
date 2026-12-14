@@ -41,6 +41,31 @@ export function createStorage({
   const figures = createFigures(deps)
   const cleanup = createCleanup(deps)
 
+  function cleanAfter<T>(
+    treeIds: string[],
+    drafted: ReadonlySet<string>,
+    removing: boolean,
+    change: () => T
+  ): T {
+    const attachments = {
+      ids: attachmentIdsOf(db, treeIds).filter(id => !drafted.has(id)),
+    }
+
+    const sessions = sessionReferences(db)
+      .filter(({treeId}) => treeIds.includes(treeId))
+      .map(({provider, sessionId}) => ({provider, sessionId}))
+
+    const changed = change()
+
+    cleanup.clean(
+      removing
+        ? {removedTrees: treeIds, changedTrees: [], attachments, sessions}
+        : {removedTrees: [], changedTrees: treeIds, attachments, sessions}
+    )
+
+    return changed
+  }
+
   return {
     ...figures,
 
@@ -85,23 +110,16 @@ export function createStorage({
           : []
       )
 
-      const attachments = {
-        ids: attachmentIdsOf(db, treeIds).filter(id => !drafted.has(id)),
-      }
+      return cleanAfter(treeIds, drafted, target.kind === 'trees', remove)
+    },
 
-      const sessions = sessionReferences(db)
-        .filter(({treeId}) => treeIds.includes(treeId))
-        .map(({provider, sessionId}) => ({provider, sessionId}))
-
-      const removed = remove()
-
-      cleanup.clean(
-        target.kind === 'trees'
-          ? {removedTrees: treeIds, changedTrees: [], attachments, sessions}
-          : {removedTrees: [], changedTrees: treeIds, attachments, sessions}
-      )
-
-      return removed
+    /**
+     * Runs `replace`, which swaps the Trees' rows for others under the same
+     * ids, then cleans up as after a deletion, but leaves the Trees' folders
+     * to what replaces them.
+     */
+    replacing<T>(treeIds: string[], replace: () => T): T {
+      return cleanAfter([...new Set(treeIds)], new Set(), false, replace)
     },
 
     /** No Input holds a draft from before launch. */

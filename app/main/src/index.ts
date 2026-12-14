@@ -74,6 +74,7 @@ import os from 'node:os'
 import path from 'node:path'
 
 import {createDataTools} from './data-tools'
+import {listenForOpenedFiles} from './opened-files'
 
 const dev = readDevRun(process.env)
 
@@ -350,7 +351,7 @@ function openWindow(db: Database) {
 
   connections.startConnected()
 
-  const {storage, exports, summaries, archives} = createDataTools({
+  const {storage, exports, summaries, archives, restore} = createDataTools({
     db,
     machine,
     attachmentsDir,
@@ -365,7 +366,10 @@ function openWindow(db: Database) {
     themes,
     desktop,
     publish: hub.publish,
+    droppedFiles,
   })
+
+  hub.whenConnected(() => restore.windowConnected())
 
   registerCommandChannel(
     ipcMain,
@@ -380,6 +384,7 @@ function openWindow(db: Database) {
       attachments,
       exports,
       archives,
+      restore,
       storage,
       summaries,
       images: createRemoteImages(globalThis.fetch),
@@ -407,6 +412,11 @@ function openWindow(db: Database) {
     url,
     packaged: app.isPackaged,
   })
+  listenForOpenedFiles(
+    app,
+    () => appWindow,
+    file => restore.systemOpened(file)
+  )
 }
 
 async function start() {
