@@ -1,6 +1,7 @@
 import type {ArchivedSession, ArchivedSessionLine, ArchivedTree} from './format'
 import type {ArchiveReader} from './reader'
 import type {Writer} from './restore-rows'
+import type {ProviderId} from '@uz/contract/providers'
 
 import {schema} from '#modules/database/main'
 import {and, eq} from 'drizzle-orm'
@@ -16,7 +17,7 @@ export interface RestoredSession extends ArchivedSession {
   lines: ArchivedSessionLine[]
 }
 
-function lineOf(text: string, provider: string) {
+function lineOf(text: string, provider: ProviderId) {
   const line = parsedJson(text, ArchivedSessionLineSchema)
   checkSessionLine(line, provider)
 

@@ -14,7 +14,7 @@ import {exists, originalPath, shrunkPath} from './originals'
 const {attachments, promptAttachments, prompts} = schema
 
 /** Fills a new file at `target` with the archived bytes. */
-export type WriteRestored = (target: string) => Promise<void>
+type WriteRestored = (target: string) => Promise<void>
 
 interface RestoringDeps {
   db: Database

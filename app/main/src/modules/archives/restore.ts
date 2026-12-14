@@ -42,10 +42,10 @@ import {uniqueSessions} from './sessions'
 
 const {trees, workingCopies} = schema
 
-export const REOPEN =
+const REOPEN =
   'Unimatrix Zero lost track of that Archive. Open it again to restore it.'
 
-export const WAIT_FOR_REPLY = 'Wait for the Reply to finish, then restore.'
+const WAIT_FOR_REPLY = 'Wait for the Reply to finish, then restore.'
 
 export interface RestoreDeps {
   db: Database
@@ -53,7 +53,10 @@ export interface RestoreDeps {
   trees: Pick<Trees, 'get'>
   collections: {list: () => Collection[]}
   turns: Pick<Turns, 'streaming'>
-  treeFiles: Pick<TreeFiles, 'bundleHeads' | 'restoreStore'>
+  treeFiles: Pick<
+    TreeFiles,
+    'bundleHeads' | 'stageStore' | 'dropStagedStore' | 'restoreStore'
+  >
   attachments: Pick<
     Attachments,
     'restoreOriginal' | 'restoreShrunk' | 'rebuildExtractions' | 'makeTreeLinks'
@@ -289,10 +292,9 @@ export function createRestore(deps: RestoreDeps) {
         : []
 
     const staging = await fs.mkdtemp(path.join(userData, '.restoring-'))
+    const stores = new Map<string, StagedStore>()
 
     try {
-      const stores = new Map<string, StagedStore>()
-
       for (const tree of writing) {
         stores.set(tree.id, await stageStore(reader, treeFiles, tree, staging))
       }
@@ -309,6 +311,10 @@ export function createRestore(deps: RestoreDeps) {
 
       return {restored: writing.length}
     } finally {
+      for (const treeId of stores.keys()) {
+        await treeFiles.dropStagedStore(treeId)
+      }
+
       await fs.rm(staging, {recursive: true, force: true})
     }
   }

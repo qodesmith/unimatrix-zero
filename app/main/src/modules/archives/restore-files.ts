@@ -14,7 +14,9 @@ const OWN_REFS = 'refs/uz/'
 
 const LARGE_FILE_PATH = /^trees\/[^/]+\/large-files\/(?<name>[^/]+)$/u
 
-export type StagedStore = Parameters<TreeFiles['restoreStore']>[1]
+export type StagedStore = Awaited<ReturnType<TreeFiles['stageStore']>>
+
+type Staging = Pick<TreeFiles, 'bundleHeads' | 'stageStore'>
 
 /**
  * The refs the Tree's rows name: a Reply's Snapshot, a User edit, a Linked
@@ -41,25 +43,26 @@ function isKnown(tree: ArchivedTree, ref: string, commit: string) {
   }
 }
 
-/** A bundle git can't read, or one missing commits, isn't the app's. */
-async function headsOf(
-  treeFiles: Pick<TreeFiles, 'bundleHeads'>,
-  bundle: string
-) {
+/**
+ * A bundle git can't read, one missing commits, or one holding an object git
+ * refuses isn't the app's.
+ */
+async function notTheApps<T>(work: () => Promise<T>) {
   try {
-    return await treeFiles.bundleHeads(bundle)
+    return await work()
   } catch (error) {
     throw new UnreadableArchive(undefined, error)
   }
 }
 
 /**
- * Unzips the Tree's bundle and large files into `folder` and picks the refs
- * to keep. A bundle with any ref outside the app's own is refused whole.
+ * Unzips the Tree's bundle and large files into `folder`, picks the refs to
+ * keep and fetches them into a store beside the Tree's. A bundle with any ref
+ * outside the app's own is refused whole.
  */
 export async function stageStore(
   reader: ArchiveReader,
-  treeFiles: Pick<TreeFiles, 'bundleHeads'>,
+  treeFiles: Staging,
   tree: ArchivedTree,
   folder: string
 ): Promise<StagedStore> {
@@ -83,13 +86,15 @@ export async function stageStore(
   }
 
   if (!reader.has(ARCHIVE_PATHS.bundle(tree.id))) {
-    return {bundle: null, refs: [], largeFiles}
+    return notTheApps(async () =>
+      treeFiles.stageStore(tree.id, {bundle: null, refs: [], largeFiles})
+    )
   }
 
   const bundle = path.join(folder, `${tree.id}.bundle`)
   await reader.extract(ARCHIVE_PATHS.bundle(tree.id), bundle)
 
-  const heads = await headsOf(treeFiles, bundle)
+  const heads = await notTheApps(async () => treeFiles.bundleHeads(bundle))
 
   if (heads.some(({ref}) => !ref.startsWith(OWN_REFS))) {
     throw new UnreadableArchive()
@@ -99,7 +104,9 @@ export async function stageStore(
     .filter(({ref, commit}) => isKnown(tree, ref, commit))
     .map(({ref}) => ref)
 
-  return {bundle, refs, largeFiles}
+  return notTheApps(async () =>
+    treeFiles.stageStore(tree.id, {bundle, refs, largeFiles})
+  )
 }
 
 /** Each file once by hash, under every name a row gives it. */

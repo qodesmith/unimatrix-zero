@@ -2,7 +2,6 @@ import type {RestoreEvent} from './machine'
 
 import {useStateMachine} from '#modules/state-machine/main'
 import {useQueryClient} from '@tanstack/react-query'
-import {useCallback} from 'react'
 import {toast} from 'sonner'
 
 import {droppedArchive} from '../restore-words'
@@ -22,10 +21,14 @@ export function useRestore() {
     initial: initialRestore,
   })
 
-  const pick = useCallback(async () => pickArchive({send}), [send])
-
   function accepts(event: RestoreEvent) {
     return restoreTransition(state, event) !== state
+  }
+
+  async function pick() {
+    if (!accepts({type: 'pickFailed', error: ''})) return
+
+    await pickArchive({send})
   }
 
   const takesArchive = accepts({type: 'openAsked', request: ''})

@@ -35,6 +35,12 @@ export interface StoreSource {
   largeFiles: string[]
 }
 
+export interface StagedStore {
+  /** Fetched beside the Tree's store; null when the Tree keeps none. */
+  store: string | null
+  largeFiles: string[]
+}
+
 async function headerOf(bundle: string) {
   const input = fs.createReadStream(bundle)
   const lines = readline.createInterface({input, crlfDelay: Infinity})
@@ -135,39 +141,67 @@ export function createStoreRestore({
   queue,
   forget,
 }: RestoreDeps) {
+  function freshOf(treeId: string) {
+    return path.join(storesFolderOf(userData), `${treeId}.restoring`)
+  }
+
   return {
     /** Every ref a complete bundle names; rejects any other bundle. */
     bundleHeads: async (bundle: string) => bundleHeads(git, bundle),
 
     /**
-     * Replaces the Tree's store, large files and Working copy folders with what
-     * `from` holds: a Tree with no bundle ends with no store. The new store is
-     * made beside the old one first, so a bundle git refuses changes nothing.
+     * Makes the store `from` holds beside the Tree's, changing nothing the
+     * Tree has, so a bundle git refuses rejects before the caller writes.
      */
-    async restoreStore(treeId: string, from: StoreSource) {
+    async stageStore(treeId: string, from: StoreSource): Promise<StagedStore> {
       refuseUnknown(from)
 
-      const store = storeOfTree(userData, treeId)
-      const fresh = path.join(storesFolderOf(userData), `${treeId}.restoring`)
+      const fresh = freshOf(treeId)
 
-      await queue(treeId, async () => {
+      return queue(treeId, async () => {
         await removeAll(fresh)
 
         try {
           const made = await fetchInto(git, fresh, from)
+
+          return {store: made ? fresh : null, largeFiles: from.largeFiles}
+        } catch (error) {
+          await removeAll(fresh)
+          throw error
+        }
+      })
+    },
+
+    /** A staged store the Restore didn't use. */
+    async dropStagedStore(treeId: string) {
+      const fresh = freshOf(treeId)
+
+      await queue(treeId, async () => removeAll(fresh))
+    },
+
+    /**
+     * Replaces the Tree's store, large files and Working copy folders with
+     * what `staged` holds: a Tree with no staged store ends with no store.
+     */
+    async restoreStore(treeId: string, staged: StagedStore) {
+      const store = storeOfTree(userData, treeId)
+
+      await queue(treeId, async () => {
+        try {
           forget(treeId)
           await removeTreeFolders(userData, treeId)
 
-          if (made) await fs.promises.rename(fresh, store)
+          if (staged.store !== null)
+            await fs.promises.rename(staged.store, store)
         } finally {
-          await removeAll(fresh)
+          await removeAll(freshOf(treeId))
         }
 
-        if (from.largeFiles.length === 0) return
+        if (staged.largeFiles.length === 0) return
 
         fs.mkdirSync(largeFilesOf(store), {recursive: true, mode: 0o700})
 
-        for (const file of from.largeFiles) await moveLargeFile(store, file)
+        for (const file of staged.largeFiles) await moveLargeFile(store, file)
       })
     },
   }

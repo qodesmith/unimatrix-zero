@@ -16,10 +16,10 @@ import {
   ArchiveManifestSchema,
 } from './format'
 
-export const NOT_AN_ARCHIVE =
+const NOT_AN_ARCHIVE =
   'This file isn’t an Archive Unimatrix Zero can restore. It may be damaged, or it may not be an Archive. Pick a .uzarchive file the app saved.'
 
-export const TOO_NEW =
+const TOO_NEW =
   'This archive needs a newer version of the app. Update Unimatrix Zero, then restore it again.'
 
 /** Holds the user's words; its cause is kept for a Report. */

@@ -1,4 +1,5 @@
 import type {ArchivedSessionLine, ArchivedTree} from './format'
+import type {ProviderId} from '@uz/contract/providers'
 
 import {AttachmentMediaTypeSchema} from '@uz/contract/attachments'
 import {OwnSkillSwitchSchema} from '@uz/contract/skills'
@@ -107,7 +108,10 @@ export function checkTree(tree: ArchivedTree, treeId: string) {
   }
 }
 
-export function checkSessionLine(line: ArchivedSessionLine, provider: string) {
+export function checkSessionLine(
+  line: ArchivedSessionLine,
+  provider: ProviderId
+) {
   refuseUnless(
     provider === 'chatgpt'
       ? line.projectKey === CODEX_PROJECT_KEY

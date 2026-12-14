@@ -99,7 +99,7 @@ describe('nothing to restore', () => {
     expect(
       nothingToRestoreLine({...EVERYTHING_HERE, hasSettings: true}, none)
     ).toBe(
-      'Every Tree in this Archive is already here. To restore its Settings, tick Also use the Settings from this archive.'
+      'Every Tree in this Archive is already here. To restore its Settings, check Also use the Settings from this archive.'
     )
   })
 
@@ -111,7 +111,7 @@ describe('nothing to restore', () => {
 
   it('offers Use archived and the Settings while neither is chosen', () => {
     expect(nothingToRestoreLine({...DIFFERENT, hasSettings: true}, none)).toBe(
-      'Nothing to restore yet: you’re keeping every Tree as yours. Choose Use archived for one, or tick Also use the Settings from this archive.'
+      'Nothing to restore yet: you’re keeping every Tree as yours. Choose Use archived for one, or check Also use the Settings from this archive.'
     )
   })
 

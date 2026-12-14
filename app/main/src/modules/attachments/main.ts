@@ -42,8 +42,6 @@ import {createRestoring} from './restoring'
 
 export type {Unlinked} from './cleanup'
 
-export type {WriteRestored} from './restoring'
-
 export {hostAttachments, treeLinksOf} from './host'
 
 export {attachToPrompt, attachmentsOf, refuseTooManyImages} from './prompts'

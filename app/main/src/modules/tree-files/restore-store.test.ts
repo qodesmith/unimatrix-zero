@@ -55,6 +55,13 @@ function treeFilesIn(userData: string) {
   })
 }
 
+async function restoreFrom(
+  treeFiles: ReturnType<typeof treeFilesIn>,
+  from: Parameters<ReturnType<typeof treeFilesIn>['stageStore']>[1]
+) {
+  await treeFiles.restoreStore(treeId, await treeFiles.stageStore(treeId, from))
+}
+
 beforeEach(() => {
   root = fs.mkdtempSync(path.join(os.tmpdir(), 'uz-restore-store-'))
   db = openDatabase({file: ':memory:', migrationsFolder})
@@ -123,7 +130,7 @@ it('lists a bundled store’s refs, and brings its Snapshots back under them, fi
     {ref: 'refs/uz/replies/reply-2', commit: second},
   ])
 
-  await restoring.restoreStore(treeId, {
+  await restoreFrom(restoring, {
     bundle,
     refs: heads.map(({ref}) => ref),
     largeFiles: [],
@@ -157,7 +164,7 @@ it('restores only the refs asked for, never another the bundle holds', async () 
   const bundle = await bundleOf(userData, 'store.bundle', ['--all'])
 
   const elsewhere = path.join(root, 'elsewhere')
-  await treeFilesIn(elsewhere).restoreStore(treeId, {
+  await restoreFrom(treeFilesIn(elsewhere), {
     bundle,
     refs: ['refs/uz/replies/reply-2'],
     largeFiles: [],
@@ -245,7 +252,7 @@ it('replaces the Tree’s store, large files and Working copy folders with the a
   fs.mkdirSync(path.dirname(largeFileIn(storeOfTree(userData, treeId), hash)))
   fs.copyFileSync(file, largeFileIn(storeOfTree(userData, treeId), hash))
 
-  await treeFilesIn(userData).restoreStore(treeId, {
+  await restoreFrom(treeFilesIn(userData), {
     bundle,
     refs: ['refs/uz/replies/reply-1'],
     largeFiles: [],
@@ -265,7 +272,7 @@ it('leaves a Tree restored without a bundle with no store, and its large files i
   await snapshot(userData, 'reply-1', {'a.md': 'mine'}, null)
   const {hash, file} = largeFile('a large file')
 
-  await treeFilesIn(userData).restoreStore(treeId, {
+  await restoreFrom(treeFilesIn(userData), {
     bundle: null,
     refs: [],
     largeFiles: [file],
@@ -287,7 +294,7 @@ it('refuses a ref outside the app’s own, or a large file not named by its hash
   fs.writeFileSync(misnamed, 'not large')
 
   await expect(
-    treeFiles.restoreStore(treeId, {
+    treeFiles.stageStore(treeId, {
       bundle,
       refs: ['refs/uz/replies/reply-1', 'refs/heads/main'],
       largeFiles: [],
@@ -296,7 +303,7 @@ it('refuses a ref outside the app’s own, or a large file not named by its hash
     'Only the app’s own refs are restored, not refs/heads/main.'
   )
   await expect(
-    treeFiles.restoreStore(treeId, {
+    treeFiles.stageStore(treeId, {
       bundle,
       refs: ['refs/uz/replies/reply-1'],
       largeFiles: [misnamed],
@@ -321,7 +328,7 @@ it('refuses a bundle holding a malformed object, keeping the store the Tree had 
   await git({store}, ['update-ref', '-d', 'refs/uz/broken'])
 
   await expect(
-    treeFilesIn(userData).restoreStore(treeId, {
+    treeFilesIn(userData).stageStore(treeId, {
       bundle,
       refs: ['refs/uz/broken'],
       largeFiles: [],

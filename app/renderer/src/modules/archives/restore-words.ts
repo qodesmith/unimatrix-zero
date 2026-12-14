@@ -9,7 +9,7 @@ import {changesAnything} from './restore/machine'
 
 const ARCHIVED_ON = new Intl.DateTimeFormat('en-US', {dateStyle: 'long'})
 
-const USE_SETTINGS = 'tick Also use the Settings from this archive'
+const USE_SETTINGS = 'check Also use the Settings from this archive'
 
 const KEEPING_YOURS =
   'Nothing to restore yet: you’re keeping every Tree as yours.'
@@ -18,7 +18,7 @@ export function turnCount(turns: number) {
   return turns === 1 ? '1 Turn' : `${turns} Turns`
 }
 
-export function treeCount(trees: number) {
+function treeCount(trees: number) {
   return trees === 1 ? '1 Tree' : `${trees} Trees`
 }
 

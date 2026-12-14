@@ -610,6 +610,67 @@ describe('an Archive Restore refuses', () => {
     expect(computer.trees.get(treeId)).toBeNull()
   })
 
+  it('an Archive whose store holds an object git refuses, before any row is written', async () => {
+    const computer = archiveComputer()
+    const {treeId, replyId} = await plainTree(computer, 'Malformed')
+    const file = await computer.archive({kind: 'tree', treeId})
+    const below = await computer.send(treeId, {parentReplyId: replyId})
+    await computer.finish(treeId, below)
+    const mine = turnsOf(computer, treeId)
+    const refs = git([`--git-dir=${storeOf(computer, treeId)}`, 'for-each-ref'])
+
+    const malformed = rewritten(file, entries => {
+      const work = fs.mkdtempSync(path.join(os.tmpdir(), 'uz-malformed-'))
+      const repo = path.join(work, 'repo.git')
+      const bundle = path.join(work, 'store.bundle')
+      git(['init', '--bare', '--quiet', repo])
+
+      const commit = execFileSync(
+        inject('gitProgram'),
+        [
+          '--git-dir',
+          repo,
+          'hash-object',
+          '-t',
+          'commit',
+          '-w',
+          '--literally',
+          '--stdin',
+        ],
+        {
+          encoding: 'utf8',
+          input:
+            'tree 4b825dc642cb6eb9a060e54bf8d69288fbee4904\nauthor no email\n\nBroken\n',
+        }
+      ).trim()
+
+      git([
+        '--git-dir',
+        repo,
+        'update-ref',
+        `refs/uz/replies/${replyId}`,
+        commit,
+      ])
+      git(['--git-dir', repo, 'bundle', 'create', '--quiet', bundle, '--all'])
+      entries[`trees/${treeId}/store.bundle`] = fs.readFileSync(bundle)
+      fs.rmSync(work, {recursive: true, force: true})
+    })
+
+    const restore = computer.restoring()
+    const {archiveId} = await restore.open(computer.drop(malformed))
+
+    await expect(
+      restore.restore({archiveId, useArchived: [treeId], useSettings: false})
+    ).rejects.toThrow(NOT_AN_ARCHIVE)
+    expect(turnsOf(computer, treeId)).toEqual(mine)
+    expect(
+      git([`--git-dir=${storeOf(computer, treeId)}`, 'for-each-ref'])
+    ).toBe(refs)
+    expect(fs.readdirSync(path.dirname(storeOf(computer, treeId)))).toEqual([
+      `${treeId}.git`,
+    ])
+  })
+
   it('an Archive holding a file its manifest doesn’t list, or bytes that don’t match it', async () => {
     const computer = archiveComputer()
     const {treeId} = await plainTree(computer, 'Tampered')
