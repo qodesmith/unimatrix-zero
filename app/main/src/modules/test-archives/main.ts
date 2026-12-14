@@ -34,7 +34,7 @@ export const JPEG = Uint8Array.from([0xff, 0xd8, 0xff, 0xe0, 0, 0x10])
 export const PDF = new TextEncoder().encode('%PDF-1.4\nQuarterly numbers')
 
 /** Git writes objects read-only, and Windows won't delete a read-only file. */
-function removeWritable(folder: string) {
+export function removeWritable(folder: string) {
   const entries = fs.readdirSync(folder, {recursive: true, withFileTypes: true})
 
   for (const entry of entries) {

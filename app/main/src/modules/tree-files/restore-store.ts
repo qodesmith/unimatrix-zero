@@ -1,6 +1,7 @@
 import type {Git} from './git'
 
 import {randomUUID} from 'node:crypto'
+import {once} from 'node:events'
 import fs from 'node:fs'
 import path from 'node:path'
 import readline from 'node:readline'
@@ -56,6 +57,9 @@ async function headerOf(bundle: string) {
   } finally {
     lines.close()
     input.destroy()
+
+    // Windows can't remove the bundle's folder while the file is still open.
+    if (!input.closed) await once(input, 'close')
   }
 
   return header

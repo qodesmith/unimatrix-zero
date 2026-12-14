@@ -2,7 +2,13 @@ import type {ArchiveComputer} from '#modules/test-archives/main'
 import type {ArchiveManifest} from './format'
 
 import {schema} from '#modules/database/main'
-import {JPEG, PDF, PNG, archiveComputer} from '#modules/test-archives/main'
+import {
+  JPEG,
+  PDF,
+  PNG,
+  archiveComputer,
+  removeWritable,
+} from '#modules/test-archives/main'
 import {GIB, MIB} from '@uz/contract/sizes'
 import {hearth} from '@uz/contract/theme'
 import {asc, eq} from 'drizzle-orm'
@@ -710,7 +716,7 @@ describe('an Archive Restore refuses', () => {
       git(['--git-dir', repo, 'update-ref', 'refs/heads/evil', commit])
       git(['--git-dir', repo, 'bundle', 'create', '--quiet', bundle, '--all'])
       entries[`trees/${treeId}/store.bundle`] = fs.readFileSync(bundle)
-      fs.rmSync(work, {recursive: true, force: true})
+      removeWritable(work)
     })
 
     const restore = computer.restoring()
@@ -765,7 +771,7 @@ describe('an Archive Restore refuses', () => {
       ])
       git(['--git-dir', repo, 'bundle', 'create', '--quiet', bundle, '--all'])
       entries[`trees/${treeId}/store.bundle`] = fs.readFileSync(bundle)
-      fs.rmSync(work, {recursive: true, force: true})
+      removeWritable(work)
     })
 
     const restore = computer.restoring()
