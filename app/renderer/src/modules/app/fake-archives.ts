@@ -29,7 +29,7 @@ export interface FakeRestore {
 }
 
 const NOT_AN_ARCHIVE =
-  'This file isn’t an Archive Unimatrix Zero can restore. Pick a .uzarchive file the app saved.'
+  'This file isn’t an Archive Unimatrix Zero can restore. It may be damaged, or it may not be an Archive. Pick a .uzarchive file the app saved.'
 
 function refused(message: string): CommandOutcome<CommandType> {
   return {ok: false, error: {code: 'handler-failed', message}}

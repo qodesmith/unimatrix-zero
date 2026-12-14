@@ -54,7 +54,6 @@ export function archiveFits(bytes: number, free: number) {
 const RestoredTreeSchema = z.strictObject({
   treeId: z.uuid(),
   title: z.string().nullable(),
-  /** In the Archive. */
   turns: z.int().nonnegative(),
 })
 

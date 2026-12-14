@@ -17,7 +17,7 @@ import {
 } from './format'
 
 export const NOT_AN_ARCHIVE =
-  'This file isn’t an Archive Unimatrix Zero can restore. It may be damaged, or it may not be an Archive. Pick a `.uzarchive` file the app saved.'
+  'This file isn’t an Archive Unimatrix Zero can restore. It may be damaged, or it may not be an Archive. Pick a .uzarchive file the app saved.'
 
 export const TOO_NEW =
   'This archive needs a newer version of the app. Update Unimatrix Zero, then restore it again.'
@@ -117,14 +117,15 @@ async function bytesOf(stream: Readable) {
   return Buffer.concat(chunks)
 }
 
-function parsed<Schema extends z.ZodType>(
-  bytes: Buffer,
+/** A JSON document the schema refuses isn't the app's. */
+export function parsedJson<Schema extends z.ZodType>(
+  text: string,
   schema: Schema
 ): z.infer<Schema> {
   let raw: unknown
 
   try {
-    raw = JSON.parse(bytes.toString('utf8'))
+    raw = JSON.parse(text)
   } catch (error) {
     throw new UnreadableArchive(NOT_AN_ARCHIVE, error)
   }
@@ -164,7 +165,7 @@ function upgraded(header: Header): Header {
 
 function manifestOf(bytes: Buffer): ArchiveManifest {
   const manifest = ArchiveManifestSchema.safeParse(
-    upgraded(parsed(bytes, HeaderSchema))
+    upgraded(parsedJson(bytes.toString('utf8'), HeaderSchema))
   )
 
   if (!manifest.success) throw new UnreadableArchive()
@@ -235,7 +236,10 @@ export async function readArchive(file: string) {
       async json<Schema extends z.ZodType>(path: string, schema: Schema) {
         if (!files.has(path)) return null
 
-        return parsed(await bytesOf(await open(path)), schema)
+        return parsedJson(
+          (await bytesOf(await open(path))).toString('utf8'),
+          schema
+        )
       },
 
       async lines(path: string) {

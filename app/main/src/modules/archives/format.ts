@@ -9,7 +9,6 @@ import {z} from 'zod'
 
 export const ARCHIVE_FORMAT_ID = 'unimatrix-zero-archive'
 
-/** Version 2 adds the manifest's `dataFolder`. */
 export const ARCHIVE_FORMAT_VERSION = 2
 
 /**

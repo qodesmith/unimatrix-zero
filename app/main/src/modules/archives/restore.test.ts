@@ -17,7 +17,7 @@ import {describe, expect, inject, it} from 'vitest'
 import {ArchiveManifestSchema} from './format'
 
 const NOT_AN_ARCHIVE =
-  'This file isn’t an Archive Unimatrix Zero can restore. It may be damaged, or it may not be an Archive. Pick a `.uzarchive` file the app saved.'
+  'This file isn’t an Archive Unimatrix Zero can restore. It may be damaged, or it may not be an Archive. Pick a .uzarchive file the app saved.'
 
 const TOO_NEW =
   'This archive needs a newer version of the app. Update Unimatrix Zero, then restore it again.'
@@ -212,7 +212,7 @@ describe('restoring a Tree', () => {
     await deleteTree(computer, treeId)
 
     expect(await previewOf(computer, file)).toMatchObject({
-      added: [{treeId, title: 'Budget', turns: 1}],
+      added: [{treeId, title: 'Budget', turns: 2}],
       different: [],
       same: [],
       hasSettings: false,
@@ -345,16 +345,16 @@ describe('the preview', () => {
 
     expect(await previewOf(computer, file)).toMatchObject({
       name: path.basename(file),
-      added: [{treeId: gone.treeId, title: 'Gone', turns: 1}],
+      added: [{treeId: gone.treeId, title: 'Gone', turns: 2}],
       different: [
         {
           treeId: changed.treeId,
           title: 'Changed',
           archivedOnly: 0,
-          localOnly: 1,
+          localOnly: 2,
         },
       ],
-      same: [{treeId: same.treeId, title: 'Same', turns: 1}],
+      same: [{treeId: same.treeId, title: 'Same', turns: 2}],
       hasSettings: true,
     })
   })
@@ -452,7 +452,7 @@ describe('a Tree that differs from yours', () => {
     )
   })
 
-  it('keeps the Linked folder when its Thread is in the Archive, and otherwise stops working in it and leaves its files alone', async () => {
+  it('keeps the Linked folder when its Thread is in the Archive, its next Prompt counting the folder’s changes as a User edit, and otherwise stops working in it and leaves its files alone', async () => {
     const computer = archiveComputer()
     const {treeId, replyId} = await plainTree(computer, 'Site')
     const file = await computer.archive({kind: 'tree', treeId})
@@ -501,6 +501,15 @@ describe('a Tree that differs from yours', () => {
 
     const again = await computer.send(treeId, {parentReplyId: replyId})
     await computer.finish(treeId, again)
+
+    const [edited] = computer.db
+      .select({userEdit: schema.prompts.userEdit})
+      .from(schema.prompts)
+      .innerJoin(schema.replies, eq(schema.replies.promptId, schema.prompts.id))
+      .where(eq(schema.replies.id, again))
+      .all()
+
+    expect(JSON.stringify(edited?.userEdit)).toContain('index.html')
     link(again)
 
     await restoreAll(computer, file, [treeId])

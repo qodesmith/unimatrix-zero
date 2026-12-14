@@ -38,6 +38,8 @@ export type {Restore, RestoreDeps} from './restore'
 
 export {createRestore} from './restore'
 
+export {createForgetting} from './forgetting'
+
 export interface ArchivesDeps {
   db: Database
   trees: Pick<Trees, 'get' | 'list'>

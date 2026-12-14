@@ -1,4 +1,5 @@
 import type {Database} from '#modules/database/main'
+import type {ProviderId} from '@uz/contract/providers'
 import type {BrowserWindow} from 'electron'
 
 import {createAdminAsks} from '#modules/admin-asks/main'
@@ -220,8 +221,11 @@ function openWindow(db: Database) {
     onSandbox: (...probed) => connections.applySandbox(...probed),
     onCapabilities: (provider, capabilities) =>
       connections.applyCapabilities(provider, capabilities),
-    onStatus: (provider, status) =>
-      connections.applyHostStatus(provider, status),
+    onStatus: (provider, status) => {
+      connections.applyHostStatus(provider, status)
+
+      if (status === 'ready') hostReady(provider)
+    },
     onMcpServerStatus: mcp.statusChanged,
     onCrash: provider => {
       turns.hostCrashed(provider)
@@ -351,25 +355,30 @@ function openWindow(db: Database) {
 
   connections.startConnected()
 
-  const {storage, exports, summaries, archives, restore} = createDataTools({
-    db,
-    machine,
-    attachmentsDir,
-    trees,
-    turns,
-    treeFiles,
-    attachments,
-    hosts,
-    connections,
-    settings,
-    systemPrompts,
-    themes,
-    desktop,
-    publish: hub.publish,
-    droppedFiles,
-  })
+  const {storage, exports, summaries, archives, restore, forgetting} =
+    createDataTools({
+      db,
+      machine,
+      attachmentsDir,
+      trees,
+      turns,
+      treeFiles,
+      attachments,
+      hosts,
+      connections,
+      settings,
+      systemPrompts,
+      themes,
+      desktop,
+      publish: hub.publish,
+      droppedFiles,
+    })
 
   hub.whenConnected(() => restore.windowConnected())
+
+  function hostReady(provider: ProviderId) {
+    forgetting.hostReady(provider)
+  }
 
   registerCommandChannel(
     ipcMain,

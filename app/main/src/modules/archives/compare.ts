@@ -9,27 +9,16 @@ const {prompts, replies, trees} = schema
 
 type Reader = Pick<Database, 'select'>
 
-interface Turn {
-  promptId: string
-  replyId: string | null
-}
-
-/** A Turn is the same on both sides when its Prompt has the same Reply. */
-function keysOf(turns: Turn[]) {
-  return new Set(turns.map(({promptId, replyId}) => `${promptId}/${replyId}`))
-}
-
-function archivedTurns(tree: ArchivedTree): Turn[] {
-  const replyOf = new Map(tree.replies.map(({id, promptId}) => [promptId, id]))
-
-  return tree.prompts.map(({id}) => ({
-    promptId: id,
-    replyId: replyOf.get(id) ?? null,
-  }))
+/** Each Prompt and each Reply is a Turn. */
+function archivedTurns(tree: ArchivedTree) {
+  return new Set([
+    ...tree.prompts.map(({id}) => id),
+    ...tree.replies.map(({id}) => id),
+  ])
 }
 
 /** Null when the Tree isn't here. */
-function localTurns(db: Reader, treeId: string): Turn[] | null {
+function localTurns(db: Reader, treeId: string) {
   const tree = db
     .select({id: trees.id})
     .from(trees)
@@ -38,42 +27,56 @@ function localTurns(db: Reader, treeId: string): Turn[] | null {
 
   if (!tree) return null
 
-  return db
-    .select({promptId: prompts.id, replyId: replies.id})
-    .from(prompts)
-    .leftJoin(replies, eq(replies.promptId, prompts.id))
-    .where(eq(prompts.treeId, treeId))
-    .all()
+  const ids = [
+    ...db
+      .select({id: prompts.id})
+      .from(prompts)
+      .where(eq(prompts.treeId, treeId))
+      .all(),
+    ...db
+      .select({id: replies.id})
+      .from(replies)
+      .where(eq(replies.treeId, treeId))
+      .all(),
+  ]
+
+  return new Set(ids.map(({id}) => id))
 }
 
 function countMissing(from: Set<string>, other: Set<string>) {
-  return [...from].filter(key => !other.has(key)).length
+  return [...from].filter(id => !other.has(id)).length
 }
-
-export type Comparison = Pick<RestorePreview, 'added' | 'different' | 'same'>
 
 /** Which archived Trees are new here, which differ, and which are the same. */
 export function compareTrees(db: Reader, archived: ArchivedTree[]) {
-  const compared: Comparison = {added: [], different: [], same: []}
+  const compared: Pick<RestorePreview, 'added' | 'different' | 'same'> = {
+    added: [],
+    different: [],
+    same: [],
+  }
 
   for (const tree of archived) {
-    const named = {treeId: tree.id, title: tree.title}
-    const mine = localTurns(db, tree.id)
+    const theirs = archivedTurns(tree)
+    const named = {treeId: tree.id, title: tree.title, turns: theirs.size}
+    const ours = localTurns(db, tree.id)
 
-    if (mine === null) {
-      compared.added.push({...named, turns: tree.prompts.length})
+    if (ours === null) {
+      compared.added.push(named)
       continue
     }
 
-    const theirs = keysOf(archivedTurns(tree))
-    const ours = keysOf(mine)
     const archivedOnly = countMissing(theirs, ours)
     const localOnly = countMissing(ours, theirs)
 
     if (archivedOnly === 0 && localOnly === 0) {
-      compared.same.push({...named, turns: tree.prompts.length})
+      compared.same.push(named)
     } else {
-      compared.different.push({...named, archivedOnly, localOnly})
+      compared.different.push({
+        treeId: tree.id,
+        title: tree.title,
+        archivedOnly,
+        localOnly,
+      })
     }
   }
 

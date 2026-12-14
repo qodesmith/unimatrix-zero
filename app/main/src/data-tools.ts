@@ -12,7 +12,11 @@ import type {Trees} from '#modules/trees/main'
 import type {Turns} from '#modules/turns/main'
 import type {Machine} from '#modules/vendor-programs/main'
 
-import {createArchives, createRestore} from '#modules/archives/main'
+import {
+  createArchives,
+  createForgetting,
+  createRestore,
+} from '#modules/archives/main'
 import {createExports} from '#modules/exports/main'
 import {createStorage} from '#modules/storage/main'
 import {createSummaries} from '#modules/summaries/main'
@@ -72,7 +76,14 @@ export function createDataTools(deps: DataToolsDeps) {
     systemPromptText: id => deps.systemPrompts.sentText(id),
   })
 
+  const forgetting = createForgetting({
+    ready: provider => hosts.ready(provider),
+    send: (provider, command) => hosts.send(provider, command),
+    vendorProgramFor: provider => signInRequestFor(provider, machine),
+  })
+
   return {
+    forgetting,
     storage,
     exports,
     summaries: createSummaries({
@@ -102,21 +113,7 @@ export function createDataTools(deps: DataToolsDeps) {
       userData: machine.userData,
       collections: deps.trees.collections,
       storage,
-      forgetSessions: sessions => {
-        for (const provider of ['claude', 'chatgpt'] as const) {
-          const sessionIds = sessions
-            .filter(session => session.provider === provider)
-            .map(({sessionId}) => sessionId)
-
-          if (sessionIds.length > 0 && hosts.ready(provider)) {
-            hosts.send(provider, {
-              type: 'session.forget',
-              sessionIds,
-              vendorProgram: signInRequestFor(provider, machine),
-            })
-          }
-        }
-      },
+      forgetSessions: sessions => forgetting.forget(sessions),
       onFailure: ({message}) => {
         process.stderr.write(`Restore: ${message}\n`)
       },

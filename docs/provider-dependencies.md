@@ -512,7 +512,7 @@ An entry that goes stale on the app side in a PR that moves no pin and leaves th
 - **Kind:** D
 - **Provider:** Claude
 - **Relies on:** the SDK's `@alpha` `SessionStore` contract: `append`, `load` and `listSubkeys` keyed by project, session and subpath; `uuid` as the key for skipping duplicates; a refused append retried, then dropped with a `system`/`mirror_error` message; and `load` run once before `claude` starts.
-- **App side:** `session-store` and `claude-driver` keep main's copy of the session through this store, main skips duplicates by `uuid`, and a `mirror_error` leaves the Reply unrecorded.
+- **App side:** `session-store` and `claude-driver` keep main's copy of the session through this store, main skips duplicates by `uuid`, and a `mirror_error` leaves the Reply unrecorded. When a Restore replaces main's copy of a session, `claude-driver` closes an idle warm `claude` holding it, since `claude` loads the session from the store only as it starts.
 - **User would see:** entries missing from the app's copy with no sign, or a Reply recorded at an entry the copy doesn't hold, so resumes lose Turns or fail.
 - **Changed by:** upgrade
 - **Check:** `[dep:sdk-session-store-alpha]` in `claude-driver`: when the app's copy refuses every entry, the Reply completes unrecorded.

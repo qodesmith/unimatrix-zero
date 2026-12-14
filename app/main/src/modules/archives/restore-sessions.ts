@@ -1,39 +1,26 @@
-import type {Database} from '#modules/database/main'
 import type {ArchivedSession, ArchivedSessionLine, ArchivedTree} from './format'
 import type {ArchiveReader} from './reader'
+import type {Writer} from './restore-rows'
 
 import {schema} from '#modules/database/main'
 import {and, eq} from 'drizzle-orm'
 
 import {checkSessionLine} from './checks'
 import {ARCHIVE_PATHS, ArchivedSessionLineSchema} from './format'
-import {UnreadableArchive} from './reader'
+import {parsedJson} from './reader'
 import {uniqueSessions} from './sessions'
 
 const {compactions, sessionEntries, sessionFiles} = schema
-
-type Writer = Parameters<Parameters<Database['transaction']>[0]>[0]
 
 export interface RestoredSession extends ArchivedSession {
   lines: ArchivedSessionLine[]
 }
 
 function lineOf(text: string, provider: string) {
-  let raw: unknown
+  const line = parsedJson(text, ArchivedSessionLineSchema)
+  checkSessionLine(line, provider)
 
-  try {
-    raw = JSON.parse(text)
-  } catch (error) {
-    throw new UnreadableArchive(undefined, error)
-  }
-
-  const parsed = ArchivedSessionLineSchema.safeParse(raw)
-
-  if (!parsed.success) throw new UnreadableArchive()
-
-  checkSessionLine(parsed.data, provider)
-
-  return parsed.data
+  return line
 }
 
 /** Every session the Trees reference, read and checked before any write. */

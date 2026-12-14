@@ -20,7 +20,8 @@ const {
   workingCopies,
 } = schema
 
-type Writer = Parameters<Parameters<Database['transaction']>[0]>[0]
+/** The transaction a Restore writes its rows in. */
+export type Writer = Parameters<Parameters<Database['transaction']>[0]>[0]
 
 type WorkingCopyRow = typeof workingCopies.$inferSelect
 

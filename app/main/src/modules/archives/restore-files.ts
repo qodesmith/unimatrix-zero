@@ -14,11 +14,7 @@ const OWN_REFS = 'refs/uz/'
 
 const LARGE_FILE_PATH = /^trees\/[^/]+\/large-files\/(?<name>[^/]+)$/u
 
-export interface StagedStore {
-  bundle: string | null
-  refs: string[]
-  largeFiles: string[]
-}
+export type StagedStore = Parameters<TreeFiles['restoreStore']>[1]
 
 /**
  * The refs the Tree's rows name: a Reply's Snapshot, a User edit, a Linked

@@ -316,7 +316,10 @@ export function createRestore(deps: RestoreDeps) {
   return {
     /** Null when the user cancels the open dialog. */
     async pick() {
-      const file = await deps.desktop.pickFile([ARCHIVE_EXTENSION.slice(1)])
+      const file = await deps.desktop.pickFile({
+        name: 'Archive',
+        extensions: [ARCHIVE_EXTENSION.slice(1)],
+      })
 
       return {preview: file === null ? null : await preview(file)}
     },

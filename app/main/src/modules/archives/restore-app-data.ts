@@ -1,5 +1,5 @@
-import type {Database} from '#modules/database/main'
 import type {ArchiveReader} from './reader'
+import type {Writer} from './restore-rows'
 
 import {schema} from '#modules/database/main'
 import {SettingsSchema} from '@uz/contract/settings'
@@ -11,10 +11,8 @@ import {
   ArchivedThemesSchema,
 } from './format'
 
-type Writer = Parameters<Parameters<Database['transaction']>[0]>[0]
-
 /** The built-in ones are every computer's already. */
-function isUsers(id: string) {
+function isUserMade(id: string) {
   return z.uuid().safeParse(id).success
 }
 
@@ -45,14 +43,16 @@ export function insertLibraryAndThemes(
   {library, themes}: AppData,
   now: Date
 ) {
-  for (const {id, name, text} of library.filter(entry => isUsers(entry.id))) {
+  for (const {id, name, text} of library.filter(entry =>
+    isUserMade(entry.id)
+  )) {
     tx.insert(schema.systemPromptLibrary)
       .values({id, name, text, createdAt: now})
       .onConflictDoNothing()
       .run()
   }
 
-  for (const {id, theme} of themes.filter(entry => isUsers(entry.id))) {
+  for (const {id, theme} of themes.filter(entry => isUserMade(entry.id))) {
     tx.insert(schema.themes)
       .values({id, json: JSON.stringify(theme), createdAt: now})
       .onConflictDoNothing()
