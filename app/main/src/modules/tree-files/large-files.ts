@@ -217,8 +217,10 @@ async function withLargeFiles(
 /** Keyed by the file itself, not its path (ADR 0010). */
 const hashed = new Map<string, string>()
 
-function statKey(stat: fs.Stats) {
-  return [stat.dev, stat.ino, stat.size, stat.mtimeMs].join(':')
+function statKey(file: string) {
+  const stat = fs.lstatSync(file, {bigint: true})
+
+  return [stat.dev, stat.ino, stat.size, stat.mtimeNs].join(':')
 }
 
 async function hashOf(file: string) {
@@ -263,7 +265,7 @@ async function hashFor(
   {file, stat}: {file: string; stat: fs.Stats},
   keep: boolean
 ): Promise<LargeFile> {
-  const key = statKey(stat)
+  const key = statKey(file)
   const hash = hashed.get(key) ?? (await hashOf(file))
   hashed.set(key, hash)
 
@@ -425,5 +427,5 @@ async function place(
     fs.rmSync(part, {force: true})
   }
 
-  hashed.set(statKey(fs.statSync(file)), hash)
+  hashed.set(statKey(file), hash)
 }

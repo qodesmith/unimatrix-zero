@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises'
 import path from 'node:path'
 
-const BLOCK_BYTES = 512
+const BLOCK_BYTES = 512n
 
 /**
  * The space a file or folder takes on disk, where the system reports blocks;
@@ -11,7 +11,7 @@ export async function diskUsage(
   target: string,
   seen = new Set<string>()
 ): Promise<number> {
-  const stats = await fs.lstat(target).catch(() => null)
+  const stats = await fs.lstat(target, {bigint: true}).catch(() => null)
 
   if (!stats) return 0
 
@@ -20,7 +20,7 @@ export async function diskUsage(
   if (seen.has(file)) return 0
 
   seen.add(file)
-  const own = stats.blocks ? stats.blocks * BLOCK_BYTES : stats.size
+  const own = Number(stats.blocks ? stats.blocks * BLOCK_BYTES : stats.size)
 
   if (!stats.isDirectory()) return own
 
