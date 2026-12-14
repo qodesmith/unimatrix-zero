@@ -1777,7 +1777,7 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
     }
   }, 180_000)
 
-  it('[dep:codex-unsubscribed-thread-in-memory] answers from the first Reply once a forget follows the app’s copy set back to it, though the loaded thread and the rollout on disk hold a second', async () => {
+  it('[dep:codex-unsubscribe-unloads-thread] answers from the first Reply once a forget follows the app’s copy set back to it, though the loaded thread and the rollout on disk hold a second', async () => {
     if (!folder || !signedIn) return
 
     const home = homeFrom(signedIn)
@@ -1889,7 +1889,7 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
     }
   }, 180_000)
 
-  it('[dep:codex-unsubscribed-thread-in-memory] on one app-server, resumes an unsubscribed thread from memory, answering the second word though the first Reply’s rollout was written back over the file', async () => {
+  it('[dep:codex-unsubscribe-unloads-thread] on one app-server, unloads an unsubscribed thread, so a resume answers from the first Reply’s rollout written back over the file', async () => {
     if (!folder || !signedIn) return
 
     const home = homeFrom(signedIn)
@@ -1957,8 +1957,8 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
         'What is the last word I told you to remember? Reply with that word alone.'
       )
 
-      expect(last).toMatch(/MARMALADE/i)
-      expect(last).not.toMatch(/TEAL/i)
+      expect(last).toMatch(/TEAL/i)
+      expect(last).not.toMatch(/MARMALADE/i)
     } finally {
       await server.close()
       fs.rmSync(home, {recursive: true, force: true})

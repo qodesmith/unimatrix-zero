@@ -857,8 +857,8 @@ it('closes the app-server with a thread holding an MCP server signed in to mid-R
   expect(textOf(third)).toBe(RESUMED.turn(0).text)
 })
 
-it('closes the app-server holding a thread forgotten after a Restore, and the next Prompt resumes it on a new one from the app’s copy, not the longer rollout left on disk', async () => {
-  const codex = await setUp(['started.ndjson', 'resumed.ndjson'])
+it('unsubscribes a thread forgotten after a Restore, and the next Prompt resumes it on the same app-server from the app’s copy, not the longer rollout left on disk', async () => {
+  const codex = await setUp([startedThenResumed()])
   const {projectKey, sessionId} = folderOf(THREAD_ID)
   const saved = codex.store.filesOf(projectKey, sessionId)
 
@@ -875,14 +875,19 @@ it('closes the app-server holding a thread forgotten after a Restore, and the ne
     vendorProgram: codex.vendorProgram,
   })
 
-  await expect
-    .poll(() => codex.reports()[0]?.ended ?? null)
-    .toBe('input-closed')
-
   const third = await codex.reply(THIRD_PROMPT, recordedIn(first))
+  await codex.allClosed()
 
   expect(textOf(third)).toBe(RESUMED.turn(0).text)
-  expect(codex.reports()[1]?.resumedFrom.map(line => line.id)).toEqual([
+  expect(codex.reports()).toHaveLength(1)
+  expect(
+    codex
+      .reports()[0]
+      ?.methods.filter(method =>
+        ['thread/unsubscribe', 'thread/resume'].includes(method)
+      )
+  ).toEqual(['thread/unsubscribe', 'thread/resume'])
+  expect(codex.reports()[0]?.resumedFrom.map(line => line.id)).toEqual([
     THREAD_ID,
     FIRST_TURN,
   ])
@@ -895,58 +900,35 @@ function linesOf(name: string) {
     .filter(Boolean)
 }
 
-/** A second thread's first Reply on the same app-server, after `started`. */
-function startedThenThanked() {
+/** After `started`, the thread unsubscribed and resumed on the same app-server. */
+function startedThenResumed() {
   const started = linesOf('started.ndjson')
-  const thanked = linesOf('thanked.ndjson')
+  const resumed = linesOf('resumed.ndjson')
 
-  const from = thanked.findIndex(line =>
+  const from = resumed.findIndex(line =>
     line.includes('"method":"skills/extraRoots/set"')
   )
 
-  const to = thanked.findIndex(
-    (line, at) => at > from && line.includes('"method":"skills/extraRoots/set"')
-  )
+  const unsubscribe = [
+    {
+      kind: 'in',
+      message: {
+        id: 90,
+        method: 'thread/unsubscribe',
+        params: {threadId: THREAD_ID},
+      },
+    },
+    {kind: 'out', message: {id: 90, result: {status: 'unsubscribed'}}},
+  ].map(step => JSON.stringify(step))
 
-  const file = path.join(folder('uz-recording-'), 'started-thanked.ndjson')
+  const file = path.join(folder('uz-recording-'), 'started-resumed.ndjson')
   fs.writeFileSync(
     file,
-    [
-      ...started.slice(0, -1),
-      ...thanked.slice(from, to),
-      '{"kind":"end"}',
-    ].join('\n')
+    [...started.slice(0, -1), ...unsubscribe, ...resumed.slice(from)].join('\n')
   )
 
   return file
 }
-
-it('resumes a thread forgotten while another thread’s Reply runs on a new app-server, and closes the old one once that Reply ends', async () => {
-  const codex = await setUp([startedThenThanked(), 'resumed.ndjson'])
-
-  const first = await codex.reply(FIRST_PROMPT)
-  const second = await codex.reply(SECOND_PROMPT, recordedIn(first))
-  let third: Streamed[] = []
-  let closedMidReply: string | null = null
-
-  const other = await codex.reply(FIRST_PROMPT, null, {
-    onFirstText: async () => {
-      await codex.driver.forgetSessions({
-        sessionIds: [THREAD_ID],
-        vendorProgram: codex.vendorProgram,
-      })
-      third = await codex.reply(THIRD_PROMPT, recordedIn(second))
-      closedMidReply = codex.reports()[0]?.ended ?? null
-    },
-  })
-
-  expect(textOf(other)).toBe(THANKED.turn(0).text)
-  expect(textOf(third)).toBe(RESUMED.turn(0).text)
-  expect(closedMidReply).toBeNull()
-  await expect
-    .poll(() => codex.reports()[0]?.ended ?? null)
-    .toBe('input-closed')
-})
 
 it('leaves alone a thread a Reply is running on when told to forget it, and the next Prompt continues it on the same app-server', async () => {
   const codex = await setUp(['started.ndjson'])

@@ -108,9 +108,8 @@ export function createAppServers({open, whenIdle, listen}: AppServersOptions) {
     if (running.writing === 0) close(running)
   }
 
-  // Codex keeps a thread in memory once unsubscribed, and resumes it from
-  // there, so only a new app-server reads the rollout written back.
-  function unload(threadIds: string[]) {
+  // A resume on another app-server would find the thread's writer still here.
+  async function unload(threadIds: string[]) {
     const running = current
 
     if (!running) return
@@ -119,10 +118,16 @@ export function createAppServers({open, whenIdle, listen}: AppServersOptions) {
 
     if (held.length === 0) return
 
-    forget(running)
-    running.closeSoon = true
+    running.wake?.()
+    running.writing += 1
 
-    if (running.writing === 0) close(running)
+    try {
+      for (const threadId of held) {
+        await running.server.request('thread/unsubscribe', {threadId})
+      }
+    } finally {
+      release(running)
+    }
   }
 
   return {claim, release, forget, mcpSignedIn, unload}

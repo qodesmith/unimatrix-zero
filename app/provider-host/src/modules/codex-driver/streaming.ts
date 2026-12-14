@@ -172,7 +172,7 @@ export function createCodexReplies(deps: CodexRepliesDeps) {
   async function forgetSessions({sessionIds, vendorProgram}: ForgetRequest) {
     const unused = sessionIds.filter(id => !replyingOn.has(id))
 
-    unload(unused)
+    await unload(unused)
 
     for (const id of unused) removeRollouts(vendorProgram.configDir, id)
   }
