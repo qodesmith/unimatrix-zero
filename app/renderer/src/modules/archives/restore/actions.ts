@@ -5,6 +5,7 @@ import type {Bridge} from '@uz/contract/bridge'
 
 import {turnsKey} from '#modules/turns/main'
 
+import {permissionChoices} from '../restore-permissions'
 import {droppedFileRefusal, restoredLine} from '../restore-words'
 
 type Send = (event: RestoreEvent) => void
@@ -87,18 +88,20 @@ type RestoreInput = RestoreChoices & {
  */
 export async function restoreArchive({
   preview,
-  useArchived,
-  useSettings,
   command,
   send,
   onRestored,
   queryClient,
+  ...choices
 }: RestoreInput) {
+  const {useArchived, useSettings} = choices
+
   const outcome = await command({
     type: 'archive.restore',
     archiveId: preview.archiveId,
     useArchived,
     useSettings,
+    ...permissionChoices(preview, choices),
   })
 
   if (!outcome.ok) {

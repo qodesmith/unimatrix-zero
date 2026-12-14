@@ -43,6 +43,9 @@ const LISBON: RestorePreview = {
   different: [],
   same: [],
   hasSettings: false,
+  permissionMode: {here: 'full-access', archived: null},
+  archivedPermissions: [],
+  ownModesHere: [],
   needed: 40 * MIB,
   free: 100 * GIB,
 }
@@ -137,6 +140,9 @@ it('restores an Archive picked in Settings → Archive & restore, opening it as 
       archiveId: LISBON.archiveId,
       useArchived: [],
       useSettings: false,
+      keepOwnModes: [],
+      keepGrants: [],
+      switchToGlobal: [],
     },
   ])
 })

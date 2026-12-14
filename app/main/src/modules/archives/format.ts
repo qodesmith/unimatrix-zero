@@ -9,12 +9,12 @@ import {z} from 'zod'
 
 export const ARCHIVE_FORMAT_ID = 'unimatrix-zero-archive'
 
-export const ARCHIVE_FORMAT_VERSION = 2
+export const ARCHIVE_FORMAT_VERSION = 3
 
 /**
- * This and the Permission modes below are written out, not imported from the
- * contract: a new value in the app then fails the typecheck in `repliesOf`
- * until the format decides how to hold it.
+ * This, the Permission modes and the grants below are written out, not
+ * imported from the contract: a new value in the app then fails the typecheck
+ * in `document.ts` until the format decides how to hold it.
  */
 const ArchivedReplyStatusSchema = z.enum([
   'streaming',
@@ -29,6 +29,23 @@ const ArchivedPermissionModeSchema = z.enum([
   'auto',
   'auto-accept-edits',
   'supervised',
+])
+
+const ArchivedGrantSchema = z.discriminatedUnion('kind', [
+  z.strictObject({kind: z.literal('edits-in-tree')}),
+  z.strictObject({kind: z.literal('edit'), path: z.string().min(1)}),
+  z.strictObject({
+    kind: z.literal('command'),
+    command: z.string(),
+    outsideSandbox: z.literal(true).optional(),
+  }),
+  z.strictObject({kind: z.literal('host'), host: z.string().min(1)}),
+  z.strictObject({
+    kind: z.literal('mcp-tool'),
+    server: z.string(),
+    tool: z.string(),
+  }),
+  z.strictObject({kind: z.literal('tool'), name: z.string().min(1)}),
 ])
 
 const ShrunkMediaTypeSchema = z.enum(['image/png', 'image/jpeg'])
@@ -173,6 +190,13 @@ export const ArchivedTreeSchema = z.strictObject({
     chatgptRemotePlugins: z.boolean(),
   }),
   setupCommand: z.string().nullable(),
+  /**
+   * Null while it follows the global mode. A version 2 Archive has neither
+   * this nor the grants, so each of its Trees follows the global mode.
+   */
+  permissionMode: ArchivedPermissionModeSchema.nullable().default(null),
+  /** Its "Always allow in this Tree" grants. */
+  grants: z.array(ArchivedGrantSchema).default([]),
   linkedFolder: z
     .strictObject({path: z.string(), sync: z.boolean()})
     .nullable(),

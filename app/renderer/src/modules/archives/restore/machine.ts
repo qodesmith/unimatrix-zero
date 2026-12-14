@@ -4,7 +4,13 @@ import type {RestorePreview, RestoreRequest} from '@uz/contract/archives'
 import {machine} from '#modules/state-machine/main'
 import {archiveFits} from '@uz/contract/archives'
 
-export type RestoreChoices = Omit<RestoreRequest, 'archiveId'>
+export type RestoreChoices = Pick<
+  RestoreRequest,
+  'useArchived' | 'useSettings' | 'keepOwnModes' | 'keepGrants'
+> & {
+  /** Trees here unticked in the narrowing list: they keep their own mode. */
+  keepHere: string[]
+}
 
 type Chosen = RestoreChoices & {preview: RestorePreview}
 
@@ -22,6 +28,13 @@ export type RestoreEvent =
   | {type: 'openFailed'; request: string; error: string}
   | {type: 'chose'; treeId: string; useArchived: boolean}
   | {type: 'settingsChosen'; useSettings: boolean}
+  | {
+      type: 'keepChosen'
+      what: 'ownMode' | 'grants'
+      treeId: string
+      keep: boolean
+    }
+  | {type: 'switchChosen'; treeId: string; switched: boolean}
   | {type: 'restorePressed'}
   | {type: 'deleteConfirmed'}
   | {type: 'deleteCanceled'}
@@ -42,7 +55,10 @@ export function turnsDeleted(
 
 export function changesAnything(
   preview: RestorePreview,
-  {useArchived, useSettings}: RestoreChoices
+  {
+    useArchived,
+    useSettings,
+  }: Pick<RestoreChoices, 'useArchived' | 'useSettings'>
 ) {
   return preview.added.length > 0 || useArchived.length > 0 || useSettings
 }
@@ -53,12 +69,35 @@ function choosing(preview: RestorePreview): RestoreState {
     preview,
     useArchived: [],
     useSettings: false,
+    keepOwnModes: [],
+    keepGrants: [],
+    keepHere: [],
     error: null,
   }
 }
 
-function chosen({preview, useArchived, useSettings}: Chosen): Chosen {
-  return {preview, useArchived, useSettings}
+function chosen({
+  preview,
+  useArchived,
+  useSettings,
+  keepOwnModes,
+  keepGrants,
+  keepHere,
+}: Chosen): Chosen {
+  return {
+    preview,
+    useArchived,
+    useSettings,
+    keepOwnModes,
+    keepGrants,
+    keepHere,
+  }
+}
+
+function toggled(ids: string[], id: string, on: boolean) {
+  if (ids.includes(id) === on) return ids
+
+  return on ? [...ids, id] : ids.filter(other => other !== id)
 }
 
 function openAsked(
@@ -100,11 +139,41 @@ const transitions = {
         error: null,
       }
     },
-    settingsChosen: (state, {useSettings}) => ({
-      ...state,
-      useSettings: state.preview.hasSettings && useSettings,
-      error: null,
-    }),
+    settingsChosen: (state, {useSettings}) => {
+      const next = state.preview.hasSettings && useSettings
+
+      if (next === state.useSettings) return state
+
+      // Like the narrowing prompt, the list starts with every box ticked.
+      return {...state, useSettings: next, keepHere: [], error: null}
+    },
+    keepChosen: (state, {what, treeId, keep}) => {
+      const listed = state.preview.archivedPermissions.some(
+        tree => tree.treeId === treeId
+      )
+
+      if (!listed) return state
+
+      const keeping = what === 'ownMode' ? 'keepOwnModes' : 'keepGrants'
+      const ids = toggled(state[keeping], treeId, keep)
+
+      return ids === state[keeping]
+        ? state
+        : {...state, [keeping]: ids, error: null}
+    },
+    switchChosen: (state, {treeId, switched}) => {
+      const listed = state.preview.ownModesHere.some(
+        tree => tree.treeId === treeId
+      )
+
+      if (!listed) return state
+
+      const keepHere = toggled(state.keepHere, treeId, !switched)
+
+      return keepHere === state.keepHere
+        ? state
+        : {...state, keepHere, error: null}
+    },
     restorePressed: state => {
       const {preview} = state
 
