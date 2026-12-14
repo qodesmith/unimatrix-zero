@@ -326,7 +326,7 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT with MCP servers', () => {
     }
   }, 600_000)
 
-  it('[dep:codex-mcp-sign-in] after a sign-in to an MCP server a Thread holds, the next Prompt sent at once gets a Reply that calls the server', async () => {
+  it('[dep:codex-mcp-sign-in] after a sign-in to an MCP server a Tree has on, the next Prompt sent at once gets a Reply that calls the server', async () => {
     if (!folder || !signedIn) return
 
     const home = homeFrom(signedIn)
