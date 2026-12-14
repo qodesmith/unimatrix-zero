@@ -9,7 +9,7 @@ import type {
 import type {PermissionMode} from '@uz/contract/permissions'
 
 import {schema} from '#modules/database/main'
-import {widerOrEqual} from '@uz/contract/permissions'
+import {listedOnNarrowing, widerOrEqual} from '@uz/contract/permissions'
 import {and, asc, inArray, isNotNull, notInArray} from 'drizzle-orm'
 
 const {trees} = schema
@@ -80,24 +80,31 @@ export function withKeptPermissions(
   }
 }
 
-/** The Trees it switched; ones the Restore writes are left to it. */
+/**
+ * The Trees it switched: those the narrowing prompt lists for this change of
+ * global mode, and ones the Restore writes are left to it.
+ */
 export function switchTreesToGlobal(
   tx: Writer,
   treeIds: string[],
-  written: string[]
+  {
+    written,
+    from,
+    to,
+  }: {written: string[]; from: PermissionMode; to: PermissionMode}
 ) {
-  if (treeIds.length === 0) return []
+  const listed = new Set(
+    listedOnNarrowing(ownModesHere(tx), from, to).map(({treeId}) => treeId)
+  )
+
+  const switching = treeIds.filter(treeId => listed.has(treeId))
+
+  if (switching.length === 0) return []
 
   return tx
     .update(trees)
     .set({permissionMode: null})
-    .where(
-      and(
-        inArray(trees.id, treeIds),
-        notInArray(trees.id, written),
-        isNotNull(trees.permissionMode)
-      )
-    )
+    .where(and(inArray(trees.id, switching), notInArray(trees.id, written)))
     .returning({id: trees.id})
     .all()
     .map(({id}) => id)

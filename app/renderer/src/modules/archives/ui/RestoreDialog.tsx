@@ -56,8 +56,6 @@ import {changesAnything, turnsDeleted} from '../restore/machine'
 import {PreviewGroup} from './PreviewGroup'
 import {NarrowedHere, RestoredPermissions} from './RestorePermissions'
 
-type Shown = PreviewState
-
 const FROM_AN_ARCHIVE = 'Restore from an Archive'
 
 export function RestoreDialog({restore}: {restore: Restore}) {
@@ -124,7 +122,7 @@ function RestoreBody({restore}: {restore: Restore}) {
   }
 }
 
-function Preview({state, restore}: {state: Shown; restore: Restore}) {
+function Preview({state, restore}: {state: PreviewState; restore: Restore}) {
   const {preview} = state
   const fits = archiveFits(preview.needed, preview.free)
   const nothing = nothingToRestoreLine(preview, state)
@@ -190,7 +188,7 @@ function Added({preview}: {preview: RestorePreview}) {
   )
 }
 
-function Different({state, restore}: {state: Shown; restore: Restore}) {
+function Different({state, restore}: {state: PreviewState; restore: Restore}) {
   const {different} = state.preview
 
   if (different.length === 0) return null
@@ -277,7 +275,13 @@ function Skipped({preview}: {preview: RestorePreview}) {
   )
 }
 
-function UseSettings({state, restore}: {state: Shown; restore: Restore}) {
+function UseSettings({
+  state,
+  restore,
+}: {
+  state: PreviewState
+  restore: Restore
+}) {
   const id = useId()
   const widening = wideningMode(state.preview)
 

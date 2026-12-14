@@ -14,6 +14,7 @@ import type {StagedAttachments, StagedStore} from './restore-files'
 import type {RestoredSession} from './restore-sessions'
 import type {RestorePreview, RestoreRequest} from '@uz/contract/archives'
 import type {AppEvent} from '@uz/contract/events'
+import type {PermissionMode} from '@uz/contract/permissions'
 import type {Collection} from '@uz/contract/trees'
 
 import {schema} from '#modules/database/main'
@@ -229,8 +230,10 @@ export function createRestore(deps: RestoreDeps) {
     writing: ArchivedTree[],
     replacing: string[],
     sessions: {archived: ArchivedSession[]; restored: RestoredSession[]},
-    switching: string[]
+    switching: {treeIds: string[]; to: PermissionMode | null}
   ) {
+    const from = deps.settings.read().permissionMode
+
     const kept = new Map(writing.map(tree => [tree.id, keptLinkOf(db, tree)]))
 
     return deps.storage.replacing(replacing, () =>
@@ -251,11 +254,13 @@ export function createRestore(deps: RestoreDeps) {
 
         insertSessions(tx, sessions.restored)
 
-        return switchTreesToGlobal(
-          tx,
-          switching,
-          writing.map(({id}) => id)
-        )
+        return switching.to === null
+          ? []
+          : switchTreesToGlobal(tx, switching.treeIds, {
+              written: writing.map(({id}) => id),
+              from,
+              to: switching.to,
+            })
       })
     )
   }
@@ -379,7 +384,10 @@ export function createRestore(deps: RestoreDeps) {
         writing,
         replacing,
         {archived: archivedSessions, restored},
-        appData ? request.switchToGlobal : []
+        {
+          treeIds: request.switchToGlobal,
+          to: appData?.settings.permissionMode ?? null,
+        }
       )
 
       if (appData) useAppData(appData)

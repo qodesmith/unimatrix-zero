@@ -87,7 +87,7 @@ function restoredTrees(state: PreviewState): RestoredTree[] {
 
 /**
  * Restored Trees whose own mode the global mode doesn't cover, or that hold
- * "Always allow in this Tree" grants: each is dropped unless kept (ADR 0023).
+ * "Always allow in this Tree" grants: each is dropped unless kept.
  */
 export function RestoredPermissions({state, restore}: PermissionsProps) {
   const trees = restoredTrees(state)

@@ -215,4 +215,17 @@ describe('the Trees here with their own mode', () => {
 
     expect(permissionsOf(other, wide).permissionMode).toBe('full-access')
   })
+
+  it('keep a mode the archive’s global mode covers, even when the request names them', async () => {
+    const mine = archiveComputer()
+    mine.settings.update({permissionMode: 'full-access'})
+    const file = await mine.archive({kind: 'everything'})
+    const other = archiveComputer()
+    other.settings.update({permissionMode: 'supervised'})
+    const careful = ownTree(other, 'Careful', 'supervised')
+
+    await restoring(other, file, {useSettings: true, switchToGlobal: [careful]})
+
+    expect(permissionsOf(other, careful).permissionMode).toBe('supervised')
+  })
 })

@@ -290,6 +290,14 @@ describe('the Restore machine', () => {
           keep: false,
         })
       ).toEqual({...choosing, keepGrants: [LISBON]})
+      expect(
+        restoreTransition(choosing, {
+          type: 'keepChosen',
+          what: 'ownMode',
+          treeId: LISBON,
+          keep: false,
+        })
+      ).toBe(choosing)
     })
 
     it('keeps the same state for a Tree the Archive holds no own mode or grants for', () => {
@@ -327,6 +335,13 @@ describe('the Restore machine', () => {
           type: 'switchChosen',
           treeId: LISBON,
           switched: false,
+        })
+      ).toBe(settings)
+      expect(
+        restoreTransition(settings, {
+          type: 'switchChosen',
+          treeId: PARIS,
+          switched: true,
         })
       ).toBe(settings)
     })
