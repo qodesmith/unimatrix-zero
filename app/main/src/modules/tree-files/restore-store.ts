@@ -1,0 +1,174 @@
+import type {Git} from './git'
+
+import {randomUUID} from 'node:crypto'
+import fs from 'node:fs'
+import path from 'node:path'
+import readline from 'node:readline'
+
+import {storeOfTree, storesFolderOf} from './folder'
+import {isStoredLargeFile, largeFileIn, largeFilesOf} from './large-files'
+import {cloneOrCopy} from './location'
+import {removeAll, removeTreeFolders} from './removal'
+import {makeStore} from './store'
+
+/**
+ * Names no repository, so git reads no config from beside the bundle (ADR
+ * 0014).
+ */
+const NO_STORE = '/dev/null'
+
+const OWN_REF = /^refs\/uz\/[\w./-]+$/u
+
+type Queue = <T>(treeId: string, work: () => Promise<T>) => Promise<T>
+
+interface RestoreDeps {
+  userData: string
+  git: Git
+  queue: Queue
+  forget: (treeId: string) => void
+}
+
+export interface StoreSource {
+  bundle: string | null
+  refs: string[]
+  /** Each named by its SHA-256, which the caller has checked. */
+  largeFiles: string[]
+}
+
+async function headerOf(bundle: string) {
+  const input = fs.createReadStream(bundle)
+  const lines = readline.createInterface({input, crlfDelay: Infinity})
+  const header: string[] = []
+
+  try {
+    for await (const line of lines) {
+      if (line === '') break
+
+      header.push(line)
+    }
+  } finally {
+    lines.close()
+    input.destroy()
+  }
+
+  return header
+}
+
+/** Each line after the signature that starts with `-` names a prerequisite. */
+async function bundleHeads(git: Git, bundle: string) {
+  const file = path.resolve(bundle)
+  const listed = await git({store: NO_STORE}, ['bundle', 'list-heads', file])
+
+  if ((await headerOf(file)).some(line => line.startsWith('-'))) {
+    throw new Error(`The bundle ${file} needs commits it doesn’t hold.`)
+  }
+
+  return listed
+    .split('\n')
+    .filter(Boolean)
+    .map(line => {
+      const at = line.indexOf(' ')
+
+      return {ref: line.slice(at + 1), commit: line.slice(0, at)}
+    })
+}
+
+function refuseUnknown({refs, largeFiles}: StoreSource) {
+  for (const ref of refs) {
+    if (!OWN_REF.test(ref)) {
+      throw new Error(`Only the app’s own refs are restored, not ${ref}.`)
+    }
+  }
+
+  for (const file of largeFiles) {
+    if (!isStoredLargeFile(path.basename(file))) {
+      throw new Error(`The large file ${file} isn’t named by its SHA-256.`)
+    }
+  }
+}
+
+/**
+ * Only objects and the refs asked for land, each checked as it comes (ADR
+ * 0014).
+ */
+async function fetchInto(git: Git, store: string, {bundle, refs}: StoreSource) {
+  if (bundle === null || refs.length === 0) return false
+
+  await makeStore(git, store)
+  await git({store}, [
+    '-c',
+    'transfer.fsckObjects=true',
+    'fetch',
+    '--quiet',
+    '--no-tags',
+    '--no-write-fetch-head',
+    '--no-recurse-submodules',
+    path.resolve(bundle),
+    ...refs.map(ref => `${ref}:${ref}`),
+  ])
+
+  return true
+}
+
+async function moveLargeFile(store: string, file: string) {
+  const kept = largeFileIn(store, path.basename(file))
+
+  if (fs.existsSync(kept)) return
+
+  const part = path.join(largeFilesOf(store), `.${randomUUID()}.part`)
+
+  try {
+    await fs.promises.rename(file, part).catch(async () => {
+      await cloneOrCopy(file, part)
+      await fs.promises.rm(file, {force: true})
+    })
+    await fs.promises.chmod(part, 0o444)
+    await fs.promises.rename(part, kept)
+  } finally {
+    await fs.promises.rm(part, {force: true})
+  }
+}
+
+export function createStoreRestore({
+  userData,
+  git,
+  queue,
+  forget,
+}: RestoreDeps) {
+  return {
+    /** Every ref a complete bundle names; rejects any other bundle. */
+    bundleHeads: async (bundle: string) => bundleHeads(git, bundle),
+
+    /**
+     * Replaces the Tree's store, large files and Working copy folders with what
+     * `from` holds: a Tree with no bundle ends with no store. The new store is
+     * made beside the old one first, so a bundle git refuses changes nothing.
+     */
+    async restoreStore(treeId: string, from: StoreSource) {
+      refuseUnknown(from)
+
+      const store = storeOfTree(userData, treeId)
+      const fresh = path.join(storesFolderOf(userData), `${treeId}.restoring`)
+
+      await queue(treeId, async () => {
+        await removeAll(fresh)
+
+        try {
+          const made = await fetchInto(git, fresh, from)
+          forget(treeId)
+          await removeTreeFolders(userData, treeId)
+
+          if (made) await fs.promises.rename(fresh, store)
+        } finally {
+          await removeAll(fresh)
+        }
+
+        if (from.largeFiles.length === 0) return
+
+        fs.mkdirSync(largeFilesOf(store), {recursive: true, mode: 0o700})
+
+        for (const file of from.largeFiles) await moveLargeFile(store, file)
+      })
+    },
+  }
+}

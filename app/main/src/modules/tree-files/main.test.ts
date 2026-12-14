@@ -88,6 +88,7 @@ const noDesktop: Desktop = {
   reveal: unused,
   pickSaveFile: unused,
   pickFolder: unused,
+  pickFile: unused,
   thumbnail: unused,
 }
 

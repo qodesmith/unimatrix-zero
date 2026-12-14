@@ -9,5 +9,7 @@ export interface Desktop {
   reveal: (file: string) => void
   pickSaveFile: (defaultName: string) => Promise<string | null>
   pickFolder: (buttonLabel: string) => Promise<string | null>
+  /** One file with one of `extensions`, each without its dot. */
+  pickFile: (extensions: string[]) => Promise<string | null>
   thumbnail: (file: string) => Promise<string | null>
 }

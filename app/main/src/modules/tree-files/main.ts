@@ -26,6 +26,7 @@ import {notesOf} from './notes'
 import {createTreeQueue} from './queue'
 import {createRemoval} from './removal'
 import {createReplySnapshots} from './reply-snapshots'
+import {createStoreRestore} from './restore-store'
 import {
   changesFrom,
   missesSnapshot,
@@ -58,6 +59,8 @@ export {clearCopies} from './location'
 export {withAppSections} from './section'
 
 export {storesFolderOf, treesFolderOf, workingCopiesFolderOf} from './folder'
+
+export {newCopyFolder} from './folder-rows'
 
 const {replies} = schema
 
@@ -360,6 +363,12 @@ export function createTreeFiles({
     ...files,
     ...removal,
     ...createBundling({git, queue, storeOf}),
+    ...createStoreRestore({
+      userData,
+      git,
+      queue,
+      forget: live.treeDeleted,
+    }),
     folderOfReply,
     threadFolder,
     workInFolder,

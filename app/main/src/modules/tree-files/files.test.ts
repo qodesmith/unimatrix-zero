@@ -51,6 +51,7 @@ function fakeDesktop(): Desktop {
     },
     pickSaveFile: async () => null,
     pickFolder: async () => null,
+    pickFile: async () => null,
     thumbnail: async () => null,
   }
 }

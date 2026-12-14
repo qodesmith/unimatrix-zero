@@ -30,7 +30,7 @@ export function storeExists(store: string) {
   return fs.existsSync(path.join(store, 'HEAD'))
 }
 
-async function makeStore(git: Git, store: string) {
+export async function makeStore(git: Git, store: string) {
   if (storeExists(store)) return
 
   fs.mkdirSync(store, {recursive: true, mode: 0o700})

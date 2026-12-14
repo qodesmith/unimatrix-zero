@@ -45,6 +45,7 @@ const desktop: Desktop = {
   reveal: unused,
   pickSaveFile: unused,
   pickFolder: async () => picked,
+  pickFile: async () => null,
   thumbnail: unused,
 }
 
