@@ -12,6 +12,8 @@ export type RestoreChoices = Pick<
   keepHere: string[]
 }
 
+export type WriteChoices = Pick<RestoreChoices, 'useArchived' | 'useSettings'>
+
 type Chosen = RestoreChoices & {preview: RestorePreview}
 
 export type RestoreState =
@@ -60,10 +62,7 @@ export function turnsDeleted(
 
 export function changesAnything(
   preview: RestorePreview,
-  {
-    useArchived,
-    useSettings,
-  }: Pick<RestoreChoices, 'useArchived' | 'useSettings'>
+  {useArchived, useSettings}: WriteChoices
 ) {
   return preview.added.length > 0 || useArchived.length > 0 || useSettings
 }

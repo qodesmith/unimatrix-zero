@@ -225,7 +225,6 @@ export function createRestore(deps: RestoreDeps) {
     }
   }
 
-  /** The Trees here it switched to the global mode. */
   function writeRows(
     writing: ArchivedTree[],
     replacing: string[],

@@ -1,4 +1,4 @@
-import type {RestoreChoices} from './restore/machine'
+import type {WriteChoices} from './restore/machine'
 import type {RestorePreview} from '@uz/contract/archives'
 import type {DroppedFileError} from '@uz/contract/bridge'
 import type {PermissionMode} from '@uz/contract/permissions'
@@ -84,7 +84,7 @@ export function archivedChoiceLine({
 
 export function nothingToRestoreLine(
   preview: RestorePreview,
-  choices: Pick<RestoreChoices, 'useArchived' | 'useSettings'>
+  choices: WriteChoices
 ) {
   if (changesAnything(preview, choices)) return null
 

@@ -1,6 +1,5 @@
 import type {ReactNode} from 'react'
 
-/** One of the Restore preview's labeled groups. */
 export function PreviewGroup({
   title,
   children,

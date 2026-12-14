@@ -1,10 +1,8 @@
-import type {RestoreChoices} from './restore/machine'
+import type {RestoreChoices, WriteChoices} from './restore/machine'
 import type {RestorePreview} from '@uz/contract/archives'
 import type {ApprovalGrant, PermissionMode} from '@uz/contract/permissions'
 
 import {listedOnNarrowing, widerOrEqual} from '@uz/contract/permissions'
-
-type Choices = Pick<RestoreChoices, 'useArchived' | 'useSettings'>
 
 /** The global mode every comparison uses: the one after the Restore. */
 function globalModeAfter(
@@ -17,7 +15,10 @@ function globalModeAfter(
 }
 
 /** The archived Trees with an own mode or grants that the Restore writes. */
-function writtenPermissions(preview: RestorePreview, {useArchived}: Choices) {
+function writtenPermissions(
+  preview: RestorePreview,
+  {useArchived}: WriteChoices
+) {
   const written = new Set([
     ...preview.added.map(({treeId}) => treeId),
     ...useArchived,
@@ -27,7 +28,7 @@ function writtenPermissions(preview: RestorePreview, {useArchived}: Choices) {
 }
 
 /** Restored Trees whose own mode the global mode doesn't cover. */
-export function widerRestored(preview: RestorePreview, choices: Choices) {
+export function widerRestored(preview: RestorePreview, choices: WriteChoices) {
   const global = globalModeAfter(preview, choices)
 
   return writtenPermissions(preview, choices).flatMap(tree =>
@@ -37,7 +38,7 @@ export function widerRestored(preview: RestorePreview, choices: Choices) {
   )
 }
 
-export function grantsRestored(preview: RestorePreview, choices: Choices) {
+export function grantsRestored(preview: RestorePreview, choices: WriteChoices) {
   return writtenPermissions(preview, choices).filter(
     ({grants}) => grants.length > 0
   )
@@ -53,7 +54,7 @@ interface RestoredTree {
 
 export function restoredTrees(
   preview: RestorePreview,
-  choices: Choices
+  choices: WriteChoices
 ): RestoredTree[] {
   const wide = new Map(
     widerRestored(preview, choices).map(tree => [
@@ -91,7 +92,7 @@ export function wideningMode({globalMode}: RestorePreview) {
  * The Trees here the narrowing prompt would list for the archive's mode. A
  * Tree the Restore replaces takes the archived one's mode instead.
  */
-export function narrowedHere(preview: RestorePreview, choices: Choices) {
+export function narrowedHere(preview: RestorePreview, choices: WriteChoices) {
   const {here, archived} = preview.globalMode
 
   if (!choices.useSettings || archived === null) return []

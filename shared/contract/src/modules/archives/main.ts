@@ -73,7 +73,6 @@ const DifferentTreeSchema = z.strictObject({
   keepsLinkedFolder: z.boolean(),
 })
 
-/** An added or differing Tree's own Permission mode and grants, as archived. */
 const ArchivedPermissionsSchema = z.strictObject({
   treeId: z.uuid(),
   title: z.string().nullable(),
