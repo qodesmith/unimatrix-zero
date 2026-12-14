@@ -2089,8 +2089,10 @@ describe('a Prompt with attachments', () => {
     expect(sent.map(request => request.attachmentFolders)).toEqual(
       [1, 2].map(() => ({own: linksDir(), all: treeAttachmentsDir}))
     )
-    expect(fs.statSync(linkedPdf('report.pdf')).ino).toBe(
-      fs.statSync(path.join(attachmentsDir, PDF_SHA256, 'report.pdf')).ino
+    expect(fs.statSync(linkedPdf('report.pdf'), {bigint: true}).ino).toBe(
+      fs.statSync(path.join(attachmentsDir, PDF_SHA256, 'report.pdf'), {
+        bigint: true,
+      }).ino
     )
   })
 

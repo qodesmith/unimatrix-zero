@@ -4,7 +4,7 @@ import {createHash} from 'node:crypto'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import {afterEach, beforeEach, describe, expect, inject, it} from 'vitest'
+import {afterEach, beforeEach, describe, expect, inject, it, vi} from 'vitest'
 
 import {changedFiles} from './changes'
 import {createGit} from './git'
@@ -28,6 +28,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  vi.restoreAllMocks()
   removeFolder(root)
 })
 
@@ -300,6 +301,28 @@ async function storedSizeOf(commit: string, name: string) {
   return Number(size)
 }
 
+/**
+ * NTFS file IDs carry a sequence number in their top bits, so on Windows
+ * neighboring files can have IDs that a plain number rounds to one value.
+ */
+function withFileIdsPastNumberPrecision() {
+  const {lstatSync} = fs
+  const ids = new Map<bigint, bigint>()
+
+  vi.spyOn(fs, 'lstatSync').mockImplementation((target, options) => {
+    const full = lstatSync(target, {bigint: true, throwIfNoEntry: false})
+
+    if (!full) return lstatSync(target, options)
+
+    const ino = ids.get(full.ino) ?? 2n ** 60n + BigInt(ids.size)
+    ids.set(full.ino, ino)
+
+    return options?.bigint
+      ? Object.assign(full, {ino})
+      : Object.assign(lstatSync(target), {ino: Number(ino)})
+  })
+}
+
 function emptyFolder(name: string): VersionedFolder {
   const folder = path.join(root, name)
   fs.mkdirSync(folder)
@@ -328,6 +351,27 @@ describe('a file of 100 MB or more', () => {
       [firstHash, secondHash].toSorted()
     )
     expect(hashOf(path.join(kept, firstHash))).toBe(firstHash)
+  })
+
+  it('keeps two of the same size and time by their own hashes when file IDs are past what a plain number holds exactly', async () => {
+    writeLarge('first.mp4', 'first')
+    writeLarge('second.mp4', 'second')
+    const sameTime = new Date('2026-12-14T12:00:00.000Z')
+
+    for (const name of ['first.mp4', 'second.mp4']) {
+      fs.utimesSync(path.join(copy.folder, name), sameTime, sameTime)
+    }
+
+    const hashes = ['first.mp4', 'second.mp4'].map(name =>
+      hashOf(path.join(copy.folder, name))
+    )
+
+    withFileIdsPastNumberPrecision()
+    await snapshot('reply-1', null)
+
+    expect(
+      fs.readdirSync(path.join(root, 'store.large-files')).toSorted()
+    ).toEqual(hashes.toSorted())
   })
 
   it('gives a Reply that left it alone its parent’s Snapshot, and keeps it as a small file once it shrinks', async () => {

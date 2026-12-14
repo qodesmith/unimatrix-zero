@@ -281,12 +281,12 @@ describe('the Windows git.exe’s folder', () => {
 
     fs.writeFileSync(shipped, 'first build')
     writeWindowsGitWrapper(folder, program, shipped)
-    const first = fs.statSync(exe).ino
+    const first = fs.statSync(exe, {bigint: true}).ino
     writeWindowsGitWrapper(folder, program, shipped)
 
     expect(fs.readFileSync(exe, 'utf8')).toBe('first build')
     // A copy renamed into place would be a new file.
-    expect(fs.statSync(exe).ino).toBe(first)
+    expect(fs.statSync(exe, {bigint: true}).ino).toBe(first)
 
     fs.writeFileSync(shipped, 'second build')
     writeWindowsGitWrapper(folder, program, shipped)

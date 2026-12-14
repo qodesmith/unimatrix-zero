@@ -256,8 +256,8 @@ describe('adding a file', () => {
     expect(originalOf(first.id)).toBe(path.join(dir, ABC_SHA256, 'one.txt'))
     expect(originalOf(second.id)).toBe(path.join(dir, ABC_SHA256, 'two.txt'))
     expect(fs.readFileSync(originalOf(second.id), 'utf8')).toBe('abc')
-    expect(fs.statSync(originalOf(second.id)).ino).toBe(
-      fs.statSync(originalOf(first.id)).ino
+    expect(fs.statSync(originalOf(second.id), {bigint: true}).ino).toBe(
+      fs.statSync(originalOf(first.id), {bigint: true}).ino
     )
     expect(fs.readdirSync(dir)).toEqual([ABC_SHA256])
   })
@@ -620,11 +620,12 @@ describe('an Extraction', () => {
       })
       expect(
         ['text.txt', 'page-2.jpg', 'page-5.jpg'].map(
-          name => fs.statSync(path.join(linkedFolder, name)).ino
+          name => fs.statSync(path.join(linkedFolder, name), {bigint: true}).ino
         )
       ).toEqual(
         ['text.txt', 'page-2.jpg', 'page-5.jpg'].map(
-          name => fs.statSync(path.join(extractedFolder(), name)).ino
+          name =>
+            fs.statSync(path.join(extractedFolder(), name), {bigint: true}).ino
         )
       )
     })

@@ -45,9 +45,9 @@ export function inWorkingCopy(folder: string, filePath: string) {
   return {file: real, stat}
 }
 
-export function hasExecuteBit(stat: fs.Stats) {
+export function hasExecuteBit(stat: fs.Stats | fs.BigIntStats) {
   // oxlint-disable-next-line no-bitwise -- the mode's execute bits
-  return process.platform !== 'win32' && (stat.mode & 0o111) !== 0
+  return process.platform !== 'win32' && (Number(stat.mode) & 0o111) !== 0
 }
 
 /**
