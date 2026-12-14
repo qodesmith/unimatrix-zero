@@ -1,4 +1,4 @@
-import type {RestoreEvent} from './machine'
+import type {RestoreChoices, RestoreEvent} from './machine'
 import type {QueryClient} from '@tanstack/react-query'
 import type {RestorePreview} from '@uz/contract/archives'
 
@@ -63,10 +63,8 @@ export async function pickArchive({send}: {send: Send}) {
   if (preview !== null) send({type: 'picked', preview})
 }
 
-interface RestoreInput {
+type RestoreInput = RestoreChoices & {
   preview: RestorePreview
-  useArchived: readonly string[]
-  useSettings: boolean
   send: Send
   queryClient: QueryClient
 }
@@ -85,7 +83,7 @@ export async function restoreArchive({
   const outcome = await bridge().send({
     type: 'archive.restore',
     archiveId: preview.archiveId,
-    useArchived: [...useArchived],
+    useArchived,
     useSettings,
   })
 

@@ -1,14 +1,10 @@
 import type {Transitions} from '#modules/state-machine/main'
-import type {RestorePreview} from '@uz/contract/archives'
+import type {RestorePreview, RestoreRequest} from '@uz/contract/archives'
 
 import {machine} from '#modules/state-machine/main'
 import {archiveFits} from '@uz/contract/archives'
 
-export interface RestoreChoices {
-  /** The differing Trees to replace; every other one keeps yours. */
-  useArchived: readonly string[]
-  useSettings: boolean
-}
+export type RestoreChoices = Omit<RestoreRequest, 'archiveId'>
 
 type Chosen = RestoreChoices & {preview: RestorePreview}
 
