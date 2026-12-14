@@ -104,6 +104,21 @@ async function plainTree(computer: ArchiveComputer, title: string) {
   return {treeId, replyId}
 }
 
+/** A Tree whose one Prompt attaches an image with its shrunk copy. */
+async function photoTree(computer: ArchiveComputer) {
+  const treeId = computer.newTree('Photo')
+
+  const photo = await computer.attachments.add(
+    {type: 'pasted', name: 'photo.png', bytes: PNG},
+    JPEG
+  )
+
+  const replyId = await computer.send(treeId, {attachmentIds: [photo.id]})
+  await computer.finish(treeId, replyId)
+
+  return {treeId, replyId}
+}
+
 async function deleteTree(computer: ArchiveComputer, treeId: string) {
   computer.storage.deleting({kind: 'trees', treeIds: [treeId]}, () =>
     computer.trees.delete(treeId)
@@ -732,6 +747,52 @@ describe('an Archive Restore refuses', () => {
 
     await expect(previewOf(computer, extra)).rejects.toThrow(NOT_AN_ARCHIVE)
     await expect(previewOf(computer, changed)).rejects.toThrow(NOT_AN_ARCHIVE)
+  })
+
+  it('a hostile Archive whose attachment or shrunk copy is named for other bytes, at the preview', async () => {
+    const computer = archiveComputer()
+    const {treeId} = await photoTree(computer)
+    const file = await computer.archive({kind: 'tree', treeId})
+
+    for (const listed of [
+      `attachments/${sha256(PNG)}`,
+      `attachments/shrunk/${sha256(JPEG)}.jpg`,
+    ]) {
+      const hostile = rewritten(file, entries => {
+        expect(entries[listed]).toBeDefined()
+        entries[listed] = PDF
+      })
+
+      await expect(previewOf(computer, hostile)).rejects.toThrow(NOT_AN_ARCHIVE)
+    }
+  })
+
+  it('an Archive whose attachment bytes don’t match its manifest, with Use archived, before any row is written', async () => {
+    const computer = archiveComputer()
+    const {treeId, replyId} = await photoTree(computer)
+    const file = await computer.archive({kind: 'tree', treeId})
+    const below = await computer.send(treeId, {parentReplyId: replyId})
+    await computer.finish(treeId, below)
+    const mine = turnsOf(computer, treeId)
+
+    const entries = unzipSync(fs.readFileSync(file))
+    const listed = `attachments/${sha256(PNG)}`
+    const damaged = path.join(computer.userData, 'damaged.uzarchive')
+    fs.writeFileSync(
+      damaged,
+      zipSync({
+        ...entries,
+        [listed]: (entries[listed] ?? new Uint8Array()).map(byte => 255 - byte),
+      })
+    )
+
+    const restore = computer.restoring()
+    const {archiveId} = await restore.open(computer.drop(damaged))
+
+    await expect(
+      restore.restore({archiveId, useArchived: [treeId], useSettings: false})
+    ).rejects.toThrow(NOT_AN_ARCHIVE)
+    expect(turnsOf(computer, treeId)).toEqual(mine)
   })
 
   it('an Archive of everything without its Settings, before Also use the Settings shows', async () => {

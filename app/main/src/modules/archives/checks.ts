@@ -1,4 +1,4 @@
-import type {ArchivedSessionLine, ArchivedTree} from './format'
+import type {ArchiveManifest, ArchivedSessionLine, ArchivedTree} from './format'
 import type {ProviderId} from '@uz/contract/providers'
 
 import {AttachmentMediaTypeSchema} from '@uz/contract/attachments'
@@ -12,6 +12,9 @@ const SHA256 = /^[\da-f]{64}$/u
 const CLAUDE_PROJECT_KEY = /^[\dA-Za-z-]+$/u
 
 const CODEX_PROJECT_KEY = 'codex'
+
+const ATTACHMENT_FILE =
+  /^attachments\/(?:shrunk\/(?<shrunk>[^/.]+)\.[^/]+|(?<original>[^/]+))$/u
 
 function refuseUnless(condition: boolean) {
   if (!condition) throw new UnreadableArchive()
@@ -128,4 +131,17 @@ export function checkSessionLine(
 
 export function checkLargeFile(name: string, sha256: string) {
   refuseUnless(SHA256.test(name) && name === sha256)
+}
+
+/**
+ * A Restore writes an attachment under the hash in its name, where the user's
+ * next copy of that file would find it.
+ */
+export function checkAttachmentFiles(files: ArchiveManifest['files']) {
+  for (const {path: listed, sha256} of files) {
+    const groups = ATTACHMENT_FILE.exec(listed)?.groups
+    const name = groups?.shrunk ?? groups?.original
+
+    if (name !== undefined) refuseUnless(name === sha256)
+  }
 }

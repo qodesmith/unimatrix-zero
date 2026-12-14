@@ -10,7 +10,7 @@ import type {Turns} from '#modules/turns/main'
 import type {ArchivedSession, ArchivedTree} from './format'
 import type {ArchiveReader} from './reader'
 import type {AppData} from './restore-app-data'
-import type {StagedStore} from './restore-files'
+import type {StagedAttachments, StagedStore} from './restore-files'
 import type {KeptLink} from './restore-rows'
 import type {RestoredSession} from './restore-sessions'
 import type {RestorePreview, RestoreRequest} from '@uz/contract/archives'
@@ -29,13 +29,17 @@ import {randomUUID} from 'node:crypto'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 
-import {checkTree} from './checks'
+import {checkAttachmentFiles, checkTree} from './checks'
 import {compareTrees} from './compare'
 import {ARCHIVE_PATHS, ArchivedTreeSchema} from './format'
 import {freeOn} from './free-space'
 import {UnreadableArchive, readArchive} from './reader'
 import {insertLibraryAndThemes, readAppData} from './restore-app-data'
-import {restoreAttachmentFiles, stageStore} from './restore-files'
+import {
+  restoreAttachmentFiles,
+  stageAttachments,
+  stageStore,
+} from './restore-files'
 import {insertTree} from './restore-rows'
 import {insertSessions, readSessions, replaceSessions} from './restore-sessions'
 import {uniqueSessions} from './sessions'
@@ -81,6 +85,7 @@ export type Restore = ReturnType<typeof createRestore>
 
 async function treesOf(reader: ArchiveReader) {
   const read: ArchivedTree[] = []
+  checkAttachmentFiles(reader.manifest.files)
 
   for (const {id} of reader.manifest.trees) {
     const tree = await reader.json(ARCHIVE_PATHS.tree(id), ArchivedTreeSchema)
@@ -212,15 +217,14 @@ export function createRestore(deps: RestoreDeps) {
   }
 
   async function putBackFiles(
-    reader: ArchiveReader,
     writing: ArchivedTree[],
-    stores: Map<string, StagedStore>
+    staged: {attachments: StagedAttachments; stores: Map<string, StagedStore>}
   ) {
-    await restoreAttachmentFiles(reader, attachments, writing)
+    await restoreAttachmentFiles(attachments, staged.attachments)
     attachments.makeTreeLinks(writing.map(({id}) => id))
 
     for (const tree of writing) {
-      const store = stores.get(tree.id)
+      const store = staged.stores.get(tree.id)
 
       if (store) await treeFiles.restoreStore(tree.id, store)
     }
@@ -303,14 +307,16 @@ export function createRestore(deps: RestoreDeps) {
         stores.set(tree.id, await stageStore(reader, treeFiles, tree, staging))
       }
 
-      // A Reply may have started while the stores were staged.
+      const files = await stageAttachments(reader, writing, staging)
+
+      // A Reply may have started while the files were staged.
       waitForReply(replacing)
       writeRows(writing, replacing, {archived: archivedSessions, restored})
 
       if (appData) useAppData(appData)
 
       deps.forgetSessions(archivedSessions)
-      await putBackFiles(reader, writing, stores)
+      await putBackFiles(writing, {attachments: files, stores})
       announce(writing, replacing)
 
       await rebuildExtractions(writing)

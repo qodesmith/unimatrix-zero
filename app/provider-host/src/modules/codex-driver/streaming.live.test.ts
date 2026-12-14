@@ -52,7 +52,7 @@ import {portFree} from './port'
 import {createRecorder} from './recording'
 import {RECORDINGS} from './replay'
 import {NOT_ENTITLED, SIGN_IN_PORT} from './sign-in'
-import {CONTEXT_COMPACTION} from './wire'
+import {AgentMessageItemSchema, CONTEXT_COMPACTION} from './wire'
 
 const folder = process.env.UZ_LIVE_CODEX_PROGRAM
 const signedIn = process.env.UZ_LIVE_CODEX_HOME
@@ -1885,6 +1885,82 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
       idle.pass()
       await Promise.all(exits)
     } finally {
+      fs.rmSync(home, {recursive: true, force: true})
+    }
+  }, 180_000)
+
+  it('[dep:codex-unsubscribed-thread-in-memory] on one app-server, resumes an unsubscribed thread from memory, answering the second word though the first Reply’s rollout was written back over the file', async () => {
+    if (!folder || !signedIn) return
+
+    const home = homeFrom(signedIn)
+
+    const server = await startAppServer(
+      spawnCodex,
+      {command: programIn(folder), args: codexArgs(process.platform)},
+      {cwd: home, env: codexEnvironment(withEmptyHome(), home)}
+    )
+
+    const settings = {
+      cwd: workingCopy(),
+      model: MODEL,
+      approvalPolicy: 'never',
+      sandbox: 'read-only',
+      developerInstructions: 'You answer in as few words as you can.',
+    } as const
+
+    async function answer(threadId: string, text: string) {
+      const done = Promise.withResolvers<string>()
+      let said = ''
+
+      const unlisten = server.listen(heard => {
+        if (heard.method === 'item/completed') {
+          const message = AgentMessageItemSchema.safeParse(heard.params.item)
+
+          if (message.success) said = message.data.text
+        }
+
+        if (heard.method === 'turn/completed') {
+          const {status, error} = heard.params.turn
+
+          if (status === 'completed') done.resolve(said)
+          else done.reject(new Error(error?.message ?? 'The turn failed'))
+        }
+      })
+
+      try {
+        await server.request('turn/start', {
+          threadId,
+          input: [{type: 'text', text, text_elements: []}],
+        })
+
+        return await done.promise
+      } finally {
+        unlisten()
+      }
+    }
+
+    try {
+      const {thread} = await server.request('thread/start', settings)
+
+      if (thread.path === null) throw new Error('Codex named no rollout')
+
+      await answer(thread.id, 'Remember the word TEAL.')
+      const firstReply = fs.readFileSync(thread.path)
+      await answer(thread.id, 'Now remember the word MARMALADE.')
+
+      await server.request('thread/unsubscribe', {threadId: thread.id})
+      fs.writeFileSync(thread.path, firstReply)
+      await server.request('thread/resume', {threadId: thread.id, ...settings})
+
+      const last = await answer(
+        thread.id,
+        'What is the last word I told you to remember? Reply with that word alone.'
+      )
+
+      expect(last).toMatch(/MARMALADE/i)
+      expect(last).not.toMatch(/TEAL/i)
+    } finally {
+      await server.close()
       fs.rmSync(home, {recursive: true, force: true})
     }
   }, 180_000)

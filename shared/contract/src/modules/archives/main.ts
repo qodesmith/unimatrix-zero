@@ -51,7 +51,7 @@ export function archiveFits(bytes: number, free: number) {
   return spaceNeededFor(bytes) <= free
 }
 
-const RestoredTreeSchema = z.strictObject({
+const TreeTurnsSchema = z.strictObject({
   treeId: z.uuid(),
   title: z.string().nullable(),
   turns: z.int().nonnegative(),
@@ -73,9 +73,9 @@ export const RestorePreviewSchema = z.strictObject({
   archiveId: z.uuid(),
   name: z.string().min(1),
   createdAt: z.iso.datetime(),
-  added: z.array(RestoredTreeSchema),
+  added: z.array(TreeTurnsSchema),
   different: z.array(DifferentTreeSchema),
-  same: z.array(RestoredTreeSchema),
+  same: z.array(TreeTurnsSchema),
   /** Only an Archive of everything holds Settings. */
   hasSettings: z.boolean(),
   /**

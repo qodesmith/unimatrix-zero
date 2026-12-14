@@ -55,11 +55,11 @@ export function compareTrees(db: Reader, archived: ArchivedTree[]) {
 
   for (const tree of archived) {
     const theirs = archivedTurns(tree)
-    const named = {treeId: tree.id, title: tree.title, turns: theirs.size}
+    const treeTurns = {treeId: tree.id, title: tree.title, turns: theirs.size}
     const ours = localTurns(db, tree.id)
 
     if (ours === null) {
-      compared.added.push(named)
+      compared.added.push(treeTurns)
       continue
     }
 
@@ -67,7 +67,7 @@ export function compareTrees(db: Reader, archived: ArchivedTree[]) {
     const localOnly = countMissing(ours, theirs)
 
     if (archivedOnly === 0 && localOnly === 0) {
-      compared.same.push(named)
+      compared.same.push(treeTurns)
     } else {
       compared.different.push({
         treeId: tree.id,

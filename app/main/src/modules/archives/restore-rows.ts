@@ -93,7 +93,7 @@ function insertAttachments(tx: Writer, tree: ArchivedTree) {
   }
 }
 
-/** A Prompt goes in after the Reply it answers, its Reply after it. */
+/** A Prompt goes in after the Reply it follows, its Reply after it. */
 function insertTurns(
   tx: Writer,
   tree: ArchivedTree,

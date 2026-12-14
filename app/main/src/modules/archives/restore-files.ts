@@ -109,14 +109,35 @@ export async function stageStore(
   )
 }
 
-/** Each file once by hash, under every name a row gives it. */
-export async function restoreAttachmentFiles(
+type ShrunkCopy = NonNullable<ArchivedTree['attachments'][number]['shrunk']>
+
+export interface StagedAttachments {
+  originals: {sha256: string; names: string[]; staged: string}[]
+  shrunk: {copy: ShrunkCopy; staged: string}[]
+}
+
+/** Unzips `archived` to the same path under `folder`. */
+async function staged(reader: ArchiveReader, archived: string, folder: string) {
+  const target = path.join(folder, archived)
+  await fs.mkdir(path.dirname(target), {recursive: true})
+  await reader.extract(archived, target)
+
+  return target
+}
+
+/**
+ * Unzips each attachment once by hash, with every name a row gives it, and
+ * each shrunk copy into `folder`. A damaged one fails here, before any row is
+ * written.
+ */
+export async function stageAttachments(
   reader: ArchiveReader,
-  attachments: Pick<Attachments, 'restoreOriginal' | 'restoreShrunk'>,
-  trees: ArchivedTree[]
-) {
+  trees: ArchivedTree[],
+  folder: string
+): Promise<StagedAttachments> {
   const names = new Map<string, Set<string>>()
   const all = trees.flatMap(tree => tree.attachments)
+  const result: StagedAttachments = {originals: [], shrunk: []}
 
   for (const {sha256, name} of all) {
     if (sha256 !== null)
@@ -129,19 +150,43 @@ export async function restoreAttachmentFiles(
     // Gone from disk when the Archive was made: the row stays, missing.
     if (!reader.has(archived)) continue
 
-    await attachments.restoreOriginal(sha256, [...named], async target =>
-      reader.extract(archived, target)
+    result.originals.push({
+      sha256,
+      names: [...named],
+      staged: await staged(reader, archived, folder),
+    })
+  }
+
+  const shrunk = new Map<string, ShrunkCopy>()
+
+  for (const {shrunk: copy} of all) {
+    if (copy)
+      shrunk.set(ARCHIVE_PATHS.shrunk(copy.sha256, copy.mediaType), copy)
+  }
+
+  for (const [archived, copy] of shrunk) {
+    if (!reader.has(archived)) continue
+
+    result.shrunk.push({copy, staged: await staged(reader, archived, folder)})
+  }
+
+  return result
+}
+
+/** Moves each staged file into place. */
+export async function restoreAttachmentFiles(
+  attachments: Pick<Attachments, 'restoreOriginal' | 'restoreShrunk'>,
+  {originals, shrunk}: StagedAttachments
+) {
+  for (const {sha256, names, staged: file} of originals) {
+    await attachments.restoreOriginal(sha256, names, async target =>
+      fs.rename(file, target)
     )
   }
 
-  for (const {shrunk} of all) {
-    const archived =
-      shrunk && ARCHIVE_PATHS.shrunk(shrunk.sha256, shrunk.mediaType)
-
-    if (!shrunk || !archived || !reader.has(archived)) continue
-
-    await attachments.restoreShrunk(shrunk, async target =>
-      reader.extract(archived, target)
+  for (const {copy, staged: file} of shrunk) {
+    await attachments.restoreShrunk(copy, async target =>
+      fs.rename(file, target)
     )
   }
 }
