@@ -16,6 +16,9 @@ export const schema = {...tables, ...toolTables, ...searchTables}
 
 export type Database = NodeSQLiteDatabase & {$client: DatabaseSync}
 
+/** What a read view allows: queries, no writes. */
+export type ReadOnlyDatabase = Pick<Database, 'select' | 'all'>
+
 const KEPT_BACKUPS = 3
 const NUMBERED_BACKUP_NAME = /^unimatrix-(\d+)\.sqlite$/
 const UUID_BACKUP_NAME = /^unimatrix-[\da-f-]{36}\.sqlite$/
@@ -100,6 +103,35 @@ export function openDatabase({file, migrationsFolder}: OpenOptions): Database {
   client.exec('PRAGMA foreign_keys = ON')
 
   return db
+}
+
+/**
+ * A second, read-only connection that sees the data as it stands now until
+ * `close`, while the app keeps writing on its own (WAL). Needs `db` on disk.
+ */
+export function openReadView(db: Database) {
+  const file = db.$client.location()
+
+  if (file === null) throw new Error('An in-memory database has no read view.')
+
+  const client = new DatabaseSync(file, {readOnly: true})
+
+  try {
+    client.exec('PRAGMA busy_timeout = 5000')
+    client.exec('BEGIN')
+    // A transaction fixes what it sees at its first read.
+    client.prepare('SELECT 1 FROM sqlite_master LIMIT 1').get()
+  } catch (error) {
+    client.close()
+    throw error
+  }
+
+  const view: ReadOnlyDatabase = drizzle({client})
+
+  return {
+    db: view,
+    close: () => client.close(),
+  }
 }
 
 function appliedMigrations(client: DatabaseSync): string[] {

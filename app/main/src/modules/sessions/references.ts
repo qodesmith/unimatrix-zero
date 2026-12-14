@@ -1,4 +1,4 @@
-import type {Database} from '#modules/database/main'
+import type {Database, ReadOnlyDatabase} from '#modules/database/main'
 import type {ProviderId} from '@uz/contract/providers'
 
 import {schema} from '#modules/database/main'
@@ -52,7 +52,7 @@ const SizeRowSchema = z.object({
 })
 
 /** The app's copy of each session, keyed by `sessionKey`. */
-export function sessionSizes(db: Database) {
+export function sessionSizes(db: ReadOnlyDatabase) {
   const rows = db.all(
     sql`SELECT provider, session_id, sum(bytes) AS bytes FROM (
         SELECT provider, session_id, length(entry) AS bytes FROM session_entries

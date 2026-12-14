@@ -4,6 +4,7 @@ import type {TreeFiles} from '#modules/tree-files/main'
 import type {Turns} from '#modules/turns/main'
 import type {ArchivesDeps} from './main'
 import type {HostCommand} from '@uz/contract/host'
+import type {ProviderId} from '@uz/contract/providers'
 
 import {createAttachments} from '#modules/attachments/main'
 import {openDatabase, schema} from '#modules/database/main'
@@ -63,8 +64,11 @@ let turns: Turns
 let attachments: Attachments
 
 beforeEach(() => {
-  db = openDatabase({file: ':memory:', migrationsFolder})
   userData = fs.mkdtempSync(path.join(os.tmpdir(), 'uz-archives-'))
+  db = openDatabase({
+    file: path.join(userData, 'data', 'unimatrix.sqlite'),
+    migrationsFolder,
+  })
   attachmentsDir = path.join(userData, 'attachments')
   saveTo = fs.mkdtempSync(path.join(os.tmpdir(), 'uz-archive-saved-'))
   picked = path.join(saveTo, 'saved.uzarchive')
@@ -201,14 +205,19 @@ function startOf(replyId: string) {
 interface SendOptions {
   attachmentIds?: string[]
   parentReplyId?: string | null
+  provider?: ProviderId
 }
 
 async function send(
   treeId: string,
-  {attachmentIds = [], parentReplyId = null}: SendOptions = {}
+  {
+    attachmentIds = [],
+    parentReplyId = null,
+    provider = 'claude',
+  }: SendOptions = {}
 ) {
   const sent = turns.sendPrompt({
-    model: {provider: 'claude', model: 'fake'},
+    model: {provider, model: 'fake'},
     treeId,
     parentReplyId,
     text: 'Hi',
@@ -222,8 +231,12 @@ async function send(
   return sent.reply.id
 }
 
-async function finish(treeId: string, replyId: string) {
-  turns.hostEvent('claude', {
+async function finish(
+  treeId: string,
+  replyId: string,
+  provider: ProviderId = 'claude'
+) {
+  turns.hostEvent(provider, {
     type: 'RUN_FINISHED',
     treeId,
     replyId,
@@ -232,11 +245,15 @@ async function finish(treeId: string, replyId: string) {
   await Promise.all(snapshots)
 }
 
-function keepSession(replyId: string, sessionId: string) {
+function linkSession(replyId: string, sessionId: string) {
   db.update(schema.replies)
     .set({sessionId})
     .where(eq(schema.replies.id, replyId))
     .run()
+}
+
+function keepSession(replyId: string, sessionId: string) {
+  linkSession(replyId, sessionId)
 
   db.insert(schema.sessionEntries)
     .values({
@@ -249,6 +266,37 @@ function keepSession(replyId: string, sessionId: string) {
       entry: Buffer.from('{"type":"user"}'),
     })
     .run()
+}
+
+function keepCodexSession(replyId: string, sessionId: string) {
+  linkSession(replyId, sessionId)
+
+  db.insert(schema.sessionFiles)
+    .values({
+      provider: 'chatgpt',
+      projectKey: 'project',
+      sessionId,
+      path: 'rollout.jsonl',
+      data: Buffer.from('{"type":"session_meta"}'),
+    })
+    .run()
+}
+
+function sessionLinesIn(bytes: Uint8Array | undefined) {
+  return text(bytes)
+    .trim()
+    .split('\n')
+    .map(line => ArchivedSessionLineSchema.parse(JSON.parse(line)))
+}
+
+function checkpointAfterWrite(treeId: string) {
+  db.update(schema.trees)
+    .set({title: 'Budget 2'})
+    .where(eq(schema.trees.id, treeId))
+    .run()
+
+  // A reader still open keeps this write's frames, so the log can't be emptied.
+  return db.$client.prepare('PRAGMA wal_checkpoint(TRUNCATE)').get()
 }
 
 function sha256(bytes: Uint8Array) {
@@ -403,10 +451,7 @@ describe('archiving one Tree', () => {
     )
 
     expect(
-      text(entries['sessions/claude/session-Budget.jsonl'])
-        .trim()
-        .split('\n')
-        .map(line => ArchivedSessionLineSchema.parse(JSON.parse(line)))
+      sessionLinesIn(entries['sessions/claude/session-Budget.jsonl'])
     ).toEqual([
       {
         kind: 'entry',
@@ -721,5 +766,100 @@ describe('archiving everything', () => {
 
     expect(contents?.name).toBe('Unimatrix Zero 2026-12-13.uzarchive')
     expect(contents?.parts.appData).toBeGreaterThan(0)
+  })
+})
+
+describe('saving while the app keeps writing', () => {
+  it('holds each session as it was when the save began, without a Claude entry or a Codex file written while it saves', async () => {
+    const treeId = newTree('Budget')
+    const claude = await send(treeId)
+    await finish(treeId, claude)
+    keepSession(claude, 'session-claude')
+
+    const codex = await send(treeId, {
+      parentReplyId: claude,
+      provider: 'chatgpt',
+    })
+
+    await finish(treeId, codex, 'chatgpt')
+    keepCodexSession(codex, 'session-codex')
+
+    const archives = newArchives({
+      desktop: {
+        pickSaveFile: async () => {
+          db.insert(schema.sessionEntries)
+            .values({
+              provider: 'claude',
+              projectKey: 'project',
+              sessionId: 'session-claude',
+              subpath: '',
+              position: 1,
+              uuid: 'entry-2',
+              entry: Buffer.from('{"type":"assistant"}'),
+            })
+            .run()
+
+          db.update(schema.sessionFiles)
+            .set({data: Buffer.from('{"type":"turn_context"}')})
+            .where(eq(schema.sessionFiles.sessionId, 'session-codex'))
+            .run()
+
+          return picked
+        },
+      },
+    })
+
+    expect(await archives.save({kind: 'tree', treeId})).toEqual({saved: true})
+
+    const entries = readArchive(picked ?? '')
+
+    expect(
+      sessionLinesIn(entries['sessions/claude/session-claude.jsonl'])
+    ).toEqual([
+      {
+        kind: 'entry',
+        projectKey: 'project',
+        subpath: '',
+        position: 0,
+        uuid: 'entry-1',
+        data: Buffer.from('{"type":"user"}').toString('base64'),
+      },
+    ])
+    expect(
+      sessionLinesIn(entries['sessions/chatgpt/session-codex.jsonl'])
+    ).toEqual([
+      {
+        kind: 'file',
+        projectKey: 'project',
+        path: 'rollout.jsonl',
+        data: Buffer.from('{"type":"session_meta"}').toString('base64'),
+      },
+    ])
+  })
+
+  it('closes its read connection when a save fails partway', async () => {
+    const {treeId} = await fixtureTree('Budget')
+
+    const archives = newArchives({
+      freeSpace: async () => {
+        fs.rmSync(path.join(attachmentsDir, sha256(PDF)), {recursive: true})
+
+        return free
+      },
+    })
+
+    await expect(archives.save({kind: 'tree', treeId})).rejects.toThrow(
+      CANT_READ_OWN_FILES
+    )
+
+    expect(checkpointAfterWrite(treeId)).toMatchObject({busy: 0})
+  })
+
+  it('closes its read connection once it has sized an Archive', async () => {
+    const {treeId} = await fixtureTree('Budget')
+
+    await newArchives().contents({kind: 'tree', treeId})
+
+    expect(checkpointAfterWrite(treeId)).toMatchObject({busy: 0})
   })
 })
