@@ -23,6 +23,8 @@ interface AppServersOptions {
 export function createAppServers({open, whenIdle, listen}: AppServersOptions) {
   let current: Running | null = null
   let starting: Promise<Running> | null = null
+  // Codex refuses a resume elsewhere while a closing app-server still holds the thread.
+  const closing = new Set<Promise<void>>()
 
   function forget(running: Running) {
     if (current === running) current = null
@@ -35,6 +37,8 @@ export function createAppServers({open, whenIdle, listen}: AppServersOptions) {
   }
 
   async function start(vendorProgram: SignInRequest) {
+    await Promise.all(closing)
+
     const server = await open(vendorProgram)
     server.listen(listen)
 
@@ -56,6 +60,10 @@ export function createAppServers({open, whenIdle, listen}: AppServersOptions) {
   function close(running: Running) {
     running.wake?.()
     forget(running)
+
+    const {exited} = running.server
+    closing.add(exited)
+    void exited.then(() => closing.delete(exited))
     void running.server.close()
   }
 
