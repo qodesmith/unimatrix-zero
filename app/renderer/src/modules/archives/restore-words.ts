@@ -7,8 +7,6 @@ import {formatSize} from '@uz/contract/sizes'
 
 import {changesAnything} from './restore/machine'
 
-const ARCHIVED_ON = new Intl.DateTimeFormat('en-US', {dateStyle: 'long'})
-
 export const USE_SETTINGS_LABEL = 'Also use the Settings from this archive'
 
 const USE_SETTINGS = `check ${USE_SETTINGS_LABEL}`
@@ -98,7 +96,7 @@ export function restoreSpaceLine(needed: number, free: number) {
 }
 
 export function archivedOnLine(createdAt: string) {
-  return `Archived ${ARCHIVED_ON.format(new Date(createdAt))}`
+  return `Archived ${new Date(createdAt).toLocaleDateString('en-US', {dateStyle: 'long'})}`
 }
 
 export function restoredLine(restored: number, useSettings: boolean) {

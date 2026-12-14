@@ -1,7 +1,7 @@
 import type {RestorePreview} from '@uz/contract/archives'
 
 import {GIB, MIB} from '@uz/contract/sizes'
-import {describe, expect, it} from 'vitest'
+import {afterEach, describe, expect, it, vi} from 'vitest'
 
 import {
   archivedChoiceLine,
@@ -13,6 +13,10 @@ import {
   restoreSpaceLine,
   restoredLine,
 } from './restore-words'
+
+afterEach(() => {
+  vi.unstubAllEnvs()
+})
 
 const LISBON = '00000000-0000-4000-8000-000000000001'
 
@@ -143,9 +147,11 @@ it('says how much space a Restore needs and how much is free', () => {
   )
 })
 
-it('says when the Archive was made', () => {
+it('says when the Archive was made, in local time', () => {
+  vi.stubEnv('TZ', 'Pacific/Kiritimati')
+
   expect(archivedOnLine('2026-12-13T12:00:00.000Z')).toBe(
-    'Archived December 13, 2026'
+    'Archived December 14, 2026'
   )
 })
 

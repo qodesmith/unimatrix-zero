@@ -103,7 +103,7 @@ async function treesOf(reader: ArchiveReader) {
 function bytesNeeded(reader: ArchiveReader, archived: ArchivedTree[]) {
   return archived.reduce(
     (sum, {id}) => sum + reader.sizeOf(ARCHIVE_PATHS.bundle(id)),
-    reader.total
+    reader.unzippedSize
   )
 }
 

@@ -116,8 +116,11 @@ export interface StagedAttachments {
   shrunk: {copy: ShrunkCopy; staged: string}[]
 }
 
-/** Unzips `archived` to the same path under `folder`. */
-async function staged(reader: ArchiveReader, archived: string, folder: string) {
+async function unzipUnder(
+  reader: ArchiveReader,
+  archived: string,
+  folder: string
+) {
   const target = path.join(folder, archived)
   await fs.mkdir(path.dirname(target), {recursive: true})
   await reader.extract(archived, target)
@@ -153,7 +156,7 @@ export async function stageAttachments(
     result.originals.push({
       sha256,
       names: [...named],
-      staged: await staged(reader, archived, folder),
+      staged: await unzipUnder(reader, archived, folder),
     })
   }
 
@@ -167,26 +170,28 @@ export async function stageAttachments(
   for (const [archived, copy] of shrunk) {
     if (!reader.has(archived)) continue
 
-    result.shrunk.push({copy, staged: await staged(reader, archived, folder)})
+    result.shrunk.push({
+      copy,
+      staged: await unzipUnder(reader, archived, folder),
+    })
   }
 
   return result
 }
 
-/** Moves each staged file into place. */
 export async function restoreAttachmentFiles(
   attachments: Pick<Attachments, 'restoreOriginal' | 'restoreShrunk'>,
   {originals, shrunk}: StagedAttachments
 ) {
-  for (const {sha256, names, staged: file} of originals) {
+  for (const {sha256, names, staged} of originals) {
     await attachments.restoreOriginal(sha256, names, async target =>
-      fs.rename(file, target)
+      fs.rename(staged, target)
     )
   }
 
-  for (const {copy, staged: file} of shrunk) {
+  for (const {copy, staged} of shrunk) {
     await attachments.restoreShrunk(copy, async target =>
-      fs.rename(file, target)
+      fs.rename(staged, target)
     )
   }
 }

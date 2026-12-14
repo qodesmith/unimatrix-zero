@@ -229,8 +229,7 @@ export async function readArchive(file: string) {
 
       sizeOf: (path: string) => files.get(path)?.size ?? 0,
 
-      /** The bytes it holds once unzipped. */
-      total: manifest.files.reduce((sum, {size}) => sum + size, 0),
+      unzippedSize: manifest.files.reduce((sum, {size}) => sum + size, 0),
 
       /** Null when the Archive has no such file. */
       async json<Schema extends z.ZodType>(path: string, schema: Schema) {
