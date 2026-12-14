@@ -1,4 +1,4 @@
-import type {Database} from '#modules/database/main'
+import type {ReadOnlyDatabase} from '#modules/database/main'
 import type {ArchivedSession, ArchivedSessionLine} from './format'
 
 import {schema} from '#modules/database/main'
@@ -23,7 +23,7 @@ function lineOf(line: ArchivedSessionLine) {
 
 /** The app's copy of a session, as opaque bytes (ADR 0004). */
 export function sessionLines(
-  db: Database,
+  db: ReadOnlyDatabase,
   {provider, sessionId}: ArchivedSession
 ) {
   const entries = db

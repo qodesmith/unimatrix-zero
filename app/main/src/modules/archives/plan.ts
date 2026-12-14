@@ -1,4 +1,4 @@
-import type {Database} from '#modules/database/main'
+import type {ReadOnlyDatabase} from '#modules/database/main'
 import type {TreeFiles} from '#modules/tree-files/main'
 import type {ArchivedTree} from './format'
 import type {ArchiveEntry} from './zip'
@@ -17,7 +17,7 @@ import {OwnFilesUnreadable} from './unreadable'
 import {fileEntry, jsonEntry, sizeOfEntries} from './zip'
 
 export interface PlanDeps {
-  db: Database
+  db: ReadOnlyDatabase
   attachmentsDir: string
   treeFiles: Pick<TreeFiles, 'largeFilesSize' | 'storeSize'>
 }
@@ -93,7 +93,7 @@ function sessionsOf(documents: ArchivedTree[]) {
   return uniqueSessions(documents.flatMap(document => document.sessions))
 }
 
-function sessionEntries(db: Database, documents: ArchivedTree[]) {
+function sessionEntries(db: ReadOnlyDatabase, documents: ArchivedTree[]) {
   return sessionsOf(documents).map((session): ArchiveEntry => ({
     path: ARCHIVE_PATHS.session(session.provider, session.sessionId),
     compress: true,
@@ -105,7 +105,7 @@ function base64Length(bytes: number) {
   return Math.ceil(bytes / 3) * 4
 }
 
-function sessionBytes(db: Database, documents: ArchivedTree[]) {
+function sessionBytes(db: ReadOnlyDatabase, documents: ArchivedTree[]) {
   const sizes = sessionSizes(db)
 
   return sessionsOf(documents).reduce(

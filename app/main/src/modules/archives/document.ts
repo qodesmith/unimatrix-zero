@@ -1,4 +1,4 @@
-import type {Database} from '#modules/database/main'
+import type {ReadOnlyDatabase} from '#modules/database/main'
 import type {ArchivedTree} from './format'
 
 import {schema} from '#modules/database/main'
@@ -20,7 +20,7 @@ const {
   workingCopies,
 } = schema
 
-type Reader = Pick<Database, 'select' | 'all'>
+type Reader = ReadOnlyDatabase
 
 function iso(at: Date) {
   return at.toISOString()

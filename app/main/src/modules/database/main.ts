@@ -16,6 +16,9 @@ export const schema = {...tables, ...toolTables, ...searchTables}
 
 export type Database = NodeSQLiteDatabase & {$client: DatabaseSync}
 
+/** What a read view allows: queries, no writes. */
+export type ReadOnlyDatabase = Pick<Database, 'select' | 'all'>
+
 const KEPT_BACKUPS = 3
 const NUMBERED_BACKUP_NAME = /^unimatrix-(\d+)\.sqlite$/
 const UUID_BACKUP_NAME = /^unimatrix-[\da-f-]{36}\.sqlite$/
@@ -123,8 +126,10 @@ export function openReadView(db: Database) {
     throw error
   }
 
+  const view: ReadOnlyDatabase = drizzle({client})
+
   return {
-    db: drizzle({client}),
+    db: view,
     close: () => client.close(),
   }
 }

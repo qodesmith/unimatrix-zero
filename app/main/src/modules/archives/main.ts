@@ -1,4 +1,4 @@
-import type {Database} from '#modules/database/main'
+import type {Database, ReadOnlyDatabase} from '#modules/database/main'
 import type {SettingsStore} from '#modules/settings/main'
 import type {SystemPrompts} from '#modules/system-prompts/main'
 import type {Themes} from '#modules/themes/main'
@@ -118,7 +118,7 @@ export function createArchives(deps: ArchivesDeps) {
     return `${safeName(tree ? treeName(tree) : '', 'Tree')}${ARCHIVE_EXTENSION}`
   }
 
-  async function plan(db: Database, target: ArchiveTarget) {
+  async function plan(db: ReadOnlyDatabase, target: ArchiveTarget) {
     const treeIds = treeIdsOf(target)
 
     if (treeIds === null) return null

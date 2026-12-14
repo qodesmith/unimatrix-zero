@@ -847,7 +847,23 @@ describe('saving while the app keeps writing', () => {
       .where(eq(schema.trees.id, treeId))
       .run()
 
-    // A reader still open would keep the log from being emptied.
+    // A reader still open keeps this write's frames, so the log can't be emptied.
+    expect(
+      db.$client.prepare('PRAGMA wal_checkpoint(TRUNCATE)').get()
+    ).toMatchObject({busy: 0})
+  })
+
+  it('closes its read connection once it has sized an Archive', async () => {
+    const {treeId} = await fixtureTree('Budget')
+
+    await newArchives().contents({kind: 'tree', treeId})
+
+    db.update(schema.trees)
+      .set({title: 'Budget 2'})
+      .where(eq(schema.trees.id, treeId))
+      .run()
+
+    // A reader still open keeps this write's frames, so the log can't be emptied.
     expect(
       db.$client.prepare('PRAGMA wal_checkpoint(TRUNCATE)').get()
     ).toMatchObject({busy: 0})
