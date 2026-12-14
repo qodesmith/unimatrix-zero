@@ -777,25 +777,27 @@ describe('saving while the app keeps writing', () => {
     keepCodexSession(codex, 'session-codex')
 
     const archives = newArchives({
-      freeSpace: async () => {
-        db.insert(schema.sessionEntries)
-          .values({
-            provider: 'claude',
-            projectKey: 'project',
-            sessionId: 'session-claude',
-            subpath: '',
-            position: 1,
-            uuid: 'entry-2',
-            entry: Buffer.from('{"type":"assistant"}'),
-          })
-          .run()
+      desktop: {
+        pickSaveFile: async () => {
+          db.insert(schema.sessionEntries)
+            .values({
+              provider: 'claude',
+              projectKey: 'project',
+              sessionId: 'session-claude',
+              subpath: '',
+              position: 1,
+              uuid: 'entry-2',
+              entry: Buffer.from('{"type":"assistant"}'),
+            })
+            .run()
 
-        db.update(schema.sessionFiles)
-          .set({data: Buffer.from('{"type":"turn_context"}')})
-          .where(eq(schema.sessionFiles.sessionId, 'session-codex'))
-          .run()
+          db.update(schema.sessionFiles)
+            .set({data: Buffer.from('{"type":"turn_context"}')})
+            .where(eq(schema.sessionFiles.sessionId, 'session-codex'))
+            .run()
 
-        return free
+          return picked
+        },
       },
     })
 
