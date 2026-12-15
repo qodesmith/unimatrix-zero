@@ -74,6 +74,15 @@ const CLAUDE_ACCOUNT_FAILURES: Partial<
   verification_required: 'needs-verification',
 }
 
+/**
+ * Typed in Codex's protocol; the pinned Codex sends neither (`signed-out` in
+ * codex-driver).
+ */
+const UnauthorizedSchema = z.union([
+  z.literal('unauthorized'),
+  z.record(z.string(), z.looseObject({httpStatusCode: z.literal(401)})),
+])
+
 const CODEX_LIMITS: unknown[] = ['usageLimitExceeded', 'rateLimitExceeded']
 
 function limitReached(message: string, resetsAt?: number): RunFailure {
@@ -152,6 +161,10 @@ export function codexFailureOf(
 ): RunFailure {
   if (codexErrorInfo === 'contextWindowExceeded') {
     return {code: 'too-long', message}
+  }
+
+  if (UnauthorizedSchema.safeParse(codexErrorInfo).success) {
+    return {code: 'signed-out', message}
   }
 
   if (

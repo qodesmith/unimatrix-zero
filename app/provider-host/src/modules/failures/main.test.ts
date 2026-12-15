@@ -311,6 +311,16 @@ it.each<[string, CodexSignals, string]>([
     {codexErrorInfo: 'contextWindowExceeded'},
     'too-long',
   ],
+  [
+    'an unauthorized sign-in, even after lost-stream retries',
+    {codexErrorInfo: 'unauthorized', retryErrorInfo: CODEX_LOST_RETRY},
+    'signed-out',
+  ],
+  [
+    'a 401 Codex stopped retrying',
+    {codexErrorInfo: {responseTooManyFailedAttempts: {httpStatusCode: 401}}},
+    'signed-out',
+  ],
 ])('names %s on Codex as %s', (_, signals, code) => {
   expect(codexFailureOf(MESSAGE, signals)).toEqual({code, message: MESSAGE})
 })

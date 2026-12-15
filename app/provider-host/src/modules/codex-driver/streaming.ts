@@ -37,6 +37,7 @@ import {createRestore} from './restore'
 import {createTurnReviews} from './reviews'
 import {folderOf, readRollouts, removeRollouts, saveSession} from './rollouts'
 import {createAppServers} from './running'
+import {signedOutIf} from './signed-out'
 import {skillRulesOf} from './skills'
 import {createSubagents} from './subagents'
 import {configOf} from './threads'
@@ -309,7 +310,7 @@ export function createCodexReplies(deps: CodexRepliesDeps) {
         if (finished?.status === 'failed') {
           subagents.abandon()
 
-          return {finished}
+          return {finished: await signedOutIf(server, finished)}
         }
 
         if (finished === null || subagents.running) continue

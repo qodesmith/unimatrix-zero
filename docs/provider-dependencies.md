@@ -191,6 +191,17 @@ An entry that goes stale on the app side in a PR that moves no pin and leaves th
 - **Changed by:** upgrade
 - **Check:** `[dep:claude-api-retry]` in `claude-driver`: a Reply whose connections are refused gets `api_retry` messages, and the driver reports the wait. A Reply a local stand-in API throttles with a 429 gets one with `error_status: 429` and `error: 'rate_limit'`, the driver reports a busy wait, and Stop ends it, since a throttle under the watchdog doesn't end on its own.
 
+### An expired Claude sign-in named by the assistant message
+
+- **Id:** `claude-authentication-failed`
+- **Kind:** D
+- **Provider:** Claude
+- **Relies on:** when the OAuth session expired and `claude` couldn't refresh it, it sends an assistant message with `error: 'authentication_failed'` (the SDK's `SDKAssistantMessageError`), `isApiErrorMessage: true` and `apiErrorStatus: null`, before the turn fails. Seen on Agent SDK 0.3.307, with the text `Failed to authenticate: OAuth session expired and could not be refreshed`. The other account errors in the same union, `oauth_org_not_allowed`, `account_on_hold` and `verification_required`, are typed but weren't seen.
+- **App side:** `failures` names a Reply whose last assistant message had `authentication_failed` as `signed-out`, before it looks at any other field, and main then sets Claude signed out. The other three each get their own failure line.
+- **User would see:** an expired sign-in shown as the vendor's raw text, with Retry on and failing the same way, and no band asking to sign in again.
+- **Changed by:** upgrade
+- **Check:** none: an expired sign-in can't be made on demand, and a made-up token fails differently.
+
 ### `claude` is heard within a minute of the Prompt
 
 - **Id:** `claude-heard-within-a-minute`
@@ -659,6 +670,17 @@ An entry that goes stale on the app side in a PR that moves no pin and leaves th
 - **User would see:** a Reply that looks as if it's still writing while Codex waits for the network, unless the OS also reports offline. If `httpStatusCode` changed, "Reconnecting…" while the server is busy, pointing at a connection that's fine.
 - **Changed by:** upgrade
 - **Check:** `[dep:codex-retry-notice]` in `codex-driver`: a Reply whose connections are refused for a while gets `error` notifications with `willRetry: true`, and completes once they're let through. A Reply a local stand-in API throttles with a 429 and `retry-after` gets ones whose `codexErrorInfo` is `responseStreamDisconnected` with `httpStatusCode: 429`, the driver reports a busy wait, and the Reply fails as `limit-reached` once Codex stops retrying.
+
+### An expired ChatGPT sign-in leaves Codex with no account
+
+- **Id:** `codex-signed-out-account`
+- **Kind:** D/W
+- **Provider:** ChatGPT
+- **Relies on:** Codex fails a turn on an expired sign-in it can't refresh as a lost connection: `codexErrorInfo: 'other'` after `responseStreamDisconnected` retries, with `401` only in the text (`workspace routing discovery unauthorized (401)`), never the typed `unauthorized` or an `httpStatusCode` of 401. `account/read` with `refreshToken: false` then answers `account: null`, while it still names the account through a lost network. No `account/updated` comes when the account goes. Seen on Codex 0.163.0 with made-up tokens; a token that truly expired logged `401 Unauthorized: Provided authentication token is expired` with `token_expired`.
+- **App side:** `codex-driver` reads `account/read`, without a refresh, after a turn that failed as `connection-lost` or `provider-error`, and names the failure `signed-out` when no account comes back. `failures` also names the typed `unauthorized` and a 401 `signed-out`, which Codex doesn't send yet.
+- **User would see:** if `account/read` kept the account, an expired sign-in shown as "Connection lost", with Retry on and failing the same way. If Codex starts sending `unauthorized`, the read is no longer needed.
+- **Changed by:** upgrade + drift. The server decides how it refuses a token.
+- **Check:** none: an expired sign-in can't be made on demand, and a made-up token fails differently.
 
 ### Codex is sent a Prompt again after an app-server dies
 

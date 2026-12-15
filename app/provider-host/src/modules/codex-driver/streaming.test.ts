@@ -4913,7 +4913,10 @@ it('interrupts the running Subagents of a Reply whose own turn failed', async ()
         turn: {
           ...params.turn,
           status: 'failed',
-          error: {message: 'Stand-in failure.', codexErrorInfo: null},
+          error: {
+            message: 'Stand-in failure.',
+            codexErrorInfo: 'contextWindowExceeded',
+          },
         },
       })
     )
