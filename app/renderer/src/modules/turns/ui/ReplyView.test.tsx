@@ -522,18 +522,24 @@ it('says a Reply re-read the whole conversation, and says nothing on another', a
   ).toHaveLength(1)
 })
 
-it('says a Reply whose Snapshot couldn’t be written has its files not saved, and says nothing on another', async () => {
+it('says a Reply whose Snapshot couldn’t be written has its files not saved until the next Reply, and says nothing on another', async () => {
   const screen = await renderSaved(
     {status: 'complete', filesNotSaved: true},
     {status: 'complete'}
   )
 
   await expect
-    .element(screen.getByText('Files not saved for this Reply'))
+    .element(
+      screen.getByText(
+        'Files not saved for this Reply. The next Reply saves them.'
+      )
+    )
     .toBeVisible()
-  expect(screen.getByText('Files not saved for this Reply').all()).toHaveLength(
-    1
-  )
+  expect(
+    screen
+      .getByText('Files not saved for this Reply. The next Reply saves them.')
+      .all()
+  ).toHaveLength(1)
 })
 
 it('shows Busy, retrying… while the latest retry is for a busy server, under the offline label, until the next content, keeping the text so far', async () => {

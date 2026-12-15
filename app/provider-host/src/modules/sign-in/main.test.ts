@@ -1,7 +1,7 @@
 import type {SignInUpdate} from '@uz/contract/providers'
 import type {DownloadProgress} from '@uz/vendor-program'
 
-import {GIB, MIB} from '@uz/contract/sizes'
+import {MIB} from '@uz/contract/sizes'
 import {NotEnoughSpace} from '@uz/vendor-program'
 import {expect, it} from 'vitest'
 
@@ -55,7 +55,7 @@ it('cancels the download', async () => {
 
 // oxlint-disable-next-line require-yield -- refused before any progress
 async function* refused(): AsyncGenerator<DownloadProgress> {
-  throw new NotEnoughSpace(GIB + 200 * MIB, 800 * MIB)
+  throw new NotEnoughSpace(200 * MIB, 800 * MIB)
 }
 
 it('names the Provider and the space a download needs when the disk is too full', async () => {

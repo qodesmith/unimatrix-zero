@@ -13,7 +13,7 @@ import {
   SIGN_IN_CANCELED,
   signInFailed,
 } from '@uz/contract/providers'
-import {GIB, formatSize} from '@uz/contract/sizes'
+import {notEnoughSpaceFor} from '@uz/contract/sizes'
 import {NotEnoughSpace} from '@uz/vendor-program'
 
 export type UserInput =
@@ -27,10 +27,10 @@ export interface Attempt<Input extends object> {
   canceled: () => boolean
 }
 
-function noSpace(provider: ProviderId, {needed, free}: NotEnoughSpace) {
+function noSpace(provider: ProviderId, {bytes, free}: NotEnoughSpace) {
   return signInFailed(
     'no-space',
-    `Downloading ${PROVIDER_NAMES[provider]} needs ${formatSize(needed)} free, with ${formatSize(GIB)} to spare, and only ${formatSize(free)} is free. Free up space, then try again.`
+    `${notEnoughSpaceFor(`Downloading ${PROVIDER_NAMES[provider]}`, bytes, free)}. Free up space, then try again.`
   )
 }
 

@@ -1,7 +1,7 @@
 import type {SignInRequest} from '@uz/contract/host'
 import type {SignInUpdate} from '@uz/contract/providers'
 
-import {fitsOnDisk, formatSize, spaceNeededFor} from '@uz/contract/sizes'
+import {fitsOnDisk, notEnoughSpaceFor} from '@uz/contract/sizes'
 import {createHash} from 'node:crypto'
 import {createReadStream} from 'node:fs'
 import fs from 'node:fs/promises'
@@ -22,14 +22,12 @@ interface ReadyOptions {
 }
 
 export class NotEnoughSpace extends Error {
-  readonly needed: number
+  readonly bytes: number
   readonly free: number
 
-  constructor(needed: number, free: number) {
-    super(
-      `The download needs ${formatSize(needed)} free and only ${formatSize(free)} is free.`
-    )
-    this.needed = needed
+  constructor(bytes: number, free: number) {
+    super(`${notEnoughSpaceFor('The download', bytes, free)}.`)
+    this.bytes = bytes
     this.free = free
   }
 }
@@ -117,7 +115,7 @@ export async function* getProgramReady(
   const free = await freeSpace(target.path)
 
   if (!fitsOnDisk(build.size, free)) {
-    throw new NotEnoughSpace(spaceNeededFor(build.size), free)
+    throw new NotEnoughSpace(build.size, free)
   }
 
   const partial = `${target.path}.download`

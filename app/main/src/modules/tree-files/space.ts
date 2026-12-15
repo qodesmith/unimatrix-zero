@@ -19,7 +19,7 @@ export async function snapshotSize(
   return [...entries.values()].reduce((sum, {size}) => sum + size, 0)
 }
 
-interface CopySpaceDeps {
+interface WorkingCopySpaceDeps {
   db: Database
   userData: string
   git: Git
@@ -27,13 +27,13 @@ interface CopySpaceDeps {
   report: (error: Error) => void
 }
 
-export function createCopySpace({
+export function createWorkingCopySpace({
   db,
   userData,
   git,
   freeSpace,
   report,
-}: CopySpaceDeps) {
+}: WorkingCopySpaceDeps) {
   /** A Snapshot it can't size counts as empty: the fill reports why. */
   async function sizeOf(treeId: string, commit: string | null) {
     try {

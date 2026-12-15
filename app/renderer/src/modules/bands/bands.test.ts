@@ -144,8 +144,8 @@ it.each([
   ],
   [
     {kind: 'critical-disk', free: GIB / 2},
-    'Your disk is nearly full (512 MiB left).',
-    'Replies keep running, but new Working copies, Archives, restores and downloads wait until you free up space.',
+    'Your disk is almost out of space (512 MiB left).',
+    'Replies keep running, but anything that needs more room on it is refused until you free up space.',
   ],
 ] satisfies [Band, string, string][])(
   'says what %o means and what to expect',

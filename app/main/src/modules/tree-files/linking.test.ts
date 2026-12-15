@@ -1112,8 +1112,9 @@ describe('Put this Thread in the folder', () => {
     expect(failures).toEqual([])
   })
 
-  it('refuses when the folder’s disk lacks room for the Thread’s files and 1 GiB more, saying so, and changes nothing', async () => {
+  it('refuses when the folder’s disk lacks room for the Thread’s files and 1 GiB more, saying so, before it saves a Snapshot, and changes nothing', async () => {
     const {project, inFolder, fork, forkCopy} = await twoThreads()
+    write(project, {'notes.md': 'The user’s'})
     const inProject = bytesIn(project)
     // The Thread's files, b.txt and plan.md, are 7 bytes.
     free = 800 * MIB
@@ -1131,6 +1132,18 @@ describe('Put this Thread in the folder', () => {
     expect(linkedFolder()?.replyId).toBe(inFolder)
     expect(bytesIn(project)).toEqual(inProject)
     expect(fs.existsSync(forkCopy)).toBe(true)
+    expect(
+      execFileSync(
+        gitProgram,
+        [
+          '--git-dir',
+          path.join(storesFolderOf(userData), `${treeId}.git`),
+          'for-each-ref',
+          'refs/uz/swaps/',
+        ],
+        {encoding: 'utf8'}
+      )
+    ).toBe('')
 
     free = GIB + 7
     await treeFiles.putThreadInFolder(treeId, fork)

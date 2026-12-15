@@ -34,7 +34,7 @@ import {
   snapshotPairs,
   snapshotRows,
 } from './snapshot-rows'
-import {createCopySpace} from './space'
+import {createWorkingCopySpace} from './space'
 import {storeExists} from './store'
 import {createUserEdits} from './user-edits'
 import {
@@ -321,7 +321,7 @@ export function createTreeFiles({
     return {id: row.id, folder, ready}
   }
 
-  const {lackingSpaceFor} = createCopySpace({
+  const {lackingSpaceFor} = createWorkingCopySpace({
     db,
     userData,
     git,

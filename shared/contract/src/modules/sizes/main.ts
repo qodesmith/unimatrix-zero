@@ -26,11 +26,15 @@ export function formatSize(bytes: number) {
   return `${rounded(value)} ${UNITS[unit]}`
 }
 
-/** What a large write needs free: its size plus 1 GiB to spare. */
 export function spaceNeededFor(bytes: number) {
   return bytes + GIB
 }
 
 export function fitsOnDisk(bytes: number, free: number) {
   return spaceNeededFor(bytes) <= free
+}
+
+/** The sentence a refused write starts with, before its next step. */
+export function notEnoughSpaceFor(doing: string, bytes: number, free: number) {
+  return `${doing} needs ${formatSize(spaceNeededFor(bytes))} free, with ${formatSize(GIB)} to spare, and only ${formatSize(free)} is free`
 }

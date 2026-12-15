@@ -2,7 +2,13 @@ import {
   ApprovalGrantSchema,
   PermissionModeSchema,
 } from '#modules/permissions/main'
-import {BytesSchema, GIB, formatSize, spaceNeededFor} from '#modules/sizes/main'
+import {
+  BytesSchema,
+  GIB,
+  formatSize,
+  notEnoughSpaceFor,
+  spaceNeededFor,
+} from '#modules/sizes/main'
 import {z} from 'zod'
 
 export const ARCHIVE_EXTENSION = '.uzarchive'
@@ -127,5 +133,5 @@ export const RestoreRequestSchema = z.strictObject({
 export type RestoreRequest = z.infer<typeof RestoreRequestSchema>
 
 export function restoreNotEnoughSpace(needed: number, free: number) {
-  return `Restoring this Archive needs ${formatSize(spaceNeededFor(needed))} free, with ${formatSize(GIB)} to spare, and only ${formatSize(free)} is free. Free up space, then try again.`
+  return `${notEnoughSpaceFor('Restoring this Archive', needed, free)}. Free up space, then try again.`
 }

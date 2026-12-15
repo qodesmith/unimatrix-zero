@@ -146,7 +146,7 @@ describe('a disk without room for the build plus 1 GiB', () => {
 
     await expect(refused).rejects.toThrow(NotEnoughSpace)
     await expect(refused).rejects.toMatchObject({
-      needed: 1000 + GIB,
+      bytes: 1000,
       free: 1000 + GIB - 1,
     })
     expect(freeSpace).toHaveBeenCalledWith(target.path)

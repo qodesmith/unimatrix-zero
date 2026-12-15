@@ -114,7 +114,6 @@ export function createDiskSpace({
   }
 }
 
-/** Checks at once, then every minute. */
 export function startDiskSpace(
   userData: string,
   trees: Pick<Trees, 'list'>,

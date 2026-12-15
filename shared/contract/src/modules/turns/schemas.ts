@@ -138,7 +138,6 @@ export const ReplySchema = z.strictObject({
   model: z.string(),
   systemPromptId: z.uuid(),
   files: z.array(ChangedFileSchema),
-  /** Its Snapshot couldn't be written, as on a full disk. */
   filesNotSaved: z.literal(true).optional(),
   createdAt: z.iso.datetime(),
 })

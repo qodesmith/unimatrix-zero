@@ -184,7 +184,7 @@ export function ReplyView({
       {!streaming && <ChangedFiles reply={reply} content={content} />}
       {reply.filesNotSaved && (
         <span className="text-xs text-muted-foreground">
-          Files not saved for this Reply
+          Files not saved for this Reply. The next Reply saves them.
         </span>
       )}
       {streaming && <StreamingLine replyId={reply.id} />}
