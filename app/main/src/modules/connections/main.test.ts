@@ -443,7 +443,7 @@ function signedOut() {
   return connections
 }
 
-it('marks a connected Provider signed out once a Reply finds its sign-in expired, until the next launch and past host restarts', () => {
+it('marks a connected Provider signed out once a Reply finds its sign-in expired, through a relaunch and past its host reporting ready again', () => {
   const connections = signedOut()
 
   expect(published.at(-1)).toEqual({

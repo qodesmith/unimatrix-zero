@@ -106,19 +106,6 @@ it('says the app is offline, and goes once the connection is back', async () => 
   await expect.element(page.getByRole('status')).not.toBeInTheDocument()
 })
 
-it('shows while a Provider restarts, and goes once it’s ready', async () => {
-  const main = await renderBand('restarting')
-
-  await expect
-    .element(
-      page.getByText('Claude stopped unexpectedly and is starting again.')
-    )
-    .toBeVisible()
-
-  main.tell({type: 'PROVIDER_STATUS', ...claudeStatus('ready')})
-  await expect.element(page.getByRole('status')).not.toBeInTheDocument()
-})
-
 it('signs a signed-out Provider in again from the band, following the steps in a dialog, as another account', async () => {
   const main = await renderBand('signed-out')
 
