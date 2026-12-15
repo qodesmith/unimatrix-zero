@@ -1,12 +1,42 @@
+import type {ProviderId} from '@uz/contract/providers'
 import type {Reply} from '@uz/contract/turns'
 
-import {useProviderStatus} from '#modules/connections/main'
+import {useConnections, useProviderStatus} from '#modules/connections/main'
 import {useOnline} from '#modules/online/main'
 import {Button} from '#shadcn/ui/button'
 
 import {useReplyRun} from '../reply-run/use-reply-run'
 import {useReply} from '../use-live-reply'
-import {describeFailure, retryHeldBecause} from './failure-words'
+import {
+  describeFailure,
+  retryHeldBecause,
+  retryHeldForSignIn,
+} from './failure-words'
+
+interface HeldWordsProps {
+  provider: ProviderId
+  words: string
+  opensSignIn: boolean
+}
+
+function HeldWords({provider, words, opensSignIn}: HeldWordsProps) {
+  const {openSignInAgain} = useConnections()
+
+  if (!opensSignIn) {
+    return <span className="text-xs text-muted-foreground">{words}</span>
+  }
+
+  return (
+    <Button
+      size="xs"
+      variant="link"
+      className="h-auto px-0 text-xs font-normal text-muted-foreground"
+      onClick={() => void openSignInAgain(provider)}
+    >
+      {words}
+    </Button>
+  )
+}
 
 function RetryControls({reply}: {reply: Reply}) {
   const {state, retry} = useReplyRun(reply.treeId, reply.id)
@@ -26,7 +56,11 @@ function RetryControls({reply}: {reply: Reply}) {
         Retry
       </Button>
       {held ? (
-        <span className="text-xs text-muted-foreground">{held}</span>
+        <HeldWords
+          provider={reply.provider}
+          words={held}
+          opensSignIn={retryHeldForSignIn(online, providerStatus)}
+        />
       ) : (
         state.status === 'retryRefused' && (
           <span className="text-xs text-destructive">{state.error}</span>

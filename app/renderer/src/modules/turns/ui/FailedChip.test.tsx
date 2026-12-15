@@ -254,7 +254,7 @@ it('holds Retry while offline, saying so, and frees it once the connection is ba
   expect(screen.getByText(/Offline/).query()).toBeNull()
 })
 
-it('holds Retry while Claude is signed out, saying how to free it', async () => {
+it('holds Retry while Claude is signed out, saying how to free it, and opens sign-in from those words', async () => {
   main = fakeMain('signed-out')
   globalThis.window.uz = main
   const screen = await renderSaved(failed(lost))
@@ -262,7 +262,12 @@ it('holds Retry while Claude is signed out, saying how to free it', async () => 
   await expect
     .element(screen.getByRole('button', {name: 'Retry'}))
     .toBeDisabled()
+
+  await screen
+    .getByRole('button', {name: 'Sign in to Claude again to retry'})
+    .click()
+
   await expect
-    .element(screen.getByText('Sign in to Claude again to retry'))
+    .element(screen.getByRole('dialog', {name: 'Sign in to Claude again'}))
     .toBeVisible()
 })

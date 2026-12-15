@@ -28,6 +28,13 @@ export function retryHeldBecause(
   return NOT_READY[status](PROVIDER_NAMES[provider])
 }
 
+export function retryHeldForSignIn(
+  online: boolean,
+  status: ProviderStatus['status'] | null
+) {
+  return online && status === 'signed-out'
+}
+
 const RESET_TIME = {hour: 'numeric', minute: '2-digit'} as const
 
 const wholeNumber = new Intl.NumberFormat()

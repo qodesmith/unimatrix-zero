@@ -3,7 +3,11 @@ import type {RunFailure} from '@uz/contract/turns'
 
 import {afterEach, expect, it, vi} from 'vitest'
 
-import {describeFailure, retryHeldBecause} from './failure-words'
+import {
+  describeFailure,
+  retryHeldBecause,
+  retryHeldForSignIn,
+} from './failure-words'
 
 afterEach(() => {
   vi.unstubAllEnvs()
@@ -81,5 +85,16 @@ it.each([
   'holds Retry while Claude is %s: "%s"',
   (status, reason) => {
     expect(retryHeldBecause(true, status, 'claude')).toBe(reason)
+  }
+)
+
+it.each([
+  ['signed out', true, 'signed-out', true],
+  ['signed out while offline', false, 'signed-out', false],
+  ['not connected', true, 'not-connected', false],
+] satisfies [string, boolean, ProviderStatus['status'], boolean][])(
+  'opens sign-in from the words holding Retry while Claude is %s: %s',
+  (_, online, status, opens) => {
+    expect(retryHeldForSignIn(online, status)).toBe(opens)
   }
 )
