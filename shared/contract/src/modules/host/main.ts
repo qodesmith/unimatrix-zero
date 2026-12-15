@@ -290,6 +290,11 @@ export const HostCommandSchema = z.discriminatedUnion('type', [
     request: SignInRequestSchema,
   }),
   z.strictObject({type: z.literal('sign-in.page-opened')}),
+  /** Ends the sign-in and keeps the vendor program; answered by `SIGN_OUT_FINISHED`. */
+  z.strictObject({
+    type: z.literal('sign-out'),
+    vendorProgram: SignInRequestSchema,
+  }),
   /** Sent to each host it starts, once main has read the login shell. */
   z.strictObject({
     type: z.literal('login-shell.path'),
@@ -350,6 +355,16 @@ export const SandboxProbedMessage = z.strictObject({
 
 export type SandboxProbed = Omit<z.infer<typeof SandboxProbedMessage>, 'type'>
 
+export const SignOutFinishedMessage = z.strictObject({
+  type: z.literal('SIGN_OUT_FINISHED'),
+  outcome: z.discriminatedUnion('ok', [
+    z.strictObject({ok: z.literal(true)}),
+    z.strictObject({ok: z.literal(false), message: z.string()}),
+  ]),
+})
+
+export type SignOutFinished = z.infer<typeof SignOutFinishedMessage>
+
 export const SessionStoreMessage = z.strictObject({
   type: z.literal('SESSION_STORE'),
   requestId: z.string(),
@@ -368,6 +383,7 @@ export const HostMessageSchema = z.discriminatedUnion('type', [
   OneShotFinishedMessage,
   OneShotTextMessage,
   SignInUpdateSchema,
+  SignOutFinishedMessage,
   SessionStoreMessage,
   HostMcpServerStatusMessage,
   McpSignInPageMessage,

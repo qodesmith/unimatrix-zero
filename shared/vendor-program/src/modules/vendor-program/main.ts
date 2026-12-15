@@ -82,6 +82,27 @@ async function isInPlace(target: ProgramTarget) {
   }
 }
 
+/** False when its files are missing, changed, or can't run. */
+export async function programIsIntact(target: ProgramTarget) {
+  if (!(await isInPlace(target))) return false
+
+  if (process.platform === 'win32') return true
+
+  try {
+    await fs.access(programOf(target), fs.constants.X_OK)
+
+    return true
+  } catch {
+    return false
+  }
+}
+
+/** The next `getProgramReady` then downloads a fresh copy. */
+export async function removeProgram({path: place}: ProgramTarget) {
+  await fs.rm(noteOf(place), {force: true})
+  await fs.rm(place, {recursive: true, force: true})
+}
+
 async function unpackInPlace(
   archive: string,
   {path: folder, build}: ProgramTarget,

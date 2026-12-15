@@ -154,6 +154,28 @@ export const SandboxAvailabilitySchema = z.discriminatedUnion('available', [
 
 export type SandboxAvailability = z.infer<typeof SandboxAvailabilitySchema>
 
+export const DownloadProgressSchema = z.strictObject({
+  receivedBytes: z.int().min(0),
+  totalBytes: z.int().min(0),
+})
+
+/**
+ * Its vendor program won't start: its files are missing, damaged or can't run.
+ * Downloading it again replaces them.
+ */
+export const ProgramTroubleSchema = z.discriminatedUnion('state', [
+  z.strictObject({state: z.literal('wont-start')}),
+  z.strictObject({
+    state: z.literal('downloading'),
+    progress: DownloadProgressSchema.nullable(),
+  }),
+  z.strictObject({state: z.literal('download-failed'), message: z.string()}),
+  /** A fresh copy didn't start either, or its host still kept crashing. */
+  z.strictObject({state: z.literal('still-wont-start')}),
+])
+
+export type ProgramTrouble = z.infer<typeof ProgramTroubleSchema>
+
 export const ProviderStatusSchema = z.strictObject({
   provider: ProviderIdSchema,
   status: z.enum([
@@ -169,6 +191,10 @@ export const ProviderStatusSchema = z.strictObject({
   capabilities: CapabilitiesSchema.nullable(),
   /** Null while disconnected, and until its host has probed this launch. */
   sandbox: SandboxAvailabilitySchema.nullable(),
+  /** Null unless `status` is `signed-out`: the sign-in expired, or the user ended it. */
+  signedOutBy: z.enum(['expiry', 'user']).nullable(),
+  /** Null while its vendor program starts, or nothing has tried it this launch. */
+  program: ProgramTroubleSchema.nullable(),
 })
 
 export type ProviderStatus = z.infer<typeof ProviderStatusSchema>
@@ -203,12 +229,7 @@ export const SignInStepUpdate = z.strictObject({
   type: z.literal('SIGN_IN_STEP'),
   step: z.enum(['get-ready', 'sign-in-page', 'paste-code', 'check-plan']),
   url: z.url().optional(),
-  progress: z
-    .strictObject({
-      receivedBytes: z.int().min(0),
-      totalBytes: z.int().min(0),
-    })
-    .optional(),
+  progress: DownloadProgressSchema.optional(),
   wrongCode: z.literal(true).optional(),
   /** Main opens `url`, as the vendor program won't; the window never gets it. */
   openPage: z.literal(true).optional(),

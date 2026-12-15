@@ -35,7 +35,7 @@ import {z} from 'zod'
 import {ARCHIVE_COMMANDS, ARCHIVE_RESULTS} from './archives'
 import {EXPORT_COMMANDS, EXPORT_RESULTS} from './exports'
 import {MCP_SERVER_COMMANDS, MCP_SERVER_RESULTS} from './mcp-servers'
-import {SIGN_IN_COMMANDS} from './sign-in'
+import {SIGN_IN_COMMANDS, SIGN_IN_RESULTS} from './sign-in'
 import {SKILL_COMMANDS, SKILL_RESULTS} from './skills'
 import {STORAGE_COMMANDS, STORAGE_RESULTS} from './storage'
 import {SUMMARY_COMMANDS, SUMMARY_RESULTS} from './summaries'
@@ -410,10 +410,7 @@ const resultSchemas = {
   'reply.retry': ReplyRetryResult,
   'reply.answer-approval': Done,
   'reply.answer-admin-ask': Done,
-  'provider.connect': Done,
-  'sign-in.open-page': Done,
-  'sign-in.code': Done,
-  'sign-in.cancel': Done,
+  ...SIGN_IN_RESULTS,
   'image.load': ImageLoadResult,
   'attachment.add': AttachmentAddResult,
   'settings.update': SettingsSchema,

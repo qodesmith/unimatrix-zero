@@ -22,9 +22,47 @@ const SignInCancelCommand = z.strictObject({
   provider: ProviderIdSchema,
 })
 
+/** How many of the Provider's Replies are being written, across every Tree. */
+const ProviderRunningRepliesCommand = z.strictObject({
+  type: z.literal('provider.running-replies'),
+  provider: ProviderIdSchema,
+})
+
+const ProviderSignOutCommand = z.strictObject({
+  type: z.literal('provider.sign-out'),
+  provider: ProviderIdSchema,
+})
+
+const ProviderRemoveCommand = z.strictObject({
+  type: z.literal('provider.remove'),
+  provider: ProviderIdSchema,
+})
+
+const ProviderDownloadAgainCommand = z.strictObject({
+  type: z.literal('provider.download-again'),
+  provider: ProviderIdSchema,
+})
+
 export const SIGN_IN_COMMANDS = [
   ProviderConnectCommand,
   SignInOpenPageCommand,
   SignInCodeCommand,
   SignInCancelCommand,
+  ProviderRunningRepliesCommand,
+  ProviderSignOutCommand,
+  ProviderRemoveCommand,
+  ProviderDownloadAgainCommand,
 ] as const
+
+const Done = z.strictObject({})
+
+export const SIGN_IN_RESULTS = {
+  'provider.connect': Done,
+  'sign-in.open-page': Done,
+  'sign-in.code': Done,
+  'sign-in.cancel': Done,
+  'provider.running-replies': z.strictObject({count: z.int().min(0)}),
+  'provider.sign-out': Done,
+  'provider.remove': Done,
+  'provider.download-again': Done,
+} as const
