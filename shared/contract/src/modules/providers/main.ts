@@ -79,14 +79,43 @@ export const ConnectionSchema = z.discriminatedUnion('status', [
 
 export type Connection = z.infer<typeof ConnectionSchema>
 
-export const UsageSchema = z.strictObject({
-  windows: z.array(
-    z.strictObject({
-      label: z.string(),
-      usedPercent: z.number().min(0).max(100),
-      resetsAt: z.iso.datetime().nullable(),
-    })
-  ),
+export const UsageWindowSchema = z.strictObject({
+  /**
+   * Which of the Provider's limits it is, the same in every report, so a report
+   * that carries only some windows replaces just those.
+   */
+  id: z.string().min(1),
+  /** Its length, which names it; null when the Provider doesn't say. */
+  minutes: z.int().positive().nullable(),
+  /**
+   * The one Model it limits, as the Provider names it ("Fable"); null for a
+   * window that limits every Model.
+   */
+  model: z.string().min(1).nullable(),
+  usedPercent: z.number().min(0).max(100),
+  resetsAt: z.iso.datetime().nullable(),
+})
+
+export type UsageWindow = z.infer<typeof UsageWindowSchema>
+
+/** What a Provider host reports: a full read, or what a Turn brought. */
+export const UsageReportSchema = z.strictObject({
+  windows: z.array(UsageWindowSchema),
+  /** Carries only the windows it names: the rest keep their last figure. */
+  partial: z.boolean(),
+  /** A plan limit is reached and Replies now spend usage credits. */
+  onCredits: z.boolean(),
+  /**
+   * False once the Provider can't be read on demand, only from what its Turns
+   * bring: Claude without its experimental read.
+   */
+  readable: z.boolean(),
+})
+
+export type UsageReport = z.infer<typeof UsageReportSchema>
+
+export const UsageSchema = UsageReportSchema.omit({partial: true}).extend({
+  updatedAt: z.iso.datetime(),
 })
 
 export type Usage = z.infer<typeof UsageSchema>
@@ -211,7 +240,8 @@ export const ProviderStatusEvent = ProviderStatusSchema.extend({
 export const UsageUpdatedEvent = z.strictObject({
   type: z.literal('USAGE_UPDATED'),
   provider: ProviderIdSchema,
-  usage: UsageSchema,
+  /** Null once the Provider is removed. */
+  usage: UsageSchema.nullable(),
 })
 
 export const McpServerStatusEvent = z.strictObject({

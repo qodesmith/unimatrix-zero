@@ -11,6 +11,7 @@ import {
   ModelSchema,
   SandboxAvailabilitySchema,
   SignInUpdateSchema,
+  UsageReportSchema,
 } from '#modules/providers/main'
 import {CompactionSettingsSchema} from '#modules/settings/main'
 import {SkillConfigSchema} from '#modules/skills/main'
@@ -326,6 +327,14 @@ export const HostCommandSchema = z.discriminatedUnion('type', [
     type: z.literal('sandbox.probe'),
     vendorProgram: SignInRequestSchema,
   }),
+  /** Answered by `USAGE_READ_FINISHED`; figures come as `USAGE`. */
+  z.strictObject({
+    type: z.literal('usage.read'),
+    requestId: z.string().min(1),
+    vendorProgram: SignInRequestSchema,
+    /** The user asked, with ⟳ Refresh. */
+    asked: z.boolean(),
+  }),
   z.strictObject({
     type: z.literal('session-store.result'),
     requestId: z.string(),
@@ -358,6 +367,20 @@ export const SandboxProbedMessage = z.strictObject({
 
 export type SandboxProbed = Omit<z.infer<typeof SandboxProbedMessage>, 'type'>
 
+export const UsageMessage = z.strictObject({
+  type: z.literal('USAGE'),
+  report: UsageReportSchema,
+})
+
+export const UsageReadFinishedMessage = z.strictObject({
+  type: z.literal('USAGE_READ_FINISHED'),
+  requestId: z.string().min(1),
+  outcome: z.discriminatedUnion('ok', [
+    z.strictObject({ok: z.literal(true)}),
+    z.strictObject({ok: z.literal(false), message: z.string()}),
+  ]),
+})
+
 export const SignOutFinishedMessage = z.strictObject({
   type: z.literal('SIGN_OUT_FINISHED'),
   outcome: z.discriminatedUnion('ok', [
@@ -378,6 +401,8 @@ export const HostMessageSchema = z.discriminatedUnion('type', [
   HostReadyMessage,
   HostModelsChangedMessage,
   SandboxProbedMessage,
+  UsageMessage,
+  UsageReadFinishedMessage,
   ReplyEventSchema,
   PromptRecordedMessage,
   PromptDroppedMessage,

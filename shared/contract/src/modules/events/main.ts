@@ -13,6 +13,7 @@ import {
   ProviderStatusSchema,
   SandboxOffReasonSchema,
   SignInStepEvent,
+  UsageSchema,
 } from '#modules/providers/main'
 import {SettingsSchema} from '#modules/settings/main'
 import {BytesSchema} from '#modules/sizes/main'
@@ -46,6 +47,8 @@ export const SnapshotEvent = z.strictObject({
   adminAsks: z.array(AdminAskRequestedEvent),
   providers: z.array(ProviderStatusSchema),
   models: z.record(ProviderIdSchema, z.array(ModelSchema)),
+  /** Null for a Provider never read since it connected. */
+  usage: z.record(ProviderIdSchema, UsageSchema.nullable()),
   lastModel: ModelChoiceSchema.nullable(),
   signIn: SignInStepEvent.nullable(),
   settings: SettingsSchema,
