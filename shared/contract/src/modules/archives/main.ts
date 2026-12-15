@@ -2,13 +2,7 @@ import {
   ApprovalGrantSchema,
   PermissionModeSchema,
 } from '#modules/permissions/main'
-import {
-  BytesSchema,
-  GIB,
-  formatSize,
-  notEnoughSpaceFor,
-  spaceNeededFor,
-} from '#modules/sizes/main'
+import {BytesSchema, notEnoughSpaceFor} from '#modules/sizes/main'
 import {z} from 'zod'
 
 export const ARCHIVE_EXTENSION = '.uzarchive'
@@ -50,7 +44,7 @@ export const ArchiveContentsSchema = z.strictObject({
 export type ArchiveContents = z.infer<typeof ArchiveContentsSchema>
 
 export function notEnoughSpace(needed: number, free: number) {
-  return `saving the Archive needs ${formatSize(spaceNeededFor(needed))} free, with ${formatSize(GIB)} to spare, and only ${formatSize(free)} is free. Save it to another drive, or free up space.`
+  return `${notEnoughSpaceFor('saving the Archive', needed, free)}. Save it to another drive, or free up space.`
 }
 
 const TreeTurnsSchema = z.strictObject({

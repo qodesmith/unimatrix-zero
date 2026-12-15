@@ -5,7 +5,7 @@ import {and, desc, eq, inArray, isNotNull, isNull, ne, sql} from 'drizzle-orm'
 import {randomBytes} from 'node:crypto'
 
 import {newFolderName} from './folder'
-import {heldAfter, snapshotToFill} from './snapshot-rows'
+import {heldAfter, ownFilesFrom, snapshotToFill} from './snapshot-rows'
 
 const {workingCopies, prompts, replies, trees} = schema
 
@@ -205,18 +205,6 @@ function countFromSibling(tx: Writer, claim: Claim) {
     .set({filesFrom})
     .where(and(eq(replies.id, claim.replyId), isNull(replies.filesFrom)))
     .run()
-}
-
-function ownFilesFrom(db: Reader, replyId: string | null) {
-  if (replyId === null) return null
-
-  return (
-    db
-      .select({filesFrom: replies.filesFrom})
-      .from(replies)
-      .where(eq(replies.id, replyId))
-      .get()?.filesFrom ?? null
-  )
 }
 
 /**

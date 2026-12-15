@@ -23,10 +23,9 @@ const GIT_NEWS_EVENTS = {
   'needs-newer-linux': 'SNAPSHOTS_NEED_NEWER_LINUX',
 } as const satisfies Record<GitNews, AppEvent['type']>
 
-export interface NoSpace {
-  bytes: number
-  free: number
-}
+export type NoSpace = NonNullable<
+  Extract<AppEvent, {type: 'SNAPSHOTS_DOWNLOAD_FAILED'}>['noSpace']
+>
 
 export function gitNewsEvent(news: GitNews, noSpace?: NoSpace): AppEvent {
   if (noSpace) return {type: 'SNAPSHOTS_DOWNLOAD_FAILED', noSpace}
@@ -38,7 +37,6 @@ interface GitProgramDeps {
   target: ProgramTarget | null
   needsNewerLinux: boolean
   getProgramReady: typeof getProgramReady
-  /** `noSpace` comes only with a download refused for disk space. */
   tell: (news: GitNews, noSpace?: NoSpace) => boolean
 }
 

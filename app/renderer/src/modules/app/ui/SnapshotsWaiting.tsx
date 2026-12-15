@@ -7,7 +7,7 @@ import {toast} from 'sonner'
 
 const DOWNLOAD_TOAST = 'snapshots-download'
 
-function nextStep({
+function howToFix({
   noSpace,
 }: Extract<AppEvent, {type: 'SNAPSHOTS_DOWNLOAD_FAILED'}>) {
   if (!noSpace) return 'Check your internet connection, then try again.'
@@ -30,7 +30,7 @@ export function SnapshotsWaiting() {
         if (event.type === 'SNAPSHOTS_DOWNLOAD_FAILED') {
           toast('File history couldn’t download', {
             id: DOWNLOAD_TOAST,
-            description: `Unimatrix Zero can’t keep your files as they stood at each Reply until it does. ${nextStep(event)}`,
+            description: `Unimatrix Zero can’t keep your files as they stood at each Reply until it does. ${howToFix(event)}`,
             duration: Infinity,
             action: {
               label: 'Try again',

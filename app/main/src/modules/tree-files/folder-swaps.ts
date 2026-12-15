@@ -117,7 +117,7 @@ export function createFolderSwaps({
     }
   }
 
-  /** The Thread's files as last saved, sized before any swap writes. */
+  /** The Thread's files as last saved. */
   function lastSaved(
     treeId: string,
     replyId: string,

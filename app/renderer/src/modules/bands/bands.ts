@@ -45,13 +45,13 @@ export function bandOf(
 ): Band | null {
   if (!online) return {kind: 'offline'}
 
-  const disks = diskBand(disk)
+  const diskWarning = diskBand(disk)
 
   return (
     providerBand(statuses, 'signed-out') ??
-    (disks?.kind === 'critical-disk' ? disks : null) ??
+    (diskWarning?.kind === 'critical-disk' ? diskWarning : null) ??
     providerBand(statuses, 'restarting') ??
-    disks
+    diskWarning
   )
 }
 

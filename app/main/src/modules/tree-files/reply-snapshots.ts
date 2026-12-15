@@ -32,8 +32,8 @@ export function createReplySnapshots({
   publish,
   report,
 }: ReplySnapshotsDeps) {
-  function notSaved(treeId: string, replyId: string, marked: boolean) {
-    if (marked) publish({type: 'FILES_NOT_SAVED', treeId, replyId})
+  function notSaved(treeId: string, replyId: string) {
+    publish({type: 'FILES_NOT_SAVED', treeId, replyId})
   }
 
   /** A Retry already running writes its own once it finishes. */
@@ -59,7 +59,7 @@ export function createReplySnapshots({
     row: WorkingCopyRow | null
   ) {
     if (!row?.filled || (row.linked && !fs.existsSync(row.folder))) {
-      notSaved(treeId, replyId, !!save(replyId, {noSnapshot: 'failed'}))
+      if (save(replyId, {noSnapshot: 'failed'})) notSaved(treeId, replyId)
 
       return
     }
@@ -109,7 +109,7 @@ export function createReplySnapshots({
         .returning({id: replies.id})
         .get()
 
-      notSaved(treeId, replyId, marked !== undefined)
+      if (marked) notSaved(treeId, replyId)
       report(errorOf(error))
     }
   }
