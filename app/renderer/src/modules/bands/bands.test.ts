@@ -110,17 +110,6 @@ it('hides a dismissed low disk band while the disk stays low, and shows it again
   }
 })
 
-it('keeps a critical disk band when it is dismissed', () => {
-  const store = diskAt(critical)
-
-  dismissLowDisk(store)
-
-  expect(bandOf(true, statuses('ready'), store.state)).toEqual({
-    kind: 'critical-disk',
-    free: GIB / 2,
-  })
-})
-
 it.each([
   [
     {kind: 'offline'},

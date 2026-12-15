@@ -236,3 +236,13 @@ it('refuses a Retry that must fill a new Working copy while 1 GiB isn’t free, 
     .poll(() => path.dirname(startOf(failed)?.workingCopy ?? ''))
     .toBe(path.join(userData, 'working-copies', treeId))
 })
+
+it('says a deleted Reply is gone, not that space is short, when a send answers it on a critical disk', async () => {
+  const first = await send(null)
+  await finish(first)
+  const [prompt] = turns.list(treeId).prompts
+  turns.deletePrompt(treeId, prompt?.id ?? '')
+  free = 800 * MIB
+
+  await expect(send(first)).rejects.toThrow('That Reply no longer exists.')
+})

@@ -69,7 +69,7 @@ interface DiskSpaceDeps {
   every?: (run: () => Promise<void>) => void
 }
 
-/** The worst disk the app or a Linked folder is on. A gone folder is skipped. */
+/** A gone Linked folder is skipped. */
 export function createDiskSpace({
   userData,
   trees,
