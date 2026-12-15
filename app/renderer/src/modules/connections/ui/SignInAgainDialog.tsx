@@ -68,7 +68,6 @@ function SignInAgain({provider}: {provider: ProviderId}) {
   )
 }
 
-/** Opened by `signInAgain`, from a band or the Model picker. */
 export function SignInAgainDialog() {
   const provider = useSelector(useSignInAgainStore(), current => current)
 

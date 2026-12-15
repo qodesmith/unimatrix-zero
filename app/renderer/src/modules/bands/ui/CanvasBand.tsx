@@ -1,46 +1,10 @@
-import type {Band} from '../bands'
-
 import {useConnections} from '#modules/connections/main'
 import {useOnline} from '#modules/online/main'
 import {Button} from '#shadcn/ui/button'
-import {PROVIDER_NAMES} from '@uz/contract/providers'
 import {cn} from 'cn'
 
-import {bandOf} from '../bands'
+import {bandOf, wordsOf} from '../bands'
 
-interface Words {
-  headline: string
-  detail: string
-  warns: boolean
-}
-
-function wordsOf(band: Band): Words {
-  switch (band.kind) {
-    case 'offline':
-      return {
-        headline: 'You’re offline.',
-        detail:
-          'Sending waits for the connection. Browsing, search, Exports and Archives still work.',
-        warns: false,
-      }
-    case 'signed-out':
-      return {
-        headline: `${PROVIDER_NAMES[band.provider]} needs you to sign in again.`,
-        detail: 'Sign-ins expire every few weeks. Nothing is lost.',
-        warns: true,
-      }
-    case 'restarting':
-      return {
-        headline: `${PROVIDER_NAMES[band.provider]} stopped unexpectedly and is starting again.`,
-        detail: 'Sending waits until it’s ready.',
-        warns: false,
-      }
-    default:
-      throw new Error('Unknown band.')
-  }
-}
-
-/** Overlays the top of the canvas, so nothing under it moves. */
 export function CanvasBand() {
   const connections = useConnections()
   const band = bandOf(useOnline(), connections.state.statuses)

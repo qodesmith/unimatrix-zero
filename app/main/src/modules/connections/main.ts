@@ -191,7 +191,6 @@ export function createConnections({
     }
   }
 
-  /** Its sign-in expired: only signing in again brings it back. */
   function markSignedOut(provider: ProviderId) {
     if (!accountOf(provider) || isSignedOut(provider)) return
 
@@ -321,10 +320,10 @@ export function createConnections({
 
     /** A host started again after a crash stays `restarting` until it's ready. */
     applyHostStatus(provider: ProviderId, status: HostStatus) {
-      const coming =
+      const stillRestarting =
         status === 'starting' && hostStatuses.get(provider) === 'restarting'
 
-      hostStatuses.set(provider, coming ? 'restarting' : status)
+      hostStatuses.set(provider, stillRestarting ? 'restarting' : status)
 
       if (!accountOf(provider)) return
 

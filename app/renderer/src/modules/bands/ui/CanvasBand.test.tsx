@@ -100,24 +100,20 @@ it('says the app is offline, and goes once the connection is back', async () => 
   await renderBand('ready')
   goOffline()
 
-  await expect
-    .element(page.getByRole('status'))
-    .toHaveTextContent(
-      'You’re offline. Sending waits for the connection. Browsing, search, Exports and Archives still work.'
-    )
+  await expect.element(page.getByText('You’re offline.')).toBeVisible()
 
   goOnline()
   await expect.element(page.getByRole('status')).not.toBeInTheDocument()
 })
 
-it('says while a Provider restarts that sending waits until it’s ready', async () => {
+it('shows while a Provider restarts, and goes once it’s ready', async () => {
   const main = await renderBand('restarting')
 
   await expect
-    .element(page.getByRole('status'))
-    .toHaveTextContent(
-      'Claude stopped unexpectedly and is starting again. Sending waits until it’s ready.'
+    .element(
+      page.getByText('Claude stopped unexpectedly and is starting again.')
     )
+    .toBeVisible()
 
   main.tell({type: 'PROVIDER_STATUS', ...claudeStatus('ready')})
   await expect.element(page.getByRole('status')).not.toBeInTheDocument()
@@ -127,10 +123,8 @@ it('signs a signed-out Provider in again from the band, following the steps in a
   const main = await renderBand('signed-out')
 
   await expect
-    .element(page.getByRole('status'))
-    .toHaveTextContent(
-      'Claude needs you to sign in again. Sign-ins expire every few weeks. Nothing is lost.'
-    )
+    .element(page.getByText('Claude needs you to sign in again.'))
+    .toBeVisible()
 
   await page.getByRole('button', {name: 'Sign in again'}).click()
   expect(main.sent).toContainEqual({

@@ -4881,6 +4881,53 @@ it('stops only the running Subagentsâ€™ turns when a Stop comes after the Replyâ
   })
 })
 
+it('names a Reply signed out when its turn fails and Codex then has no account', async () => {
+  const file = rearranged('started.ndjson', (lines, parsed) => {
+    const at = parsed.findIndex(
+      line => line.message?.method === 'turn/completed'
+    )
+
+    const failed = withParams(lines[at], params => ({
+      ...params,
+      turn: {
+        ...params.turn,
+        status: 'failed',
+        error: {
+          message: 'workspace routing discovery unauthorized (401)',
+          codexErrorInfo: 'other',
+        },
+      },
+    }))
+
+    return [
+      ...lines.slice(0, at),
+      failed,
+      JSON.stringify({
+        kind: 'in',
+        message: {id: 900, method: 'account/read', params: {}},
+      }),
+      JSON.stringify({
+        kind: 'out',
+        message: {id: 900, result: {account: null}},
+      }),
+      '{"kind":"end"}',
+    ]
+  })
+
+  const codex = await setUp([file])
+
+  const events = await codex.reply(FIRST_PROMPT)
+
+  await codex.allClosed()
+
+  expect(events.at(-1)).toMatchObject({
+    type: 'RUN_FINISHED',
+    status: 'failed',
+    failure: {code: 'signed-out'},
+  })
+  expect(codex.reports()[0]?.ended).toBe('input-closed')
+})
+
 it('interrupts the running Subagents of a Reply whose own turn failed', async () => {
   const {id: threadId} = STOPPED_SUBAGENTS.thread('thread/start')
   const recorded = STOPPED_SUBAGENTS.subagents()

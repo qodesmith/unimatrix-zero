@@ -93,7 +93,6 @@ function OfflineNote({online}: {online: boolean}) {
   )
 }
 
-/** A running Reply's Input offers Stop in Send's place. */
 function SendOrStop({
   treeId,
   stopReplyId,
