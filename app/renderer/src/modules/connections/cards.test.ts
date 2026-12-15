@@ -269,4 +269,24 @@ it('offers to sign a signed-out Provider in again, follows the steps, then shows
       'claude'
     )
   ).toEqual({kind: 'failed', failure})
+
+  const otherAccount = {email: 'kim@example.com', plan: 'Pro'}
+
+  expect(
+    cardOf(
+      fold([
+        snapshot,
+        signedOut,
+        step,
+        {
+          type: 'SIGN_IN_FINISHED',
+          provider: 'claude',
+          outcome: 'connected',
+          account: otherAccount,
+        },
+        {...signedOut, status: 'ready', account: otherAccount},
+      ]),
+      'claude'
+    )
+  ).toEqual({kind: 'connected', account: otherAccount})
 })

@@ -155,6 +155,13 @@ it('signs a signed-out Provider in again from the band, following the steps in a
   await expect
     .element(dialog.getByRole('status'))
     .toHaveTextContent('Signed in as kim@example.com · Claude Pro')
+  await expect
+    .element(
+      dialog.getByText(
+        'That’s a different account from before. Your Trees carry on with it, and usage now counts against this account.'
+      )
+    )
+    .toBeVisible()
   await dialog.getByRole('button', {name: 'Done'}).click()
   await expect.element(dialog).not.toBeInTheDocument()
   await expect.element(page.getByRole('status')).not.toBeInTheDocument()

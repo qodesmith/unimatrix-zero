@@ -11,6 +11,7 @@ import {
 } from '#shadcn/ui/dialog'
 import {useSelector} from '@tanstack/react-store'
 import {PROVIDER_NAMES} from '@uz/contract/providers'
+import {useState} from 'react'
 
 import {cardOf, waitingFor} from '../cards'
 import {useSignInAgainStore} from '../sign-in-again'
@@ -21,6 +22,11 @@ function SignInAgain({provider}: {provider: ProviderId}) {
   const connections = useConnections()
   const card = cardOf(connections.state, provider)
   const name = PROVIDER_NAMES[provider]
+
+  // oxlint-disable-next-line react/hook-use-state -- the account signed out when the dialog opened, kept to spot a switch
+  const [before] = useState(() =>
+    card.kind === 'signed-out' ? card.account.email : null
+  )
 
   function close() {
     if (card.kind === 'connecting') void connections.cancel(provider)
@@ -48,6 +54,12 @@ function SignInAgain({provider}: {provider: ProviderId}) {
             <p role="status" className="text-sm">
               Signed in as {card.account.email} · {name} {card.account.plan}
             </p>
+            {before !== null && card.account.email !== before && (
+              <p className="text-sm text-muted-foreground">
+                That’s a different account from before. Your Trees carry on with
+                it, and usage now counts against this account.
+              </p>
+            )}
             <DialogFooter>
               <Button onClick={close}>Done</Button>
             </DialogFooter>

@@ -26,8 +26,7 @@ export function CanvasBand() {
       </p>
       {band.kind === 'signed-out' && (
         <Button
-          size="sm"
-          className="h-6 px-2 text-xs"
+          size="xs"
           onClick={() => void connections.signInAgain(band.provider)}
         >
           Sign in again

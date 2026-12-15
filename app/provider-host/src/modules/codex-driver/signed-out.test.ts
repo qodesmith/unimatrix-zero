@@ -45,17 +45,20 @@ const SIGNED_IN: Read = {
   planType: 'plus',
 }
 
-it('names a turn failed as a lost connection signed out when Codex then has no account, reading it without a refresh', async () => {
-  const {fake, reads} = server(null)
+it.each<RunFailure['code']>(['connection-lost', 'provider-error'])(
+  'names a turn failed as %s signed out when Codex then has no account, reading it without a refresh',
+  async code => {
+    const {fake, reads} = server(null)
 
-  expect(await signedOutIf(fake, failed('connection-lost'))).toEqual({
-    ...failed('connection-lost'),
-    failure: {code: 'signed-out', message: MESSAGE},
-  })
-  expect(reads).toEqual([
-    {method: 'account/read', params: {refreshToken: false}},
-  ])
-})
+    expect(await signedOutIf(fake, failed(code))).toEqual({
+      ...failed(code),
+      failure: {code: 'signed-out', message: MESSAGE},
+    })
+    expect(reads).toEqual([
+      {method: 'account/read', params: {refreshToken: false}},
+    ])
+  }
+)
 
 it.each<[string, Read]>([
   ['Codex still has the account', SIGNED_IN],
