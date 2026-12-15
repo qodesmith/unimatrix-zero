@@ -676,11 +676,11 @@ An entry that goes stale on the app side in a PR that moves no pin and leaves th
 - **Id:** `codex-signed-out-account`
 - **Kind:** D/W
 - **Provider:** ChatGPT
-- **Relies on:** Codex fails a turn on an expired sign-in it can't refresh as a lost connection: `codexErrorInfo: 'other'` after `responseStreamDisconnected` retries, with `401` only in the text (`workspace routing discovery unauthorized (401)`), never the typed `unauthorized` or an `httpStatusCode` of 401. `account/read` with `refreshToken: false` then answers `account: null`, while it still names the account through a lost network. No `account/updated` comes when the account goes. Seen on Codex 0.163.0 with made-up tokens; a token that truly expired logged `401 Unauthorized: Provided authentication token is expired` with `token_expired`.
+- **Relies on:** Codex fails a turn on an expired sign-in it can't refresh as a lost connection: `codexErrorInfo: 'other'` after `responseStreamDisconnected` retries, with `401` only in the text (`workspace routing discovery unauthorized (401)`), never the typed `unauthorized` or an `httpStatusCode` of 401. `account/read` with `refreshToken: false` on that app-server then answers `account: null`, while it still names the account through a lost network; a fresh app-server answers it with an error instead. No `account/updated` comes when the account goes. Seen on Codex 0.163.0 with made-up tokens; a token that truly expired logged `401 Unauthorized: Provided authentication token is expired` with `token_expired`.
 - **App side:** `codex-driver` reads `account/read`, without a refresh, after a turn that failed as `connection-lost` or `provider-error`, and names the failure `signed-out` when no account comes back. `failures` also names the typed `unauthorized` and a 401 `signed-out`, which Codex doesn't send yet.
 - **User would see:** if `account/read` kept the account, an expired sign-in shown as "Connection lost", with Retry on and failing the same way. If Codex starts sending `unauthorized`, the read is no longer needed.
 - **Changed by:** upgrade + drift. The server decides how it refuses a token.
-- **Check:** none: an expired sign-in can't be made on demand, and a made-up token fails differently.
+- **Check:** `[dep:codex-signed-out-account]` in `codex-driver`: a turn on made-up tokens in a copy of the sign-in, and a turn with every stream reset. The server refuses a made-up token as unparseable, not expired, so a truly expired sign-in stays unchecked.
 
 ### Codex is sent a Prompt again after an app-server dies
 

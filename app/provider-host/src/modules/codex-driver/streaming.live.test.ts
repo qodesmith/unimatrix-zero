@@ -131,6 +131,31 @@ const ErrorNotice = z.looseObject({
   error: z.looseObject({codexErrorInfo: z.unknown()}),
 })
 
+const Typed401 = z.union([
+  z.literal('unauthorized'),
+  z.record(z.string(), z.looseObject({httpStatusCode: z.literal(401)})),
+])
+
+const AuthFile = z.looseObject({tokens: z.looseObject({})})
+
+/** Leaves the account in place, with tokens the server can't take or refresh. */
+function spoilSignIn(home: string) {
+  const file = path.join(home, 'auth.json')
+  const auth = AuthFile.parse(JSON.parse(fs.readFileSync(file, 'utf8')))
+
+  fs.writeFileSync(
+    file,
+    JSON.stringify({
+      ...auth,
+      tokens: {
+        ...auth.tokens,
+        access_token: 'made-up',
+        refresh_token: 'made-up',
+      },
+    })
+  )
+}
+
 function wireLinesIn(output: Buffer[]) {
   return Buffer.concat(output)
     .toString('utf8')
@@ -2127,7 +2152,7 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
     }
   }, 180_000)
 
-  it('[dep:codex-error-info] fails as connection-lost once every stream is reset as it flows', async () => {
+  it('[dep:codex-error-info] [dep:codex-signed-out-account] fails as connection-lost once every stream is reset as it flows', async () => {
     if (!folder || !signedIn) return
 
     const proxy = await startProxy()
@@ -2155,6 +2180,38 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
       await closed()
     } finally {
       proxy.close()
+      fs.rmSync(home, {recursive: true, force: true})
+    }
+  }, 180_000)
+
+  it('[dep:codex-signed-out-account] fails a turn on a sign-in it can’t refresh with no typed 401, then reads no account without a refresh on the same app-server, and names the Reply signed out', async () => {
+    if (!folder || !signedIn) return
+
+    const home = homeFrom(signedIn)
+    spoilSignIn(home)
+
+    const answers: unknown[] = []
+
+    const {reply, closed} = codedReplies(folder, home, {
+      onLine: line => answers.push(line),
+    })
+
+    try {
+      const refused = await reply('Say hi.', null)
+
+      expect(
+        refused.retried.filter(info => Typed401.safeParse(info).success)
+      ).toEqual([])
+      expect(refused.turnErrors).toEqual(['other'])
+      expect(answers).toContainEqual(
+        expect.objectContaining({
+          result: expect.objectContaining({account: null}),
+        })
+      )
+      expect(refused.failure).toMatchObject({code: 'signed-out'})
+
+      await closed()
+    } finally {
       fs.rmSync(home, {recursive: true, force: true})
     }
   }, 180_000)
