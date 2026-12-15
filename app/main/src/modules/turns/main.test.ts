@@ -661,7 +661,7 @@ describe('a streaming Reply', () => {
     expect(saved(replyId).model).toBe('claude-haiku-5-5')
   })
 
-  it('tells how it ended, on the Model its Provider reports and why it failed', () => {
+  it('tells how it ended, on the Model its Provider reports, why it failed and that nothing was heard', () => {
     const failure = {
       code: 'needs-app-update',
       message: 'Update the app to use this Model.',
@@ -679,8 +679,18 @@ describe('a streaming Reply', () => {
         status: 'failed',
         model: 'claude-haiku-5-5',
         failure,
+        heard: false,
       },
     ])
+  })
+
+  it('tells that its vendor program was heard once it streamed content', () => {
+    record(replyId)
+
+    fromHost(replyId, {type: 'TEXT_DELTA', delta: 'Half'})
+    fromHost(replyId, {type: 'RUN_FINISHED', status: 'stopped'})
+
+    expect(finished).toMatchObject([{replyId, status: 'stopped', heard: true}])
   })
 })
 

@@ -87,7 +87,6 @@ export function createProgramTrouble({
       }
     },
 
-    /** It ran: trouble after this is no longer the fresh copy's. */
     ran(provider: ProviderId) {
       downloadedAgain.delete(provider)
     },

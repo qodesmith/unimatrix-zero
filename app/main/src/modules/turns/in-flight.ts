@@ -48,6 +48,8 @@ export interface FinishedReply {
   status: Extract<ReplyEvent, {type: 'RUN_FINISHED'}>['status']
   model: string
   failure: RunFailure | null
+  /** The vendor program sent content, so it started. */
+  heard: boolean
 }
 
 interface Entry {
@@ -161,6 +163,7 @@ export function createInFlight(
         status,
         model,
         failure: reply.failure,
+        heard: reply.content.length > 0,
       })
     }
   }

@@ -422,7 +422,8 @@ export function createConnections({
 
       if (accountOf(provider)) {
         // Best-effort, as the program owns its sign-in data: an expired one
-        // too. A program that won't start leaves it to the next sign-in.
+        // too. A host that isn't running leaves it to the next sign-in to
+        // this folder.
         await signOutProgram(provider).catch(() => undefined)
       }
 
@@ -458,8 +459,8 @@ export function createConnections({
       return {finished: programs.downloadAgain(provider)}
     },
 
-    replyFinished({provider, status, model, failure}: FinishedReply) {
-      if (status === 'complete') programs.ran(provider)
+    replyFinished({provider, status, model, failure, heard}: FinishedReply) {
+      if (status === 'complete' || heard) programs.ran(provider)
 
       if (failure?.code === 'needs-app-update') {
         markNeedsAppUpdate(provider, model)

@@ -376,6 +376,7 @@ function needingAppUpdate(model: string): FinishedReply {
     status: 'failed',
     model,
     failure: {code: 'needs-app-update', message: 'Needs a newer version'},
+    heard: false,
   }
 }
 
@@ -485,6 +486,7 @@ const signedOutReply: FinishedReply = {
   status: 'failed',
   model: 'opus',
   failure: {code: 'signed-out', message: 'Failed to authenticate'},
+  heard: false,
 }
 
 function signedOut() {
@@ -668,6 +670,7 @@ describe('signing out', () => {
       status: 'failed',
       model: 'm',
       failure: {code: 'signed-out', message: 'Expired.'},
+      heard: false,
     })
 
     await expect(connections.signOut('claude')).rejects.toThrow(
@@ -687,6 +690,7 @@ describe('signing out', () => {
       status: 'failed',
       model: 'm',
       failure: {code: 'signed-out', message: 'Expired.'},
+      heard: false,
     })
 
     expect(lastStatus()).toMatchObject({
@@ -762,6 +766,7 @@ describe('removing a Provider', () => {
       status: 'failed',
       model: 'm',
       failure: {code: 'signed-out', message: 'Expired.'},
+      heard: false,
     })
     signOuts = []
 
@@ -829,6 +834,7 @@ function wontStart(connections: ReturnType<typeof setUp>) {
     status: 'failed',
     model: 'm',
     failure: {code: 'program-wont-start', message: 'Claude couldn’t start.'},
+    heard: false,
   })
 }
 
@@ -908,6 +914,27 @@ describe('a program that won’t start', () => {
       status: 'complete',
       model: 'm',
       failure: null,
+      heard: false,
+    })
+    wontStart(connections)
+
+    expect(lastStatus()).toMatchObject({program: {state: 'wont-start'}})
+  })
+
+  it('won’t start as before once a fresh copy was heard, though its Reply didn’t complete', async () => {
+    const connections = setUp()
+    ready(connections)
+    download.resolve()
+
+    await connections.downloadAgain('claude').finished
+    connections.replyFinished({
+      provider: 'claude',
+      treeId: 't',
+      replyId: 'r',
+      status: 'stopped',
+      model: 'm',
+      failure: null,
+      heard: true,
     })
     wontStart(connections)
 
