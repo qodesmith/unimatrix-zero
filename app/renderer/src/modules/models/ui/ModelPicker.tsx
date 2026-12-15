@@ -27,7 +27,7 @@ interface ModelPickerProps {
 }
 
 export function ModelPicker({pick, onPick, className}: ModelPickerProps) {
-  const {signInAgain: openSignInAgain} = useConnections()
+  const {openSignInAgain} = useConnections()
   const {selected, groups, signInAgain} = pick
 
   return (

@@ -45,8 +45,7 @@ export function useConnections() {
     state,
     connect: async (provider: ProviderId) =>
       run(provider, {type: 'provider.connect', provider}),
-    /** Opens the dialog that follows the steps, and starts them. */
-    signInAgain: async (provider: ProviderId) => {
+    openSignInAgain: async (provider: ProviderId) => {
       signInAgainStore.setState(() => provider)
       await run(provider, {type: 'provider.connect', provider})
     },

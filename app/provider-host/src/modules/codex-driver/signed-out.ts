@@ -2,8 +2,7 @@ import type {AppServer} from './app-server'
 import type {RunFinished} from './replies'
 import type {RunFailure} from '@uz/contract/turns'
 
-/** What an expired sign-in fails a turn as, on the pinned Codex. */
-const SIGN_IN_COULD_CAUSE = new Set<RunFailure['code']>([
+const EXPIRED_SIGN_IN_FAILS_AS = new Set<RunFailure['code']>([
   'connection-lost',
   'provider-error',
 ])
@@ -19,7 +18,7 @@ export async function signedOutIf(
 ): Promise<RunFinished> {
   const {failure} = finished
 
-  if (!failure || !SIGN_IN_COULD_CAUSE.has(failure.code)) return finished
+  if (!failure || !EXPIRED_SIGN_IN_FAILS_AS.has(failure.code)) return finished
 
   const read = await server
     .request('account/read', {refreshToken: false})
