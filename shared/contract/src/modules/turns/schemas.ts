@@ -350,7 +350,6 @@ export const FilesChangedEvent = z.strictObject({
   files: z.array(ChangedFileSchema).min(1),
 })
 
-/** The Reply's Snapshot couldn't be written, as on a full disk. */
 export const FilesNotSavedEvent = z.strictObject({
   ...replyIds,
   type: z.literal('FILES_NOT_SAVED'),
