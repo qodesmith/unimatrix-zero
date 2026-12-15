@@ -138,6 +138,8 @@ export const ReplySchema = z.strictObject({
   model: z.string(),
   systemPromptId: z.uuid(),
   files: z.array(ChangedFileSchema),
+  /** Its Snapshot couldn't be written, as on a full disk. */
+  filesNotSaved: z.literal(true).optional(),
   createdAt: z.iso.datetime(),
 })
 
@@ -347,6 +349,12 @@ export const FilesChangedEvent = z.strictObject({
   ...replyIds,
   type: z.literal('FILES_CHANGED'),
   files: z.array(ChangedFileSchema).min(1),
+})
+
+/** The Reply's Snapshot couldn't be written, as on a full disk. */
+export const FilesNotSavedEvent = z.strictObject({
+  ...replyIds,
+  type: z.literal('FILES_NOT_SAVED'),
 })
 
 export const UserEditedEvent = z.strictObject({

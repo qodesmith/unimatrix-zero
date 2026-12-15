@@ -215,7 +215,13 @@ export const SignInStepUpdate = z.strictObject({
 })
 
 export const SignInFailureSchema = z.strictObject({
-  reason: z.enum(['download-failed', 'no-answer', 'plan-refused', 'failed']),
+  reason: z.enum([
+    'download-failed',
+    'no-space',
+    'no-answer',
+    'plan-refused',
+    'failed',
+  ]),
   message: z.string(),
 })
 

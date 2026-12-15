@@ -25,3 +25,12 @@ export function formatSize(bytes: number) {
 
   return `${rounded(value)} ${UNITS[unit]}`
 }
+
+/** What a large write needs free: its size plus 1 GiB to spare. */
+export function spaceNeededFor(bytes: number) {
+  return bytes + GIB
+}
+
+export function fitsOnDisk(bytes: number, free: number) {
+  return spaceNeededFor(bytes) <= free
+}

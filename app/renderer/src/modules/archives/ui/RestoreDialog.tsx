@@ -36,7 +36,8 @@ import {Label} from '#shadcn/ui/label'
 import {RadioGroup, RadioGroupItem} from '#shadcn/ui/radio-group'
 import {Spinner} from '#shadcn/ui/spinner'
 import {Table, TableBody, TableCell, TableRow} from '#shadcn/ui/table'
-import {archiveFits, restoreNotEnoughSpace} from '@uz/contract/archives'
+import {restoreNotEnoughSpace} from '@uz/contract/archives'
+import {fitsOnDisk} from '@uz/contract/sizes'
 import {useId} from 'react'
 
 import {wideningMode} from '../restore-permissions'
@@ -124,7 +125,7 @@ function RestoreBody({restore}: {restore: Restore}) {
 
 function Preview({state, restore}: {state: PreviewState; restore: Restore}) {
   const {preview} = state
-  const fits = archiveFits(preview.needed, preview.free)
+  const fits = fitsOnDisk(preview.needed, preview.free)
   const nothing = nothingToRestoreLine(preview, state)
   const restoring = state.status === 'restoring'
 

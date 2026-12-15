@@ -14,7 +14,8 @@ import {
 } from '#shadcn/ui/dialog'
 import {Spinner} from '#shadcn/ui/spinner'
 import {Table, TableBody, TableCell, TableRow} from '#shadcn/ui/table'
-import {archiveFits, notEnoughSpace} from '@uz/contract/archives'
+import {notEnoughSpace} from '@uz/contract/archives'
+import {fitsOnDisk} from '@uz/contract/sizes'
 import {formatSize} from '@uz/contract/sizes'
 
 import {archiveLine, missingAttachmentsLine, partRows} from '../archive-words'
@@ -79,7 +80,7 @@ function ArchiveBody({of, save, onSaved}: ArchiveBodyProps) {
   }
 
   const {name, needed, free} = contents.data
-  const fits = archiveFits(needed, free)
+  const fits = fitsOnDisk(needed, free)
   const missing = missingAttachmentsLine(contents.data.missingAttachments)
 
   return (

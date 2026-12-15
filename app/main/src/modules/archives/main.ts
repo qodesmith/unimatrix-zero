@@ -11,11 +11,8 @@ import type {ArchiveContents, ArchiveTarget} from '@uz/contract/archives'
 
 import {openReadView} from '#modules/database/main'
 import {safeName, saving} from '#modules/exports/main'
-import {
-  ARCHIVE_EXTENSION,
-  archiveFits,
-  notEnoughSpace,
-} from '@uz/contract/archives'
+import {ARCHIVE_EXTENSION, notEnoughSpace} from '@uz/contract/archives'
+import {fitsOnDisk} from '@uz/contract/sizes'
 import {treeName} from '@uz/contract/trees'
 import {randomUUID} from 'node:crypto'
 import fs from 'node:fs/promises'
@@ -256,7 +253,7 @@ export function createArchives(deps: ArchivesDeps) {
 
         const free = await freeSpace(path.dirname(file))
 
-        if (!archiveFits(planned.needed, free)) {
+        if (!fitsOnDisk(planned.needed, free)) {
           throw new Error(
             `Not enough space there: ${notEnoughSpace(planned.needed, free)}`
           )

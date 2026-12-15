@@ -20,6 +20,7 @@ import {
   SkillClashSchema,
   SkillLibrarySchema,
 } from '#modules/skills/main'
+import {DiskSpaceSchema} from '#modules/storage/main'
 import {SUMMARY_EVENTS} from '#modules/summaries/main'
 import {SystemPromptLibrarySchema} from '#modules/system-prompts/main'
 import {ThemeListSchema} from '#modules/theme/main'
@@ -28,6 +29,7 @@ import {
   AdminAskRequestedEvent,
   ApprovalRequestedEvent,
   FilesChangedEvent,
+  FilesNotSavedEvent,
   FolderChangedEvent,
   ReplyEventSchema,
   StreamingReplySchema,
@@ -53,6 +55,12 @@ export const SnapshotEvent = z.strictObject({
   missingPrograms: z.array(McpMissingProgramSchema),
   skills: SkillLibrarySchema,
   layout: LayoutSchema,
+  disk: DiskSpaceSchema,
+})
+
+export const DiskSpaceChangedEvent = z.strictObject({
+  type: z.literal('DISK_SPACE_CHANGED'),
+  disk: DiskSpaceSchema,
 })
 
 export const SettingsChangedEvent = z.strictObject({
@@ -161,6 +169,7 @@ export const EventSchema = z.discriminatedUnion('type', [
   CollectionsChangedEvent,
   ArchiveOpenedEvent,
   SettingsChangedEvent,
+  DiskSpaceChangedEvent,
   SystemPromptsChangedEvent,
   ThemesChangedEvent,
   McpServersChangedEvent,
@@ -169,6 +178,7 @@ export const EventSchema = z.discriminatedUnion('type', [
   LastModelChangedEvent,
   ReplyEventSchema,
   FilesChangedEvent,
+  FilesNotSavedEvent,
   UserEditedEvent,
   FolderChangedEvent,
   SnapshotsWaitingEvent,
