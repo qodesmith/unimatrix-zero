@@ -34,6 +34,22 @@ it.each([
     {code: 'too-long', message: 'Prompt is too long'},
     'Too long for the Context window',
   ],
+  [
+    {code: 'signed-out', message: 'Failed to authenticate'},
+    'Signed out of Claude',
+  ],
+  [
+    {code: 'org-not-allowed', message: 'OAuth not allowed'},
+    'Your organization doesn’t allow this account to use Claude here · ask its admin',
+  ],
+  [
+    {code: 'account-on-hold', message: 'Account on hold'},
+    'Your Claude account is on hold · check it on Claude’s website',
+  ],
+  [
+    {code: 'needs-verification', message: 'Verify'},
+    'Claude needs you to verify your account · do that on Claude’s website, then Retry',
+  ],
 ] satisfies [RunFailure, string][])(
   'says why a Reply failed: %o reads "%s"',
   (failure, line) => {

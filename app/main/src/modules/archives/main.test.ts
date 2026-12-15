@@ -109,6 +109,7 @@ beforeEach(() => {
     publish: () => undefined,
     hosts: {
       ready: () => true,
+      signedOut: () => false,
       send: (_provider, command) => {
         hostCommands.push(command)
       },

@@ -410,3 +410,82 @@ it('skips asking for Models when the Provider can’t be connected here or its h
     status: 'ready',
   })
 })
+
+const otherAccount = {email: 'kim@example.com', plan: 'Pro'}
+
+function signedOut() {
+  const connections = setUp()
+  connected(connections)
+  connections.applyHostStatus('claude', 'ready')
+  connections.markSignedOut('claude')
+
+  return connections
+}
+
+it('marks a connected Provider signed out once a Reply finds its sign-in expired, until the next launch and past host restarts', () => {
+  const connections = signedOut()
+
+  expect(published.at(-1)).toEqual({
+    type: 'PROVIDER_STATUS',
+    provider: 'claude',
+    status: 'signed-out',
+    account,
+    capabilities: null,
+    sandbox: null,
+  })
+  expect(connections.signedOut('claude')).toBe(true)
+  expect(connections.readyProviders()).toEqual([])
+
+  connections.applyHostStatus('claude', 'ready')
+
+  expect(published.at(-1)).toMatchObject({status: 'signed-out'})
+  expect(setUp().snapshot().providers[0]).toMatchObject({
+    status: 'signed-out',
+    account,
+  })
+})
+
+it('leaves a Provider that isn’t connected unconnected when told its sign-in expired', () => {
+  const connections = setUp()
+
+  connections.markSignedOut('claude')
+
+  expect(connections.snapshot().providers[0]).toMatchObject({
+    status: 'not-connected',
+  })
+  expect(published).toEqual([])
+})
+
+it('signs a signed-out Provider in again, as another account, and counts it ready', () => {
+  const connections = signedOut()
+
+  connections.connect('claude')
+  connections.applySignInUpdate('claude', {
+    type: 'SIGN_IN_FINISHED',
+    outcome: 'connected',
+    account: otherAccount,
+  })
+
+  expect(sent.at(-3)).toEqual({
+    provider: 'claude',
+    command: {type: 'sign-in.start', request},
+  })
+  expect(connections.signedOut('claude')).toBe(false)
+  expect(connections.readyProviders()).toEqual(['claude'])
+  expect(setUp().snapshot().providers[0]).toMatchObject({
+    account: otherAccount,
+  })
+})
+
+it('keeps a signed-out Provider’s host and account when signing in again is canceled', () => {
+  const connections = signedOut()
+  connections.connect('claude')
+
+  connections.applySignInUpdate('claude', SIGN_IN_CANCELED)
+
+  expect(running).toEqual(new Set(['claude']))
+  expect(connections.snapshot().providers[0]).toMatchObject({
+    status: 'signed-out',
+    account,
+  })
+})

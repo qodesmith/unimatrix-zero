@@ -24,7 +24,7 @@ export interface CleanupDeps {
     | 'removeTreeLinks'
     | 'removeLinksWithoutTree'
   >
-  hosts: ReplyHosts
+  hosts: Pick<ReplyHosts, 'ready' | 'send'>
   vendorProgramFor: (provider: ProviderId) => SignInRequest
   streaming: () => boolean
   onFailure: (error: Error) => void

@@ -61,6 +61,7 @@ beforeEach(() => {
     publish: () => undefined,
     hosts: {
       ready: () => true,
+      signedOut: () => false,
       send: () => undefined,
     },
     vendorProgramFor,

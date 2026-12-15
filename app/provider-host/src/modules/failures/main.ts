@@ -65,6 +65,15 @@ const ThrottledSchema = z.looseObject({
   }),
 })
 
+const CLAUDE_ACCOUNT_FAILURES: Partial<
+  Record<SDKAssistantMessageError, RunFailure['code']>
+> = {
+  authentication_failed: 'signed-out',
+  oauth_org_not_allowed: 'org-not-allowed',
+  account_on_hold: 'account-on-hold',
+  verification_required: 'needs-verification',
+}
+
 const CODEX_LIMITS: unknown[] = ['usageLimitExceeded', 'rateLimitExceeded']
 
 function limitReached(message: string, resetsAt?: number): RunFailure {
@@ -103,7 +112,13 @@ export function claudeFailureOf(
   message: string,
   signals: ClaudeSignals
 ): RunFailure {
-  const {terminalReason, rejectedLimit} = signals
+  const {terminalReason, rejectedLimit, assistantError} = signals
+  const accountCode =
+    assistantError === undefined
+      ? undefined
+      : CLAUDE_ACCOUNT_FAILURES[assistantError]
+
+  if (accountCode) return {code: accountCode, message}
 
   if (terminalReason === 'prompt_too_long') return {code: 'too-long', message}
 

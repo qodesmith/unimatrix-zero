@@ -179,6 +179,7 @@ beforeEach(async () => {
       publish,
       hosts: {
         ready: provider => provider === 'claude',
+        signedOut: () => false,
         send: sendToHost,
       },
       vendorProgramFor: () => ({program: null, configDir: '/claude'}),

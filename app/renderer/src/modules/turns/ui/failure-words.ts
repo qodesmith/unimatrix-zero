@@ -54,6 +54,13 @@ const FAILURE_LINES: Record<
       : `Prompt too long · ${wholeNumber.format(promptChars)} characters, limit ${wholeNumber.format(maxPromptChars)}`,
   'needs-app-update': () => 'Needs an app update',
   'fake-failure': ({message}) => message,
+  'signed-out': (_, name) => `Signed out of ${name}`,
+  'org-not-allowed': (_, name) =>
+    `Your organization doesn’t allow this account to use ${name} here · ask its admin`,
+  'account-on-hold': (_, name) =>
+    `Your ${name} account is on hold · check it on ${name}’s website`,
+  'needs-verification': (_, name) =>
+    `${name} needs you to verify your account · do that on ${name}’s website, then Retry`,
 }
 
 export function describeFailure(failure: RunFailure, provider: ProviderId) {

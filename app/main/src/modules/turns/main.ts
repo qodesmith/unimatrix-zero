@@ -119,6 +119,10 @@ export function createTurns({
     continued: Continuation | null,
     provider: ProviderId
   ) {
+    if (hosts.signedOut(provider)) {
+      throw new Error(`Sign in to ${PROVIDER_NAMES[provider]} again to send.`)
+    }
+
     if (!hosts.ready(provider)) {
       throw new Error(
         continued
@@ -266,6 +270,12 @@ export function createTurns({
       if (!recovered) return null
 
       const {provider, model, systemPrompt, text, promptId, session} = recovered
+
+      if (hosts.signedOut(provider)) {
+        throw new Error(
+          `Sign in to ${PROVIDER_NAMES[provider]} again to retry.`
+        )
+      }
 
       if (!hosts.ready(provider)) {
         throw new Error(`Connect ${PROVIDER_NAMES[provider]} to retry.`)

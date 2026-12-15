@@ -64,6 +64,16 @@ export function createConnections({
     return row ?? null
   }
 
+  function isSignedOut(provider: ProviderId) {
+    const row = db
+      .select({signedOutAt: providers.signedOutAt})
+      .from(providers)
+      .where(eq(providers.provider, provider))
+      .get()
+
+    return row?.signedOutAt != null
+  }
+
   function modelsOf(provider: ProviderId): Model[] {
     const row = db
       .select({models: providers.models})
@@ -99,14 +109,18 @@ export function createConnections({
     saveModels(provider, listed)
   }
 
+  function connectedStatus(provider: ProviderId): ProviderStatus['status'] {
+    return isSignedOut(provider)
+      ? 'signed-out'
+      : (hostStatuses.get(provider) ?? 'starting')
+  }
+
   function statusOf(provider: ProviderId): ProviderStatus {
     const account = accountOf(provider)
 
     return {
       provider,
-      status: account
-        ? (hostStatuses.get(provider) ?? 'starting')
-        : 'not-connected',
+      status: account ? connectedStatus(provider) : 'not-connected',
       account,
       capabilities: account ? (capabilities.get(provider) ?? null) : null,
       sandbox: account ? (sandboxes.get(provider) ?? null) : null,
@@ -122,7 +136,7 @@ export function createConnections({
       .values({provider, ...account, connectedAt: now()})
       .onConflictDoUpdate({
         target: providers.provider,
-        set: {...account, connectedAt: now()},
+        set: {...account, connectedAt: now(), signedOutAt: null},
       })
       .run()
   }
@@ -220,7 +234,9 @@ export function createConnections({
         )
       }
 
-      if (accountOf(provider)) throw new Error(`${name} is already connected.`)
+      if (accountOf(provider) && !isSignedOut(provider)) {
+        throw new Error(`${name} is already connected.`)
+      }
 
       const request = requestFor(provider)
 
@@ -291,6 +307,19 @@ export function createConnections({
 
     applyModels,
     applySandbox,
+
+    signedOut: isSignedOut,
+
+    /** Its sign-in expired: only signing in again brings it back. */
+    markSignedOut(provider: ProviderId) {
+      if (!accountOf(provider) || isSignedOut(provider)) return
+
+      db.update(providers)
+        .set({signedOutAt: now()})
+        .where(eq(providers.provider, provider))
+        .run()
+      publishStatus(provider)
+    },
 
     markNeedsAppUpdate(provider: ProviderId, modelId: string) {
       const models = modelsOf(provider)

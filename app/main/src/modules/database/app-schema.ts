@@ -10,6 +10,8 @@ export const providers = sqliteTable(
     email: text('email').notNull(),
     plan: text('plan').notNull(),
     connectedAt: integer('connected_at', {mode: 'timestamp_ms'}).notNull(),
+    /** Set when a Reply finds the sign-in expired; cleared by signing in again. */
+    signedOutAt: integer('signed_out_at', {mode: 'timestamp_ms'}),
     models: text('models', {mode: 'json'}).notNull().default([]),
   },
   table => [uniqueIndex('providers_provider').on(table.provider)]
