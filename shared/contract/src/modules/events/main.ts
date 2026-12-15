@@ -144,7 +144,6 @@ export const SnapshotsWaitingEvent = z.strictObject({
 
 export const SnapshotsDownloadFailedEvent = z.strictObject({
   type: z.literal('SNAPSHOTS_DOWNLOAD_FAILED'),
-  /** Set when the download was refused because it doesn't fit on the disk. */
   noSpace: z.strictObject({bytes: BytesSchema, free: BytesSchema}).optional(),
 })
 

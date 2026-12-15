@@ -1116,14 +1116,14 @@ describe('Put this Thread in the folder', () => {
     const {project, inFolder, fork, forkCopy} = await twoThreads()
     write(project, {'notes.md': 'The user’s'})
     const inProject = bytesIn(project)
-    // The Thread's files, b.txt and plan.md, are 7 bytes.
+    const threadBytes = 7
     free = 800 * MIB
 
     await expect(treeFiles.putThreadInFolder(treeId, fork)).rejects.toThrow(
       'Putting this Thread in the folder needs 1 GiB free, with 1 GiB to spare, and only 800 MiB is free on that disk. Free up space there, then try again.'
     )
 
-    free = GIB + 6
+    free = GIB + threadBytes - 1
 
     await expect(treeFiles.putThreadInFolder(treeId, fork)).rejects.toThrow(
       'Putting this Thread in the folder needs'
@@ -1145,7 +1145,7 @@ describe('Put this Thread in the folder', () => {
       )
     ).toBe('')
 
-    free = GIB + 7
+    free = GIB + threadBytes
     await treeFiles.putThreadInFolder(treeId, fork)
 
     expect(linkedFolder()?.replyId).toBe(fork)

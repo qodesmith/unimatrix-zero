@@ -7,7 +7,6 @@ import fs from 'node:fs/promises'
 
 const CHECK_EVERY_MS = 60_000
 
-/** Low below the smaller of these. */
 const LOW_DISK_BYTES = 5 * GIB
 
 const LOW_DISK_SHARE = 0.05
