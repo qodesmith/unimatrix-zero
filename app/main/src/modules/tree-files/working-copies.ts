@@ -145,6 +145,16 @@ function linkedAwaiting(db: Reader, treeId: string) {
   )
 }
 
+function copyToReuse(
+  db: Reader,
+  claim: Pick<Claim, 'treeId' | 'parentReplyId' | 'replaced'>
+) {
+  return (
+    reused(db, claim) ??
+    (claim.parentReplyId === null ? linkedAwaiting(db, claim.treeId) : null)
+  )
+}
+
 function countFromLinkSnapshot(
   tx: Writer,
   row: WorkingCopyRow,
@@ -216,9 +226,7 @@ export function snapshotToCheckOut(
   db: Database,
   claim: PlannedClaim
 ): string | null | undefined {
-  const found =
-    reused(db, claim) ??
-    (claim.parentReplyId === null ? linkedAwaiting(db, claim.treeId) : null)
+  const found = copyToReuse(db, claim)
 
   if (found?.filled || found?.linked) return undefined
 
@@ -244,9 +252,7 @@ export type AfterReply =
 export function claimWorkingCopy(tx: Writer, userData: string, claim: Claim) {
   const {treeId, replyId, parentReplyId} = claim
 
-  const found =
-    reused(tx, claim) ??
-    (parentReplyId === null ? linkedAwaiting(tx, treeId) : null)
+  const found = copyToReuse(tx, claim)
 
   const first = !found && parentReplyId === null && !hasWorkingCopy(tx, treeId)
 

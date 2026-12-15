@@ -117,7 +117,6 @@ export function createFolderSwaps({
     }
   }
 
-  /** The Thread's files as last saved. */
   function lastSaved(
     treeId: string,
     replyId: string,

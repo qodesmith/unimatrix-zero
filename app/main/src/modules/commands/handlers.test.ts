@@ -5,6 +5,7 @@ import type {HostCommand} from '@uz/contract/host'
 import type {Prompt} from '@uz/contract/turns'
 
 import {openDatabase, schema} from '#modules/database/main'
+import {removeWritable} from '#modules/test-archives/main'
 import {createTreeFiles} from '#modules/tree-files/main'
 import {createTrees} from '#modules/trees/main'
 import {createTurns} from '#modules/turns/main'
@@ -96,19 +97,6 @@ beforeEach(() => {
 
   treeId = createTrees(db).create(new Date(), '', DEFAULT_TREE_TOOLS).id
 })
-
-/** Git writes objects read-only, and Windows won't delete a read-only file. */
-function removeWritable(folder: string) {
-  const entries = fs.readdirSync(folder, {recursive: true, withFileTypes: true})
-
-  for (const entry of entries) {
-    if (entry.isFile()) {
-      fs.chmodSync(path.join(entry.parentPath, entry.name), 0o600)
-    }
-  }
-
-  fs.rmSync(folder, {recursive: true, force: true})
-}
 
 afterEach(async () => {
   await Promise.all(snapshots)

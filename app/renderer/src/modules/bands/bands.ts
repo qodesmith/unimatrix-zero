@@ -13,7 +13,7 @@ export type Band =
 
 function providerBand(
   statuses: ProviderStatus[],
-  kind: 'signed-out' | 'restarting'
+  kind: Extract<Band['kind'], ProviderStatus['status']>
 ): Band | null {
   const hit = statuses.find(status => status.status === kind)
 
