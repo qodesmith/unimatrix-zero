@@ -20,6 +20,7 @@ import {dataFolderOf, openAppData} from '#modules/database/main'
 import {createDesktop} from '#modules/desktop/main'
 import {readDevRun} from '#modules/dev/main'
 import {writeProgramFolders} from '#modules/developer-folder/main'
+import {startDiskSpace} from '#modules/disk-space/main'
 import {createDroppedFiles} from '#modules/dropped-files/main'
 import {
   extractionSession,
@@ -129,6 +130,7 @@ function openWindow(db: Database) {
     ...mcp.snapshot(),
     skills: skills.list(),
     layout: layout.read(),
+    disk: diskSpace.current(),
   }))
 
   const mcp = createMcp({
@@ -196,6 +198,8 @@ function openWindow(db: Database) {
   const trees = createTrees(db)
   attachments.makeTreeLinks(trees.list().map(({id}) => id))
   const treeRows = createTreeRows(trees, hub.publish)
+
+  const diskSpace = startDiskSpace(app.getPath('userData'), trees, hub.publish)
 
   const hosts = createProviderHosts({
     spawn: utilityHost(bundle.hostsDist, dev?.fakeProvider ? ['--fake'] : []),

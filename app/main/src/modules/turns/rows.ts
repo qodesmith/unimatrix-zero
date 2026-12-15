@@ -64,6 +64,7 @@ function toReply(row: ReplyRow, compacted: boolean): Reply {
     rebuilt: row.rebuilt,
     subagents: SubagentsSchema.parse(row.subagents),
     files: [],
+    ...(row.noSnapshot === 'failed' && {filesNotSaved: true}),
     createdAt: row.createdAt.toISOString(),
   }
 }

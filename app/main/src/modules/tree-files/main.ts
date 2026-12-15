@@ -9,6 +9,7 @@ import type {AppEvent} from '@uz/contract/events'
 import type {ChangedFile, Reply} from '@uz/contract/turns'
 
 import {schema} from '#modules/database/main'
+import {freeOn} from '#modules/disk-space/main'
 import {and, isNull, ne} from 'drizzle-orm'
 import fs from 'node:fs'
 
@@ -33,6 +34,7 @@ import {
   snapshotPairs,
   snapshotRows,
 } from './snapshot-rows'
+import {createCopySpace} from './space'
 import {storeExists} from './store'
 import {createUserEdits} from './user-edits'
 import {
@@ -46,7 +48,7 @@ import {
 
 export type {Desktop} from './desktop'
 
-export type {Claim} from './working-copies'
+export type {Claim, PlannedClaim} from './working-copies'
 
 export type {TurnIds} from './snapshot-refs'
 
@@ -84,6 +86,7 @@ export interface TreeFilesDeps {
   /** After sync puts another Thread in a Tree's Linked folder, or fails to. */
   onFolderChanged?: (treeId: string) => void
   mostLinkedFiles?: number
+  freeSpace?: (folder: string) => Promise<number>
 }
 
 export interface ReadyWorkingCopy {
@@ -113,6 +116,7 @@ export function createTreeFiles({
   watchFolder,
   onFolderChanged = () => undefined,
   mostLinkedFiles = MOST_LINKED_FILES,
+  freeSpace = freeOn,
 }: TreeFilesDeps) {
   function program() {
     const found = gitProgram()
@@ -317,6 +321,14 @@ export function createTreeFiles({
     return {id: row.id, folder, ready}
   }
 
+  const {lackingSpaceFor} = createCopySpace({
+    db,
+    userData,
+    git,
+    freeSpace,
+    report,
+  })
+
   function repliesDeleted(treeId: string) {
     removeGone(db, treeId)
   }
@@ -355,6 +367,7 @@ export function createTreeFiles({
     report,
     forgetFolder: folder => live.forgetFolder(folder),
     onFolderChanged,
+    freeSpace,
   })
 
   const staging = new Set<string>()
@@ -379,6 +392,7 @@ export function createTreeFiles({
     stopWorkingInFolder: swaps.stopWorkingInFolder,
     setFolderSync: swaps.setFolderSync,
     claimWorkingCopy,
+    lackingSpaceFor,
     repliesDeleted,
 
     showFiles(shown: Parameters<typeof live.show>[0]) {

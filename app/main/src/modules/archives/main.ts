@@ -10,6 +10,7 @@ import type {ArchiveEntry} from './zip'
 import type {ArchiveContents, ArchiveTarget} from '@uz/contract/archives'
 
 import {openReadView} from '#modules/database/main'
+import {freeOn} from '#modules/disk-space/main'
 import {safeName, saving} from '#modules/exports/main'
 import {ARCHIVE_EXTENSION, notEnoughSpace} from '@uz/contract/archives'
 import {fitsOnDisk} from '@uz/contract/sizes'
@@ -25,7 +26,6 @@ import {
   ArchivedSystemPromptLibrarySchema,
   ArchivedThemesSchema,
 } from './format'
-import {freeOn} from './free-space'
 import {planTrees} from './plan'
 import {OwnFilesUnreadable} from './unreadable'
 import {fileEntry, jsonEntry, sizeOfEntries, writeZip} from './zip'

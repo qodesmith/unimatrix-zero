@@ -1,4 +1,4 @@
-import {BytesSchema, GIB} from '#modules/sizes/main'
+import {BytesSchema} from '#modules/sizes/main'
 import {FileManagerSchema} from '#modules/tree-files/main'
 import {z} from 'zod'
 
@@ -59,13 +59,6 @@ export const StorageOverviewSchema = z.strictObject({
 })
 
 export type StorageOverview = z.infer<typeof StorageOverviewSchema>
-
-/** Low below the smaller of these: 5 GiB, or 5% of the disk. */
-export const LOW_DISK_BYTES = 5 * GIB
-
-export const LOW_DISK_SHARE = 0.05
-
-export const CRITICAL_DISK_BYTES = GIB
 
 /**
  * The worst of the app's disk and every Linked folder's disk; `free` is what

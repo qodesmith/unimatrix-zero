@@ -21,6 +21,7 @@ import type {AppEvent} from '@uz/contract/events'
 
 import {archiveHandlers} from './archives'
 import {collectionHandlers} from './collections'
+import {refuseUnfit} from './copy-space'
 import {mcpServerHandlers} from './mcp-servers'
 import {NotFoundError, found} from './not-found'
 import {skillHandlers} from './skills'
@@ -53,6 +54,7 @@ export interface HandlerDeps {
     | 'showFiles'
     | 'treeDeleted'
     | 'threadFolder'
+    | 'lackingSpaceFor'
   >
   connections: Pick<
     Connections,
@@ -294,8 +296,10 @@ export const handlers: Handlers = {
     }
   },
 
-  'prompt.send': async (command, {trees, turns, attachments}) => {
+  'prompt.send': async (command, {trees, turns, attachments, treeFiles}) => {
     found(trees.get(command.treeId))
+
+    await refuseUnfit(treeFiles, turns.plannedSend(command), 'send')
 
     const sent = turns.sendPrompt(command)
 
@@ -374,8 +378,10 @@ export const handlers: Handlers = {
     return {}
   },
 
-  'reply.retry': ({treeId, replyId}, {trees, turns}) => {
+  'reply.retry': async ({treeId, replyId}, {trees, turns, treeFiles}) => {
     found(trees.get(treeId))
+
+    await refuseUnfit(treeFiles, turns.plannedRetry({treeId, replyId}), 'retry')
 
     const reply = turns.retry(treeId, replyId)
 

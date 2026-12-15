@@ -47,6 +47,7 @@ function setUp() {
     missingPrograms: [],
     skills: {folders: [], plugins: []},
     layout: DEFAULT_LAYOUT,
+    disk: {level: 'ok'},
   }))
 }
 

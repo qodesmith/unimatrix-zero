@@ -5,6 +5,7 @@ import type {Swap} from './swap-rows'
 import type {WorkingCopyRow} from './working-copies'
 
 import {schema} from '#modules/database/main'
+import {GIB, fitsOnDisk, formatSize, spaceNeededFor} from '@uz/contract/sizes'
 import {eq} from 'drizzle-orm'
 import {randomUUID, randomUUIDv7} from 'node:crypto'
 import fs from 'node:fs'
@@ -23,6 +24,7 @@ import {
 import {createFolderSync} from './folder-sync'
 import {leftOutOf} from './ignored'
 import {heldAfter, snapshotToFill} from './snapshot-rows'
+import {snapshotSize} from './space'
 import {WRITING, saveSwap, undoSwap} from './swap-rows'
 import {
   dropSwapSnapshot,
@@ -55,6 +57,10 @@ function folderGone(folder: string) {
   return `The folder ${folder} is gone. Put it back, then try again.`
 }
 
+function notEnoughSpace(needed: number, free: number) {
+  return `Putting this Thread in the folder needs ${formatSize(spaceNeededFor(needed))} free, with ${formatSize(GIB)} to spare, and only ${formatSize(free)} is free on that disk. Free up space there, then try again.`
+}
+
 interface FolderSwapsDeps {
   db: Database
   userData: string
@@ -64,6 +70,7 @@ interface FolderSwapsDeps {
   report: (error: Error) => void
   forgetFolder: (folder: string) => void
   onFolderChanged: (treeId: string) => void
+  freeSpace: (folder: string) => Promise<number>
 }
 
 function refuseUnconfirmed(
@@ -91,6 +98,7 @@ export function createFolderSwaps({
   report,
   forgetFolder,
   onFolderChanged,
+  freeSpace,
 }: FolderSwapsDeps) {
   function storeOf(treeId: string) {
     return storeOfTree(userData, treeId)
@@ -172,6 +180,17 @@ export function createFolderSwaps({
     removeWorkingCopy(userData, incoming.folder).catch(caught => {
       report(errorOf(caught))
     })
+  }
+
+  async function refuseUnfit(
+    treeId: string,
+    folder: string,
+    entering: string | null
+  ) {
+    const needed = await snapshotSize(git, storeOf(treeId), entering)
+    const free = await freeSpace(folder)
+
+    if (!fitsOnDisk(needed, free)) throw new Error(notEnoughSpace(needed, free))
   }
 
   async function switchBack(copy: VersionedFolder, left: string) {
@@ -283,6 +302,7 @@ export function createFolderSwaps({
 
     const entering = await incomingFiles(treeId, replyId, incoming)
 
+    await refuseUnfit(treeId, folder, entering.commit)
     await refuseOverwrites(git, copy, {left, entering: entering.commit})
 
     const plan: Swap = {

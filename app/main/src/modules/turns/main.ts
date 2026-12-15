@@ -28,6 +28,7 @@ import {
   failedToReplace,
 } from './deletion'
 import {createInFlight} from './in-flight'
+import {plannedRetry, plannedSend} from './planned'
 import {
   effectivePermissionMode,
   insertExchange,
@@ -158,6 +159,14 @@ export function createTurns({
         ...at.fork,
         subagentIds: subagentIdsTo(db, treeId, replyId, to.provider),
       }
+    },
+
+    plannedSend(sent: Parameters<typeof plannedSend>[1]) {
+      return plannedSend(db, sent)
+    },
+
+    plannedRetry(retried: Parameters<typeof plannedRetry>[1]) {
+      return plannedRetry(db, retried)
     },
 
     /** Null when the Reply it answers is gone. */
