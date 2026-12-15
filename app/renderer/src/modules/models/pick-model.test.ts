@@ -408,3 +408,38 @@ it('wants the last-used Model for a new Tree', () => {
     entry: null,
   })
 })
+
+it.each([
+  ['restarting', 'Claude is starting…'],
+  ['starting', 'Claude is starting…'],
+  ['failed', 'Claude isn’t running'],
+] satisfies [ProviderStatus['status'], string][])(
+  'keeps the wanted Model while its Provider’s host is %s, holding Send until it is ready',
+  (status, reason) => {
+    const pick = pickModel({
+      wanted: recorded('claude', 'haiku'),
+      statuses: only('claude', status),
+      models,
+    })
+
+    expect(pick.selected).toEqual({
+      provider: 'claude',
+      model: 'haiku',
+      name: 'HAIKU',
+      entry: 'haiku',
+    })
+    expect(pick.notice).toBeNull()
+    expect(pick.heldBecause).toBe(reason)
+  }
+)
+
+it('holds Send while the first connected Provider’s host restarts, when nothing is wanted', () => {
+  const pick = pickModel({
+    wanted: null,
+    statuses: only('claude', 'restarting'),
+    models,
+  })
+
+  expect(pick.selected).toMatchObject({provider: 'claude', model: 'opus-4-7'})
+  expect(pick.heldBecause).toBe('Claude is starting…')
+})

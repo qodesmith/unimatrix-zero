@@ -1,4 +1,5 @@
 import type {Database} from '#modules/database/main'
+import type {FinishedReply} from '#modules/turns/main'
 import type {AppEvent} from '@uz/contract/events'
 import type {HostCommand} from '@uz/contract/host'
 import type {ProviderId} from '@uz/contract/providers'
@@ -314,13 +315,24 @@ const sonnet = {
   needsAppUpdate: false,
 }
 
-it('marks every saved Model resolving to the one a Reply was written on', () => {
+function needingAppUpdate(model: string): FinishedReply {
+  return {
+    provider: 'claude',
+    treeId: 't1',
+    replyId: 'r1',
+    status: 'failed',
+    model,
+    failure: {code: 'needs-app-update', message: 'Needs a newer version'},
+  }
+}
+
+it('marks every saved Model resolving to the one a Reply that needs an app update was written on', () => {
   const connections = setUp()
   connected(connections)
   const latest = {...sonnet, id: 'default', resolvesTo: 'claude-opus-5'}
   connections.applyModels('claude', [latest, opus])
 
-  connections.markNeedsAppUpdate('claude', 'claude-opus-5')
+  connections.replyFinished(needingAppUpdate('claude-opus-5'))
 
   expect(setUp().snapshot().models.claude).toEqual([
     {...latest, needsAppUpdate: true},
@@ -332,7 +344,7 @@ it('keeps a Model marked as needing an app update when the Provider lists it aga
   const connections = setUp()
   connected(connections)
   connections.applyModels('claude', [opus, sonnet])
-  connections.markNeedsAppUpdate('claude', 'opus')
+  connections.replyFinished(needingAppUpdate('opus'))
 
   connections.applyModels('claude', [opus, sonnet])
 
@@ -413,11 +425,20 @@ it('skips asking for Models when the Provider can’t be connected here or its h
 
 const otherAccount = {email: 'kim@example.com', plan: 'Pro'}
 
+const signedOutReply: FinishedReply = {
+  provider: 'claude',
+  treeId: 't1',
+  replyId: 'r1',
+  status: 'failed',
+  model: 'opus',
+  failure: {code: 'signed-out', message: 'Failed to authenticate'},
+}
+
 function signedOut() {
   const connections = setUp()
   connected(connections)
   connections.applyHostStatus('claude', 'ready')
-  connections.markSignedOut('claude')
+  connections.replyFinished(signedOutReply)
 
   return connections
 }
@@ -448,7 +469,7 @@ it('marks a connected Provider signed out once a Reply finds its sign-in expired
 it('leaves a Provider that isn’t connected unconnected when told its sign-in expired', () => {
   const connections = setUp()
 
-  connections.markSignedOut('claude')
+  connections.replyFinished(signedOutReply)
 
   expect(connections.snapshot().providers[0]).toMatchObject({
     status: 'not-connected',
@@ -488,4 +509,22 @@ it('keeps a signed-out Provider’s host and account when signing in again is ca
     status: 'signed-out',
     account,
   })
+})
+
+it('reports a host that restarts as restarting until it is ready again, and one that starts at launch as starting', () => {
+  const connections = setUp()
+  connected(connections)
+  connections.applyHostStatus('claude', 'starting')
+
+  expect(published.at(-1)).toMatchObject({status: 'starting'})
+
+  connections.applyHostStatus('claude', 'ready')
+  connections.applyHostStatus('claude', 'restarting')
+  connections.applyHostStatus('claude', 'starting')
+
+  expect(published.at(-1)).toMatchObject({status: 'restarting'})
+
+  connections.applyHostStatus('claude', 'ready')
+
+  expect(published.at(-1)).toMatchObject({status: 'ready'})
 })

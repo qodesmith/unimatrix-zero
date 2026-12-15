@@ -113,6 +113,7 @@ export function claudeFailureOf(
   signals: ClaudeSignals
 ): RunFailure {
   const {terminalReason, rejectedLimit, assistantError} = signals
+
   const accountCode =
     assistantError === undefined
       ? undefined

@@ -5,6 +5,7 @@ import type {Reply, RunFailure} from '@uz/contract/turns'
 import type {ReactNode} from 'react'
 
 import {ConnectionsProvider} from '#modules/connections/main'
+import {goOffline, goOnline} from '#modules/test-online/main'
 import {CAPABILITIES} from '#modules/test-providers/main'
 import {QueryClient, QueryClientProvider} from '@tanstack/react-query'
 import {DEFAULT_LAYOUT} from '@uz/contract/layout'
@@ -14,7 +15,6 @@ import {BUILT_IN_THEMES} from '@uz/contract/theme'
 import {beforeEach, expect, it} from 'vitest'
 import {render} from 'vitest-browser-react'
 
-import {goOffline, goOnline} from '../go-offline'
 import {FailedChip, LiveReplies, useTurns} from '../main'
 
 const treeId = '01a16096-00ad-7d3b-8205-6b76ddc26ce0'

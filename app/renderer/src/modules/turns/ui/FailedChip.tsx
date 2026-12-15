@@ -1,11 +1,11 @@
 import type {Reply} from '@uz/contract/turns'
 
 import {useProviderStatus} from '#modules/connections/main'
+import {useOnline} from '#modules/online/main'
 import {Button} from '#shadcn/ui/button'
 
 import {useReplyRun} from '../reply-run/use-reply-run'
 import {useReply} from '../use-live-reply'
-import {useOnline} from '../use-online'
 import {describeFailure, retryHeldBecause} from './failure-words'
 
 function RetryControls({reply}: {reply: Reply}) {

@@ -117,7 +117,7 @@ function WaitingNote({
   waitingFor: ProviderId | null
   className?: string
 }) {
-  if (!waitingFor || (card.kind !== 'idle' && card.kind !== 'failed')) {
+  if (!waitingFor || card.kind === 'connecting' || card.kind === 'connected') {
     return null
   }
 
@@ -164,6 +164,16 @@ function CardBody({
     )
   }
 
+  if (card.kind === 'signed-out') {
+    return (
+      <p className="text-sm text-muted-foreground">
+        Your {name} sign-in as {card.account.email} expired. Sign in again to
+        pick up where you left off; nothing in your Trees is lost, even if you
+        sign in as another account.
+      </p>
+    )
+  }
+
   return (
     <p className="text-sm text-muted-foreground">
       Sign in with your {name} account. Your browser opens {name}’s page; we
@@ -197,11 +207,25 @@ function CardAction({
 
   return (
     <Button size="lg" disabled={waitingFor !== null} onClick={connect}>
-      {card.kind === 'idle'
-        ? `Connect ${name}`
-        : card.failure.reason === 'plan-refused'
-          ? 'Use a different account'
-          : 'Try again'}
+      {actionLabel(name, card)}
     </Button>
   )
+}
+
+function actionLabel(
+  name: string,
+  card: Extract<Card, {kind: 'idle' | 'failed' | 'signed-out'}>
+) {
+  switch (card.kind) {
+    case 'idle':
+      return `Connect ${name}`
+    case 'signed-out':
+      return 'Sign in again'
+    case 'failed':
+      return card.failure.reason === 'plan-refused'
+        ? 'Use a different account'
+        : 'Try again'
+    default:
+      throw new Error('Unknown card.')
+  }
 }

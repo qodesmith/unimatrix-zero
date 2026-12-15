@@ -290,11 +290,7 @@ function openWindow(db: Database) {
   const turns = createTurns({
     db,
     publish: hub.publish,
-    hosts: {
-      ready: provider => hosts.ready(provider),
-      send: (provider, command) => hosts.send(provider, command),
-      signedOut: provider => connections.signedOut(provider),
-    },
+    hosts: {...hosts, signedOut: provider => connections.signedOut(provider)},
     vendorProgramFor: provider => signInRequestFor(provider, machine),
     workingCopyFor: treeFiles.claimWorkingCopy,
     onRepliesDeleted: treeFiles.repliesDeleted,
@@ -316,13 +312,7 @@ function openWindow(db: Database) {
     now: () => new Date(),
     onTurnsChanged: treeRows.turnsChanged,
     onReplyFinished: finished => {
-      if (finished.failure?.code === 'needs-app-update') {
-        connections.markNeedsAppUpdate(finished.provider, finished.model)
-      }
-
-      if (finished.failure?.code === 'signed-out') {
-        connections.markSignedOut(finished.provider)
-      }
+      connections.replyFinished(finished)
 
       adminAsks.replyEnded(finished.replyId)
       treeRows.replyFinished(finished)

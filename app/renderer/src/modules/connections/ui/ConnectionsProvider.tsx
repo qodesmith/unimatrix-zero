@@ -7,7 +7,9 @@ import {
   applyConnectionsEvent,
   createConnectionsStore,
 } from '../connections-store'
+import {SignInAgainContext, createSignInAgainStore} from '../sign-in-again'
 import {ConnectionsStoreContext} from '../use-connections'
+import {SignInAgainDialog} from './SignInAgainDialog'
 
 /**
  * Each subscription makes main send a `SNAPSHOT`, which every listener takes as
@@ -16,6 +18,8 @@ import {ConnectionsStoreContext} from '../use-connections'
 export function ConnectionsProvider({children}: {children: ReactNode}) {
   // oxlint-disable-next-line react/hook-use-state -- created once and never replaced
   const [store] = useState(createConnectionsStore)
+  // oxlint-disable-next-line react/hook-use-state -- created once and never replaced
+  const [signInAgain] = useState(createSignInAgainStore)
 
   useEffect(
     () => bridge().subscribe(event => applyConnectionsEvent(store, event)),
@@ -23,6 +27,11 @@ export function ConnectionsProvider({children}: {children: ReactNode}) {
   )
 
   return (
-    <ConnectionsStoreContext value={store}>{children}</ConnectionsStoreContext>
+    <ConnectionsStoreContext value={store}>
+      <SignInAgainContext value={signInAgain}>
+        {children}
+        <SignInAgainDialog />
+      </SignInAgainContext>
+    </ConnectionsStoreContext>
   )
 }

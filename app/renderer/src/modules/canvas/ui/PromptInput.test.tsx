@@ -19,6 +19,7 @@ import {ConnectionsProvider} from '#modules/connections/main'
 import {LayoutProvider} from '#modules/layout/main'
 import {SandboxNoticeProvider} from '#modules/permissions/main'
 import {SettingsProvider} from '#modules/settings/main'
+import {goOffline, goOnline} from '#modules/test-online/main'
 import {CAPABILITIES} from '#modules/test-providers/main'
 import {LinkedFolderContext} from '#modules/tree-files/main'
 import {TreesContext} from '#modules/trees/main'
@@ -576,6 +577,27 @@ it('offers to sign in again beside a signed-out Provider’s Model, holding Send
     type: 'provider.connect',
     provider: 'claude',
   })
+})
+
+it('holds Send while offline, saying so and keeping the Prompt, and sends it only once asked after the connection is back', async () => {
+  const main = await renderInput()
+  const input = page.getByRole('textbox', {name: 'Prompt'})
+  goOffline()
+
+  await input.fill('Hello?')
+  await userEvent.keyboard('{Enter}')
+  await expect
+    .element(page.getByText('Offline · sending waits for the connection'))
+    .toBeVisible()
+  await expect.element(page.getByRole('button', {name: 'Send'})).toBeDisabled()
+
+  goOnline()
+  await expect.element(page.getByRole('button', {name: 'Send'})).toBeEnabled()
+  expect(sentTexts(main)).toEqual([])
+  await expect.element(input).toHaveValue('Hello?')
+
+  await userEvent.keyboard('{Enter}')
+  await expect.poll(() => sentTexts(main)).toEqual(['Hello?'])
 })
 
 it('breaks a line on Shift+Enter and sends on Enter, by default', async () => {

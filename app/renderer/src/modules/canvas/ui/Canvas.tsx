@@ -8,6 +8,7 @@ import type {CanvasOrientation} from '@uz/contract/settings'
 import type {Viewport} from '@xyflow/react'
 import type {ReactNode, Ref} from 'react'
 
+import {CanvasBand} from '#modules/bands/main'
 import {useSettings, useUpdateSettings} from '#modules/settings/main'
 import {useShowTreeFiles} from '#modules/tree-files/main'
 import {useTurns} from '#modules/turns/main'
@@ -80,6 +81,7 @@ function CanvasFrame({
       </header>
       <div ref={bodyRef} className="relative min-h-0 flex-1">
         {children}
+        <CanvasBand />
       </div>
     </div>
   )

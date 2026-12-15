@@ -16,6 +16,7 @@ export type Card =
   | {kind: 'connecting'; step: SignInStep; pasting: boolean}
   | {kind: 'failed'; failure: SignInFailure}
   | {kind: 'connected'; account: Account}
+  | {kind: 'signed-out'; account: Account}
 
 export interface ConnectionsState {
   loaded: boolean
@@ -122,11 +123,11 @@ export function applyConnectionEvent(
 }
 
 export function cardOf(state: ConnectionsState, provider: ProviderId): Card {
-  const account = state.statuses.find(
-    status => status.provider === provider
-  )?.account
+  const status = state.statuses.find(one => one.provider === provider)
+  const account = status?.account ?? null
+  const signedOut = status?.status === 'signed-out'
 
-  if (account) return {kind: 'connected', account}
+  if (account && !signedOut) return {kind: 'connected', account}
 
   if (state.signIn?.provider === provider) {
     return {kind: 'connecting', step: state.signIn, pasting: state.pasting}
@@ -134,7 +135,9 @@ export function cardOf(state: ConnectionsState, provider: ProviderId): Card {
 
   const failure = state.failures[provider]
 
-  return failure ? {kind: 'failed', failure} : {kind: 'idle'}
+  if (failure) return {kind: 'failed', failure}
+
+  return account ? {kind: 'signed-out', account} : {kind: 'idle'}
 }
 
 export function waitingFor(

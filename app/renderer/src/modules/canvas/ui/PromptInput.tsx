@@ -5,6 +5,7 @@ import type {ComponentProps, DragEvent, KeyboardEvent, Ref} from 'react'
 
 import {AttachmentList, useAttachmentAdds} from '#modules/attachments/main'
 import {ModelPicker, useModelPick} from '#modules/models/main'
+import {useOnline} from '#modules/online/main'
 import {PermissionModeLabel, useTreeMode} from '#modules/permissions/main'
 import {useSettings} from '#modules/settings/main'
 import {WorkInFolderDialog} from '#modules/tree-files/main'
@@ -82,6 +83,51 @@ function DraftAttachments(props: ComponentProps<typeof AttachmentList>) {
   )
 }
 
+function OfflineNote({online}: {online: boolean}) {
+  if (online) return null
+
+  return (
+    <p role="note" className="mb-1 px-1 text-xs text-muted-foreground">
+      Offline · sending waits for the connection
+    </p>
+  )
+}
+
+/** A running Reply's Input offers Stop in Send's place. */
+function SendOrStop({
+  treeId,
+  stopReplyId,
+  canSend,
+  onStopped,
+}: {
+  treeId: string
+  stopReplyId: string | undefined
+  canSend: boolean
+  onStopped: () => void
+}) {
+  if (stopReplyId !== undefined) {
+    return (
+      <StopButton
+        treeId={treeId}
+        replyId={stopReplyId}
+        variant="default"
+        onGoneWithFocus={onStopped}
+      />
+    )
+  }
+
+  return (
+    <InputGroupButton
+      type="submit"
+      variant="default"
+      size="sm"
+      disabled={!canSend}
+    >
+      Send
+    </InputGroupButton>
+  )
+}
+
 function useOwnMode(treeId: string) {
   return useTree(treeId)?.permissionMode ?? null
 }
@@ -121,12 +167,14 @@ export function PromptInput({
     updateDraft({attachments: [...latest.current.attachments, attachment]})
   )
 
+  const online = useOnline()
   const sending = promptSend.state.status === 'sending'
   const adding = adds.pending.some(({status}) => status === 'adding')
   const filesHeldBecause = attachmentsHeldBecause(attachments)
 
   const held =
     !canSend ||
+    !online ||
     sending ||
     adding ||
     filesHeldBecause !== null ||
@@ -201,6 +249,7 @@ export function PromptInput({
           {reReadNote}
         </p>
       )}
+      <OfflineNote online={online} />
       <InputGroup className="bg-background">
         <DraftAttachments
           attachments={attachments}
@@ -244,25 +293,12 @@ export function PromptInput({
             <AttachButton onPicked={adds.attach} />
             <TreePermissionModeLabel treeId={treeId} />
             <ModelPicker pick={pick} onPick={model => updateDraft({model})} />
-            {stopReplyId === undefined ? (
-              <InputGroupButton
-                type="submit"
-                variant="default"
-                size="sm"
-                disabled={held || !selected || empty}
-              >
-                Send
-              </InputGroupButton>
-            ) : (
-              <StopButton
-                treeId={treeId}
-                replyId={stopReplyId}
-                variant="default"
-                onGoneWithFocus={() =>
-                  form.current?.querySelector('textarea')?.focus()
-                }
-              />
-            )}
+            <SendOrStop
+              treeId={treeId}
+              stopReplyId={stopReplyId}
+              canSend={!held && selected !== null && !empty}
+              onStopped={() => form.current?.querySelector('textarea')?.focus()}
+            />
           </div>
           <PickNotes pick={pick} />
         </InputGroupAddon>

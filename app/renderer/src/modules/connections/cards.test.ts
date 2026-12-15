@@ -226,3 +226,47 @@ it('follows the last-used Model from the SNAPSHOT, then from each send', () => {
       .lastModel
   ).toEqual(next)
 })
+
+const signedOut: AppEvent = {
+  type: 'PROVIDER_STATUS',
+  provider: 'claude',
+  status: 'signed-out',
+  account,
+  capabilities: CAPABILITIES.claude,
+  sandbox: null,
+}
+
+it('offers to sign a signed-out Provider in again, follows the steps, then shows the failure or the account', () => {
+  const step = {
+    type: 'SIGN_IN_STEP',
+    provider: 'claude',
+    step: 'sign-in-page',
+    url,
+  } as const
+
+  const failure = {reason: 'plan-refused', message: 'No plan.'} as const
+
+  expect(cardOf(fold([snapshot, signedOut]), 'claude')).toEqual({
+    kind: 'signed-out',
+    account,
+  })
+  expect(cardOf(fold([snapshot, signedOut, step]), 'claude')).toMatchObject({
+    kind: 'connecting',
+  })
+  expect(
+    cardOf(
+      fold([
+        snapshot,
+        signedOut,
+        step,
+        {
+          type: 'SIGN_IN_FINISHED',
+          provider: 'claude',
+          outcome: 'failed',
+          failure,
+        },
+      ]),
+      'claude'
+    )
+  ).toEqual({kind: 'failed', failure})
+})

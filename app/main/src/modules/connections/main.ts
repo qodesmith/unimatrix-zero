@@ -1,5 +1,6 @@
 import type {Database} from '#modules/database/main'
 import type {HostStatus, ProviderHosts} from '#modules/provider-hosts/main'
+import type {FinishedReply} from '#modules/turns/main'
 import type {AppEvent} from '@uz/contract/events'
 import type {SandboxProbed, SignInRequest} from '@uz/contract/host'
 import type {
@@ -71,7 +72,7 @@ export function createConnections({
       .where(eq(providers.provider, provider))
       .get()
 
-    return row?.signedOutAt != null
+    return (row?.signedOutAt ?? null) !== null
   }
 
   function modelsOf(provider: ProviderId): Model[] {
@@ -190,6 +191,33 @@ export function createConnections({
     }
   }
 
+  /** Its sign-in expired: only signing in again brings it back. */
+  function markSignedOut(provider: ProviderId) {
+    if (!accountOf(provider) || isSignedOut(provider)) return
+
+    db.update(providers)
+      .set({signedOutAt: now()})
+      .where(eq(providers.provider, provider))
+      .run()
+    publishStatus(provider)
+  }
+
+  function markNeedsAppUpdate(provider: ProviderId, modelId: string) {
+    const models = modelsOf(provider)
+
+    const marked = models.filter(
+      model =>
+        !model.needsAppUpdate &&
+        (model.id === modelId || model.resolvesTo === modelId)
+    )
+
+    if (marked.length === 0) return
+
+    for (const model of marked) model.needsAppUpdate = true
+
+    saveModels(provider, models)
+  }
+
   function connecting(provider: ProviderId) {
     if (signIn?.provider !== provider) {
       throw new Error(`${PROVIDER_NAMES[provider]} isn’t being connected.`)
@@ -291,8 +319,12 @@ export function createConnections({
       capabilities.set(provider, reported)
     },
 
+    /** A host started again after a crash stays `restarting` until it's ready. */
     applyHostStatus(provider: ProviderId, status: HostStatus) {
-      hostStatuses.set(provider, status)
+      const coming =
+        status === 'starting' && hostStatuses.get(provider) === 'restarting'
+
+      hostStatuses.set(provider, coming ? 'restarting' : status)
 
       if (!accountOf(provider)) return
 
@@ -310,31 +342,12 @@ export function createConnections({
 
     signedOut: isSignedOut,
 
-    /** Its sign-in expired: only signing in again brings it back. */
-    markSignedOut(provider: ProviderId) {
-      if (!accountOf(provider) || isSignedOut(provider)) return
+    replyFinished({provider, model, failure}: FinishedReply) {
+      if (failure?.code === 'needs-app-update') {
+        markNeedsAppUpdate(provider, model)
+      }
 
-      db.update(providers)
-        .set({signedOutAt: now()})
-        .where(eq(providers.provider, provider))
-        .run()
-      publishStatus(provider)
-    },
-
-    markNeedsAppUpdate(provider: ProviderId, modelId: string) {
-      const models = modelsOf(provider)
-
-      const marked = models.filter(
-        model =>
-          !model.needsAppUpdate &&
-          (model.id === modelId || model.resolvesTo === modelId)
-      )
-
-      if (marked.length === 0) return
-
-      for (const model of marked) model.needsAppUpdate = true
-
-      saveModels(provider, models)
+      if (failure?.code === 'signed-out') markSignedOut(provider)
     },
 
     hostCrashed(provider: ProviderId) {
