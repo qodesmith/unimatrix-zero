@@ -43,7 +43,7 @@ const ProviderDownloadAgainCommand = z.strictObject({
   provider: ProviderIdSchema,
 })
 
-export const SIGN_IN_COMMANDS = [
+export const CONNECTION_COMMANDS = [
   ProviderConnectCommand,
   SignInOpenPageCommand,
   SignInCodeCommand,
@@ -56,7 +56,7 @@ export const SIGN_IN_COMMANDS = [
 
 const Done = z.strictObject({})
 
-export const SIGN_IN_RESULTS = {
+export const CONNECTION_RESULTS = {
   'provider.connect': Done,
   'sign-in.open-page': Done,
   'sign-in.code': Done,

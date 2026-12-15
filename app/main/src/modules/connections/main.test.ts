@@ -787,16 +787,21 @@ describe('removing a Provider', () => {
     expect(running.size).toBe(0)
   })
 
-  it('cancels a download under way', async () => {
+  it('cancels a download under way, deleting its files once it stops', async () => {
     const connections = setUp()
     ready(connections)
     const {finished} = connections.downloadAgain('claude')
 
-    await connections.remove('claude')
+    const removed = connections.remove('claude')
+
+    await expect.poll(() => downloadSignals[0]?.aborted).toBe(true)
+    expect(removedFiles).toEqual([])
+
     download.resolve()
+    await removed
     await finished
 
-    expect(downloadSignals[0]?.aborted).toBe(true)
+    expect(removedFiles).toEqual(['claude'])
     expect(running.size).toBe(0)
     expect(connections.snapshot().providers[0]).toMatchObject({
       status: 'not-connected',
@@ -888,6 +893,25 @@ describe('a program that won’t start', () => {
       status: 'failed',
       program: {state: 'still-wont-start'},
     })
+  })
+
+  it('won’t start as before, with a fresh copy to download, once a fresh copy has run', async () => {
+    const connections = setUp()
+    ready(connections)
+    download.resolve()
+
+    await connections.downloadAgain('claude').finished
+    connections.replyFinished({
+      provider: 'claude',
+      treeId: 't',
+      replyId: 'r',
+      status: 'complete',
+      model: 'm',
+      failure: null,
+    })
+    wontStart(connections)
+
+    expect(lastStatus()).toMatchObject({program: {state: 'wont-start'}})
   })
 
   it('reports a download that fails and starts its host again', async () => {

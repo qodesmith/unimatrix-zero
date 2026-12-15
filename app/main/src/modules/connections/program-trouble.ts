@@ -14,6 +14,11 @@ interface ProgramTroubleOptions {
   onDownloadEnded: (provider: ProviderId) => void
 }
 
+interface Download {
+  abort: AbortController
+  ended: Promise<void>
+}
+
 /** Whose vendor program won't start, and the downloads that replace it. */
 export function createProgramTrouble({
   downloadProgram,
@@ -21,8 +26,8 @@ export function createProgramTrouble({
   onDownloadEnded,
 }: ProgramTroubleOptions) {
   const troubles = new Map<ProviderId, ProgramTrouble>()
-  const downloads = new Map<ProviderId, AbortController>()
-  /** Downloaded again this launch: trouble after that is a fresh copy's. */
+  const downloads = new Map<ProviderId, Download>()
+  /** Downloaded again and not run since: trouble now is the fresh copy's. */
   const downloadedAgain = new Set<ProviderId>()
 
   function set(provider: ProviderId, trouble: ProgramTrouble) {
@@ -30,7 +35,9 @@ export function createProgramTrouble({
     onChange(provider)
   }
 
-  async function download(provider: ProviderId, abort: AbortController) {
+  async function download(provider: ProviderId, entry: Download) {
+    const {abort} = entry
+
     try {
       for await (const progress of downloadProgram(provider, abort.signal)) {
         if (abort.signal.aborted) return
@@ -50,7 +57,7 @@ export function createProgramTrouble({
         message: error instanceof Error ? error.message : String(error),
       })
     } finally {
-      if (downloads.get(provider) === abort) downloads.delete(provider)
+      if (downloads.get(provider) === entry) downloads.delete(provider)
     }
 
     onDownloadEnded(provider)
@@ -80,19 +87,33 @@ export function createProgramTrouble({
       }
     },
 
-    async downloadAgain(provider: ProviderId) {
-      const abort = new AbortController()
-      downloads.set(provider, abort)
-      set(provider, {state: 'downloading', progress: null})
-
-      await download(provider, abort)
+    /** It ran: trouble after this is no longer the fresh copy's. */
+    ran(provider: ProviderId) {
+      downloadedAgain.delete(provider)
     },
 
-    forget(provider: ProviderId) {
-      downloads.get(provider)?.abort()
+    async downloadAgain(provider: ProviderId) {
+      const entry: Download = {
+        abort: new AbortController(),
+        ended: Promise.resolve(),
+      }
+
+      downloads.set(provider, entry)
+      set(provider, {state: 'downloading', progress: null})
+      entry.ended = download(provider, entry)
+
+      await entry.ended
+    },
+
+    /** Settles once a download under way has stopped writing its files. */
+    async forget(provider: ProviderId) {
+      const entry = downloads.get(provider)
+      entry?.abort.abort()
       downloads.delete(provider)
       troubles.delete(provider)
       downloadedAgain.delete(provider)
+
+      await entry?.ended
     },
   }
 }

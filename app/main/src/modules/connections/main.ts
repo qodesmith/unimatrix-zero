@@ -36,7 +36,7 @@ interface ConnectionsOptions {
     runningOn: (provider: ProviderId) => number
     stopAllOn: (provider: ProviderId, why: RunFailure) => void
   }
-  /** Its sign-in data and its vendor program, every version of it. */
+  /** Its configuration folder and every version of its vendor program. */
   removeFiles: (provider: ProviderId) => Promise<void>
   /** Replaces its vendor program with a fresh copy. */
   downloadProgram: (
@@ -246,8 +246,8 @@ export function createConnections({
     publish({...SIGN_IN_CANCELED, provider})
   }
 
-  function forget(provider: ProviderId) {
-    programs.forget(provider)
+  async function forget(provider: ProviderId) {
+    const downloadStopped = programs.forget(provider)
     hosts.stop(provider)
     hostStatuses.delete(provider)
     capabilities.delete(provider)
@@ -255,6 +255,8 @@ export function createConnections({
     db.delete(providers).where(eq(providers.provider, provider)).run()
     publish({type: 'MODELS_CHANGED', provider, models: []})
     publishStatus(provider)
+
+    await downloadStopped
   }
 
   function connecting(provider: ProviderId) {
@@ -424,7 +426,7 @@ export function createConnections({
         await signOutProgram(provider).catch(() => undefined)
       }
 
-      forget(provider)
+      await forget(provider)
 
       try {
         await removeFiles(provider)
@@ -456,7 +458,9 @@ export function createConnections({
       return {finished: programs.downloadAgain(provider)}
     },
 
-    replyFinished({provider, model, failure}: FinishedReply) {
+    replyFinished({provider, status, model, failure}: FinishedReply) {
+      if (status === 'complete') programs.ran(provider)
+
       if (failure?.code === 'needs-app-update') {
         markNeedsAppUpdate(provider, model)
       }
