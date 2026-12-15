@@ -9,6 +9,7 @@ import type {
   Model,
   SandboxAvailability,
 } from '@uz/contract/providers'
+import type {RunFailure} from '@uz/contract/turns'
 
 import {createReplyRuns} from '#modules/reply-runs/main'
 import {createProbeFeed} from '#modules/sandbox/main'
@@ -35,6 +36,7 @@ const CLOSING = `Found it. A few things worth knowing:
 - Reloading mid-stream picks up exactly where the Reply was.
 - A Prompt containing \`/fail\` fails partway; \`/hang\` stops sending until the Reply is stopped.
 - A Prompt containing \`/signed-out\` fails as if the sign-in expired, and signing in again brings the Provider back.
+- A Prompt containing \`/wont-start\` fails at once, as if the Provider's program won't start.
 - A Prompt containing \`/outside\` shows an edit outside the Tree's files, marked not versioned. No file is touched.
 
 \`\`\`ts
@@ -110,6 +112,16 @@ async function sleep(ms: number, signal: AbortSignal) {
 
 type Behavior = 'complete' | 'fail' | 'hang' | 'signed-out'
 
+const WONT_START: RunFailure = {
+  code: 'program-wont-start',
+  message: 'The fake Provider’s program won’t start on purpose.',
+}
+
+const SIGNED_OUT: RunFailure = {
+  code: 'signed-out',
+  message: 'The fake Provider is signed out.',
+}
+
 function behaviorOf(prompt: string): Behavior {
   if (prompt.includes('/signed-out')) return 'signed-out'
 
@@ -118,6 +130,12 @@ function behaviorOf(prompt: string): Behavior {
   if (prompt.includes('/hang')) return 'hang'
 
   return 'complete'
+}
+
+function failureAtOnce(signedOut: boolean, prompt: string) {
+  if (signedOut) return SIGNED_OUT
+
+  return prompt.includes('/wont-start') ? WONT_START : null
 }
 
 interface FakeDriverOptions {
@@ -134,6 +152,7 @@ export function createFakeDriver({
   sandbox = {available: true},
 }: FakeDriverOptions = {}): ProviderDriver {
   const probed = createProbeFeed(async () => sandbox)
+  let signedOut = false
 
   async function runOneShot(
     request: OneShotRequest,
@@ -188,6 +207,19 @@ export function createFakeDriver({
 
     const stopped: Ending = {
       finished: {...ids, type: 'RUN_FINISHED', status: 'stopped'},
+    }
+
+    const failedAtOnce = failureAtOnce(signedOut, request.prompt.text)
+
+    if (failedAtOnce) {
+      return {
+        finished: {
+          ...ids,
+          type: 'RUN_FINISHED',
+          status: 'failed',
+          failure: failedAtOnce,
+        },
+      }
     }
 
     async function* streamWords(
@@ -337,7 +369,16 @@ export function createFakeDriver({
     ...probed,
     smallestModel: async () => 'fake-small',
     readUsage: async () => ({windows: []}),
-    ...createFakeSignIn({delayMs, answerMs: signInAnswerMs}),
+    ...createFakeSignIn({
+      delayMs,
+      answerMs: signInAnswerMs,
+      onConnected: () => {
+        signedOut = false
+      },
+    }),
+    signOut: async () => {
+      signedOut = true
+    },
     ...createReplyRuns(write),
     answerApproval: async () => undefined,
     forkSession: async () => ({sessionId: randomUUID(), messageId: null}),

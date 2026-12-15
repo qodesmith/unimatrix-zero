@@ -23,6 +23,7 @@ interface Input {
 export interface FakeSignInOptions {
   delayMs: number
   answerMs: number | null
+  onConnected: () => void
 }
 
 async function pause(ms: number) {
@@ -33,7 +34,11 @@ async function pause(ms: number) {
   })
 }
 
-export function createFakeSignIn({delayMs, answerMs}: FakeSignInOptions) {
+export function createFakeSignIn({
+  delayMs,
+  answerMs,
+  onConnected,
+}: FakeSignInOptions) {
   async function* signInOnPage({
     inbox,
   }: Attempt<Input>): AsyncGenerator<SignInUpdate, string | null> {
@@ -127,6 +132,7 @@ export function createFakeSignIn({delayMs, answerMs}: FakeSignInOptions) {
       return
     }
 
+    onConnected()
     yield {
       type: 'SIGN_IN_FINISHED',
       outcome: 'connected',

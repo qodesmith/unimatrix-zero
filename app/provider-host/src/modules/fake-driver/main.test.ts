@@ -1,5 +1,6 @@
-import type {OneShotRequest} from '@uz/contract/host'
+import type {OneShotRequest, ReplyRequest} from '@uz/contract/host'
 
+import {DEFAULT_TREE_TOOLS} from '@uz/contract/tools'
 import {expect, it} from 'vitest'
 
 import {createFakeDriver} from './main'
@@ -72,4 +73,75 @@ it('answers a one-shot that doesn’t stream with no deltas', async () => {
     )
   ).resolves.toBe('A fake one-shot answer.')
   expect(deltas).toEqual([])
+})
+
+const vendorProgram = {program: null, configDir: '/fake'}
+
+function replyTo(text: string): ReplyRequest {
+  return {
+    treeId: '01a16096-00ad-7d3b-8205-6b76ddc26ce0',
+    replyId: crypto.randomUUID(),
+    model: 'fake',
+    systemPrompt: '',
+    prompt: {text, attachments: [], messageId: crypto.randomUUID()},
+    vendorProgram,
+    workingCopy: '/tree',
+    session: null,
+    thread: [],
+    subagentIds: [],
+    compactionSettings: {auto: true, threshold: null},
+    systemPromptChanged: false,
+    tools: DEFAULT_TREE_TOOLS,
+    permissionMode: 'full-access',
+    hiddenFolders: [],
+    treesFolder: '/trees',
+    workingCopiesFolder: '/working-copies',
+    attachmentFolders: {own: '/tree-attachments/own', all: '/tree-attachments'},
+    mcpServers: [],
+    skills: [],
+    skillRoots: [],
+    grants: [],
+  }
+}
+
+async function eventTypesAndEnd(
+  driver: ReturnType<typeof createFakeDriver>,
+  text: string
+) {
+  const events = await Array.fromAsync(driver.startReply(replyTo(text)))
+
+  return {types: events.map(event => event.type), end: events.at(-1)}
+}
+
+it('fails each Reply signed-out at once after a sign-out, until it signs in again', async () => {
+  const driver = createFakeDriver({delayMs: 0, signInAnswerMs: 0})
+
+  await driver.signOut(vendorProgram)
+  const signedOut = await eventTypesAndEnd(driver, 'Hi')
+
+  expect(signedOut.types).toEqual(['RUN_STARTED', 'RUN_FINISHED'])
+  expect(signedOut.end).toMatchObject({
+    status: 'failed',
+    failure: {code: 'signed-out'},
+  })
+
+  const steps = await Array.fromAsync(driver.signIn(vendorProgram))
+
+  expect(steps.at(-1)).toMatchObject({outcome: 'connected'})
+  expect((await eventTypesAndEnd(driver, 'Hi')).end).toMatchObject({
+    status: 'complete',
+  })
+})
+
+it('fails a Prompt with /wont-start at once, as a program that won’t start', async () => {
+  const {types, end} = await eventTypesAndEnd(
+    createFakeDriver({delayMs: 0}),
+    'Try /wont-start'
+  )
+
+  expect(types).toEqual(['RUN_STARTED', 'RUN_FINISHED'])
+  expect(end).toMatchObject({
+    status: 'failed',
+    failure: {code: 'program-wont-start'},
+  })
 })

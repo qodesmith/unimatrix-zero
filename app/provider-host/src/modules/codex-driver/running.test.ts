@@ -109,3 +109,31 @@ it('gives a Reply the app-server already taking work, with no wait', async () =>
   expect(await stillPending(second)).toBe(false)
   expect(await second).toBe(first)
 })
+
+it('closes the idle app-server for a sign-out, done once it has exited', async () => {
+  const servers = pool()
+  servers.release(await servers.claim(VENDOR_PROGRAM))
+
+  const closed = servers.closeAll()
+
+  expect(await stillPending(closed)).toBe(true)
+
+  servers.exit(0)
+  await closed
+
+  await servers.claim(VENDOR_PROGRAM)
+  expect(servers.opened).toHaveLength(2)
+})
+
+it('closes an app-server still writing for a sign-out once its Reply ends, without waiting on it', async () => {
+  const servers = pool()
+  const writing = await servers.claim(VENDOR_PROGRAM)
+
+  expect(await stillPending(servers.closeAll())).toBe(false)
+
+  servers.release(writing)
+  const next = servers.claim(VENDOR_PROGRAM)
+  servers.exit(0)
+
+  expect((await next).server).toBe(servers.opened[1])
+})

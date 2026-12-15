@@ -102,11 +102,12 @@ export function createCodexReplies(deps: CodexRepliesDeps) {
     }
   }
 
-  const {claim, release, forget, mcpSignedIn, unload} = createAppServers({
-    open: deps.open,
-    whenIdle: deps.whenIdle,
-    listen: onRateLimits,
-  })
+  const {claim, release, forget, mcpSignedIn, unload, closeAll} =
+    createAppServers({
+      open: deps.open,
+      whenIdle: deps.whenIdle,
+      listen: onRateLimits,
+    })
 
   const {revert, restore} = createRestore(deps)
 
@@ -434,5 +435,6 @@ export function createCodexReplies(deps: CodexRepliesDeps) {
     forgetSessions,
     listModels,
     mcpSignedIn,
+    closeAll,
   }
 }

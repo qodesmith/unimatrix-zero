@@ -102,6 +102,7 @@ export const RESPONSES = {
   'account/read': z.looseObject({
     account: AccountSchema.nullable(),
   }),
+  'account/logout': z.looseObject({}),
   'thread/start': OpenedThreadSchema,
   'thread/resume': OpenedThreadSchema,
   'thread/fork': OpenedThreadSchema,

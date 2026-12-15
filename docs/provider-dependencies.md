@@ -561,6 +561,17 @@ An entry that goes stale on the app side in a PR that moves no pin and leaves th
 - **Changed by:** upgrade + drift. The code's shape comes from the sign-in page on the servers.
 - **Check:** none: running it opens a browser tab, and a successful sign-in needs a person. Whether a running `claude` takes up a sign-in made in another has no check either, so closing the warm ones is a guard.
 
+### Sign-out through `claude auth logout`
+
+- **Id:** `claude-auth-logout`
+- **Kind:** D
+- **Provider:** Claude
+- **Relies on:** `claude auth logout`, with `CLAUDE_CONFIG_DIR` and `CLAUDE_SECURESTORAGE_CONFIG_DIR` naming a folder, tries to revoke the refresh token, only logging a failed revoke, deletes the Keychain items `Claude Code-credentials-<hash>` and `Claude Code-<hash>` (the first 8 hex of the folder path's SHA-256), or clears `.credentials.json` where there's no Keychain, and drops `oauthAccount` from the folder's `.claude.json`. It prints `Successfully logged out from your Anthropic account.` and exits 0, with no sign-in to end too, or writes `Logout failed: <cause>` to stderr and exits 1. (Claude Code 2.1.307.)
+- **App side:** `claude-driver`'s sign-out closes each idle warm `claude`, and one writing a Reply once the Reply ends, then runs `claude auth logout` on the app's config folder with the app's environment. It fails with what `claude` wrote to stderr on any other exit, and stops `claude` after 30 seconds.
+- **User would see:** Sign out saying it worked while the next Reply still goes through, the Keychain item left behind, or Sign out failing with no sign-in left to end. If it stopped reading `CLAUDE_CONFIG_DIR`, it would sign the user's own Claude Code out instead.
+- **Changed by:** upgrade
+- **Check:** `[dep:claude-auth-logout]` in `claude-driver`: a scratch config folder holding a made-up sign-in, in the Keychain on a Mac or `.credentials.json` elsewhere, and an `oauthAccount`, has neither once signed out, and signing out again with none works too. A real token's revoke has no check: it would end the maintainer's sign-in. Whether a warm `claude` keeps the sign-in it loaded has no check either, so closing the warm ones is a guard.
+
 ### `claude` exits by itself
 
 - **Id:** `claude-exits-on-input-end`
@@ -681,6 +692,17 @@ An entry that goes stale on the app side in a PR that moves no pin and leaves th
 - **User would see:** if `account/read` kept the account, an expired sign-in shown as "Connection lost", with Retry on and failing the same way. If Codex starts sending `unauthorized`, the read is no longer needed.
 - **Changed by:** upgrade + drift. The server decides how it refuses a token.
 - **Check:** `[dep:codex-signed-out-account]` in `codex-driver`: a turn on made-up tokens in a copy of the sign-in, and a turn with every stream reset. The server refuses a made-up token as unparseable, not expired, so a truly expired sign-in stays unchecked.
+
+### Sign-out through Codex's `account/logout`
+
+- **Id:** `codex-account-logout`
+- **Kind:** D
+- **Provider:** ChatGPT
+- **Relies on:** `account/logout` cancels a sign-in in progress, tries to revoke the refresh token for up to 10 seconds, only logging a failure, deletes `CODEX_HOME/auth.json` under `cli_auth_credentials_store="file"`, answers `{}`, then sends `account/updated` with `authMode: null`. A failed delete answers an error `logout failed: <cause>`. (Read in Codex 0.163.0's source.)
+- **App side:** `codex-driver`'s sign-out closes the Replies' idle app-server, and one still writing once nothing writes there, then sends `account/logout` on an app-server of its own and closes it, failing with Codex's words when it answers an error.
+- **User would see:** Sign out saying it worked while `auth.json` stays and the next Reply still goes through, or Sign out that never ends.
+- **Changed by:** upgrade
+- **Check:** `[dep:codex-account-logout]` in `codex-driver`: a scratch `CODEX_HOME` with a made-up `auth.json` gets `{}` back and the file is gone. Never run on a copy of a real `auth.json`: the revoke would end the maintainer's sign-in. Whether an app-server already running keeps the sign-in it loaded has no check, so closing the warm ones is a guard.
 
 ### Codex is sent a Prompt again after an app-server dies
 

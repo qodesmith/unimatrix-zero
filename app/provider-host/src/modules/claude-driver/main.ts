@@ -32,6 +32,7 @@ import {createMcpStatusFeed} from './mcp-status'
 import {createModelList} from './models'
 import {runClaudeOneShot} from './one-shot'
 import {SIGN_IN_TIMEOUT_MS, createClaudeSignIn} from './sign-in'
+import {createClaudeSignOut} from './sign-out'
 import {createClaudeReplies} from './streaming'
 import {IDLE_CLOSE_MS, MAX_WARM} from './warm'
 
@@ -144,6 +145,11 @@ export function createClaudeDriver({
       hostEnv,
       closeSessions: replies.signingIn,
       timeoutMs: SIGN_IN_TIMEOUT_MS,
+    }),
+    signOut: createClaudeSignOut({
+      closeSessions: replies.signingIn,
+      hostEnv,
+      logOut: signOut,
     }),
     readConnection: notYet,
     listModels: models.list,

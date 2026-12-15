@@ -32,6 +32,7 @@ import {MCP_SIGN_IN_TIMEOUT_MS, signInToMcp} from './mcp-sign-in'
 import {runCodexOneShot} from './one-shot'
 import {portFree} from './port'
 import {SIGN_IN_TIMEOUT_MS, createCodexSignIn} from './sign-in'
+import {createCodexSignOut} from './sign-out'
 import {IDLE_CLOSE_MS, createCodexReplies} from './streaming'
 
 async function notYet(): Promise<never> {
@@ -160,6 +161,7 @@ export function createCodexDriver({
   return {
     capabilities: PROVIDER_CAPABILITIES.chatgpt,
     ...createCodexSignIn({getProgramReady, open, portFree, timeoutMs}),
+    signOut: createCodexSignOut({closeAppServers: replies.closeAll, open}),
     readConnection: notYet,
     listModels: replies.listModels,
     onModelsChanged: () => undefined,
