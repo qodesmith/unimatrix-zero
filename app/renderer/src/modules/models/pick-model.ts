@@ -165,7 +165,33 @@ function fromWanted(
   }
 }
 
+const HOST_NOT_READY: Partial<
+  Record<ProviderStatus['status'], (name: string) => string>
+> = {
+  starting: name => `${name} is starting…`,
+  restarting: name => `${name} is starting…`,
+  failed: name => `${name} isn’t running`,
+}
+
+/** A host that isn't ready holds Send; the app never sends later by itself. */
+function heldUntilReady(
+  pick: ModelPick,
+  statuses: ProviderStatus[]
+): ModelPick {
+  if (!pick.selected || pick.heldBecause !== null) return pick
+
+  const {provider} = pick.selected
+  const status = statuses.find(one => one.provider === provider)?.status
+  const held = status && HOST_NOT_READY[status]
+
+  return held ? {...pick, heldBecause: held(PROVIDER_NAMES[provider])} : pick
+}
+
 export function pickModel(input: ModelPickInput): ModelPick {
+  return heldUntilReady(pickFrom(input), input.statuses)
+}
+
+function pickFrom(input: ModelPickInput): ModelPick {
   const {wanted, statuses, models} = input
 
   const groups = statuses

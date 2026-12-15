@@ -112,6 +112,7 @@ function launch() {
     publish: event => published.push(event),
     hosts: {
       ready: () => true,
+      signedOut: () => false,
       send: (_provider, command) => hostCommands.push(command),
     },
     vendorProgramFor: () => ({program: null, configDir: '/config'}),

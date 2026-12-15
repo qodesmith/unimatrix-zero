@@ -11,7 +11,7 @@ const NOT_READY: Record<
   'not-connected': name => `Connect ${name} to retry`,
   starting: name => `${name} is starting…`,
   restarting: name => `${name} is starting…`,
-  failed: name => `${name} isn't running`,
+  failed: name => `${name} isn’t running`,
 }
 
 export function retryHeldBecause(
@@ -26,6 +26,13 @@ export function retryHeldBecause(
   if (status === 'ready') return null
 
   return NOT_READY[status](PROVIDER_NAMES[provider])
+}
+
+export function retryHeldForSignIn(
+  online: boolean,
+  status: ProviderStatus['status'] | null
+) {
+  return online && status === 'signed-out'
 }
 
 const RESET_TIME = {hour: 'numeric', minute: '2-digit'} as const
@@ -54,6 +61,13 @@ const FAILURE_LINES: Record<
       : `Prompt too long · ${wholeNumber.format(promptChars)} characters, limit ${wholeNumber.format(maxPromptChars)}`,
   'needs-app-update': () => 'Needs an app update',
   'fake-failure': ({message}) => message,
+  'signed-out': (_, name) => `Signed out of ${name}`,
+  'org-not-allowed': (_, name) =>
+    `Your organization doesn’t allow this account to use ${name} here · ask its admin`,
+  'account-on-hold': (_, name) =>
+    `Your ${name} account is on hold · check it on ${name}’s website`,
+  'needs-verification': (_, name) =>
+    `${name} needs you to verify your account · do that on ${name}’s website, then Retry`,
 }
 
 export function describeFailure(failure: RunFailure, provider: ProviderId) {

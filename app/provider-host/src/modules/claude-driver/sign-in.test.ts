@@ -66,6 +66,7 @@ function deps(overrides: Partial<ClaudeSignInDeps> = {}) {
     signOut: vi.fn<ClaudeSignInDeps['signOut']>(async () => undefined),
     learnModels: vi.fn<ClaudeSignInDeps['learnModels']>(),
     hostEnv: async () => HOST_ENV,
+    closeSessions: async () => undefined,
     timeoutMs: 10_000,
     ...overrides,
   } satisfies ClaudeSignInDeps
@@ -191,6 +192,43 @@ it('starts the login and the plan read in the host’s environment for the reque
 
   expect(loginEnv?.DEVELOPER_DIR).toBe('/data/developer/named')
   expect(session?.env.DEVELOPER_DIR).toBe('/data/developer/named')
+})
+
+it('closes the warm `claude`s as the sign-in starts, and reads the plan only once they have ended', async () => {
+  const ending = Promise.withResolvers<undefined>()
+  let ended = false
+  const readWhileClosing: boolean[] = []
+
+  const closeSessions = vi.fn<ClaudeSignInDeps['closeSessions']>(async () => {
+    await ending.promise
+    ended = true
+  })
+
+  const used = deps({
+    hostEnv: answering('yes'),
+    closeSessions,
+    readAccount: vi.fn<ClaudeSignInDeps['readAccount']>(async () => {
+      readWhileClosing.push(!ended)
+
+      return read(maxAccount)
+    }),
+  })
+
+  let closesAtPage = 0
+
+  const updates = await connect(createClaudeSignIn(used), update => {
+    if (isStep(update, 'sign-in-page')) {
+      closesAtPage = closeSessions.mock.calls.length
+    }
+
+    if (isStep(update, 'check-plan')) {
+      setTimeout(() => ending.resolve(undefined), 0)
+    }
+  })
+
+  expect(closesAtPage).toBe(1)
+  expect(readWhileClosing).toEqual([false])
+  expect(updates.at(-1)).toMatchObject({outcome: 'connected'})
 })
 
 it('takes the code from the page opened again', async () => {

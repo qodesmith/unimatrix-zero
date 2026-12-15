@@ -7,6 +7,7 @@ import {useSelector} from '@tanstack/react-store'
 import {createContext, use} from 'react'
 
 import {withFailure} from './cards'
+import {useSignInAgainStore} from './sign-in-again'
 
 export const ConnectionsStoreContext = createContext<ConnectionsStore | null>(
   null
@@ -24,6 +25,7 @@ export function useConnectionsStore() {
 
 export function useConnections() {
   const store = useConnectionsStore()
+  const signInAgainStore = useSignInAgainStore()
   const state = useSelector(store, current => current)
 
   async function run(provider: ProviderId, command: Command) {
@@ -43,6 +45,11 @@ export function useConnections() {
     state,
     connect: async (provider: ProviderId) =>
       run(provider, {type: 'provider.connect', provider}),
+    openSignInAgain: async (provider: ProviderId) => {
+      signInAgainStore.setState(() => provider)
+      await run(provider, {type: 'provider.connect', provider})
+    },
+    closeSignInAgain: () => signInAgainStore.setState(() => null),
     openPage: async (provider: ProviderId) =>
       run(provider, {type: 'sign-in.open-page', provider}),
     submitCode: async (provider: ProviderId, code: string) =>

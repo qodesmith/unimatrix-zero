@@ -4,25 +4,18 @@ import type {ContentPart} from '#modules/prompt-content/main'
 import type {ContentEvent, Ending, ReplyRun} from '#modules/reply-runs/main'
 import type {SessionStoreClient} from '#modules/session-store/main'
 import type {Silent, WhenSilent} from './heard'
+import type {Live} from './live'
 import type {McpStatusFeed} from './mcp-status'
 import type {Outcome} from './outcome'
-import type {SessionApprovals} from './permissions'
 import type {Restore} from './resumption'
-import type {ClaudeSession, QueryFn} from './session'
+import type {QueryFn} from './session'
 import type {ClaudeSignInDeps} from './sign-in'
 import type {
   ModelInfo,
-  Options,
   SpawnOptions,
   SpawnedProcess,
 } from '@anthropic-ai/claude-agent-sdk'
-import type {ProviderDriver, ReplyRequest, SessionFile} from '@uz/contract/host'
-import type {McpServerConfig} from '@uz/contract/mcp-servers'
-import type {PermissionMode} from '@uz/contract/permissions'
-import type {SandboxAvailability} from '@uz/contract/providers'
-import type {CompactionSettings} from '@uz/contract/settings'
-import type {SkillConfig} from '@uz/contract/skills'
-import type {TreeTools} from '@uz/contract/tools'
+import type {ProviderDriver, ReplyRequest} from '@uz/contract/host'
 import type {RunFailure} from '@uz/contract/turns'
 
 import {failureOf} from '#modules/failures/main'
@@ -30,19 +23,14 @@ import {createReplyRuns} from '#modules/reply-runs/main'
 
 import {createApprovalFeed} from './approval-feed'
 import {firstHeard, silentEnding, startingWith} from './heard'
-import {createMcpTools} from './mcp-tools'
-import {replyOptions} from './options'
+import {startLive, storeFor} from './live'
 import {sessionLost} from './outcome'
 import {createReplyMapper} from './replies'
 import {contentOf, cutAt, resumption, servedThrough} from './resumption'
 import {createClaudeReviews} from './reviews'
-import {openSession} from './session'
 import {
-  appSessionStore,
   projectKeyOf,
-  restoreFiles,
   saveNewToolResults,
-  underOneKey,
   writeTranscriptBack,
 } from './transcripts'
 import {createWarmSessions} from './warm'
@@ -61,22 +49,6 @@ export interface ClaudeRepliesDeps {
   resolveModel: (id: string) => string
   approvals: Approvals
   mcpStatus: McpStatusFeed
-}
-
-interface Live extends ClaudeSession {
-  model: string
-  compactionSettings: CompactionSettings
-  systemPrompt: string
-  tools: TreeTools
-  mcpServers: McpServerConfig[]
-  skills: SkillConfig[]
-  permissionMode: PermissionMode
-  asking: SessionApprovals
-  restore: Restore
-  store: SessionStoreClient
-  projectKey: string
-  activeConfigDir: () => string
-  saved: Set<string>
 }
 
 type Mapper = ReturnType<typeof createReplyMapper>
@@ -101,20 +73,13 @@ export function createClaudeReplies(deps: ClaudeRepliesDeps) {
     resolveModel: deps.resolveModel,
   })
 
-  function storeFor(request: ReplyRequest) {
-    return underOneKey(
-      deps.store,
-      projectKeyOf(request.vendorProgram.configDir)
-    )
-  }
-
   async function filesOf(request: ReplyRequest, restore: Restore) {
     if (request.session) await warm.closed(request.session.sessionId)
 
     const {resume} = resumption(request.session, restore)
 
     return resume
-      ? storeFor(request).loadFiles({
+      ? storeFor(deps.store, request).loadFiles({
           projectKey: projectKeyOf(request.workingCopy),
           sessionId: resume,
         })
@@ -152,101 +117,10 @@ export function createClaudeReplies(deps: ClaudeRepliesDeps) {
 
       const [files, env, probed] = ready
 
-      return start(request, restore, {files, env, probed}, program)
+      return startLive(deps, request, restore, {files, env, probed}, program)
     } finally {
       unstoppable()
     }
-  }
-
-  function start(
-    request: ReplyRequest,
-    restore: Restore,
-    {
-      files,
-      env,
-      probed,
-    }: {
-      files: SessionFile[]
-      env: NodeJS.ProcessEnv
-      probed: SandboxAvailability
-    },
-    program: NonNullable<ReplyRequest['vendorProgram']['program']>
-  ): Live {
-    const {configDir} = request.vendorProgram
-    const projectKey = projectKeyOf(request.workingCopy)
-    const {resume, fork, upTo} = resumption(request.session, restore)
-    let activeConfigDir = configDir
-    const appCopy = storeFor(request)
-    const asking: SessionApprovals = {current: null}
-
-    const mcpTools = createMcpTools(servers => {
-      deps.mcpStatus.report(servers, request.mcpServers)
-    })
-
-    const sessionStore = appSessionStore(
-      appCopy,
-      servedThrough(request.session)
-    )
-
-    // The fallback resumes from the transcript written back, not the store.
-    const store =
-      restore === 'file'
-        ? {...sessionStore, load: async () => null, listSubkeys: async () => []}
-        : sessionStore
-
-    const options: Options = {
-      ...replyOptions(
-        request,
-        program.path,
-        env,
-        deps.platform,
-        probed,
-        asking,
-        mcpTools
-      ),
-      ...(resume ? {resume} : {}),
-      ...(fork ? {forkSession: true} : {}),
-      ...(upTo ? {resumeSessionAt: upTo} : {}),
-      sessionStore: store,
-      // So a Reply the app quits in keeps its Prompt.
-      sessionStoreFlush: 'eager',
-      spawnClaudeCodeProcess: spawnOptions => {
-        activeConfigDir = spawnOptions.env.CLAUDE_CONFIG_DIR ?? configDir
-
-        if (resume) {
-          restoreFiles(
-            {configDir: activeConfigDir, projectKey, sessionId: resume},
-            files
-          )
-        }
-
-        return deps.spawn(spawnOptions)
-      },
-    }
-
-    const session = openSession(deps.query, options)
-    mcpTools.readFrom(async () => session.mcpServerStatus())
-
-    void session
-      .models()
-      .then(deps.learnModels)
-      .catch(() => undefined)
-
-    return Object.assign(session, {
-      model: request.model,
-      compactionSettings: request.compactionSettings,
-      systemPrompt: request.systemPrompt,
-      tools: request.tools,
-      mcpServers: request.mcpServers,
-      skills: request.skills,
-      permissionMode: request.permissionMode,
-      asking,
-      restore,
-      store: appCopy,
-      projectKey,
-      activeConfigDir: () => activeConfigDir,
-      saved: new Set(fork ? [] : files.map(file => file.path)),
-    })
   }
 
   async function* reply(
@@ -479,6 +353,7 @@ export function createClaudeReplies(deps: ClaudeRepliesDeps) {
     /** `claude` cuts with `resumeSessionAt` when the next Prompt resumes. */
     cutSession: async () => false,
     mcpSignedIn: warm.closeHolding,
+    signingIn: warm.closeAll,
     forgetSessions: warm.closeIdle,
   }
 }

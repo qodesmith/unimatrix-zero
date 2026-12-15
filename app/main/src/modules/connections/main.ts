@@ -1,5 +1,6 @@
 import type {Database} from '#modules/database/main'
 import type {HostStatus, ProviderHosts} from '#modules/provider-hosts/main'
+import type {FinishedReply} from '#modules/turns/main'
 import type {AppEvent} from '@uz/contract/events'
 import type {SandboxProbed, SignInRequest} from '@uz/contract/host'
 import type {
@@ -64,6 +65,16 @@ export function createConnections({
     return row ?? null
   }
 
+  function isSignedOut(provider: ProviderId) {
+    const row = db
+      .select({signedOutAt: providers.signedOutAt})
+      .from(providers)
+      .where(eq(providers.provider, provider))
+      .get()
+
+    return (row?.signedOutAt ?? null) !== null
+  }
+
   function modelsOf(provider: ProviderId): Model[] {
     const row = db
       .select({models: providers.models})
@@ -99,14 +110,18 @@ export function createConnections({
     saveModels(provider, listed)
   }
 
+  function connectedStatus(provider: ProviderId): ProviderStatus['status'] {
+    return isSignedOut(provider)
+      ? 'signed-out'
+      : (hostStatuses.get(provider) ?? 'starting')
+  }
+
   function statusOf(provider: ProviderId): ProviderStatus {
     const account = accountOf(provider)
 
     return {
       provider,
-      status: account
-        ? (hostStatuses.get(provider) ?? 'starting')
-        : 'not-connected',
+      status: account ? connectedStatus(provider) : 'not-connected',
       account,
       capabilities: account ? (capabilities.get(provider) ?? null) : null,
       sandbox: account ? (sandboxes.get(provider) ?? null) : null,
@@ -122,7 +137,7 @@ export function createConnections({
       .values({provider, ...account, connectedAt: now()})
       .onConflictDoUpdate({
         target: providers.provider,
-        set: {...account, connectedAt: now()},
+        set: {...account, connectedAt: now(), signedOutAt: null},
       })
       .run()
   }
@@ -176,6 +191,32 @@ export function createConnections({
     }
   }
 
+  function markSignedOut(provider: ProviderId) {
+    if (!accountOf(provider) || isSignedOut(provider)) return
+
+    db.update(providers)
+      .set({signedOutAt: now()})
+      .where(eq(providers.provider, provider))
+      .run()
+    publishStatus(provider)
+  }
+
+  function markNeedsAppUpdate(provider: ProviderId, modelId: string) {
+    const models = modelsOf(provider)
+
+    const marked = models.filter(
+      model =>
+        !model.needsAppUpdate &&
+        (model.id === modelId || model.resolvesTo === modelId)
+    )
+
+    if (marked.length === 0) return
+
+    for (const model of marked) model.needsAppUpdate = true
+
+    saveModels(provider, models)
+  }
+
   function connecting(provider: ProviderId) {
     if (signIn?.provider !== provider) {
       throw new Error(`${PROVIDER_NAMES[provider]} isn’t being connected.`)
@@ -220,7 +261,9 @@ export function createConnections({
         )
       }
 
-      if (accountOf(provider)) throw new Error(`${name} is already connected.`)
+      if (accountOf(provider) && !isSignedOut(provider)) {
+        throw new Error(`${name} is already connected.`)
+      }
 
       const request = requestFor(provider)
 
@@ -275,8 +318,12 @@ export function createConnections({
       capabilities.set(provider, reported)
     },
 
+    /** A host started again after a crash stays `restarting` until it's ready. */
     applyHostStatus(provider: ProviderId, status: HostStatus) {
-      hostStatuses.set(provider, status)
+      const stillRestarting =
+        status === 'starting' && hostStatuses.get(provider) === 'restarting'
+
+      hostStatuses.set(provider, stillRestarting ? 'restarting' : status)
 
       if (!accountOf(provider)) return
 
@@ -292,20 +339,14 @@ export function createConnections({
     applyModels,
     applySandbox,
 
-    markNeedsAppUpdate(provider: ProviderId, modelId: string) {
-      const models = modelsOf(provider)
+    signedOut: isSignedOut,
 
-      const marked = models.filter(
-        model =>
-          !model.needsAppUpdate &&
-          (model.id === modelId || model.resolvesTo === modelId)
-      )
+    replyFinished({provider, model, failure}: FinishedReply) {
+      if (failure?.code === 'needs-app-update') {
+        markNeedsAppUpdate(provider, model)
+      }
 
-      if (marked.length === 0) return
-
-      for (const model of marked) model.needsAppUpdate = true
-
-      saveModels(provider, models)
+      if (failure?.code === 'signed-out') markSignedOut(provider)
     },
 
     hostCrashed(provider: ProviderId) {

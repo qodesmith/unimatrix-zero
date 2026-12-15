@@ -7,6 +7,7 @@ import type {Reply, ReplyStatus, Subagent} from '@uz/contract/turns'
 import {ProviderMark} from '#modules/connections/main'
 import {ReplyMarkdown} from '#modules/markdown/main'
 import {useModelName} from '#modules/models/main'
+import {useOnline} from '#modules/online/main'
 import {Badge} from '#shadcn/ui/badge'
 import {
   Collapsible,
@@ -26,7 +27,6 @@ import {
   useThinking,
   useWaiting,
 } from '../use-live-reply'
-import {useOnline} from '../use-online'
 import {AdminAskView} from './AdminAskView'
 import {ApprovalView} from './ApprovalView'
 import {ChangedFiles} from './ChangedFiles'

@@ -50,6 +50,7 @@ let storage: Storage
 
 const hosts = {
   ready: () => true,
+  signedOut: () => false,
   send: (_provider: string, command: HostCommand) => {
     hostCommands.push(command)
   },

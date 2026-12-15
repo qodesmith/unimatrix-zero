@@ -27,7 +27,7 @@ interface ModelPickerProps {
 }
 
 export function ModelPicker({pick, onPick, className}: ModelPickerProps) {
-  const {connect} = useConnections()
+  const {openSignInAgain} = useConnections()
   const {selected, groups, signInAgain} = pick
 
   return (
@@ -35,7 +35,7 @@ export function ModelPicker({pick, onPick, className}: ModelPickerProps) {
       {signInAgain && (
         <InputGroupButton
           variant="outline"
-          onClick={() => void connect(signInAgain)}
+          onClick={() => void openSignInAgain(signInAgain)}
         >
           Sign in again
         </InputGroupButton>

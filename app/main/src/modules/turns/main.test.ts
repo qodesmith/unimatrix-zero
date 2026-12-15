@@ -41,6 +41,7 @@ let hostsSentTo: ProviderId[]
 let permissionMode: PermissionMode
 let sentPromptIds: Map<string, string>
 let hostReady: boolean
+let claudeSignedOut: boolean
 let chatgptConnected: boolean
 let compactionSettings: CompactionSettings
 let clock: Date
@@ -56,6 +57,7 @@ let treeAttachmentsDir: string
 
 const hosts: ReplyHosts = {
   ready: provider => hostReady && (provider === 'claude' || chatgptConnected),
+  signedOut: provider => provider === 'claude' && claudeSignedOut,
   send: (provider, command) => {
     if (!hostReachable) throw new Error('The claude host is not running.')
 
@@ -139,6 +141,7 @@ beforeEach(() => {
   permissionMode = 'full-access'
   sentPromptIds = new Map()
   hostReady = true
+  claudeSignedOut = false
   chatgptConnected = false
   compactionSettings = {auto: true, threshold: null}
   clock = createdAt
@@ -372,6 +375,15 @@ describe('sending the root Prompt', () => {
     expect(() =>
       turns.sendPrompt({model: picked, treeId, parentReplyId: null, text: 'Hi'})
     ).toThrow('Connect a Provider to send a Prompt.')
+    expect(turns.list(treeId)).toEqual({prompts: [], replies: []})
+  })
+
+  it('is refused while its Provider is signed out, saying how to free it, and nothing is saved', () => {
+    claudeSignedOut = true
+
+    expect(() =>
+      turns.sendPrompt({model: picked, treeId, parentReplyId: null, text: 'Hi'})
+    ).toThrow('Sign in to Claude again to send.')
     expect(turns.list(treeId)).toEqual({prompts: [], replies: []})
   })
 
@@ -2653,6 +2665,20 @@ describe('retrying a Reply', () => {
     expect(saved(replyId)).toMatchObject({
       status: 'failed',
       content: [{type: 'text', text: 'H'}],
+      failure: {code: 'host-crashed'},
+    })
+  })
+
+  it('is refused, leaving the Reply as it is, while its Provider is signed out', () => {
+    const replyId = sendPrompt(null)
+    fail(replyId)
+    claudeSignedOut = true
+
+    expect(() => turns.retry(treeId, replyId)).toThrow(
+      'Sign in to Claude again to retry.'
+    )
+    expect(saved(replyId)).toMatchObject({
+      status: 'failed',
       failure: {code: 'host-crashed'},
     })
   })

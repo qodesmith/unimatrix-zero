@@ -65,6 +65,24 @@ const ThrottledSchema = z.looseObject({
   }),
 })
 
+const CLAUDE_ACCOUNT_FAILURES: Partial<
+  Record<SDKAssistantMessageError, RunFailure['code']>
+> = {
+  authentication_failed: 'signed-out',
+  oauth_org_not_allowed: 'org-not-allowed',
+  account_on_hold: 'account-on-hold',
+  verification_required: 'needs-verification',
+}
+
+/**
+ * Typed in Codex's protocol; the pinned Codex sends neither (`signed-out` in
+ * codex-driver).
+ */
+const UnauthorizedSchema = z.union([
+  z.literal('unauthorized'),
+  z.record(z.string(), z.looseObject({httpStatusCode: z.literal(401)})),
+])
+
 const CODEX_LIMITS: unknown[] = ['usageLimitExceeded', 'rateLimitExceeded']
 
 function limitReached(message: string, resetsAt?: number): RunFailure {
@@ -103,7 +121,14 @@ export function claudeFailureOf(
   message: string,
   signals: ClaudeSignals
 ): RunFailure {
-  const {terminalReason, rejectedLimit} = signals
+  const {terminalReason, rejectedLimit, assistantError} = signals
+
+  const accountCode =
+    assistantError === undefined
+      ? undefined
+      : CLAUDE_ACCOUNT_FAILURES[assistantError]
+
+  if (accountCode) return {code: accountCode, message}
 
   if (terminalReason === 'prompt_too_long') return {code: 'too-long', message}
 
@@ -136,6 +161,10 @@ export function codexFailureOf(
 ): RunFailure {
   if (codexErrorInfo === 'contextWindowExceeded') {
     return {code: 'too-long', message}
+  }
+
+  if (UnauthorizedSchema.safeParse(codexErrorInfo).success) {
+    return {code: 'signed-out', message}
   }
 
   if (

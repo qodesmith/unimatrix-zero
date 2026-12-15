@@ -1,0 +1,1 @@
+ALTER TABLE `providers` ADD `signed_out_at` integer;

@@ -172,6 +172,31 @@ it.each<[string, ClaudeSignals, string]>([
     {terminalReason: 'prompt_too_long'},
     'too-long',
   ],
+  [
+    'an expired sign-in, whose fields a lost connection also sends',
+    {
+      terminalReason: 'api_error',
+      apiErrorStatus: null,
+      retryStatus: null,
+      assistantError: 'authentication_failed',
+    },
+    'signed-out',
+  ],
+  [
+    'an organization that refuses this sign-in',
+    {terminalReason: 'api_error', assistantError: 'oauth_org_not_allowed'},
+    'org-not-allowed',
+  ],
+  [
+    'an account on hold',
+    {terminalReason: 'api_error', assistantError: 'account_on_hold'},
+    'account-on-hold',
+  ],
+  [
+    'an account to verify',
+    {terminalReason: 'api_error', assistantError: 'verification_required'},
+    'needs-verification',
+  ],
 ])('names %s on Claude as %s', (_, signals, code) => {
   expect(claudeFailureOf(MESSAGE, signals)).toEqual({code, message: MESSAGE})
 })
@@ -285,6 +310,16 @@ it.each<[string, CodexSignals, string]>([
     'the Context window exceeded',
     {codexErrorInfo: 'contextWindowExceeded'},
     'too-long',
+  ],
+  [
+    'an unauthorized sign-in, even after lost-stream retries',
+    {codexErrorInfo: 'unauthorized', retryErrorInfo: CODEX_LOST_RETRY},
+    'signed-out',
+  ],
+  [
+    'a 401 Codex stopped retrying',
+    {codexErrorInfo: {responseTooManyFailedAttempts: {httpStatusCode: 401}}},
+    'signed-out',
   ],
 ])('names %s on Codex as %s', (_, signals, code) => {
   expect(codexFailureOf(MESSAGE, signals)).toEqual({code, message: MESSAGE})

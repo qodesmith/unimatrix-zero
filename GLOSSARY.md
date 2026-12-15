@@ -179,6 +179,10 @@ _Avoid_: Current thread, selected thread, focused thread
 A named group of Trees in the sidebar, made by the user. A Tree is in at most one Collection, Collections don't nest, and deleting a Collection never deletes its Trees. Drawn with a folder icon, because people expect it to expand and collapse, but never called a folder.
 _Avoid_: Folder, project, group
 
+**Band**:
+A strip across the top of the canvas, over it so nothing moves, for a problem that affects the whole app or a whole Provider rather than one Reply, such as being offline, a Provider signed out or its host restarting. Only the worst one shows, with at most one action.
+_Avoid_: Banner, alert, toast
+
 **Settings**:
 The single place for the user's global preferences, each of one kind: _look and behavior_, which never reaches the AI; _defaults for new Trees_, copied into a Tree when it is created and never changing an existing one; or _live AI Settings_, which reach every Tree from the next AI call unless a Tree uses its own value, where the Setting allows one. The libraries of System prompts, MCP servers, Skills and Plugins are content kept in Settings, not Settings themselves.
 _Avoid_: Preferences, options, config

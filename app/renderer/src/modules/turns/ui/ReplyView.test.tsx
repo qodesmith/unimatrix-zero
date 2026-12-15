@@ -6,6 +6,7 @@ import type {ReactNode} from 'react'
 import type {Locator} from 'vitest/browser'
 
 import {ConnectionsProvider} from '#modules/connections/main'
+import {goOffline, goOnline} from '#modules/test-online/main'
 import {CAPABILITIES} from '#modules/test-providers/main'
 import {followColorScheme} from '#modules/theme/main'
 import {TreeFilesProvider} from '#modules/tree-files/main'
@@ -20,7 +21,6 @@ import {render} from 'vitest-browser-react'
 import {userEvent} from 'vitest/browser'
 
 import recording from '../fake-reply.json'
-import {goOffline, goOnline} from '../go-offline'
 import {LiveReplies, ReplyView, useTurns} from '../main'
 
 const events: AppEvent[] = recording.map(event => EventSchema.parse(event))

@@ -7,7 +7,13 @@ import {PRESETS} from '@uz/contract/system-prompts'
 import {BUILT_IN_THEMES} from '@uz/contract/theme'
 import {expect, it} from 'vitest'
 
-import {NOT_LOADED, applyConnectionEvent, cardOf, withFailure} from './cards'
+import {
+  NOT_LOADED,
+  applyConnectionEvent,
+  cardOf,
+  switchedAccount,
+  withFailure,
+} from './cards'
 
 const url = 'https://claude.com/cai/oauth/authorize?code=true&state=s'
 
@@ -225,4 +231,74 @@ it('follows the last-used Model from the SNAPSHOT, then from each send', () => {
     applyConnectionEvent(loaded, {type: 'LAST_MODEL_CHANGED', model: next})
       .lastModel
   ).toEqual(next)
+})
+
+const signedOut: AppEvent = {
+  type: 'PROVIDER_STATUS',
+  provider: 'claude',
+  status: 'signed-out',
+  account,
+  capabilities: CAPABILITIES.claude,
+  sandbox: null,
+}
+
+it('offers to sign a signed-out Provider in again, follows the steps, then shows the failure or the account', () => {
+  const step = {
+    type: 'SIGN_IN_STEP',
+    provider: 'claude',
+    step: 'sign-in-page',
+    url,
+  } as const
+
+  const failure = {reason: 'plan-refused', message: 'No plan.'} as const
+
+  expect(cardOf(fold([snapshot, signedOut]), 'claude')).toEqual({
+    kind: 'signed-out',
+    account,
+  })
+  expect(cardOf(fold([snapshot, signedOut, step]), 'claude')).toMatchObject({
+    kind: 'connecting',
+  })
+  expect(
+    cardOf(
+      fold([
+        snapshot,
+        signedOut,
+        step,
+        {
+          type: 'SIGN_IN_FINISHED',
+          provider: 'claude',
+          outcome: 'failed',
+          failure,
+        },
+      ]),
+      'claude'
+    )
+  ).toEqual({kind: 'failed', failure})
+
+  const otherAccount = {email: 'kim@example.com', plan: 'Pro'}
+
+  expect(
+    cardOf(
+      fold([
+        snapshot,
+        signedOut,
+        step,
+        {
+          type: 'SIGN_IN_FINISHED',
+          provider: 'claude',
+          outcome: 'connected',
+          account: otherAccount,
+        },
+        {...signedOut, status: 'ready', account: otherAccount},
+      ]),
+      'claude'
+    )
+  ).toEqual({kind: 'connected', account: otherAccount})
+})
+
+it('notes a different account only when signing in again switched it', () => {
+  expect(switchedAccount(account.email, account)).toBe(false)
+  expect(switchedAccount('kim@example.com', account)).toBe(true)
+  expect(switchedAccount(null, account)).toBe(false)
 })

@@ -3,7 +3,11 @@ import type {RunFailure} from '@uz/contract/turns'
 
 import {afterEach, expect, it, vi} from 'vitest'
 
-import {describeFailure, retryHeldBecause} from './failure-words'
+import {
+  describeFailure,
+  retryHeldBecause,
+  retryHeldForSignIn,
+} from './failure-words'
 
 afterEach(() => {
   vi.unstubAllEnvs()
@@ -34,6 +38,22 @@ it.each([
     {code: 'too-long', message: 'Prompt is too long'},
     'Too long for the Context window',
   ],
+  [
+    {code: 'signed-out', message: 'Failed to authenticate'},
+    'Signed out of Claude',
+  ],
+  [
+    {code: 'org-not-allowed', message: 'OAuth not allowed'},
+    'Your organization doesn’t allow this account to use Claude here · ask its admin',
+  ],
+  [
+    {code: 'account-on-hold', message: 'Account on hold'},
+    'Your Claude account is on hold · check it on Claude’s website',
+  ],
+  [
+    {code: 'needs-verification', message: 'Verify'},
+    'Claude needs you to verify your account · do that on Claude’s website, then Retry',
+  ],
 ] satisfies [RunFailure, string][])(
   'says why a Reply failed: %o reads "%s"',
   (failure, line) => {
@@ -60,10 +80,21 @@ it.each([
   ['not-connected', 'Connect Claude to retry'],
   ['starting', 'Claude is starting…'],
   ['restarting', 'Claude is starting…'],
-  ['failed', "Claude isn't running"],
+  ['failed', 'Claude isn’t running'],
 ] satisfies [ProviderStatus['status'], string][])(
   'holds Retry while Claude is %s: "%s"',
   (status, reason) => {
     expect(retryHeldBecause(true, status, 'claude')).toBe(reason)
+  }
+)
+
+it.each([
+  ['signed out', true, 'signed-out', true],
+  ['signed out while offline', false, 'signed-out', false],
+  ['not connected', true, 'not-connected', false],
+] satisfies [string, boolean, ProviderStatus['status'], boolean][])(
+  'opens sign-in from the words holding Retry while Claude is %s: %s',
+  (_, online, status, opens) => {
+    expect(retryHeldForSignIn(online, status)).toBe(opens)
   }
 )

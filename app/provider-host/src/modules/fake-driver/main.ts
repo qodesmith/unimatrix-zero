@@ -34,6 +34,7 @@ const CLOSING = `Found it. A few things worth knowing:
 - Every word you see was saved by main before it reached this window.
 - Reloading mid-stream picks up exactly where the Reply was.
 - A Prompt containing \`/fail\` fails partway; \`/hang\` stops sending until the Reply is stopped.
+- A Prompt containing \`/signed-out\` fails as if the sign-in expired, and signing in again brings the Provider back.
 - A Prompt containing \`/outside\` shows an edit outside the Tree's files, marked not versioned. No file is touched.
 
 \`\`\`ts
@@ -107,9 +108,11 @@ async function sleep(ms: number, signal: AbortSignal) {
   })
 }
 
-type Behavior = 'complete' | 'fail' | 'hang'
+type Behavior = 'complete' | 'fail' | 'hang' | 'signed-out'
 
 function behaviorOf(prompt: string): Behavior {
+  if (prompt.includes('/signed-out')) return 'signed-out'
+
   if (prompt.includes('/fail')) return 'fail'
 
   if (prompt.includes('/hang')) return 'hang'
@@ -224,6 +227,20 @@ export function createFakeDriver({
           failure: {
             code: 'fake-failure',
             message: 'The fake Provider failed on purpose.',
+          },
+        },
+      }
+    }
+
+    if (behavior === 'signed-out') {
+      return {
+        finished: {
+          ...ids,
+          type: 'RUN_FINISHED',
+          status: 'failed',
+          failure: {
+            code: 'signed-out',
+            message: 'The fake Provider’s sign-in expired on purpose.',
           },
         },
       }
