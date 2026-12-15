@@ -63,7 +63,6 @@ export function createProgramTrouble({
 
     downloading: (provider: ProviderId) => downloads.has(provider),
 
-    /** A Reply found its program won't start. */
     wontStart(provider: ProviderId) {
       if (downloads.has(provider)) return
 
@@ -81,7 +80,6 @@ export function createProgramTrouble({
       }
     },
 
-    /** Settles once the download ends. */
     async downloadAgain(provider: ProviderId) {
       const abort = new AbortController()
       downloads.set(provider, abort)

@@ -18,7 +18,6 @@ export function removeDescription(provider: ProviderId) {
   return `Removes ${name} from this app. Your Trees stay. You can download ${name} again later.`
 }
 
-/** Signing out asks first only while Replies run. */
 export function signOutWords(provider: ProviderId, count: number) {
   return {
     title: `Sign out of ${PROVIDER_NAMES[provider]}?`,

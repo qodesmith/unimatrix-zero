@@ -1,6 +1,7 @@
 import type {HostCommand, SignOutFinished} from '@uz/contract/host'
 
-export const SIGN_OUT_TIMEOUT_MS = 30_000
+/** Longer than the host's own, so its words reach the user first. */
+export const SIGN_OUT_TIMEOUT_MS = 60_000
 
 interface Pending {
   resolve: () => void

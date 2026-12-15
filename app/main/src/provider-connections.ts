@@ -8,7 +8,6 @@ import type {ProviderId} from '@uz/contract/providers'
 import {createConnections} from '#modules/connections/main'
 import {fakeDownload} from '#modules/dev/main'
 import {
-  deleteKeychainItem,
   downloadAgain,
   removeProviderFiles,
   signInRequestFor,
@@ -38,12 +37,9 @@ export function createProviderConnections({
   return createConnections({
     db,
     hosts,
-    replies: {
-      runningOn: provider => turns.runningOn(provider),
-      stopAllOn: (provider, why) => turns.stopAllOn(provider, why),
-    },
+    replies: turns,
     removeFiles: async provider =>
-      removeProviderFiles(provider, machine, deleteKeychainItem),
+      removeProviderFiles(provider, machine.userData),
     downloadProgram: (provider, signal) =>
       fakeProvider
         ? fakeDownload(signal)

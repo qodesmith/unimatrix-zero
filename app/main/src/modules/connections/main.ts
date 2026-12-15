@@ -196,7 +196,10 @@ export function createConnections({
     }
   }
 
-  function markSignedOut(provider: ProviderId, by: 'expiry' | 'user') {
+  function markSignedOut(
+    provider: ProviderId,
+    by: NonNullable<ProviderStatus['signedOutBy']>
+  ) {
     if (!accountOf(provider) || isSignedOut(provider)) return
 
     db.update(providers)
@@ -407,8 +410,9 @@ export function createConnections({
       cancelSignIn(provider)
       stopReplies(provider, 'provider-removed')
 
-      if (accountOf(provider) && !isSignedOut(provider)) {
-        // Best-effort: revokes the sign-in while the program still exists.
+      if (accountOf(provider)) {
+        // Best-effort, as the program owns its sign-in data: an expired one
+        // too. A program that won't start leaves it to the next sign-in.
         await signOutProgram(provider).catch(() => undefined)
       }
 

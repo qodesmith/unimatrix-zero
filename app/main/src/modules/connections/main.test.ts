@@ -732,7 +732,7 @@ describe('removing a Provider', () => {
     })
   })
 
-  it('still removes a Provider whose program can’t sign out, or that is signed out', async () => {
+  it('still removes a Provider whose program can’t sign out, and signs out an expired one too', async () => {
     const connections = setUp()
     ready(connections)
     signOutFails = 'Offline.'
@@ -754,7 +754,7 @@ describe('removing a Provider', () => {
 
     await connections.remove('claude')
 
-    expect(signOuts).toEqual([])
+    expect(signOuts).toEqual(['claude'])
     expect(removedFiles).toEqual(['claude', 'claude'])
   })
 

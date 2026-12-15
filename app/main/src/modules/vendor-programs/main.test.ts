@@ -1,4 +1,3 @@
-import {createHash} from 'node:crypto'
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
@@ -215,72 +214,22 @@ describe('removing a Provider’s files', () => {
     await fs.rm(dataFolder, {recursive: true, force: true})
   })
 
-  it('deletes its sign-in data and every version of its program, and nothing of the other Provider', async () => {
-    const deleteKeychainItem = vi.fn<(service: string) => Promise<void>>(
-      async () => undefined
-    )
+  it('deletes its configuration and every version of its program, and nothing of the other Provider', async () => {
+    await removeProviderFiles('chatgpt', dataFolder)
 
-    await removeProviderFiles(
-      'chatgpt',
-      {userData: dataFolder, platform: 'darwin', arch: 'arm64'},
-      deleteKeychainItem
-    )
-
-    expect(
-      (await fs.readdir(path.join(dataFolder, 'providers'))).toSorted()
-    ).toEqual(['claude'])
+    expect(await fs.readdir(path.join(dataFolder, 'providers'))).toEqual([
+      'claude',
+    ])
     expect(await fs.readdir(path.join(dataFolder, 'vendor'))).toEqual([
       'claude',
     ])
-    expect(deleteKeychainItem).not.toHaveBeenCalled()
-  })
-
-  it('also deletes Claude’s Keychain item on a Mac, named after its config folder', async () => {
-    const deleteKeychainItem = vi.fn<(service: string) => Promise<void>>(
-      async () => undefined
-    )
-
-    const configDir = path.join(dataFolder, 'providers', 'claude')
-
-    await removeProviderFiles(
-      'claude',
-      {userData: dataFolder, platform: 'darwin', arch: 'arm64'},
-      deleteKeychainItem
-    )
-
-    expect(deleteKeychainItem).toHaveBeenCalledWith(
-      `Claude Code-credentials-${createHash('sha256').update(configDir).digest('hex').slice(0, 8)}`
-    )
-    expect(await fs.readdir(path.join(dataFolder, 'providers'))).toEqual([
-      'chatgpt',
-    ])
-  })
-
-  it('has no Keychain item to delete off a Mac', async () => {
-    const deleteKeychainItem = vi.fn<(service: string) => Promise<void>>(
-      async () => undefined
-    )
-
-    await removeProviderFiles(
-      'claude',
-      {userData: dataFolder, platform: 'linux', arch: 'x64'},
-      deleteKeychainItem
-    )
-
-    expect(deleteKeychainItem).not.toHaveBeenCalled()
   })
 
   it('deletes nothing once there is nothing left', async () => {
-    const machine = {
-      userData: dataFolder,
-      platform: 'linux',
-      arch: 'x64',
-    } as const
-
-    await removeProviderFiles('claude', machine, async () => undefined)
+    await removeProviderFiles('claude', dataFolder)
 
     await expect(
-      removeProviderFiles('claude', machine, async () => undefined)
+      removeProviderFiles('claude', dataFolder)
     ).resolves.toBeUndefined()
   })
 })

@@ -100,7 +100,13 @@ export async function programIsIntact(target: ProgramTarget) {
 /** The next `getProgramReady` then downloads a fresh copy. */
 export async function removeProgram({path: place}: ProgramTarget) {
   await fs.rm(noteOf(place), {force: true})
-  await fs.rm(place, {recursive: true, force: true})
+  // Windows may hold a just-stopped program's files for a moment.
+  await fs.rm(place, {
+    recursive: true,
+    force: true,
+    maxRetries: 5,
+    retryDelay: 200,
+  })
 }
 
 async function unpackInPlace(
