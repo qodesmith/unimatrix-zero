@@ -140,6 +140,11 @@ export function cardOf(state: ConnectionsState, provider: ProviderId): Card {
   return account ? {kind: 'signed-out', account} : {kind: 'idle'}
 }
 
+/** `before` is the account signed out when the dialog opened, if one was. */
+export function switchedAccount(before: string | null, account: Account) {
+  return before !== null && account.email !== before
+}
+
 export function waitingFor(
   state: ConnectionsState,
   provider: ProviderId

@@ -7,7 +7,13 @@ import {PRESETS} from '@uz/contract/system-prompts'
 import {BUILT_IN_THEMES} from '@uz/contract/theme'
 import {expect, it} from 'vitest'
 
-import {NOT_LOADED, applyConnectionEvent, cardOf, withFailure} from './cards'
+import {
+  NOT_LOADED,
+  applyConnectionEvent,
+  cardOf,
+  switchedAccount,
+  withFailure,
+} from './cards'
 
 const url = 'https://claude.com/cai/oauth/authorize?code=true&state=s'
 
@@ -289,4 +295,10 @@ it('offers to sign a signed-out Provider in again, follows the steps, then shows
       'claude'
     )
   ).toEqual({kind: 'connected', account: otherAccount})
+})
+
+it('notes a different account only when signing in again switched it', () => {
+  expect(switchedAccount(account.email, account)).toBe(false)
+  expect(switchedAccount('kim@example.com', account)).toBe(true)
+  expect(switchedAccount(null, account)).toBe(false)
 })

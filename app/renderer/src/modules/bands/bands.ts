@@ -34,7 +34,6 @@ export function bandOf(
 interface Words {
   headline: string
   detail: string
-  /** Only a sign-in waits on the user; the others pass by themselves. */
   warns: boolean
 }
 

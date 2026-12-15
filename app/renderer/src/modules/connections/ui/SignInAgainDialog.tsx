@@ -13,7 +13,7 @@ import {useSelector} from '@tanstack/react-store'
 import {PROVIDER_NAMES} from '@uz/contract/providers'
 import {useState} from 'react'
 
-import {cardOf, waitingFor} from '../cards'
+import {cardOf, switchedAccount, waitingFor} from '../cards'
 import {useSignInAgainStore} from '../sign-in-again'
 import {useConnections} from '../use-connections'
 import {Connect} from './ProviderCard'
@@ -54,7 +54,7 @@ function SignInAgain({provider}: {provider: ProviderId}) {
             <p role="status" className="text-sm">
               Signed in as {card.account.email} · {name} {card.account.plan}
             </p>
-            {before !== null && card.account.email !== before && (
+            {switchedAccount(before, card.account) && (
               <p className="text-sm text-muted-foreground">
                 That’s a different account from before. Your Trees carry on with
                 it, and usage now counts against this account.
