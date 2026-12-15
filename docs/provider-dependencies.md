@@ -553,13 +553,13 @@ An entry that goes stale on the app side in a PR that moves no pin and leaves th
 ### Sign-in through `claude auth login`
 
 - **Id:** `claude-auth-login-output`
-- **Kind:** D
+- **Kind:** D/W
 - **Provider:** Claude
 - **Relies on:** the output of `claude auth login --claudeai` with no terminal: a link on stdout whose URL carries `state`, a pasted code shaped `<code>#<state>` read on stdin, exit 1 for a wrong code with `#`, and exit 0 once signed in.
-- **App side:** `claude-driver`'s sign-in reads the link from that output, sends only codes that end in `#<state>`, and decides the outcome by the exit code.
+- **App side:** `claude-driver`'s sign-in reads the link from that output, sends only codes that end in `#<state>`, and decides the outcome by the exit code. As it starts the login, it closes each idle warm `claude`, and one writing a Reply once the Reply ends, so the next Reply starts a `claude` that holds the new sign-in; it reads the plan only once the idle ones have exited.
 - **User would see:** a sign-in that hangs until "Claude's page did not answer", or every pasted code called wrong.
 - **Changed by:** upgrade + drift. The code's shape comes from the sign-in page on the servers.
-- **Check:** none: running it opens a browser tab, and a successful sign-in needs a person.
+- **Check:** none: running it opens a browser tab, and a successful sign-in needs a person. Whether a running `claude` takes up a sign-in made in another has no check either, so closing the warm ones is a guard.
 
 ### `claude` exits by itself
 

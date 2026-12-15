@@ -497,6 +497,49 @@ it('closes each idle session holding a server signed in to, one writing a Reply 
   expect(warm.size).toBe(1)
 })
 
+it('closes every idle session as Claude is signed in to, says once they have ended, and closes one writing a Reply only once the Reply ends', async () => {
+  vi.useRealTimers()
+  const warm = warmSessions(6)
+  const ending = Promise.withResolvers<undefined>()
+  let closing = false
+
+  const idle = {
+    ...session('s1', 'm'),
+    close: async () => {
+      closing = true
+
+      return ending.promise
+    },
+  }
+
+  const writing = session('s2', 'm')
+
+  warm.add(idle)
+  warm.add(writing)
+  warm.release(idle)
+
+  const closed = warm.closeAll()
+
+  expect([closing, writing.closed]).toEqual([true, false])
+  await expect(
+    Promise.race([
+      closed.then(() => 'ended'),
+      new Promise(resolve => {
+        setTimeout(resolve, 0, 'closing')
+      }),
+    ])
+  ).resolves.toBe('closing')
+
+  ending.resolve(undefined)
+
+  await expect(closed).resolves.toBeUndefined()
+
+  warm.release(writing)
+
+  expect(writing.closed).toBe(true)
+  expect(warm.size).toBe(0)
+})
+
 it('closes each idle session it is told to forget, leaving one writing a Reply and another session open', () => {
   const warm = warmSessions(6)
   const idle = session('s1', 'm1')

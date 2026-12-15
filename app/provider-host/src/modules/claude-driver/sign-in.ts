@@ -56,6 +56,7 @@ export interface ClaudeSignInDeps {
     env: Record<string, string>
   ) => Promise<void>
   hostEnv: (vendorProgram: SignInRequest) => Promise<NodeJS.ProcessEnv>
+  closeSessions: () => Promise<void>
   timeoutMs: number
 }
 
@@ -218,6 +219,7 @@ export function createClaudeSignIn(deps: ClaudeSignInDeps) {
 
     const env = claudeEnvironment(await deps.hostEnv(request), configDir)
     const command = deps.commandFor(program.path)
+    const closed = deps.closeSessions()
     const ended = yield* signInOnPage(attempt, command, env)
 
     if (ended) {
@@ -227,6 +229,7 @@ export function createClaudeSignIn(deps: ClaudeSignInDeps) {
     }
 
     yield {type: 'SIGN_IN_STEP', step: 'check-plan'}
+    await closed
 
     const read = await deps
       .readAccount({program: program.path, env, cwd: configDir})

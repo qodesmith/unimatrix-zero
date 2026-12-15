@@ -142,6 +142,7 @@ export function createClaudeDriver({
       signOut,
       learnModels: models.learn,
       hostEnv,
+      closeSessions: replies.signingIn,
       timeoutMs: SIGN_IN_TIMEOUT_MS,
     }),
     readConnection: notYet,

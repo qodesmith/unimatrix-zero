@@ -85,13 +85,19 @@ export function createWarmSessions<Session extends WarmSession>({
     closeOnRelease.delete(session)
   }
 
-  function close(session: Session, how: 'close' | 'abort' = 'close') {
+  async function end(session: Session, how: 'close' | 'abort' = 'close') {
     forget(session)
     const ending = how === 'abort' ? session.abort() : session.close()
     const closed = ending.catch(() => undefined)
     const {sessionId} = session
 
     if (sessionId !== null) void track(sessionId, closed)
+
+    await closed
+  }
+
+  function close(session: Session, how: 'close' | 'abort' = 'close') {
+    void end(session, how)
   }
 
   async function track(sessionId: string, closed: Promise<void>) {
@@ -105,6 +111,19 @@ export function createWarmSessions<Session extends WarmSession>({
     if (all.size === 0 && closing.get(sessionId) === all) {
       closing.delete(sessionId)
     }
+  }
+
+  async function closeWhere(holds: (session: Session) => boolean) {
+    const closes: Promise<void>[] = []
+
+    for (const session of open) {
+      if (!holds(session)) continue
+
+      if (idle.has(session)) closes.push(end(session))
+      else closeOnRelease.add(session)
+    }
+
+    await Promise.all(closes)
   }
 
   function trim() {
@@ -196,13 +215,16 @@ export function createWarmSessions<Session extends WarmSession>({
      * started before may never use the sign-in.
      */
     closeHolding: (serverId: string) => {
-      for (const session of open) {
-        if (!session.mcpServers.some(server => server.id === serverId)) continue
-
-        if (idle.has(session)) close(session)
-        else closeOnRelease.add(session)
-      }
+      void closeWhere(session =>
+        session.mcpServers.some(server => server.id === serverId)
+      )
     },
+
+    /**
+     * A `claude` started before a sign-in may still hold the old one. Resolves
+     * once the idle ones have ended.
+     */
+    closeAll: async () => closeWhere(() => true),
 
     closeIdle: (sessionIds: string[]) => {
       for (const session of idle.keys()) {
