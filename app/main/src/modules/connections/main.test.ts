@@ -2,12 +2,13 @@ import type {Database} from '#modules/database/main'
 import type {FinishedReply} from '#modules/turns/main'
 import type {AppEvent} from '@uz/contract/events'
 import type {HostCommand} from '@uz/contract/host'
-import type {ProviderId} from '@uz/contract/providers'
+import type {DownloadProgress, ProviderId} from '@uz/contract/providers'
+import type {RunFailure} from '@uz/contract/turns'
 
 import {openDatabase} from '#modules/database/main'
 import {SIGN_IN_CANCELED, signInFailed} from '@uz/contract/providers'
 import path from 'node:path'
-import {beforeEach, expect, it} from 'vitest'
+import {beforeEach, describe, expect, it} from 'vitest'
 
 import {createConnections} from './main'
 
@@ -34,6 +35,16 @@ let opened: string[]
 let reachable: boolean
 let requestable: Set<ProviderId>
 let readied: ProviderId[]
+let signOuts: ProviderId[]
+let signOutFails: string | null
+let runningReplies: Map<ProviderId, number>
+let stopped: {provider: ProviderId; why: RunFailure}[]
+let removedFiles: ProviderId[]
+let removeFails: boolean
+let download: ReturnType<typeof Promise.withResolvers<void>>
+let downloadProgress: DownloadProgress[]
+let downloadSignals: AbortSignal[]
+let downloads: ProviderId[]
 
 function setUp() {
   return createConnections({
@@ -46,6 +57,30 @@ function setUp() {
         sent.push({provider, command})
       },
       stop: provider => running.delete(provider),
+      signOut: async (provider, vendorProgram) => {
+        expect(vendorProgram).toEqual(request)
+        signOuts.push(provider)
+
+        if (signOutFails) throw new Error(signOutFails)
+      },
+    },
+    replies: {
+      runningOn: provider => runningReplies.get(provider) ?? 0,
+      stopAllOn: (provider, why) => {
+        stopped.push({provider, why})
+        runningReplies.delete(provider)
+      },
+    },
+    removeFiles: async provider => {
+      removedFiles.push(provider)
+
+      if (removeFails) throw new Error('EBUSY')
+    },
+    async *downloadProgram(provider, signal) {
+      downloads.push(provider)
+      downloadSignals.push(signal)
+      yield* downloadProgress
+      await download.promise
     },
     publish: event => published.push(event),
     requestFor: provider => (requestable.has(provider) ? request : null),
@@ -64,6 +99,16 @@ beforeEach(() => {
   reachable = true
   requestable = new Set(['claude'])
   readied = []
+  signOuts = []
+  signOutFails = null
+  runningReplies = new Map()
+  stopped = []
+  removedFiles = []
+  removeFails = false
+  download = Promise.withResolvers()
+  downloadProgress = []
+  downloadSignals = []
+  downloads = []
 })
 
 function connected(connections: ReturnType<typeof setUp>) {
@@ -128,6 +173,8 @@ it('saves the account once connected and reports the Provider’s status', () =>
       account,
       capabilities: null,
       sandbox: null,
+      signedOutBy: null,
+      program: null,
     },
   ])
   expect(connections.snapshot()).toMatchObject({
@@ -154,6 +201,8 @@ it('remembers connected Providers and starts their hosts next time', () => {
     account,
     capabilities: null,
     sandbox: null,
+    signedOutBy: null,
+    program: null,
   })
 })
 
@@ -190,6 +239,8 @@ it('reports no capabilities and no Sandbox for a Provider whose sign-in was canc
     account: null,
     capabilities: null,
     sandbox: null,
+    signedOutBy: null,
+    program: null,
   })
 })
 
@@ -281,6 +332,8 @@ it('reports a connected Provider’s Sandbox once its host probes it, and its ho
     account,
     capabilities,
     sandbox,
+    signedOutBy: null,
+    program: null,
   })
   expect(connections.snapshot().providers).toMatchObject([
     {provider: 'claude', capabilities},
@@ -323,6 +376,7 @@ function needingAppUpdate(model: string): FinishedReply {
     status: 'failed',
     model,
     failure: {code: 'needs-app-update', message: 'Needs a newer version'},
+    heard: false,
   }
 }
 
@@ -432,6 +486,7 @@ const signedOutReply: FinishedReply = {
   status: 'failed',
   model: 'opus',
   failure: {code: 'signed-out', message: 'Failed to authenticate'},
+  heard: false,
 }
 
 function signedOut() {
@@ -453,6 +508,8 @@ it('marks a connected Provider signed out once a Reply finds its sign-in expired
     account,
     capabilities: null,
     sandbox: null,
+    signedOutBy: 'expiry',
+    program: null,
   })
   expect(connections.signedOut('claude')).toBe(true)
   expect(connections.readyProviders()).toEqual([])
@@ -527,4 +584,392 @@ it('reports a host that restarts as restarting until it is ready again, and one 
   connections.applyHostStatus('claude', 'ready')
 
   expect(published.at(-1)).toMatchObject({status: 'ready'})
+})
+
+function ready(connections: ReturnType<typeof setUp>) {
+  connected(connections)
+  connections.applyHostStatus('claude', 'ready')
+  published = []
+}
+
+function lastStatus() {
+  return published.findLast(event => event.type === 'PROVIDER_STATUS')
+}
+
+describe('signing out', () => {
+  it('stops the Provider’s Replies, signs its program out and keeps it set up, through a relaunch', async () => {
+    const connections = setUp()
+    ready(connections)
+    runningReplies.set('claude', 2)
+
+    expect(connections.runningReplies('claude')).toBe(2)
+
+    await connections.signOut('claude')
+
+    expect(stopped).toEqual([
+      {
+        provider: 'claude',
+        why: {
+          code: 'provider-signed-out',
+          message: 'Stopped: you signed out of Claude',
+        },
+      },
+    ])
+    expect(signOuts).toEqual(['claude'])
+    expect(running).toEqual(new Set(['claude']))
+    expect(lastStatus()).toMatchObject({
+      status: 'signed-out',
+      account,
+      signedOutBy: 'user',
+    })
+    expect(setUp().snapshot().providers[0]).toMatchObject({
+      status: 'signed-out',
+      signedOutBy: 'user',
+    })
+  })
+
+  it('stays connected when the program can’t sign out', async () => {
+    const connections = setUp()
+    ready(connections)
+    signOutFails = 'Logout failed.'
+
+    await expect(connections.signOut('claude')).rejects.toThrow(
+      'Couldn’t sign out of Claude: Logout failed.'
+    )
+    expect(connections.snapshot().providers[0]).toMatchObject({
+      status: 'ready',
+      signedOutBy: null,
+    })
+  })
+
+  it('is refused while its host isn’t ready, stopping no Reply', async () => {
+    const connections = setUp()
+    ready(connections)
+    connections.applyHostStatus('claude', 'restarting')
+    runningReplies.set('claude', 1)
+
+    await expect(connections.signOut('claude')).rejects.toThrow(
+      'Claude isn’t running, so it can’t sign out now.'
+    )
+    expect(stopped).toEqual([])
+    expect(signOuts).toEqual([])
+  })
+
+  it('is refused for a Provider that isn’t signed in', async () => {
+    const connections = setUp()
+
+    await expect(connections.signOut('claude')).rejects.toThrow(
+      'Claude isn’t signed in.'
+    )
+
+    connected(connections)
+    connections.replyFinished({
+      provider: 'claude',
+      treeId: 't',
+      replyId: 'r',
+      status: 'failed',
+      model: 'm',
+      failure: {code: 'signed-out', message: 'Expired.'},
+      heard: false,
+    })
+
+    await expect(connections.signOut('claude')).rejects.toThrow(
+      'Claude isn’t signed in.'
+    )
+    expect(signOuts).toEqual([])
+  })
+
+  it('says an expired sign-in expired', () => {
+    const connections = setUp()
+    connected(connections)
+
+    connections.replyFinished({
+      provider: 'claude',
+      treeId: 't',
+      replyId: 'r',
+      status: 'failed',
+      model: 'm',
+      failure: {code: 'signed-out', message: 'Expired.'},
+      heard: false,
+    })
+
+    expect(lastStatus()).toMatchObject({
+      status: 'signed-out',
+      signedOutBy: 'expiry',
+    })
+  })
+})
+
+describe('removing a Provider', () => {
+  it('stops its Replies, signs out, stops its host, deletes its files and forgets it', async () => {
+    const connections = setUp()
+    ready(connections)
+    connections.applyModels('claude', [
+      {
+        id: 'fake',
+        name: 'Fake',
+        isDefault: true,
+        resolvesTo: null,
+        needsAppUpdate: false,
+      },
+    ])
+    runningReplies.set('claude', 1)
+
+    await connections.remove('claude')
+
+    expect(stopped).toEqual([
+      {
+        provider: 'claude',
+        why: {
+          code: 'provider-removed',
+          message: 'Stopped: you removed Claude',
+        },
+      },
+    ])
+    expect(signOuts).toEqual(['claude'])
+    expect(running.size).toBe(0)
+    expect(removedFiles).toEqual(['claude'])
+    expect(published).toContainEqual({
+      type: 'MODELS_CHANGED',
+      provider: 'claude',
+      models: [],
+    })
+    expect(lastStatus()).toEqual({
+      type: 'PROVIDER_STATUS',
+      provider: 'claude',
+      status: 'not-connected',
+      account: null,
+      capabilities: null,
+      sandbox: null,
+      signedOutBy: null,
+      program: null,
+    })
+    expect(setUp().snapshot().providers[0]).toMatchObject({
+      status: 'not-connected',
+    })
+  })
+
+  it('still removes a Provider whose program can’t sign out, and signs out an expired one too', async () => {
+    const connections = setUp()
+    ready(connections)
+    signOutFails = 'Offline.'
+
+    await connections.remove('claude')
+
+    expect(connections.snapshot().providers[0]?.status).toBe('not-connected')
+
+    connected(connections)
+    connections.replyFinished({
+      provider: 'claude',
+      treeId: 't',
+      replyId: 'r',
+      status: 'failed',
+      model: 'm',
+      failure: {code: 'signed-out', message: 'Expired.'},
+      heard: false,
+    })
+    signOuts = []
+
+    await connections.remove('claude')
+
+    expect(signOuts).toEqual(['claude'])
+    expect(removedFiles).toEqual(['claude', 'claude'])
+  })
+
+  it('cancels a sign-in under way', async () => {
+    const connections = setUp()
+    connections.connect('claude')
+
+    await connections.remove('claude')
+
+    expect(published.at(-1)).toMatchObject({type: 'PROVIDER_STATUS'})
+    expect(published).toContainEqual({
+      type: 'SIGN_IN_FINISHED',
+      provider: 'claude',
+      outcome: 'canceled',
+    })
+    expect(connections.snapshot().signIn).toBeNull()
+    expect(running.size).toBe(0)
+  })
+
+  it('cancels a download under way, deleting its files once it stops', async () => {
+    const connections = setUp()
+    ready(connections)
+    const {finished} = connections.downloadAgain('claude')
+
+    const removed = connections.remove('claude')
+
+    await expect.poll(() => downloadSignals[0]?.aborted).toBe(true)
+    expect(removedFiles).toEqual([])
+
+    download.resolve()
+    await removed
+    await finished
+
+    expect(removedFiles).toEqual(['claude'])
+    expect(running.size).toBe(0)
+    expect(connections.snapshot().providers[0]).toMatchObject({
+      status: 'not-connected',
+      program: null,
+    })
+  })
+
+  it('reports files it couldn’t delete once it has forgotten the Provider', async () => {
+    const connections = setUp()
+    ready(connections)
+    removeFails = true
+
+    await expect(connections.remove('claude')).rejects.toThrow(
+      'Claude is removed, but some of its files couldn’t be deleted: EBUSY'
+    )
+    expect(connections.snapshot().providers[0]?.status).toBe('not-connected')
+  })
+})
+
+function wontStart(connections: ReturnType<typeof setUp>) {
+  connections.replyFinished({
+    provider: 'claude',
+    treeId: 't',
+    replyId: 'r',
+    status: 'failed',
+    model: 'm',
+    failure: {code: 'program-wont-start', message: 'Claude couldn’t start.'},
+    heard: false,
+  })
+}
+
+describe('a program that won’t start', () => {
+  it('is reported once a Reply finds it, and refuses Replies', () => {
+    const connections = setUp()
+    ready(connections)
+
+    wontStart(connections)
+
+    expect(lastStatus()).toMatchObject({program: {state: 'wont-start'}})
+    expect(connections.wontStart('claude')).toBe(true)
+    expect(connections.wontStart('chatgpt')).toBe(false)
+  })
+
+  it('is downloaded again with its host stopped, reporting progress, then starts its host again', async () => {
+    const connections = setUp()
+    ready(connections)
+    wontStart(connections)
+    downloadProgress = [{receivedBytes: 50, totalBytes: 100}]
+
+    const {finished} = connections.downloadAgain('claude')
+
+    expect(running.size).toBe(0)
+    expect(lastStatus()).toMatchObject({
+      program: {state: 'downloading', progress: null},
+    })
+    expect(connections.wontStart('claude')).toBe(true)
+
+    download.resolve()
+    await finished
+
+    expect(published).toContainEqual(
+      expect.objectContaining({
+        type: 'PROVIDER_STATUS',
+        program: {
+          state: 'downloading',
+          progress: {receivedBytes: 50, totalBytes: 100},
+        },
+      })
+    )
+    expect(downloads).toEqual(['claude'])
+    expect(running).toEqual(new Set(['claude']))
+    expect(lastStatus()).toMatchObject({program: null})
+    expect(connections.wontStart('claude')).toBe(false)
+  })
+
+  it('still won’t start when a fresh copy fails too, or its host keeps crashing', async () => {
+    const connections = setUp()
+    ready(connections)
+    download.resolve()
+
+    await connections.downloadAgain('claude').finished
+    wontStart(connections)
+
+    expect(lastStatus()).toMatchObject({program: {state: 'still-wont-start'}})
+
+    await connections.downloadAgain('claude').finished
+    connections.applyHostStatus('claude', 'failed')
+
+    expect(lastStatus()).toMatchObject({
+      status: 'failed',
+      program: {state: 'still-wont-start'},
+    })
+  })
+
+  it('won’t start as before, with a fresh copy to download, once a fresh copy has run', async () => {
+    const connections = setUp()
+    ready(connections)
+    download.resolve()
+
+    await connections.downloadAgain('claude').finished
+    connections.replyFinished({
+      provider: 'claude',
+      treeId: 't',
+      replyId: 'r',
+      status: 'complete',
+      model: 'm',
+      failure: null,
+      heard: false,
+    })
+    wontStart(connections)
+
+    expect(lastStatus()).toMatchObject({program: {state: 'wont-start'}})
+  })
+
+  it('won’t start as before once a fresh copy was heard, though its Reply didn’t complete', async () => {
+    const connections = setUp()
+    ready(connections)
+    download.resolve()
+
+    await connections.downloadAgain('claude').finished
+    connections.replyFinished({
+      provider: 'claude',
+      treeId: 't',
+      replyId: 'r',
+      status: 'stopped',
+      model: 'm',
+      failure: null,
+      heard: true,
+    })
+    wontStart(connections)
+
+    expect(lastStatus()).toMatchObject({program: {state: 'wont-start'}})
+  })
+
+  it('reports a download that fails and starts its host again', async () => {
+    const connections = setUp()
+    ready(connections)
+    download.reject(new Error('The download answered 503.'))
+
+    await connections.downloadAgain('claude').finished
+
+    expect(lastStatus()).toMatchObject({
+      program: {
+        state: 'download-failed',
+        message: 'The download answered 503.',
+      },
+    })
+    expect(running).toEqual(new Set(['claude']))
+  })
+
+  it('is refused while the Provider’s Replies run or it isn’t connected', () => {
+    const connections = setUp()
+
+    expect(() => connections.downloadAgain('claude')).toThrow(
+      'Claude isn’t connected.'
+    )
+
+    ready(connections)
+    runningReplies.set('claude', 1)
+
+    expect(() => connections.downloadAgain('claude')).toThrow(
+      'Stop Claude’s Replies first.'
+    )
+    expect(downloads).toEqual([])
+  })
 })

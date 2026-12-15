@@ -98,6 +98,7 @@ beforeEach(() => {
     hosts: {
       ready: () => true,
       signedOut: () => false,
+      wontStart: () => false,
       send: (_provider, command) => hostCommands.push(command),
     },
     vendorProgramFor: () => ({program: null, configDir: '/config'}),

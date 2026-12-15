@@ -46,6 +46,8 @@ const connected: ProviderStatus[] = [
     account,
     capabilities: CAPABILITIES.claude,
     sandbox: null,
+    signedOutBy: null,
+    program: null,
   },
   {
     provider: 'chatgpt',
@@ -53,6 +55,8 @@ const connected: ProviderStatus[] = [
     account,
     capabilities: CAPABILITIES.chatgpt,
     sandbox: null,
+    signedOutBy: null,
+    program: null,
   },
 ]
 
@@ -339,6 +343,8 @@ it('holds Send at the root, saying why, when no Provider is connected', () => {
         account: null,
         capabilities: null,
         sandbox: null,
+        signedOutBy: null,
+        program: null,
       },
       {
         provider: 'chatgpt',
@@ -346,6 +352,8 @@ it('holds Send at the root, saying why, when no Provider is connected', () => {
         account: null,
         capabilities: null,
         sandbox: null,
+        signedOutBy: null,
+        program: null,
       },
     ],
     models,

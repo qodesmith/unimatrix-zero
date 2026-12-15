@@ -1014,7 +1014,55 @@
     "treeId": "01a16096-00ad-7d3b-8205-6b76ddc26ce0",
     "replyId": "01a16096-00ae-7d3b-8205-6b76ddc26ce0",
     "type": "TEXT_DELTA",
-    "delta": "back.\n"
+    "delta": "back; "
+  },
+  {
+    "treeId": "01a16096-00ad-7d3b-8205-6b76ddc26ce0",
+    "replyId": "01a16096-00ae-7d3b-8205-6b76ddc26ce0",
+    "type": "TEXT_DELTA",
+    "delta": "`/wont-start` "
+  },
+  {
+    "treeId": "01a16096-00ad-7d3b-8205-6b76ddc26ce0",
+    "replyId": "01a16096-00ae-7d3b-8205-6b76ddc26ce0",
+    "type": "TEXT_DELTA",
+    "delta": "fails "
+  },
+  {
+    "treeId": "01a16096-00ad-7d3b-8205-6b76ddc26ce0",
+    "replyId": "01a16096-00ae-7d3b-8205-6b76ddc26ce0",
+    "type": "TEXT_DELTA",
+    "delta": "as "
+  },
+  {
+    "treeId": "01a16096-00ad-7d3b-8205-6b76ddc26ce0",
+    "replyId": "01a16096-00ae-7d3b-8205-6b76ddc26ce0",
+    "type": "TEXT_DELTA",
+    "delta": "if "
+  },
+  {
+    "treeId": "01a16096-00ad-7d3b-8205-6b76ddc26ce0",
+    "replyId": "01a16096-00ae-7d3b-8205-6b76ddc26ce0",
+    "type": "TEXT_DELTA",
+    "delta": "its "
+  },
+  {
+    "treeId": "01a16096-00ad-7d3b-8205-6b76ddc26ce0",
+    "replyId": "01a16096-00ae-7d3b-8205-6b76ddc26ce0",
+    "type": "TEXT_DELTA",
+    "delta": "program "
+  },
+  {
+    "treeId": "01a16096-00ad-7d3b-8205-6b76ddc26ce0",
+    "replyId": "01a16096-00ae-7d3b-8205-6b76ddc26ce0",
+    "type": "TEXT_DELTA",
+    "delta": "won't "
+  },
+  {
+    "treeId": "01a16096-00ad-7d3b-8205-6b76ddc26ce0",
+    "replyId": "01a16096-00ae-7d3b-8205-6b76ddc26ce0",
+    "type": "TEXT_DELTA",
+    "delta": "start.\n"
   },
   {
     "treeId": "01a16096-00ad-7d3b-8205-6b76ddc26ce0",
@@ -1429,8 +1477,8 @@
     "replyId": "01a16096-00ae-7d3b-8205-6b76ddc26ce0",
     "type": "TOKENS",
     "inputTokens": 3,
-    "outputTokens": 176,
-    "contextSize": 179,
+    "outputTokens": 184,
+    "contextSize": 187,
     "contextWindow": 200000
   },
   {

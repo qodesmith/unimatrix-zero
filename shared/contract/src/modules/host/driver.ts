@@ -30,6 +30,11 @@ export interface ProviderDriver {
   signInPageOpened(): void
   submitSignInCode(code: string): void
   cancelSignIn(): void
+  /**
+   * Ends the sign-in the vendor program holds, so the next session finds none.
+   * Closes the sessions it keeps open first; the program itself stays.
+   */
+  signOut(vendorProgram: SignInRequest): Promise<void>
   listModels(vendorProgram: SignInRequest): Promise<Model[]>
   onModelsChanged(listener: (models: Model[]) => void): void
   /**

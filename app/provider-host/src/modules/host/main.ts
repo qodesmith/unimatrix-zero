@@ -1,4 +1,5 @@
 import type {SessionStoreClient} from '#modules/session-store/main'
+import type {IsIntact} from './start-check'
 import type {
   HostCommand,
   HostMessage,
@@ -11,6 +12,7 @@ import type {
   SignInRequest,
 } from '@uz/contract/host'
 import type {ProviderId} from '@uz/contract/providers'
+import type {ReplyEvent} from '@uz/contract/turns'
 
 import {createClaudeDriver} from '#modules/claude-driver/main'
 import {createCodexDriver} from '#modules/codex-driver/main'
@@ -19,12 +21,18 @@ import {createSessionStoreClient} from '#modules/session-store/main'
 import {HostCommandSchema} from '@uz/contract/host'
 import {PROVIDER_CAPABILITIES} from '@uz/contract/provider-capabilities'
 import {signInFailed} from '@uz/contract/providers'
+import {programIsIntact} from '@uz/vendor-program'
+
+import {checkStart} from './start-check'
+
+type RunFinished = Extract<ReplyEvent, {type: 'RUN_FINISHED'}>
 
 const CONNECT_COMMAND_TYPES = [
   'sign-in.start',
   'sign-in.page-opened',
   'sign-in.code',
   'sign-in.cancel',
+  'sign-out',
 ] as const satisfies readonly HostCommand['type'][]
 
 type ConnectCommand = Extract<
@@ -61,10 +69,12 @@ export interface HostPort {
 
 export async function runHost(
   port: HostPort,
+  provider: ProviderId,
   createDriver: (
     store: SessionStoreClient,
     loginPath: Promise<string | undefined>
-  ) => ProviderDriver
+  ) => ProviderDriver,
+  isIntact: IsIntact = programIsIntact
 ) {
   const store = createSessionStoreClient(message => port.postMessage(message))
   const loginPath = Promise.withResolvers<string | undefined>()
@@ -74,13 +84,27 @@ export async function runHost(
 
   async function stream(request: ReplyRequest) {
     const {treeId, replyId} = request
+    let heard = false
+
+    async function finish(finished: RunFinished) {
+      port.postMessage(
+        heard
+          ? finished
+          : await checkStart(finished, request, provider, isIntact)
+      )
+    }
 
     try {
       for await (const event of driver.startReply(request)) {
-        port.postMessage(event)
+        if (event.type === 'RUN_FINISHED') {
+          await finish(event)
+        } else {
+          heard ||= event.type !== 'RUN_STARTED'
+          port.postMessage(event)
+        }
       }
     } catch (error) {
-      port.postMessage({
+      await finish({
         type: 'RUN_FINISHED',
         treeId,
         replyId,
@@ -105,6 +129,21 @@ export async function runHost(
           error instanceof Error ? error.message : String(error)
         )
       )
+    }
+  }
+
+  async function signOut(vendorProgram: SignInRequest) {
+    try {
+      await driver.signOut(vendorProgram)
+      port.postMessage({type: 'SIGN_OUT_FINISHED', outcome: {ok: true}})
+    } catch (error) {
+      port.postMessage({
+        type: 'SIGN_OUT_FINISHED',
+        outcome: {
+          ok: false,
+          message: error instanceof Error ? error.message : String(error),
+        },
+      })
     }
   }
 
@@ -211,6 +250,9 @@ export async function runHost(
         break
       case 'sign-in.cancel':
         driver.cancelSignIn()
+        break
+      case 'sign-out':
+        void signOut(command.vendorProgram)
         break
     }
   }
@@ -325,17 +367,25 @@ function driverFor(
   store: SessionStoreClient,
   loginPath: Promise<string | undefined>
 ) {
-  if (process.argv.includes('--fake')) {
-    return createFakeDriver({capabilities: PROVIDER_CAPABILITIES[provider]})
-  }
-
   return provider === 'claude'
     ? createClaudeDriver({store})
     : createCodexDriver({store, loginPath})
 }
 
 export function startHost(provider: ProviderId) {
-  void runHost(process.parentPort, (store, loginPath) =>
+  if (process.argv.includes('--fake')) {
+    // The fake runs no vendor program, whatever the manifest names.
+    void runHost(
+      process.parentPort,
+      provider,
+      () => createFakeDriver({capabilities: PROVIDER_CAPABILITIES[provider]}),
+      async () => true
+    )
+
+    return
+  }
+
+  void runHost(process.parentPort, provider, (store, loginPath) =>
     driverFor(provider, store, loginPath)
   )
 }

@@ -88,6 +88,8 @@ function fakeMain() {
             account: null,
             capabilities: CAPABILITIES.claude,
             sandbox: null,
+            signedOutBy: null,
+            program: null,
           },
           {
             provider: 'chatgpt',
@@ -95,6 +97,8 @@ function fakeMain() {
             account: null,
             capabilities: null,
             sandbox: null,
+            signedOutBy: null,
+            program: null,
           },
         ],
         models: {claude: [], chatgpt: []},

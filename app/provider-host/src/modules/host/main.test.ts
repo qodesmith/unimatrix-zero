@@ -5,8 +5,10 @@ import type {
   McpCheckRequest,
   ProviderDriver,
   SandboxProbed,
+  StartReplyEvent,
 } from '@uz/contract/host'
 import type {Model} from '@uz/contract/providers'
+import type {ProgramTarget} from '@uz/vendor-program'
 
 import {createFakeDriver} from '#modules/fake-driver/main'
 import {PROVIDER_CAPABILITIES} from '@uz/contract/provider-capabilities'
@@ -86,7 +88,7 @@ async function finished(sent: HostMessage[]) {
 it('says it is ready with the driver’s smallest Model and capabilities', async () => {
   const main = fakeMain()
 
-  await runHost(main.port, () => ({
+  await runHost(main.port, 'claude', () => ({
     ...createFakeDriver({delayMs: 0}),
     capabilities: PROVIDER_CAPABILITIES.chatgpt,
   }))
@@ -108,7 +110,7 @@ it('says it is ready with the driver’s smallest Model and capabilities', async
 it('says it is ready with no smallest Model when the driver can’t read one', async () => {
   const main = fakeMain()
 
-  await runHost(main.port, () => ({
+  await runHost(main.port, 'claude', () => ({
     ...createFakeDriver({delayMs: 0}),
     smallestModel: async () => {
       throw new Error('not signed in')
@@ -139,7 +141,7 @@ it('hands the driver the login shell’s PATH once main sends it, and none when 
     const main = fakeMain()
     let loginPath: Promise<string | undefined> = Promise.resolve('unset')
 
-    await runHost(main.port, (_store, path) => {
+    await runHost(main.port, 'claude', (_store, path) => {
       loginPath = path
 
       return createFakeDriver({delayMs: 0})
@@ -185,7 +187,7 @@ function listing(outcomes: (() => Promise<Model[]>)[]) {
 it('lists the driver’s Models for main', async () => {
   const main = fakeMain()
   const {driver, asked} = listing([async () => [pro]])
-  await runHost(main.port, () => driver)
+  await runHost(main.port, 'claude', () => driver)
 
   main.command({type: 'models.list', vendorProgram})
   await expect.poll(() => main.sent.at(-1)?.type).toBe('MODELS_CHANGED')
@@ -204,7 +206,7 @@ it('tells main nothing when the driver fails to list its Models', async () => {
     async () => [pro],
   ])
 
-  await runHost(main.port, () => driver)
+  await runHost(main.port, 'claude', () => driver)
 
   const unhandled = await unhandledDuring(async () => {
     main.command({type: 'models.list', vendorProgram})
@@ -223,7 +225,7 @@ it('tells main each list the driver learns on its own', async () => {
   const main = fakeMain()
   const listeners: ((models: Model[]) => void)[] = []
 
-  await runHost(main.port, () => ({
+  await runHost(main.port, 'claude', () => ({
     ...createFakeDriver({delayMs: 0}),
     onModelsChanged: listener => listeners.push(listener),
   }))
@@ -243,7 +245,7 @@ it('tells main what each probe of the Sandbox finds, with the mode of the Reply 
   const listeners: ((probed: SandboxProbed) => void)[] = []
   const off = {available: false, reason: 'blocked'} as const
 
-  await runHost(main.port, () => ({
+  await runHost(main.port, 'claude', () => ({
     ...createFakeDriver({delayMs: 0}),
     onSandboxProbed: listener => listeners.push(listener),
   }))
@@ -260,7 +262,7 @@ it('tells main what each probe of the Sandbox finds, with the mode of the Reply 
 
 it('streams a Reply back to main, and stops it on main’s word', async () => {
   const main = fakeMain()
-  await runHost(main.port, () => createFakeDriver({delayMs: 1}))
+  await runHost(main.port, 'claude', () => createFakeDriver({delayMs: 1}))
 
   main.command({
     type: 'reply.start',
@@ -301,7 +303,7 @@ it('fails the Reply when the driver throws', async () => {
     },
   }
 
-  await runHost(main.port, () => driver)
+  await runHost(main.port, 'claude', () => driver)
 
   main.command({type: 'reply.start', request})
   await finished(main.sent)
@@ -327,7 +329,7 @@ async function signInFinished(sent: HostMessage[]) {
 
 it('streams each step of connecting back to main', async () => {
   const main = fakeMain()
-  await runHost(main.port, () =>
+  await runHost(main.port, 'claude', () =>
     createFakeDriver({delayMs: 0, signInAnswerMs: null})
   )
 
@@ -343,7 +345,7 @@ it('streams each step of connecting back to main', async () => {
 
 it('passes a cancel on to the driver', async () => {
   const main = fakeMain()
-  await runHost(main.port, () =>
+  await runHost(main.port, 'claude', () =>
     createFakeDriver({delayMs: 0, signInAnswerMs: null})
   )
 
@@ -369,7 +371,7 @@ it('fails connecting when the driver throws', async () => {
     },
   }
 
-  await runHost(main.port, () => driver)
+  await runHost(main.port, 'claude', () => driver)
 
   main.command({type: 'sign-in.start', request: signInRequest})
   await signInFinished(main.sent)
@@ -385,7 +387,7 @@ it('passes a driver’s session store requests to main and main’s answers back
   const main = fakeMain()
   let loaded: Promise<unknown> = Promise.resolve()
 
-  await runHost(main.port, store => {
+  await runHost(main.port, 'claude', store => {
     loaded = store.load({projectKey: 'p', sessionId: 's'})
 
     return createFakeDriver({delayMs: 0})
@@ -440,7 +442,7 @@ function cutting(outcomes: (() => Promise<boolean>)[]) {
 it('tells main once the driver has cut the session', async () => {
   const main = fakeMain()
   const {driver, asked} = cutting([async () => true])
-  await runHost(main.port, () => driver)
+  await runHost(main.port, 'claude', () => driver)
 
   main.command(cut)
   await expect.poll(() => main.sent.at(-1)?.type).toBe('SESSION_CUT')
@@ -473,7 +475,7 @@ it('tells main nothing when the driver leaves the cut for later or fails it', as
     async () => true,
   ])
 
-  await runHost(main.port, () => driver)
+  await runHost(main.port, 'claude', () => driver)
 
   const unhandled = await unhandledDuring(async () => {
     main.command(cut)
@@ -498,7 +500,7 @@ it('has the driver delete the sessions main names, leaving no unhandled rejectio
   const main = fakeMain()
   const asked: unknown[] = []
 
-  await runHost(main.port, () => ({
+  await runHost(main.port, 'claude', () => ({
     ...createFakeDriver({delayMs: 0}),
     async deleteSessions(input) {
       asked.push(input)
@@ -522,7 +524,7 @@ it('has the driver forget the sessions main names, leaving no unhandled rejectio
   const main = fakeMain()
   const asked: unknown[] = []
 
-  await runHost(main.port, () => ({
+  await runHost(main.port, 'claude', () => ({
     ...createFakeDriver({delayMs: 0}),
     async forgetSessions(input) {
       asked.push(input)
@@ -579,7 +581,7 @@ async function oneShotFinished(sent: HostMessage[]) {
 it('runs a one-shot and answers main with its text', async () => {
   const main = fakeMain()
   const {driver, asked} = oneShots([async () => 'Otters at dusk'])
-  await runHost(main.port, () => driver)
+  await runHost(main.port, 'claude', () => driver)
 
   main.command(oneShot)
   await oneShotFinished(main.sent)
@@ -601,7 +603,7 @@ it('answers main with the message when a one-shot fails', async () => {
     },
   ])
 
-  await runHost(main.port, () => driver)
+  await runHost(main.port, 'claude', () => driver)
 
   main.command(oneShot)
   await oneShotFinished(main.sent)
@@ -625,7 +627,7 @@ it('sends main a One-shot’s text as it’s written only when main asks for a s
     },
   }
 
-  await runHost(main.port, () => driver)
+  await runHost(main.port, 'claude', () => driver)
 
   main.command(oneShot)
   await oneShotFinished(main.sent)
@@ -652,7 +654,7 @@ async function untilAborted(signal: AbortSignal): Promise<string> {
 it('cancels only the one-shot main names', async () => {
   const main = fakeMain()
   const {driver, signals} = oneShots([untilAborted, untilAborted])
-  await runHost(main.port, () => driver)
+  await runHost(main.port, 'claude', () => driver)
 
   main.command(oneShot)
   main.command({...oneShot, requestId: 'title-2'})
@@ -683,7 +685,7 @@ it('signs in to an MCP server, telling main the page to open, then that it finis
   const main = fakeMain()
   const asked: unknown[] = []
 
-  await runHost(main.port, () => ({
+  await runHost(main.port, 'claude', () => ({
     ...createFakeDriver({delayMs: 0}),
     async mcpSignIn(asking, openPage) {
       asked.push(asking)
@@ -708,7 +710,7 @@ it('signs in to an MCP server, telling main the page to open, then that it finis
 it('fails an MCP sign-in with the driver’s words, and stops one main cancels', async () => {
   const main = fakeMain()
 
-  await runHost(main.port, () => ({
+  await runHost(main.port, 'claude', () => ({
     ...createFakeDriver({delayMs: 0}),
     async mcpSignIn(asking, _openPage, signal) {
       if (asking.server.id === 'notes') {
@@ -753,7 +755,7 @@ it('tells main each MCP server status the driver reports', async () => {
   const main = fakeMain()
   const listeners: ((status: HostMcpServerStatus) => void)[] = []
 
-  await runHost(main.port, () => ({
+  await runHost(main.port, 'claude', () => ({
     ...createFakeDriver({delayMs: 0}),
     onMcpServerStatus: listener => listeners.push(listener),
   }))
@@ -773,7 +775,7 @@ it('has the driver check the MCP servers main asks it to, leaving no unhandled r
   const main = fakeMain()
   const checked: McpCheckRequest[] = []
 
-  await runHost(main.port, () => ({
+  await runHost(main.port, 'claude', () => ({
     ...createFakeDriver({delayMs: 0}),
     async checkMcpServers(asked) {
       checked.push(asked)
@@ -787,4 +789,148 @@ it('has the driver check the MCP servers main asks it to, leaving no unhandled r
   main.command({type: 'mcp.check', request: check})
 
   await expect.poll(() => checked).toEqual([check])
+})
+
+it('signs out through the driver and tells main once it has, or with the driver’s words when it couldn’t', async () => {
+  const main = fakeMain()
+  const asked: unknown[] = []
+
+  const outcomes = [
+    async () => undefined,
+    async () => {
+      throw new Error('Logout failed: offline')
+    },
+  ]
+
+  await runHost(main.port, 'claude', () => ({
+    ...createFakeDriver({delayMs: 0}),
+    async signOut(input) {
+      asked.push(input)
+      await outcomes.shift()?.()
+    },
+  }))
+
+  main.command({type: 'sign-out', vendorProgram})
+  await expect.poll(() => main.sent.length).toBe(2)
+  main.command({type: 'sign-out', vendorProgram})
+  await expect.poll(() => main.sent.length).toBe(3)
+
+  expect(asked).toEqual([vendorProgram, vendorProgram])
+  expect(main.sent.slice(1)).toEqual([
+    {type: 'SIGN_OUT_FINISHED', outcome: {ok: true}},
+    {
+      type: 'SIGN_OUT_FINISHED',
+      outcome: {ok: false, message: 'Logout failed: offline'},
+    },
+  ])
+})
+
+const downloaded = {
+  ...request,
+  vendorProgram: {
+    program: {
+      path: '/vendor/claude/2.1.307/claude',
+      build: {
+        url: 'https://downloads.example/claude',
+        sha256: 'a'.repeat(64),
+        size: 1,
+      },
+    },
+    configDir: '/claude',
+  },
+}
+
+const crashed = {code: 'program-crashed', message: 'Claude stopped.'} as const
+
+function failingAfter(events: StartReplyEvent[]): ProviderDriver {
+  return {
+    ...createFakeDriver({delayMs: 0}),
+    async *startReply() {
+      yield* events
+      yield {
+        type: 'RUN_FINISHED',
+        treeId: request.treeId,
+        replyId: request.replyId,
+        status: 'failed',
+        failure: crashed,
+      }
+    },
+  }
+}
+
+async function failureOfReply(
+  driver: ProviderDriver,
+  intact: (program: ProgramTarget) => boolean
+) {
+  const main = fakeMain()
+  const checked: unknown[] = []
+
+  await runHost(
+    main.port,
+    'claude',
+    () => driver,
+    async program => {
+      checked.push(program)
+
+      return intact(program)
+    }
+  )
+
+  main.command({type: 'reply.start', request: downloaded})
+  await finished(main.sent)
+
+  return {finished: main.sent.at(-1), checked}
+}
+
+const started = {
+  type: 'RUN_STARTED',
+  treeId: request.treeId,
+  replyId: request.replyId,
+} as const
+
+it('says the Provider couldn’t start when its Reply failed before any content and its program isn’t intact', async () => {
+  const {finished: reply, checked} = await failureOfReply(
+    failingAfter([started]),
+    () => false
+  )
+
+  expect(checked).toEqual([downloaded.vendorProgram.program])
+  expect(reply).toMatchObject({
+    status: 'failed',
+    failure: {code: 'program-wont-start', message: 'Claude couldn’t start.'},
+  })
+})
+
+it('says the Provider couldn’t start when its driver threw before any event and its program isn’t intact', async () => {
+  const driver: ProviderDriver = {
+    ...createFakeDriver({delayMs: 0}),
+    // oxlint-disable-next-line require-yield -- a driver that breaks before its first event
+    async *startReply() {
+      throw new Error('spawn ENOENT')
+    },
+  }
+
+  const {finished: reply} = await failureOfReply(driver, () => false)
+
+  expect(reply).toMatchObject({
+    failure: {code: 'program-wont-start', message: 'Claude couldn’t start.'},
+  })
+})
+
+it('keeps the failure of a Reply that failed before any content when its program is intact', async () => {
+  const {finished: reply} = await failureOfReply(
+    failingAfter([started]),
+    () => true
+  )
+
+  expect(reply).toMatchObject({failure: crashed})
+})
+
+it('keeps the failure of a Reply that failed after content arrived, whatever its program’s files', async () => {
+  const {finished: reply} = await failureOfReply(
+    failingAfter([started, {...started, type: 'TEXT_DELTA', delta: 'Hel'}]),
+    () => false
+  )
+
+  expect(reply).toMatchObject({failure: crashed})
 })

@@ -6,6 +6,7 @@ import type {SandboxProbed, SignInRequest} from '@uz/contract/host'
 import type {
   Account,
   Capabilities,
+  DownloadProgress,
   Model,
   ProviderId,
   ProviderStatus,
@@ -14,22 +15,34 @@ import type {
   SignInStep,
   SignInUpdate,
 } from '@uz/contract/providers'
+import type {RunFailure} from '@uz/contract/turns'
 
 import {schema} from '#modules/database/main'
 import {
-  ModelSchema,
   PROVIDER_NAMES,
   ProviderIdSchema,
+  SIGN_IN_CANCELED,
   signInFailed,
 } from '@uz/contract/providers'
 import {eq} from 'drizzle-orm'
-import {z} from 'zod'
 
-const ModelsSchema = z.array(ModelSchema)
+import {createModels} from './models'
+import {createProgramTrouble} from './program-trouble'
 
 interface ConnectionsOptions {
   db: Database
-  hosts: Pick<ProviderHosts, 'connect' | 'send' | 'stop'>
+  hosts: Pick<ProviderHosts, 'connect' | 'send' | 'stop' | 'signOut'>
+  replies: {
+    runningOn: (provider: ProviderId) => number
+    stopAllOn: (provider: ProviderId, why: RunFailure) => void
+  }
+  /** Its configuration folder and every version of its vendor program. */
+  removeFiles: (provider: ProviderId) => Promise<void>
+  /** Replaces its vendor program with a fresh copy. */
+  downloadProgram: (
+    provider: ProviderId,
+    signal: AbortSignal
+  ) => AsyncIterable<DownloadProgress>
   publish: (event: AppEvent) => void
   requestFor: (provider: ProviderId) => SignInRequest | null
   openExternal: (url: string) => void
@@ -43,6 +56,9 @@ export type Connections = ReturnType<typeof createConnections>
 export function createConnections({
   db,
   hosts,
+  replies,
+  removeFiles,
+  downloadProgram,
   publish,
   requestFor,
   openExternal,
@@ -50,9 +66,20 @@ export function createConnections({
   onReady,
 }: ConnectionsOptions) {
   const {providers} = schema
+  const {modelsOf, applyModels, markNeedsAppUpdate} = createModels(db, publish)
   const hostStatuses = new Map<ProviderId, HostStatus>()
   const capabilities = new Map<ProviderId, Capabilities>()
   const sandboxes = new Map<ProviderId, SandboxAvailability>()
+
+  const programs = createProgramTrouble({
+    downloadProgram,
+    onChange: provider => publishStatus(provider),
+    onDownloadEnded: provider => {
+      hosts.connect(provider)
+      publishStatus(provider)
+    },
+  })
+
   let signIn: SignInStep | null = null
 
   function accountOf(provider: ProviderId): Account | null {
@@ -65,49 +92,20 @@ export function createConnections({
     return row ?? null
   }
 
+  function signedOutBy(provider: ProviderId) {
+    const row = db
+      .select({at: providers.signedOutAt, by: providers.signedOutBy})
+      .from(providers)
+      .where(eq(providers.provider, provider))
+      .get()
+
+    if (!row?.at) return null
+
+    return row.by ?? 'expiry'
+  }
+
   function isSignedOut(provider: ProviderId) {
-    const row = db
-      .select({signedOutAt: providers.signedOutAt})
-      .from(providers)
-      .where(eq(providers.provider, provider))
-      .get()
-
-    return (row?.signedOutAt ?? null) !== null
-  }
-
-  function modelsOf(provider: ProviderId): Model[] {
-    const row = db
-      .select({models: providers.models})
-      .from(providers)
-      .where(eq(providers.provider, provider))
-      .get()
-
-    return row ? ModelsSchema.parse(row.models) : []
-  }
-
-  function saveModels(provider: ProviderId, models: Model[]) {
-    db.update(providers)
-      .set({models})
-      .where(eq(providers.provider, provider))
-      .run()
-    publish({type: 'MODELS_CHANGED', provider, models})
-  }
-
-  /** Keeps `needsAppUpdate` marks across relists: no list reports them. */
-  function applyModels(provider: ProviderId, models: Model[]) {
-    const gated = new Set(
-      modelsOf(provider).flatMap(model =>
-        model.needsAppUpdate ? [model.id] : []
-      )
-    )
-
-    const listed = structuredClone(models)
-
-    for (const model of listed) {
-      if (gated.has(model.id)) model.needsAppUpdate = true
-    }
-
-    saveModels(provider, listed)
+    return signedOutBy(provider) !== null
   }
 
   function connectedStatus(provider: ProviderId): ProviderStatus['status'] {
@@ -125,6 +123,8 @@ export function createConnections({
       account,
       capabilities: account ? (capabilities.get(provider) ?? null) : null,
       sandbox: account ? (sandboxes.get(provider) ?? null) : null,
+      signedOutBy: account ? signedOutBy(provider) : null,
+      program: account ? programs.of(provider) : null,
     }
   }
 
@@ -137,7 +137,12 @@ export function createConnections({
       .values({provider, ...account, connectedAt: now()})
       .onConflictDoUpdate({
         target: providers.provider,
-        set: {...account, connectedAt: now(), signedOutAt: null},
+        set: {
+          ...account,
+          connectedAt: now(),
+          signedOutAt: null,
+          signedOutBy: null,
+        },
       })
       .run()
   }
@@ -191,30 +196,67 @@ export function createConnections({
     }
   }
 
-  function markSignedOut(provider: ProviderId) {
+  function markSignedOut(
+    provider: ProviderId,
+    by: NonNullable<ProviderStatus['signedOutBy']>
+  ) {
     if (!accountOf(provider) || isSignedOut(provider)) return
 
     db.update(providers)
-      .set({signedOutAt: now()})
+      .set({signedOutAt: now(), signedOutBy: by})
       .where(eq(providers.provider, provider))
       .run()
     publishStatus(provider)
   }
 
-  function markNeedsAppUpdate(provider: ProviderId, modelId: string) {
-    const models = modelsOf(provider)
+  function markWontStart(provider: ProviderId) {
+    if (accountOf(provider)) programs.wontStart(provider)
+  }
 
-    const marked = models.filter(
-      model =>
-        !model.needsAppUpdate &&
-        (model.id === modelId || model.resolvesTo === modelId)
-    )
+  function stopReplies(provider: ProviderId, code: RunFailure['code']) {
+    const name = PROVIDER_NAMES[provider]
 
-    if (marked.length === 0) return
+    replies.stopAllOn(provider, {
+      code,
+      message:
+        code === 'provider-removed'
+          ? `Stopped: you removed ${name}`
+          : `Stopped: you signed out of ${name}`,
+    })
+  }
 
-    for (const model of marked) model.needsAppUpdate = true
+  function signedInOrThrow(provider: ProviderId) {
+    if (!accountOf(provider) || isSignedOut(provider)) {
+      throw new Error(`${PROVIDER_NAMES[provider]} isn’t signed in.`)
+    }
+  }
 
-    saveModels(provider, models)
+  async function signOutProgram(provider: ProviderId) {
+    const request = requestFor(provider)
+
+    if (!request) throw new Error('This version has no program to sign out.')
+
+    await hosts.signOut(provider, request)
+  }
+
+  function cancelSignIn(provider: ProviderId) {
+    if (signIn?.provider !== provider) return
+
+    signIn = null
+    publish({...SIGN_IN_CANCELED, provider})
+  }
+
+  async function forget(provider: ProviderId) {
+    const downloadStopped = programs.forget(provider)
+    hosts.stop(provider)
+    hostStatuses.delete(provider)
+    capabilities.delete(provider)
+    sandboxes.delete(provider)
+    db.delete(providers).where(eq(providers.provider, provider)).run()
+    publish({type: 'MODELS_CHANGED', provider, models: []})
+    publishStatus(provider)
+
+    await downloadStopped
   }
 
   function connecting(provider: ProviderId) {
@@ -327,6 +369,8 @@ export function createConnections({
 
       if (!accountOf(provider)) return
 
+      if (status === 'failed') programs.hostFailed(provider)
+
       publishStatus(provider)
 
       if (status !== 'ready') return
@@ -341,12 +385,90 @@ export function createConnections({
 
     signedOut: isSignedOut,
 
-    replyFinished({provider, model, failure}: FinishedReply) {
+    wontStart: (provider: ProviderId) => programs.has(provider),
+
+    runningReplies: (provider: ProviderId) => replies.runningOn(provider),
+
+    async signOut(provider: ProviderId) {
+      signedInOrThrow(provider)
+
+      // Checked before any Reply stops: its host is what signs it out.
+      if (hostStatuses.get(provider) !== 'ready') {
+        throw new Error(
+          `${PROVIDER_NAMES[provider]} isn’t running, so it can’t sign out now.`
+        )
+      }
+
+      stopReplies(provider, 'provider-signed-out')
+
+      try {
+        await signOutProgram(provider)
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error)
+
+        throw new Error(
+          `Couldn’t sign out of ${PROVIDER_NAMES[provider]}: ${message}`,
+          {cause: error}
+        )
+      }
+
+      markSignedOut(provider, 'user')
+    },
+
+    /** The Trees stay; only the app's link to the Provider goes. */
+    async remove(provider: ProviderId) {
+      cancelSignIn(provider)
+      stopReplies(provider, 'provider-removed')
+
+      if (accountOf(provider)) {
+        // Best-effort, as the program owns its sign-in data: an expired one
+        // too. A host that isn't running leaves it to the next sign-in to
+        // this folder.
+        await signOutProgram(provider).catch(() => undefined)
+      }
+
+      await forget(provider)
+
+      try {
+        await removeFiles(provider)
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error)
+
+        throw new Error(
+          `${PROVIDER_NAMES[provider]} is removed, but some of its files couldn’t be deleted: ${message}`,
+          {cause: error}
+        )
+      }
+    },
+
+    /** Refuses at once; `finished` settles once the download ends. */
+    downloadAgain(provider: ProviderId) {
+      const name = PROVIDER_NAMES[provider]
+
+      if (!accountOf(provider)) throw new Error(`${name} isn’t connected.`)
+
+      if (programs.downloading(provider)) return {finished: Promise.resolve()}
+
+      if (replies.runningOn(provider) > 0) {
+        throw new Error(`Stop ${name}’s Replies first.`)
+      }
+
+      hosts.stop(provider)
+      hostStatuses.delete(provider)
+
+      return {finished: programs.downloadAgain(provider)}
+    },
+
+    replyFinished({provider, status, model, failure, heard}: FinishedReply) {
+      if (status === 'complete' || heard) programs.ran(provider)
+
       if (failure?.code === 'needs-app-update') {
         markNeedsAppUpdate(provider, model)
       }
 
-      if (failure?.code === 'signed-out') markSignedOut(provider)
+      if (failure?.code === 'signed-out') markSignedOut(provider, 'expiry')
+
+      if (failure?.code === 'program-wont-start') markWontStart(provider)
     },
 
     hostCrashed(provider: ProviderId) {

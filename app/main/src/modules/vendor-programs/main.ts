@@ -1,9 +1,11 @@
 import type {SignInRequest} from '@uz/contract/host'
 import type {Manifest, VendorProgram} from '@uz/contract/manifest'
-import type {ProviderId} from '@uz/contract/providers'
+import type {DownloadProgress, ProviderId} from '@uz/contract/providers'
 import type {ProgramTarget} from '@uz/vendor-program'
 
 import {ManifestSchema, PlatformSchema} from '@uz/contract/manifest'
+import {getProgramReady, removeProgram} from '@uz/vendor-program'
+import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import {z} from 'zod'
@@ -192,4 +194,37 @@ export function signInRequestFor(
     program: {path: build.archive ? folder : path.join(folder, file), build},
     ...folders,
   }
+}
+
+/**
+ * Its configuration and every version of its vendor program. Its sign-in data
+ * is the vendor program's to delete, as it signs out (ADR 0006).
+ */
+export async function removeProviderFiles(
+  provider: ProviderId,
+  userData: string
+) {
+  for (const folder of [
+    path.join(providersFolderOf(userData), provider),
+    path.join(userData, 'vendor', provider),
+  ]) {
+    // Windows may hold a just-stopped program's files for a moment.
+    await fs.rm(folder, {
+      recursive: true,
+      force: true,
+      maxRetries: 5,
+      retryDelay: 200,
+    })
+  }
+}
+
+/** Deletes the copy in place first, whatever state it's in. */
+export async function* downloadAgain(
+  target: ProgramTarget | null,
+  signal: AbortSignal
+): AsyncGenerator<DownloadProgress> {
+  if (!target) throw new Error('This version has no program to download.')
+
+  await removeProgram(target)
+  yield* getProgramReady(target, {signal})
 }

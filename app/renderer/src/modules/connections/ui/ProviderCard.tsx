@@ -165,7 +165,12 @@ function CardBody({
   }
 
   if (card.kind === 'signed-out') {
-    return (
+    return card.by === 'user' ? (
+      <p className="text-sm text-muted-foreground">
+        You signed out of {name} as {card.account.email}. Sign in again to pick
+        up where you left off.
+      </p>
+    ) : (
       <p className="text-sm text-muted-foreground">
         Your {name} sign-in as {card.account.email} expired. Sign in again to
         pick up where you left off; nothing in your Trees is lost, even if you

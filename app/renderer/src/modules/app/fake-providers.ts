@@ -15,6 +15,8 @@ export function fakeProviders(
       sandbox: noSandbox
         ? {available: false, reason: 'not-on-this-platform'}
         : null,
+      signedOutBy: null,
+      program: null,
     },
     {
       provider: 'chatgpt',
@@ -22,6 +24,8 @@ export function fakeProviders(
       account: null,
       capabilities: null,
       sandbox: null,
+      signedOutBy: null,
+      program: null,
     },
   ]
 }

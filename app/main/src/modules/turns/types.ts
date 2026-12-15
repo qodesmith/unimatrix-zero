@@ -13,6 +13,8 @@ import type {CompactionSettings} from '@uz/contract/settings'
 export interface ReplyHosts {
   ready(provider: ProviderId): boolean
   signedOut(provider: ProviderId): boolean
+  /** Its vendor program won't start, or is being downloaded again. */
+  wontStart(provider: ProviderId): boolean
   send(provider: ProviderId, command: HostCommand): void
 }
 

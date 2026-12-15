@@ -1,5 +1,7 @@
+import fs from 'node:fs/promises'
+import os from 'node:os'
 import path from 'node:path'
-import {expect, it, vi} from 'vitest'
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
 import {
   DEV_MANIFEST,
@@ -7,6 +9,7 @@ import {
   gitTargetFor,
   needsNewerLinux,
   readGlibcVersion,
+  removeProviderFiles,
   signInRequestFor,
 } from './main'
 
@@ -188,4 +191,45 @@ it('keeps uz-admin’s asks in the temp folder, apart for each user and each cop
   expect(path.dirname(asks)).toBe(temp)
   expect(adminAsksFolderOf(userData, temp, 502)).not.toBe(asks)
   expect(adminAsksFolderOf(`${userData}-dev`, temp, 501)).not.toBe(asks)
+})
+
+describe('removing a Provider’s files', () => {
+  let dataFolder: string
+
+  beforeEach(async () => {
+    dataFolder = await fs.mkdtemp(path.join(os.tmpdir(), 'uz-remove-'))
+
+    for (const folder of [
+      'providers/claude',
+      'providers/chatgpt',
+      'vendor/claude/2.1.307',
+      'vendor/chatgpt/0.163.0',
+    ]) {
+      await fs.mkdir(path.join(dataFolder, folder), {recursive: true})
+      await fs.writeFile(path.join(dataFolder, folder, 'file'), 'x')
+    }
+  })
+
+  afterEach(async () => {
+    await fs.rm(dataFolder, {recursive: true, force: true})
+  })
+
+  it('deletes its configuration and every version of its program, and nothing of the other Provider', async () => {
+    await removeProviderFiles('chatgpt', dataFolder)
+
+    expect(await fs.readdir(path.join(dataFolder, 'providers'))).toEqual([
+      'claude',
+    ])
+    expect(await fs.readdir(path.join(dataFolder, 'vendor'))).toEqual([
+      'claude',
+    ])
+  })
+
+  it('deletes nothing once there is nothing left', async () => {
+    await removeProviderFiles('claude', dataFolder)
+
+    await expect(
+      removeProviderFiles('claude', dataFolder)
+    ).resolves.toBeUndefined()
+  })
 })

@@ -68,8 +68,24 @@ const FAILURE_LINES: Record<
     `Your ${name} account is on hold · check it on ${name}’s website`,
   'needs-verification': (_, name) =>
     `${name} needs you to verify your account · do that on ${name}’s website, then Retry`,
+  'program-wont-start': (_, name) =>
+    `${name} couldn’t start · Download ${name} again, then Retry`,
+  'provider-removed': (_, name) => `Stopped: you removed ${name}`,
+  'provider-signed-out': (_, name) => `Stopped: you signed out of ${name}`,
 }
 
 export function describeFailure(failure: RunFailure, provider: ProviderId) {
   return FAILURE_LINES[failure.code](failure, PROVIDER_NAMES[provider])
+}
+
+const APP_STOPS: readonly RunFailure['code'][] = [
+  'provider-removed',
+  'provider-signed-out',
+]
+
+/** Main puts its own reason on a Reply it stopped. */
+export function stoppedLine(failure: RunFailure | null, provider: ProviderId) {
+  return failure && APP_STOPS.includes(failure.code)
+    ? describeFailure(failure, provider)
+    : 'Stopped'
 }

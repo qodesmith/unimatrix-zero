@@ -1,5 +1,5 @@
 import type {Band} from './bands'
-import type {ProviderStatus} from '@uz/contract/providers'
+import type {ProviderId, ProviderStatus} from '@uz/contract/providers'
 import type {DiskSpace} from '@uz/contract/storage'
 
 import {CAPABILITIES} from '#modules/test-providers/main'
@@ -11,27 +11,39 @@ import {applyDiskEvent, createDiskStore, dismissLowDisk} from './disk-store'
 
 const account = {email: 'sam@example.com', plan: 'Max'}
 
+function statusOf(
+  provider: ProviderId,
+  status: ProviderStatus['status']
+): ProviderStatus {
+  return {
+    provider,
+    status,
+    account: status === 'not-connected' ? null : account,
+    capabilities: CAPABILITIES[provider],
+    sandbox: null,
+    signedOutBy: status === 'signed-out' ? 'expiry' : null,
+    program: null,
+  }
+}
+
 function statuses(
   claude: ProviderStatus['status'],
   chatgpt: ProviderStatus['status'] = 'ready'
 ): ProviderStatus[] {
+  return [statusOf('claude', claude), statusOf('chatgpt', chatgpt)]
+}
+
+function withClaude(
+  changes: Partial<ProviderStatus>,
+  chatgpt: ProviderStatus['status'] = 'ready'
+): ProviderStatus[] {
   return [
-    {
-      provider: 'claude',
-      status: claude,
-      account: claude === 'not-connected' ? null : account,
-      capabilities: CAPABILITIES.claude,
-      sandbox: null,
-    },
-    {
-      provider: 'chatgpt',
-      status: chatgpt,
-      account: chatgpt === 'not-connected' ? null : account,
-      capabilities: CAPABILITIES.chatgpt,
-      sandbox: null,
-    },
+    {...statusOf('claude', 'ready'), ...changes},
+    statusOf('chatgpt', chatgpt),
   ]
 }
+
+const wontStart = {program: {state: 'wont-start'}} as const
 
 function diskAt(...levels: DiskSpace[]) {
   const store = createDiskStore()
@@ -84,6 +96,64 @@ it('puts a sign-in over a critical disk, a critical disk over a restart, and a r
   expect(bandOf(true, statuses('ready'), diskAt(low).state)).toEqual({
     kind: 'low-disk',
     free: 3 * GIB,
+  })
+})
+
+it('shows no band for a Provider the user signed out of on purpose', () => {
+  expect(
+    bandOf(true, withClaude({status: 'signed-out', signedOutBy: 'user'}), ok)
+  ).toBeNull()
+})
+
+it('puts offline and an expired sign-in over a program that won’t start, and that over a critical disk', () => {
+  expect(bandOf(false, withClaude(wontStart), ok)).toEqual({kind: 'offline'})
+  expect(bandOf(true, withClaude(wontStart, 'signed-out'), ok)).toEqual({
+    kind: 'signed-out',
+    provider: 'chatgpt',
+  })
+  expect(bandOf(true, withClaude(wontStart), diskAt(critical).state)).toEqual({
+    kind: 'wont-start',
+    provider: 'claude',
+  })
+  expect(
+    bandOf(true, withClaude({status: 'failed'}), diskAt(critical).state)
+  ).toEqual({kind: 'host-failed', provider: 'claude'})
+})
+
+it('names the program’s trouble rather than its host failing once its restarts ran out', () => {
+  expect(
+    bandOf(
+      true,
+      withClaude({
+        status: 'failed',
+        program: {state: 'downloading', progress: null},
+      }),
+      ok
+    )
+  ).toEqual({kind: 'downloading', provider: 'claude', percent: 0})
+})
+
+it.each([
+  [null, 0],
+  [{receivedBytes: 512, totalBytes: 1024}, 50],
+  [{receivedBytes: 999, totalBytes: 1000}, 99],
+  [{receivedBytes: 0, totalBytes: 0}, 0],
+] as const)(
+  'counts a download with progress %o as %i%%',
+  (progress, percent) => {
+    expect(
+      bandOf(true, withClaude({program: {state: 'downloading', progress}}), ok)
+    ).toEqual({kind: 'downloading', provider: 'claude', percent})
+  }
+)
+
+it.each([
+  [{state: 'download-failed', message: 'ECONNRESET'}, 'download-failed'],
+  [{state: 'still-wont-start'}, 'still-wont-start'],
+] as const)('shows a program in %o as %s', (program, kind) => {
+  expect(bandOf(true, withClaude({program}), ok)).toEqual({
+    kind,
+    provider: 'claude',
   })
 })
 
@@ -140,5 +210,44 @@ it.each([
   'says what %o means and what to expect',
   (band, headline, detail) => {
     expect(wordsOf(band)).toMatchObject({headline, detail})
+  }
+)
+
+it.each([
+  [
+    {kind: 'wont-start', provider: 'claude'},
+    'Claude couldn’t start.',
+    'Its files are missing or damaged. Your Trees are safe.',
+    'claude',
+  ],
+  [
+    {kind: 'host-failed', provider: 'chatgpt'},
+    'ChatGPT stopped unexpectedly and couldn’t start again.',
+    'A fresh download usually fixes this. Your Trees are safe.',
+    'chatgpt',
+  ],
+  [
+    {kind: 'downloading', provider: 'claude', percent: 42},
+    'Downloading Claude… 42%',
+    'Sending waits until it’s ready.',
+    null,
+  ],
+  [
+    {kind: 'download-failed', provider: 'claude'},
+    'Claude didn’t finish downloading.',
+    'Check your connection and try again. Your Trees are safe.',
+    'claude',
+  ],
+  [
+    {kind: 'still-wont-start', provider: 'claude'},
+    'Claude still couldn’t start after a fresh download.',
+    'Please report this problem so it can be fixed. Your Trees are safe.',
+    null,
+  ],
+  [{kind: 'offline'}, 'You’re offline.', expect.any(String), null],
+] satisfies [Band, string, unknown, ProviderId | null][])(
+  'says what %o means, offering to download the program again: %s %s %s',
+  (band, headline, detail, downloadAgain) => {
+    expect(wordsOf(band)).toMatchObject({headline, detail, downloadAgain})
   }
 )

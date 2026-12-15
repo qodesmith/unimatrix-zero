@@ -33,9 +33,9 @@ import {
 import {z} from 'zod'
 
 import {ARCHIVE_COMMANDS, ARCHIVE_RESULTS} from './archives'
+import {CONNECTION_COMMANDS, CONNECTION_RESULTS} from './connections'
 import {EXPORT_COMMANDS, EXPORT_RESULTS} from './exports'
 import {MCP_SERVER_COMMANDS, MCP_SERVER_RESULTS} from './mcp-servers'
-import {SIGN_IN_COMMANDS} from './sign-in'
 import {SKILL_COMMANDS, SKILL_RESULTS} from './skills'
 import {STORAGE_COMMANDS, STORAGE_RESULTS} from './storage'
 import {SUMMARY_COMMANDS, SUMMARY_RESULTS} from './summaries'
@@ -357,7 +357,7 @@ export const CommandSchema = z.discriminatedUnion('type', [
   ReplyRetryCommand,
   ReplyAnswerApprovalCommand,
   ReplyAnswerAdminAskCommand,
-  ...SIGN_IN_COMMANDS,
+  ...CONNECTION_COMMANDS,
   ImageLoadCommand,
   AttachmentAddCommand,
   SettingsUpdateCommand,
@@ -410,10 +410,7 @@ const resultSchemas = {
   'reply.retry': ReplyRetryResult,
   'reply.answer-approval': Done,
   'reply.answer-admin-ask': Done,
-  'provider.connect': Done,
-  'sign-in.open-page': Done,
-  'sign-in.code': Done,
-  'sign-in.cancel': Done,
+  ...CONNECTION_RESULTS,
   'image.load': ImageLoadResult,
   'attachment.add': AttachmentAddResult,
   'settings.update': SettingsSchema,

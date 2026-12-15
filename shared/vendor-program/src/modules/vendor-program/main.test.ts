@@ -6,7 +6,13 @@ import path from 'node:path'
 import {gzipSync} from 'node:zlib'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
-import {NotEnoughSpace, getProgramReady, programOf} from './main'
+import {
+  NotEnoughSpace,
+  getProgramReady,
+  programIsIntact,
+  programOf,
+  removeProgram,
+} from './main'
 
 const bytes = new Uint8Array(1000).map((_, index) => index % 251)
 
@@ -126,6 +132,46 @@ it('throws and keeps nothing when the download is canceled', async () => {
 
   await expect(Array.fromAsync(progress)).rejects.toThrow('aborted')
   expect(await filesIn(folder)).toEqual(['2.1.307'])
+})
+
+describe('checking a program in place', () => {
+  it('finds a downloaded build intact', async () => {
+    await ready(serving(bytes))
+
+    expect(await programIsIntact(target)).toBe(true)
+  })
+
+  it('finds a missing build not intact', async () => {
+    expect(await programIsIntact(target)).toBe(false)
+  })
+
+  it('finds a changed build not intact', async () => {
+    await ready(serving(bytes))
+    await fs.appendFile(target.path, 'x')
+
+    expect(await programIsIntact(target)).toBe(false)
+  })
+
+  it.skipIf(process.platform === 'win32')(
+    'finds a build that can’t run not intact',
+    async () => {
+      await ready(serving(bytes))
+      await fs.chmod(target.path, 0o644)
+
+      expect(await programIsIntact(target)).toBe(false)
+    }
+  )
+
+  it('downloads a fresh copy once the build is removed', async () => {
+    await ready(serving(bytes))
+    await removeProgram(target)
+    const fetch = serving(bytes)
+
+    await ready(fetch)
+
+    expect(fetch).toHaveBeenCalledOnce()
+    expect(await programIsIntact(target)).toBe(true)
+  })
 })
 
 describe('a disk without room for the build plus 1 GiB', () => {
@@ -264,6 +310,15 @@ describe('a folder build', () => {
 
     expect(await ready(fetch)).toEqual([])
     expect(fetch).not.toHaveBeenCalled()
+  })
+
+  it('removes the folder and its note', async () => {
+    await ready(serving(archive))
+
+    await removeProgram(target)
+
+    expect(await filesIn(folder)).toEqual([])
+    expect(await programIsIntact(target)).toBe(false)
   })
 
   it('unpacks again when the program is missing from the folder', async () => {

@@ -13,6 +13,7 @@ import type {
   SessionCutReport,
   SessionStoreRequest,
   SessionStoreValue,
+  SignInRequest,
 } from '@uz/contract/host'
 import type {
   Capabilities,
@@ -30,10 +31,13 @@ import {randomUUID} from 'node:crypto'
 
 import {childOf, hostTransition, startingHost} from './host-lifecycle/machine'
 import {createMcpSignIns} from './mcp-sign-ins'
+import {createSignOuts} from './sign-outs'
 
 export type {HostProcess} from './host-process'
 
 export {RESTART_DELAYS_MS} from './host-lifecycle/machine'
+
+export {SIGN_OUT_TIMEOUT_MS} from './sign-outs'
 
 export const STABLE_AFTER_MS = 60_000
 
@@ -61,6 +65,7 @@ interface Host {
   state: HostState
   timers: Set<ReturnType<typeof setTimeout>>
   oneShots: Map<string, PendingOneShot>
+  signOuts: ReturnType<typeof createSignOuts>
   mcpSignIns: ReturnType<typeof createMcpSignIns>
 }
 
@@ -173,6 +178,8 @@ export function createProviderHosts({
     }
 
     host.oneShots.clear()
+    host.signOuts.fail(message)
+
     host.mcpSignIns.failAll(message)
   }
 
@@ -249,6 +256,8 @@ export function createProviderHosts({
         onSessionCut(provider, message)
       } else if (message.type === 'REPLY_RECORDED') {
         onReplyRecorded(provider, message)
+      } else if (message.type === 'SIGN_OUT_FINISHED') {
+        host.signOuts.finished(message)
       } else if (message.type === 'ONE_SHOT_FINISHED') {
         settleOneShot(host, message)
       } else if (message.type === 'ONE_SHOT_TEXT') {
@@ -325,6 +334,7 @@ export function createProviderHosts({
         state: startingHost(child),
         timers: new Set(),
         oneShots: new Map(),
+        signOuts: createSignOuts(PROVIDER_NAMES[provider]),
         mcpSignIns: createMcpSignIns(),
       }
 
@@ -396,6 +406,26 @@ export function createProviderHosts({
           requestId,
           request: {...request, model, ...(onText ? {stream: true} : {})},
         })
+      })
+    },
+
+    /** Resolves once the vendor program holds no sign-in. One at a time. */
+    async signOut(
+      provider: ProviderId,
+      vendorProgram: SignInRequest
+    ): Promise<void> {
+      const host = hosts.get(provider)
+      const name = PROVIDER_NAMES[provider]
+
+      if (host?.state.status !== 'ready') {
+        throw new Error(`${name} isn’t running, so it can’t sign out now.`)
+      }
+
+      const {child} = host.state
+
+      return host.signOuts.start(command => child.post(command), {
+        type: 'sign-out',
+        vendorProgram,
       })
     },
 

@@ -116,6 +116,22 @@ export function createAppServers({open, whenIdle, listen}: AppServersOptions) {
     if (running.writing === 0) close(running)
   }
 
+  /**
+   * An app-server keeps its sign-in in memory. Resolves once the idle one has
+   * exited; one still writing closes once nothing writes there.
+   */
+  async function closeAll() {
+    const running = current
+
+    if (running) {
+      running.closeSoon = true
+
+      if (running.writing === 0) close(running)
+    }
+
+    await Promise.all(closing)
+  }
+
   // A resume on another app-server would find the thread's writer still here.
   async function unload(threadIds: string[]) {
     const running = current
@@ -138,5 +154,5 @@ export function createAppServers({open, whenIdle, listen}: AppServersOptions) {
     }
   }
 
-  return {claim, release, forget, mcpSignedIn, unload}
+  return {claim, release, forget, mcpSignedIn, unload, closeAll}
 }

@@ -101,6 +101,7 @@ export function archiveComputer() {
   const hosts = {
     ready: () => true,
     signedOut: () => false,
+    wontStart: () => false,
     send: (_provider: ProviderId, command: HostCommand) => {
       hostCommands.push(command)
     },

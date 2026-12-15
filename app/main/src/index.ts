@@ -15,7 +15,6 @@ import {
 import {createAttachments} from '#modules/attachments/main'
 import {bundleFolders} from '#modules/bundle-folders/main'
 import {registerCommandChannel} from '#modules/commands/main'
-import {createConnections} from '#modules/connections/main'
 import {dataFolderOf, openAppData} from '#modules/database/main'
 import {createDesktop} from '#modules/desktop/main'
 import {readDevRun} from '#modules/dev/main'
@@ -77,6 +76,7 @@ import path from 'node:path'
 
 import {createDataTools} from './data-tools'
 import {listenForOpenedFiles} from './opened-files'
+import {createProviderConnections} from './provider-connections'
 
 const dev = readDevRun(process.env)
 
@@ -294,7 +294,11 @@ function openWindow(db: Database) {
   const turns = createTurns({
     db,
     publish: hub.publish,
-    hosts: {...hosts, signedOut: provider => connections.signedOut(provider)},
+    hosts: {
+      ...hosts,
+      signedOut: provider => connections.signedOut(provider),
+      wontStart: provider => connections.wontStart(provider),
+    },
     vendorProgramFor: provider => signInRequestFor(provider, machine),
     workingCopyFor: treeFiles.claimWorkingCopy,
     onRepliesDeleted: treeFiles.repliesDeleted,
@@ -334,17 +338,13 @@ function openWindow(db: Database) {
   // Waits for git, or missed Snapshots would be recorded as waiting.
   void gitProgram.prepare().then(async () => treeFiles.takeMissedSnapshots())
 
-  const connections = createConnections({
+  const connections = createProviderConnections({
     db,
     hosts,
+    turns,
+    machine,
+    fakeProvider: dev?.fakeProvider ?? false,
     publish: hub.publish,
-    requestFor: provider => {
-      const request = signInRequestFor(provider, machine)
-
-      return request.program || dev?.fakeProvider ? request : null
-    },
-    openExternal: openLink,
-    now: () => new Date(),
     onReady: provider => mcp.providerReady(provider),
   })
 

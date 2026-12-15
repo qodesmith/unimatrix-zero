@@ -13,10 +13,22 @@ export const FAKE_CODE = `the-code#${FAKE_STATE}`
 /**
  * `claude auth login` with no terminal: a wrong code with a state fails the
  * login; one without is refused and it waits. `FAKE_SIGN_IN_ANSWERS=yes|no`.
+ * `claude auth logout` signs out, or with `FAKE_SIGN_OUT=fails|hangs` doesn't.
  */
 const SCRIPT = `
 const [, , ...args] = process.argv
-if (args.join(' ') !== 'auth login --claudeai') {
+if (args.join(' ') === 'auth logout') {
+  if (process.env.FAKE_SIGN_OUT === 'hangs') {
+    setInterval(() => undefined, 1000)
+    await new Promise(() => undefined)
+  } else if (process.env.FAKE_SIGN_OUT === 'fails') {
+    process.stderr.write('Logout failed: Network error\\n')
+    process.exit(1)
+  } else {
+    console.log('Successfully logged out from your Anthropic account.')
+    process.exit(0)
+  }
+} else if (args.join(' ') !== 'auth login --claudeai') {
   console.error('unexpected arguments: ' + args.join(' '))
   process.exit(2)
 }

@@ -60,6 +60,7 @@ const migrationsFolder = path.resolve(import.meta.dirname, '../../../drizzle')
 const trusted = {isTopLevelAppFrame: true}
 const picked = {provider: 'claude', model: 'fake'} as const
 
+let connections: ReturnType<typeof createConnections>
 let clock: Date
 
 function now() {
@@ -180,6 +181,7 @@ beforeEach(async () => {
       hosts: {
         ready: provider => provider === 'claude',
         signedOut: () => false,
+        wontStart: () => false,
         send: sendToHost,
       },
       vendorProgramFor: () => ({program: null, configDir: '/claude'}),
@@ -260,12 +262,21 @@ beforeEach(async () => {
       stopWorkingInFolder: async () => undefined,
       setFolderSync: () => undefined,
     },
-    connections: createConnections({
+    connections: (connections = createConnections({
       db,
       hosts: {
         connect: () => undefined,
         send: sendToHost,
         stop: () => undefined,
+        signOut: async () => undefined,
+      },
+      replies: {
+        runningOn: provider => deps.turns.runningOn(provider),
+        stopAllOn: (provider, why) => deps.turns.stopAllOn(provider, why),
+      },
+      removeFiles: async () => undefined,
+      async *downloadProgram() {
+        // Nothing to download.
       },
       publish,
       requestFor: provider =>
@@ -273,7 +284,7 @@ beforeEach(async () => {
       openExternal: () => undefined,
       now,
       onReady: () => undefined,
-    }),
+    })),
     attachments: createAttachments({
       db,
       dir: attachmentsDir,
@@ -1465,6 +1476,95 @@ describe('connecting a Provider', () => {
       {type: 'sign-in.code', code: 'code#s'},
       {type: 'sign-in.cancel'},
     ])
+  })
+})
+
+function connectClaude() {
+  connections.connect('claude')
+  connections.applySignInUpdate('claude', {
+    type: 'SIGN_IN_FINISHED',
+    outcome: 'connected',
+    account: {email: 'sam@example.com', plan: 'Max'},
+  })
+  connections.applyHostStatus('claude', 'ready')
+}
+
+describe('signing out of a Provider', () => {
+  it('stops its running Replies saying why, and keeps it set up', async () => {
+    connectClaude()
+    const tree = await createTree()
+    const {reply} = await sendPrompt(tree.id, null)
+
+    expect(await send({type: 'provider.sign-out', provider: 'claude'})).toEqual(
+      {ok: true, value: {}}
+    )
+    expect(
+      await send({type: 'provider.running-replies', provider: 'claude'})
+    ).toEqual({ok: true, value: {count: 0}})
+    expect(published).toContainEqual({
+      type: 'RUN_FINISHED',
+      treeId: tree.id,
+      replyId: reply.id,
+      status: 'stopped',
+      failure: {
+        code: 'provider-signed-out',
+        message: 'Stopped: you signed out of Claude',
+      },
+    })
+    expect(connections.snapshot().providers[0]).toMatchObject({
+      status: 'signed-out',
+      signedOutBy: 'user',
+    })
+  })
+})
+
+describe('removing a Provider', () => {
+  it('counts its running Replies, then stops them saying why', async () => {
+    const tree = await createTree()
+    const {reply} = await sendPrompt(tree.id, null)
+
+    expect(
+      await send({type: 'provider.running-replies', provider: 'claude'})
+    ).toEqual({ok: true, value: {count: 1}})
+    expect(await send({type: 'provider.remove', provider: 'claude'})).toEqual({
+      ok: true,
+      value: {},
+    })
+    expect(
+      await send({type: 'provider.running-replies', provider: 'claude'})
+    ).toEqual({ok: true, value: {count: 0}})
+    expect(published).toContainEqual({
+      type: 'RUN_FINISHED',
+      treeId: tree.id,
+      replyId: reply.id,
+      status: 'stopped',
+      failure: {
+        code: 'provider-removed',
+        message: 'Stopped: you removed Claude',
+      },
+    })
+  })
+
+  it('refuses to download its program again while its Replies run, leaving them running', async () => {
+    connectClaude()
+    const tree = await createTree()
+    await sendPrompt(tree.id, null)
+
+    expect(
+      await send({type: 'provider.download-again', provider: 'claude'})
+    ).toMatchObject({
+      ok: false,
+      error: {message: 'Stop Claude’s Replies first.'},
+    })
+    expect(
+      await send({type: 'provider.running-replies', provider: 'claude'})
+    ).toEqual({ok: true, value: {count: 1}})
+  })
+
+  it('refuses to sign out a Provider that isn’t signed in', async () => {
+    expect(
+      await send({type: 'provider.sign-out', provider: 'claude'})
+    ).toMatchObject({ok: false, error: {message: 'Claude isn’t signed in.'}})
   })
 })
 

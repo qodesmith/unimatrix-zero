@@ -60,6 +60,10 @@ export type ReplyStatus = z.infer<typeof ReplyStatusSchema>
 
 const FinishedStatusSchema = ReplyStatusSchema.exclude(['streaming'])
 
+/**
+ * Why a Reply failed. On a stopped Reply, the app's own reason for stopping it:
+ * `provider-removed` or `provider-signed-out`.
+ */
 export const RunFailureSchema = z.strictObject({
   code: z.enum([
     'connection-lost',
@@ -78,6 +82,10 @@ export const RunFailureSchema = z.strictObject({
     'org-not-allowed',
     'account-on-hold',
     'needs-verification',
+    /** Its files are missing, damaged or can't run. */
+    'program-wont-start',
+    'provider-removed',
+    'provider-signed-out',
   ]),
   message: z.string(),
   resetsAt: z.iso.datetime().optional(),

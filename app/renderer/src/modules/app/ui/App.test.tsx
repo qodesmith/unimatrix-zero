@@ -1036,6 +1036,8 @@ describe('connecting a Provider', () => {
       account,
       capabilities: CAPABILITIES.claude,
       sandbox: null,
+      signedOutBy: null,
+      program: null,
     })
     await expect.element(claudeCard().getByText('Connected')).toBeVisible()
     await expect
@@ -1075,6 +1077,8 @@ describe('connecting a Provider', () => {
       account,
       capabilities: CAPABILITIES.claude,
       sandbox: null,
+      signedOutBy: null,
+      program: null,
     })
 
     const start = page.getByRole('button', {name: 'Start chatting →'})

@@ -42,6 +42,7 @@ let permissionMode: PermissionMode
 let sentPromptIds: Map<string, string>
 let hostReady: boolean
 let claudeSignedOut: boolean
+let claudeWontStart: boolean
 let chatgptConnected: boolean
 let compactionSettings: CompactionSettings
 let clock: Date
@@ -58,6 +59,7 @@ let treeAttachmentsDir: string
 const hosts: ReplyHosts = {
   ready: provider => hostReady && (provider === 'claude' || chatgptConnected),
   signedOut: provider => provider === 'claude' && claudeSignedOut,
+  wontStart: provider => provider === 'claude' && claudeWontStart,
   send: (provider, command) => {
     if (!hostReachable) throw new Error('The claude host is not running.')
 
@@ -142,6 +144,7 @@ beforeEach(() => {
   sentPromptIds = new Map()
   hostReady = true
   claudeSignedOut = false
+  claudeWontStart = false
   chatgptConnected = false
   compactionSettings = {auto: true, threshold: null}
   clock = createdAt
@@ -384,6 +387,15 @@ describe('sending the root Prompt', () => {
     expect(() =>
       turns.sendPrompt({model: picked, treeId, parentReplyId: null, text: 'Hi'})
     ).toThrow('Sign in to Claude again to send.')
+    expect(turns.list(treeId)).toEqual({prompts: [], replies: []})
+  })
+
+  it('is refused while its Provider’s program won’t start, saying how to fix it, and nothing is saved', () => {
+    claudeWontStart = true
+
+    expect(() =>
+      turns.sendPrompt({model: picked, treeId, parentReplyId: null, text: 'Hi'})
+    ).toThrow('Download Claude again to send.')
     expect(turns.list(treeId)).toEqual({prompts: [], replies: []})
   })
 
@@ -649,7 +661,7 @@ describe('a streaming Reply', () => {
     expect(saved(replyId).model).toBe('claude-haiku-5-5')
   })
 
-  it('tells how it ended, on the Model its Provider reports and why it failed', () => {
+  it('tells how it ended, on the Model its Provider reports, why it failed and that nothing was heard', () => {
     const failure = {
       code: 'needs-app-update',
       message: 'Update the app to use this Model.',
@@ -667,8 +679,18 @@ describe('a streaming Reply', () => {
         status: 'failed',
         model: 'claude-haiku-5-5',
         failure,
+        heard: false,
       },
     ])
+  })
+
+  it('tells that its vendor program was heard once it streamed content', () => {
+    record(replyId)
+
+    fromHost(replyId, {type: 'TEXT_DELTA', delta: 'Half'})
+    fromHost(replyId, {type: 'RUN_FINISHED', status: 'stopped'})
+
+    expect(finished).toMatchObject([{replyId, status: 'stopped', heard: true}])
   })
 })
 
@@ -1054,6 +1076,46 @@ describe('a host crash and quitting', () => {
     turns.hostCrashed('chatgpt')
 
     expect(saved(replyId).status).toBe('streaming')
+  })
+
+  it('counts and stops a Provider’s Replies, saying why, and tells its host', () => {
+    const firstTree = treeId
+    const first = sendPrompt(null)
+    fromHost(first, {type: 'TEXT_DELTA', delta: 'Half a'})
+    treeId = createTrees(db).create(createdAt, '', DEFAULT_TREE_TOOLS).id
+    const second = sendPrompt(null)
+    const why = {code: 'provider-removed', message: 'Removed.'} as const
+
+    expect(turns.runningOn('claude')).toBe(2)
+    expect(turns.runningOn('chatgpt')).toBe(0)
+
+    turns.stopAllOn('claude', why)
+
+    expect(saved(second)).toMatchObject({status: 'stopped', failure: why})
+    treeId = firstTree
+    expect(saved(first)).toMatchObject({
+      status: 'stopped',
+      content: [{type: 'text', text: 'Half a'}],
+      failure: why,
+    })
+    expect(hostCommands.slice(-2)).toEqual([
+      {type: 'reply.stop', replyId: first},
+      {type: 'reply.stop', replyId: second},
+    ])
+    expect(finished.map(({replyId, status}) => ({replyId, status}))).toEqual([
+      {replyId: first, status: 'stopped'},
+      {replyId: second, status: 'stopped'},
+    ])
+    expect(turns.runningOn('claude')).toBe(0)
+  })
+
+  it('stops a Provider’s Replies even when its host can’t be reached', () => {
+    const replyId = sendPrompt(null)
+    hostReachable = false
+
+    turns.stopAllOn('claude', {code: 'provider-removed', message: 'Removed.'})
+
+    expect(saved(replyId).status).toBe('stopped')
   })
 
   it('saves partial text at once when the app quits, leaving no timer', () => {
@@ -2667,6 +2729,17 @@ describe('retrying a Reply', () => {
       content: [{type: 'text', text: 'H'}],
       failure: {code: 'host-crashed'},
     })
+  })
+
+  it('is refused, leaving the Reply as it is, while its Provider’s program won’t start', () => {
+    const replyId = sendPrompt(null)
+    fail(replyId)
+    claudeWontStart = true
+
+    expect(() => turns.retry(treeId, replyId)).toThrow(
+      'Download Claude again to retry.'
+    )
+    expect(saved(replyId).status).toBe('failed')
   })
 
   it('is refused, leaving the Reply as it is, while its Provider is signed out', () => {

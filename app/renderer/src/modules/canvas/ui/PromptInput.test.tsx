@@ -79,6 +79,8 @@ const READY: ProviderStatus[] = [
     account,
     capabilities: CAPABILITIES.claude,
     sandbox: null,
+    signedOutBy: null,
+    program: null,
   },
   {
     provider: 'chatgpt',
@@ -86,6 +88,8 @@ const READY: ProviderStatus[] = [
     account,
     capabilities: CAPABILITIES.chatgpt,
     sandbox: null,
+    signedOutBy: null,
+    program: null,
   },
 ]
 
@@ -555,6 +559,8 @@ it('offers to sign in again beside a signed-out Provider’s Model, holding Send
         account,
         capabilities: CAPABILITIES.claude,
         sandbox: null,
+        signedOutBy: 'expiry',
+        program: null,
       },
       {
         provider: 'chatgpt',
@@ -562,6 +568,8 @@ it('offers to sign in again beside a signed-out Provider’s Model, holding Send
         account,
         capabilities: CAPABILITIES.chatgpt,
         sandbox: null,
+        signedOutBy: null,
+        program: null,
       },
     ],
   })
@@ -1267,6 +1275,8 @@ const UNSANDBOXED: ProviderStatus[] = [
     account,
     capabilities: CAPABILITIES.claude,
     sandbox: {available: false, reason: 'blocked-by-apparmor'},
+    signedOutBy: null,
+    program: null,
   },
   {
     provider: 'chatgpt',
@@ -1274,6 +1284,8 @@ const UNSANDBOXED: ProviderStatus[] = [
     account,
     capabilities: CAPABILITIES.chatgpt,
     sandbox: {available: false, reason: 'blocked-by-apparmor'},
+    signedOutBy: null,
+    program: null,
   },
 ]
 

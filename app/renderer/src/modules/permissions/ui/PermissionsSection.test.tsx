@@ -253,6 +253,8 @@ describe('where the Sandbox can’t run', () => {
       account: null,
       capabilities: CAPABILITIES.claude,
       sandbox: {available: false, reason: 'not-on-this-platform'},
+      signedOutBy: null,
+      program: null,
     },
     {
       provider: 'chatgpt',
@@ -260,6 +262,8 @@ describe('where the Sandbox can’t run', () => {
       account: null,
       capabilities: CAPABILITIES.chatgpt,
       sandbox: {available: true},
+      signedOutBy: null,
+      program: null,
     },
   ]
 

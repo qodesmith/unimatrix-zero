@@ -1,4 +1,3 @@
-import type {Continuation} from './continuation'
 import type {CardAnswer, NewPrompt, TurnsDeps} from './types'
 import type {CommandResult} from '@uz/contract/commands'
 import type {
@@ -8,7 +7,7 @@ import type {
   SessionCutReport,
 } from '@uz/contract/host'
 import type {ModelChoice, ProviderId} from '@uz/contract/providers'
-import type {Reply, ReplyEvent} from '@uz/contract/turns'
+import type {Reply, ReplyEvent, RunFailure} from '@uz/contract/turns'
 
 import {refuseTooManyImages} from '#modules/attachments/main'
 import {schema} from '#modules/database/main'
@@ -29,6 +28,7 @@ import {
 } from './deletion'
 import {createInFlight} from './in-flight'
 import {plannedRetry, plannedSend} from './planned'
+import {refuseUnretryable, refuseUnsendable} from './refusals'
 import {
   effectivePermissionMode,
   insertExchange,
@@ -116,23 +116,6 @@ export function createTurns({
     return continued?.provider === provider ? continued.session : null
   }
 
-  function refuseUnsendable(
-    continued: Continuation | null,
-    provider: ProviderId
-  ) {
-    if (hosts.signedOut(provider)) {
-      throw new Error(`Sign in to ${PROVIDER_NAMES[provider]} again to send.`)
-    }
-
-    if (!hosts.ready(provider)) {
-      throw new Error(
-        continued
-          ? `Connect ${PROVIDER_NAMES[provider]} to continue this Thread.`
-          : 'Connect a Provider to send a Prompt.'
-      )
-    }
-  }
-
   return {
     list: (treeId: string) => listTurns(db, treeId),
 
@@ -184,7 +167,7 @@ export function createTurns({
 
       const {provider, model} = picked
 
-      refuseUnsendable(continued, provider)
+      refuseUnsendable(hosts, provider, continued !== null)
       refuseTooManyImages(db, attachmentIds)
 
       const failed = failedToReplace(db, treeId, parentReplyId)
@@ -280,15 +263,7 @@ export function createTurns({
 
       const {provider, model, systemPrompt, text, promptId, session} = recovered
 
-      if (hosts.signedOut(provider)) {
-        throw new Error(
-          `Sign in to ${PROVIDER_NAMES[provider]} again to retry.`
-        )
-      }
-
-      if (!hosts.ready(provider)) {
-        throw new Error(`Connect ${PROVIDER_NAMES[provider]} to retry.`)
-      }
+      refuseUnretryable(hosts, provider)
 
       const {thread, subagentIds, attachments, attachmentFolders} =
         withAttachments(
@@ -376,6 +351,19 @@ export function createTurns({
 
     stopAll(treeId: string) {
       for (const {provider, replyId} of inFlight.endIn(treeId)) {
+        try {
+          hosts.send(provider, {type: 'reply.stop', replyId})
+        } catch {
+          // A host that can't be reached writes nothing more.
+        }
+      }
+    },
+
+    runningOn: (provider: ProviderId) => inFlight.countOn(provider),
+
+    /** Ends them at once, as their host may be about to go. */
+    stopAllOn(provider: ProviderId, why: RunFailure) {
+      for (const replyId of inFlight.stopAllOn(provider, why)) {
         try {
           hosts.send(provider, {type: 'reply.stop', replyId})
         } catch {

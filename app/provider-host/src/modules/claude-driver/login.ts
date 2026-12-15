@@ -78,21 +78,49 @@ export function startLogin(
   }
 }
 
+const SIGN_OUT_TIMEOUT_MS = 30_000
+
+/** Fails with what `claude` said, or once it takes longer than `timeoutMs`. */
 export async function signOut(
   {command, args}: ClaudeCommand,
-  env: Record<string, string>
+  env: Record<string, string>,
+  timeoutMs = SIGN_OUT_TIMEOUT_MS
 ) {
   const child = spawn(command, [...args, 'auth', 'logout'], {
     env,
-    stdio: 'ignore',
+    stdio: ['ignore', 'ignore', 'pipe'],
     windowsHide: true,
   })
 
-  await new Promise<void>((resolve, reject) => {
-    child.on('error', reject)
-    child.on('close', code => {
-      if (code === 0) resolve()
-      else reject(new Error(`claude auth logout exited with ${code}`))
-    })
+  let stderr = ''
+
+  child.stderr.setEncoding('utf8')
+  child.stderr.on('data', (chunk: string) => {
+    stderr += chunk
   })
+
+  let timedOut = false
+
+  const timer = setTimeout(() => {
+    timedOut = true
+    child.kill()
+  }, timeoutMs)
+
+  try {
+    await new Promise<void>((resolve, reject) => {
+      child.on('error', reject)
+      child.on('close', code => {
+        if (code === 0) resolve()
+        else if (timedOut) {
+          reject(new Error('Claude didn’t finish signing out.'))
+        } else {
+          reject(
+            new Error(stderr.trim() || `claude auth logout exited with ${code}`)
+          )
+        }
+      })
+    })
+  } finally {
+    clearTimeout(timer)
+  }
 }

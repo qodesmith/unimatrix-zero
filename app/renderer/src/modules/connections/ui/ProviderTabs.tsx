@@ -10,7 +10,8 @@ import {PROVIDER_NAMES, ProviderIdSchema} from '@uz/contract/providers'
 import {cn} from 'cn'
 
 import {ABOUT} from '../about'
-import {cardOf, waitingFor} from '../cards'
+import {canRemove, cardOf, waitingFor} from '../cards'
+import {AccountActions} from './AccountActions'
 import {Connect} from './ProviderCard'
 
 interface ProviderTabsProps {
@@ -69,6 +70,11 @@ export function ProviderTabs({
                 submitCode={code => void connections.submitCode(provider, code)}
               />
             )}
+            <AccountActions
+              provider={provider}
+              signOut={card.kind === 'connected'}
+              remove={canRemove(state, provider)}
+            />
             <Separator />
             <ProviderSettings provider={provider} />
           </TabsContent>

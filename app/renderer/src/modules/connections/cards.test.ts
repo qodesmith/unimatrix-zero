@@ -36,6 +36,8 @@ const snapshot: AppEvent = {
       account: null,
       capabilities: null,
       sandbox: null,
+      signedOutBy: null,
+      program: null,
     },
     {
       provider: 'chatgpt',
@@ -43,6 +45,8 @@ const snapshot: AppEvent = {
       account: null,
       capabilities: null,
       sandbox: null,
+      signedOutBy: null,
+      program: null,
     },
   ],
   models: {claude: [], chatgpt: []},
@@ -99,6 +103,8 @@ it('follows the steps of connecting, then shows the account', () => {
       account,
       capabilities: CAPABILITIES.claude,
       sandbox: null,
+      signedOutBy: null,
+      program: null,
     },
   ])
 
@@ -241,6 +247,8 @@ const signedOut: AppEvent = {
   account,
   capabilities: CAPABILITIES.claude,
   sandbox: null,
+  signedOutBy: 'expiry',
+  program: null,
 }
 
 it('offers to sign a signed-out Provider in again, follows the steps, then shows the failure or the account', () => {
@@ -256,6 +264,7 @@ it('offers to sign a signed-out Provider in again, follows the steps, then shows
   expect(cardOf(fold([snapshot, signedOut]), 'claude')).toEqual({
     kind: 'signed-out',
     account,
+    by: 'expiry',
   })
   expect(cardOf(fold([snapshot, signedOut, step]), 'claude')).toMatchObject({
     kind: 'connecting',

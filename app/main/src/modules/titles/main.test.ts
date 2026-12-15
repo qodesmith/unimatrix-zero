@@ -62,6 +62,7 @@ beforeEach(() => {
     hosts: {
       ready: () => true,
       signedOut: () => false,
+      wontStart: () => false,
       send: () => undefined,
     },
     vendorProgramFor,

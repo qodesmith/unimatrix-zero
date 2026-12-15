@@ -48,6 +48,8 @@ export interface FinishedReply {
   status: Extract<ReplyEvent, {type: 'RUN_FINISHED'}>['status']
   model: string
   failure: RunFailure | null
+  /** The vendor program sent content, so it started. */
+  heard: boolean
 }
 
 interface Entry {
@@ -161,6 +163,7 @@ export function createInFlight(
         status,
         model,
         failure: reply.failure,
+        heard: reply.content.length > 0,
       })
     }
   }
@@ -278,6 +281,29 @@ export function createInFlight(
       for (const entry of entries.values()) {
         if (entry.provider === provider) fail(entry, failure)
       }
+    },
+
+    countOn: (provider: ProviderId) =>
+      [...entries.values()].filter(entry => entry.provider === provider).length,
+
+    /** Stops the Provider's Replies without its host and returns their ids. */
+    stopAllOn(provider: ProviderId, why: RunFailure): string[] {
+      const stopping = [...entries.values()].filter(
+        entry => entry.provider === provider
+      )
+
+      for (const {reply} of stopping) {
+        const {treeId, replyId} = reply
+        apply(provider, {
+          type: 'RUN_FINISHED',
+          treeId,
+          replyId,
+          status: 'stopped',
+          failure: why,
+        })
+      }
+
+      return stopping.map(({reply}) => reply.replyId)
     },
 
     saveAll() {

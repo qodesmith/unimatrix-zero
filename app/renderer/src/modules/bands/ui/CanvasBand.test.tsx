@@ -36,6 +36,8 @@ function claudeStatus(
     account: signedInAs,
     capabilities: CAPABILITIES.claude,
     sandbox: null,
+    signedOutBy: status === 'signed-out' ? 'expiry' : null,
+    program: null,
   }
 }
 
@@ -53,7 +55,7 @@ function SettingsSheetOpen() {
 }
 
 async function renderBand(
-  claude: ProviderStatus['status'],
+  claude: ProviderStatus,
   disk: DiskSpace = {level: 'ok'}
 ) {
   const sent: Command[] = []
@@ -74,13 +76,15 @@ async function renderBand(
         approvals: [],
         adminAsks: [],
         providers: [
-          claudeStatus(claude),
+          claude,
           {
             provider: 'chatgpt',
             status: 'not-connected',
             account: null,
             capabilities: null,
             sandbox: null,
+            signedOutBy: null,
+            program: null,
           },
         ],
         models: {claude: [], chatgpt: []},
@@ -123,7 +127,7 @@ async function renderBand(
 }
 
 it('says the app is offline, and goes once the connection is back', async () => {
-  await renderBand('ready')
+  await renderBand(claudeStatus('ready'))
   goOffline()
 
   await expect.element(page.getByText('You’re offline.')).toBeVisible()
@@ -133,7 +137,7 @@ it('says the app is offline, and goes once the connection is back', async () => 
 })
 
 it('signs a signed-out Provider in again from the band, following the steps in a dialog, as another account', async () => {
-  const main = await renderBand('signed-out')
+  const main = await renderBand(claudeStatus('signed-out'))
 
   await expect
     .element(page.getByText('Claude needs you to sign in again.'))
@@ -181,7 +185,7 @@ it('signs a signed-out Provider in again from the band, following the steps in a
 })
 
 it('stops signing in again when its dialog is closed midway', async () => {
-  const main = await renderBand('signed-out')
+  const main = await renderBand(claudeStatus('signed-out'))
   await page.getByRole('button', {name: 'Sign in again'}).click()
   main.tell({type: 'SIGN_IN_STEP', provider: 'claude', step: 'get-ready'})
   await expect.element(page.getByRole('dialog')).toBeVisible()
@@ -193,7 +197,11 @@ it('stops signing in again when its dialog is closed midway', async () => {
 })
 
 it('dismisses a low disk band but not a critical one, and opens Settings → Storage from either', async () => {
-  const main = await renderBand('ready', {level: 'low', free: 3 * GIB})
+  const main = await renderBand(claudeStatus('ready'), {
+    level: 'low',
+    free: 3 * GIB,
+  })
+
   const band = page.getByRole('status')
   const settings = page.getByText('Settings open on Storage')
   await expect.element(band).toBeVisible()
@@ -216,4 +224,34 @@ it('dismisses a low disk band but not a critical one, and opens Settings → Sto
 
   await page.getByRole('button', {name: 'See what’s using space →'}).click()
   await expect.element(settings).toBeVisible()
+})
+
+it('downloads a program that won’t start again from the band, then follows the download', async () => {
+  const wontStart: ProviderStatus = {
+    ...claudeStatus('failed'),
+    program: {state: 'wont-start'},
+  }
+
+  const main = await renderBand(wontStart)
+
+  await expect.element(page.getByText('Claude couldn’t start.')).toBeVisible()
+  await page.getByRole('button', {name: 'Download Claude again'}).click()
+  expect(main.sent).toContainEqual({
+    type: 'provider.download-again',
+    provider: 'claude',
+  })
+
+  main.tell({
+    type: 'PROVIDER_STATUS',
+    ...wontStart,
+    program: {
+      state: 'downloading',
+      progress: {receivedBytes: 30, totalBytes: 100},
+    },
+  })
+
+  await expect.element(page.getByText('Downloading Claude… 30%')).toBeVisible()
+  await expect
+    .element(page.getByRole('button', {name: 'Download Claude again'}))
+    .not.toBeInTheDocument()
 })

@@ -2,7 +2,8 @@ import type {AdminAskItem} from '../live-admin-asks'
 import type {ApprovalItem} from '../live-approvals'
 import type {ThinkingBlock, Wait} from '../live-replies'
 import type {SubagentsOpen} from './SubagentsBlock'
-import type {Reply, ReplyStatus, Subagent} from '@uz/contract/turns'
+import type {ProviderId} from '@uz/contract/providers'
+import type {Reply, ReplyStatus, RunFailure, Subagent} from '@uz/contract/turns'
 
 import {ProviderMark} from '#modules/connections/main'
 import {ReplyMarkdown} from '#modules/markdown/main'
@@ -30,6 +31,7 @@ import {
 import {AdminAskView} from './AdminAskView'
 import {ApprovalView} from './ApprovalView'
 import {ChangedFiles} from './ChangedFiles'
+import {stoppedLine} from './failure-words'
 import {SubagentsBlock} from './SubagentsBlock'
 import {ToolCallView} from './ToolCallView'
 
@@ -123,7 +125,8 @@ export function ReplyView({
   const blocks = useThinking(reply.id)
   const approvals = useApprovals(reply.id)
   const adminAsks = useAdminAsks(reply.id)
-  const {status, content, compacted, rebuilt, subagents} = useReply(reply)
+  const shown = useReply(reply)
+  const {status, content, compacted, rebuilt, subagents, failure} = shown
   const streaming = status === 'streaming'
   const place = subagentsPlace(content, subagents)
 
@@ -188,7 +191,7 @@ export function ReplyView({
         </span>
       )}
       {streaming && <StreamingLine replyId={reply.id} />}
-      <StatusLine status={status} />
+      <StatusLine status={status} failure={failure} provider={reply.provider} />
     </article>
   )
 }
@@ -246,11 +249,21 @@ function StreamingLine({replyId}: {replyId: string}) {
   return <span className="text-xs text-muted-foreground">{label}</span>
 }
 
-function StatusLine({status}: {status: ReplyStatus}) {
+function StatusLine({
+  status,
+  failure,
+  provider,
+}: {
+  status: ReplyStatus
+  failure: RunFailure | null
+  provider: ProviderId
+}) {
   if (status === 'stopped' || status === 'interrupted') {
     return (
       <span className="text-xs text-muted-foreground">
-        {status === 'stopped' ? 'Stopped' : 'Interrupted when the app quit'}
+        {status === 'stopped'
+          ? stoppedLine(failure, provider)
+          : 'Interrupted when the app quit'}
       </span>
     )
   }
