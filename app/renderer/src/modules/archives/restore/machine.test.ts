@@ -9,6 +9,9 @@ import {initialRestore, restoreTransition} from './machine'
 const LISBON = '00000000-0000-4000-8000-000000000001'
 const ROME = '00000000-0000-4000-8000-000000000002'
 const OSLO = '00000000-0000-4000-8000-000000000003'
+const PARIS = '00000000-0000-4000-8000-000000000004'
+
+const NO_KEEPS = {keepOwnModes: [], keepGrants: [], keepHere: []}
 
 const PREVIEW: RestorePreview = {
   archiveId: '00000000-0000-4000-8000-0000000000aa',
@@ -33,6 +36,16 @@ const PREVIEW: RestorePreview = {
   ],
   same: [],
   hasSettings: true,
+  globalMode: {here: 'full-access', archived: 'supervised'},
+  archivedPermissions: [
+    {
+      treeId: LISBON,
+      title: 'Lisbon',
+      permissionMode: 'full-access',
+      grants: [{kind: 'host', host: 'example.com'}],
+    },
+  ],
+  ownModesHere: [{treeId: PARIS, title: 'Paris', permissionMode: 'auto'}],
   needed: 40 * MIB,
   free: 100 * GIB,
 }
@@ -50,6 +63,7 @@ const choosing = {
   preview: PREVIEW,
   useArchived: [],
   useSettings: false,
+  ...NO_KEEPS,
   error: null,
 } satisfies RestoreState
 
@@ -58,6 +72,7 @@ const usingRome = {
   preview: PREVIEW,
   useArchived: [ROME],
   useSettings: false,
+  ...NO_KEEPS,
   error: null,
 } satisfies RestoreState
 
@@ -66,6 +81,7 @@ const confirming = {
   preview: PREVIEW,
   useArchived: [ROME],
   useSettings: false,
+  ...NO_KEEPS,
 } satisfies RestoreState
 
 const restoring = {
@@ -73,6 +89,7 @@ const restoring = {
   preview: PREVIEW,
   useArchived: [ROME],
   useSettings: false,
+  ...NO_KEEPS,
 } satisfies RestoreState
 
 // @ts-expect-error only choosing holds main's refusal of a restore
@@ -84,6 +101,8 @@ const ALL: RestoreEvent[] = [
   {type: 'openFailed', request: 'r1', error: 'Unreadable.'},
   {type: 'chose', treeId: LISBON, useArchived: true},
   {type: 'settingsChosen', useSettings: true},
+  {type: 'keepChosen', what: 'ownMode', treeId: LISBON, keep: true},
+  {type: 'switchChosen', treeId: PARIS, switched: false},
   {type: 'restorePressed'},
   {type: 'deleteConfirmed'},
   {type: 'deleteCanceled'},
@@ -241,6 +260,92 @@ describe('the Restore machine', () => {
       ).toBe(noSettings)
     })
 
+    it('keeps a restored Tree’s own mode or grants, and lets go of them again', () => {
+      const kept = restoreTransition(choosing, {
+        type: 'keepChosen',
+        what: 'ownMode',
+        treeId: LISBON,
+        keep: true,
+      })
+
+      expect(kept).toEqual({...choosing, keepOwnModes: [LISBON]})
+
+      const both = restoreTransition(kept, {
+        type: 'keepChosen',
+        what: 'grants',
+        treeId: LISBON,
+        keep: true,
+      })
+
+      expect(both).toEqual({
+        ...choosing,
+        keepOwnModes: [LISBON],
+        keepGrants: [LISBON],
+      })
+      expect(
+        restoreTransition(both, {
+          type: 'keepChosen',
+          what: 'ownMode',
+          treeId: LISBON,
+          keep: false,
+        })
+      ).toEqual({...choosing, keepGrants: [LISBON]})
+      expect(
+        restoreTransition(choosing, {
+          type: 'keepChosen',
+          what: 'ownMode',
+          treeId: LISBON,
+          keep: false,
+        })
+      ).toBe(choosing)
+    })
+
+    it('keeps the same state for a Tree the Archive holds no own mode or grants for', () => {
+      expect(
+        restoreTransition(choosing, {
+          type: 'keepChosen',
+          what: 'ownMode',
+          treeId: ROME,
+          keep: true,
+        })
+      ).toBe(choosing)
+    })
+
+    it('leaves a Tree here on its own mode when unticked, and ticks every one again when the Settings are chosen anew', () => {
+      const settings = {...choosing, useSettings: true}
+
+      const unticked = restoreTransition(settings, {
+        type: 'switchChosen',
+        treeId: PARIS,
+        switched: false,
+      })
+
+      expect(unticked).toEqual({...settings, keepHere: [PARIS]})
+
+      const off = restoreTransition(unticked, {
+        type: 'settingsChosen',
+        useSettings: false,
+      })
+
+      expect(
+        restoreTransition(off, {type: 'settingsChosen', useSettings: true})
+      ).toEqual(settings)
+      expect(
+        restoreTransition(settings, {
+          type: 'switchChosen',
+          treeId: LISBON,
+          switched: false,
+        })
+      ).toBe(settings)
+      expect(
+        restoreTransition(settings, {
+          type: 'switchChosen',
+          treeId: PARIS,
+          switched: true,
+        })
+      ).toBe(settings)
+    })
+
     it('clears main’s refusal once the user changes a choice', () => {
       const failed = {...usingRome, error: 'Disk full.'}
 
@@ -254,6 +359,21 @@ describe('the Restore machine', () => {
       expect(
         restoreTransition(failed, {type: 'settingsChosen', useSettings: true})
       ).toEqual({...usingRome, useSettings: true})
+      expect(
+        restoreTransition(failed, {
+          type: 'keepChosen',
+          what: 'ownMode',
+          treeId: LISBON,
+          keep: true,
+        })
+      ).toEqual({...usingRome, keepOwnModes: [LISBON]})
+      expect(
+        restoreTransition(failed, {
+          type: 'switchChosen',
+          treeId: PARIS,
+          switched: false,
+        })
+      ).toEqual({...usingRome, keepHere: [PARIS]})
     })
 
     it('asks before a Use archived that deletes Turns', () => {
@@ -291,6 +411,7 @@ describe('the Restore machine', () => {
         preview: adds.preview,
         useArchived: [],
         useSettings: false,
+        ...NO_KEEPS,
       })
     })
 
@@ -326,6 +447,8 @@ describe('the Restore machine', () => {
         'openAsked',
         'chose',
         'settingsChosen',
+        'keepChosen',
+        'switchChosen',
         'restorePressed',
         'dismissed'
       )) {

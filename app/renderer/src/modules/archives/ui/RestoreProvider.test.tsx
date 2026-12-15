@@ -3,6 +3,7 @@ import type {Bridge} from '@uz/contract/bridge'
 import type {Command, CommandOutcome} from '@uz/contract/commands'
 import type {AppEvent} from '@uz/contract/events'
 
+import {McpServersProvider} from '#modules/mcp-servers/main'
 import {turnsKey} from '#modules/turns/main'
 import {Toaster} from '#shadcn/ui/sonner'
 import {QueryClient, QueryClientProvider} from '@tanstack/react-query'
@@ -48,6 +49,9 @@ const EVERYTHING: RestorePreview = {
     {treeId: '00000000-0000-4000-8000-000000000005', title: 'Kyoto', turns: 4},
   ],
   hasSettings: true,
+  globalMode: {here: 'full-access', archived: 'full-access'},
+  archivedPermissions: [],
+  ownModesHere: [],
   needed: 40 * MIB,
   free: 100 * GIB,
 }
@@ -109,9 +113,11 @@ async function renderRestore(answers: Answers) {
 
   await render(
     <QueryClientProvider client={queryClient}>
-      <RestoreProvider>
-        <Toaster />
-      </RestoreProvider>
+      <McpServersProvider>
+        <RestoreProvider>
+          <Toaster />
+        </RestoreProvider>
+      </McpServersProvider>
     </QueryClientProvider>
   )
 
@@ -219,6 +225,9 @@ it('restores the added Trees with every differing one kept, closes, says how man
       archiveId: EVERYTHING.archiveId,
       useArchived: [],
       useSettings: false,
+      keepOwnModes: [],
+      keepGrants: [],
+      switchToGlobal: [],
     },
   ])
   await expect.element(page.getByText('Restored 2 Trees.')).toBeVisible()
@@ -278,6 +287,9 @@ it('restores on Delete, reading Restoring… and staying open until main answers
       archiveId: EVERYTHING.archiveId,
       useArchived: [ROME],
       useSettings: true,
+      keepOwnModes: [],
+      keepGrants: [],
+      switchToGlobal: [],
     },
   ])
   await expect
@@ -352,4 +364,114 @@ it('shows main’s words when it can’t open the Archive, and offers no restore
   const refused = page.getByRole('dialog', {name: 'Restore from an Archive'})
   await expect.element(refused.getByRole('alert')).toHaveTextContent(words)
   expect(refused.getByRole('button', {name: 'Restore'}).query()).toBeNull()
+})
+
+const KYOTO = '00000000-0000-4000-8000-000000000005'
+
+function withModes(
+  here: RestorePreview['globalMode']['here'],
+  archived: RestorePreview['globalMode']['archived']
+): RestorePreview {
+  return {
+    ...EVERYTHING,
+    globalMode: {here, archived},
+    archivedPermissions: [
+      {
+        treeId: OSLO,
+        title: 'Oslo',
+        permissionMode: 'full-access',
+        grants: [{kind: 'command', command: 'npm test'}],
+      },
+    ],
+    ownModesHere: [
+      {treeId: KYOTO, title: 'Kyoto', permissionMode: 'full-access'},
+    ],
+  }
+}
+
+function useSettingsBox() {
+  return dialog().getByRole('checkbox', {
+    name: 'Also use the Settings from this archive',
+  })
+}
+
+it('lists a restored Tree’s wider own mode and its grants, each unticked', async () => {
+  const main = await renderRestore({
+    open: {ok: true, value: withModes('supervised', 'full-access')},
+  })
+
+  const oslo = group('Permissions').getByRole('region', {name: 'Oslo'})
+
+  await expect
+    .element(oslo.getByText('Uses its own Permission mode: Full access'))
+    .toBeVisible()
+  await expect
+    .element(oslo.getByRole('checkbox', {name: 'Keep it'}))
+    .not.toBeChecked()
+  await expect
+    .element(oslo.getByRole('listitem'))
+    .toHaveTextContent('Run npm test')
+  await expect
+    .element(oslo.getByRole('checkbox', {name: 'Keep them'}))
+    .not.toBeChecked()
+  await expect
+    .element(useSettingsBox())
+    .toHaveAccessibleDescription(
+      'Sets the Permission mode to Full access (this computer: Supervised).'
+    )
+
+  await useSettingsBox().click()
+  await oslo.getByRole('checkbox', {name: 'Keep them'}).click()
+  await restoreButton().click()
+
+  await expect.element(dialog()).not.toBeInTheDocument()
+  expect(restoresSent(main)).toEqual([
+    expect.objectContaining({
+      useSettings: true,
+      keepOwnModes: [],
+      keepGrants: [OSLO],
+      switchToGlobal: [],
+    }),
+  ])
+})
+
+it('keeps a restored Tree’s wider own mode when Keep it is ticked', async () => {
+  const main = await renderRestore({
+    open: {ok: true, value: withModes('supervised', null)},
+  })
+
+  await group('Permissions')
+    .getByRole('region', {name: 'Oslo'})
+    .getByRole('checkbox', {name: 'Keep it'})
+    .click()
+  await restoreButton().click()
+
+  await expect.element(dialog()).not.toBeInTheDocument()
+  expect(restoresSent(main)).toEqual([
+    expect.objectContaining({keepOwnModes: [OSLO], keepGrants: []}),
+  ])
+})
+
+it('lists the Trees here the archive’s narrower mode would leave wider once its Settings are ticked, each ticked, and switches those left ticked', async () => {
+  const main = await renderRestore({
+    open: {ok: true, value: withModes('full-access', 'supervised')},
+  })
+
+  const switching = group('Switch these Trees to Supervised too?')
+
+  await expect.element(switching).not.toBeInTheDocument()
+  await expect.element(useSettingsBox()).not.toHaveAccessibleDescription()
+
+  await useSettingsBox().click()
+
+  await expect
+    .element(switching.getByRole('checkbox', {name: 'Kyoto · Full access'}))
+    .toBeChecked()
+
+  await restoreButton().click()
+
+  await expect.element(dialog()).not.toBeInTheDocument()
+  expect(restoresSent(main)).toEqual([
+    expect.objectContaining({useSettings: true, switchToGlobal: [KYOTO]}),
+  ])
 })

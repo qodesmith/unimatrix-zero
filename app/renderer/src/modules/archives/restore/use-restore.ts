@@ -123,6 +123,12 @@ export function useRestore() {
       send({type: 'chose', treeId, useArchived}),
     chooseSettings: (useSettings: boolean) =>
       send({type: 'settingsChosen', useSettings}),
+    keepOwnMode: (treeId: string, keep: boolean) =>
+      send({type: 'keepChosen', what: 'ownMode', treeId, keep}),
+    keepGrants: (treeId: string, keep: boolean) =>
+      send({type: 'keepChosen', what: 'grants', treeId, keep}),
+    switchHere: (treeId: string, switched: boolean) =>
+      send({type: 'switchChosen', treeId, switched}),
     pressRestore: () => startRestore({type: 'restorePressed'}),
     confirmDelete: () => startRestore({type: 'deleteConfirmed'}),
     cancelDelete: () => send({type: 'deleteCanceled'}),

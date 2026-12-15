@@ -1,7 +1,9 @@
-import type {RestoreChoices} from './restore/machine'
+import type {WriteChoices} from './restore/machine'
 import type {RestorePreview} from '@uz/contract/archives'
 import type {DroppedFileError} from '@uz/contract/bridge'
+import type {PermissionMode} from '@uz/contract/permissions'
 
+import {MODE_NAMES} from '#modules/permissions/main'
 import {ARCHIVE_EXTENSION} from '@uz/contract/archives'
 import {formatSize} from '@uz/contract/sizes'
 
@@ -82,7 +84,7 @@ export function archivedChoiceLine({
 
 export function nothingToRestoreLine(
   preview: RestorePreview,
-  choices: RestoreChoices
+  choices: WriteChoices
 ) {
   if (changesAnything(preview, choices)) return null
 
@@ -121,4 +123,26 @@ export function restoredLine(restored: number, useSettings: boolean) {
 
 export function deleteTitle(turns: number) {
   return `Delete ${turnCount(turns)}?`
+}
+
+export function ownModeLine(mode: PermissionMode) {
+  return `Uses its own Permission mode: ${MODE_NAMES[mode]}`
+}
+
+export function settingsModeLine({
+  here,
+  archived,
+}: {
+  here: PermissionMode
+  archived: PermissionMode
+}) {
+  return `Sets the Permission mode to ${MODE_NAMES[archived]} (this computer: ${MODE_NAMES[here]}).`
+}
+
+export function switchHereTitle(mode: PermissionMode) {
+  return `Switch these Trees to ${MODE_NAMES[mode]} too?`
+}
+
+export function switchHereLine(mode: PermissionMode) {
+  return `Each uses its own Permission mode, which can let the AI do things ${MODE_NAMES[mode]} wouldn’t. A Tree left ticked follows the global mode from its next Reply.`
 }

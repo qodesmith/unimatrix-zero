@@ -3,7 +3,9 @@ import type {ArchivedTree} from './format'
 
 import {schema} from '#modules/database/main'
 import {sessionReferences} from '#modules/sessions/main'
+import {ApprovalGrantSchema} from '@uz/contract/permissions'
 import {and, asc, eq, inArray, or} from 'drizzle-orm'
+import {z} from 'zod'
 
 import {uniqueSessions} from './sessions'
 
@@ -201,6 +203,8 @@ export function treeDocument(
       chatgptRemotePlugins: tree.chatgptRemotePlugins,
     },
     setupCommand: tree.setupCommand,
+    permissionMode: tree.permissionMode,
+    grants: z.array(ApprovalGrantSchema).parse(tree.approvalGrants),
     linkedFolder:
       tree.linkedFolder === null
         ? null

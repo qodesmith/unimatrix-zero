@@ -142,6 +142,8 @@ type Header = z.infer<typeof HeaderSchema>
 /** Step `n` takes a manifest from version `n + 1` to the next. */
 const UPGRADES = [
   (manifest: Header): Header => ({...manifest, version: 2, dataFolder: null}),
+  /** Its Trees' own Permission modes and grants default in `ArchivedTreeSchema`. */
+  (manifest: Header): Header => ({...manifest, version: 3}),
 ]
 
 /** An older Archive is brought up to this app's version, one step at a time. */

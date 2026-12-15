@@ -1,7 +1,6 @@
-import type {RestoreState} from '../restore/machine'
+import type {PreviewState} from '../restore/machine'
 import type {Restore} from '../restore/use-restore'
 import type {RestorePreview} from '@uz/contract/archives'
-import type {ReactNode} from 'react'
 
 import {Refusal} from '#modules/bridge/main'
 import {Alert, AlertDescription} from '#shadcn/ui/alert'
@@ -40,6 +39,7 @@ import {Table, TableBody, TableCell, TableRow} from '#shadcn/ui/table'
 import {archiveFits, restoreNotEnoughSpace} from '@uz/contract/archives'
 import {useId} from 'react'
 
+import {wideningMode} from '../restore-permissions'
 import {
   USE_SETTINGS_LABEL,
   archivedChoiceLine,
@@ -49,14 +49,12 @@ import {
   keepMineLine,
   nothingToRestoreLine,
   restoreSpaceLine,
+  settingsModeLine,
   turnCount,
 } from '../restore-words'
 import {changesAnything, turnsDeleted} from '../restore/machine'
-
-type Shown = Extract<
-  RestoreState,
-  {status: 'choosing' | 'confirming' | 'restoring'}
->
+import {PreviewGroup} from './PreviewGroup'
+import {NarrowedHere, RestoredPermissions} from './RestorePermissions'
 
 const FROM_AN_ARCHIVE = 'Restore from an Archive'
 
@@ -124,7 +122,7 @@ function RestoreBody({restore}: {restore: Restore}) {
   }
 }
 
-function Preview({state, restore}: {state: Shown; restore: Restore}) {
+function Preview({state, restore}: {state: PreviewState; restore: Restore}) {
   const {preview} = state
   const fits = archiveFits(preview.needed, preview.free)
   const nothing = nothingToRestoreLine(preview, state)
@@ -142,6 +140,7 @@ function Preview({state, restore}: {state: Shown; restore: Restore}) {
         <Added preview={preview} />
         <Different state={state} restore={restore} />
         <Skipped preview={preview} />
+        <RestoredPermissions state={state} restore={restore} />
         {preview.hasSettings && <UseSettings state={state} restore={restore} />}
       </div>
       <p className="text-sm text-muted-foreground">
@@ -168,20 +167,11 @@ function Preview({state, restore}: {state: Shown; restore: Restore}) {
   )
 }
 
-function Group({title, children}: {title: string; children: ReactNode}) {
-  return (
-    <section aria-label={title} className="flex flex-col gap-2">
-      <h3 className="text-sm font-medium">{title}</h3>
-      {children}
-    </section>
-  )
-}
-
 function Added({preview}: {preview: RestorePreview}) {
   if (preview.added.length === 0) return null
 
   return (
-    <Group title="Will be added">
+    <PreviewGroup title="Will be added">
       <Table>
         <TableBody>
           {preview.added.map(tree => (
@@ -194,17 +184,17 @@ function Added({preview}: {preview: RestorePreview}) {
           ))}
         </TableBody>
       </Table>
-    </Group>
+    </PreviewGroup>
   )
 }
 
-function Different({state, restore}: {state: Shown; restore: Restore}) {
+function Different({state, restore}: {state: PreviewState; restore: Restore}) {
   const {different} = state.preview
 
   if (different.length === 0) return null
 
   return (
-    <Group title="Different from yours">
+    <PreviewGroup title="Different from yours">
       {different.map(tree => (
         <TreeChoice
           key={tree.treeId}
@@ -214,7 +204,7 @@ function Different({state, restore}: {state: Shown; restore: Restore}) {
           onChange={next => restore.choose(tree.treeId, next)}
         />
       ))}
-    </Group>
+    </PreviewGroup>
   )
 }
 
@@ -275,30 +265,51 @@ function Skipped({preview}: {preview: RestorePreview}) {
   if (preview.same.length === 0) return null
 
   return (
-    <Group title="Already here, skipped">
+    <PreviewGroup title="Already here, skipped">
       <ul className="flex flex-col gap-1 text-sm text-muted-foreground">
         {preview.same.map(tree => (
           <li key={tree.treeId}>{archivedTreeName(tree.title)}</li>
         ))}
       </ul>
-    </Group>
+    </PreviewGroup>
   )
 }
 
-function UseSettings({state, restore}: {state: Shown; restore: Restore}) {
+function UseSettings({
+  state,
+  restore,
+}: {
+  state: PreviewState
+  restore: Restore
+}) {
   const id = useId()
+  const widening = wideningMode(state.preview)
 
   return (
-    <div className="flex items-center gap-2">
-      <Checkbox
-        id={id}
-        checked={state.useSettings}
-        disabled={state.status !== 'choosing'}
-        onCheckedChange={restore.chooseSettings}
-      />
-      <Label htmlFor={id} className="font-normal">
-        {USE_SETTINGS_LABEL}
-      </Label>
+    <div className="flex flex-col gap-3">
+      <div className="flex items-start gap-2">
+        <Checkbox
+          id={id}
+          aria-describedby={widening === null ? undefined : `${id}-mode`}
+          checked={state.useSettings}
+          disabled={state.status !== 'choosing'}
+          onCheckedChange={restore.chooseSettings}
+        />
+        <div className="flex flex-col gap-1">
+          <Label htmlFor={id} className="font-normal">
+            {USE_SETTINGS_LABEL}
+          </Label>
+          {widening !== null && (
+            <p id={`${id}-mode`} className="text-sm text-muted-foreground">
+              {settingsModeLine({
+                here: state.preview.globalMode.here,
+                archived: widening,
+              })}
+            </p>
+          )}
+        </div>
+      </div>
+      <NarrowedHere state={state} restore={restore} />
     </div>
   )
 }

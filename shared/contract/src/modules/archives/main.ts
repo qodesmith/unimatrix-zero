@@ -1,3 +1,7 @@
+import {
+  ApprovalGrantSchema,
+  PermissionModeSchema,
+} from '#modules/permissions/main'
 import {BytesSchema, GIB, formatSize} from '#modules/sizes/main'
 import {z} from 'zod'
 
@@ -69,6 +73,22 @@ const DifferentTreeSchema = z.strictObject({
   keepsLinkedFolder: z.boolean(),
 })
 
+const ArchivedPermissionsSchema = z.strictObject({
+  treeId: z.uuid(),
+  title: z.string().nullable(),
+  /** Null when it follows the global mode. */
+  permissionMode: PermissionModeSchema.nullable(),
+  grants: z.array(ApprovalGrantSchema),
+})
+
+export type ArchivedPermissions = z.infer<typeof ArchivedPermissionsSchema>
+
+const OwnModeHereSchema = z.strictObject({
+  treeId: z.uuid(),
+  title: z.string().nullable(),
+  permissionMode: PermissionModeSchema,
+})
+
 /** What a Restore would write, shown before anything is (ADR 0011). */
 export const RestorePreviewSchema = z.strictObject({
   /** Main keeps the file's path under this id; the window never sees it. */
@@ -80,6 +100,14 @@ export const RestorePreviewSchema = z.strictObject({
   same: z.array(TreeTurnsSchema),
   /** Only an Archive of everything holds Settings. */
   hasSettings: z.boolean(),
+  /** The global Permission mode here, and the archive's when it holds one. */
+  globalMode: z.strictObject({
+    here: PermissionModeSchema,
+    archived: PermissionModeSchema.nullable(),
+  }),
+  /** The added and differing Trees with an own mode or grants. */
+  archivedPermissions: z.array(ArchivedPermissionsSchema),
+  ownModesHere: z.array(OwnModeHereSchema),
   /**
    * What the Trees not Already here and the Settings unzip to, plus each of
    * those Trees' store bundles again as it is fetched. A Restore of fewer
@@ -97,6 +125,11 @@ export const RestoreRequestSchema = z.strictObject({
   /** The differing Trees to replace; every other one keeps yours. */
   useArchived: z.array(z.uuid()),
   useSettings: z.boolean(),
+  /** Restored Trees that keep an own mode wider than the global one. */
+  keepOwnModes: z.array(z.uuid()),
+  keepGrants: z.array(z.uuid()),
+  /** Trees here that follow the archive's narrower global mode from now on. */
+  switchToGlobal: z.array(z.uuid()),
 })
 
 export type RestoreRequest = z.infer<typeof RestoreRequestSchema>

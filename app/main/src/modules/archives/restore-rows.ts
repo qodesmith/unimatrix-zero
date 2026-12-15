@@ -213,6 +213,8 @@ export function insertTree(
       systemPromptId: localSystemPromptId(tree.systemPromptId),
       ...tree.tools,
       setupCommand: tree.setupCommand,
+      permissionMode: tree.permissionMode,
+      approvalGrants: tree.grants,
       linkedFolder: options.keptLink?.path ?? null,
       syncFolder: options.keptLink?.sync ?? false,
       createdAt: at(tree.createdAt),

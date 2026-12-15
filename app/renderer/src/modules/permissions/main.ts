@@ -2,7 +2,11 @@ export {PermissionsSection} from './ui/PermissionsSection'
 
 export {PermissionModeLabel} from './ui/PermissionModeLabel'
 
-export {TreePermissions} from './ui/TreePermissions'
+export {GrantText, TreePermissions} from './ui/TreePermissions'
+
+export {OwnMode} from './ui/OwnMode'
+
+export {MODE_NAMES} from './modes'
 
 export {SandboxNoticeProvider} from './ui/SandboxNotice'
 

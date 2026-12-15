@@ -14,6 +14,7 @@ import type {StagedAttachments, StagedStore} from './restore-files'
 import type {RestoredSession} from './restore-sessions'
 import type {RestorePreview, RestoreRequest} from '@uz/contract/archives'
 import type {AppEvent} from '@uz/contract/events'
+import type {PermissionMode} from '@uz/contract/permissions'
 import type {Collection} from '@uz/contract/trees'
 
 import {schema} from '#modules/database/main'
@@ -39,6 +40,12 @@ import {
   stageAttachments,
   stageStore,
 } from './restore-files'
+import {
+  archivedPermissions,
+  ownModesHere,
+  switchTreesToGlobal,
+  withKeptPermissions,
+} from './restore-permissions'
 import {insertTree} from './restore-rows'
 import {insertSessions, readSessions, replaceSessions} from './restore-sessions'
 import {uniqueSessions} from './sessions'
@@ -65,7 +72,7 @@ export interface RestoreDeps {
     'restoreOriginal' | 'restoreShrunk' | 'rebuildExtractions' | 'makeTreeLinks'
   >
   storage: Pick<Storage, 'replacing'>
-  settings: Pick<SettingsStore, 'update'>
+  settings: Pick<SettingsStore, 'read' | 'update'>
   systemPrompts: Pick<SystemPrompts, 'list'>
   themes: Pick<Themes, 'list'>
   desktop: Pick<Desktop, 'pickFile'>
@@ -175,7 +182,8 @@ export function createRestore(deps: RestoreDeps) {
       const archived = await treesOf(reader)
       const compared = compareTrees(db, archived)
       const here = new Set(compared.same.map(({treeId}) => treeId))
-      const hasSettings = (await readAppData(reader)) !== null
+      const appData = await readAppData(reader)
+      const hasSettings = appData !== null
       const archiveId = randomUUID()
       opened.set(archiveId, file)
 
@@ -185,6 +193,12 @@ export function createRestore(deps: RestoreDeps) {
         createdAt: reader.manifest.createdAt,
         ...compared,
         hasSettings,
+        globalMode: {
+          here: deps.settings.read().permissionMode,
+          archived: appData?.settings.permissionMode ?? null,
+        },
+        archivedPermissions: archivedPermissions(archived, compared),
+        ownModesHere: ownModesHere(db),
         needed: bytesNeeded(
           reader,
           archived.filter(({id}) => !here.has(id)),
@@ -214,8 +228,11 @@ export function createRestore(deps: RestoreDeps) {
   function writeRows(
     writing: ArchivedTree[],
     replacing: string[],
-    sessions: {archived: ArchivedSession[]; restored: RestoredSession[]}
+    sessions: {archived: ArchivedSession[]; restored: RestoredSession[]},
+    switching: {treeIds: string[]; to: PermissionMode | null}
   ) {
+    const from = deps.settings.read().permissionMode
+
     const kept = new Map(writing.map(tree => [tree.id, keptLinkOf(db, tree)]))
 
     return deps.storage.replacing(replacing, () =>
@@ -235,6 +252,14 @@ export function createRestore(deps: RestoreDeps) {
         }
 
         insertSessions(tx, sessions.restored)
+
+        return switching.to === null
+          ? []
+          : switchTreesToGlobal(tx, switching.treeIds, {
+              written: writing.map(({id}) => id),
+              from,
+              to: switching.to,
+            })
       })
     )
   }
@@ -276,7 +301,11 @@ export function createRestore(deps: RestoreDeps) {
     }
   }
 
-  function announce(writing: ArchivedTree[], replacing: string[]) {
+  function announce(
+    writing: ArchivedTree[],
+    replacing: string[],
+    switched: string[]
+  ) {
     publish({type: 'COLLECTIONS_CHANGED', collections: deps.collections.list()})
 
     for (const {id} of writing) {
@@ -290,6 +319,12 @@ export function createRestore(deps: RestoreDeps) {
           : {type: 'TREE_CREATED', tree}
       )
     }
+
+    for (const id of switched) {
+      const tree = deps.trees.get(id)
+
+      if (tree) publish({type: 'TREE_CHANGED', tree})
+    }
   }
 
   function waitForReply(replacing: string[]) {
@@ -301,7 +336,16 @@ export function createRestore(deps: RestoreDeps) {
   async function write(reader: ArchiveReader, request: RestoreRequest) {
     const archived = await treesOf(reader)
     const appData = request.useSettings ? await readAppData(reader) : null
-    const {writing, replacing} = chosen(archived, request.useArchived)
+    const picked = chosen(archived, request.useArchived)
+    const {replacing} = picked
+
+    const globalMode =
+      appData?.settings.permissionMode ?? deps.settings.read().permissionMode
+
+    const writing = picked.writing.map(tree =>
+      withKeptPermissions(tree, request, globalMode)
+    )
+
     const free = await freeSpace(userData)
     const needed = bytesNeeded(reader, writing, appData !== null)
 
@@ -334,13 +378,22 @@ export function createRestore(deps: RestoreDeps) {
 
       // A Reply may have started while the files were staged.
       waitForReply(replacing)
-      writeRows(writing, replacing, {archived: archivedSessions, restored})
+
+      const switched = writeRows(
+        writing,
+        replacing,
+        {archived: archivedSessions, restored},
+        {
+          treeIds: request.switchToGlobal,
+          to: appData?.settings.permissionMode ?? null,
+        }
+      )
 
       if (appData) useAppData(appData)
 
       deps.forgetSessions(archivedSessions)
       await putBackFiles(writing, {attachments: files, stores})
-      announce(writing, replacing)
+      announce(writing, replacing, switched)
 
       await rebuildExtractions(writing)
 
