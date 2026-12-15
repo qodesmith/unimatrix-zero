@@ -184,22 +184,23 @@ it('refuses the first Prompt of a Tree while 1 GiB isn’t free, saying so, and 
 })
 
 it('refuses a Branch whose new Working copy needs its Snapshot and 1 GiB more free, and adds nothing to the Tree', async () => {
+  const plan = 'A plan'
   const first = await send(null)
-  fs.writeFileSync(path.join(await folderOf(first), 'plan.md'), 'A plan')
+  fs.writeFileSync(path.join(await folderOf(first), 'plan.md'), plan)
   await finish(first)
   await finish(await send(first))
-  free = GIB + 5
+  free = GIB + plan.length - 1
   const before = treeNow()
 
   await expect(send(first)).rejects.toThrow('Sending this Prompt needs')
   expect(treeNow()).toEqual(before)
 
-  free = GIB + 6
+  free = GIB + plan.length
   const fork = await send(first)
 
   expect(
     fs.readFileSync(path.join(await folderOf(fork), 'plan.md'), 'utf8')
-  ).toBe('A plan')
+  ).toBe(plan)
 })
 
 it('sends on in a Working copy it reuses without asking what is free', async () => {

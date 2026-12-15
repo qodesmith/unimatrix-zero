@@ -45,10 +45,7 @@ export function createWorkingCopySpace({
     }
   }
 
-  /**
-   * What a claim's new Working copy needs free and what is, when it doesn't
-   * fit; null when it fits or the claim fills no folder.
-   */
+  /** Null when the new Working copy fits, or the claim fills no folder. */
   async function lackingSpaceFor(claim: PlannedClaim) {
     const commit = snapshotToCheckOut(db, claim)
 
