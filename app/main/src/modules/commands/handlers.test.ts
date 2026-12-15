@@ -220,7 +220,6 @@ it('refuses a Retry that must fill a new Working copy while 1 GiB isn’t free, 
   await treeFiles.workInFolder({treeId, replyId: null, folder})
   const failed = await send(null)
   await finish(failed, 'failed')
-  // Its Working copy row stays, unfilled, so a Retry fills a new folder.
   await treeFiles.stopWorkingInFolder(treeId)
   free = 800 * MIB
   const before = treeNow()

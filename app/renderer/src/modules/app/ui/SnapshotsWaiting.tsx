@@ -1,19 +1,10 @@
-import type {AppEvent} from '@uz/contract/events'
-
 import {bridge} from '#modules/bridge/main'
-import {notEnoughSpaceFor} from '@uz/contract/sizes'
 import {useEffect} from 'react'
 import {toast} from 'sonner'
 
+import {howToFix} from './snapshots-words'
+
 const DOWNLOAD_TOAST = 'snapshots-download'
-
-function howToFix({
-  noSpace,
-}: Extract<AppEvent, {type: 'SNAPSHOTS_DOWNLOAD_FAILED'}>) {
-  if (!noSpace) return 'Check your internet connection, then try again.'
-
-  return `${notEnoughSpaceFor('Downloading file history', noSpace.bytes, noSpace.free)}. Free up space, then try again.`
-}
 
 export function SnapshotsWaiting() {
   useEffect(

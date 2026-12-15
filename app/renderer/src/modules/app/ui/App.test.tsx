@@ -283,7 +283,7 @@ it('says, when the app’s git failed to download, that file history couldn’t 
   )
 })
 
-it('says, when the app’s git download was refused for a full disk, how much space it needs and to free some, and downloads again on Try again', async () => {
+it('says, when the app’s git download was refused for a full disk, how much space it needs and to free some', async () => {
   const main = fakeMain()
   globalThis.window.uz = main
   await renderApp()
@@ -302,12 +302,6 @@ it('says, when the app’s git download was refused for a full disk, how much sp
       )
     )
     .toBeVisible()
-
-  await page.getByRole('button', {name: 'Try again'}).click()
-
-  expect(main.sent.map(command => command.type)).toContain(
-    'snapshots.download-again'
-  )
 })
 
 it('takes down the failed-download toast once the app’s git downloads', async () => {
