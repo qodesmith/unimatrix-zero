@@ -15,6 +15,8 @@ function status(
     account: null,
     capabilities: CAPABILITIES[provider],
     sandbox,
+    signedOutBy: null,
+    program: null,
   }
 }
 

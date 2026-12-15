@@ -44,6 +44,8 @@ function providerStatus(
     account: null,
     capabilities,
     sandbox: null,
+    signedOutBy: null,
+    program: null,
   }
 }
 

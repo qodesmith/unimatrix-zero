@@ -16,7 +16,11 @@ export type Card =
   | {kind: 'connecting'; step: SignInStep; pasting: boolean}
   | {kind: 'failed'; failure: SignInFailure}
   | {kind: 'connected'; account: Account}
-  | {kind: 'signed-out'; account: Account}
+  | {
+      kind: 'signed-out'
+      account: Account
+      by: NonNullable<ProviderStatus['signedOutBy']>
+    }
 
 export interface ConnectionsState {
   loaded: boolean
@@ -36,6 +40,8 @@ export const NOT_LOADED: ConnectionsState = {
     account: null,
     capabilities: null,
     sandbox: null,
+    signedOutBy: null,
+    program: null,
   })),
   signIn: null,
   pasting: false,
@@ -137,7 +143,20 @@ export function cardOf(state: ConnectionsState, provider: ProviderId): Card {
 
   if (failure) return {kind: 'failed', failure}
 
-  return account ? {kind: 'signed-out', account} : {kind: 'idle'}
+  return account
+    ? {kind: 'signed-out', account, by: status?.signedOutBy ?? 'expiry'}
+    : {kind: 'idle'}
+}
+
+/** Not while signing in, which Cancel ends. */
+export function canRemove(state: ConnectionsState, provider: ProviderId) {
+  const status = state.statuses.find(one => one.provider === provider)
+
+  return (
+    status !== undefined &&
+    status.status !== 'not-connected' &&
+    state.signIn?.provider !== provider
+  )
 }
 
 export function switchedAccount(

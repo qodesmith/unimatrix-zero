@@ -115,6 +115,8 @@ const PROVIDERS: ProviderStatus[] = [
     account: {email: 'sam@example.com', plan: 'Max'},
     capabilities: CAPABILITIES.claude,
     sandbox: null,
+    signedOutBy: null,
+    program: null,
   },
   {
     provider: 'chatgpt',
@@ -122,6 +124,8 @@ const PROVIDERS: ProviderStatus[] = [
     account: null,
     capabilities: null,
     sandbox: null,
+    signedOutBy: null,
+    program: null,
   },
 ]
 
@@ -1498,6 +1502,8 @@ it('keeps the Sandbox notice told at an empty Tree’s first Reply on screen onc
         account: {email: 'sam@example.com', plan: 'Max'},
         capabilities: CAPABILITIES.claude,
         sandbox: {available: false, reason: 'blocked-by-apparmor'},
+        signedOutBy: null,
+        program: null,
       },
     ],
   })

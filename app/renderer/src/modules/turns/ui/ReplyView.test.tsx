@@ -95,6 +95,8 @@ function fakeMain() {
             account: null,
             capabilities: CAPABILITIES.claude,
             sandbox: null,
+            signedOutBy: null,
+            program: null,
           },
           {
             provider: 'chatgpt',
@@ -102,6 +104,8 @@ function fakeMain() {
             account: null,
             capabilities: null,
             sandbox: null,
+            signedOutBy: null,
+            program: null,
           },
         ],
         models: {
@@ -483,6 +487,17 @@ it('offers no Retry on a Reply the app quit on: it goes on like a stopped one', 
     .element(screen.getByText('Interrupted when the app quit'))
     .toBeVisible()
   expect(screen.getByRole('button', {name: 'Retry'}).query()).toBeNull()
+})
+
+it('says the user removed its Provider on a Reply the app stopped for that reason', async () => {
+  const screen = await renderSaved({
+    status: 'stopped',
+    failure: {code: 'provider-removed', message: 'Removed'},
+  })
+
+  await expect
+    .element(screen.getByText('Stopped: you removed Claude'))
+    .toBeVisible()
 })
 
 const COMPACTED =

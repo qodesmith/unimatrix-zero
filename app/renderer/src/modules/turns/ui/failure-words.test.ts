@@ -7,6 +7,7 @@ import {
   describeFailure,
   retryHeldBecause,
   retryHeldForSignIn,
+  stoppedLine,
 } from './failure-words'
 
 afterEach(() => {
@@ -54,10 +55,31 @@ it.each([
     {code: 'needs-verification', message: 'Verify'},
     'Claude needs you to verify your account · do that on Claude’s website, then Retry',
   ],
+  [
+    {code: 'program-wont-start', message: 'spawn ENOENT'},
+    'Claude couldn’t start · Download Claude again, then Retry',
+  ],
 ] satisfies [RunFailure, string][])(
   'says why a Reply failed: %o reads "%s"',
   (failure, line) => {
     expect(describeFailure(failure, 'claude')).toBe(line)
+  }
+)
+
+it.each([
+  [null, 'Stopped'],
+  [
+    {code: 'provider-removed', message: 'Removed'},
+    'Stopped: you removed Claude',
+  ],
+  [
+    {code: 'provider-signed-out', message: 'Signed out'},
+    'Stopped: you signed out of Claude',
+  ],
+] satisfies [RunFailure | null, string][])(
+  'says why a Reply stopped: %o reads "%s"',
+  (failure, line) => {
+    expect(stoppedLine(failure, 'claude')).toBe(line)
   }
 )
 

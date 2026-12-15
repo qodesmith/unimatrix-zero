@@ -2,6 +2,7 @@ import {useConnections} from '#modules/connections/main'
 import {useOnline} from '#modules/online/main'
 import {useSettingsSheet} from '#modules/settings/main'
 import {Button} from '#shadcn/ui/button'
+import {PROVIDER_NAMES} from '@uz/contract/providers'
 import {cn} from 'cn'
 import {XIcon} from 'lucide-react'
 
@@ -16,7 +17,7 @@ export function CanvasBand() {
 
   if (!band) return null
 
-  const {headline, detail, warns} = wordsOf(band)
+  const {headline, detail, warns, downloadAgain} = wordsOf(band)
   const isDisk = band.kind === 'low-disk' || band.kind === 'critical-disk'
 
   return (
@@ -36,6 +37,14 @@ export function CanvasBand() {
           onClick={() => void connections.openSignInAgain(band.provider)}
         >
           Sign in again
+        </Button>
+      )}
+      {downloadAgain !== null && (
+        <Button
+          size="xs"
+          onClick={() => void connections.downloadAgain(downloadAgain)}
+        >
+          Download {PROVIDER_NAMES[downloadAgain]} again
         </Button>
       )}
       {isDisk && (

@@ -85,6 +85,8 @@ function fakeMain(claude: ProviderStatus['status'] = 'ready') {
             capabilities:
               claude === 'not-connected' ? null : CAPABILITIES.claude,
             sandbox: null,
+            signedOutBy: claude === 'signed-out' ? 'expiry' : null,
+            program: null,
           },
           {
             provider: 'chatgpt',
@@ -92,6 +94,8 @@ function fakeMain(claude: ProviderStatus['status'] = 'ready') {
             account: null,
             capabilities: null,
             sandbox: null,
+            signedOutBy: null,
+            program: null,
           },
         ],
         models: {claude: [], chatgpt: []},

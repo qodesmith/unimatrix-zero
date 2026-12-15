@@ -129,6 +129,8 @@ const BOTH_KNOWN: ProviderStatus[] = [
     account: null,
     capabilities: CAPABILITIES.claude,
     sandbox: null,
+    signedOutBy: null,
+    program: null,
   },
   {
     provider: 'chatgpt',
@@ -136,6 +138,8 @@ const BOTH_KNOWN: ProviderStatus[] = [
     account: null,
     capabilities: CAPABILITIES.chatgpt,
     sandbox: null,
+    signedOutBy: null,
+    program: null,
   },
 ]
 

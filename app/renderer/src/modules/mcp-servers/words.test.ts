@@ -12,6 +12,8 @@ it('names in an SSE server’s note only the Providers whose capabilities are kn
       account: null,
       capabilities: null,
       sandbox: null,
+      signedOutBy: null,
+      program: null,
     },
     {
       provider: 'chatgpt',
@@ -19,6 +21,8 @@ it('names in an SSE server’s note only the Providers whose capabilities are kn
       account: null,
       capabilities: {...CAPABILITIES.chatgpt, sseMcp: false},
       sandbox: null,
+      signedOutBy: null,
+      program: null,
     },
   ])
 
