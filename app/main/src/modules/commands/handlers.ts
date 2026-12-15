@@ -21,6 +21,7 @@ import type {AppEvent} from '@uz/contract/events'
 
 import {archiveHandlers} from './archives'
 import {collectionHandlers} from './collections'
+import {connectionHandlers} from './connections'
 import {refuseUnfit} from './copy-space'
 import {mcpServerHandlers} from './mcp-servers'
 import {NotFoundError, found} from './not-found'
@@ -397,51 +398,7 @@ export const handlers: Handlers = {
     return {reply}
   },
 
-  'provider.connect': ({provider}, {connections}) => {
-    connections.connect(provider)
-
-    return {}
-  },
-
-  'sign-in.open-page': ({provider}, {connections}) => {
-    connections.openPage(provider)
-
-    return {}
-  },
-
-  'sign-in.code': ({provider, code}, {connections}) => {
-    connections.submitCode(provider, code)
-
-    return {}
-  },
-
-  'sign-in.cancel': ({provider}, {connections}) => {
-    connections.cancel(provider)
-
-    return {}
-  },
-
-  'provider.running-replies': ({provider}, {connections}) => ({
-    count: connections.runningReplies(provider),
-  }),
-
-  'provider.sign-out': async ({provider}, {connections}) => {
-    await connections.signOut(provider)
-
-    return {}
-  },
-
-  'provider.remove': async ({provider}, {connections}) => {
-    await connections.remove(provider)
-
-    return {}
-  },
-
-  'provider.download-again': ({provider}, {connections}) => {
-    void connections.downloadAgain(provider).catch(() => undefined)
-
-    return {}
-  },
+  ...connectionHandlers,
 
   'image.load': async ({url}, {images}) => images.load(url),
 

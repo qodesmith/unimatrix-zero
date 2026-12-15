@@ -216,12 +216,12 @@ function claudeKeychainItemOf(configDir: string) {
 export async function removeProviderFiles(
   provider: ProviderId,
   machine: Pick<Machine, 'userData' | 'platform' | 'arch'>,
-  deleteKeychainItem: (service: string) => Promise<void>
+  deleteSecret: (service: string) => Promise<void>
 ) {
   const configDir = path.join(providersFolderOf(machine.userData), provider)
 
   if (provider === 'claude' && machine.platform === 'darwin') {
-    await deleteKeychainItem(claudeKeychainItemOf(configDir))
+    await deleteSecret(claudeKeychainItemOf(configDir))
   }
 
   await fs.rm(configDir, {recursive: true, force: true})

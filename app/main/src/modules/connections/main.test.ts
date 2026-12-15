@@ -76,7 +76,7 @@ function setUp() {
 
       if (removeFails) throw new Error('EBUSY')
     },
-    downloadProgram: async function* (provider, signal) {
+    async *downloadProgram(provider, signal) {
       downloads.push(provider)
       downloadSignals.push(signal)
       yield* downloadProgress
@@ -594,13 +594,6 @@ function lastStatus() {
   return published.findLast(event => event.type === 'PROVIDER_STATUS')
 }
 
-async function settled(promise: Promise<unknown>) {
-  return promise.then(
-    () => 'resolved',
-    (error: unknown) => (error instanceof Error ? error.message : 'rejected')
-  )
-}
-
 describe('signing out', () => {
   it('stops the Provider’s Replies, signs its program out and keeps it set up, through a relaunch', async () => {
     const connections = setUp()
@@ -784,11 +777,11 @@ describe('removing a Provider', () => {
   it('cancels a download under way', async () => {
     const connections = setUp()
     ready(connections)
-    const downloading = connections.downloadAgain('claude')
+    const {finished} = connections.downloadAgain('claude')
 
     await connections.remove('claude')
     download.resolve()
-    await downloading
+    await finished
 
     expect(downloadSignals[0]?.aborted).toBe(true)
     expect(running.size).toBe(0)
@@ -810,18 +803,18 @@ describe('removing a Provider', () => {
   })
 })
 
-describe('a program that won’t start', () => {
-  function wontStart(connections: ReturnType<typeof setUp>) {
-    connections.replyFinished({
-      provider: 'claude',
-      treeId: 't',
-      replyId: 'r',
-      status: 'failed',
-      model: 'm',
-      failure: {code: 'program-wont-start', message: 'Claude couldn’t start.'},
-    })
-  }
+function wontStart(connections: ReturnType<typeof setUp>) {
+  connections.replyFinished({
+    provider: 'claude',
+    treeId: 't',
+    replyId: 'r',
+    status: 'failed',
+    model: 'm',
+    failure: {code: 'program-wont-start', message: 'Claude couldn’t start.'},
+  })
+}
 
+describe('a program that won’t start', () => {
   it('is reported once a Reply finds it, and refuses Replies', () => {
     const connections = setUp()
     ready(connections)
@@ -839,7 +832,7 @@ describe('a program that won’t start', () => {
     wontStart(connections)
     downloadProgress = [{receivedBytes: 50, totalBytes: 100}]
 
-    const downloading = connections.downloadAgain('claude')
+    const {finished} = connections.downloadAgain('claude')
 
     expect(running.size).toBe(0)
     expect(lastStatus()).toMatchObject({
@@ -847,9 +840,8 @@ describe('a program that won’t start', () => {
     })
     expect(connections.wontStart('claude')).toBe(true)
 
-    await settled(Promise.resolve())
     download.resolve()
-    await downloading
+    await finished
 
     expect(published).toContainEqual(
       expect.objectContaining({
@@ -871,12 +863,12 @@ describe('a program that won’t start', () => {
     ready(connections)
     download.resolve()
 
-    await connections.downloadAgain('claude')
+    await connections.downloadAgain('claude').finished
     wontStart(connections)
 
     expect(lastStatus()).toMatchObject({program: {state: 'still-wont-start'}})
 
-    await connections.downloadAgain('claude')
+    await connections.downloadAgain('claude').finished
     connections.applyHostStatus('claude', 'failed')
 
     expect(lastStatus()).toMatchObject({
@@ -890,7 +882,7 @@ describe('a program that won’t start', () => {
     ready(connections)
     download.reject(new Error('The download answered 503.'))
 
-    await connections.downloadAgain('claude')
+    await connections.downloadAgain('claude').finished
 
     expect(lastStatus()).toMatchObject({
       program: {
@@ -901,17 +893,17 @@ describe('a program that won’t start', () => {
     expect(running).toEqual(new Set(['claude']))
   })
 
-  it('is refused while the Provider’s Replies run or it isn’t connected', async () => {
+  it('is refused while the Provider’s Replies run or it isn’t connected', () => {
     const connections = setUp()
 
-    await expect(connections.downloadAgain('claude')).rejects.toThrow(
+    expect(() => connections.downloadAgain('claude')).toThrow(
       'Claude isn’t connected.'
     )
 
     ready(connections)
     runningReplies.set('claude', 1)
 
-    await expect(connections.downloadAgain('claude')).rejects.toThrow(
+    expect(() => connections.downloadAgain('claude')).toThrow(
       'Stop Claude’s Replies first.'
     )
     expect(downloads).toEqual([])

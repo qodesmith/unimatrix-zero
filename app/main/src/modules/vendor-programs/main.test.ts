@@ -216,7 +216,9 @@ describe('removing a Provider’s files', () => {
   })
 
   it('deletes its sign-in data and every version of its program, and nothing of the other Provider', async () => {
-    const deleteKeychainItem = vi.fn(async () => undefined)
+    const deleteKeychainItem = vi.fn<(service: string) => Promise<void>>(
+      async () => undefined
+    )
 
     await removeProviderFiles(
       'chatgpt',
@@ -225,7 +227,7 @@ describe('removing a Provider’s files', () => {
     )
 
     expect(
-      (await fs.readdir(path.join(dataFolder, 'providers'))).sort()
+      (await fs.readdir(path.join(dataFolder, 'providers'))).toSorted()
     ).toEqual(['claude'])
     expect(await fs.readdir(path.join(dataFolder, 'vendor'))).toEqual([
       'claude',
@@ -234,7 +236,10 @@ describe('removing a Provider’s files', () => {
   })
 
   it('also deletes Claude’s Keychain item on a Mac, named after its config folder', async () => {
-    const deleteKeychainItem = vi.fn(async () => undefined)
+    const deleteKeychainItem = vi.fn<(service: string) => Promise<void>>(
+      async () => undefined
+    )
+
     const configDir = path.join(dataFolder, 'providers', 'claude')
 
     await removeProviderFiles(
@@ -252,7 +257,9 @@ describe('removing a Provider’s files', () => {
   })
 
   it('has no Keychain item to delete off a Mac', async () => {
-    const deleteKeychainItem = vi.fn(async () => undefined)
+    const deleteKeychainItem = vi.fn<(service: string) => Promise<void>>(
+      async () => undefined
+    )
 
     await removeProviderFiles(
       'claude',

@@ -15,10 +15,9 @@ import {
 import {createAttachments} from '#modules/attachments/main'
 import {bundleFolders} from '#modules/bundle-folders/main'
 import {registerCommandChannel} from '#modules/commands/main'
-import {createConnections} from '#modules/connections/main'
 import {dataFolderOf, openAppData} from '#modules/database/main'
 import {createDesktop} from '#modules/desktop/main'
-import {fakeDownload, readDevRun} from '#modules/dev/main'
+import {readDevRun} from '#modules/dev/main'
 import {writeProgramFolders} from '#modules/developer-folder/main'
 import {startDiskSpace} from '#modules/disk-space/main'
 import {createDroppedFiles} from '#modules/dropped-files/main'
@@ -54,12 +53,9 @@ import {createTurns} from '#modules/turns/main'
 import {
   adminFolderFor,
   adminSystemFor,
-  deleteKeychainItem,
-  downloadAgain,
   gitTargetFor,
   needsNewerLinux,
   providersFolderOf,
-  removeProviderFiles,
   signInRequestFor,
   thisMachine,
 } from '#modules/vendor-programs/main'
@@ -80,6 +76,7 @@ import path from 'node:path'
 
 import {createDataTools} from './data-tools'
 import {listenForOpenedFiles} from './opened-files'
+import {createProviderConnections} from './provider-connections'
 
 const dev = readDevRun(process.env)
 
@@ -341,27 +338,13 @@ function openWindow(db: Database) {
   // Waits for git, or missed Snapshots would be recorded as waiting.
   void gitProgram.prepare().then(async () => treeFiles.takeMissedSnapshots())
 
-  const connections = createConnections({
+  const connections = createProviderConnections({
     db,
     hosts,
-    replies: {
-      runningOn: provider => turns.runningOn(provider),
-      stopAllOn: (provider, why) => turns.stopAllOn(provider, why),
-    },
-    removeFiles: async provider =>
-      removeProviderFiles(provider, machine, deleteKeychainItem),
-    downloadProgram: (provider, signal) =>
-      dev?.fakeProvider
-        ? fakeDownload(signal)
-        : downloadAgain(signInRequestFor(provider, machine).program, signal),
+    turns,
+    machine,
+    fakeProvider: dev?.fakeProvider ?? false,
     publish: hub.publish,
-    requestFor: provider => {
-      const request = signInRequestFor(provider, machine)
-
-      return request.program || dev?.fakeProvider ? request : null
-    },
-    openExternal: openLink,
-    now: () => new Date(),
     onReady: provider => mcp.providerReady(provider),
   })
 

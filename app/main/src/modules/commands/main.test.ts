@@ -274,7 +274,7 @@ beforeEach(async () => {
         stopAllOn: (provider, why) => deps.turns.stopAllOn(provider, why),
       },
       removeFiles: async () => undefined,
-      downloadProgram: async function* () {
+      async *downloadProgram() {
         // Nothing to download.
       },
       publish,

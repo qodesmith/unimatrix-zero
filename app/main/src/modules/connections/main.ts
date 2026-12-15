@@ -8,7 +8,6 @@ import type {
   Capabilities,
   DownloadProgress,
   Model,
-  ProgramTrouble,
   ProviderId,
   ProviderStatus,
   SandboxAvailability,
@@ -20,16 +19,15 @@ import type {RunFailure} from '@uz/contract/turns'
 
 import {schema} from '#modules/database/main'
 import {
-  ModelSchema,
   PROVIDER_NAMES,
   ProviderIdSchema,
   SIGN_IN_CANCELED,
   signInFailed,
 } from '@uz/contract/providers'
 import {eq} from 'drizzle-orm'
-import {z} from 'zod'
 
-const ModelsSchema = z.array(ModelSchema)
+import {createModels} from './models'
+import {createProgramTrouble} from './program-trouble'
 
 interface ConnectionsOptions {
   db: Database
@@ -68,13 +66,20 @@ export function createConnections({
   onReady,
 }: ConnectionsOptions) {
   const {providers} = schema
+  const {modelsOf, applyModels, markNeedsAppUpdate} = createModels(db, publish)
   const hostStatuses = new Map<ProviderId, HostStatus>()
   const capabilities = new Map<ProviderId, Capabilities>()
   const sandboxes = new Map<ProviderId, SandboxAvailability>()
-  const programs = new Map<ProviderId, ProgramTrouble>()
-  const downloads = new Map<ProviderId, AbortController>()
-  /** Downloaded again this launch: trouble after that is a fresh copy's. */
-  const downloadedAgain = new Set<ProviderId>()
+
+  const programs = createProgramTrouble({
+    downloadProgram,
+    onChange: provider => publishStatus(provider),
+    onDownloadEnded: provider => {
+      hosts.connect(provider)
+      publishStatus(provider)
+    },
+  })
+
   let signIn: SignInStep | null = null
 
   function accountOf(provider: ProviderId): Account | null {
@@ -103,41 +108,6 @@ export function createConnections({
     return signedOutBy(provider) !== null
   }
 
-  function modelsOf(provider: ProviderId): Model[] {
-    const row = db
-      .select({models: providers.models})
-      .from(providers)
-      .where(eq(providers.provider, provider))
-      .get()
-
-    return row ? ModelsSchema.parse(row.models) : []
-  }
-
-  function saveModels(provider: ProviderId, models: Model[]) {
-    db.update(providers)
-      .set({models})
-      .where(eq(providers.provider, provider))
-      .run()
-    publish({type: 'MODELS_CHANGED', provider, models})
-  }
-
-  /** Keeps `needsAppUpdate` marks across relists: no list reports them. */
-  function applyModels(provider: ProviderId, models: Model[]) {
-    const gated = new Set(
-      modelsOf(provider).flatMap(model =>
-        model.needsAppUpdate ? [model.id] : []
-      )
-    )
-
-    const listed = structuredClone(models)
-
-    for (const model of listed) {
-      if (gated.has(model.id)) model.needsAppUpdate = true
-    }
-
-    saveModels(provider, listed)
-  }
-
   function connectedStatus(provider: ProviderId): ProviderStatus['status'] {
     return isSignedOut(provider)
       ? 'signed-out'
@@ -154,7 +124,7 @@ export function createConnections({
       capabilities: account ? (capabilities.get(provider) ?? null) : null,
       sandbox: account ? (sandboxes.get(provider) ?? null) : null,
       signedOutBy: account ? signedOutBy(provider) : null,
-      program: account ? (programs.get(provider) ?? null) : null,
+      program: account ? programs.of(provider) : null,
     }
   }
 
@@ -236,19 +206,8 @@ export function createConnections({
     publishStatus(provider)
   }
 
-  function setProgram(provider: ProviderId, trouble: ProgramTrouble | null) {
-    if (trouble) programs.set(provider, trouble)
-    else programs.delete(provider)
-
-    publishStatus(provider)
-  }
-
   function markWontStart(provider: ProviderId) {
-    if (!accountOf(provider) || downloads.has(provider)) return
-
-    setProgram(provider, {
-      state: downloadedAgain.has(provider) ? 'still-wont-start' : 'wont-start',
-    })
+    if (accountOf(provider)) programs.wontStart(provider)
   }
 
   function stopReplies(provider: ProviderId, code: RunFailure['code']) {
@@ -285,60 +244,14 @@ export function createConnections({
   }
 
   function forget(provider: ProviderId) {
-    downloads.get(provider)?.abort()
-    downloads.delete(provider)
+    programs.forget(provider)
     hosts.stop(provider)
     hostStatuses.delete(provider)
     capabilities.delete(provider)
     sandboxes.delete(provider)
-    programs.delete(provider)
-    downloadedAgain.delete(provider)
     db.delete(providers).where(eq(providers.provider, provider)).run()
     publish({type: 'MODELS_CHANGED', provider, models: []})
     publishStatus(provider)
-  }
-
-  async function download(provider: ProviderId, abort: AbortController) {
-    try {
-      for await (const progress of downloadProgram(provider, abort.signal)) {
-        if (abort.signal.aborted) return
-
-        setProgram(provider, {state: 'downloading', progress})
-      }
-
-      if (abort.signal.aborted) return
-
-      downloadedAgain.add(provider)
-      programs.delete(provider)
-    } catch (error) {
-      if (abort.signal.aborted) return
-
-      programs.set(provider, {
-        state: 'download-failed',
-        message: error instanceof Error ? error.message : String(error),
-      })
-    } finally {
-      if (downloads.get(provider) === abort) downloads.delete(provider)
-    }
-
-    hosts.connect(provider)
-    publishStatus(provider)
-  }
-
-  function markNeedsAppUpdate(provider: ProviderId, modelId: string) {
-    const models = modelsOf(provider)
-
-    const marked = models.filter(
-      model =>
-        !model.needsAppUpdate &&
-        (model.id === modelId || model.resolvesTo === modelId)
-    )
-
-    if (marked.length === 0) return
-
-    for (const model of marked) model.needsAppUpdate = true
-
-    saveModels(provider, models)
   }
 
   function connecting(provider: ProviderId) {
@@ -451,9 +364,7 @@ export function createConnections({
 
       if (!accountOf(provider)) return
 
-      if (status === 'failed' && downloadedAgain.has(provider)) {
-        programs.set(provider, {state: 'still-wont-start'})
-      }
+      if (status === 'failed') programs.hostFailed(provider)
 
       publishStatus(provider)
 
@@ -515,24 +426,22 @@ export function createConnections({
       }
     },
 
-    async downloadAgain(provider: ProviderId) {
+    /** Refuses at once; `finished` settles once the download ends. */
+    downloadAgain(provider: ProviderId) {
       const name = PROVIDER_NAMES[provider]
 
       if (!accountOf(provider)) throw new Error(`${name} isn’t connected.`)
 
-      if (downloads.has(provider)) return
+      if (programs.downloading(provider)) return {finished: Promise.resolve()}
 
       if (replies.runningOn(provider) > 0) {
         throw new Error(`Stop ${name}’s Replies first.`)
       }
 
-      const abort = new AbortController()
-      downloads.set(provider, abort)
       hosts.stop(provider)
       hostStatuses.delete(provider)
-      setProgram(provider, {state: 'downloading', progress: null})
 
-      await download(provider, abort)
+      return {finished: programs.downloadAgain(provider)}
     },
 
     replyFinished({provider, model, failure}: FinishedReply) {

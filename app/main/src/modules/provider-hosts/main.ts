@@ -14,7 +14,6 @@ import type {
   SessionStoreRequest,
   SessionStoreValue,
   SignInRequest,
-  SignOutFinished,
 } from '@uz/contract/host'
 import type {
   Capabilities,
@@ -32,16 +31,17 @@ import {randomUUID} from 'node:crypto'
 
 import {childOf, hostTransition, startingHost} from './host-lifecycle/machine'
 import {createMcpSignIns} from './mcp-sign-ins'
+import {createSignOuts} from './sign-outs'
 
 export type {HostProcess} from './host-process'
 
 export {RESTART_DELAYS_MS} from './host-lifecycle/machine'
 
+export {SIGN_OUT_TIMEOUT_MS} from './sign-outs'
+
 export const STABLE_AFTER_MS = 60_000
 
 export const ONE_SHOT_TIMEOUT_MS = 60_000
-
-export const SIGN_OUT_TIMEOUT_MS = 30_000
 
 interface PendingOneShot {
   resolve: (text: string) => void
@@ -61,17 +61,11 @@ export type OneShotAsk = Omit<OneShotRequest, 'model' | 'stream'> & {
   model?: string
 }
 
-interface PendingSignOut {
-  resolve: () => void
-  reject: (error: Error) => void
-  timer: ReturnType<typeof setTimeout>
-}
-
 interface Host {
   state: HostState
   timers: Set<ReturnType<typeof setTimeout>>
   oneShots: Map<string, PendingOneShot>
-  signOut: PendingSignOut | null
+  signOuts: ReturnType<typeof createSignOuts>
   mcpSignIns: ReturnType<typeof createMcpSignIns>
 }
 
@@ -177,18 +171,6 @@ export function createProviderHosts({
     else pending.reject(new Error(outcome.message))
   }
 
-  function settleSignOut(host: Host, {outcome}: SignOutFinished) {
-    const pending = host.signOut
-
-    if (!pending) return
-
-    host.signOut = null
-    clearTimeout(pending.timer)
-
-    if (outcome.ok) pending.resolve()
-    else pending.reject(new Error(outcome.message))
-  }
-
   function failWaiting(host: Host, message: string) {
     for (const pending of host.oneShots.values()) {
       clearTimeout(pending.timer)
@@ -196,12 +178,7 @@ export function createProviderHosts({
     }
 
     host.oneShots.clear()
-
-    if (host.signOut) {
-      clearTimeout(host.signOut.timer)
-      host.signOut.reject(new Error(message))
-      host.signOut = null
-    }
+    host.signOuts.fail(message)
 
     host.mcpSignIns.failAll(message)
   }
@@ -280,7 +257,7 @@ export function createProviderHosts({
       } else if (message.type === 'REPLY_RECORDED') {
         onReplyRecorded(provider, message)
       } else if (message.type === 'SIGN_OUT_FINISHED') {
-        settleSignOut(host, message)
+        host.signOuts.finished(message)
       } else if (message.type === 'ONE_SHOT_FINISHED') {
         settleOneShot(host, message)
       } else if (message.type === 'ONE_SHOT_TEXT') {
@@ -357,7 +334,7 @@ export function createProviderHosts({
         state: startingHost(child),
         timers: new Set(),
         oneShots: new Map(),
-        signOut: null,
+        signOuts: createSignOuts(PROVIDER_NAMES[provider]),
         mcpSignIns: createMcpSignIns(),
       }
 
@@ -444,18 +421,11 @@ export function createProviderHosts({
         throw new Error(`${name} isn’t running, so it can’t sign out now.`)
       }
 
-      if (host.signOut) throw new Error(`${name} is already signing out.`)
-
       const {child} = host.state
 
-      return new Promise<void>((resolve, reject) => {
-        const timer = setTimeout(() => {
-          host.signOut = null
-          reject(new Error(`${name} took too long to sign out.`))
-        }, SIGN_OUT_TIMEOUT_MS)
-
-        host.signOut = {resolve, reject, timer}
-        child.post({type: 'sign-out', vendorProgram})
+      return host.signOuts.start(command => child.post(command), {
+        type: 'sign-out',
+        vendorProgram,
       })
     },
 

@@ -1,4 +1,3 @@
-import type {Continuation} from './continuation'
 import type {CardAnswer, NewPrompt, TurnsDeps} from './types'
 import type {CommandResult} from '@uz/contract/commands'
 import type {
@@ -29,6 +28,7 @@ import {
 } from './deletion'
 import {createInFlight} from './in-flight'
 import {plannedRetry, plannedSend} from './planned'
+import {refuseUnretryable, refuseUnsendable} from './refusals'
 import {
   effectivePermissionMode,
   insertExchange,
@@ -116,27 +116,6 @@ export function createTurns({
     return continued?.provider === provider ? continued.session : null
   }
 
-  function refuseUnsendable(
-    continued: Continuation | null,
-    provider: ProviderId
-  ) {
-    if (hosts.signedOut(provider)) {
-      throw new Error(`Sign in to ${PROVIDER_NAMES[provider]} again to send.`)
-    }
-
-    if (hosts.wontStart(provider)) {
-      throw new Error(`Download ${PROVIDER_NAMES[provider]} again to send.`)
-    }
-
-    if (!hosts.ready(provider)) {
-      throw new Error(
-        continued
-          ? `Connect ${PROVIDER_NAMES[provider]} to continue this Thread.`
-          : 'Connect a Provider to send a Prompt.'
-      )
-    }
-  }
-
   return {
     list: (treeId: string) => listTurns(db, treeId),
 
@@ -188,7 +167,7 @@ export function createTurns({
 
       const {provider, model} = picked
 
-      refuseUnsendable(continued, provider)
+      refuseUnsendable(hosts, provider, continued !== null)
       refuseTooManyImages(db, attachmentIds)
 
       const failed = failedToReplace(db, treeId, parentReplyId)
@@ -284,19 +263,7 @@ export function createTurns({
 
       const {provider, model, systemPrompt, text, promptId, session} = recovered
 
-      if (hosts.signedOut(provider)) {
-        throw new Error(
-          `Sign in to ${PROVIDER_NAMES[provider]} again to retry.`
-        )
-      }
-
-      if (hosts.wontStart(provider)) {
-        throw new Error(`Download ${PROVIDER_NAMES[provider]} again to retry.`)
-      }
-
-      if (!hosts.ready(provider)) {
-        throw new Error(`Connect ${PROVIDER_NAMES[provider]} to retry.`)
-      }
+      refuseUnretryable(hosts, provider)
 
       const {thread, subagentIds, attachments, attachmentFolders} =
         withAttachments(
