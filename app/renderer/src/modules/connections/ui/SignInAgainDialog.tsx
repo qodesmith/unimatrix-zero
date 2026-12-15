@@ -24,7 +24,7 @@ function SignInAgain({provider}: {provider: ProviderId}) {
   const name = PROVIDER_NAMES[provider]
 
   // oxlint-disable-next-line react/hook-use-state -- the account signed out when the dialog opened, kept to spot a switch
-  const [before] = useState(() =>
+  const [signedOutEmail] = useState(() =>
     card.kind === 'signed-out' ? card.account.email : null
   )
 
@@ -54,7 +54,7 @@ function SignInAgain({provider}: {provider: ProviderId}) {
             <p role="status" className="text-sm">
               Signed in as {card.account.email} · {name} {card.account.plan}
             </p>
-            {switchedAccount(before, card.account) && (
+            {switchedAccount(signedOutEmail, card.account) && (
               <p className="text-sm text-muted-foreground">
                 That’s a different account from before. Your Trees carry on with
                 it, and usage now counts against this account.

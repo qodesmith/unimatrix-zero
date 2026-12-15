@@ -76,7 +76,7 @@ it.each([
   ['not-connected', 'Connect Claude to retry'],
   ['starting', 'Claude is starting…'],
   ['restarting', 'Claude is starting…'],
-  ['failed', "Claude isn't running"],
+  ['failed', 'Claude isn’t running'],
 ] satisfies [ProviderStatus['status'], string][])(
   'holds Retry while Claude is %s: "%s"',
   (status, reason) => {

@@ -11,7 +11,7 @@ const NOT_READY: Record<
   'not-connected': name => `Connect ${name} to retry`,
   starting: name => `${name} is starting…`,
   restarting: name => `${name} is starting…`,
-  failed: name => `${name} isn't running`,
+  failed: name => `${name} isn’t running`,
 }
 
 export function retryHeldBecause(
