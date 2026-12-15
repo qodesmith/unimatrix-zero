@@ -1,6 +1,8 @@
-import type {GitNews} from './main'
+import type {GitNews, NoSpace} from './main'
 import type {ProgramTarget, getProgramReady} from '@uz/vendor-program'
 
+import {MIB} from '@uz/contract/sizes'
+import {NotEnoughSpace} from '@uz/vendor-program'
 import path from 'node:path'
 import {expect, it, vi} from 'vitest'
 
@@ -73,8 +75,29 @@ it('downloads once however many ask while it downloads', async () => {
 })
 
 function fakeTell() {
-  return vi.fn<(news: GitNews) => boolean>(() => true)
+  return vi.fn<(news: GitNews, noSpace?: NoSpace) => boolean>(() => true)
 }
+
+it('tells how much space a download refused for a full disk needed and found, so the user frees space rather than checks their internet', async () => {
+  const tell = fakeTell()
+  const {getProgramReady, downloads} = heldDownload()
+
+  const git = createGitProgram({
+    target,
+    needsNewerLinux: false,
+    getProgramReady,
+    tell,
+  })
+
+  const refused = git.tryAgain()
+  await expect.poll(() => downloads).toHaveLength(1)
+  downloads[0]?.reject(new NotEnoughSpace(target.build.size, 800 * MIB))
+
+  expect(await refused).toBe(false)
+  expect(tell.mock.calls).toEqual([
+    ['download-failed', {bytes: target.build.size, free: 800 * MIB}],
+  ])
+})
 
 it('tells the user at the next wait when no window was there to hear it', () => {
   const tell = fakeTell().mockReturnValueOnce(false)

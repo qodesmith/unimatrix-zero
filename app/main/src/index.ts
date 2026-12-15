@@ -27,7 +27,7 @@ import {
   extractionWindows,
 } from '#modules/extraction-window/main'
 import {runExtraction} from '#modules/extraction/main'
-import {GIT_NEWS_EVENTS, createGitProgram} from '#modules/git-program/main'
+import {createGitProgram, gitNewsEvent} from '#modules/git-program/main'
 import {utilityHost} from '#modules/host-process/main'
 import {createHub, registerSubscribeChannel} from '#modules/hub/main'
 import {createLayout} from '#modules/layout/main'
@@ -255,7 +255,7 @@ function openWindow(db: Database) {
     target: gitTarget,
     needsNewerLinux: needsNewerLinux(machine),
     getProgramReady,
-    tell: news => hub.publish({type: GIT_NEWS_EVENTS[news]}),
+    tell: (news, noSpace) => hub.publish(gitNewsEvent(news, noSpace)),
   })
 
   const copiesDir = path.join(machine.userData, 'file-copies')

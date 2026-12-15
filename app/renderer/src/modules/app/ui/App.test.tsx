@@ -12,6 +12,7 @@ import {CAPABILITIES} from '#modules/test-providers/main'
 import {DEFAULT_LAYOUT} from '@uz/contract/layout'
 import {NO_SEARCH_FILTERS} from '@uz/contract/search'
 import {DEFAULT_SETTINGS} from '@uz/contract/settings'
+import {MIB} from '@uz/contract/sizes'
 import {toast} from 'sonner'
 import {describe, expect, it, onTestFinished, vi} from 'vitest'
 import {render} from 'vitest-browser-react'
@@ -274,6 +275,33 @@ it('says, when the app’s git failed to download, that file history couldn’t 
       .getByText('File history starts once a download finishes', {exact: true})
       .query()
   ).toBeNull()
+
+  await page.getByRole('button', {name: 'Try again'}).click()
+
+  expect(main.sent.map(command => command.type)).toContain(
+    'snapshots.download-again'
+  )
+})
+
+it('says, when the app’s git download was refused for a full disk, how much space it needs and to free some, and downloads again on Try again', async () => {
+  const main = fakeMain()
+  globalThis.window.uz = main
+  await renderApp()
+  await expect.element(sidebarNewTree()).toBeVisible()
+
+  main.publish({
+    type: 'SNAPSHOTS_DOWNLOAD_FAILED',
+    noSpace: {bytes: 200 * MIB, free: 800 * MIB},
+  })
+
+  await expect
+    .element(
+      page.getByText(
+        'Unimatrix Zero can’t keep your files as they stood at each Reply until it does. Downloading file history needs 1.2 GiB free, with 1 GiB to spare, and only 800 MiB is free. Free up space, then try again.',
+        {exact: true}
+      )
+    )
+    .toBeVisible()
 
   await page.getByRole('button', {name: 'Try again'}).click()
 
@@ -1144,8 +1172,8 @@ describe('connecting a Provider', () => {
       {
         reason: 'no-space',
         message:
-          'Getting Claude ready needs 1.2 GiB free, and only 800 MiB is free. Free up space, then try again.',
-        line: 'Getting Claude ready needs 1.2 GiB free, and only 800 MiB is free. Free up space, then try again.',
+          'Downloading Claude needs 1.2 GiB free, with 1 GiB to spare, and only 800 MiB is free. Free up space, then try again.',
+        line: 'Downloading Claude needs 1.2 GiB free, with 1 GiB to spare, and only 800 MiB is free. Free up space, then try again.',
         action: 'Try again',
       },
     ] as const
