@@ -193,10 +193,12 @@ describe('the live tests a change reaches', () => {
       `${CLAUDE}/deletion.live.test.ts`,
       `${CLAUDE}/instruction-files.live.test.ts`,
       `${CLAUDE}/mcp-servers.live.test.ts`,
+      `${CLAUDE}/sign-out.live.test.ts`,
       `${CLAUDE}/streaming.live.test.ts`,
       `${CODEX}/deletion.live.test.ts`,
       `${CODEX}/instruction-files.live.test.ts`,
       `${CODEX}/mcp-servers.live.test.ts`,
+      `${CODEX}/sign-out.live.test.ts`,
       `${CODEX}/streaming.live.test.ts`,
     ]
 
@@ -208,6 +210,7 @@ describe('the live tests a change reaches', () => {
             `${CLAUDE}/deletion.live.test.ts`,
             `${CLAUDE}/instruction-files.live.test.ts`,
             `${CLAUDE}/mcp-servers.live.test.ts`,
+            `${CLAUDE}/sign-out.live.test.ts`,
             `${CLAUDE}/streaming.live.test.ts`,
           ],
         ],
