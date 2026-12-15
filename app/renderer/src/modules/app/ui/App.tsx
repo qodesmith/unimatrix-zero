@@ -1,4 +1,5 @@
 import {RestoreProvider} from '#modules/archives/main'
+import {BandsProvider} from '#modules/bands/main'
 import {Canvas} from '#modules/canvas/main'
 import {
   Connections,
@@ -76,7 +77,9 @@ export function App() {
                           <SummariesProvider>
                             <TooltipProvider>
                               <RestoreProvider>
-                                <AppLayout />
+                                <BandsProvider>
+                                  <AppLayout />
+                                </BandsProvider>
                               </RestoreProvider>
                             </TooltipProvider>
                           </SummariesProvider>

@@ -70,17 +70,29 @@ function updateSavedPrompt(
 }
 
 /**
- * Main reports a saved Turn's files once it has recorded them: a Reply's after
- * it finishes, a Prompt's User edit after it is sent.
+ * Main reports a saved Turn's files once it has recorded them, or failed to: a
+ * Reply's after it finishes, a Prompt's User edit after it is sent.
  */
 export function addReportedFiles(
   queryClient: QueryClient,
   event: AppEvent
-): event is Extract<AppEvent, {type: 'FILES_CHANGED' | 'USER_EDITED'}> {
+): event is Extract<
+  AppEvent,
+  {type: 'FILES_CHANGED' | 'FILES_NOT_SAVED' | 'USER_EDITED'}
+> {
   if (event.type === 'FILES_CHANGED') {
     updateSavedReply(queryClient, event, saved => ({
       ...saved,
       files: event.files,
+    }))
+
+    return true
+  }
+
+  if (event.type === 'FILES_NOT_SAVED') {
+    updateSavedReply(queryClient, event, saved => ({
+      ...saved,
+      filesNotSaved: true,
     }))
 
     return true

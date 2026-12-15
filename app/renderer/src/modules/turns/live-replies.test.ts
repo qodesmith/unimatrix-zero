@@ -195,6 +195,23 @@ it('gives a finished Reply the files main says it changed, and streams no Reply 
   expect(live.store.state.replies[ids.replyId]).toBeUndefined()
 })
 
+it('marks a finished Reply’s files not saved when main says its Snapshot couldn’t be written, and streams no Reply for it', () => {
+  const live = createReplay()
+  const key = turnsKey(ids.treeId)
+
+  live.queryClient.setQueryData<Turns>(key, {prompts: [], replies: [saved]})
+  live.replay([
+    {...ids, type: 'RUN_STARTED'},
+    {...ids, type: 'RUN_FINISHED', status: 'complete'},
+    {...ids, type: 'FILES_NOT_SAVED'},
+  ])
+
+  expect(live.queryClient.getQueryData<Turns>(key)?.replies).toMatchObject([
+    {status: 'complete', filesNotSaved: true},
+  ])
+  expect(live.store.state.replies[ids.replyId]).toBeUndefined()
+})
+
 it('gives a saved Prompt the files main says the user changed by hand before it, leaving the Tree’s other Prompts as they were', () => {
   const live = createReplay()
   const key = turnsKey(ids.treeId)
@@ -396,6 +413,7 @@ it('keeps a Reply waiting across a snapshot only while the snapshot still stream
       mcpServerStatus: [],
       missingPrograms: [],
       skills: {folders: [], plugins: []},
+      disk: {level: 'ok'},
       layout: DEFAULT_LAYOUT,
       themes: BUILT_IN_THEMES,
     },
@@ -541,6 +559,7 @@ function snapshotOf(
     mcpServerStatus: [],
     missingPrograms: [],
     skills: {folders: [], plugins: []},
+    disk: {level: 'ok'},
     layout: DEFAULT_LAYOUT,
     themes: BUILT_IN_THEMES,
   }

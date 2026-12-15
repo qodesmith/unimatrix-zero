@@ -15,8 +15,7 @@ import {
 import {Spinner} from '#shadcn/ui/spinner'
 import {Table, TableBody, TableCell, TableRow} from '#shadcn/ui/table'
 import {notEnoughSpace} from '@uz/contract/archives'
-import {fitsOnDisk} from '@uz/contract/sizes'
-import {formatSize} from '@uz/contract/sizes'
+import {fitsOnDisk, formatSize} from '@uz/contract/sizes'
 
 import {archiveLine, missingAttachmentsLine, partRows} from '../archive-words'
 import {targetOf, useArchiveContents, useArchiveSave} from '../use-archive'

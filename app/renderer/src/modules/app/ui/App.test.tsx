@@ -1141,9 +1141,18 @@ describe('connecting a Provider', () => {
         line: 'Unimatrix Zero needs Claude Pro or Max.',
         action: 'Use a different account',
       },
+      {
+        reason: 'no-space',
+        message:
+          'Getting Claude ready needs 1.2 GiB free, and only 800 MiB is free. Free up space, then try again.',
+        line: 'Getting Claude ready needs 1.2 GiB free, and only 800 MiB is free. Free up space, then try again.',
+        action: 'Try again',
+      },
     ] as const
 
-    for (const {reason, line, action} of failures) {
+    for (const failure of failures) {
+      const {reason, line, action} = failure
+      const message = 'message' in failure ? failure.message : 'from the host'
       main.publish({
         type: 'SIGN_IN_STEP',
         provider: 'claude',
@@ -1153,7 +1162,7 @@ describe('connecting a Provider', () => {
         type: 'SIGN_IN_FINISHED',
         provider: 'claude',
         outcome: 'failed',
-        failure: {reason, message: 'from the host'},
+        failure: {reason, message},
       })
 
       await expect

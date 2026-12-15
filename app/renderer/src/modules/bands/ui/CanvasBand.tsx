@@ -1,17 +1,23 @@
 import {useConnections} from '#modules/connections/main'
 import {useOnline} from '#modules/online/main'
+import {useSettingsSheet} from '#modules/settings/main'
 import {Button} from '#shadcn/ui/button'
 import {cn} from 'cn'
+import {XIcon} from 'lucide-react'
 
 import {bandOf, wordsOf} from '../bands'
+import {useDisk} from '../use-disk'
 
 export function CanvasBand() {
   const connections = useConnections()
-  const band = bandOf(useOnline(), connections.state.statuses)
+  const disk = useDisk()
+  const settingsSheet = useSettingsSheet()
+  const band = bandOf(useOnline(), connections.state.statuses, disk.state)
 
   if (!band) return null
 
   const {headline, detail, warns} = wordsOf(band)
+  const isDisk = band.kind === 'low-disk' || band.kind === 'critical-disk'
 
   return (
     <div
@@ -30,6 +36,25 @@ export function CanvasBand() {
           onClick={() => void connections.openSignInAgain(band.provider)}
         >
           Sign in again
+        </Button>
+      )}
+      {isDisk && (
+        <Button
+          variant="link"
+          size="xs"
+          onClick={() => settingsSheet.show('Storage')}
+        >
+          See what’s using space →
+        </Button>
+      )}
+      {band.kind === 'low-disk' && (
+        <Button
+          variant="ghost"
+          size="icon-xs"
+          aria-label="Dismiss"
+          onClick={disk.dismissLow}
+        >
+          <XIcon />
         </Button>
       )}
     </div>

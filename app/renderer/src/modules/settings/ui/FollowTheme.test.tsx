@@ -63,6 +63,7 @@ function heldMain() {
           mcpServerStatus: [],
           missingPrograms: [],
           skills: {folders: [], plugins: []},
+          disk: {level: 'ok'},
           layout: DEFAULT_LAYOUT,
           themes: [
             ...BUILT_IN_THEMES,
