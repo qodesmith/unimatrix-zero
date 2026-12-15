@@ -389,6 +389,14 @@ export function createConnections({
 
     async signOut(provider: ProviderId) {
       signedInOrThrow(provider)
+
+      // Checked before any Reply stops: its host is what signs it out.
+      if (hostStatuses.get(provider) !== 'ready') {
+        throw new Error(
+          `${PROVIDER_NAMES[provider]} isn’t running, so it can’t sign out now.`
+        )
+      }
+
       stopReplies(provider, 'provider-signed-out')
 
       try {

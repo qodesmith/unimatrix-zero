@@ -640,6 +640,19 @@ describe('signing out', () => {
     })
   })
 
+  it('is refused while its host isn’t ready, stopping no Reply', async () => {
+    const connections = setUp()
+    ready(connections)
+    connections.applyHostStatus('claude', 'restarting')
+    runningReplies.set('claude', 1)
+
+    await expect(connections.signOut('claude')).rejects.toThrow(
+      'Claude isn’t running, so it can’t sign out now.'
+    )
+    expect(stopped).toEqual([])
+    expect(signOuts).toEqual([])
+  })
+
   it('is refused for a Provider that isn’t signed in', async () => {
     const connections = setUp()
 
