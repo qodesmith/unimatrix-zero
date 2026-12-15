@@ -1,10 +1,20 @@
 import type {Inbox} from '#modules/inbox/main'
 import type {SignInRequest} from '@uz/contract/host'
-import type {SignInFinished, SignInUpdate} from '@uz/contract/providers'
+import type {
+  ProviderId,
+  SignInFinished,
+  SignInUpdate,
+} from '@uz/contract/providers'
 import type {DownloadProgress} from '@uz/vendor-program'
 
 import {createInbox} from '#modules/inbox/main'
-import {SIGN_IN_CANCELED, signInFailed} from '@uz/contract/providers'
+import {
+  PROVIDER_NAMES,
+  SIGN_IN_CANCELED,
+  signInFailed,
+} from '@uz/contract/providers'
+import {GIB, formatSize} from '@uz/contract/sizes'
+import {NotEnoughSpace} from '@uz/vendor-program'
 
 export type UserInput =
   | {kind: 'page-opened'}
@@ -17,10 +27,18 @@ export interface Attempt<Input extends object> {
   canceled: () => boolean
 }
 
+function noSpace(provider: ProviderId, {needed, free}: NotEnoughSpace) {
+  return signInFailed(
+    'no-space',
+    `Downloading ${PROVIDER_NAMES[provider]} needs ${formatSize(needed)} free, with ${formatSize(GIB)} to spare, and only ${formatSize(free)} is free. Free up space, then try again.`
+  )
+}
+
 /** The update to end with on a failed download or a cancel; null once ready. */
 export async function* getReady(
   attempt: Pick<Attempt<object>, 'canceled'>,
-  download: AsyncIterable<DownloadProgress>
+  download: AsyncIterable<DownloadProgress>,
+  provider: ProviderId
 ): AsyncGenerator<SignInUpdate, SignInFinished | null> {
   yield {type: 'SIGN_IN_STEP', step: 'get-ready'}
 
@@ -30,6 +48,8 @@ export async function* getReady(
     }
   } catch (error) {
     if (attempt.canceled()) return SIGN_IN_CANCELED
+
+    if (error instanceof NotEnoughSpace) return noSpace(provider, error)
 
     return signInFailed(
       'download-failed',

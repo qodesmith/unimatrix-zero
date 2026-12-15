@@ -208,7 +208,8 @@ export function createClaudeSignIn(deps: ClaudeSignInDeps) {
 
     const notReady = yield* getReady(
       attempt,
-      deps.getProgramReady(program, {signal: attempt.signal})
+      deps.getProgramReady(program, {signal: attempt.signal}),
+      'claude'
     )
 
     if (notReady) {

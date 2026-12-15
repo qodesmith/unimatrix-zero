@@ -170,7 +170,8 @@ export function createCodexSignIn(deps: CodexSignInDeps) {
 
     const notReady = yield* getReady(
       attempt,
-      deps.getProgramReady(program, {signal: attempt.signal})
+      deps.getProgramReady(program, {signal: attempt.signal}),
+      'chatgpt'
     )
 
     if (notReady) {
