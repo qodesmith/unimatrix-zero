@@ -1,11 +1,16 @@
 import type {SignInRequest} from '@uz/contract/host'
 import type {Manifest, VendorProgram} from '@uz/contract/manifest'
-import type {ProviderId} from '@uz/contract/providers'
+import type {DownloadProgress, ProviderId} from '@uz/contract/providers'
 import type {ProgramTarget} from '@uz/vendor-program'
 
 import {ManifestSchema, PlatformSchema} from '@uz/contract/manifest'
+import {getProgramReady, removeProgram} from '@uz/vendor-program'
+import {execFile} from 'node:child_process'
+import {createHash} from 'node:crypto'
+import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
+import {promisify} from 'node:util'
 import {z} from 'zod'
 
 import devManifest from './dev-manifest.json'
@@ -192,4 +197,62 @@ export function signInRequestFor(
     program: {path: build.archive ? folder : path.join(folder, file), build},
     ...folders,
   }
+}
+
+/**
+ * `claude` keeps its sign-in in a Keychain item named after its config folder;
+ * elsewhere it's a file inside that folder.
+ */
+function claudeKeychainItemOf(configDir: string) {
+  const hash = createHash('sha256').update(configDir.normalize('NFC'))
+
+  return `Claude Code-credentials-${hash.digest('hex').slice(0, 8)}`
+}
+
+/**
+ * Its sign-in data, its configuration and every version of its vendor program.
+ * Codex keeps its sign-in only in a file (ADR 0006).
+ */
+export async function removeProviderFiles(
+  provider: ProviderId,
+  machine: Pick<Machine, 'userData' | 'platform' | 'arch'>,
+  deleteKeychainItem: (service: string) => Promise<void>
+) {
+  const configDir = path.join(providersFolderOf(machine.userData), provider)
+
+  if (provider === 'claude' && machine.platform === 'darwin') {
+    await deleteKeychainItem(claudeKeychainItemOf(configDir))
+  }
+
+  await fs.rm(configDir, {recursive: true, force: true})
+  await fs.rm(path.join(machine.userData, 'vendor', provider), {
+    recursive: true,
+    force: true,
+  })
+}
+
+/** `security` exits 44 when no item has that name: nothing to delete. */
+export async function deleteKeychainItem(service: string) {
+  try {
+    await promisify(execFile)('/usr/bin/security', [
+      'delete-generic-password',
+      '-s',
+      service,
+    ])
+  } catch (error) {
+    if (error instanceof Error && 'code' in error && error.code === 44) return
+
+    throw error
+  }
+}
+
+/** Deletes the copy in place first, whatever state it's in. */
+export async function* downloadAgain(
+  target: ProgramTarget | null,
+  signal: AbortSignal
+): AsyncGenerator<DownloadProgress> {
+  if (!target) throw new Error('This version has no program to download.')
+
+  await removeProgram(target)
+  yield* getProgramReady(target, {signal})
 }

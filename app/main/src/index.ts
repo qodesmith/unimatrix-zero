@@ -18,7 +18,7 @@ import {registerCommandChannel} from '#modules/commands/main'
 import {createConnections} from '#modules/connections/main'
 import {dataFolderOf, openAppData} from '#modules/database/main'
 import {createDesktop} from '#modules/desktop/main'
-import {readDevRun} from '#modules/dev/main'
+import {fakeDownload, readDevRun} from '#modules/dev/main'
 import {writeProgramFolders} from '#modules/developer-folder/main'
 import {startDiskSpace} from '#modules/disk-space/main'
 import {createDroppedFiles} from '#modules/dropped-files/main'
@@ -54,9 +54,12 @@ import {createTurns} from '#modules/turns/main'
 import {
   adminFolderFor,
   adminSystemFor,
+  deleteKeychainItem,
+  downloadAgain,
   gitTargetFor,
   needsNewerLinux,
   providersFolderOf,
+  removeProviderFiles,
   signInRequestFor,
   thisMachine,
 } from '#modules/vendor-programs/main'
@@ -294,7 +297,11 @@ function openWindow(db: Database) {
   const turns = createTurns({
     db,
     publish: hub.publish,
-    hosts: {...hosts, signedOut: provider => connections.signedOut(provider)},
+    hosts: {
+      ...hosts,
+      signedOut: provider => connections.signedOut(provider),
+      wontStart: provider => connections.wontStart(provider),
+    },
     vendorProgramFor: provider => signInRequestFor(provider, machine),
     workingCopyFor: treeFiles.claimWorkingCopy,
     onRepliesDeleted: treeFiles.repliesDeleted,
@@ -337,6 +344,16 @@ function openWindow(db: Database) {
   const connections = createConnections({
     db,
     hosts,
+    replies: {
+      runningOn: provider => turns.runningOn(provider),
+      stopAllOn: (provider, why) => turns.stopAllOn(provider, why),
+    },
+    removeFiles: async provider =>
+      removeProviderFiles(provider, machine, deleteKeychainItem),
+    downloadProgram: (provider, signal) =>
+      dev?.fakeProvider
+        ? fakeDownload(signal)
+        : downloadAgain(signInRequestFor(provider, machine).program, signal),
     publish: hub.publish,
     requestFor: provider => {
       const request = signInRequestFor(provider, machine)

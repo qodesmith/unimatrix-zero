@@ -58,7 +58,14 @@ export interface HandlerDeps {
   >
   connections: Pick<
     Connections,
-    'connect' | 'openPage' | 'submitCode' | 'cancel'
+    | 'connect'
+    | 'openPage'
+    | 'submitCode'
+    | 'cancel'
+    | 'runningReplies'
+    | 'signOut'
+    | 'remove'
+    | 'downloadAgain'
   >
   attachments: Pick<Attachments, 'add' | 'withMissingCopies' | 'makeTreeLinks'>
   exports: Exports
@@ -410,6 +417,28 @@ export const handlers: Handlers = {
 
   'sign-in.cancel': ({provider}, {connections}) => {
     connections.cancel(provider)
+
+    return {}
+  },
+
+  'provider.running-replies': ({provider}, {connections}) => ({
+    count: connections.runningReplies(provider),
+  }),
+
+  'provider.sign-out': async ({provider}, {connections}) => {
+    await connections.signOut(provider)
+
+    return {}
+  },
+
+  'provider.remove': async ({provider}, {connections}) => {
+    await connections.remove(provider)
+
+    return {}
+  },
+
+  'provider.download-again': ({provider}, {connections}) => {
+    void connections.downloadAgain(provider).catch(() => undefined)
 
     return {}
   },

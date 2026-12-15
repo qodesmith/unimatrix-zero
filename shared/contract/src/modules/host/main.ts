@@ -290,7 +290,10 @@ export const HostCommandSchema = z.discriminatedUnion('type', [
     request: SignInRequestSchema,
   }),
   z.strictObject({type: z.literal('sign-in.page-opened')}),
-  /** Ends the sign-in and keeps the vendor program; answered by `SIGN_OUT_FINISHED`. */
+  /**
+   * Ends the sign-in and keeps the vendor program; answered by
+   * `SIGN_OUT_FINISHED`.
+   */
   z.strictObject({
     type: z.literal('sign-out'),
     vendorProgram: SignInRequestSchema,

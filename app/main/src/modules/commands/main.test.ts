@@ -180,6 +180,7 @@ beforeEach(async () => {
       hosts: {
         ready: provider => provider === 'claude',
         signedOut: () => false,
+        wontStart: () => false,
         send: sendToHost,
       },
       vendorProgramFor: () => ({program: null, configDir: '/claude'}),
@@ -266,6 +267,15 @@ beforeEach(async () => {
         connect: () => undefined,
         send: sendToHost,
         stop: () => undefined,
+        signOut: async () => undefined,
+      },
+      replies: {
+        runningOn: provider => deps.turns.runningOn(provider),
+        stopAllOn: (provider, why) => deps.turns.stopAllOn(provider, why),
+      },
+      removeFiles: async () => undefined,
+      downloadProgram: async function* () {
+        // Nothing to download.
       },
       publish,
       requestFor: provider =>
@@ -1465,6 +1475,40 @@ describe('connecting a Provider', () => {
       {type: 'sign-in.code', code: 'code#s'},
       {type: 'sign-in.cancel'},
     ])
+  })
+})
+
+describe('removing a Provider', () => {
+  it('counts its running Replies, then stops them saying why', async () => {
+    const tree = await createTree()
+    const {reply} = await sendPrompt(tree.id, null)
+
+    expect(
+      await send({type: 'provider.running-replies', provider: 'claude'})
+    ).toEqual({ok: true, value: {count: 1}})
+    expect(await send({type: 'provider.remove', provider: 'claude'})).toEqual({
+      ok: true,
+      value: {},
+    })
+    expect(
+      await send({type: 'provider.running-replies', provider: 'claude'})
+    ).toEqual({ok: true, value: {count: 0}})
+    expect(published).toContainEqual({
+      type: 'RUN_FINISHED',
+      treeId: tree.id,
+      replyId: reply.id,
+      status: 'stopped',
+      failure: {
+        code: 'provider-removed',
+        message: 'Stopped: you removed Claude',
+      },
+    })
+  })
+
+  it('refuses to sign out a Provider that isn’t signed in', async () => {
+    expect(
+      await send({type: 'provider.sign-out', provider: 'claude'})
+    ).toMatchObject({ok: false, error: {message: 'Claude isn’t signed in.'}})
   })
 })
 

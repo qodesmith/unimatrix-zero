@@ -1,3 +1,7 @@
+import type {DownloadProgress} from '@uz/contract/providers'
+
+import {setTimeout as wait} from 'node:timers/promises'
+
 declare const __UZ_DEV__: boolean
 
 export interface DevRun {
@@ -20,5 +24,20 @@ export function readDevRun(env: NodeJS.ProcessEnv): DevRun | null {
     vitePort,
     scriptNonce,
     fakeProvider: env.UZ_DEV_FAKE === '1',
+  }
+}
+
+const FAKE_PROGRAM_BYTES = 100 * 1024 * 1024
+
+/** The fake Provider has no program: downloading it again takes two seconds. */
+export async function* fakeDownload(
+  signal: AbortSignal
+): AsyncGenerator<DownloadProgress> {
+  for (let percent = 0; percent <= 100; percent += 5) {
+    yield {
+      receivedBytes: (FAKE_PROGRAM_BYTES / 100) * percent,
+      totalBytes: FAKE_PROGRAM_BYTES,
+    }
+    await wait(100, undefined, {signal})
   }
 }

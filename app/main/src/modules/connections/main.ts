@@ -6,7 +6,9 @@ import type {SandboxProbed, SignInRequest} from '@uz/contract/host'
 import type {
   Account,
   Capabilities,
+  DownloadProgress,
   Model,
+  ProgramTrouble,
   ProviderId,
   ProviderStatus,
   SandboxAvailability,
@@ -14,12 +16,14 @@ import type {
   SignInStep,
   SignInUpdate,
 } from '@uz/contract/providers'
+import type {RunFailure} from '@uz/contract/turns'
 
 import {schema} from '#modules/database/main'
 import {
   ModelSchema,
   PROVIDER_NAMES,
   ProviderIdSchema,
+  SIGN_IN_CANCELED,
   signInFailed,
 } from '@uz/contract/providers'
 import {eq} from 'drizzle-orm'
@@ -29,7 +33,18 @@ const ModelsSchema = z.array(ModelSchema)
 
 interface ConnectionsOptions {
   db: Database
-  hosts: Pick<ProviderHosts, 'connect' | 'send' | 'stop'>
+  hosts: Pick<ProviderHosts, 'connect' | 'send' | 'stop' | 'signOut'>
+  replies: {
+    runningOn: (provider: ProviderId) => number
+    stopAllOn: (provider: ProviderId, why: RunFailure) => void
+  }
+  /** Its sign-in data and its vendor program, every version of it. */
+  removeFiles: (provider: ProviderId) => Promise<void>
+  /** Replaces its vendor program with a fresh copy. */
+  downloadProgram: (
+    provider: ProviderId,
+    signal: AbortSignal
+  ) => AsyncIterable<DownloadProgress>
   publish: (event: AppEvent) => void
   requestFor: (provider: ProviderId) => SignInRequest | null
   openExternal: (url: string) => void
@@ -43,6 +58,9 @@ export type Connections = ReturnType<typeof createConnections>
 export function createConnections({
   db,
   hosts,
+  replies,
+  removeFiles,
+  downloadProgram,
   publish,
   requestFor,
   openExternal,
@@ -53,6 +71,10 @@ export function createConnections({
   const hostStatuses = new Map<ProviderId, HostStatus>()
   const capabilities = new Map<ProviderId, Capabilities>()
   const sandboxes = new Map<ProviderId, SandboxAvailability>()
+  const programs = new Map<ProviderId, ProgramTrouble>()
+  const downloads = new Map<ProviderId, AbortController>()
+  /** Downloaded again this launch: trouble after that is a fresh copy's. */
+  const downloadedAgain = new Set<ProviderId>()
   let signIn: SignInStep | null = null
 
   function accountOf(provider: ProviderId): Account | null {
@@ -65,14 +87,20 @@ export function createConnections({
     return row ?? null
   }
 
-  function isSignedOut(provider: ProviderId) {
+  function signedOutBy(provider: ProviderId) {
     const row = db
-      .select({signedOutAt: providers.signedOutAt})
+      .select({at: providers.signedOutAt, by: providers.signedOutBy})
       .from(providers)
       .where(eq(providers.provider, provider))
       .get()
 
-    return (row?.signedOutAt ?? null) !== null
+    if (!row?.at) return null
+
+    return row.by ?? 'expiry'
+  }
+
+  function isSignedOut(provider: ProviderId) {
+    return signedOutBy(provider) !== null
   }
 
   function modelsOf(provider: ProviderId): Model[] {
@@ -125,6 +153,8 @@ export function createConnections({
       account,
       capabilities: account ? (capabilities.get(provider) ?? null) : null,
       sandbox: account ? (sandboxes.get(provider) ?? null) : null,
+      signedOutBy: account ? signedOutBy(provider) : null,
+      program: account ? (programs.get(provider) ?? null) : null,
     }
   }
 
@@ -137,7 +167,12 @@ export function createConnections({
       .values({provider, ...account, connectedAt: now()})
       .onConflictDoUpdate({
         target: providers.provider,
-        set: {...account, connectedAt: now(), signedOutAt: null},
+        set: {
+          ...account,
+          connectedAt: now(),
+          signedOutAt: null,
+          signedOutBy: null,
+        },
       })
       .run()
   }
@@ -191,13 +226,102 @@ export function createConnections({
     }
   }
 
-  function markSignedOut(provider: ProviderId) {
+  function markSignedOut(provider: ProviderId, by: 'expiry' | 'user') {
     if (!accountOf(provider) || isSignedOut(provider)) return
 
     db.update(providers)
-      .set({signedOutAt: now()})
+      .set({signedOutAt: now(), signedOutBy: by})
       .where(eq(providers.provider, provider))
       .run()
+    publishStatus(provider)
+  }
+
+  function setProgram(provider: ProviderId, trouble: ProgramTrouble | null) {
+    if (trouble) programs.set(provider, trouble)
+    else programs.delete(provider)
+
+    publishStatus(provider)
+  }
+
+  function markWontStart(provider: ProviderId) {
+    if (!accountOf(provider) || downloads.has(provider)) return
+
+    setProgram(provider, {
+      state: downloadedAgain.has(provider) ? 'still-wont-start' : 'wont-start',
+    })
+  }
+
+  function stopReplies(provider: ProviderId, code: RunFailure['code']) {
+    const name = PROVIDER_NAMES[provider]
+
+    replies.stopAllOn(provider, {
+      code,
+      message:
+        code === 'provider-removed'
+          ? `Stopped: you removed ${name}`
+          : `Stopped: you signed out of ${name}`,
+    })
+  }
+
+  function signedInOrThrow(provider: ProviderId) {
+    if (!accountOf(provider) || isSignedOut(provider)) {
+      throw new Error(`${PROVIDER_NAMES[provider]} isn’t signed in.`)
+    }
+  }
+
+  async function signOutProgram(provider: ProviderId) {
+    const request = requestFor(provider)
+
+    if (!request) throw new Error('This version has no program to sign out.')
+
+    await hosts.signOut(provider, request)
+  }
+
+  function cancelSignIn(provider: ProviderId) {
+    if (signIn?.provider !== provider) return
+
+    signIn = null
+    publish({...SIGN_IN_CANCELED, provider})
+  }
+
+  function forget(provider: ProviderId) {
+    downloads.get(provider)?.abort()
+    downloads.delete(provider)
+    hosts.stop(provider)
+    hostStatuses.delete(provider)
+    capabilities.delete(provider)
+    sandboxes.delete(provider)
+    programs.delete(provider)
+    downloadedAgain.delete(provider)
+    db.delete(providers).where(eq(providers.provider, provider)).run()
+    publish({type: 'MODELS_CHANGED', provider, models: []})
+    publishStatus(provider)
+  }
+
+  async function download(provider: ProviderId, abort: AbortController) {
+    try {
+      for await (const progress of downloadProgram(provider, abort.signal)) {
+        if (abort.signal.aborted) return
+
+        setProgram(provider, {state: 'downloading', progress})
+      }
+
+      if (abort.signal.aborted) return
+
+      downloadedAgain.add(provider)
+      programs.delete(provider)
+    } catch (error) {
+      if (abort.signal.aborted) return
+
+      programs.set(provider, {
+        state: 'download-failed',
+        message: error instanceof Error ? error.message : String(error),
+      })
+    } finally {
+      if (downloads.get(provider) === abort) downloads.delete(provider)
+    }
+
+    hosts.connect(provider)
     publishStatus(provider)
   }
 
@@ -327,6 +451,10 @@ export function createConnections({
 
       if (!accountOf(provider)) return
 
+      if (status === 'failed' && downloadedAgain.has(provider)) {
+        programs.set(provider, {state: 'still-wont-start'})
+      }
+
       publishStatus(provider)
 
       if (status !== 'ready') return
@@ -341,12 +469,80 @@ export function createConnections({
 
     signedOut: isSignedOut,
 
+    wontStart: (provider: ProviderId) => programs.has(provider),
+
+    runningReplies: (provider: ProviderId) => replies.runningOn(provider),
+
+    async signOut(provider: ProviderId) {
+      signedInOrThrow(provider)
+      stopReplies(provider, 'provider-signed-out')
+
+      try {
+        await signOutProgram(provider)
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error)
+
+        throw new Error(
+          `Couldn’t sign out of ${PROVIDER_NAMES[provider]}: ${message}`,
+          {cause: error}
+        )
+      }
+
+      markSignedOut(provider, 'user')
+    },
+
+    /** The Trees stay; only the app's link to the Provider goes. */
+    async remove(provider: ProviderId) {
+      cancelSignIn(provider)
+      stopReplies(provider, 'provider-removed')
+
+      if (accountOf(provider) && !isSignedOut(provider)) {
+        // Best-effort: revokes the sign-in while the program still exists.
+        await signOutProgram(provider).catch(() => undefined)
+      }
+
+      forget(provider)
+
+      try {
+        await removeFiles(provider)
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error)
+
+        throw new Error(
+          `${PROVIDER_NAMES[provider]} is removed, but some of its files couldn’t be deleted: ${message}`,
+          {cause: error}
+        )
+      }
+    },
+
+    async downloadAgain(provider: ProviderId) {
+      const name = PROVIDER_NAMES[provider]
+
+      if (!accountOf(provider)) throw new Error(`${name} isn’t connected.`)
+
+      if (downloads.has(provider)) return
+
+      if (replies.runningOn(provider) > 0) {
+        throw new Error(`Stop ${name}’s Replies first.`)
+      }
+
+      const abort = new AbortController()
+      downloads.set(provider, abort)
+      hosts.stop(provider)
+      hostStatuses.delete(provider)
+      setProgram(provider, {state: 'downloading', progress: null})
+
+      await download(provider, abort)
+    },
+
     replyFinished({provider, model, failure}: FinishedReply) {
       if (failure?.code === 'needs-app-update') {
         markNeedsAppUpdate(provider, model)
       }
 
-      if (failure?.code === 'signed-out') markSignedOut(provider)
+      if (failure?.code === 'signed-out') markSignedOut(provider, 'expiry')
+
+      if (failure?.code === 'program-wont-start') markWontStart(provider)
     },
 
     hostCrashed(provider: ProviderId) {

@@ -8,7 +8,7 @@ import type {
   SessionCutReport,
 } from '@uz/contract/host'
 import type {ModelChoice, ProviderId} from '@uz/contract/providers'
-import type {Reply, ReplyEvent} from '@uz/contract/turns'
+import type {Reply, ReplyEvent, RunFailure} from '@uz/contract/turns'
 
 import {refuseTooManyImages} from '#modules/attachments/main'
 import {schema} from '#modules/database/main'
@@ -122,6 +122,10 @@ export function createTurns({
   ) {
     if (hosts.signedOut(provider)) {
       throw new Error(`Sign in to ${PROVIDER_NAMES[provider]} again to send.`)
+    }
+
+    if (hosts.wontStart(provider)) {
+      throw new Error(`Download ${PROVIDER_NAMES[provider]} again to send.`)
     }
 
     if (!hosts.ready(provider)) {
@@ -286,6 +290,10 @@ export function createTurns({
         )
       }
 
+      if (hosts.wontStart(provider)) {
+        throw new Error(`Download ${PROVIDER_NAMES[provider]} again to retry.`)
+      }
+
       if (!hosts.ready(provider)) {
         throw new Error(`Connect ${PROVIDER_NAMES[provider]} to retry.`)
       }
@@ -376,6 +384,19 @@ export function createTurns({
 
     stopAll(treeId: string) {
       for (const {provider, replyId} of inFlight.endIn(treeId)) {
+        try {
+          hosts.send(provider, {type: 'reply.stop', replyId})
+        } catch {
+          // A host that can't be reached writes nothing more.
+        }
+      }
+    },
+
+    runningOn: (provider: ProviderId) => inFlight.countOn(provider),
+
+    /** Ends them at once, as their host may be about to go. */
+    stopAllOn(provider: ProviderId, why: RunFailure) {
+      for (const replyId of inFlight.stopAllOn(provider, why)) {
         try {
           hosts.send(provider, {type: 'reply.stop', replyId})
         } catch {

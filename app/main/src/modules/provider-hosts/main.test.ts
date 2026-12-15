@@ -23,6 +23,7 @@ import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 import {
   ONE_SHOT_TIMEOUT_MS,
   RESTART_DELAYS_MS,
+  SIGN_OUT_TIMEOUT_MS,
   STABLE_AFTER_MS,
   createProviderHosts,
 } from './main'
@@ -887,5 +888,52 @@ describe('an MCP sign-in', () => {
         }),
       ])
     ).resolves.toEqual(['rejected', 'rejected'])
+  })
+})
+
+describe('signing out', () => {
+  it('asks the host to sign out and settles with its answer', async () => {
+    const hosts = readyHost()
+
+    const first = hosts.signOut('claude', vendorProgram)
+
+    expect(latest().received).toEqual([{type: 'sign-out', vendorProgram}])
+
+    latest().say({type: 'SIGN_OUT_FINISHED', outcome: {ok: true}})
+    await expect(first).resolves.toBeUndefined()
+
+    const second = hosts.signOut('claude', vendorProgram)
+    latest().say({
+      type: 'SIGN_OUT_FINISHED',
+      outcome: {ok: false, message: 'Logout failed.'},
+    })
+
+    await expect(second).rejects.toThrow('Logout failed.')
+  })
+
+  it('is refused while its host isn’t ready', async () => {
+    const hosts = setUp()
+    hosts.connect('claude')
+
+    await expect(hosts.signOut('claude', vendorProgram)).rejects.toThrow(
+      'Claude isn’t running'
+    )
+    expect(latest().received).toEqual([])
+  })
+
+  it('fails when its host stops or takes too long', async () => {
+    const hosts = readyHost()
+
+    const stopped = hosts.signOut('claude', vendorProgram)
+    hosts.stop('claude')
+
+    await expect(stopped).rejects.toThrow('stopped')
+
+    hosts.connect('claude')
+    latest().say(hostReady)
+    const slow = hosts.signOut('claude', vendorProgram)
+    vi.advanceTimersByTime(SIGN_OUT_TIMEOUT_MS)
+
+    await expect(slow).rejects.toThrow('took too long')
   })
 })

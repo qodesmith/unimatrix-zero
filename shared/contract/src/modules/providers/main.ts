@@ -159,6 +159,8 @@ export const DownloadProgressSchema = z.strictObject({
   totalBytes: z.int().min(0),
 })
 
+export type DownloadProgress = z.infer<typeof DownloadProgressSchema>
+
 /**
  * Its vendor program won't start: its files are missing, damaged or can't run.
  * Downloading it again replaces them.
@@ -191,7 +193,10 @@ export const ProviderStatusSchema = z.strictObject({
   capabilities: CapabilitiesSchema.nullable(),
   /** Null while disconnected, and until its host has probed this launch. */
   sandbox: SandboxAvailabilitySchema.nullable(),
-  /** Null unless `status` is `signed-out`: the sign-in expired, or the user ended it. */
+  /**
+   * Null unless `status` is `signed-out`: the sign-in expired, or the user
+   * ended it.
+   */
   signedOutBy: z.enum(['expiry', 'user']).nullable(),
   /** Null while its vendor program starts, or nothing has tried it this launch. */
   program: ProgramTroubleSchema.nullable(),

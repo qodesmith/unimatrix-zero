@@ -280,6 +280,29 @@ export function createInFlight(
       }
     },
 
+    countOn: (provider: ProviderId) =>
+      [...entries.values()].filter(entry => entry.provider === provider).length,
+
+    /** Stops the Provider's Replies without its host and returns their ids. */
+    stopAllOn(provider: ProviderId, why: RunFailure): string[] {
+      const stopping = [...entries.values()].filter(
+        entry => entry.provider === provider
+      )
+
+      for (const {reply} of stopping) {
+        const {treeId, replyId} = reply
+        apply(provider, {
+          type: 'RUN_FINISHED',
+          treeId,
+          replyId,
+          status: 'stopped',
+          failure: why,
+        })
+      }
+
+      return stopping.map(({reply}) => reply.replyId)
+    },
+
     saveAll() {
       for (const entry of entries.values()) {
         if (entry.saveTimer) save(entry)
