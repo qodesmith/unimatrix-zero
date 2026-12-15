@@ -1,3 +1,4 @@
+import {GIB} from '@uz/contract/sizes'
 import {createHash} from 'node:crypto'
 import fs from 'node:fs/promises'
 import os from 'node:os'
@@ -5,7 +6,7 @@ import path from 'node:path'
 import {gzipSync} from 'node:zlib'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
-import {getProgramReady, programOf} from './main'
+import {NotEnoughSpace, getProgramReady, programOf} from './main'
 
 const bytes = new Uint8Array(1000).map((_, index) => index % 251)
 
@@ -125,6 +126,45 @@ it('throws and keeps nothing when the download is canceled', async () => {
 
   await expect(Array.fromAsync(progress)).rejects.toThrow('aborted')
   expect(await filesIn(folder)).toEqual(['2.1.307'])
+})
+
+describe('a disk without room for the build plus 1 GiB', () => {
+  it('refuses before fetching or writing anything', async () => {
+    const fetch = serving(bytes)
+
+    const freeSpace = vi.fn<(place: string) => Promise<number>>(
+      async () => 1000 + GIB - 1
+    )
+
+    const refused = Array.fromAsync(
+      getProgramReady(target, {
+        fetch,
+        signal: new AbortController().signal,
+        freeSpace,
+      })
+    )
+
+    await expect(refused).rejects.toThrow(NotEnoughSpace)
+    await expect(refused).rejects.toMatchObject({
+      bytes: 1000,
+      free: 1000 + GIB - 1,
+    })
+    expect(freeSpace).toHaveBeenCalledWith(target.path)
+    expect(fetch).not.toHaveBeenCalled()
+    expect(await filesIn(folder)).toEqual([])
+  })
+
+  it('downloads when the build plus 1 GiB fits exactly', async () => {
+    await Array.fromAsync(
+      getProgramReady(target, {
+        fetch: serving(bytes),
+        signal: new AbortController().signal,
+        freeSpace: async () => 1000 + GIB,
+      })
+    )
+
+    expect(await fs.readFile(target.path)).toEqual(Buffer.from(bytes))
+  })
 })
 
 interface TarEntry {

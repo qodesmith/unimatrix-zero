@@ -256,6 +256,7 @@ beforeEach(async () => {
       },
       putThreadInFolder: async () => undefined,
       threadFolder: () => ownFolder,
+      lackingSpaceFor: async () => null,
       stopWorkingInFolder: async () => undefined,
       setFolderSync: () => undefined,
     },

@@ -10,9 +10,9 @@ import type {
 } from '@uz/contract/storage'
 
 import {schema} from '#modules/database/main'
+import {freeOn} from '#modules/disk-space/main'
 import {treeFoldersOf, workingCopiesOf} from '#modules/tree-files/main'
 import {eq} from 'drizzle-orm'
-import fs from 'node:fs'
 
 import {
   belowPrompt,
@@ -171,11 +171,9 @@ export function createFigures({
         measured.push({...row, bytes: totalOf(breakdown), breakdown})
       }
 
-      const {bavail, bsize} = await fs.promises.statfs(userData)
-
       return {
         total: await diskUsage(userData),
-        free: bavail * bsize,
+        free: await freeOn(userData),
         trees: measured.toSorted((one, other) => other.bytes - one.bytes),
       }
     },

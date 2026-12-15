@@ -2,7 +2,7 @@ import type {GitDownloadEvent} from './download/machine'
 import type {AppEvent} from '@uz/contract/events'
 import type {ProgramTarget, getProgramReady} from '@uz/vendor-program'
 
-import {programOf} from '@uz/vendor-program'
+import {NotEnoughSpace, programOf} from '@uz/vendor-program'
 
 import {
   downloadingIsNews,
@@ -16,18 +16,28 @@ export type GitNews =
   | 'downloaded'
   | 'needs-newer-linux'
 
-export const GIT_NEWS_EVENTS = {
+const GIT_NEWS_EVENTS = {
   downloading: 'SNAPSHOTS_WAITING',
   'download-failed': 'SNAPSHOTS_DOWNLOAD_FAILED',
   downloaded: 'SNAPSHOTS_DOWNLOADED',
   'needs-newer-linux': 'SNAPSHOTS_NEED_NEWER_LINUX',
 } as const satisfies Record<GitNews, AppEvent['type']>
 
+export type NoSpace = NonNullable<
+  Extract<AppEvent, {type: 'SNAPSHOTS_DOWNLOAD_FAILED'}>['noSpace']
+>
+
+export function gitNewsEvent(news: GitNews, noSpace?: NoSpace): AppEvent {
+  if (noSpace) return {type: 'SNAPSHOTS_DOWNLOAD_FAILED', noSpace}
+
+  return {type: GIT_NEWS_EVENTS[news]}
+}
+
 interface GitProgramDeps {
   target: ProgramTarget | null
   needsNewerLinux: boolean
   getProgramReady: typeof getProgramReady
-  tell: (news: GitNews) => boolean
+  tell: (news: GitNews, noSpace?: NoSpace) => boolean
 }
 
 /** The app's own `git`: no Snapshot is taken until it's in place (ADR 0024). */
@@ -63,11 +73,13 @@ export function createGitProgram({
       const afterFailure = state.status === 'downloading-again'
 
       if (send({type: 'downloaded'}) && afterFailure) tell('downloaded')
-    } catch {
+    } catch (error) {
       if (!waitedOn) send({type: 'failed-unheard'})
       else if (send({type: 'failed'})) {
         // Not `tellOnce`: a Snapshot or a Try again waited on this attempt, so its failure is news.
-        tell('download-failed')
+        if (error instanceof NotEnoughSpace) {
+          tell('download-failed', {bytes: error.bytes, free: error.free})
+        } else tell('download-failed')
       }
     } finally {
       downloading = null

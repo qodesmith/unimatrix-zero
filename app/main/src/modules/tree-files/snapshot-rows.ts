@@ -91,6 +91,21 @@ export function missesSnapshot(db: Database, replyId: string) {
   )
 }
 
+export function ownFilesFrom(
+  db: Pick<Database, 'select'>,
+  replyId: string | null
+) {
+  if (replyId === null) return null
+
+  return (
+    db
+      .select({filesFrom: replies.filesFrom})
+      .from(replies)
+      .where(eq(replies.id, replyId))
+      .get()?.filesFrom ?? null
+  )
+}
+
 /**
  * The Snapshot a Working copy started for a Reply begins from: the one its
  * changes count from when that isn't the one above it.
@@ -100,13 +115,9 @@ export function snapshotToStart(
   treeId: string,
   {replyId, parentReplyId}: {replyId: string; parentReplyId: string | null}
 ) {
-  const own = db
-    .select({filesFrom: replies.filesFrom})
-    .from(replies)
-    .where(eq(replies.id, replyId))
-    .get()
+  const own = ownFilesFrom(db, replyId)
 
-  if (own?.filesFrom) return {commit: own.filesFrom, older: false}
+  if (own) return {commit: own, older: false}
 
   if (parentReplyId === null) return {commit: null, older: false}
 

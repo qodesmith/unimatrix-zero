@@ -447,6 +447,7 @@ export function fakeMain(saved: Saved = {}) {
         mcpServerStatus: [],
         missingPrograms: [],
         skills: structuredClone({folders: skillFolders, plugins}),
+        disk: {level: 'ok'},
         layout: {...layout},
         themes: structuredClone(themes),
       })

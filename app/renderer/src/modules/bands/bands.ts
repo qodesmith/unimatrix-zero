@@ -1,34 +1,58 @@
+import type {DiskState} from './disk-store'
 import type {ProviderId, ProviderStatus} from '@uz/contract/providers'
 
 import {PROVIDER_NAMES} from '@uz/contract/providers'
+import {formatSize} from '@uz/contract/sizes'
 
 export type Band =
   | {kind: 'offline'}
   | {kind: 'signed-out'; provider: ProviderId}
+  | {kind: 'critical-disk'; free: number}
   | {kind: 'restarting'; provider: ProviderId}
+  | {kind: 'low-disk'; free: number}
 
-const PROVIDER_BANDS = ['signed-out', 'restarting'] as const satisfies Extract<
-  Band['kind'],
-  ProviderStatus['status']
->[]
+function providerBand(
+  statuses: ProviderStatus[],
+  kind: Extract<Band['kind'], ProviderStatus['status']>
+): Band | null {
+  const hit = statuses.find(status => status.status === kind)
+
+  return hit ? {kind, provider: hit.provider} : null
+}
+
+function diskBand({space, lowDismissed}: DiskState): Band | null {
+  switch (space.level) {
+    case 'ok':
+      return null
+    case 'low':
+      return lowDismissed ? null : {kind: 'low-disk', free: space.free}
+    case 'critical':
+      return {kind: 'critical-disk', free: space.free}
+    default:
+      throw new Error('Unknown disk space level.')
+  }
+}
 
 /**
  * Worst first, and only the worst shows: offline stops every Provider, a
- * sign-in waits on the user, and a restart passes by itself.
+ * sign-in waits on the user, a critical disk blocks large writes, a restart
+ * passes by itself, and a low disk only warns.
  */
 export function bandOf(
   online: boolean,
-  statuses: ProviderStatus[]
+  statuses: ProviderStatus[],
+  disk: DiskState
 ): Band | null {
   if (!online) return {kind: 'offline'}
 
-  for (const kind of PROVIDER_BANDS) {
-    const hit = statuses.find(status => status.status === kind)
+  const diskWarning = diskBand(disk)
 
-    if (hit) return {kind, provider: hit.provider}
-  }
-
-  return null
+  return (
+    providerBand(statuses, 'signed-out') ??
+    (diskWarning?.kind === 'critical-disk' ? diskWarning : null) ??
+    providerBand(statuses, 'restarting') ??
+    diskWarning
+  )
 }
 
 interface Words {
@@ -57,6 +81,19 @@ export function wordsOf(band: Band): Words {
         headline: `${PROVIDER_NAMES[band.provider]} stopped unexpectedly and is starting again.`,
         detail: 'Sending waits until it’s ready.',
         warns: false,
+      }
+    case 'low-disk':
+      return {
+        headline: `Your disk is almost full (${formatSize(band.free)} left).`,
+        detail: '',
+        warns: true,
+      }
+    case 'critical-disk':
+      return {
+        headline: `Your disk is almost full (${formatSize(band.free)} left).`,
+        detail:
+          'Replies keep running, but anything that needs more room on it is refused until you free up space.',
+        warns: true,
       }
     default:
       throw new Error('Unknown band.')

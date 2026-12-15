@@ -20,13 +20,14 @@ import {dataFolderOf, openAppData} from '#modules/database/main'
 import {createDesktop} from '#modules/desktop/main'
 import {readDevRun} from '#modules/dev/main'
 import {writeProgramFolders} from '#modules/developer-folder/main'
+import {startDiskSpace} from '#modules/disk-space/main'
 import {createDroppedFiles} from '#modules/dropped-files/main'
 import {
   extractionSession,
   extractionWindows,
 } from '#modules/extraction-window/main'
 import {runExtraction} from '#modules/extraction/main'
-import {GIT_NEWS_EVENTS, createGitProgram} from '#modules/git-program/main'
+import {createGitProgram, gitNewsEvent} from '#modules/git-program/main'
 import {utilityHost} from '#modules/host-process/main'
 import {createHub, registerSubscribeChannel} from '#modules/hub/main'
 import {createLayout} from '#modules/layout/main'
@@ -129,6 +130,7 @@ function openWindow(db: Database) {
     ...mcp.snapshot(),
     skills: skills.list(),
     layout: layout.read(),
+    disk: diskSpace.current(),
   }))
 
   const mcp = createMcp({
@@ -197,6 +199,8 @@ function openWindow(db: Database) {
   attachments.makeTreeLinks(trees.list().map(({id}) => id))
   const treeRows = createTreeRows(trees, hub.publish)
 
+  const diskSpace = startDiskSpace(app.getPath('userData'), trees, hub.publish)
+
   const hosts = createProviderHosts({
     spawn: utilityHost(bundle.hostsDist, dev?.fakeProvider ? ['--fake'] : []),
     loginPath: loginEnvironment.then(env => readVariable(env, 'PATH')),
@@ -251,7 +255,7 @@ function openWindow(db: Database) {
     target: gitTarget,
     needsNewerLinux: needsNewerLinux(machine),
     getProgramReady,
-    tell: news => hub.publish({type: GIT_NEWS_EVENTS[news]}),
+    tell: (news, noSpace) => hub.publish(gitNewsEvent(news, noSpace)),
   })
 
   const copiesDir = path.join(machine.userData, 'file-copies')

@@ -94,6 +94,7 @@ export function fakeMain(options: FakeMainOptions = {}) {
         mcpServerStatus: [],
         missingPrograms: [],
         skills: {folders: [], plugins: []},
+        disk: {level: 'ok'},
         layout: {...layout},
         themes: BUILT_IN_THEMES,
       })

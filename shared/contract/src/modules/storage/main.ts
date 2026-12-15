@@ -59,3 +59,17 @@ export const StorageOverviewSchema = z.strictObject({
 })
 
 export type StorageOverview = z.infer<typeof StorageOverviewSchema>
+
+/**
+ * The worst of the app's disk and every Linked folder's disk; `free` is what
+ * the worst one has left.
+ */
+export const DiskSpaceSchema = z.discriminatedUnion('level', [
+  z.strictObject({level: z.literal('ok')}),
+  z.strictObject({
+    level: z.enum(['low', 'critical']),
+    free: BytesSchema,
+  }),
+])
+
+export type DiskSpace = z.infer<typeof DiskSpaceSchema>

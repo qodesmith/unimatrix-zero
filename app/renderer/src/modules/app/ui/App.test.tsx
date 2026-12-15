@@ -12,6 +12,7 @@ import {CAPABILITIES} from '#modules/test-providers/main'
 import {DEFAULT_LAYOUT} from '@uz/contract/layout'
 import {NO_SEARCH_FILTERS} from '@uz/contract/search'
 import {DEFAULT_SETTINGS} from '@uz/contract/settings'
+import {MIB} from '@uz/contract/sizes'
 import {toast} from 'sonner'
 import {describe, expect, it, onTestFinished, vi} from 'vitest'
 import {render} from 'vitest-browser-react'
@@ -280,6 +281,27 @@ it('says, when the app’s git failed to download, that file history couldn’t 
   expect(main.sent.map(command => command.type)).toContain(
     'snapshots.download-again'
   )
+})
+
+it('says, when the app’s git download was refused for a full disk, how much space it needs and to free some', async () => {
+  const main = fakeMain()
+  globalThis.window.uz = main
+  await renderApp()
+  await expect.element(sidebarNewTree()).toBeVisible()
+
+  main.publish({
+    type: 'SNAPSHOTS_DOWNLOAD_FAILED',
+    noSpace: {bytes: 200 * MIB, free: 800 * MIB},
+  })
+
+  await expect
+    .element(
+      page.getByText(
+        'Unimatrix Zero can’t keep your files as they stood at each Reply until it does. Downloading file history needs 1.2 GiB free, with 1 GiB to spare, and only 800 MiB is free. Free up space, then try again.',
+        {exact: true}
+      )
+    )
+    .toBeVisible()
 })
 
 it('takes down the failed-download toast once the app’s git downloads', async () => {
@@ -1141,9 +1163,18 @@ describe('connecting a Provider', () => {
         line: 'Unimatrix Zero needs Claude Pro or Max.',
         action: 'Use a different account',
       },
+      {
+        reason: 'no-space',
+        message:
+          'Downloading Claude needs 1.2 GiB free, with 1 GiB to spare, and only 800 MiB is free. Free up space, then try again.',
+        line: 'Downloading Claude needs 1.2 GiB free, with 1 GiB to spare, and only 800 MiB is free. Free up space, then try again.',
+        action: 'Try again',
+      },
     ] as const
 
-    for (const {reason, line, action} of failures) {
+    for (const failure of failures) {
+      const {reason, line, action} = failure
+      const message = 'message' in failure ? failure.message : 'from the host'
       main.publish({
         type: 'SIGN_IN_STEP',
         provider: 'claude',
@@ -1153,7 +1184,7 @@ describe('connecting a Provider', () => {
         type: 'SIGN_IN_FINISHED',
         provider: 'claude',
         outcome: 'failed',
-        failure: {reason, message: 'from the host'},
+        failure: {reason, message},
       })
 
       await expect

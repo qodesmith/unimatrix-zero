@@ -346,6 +346,7 @@ export function fakeMain(saved: Saved = {}) {
         mcpServerStatus: [...(saved.status ?? [])],
         missingPrograms: [...(saved.missingPrograms ?? [])],
         skills: library(),
+        disk: {level: 'ok'},
         layout: DEFAULT_LAYOUT,
         themes: BUILT_IN_THEMES,
       })

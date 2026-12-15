@@ -138,6 +138,7 @@ export const ReplySchema = z.strictObject({
   model: z.string(),
   systemPromptId: z.uuid(),
   files: z.array(ChangedFileSchema),
+  filesNotSaved: z.literal(true).optional(),
   createdAt: z.iso.datetime(),
 })
 
@@ -347,6 +348,11 @@ export const FilesChangedEvent = z.strictObject({
   ...replyIds,
   type: z.literal('FILES_CHANGED'),
   files: z.array(ChangedFileSchema).min(1),
+})
+
+export const FilesNotSavedEvent = z.strictObject({
+  ...replyIds,
+  type: z.literal('FILES_NOT_SAVED'),
 })
 
 export const UserEditedEvent = z.strictObject({

@@ -5,7 +5,7 @@ import {and, desc, eq, inArray, isNotNull, isNull, ne, sql} from 'drizzle-orm'
 import {randomBytes} from 'node:crypto'
 
 import {newFolderName} from './folder'
-import {heldAfter} from './snapshot-rows'
+import {heldAfter, ownFilesFrom, snapshotToFill} from './snapshot-rows'
 
 const {workingCopies, prompts, replies, trees} = schema
 
@@ -87,7 +87,14 @@ export interface Claim {
   >[]
 }
 
-function reused(db: Reader, {treeId, parentReplyId, replaced}: Claim) {
+function reused(
+  db: Reader,
+  {
+    treeId,
+    parentReplyId,
+    replaced,
+  }: Pick<Claim, 'treeId' | 'parentReplyId' | 'replaced'>
+) {
   const heads = [
     ...replaced,
     ...(parentReplyId === null ? [] : [parentReplyId]),
@@ -138,6 +145,16 @@ function linkedAwaiting(db: Reader, treeId: string) {
   )
 }
 
+function copyToReuse(
+  db: Reader,
+  claim: Pick<Claim, 'treeId' | 'parentReplyId' | 'replaced'>
+) {
+  return (
+    reused(db, claim) ??
+    (claim.parentReplyId === null ? linkedAwaiting(db, claim.treeId) : null)
+  )
+}
+
 function countFromLinkSnapshot(
   tx: Writer,
   row: WorkingCopyRow,
@@ -156,34 +173,72 @@ function countFromLinkSnapshot(
     .run()
 }
 
+/** A claim read before its Reply is saved, when a send has no id yet. */
+export type PlannedClaim = Omit<Claim, 'replyId' | 'replacedSnapshots'> & {
+  replyId: string | null
+}
+
 /**
  * A Reply beside the first Reply in the Linked folder starts from the folder
  * as it was linked, unless its Prompt has a User edit.
  */
-function countFromSibling(tx: Writer, {treeId, replyId, parentReplyId}: Claim) {
-  const sibling = tx
-    .select({filesFrom: replies.filesFrom})
-    .from(replies)
-    .innerJoin(prompts, eq(prompts.id, replies.promptId))
-    .where(
-      and(
-        eq(replies.treeId, treeId),
-        ne(replies.id, replyId),
-        isNotNull(replies.filesFrom),
-        sql`json_array_length(${prompts.userEdit}) = 0`,
-        parentReplyId === null
-          ? isNull(prompts.parentReplyId)
-          : eq(prompts.parentReplyId, parentReplyId)
+function siblingFilesFrom(
+  db: Reader,
+  {treeId, replyId, parentReplyId}: PlannedClaim
+) {
+  return (
+    db
+      .select({filesFrom: replies.filesFrom})
+      .from(replies)
+      .innerJoin(prompts, eq(prompts.id, replies.promptId))
+      .where(
+        and(
+          eq(replies.treeId, treeId),
+          replyId === null ? undefined : ne(replies.id, replyId),
+          isNotNull(replies.filesFrom),
+          sql`json_array_length(${prompts.userEdit}) = 0`,
+          parentReplyId === null
+            ? isNull(prompts.parentReplyId)
+            : eq(prompts.parentReplyId, parentReplyId)
+        )
       )
-    )
-    .get()
+      .get()?.filesFrom ?? null
+  )
+}
 
-  if (!sibling) return
+function countFromSibling(tx: Writer, claim: Claim) {
+  const filesFrom = siblingFilesFrom(tx, claim)
+
+  if (filesFrom === null) return
 
   tx.update(replies)
-    .set({filesFrom: sibling.filesFrom})
-    .where(and(eq(replies.id, replyId), isNull(replies.filesFrom)))
+    .set({filesFrom})
+    .where(and(eq(replies.id, claim.replyId), isNull(replies.filesFrom)))
     .run()
+}
+
+/**
+ * The Snapshot a claim checks out into a folder of the app's it fills, in the
+ * order `claimWorkingCopy` and the fill pick it; undefined when the claim
+ * fills no folder.
+ */
+export function snapshotToCheckOut(
+  db: Database,
+  claim: PlannedClaim
+): string | null | undefined {
+  const found = copyToReuse(db, claim)
+
+  if (found?.filled || found?.linked) return undefined
+
+  return (
+    found?.handEdits ??
+    found?.linkSnapshot ??
+    ownFilesFrom(db, claim.replyId) ??
+    (found ? null : siblingFilesFrom(db, claim)) ??
+    (claim.parentReplyId === null
+      ? null
+      : snapshotToFill(db, claim.treeId, claim.parentReplyId).commit)
+  )
 }
 
 /**
@@ -197,9 +252,7 @@ export type AfterReply =
 export function claimWorkingCopy(tx: Writer, userData: string, claim: Claim) {
   const {treeId, replyId, parentReplyId} = claim
 
-  const found =
-    reused(tx, claim) ??
-    (parentReplyId === null ? linkedAwaiting(tx, treeId) : null)
+  const found = copyToReuse(tx, claim)
 
   const first = !found && parentReplyId === null && !hasWorkingCopy(tx, treeId)
 

@@ -2,7 +2,7 @@ import type {Transitions} from '#modules/state-machine/main'
 import type {RestorePreview, RestoreRequest} from '@uz/contract/archives'
 
 import {machine} from '#modules/state-machine/main'
-import {archiveFits} from '@uz/contract/archives'
+import {fitsOnDisk} from '@uz/contract/sizes'
 
 export type RestoreChoices = Pick<
   RestoreRequest,
@@ -183,7 +183,7 @@ const transitions = {
 
       if (!changesAnything(preview, state)) return state
 
-      if (!archiveFits(preview.needed, preview.free)) return state
+      if (!fitsOnDisk(preview.needed, preview.free)) return state
 
       return turnsDeleted(preview, state.useArchived) > 0
         ? {status: 'confirming', ...chosen(state)}

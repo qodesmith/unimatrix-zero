@@ -963,7 +963,7 @@ describe('an Archive Restore refuses', () => {
         ...NO_PERMISSION_CHOICES,
       })
     ).rejects.toThrow(
-      'Restoring this Archive needs 1 GiB free, with 1 GiB to spare, and only 512 MiB is free. Free up space, then try again.'
+      'Restoring this Archive needs 1 GiB free, and only 512 MiB is free. Free up space, then try again.'
     )
     expect(computer.trees.get(treeId)).toBeNull()
   })

@@ -2,7 +2,7 @@ import {
   ApprovalGrantSchema,
   PermissionModeSchema,
 } from '#modules/permissions/main'
-import {BytesSchema, GIB, formatSize} from '#modules/sizes/main'
+import {BytesSchema, notEnoughSpaceFor} from '#modules/sizes/main'
 import {z} from 'zod'
 
 export const ARCHIVE_EXTENSION = '.uzarchive'
@@ -43,16 +43,8 @@ export const ArchiveContentsSchema = z.strictObject({
 
 export type ArchiveContents = z.infer<typeof ArchiveContentsSchema>
 
-export function spaceNeededFor(bytes: number) {
-  return bytes + GIB
-}
-
 export function notEnoughSpace(needed: number, free: number) {
-  return `saving the Archive needs ${formatSize(spaceNeededFor(needed))} free, with ${formatSize(GIB)} to spare, and only ${formatSize(free)} is free. Save it to another drive, or free up space.`
-}
-
-export function archiveFits(bytes: number, free: number) {
-  return spaceNeededFor(bytes) <= free
+  return `${notEnoughSpaceFor('saving the Archive', needed, free)}. Save it to another drive, or free up space.`
 }
 
 const TreeTurnsSchema = z.strictObject({
@@ -135,5 +127,5 @@ export const RestoreRequestSchema = z.strictObject({
 export type RestoreRequest = z.infer<typeof RestoreRequestSchema>
 
 export function restoreNotEnoughSpace(needed: number, free: number) {
-  return `Restoring this Archive needs ${formatSize(spaceNeededFor(needed))} free, with ${formatSize(GIB)} to spare, and only ${formatSize(free)} is free. Free up space, then try again.`
+  return `${notEnoughSpaceFor('Restoring this Archive', needed, free)}. Free up space, then try again.`
 }

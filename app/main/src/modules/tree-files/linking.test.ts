@@ -5,6 +5,7 @@ import type {HostCommand} from '@uz/contract/host'
 import {openDatabase, schema} from '#modules/database/main'
 import {createTrees} from '#modules/trees/main'
 import {createTurns} from '#modules/turns/main'
+import {GIB, MIB} from '@uz/contract/sizes'
 import {DEFAULT_TREE_TOOLS} from '@uz/contract/tools'
 import {eq} from 'drizzle-orm'
 import {execFileSync} from 'node:child_process'
@@ -30,6 +31,9 @@ let picked: string | null
 let treeFiles: ReturnType<typeof createTreeFiles>
 let turns: ReturnType<typeof createTurns>
 let treeId: string
+let free: number
+let appFree: number
+let freeAsked: string[]
 
 function unused(): never {
   throw new Error('These tests open no file')
@@ -61,6 +65,11 @@ function newTreeFiles(mostLinkedFiles?: number) {
     onWaitingForGit: () => undefined,
     onFolderChanged: changed => foldersChanged.push(changed),
     mostLinkedFiles,
+    freeSpace: async folder => {
+      freeAsked.push(folder)
+
+      return folder === userData ? appFree : free
+    },
   })
 }
 
@@ -77,6 +86,9 @@ beforeEach(() => {
   foldersChanged = []
   picked = null
   gitProgram = inject('gitProgram')
+  free = 100 * GIB
+  appFree = 100 * GIB
+  freeAsked = []
 
   treeFiles = newTreeFiles()
 
@@ -1102,6 +1114,81 @@ describe('Put this Thread in the folder', () => {
     expect(failures).toEqual([])
   })
 
+  it('refuses when the folder’s disk lacks room for the Thread’s files and 1 GiB more, saying so, before it saves a Snapshot, and changes nothing', async () => {
+    const {project, inFolder, fork, forkCopy} = await twoThreads()
+    write(project, {'notes.md': 'The user’s'})
+    const inProject = bytesIn(project)
+    const threadBytes = 7
+    free = 800 * MIB
+
+    await expect(treeFiles.putThreadInFolder(treeId, fork)).rejects.toThrow(
+      'Putting this Thread in the folder needs 1 GiB free, and only 800 MiB is free on that disk. Free up space there, then try again.'
+    )
+
+    free = GIB + threadBytes - 1
+
+    await expect(treeFiles.putThreadInFolder(treeId, fork)).rejects.toThrow(
+      'Putting this Thread in the folder needs'
+    )
+    expect(freeAsked).toEqual([project, project])
+    expect(linkedFolder()?.replyId).toBe(inFolder)
+    expect(bytesIn(project)).toEqual(inProject)
+    expect(fs.existsSync(forkCopy)).toBe(true)
+    expect(
+      execFileSync(
+        gitProgram,
+        [
+          '--git-dir',
+          path.join(storesFolderOf(userData), `${treeId}.git`),
+          'for-each-ref',
+          'refs/uz/swaps/',
+        ],
+        {encoding: 'utf8'}
+      )
+    ).toBe('')
+
+    free = GIB + threadBytes
+    await treeFiles.putThreadInFolder(treeId, fork)
+
+    expect(linkedFolder()?.replyId).toBe(fork)
+  })
+
+  it('refuses when the app’s disk can’t take even an empty write, saying so, before it saves a Snapshot, and changes nothing', async () => {
+    const {project, inFolder, fork, forkCopy} = await twoThreads()
+    const inProject = bytesIn(project)
+    appFree = 800 * MIB
+
+    await expect(treeFiles.putThreadInFolder(treeId, fork)).rejects.toThrow(
+      'Putting this Thread in the folder needs 1 GiB free, and only 800 MiB is free on the app’s disk. Free up space there, then try again.'
+    )
+
+    appFree = GIB - 1
+
+    await expect(treeFiles.putThreadInFolder(treeId, fork)).rejects.toThrow(
+      'on the app’s disk'
+    )
+    expect(linkedFolder()?.replyId).toBe(inFolder)
+    expect(bytesIn(project)).toEqual(inProject)
+    expect(fs.existsSync(forkCopy)).toBe(true)
+    expect(
+      execFileSync(
+        gitProgram,
+        [
+          '--git-dir',
+          path.join(storesFolderOf(userData), `${treeId}.git`),
+          'for-each-ref',
+          'refs/uz/swaps/',
+        ],
+        {encoding: 'utf8'}
+      )
+    ).toBe('')
+
+    appFree = GIB
+    await treeFiles.putThreadInFolder(treeId, fork)
+
+    expect(linkedFolder()?.replyId).toBe(fork)
+  })
+
   it('refuses an earlier Turn, and changes nothing', async () => {
     const {first, project, inFolder} = await twoThreads()
     const inProject = bytesIn(project)
@@ -1239,6 +1326,24 @@ describe('Keep the folder in sync with the selected Thread', () => {
     await workIn(newFolder('another'))
 
     expect(linkedFolder()?.syncFailure).toBeNull()
+  })
+
+  it('says on the Tree that the folder’s disk lacks room for the shown Thread, and changes nothing', async () => {
+    const {project, inFolder, fork} = await twoThreads()
+    const inProject = bytesIn(project)
+    free = 800 * MIB
+    treeFiles.showFiles({treeId, replyId: fork})
+    treeFiles.setFolderSync(treeId, true)
+
+    await expect
+      .poll(() => linkedFolder()?.syncFailure)
+      .toEqual({
+        replyId: fork,
+        message:
+          'Putting this Thread in the folder needs 1 GiB free, and only 800 MiB is free on that disk. Free up space there, then try again.',
+      })
+    expect(linkedFolder()?.replyId).toBe(inFolder)
+    expect(bytesIn(project)).toEqual(inProject)
   })
 
   it('leaves a folder no Thread is in as it is, with no failure to tell', async () => {

@@ -124,6 +124,7 @@ function fakeMain() {
         mcpServerStatus: [],
         missingPrograms: [],
         skills: {folders: [], plugins: []},
+        disk: {level: 'ok'},
         layout: DEFAULT_LAYOUT,
         themes: BUILT_IN_THEMES,
       })
@@ -518,6 +519,20 @@ it('says a Reply re-read the whole conversation, and says nothing on another', a
     .toBeVisible()
   expect(
     screen.getByText('Re-read the whole conversation to go on').all()
+  ).toHaveLength(1)
+})
+
+it('says a Reply whose Snapshot couldn’t be written has its files not saved, and says nothing on another', async () => {
+  const screen = await renderSaved(
+    {status: 'complete', filesNotSaved: true},
+    {status: 'complete'}
+  )
+
+  await expect
+    .element(screen.getByText('Files not saved for this Reply.'))
+    .toBeVisible()
+  expect(
+    screen.getByText('Files not saved for this Reply.').all()
   ).toHaveLength(1)
 })
 

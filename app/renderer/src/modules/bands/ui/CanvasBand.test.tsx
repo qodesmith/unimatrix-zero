@@ -2,19 +2,23 @@ import type {Bridge} from '@uz/contract/bridge'
 import type {Command} from '@uz/contract/commands'
 import type {AppEvent} from '@uz/contract/events'
 import type {ProviderStatus} from '@uz/contract/providers'
+import type {DiskSpace} from '@uz/contract/storage'
 
 import {ConnectionsProvider} from '#modules/connections/main'
+import {SettingsProvider, useSettingsSheet} from '#modules/settings/main'
 import {goOffline, goOnline} from '#modules/test-online/main'
 import {CAPABILITIES} from '#modules/test-providers/main'
+import {Button} from '#shadcn/ui/button'
 import {DEFAULT_LAYOUT} from '@uz/contract/layout'
 import {DEFAULT_SETTINGS} from '@uz/contract/settings'
+import {GIB} from '@uz/contract/sizes'
 import {PRESETS} from '@uz/contract/system-prompts'
 import {BUILT_IN_THEMES} from '@uz/contract/theme'
 import {expect, it} from 'vitest'
 import {render} from 'vitest-browser-react'
 import {page, userEvent} from 'vitest/browser'
 
-import {CanvasBand} from '../main'
+import {BandsProvider, CanvasBand} from '../main'
 
 const account = {email: 'sam@example.com', plan: 'Max'}
 
@@ -35,7 +39,23 @@ function claudeStatus(
   }
 }
 
-async function renderBand(claude: ProviderStatus['status']) {
+function SettingsSheetOpen() {
+  const sheet = useSettingsSheet()
+
+  return (
+    sheet.open && (
+      <div className="mt-16">
+        <p>Settings open on {sheet.section}</p>
+        <Button onClick={() => sheet.setOpen(false)}>Close</Button>
+      </div>
+    )
+  )
+}
+
+async function renderBand(
+  claude: ProviderStatus['status'],
+  disk: DiskSpace = {level: 'ok'}
+) {
   const sent: Command[] = []
   const listeners: ((event: AppEvent) => void)[] = []
 
@@ -74,6 +94,7 @@ async function renderBand(claude: ProviderStatus['status']) {
         skills: {folders: [], plugins: []},
         layout: DEFAULT_LAYOUT,
         themes: BUILT_IN_THEMES,
+        disk,
       })
 
       return () => undefined
@@ -84,9 +105,14 @@ async function renderBand(claude: ProviderStatus['status']) {
   globalThis.window.uz = bridge
 
   await render(
-    <ConnectionsProvider>
-      <CanvasBand />
-    </ConnectionsProvider>
+    <SettingsProvider>
+      <ConnectionsProvider>
+        <BandsProvider>
+          <CanvasBand />
+          <SettingsSheetOpen />
+        </BandsProvider>
+      </ConnectionsProvider>
+    </SettingsProvider>
   )
 
   function tell(event: AppEvent) {
@@ -164,4 +190,30 @@ it('stops signing in again when its dialog is closed midway', async () => {
 
   await expect.element(page.getByRole('dialog')).not.toBeInTheDocument()
   expect(main.sent).toContainEqual({type: 'sign-in.cancel', provider: 'claude'})
+})
+
+it('dismisses a low disk band but not a critical one, and opens Settings → Storage from either', async () => {
+  const main = await renderBand('ready', {level: 'low', free: 3 * GIB})
+  const band = page.getByRole('status')
+  const settings = page.getByText('Settings open on Storage')
+  await expect.element(band).toBeVisible()
+
+  await page.getByRole('button', {name: 'See what’s using space →'}).click()
+  await expect.element(settings).toBeVisible()
+  await page.getByRole('button', {name: 'Close'}).click()
+
+  await page.getByRole('button', {name: 'Dismiss'}).click()
+  await expect.element(band).not.toBeInTheDocument()
+
+  main.tell({
+    type: 'DISK_SPACE_CHANGED',
+    disk: {level: 'critical', free: GIB / 2},
+  })
+  await expect.element(band).toBeVisible()
+  await expect
+    .element(page.getByRole('button', {name: 'Dismiss'}))
+    .not.toBeInTheDocument()
+
+  await page.getByRole('button', {name: 'See what’s using space →'}).click()
+  await expect.element(settings).toBeVisible()
 })

@@ -2,6 +2,8 @@ import {bridge} from '#modules/bridge/main'
 import {useEffect} from 'react'
 import {toast} from 'sonner'
 
+import {howToFix} from './snapshots-words'
+
 const DOWNLOAD_TOAST = 'snapshots-download'
 
 export function SnapshotsWaiting() {
@@ -19,8 +21,7 @@ export function SnapshotsWaiting() {
         if (event.type === 'SNAPSHOTS_DOWNLOAD_FAILED') {
           toast('File history couldn’t download', {
             id: DOWNLOAD_TOAST,
-            description:
-              'Unimatrix Zero can’t keep your files as they stood at each Reply until it does. Check your internet connection, then try again.',
+            description: `Unimatrix Zero can’t keep your files as they stood at each Reply until it does. ${howToFix(event)}`,
             duration: Infinity,
             action: {
               label: 'Try again',

@@ -10,6 +10,7 @@ import type {Prompt, Reply} from '@uz/contract/turns'
 import type {ReactNode} from 'react'
 import type {Locator} from 'vitest/browser'
 
+import {BandsProvider} from '#modules/bands/main'
 import {ConnectionsProvider} from '#modules/connections/main'
 import {LayoutProvider} from '#modules/layout/main'
 import {McpServersProvider} from '#modules/mcp-servers/main'
@@ -234,6 +235,7 @@ function fakeMain(saved: Saved) {
       mcpServerStatus: [],
       missingPrograms: [],
       skills: {folders: [], plugins: []},
+      disk: {level: 'ok'},
       layout: DEFAULT_LAYOUT,
       themes: BUILT_IN_THEMES,
     }
@@ -439,9 +441,11 @@ function Providers({children}: {children: ReactNode}) {
                 <LiveReplies>
                   <TreeFilesProvider>
                     <SummariesProvider>
-                      <RenderProbe />
-                      <div style={{height: '100vh'}}>{children}</div>
-                      <SummaryPanel />
+                      <BandsProvider>
+                        <RenderProbe />
+                        <div style={{height: '100vh'}}>{children}</div>
+                        <SummaryPanel />
+                      </BandsProvider>
                     </SummariesProvider>
                   </TreeFilesProvider>
                 </LiveReplies>

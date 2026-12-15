@@ -5,6 +5,7 @@ import type {Swap} from './swap-rows'
 import type {WorkingCopyRow} from './working-copies'
 
 import {schema} from '#modules/database/main'
+import {fitsOnDisk, notEnoughSpaceFor} from '@uz/contract/sizes'
 import {eq} from 'drizzle-orm'
 import {randomUUID, randomUUIDv7} from 'node:crypto'
 import fs from 'node:fs'
@@ -23,6 +24,7 @@ import {
 import {createFolderSync} from './folder-sync'
 import {leftOutOf} from './ignored'
 import {heldAfter, snapshotToFill} from './snapshot-rows'
+import {snapshotSize} from './space'
 import {WRITING, saveSwap, undoSwap} from './swap-rows'
 import {
   dropSwapSnapshot,
@@ -55,6 +57,14 @@ function folderGone(folder: string) {
   return `The folder ${folder} is gone. Put it back, then try again.`
 }
 
+function folderLacksSpace(needed: number, free: number) {
+  return `${notEnoughSpaceFor('Putting this Thread in the folder', needed, free)} on that disk. Free up space there, then try again.`
+}
+
+function appDiskLacksSpace(free: number) {
+  return `${notEnoughSpaceFor('Putting this Thread in the folder', 0, free)} on the app’s disk. Free up space there, then try again.`
+}
+
 interface FolderSwapsDeps {
   db: Database
   userData: string
@@ -64,6 +74,7 @@ interface FolderSwapsDeps {
   report: (error: Error) => void
   forgetFolder: (folder: string) => void
   onFolderChanged: (treeId: string) => void
+  freeSpace: (folder: string) => Promise<number>
 }
 
 function refuseUnconfirmed(
@@ -91,6 +102,7 @@ export function createFolderSwaps({
   report,
   forgetFolder,
   onFolderChanged,
+  freeSpace,
 }: FolderSwapsDeps) {
   function storeOf(treeId: string) {
     return storeOfTree(userData, treeId)
@@ -107,6 +119,18 @@ export function createFolderSwaps({
       index: indexOf(treeId, id),
       excludesFrom: folder,
     }
+  }
+
+  function lastSaved(
+    treeId: string,
+    replyId: string,
+    incoming: WorkingCopyRow | null
+  ) {
+    return (
+      incoming?.handEdits ??
+      incoming?.linkSnapshot ??
+      snapshotToFill(db, treeId, replyId).commit
+    )
   }
 
   async function incomingFiles(
@@ -127,10 +151,7 @@ export function createFolderSwaps({
     }
 
     return {
-      commit:
-        incoming?.handEdits ??
-        incoming?.linkSnapshot ??
-        snapshotToFill(db, treeId, replyId).commit,
+      commit: lastSaved(treeId, replyId, incoming),
       linkSnapshot: incoming?.linkSnapshot ?? null,
     }
   }
@@ -172,6 +193,22 @@ export function createFolderSwaps({
     removeWorkingCopy(userData, incoming.folder).catch(caught => {
       report(errorOf(caught))
     })
+  }
+
+  async function refuseUnfitFolder(
+    treeId: string,
+    folder: string,
+    entering: string | null
+  ) {
+    const needed = await snapshotSize(git, storeOf(treeId), entering)
+    const free = await freeSpace(folder)
+
+    if (!fitsOnDisk(needed, free))
+      throw new Error(folderLacksSpace(needed, free))
+
+    const appFree = await freeSpace(userData)
+
+    if (!fitsOnDisk(0, appFree)) throw new Error(appDiskLacksSpace(appFree))
   }
 
   async function switchBack(copy: VersionedFolder, left: string) {
@@ -270,6 +307,12 @@ export function createFolderSwaps({
     }
 
     if (!fs.existsSync(folder)) throw new Error(folderGone(folder))
+
+    await refuseUnfitFolder(
+      treeId,
+      folder,
+      lastSaved(treeId, replyId, incoming)
+    )
 
     const linkedId = linked?.id ?? randomUUIDv7()
     const copy = inFolder(treeId, folder, linkedId)

@@ -35,6 +35,7 @@ const FAILURE_LINES: Record<
 > = {
   'download-failed': provider =>
     `Couldn’t get ${PROVIDER_NAMES[provider]} ready. Check your internet connection and try again.`,
+  'no-space': (_provider, failure) => failure.message,
   'no-answer': provider =>
     `Sign-in didn’t finish on ${PROVIDER_NAMES[provider]}’s page. Try again.`,
   'plan-refused': provider => ABOUT[provider].refused,

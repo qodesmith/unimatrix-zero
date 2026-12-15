@@ -18,12 +18,10 @@ import type {PermissionMode} from '@uz/contract/permissions'
 import type {Collection} from '@uz/contract/trees'
 
 import {schema} from '#modules/database/main'
+import {freeOn} from '#modules/disk-space/main'
 import {newCopyFolder} from '#modules/tree-files/main'
-import {
-  ARCHIVE_EXTENSION,
-  archiveFits,
-  restoreNotEnoughSpace,
-} from '@uz/contract/archives'
+import {ARCHIVE_EXTENSION, restoreNotEnoughSpace} from '@uz/contract/archives'
+import {fitsOnDisk} from '@uz/contract/sizes'
 import {eq} from 'drizzle-orm'
 import {randomUUID} from 'node:crypto'
 import fs from 'node:fs/promises'
@@ -32,7 +30,6 @@ import path from 'node:path'
 import {checkAttachmentFiles, checkTree} from './checks'
 import {compareTrees, keptLinkOf} from './compare'
 import {ARCHIVE_PATHS, ArchivedTreeSchema} from './format'
-import {freeOn} from './free-space'
 import {UnreadableArchive, readArchive} from './reader'
 import {insertLibraryAndThemes, readAppData} from './restore-app-data'
 import {
@@ -349,7 +346,7 @@ export function createRestore(deps: RestoreDeps) {
     const free = await freeSpace(userData)
     const needed = bytesNeeded(reader, writing, appData !== null)
 
-    if (!archiveFits(needed, free)) {
+    if (!fitsOnDisk(needed, free)) {
       throw new Error(restoreNotEnoughSpace(needed, free))
     }
 

@@ -182,6 +182,11 @@ export function ReplyView({
       {blockAt(content.length)}
       {asidesAt(content.length)}
       {!streaming && <ChangedFiles reply={reply} content={content} />}
+      {reply.filesNotSaved && (
+        <span className="text-xs text-muted-foreground">
+          Files not saved for this Reply.
+        </span>
+      )}
       {streaming && <StreamingLine replyId={reply.id} />}
       <StatusLine status={status} />
     </article>

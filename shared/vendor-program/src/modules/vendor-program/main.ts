@@ -1,6 +1,7 @@
 import type {SignInRequest} from '@uz/contract/host'
 import type {SignInUpdate} from '@uz/contract/providers'
 
+import {fitsOnDisk, notEnoughSpaceFor} from '@uz/contract/sizes'
 import {createHash} from 'node:crypto'
 import {createReadStream} from 'node:fs'
 import fs from 'node:fs/promises'
@@ -17,6 +18,36 @@ export type ProgramTarget = NonNullable<SignInRequest['program']>
 interface ReadyOptions {
   signal: AbortSignal
   fetch?: typeof globalThis.fetch
+  freeSpace?: (place: string) => Promise<number>
+}
+
+export class NotEnoughSpace extends Error {
+  readonly bytes: number
+  readonly free: number
+
+  constructor(bytes: number, free: number) {
+    super(`${notEnoughSpaceFor('The download', bytes, free)}.`)
+    this.bytes = bytes
+    this.free = free
+  }
+}
+
+/** On the disk of the nearest folder that exists, since `place` may not yet. */
+async function freeSpaceAt(place: string): Promise<number> {
+  try {
+    const {bavail, bsize} = await fs.statfs(place)
+
+    return bavail * bsize
+  } catch (error) {
+    const parent = path.dirname(place)
+
+    const missing =
+      error instanceof Error && 'code' in error && error.code === 'ENOENT'
+
+    if (!missing || parent === place) throw error
+
+    return freeSpaceAt(parent)
+  }
 }
 
 async function sha256Of(file: string) {
@@ -76,11 +107,17 @@ async function unpackInPlace(
  */
 export async function* getProgramReady(
   target: ProgramTarget,
-  {signal, fetch = globalThis.fetch}: ReadyOptions
+  {signal, fetch = globalThis.fetch, freeSpace = freeSpaceAt}: ReadyOptions
 ): AsyncGenerator<DownloadProgress> {
   if (await isInPlace(target)) return
 
   const {build} = target
+  const free = await freeSpace(target.path)
+
+  if (!fitsOnDisk(build.size, free)) {
+    throw new NotEnoughSpace(build.size, free)
+  }
+
   const partial = `${target.path}.download`
   await fs.mkdir(path.dirname(target.path), {recursive: true})
 

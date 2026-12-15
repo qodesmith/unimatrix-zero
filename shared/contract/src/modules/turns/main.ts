@@ -29,6 +29,7 @@ export {
   ContentCutBackEvent,
   ContextCompactedEvent,
   FilesChangedEvent,
+  FilesNotSavedEvent,
   FolderChangedEvent,
   OutsideSandboxBlockedEvent,
   PromptSchema,

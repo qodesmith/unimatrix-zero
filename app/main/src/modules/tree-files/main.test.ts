@@ -404,7 +404,7 @@ it('never starts a Reply that was stopped with every other in its Tree while the
   expect(hostCommands).toEqual([])
 })
 
-it('reports a Snapshot it can’t take, leaves the Reply as it finished, and takes it before the next Reply starts', async () => {
+it('reports a Snapshot it can’t take, leaves the Reply as it finished but marked Files not saved, tells the window, and takes it before the next Reply starts', async () => {
   const replyId = send(null)
   const store = path.join(userData, 'tree-stores', `${treeId}.git`)
   aiWrites(replyId, 'a.txt', 'one')
@@ -415,7 +415,12 @@ it('reports a Snapshot it can’t take, leaves the Reply as it finished, and tak
 
   expect(failures).toHaveLength(1)
   expect(snapshotOf(replyId)).toBeNull()
-  expect(turns.list(treeId).replies).toMatchObject([{status: 'complete'}])
+  expect(turns.list(treeId).replies).toMatchObject([
+    {status: 'complete', filesNotSaved: true},
+  ])
+  expect(published.filter(event => event.type === 'FILES_NOT_SAVED')).toEqual([
+    {type: 'FILES_NOT_SAVED', treeId, replyId},
+  ])
 
   fs.rmSync(store)
   const next = send(replyId)
