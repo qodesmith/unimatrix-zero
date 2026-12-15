@@ -61,6 +61,10 @@ function folderLacksSpace(needed: number, free: number) {
   return `${notEnoughSpaceFor('Putting this Thread in the folder', needed, free)} on that disk. Free up space there, then try again.`
 }
 
+function appDiskLacksSpace(free: number) {
+  return `${notEnoughSpaceFor('Putting this Thread in the folder', 0, free)} on the app’s disk. Free up space there, then try again.`
+}
+
 interface FolderSwapsDeps {
   db: Database
   userData: string
@@ -201,6 +205,10 @@ export function createFolderSwaps({
 
     if (!fitsOnDisk(needed, free))
       throw new Error(folderLacksSpace(needed, free))
+
+    const appFree = await freeSpace(userData)
+
+    if (!fitsOnDisk(0, appFree)) throw new Error(appDiskLacksSpace(appFree))
   }
 
   async function switchBack(copy: VersionedFolder, left: string) {

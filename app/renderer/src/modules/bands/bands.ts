@@ -90,7 +90,7 @@ export function wordsOf(band: Band): Words {
       }
     case 'critical-disk':
       return {
-        headline: `Your disk is almost out of space (${formatSize(band.free)} left).`,
+        headline: `Your disk is almost full (${formatSize(band.free)} left).`,
         detail:
           'Replies keep running, but anything that needs more room on it is refused until you free up space.',
         warns: true,

@@ -171,7 +171,7 @@ it('refuses the first Prompt of a Tree while 1 GiB isn’t free, saying so, and 
   const before = treeNow()
 
   await expect(send(null)).rejects.toThrow(
-    'Sending this Prompt needs 1 GiB free, with 1 GiB to spare, and only 800 MiB is free. Free up space, then send it again.'
+    'Sending this Prompt needs 1 GiB free, and only 800 MiB is free. Free up space, then send it again.'
   )
   expect(treeNow()).toEqual(before)
   expect(freeAsked).toEqual([userData])
@@ -226,7 +226,7 @@ it('refuses a Retry that must fill a new Working copy while 1 GiB isn’t free, 
   const before = treeNow()
 
   await expect(retry(failed)).rejects.toThrow(
-    'Retrying this Reply needs 1 GiB free, with 1 GiB to spare, and only 800 MiB is free. Free up space, then Retry.'
+    'Retrying this Reply needs 1 GiB free, and only 800 MiB is free. Free up space, then Retry.'
   )
   expect(treeNow()).toEqual(before)
 

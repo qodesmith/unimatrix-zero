@@ -133,7 +133,7 @@ it.each([
   ],
   [
     {kind: 'critical-disk', free: GIB / 2},
-    'Your disk is almost out of space (512 MiB left).',
+    'Your disk is almost full (512 MiB left).',
     'Replies keep running, but anything that needs more room on it is refused until you free up space.',
   ],
 ] satisfies [Band, string, string][])(
