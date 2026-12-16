@@ -6,7 +6,7 @@ export const REFRESH_IDLE_MS = 60 * 1000
 
 interface Held {
   session: Promise<ClaudeSession>
-  reading: number
+  reads: number
   wake: (() => void) | null
   closeSoon: boolean
   closed: PromiseWithResolvers<void>
@@ -44,9 +44,9 @@ export function createRefreshSession({open, whenIdle}: RefreshDeps) {
   }
 
   function release(held: Held) {
-    held.reading -= 1
+    held.reads -= 1
 
-    if (held.reading > 0) return
+    if (held.reads > 0) return
 
     if (held.closeSoon) {
       void close(held)
@@ -63,7 +63,7 @@ export function createRefreshSession({open, whenIdle}: RefreshDeps) {
     if (!current && asked) {
       current = {
         session: open(vendorProgram),
-        reading: 0,
+        reads: 0,
         wake: null,
         closeSoon: false,
         closed: Promise.withResolvers(),
@@ -76,7 +76,7 @@ export function createRefreshSession({open, whenIdle}: RefreshDeps) {
 
     held.wake?.()
     held.wake = null
-    held.reading += 1
+    held.reads += 1
 
     return held
   }
@@ -114,7 +114,7 @@ export function createRefreshSession({open, whenIdle}: RefreshDeps) {
 
       retire(held)
 
-      if (held.reading === 0) void close(held)
+      if (held.reads === 0) void close(held)
 
       await held.closed.promise
     },

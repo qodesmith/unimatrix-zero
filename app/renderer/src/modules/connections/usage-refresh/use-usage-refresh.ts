@@ -1,3 +1,4 @@
+import type {UsageRefreshEvent} from './machine'
 import type {ProviderId} from '@uz/contract/providers'
 
 import {bridge} from '#modules/bridge/main'
@@ -19,7 +20,7 @@ export function useUsageRefresh(provider: ProviderId) {
   )
 
   const refresh = useCallback(() => {
-    function send(event: Parameters<typeof withUsageRefresh>[2]) {
+    function send(event: UsageRefreshEvent) {
       const before = store.state
       const after = withUsageRefresh(before, provider, event)
 

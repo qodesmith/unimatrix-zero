@@ -60,7 +60,6 @@ export function createUsage({db, publish, now, readUsage}: UsageOptions) {
 
     const last = parsed(row)
     const kept = partial ? merged(last?.windows ?? [], windows) : windows
-    // Claude saying its read is gone brings no figures.
     const broughtNothing = partial && windows.length === 0
 
     const usage: Usage = {
