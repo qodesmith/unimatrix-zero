@@ -52,10 +52,11 @@ export type {
 export type {
   ReportProblem,
   ReportProblemChoice,
+  ReportRequest,
   ReportSendResult,
 } from './reports'
 
-export {ReportProblemChoiceSchema} from './reports'
+export {ReportProblemChoiceSchema, lacksDescription} from './reports'
 
 export type {SummaryPlan} from './summaries'
 

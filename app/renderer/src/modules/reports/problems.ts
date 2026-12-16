@@ -1,11 +1,13 @@
 import type {
   ReportProblem,
   ReportProblemChoice,
+  ReportRequest,
   ReportSendResult,
 } from '@uz/contract/commands'
 import type {Crash} from '@uz/contract/diagnostics'
 import type {ProviderId} from '@uz/contract/providers'
 
+import {lacksDescription} from '@uz/contract/commands'
 import {PROVIDER_NAMES} from '@uz/contract/providers'
 
 /** Where "Report a problem…" was opened from, which picks its problem. */
@@ -20,17 +22,11 @@ export type NotSentReason = Extract<
   {status: 'not-sent'}
 >['reason']
 
-/** What the user picked and wrote, which main builds the Report from. */
-export interface ReportRequest {
-  problem: ReportProblemChoice
-  description: string
-}
-
 const MINUTE_MS = 60_000
 
-const HOUR = 60
+const MINUTES_IN_HOUR = 60
 
-const DAY = 24 * HOUR
+const MINUTES_IN_DAY = 24 * MINUTES_IN_HOUR
 
 function counted(count: number, unit: string) {
   return count === 1 ? `1 ${unit} ago` : `${count} ${unit}s ago`
@@ -41,11 +37,12 @@ function howLongAgo(at: string, now: number) {
 
   if (minutes < 1) return 'just now'
 
-  if (minutes < HOUR) return counted(minutes, 'minute')
+  if (minutes < MINUTES_IN_HOUR) return counted(minutes, 'minute')
 
-  if (minutes < DAY) return counted(Math.floor(minutes / HOUR), 'hour')
+  if (minutes < MINUTES_IN_DAY)
+    return counted(Math.floor(minutes / MINUTES_IN_HOUR), 'hour')
 
-  const days = Math.floor(minutes / DAY)
+  const days = Math.floor(minutes / MINUTES_IN_DAY)
 
   return days === 1 ? 'yesterday' : counted(days, 'day')
 }
@@ -133,7 +130,7 @@ export function preselected(
 
 /** Why Send is off: a Report with no problem holds only what the user wrote. */
 export function sendBlocker({problem, description}: ReportRequest) {
-  if (problem === 'none' && description.trim() === '') {
+  if (lacksDescription({problem, description})) {
     return 'Write what went wrong to send this report.'
   }
 

@@ -20,10 +20,7 @@ const CountsSchema = z.array(
 type Counts = z.infer<typeof CountsSchema>
 
 /** Where a Report came from: its app version, and its platform and arch. */
-export interface Occurrence {
-  version: string
-  system: string
-}
+export type Occurrence = Pick<Counts[number], 'version' | 'system'>
 
 export function isOccurrences(body: string): boolean {
   return body.startsWith(MARKER)

@@ -1,6 +1,6 @@
 import type {Transitions} from '#modules/state-machine/main'
-import type {NotSentReason, ReportRequest} from '../problems'
-import type {ReportSendResult} from '@uz/contract/commands'
+import type {NotSentReason} from '../problems'
+import type {ReportRequest, ReportSendResult} from '@uz/contract/commands'
 
 import {machine} from '#modules/state-machine/main'
 

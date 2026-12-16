@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import {z} from 'zod'
 
 /** Oldest dropped past this, so the file stays small. */
-const KEPT = 100
+const MOST_KEPT = 100
 
 const SentReportSchema = z.strictObject({
   issue: z.int().positive(),
@@ -45,7 +45,7 @@ export function sentRecord(file: string) {
 
       fs.writeFileSync(
         temporary,
-        JSON.stringify([...read(), report].slice(-KEPT), null, 2)
+        JSON.stringify([...read(), report].slice(-MOST_KEPT), null, 2)
       )
       fs.renameSync(temporary, file)
     },

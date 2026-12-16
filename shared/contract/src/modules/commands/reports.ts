@@ -2,7 +2,7 @@ import {
   DiagnosticEntrySchema,
   FingerprintSchema,
 } from '#modules/diagnostics/main'
-import {DESCRIPTION_MAX_LENGTH} from '#modules/reports/main'
+import {DESCRIPTION_MAX_LENGTH, cleanDescription} from '#modules/reports/main'
 import {z} from 'zod'
 
 /** A problem from Diagnostics, by its fingerprint, or none at all. */
@@ -20,12 +20,14 @@ const ReportRequestSchema = z.strictObject({
   description: z.string().max(DESCRIPTION_MAX_LENGTH),
 })
 
-/** A Report with no problem picked holds only what the user wrote. */
-function hasDescription({
-  problem,
-  description,
-}: z.infer<typeof ReportRequestSchema>) {
-  return problem !== 'none' || description.trim() !== ''
+export type ReportRequest = z.infer<typeof ReportRequestSchema>
+
+/**
+ * A Report with no problem picked holds only what the user wrote, so it can't
+ * be made until the description has something left once cleaned.
+ */
+export function lacksDescription({problem, description}: ReportRequest) {
+  return problem === 'none' && cleanDescription(description) === null
 }
 
 const NEEDS_DESCRIPTION = {
@@ -44,16 +46,16 @@ const ReportsPreviewCommand = ReportRequestSchema.extend({
 
 const ReportsSendCommand = ReportRequestSchema.extend({
   type: z.literal('reports.send'),
-}).refine(hasDescription, NEEDS_DESCRIPTION)
+}).refine(request => !lacksDescription(request), NEEDS_DESCRIPTION)
 
 const ReportsCopyCommand = ReportRequestSchema.extend({
   type: z.literal('reports.copy'),
-}).refine(hasDescription, NEEDS_DESCRIPTION)
+}).refine(request => !lacksDescription(request), NEEDS_DESCRIPTION)
 
 /** Copies the Report too, since a long one leaves the page's body empty. */
 const ReportsOpenIssueCommand = ReportRequestSchema.extend({
   type: z.literal('reports.open-issue'),
-}).refine(hasDescription, NEEDS_DESCRIPTION)
+}).refine(request => !lacksDescription(request), NEEDS_DESCRIPTION)
 
 export const REPORT_COMMANDS = [
   ReportsProblemsCommand,

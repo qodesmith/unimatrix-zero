@@ -1,3 +1,4 @@
+import {FingerprintSchema, VersionSchema} from '#modules/diagnostics/main'
 import {z} from 'zod'
 
 export const PlatformSchema = z.enum([
@@ -61,8 +62,8 @@ export type ReportsChannel = z.infer<typeof ReportsChannelSchema>
  */
 const FixedSchema = z.strictObject({
   issue: z.int().positive(),
-  version: z.string().regex(/^\d+\.\d+\.\d+/),
-  fingerprints: z.array(z.string().regex(/^fp-[\da-f]{8}$/)),
+  version: VersionSchema,
+  fingerprints: z.array(FingerprintSchema),
   duplicates: z.array(z.int().positive()),
 })
 

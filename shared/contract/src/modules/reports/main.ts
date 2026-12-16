@@ -101,7 +101,7 @@ export function reportLabels({error}: Report): string[] {
   return error === null ? ['needs-triage', 'no-error'] : ['needs-triage']
 }
 
-function code(value: string | number | null): string {
+function inlineCode(value: string | number | null): string {
   return value === null ? 'none' : `\`${value}\``
 }
 
@@ -111,7 +111,7 @@ function errorSection(error: ReportError | null): string {
   const exit =
     error.exit === null
       ? 'none'
-      : `${code(error.exit.reason)}, code ${code(error.exit.code)}`
+      : `${inlineCode(error.exit.reason)}, code ${inlineCode(error.exit.code)}`
 
   const frames = error.frames
     .map(({module, function: name, line, column}) => {
@@ -122,12 +122,12 @@ function errorSection(error: ReportError | null): string {
   return [
     '## The problem',
     '',
-    `- Process: ${code(error.process)}${error.fatal ? ', crashed' : ''}`,
+    `- Process: ${inlineCode(error.process)}${error.fatal ? ', crashed' : ''}`,
     `- Exit: ${exit}`,
-    `- Error class: ${code(error.errorClass)}`,
-    `- Error code: ${code(error.code)}`,
-    `- Causes: ${error.causes.map(code).join(', ') || 'none'}`,
-    `- Fingerprint: ${code(error.fingerprint)}`,
+    `- Error class: ${inlineCode(error.errorClass)}`,
+    `- Error code: ${inlineCode(error.code)}`,
+    `- Causes: ${error.causes.map(inlineCode).join(', ') || 'none'}`,
+    `- Fingerprint: ${inlineCode(error.fingerprint)}`,
     '',
     '### The app’s own stack frames',
     '',
@@ -155,16 +155,16 @@ function appSection(report: Report): string {
   const provider =
     report.provider === null
       ? 'none'
-      : `${code(report.provider)}, program ${code(report.vendorVersion)}`
+      : `${inlineCode(report.provider)}, program ${inlineCode(report.vendorVersion)}`
 
   return [
     '## The app',
     '',
-    `- Version: ${code(report.appVersion)}`,
-    `- Electron: ${code(report.electronVersion)}`,
-    `- System: ${code(`${report.platform}-${report.arch}`)}`,
+    `- Version: ${inlineCode(report.appVersion)}`,
+    `- Electron: ${inlineCode(report.electronVersion)}`,
+    `- System: ${inlineCode(`${report.platform}-${report.arch}`)}`,
     `- Provider: ${provider}`,
-    `- Doing: ${code(report.group)}, last command ${code(report.lastCommand)}`,
+    `- Doing: ${inlineCode(report.group)}, last command ${inlineCode(report.lastCommand)}`,
   ].join('\n')
 }
 

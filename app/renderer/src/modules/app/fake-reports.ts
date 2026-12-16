@@ -5,6 +5,8 @@ import type {
   ReportProblem,
 } from '@uz/contract/commands'
 
+import {lacksDescription} from '@uz/contract/commands'
+
 export type ReportCommand = Extract<Command, {type: `reports.${string}`}>
 
 export function isReportCommand(command: Command): command is ReportCommand {
@@ -54,7 +56,7 @@ export function fakeReports() {
         return {ok: true, value: {problems: problems()}}
       case 'reports.preview': {
         const {problem, description} = command
-        const none = problem === 'none' && description.trim() === ''
+        const none = lacksDescription({problem, description})
 
         return {
           ok: true,

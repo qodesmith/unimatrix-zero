@@ -1,6 +1,6 @@
-import type {ReportRequest} from '../problems'
 import type {ReportEvent} from './machine'
 import type {Bridge} from '@uz/contract/bridge'
+import type {ReportRequest} from '@uz/contract/commands'
 
 type Send = (event: ReportEvent) => void
 

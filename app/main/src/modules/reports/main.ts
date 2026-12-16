@@ -1,5 +1,9 @@
 import type {Fetch} from './relay'
-import type {ReportProblem, ReportSendResult} from '@uz/contract/commands'
+import type {
+  ReportProblem,
+  ReportProblemChoice,
+  ReportSendResult,
+} from '@uz/contract/commands'
 import type {About, DiagnosticEntry} from '@uz/contract/diagnostics'
 import type {ReportsChannel} from '@uz/contract/manifest'
 import type {ProviderId} from '@uz/contract/providers'
@@ -20,7 +24,6 @@ import {RELAY_TIMEOUT_MS, postReport} from './relay'
 import {sentRecord} from './sent-record'
 
 export interface ReportsDeps {
-  /** Diagnostics' entries. */
   entries: () => DiagnosticEntry[]
   about: About
   vendorVersion: (provider: ProviderId) => string
@@ -32,7 +35,6 @@ export interface ReportsDeps {
   newId: () => string
   clipboard: Pick<Clipboard, 'writeText'>
   openExternal: (url: string) => Promise<void>
-  /** The window's last command in the minute before now, if there was one. */
   lastCommand: () => string | null
   /** The record of sent Reports, outside Diagnostics. */
   sentFile: string
@@ -42,7 +44,7 @@ export interface ReportsDeps {
 export type Reports = ReturnType<typeof createReports>
 
 /** What the picker offers: the newest of each problem. */
-const LISTED = 10
+const MOST_LISTED = 10
 
 const COMMAND_NAMES = new Set<string>(
   CommandSchema.options.map(command => command.def.shape.type.value)
@@ -94,7 +96,7 @@ export function createReports(deps: ReportsDeps) {
     for (const entry of newestFirst(deps.entries())) {
       const fingerprint = fingerprintOf(entry)
 
-      if (!seen.has(fingerprint) && listed.length < LISTED) {
+      if (!seen.has(fingerprint) && listed.length < MOST_LISTED) {
         seen.add(fingerprint)
         listed.push({
           at: entry.at,
@@ -112,7 +114,7 @@ export function createReports(deps: ReportsDeps) {
     return listed
   }
 
-  function fromProblem(problem: string) {
+  function fromProblem(problem: ReportProblemChoice) {
     if (problem === 'none') {
       return {provider: null, lastCommand: deps.lastCommand(), error: null}
     }
@@ -131,7 +133,10 @@ export function createReports(deps: ReportsDeps) {
   }
 
   /** Null when the problem is no longer in Diagnostics. */
-  function assemble(problem: string, description: string): Report | null {
+  function assemble(
+    problem: ReportProblemChoice,
+    description: string
+  ): Report | null {
     const picked = fromProblem(problem)
 
     if (picked === null) return null
@@ -203,7 +208,7 @@ export function createReports(deps: ReportsDeps) {
     }
   }
 
-  async function copy(problem: string, description: string) {
+  async function copy(problem: ReportProblemChoice, description: string) {
     const report = assemble(problem, description)
 
     if (report === null) return null
@@ -217,7 +222,7 @@ export function createReports(deps: ReportsDeps) {
     problems,
 
     /** Null when the problem is no longer in Diagnostics. */
-    preview(problem: string, description: string) {
+    preview(problem: ReportProblemChoice, description: string) {
       const report = assemble(problem, description)
 
       if (report === null) return null
@@ -236,7 +241,7 @@ export function createReports(deps: ReportsDeps) {
     },
 
     /** Null when the problem is no longer in Diagnostics. */
-    async send(problem: string, description: string) {
+    async send(problem: ReportProblemChoice, description: string) {
       const report = assemble(problem, description)
 
       return report === null ? null : sendAssembled(report)
@@ -245,7 +250,7 @@ export function createReports(deps: ReportsDeps) {
     copy,
 
     /** Copies it too, since a long Report leaves the page's body empty. */
-    async openIssue(problem: string, description: string) {
+    async openIssue(problem: ReportProblemChoice, description: string) {
       const report = await copy(problem, description)
 
       if (report === null) return null
