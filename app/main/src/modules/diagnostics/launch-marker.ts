@@ -1,10 +1,11 @@
+import {DiagnosticEntrySchema} from '@uz/contract/diagnostics'
 import fs from 'node:fs'
 import path from 'node:path'
 import {z} from 'zod'
 
 const MarkerSchema = z.strictObject({
   launchedAt: z.iso.datetime(),
-  appVersion: z.string(),
+  appVersion: DiagnosticEntrySchema.shape.appVersion,
 })
 
 export type Launch = z.infer<typeof MarkerSchema>

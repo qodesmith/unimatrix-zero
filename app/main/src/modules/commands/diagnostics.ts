@@ -1,6 +1,6 @@
 import type {Handlers} from './handlers'
 
-type DiagnosticsCommand = `diagnostics.${string}` | 'crash.dismiss'
+type DiagnosticsCommand = `diagnostics.${string}`
 
 export const diagnosticsHandlers = {
   'diagnostics.copy': async (_command, {diagnostics, clipboard}) => {
@@ -31,7 +31,7 @@ export const diagnosticsHandlers = {
     return {}
   },
 
-  'crash.dismiss': (_command, {diagnostics, publish}) => {
+  'diagnostics.dismiss-crash': (_command, {diagnostics, publish}) => {
     diagnostics.dismissCrash()
     publish({type: 'CRASH_CHANGED', crash: null})
 

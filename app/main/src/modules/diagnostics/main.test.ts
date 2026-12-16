@@ -212,6 +212,7 @@ function watchedWindow() {
   ) => void)[] = []
 
   let reloads = 0
+  const waits: {ms: number; run: () => void}[] = []
 
   watchRendererCrashes({
     contents: {
@@ -227,11 +228,15 @@ function watchedWindow() {
       published.push(event)
     },
     now: () => clock,
+    wait: (ms, run) => {
+      waits.push({ms, run})
+    },
   })
 
   return {
     diagnostics,
     published,
+    waits,
     gone(reason: RenderProcessGoneDetails['reason'], exitCode = 0) {
       for (const listener of listeners) {
         listener(fromPartial<ElectronEvent>({}), {reason, exitCode})
@@ -270,22 +275,33 @@ it('neither records nor reloads a renderer that exited cleanly', () => {
   expect(window.reloads()).toBe(0)
 })
 
-it.each([
-  ['leaves the window crashed when it crashes again just under', -1, 1],
-  ['reloads the window again when it crashes again', 0, 2],
-])(
-  '%s 10 s after its reload, so a crash at load never loops',
-  (_case, offset, reloads) => {
-    const window = watchedWindow()
-    window.gone('crashed')
-    later(RELOAD_GUARD_MS + offset)
+it('reloads a window that crashes again just under 10 s after its reload only once 10 s more pass, so a crash at load never spins', () => {
+  const window = watchedWindow()
+  window.gone('crashed')
+  later(RELOAD_GUARD_MS - 1)
 
-    window.gone('oom')
+  window.gone('oom')
+  window.gone('oom')
 
-    expect(exported(window.diagnostics)).toHaveLength(2)
-    expect(window.reloads()).toBe(reloads)
-  }
-)
+  expect(exported(window.diagnostics)).toHaveLength(3)
+  expect(window.reloads()).toBe(1)
+  expect(window.waits.map(({ms}) => ms)).toEqual([RELOAD_GUARD_MS])
+
+  window.waits[0]?.run()
+
+  expect(window.reloads()).toBe(2)
+})
+
+it('reloads a window at once when it crashes again 10 s after its reload', () => {
+  const window = watchedWindow()
+  window.gone('crashed')
+  later(RELOAD_GUARD_MS)
+
+  window.gone('oom')
+
+  expect(window.reloads()).toBe(2)
+  expect(window.waits).toEqual([])
+})
 
 it('records an error main threw by its class and main’s own frames, never its message', () => {
   const appFolder = path.join(root, 'Unimatrix Zero', 'app')

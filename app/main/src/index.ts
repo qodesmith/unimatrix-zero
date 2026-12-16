@@ -415,6 +415,7 @@ function openWindow(db: Database, diagnostics: Diagnostics) {
     diagnostics,
     publish: hub.publish,
     now: () => new Date(),
+    wait: (ms, run) => setTimeout(run, ms),
   })
   listenForOpenedFiles(
     app,
@@ -426,7 +427,8 @@ function openWindow(db: Database, diagnostics: Diagnostics) {
 async function start() {
   await app.whenReady()
 
-  // Before anything else can fail, so a crash from here on is found.
+  // First once Electron is ready, before the database opens, so a crash from
+  // here on is found on the next launch.
   const diagnostics = startMainDiagnostics(bundle.appFolder)
 
   const db = openAppData(

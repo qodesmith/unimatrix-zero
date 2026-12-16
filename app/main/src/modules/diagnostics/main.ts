@@ -23,7 +23,6 @@ import {removeMarker, replaceMarker} from './launch-marker'
 export {RELOAD_GUARD_MS, watchRendererCrashes} from './renderer-crashes'
 
 interface DiagnosticsOptions {
-  /** `userData/logs`. */
   folder: string
   about: About
   /** Where main's own code lies, as its stack lines name it. */
@@ -41,7 +40,6 @@ export function rootsOf(appFolder: string) {
   return [`${pathToFileURL(appFolder).href}/`, `${appFolder}${path.sep}`]
 }
 
-/** What an entry holds beyond when, and which launch and version, made it. */
 export type Recorded = Omit<DiagnosticEntry, 'at' | 'launchedAt' | 'appVersion'>
 
 const NO_ERROR = {errorClass: null, code: null, causes: [], frames: []}
@@ -116,7 +114,6 @@ export function startDiagnostics({
       })
     },
 
-    /** An error the window caught itself. */
     recordWindowError(error: DescribedError) {
       record({
         process: 'renderer',
@@ -167,7 +164,6 @@ export function startDiagnostics({
     /** The launch marker stays: it isn't an entry. */
     clear: () => store.clear(),
 
-    /** The crash the Band shows, until the user dismisses it. */
     crash: () => crash,
 
     crashed(next: Crash) {

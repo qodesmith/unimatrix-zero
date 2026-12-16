@@ -37,7 +37,14 @@ describe('fingerprintKeyOf', () => {
 
   it('is the class plus the top frame’s module and function, without its line or column', () => {
     expect(
-      fingerprintKeyOf(entry({frames: [{...FRAME, line: 99}, FRAME]}))
+      fingerprintKeyOf(
+        entry({
+          frames: [
+            {...FRAME, line: 99},
+            {...FRAME, function: 'load'},
+          ],
+        })
+      )
     ).toBe('TypeError in main/dist/main.js#readTree')
   })
 

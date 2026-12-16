@@ -242,7 +242,7 @@ it('dismisses a crash band, telling main, and shows the next band', async () => 
     .toBeVisible()
   await page.getByRole('button', {name: 'Dismiss'}).click()
 
-  expect(main.sent).toContainEqual({type: 'crash.dismiss'})
+  expect(main.sent).toContainEqual({type: 'diagnostics.dismiss-crash'})
   await expect
     .element(page.getByText('Your disk is almost full (3 GiB left).'))
     .toBeVisible()

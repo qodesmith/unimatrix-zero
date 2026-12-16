@@ -13,10 +13,9 @@ export function useCrash() {
 
   return {
     crash: useSelector(store, current => current),
-    /** Main forgets the Band too, never the entry in Diagnostics. */
     dismiss: () => {
       store.setState(() => null)
-      void bridge().send({type: 'crash.dismiss'})
+      void bridge().send({type: 'diagnostics.dismiss-crash'})
     },
   }
 }

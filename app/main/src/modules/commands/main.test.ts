@@ -3846,7 +3846,7 @@ describe('Diagnostics', () => {
     await send(caught)
     diagnostics.crashed({process: 'renderer'})
 
-    await send({type: 'crash.dismiss'})
+    await send({type: 'diagnostics.dismiss-crash'})
     await send({type: 'diagnostics.copy'})
 
     expect(diagnostics.crash()).toBeNull()

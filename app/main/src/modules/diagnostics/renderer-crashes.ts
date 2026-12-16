@@ -4,7 +4,10 @@ import type {Event as ElectronEvent, RenderProcessGoneDetails} from 'electron'
 
 import {ExitReasonSchema} from '@uz/contract/diagnostics'
 
-/** A window that crashes again this soon after its reload stays crashed. */
+/**
+ * A window that crashes again this soon after its reload waits this long
+ * before the next one, so a crash at load never spins.
+ */
 export const RELOAD_GUARD_MS = 10_000
 
 interface WindowContents {
@@ -20,6 +23,7 @@ interface WatchOptions {
   diagnostics: Pick<Diagnostics, 'record' | 'crashed' | 'crash'>
   publish: (event: AppEvent) => void
   now: () => Date
+  wait: (ms: number, run: () => void) => void
 }
 
 /** Reloads the window, so the reloaded page's `SNAPSHOT` shows the Band. */
@@ -28,8 +32,16 @@ export function watchRendererCrashes({
   diagnostics,
   publish,
   now,
+  wait,
 }: WatchOptions) {
   let reloadedAt = -Infinity
+  let waiting = false
+
+  function reload() {
+    waiting = false
+    reloadedAt = now().getTime()
+    contents.reload()
+  }
 
   contents.on('render-process-gone', (_event, {reason, exitCode}) => {
     if (reason === 'clean-exit') return
@@ -50,11 +62,13 @@ export function watchRendererCrashes({
     diagnostics.crashed({process: 'renderer'})
     publish({type: 'CRASH_CHANGED', crash: diagnostics.crash()})
 
-    const at = now().getTime()
+    if (waiting) return
 
-    if (at - reloadedAt < RELOAD_GUARD_MS) return
-
-    reloadedAt = at
-    contents.reload()
+    if (now().getTime() - reloadedAt < RELOAD_GUARD_MS) {
+      waiting = true
+      wait(RELOAD_GUARD_MS, reload)
+    } else {
+      reload()
+    }
   })
 }

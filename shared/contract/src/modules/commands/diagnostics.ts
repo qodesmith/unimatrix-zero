@@ -23,8 +23,8 @@ const DiagnosticsRecordCommand = z.strictObject({
 })
 
 /** Forgets the Band, never the entry in Diagnostics. */
-const CrashDismissCommand = z.strictObject({
-  type: z.literal('crash.dismiss'),
+const DiagnosticsDismissCrashCommand = z.strictObject({
+  type: z.literal('diagnostics.dismiss-crash'),
 })
 
 export const DIAGNOSTICS_COMMANDS = [
@@ -32,7 +32,7 @@ export const DIAGNOSTICS_COMMANDS = [
   DiagnosticsExportCommand,
   DiagnosticsClearCommand,
   DiagnosticsRecordCommand,
-  CrashDismissCommand,
+  DiagnosticsDismissCrashCommand,
 ] as const
 
 const Done = z.strictObject({})
@@ -42,5 +42,5 @@ export const DIAGNOSTICS_RESULTS = {
   'diagnostics.export': z.strictObject({saved: z.boolean()}),
   'diagnostics.clear': Done,
   'diagnostics.record': Done,
-  'crash.dismiss': Done,
+  'diagnostics.dismiss-crash': Done,
 } as const

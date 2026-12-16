@@ -64,7 +64,6 @@ export const SnapshotEvent = z.strictObject({
   crash: CrashSchema.nullable(),
 })
 
-/** A crash for the Band to show, or null once it's dismissed. */
 export const CrashChangedEvent = z.strictObject({
   type: z.literal('CRASH_CHANGED'),
   crash: CrashSchema.nullable(),
