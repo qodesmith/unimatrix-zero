@@ -712,6 +712,79 @@ it('counts a window that limits one Model when the picked entry is the default t
     .toBeVisible()
 })
 
+function limitedAt(fields: Partial<UsageWindow>) {
+  return usageOf(usageWindow({usedPercent: 100, ...fields}))
+}
+
+it('turns a limited Model’s Input into a card saying when it resets, keeping the draft, and goes back to it on the Model “Continue with” picks, sending nothing', async () => {
+  atNow()
+  const main = await renderInput()
+
+  await page.getByRole('textbox', {name: 'Prompt'}).fill('Hello?')
+  main.publish({
+    type: 'USAGE_UPDATED',
+    provider: 'claude',
+    usage: limitedAt({resetsAt: new Date(2026, 11, 15, 14, 10).toISOString()}),
+  })
+
+  await expect
+    .element(
+      page.getByText(
+        'Claude’s 5-hour limit is reached. It resets at 2:10pm (in 2 h 10 min). Your draft is kept.',
+        {exact: true}
+      )
+    )
+    .toBeVisible()
+  await expect
+    .element(page.getByRole('textbox', {name: 'Prompt'}))
+    .not.toBeInTheDocument()
+  await expect
+    .element(page.getByRole('button', {name: 'Send'}))
+    .not.toBeInTheDocument()
+
+  await page.getByRole('button', {name: 'Continue with GPT-5'}).click()
+
+  await expectPicked('ChatGPT', 'GPT-5')
+  await expect
+    .element(page.getByRole('textbox', {name: 'Prompt'}))
+    .toHaveValue('Hello?')
+  expect(sentTexts(main)).toEqual([])
+})
+
+it('keeps the Model picker on the limit card, offering no other Provider’s Model when none is connected, and brings the Input back on a Model the limit leaves usable', async () => {
+  atNow()
+  await renderInput({
+    providers: READY.filter(({provider}) => provider === 'claude'),
+    usage: {
+      claude: limitedAt({
+        id: 'opus',
+        minutes: 10_080,
+        model: 'Opus',
+        resetsAt: new Date(2026, 11, 18, 18, 20).toISOString(),
+      }),
+      chatgpt: null,
+    },
+  })
+
+  await expect
+    .element(
+      page.getByText(
+        'Claude’s Opus weekly limit is reached. It resets Fri at 6:20pm (in 3 days). Your draft is kept.',
+        {exact: true}
+      )
+    )
+    .toBeVisible()
+  await expect
+    .element(page.getByRole('button', {name: /^Continue with/u}))
+    .not.toBeInTheDocument()
+
+  await picker().click()
+  await page.getByRole('option', {name: 'Haiku'}).click()
+  await expect
+    .element(page.getByRole('textbox', {name: 'Prompt'}))
+    .toBeVisible()
+})
+
 it('shows no ring for a Provider whose usage hasn’t been read', async () => {
   await renderInput({
     usage: {claude: null, chatgpt: usageOf(usageWindow({usedPercent: 50}))},

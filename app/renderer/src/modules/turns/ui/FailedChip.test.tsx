@@ -1,6 +1,6 @@
 import type {Bridge} from '@uz/contract/bridge'
 import type {Command} from '@uz/contract/commands'
-import type {ProviderStatus} from '@uz/contract/providers'
+import type {Model, ProviderStatus} from '@uz/contract/providers'
 import type {Reply, RunFailure} from '@uz/contract/turns'
 import type {ReactNode} from 'react'
 
@@ -12,7 +12,7 @@ import {DEFAULT_LAYOUT} from '@uz/contract/layout'
 import {DEFAULT_SETTINGS} from '@uz/contract/settings'
 import {PRESETS} from '@uz/contract/system-prompts'
 import {BUILT_IN_THEMES} from '@uz/contract/theme'
-import {beforeEach, expect, it} from 'vitest'
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 import {render} from 'vitest-browser-react'
 
 import {FailedChip, LiveReplies, useTurns} from '../main'
@@ -43,7 +43,18 @@ const sent: Command[] = []
 
 let saved: Reply[] = []
 
-function fakeMain(claude: ProviderStatus['status'] = 'ready') {
+const gpt5: Model = {
+  id: 'gpt-5',
+  name: 'GPT-5',
+  isDefault: true,
+  resolvesTo: null,
+  needsAppUpdate: false,
+}
+
+function fakeMain(
+  claude: ProviderStatus['status'] = 'ready',
+  chatgpt: ProviderStatus['status'] = 'not-connected'
+) {
   const bridge: Bridge = {
     send: (async (command: Command) => {
       sent.push(command)
@@ -90,15 +101,19 @@ function fakeMain(claude: ProviderStatus['status'] = 'ready') {
           },
           {
             provider: 'chatgpt',
-            status: 'not-connected',
-            account: null,
-            capabilities: null,
+            status: chatgpt,
+            account:
+              chatgpt === 'not-connected'
+                ? null
+                : {email: 'sam@example.com', plan: 'Plus'},
+            capabilities:
+              chatgpt === 'not-connected' ? null : CAPABILITIES.chatgpt,
             sandbox: null,
             signedOutBy: null,
             program: null,
           },
         ],
-        models: {claude: [], chatgpt: []},
+        models: {claude: [], chatgpt: [gpt5]},
         usage: {claude: null, chatgpt: null},
         lastModel: null,
         signIn: null,
@@ -276,4 +291,95 @@ it('holds Retry while Claude is signed out, saying how to free it, and opens sig
   await expect
     .element(screen.getByRole('dialog', {name: 'Sign in to Claude again'}))
     .toBeVisible()
+})
+
+function withChatgpt(status: ProviderStatus['status']) {
+  main = fakeMain('ready', status)
+  globalThis.window.uz = main
+}
+
+function retries() {
+  return sent.flatMap(command =>
+    command.type === 'reply.retry' ? [command] : []
+  )
+}
+
+describe('a Reply refused for a reached limit', () => {
+  /** Local times, so the words don't depend on the machine's time zone. */
+  const NOW = new Date(2026, 9, 19, 12, 0).getTime()
+
+  const refused = failed({
+    code: 'limit-reached',
+    message: '5-hour limit',
+    resetsAt: new Date(2026, 9, 19, 12, 1).toISOString(),
+  })
+
+  beforeEach(() => {
+    vi.useFakeTimers({toFake: ['Date', 'setInterval', 'clearInterval']})
+    vi.setSystemTime(NOW)
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('reruns, until the reset, on the other Provider’s Model, offering no plain Retry', async () => {
+    withChatgpt('ready')
+    const screen = await renderSaved(refused)
+
+    await expect
+      .element(screen.getByText('Limit reached · back at 12:01pm'))
+      .toBeVisible()
+    expect(screen.getByRole('button', {name: 'Retry'}).query()).toBeNull()
+
+    await screen.getByRole('button', {name: 'Retry with GPT-5'}).click()
+
+    expect(retries()).toEqual([
+      {
+        type: 'reply.retry',
+        treeId,
+        replyId,
+        model: {provider: 'chatgpt', model: 'gpt-5'},
+      },
+    ])
+  })
+
+  it('offers plain Retry on its own Model once the limit resets, by itself', async () => {
+    withChatgpt('ready')
+    const screen = await renderSaved(refused)
+
+    await expect
+      .element(screen.getByRole('button', {name: 'Retry with GPT-5'}))
+      .toBeVisible()
+
+    vi.advanceTimersByTime(75_000)
+
+    await expect.element(screen.getByText('Limit reached')).toBeVisible()
+    await expect
+      .element(screen.getByRole('button', {name: 'Retry with GPT-5'}))
+      .not.toBeInTheDocument()
+
+    await screen.getByRole('button', {name: 'Retry'}).click()
+
+    expect(retries()).toEqual([{type: 'reply.retry', treeId, replyId}])
+  })
+
+  it('holds Retry with while the other Provider is starting, saying so', async () => {
+    withChatgpt('starting')
+    const screen = await renderSaved(refused)
+
+    await expect
+      .element(screen.getByRole('button', {name: 'Retry with GPT-5'}))
+      .toBeDisabled()
+    await expect.element(screen.getByText('ChatGPT is starting…')).toBeVisible()
+  })
+
+  it('offers nothing to retry before the reset when the other Provider isn’t connected', async () => {
+    const screen = await renderSaved(refused)
+
+    await expect
+      .element(screen.getByText('Limit reached · back at 12:01pm'))
+      .toBeVisible()
+    expect(screen.getByRole('button').query()).toBeNull()
+  })
 })

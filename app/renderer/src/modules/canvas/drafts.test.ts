@@ -13,10 +13,14 @@ const promptOne = fakePrompt('P1', null)
 const replyOne = fakeReply('R1', 'P1')
 const promptTwo = fakePrompt('P2', 'R1', {text: 'Prompt two'})
 
-function endingIn(status: Reply['status'], prompt = promptTwo) {
+function endingIn(
+  status: Reply['status'],
+  prompt = promptTwo,
+  fields: Partial<Reply> = {}
+) {
   return indexTurns({
     prompts: [promptOne, prompt],
-    replies: [replyOne, fakeReply('R2', 'P2', {status})],
+    replies: [replyOne, fakeReply('R2', 'P2', {status, ...fields})],
   })
 }
 
@@ -113,4 +117,56 @@ it('puts a second failed Prompt below the first in its Input after a blank line,
 
   const bothDone = reconcileDrafts(firstDone, asked('complete', 'complete'))
   expect(bothDone.byInput.get('R1')).toBeUndefined()
+})
+
+it('moves the restored Prompt onto the Model a Retry with reran its Reply on, and takes it back out once that succeeds', () => {
+  const onGpt5 = {provider: 'chatgpt', model: 'gpt-5'} as const
+  const failed = reconcileDrafts(NO_DRAFTS, endingIn('failed'))
+
+  expect(failed.byInput.get('R1')?.model).toEqual({
+    provider: 'claude',
+    model: 'fake',
+    entry: null,
+  })
+
+  const retrying = reconcileDrafts(
+    failed,
+    endingIn('streaming', promptTwo, onGpt5)
+  )
+
+  const failedAgain = reconcileDrafts(
+    retrying,
+    endingIn('failed', promptTwo, onGpt5)
+  )
+
+  expect(failedAgain.byInput.get('R1')).toEqual({
+    text: 'Prompt two',
+    attachments: [],
+    model: {...onGpt5, entry: null},
+  })
+
+  const done = reconcileDrafts(
+    failedAgain,
+    endingIn('complete', promptTwo, onGpt5)
+  )
+
+  expect(done.byInput.get('R1')).toBeUndefined()
+})
+
+it('leaves the Model the user picked for the restored Prompt when a Retry with reruns its Reply elsewhere', () => {
+  const failed = reconcileDrafts(NO_DRAFTS, endingIn('failed'))
+  const swift = {provider: 'claude', model: 'swift', entry: 'swift'} as const
+
+  const picked = withDraft(failed, 'R1', {
+    text: 'Prompt two',
+    attachments: [],
+    model: swift,
+  })
+
+  const failedAgain = reconcileDrafts(
+    picked,
+    endingIn('failed', promptTwo, {provider: 'chatgpt', model: 'gpt-5'})
+  )
+
+  expect(failedAgain.byInput.get('R1')?.model).toEqual(swift)
 })

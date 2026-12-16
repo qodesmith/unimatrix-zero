@@ -3,7 +3,7 @@ import type {Attachment} from '@uz/contract/attachments'
 import type {Bridge} from '@uz/contract/bridge'
 import type {Command} from '@uz/contract/commands'
 import type {AppEvent} from '@uz/contract/events'
-import type {ProviderStatus} from '@uz/contract/providers'
+import type {ProviderId, ProviderStatus, Usage} from '@uz/contract/providers'
 import type {Settings} from '@uz/contract/settings'
 import type {Tree} from '@uz/contract/trees'
 import type {Prompt, Reply} from '@uz/contract/turns'
@@ -52,6 +52,7 @@ interface Saved {
   replies: Reply[]
   settings?: Partial<Settings>
   providers?: ProviderStatus[]
+  usage?: Record<ProviderId, Usage | null>
 }
 
 function prompt(n: number, parent: number | null, text: string): Prompt {
@@ -231,7 +232,7 @@ function fakeMain(saved: Saved) {
         ],
         chatgpt: [],
       },
-      usage: {claude: null, chatgpt: null},
+      usage: saved.usage ?? {claude: null, chatgpt: null},
       lastModel: null,
       signIn: null,
       settings: {...settings},
@@ -2126,6 +2127,51 @@ it('sends the restored Prompt unchanged as Retry would, on its Model, in place o
       .getByRole('button', {name: /Branches/})
       .query()
   ).toBeNull()
+})
+
+it('shows the Input a Prompt refused for a reached limit went back to as the limit card, keeping the Prompt as its draft', async () => {
+  const resetsAt = new Date(Date.now() + 2 * 24 * 60 * 60_000).toISOString()
+  const saved = endingIn('failed', 'Cut off')
+
+  saved.replies = saved.replies.map(one =>
+    one.id === uuid(12)
+      ? {
+          ...one,
+          model: 'swift',
+          failure: {code: 'limit-reached', message: 'Swift weekly', resetsAt},
+        }
+      : one
+  )
+  saved.usage = {
+    claude: {
+      windows: [
+        {
+          id: 'swift',
+          minutes: 10_080,
+          model: 'Swift',
+          usedPercent: 100,
+          resetsAt,
+        },
+      ],
+      onCredits: false,
+      readable: true,
+      updatedAt: new Date().toISOString(),
+    },
+    chatgpt: null,
+  }
+
+  await renderCanvas(saved)
+  await chipDrawn()
+  const replyOne = nodeOf('Reply one')
+
+  await expect
+    .element(replyOne.getByText(/^Claude’s Swift weekly limit is reached\./u))
+    .toBeVisible()
+  expect(inputUnder('Reply one').query()).toBeNull()
+
+  await replyOne.getByRole('combobox', {name: 'Model'}).click()
+  await page.getByRole('option', {name: 'Fake'}).click()
+  await expect.element(inputUnder('Reply one')).toHaveValue('Prompt two')
 })
 
 const SHOT: Attachment = {

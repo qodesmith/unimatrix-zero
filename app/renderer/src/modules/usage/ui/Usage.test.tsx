@@ -196,6 +196,22 @@ describe('the sidebar’s Usage section', () => {
     await expect.poll(tooltipText).toBe('Resets Fri 6:20pm')
   })
 
+  it('says when a Provider is back, in place of its freshness, while a limit on every Model holds', async () => {
+    await renderUsage(<UsageSection />, {
+      usage: {
+        claude: read({windows: [{...fiveHour, usedPercent: 100}, weekly]}),
+        chatgpt: null,
+      },
+    })
+
+    await expect
+      .element(region('Claude').getByText('Back at 6:20pm', {exact: true}))
+      .toBeVisible()
+    await expect
+      .element(region('Claude').getByText('Updated 4 min ago'))
+      .not.toBeInTheDocument()
+  })
+
   it('says when a Provider reports no limits, and when it hasn’t been read yet', async () => {
     const main = await renderUsage(<UsageSection />, {
       usage: {claude: read({windows: []}), chatgpt: null},

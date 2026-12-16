@@ -1,7 +1,13 @@
-import type {ProviderId} from '@uz/contract/providers'
-import type {Reply} from '@uz/contract/turns'
+import type {
+  ModelChoice,
+  ProviderId,
+  ProviderStatus,
+} from '@uz/contract/providers'
+import type {Reply, RunFailure} from '@uz/contract/turns'
 
 import {useConnections, useProviderStatus} from '#modules/connections/main'
+import {useOffer} from '#modules/models/main'
+import {useNow} from '#modules/now/main'
 import {useOnline} from '#modules/online/main'
 import {Button} from '#shadcn/ui/button'
 
@@ -9,6 +15,7 @@ import {useReplyRun} from '../reply-run/use-reply-run'
 import {useReply} from '../use-live-reply'
 import {
   describeFailure,
+  retriesOffered,
   retryHeldBecause,
   retryHeldForSignIn,
 } from './failure-words'
@@ -38,33 +45,90 @@ function HeldWords({provider, words, opensSignIn}: HeldWordsProps) {
   )
 }
 
-function RetryControls({reply}: {reply: Reply}) {
-  const {state, retry} = useReplyRun(reply.treeId, reply.id)
+interface RetryOption {
+  label: string
+  provider: ProviderId
+  status: ProviderStatus['status'] | null
+  held: string | null
+  model?: ModelChoice
+}
+
+function useRetryOptions(reply: Reply, failure: RunFailure | null) {
   const online = useOnline()
-  const providerStatus = useProviderStatus(reply.provider)
-  const held = retryHeldBecause(online, providerStatus, reply.provider)
+  const offered = retriesOffered(failure, useNow())
+  const offer = useOffer(offered.retryWith ? reply.provider : null)
+  const ownStatus = useProviderStatus(reply.provider)
+  const offerStatus = useProviderStatus(offer?.provider ?? reply.provider)
+  const options: RetryOption[] = []
+
+  if (offer) {
+    const {provider, model, name} = offer
+
+    options.push({
+      label: `Retry with ${name}`,
+      provider,
+      status: offerStatus,
+      held: retryHeldBecause(online, offerStatus, provider),
+      model: {provider, model},
+    })
+  }
+
+  if (offered.retry) {
+    options.push({
+      label: 'Retry',
+      provider: reply.provider,
+      status: ownStatus,
+      held: retryHeldBecause(online, ownStatus, reply.provider),
+    })
+  }
+
+  return {online, options}
+}
+
+/** Offline holds both the same way, so it is said once. */
+function heldOnce(options: RetryOption[]) {
+  return options.filter(
+    ({held}, at) => held && options.findIndex(one => one.held === held) === at
+  )
+}
+
+function RetryControls({
+  reply,
+  failure,
+}: {
+  reply: Reply
+  failure: RunFailure | null
+}) {
+  const {state, retry} = useReplyRun(reply.treeId, reply.id)
+  const {online, options} = useRetryOptions(reply, failure)
+  const held = heldOnce(options)
+
+  if (options.length === 0) return null
 
   return (
-    <div className="flex items-center gap-3">
-      <Button
-        size="sm"
-        variant="outline"
-        className="h-6 px-2 text-xs"
-        disabled={held !== null || state.status === 'retrying'}
-        onClick={retry}
-      >
-        Retry
-      </Button>
-      {held ? (
+    <div className="flex flex-wrap items-center gap-3">
+      {options.map(option => (
+        <Button
+          key={option.label}
+          size="sm"
+          variant="outline"
+          className="h-6 px-2 text-xs"
+          disabled={option.held !== null || state.status === 'retrying'}
+          onClick={() => retry(option.model)}
+        >
+          {option.label}
+        </Button>
+      ))}
+      {held.map(option => (
         <HeldWords
-          provider={reply.provider}
-          words={held}
-          opensSignIn={retryHeldForSignIn(online, providerStatus)}
+          key={option.label}
+          provider={option.provider}
+          words={option.held ?? ''}
+          opensSignIn={retryHeldForSignIn(online, option.status)}
         />
-      ) : (
-        state.status === 'retryRefused' && (
-          <span className="text-xs text-destructive">{state.error}</span>
-        )
+      ))}
+      {held.length === 0 && state.status === 'retryRefused' && (
+        <span className="text-xs text-destructive">{state.error}</span>
       )}
     </div>
   )
@@ -73,6 +137,7 @@ function RetryControls({reply}: {reply: Reply}) {
 /** The AI never saw a failed exchange, so neither its Prompt nor its text shows. */
 export function FailedChip({reply}: {reply: Reply}) {
   const {failure} = useReply(reply)
+  const now = useNow()
 
   return (
     <div
@@ -83,10 +148,10 @@ export function FailedChip({reply}: {reply: Reply}) {
       <span className="font-medium text-destructive">Failed</span>
       {failure && (
         <span className="text-destructive">
-          {describeFailure(failure, reply.provider)}
+          {describeFailure(failure, reply.provider, now)}
         </span>
       )}
-      {failure?.code !== 'too-long' && <RetryControls reply={reply} />}
+      <RetryControls reply={reply} failure={failure} />
     </div>
   )
 }

@@ -3,8 +3,10 @@ import type {
   ModelChoice,
   ProviderId,
   ProviderStatus,
+  Usage,
 } from '@uz/contract/providers'
 
+import {modelLimit} from '#modules/usage/main'
 import {PROVIDER_NAMES, concreteOf, findModel} from '@uz/contract/providers'
 
 export type WantedModel = ModelChoice & {entry: string | null}
@@ -38,7 +40,7 @@ interface ModelGroup {
   models: Model[]
 }
 
-type SelectedModel = WantedModel & {name: string}
+export type SelectedModel = WantedModel & {name: string}
 
 export interface ModelPick {
   groups: ModelGroup[]
@@ -215,4 +217,51 @@ function pickFrom(input: ModelPickInput): ModelPick {
     ...fromWanted(wanted, input),
     signInAgain: status?.status === 'signed-out' ? wanted.provider : null,
   }
+}
+
+interface OfferInput {
+  statuses: ProviderStatus[]
+  models: Record<ProviderId, Model[]>
+  usage: Record<ProviderId, Usage | null>
+}
+
+/** The listed entry named after the concrete Model, never "Default". */
+function namedEntry(listed: Model[], model: Model) {
+  const named = findModel(listed, concreteOf(model))
+
+  return named && !named.needsAppUpdate ? named : model
+}
+
+function defaultFirst(listed: Model[]) {
+  const fallback = defaultOf(listed)
+  const usable = listed.filter(model => !model.needsAppUpdate)
+
+  return fallback ? [fallback, ...usable.filter(one => one !== fallback)] : []
+}
+
+/**
+ * What a limited Provider's Input and Failed chip both offer: a Model on the
+ * other Provider that its own limits leave usable.
+ */
+export function offerFor(
+  limited: ProviderId,
+  {statuses, models, usage}: OfferInput,
+  now: number
+): SelectedModel | null {
+  const other = statuses.find(status => status.provider !== limited)
+
+  if (!other || !isConnected(other)) return null
+
+  const {provider} = other
+  const listed = models[provider]
+
+  for (const candidate of defaultFirst(listed)) {
+    const named = namedEntry(listed, candidate)
+
+    if (!modelLimit(usage[provider], named.name, now)) {
+      return selectedOf(provider, named)
+    }
+  }
+
+  return null
 }

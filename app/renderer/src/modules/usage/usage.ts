@@ -122,18 +122,31 @@ function sameDay(a: Date, b: Date) {
   return a.toDateString() === b.toDateString()
 }
 
-export function resetText(resetsAt: string, now: number) {
-  const reset = new Date(resetsAt)
+/** "", "tomorrow" or the weekday. */
+function dayOf(reset: Date, now: number) {
   const today = new Date(now)
   const tomorrow = new Date(now)
 
   tomorrow.setDate(today.getDate() + 1)
 
-  if (sameDay(reset, today)) return clock(reset)
+  if (sameDay(reset, today)) return ''
 
-  if (sameDay(reset, tomorrow)) return `tomorrow ${clock(reset)}`
+  return sameDay(reset, tomorrow) ? 'tomorrow' : WEEKDAYS[reset.getDay()]
+}
 
-  return `${WEEKDAYS[reset.getDay()]} ${clock(reset)}`
+export function resetText(resetsAt: string, now: number) {
+  const reset = new Date(resetsAt)
+  const day = dayOf(reset, now)
+
+  return day ? `${day} ${clock(reset)}` : clock(reset)
+}
+
+/** "at 12:40pm", "tomorrow at 12:40pm" or "Mon at 12:40pm". */
+export function atTime(resetsAt: string, now: number) {
+  const reset = new Date(resetsAt)
+  const day = dayOf(reset, now)
+
+  return day ? `${day} at ${clock(reset)}` : `at ${clock(reset)}`
 }
 
 export function countdown(resetsAt: string, now: number) {
@@ -197,6 +210,58 @@ export function summary(reading: WindowReading, now: number) {
   return reset === null
     ? share(reading)
     : `${share(reading)} · resets ${resetText(reset, now)}`
+}
+
+export interface Limit {
+  window: UsageWindow
+  resetsAt: string
+}
+
+/** The Model is usable again only once the last of them resets. */
+function latestLimit(
+  usage: Usage | null,
+  now: number,
+  counts: (window: UsageWindow) => boolean
+) {
+  if (!usage || usage.onCredits) return null
+
+  let latest: Limit | null = null
+
+  for (const window of usage.windows) {
+    const resetsAt = resetOf(window, now)
+
+    if (
+      resetsAt !== null &&
+      counts(window) &&
+      percentAt(window, now) >= LIMIT_AT &&
+      (latest === null || Date.parse(resetsAt) > Date.parse(latest.resetsAt))
+    ) {
+      latest = {window, resetsAt}
+    }
+  }
+
+  return latest
+}
+
+export function modelLimit(
+  usage: Usage | null,
+  modelName: string,
+  now: number
+) {
+  return latestLimit(usage, now, window => limits(window, modelName))
+}
+
+/** Only a window that limits every Model holds the whole Provider. */
+export function providerLimit(usage: Usage | null, now: number) {
+  return latestLimit(usage, now, ({model}) => model === null)
+}
+
+export function limitNotice(provider: string, limit: Limit, now: number) {
+  const name = phrase(limit.window)
+  const which = name === 'the limit' ? '' : `${name} `
+  const {resetsAt} = limit
+
+  return `${provider}’s ${which}limit is reached. It resets ${atTime(resetsAt, now)} (in ${countdown(resetsAt, now)}). Your draft is kept.`
 }
 
 interface FreshnessInput {

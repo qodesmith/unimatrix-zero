@@ -1,5 +1,8 @@
 import type {ReplyStore} from '../live-replies'
+import type {ReplyRunInput} from './actions'
 import type {ReplyRunEvent} from './machine'
+import type {QueryClient} from '@tanstack/react-query'
+import type {ModelChoice} from '@uz/contract/providers'
 
 import {useQueryClient} from '@tanstack/react-query'
 import {useSelector} from '@tanstack/react-store'
@@ -34,7 +37,12 @@ export function useReplyRun(treeId: string, replyId: string | null) {
   )
 
   const ask = useCallback(
-    (asked: ReplyRunEvent, effect: typeof askToStop | typeof askToRetry) => {
+    (
+      asked: ReplyRunEvent,
+      effect: (
+        input: ReplyRunInput & {queryClient: QueryClient}
+      ) => Promise<void>
+    ) => {
       if (replyId === null) return
 
       const id = replyId
@@ -49,7 +57,13 @@ export function useReplyRun(treeId: string, replyId: string | null) {
   )
 
   const stop = useCallback(() => ask({type: 'stopAsked'}, askToStop), [ask])
-  const retry = useCallback(() => ask({type: 'retryAsked'}, askToRetry), [ask])
+
+  /** Retry with: a Model to rerun on, often on the other Provider. */
+  const retry = useCallback(
+    (model?: ModelChoice) =>
+      ask({type: 'retryAsked'}, async input => askToRetry({...input, model})),
+    [ask]
+  )
 
   return {state, stop, retry}
 }

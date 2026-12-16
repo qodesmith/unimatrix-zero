@@ -1,7 +1,7 @@
 import type {ProviderId} from '@uz/contract/providers'
 
 import {useConnections} from '#modules/connections/main'
-import {useNow} from '#modules/trees/main'
+import {useNow} from '#modules/now/main'
 import {Tooltip, TooltipContent, TooltipTrigger} from '#shadcn/ui/tooltip'
 import {findModel} from '@uz/contract/providers'
 import {cn} from 'cn'

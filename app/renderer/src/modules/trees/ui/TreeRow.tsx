@@ -4,6 +4,7 @@ import type {KeyboardEvent, MouseEvent} from 'react'
 
 import {ArchiveDialog} from '#modules/archives/main'
 import {ExportDialog} from '#modules/exports/main'
+import {useNow} from '#modules/now/main'
 import {useSettingsSheet} from '#modules/settings/main'
 import {SummaryDialog, treeSummaryTitle} from '#modules/summaries/main'
 import {
@@ -32,7 +33,6 @@ import {useId, useRef, useState} from 'react'
 
 import {relativeTime} from '../relative-time'
 import {useTreeDelete} from '../tree-delete/use-tree-delete'
-import {useNow} from '../use-now'
 import {startTreeDrag} from '../use-tree-drop'
 import {DeleteTreeDialog} from './DeleteTreeDialog'
 import {MoveToCollectionItems} from './MoveToCollectionItems'
