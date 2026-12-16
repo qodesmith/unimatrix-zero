@@ -205,6 +205,19 @@ it.each([
   expect(freshness(read, why, NOW)).toEqual({line, stale: false})
 })
 
+it.each([
+  [false, 'Not read yet'],
+  [true, 'Couldn’t refresh'],
+])(
+  'says a Provider with no figures yet, when a Refresh failed is %o: "%s"',
+  (refreshFailed, line) => {
+    expect(freshness(null, {online: true, refreshFailed}, NOW)).toEqual({
+      line,
+      stale: false,
+    })
+  }
+)
+
 it('marks a figure stale once it is over 10 minutes old', () => {
   const fresh = {online: true, refreshFailed: false}
   const tenMinutes = usage([], {updatedAt: minutesAgo(10)})

@@ -194,10 +194,17 @@ interface FreshnessInput {
 }
 
 export function freshness(
-  usage: Usage,
+  usage: Usage | null,
   {online, refreshFailed}: FreshnessInput,
   now: number
 ) {
+  if (usage === null) {
+    return {
+      line: refreshFailed ? 'Couldn’t refresh' : 'Not read yet',
+      stale: false,
+    }
+  }
+
   const age = ago(usage.updatedAt, now)
   const stale = now - Date.parse(usage.updatedAt) > STALE_AFTER_MS
 

@@ -33,11 +33,11 @@ export function Freshness({provider}: {provider: ProviderId}) {
   const usage = state.usage[provider]
   const {refreshing, error} = refreshView(refresh)
   const refreshFailed = error !== null
-  const fresh = usage && freshness(usage, {online, refreshFailed}, now)
+  const fresh = freshness(usage, {online, refreshFailed}, now)
 
   const line = (
-    <span className={cn('truncate', fresh?.stale && 'text-warning')}>
-      {fresh?.line ?? (refreshFailed ? 'Couldn’t refresh' : 'Not read yet')}
+    <span className={cn('truncate', fresh.stale && 'text-warning')}>
+      {fresh.line}
     </span>
   )
 
