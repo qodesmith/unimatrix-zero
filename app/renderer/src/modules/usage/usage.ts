@@ -201,7 +201,11 @@ export function freshness(
   const age = ago(usage.updatedAt, now)
   const stale = now - Date.parse(usage.updatedAt) > STALE_AFTER_MS
 
-  if (!usage.readable) return {line: `From your last Reply, ${age}`, stale}
+  if (!usage.readable) {
+    return usage.windows.length > 0
+      ? {line: `From your last Reply, ${age}`, stale}
+      : {line: 'Not read yet', stale: false}
+  }
 
   if (!online || refreshFailed) {
     return {line: `Couldn’t refresh · updated ${age}`, stale}

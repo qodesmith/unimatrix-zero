@@ -153,7 +153,7 @@ The most tokens the Model can carry in one Thread, which the Context size meter 
 _Avoid_: The Model's limit, the Model's window, max tokens (that is output)
 
 **Usage window**:
-One of the plan limits a Provider reports for the account: how much of it is used and when it resets, named by its length (5-hour, Daily, Weekly, Monthly). Most limit every Model on the Provider; a per-model weekly limits only the one Model it names.
+One of the plan limits a Provider reports for the account: how much of it is used and when it resets, named by its length (5-hour, Daily, Weekly, Monthly). Most limit every Model on the Provider; a per-Model weekly limits only the one Model it names.
 _Avoid_: Quota, rate limit, the Model's limit, Context window (that is tokens in one Thread)
 
 **Refresh session**:

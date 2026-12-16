@@ -183,9 +183,14 @@ it.each([
     'Couldn’t refresh · updated 4 min ago',
   ],
   [
-    {readable: false},
+    {readable: false, windows: [fiveHour]},
     {online: false, refreshFailed: false},
     'From your last Reply, 4 min ago',
+  ],
+  [
+    {readable: false, updatedAt: minutesAgo(30)},
+    {online: true, refreshFailed: false},
+    'Not read yet',
   ],
 ] satisfies [
   Partial<Usage>,
