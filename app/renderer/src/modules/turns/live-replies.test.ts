@@ -415,6 +415,7 @@ it('keeps a Reply waiting across a snapshot only while the snapshot still stream
       missingPrograms: [],
       skills: {folders: [], plugins: []},
       disk: {level: 'ok'},
+      crash: null,
       layout: DEFAULT_LAYOUT,
       themes: BUILT_IN_THEMES,
     },
@@ -562,6 +563,7 @@ function snapshotOf(
     missingPrograms: [],
     skills: {folders: [], plugins: []},
     disk: {level: 'ok'},
+    crash: null,
     layout: DEFAULT_LAYOUT,
     themes: BUILT_IN_THEMES,
   }

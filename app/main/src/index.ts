@@ -1,4 +1,5 @@
 import type {Database} from '#modules/database/main'
+import type {Diagnostics} from '#modules/diagnostics/main'
 import type {ProviderId} from '@uz/contract/providers'
 import type {BrowserWindow} from 'electron'
 
@@ -15,10 +16,11 @@ import {
 import {createAttachments} from '#modules/attachments/main'
 import {bundleFolders} from '#modules/bundle-folders/main'
 import {registerCommandChannel} from '#modules/commands/main'
-import {dataFolderOf, openAppData} from '#modules/database/main'
+import {openAppData} from '#modules/database/main'
 import {createDesktop} from '#modules/desktop/main'
 import {readDevRun} from '#modules/dev/main'
 import {writeProgramFolders} from '#modules/developer-folder/main'
+import {watchRendererCrashes} from '#modules/diagnostics/main'
 import {startDiskSpace} from '#modules/disk-space/main'
 import {createDroppedFiles} from '#modules/dropped-files/main'
 import {
@@ -41,13 +43,7 @@ import {createSkills} from '#modules/skills/main'
 import {createSystemPrompts} from '#modules/system-prompts/main'
 import {createThemes} from '#modules/themes/main'
 import {createTitles} from '#modules/titles/main'
-import {
-  clearCopies,
-  createTreeFiles,
-  storesFolderOf,
-  treesFolderOf,
-  workingCopiesFolderOf,
-} from '#modules/tree-files/main'
+import {clearCopies, createTreeFiles} from '#modules/tree-files/main'
 import {createTreeRows, createTrees} from '#modules/trees/main'
 import {createTurns} from '#modules/turns/main'
 import {
@@ -55,7 +51,6 @@ import {
   adminSystemFor,
   gitTargetFor,
   needsNewerLinux,
-  providersFolderOf,
   signInRequestFor,
   thisMachine,
 } from '#modules/vendor-programs/main'
@@ -69,15 +64,18 @@ import {
 } from '#modules/window/main'
 import {compactionSettingsFor} from '@uz/contract/settings'
 import {getProgramReady} from '@uz/vendor-program'
-import {app, dialog, ipcMain, protocol, session} from 'electron'
+import {app, clipboard, dialog, ipcMain, protocol, session} from 'electron'
 import {randomUUID} from 'node:crypto'
 import os from 'node:os'
 import path from 'node:path'
 
 import {createDataTools} from './data-tools'
 import {hostHandlers} from './host-handlers'
+import {startMainDiagnostics} from './main-diagnostics'
 import {listenForOpenedFiles} from './opened-files'
 import {createProviderConnections} from './provider-connections'
+import {openThenQuitWork} from './quit-work'
+import {sandboxFoldersOf} from './sandbox-folders'
 
 const dev = readDevRun(process.env)
 
@@ -92,7 +90,7 @@ app.setName('Unimatrix Zero')
 
 registerAppSchemes()
 
-function openWindow(db: Database) {
+function openWindow(db: Database, diagnostics: Diagnostics) {
   const loginEnvironment = readLoginEnvironment(process.env, process.platform)
   const windowSession = session.defaultSession
   hardenSession(windowSession, dev ? [hmrOrigin({port: dev.vitePort})] : [])
@@ -132,6 +130,7 @@ function openWindow(db: Database) {
     skills: skills.list(),
     layout: layout.read(),
     disk: diskSpace.current(),
+    crash: diagnostics.crash(),
   }))
 
   const mcp = createMcp({
@@ -210,6 +209,7 @@ function openWindow(db: Database) {
       connections,
       adminAsks,
       mcp,
+      diagnostics,
       onSessionStore: sessions.handle,
       onReady: hostReady,
     })),
@@ -284,21 +284,14 @@ function openWindow(db: Database) {
       compactionSettingsFor(settings.read(), provider),
     permissionMode: () => settings.read().permissionMode,
     platform: process.platform,
-    sandboxFolders: {
-      hiddenFolders: [
-        providersFolderOf(machine.userData),
-        storesFolderOf(machine.userData),
-        dataFolderOf(machine.userData),
-      ],
-      treesFolder: treesFolderOf(machine.userData),
-      workingCopiesFolder: workingCopiesFolderOf(machine.userData),
-    },
+    sandboxFolders: sandboxFoldersOf(machine.userData),
     listedModels: provider => connections.models(provider),
     attachmentDirs: {store: attachmentsDir, links: treeAttachmentsDir},
     now: () => new Date(),
     onTurnsChanged: treeRows.turnsChanged,
     onReplyFinished: finished => {
       connections.replyFinished(finished)
+      diagnostics.replyFinished(finished)
 
       adminAsks.replyEnded(finished.replyId)
       treeRows.replyFinished(finished)
@@ -388,6 +381,9 @@ function openWindow(db: Database) {
       downloadGitAgain: () => {
         void downloadGitAgain()
       },
+      diagnostics,
+      desktop,
+      clipboard,
       publish: hub.publish,
     }
   )
@@ -401,6 +397,13 @@ function openWindow(db: Database) {
     url,
     packaged: app.isPackaged,
   })
+  watchRendererCrashes({
+    contents: appWindow.webContents,
+    diagnostics,
+    publish: hub.publish,
+    now: () => new Date(),
+    wait: (ms, run) => setTimeout(run, ms),
+  })
   listenForOpenedFiles(
     app,
     () => appWindow,
@@ -411,6 +414,10 @@ function openWindow(db: Database) {
 async function start() {
   await app.whenReady()
 
+  // First once Electron is ready, before the database opens, so a crash from
+  // here on is found on the next launch.
+  const diagnostics = startMainDiagnostics(bundle.appFolder)
+
   const db = openAppData(
     app.getPath('userData'),
     bundle.migrationsFolder,
@@ -418,14 +425,18 @@ async function start() {
   )
 
   if (!db) {
+    diagnostics.quitCleanly()
     app.quit()
 
     return
   }
 
-  openWindow(db)
-  // After openWindow's will-quit, which saves Replies still streaming.
-  app.on('will-quit', () => db.$client.close())
+  openThenQuitWork(app, () => openWindow(db, diagnostics), [
+    // After openWindow's will-quit, which saves Replies still streaming.
+    () => db.$client.close(),
+    // Last, so a crash in the quit work above is found on the next launch.
+    () => diagnostics.quitCleanly(),
+  ])
 }
 
 void start()

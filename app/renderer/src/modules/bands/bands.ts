@@ -1,4 +1,5 @@
 import type {DiskState} from './disk-store'
+import type {Crash} from '@uz/contract/diagnostics'
 import type {
   ProgramTrouble,
   ProviderId,
@@ -9,6 +10,7 @@ import {PROVIDER_NAMES} from '@uz/contract/providers'
 import {formatSize} from '@uz/contract/sizes'
 
 export type Band =
+  | {kind: 'crash'; process: Crash['process']}
   | {kind: 'offline'}
   | {kind: 'signed-out'; provider: ProviderId}
   | {kind: 'wont-start'; provider: ProviderId}
@@ -96,16 +98,19 @@ function diskBand({space, lowDismissed}: DiskState): Band | null {
 }
 
 /**
- * Worst first, and only the worst shows: offline stops every Provider, a
- * sign-in waits on the user, a broken program waits on a fresh download, a
- * critical disk blocks large writes, a restart passes by itself, and a low
- * disk only warns.
+ * Worst first, and only the worst shows: a crash shows at once until it's
+ * dismissed, offline stops every Provider, a sign-in waits on the user, a
+ * broken program waits on a fresh download, a critical disk blocks large
+ * writes, a restart passes by itself, and a low disk only warns.
  */
 export function bandOf(
   online: boolean,
   statuses: ProviderStatus[],
-  disk: DiskState
+  disk: DiskState,
+  crash: Crash | null
 ): Band | null {
+  if (crash) return {kind: 'crash', process: crash.process}
+
   if (!online) return {kind: 'offline'}
 
   const diskWarning = diskBand(disk)
@@ -129,6 +134,16 @@ interface Words {
 
 export function wordsOf(band: Band): Words {
   switch (band.kind) {
+    case 'crash':
+      return {
+        headline:
+          band.process === 'renderer'
+            ? 'The window stopped unexpectedly and was reloaded.'
+            : 'Unimatrix Zero quit unexpectedly last time.',
+        detail: 'Your Trees are safe.',
+        warns: true,
+        downloadAgain: null,
+      }
     case 'offline':
       return {
         headline: 'You’re offline.',

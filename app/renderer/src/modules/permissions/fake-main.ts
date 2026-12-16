@@ -96,6 +96,7 @@ export function fakeMain(options: FakeMainOptions = {}) {
         missingPrograms: [],
         skills: {folders: [], plugins: []},
         disk: {level: 'ok'},
+        crash: null,
         layout: {...layout},
         themes: BUILT_IN_THEMES,
       })

@@ -30,6 +30,7 @@ async function renderSettings(
           tools={<p>The Tools defaults</p>}
           storage={<p>The Trees by size</p>}
           archive={<p>Archive everything</p>}
+          about={<p>The Diagnostics</p>}
         />
       </ThemesProvider>
     </SettingsProvider>
@@ -223,6 +224,14 @@ function swatchColors(name: string) {
     half => getComputedStyle(half).backgroundColor
   )
 }
+
+it('opens Updates & About on what it holds', async () => {
+  await renderSettings()
+
+  await sections().getByRole('button', {name: 'Updates & About'}).click()
+
+  await expect.element(page.getByText('The Diagnostics')).toBeVisible()
+})
 
 function sentOf(main: {sent: Command[]}, type: Command['type']) {
   return main.sent.filter(command => command.type === type)

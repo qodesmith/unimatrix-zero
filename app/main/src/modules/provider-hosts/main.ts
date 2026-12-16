@@ -99,7 +99,7 @@ interface ProviderHostsOptions {
   onCapabilities: (provider: ProviderId, capabilities: Capabilities) => void
   onStatus: (provider: ProviderId, status: HostStatus) => void
   onMcpServerStatus: (status: McpServerStatus) => void
-  onCrash: (provider: ProviderId) => void
+  onCrash: (provider: ProviderId, code: number) => void
 }
 
 export type ProviderHosts = ReturnType<typeof createProviderHosts>
@@ -256,13 +256,13 @@ export function createProviderHosts({
       }
     })
 
-    child.onExit(() => {
+    child.onExit(code => {
       if (childOf(host.state) !== child) return
 
       send(host, {type: 'exited'})
       clearTimers(host)
       failWaiting(host, `The ${provider} host stopped unexpectedly.`)
-      onCrash(provider)
+      onCrash(provider, code)
       afterCrash(provider, host)
     })
   }

@@ -1,3 +1,4 @@
+import {CrashSchema} from '#modules/diagnostics/main'
 import {LayoutSchema} from '#modules/layout/main'
 import {
   McpMissingProgramSchema,
@@ -60,6 +61,12 @@ export const SnapshotEvent = z.strictObject({
   skills: SkillLibrarySchema,
   layout: LayoutSchema,
   disk: DiskSpaceSchema,
+  crash: CrashSchema.nullable(),
+})
+
+export const CrashChangedEvent = z.strictObject({
+  type: z.literal('CRASH_CHANGED'),
+  crash: CrashSchema.nullable(),
 })
 
 export const DiskSpaceChangedEvent = z.strictObject({
@@ -175,6 +182,7 @@ export const EventSchema = z.discriminatedUnion('type', [
   ArchiveOpenedEvent,
   SettingsChangedEvent,
   DiskSpaceChangedEvent,
+  CrashChangedEvent,
   SystemPromptsChangedEvent,
   ThemesChangedEvent,
   McpServersChangedEvent,

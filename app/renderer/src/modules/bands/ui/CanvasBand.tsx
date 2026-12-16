@@ -7,13 +7,21 @@ import {cn} from 'cn'
 import {XIcon} from 'lucide-react'
 
 import {bandOf, wordsOf} from '../bands'
+import {useCrash} from '../use-crash'
 import {useDisk} from '../use-disk'
 
 export function CanvasBand() {
   const connections = useConnections()
   const disk = useDisk()
+  const crash = useCrash()
   const settingsSheet = useSettingsSheet()
-  const band = bandOf(useOnline(), connections.state.statuses, disk.state)
+
+  const band = bandOf(
+    useOnline(),
+    connections.state.statuses,
+    disk.state,
+    crash.state
+  )
 
   if (!band) return null
 
@@ -56,12 +64,12 @@ export function CanvasBand() {
           See what’s using space →
         </Button>
       )}
-      {band.kind === 'low-disk' && (
+      {(band.kind === 'low-disk' || band.kind === 'crash') && (
         <Button
           variant="ghost"
           size="icon-xs"
           aria-label="Dismiss"
-          onClick={disk.dismissLow}
+          onClick={band.kind === 'crash' ? crash.dismiss : disk.dismissLow}
         >
           <XIcon />
         </Button>

@@ -56,11 +56,11 @@ function fakeProcess() {
   const received: HostCommand[] = []
   // oxlint-disable-next-line anti-slop/no-unknown-parameters -- HostProcess hands main whatever the host sent
   const messageListeners: ((message: unknown) => void)[] = []
-  const exitListeners: (() => void)[] = []
+  const exitListeners: ((code: number) => void)[] = []
   let killed = false
 
-  function crash() {
-    for (const listener of exitListeners) listener()
+  function crash(code = 1) {
+    for (const listener of exitListeners) listener(code)
   }
 
   // oxlint-disable-next-line anti-slop/no-unknown-parameters -- tests send malformed messages too
@@ -90,7 +90,7 @@ let sessionsCut: SessionCutReport[]
 let storeRequests: SessionStoreRequest[]
 let signInUpdates: SignInUpdate[]
 let statuses: HostStatus[]
-let crashes: ProviderId[]
+let crashes: {provider: ProviderId; code: number | null}[]
 let modelLists: {provider: ProviderId; models: Model[]}[]
 let sandboxes: {provider: ProviderId; probed: SandboxProbed}[]
 let mcpStatuses: unknown[]
@@ -131,7 +131,7 @@ function setUp(loginPath = Promise.withResolvers<string | null>().promise) {
         statusesBefore: [...statuses],
       }),
     onStatus: (_provider, status) => statuses.push(status),
-    onCrash: provider => crashes.push(provider),
+    onCrash: (provider, code) => crashes.push({provider, code}),
     onModels: (provider, models) => modelLists.push({provider, models}),
     onSandbox: (provider, probed) => sandboxes.push({provider, probed}),
     onUsage: (provider, report) => usageReports.push({provider, report}),
@@ -467,6 +467,15 @@ it('reports a crash and restarts after 1 s, 5 s, then 30 s, then stays down', ()
 
   expect(spawned).toHaveLength(1 + RESTART_DELAYS_MS.length)
   expect(crashes).toHaveLength(1 + RESTART_DELAYS_MS.length)
+})
+
+it('tells main which host crashed and how it exited', () => {
+  const hosts = setUp()
+  hosts.connect('chatgpt')
+
+  latest().crash(134)
+
+  expect(crashes).toEqual([{provider: 'chatgpt', code: 134}])
 })
 
 it('starts the backoff over once a restarted host has stayed up', () => {

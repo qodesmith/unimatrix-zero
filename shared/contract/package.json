@@ -10,6 +10,7 @@
     "./archives": "./src/modules/archives/main.ts",
     "./attachments": "./src/modules/attachments/main.ts",
     "./commands": "./src/modules/commands/main.ts",
+    "./diagnostics": "./src/modules/diagnostics/main.ts",
     "./events": "./src/modules/events/main.ts",
     "./extraction": "./src/modules/extraction/main.ts",
     "./bridge": "./src/modules/bridge/main.ts",

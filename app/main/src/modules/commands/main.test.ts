@@ -14,6 +14,7 @@ import {createAdminAsks} from '#modules/admin-asks/main'
 import {createAttachments} from '#modules/attachments/main'
 import {createConnections} from '#modules/connections/main'
 import {openDatabase} from '#modules/database/main'
+import {startDiagnostics} from '#modules/diagnostics/main'
 import {createLayout} from '#modules/layout/main'
 import {createMcp, createMcpServers} from '#modules/mcp-servers/main'
 import {createSearch} from '#modules/search/main'
@@ -31,6 +32,7 @@ import {
   TreeListResult,
   TreeTurnsResult,
 } from '@uz/contract/commands'
+import {DiagnosticsExportSchema} from '@uz/contract/diagnostics'
 import {DEFAULT_LAYOUT} from '@uz/contract/layout'
 import {McpServerLibrarySchema} from '@uz/contract/mcp-servers'
 import {NO_SEARCH_FILTERS} from '@uz/contract/search'
@@ -91,6 +93,10 @@ let imported: McpImportResult
 let pickedFolder: string | null
 let pickerLabels: string[]
 let ownFolder: string | null
+let diagnostics: ReturnType<typeof startDiagnostics>
+let copied: string[]
+let saveAs: string | null
+let offeredNames: string[]
 
 beforeEach(async () => {
   mcpSignIns = []
@@ -111,6 +117,21 @@ beforeEach(async () => {
   const db = openDatabase({file: ':memory:', migrationsFolder})
   attachmentsDir = fs.mkdtempSync(path.join(os.tmpdir(), 'uz-commands-'))
   clock = new Date('2026-10-19T12:00:00.000Z')
+  copied = []
+  saveAs = null
+  offeredNames = []
+
+  diagnostics = startDiagnostics({
+    folder: path.join(attachmentsDir, 'logs'),
+    about: {
+      appVersion: '1.2.0',
+      electronVersion: '45.4.1',
+      platform: 'darwin',
+      arch: 'arm64',
+    },
+    roots: [],
+    now,
+  })
   published = []
   windowsOpen = true
   hostCommands = []
@@ -321,6 +342,19 @@ beforeEach(async () => {
     search: createSearch(db),
     downloadGitAgain: () => {
       downloadsAgain += 1
+    },
+    diagnostics,
+    desktop: {
+      pickSaveFile: async name => {
+        offeredNames.push(name)
+
+        return saveAs
+      },
+    },
+    clipboard: {
+      writeText: async text => {
+        copied.push(text)
+      },
     },
     publish,
   }
@@ -3740,5 +3774,88 @@ describe('Themes', () => {
         },
       }
     )
+  })
+})
+
+function entriesIn(text: string | undefined) {
+  return DiagnosticsExportSchema.parse(JSON.parse(text ?? '')).entries
+}
+
+describe('Diagnostics', () => {
+  const caught: Extract<Command, {type: 'diagnostics.record'}> = {
+    type: 'diagnostics.record',
+    errorClass: 'TypeError',
+    causes: ['RangeError'],
+    frames: [
+      {
+        module: 'renderer/dist/index.js',
+        function: 'render',
+        line: 4,
+        column: 2,
+      },
+    ],
+  }
+
+  it('copies an error the window caught, as a renderer entry that never prompts', async () => {
+    await send(caught)
+
+    expect(await send({type: 'diagnostics.copy'})).toEqual({
+      ok: true,
+      value: {},
+    })
+    expect(entriesIn(copied[0])).toEqual([
+      expect.objectContaining({
+        process: 'renderer',
+        fatal: false,
+        errorClass: 'TypeError',
+        causes: ['RangeError'],
+        frames: caught.frames,
+      }),
+    ])
+  })
+
+  it('exports to the file the user picks, and saves nothing when they cancel', async () => {
+    await send(caught)
+    saveAs = path.join(attachmentsDir, 'exported.json')
+
+    expect(await send({type: 'diagnostics.export'})).toEqual({
+      ok: true,
+      value: {saved: true},
+    })
+    expect(entriesIn(fs.readFileSync(saveAs, 'utf8'))).toHaveLength(1)
+    expect(offeredNames).toEqual(['Unimatrix Zero diagnostics.json'])
+
+    saveAs = null
+
+    expect(await send({type: 'diagnostics.export'})).toEqual({
+      ok: true,
+      value: {saved: false},
+    })
+  })
+
+  it('clears every entry', async () => {
+    await send(caught)
+
+    await send({type: 'diagnostics.clear'})
+    await send({type: 'diagnostics.copy'})
+
+    expect(entriesIn(copied[0])).toEqual([])
+  })
+
+  it('dismisses the crash Band and tells the window, keeping the crash in Diagnostics', async () => {
+    diagnostics.rendererCrashed('crashed', 139)
+
+    await send({type: 'diagnostics.dismiss-crash'})
+    await send({type: 'diagnostics.copy'})
+
+    expect(diagnostics.crash()).toBeNull()
+    expect(published).toEqual([{type: 'CRASH_CHANGED', crash: null}])
+    expect(entriesIn(copied[0])).toEqual([
+      expect.objectContaining({
+        process: 'renderer',
+        fatal: true,
+        exit: {reason: 'crashed', code: 139},
+      }),
+    ])
   })
 })

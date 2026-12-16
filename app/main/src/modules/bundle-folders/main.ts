@@ -7,6 +7,7 @@ export function bundleFolders(mainDist: string) {
   }
 
   return {
+    appFolder: inApp(),
     preloadPath: inApp('preload', 'dist', 'preload.cjs'),
     extractionPreloadPath: inApp('preload', 'dist', 'extraction.cjs'),
     rendererDist: inApp('renderer', 'dist'),

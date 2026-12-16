@@ -855,6 +855,21 @@ describe('with no Tree open', () => {
     expect(main.sent).toContainEqual({type: 'tree.create'})
   })
 
+  it('shows a Band with no Tree open, so a reloaded window says it crashed', async () => {
+    const main = fakeMain({trees: [draft]})
+    globalThis.window.uz = main
+    await renderApp()
+    await expect.element(noTreeOpen().getByText('No Tree open')).toBeVisible()
+
+    main.publish({type: 'CRASH_CHANGED', crash: {process: 'renderer'}})
+
+    await expect
+      .element(page.getByRole('status'))
+      .toHaveTextContent(
+        'The window stopped unexpectedly and was reloaded. Your Trees are safe.'
+      )
+  })
+
   it('offers Show Trees only while the sidebar is closed, and it opens the sidebar and saves it open', async () => {
     const main = fakeMain({trees: [draft], layout: {sidebarOpen: false}})
     globalThis.window.uz = main

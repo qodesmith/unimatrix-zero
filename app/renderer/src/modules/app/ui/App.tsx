@@ -1,5 +1,5 @@
 import {RestoreProvider} from '#modules/archives/main'
-import {BandsProvider} from '#modules/bands/main'
+import {BandsProvider, CanvasBand} from '#modules/bands/main'
 import {Canvas} from '#modules/canvas/main'
 import {
   Connections,
@@ -171,12 +171,15 @@ function AppLayout() {
               <header className="flex min-h-12 shrink-0 items-center px-4 pt-4 pb-2">
                 <SidebarToggle />
               </header>
-              {hasTrees !== null && (
-                <NoTreeOpen
-                  hasTrees={hasTrees}
-                  onCreate={() => void create()}
-                />
-              )}
+              <div className="relative flex min-h-0 flex-1 flex-col">
+                {hasTrees !== null && (
+                  <NoTreeOpen
+                    hasTrees={hasTrees}
+                    onCreate={() => void create()}
+                  />
+                )}
+                <CanvasBand />
+              </div>
             </>
           )}
           <TreeFilePreview container={inset} />
