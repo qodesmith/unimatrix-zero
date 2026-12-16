@@ -119,7 +119,7 @@ function full(fields: Partial<UsageWindow>) {
 const inOneHour = new Date(NOW + 60 * 60_000).toISOString()
 const inTwoDays = new Date(NOW + 2 * 24 * 60 * 60_000).toISOString()
 
-it('holds a Model’s limit until the latest reset among the full windows that limit it', () => {
+it('holds a Model until the latest reset among the full windows that limit it', () => {
   const inThreeHours = new Date(NOW + 3 * 60 * 60_000).toISOString()
   const fullFable = full({...fable, resetsAt: inTwoDays})
   const fullWeekly = full({...weekly, resetsAt: inThreeHours})

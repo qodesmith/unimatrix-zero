@@ -19,8 +19,9 @@ interface LimitCardProps {
 }
 
 /**
- * Stands in for the Input's text box and Send while the picked Model's limit
- * holds. Picking only switches the Model, so the draft waits behind it.
+ * Stands in for the Input's text box and Send while a full Usage window limits
+ * the picked Model. Picking only switches the Model, so the draft waits behind
+ * it.
  */
 export function LimitCard({
   treeId,
