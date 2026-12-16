@@ -200,16 +200,12 @@ it('doesn’t trim again on the next entry after a trim down to 4 MB', () => {
   expect(entries.at(-1)?.errorClass).toBe('Second')
 })
 
-it('drops an entry that turned 14 days old while the app stayed open', () => {
+it('leaves out of Export an entry that turned 14 days old while the app stayed open', () => {
   const diagnostics = launch()
   diagnostics.recordWindowError(caught('RangeError'))
   later(14 * DAY_MS + 1)
 
-  diagnostics.recordWindowError(caught('TypeError'))
-
-  expect(exported(diagnostics).map(({errorClass}) => errorClass)).toEqual([
-    'TypeError',
-  ])
+  expect(exported(diagnostics)).toEqual([])
 })
 
 function watchedWindow() {

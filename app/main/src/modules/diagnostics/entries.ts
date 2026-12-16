@@ -25,15 +25,8 @@ function lineOf(entry: DiagnosticEntry) {
   return `${JSON.stringify(entry)}\n`
 }
 
-/**
- * The entries of the last 14 days. Past `MAX_BYTES`, only the newest that fit
- * in `TRIM_TO_BYTES`, so appends have room before the next trim.
- */
-function kept(entries: DiagnosticEntry[], now: Date): DiagnosticEntry[] {
-  const since = now.getTime() - KEEP_FOR_MS
-
+function kept(entries: DiagnosticEntry[]): DiagnosticEntry[] {
   const newestFirst = entries
-    .filter(({at}) => Date.parse(at) >= since)
     .toSorted((a, b) => Date.parse(b.at) - Date.parse(a.at))
     .map(entry => ({entry, bytes: Buffer.byteLength(lineOf(entry))}))
 
@@ -65,11 +58,17 @@ export function entriesFile(folder: string, now: () => Date) {
   function read(): DiagnosticEntry[] {
     if (!fs.existsSync(file)) return []
 
-    return fs.readFileSync(file, 'utf8').split('\n').flatMap(entryOf)
+    const since = now().getTime() - KEEP_FOR_MS
+
+    return fs
+      .readFileSync(file, 'utf8')
+      .split('\n')
+      .flatMap(entryOf)
+      .filter(({at}) => Date.parse(at) >= since)
   }
 
   function trim() {
-    const entries = kept(read(), now())
+    const entries = kept(read())
     const temporary = `${file}.tmp`
 
     fs.writeFileSync(temporary, entries.map(lineOf).join(''))
