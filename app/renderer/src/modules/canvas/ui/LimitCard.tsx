@@ -18,11 +18,7 @@ interface LimitCardProps {
   children: ReactNode
 }
 
-/**
- * Stands in for the Input's text box and Send while a full Usage window limits
- * the picked Model. Picking only switches the Model, so the draft waits behind
- * it.
- */
+/** Picking a Model only switches it; the draft waits behind the card. */
 export function LimitCard({
   treeId,
   stopReplyId,
