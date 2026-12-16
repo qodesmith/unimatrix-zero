@@ -88,6 +88,7 @@ async function renderBand(
           },
         ],
         models: {claude: [], chatgpt: []},
+        usage: {claude: null, chatgpt: null},
         lastModel: null,
         signIn: null,
         settings: DEFAULT_SETTINGS,

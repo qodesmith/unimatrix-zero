@@ -231,6 +231,7 @@ function fakeMain(saved: Saved) {
         ],
         chatgpt: [],
       },
+      usage: {claude: null, chatgpt: null},
       lastModel: null,
       signIn: null,
       settings: {...settings},

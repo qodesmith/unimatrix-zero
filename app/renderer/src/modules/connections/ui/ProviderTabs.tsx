@@ -17,11 +17,13 @@ import {Connect} from './ProviderCard'
 interface ProviderTabsProps {
   connections: ConnectionsControls
   providerSettings: ComponentType<{provider: ProviderId}>
+  usage: ComponentType<{provider: ProviderId}>
 }
 
 export function ProviderTabs({
   connections,
   providerSettings: ProviderSettings,
+  usage: Usage,
 }: ProviderTabsProps) {
   const {state} = connections
 
@@ -70,6 +72,7 @@ export function ProviderTabs({
                 submitCode={code => void connections.submitCode(provider, code)}
               />
             )}
+            {card.kind === 'connected' && <Usage provider={provider} />}
             <AccountActions
               provider={provider}
               signOut={card.kind === 'connected'}

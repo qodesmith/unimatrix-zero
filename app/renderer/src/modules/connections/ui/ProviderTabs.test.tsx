@@ -45,6 +45,7 @@ function Tabs() {
     <ProviderTabs
       connections={useConnections()}
       providerSettings={() => null}
+      usage={() => null}
     />
   )
 }
@@ -95,6 +96,7 @@ async function renderTabs(
           },
         ],
         models: {claude: [], chatgpt: []},
+        usage: {claude: null, chatgpt: null},
         lastModel: null,
         signIn: null,
         settings: DEFAULT_SETTINGS,

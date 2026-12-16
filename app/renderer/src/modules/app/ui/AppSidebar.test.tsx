@@ -2207,3 +2207,51 @@ describe('a file’s preview', () => {
     expect(slideout.element()).toHaveAttribute('data-open')
   })
 })
+
+describe('the Usage section', () => {
+  it('lists each Provider’s windows, and once collapsed shows a ring for each Provider’s fullest window', async () => {
+    const inThreeDays = new Date(Date.now() + 3 * 24 * 60 * MINUTE)
+
+    await renderApp(
+      fakeMain({
+        usage: {
+          claude: {
+            windows: [
+              {
+                id: 'five_hour',
+                minutes: 300,
+                model: null,
+                usedPercent: 34,
+                resetsAt: null,
+              },
+              {
+                id: 'seven_day',
+                minutes: 10_080,
+                model: null,
+                usedPercent: 54,
+                resetsAt: inThreeDays.toISOString(),
+              },
+            ],
+            onCredits: false,
+            readable: true,
+            updatedAt: new Date().toISOString(),
+          },
+          chatgpt: null,
+        },
+      })
+    )
+
+    await expect.element(section('Usage').getByText('5-hour')).toBeVisible()
+    await expect
+      .element(section('Usage').getByRole('meter'))
+      .not.toBeInTheDocument()
+
+    await header('Usage').click()
+
+    await expect
+      .element(
+        section('Usage').getByRole('meter', {name: 'Claude: 54% of weekly'})
+      )
+      .toBeVisible()
+  })
+})

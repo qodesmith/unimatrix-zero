@@ -46,6 +46,7 @@ import {
   useTrees,
 } from '#modules/trees/main'
 import {LiveReplies} from '#modules/turns/main'
+import {ProviderUsage} from '#modules/usage/main'
 import {SidebarInset} from '#shadcn/ui/sidebar'
 import {Toaster} from '#shadcn/ui/sonner'
 import {TooltipProvider} from '#shadcn/ui/tooltip'
@@ -142,6 +143,7 @@ function AppLayout() {
               <ProviderTabs
                 connections={connections}
                 providerSettings={CompactionSettings}
+                usage={ProviderUsage}
               />
             }
           />

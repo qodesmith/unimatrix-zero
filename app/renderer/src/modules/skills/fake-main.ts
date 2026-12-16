@@ -342,6 +342,7 @@ export function fakeMain(saved: Saved = {}) {
         adminAsks: [],
         providers: saved.providers ?? BOTH_KNOWN,
         models: {claude: [], chatgpt: []},
+        usage: {claude: null, chatgpt: null},
         lastModel: null,
         signIn: null,
         settings: {...DEFAULT_SETTINGS},

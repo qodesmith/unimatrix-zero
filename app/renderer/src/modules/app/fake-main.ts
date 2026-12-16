@@ -23,7 +23,7 @@ import type {
   McpImportSource,
   McpServerEntry,
 } from '@uz/contract/mcp-servers'
-import type {Model, ProviderId} from '@uz/contract/providers'
+import type {Model, ProviderId, Usage} from '@uz/contract/providers'
 import type {Settings} from '@uz/contract/settings'
 import type {PluginEntry, SkillFolderEntry} from '@uz/contract/skills'
 import type {SystemPromptEntry} from '@uz/contract/system-prompts'
@@ -55,6 +55,7 @@ import {fakeThemes, isThemeCommand} from './fake-themes'
 import {fakeTreeFiles, isTreeFileCommand} from './fake-tree-files'
 import {fakeTreePanel, isTreePanelCommand} from './fake-tree-panel'
 import {fakeTrees, isTreesCommand} from './fake-trees'
+import {fakeUsage} from './fake-usage'
 
 export type {FakeSnapshot} from './fake-tree-files'
 
@@ -99,6 +100,7 @@ interface Saved extends FakeSearch {
   themes?: ThemeList
   storage?: FakeStorage
   restore?: FakeRestore
+  usage?: Record<ProviderId, Usage | null>
 }
 
 function mediaTypeOf(type = '') {
@@ -216,6 +218,8 @@ export function fakeMain(saved: Saved = {}) {
   })
 
   const answerTheme = fakeThemes({themes, settings, publish})
+
+  const usage = fakeUsage(saved, publish)
 
   const {systemPrompts, changeLibrary} = fakeSystemPrompts({
     library,
@@ -392,6 +396,8 @@ export function fakeMain(saved: Saved = {}) {
         return {ok: true, value: {attachment: keep(command)}}
       }
 
+      if (command.type === 'usage.refresh') return usage.refresh(command)
+
       if (command.type === 'snapshots.download-again') {
         return {ok: true, value: {}}
       }
@@ -439,6 +445,7 @@ export function fakeMain(saved: Saved = {}) {
         adminAsks: [],
         providers: fakeProviders(account, saved),
         models: saved.models ?? {claude: [fakeModel], chatgpt: []},
+        usage: structuredClone(usage.usage),
         lastModel: null,
         signIn: null,
         settings: {...settings},

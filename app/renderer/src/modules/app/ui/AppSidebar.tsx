@@ -3,7 +3,7 @@ import type {Tree} from '@uz/contract/trees'
 import type {ReactNode} from 'react'
 
 import {ArchiveSection} from '#modules/archives/main'
-import {SidebarSections} from '#modules/layout/main'
+import {SidebarSections, useLayout} from '#modules/layout/main'
 import {PermissionsSection} from '#modules/permissions/main'
 import {SearchTreesButton} from '#modules/search/main'
 import {SettingsPage, useSettingsSheet} from '#modules/settings/main'
@@ -25,6 +25,7 @@ import {
   nextCollectionName,
 } from '#modules/trees/main'
 import {useTreeStreaming} from '#modules/turns/main'
+import {UsageRings, UsageSection} from '#modules/usage/main'
 import {Alert, AlertDescription} from '#shadcn/ui/alert'
 import {Sheet, SheetContent, SheetTrigger} from '#shadcn/ui/sheet'
 import {
@@ -46,6 +47,7 @@ interface AppSidebarProps {
 export function AppSidebar({trees, onSearch, connections}: AppSidebarProps) {
   const sheet = useSettingsSheet()
   const {openTree, panel} = trees
+  const usageCollapsed = useLayout().sidebarSections.usage.collapsed
 
   return (
     <>
@@ -110,7 +112,11 @@ export function AppSidebar({trees, onSearch, connections}: AppSidebarProps) {
               <FilesSection />
             ),
           }}
-          usage={{title: 'Usage'}}
+          usage={{
+            title: 'Usage',
+            actions: usageCollapsed && <UsageRings />,
+            children: <UsageSection />,
+          }}
         />
         {trees.error && (
           <Alert variant="destructive" className="mx-2 my-2 w-auto">
