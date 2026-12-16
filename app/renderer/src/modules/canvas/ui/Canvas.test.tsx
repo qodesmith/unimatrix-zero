@@ -242,6 +242,7 @@ function fakeMain(saved: Saved) {
       missingPrograms: [],
       skills: {folders: [], plugins: []},
       disk: {level: 'ok'},
+      crash: null,
       layout: DEFAULT_LAYOUT,
       themes: BUILT_IN_THEMES,
     }

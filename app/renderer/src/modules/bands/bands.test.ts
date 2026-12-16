@@ -1,12 +1,15 @@
 import type {Band} from './bands'
+import type {AppEvent} from '@uz/contract/events'
 import type {ProviderId, ProviderStatus} from '@uz/contract/providers'
 import type {DiskSpace} from '@uz/contract/storage'
 
 import {CAPABILITIES} from '#modules/test-providers/main'
+import {fromPartial} from '@total-typescript/shoehorn'
 import {GIB} from '@uz/contract/sizes'
 import {expect, it} from 'vitest'
 
 import {bandOf, wordsOf} from './bands'
+import {applyCrashEvent, createCrashStore} from './crash-store'
 import {applyDiskEvent, createDiskStore, dismissLowDisk} from './disk-store'
 
 const account = {email: 'sam@example.com', plan: 'Max'}
@@ -57,66 +60,103 @@ function diskAt(...levels: DiskSpace[]) {
 
 const ok = diskAt().state
 
+const launched = fromPartial<Extract<AppEvent, {type: 'SNAPSHOT'}>>({
+  type: 'SNAPSHOT',
+  disk: {level: 'ok'},
+})
+
 const low: DiskSpace = {level: 'low', free: 3 * GIB}
 
 const critical: DiskSpace = {level: 'critical', free: GIB / 2}
 
 it('shows no band while online with every connected Provider ready or starting at launch', () => {
-  expect(bandOf(true, statuses('ready', 'starting'), ok)).toBeNull()
-  expect(bandOf(true, statuses('not-connected', 'ready'), ok)).toBeNull()
+  expect(bandOf(true, statuses('ready', 'starting'), ok, null)).toBeNull()
+  expect(bandOf(true, statuses('not-connected', 'ready'), ok, null)).toBeNull()
 })
 
 it('shows the worst problem only: offline over a sign-in, a sign-in over a restart', () => {
-  expect(bandOf(false, statuses('signed-out', 'restarting'), ok)).toEqual({
-    kind: 'offline',
-  })
-  expect(bandOf(true, statuses('restarting', 'signed-out'), ok)).toEqual({
+  expect(bandOf(false, statuses('signed-out', 'restarting'), ok, null)).toEqual(
+    {
+      kind: 'offline',
+    }
+  )
+  expect(bandOf(true, statuses('restarting', 'signed-out'), ok, null)).toEqual({
     kind: 'signed-out',
     provider: 'chatgpt',
   })
-  expect(bandOf(true, statuses('restarting'), ok)).toEqual({
+  expect(bandOf(true, statuses('restarting'), ok, null)).toEqual({
     kind: 'restarting',
     provider: 'claude',
   })
 })
 
 it('puts a sign-in over a critical disk, a critical disk over a restart, and a restart over a low disk', () => {
-  expect(bandOf(true, statuses('signed-out'), diskAt(critical).state)).toEqual({
+  expect(
+    bandOf(true, statuses('signed-out'), diskAt(critical).state, null)
+  ).toEqual({
     kind: 'signed-out',
     provider: 'claude',
   })
-  expect(bandOf(true, statuses('restarting'), diskAt(critical).state)).toEqual({
+  expect(
+    bandOf(true, statuses('restarting'), diskAt(critical).state, null)
+  ).toEqual({
     kind: 'critical-disk',
     free: GIB / 2,
   })
-  expect(bandOf(true, statuses('restarting'), diskAt(low).state)).toEqual({
-    kind: 'restarting',
-    provider: 'claude',
-  })
-  expect(bandOf(true, statuses('ready'), diskAt(low).state)).toEqual({
+  expect(bandOf(true, statuses('restarting'), diskAt(low).state, null)).toEqual(
+    {
+      kind: 'restarting',
+      provider: 'claude',
+    }
+  )
+  expect(bandOf(true, statuses('ready'), diskAt(low).state, null)).toEqual({
     kind: 'low-disk',
     free: 3 * GIB,
   })
 })
 
+it('shows a crash first, over offline, and the next worst band once the crash is dismissed', () => {
+  const crash = createCrashStore()
+
+  applyCrashEvent(crash, {...launched, crash: {process: 'renderer'}})
+  expect(bandOf(false, statuses('signed-out'), ok, crash.state)).toEqual({
+    kind: 'crash',
+    process: 'renderer',
+  })
+
+  applyCrashEvent(crash, {type: 'CRASH_CHANGED', crash: null})
+  expect(bandOf(false, statuses('signed-out'), ok, crash.state)).toEqual({
+    kind: 'offline',
+  })
+})
+
 it('shows no band for a Provider the user signed out of on purpose', () => {
   expect(
-    bandOf(true, withClaude({status: 'signed-out', signedOutBy: 'user'}), ok)
+    bandOf(
+      true,
+      withClaude({status: 'signed-out', signedOutBy: 'user'}),
+      ok,
+      null
+    )
   ).toBeNull()
 })
 
 it('puts offline and an expired sign-in over a program that won’t start, and that over a critical disk', () => {
-  expect(bandOf(false, withClaude(wontStart), ok)).toEqual({kind: 'offline'})
-  expect(bandOf(true, withClaude(wontStart, 'signed-out'), ok)).toEqual({
+  expect(bandOf(false, withClaude(wontStart), ok, null)).toEqual({
+    kind: 'offline',
+  })
+  expect(bandOf(true, withClaude(wontStart, 'signed-out'), ok, null)).toEqual({
     kind: 'signed-out',
     provider: 'chatgpt',
   })
-  expect(bandOf(true, withClaude(wontStart), diskAt(critical).state)).toEqual({
+  expect(
+    bandOf(true, withClaude(wontStart), diskAt(critical).state, null)
+  ).toEqual({
     kind: 'wont-start',
     provider: 'claude',
   })
   expect(
-    bandOf(true, withClaude({status: 'failed'}), diskAt(critical).state)
+    bandOf(true, withClaude({status: 'failed'}), diskAt(critical).state, null)
   ).toEqual({kind: 'host-failed', provider: 'claude'})
 })
 
@@ -128,7 +168,8 @@ it('names the program’s trouble rather than its host failing once its restarts
         status: 'failed',
         program: {state: 'downloading', progress: null},
       }),
-      ok
+      ok,
+      null
     )
   ).toEqual({kind: 'downloading', provider: 'claude', percent: 0})
 })
@@ -142,7 +183,12 @@ it.each([
   'counts a download with progress %o as %i%%',
   (progress, percent) => {
     expect(
-      bandOf(true, withClaude({program: {state: 'downloading', progress}}), ok)
+      bandOf(
+        true,
+        withClaude({program: {state: 'downloading', progress}}),
+        ok,
+        null
+      )
     ).toEqual({kind: 'downloading', provider: 'claude', percent})
   }
 )
@@ -151,7 +197,7 @@ it.each([
   [{state: 'download-failed', message: 'ECONNRESET'}, 'download-failed'],
   [{state: 'still-wont-start'}, 'still-wont-start'],
 ] as const)('shows a program in %o as %s', (program, kind) => {
-  expect(bandOf(true, withClaude({program}), ok)).toEqual({
+  expect(bandOf(true, withClaude({program}), ok, null)).toEqual({
     kind,
     provider: 'claude',
   })
@@ -165,7 +211,7 @@ it('hides a dismissed low disk band while the disk stays low, and shows it again
     type: 'DISK_SPACE_CHANGED',
     disk: {level: 'low', free: 2 * GIB},
   })
-  expect(bandOf(true, statuses('ready'), store.state)).toBeNull()
+  expect(bandOf(true, statuses('ready'), store.state, null)).toBeNull()
 
   for (const away of [{level: 'ok'}, critical] satisfies DiskSpace[]) {
     const back = diskAt(low)
@@ -173,7 +219,7 @@ it('hides a dismissed low disk band while the disk stays low, and shows it again
     applyDiskEvent(back, {type: 'DISK_SPACE_CHANGED', disk: away})
     applyDiskEvent(back, {type: 'DISK_SPACE_CHANGED', disk: low})
 
-    expect(bandOf(true, statuses('ready'), back.state)).toEqual({
+    expect(bandOf(true, statuses('ready'), back.state, null)).toEqual({
       kind: 'low-disk',
       free: 3 * GIB,
     })
@@ -242,6 +288,18 @@ it.each([
     {kind: 'still-wont-start', provider: 'claude'},
     'Claude still couldn’t start after a fresh download.',
     'Please report this problem so it can be fixed. Your Trees are safe.',
+    null,
+  ],
+  [
+    {kind: 'crash', process: 'renderer'},
+    'The window stopped unexpectedly and was reloaded.',
+    'Your Trees are safe.',
+    null,
+  ],
+  [
+    {kind: 'crash', process: 'main'},
+    'Unimatrix Zero quit unexpectedly last time.',
+    'Your Trees are safe.',
     null,
   ],
   [{kind: 'offline'}, 'You’re offline.', expect.any(String), null],

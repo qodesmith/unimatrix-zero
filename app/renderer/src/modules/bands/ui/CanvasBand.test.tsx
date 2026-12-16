@@ -1,5 +1,6 @@
 import type {Bridge} from '@uz/contract/bridge'
 import type {Command} from '@uz/contract/commands'
+import type {Crash} from '@uz/contract/diagnostics'
 import type {AppEvent} from '@uz/contract/events'
 import type {ProviderStatus} from '@uz/contract/providers'
 import type {DiskSpace} from '@uz/contract/storage'
@@ -56,7 +57,8 @@ function SettingsSheetOpen() {
 
 async function renderBand(
   claude: ProviderStatus,
-  disk: DiskSpace = {level: 'ok'}
+  disk: DiskSpace = {level: 'ok'},
+  crash: Crash | null = null
 ) {
   const sent: Command[] = []
   const listeners: ((event: AppEvent) => void)[] = []
@@ -100,6 +102,7 @@ async function renderBand(
         layout: DEFAULT_LAYOUT,
         themes: BUILT_IN_THEMES,
         disk,
+        crash,
       })
 
       return () => undefined
@@ -225,6 +228,24 @@ it('dismisses a low disk band but not a critical one, and opens Settings → Sto
 
   await page.getByRole('button', {name: 'See what’s using space →'}).click()
   await expect.element(settings).toBeVisible()
+})
+
+it('dismisses a crash band, telling main, and shows the next band', async () => {
+  const main = await renderBand(
+    claudeStatus('ready'),
+    {level: 'low', free: 3 * GIB},
+    {process: 'main'}
+  )
+
+  await expect
+    .element(page.getByText('Unimatrix Zero quit unexpectedly last time.'))
+    .toBeVisible()
+  await page.getByRole('button', {name: 'Dismiss'}).click()
+
+  expect(main.sent).toContainEqual({type: 'crash.dismiss'})
+  await expect
+    .element(page.getByText('Your disk is almost full (3 GiB left).'))
+    .toBeVisible()
 })
 
 it('downloads a program that won’t start again from the band, then follows the download', async () => {

@@ -1,4 +1,5 @@
 import type {ArchiveCommand, FakeRestore} from './fake-archives'
+import type {DiagnosticsCommand} from './fake-diagnostics'
 import type {ExportCommand} from './fake-exports'
 import type {LinkedFolderCommand} from './fake-linked-folder'
 import type {McpServerCommand} from './fake-mcp-servers'
@@ -13,7 +14,6 @@ import type {ThemeCommand} from './fake-themes'
 import type {FakeSnapshot, TreeFileCommand} from './fake-tree-files'
 import type {TreePanelCommand} from './fake-tree-panel'
 import type {FakeSearch, TreesCommand} from './fake-trees'
-import type {Attachment} from '@uz/contract/attachments'
 import type {Bridge} from '@uz/contract/bridge'
 import type {Command, CommandOutcome, CommandType} from '@uz/contract/commands'
 import type {AppEvent} from '@uz/contract/events'
@@ -32,16 +32,14 @@ import type {TreeFileDetails} from '@uz/contract/tree-files'
 import type {Collection, Tree} from '@uz/contract/trees'
 import type {Prompt, Reply, StreamingReply} from '@uz/contract/turns'
 
-import {
-  AttachmentMediaTypeSchema,
-  FOLDER_MEDIA_TYPE,
-} from '@uz/contract/attachments'
 import {DEFAULT_LAYOUT} from '@uz/contract/layout'
 import {DEFAULT_SETTINGS} from '@uz/contract/settings'
 import {PRESETS, defaultEntry} from '@uz/contract/system-prompts'
 import {BUILT_IN_THEMES} from '@uz/contract/theme'
 
 import {fakeArchives, isArchiveCommand} from './fake-archives'
+import {fakeAttachments} from './fake-attachments'
+import {fakeDiagnostics, isDiagnosticsCommand} from './fake-diagnostics'
 import {fakeExports, isExportCommand} from './fake-exports'
 import {fakeLinkedFolder, isLinkedFolderCommand} from './fake-linked-folder'
 import {fakeMcpServers, isMcpServerCommand} from './fake-mcp-servers'
@@ -62,8 +60,6 @@ export type {FakeSnapshot} from './fake-tree-files'
 export {treeFile} from './fake-tree-files'
 
 export {receivedAt, savedTree} from './fake-saved-tree'
-
-type AttachmentAdd = Extract<Command, {type: 'attachment.add'}>
 
 export const account = {email: 'sam@example.com', plan: 'Max'}
 
@@ -103,14 +99,6 @@ interface Saved extends FakeSearch {
   usage?: Record<ProviderId, Usage | null>
 }
 
-function mediaTypeOf(type = '') {
-  const known = AttachmentMediaTypeSchema.safeParse(type).data
-
-  if (known && known !== FOLDER_MEDIA_TYPE) return known
-
-  return type.startsWith('text/') ? 'text/plain' : 'application/octet-stream'
-}
-
 export type FakeMain = ReturnType<typeof fakeMain>
 
 export function fakeMain(saved: Saved = {}) {
@@ -126,33 +114,9 @@ export function fakeMain(saved: Saved = {}) {
   const plugins = [...(saved.plugins ?? [])]
   const sent: Command[] = []
   const listeners = new Set<(event: AppEvent) => void>()
-  const attachments = new Map<string, Attachment>()
-  const dropped = new Map<string, File>()
   const pickedFolders = [...(saved.pickedFolders ?? [])]
   const themes = [...BUILT_IN_THEMES, ...(saved.themes ?? [])]
-
-  function keep({file, shrunk}: AttachmentAdd) {
-    const from = file.type === 'dropped' ? dropped.get(file.fileId) : null
-
-    const attachment: Attachment = {
-      id: crypto.randomUUID(),
-      name: from?.name ?? (file.type === 'pasted' ? file.name : 'file'),
-      mediaType: mediaTypeOf(from?.type),
-      size: from?.size ?? (file.type === 'pasted' ? file.bytes.byteLength : 0),
-      shrunkSize: shrunk?.byteLength ?? null,
-      folderPath: null,
-      missing: false,
-      extraction: null,
-    }
-
-    attachments.set(attachment.id, attachment)
-
-    return attachment
-  }
-
-  function attachmentsOf(ids: string[] = []) {
-    return ids.flatMap(id => attachments.get(id) ?? [])
-  }
+  const {dropped, keep, attachmentsOf} = fakeAttachments()
 
   function publish(event: AppEvent) {
     for (const listener of listeners) listener(event)
@@ -187,6 +151,8 @@ export function fakeMain(saved: Saved = {}) {
   const answerArchive = fakeArchives(trees, saved.restore)
 
   const answerStorage = fakeStorage(trees, saved.storage)
+
+  const answerDiagnostics = fakeDiagnostics(publish)
 
   const {summaries, answerSummary} = fakeSummaries(saved.summaryPlan)
 
@@ -249,6 +215,7 @@ export function fakeMain(saved: Saved = {}) {
       | SummaryCommand
       | ThemeCommand
       | StorageCommand
+      | DiagnosticsCommand
     >
   ): CommandOutcome<CommandType> {
     if ('provider' in command) return {ok: true, value: {}}
@@ -433,6 +400,8 @@ export function fakeMain(saved: Saved = {}) {
 
       if (isStorageCommand(command)) return answerStorage(command)
 
+      if (isDiagnosticsCommand(command)) return answerDiagnostics(command)
+
       return answer(command)
     }) as Bridge['send'],
     subscribe: listener => {
@@ -455,6 +424,7 @@ export function fakeMain(saved: Saved = {}) {
         missingPrograms: [],
         skills: structuredClone({folders: skillFolders, plugins}),
         disk: {level: 'ok'},
+        crash: null,
         layout: {...layout},
         themes: structuredClone(themes),
       })

@@ -1,9 +1,12 @@
 import './styles.css'
 
 import {App} from '#modules/app/main'
+import {recordWindowErrors} from '#modules/diagnostics/main'
 import {rememberedTheme, showTheme} from '#modules/theme/main'
 import {createElement} from 'react'
 import {createRoot} from 'react-dom/client'
+
+recordWindowErrors()
 
 showTheme(rememberedTheme())
 

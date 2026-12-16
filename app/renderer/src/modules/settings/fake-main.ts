@@ -107,6 +107,7 @@ export function fakeMain(
         missingPrograms: [],
         skills: {folders: [], plugins: []},
         disk: {level: 'ok'},
+        crash: null,
         layout: DEFAULT_LAYOUT,
         themes: [...themes],
       })

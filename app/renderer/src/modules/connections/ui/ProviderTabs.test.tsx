@@ -108,6 +108,7 @@ async function renderTabs(
         layout: DEFAULT_LAYOUT,
         themes: BUILT_IN_THEMES,
         disk: {level: 'ok'},
+        crash: null,
       })
 
       return () => undefined
