@@ -2757,6 +2757,171 @@ describe('retrying a Reply', () => {
   })
 })
 
+function attemptFailedBelow(parentReplyId: string, sessionId = 's1') {
+  const failed = sendPrompt(parentReplyId, 'And then?')
+  recordPrompt(failed, 'p-failed', sessionId)
+  fail(failed)
+  hostsSentTo = []
+
+  return failed
+}
+
+function fromCodex(replyId: string, event: Without<ReplyEvent>) {
+  turns.hostEvent('chatgpt', {...event, treeId, replyId})
+}
+
+function savedOnCodex(replyId: string, messageId: string) {
+  turns.hostRecorded('chatgpt', {
+    type: 'REPLY_RECORDED',
+    treeId,
+    replyId,
+    model: 'gpt-6-sol',
+    session: {sessionId: 'thread-1', messageId},
+  })
+  fromCodex(replyId, {type: 'RUN_FINISHED', status: 'complete'})
+}
+
+describe('retrying a Reply with another Model', () => {
+  const GPT = {provider: 'chatgpt', model: 'gpt-6-sol'} as const
+
+  beforeEach(() => {
+    chatgptConnected = true
+    listedModels = {
+      claude: [listed('claude-haiku-5-5', 'Haiku 5.5')],
+      chatgpt: [listed('gpt-6-sol', 'GPT-6 Sol')],
+    }
+  })
+
+  function sendOnCodex(parentReplyId: string) {
+    hostCommands = []
+
+    return turns.sendPrompt({model: GPT, treeId, parentReplyId, text: 'On'})
+  }
+
+  it('reruns in place on the other Provider’s Model, with no session and the Thread up to the Reply above, and the Thread goes on there', () => {
+    const failed = attemptFailedBelow(savedRoot())
+
+    const reply = turns.retry(treeId, failed, GPT)
+
+    expect(reply).toMatchObject({
+      id: failed,
+      provider: 'chatgpt',
+      model: 'gpt-6-sol',
+      status: 'streaming',
+    })
+    expect(hostsSentTo).toEqual(['chatgpt'])
+    expect(requests()).toMatchObject([
+      {
+        replyId: failed,
+        model: 'gpt-6-sol',
+        prompt: {text: 'And then?'},
+        session: null,
+        thread: [{prompt: 'Hi', label: '[Reply written by Haiku 5.5]'}],
+      },
+    ])
+    expect(published).toContainEqual({type: 'LAST_MODEL_CHANGED', model: GPT})
+
+    savedOnCodex(failed, 'turn-1')
+    sendOnCodex(failed)
+
+    expect(sessionsStarted()).toEqual([
+      {type: 'continue', sessionId: 'thread-1', messageId: 'turn-1'},
+    ])
+  })
+
+  it('is refused, leaving the Reply failed, when the other Provider isn’t connected', () => {
+    const failed = attemptFailedBelow(savedRoot())
+    chatgptConnected = false
+
+    expect(() => turns.retry(treeId, failed, GPT)).toThrow(
+      'Connect ChatGPT to retry.'
+    )
+    expect(saved(failed)).toMatchObject({status: 'failed', provider: 'claude'})
+  })
+
+  it('rewinds its own Provider’s session for another Model there, and keeps that Model', () => {
+    const failed = attemptFailedBelow(savedRoot())
+
+    turns.retry(treeId, failed, HAIKU)
+
+    expect(requests()).toMatchObject([
+      {
+        model: 'claude-haiku-5-5',
+        session: {type: 'rewind', sessionId: 's1', messageId: 'm1'},
+      },
+    ])
+    expect(saved(failed).model).toBe('claude-haiku-5-5')
+  })
+
+  it('goes on in the other Provider’s session, as its own Replies, when the Reply above is there', () => {
+    const root = turns.sendPrompt({
+      model: GPT,
+      treeId,
+      parentReplyId: null,
+      text: 'Hi',
+    })
+
+    if (!root) throw new Error('Nothing was sent')
+
+    savedOnCodex(root.reply.id, 'turn-1')
+    const failed = attemptFailedBelow(root.reply.id, 's2')
+    hostCommands = []
+
+    turns.retry(treeId, failed, GPT)
+
+    expect(requests()).toMatchObject([
+      {
+        session: {type: 'rewind', sessionId: 'thread-1', messageId: 'turn-1'},
+        thread: [{prompt: 'Hi', label: null}],
+      },
+    ])
+  })
+
+  it('leaves the failed attempt’s session behind, so a Prompt below the rerun that was stopped before it saved goes on from the Reply above', () => {
+    const root = turns.sendPrompt({
+      model: GPT,
+      treeId,
+      parentReplyId: null,
+      text: 'Hi',
+    })
+
+    if (!root) throw new Error('Nothing was sent')
+
+    savedOnCodex(root.reply.id, 'turn-1')
+    const failed = attemptFailedBelow(root.reply.id, 's2')
+    storeEntries(['p-failed'], 's2')
+    turns.retry(treeId, failed, GPT)
+    fromCodex(failed, {type: 'RUN_FINISHED', status: 'stopped'})
+
+    sendOnCodex(failed)
+
+    expect(sessionsStarted()).toEqual([
+      {type: 'continue', sessionId: 'thread-1', messageId: 'turn-1'},
+    ])
+  })
+
+  it('cuts the failed attempt’s Prompt from its own Provider’s session once the rerun is deleted and the Thread goes on from the Reply above there', () => {
+    const root = savedRoot()
+    const failed = attemptFailedBelow(root)
+    turns.retry(treeId, failed, GPT)
+    savedOnCodex(failed, 'turn-1')
+    turns.deletePrompt(treeId, promptOf(failed))
+    hostCommands = []
+
+    turns.sendPrompt({model: picked, treeId, parentReplyId: root, text: 'On'})
+
+    expect(sessionsStarted()).toEqual([
+      {
+        type: 'cut',
+        sessionId: 's1',
+        messageId: 'm1',
+        keepThrough: 'm1',
+        dropFrom: 'p-failed',
+      },
+    ])
+  })
+})
+
 function savedAt(
   parentReplyId: string,
   messageId: string,
