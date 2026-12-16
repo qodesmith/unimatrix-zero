@@ -283,6 +283,9 @@ describe('the sidebar’s Usage section', () => {
     })
 
     await expect.element(page.getByText('On usage credits')).toBeVisible()
+    await expect
+      .element(page.getByText('Limit reached'))
+      .not.toHaveClass('text-destructive')
   })
 })
 

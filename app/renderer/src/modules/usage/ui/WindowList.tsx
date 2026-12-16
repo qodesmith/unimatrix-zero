@@ -8,11 +8,11 @@ import {cn} from 'cn'
 import {TEXT_TONE} from '../tones'
 import {
   countdown,
-  levelOf,
   percentText,
   readingsOf,
   resetOf,
   resetText,
+  standingOf,
   windowName,
 } from '../usage'
 import {UsageBar} from './UsageMeters'
@@ -38,6 +38,7 @@ export function WindowList({usage, countdowns = false}: WindowListProps) {
       {readingsOf(usage, now).map(reading => (
         <WindowRow
           key={reading.window.id}
+          usage={usage}
           reading={reading}
           now={now}
           countdowns={countdowns}
@@ -48,24 +49,26 @@ export function WindowList({usage, countdowns = false}: WindowListProps) {
 }
 
 interface WindowRowProps {
+  usage: Usage
   reading: WindowReading
   now: number
   countdowns: boolean
 }
 
-function WindowRow({reading, now, countdowns}: WindowRowProps) {
+function WindowRow({usage, reading, now, countdowns}: WindowRowProps) {
   const {window, percent} = reading
+  const {level} = standingOf(usage, percent)
   const reset = resetOf(window, now)
 
   const row = (
     <>
       <div className="flex items-baseline justify-between gap-2">
         <span className="truncate">{windowName(window)}</span>
-        <span className={cn('tabular-nums', TEXT_TONE[levelOf(percent)])}>
+        <span className={cn('tabular-nums', TEXT_TONE[level])}>
           {percentText(percent)}
         </span>
       </div>
-      <UsageBar percent={percent} />
+      <UsageBar percent={percent} level={level} />
       {countdowns && reset !== null && (
         <span className="text-muted-foreground">
           Resets {resetText(reset, now)} · in {countdown(reset, now)}

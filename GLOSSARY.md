@@ -157,7 +157,7 @@ One of the plan limits a Provider reports for the account: how much of it is use
 _Avoid_: Quota, rate limit, the Model's limit, Context window (that is tokens in one Thread)
 
 **Refresh session**:
-The `claude` the app opens to read Claude's Usage windows when the user presses ⟳ Refresh and no other Claude session is open. It carries no Prompt.
+The `claude` the app opens to read Claude's Usage windows when the user presses ⟳ Refresh and no other `claude` is open. It carries no Prompt.
 _Avoid_: Usage session, background read, poll
 
 ### Views
