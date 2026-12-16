@@ -6,7 +6,7 @@ import type {
   Usage,
 } from '@uz/contract/providers'
 
-import {modelLimit} from '#modules/usage/main'
+import {limitOnModel} from '#modules/usage/main'
 import {PROVIDER_NAMES, concreteOf, findModel} from '@uz/contract/providers'
 
 export type WantedModel = ModelChoice & {entry: string | null}
@@ -258,7 +258,7 @@ export function offerFor(
   for (const candidate of defaultFirst(listed)) {
     const named = namedEntry(listed, candidate)
 
-    if (!modelLimit(usage[provider], named.name, now)) {
+    if (!limitOnModel(usage[provider], named.name, now)) {
       return selectedOf(provider, named)
     }
   }

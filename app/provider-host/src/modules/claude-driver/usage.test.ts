@@ -283,3 +283,20 @@ it('reads the window a rejected event names as full over a lower figure, keeping
     },
   ])
 })
+
+it('reads the per-Model weekly a rejected event names as full until its reset, under that Model', () => {
+  expect(
+    usageOfRateLimit(
+      {...REJECTED, rateLimitType: 'seven_day_opus', resetsAt: 1_796_958_000},
+      true
+    ).windows
+  ).toEqual([
+    {
+      id: 'seven_day_opus',
+      minutes: 10_080,
+      model: 'Opus',
+      usedPercent: 100,
+      resetsAt: '2026-12-11T03:00:00.000Z',
+    },
+  ])
+})

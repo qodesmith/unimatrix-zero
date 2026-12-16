@@ -10,7 +10,7 @@ import {
   fullestWindow,
   levelOf,
   limitNotice,
-  modelLimit,
+  limitOnModel,
   percentText,
   providerLimit,
   resetText,
@@ -130,11 +130,11 @@ it('holds a Model’s limit until the latest reset among the full windows that l
     fullWeekly,
   ])
 
-  expect(modelLimit(read, 'Claude Fable 5', NOW)).toEqual({
+  expect(limitOnModel(read, 'Claude Fable 5', NOW)).toEqual({
     window: fullFable,
     resetsAt: inTwoDays,
   })
-  expect(modelLimit(read, 'Opus', NOW)?.window).toBe(fullWeekly)
+  expect(limitOnModel(read, 'Opus', NOW)?.window).toBe(fullWeekly)
 })
 
 it('holds a Provider’s limit only on a window that limits every Model', () => {
@@ -158,7 +158,7 @@ it.each([
   (_, fields, usageFields) => {
     const read = usage([full({...fiveHour, ...fields})], usageFields)
 
-    expect(modelLimit(read, 'Opus', NOW)).toBeNull()
+    expect(limitOnModel(read, 'Opus', NOW)).toBeNull()
     expect(providerLimit(read, NOW)).toBeNull()
   }
 )
@@ -166,12 +166,12 @@ it.each([
 it('holds no limit on a window short of full', () => {
   const read = usage([{...fiveHour, usedPercent: 99.9, resetsAt: inOneHour}])
 
-  expect(modelLimit(read, 'Opus', NOW)).toBeNull()
+  expect(limitOnModel(read, 'Opus', NOW)).toBeNull()
   expect(providerLimit(read, NOW)).toBeNull()
 })
 
 it('holds no limit for a Provider not read yet', () => {
-  expect(modelLimit(null, 'Opus', NOW)).toBeNull()
+  expect(limitOnModel(null, 'Opus', NOW)).toBeNull()
   expect(providerLimit(null, NOW)).toBeNull()
 })
 

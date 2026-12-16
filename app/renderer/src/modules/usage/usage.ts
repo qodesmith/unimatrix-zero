@@ -249,7 +249,7 @@ function latestLimit(
   return latest
 }
 
-export function modelLimit(
+export function limitOnModel(
   usage: Usage | null,
   modelName: string,
   now: number

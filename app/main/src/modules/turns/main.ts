@@ -256,7 +256,6 @@ export function createTurns({
       }
     },
 
-    /** `retryWith` reruns it on that Model, and the Thread goes on there. */
     retry(
       treeId: string,
       replyId: string,

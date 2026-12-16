@@ -48,23 +48,28 @@ const UnifiedWindowsSchema = z
   })
   .catch({unifiedWindows: null})
 
-const EVENT_WINDOWS = {five_hour: FIVE_HOURS, seven_day: SEVEN_DAYS} as const
+const PLAN_WINDOWS = [
+  ['five_hour', FIVE_HOURS, null],
+  ['seven_day', SEVEN_DAYS, null],
+  ['seven_day_opus', SEVEN_DAYS, 'Opus'],
+  ['seven_day_sonnet', SEVEN_DAYS, 'Sonnet'],
+] as const
 
-type EventWindow = keyof typeof EVENT_WINDOWS
+type PlanWindow = (typeof PLAN_WINDOWS)[number]
 
-function isEventWindow(type: string | undefined): type is EventWindow {
-  return type === 'five_hour' || type === 'seven_day'
+function planWindow(type: string | undefined) {
+  return PLAN_WINDOWS.find(([id]) => id === type)
 }
 
 function fromEvent(
-  id: EventWindow,
+  [id, minutes, model]: PlanWindow,
   utilization: number,
   resetsAt: number | null | undefined
 ) {
   return windowOf(
     id,
-    EVENT_WINDOWS[id],
-    null,
+    minutes,
+    model,
     // A fraction; tenths keep 0.11 from reading as 11.000000000000002.
     Math.round(utilization * 1000) / 10,
     resetsAt === null || resetsAt === undefined
@@ -77,17 +82,23 @@ function reportedWindows(info: SDKRateLimitInfo) {
   const {unifiedWindows} = UnifiedWindowsSchema.parse(info)
 
   if (unifiedWindows) {
-    return (['five_hour', 'seven_day'] as const).flatMap(id => {
-      const window = unifiedWindows[id]
+    return PLAN_WINDOWS.flatMap(plan => {
+      const [id] = plan
 
-      return window ? [fromEvent(id, window.utilization, window.resetsAt)] : []
+      const window =
+        id === 'five_hour' || id === 'seven_day' ? unifiedWindows[id] : null
+
+      return window
+        ? [fromEvent(plan, window.utilization, window.resetsAt)]
+        : []
     })
   }
 
   const {rateLimitType, utilization, resetsAt} = info
+  const plan = planWindow(rateLimitType)
 
-  return isEventWindow(rateLimitType) && utilization !== undefined
-    ? [fromEvent(rateLimitType, utilization, resetsAt)]
+  return plan && utilization !== undefined
+    ? [fromEvent(plan, utilization, resetsAt)]
     : []
 }
 
@@ -95,12 +106,13 @@ function reportedWindows(info: SDKRateLimitInfo) {
 function eventWindows(info: SDKRateLimitInfo) {
   const windows = reportedWindows(info)
   const {status, rateLimitType, resetsAt} = info
+  const plan = planWindow(rateLimitType)
 
-  if (status !== 'rejected' || !isEventWindow(rateLimitType)) return windows
+  if (status !== 'rejected' || !plan) return windows
 
   return [
-    ...windows.filter(window => window.id !== rateLimitType),
-    fromEvent(rateLimitType, 1, resetsAt),
+    ...windows.filter(window => window.id !== plan[0]),
+    fromEvent(plan, 1, resetsAt),
   ]
 }
 
@@ -154,13 +166,6 @@ export const UsageAnswerSchema = z.looseObject({
 type UsageAnswer = z.infer<typeof UsageAnswerSchema>
 
 type RateLimits = NonNullable<UsageAnswer['rate_limits']>
-
-const PLAN_WINDOWS = [
-  ['five_hour', FIVE_HOURS, null],
-  ['seven_day', SEVEN_DAYS, null],
-  ['seven_day_opus', SEVEN_DAYS, 'Opus'],
-  ['seven_day_sonnet', SEVEN_DAYS, 'Sonnet'],
-] as const
 
 function fromAnswer(
   id: string,

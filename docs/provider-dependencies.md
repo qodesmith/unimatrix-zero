@@ -1106,7 +1106,7 @@ An entry that goes stale on the app side in a PR that moves no pin and leaves th
 - **Kind:** D
 - **Provider:** Claude
 - **Relies on:** each Turn's `rate_limit_event` carries `rate_limit_info.unifiedWindows`, which no SDK type names, with `five_hour` and `seven_day` as `{utilization, resetsAt}`: `utilization` a fraction from 0 to 1 and `resetsAt` in Unix seconds. The typed `rateLimitType`, `utilization` and `resetsAt` describe only one window. `isUsingOverage` says when Replies spend usage credits. `claude` sends the event again only when the figures change, so a Turn can bring none.
-- **App side:** `claude-driver` reports both windows from each event, falling back on the one window the typed fields name when `unifiedWindows` is missing. A rejected event's named window is reported at 100%, whatever its figures say.
+- **App side:** `claude-driver` reports both windows from each event, falling back on the one window the typed fields name when `unifiedWindows` is missing. A rejected event's named window is reported at 100%, whatever its figures say, and a per-Model weekly it names (`seven_day_opus`, `seven_day_sonnet`) under the id and Model a read gives it.
 - **User would see:** only one of the two windows updated by a Reply, and the other left at its last read.
 - **Changed by:** upgrade + drift
 - **Check:** `[dep:claude-rate-limit-windows]` in `claude-driver`: one short Turn on Haiku brings both windows.

@@ -113,7 +113,7 @@ Ending a streaming Reply early, by its button or Esc; a Setting turns Esc's part
 _Avoid_: Cancel, abort, interrupt (the Providers' word for what Stop asks of them)
 
 **Retry**:
-Running a failed Reply's Prompt again in the same place, from its Failed chip: the chip gives way to the Prompt and its Reply, which streams again from nothing in the Provider session as it was at the Reply its Prompt answers. It is a recovery, never a Fork, and the app never retries on its own. Until a reached limit resets, the chip offers **Retry with** a Model on the other Provider in its place: the Prompt runs again in the same place on that Model, in a session rebuilt from the Thread up to the Reply above, and the Thread goes on there.
+Running a failed Reply's Prompt again in the same place, from its Failed chip: the chip gives way to the Prompt and its Reply, which streams again from nothing in the Provider session as it was at the Reply its Prompt answers. It is a recovery, never a Fork, and the app never retries on its own. Until a reached limit resets, the chip offers _Retry with_ a Model on the other Provider instead, and the Thread goes on there.
 _Avoid_: Regenerate, resend, re-run
 
 **Failed chip**:
