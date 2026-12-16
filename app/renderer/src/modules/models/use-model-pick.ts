@@ -38,7 +38,6 @@ export function useModelName(provider: ProviderId, id: string) {
   return modelName(state.models[provider], id)
 }
 
-/** The Model a limited Provider's Input and Failed chip offer instead. */
 export function useOffer(limited: ProviderId | null) {
   const {state} = useConnections()
   const now = useNow()

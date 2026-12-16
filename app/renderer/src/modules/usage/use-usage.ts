@@ -1,4 +1,4 @@
-import type {ProviderId} from '@uz/contract/providers'
+import type {ModelChoice} from '@uz/contract/providers'
 
 import {useConnections} from '#modules/connections/main'
 import {useNow} from '#modules/now/main'
@@ -15,14 +15,8 @@ export function useUsageProviders() {
     .map(({provider}) => ({provider, usage: state.usage[provider]}))
 }
 
-interface PickedModel {
-  provider: ProviderId
-  model: string
-  name: string
-}
-
 /** What the Input says in place of its text box while the Model's limit holds. */
-export function useLimitNotice(picked: PickedModel | null) {
+export function useLimitNotice(picked: (ModelChoice & {name: string}) | null) {
   const {state} = useConnections()
   const now = useNow()
 

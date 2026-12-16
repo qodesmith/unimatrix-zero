@@ -20,7 +20,6 @@ export async function askToStop({treeId, replyId, send}: ReplyRunInput) {
 
 interface RetryInput extends ReplyRunInput {
   queryClient: QueryClient
-  /** Retry with: absent, the failed Reply's own Model. */
   model?: ModelChoice
 }
 

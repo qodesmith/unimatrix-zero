@@ -266,14 +266,13 @@ export function cutBelow(
 
 /**
  * A Prompt answering a Reply its Provider never saved skips the rewind, which
- * would drop that Reply's Prompt. `on` is the Provider the Retry runs on, the
- * Reply's own when absent.
+ * would drop that Reply's Prompt.
  */
 export function recovery(
   db: Database,
   treeId: string,
   replyId: string,
-  on?: ProviderId
+  runsOn?: ProviderId
 ): Recovery | null {
   const row = db
     .select()
@@ -327,7 +326,7 @@ export function recovery(
     promptId: prompt.id,
     parentReplyId: prompt.parentReplyId,
     session:
-      continued?.session && continued.provider === (on ?? row.provider)
+      continued?.session && continued.provider === (runsOn ?? row.provider)
         ? rewound(continued.session, parent, row)
         : null,
   }

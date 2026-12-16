@@ -256,14 +256,18 @@ export function createTurns({
       }
     },
 
-    /** `picked` reruns it on that Model, and the Thread goes on there. */
-    retry(treeId: string, replyId: string, picked?: ModelChoice): Reply | null {
-      const recovered = recovery(db, treeId, replyId, picked?.provider)
+    /** `retryWith` reruns it on that Model, and the Thread goes on there. */
+    retry(
+      treeId: string,
+      replyId: string,
+      retryWith?: ModelChoice
+    ): Reply | null {
+      const recovered = recovery(db, treeId, replyId, retryWith?.provider)
 
       if (!recovered) return null
 
       const {systemPrompt, text, promptId, session} = recovered
-      const {provider, model} = picked ?? recovered
+      const {provider, model} = retryWith ?? recovered
 
       refuseUnretryable(hosts, provider)
 
@@ -288,7 +292,10 @@ export function createTurns({
       })
 
       const mode = effectivePermissionMode(db, treeId, permissionMode())
-      resetReply(db, replyId, {permissionMode: mode, on: {provider, model}})
+      resetReply(db, replyId, {
+        permissionMode: mode,
+        model: {provider, model},
+      })
 
       const started = startOnHost(
         provider,
@@ -319,7 +326,7 @@ export function createTurns({
         {systemPromptText: systemPrompt.text, copy}
       )
 
-      if (picked) publish({type: 'LAST_MODEL_CHANGED', model: picked})
+      if (retryWith) publish({type: 'LAST_MODEL_CHANGED', model: retryWith})
 
       return started
     },

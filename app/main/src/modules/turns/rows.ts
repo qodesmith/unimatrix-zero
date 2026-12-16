@@ -371,14 +371,14 @@ function attemptCut(db: Database, row: ReplyRow) {
 export function resetReply(
   db: Database,
   replyId: string,
-  {permissionMode, on}: {permissionMode: PermissionMode; on: ModelChoice}
+  {permissionMode, model}: {permissionMode: PermissionMode; model: ModelChoice}
 ): void {
-  const was = db.select().from(replies).where(eq(replies.id, replyId)).get()
+  const before = db.select().from(replies).where(eq(replies.id, replyId)).get()
 
-  if (!was) throw new Error('That Reply was not saved.')
+  if (!before) throw new Error('That Reply was not saved.')
 
-  const moved = was.provider !== on.provider
-  const cut = moved ? attemptCut(db, was) : null
+  const moved = before.provider !== model.provider
+  const cut = moved ? attemptCut(db, before) : null
 
   db.transaction(tx => {
     tx.update(compactions)
@@ -397,8 +397,8 @@ export function resetReply(
       .set({
         ...NEW_REPLY_ROW,
         ...(moved ? NO_SESSION : {}),
-        provider: on.provider,
-        model: on.model,
+        provider: model.provider,
+        model: model.model,
         sessionMessageId: null,
         snapshotCommit: null,
         noSnapshot: null,

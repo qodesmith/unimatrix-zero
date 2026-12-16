@@ -35,9 +35,8 @@ const CLOSING = `Found it. A few things worth knowing:
 
 - Every word you see was saved by main before it reached this window.
 - Reloading mid-stream picks up exactly where the Reply was.
-- A Prompt containing \`/fail\` fails partway; \`/hang\` stops sending until the Reply is stopped.
+- A Prompt containing \`/fail\` fails partway; \`/limit\` is refused at a reached 5-hour limit; \`/hang\` stops sending until stopped.
 - A Prompt containing \`/signed-out\` fails as if the sign-in expired, and signing in again brings the Provider back; \`/wont-start\` fails as if its program won't start.
-- A Prompt containing \`/limit\` is refused at once, as if the Provider's 5-hour limit were reached until 2 h 10 min from now.
 - A Prompt containing \`/outside\` shows an edit outside the Tree's files, marked not versioned. No file is touched.
 
 \`\`\`ts

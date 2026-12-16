@@ -53,6 +53,16 @@ interface RetryOption {
   model?: ModelChoice
 }
 
+function retryOption(
+  online: boolean,
+  option: Omit<RetryOption, 'held'>
+): RetryOption {
+  return {
+    ...option,
+    held: retryHeldBecause(online, option.status, option.provider),
+  }
+}
+
 function useRetryOptions(reply: Reply, failure: RunFailure | null) {
   const online = useOnline()
   const offered = retriesOffered(failure, useNow())
@@ -64,22 +74,24 @@ function useRetryOptions(reply: Reply, failure: RunFailure | null) {
   if (offer) {
     const {provider, model, name} = offer
 
-    options.push({
-      label: `Retry with ${name}`,
-      provider,
-      status: offerStatus,
-      held: retryHeldBecause(online, offerStatus, provider),
-      model: {provider, model},
-    })
+    options.push(
+      retryOption(online, {
+        label: `Retry with ${name}`,
+        provider,
+        status: offerStatus,
+        model: {provider, model},
+      })
+    )
   }
 
   if (offered.retry) {
-    options.push({
-      label: 'Retry',
-      provider: reply.provider,
-      status: ownStatus,
-      held: retryHeldBecause(online, ownStatus, reply.provider),
-    })
+    options.push(
+      retryOption(online, {
+        label: 'Retry',
+        provider: reply.provider,
+        status: ownStatus,
+      })
+    )
   }
 
   return {online, options}
@@ -87,9 +99,13 @@ function useRetryOptions(reply: Reply, failure: RunFailure | null) {
 
 /** Offline holds both the same way, so it is said once. */
 function heldOnce(options: RetryOption[]) {
-  return options.filter(
-    ({held}, at) => held && options.findIndex(one => one.held === held) === at
-  )
+  return options.flatMap((option, at) => {
+    const {held} = option
+
+    return held && options.findIndex(one => one.held === held) === at
+      ? [{...option, held}]
+      : []
+  })
 }
 
 function RetryControls({
@@ -123,7 +139,7 @@ function RetryControls({
         <HeldWords
           key={option.label}
           provider={option.provider}
-          words={option.held ?? ''}
+          words={option.held}
           opensSignIn={retryHeldForSignIn(online, option.status)}
         />
       ))}

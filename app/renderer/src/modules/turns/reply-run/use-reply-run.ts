@@ -58,7 +58,6 @@ export function useReplyRun(treeId: string, replyId: string | null) {
 
   const stop = useCallback(() => ask({type: 'stopAsked'}, askToStop), [ask])
 
-  /** Retry with: a Model to rerun on, often on the other Provider. */
   const retry = useCallback(
     (model?: ModelChoice) =>
       ask({type: 'retryAsked'}, async input => askToRetry({...input, model})),

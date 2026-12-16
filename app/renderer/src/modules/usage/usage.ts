@@ -134,19 +134,21 @@ function dayOf(reset: Date, now: number) {
   return sameDay(reset, tomorrow) ? 'tomorrow' : WEEKDAYS[reset.getDay()]
 }
 
-export function resetText(resetsAt: string, now: number) {
+function when(resetsAt: string, now: number, beforeClock: string) {
   const reset = new Date(resetsAt)
-  const day = dayOf(reset, now)
 
-  return day ? `${day} ${clock(reset)}` : clock(reset)
+  return [dayOf(reset, now), beforeClock, clock(reset)]
+    .filter(Boolean)
+    .join(' ')
+}
+
+export function resetText(resetsAt: string, now: number) {
+  return when(resetsAt, now, '')
 }
 
 /** "at 12:40pm", "tomorrow at 12:40pm" or "Mon at 12:40pm". */
 export function atTime(resetsAt: string, now: number) {
-  const reset = new Date(resetsAt)
-  const day = dayOf(reset, now)
-
-  return day ? `${day} at ${clock(reset)}` : `at ${clock(reset)}`
+  return when(resetsAt, now, 'at')
 }
 
 export function countdown(resetsAt: string, now: number) {
@@ -188,12 +190,16 @@ export function resetOf(window: UsageWindow, now: number) {
   return resetsAt !== null && Date.parse(resetsAt) > now ? resetsAt : null
 }
 
-function phrase(window: UsageWindow) {
+function limitName(window: UsageWindow) {
   const {minutes, model} = window
 
-  if (minutes === null && model === null) return 'the limit'
+  if (minutes === null && model === null) return null
 
   return model === null ? lengthName(minutes).toLowerCase() : windowName(window)
+}
+
+function phrase(window: UsageWindow) {
+  return limitName(window) ?? 'the limit'
 }
 
 /** "82% of 5-hour", or "5-hour limit reached". */
@@ -257,8 +263,8 @@ export function providerLimit(usage: Usage | null, now: number) {
 }
 
 export function limitNotice(provider: string, limit: Limit, now: number) {
-  const name = phrase(limit.window)
-  const which = name === 'the limit' ? '' : `${name} `
+  const name = limitName(limit.window)
+  const which = name === null ? '' : `${name} `
   const {resetsAt} = limit
 
   return `${provider}’s ${which}limit is reached. It resets ${atTime(resetsAt, now)} (in ${countdown(resetsAt, now)}). Your draft is kept.`

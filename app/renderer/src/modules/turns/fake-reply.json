@@ -858,6 +858,54 @@
     "treeId": "01a16096-00ad-7d3b-8205-6b76ddc26ce0",
     "replyId": "01a16096-00ae-7d3b-8205-6b76ddc26ce0",
     "type": "TEXT_DELTA",
+    "delta": "`/limit` "
+  },
+  {
+    "treeId": "01a16096-00ad-7d3b-8205-6b76ddc26ce0",
+    "replyId": "01a16096-00ae-7d3b-8205-6b76ddc26ce0",
+    "type": "TEXT_DELTA",
+    "delta": "is "
+  },
+  {
+    "treeId": "01a16096-00ad-7d3b-8205-6b76ddc26ce0",
+    "replyId": "01a16096-00ae-7d3b-8205-6b76ddc26ce0",
+    "type": "TEXT_DELTA",
+    "delta": "refused "
+  },
+  {
+    "treeId": "01a16096-00ad-7d3b-8205-6b76ddc26ce0",
+    "replyId": "01a16096-00ae-7d3b-8205-6b76ddc26ce0",
+    "type": "TEXT_DELTA",
+    "delta": "at "
+  },
+  {
+    "treeId": "01a16096-00ad-7d3b-8205-6b76ddc26ce0",
+    "replyId": "01a16096-00ae-7d3b-8205-6b76ddc26ce0",
+    "type": "TEXT_DELTA",
+    "delta": "a "
+  },
+  {
+    "treeId": "01a16096-00ad-7d3b-8205-6b76ddc26ce0",
+    "replyId": "01a16096-00ae-7d3b-8205-6b76ddc26ce0",
+    "type": "TEXT_DELTA",
+    "delta": "reached "
+  },
+  {
+    "treeId": "01a16096-00ad-7d3b-8205-6b76ddc26ce0",
+    "replyId": "01a16096-00ae-7d3b-8205-6b76ddc26ce0",
+    "type": "TEXT_DELTA",
+    "delta": "5-hour "
+  },
+  {
+    "treeId": "01a16096-00ad-7d3b-8205-6b76ddc26ce0",
+    "replyId": "01a16096-00ae-7d3b-8205-6b76ddc26ce0",
+    "type": "TEXT_DELTA",
+    "delta": "limit; "
+  },
+  {
+    "treeId": "01a16096-00ad-7d3b-8205-6b76ddc26ce0",
+    "replyId": "01a16096-00ae-7d3b-8205-6b76ddc26ce0",
+    "type": "TEXT_DELTA",
     "delta": "`/hang` "
   },
   {
@@ -877,24 +925,6 @@
     "replyId": "01a16096-00ae-7d3b-8205-6b76ddc26ce0",
     "type": "TEXT_DELTA",
     "delta": "until "
-  },
-  {
-    "treeId": "01a16096-00ad-7d3b-8205-6b76ddc26ce0",
-    "replyId": "01a16096-00ae-7d3b-8205-6b76ddc26ce0",
-    "type": "TEXT_DELTA",
-    "delta": "the "
-  },
-  {
-    "treeId": "01a16096-00ad-7d3b-8205-6b76ddc26ce0",
-    "replyId": "01a16096-00ae-7d3b-8205-6b76ddc26ce0",
-    "type": "TEXT_DELTA",
-    "delta": "Reply "
-  },
-  {
-    "treeId": "01a16096-00ad-7d3b-8205-6b76ddc26ce0",
-    "replyId": "01a16096-00ae-7d3b-8205-6b76ddc26ce0",
-    "type": "TEXT_DELTA",
-    "delta": "is "
   },
   {
     "treeId": "01a16096-00ad-7d3b-8205-6b76ddc26ce0",
@@ -1063,150 +1093,6 @@
     "replyId": "01a16096-00ae-7d3b-8205-6b76ddc26ce0",
     "type": "TEXT_DELTA",
     "delta": "start.\n"
-  },
-  {
-    "treeId": "01a16096-00ad-7d3b-8205-6b76ddc26ce0",
-    "replyId": "01a16096-00ae-7d3b-8205-6b76ddc26ce0",
-    "type": "TEXT_DELTA",
-    "delta": "- "
-  },
-  {
-    "treeId": "01a16096-00ad-7d3b-8205-6b76ddc26ce0",
-    "replyId": "01a16096-00ae-7d3b-8205-6b76ddc26ce0",
-    "type": "TEXT_DELTA",
-    "delta": "A "
-  },
-  {
-    "treeId": "01a16096-00ad-7d3b-8205-6b76ddc26ce0",
-    "replyId": "01a16096-00ae-7d3b-8205-6b76ddc26ce0",
-    "type": "TEXT_DELTA",
-    "delta": "Prompt "
-  },
-  {
-    "treeId": "01a16096-00ad-7d3b-8205-6b76ddc26ce0",
-    "replyId": "01a16096-00ae-7d3b-8205-6b76ddc26ce0",
-    "type": "TEXT_DELTA",
-    "delta": "containing "
-  },
-  {
-    "treeId": "01a16096-00ad-7d3b-8205-6b76ddc26ce0",
-    "replyId": "01a16096-00ae-7d3b-8205-6b76ddc26ce0",
-    "type": "TEXT_DELTA",
-    "delta": "`/limit` "
-  },
-  {
-    "treeId": "01a16096-00ad-7d3b-8205-6b76ddc26ce0",
-    "replyId": "01a16096-00ae-7d3b-8205-6b76ddc26ce0",
-    "type": "TEXT_DELTA",
-    "delta": "is "
-  },
-  {
-    "treeId": "01a16096-00ad-7d3b-8205-6b76ddc26ce0",
-    "replyId": "01a16096-00ae-7d3b-8205-6b76ddc26ce0",
-    "type": "TEXT_DELTA",
-    "delta": "refused "
-  },
-  {
-    "treeId": "01a16096-00ad-7d3b-8205-6b76ddc26ce0",
-    "replyId": "01a16096-00ae-7d3b-8205-6b76ddc26ce0",
-    "type": "TEXT_DELTA",
-    "delta": "at "
-  },
-  {
-    "treeId": "01a16096-00ad-7d3b-8205-6b76ddc26ce0",
-    "replyId": "01a16096-00ae-7d3b-8205-6b76ddc26ce0",
-    "type": "TEXT_DELTA",
-    "delta": "once, "
-  },
-  {
-    "treeId": "01a16096-00ad-7d3b-8205-6b76ddc26ce0",
-    "replyId": "01a16096-00ae-7d3b-8205-6b76ddc26ce0",
-    "type": "TEXT_DELTA",
-    "delta": "as "
-  },
-  {
-    "treeId": "01a16096-00ad-7d3b-8205-6b76ddc26ce0",
-    "replyId": "01a16096-00ae-7d3b-8205-6b76ddc26ce0",
-    "type": "TEXT_DELTA",
-    "delta": "if "
-  },
-  {
-    "treeId": "01a16096-00ad-7d3b-8205-6b76ddc26ce0",
-    "replyId": "01a16096-00ae-7d3b-8205-6b76ddc26ce0",
-    "type": "TEXT_DELTA",
-    "delta": "the "
-  },
-  {
-    "treeId": "01a16096-00ad-7d3b-8205-6b76ddc26ce0",
-    "replyId": "01a16096-00ae-7d3b-8205-6b76ddc26ce0",
-    "type": "TEXT_DELTA",
-    "delta": "Provider's "
-  },
-  {
-    "treeId": "01a16096-00ad-7d3b-8205-6b76ddc26ce0",
-    "replyId": "01a16096-00ae-7d3b-8205-6b76ddc26ce0",
-    "type": "TEXT_DELTA",
-    "delta": "5-hour "
-  },
-  {
-    "treeId": "01a16096-00ad-7d3b-8205-6b76ddc26ce0",
-    "replyId": "01a16096-00ae-7d3b-8205-6b76ddc26ce0",
-    "type": "TEXT_DELTA",
-    "delta": "limit "
-  },
-  {
-    "treeId": "01a16096-00ad-7d3b-8205-6b76ddc26ce0",
-    "replyId": "01a16096-00ae-7d3b-8205-6b76ddc26ce0",
-    "type": "TEXT_DELTA",
-    "delta": "were "
-  },
-  {
-    "treeId": "01a16096-00ad-7d3b-8205-6b76ddc26ce0",
-    "replyId": "01a16096-00ae-7d3b-8205-6b76ddc26ce0",
-    "type": "TEXT_DELTA",
-    "delta": "reached "
-  },
-  {
-    "treeId": "01a16096-00ad-7d3b-8205-6b76ddc26ce0",
-    "replyId": "01a16096-00ae-7d3b-8205-6b76ddc26ce0",
-    "type": "TEXT_DELTA",
-    "delta": "until "
-  },
-  {
-    "treeId": "01a16096-00ad-7d3b-8205-6b76ddc26ce0",
-    "replyId": "01a16096-00ae-7d3b-8205-6b76ddc26ce0",
-    "type": "TEXT_DELTA",
-    "delta": "2 "
-  },
-  {
-    "treeId": "01a16096-00ad-7d3b-8205-6b76ddc26ce0",
-    "replyId": "01a16096-00ae-7d3b-8205-6b76ddc26ce0",
-    "type": "TEXT_DELTA",
-    "delta": "h "
-  },
-  {
-    "treeId": "01a16096-00ad-7d3b-8205-6b76ddc26ce0",
-    "replyId": "01a16096-00ae-7d3b-8205-6b76ddc26ce0",
-    "type": "TEXT_DELTA",
-    "delta": "10 "
-  },
-  {
-    "treeId": "01a16096-00ad-7d3b-8205-6b76ddc26ce0",
-    "replyId": "01a16096-00ae-7d3b-8205-6b76ddc26ce0",
-    "type": "TEXT_DELTA",
-    "delta": "min "
-  },
-  {
-    "treeId": "01a16096-00ad-7d3b-8205-6b76ddc26ce0",
-    "replyId": "01a16096-00ae-7d3b-8205-6b76ddc26ce0",
-    "type": "TEXT_DELTA",
-    "delta": "from "
-  },
-  {
-    "treeId": "01a16096-00ad-7d3b-8205-6b76ddc26ce0",
-    "replyId": "01a16096-00ae-7d3b-8205-6b76ddc26ce0",
-    "type": "TEXT_DELTA",
-    "delta": "now.\n"
   },
   {
     "treeId": "01a16096-00ad-7d3b-8205-6b76ddc26ce0",
@@ -1621,8 +1507,8 @@
     "replyId": "01a16096-00ae-7d3b-8205-6b76ddc26ce0",
     "type": "TOKENS",
     "inputTokens": 3,
-    "outputTokens": 208,
-    "contextSize": 211,
+    "outputTokens": 189,
+    "contextSize": 192,
     "contextWindow": 200000
   },
   {
