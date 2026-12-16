@@ -3,6 +3,7 @@ import type {DiagnosticsCommand} from './fake-diagnostics'
 import type {ExportCommand} from './fake-exports'
 import type {LinkedFolderCommand} from './fake-linked-folder'
 import type {McpServerCommand} from './fake-mcp-servers'
+import type {ReportCommand} from './fake-reports'
 import type {SkillCommand} from './fake-skills'
 import type {FakeStorage, StorageCommand} from './fake-storage'
 import type {
@@ -44,6 +45,7 @@ import {fakeExports, isExportCommand} from './fake-exports'
 import {fakeLinkedFolder, isLinkedFolderCommand} from './fake-linked-folder'
 import {fakeMcpServers, isMcpServerCommand} from './fake-mcp-servers'
 import {fakeProviders} from './fake-providers'
+import {fakeReports, isReportCommand} from './fake-reports'
 import {receivedAt, savedTree} from './fake-saved-tree'
 import {fakeSkills, isSkillCommand, skillsForNewTree} from './fake-skills'
 import {fakeStorage, isStorageCommand} from './fake-storage'
@@ -154,6 +156,8 @@ export function fakeMain(saved: Saved = {}) {
 
   const answerDiagnostics = fakeDiagnostics(publish)
 
+  const answerReport = fakeReports()
+
   const {summaries, answerSummary} = fakeSummaries(saved.summaryPlan)
 
   const answerTrees = fakeTrees({...saved, collections, trees, publish})
@@ -216,6 +220,7 @@ export function fakeMain(saved: Saved = {}) {
       | ThemeCommand
       | StorageCommand
       | DiagnosticsCommand
+      | ReportCommand
     >
   ): CommandOutcome<CommandType> {
     if ('provider' in command) return {ok: true, value: {}}
@@ -401,6 +406,8 @@ export function fakeMain(saved: Saved = {}) {
       if (isStorageCommand(command)) return answerStorage(command)
 
       if (isDiagnosticsCommand(command)) return answerDiagnostics(command)
+
+      if (isReportCommand(command)) return answerReport(command)
 
       return answer(command)
     }) as Bridge['send'],

@@ -1,7 +1,8 @@
+import type {ReportFor} from '#modules/reports/main'
 import type {ArchiveOf} from './use-archive'
 import type {ArchiveContents, ArchivePart} from '@uz/contract/archives'
 
-import {ARCHIVE_PARTS} from '@uz/contract/archives'
+import {ARCHIVE_PARTS, OWN_FILES_UNREADABLE} from '@uz/contract/archives'
 import {formatSize} from '@uz/contract/sizes'
 
 const KEPT = 'in one file you can restore later'
@@ -52,4 +53,11 @@ export function missingAttachmentsLine(missing: number) {
   return missing === 1
     ? '1 attachment is missing and won’t be in the Archive.'
     : `${missing} attachments are missing and won’t be in the Archive.`
+}
+
+/** The refusal that asks the user to report it offers "Report a problem…". */
+export function reportForRefusal(message: string): ReportFor | null {
+  return message === OWN_FILES_UNREADABLE
+    ? {kind: 'own-files-unreadable'}
+    : null
 }

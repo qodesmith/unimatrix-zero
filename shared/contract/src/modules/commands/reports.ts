@@ -65,7 +65,7 @@ export const REPORT_COMMANDS = [
 
 const IssueSchema = z.int().positive()
 
-export const ReportProblemSchema = DiagnosticEntrySchema.pick({
+const ReportProblemSchema = DiagnosticEntrySchema.pick({
   at: true,
   process: true,
   provider: true,
@@ -80,7 +80,7 @@ export const ReportProblemSchema = DiagnosticEntrySchema.pick({
 
 export type ReportProblem = z.infer<typeof ReportProblemSchema>
 
-export const ReportSendResultSchema = z.discriminatedUnion('status', [
+const ReportSendResultSchema = z.discriminatedUnion('status', [
   z.strictObject({
     status: z.literal('sent'),
     issue: IssueSchema,

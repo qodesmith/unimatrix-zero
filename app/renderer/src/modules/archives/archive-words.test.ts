@@ -1,7 +1,12 @@
 import {MIB} from '@uz/contract/sizes'
 import {expect, it} from 'vitest'
 
-import {archiveLine, missingAttachmentsLine, partRows} from './archive-words'
+import {
+  archiveLine,
+  missingAttachmentsLine,
+  partRows,
+  reportForRefusal,
+} from './archive-words'
 
 const TREE = '00000000-0000-4000-8000-000000000000'
 
@@ -86,4 +91,13 @@ it('says more attachments are missing in the plural', () => {
   expect(missingAttachmentsLine(3)).toBe(
     '3 attachments are missing and won’t be in the Archive.'
   )
+})
+
+it('offers to report an Archive that can’t read the app’s own files, and no other refusal', () => {
+  expect(
+    reportForRefusal(
+      'Unimatrix Zero can’t read some of its own files, so it can’t make this Archive. Restart the app and try again, and if that doesn’t help, report the problem.'
+    )
+  ).toEqual({kind: 'own-files-unreadable'})
+  expect(reportForRefusal('That Tree is gone.')).toBeNull()
 })

@@ -1,10 +1,14 @@
 import type {ArchiveOf} from '../use-archive'
 import type {ArchiveContents} from '@uz/contract/archives'
 import type {Bridge} from '@uz/contract/bridge'
-import type {Command, CommandOutcome} from '@uz/contract/commands'
+import type {
+  Command,
+  CommandOutcome,
+  ReportProblem,
+} from '@uz/contract/commands'
 
 import {QueryClient, QueryClientProvider} from '@tanstack/react-query'
-import {notEnoughSpace} from '@uz/contract/archives'
+import {OWN_FILES_UNREADABLE, notEnoughSpace} from '@uz/contract/archives'
 import {GIB, MIB} from '@uz/contract/sizes'
 import {useState} from 'react'
 import {expect, it} from 'vitest'
@@ -34,6 +38,17 @@ const LISBON: ArchiveContents = {
   missingAttachments: 0,
 }
 
+const UNREADABLE: ReportProblem = {
+  at: new Date(Date.now() - 2.5 * 60_000).toISOString(),
+  process: 'main',
+  provider: null,
+  fatal: false,
+  errorClass: 'OwnFilesUnreadable',
+  code: 'own-files-unreadable',
+  fingerprint: 'fp-0000f11e',
+  reported: null,
+}
+
 function fakeMain(
   contents: CommandOutcome<'archive.contents'>,
   saves: (Save | Promise<Save>)[] = []
@@ -50,6 +65,10 @@ function fakeMain(
     }
 
     if (command.type === 'archive.contents') return contents
+
+    if (command.type === 'reports.problems') {
+      return {ok: true, value: {problems: [UNREADABLE]}}
+    }
 
     return {ok: false, error: {code: 'not-found', message: 'Gone'}}
   }
@@ -250,4 +269,46 @@ it('shows main’s words when it can’t add up what the Archive holds, and offe
     .element(dialog().getByRole('alert'))
     .toHaveTextContent('That Tree is gone.')
   expect(dialog().getByRole('button', {name: /Save/u}).query()).toBeNull()
+  expect(
+    dialog().getByRole('button', {name: 'Report a problem…'}).query()
+  ).toBeNull()
+})
+
+it('offers to report a save that can’t read the app’s own files, opening on that problem', async () => {
+  fakeMain({ok: true, value: LISBON}, [
+    {ok: false, error: {code: 'handler-failed', message: OWN_FILES_UNREADABLE}},
+  ])
+  await renderDialog(LISBON_TREE)
+
+  await dialog().getByRole('button', {name: 'Save Archive…'}).click()
+  await expect
+    .element(dialog().getByRole('alert'))
+    .toHaveTextContent(OWN_FILES_UNREADABLE)
+
+  await dialog().getByRole('button', {name: 'Report a problem…'}).click()
+  await expect
+    .element(
+      page
+        .getByRole('dialog', {name: 'Report a problem'})
+        .getByRole('combobox', {name: 'What went wrong?'})
+        .getByText(
+          'Unimatrix Zero couldn’t read its own files · 2 minutes ago',
+          {
+            exact: true,
+          }
+        )
+    )
+    .toBeVisible()
+})
+
+it('offers to report an Archive it can’t add up because it can’t read the app’s own files', async () => {
+  fakeMain({
+    ok: false,
+    error: {code: 'handler-failed', message: OWN_FILES_UNREADABLE},
+  })
+  await renderDialog(LISBON_TREE)
+
+  await expect
+    .element(dialog().getByRole('button', {name: 'Report a problem…'}))
+    .toBeVisible()
 })

@@ -6,6 +6,7 @@ import {ArchiveSection} from '#modules/archives/main'
 import {DiagnosticsSection} from '#modules/diagnostics/main'
 import {SidebarSections, useLayout} from '#modules/layout/main'
 import {PermissionsSection} from '#modules/permissions/main'
+import {ReportSection} from '#modules/reports/main'
 import {SearchTreesButton} from '#modules/search/main'
 import {SettingsPage, useSettingsSheet} from '#modules/settings/main'
 import {SystemPromptsSection} from '#modules/system-prompts/main'
@@ -155,7 +156,12 @@ export function AppSidebar({trees, onSearch, connections}: AppSidebarProps) {
                   tools={<ToolsSection openTreeId={openTree?.id ?? null} />}
                   storage={<StorageSection />}
                   archive={<ArchiveSection />}
-                  about={<DiagnosticsSection />}
+                  about={
+                    <>
+                      <ReportSection />
+                      <DiagnosticsSection />
+                    </>
+                  }
                 />
               </SheetContent>
             </Sheet>

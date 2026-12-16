@@ -1,5 +1,5 @@
 import type {Bridge} from '@uz/contract/bridge'
-import type {Command} from '@uz/contract/commands'
+import type {Command, ReportProblem} from '@uz/contract/commands'
 import type {Crash} from '@uz/contract/diagnostics'
 import type {AppEvent} from '@uz/contract/events'
 import type {ProviderStatus} from '@uz/contract/providers'
@@ -10,6 +10,7 @@ import {SettingsProvider, useSettingsSheet} from '#modules/settings/main'
 import {goOffline, goOnline} from '#modules/test-online/main'
 import {CAPABILITIES} from '#modules/test-providers/main'
 import {Button} from '#shadcn/ui/button'
+import {QueryClient, QueryClientProvider} from '@tanstack/react-query'
 import {DEFAULT_LAYOUT} from '@uz/contract/layout'
 import {DEFAULT_SETTINGS} from '@uz/contract/settings'
 import {GIB} from '@uz/contract/sizes'
@@ -58,7 +59,8 @@ function SettingsSheetOpen() {
 async function renderBand(
   claude: ProviderStatus,
   disk: DiskSpace = {level: 'ok'},
-  crash: Crash | null = null
+  crash: Crash | null = null,
+  problems: ReportProblem[] = []
 ) {
   const sent: Command[] = []
   const listeners: ((event: AppEvent) => void)[] = []
@@ -66,6 +68,10 @@ async function renderBand(
   const bridge: Bridge = {
     send: (async (command: Command) => {
       sent.push(command)
+
+      if (command.type === 'reports.problems') {
+        return {ok: true, value: {problems}}
+      }
 
       return {ok: true, value: null}
     }) as Bridge['send'],
@@ -113,14 +119,16 @@ async function renderBand(
   globalThis.window.uz = bridge
 
   await render(
-    <SettingsProvider>
-      <ConnectionsProvider>
-        <BandsProvider>
-          <CanvasBand />
-          <SettingsSheetOpen />
-        </BandsProvider>
-      </ConnectionsProvider>
-    </SettingsProvider>
+    <QueryClientProvider client={new QueryClient()}>
+      <SettingsProvider>
+        <ConnectionsProvider>
+          <BandsProvider>
+            <CanvasBand />
+            <SettingsSheetOpen />
+          </BandsProvider>
+        </ConnectionsProvider>
+      </SettingsProvider>
+    </QueryClientProvider>
   )
 
   function tell(event: AppEvent) {
@@ -276,4 +284,40 @@ it('downloads a program that won’t start again from the band, then follows the
   await expect
     .element(page.getByRole('button', {name: 'Download Claude again'}))
     .not.toBeInTheDocument()
+})
+
+function crashOf(
+  process: ReportProblem['process'],
+  fingerprint: string,
+  minutes: number
+): ReportProblem {
+  return {
+    at: new Date(Date.now() - (minutes + 0.5) * 60_000).toISOString(),
+    process,
+    provider: null,
+    fatal: true,
+    errorClass: null,
+    code: null,
+    fingerprint,
+    reported: null,
+  }
+}
+
+it('offers to report a crash, opening on the newest crash of the process that crashed', async () => {
+  await renderBand(
+    claudeStatus('ready'),
+    {level: 'ok'},
+    {process: 'renderer'},
+    [crashOf('main', 'fp-00000001', 1), crashOf('renderer', 'fp-00000002', 3)]
+  )
+
+  await page.getByRole('button', {name: 'Report a problem…'}).click()
+
+  await expect
+    .element(
+      page
+        .getByRole('combobox', {name: 'What went wrong?'})
+        .getByText('The window crashed · 3 minutes ago', {exact: true})
+    )
+    .toBeVisible()
 })
