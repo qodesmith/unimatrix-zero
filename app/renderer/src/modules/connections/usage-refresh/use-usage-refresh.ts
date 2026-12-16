@@ -1,5 +1,6 @@
 import type {ProviderId} from '@uz/contract/providers'
 
+import {bridge} from '#modules/bridge/main'
 import {useSelector} from '@tanstack/react-store'
 import {useCallback} from 'react'
 
@@ -29,7 +30,11 @@ export function useUsageRefresh(provider: ProviderId) {
       return true
     }
 
-    if (send({type: 'refreshAsked'})) void askToRefresh({provider, send})
+    if (send({type: 'refreshAsked'}))
+      void askToRefresh({
+        refresh: async () => bridge().send({type: 'usage.refresh', provider}),
+        send,
+      })
   }, [store, provider])
 
   return {state, refresh}

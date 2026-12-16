@@ -48,8 +48,9 @@ export interface ProviderDriver {
   onSandboxProbed(listener: (probed: SandboxProbed) => void): void
   smallestModel(): Promise<string | null>
   /**
-   * Reads every usage window, reported through `onUsage`. Unless `asked`, only
-   * where that starts no vendor program of its own. Rejects when the read
+   * Reads every usage window, reported through `onUsage`. `asked` is the user's
+   * ⟳ Refresh. Without it a driver may skip a read that would start a vendor
+   * program of its own: Claude does, Codex reads anyway. Rejects when the read
    * fails.
    */
   readUsage(vendorProgram: SignInRequest, asked: boolean): Promise<void>

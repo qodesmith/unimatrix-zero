@@ -1,15 +1,13 @@
 import type {UsageRefreshEvent} from './machine'
-import type {ProviderId} from '@uz/contract/providers'
-
-import {bridge} from '#modules/bridge/main'
+import type {CommandOutcome} from '@uz/contract/commands'
 
 interface UsageRefreshInput {
-  provider: ProviderId
+  refresh: () => Promise<CommandOutcome<'usage.refresh'>>
   send: (event: UsageRefreshEvent) => void
 }
 
-export async function askToRefresh({provider, send}: UsageRefreshInput) {
-  const outcome = await bridge().send({type: 'usage.refresh', provider})
+export async function askToRefresh({refresh, send}: UsageRefreshInput) {
+  const outcome = await refresh()
 
   send({type: outcome.ok ? 'refreshed' : 'refreshFailed'})
 }

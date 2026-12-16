@@ -61,13 +61,13 @@ export function createUsage({db, publish, now, readUsage}: UsageOptions) {
     const last = parsed(row)
     const kept = partial ? merged(last?.windows ?? [], windows) : windows
     // Claude saying its read is gone brings no figures.
-    const stale = partial && windows.length === 0 && last
+    const broughtNothing = partial && windows.length === 0
 
     const usage: Usage = {
       windows: readable ? kept : kept.filter(({model}) => model === null),
       onCredits,
       readable,
-      updatedAt: stale ? last.updatedAt : now().toISOString(),
+      updatedAt: broughtNothing && last ? last.updatedAt : now().toISOString(),
     }
 
     db.update(providers)
