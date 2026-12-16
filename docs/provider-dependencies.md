@@ -1089,6 +1089,39 @@ An entry that goes stale on the app side in a PR that moves no pin and leaves th
 - **Changed by:** upgrade + drift. Codex maps the answers to codes, and OpenAI's servers send the answers.
 - **Check:** `[dep:codex-error-info]` in `codex-driver`: a Reply whose streams are reset as they flow fails as connection-lost, and so does a Compaction whose connections are refused. A local stand-in API's usage limit fails as limit-reached with the snapshot's reset time, its workspace out of credits and its spend cap as limit-reached with none, and its streamed rate limit as limit-reached. Its streamed `usage_limit_reached` fails as connection-lost. The 429 Codex stops retrying is in `[dep:codex-retry-notice]`'s check, which carries this id too. An app-server started offline has no check: it needs the machine's network off, since one started behind a proxy that refuses every connection waits without end instead.
 
+### Claude's usage read with no Turn
+
+- **Id:** `claude-usage-read`
+- **Kind:** D
+- **Provider:** Claude
+- **Relies on:** the SDK's experimental `usage_EXPERIMENTAL_MAY_CHANGE_DO_NOT_RELY_ON_THIS_API_YET({skipBehaviors: true})` answers on a `claude` that has carried no Turn, sending nothing to the Model. Its `rate_limits` holds `five_hour` and `seven_day` with `utilization` in percent and `resets_at` an ISO time with microseconds, `seven_day_opus` and `seven_day_sonnet` when set, a `model_scoped` list of per-Model weeklies by `display_name`, and `extra_usage.is_enabled` for usage credits. Seen on Agent SDK 0.3.307 on a Max account, with one `model_scoped` row ("Fable") and about 25 code-named keys all `null`.
+- **App side:** `claude-driver` reads usage on a warm `claude` when one is open, else on its Refresh session: a `claude` with no Prompt that it opens only for ⟳ Refresh and closes after 60 seconds idle by ending its input. The sign-in's plan read asks too. Each part of the answer is parsed on its own, so a changed window drops out; an answer with no `rate_limits` fails the read. With the method gone, it reports Claude unreadable and shows only what Turns bring.
+- **User would see:** no figures from ⟳ Refresh, no per-Model weekly or "On usage credits", and "From your last Reply" in place of a fresh read.
+- **Changed by:** upgrade + drift
+- **Check:** `[dep:claude-usage-read]` in `claude-driver`: ⟳ Refresh with no `claude` open reads the five-hour and weekly windows and at least one per-Model weekly. The per-Model weekly depends on the account's plan.
+
+### Both windows on each Turn's rate-limit event
+
+- **Id:** `claude-rate-limit-windows`
+- **Kind:** D
+- **Provider:** Claude
+- **Relies on:** each Turn's `rate_limit_event` carries `rate_limit_info.unifiedWindows`, which no SDK type names, with `five_hour` and `seven_day` as `{utilization, resetsAt}`: `utilization` a fraction from 0 to 1 and `resetsAt` in Unix seconds. The typed `rateLimitType`, `utilization` and `resetsAt` describe only one window. `isUsingOverage` says when Replies spend usage credits. `claude` sends the event again only when the figures change, so a Turn can bring none.
+- **App side:** `claude-driver` reports both windows from each event, falling back on the one window the typed fields name when `unifiedWindows` is missing.
+- **User would see:** only one of the two windows updated by a Reply, and the other left at its last read.
+- **Changed by:** upgrade + drift
+- **Check:** `[dep:claude-rate-limit-windows]` in `claude-driver`: one short Turn on Haiku brings both windows.
+
+### Codex reads its rate limits with no thread
+
+- **Id:** `codex-rate-limits-read`
+- **Kind:** D
+- **Provider:** ChatGPT
+- **Relies on:** `account/rateLimits/read` answers on an app-server with no thread, its default `rateLimits` bucket holding `primary` and `secondary` as `{usedPercent, windowDurationMins, resetsAt}`, `usedPercent` from 0 to 100 and `resetsAt` in Unix seconds. The slots aren't fixed lengths: `windowDurationMins` names each one. `account/rateLimits/updated` pushes the same shape during a Turn, where a `null` window means unchanged. On Plus, 0.163.0 sent a 300-minute `primary` and a 10080-minute `secondary`.
+- **App side:** `codex-driver` reads on a pooled app-server whenever main asks, which is when the host starts and on ⟳ Refresh, and reports each window a push carries, leaving the others at their last figure. It names a window by its slot and sizes it by `windowDurationMins`, and reads only the default bucket, not `rateLimitsByLimitId`.
+- **User would see:** no ChatGPT figures, or a window shown at the wrong length.
+- **Changed by:** upgrade + drift
+- **Check:** `[dep:codex-rate-limits-read]` in `codex-driver`: a read on a new app-server brings at least one window, each with a length and a reset time.
+
 ### Claude's Compaction settings
 
 - **Id:** `claude-compaction-settings`

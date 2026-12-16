@@ -19,6 +19,7 @@ import os from 'node:os'
 import path from 'node:path'
 
 import {createFakeSignIn} from './sign-in'
+import {createFakeUsage} from './usage'
 
 const THINKING = `The user wants to see the fake Provider at work. I'll open with a line about the stream, look something up with the search tool, then close with code, math, a diagram and a picture.`
 
@@ -367,7 +368,7 @@ export function createFakeDriver({
     onModelsChanged: () => undefined,
     ...probed,
     smallestModel: async () => 'fake-small',
-    readUsage: async () => ({windows: []}),
+    ...createFakeUsage(),
     ...createFakeSignIn({
       delayMs,
       answerMs: signInAnswerMs,

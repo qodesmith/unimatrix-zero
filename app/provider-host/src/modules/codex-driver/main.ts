@@ -168,7 +168,8 @@ export function createCodexDriver({
     probeSandbox,
     onSandboxProbed,
     smallestModel: async () => null,
-    readUsage: notYet,
+    readUsage: async vendorProgram => replies.readUsage(vendorProgram),
+    onUsage: replies.onUsage,
     startReply: request => {
       mcpStatuses.expect(request.mcpServers)
 

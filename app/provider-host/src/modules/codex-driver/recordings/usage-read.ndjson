@@ -1,0 +1,8 @@
+{"kind":"start","build":"codex 0.163.0"}
+{"kind":"in","message":{"id":1,"method":"initialize","params":{"clientInfo":{"name":"unimatrix_zero","title":"Unimatrix Zero","version":"0.0.0"},"capabilities":null}}}
+{"kind":"out","message":{"id":1,"result":{"userAgent":"stand-in","codexHome":"/codex-home","platformFamily":"unix","platformOs":"macos"}}}
+{"kind":"in","message":{"method":"initialized"}}
+{"kind":"in","message":{"id":2,"method":"account/rateLimits/read","params":{"excludeResetCreditDetails":true}}}
+{"kind":"out","message":{"method":"remoteControl/status/changed","params":{"status":"disabled","serverName":"stand-in","installationId":"00000000-0000-4000-8000-000000000000","environmentId":null},"emittedAtMs":1797378428043}}
+{"kind":"out","message":{"id":2,"result":{"ordinaryUsageAllowed":true,"rateLimits":{"limitId":"codex","limitName":null,"normalModelSlug":null,"primary":{"usedPercent":0,"windowDurationMins":300,"resetsAt":1797396428},"secondary":{"usedPercent":0,"windowDurationMins":10080,"resetsAt":1797983228},"credits":{"hasCredits":false,"unlimited":false,"balance":"0"},"individualLimit":null,"spendControlReached":false,"planType":"plus","rateLimitReachedType":null},"rateLimitsByLimitId":{"codex":{"limitId":"codex","limitName":null,"normalModelSlug":null,"primary":{"usedPercent":0,"windowDurationMins":300,"resetsAt":1797396428},"secondary":{"usedPercent":0,"windowDurationMins":10080,"resetsAt":1797983228},"credits":{"hasCredits":false,"unlimited":false,"balance":"0"},"individualLimit":null,"spendControlReached":false,"planType":"plus","rateLimitReachedType":null}},"rateLimitResetCredits":{"availableCount":1,"credits":null},"accountId":"00000000-0000-4000-8000-000000000000","rateLimitUpsell":null}}}
+{"kind":"end"}

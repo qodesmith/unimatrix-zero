@@ -20,7 +20,11 @@ import type {
 } from '@uz/contract/host'
 import type {McpServerConfig} from '@uz/contract/mcp-servers'
 import type {ApprovalGrant, PermissionMode} from '@uz/contract/permissions'
-import type {Model, SandboxAvailability} from '@uz/contract/providers'
+import type {
+  Model,
+  SandboxAvailability,
+  UsageReport,
+} from '@uz/contract/providers'
 import type {CompactionSettings} from '@uz/contract/settings'
 import type {SkillConfig} from '@uz/contract/skills'
 import type {TreeTools} from '@uz/contract/tools'
@@ -69,6 +73,7 @@ import {
   replayClaude,
 } from './replay'
 import {projectKeyOf} from './transcripts'
+import {USAGE_READ} from './usage'
 
 const DEFAULT_COMPACTION_SETTINGS: CompactionSettings = {
   auto: true,
@@ -239,6 +244,7 @@ async function setUp(
   const exits: Promise<unknown>[] = []
   const environments: NodeJS.ProcessEnv[] = []
   const queried: Options[] = []
+  const queries: Query[] = []
   const closedThroughSdk = {count: 0}
   const developerTools = {present: true}
 
@@ -249,6 +255,7 @@ async function setUp(
 
       queried.push(params.options)
       const running = query(params)
+      queries.push(running)
       const close = running.close.bind(running)
 
       running.close = () => {
@@ -428,6 +435,7 @@ async function setUp(
     reports: reportsSoFar,
     environments,
     queried,
+    queries,
     closedThroughSdk: () => closedThroughSdk.count,
     developerTools,
     allClosed,
@@ -811,6 +819,129 @@ it('streams a Reply, records where Claude saved it, and reports its Context size
 
   await claude.reply(SECOND_PROMPT, recordedIn(events))
   await claude.allClosed()
+})
+
+const RateLimitLineSchema = z.looseObject({
+  type: z.literal('rate_limit_event'),
+  rate_limit_info: z.looseObject({
+    unifiedWindows: z.looseObject({
+      five_hour: z.looseObject({utilization: z.number(), resetsAt: z.number()}),
+      seven_day: z.looseObject({utilization: z.number(), resetsAt: z.number()}),
+    }),
+  }),
+})
+
+function rateLimitLineIn(name: string) {
+  const line = readRecording(name).find(
+    each =>
+      each.kind === 'out' && RateLimitLineSchema.safeParse(each.message).success
+  )
+
+  if (line?.kind !== 'out') throw new Error(`${name} has no rate_limit_event`)
+
+  return line
+}
+
+function windowsFrom(name: string) {
+  const {five_hour: fiveHour, seven_day: sevenDay} = RateLimitLineSchema.parse(
+    rateLimitLineIn(name).message
+  ).rate_limit_info.unifiedWindows
+
+  return (
+    [
+      ['five_hour', 300, fiveHour],
+      ['seven_day', 10_080, sevenDay],
+    ] as const
+  ).map(([id, minutes, {utilization, resetsAt}]) => ({
+    id,
+    minutes,
+    model: null,
+    usedPercent: expect.closeTo(utilization * 100, 5),
+    resetsAt: new Date(resetsAt * 1000).toISOString(),
+  }))
+}
+
+const USAGE_ANSWER = {
+  rate_limits: {
+    five_hour: {utilization: 3, resets_at: '2026-12-16T03:40:00.312412+00:00'},
+  },
+}
+
+const USAGE_READ_REPORT: UsageReport = {
+  windows: [
+    {
+      id: 'five_hour',
+      minutes: 300,
+      model: null,
+      usedPercent: 3,
+      resetsAt: '2026-12-16T03:40:00.312Z',
+    },
+  ],
+  partial: false,
+  onCredits: false,
+  readable: true,
+}
+
+it('reports both windows a Turn’s rate-limit event brings', async () => {
+  const claude = await setUp(['warm.ndjson'])
+  const reports: UsageReport[] = []
+  claude.driver.onUsage(report => reports.push(report))
+
+  await claude.reply(FIRST_PROMPT)
+
+  expect(reports).toEqual([
+    {
+      windows: windowsFrom('warm.ndjson'),
+      partial: true,
+      onCredits: false,
+      readable: true,
+    },
+  ])
+})
+
+it('reads usage on a warm `claude`, asked or not, starting no other', async () => {
+  const claude = await setUp(['warm.ndjson'])
+  await claude.reply(FIRST_PROMPT)
+  const reports: UsageReport[] = []
+  claude.driver.onUsage(report => reports.push(report))
+  const [warm] = claude.queries
+  Reflect.set(warm ?? {}, USAGE_READ, async () => USAGE_ANSWER)
+
+  await claude.driver.readUsage(claude.vendorProgram, false)
+  await claude.driver.readUsage(claude.vendorProgram, true)
+
+  expect(reports).toEqual([USAGE_READ_REPORT, USAGE_READ_REPORT])
+  expect(claude.queries).toHaveLength(1)
+})
+
+it('marks what each later Turn brings unreadable once the SDK drops the experimental read', async () => {
+  const twice = edited('warm.ndjson', lines => {
+    const second = lines.findLastIndex(
+      line => line.kind === 'in' && line.message.type === 'user'
+    )
+
+    return lines.toSpliced(second + 1, 0, rateLimitLineIn('warm.ndjson'))
+  })
+
+  const claude = await setUp([twice])
+  const first = await claude.reply(FIRST_PROMPT)
+  const reports: UsageReport[] = []
+  claude.driver.onUsage(report => reports.push(report))
+  const [warm] = claude.queries
+  Reflect.set(warm ?? {}, USAGE_READ, undefined)
+
+  await claude.driver.readUsage(claude.vendorProgram, true)
+  await claude.reply(SECOND_PROMPT, recordedIn(first))
+
+  expect(reports).toEqual([
+    {windows: [], partial: true, onCredits: false, readable: false},
+    {
+      windows: windowsFrom('warm.ndjson'),
+      partial: true,
+      onCredits: false,
+      readable: false,
+    },
+  ])
 })
 
 async function warmThread(claude: Awaited<ReturnType<typeof setUp>>) {

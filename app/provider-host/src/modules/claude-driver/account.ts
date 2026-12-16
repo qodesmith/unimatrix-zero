@@ -1,3 +1,4 @@
+import type {UsageAsked} from './usage'
 import type {
   AccountInfo,
   ModelInfo,
@@ -8,6 +9,8 @@ import {query} from '@anthropic-ai/claude-agent-sdk'
 import {spawn} from 'node:child_process'
 import {once} from 'node:events'
 import {setTimeout as delay} from 'node:timers/promises'
+
+import {askUsage} from './usage'
 
 const EXIT_TIMEOUT_MS = 30_000
 
@@ -28,17 +31,21 @@ interface SessionOptions {
   program: string
   env: Record<string, string>
   cwd: string
+  /** Before `claude` closes; left out of the read when it fails. */
+  readUsage?: boolean
 }
 
 export interface AccountRead {
   account: AccountInfo
   models: ModelInfo[]
+  usage?: UsageAsked
 }
 
 export async function readAccount({
   program,
   env,
   cwd,
+  readUsage = false,
 }: SessionOptions): Promise<AccountRead> {
   const input = Promise.withResolvers<void>()
   let exited: Promise<unknown> = Promise.resolve()
@@ -81,7 +88,11 @@ export async function readAccount({
   try {
     const {account, models} = await session.initializationResult()
 
-    return {account, models}
+    if (!readUsage) return {account, models}
+
+    const usage = await askUsage(session).catch(() => undefined)
+
+    return usage === undefined ? {account, models} : {account, models, usage}
   } finally {
     // Closing kills `claude` 2 s later, mid token refresh; wait for its exit.
     input.resolve()
