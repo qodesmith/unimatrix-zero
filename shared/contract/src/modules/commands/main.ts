@@ -16,11 +16,6 @@ import {
 } from '#modules/system-prompts/main'
 import {TreeToolsSchema} from '#modules/tools/main'
 import {
-  TreeFileDetailsSchema,
-  TreeFileIdSchema,
-  TreeFileSchema,
-} from '#modules/tree-files/main'
-import {
   SETUP_COMMAND_MAX_LENGTH,
   TREE_TITLE_MAX_LENGTH,
   TreeSchema,
@@ -34,12 +29,14 @@ import {z} from 'zod'
 
 import {ARCHIVE_COMMANDS, ARCHIVE_RESULTS} from './archives'
 import {CONNECTION_COMMANDS, CONNECTION_RESULTS} from './connections'
+import {DIAGNOSTICS_COMMANDS, DIAGNOSTICS_RESULTS} from './diagnostics'
 import {EXPORT_COMMANDS, EXPORT_RESULTS} from './exports'
 import {MCP_SERVER_COMMANDS, MCP_SERVER_RESULTS} from './mcp-servers'
 import {SKILL_COMMANDS, SKILL_RESULTS} from './skills'
 import {STORAGE_COMMANDS, STORAGE_RESULTS} from './storage'
 import {SUMMARY_COMMANDS, SUMMARY_RESULTS} from './summaries'
 import {THEME_COMMANDS, THEME_RESULTS} from './themes'
+import {TREE_FILE_COMMANDS, TREE_FILE_RESULTS} from './tree-files'
 import {TREE_FOLDER_COMMANDS, TreeWorkInFolderResult} from './tree-folder'
 import {TREE_LIST_COMMANDS, TREE_LIST_RESULTS} from './tree-list'
 import {TREE_PERMISSION_COMMANDS} from './tree-permissions'
@@ -52,6 +49,8 @@ export type {
 } from './exports'
 
 export type {SummaryPlan} from './summaries'
+
+export type {TreeFileOpenWith} from './tree-files'
 
 export {TREE_FOLDER_COMMANDS} from './tree-folder'
 
@@ -259,77 +258,6 @@ export const SystemPromptDeleteCommand = z.strictObject({
   id: SystemPromptEntryIdSchema,
 })
 
-export const TreeFilesListCommand = z.strictObject({
-  type: z.literal('tree-files.list'),
-  treeId: z.uuid(),
-  replyId: z.uuid(),
-})
-
-export const TreeFilesListResult = z.strictObject({
-  files: z.array(TreeFileSchema),
-  onDisk: z.boolean(),
-  endsThread: z.boolean(),
-})
-
-/** Main watches the shown Reply's folder while it is a leaf on disk. */
-export const TreeFilesShowCommand = z.strictObject({
-  type: z.literal('tree-files.show'),
-  shown: z.strictObject({treeId: z.uuid(), replyId: z.uuid()}).nullable(),
-})
-
-export const TreeFilesSaveCopyCommand = z.strictObject({
-  type: z.literal('tree-files.save-copy'),
-  treeId: z.uuid(),
-  replyId: z.uuid(),
-})
-
-export const SavedResult = z.strictObject({
-  saved: z.boolean(),
-})
-
-export const TreeFileDescribeCommand = z.strictObject({
-  type: z.literal('tree-file.describe'),
-  fileId: TreeFileIdSchema,
-})
-
-const TreeFileOpenWithSchema = z.enum([
-  'default-app',
-  'browser',
-  'editor',
-  'quick-look',
-])
-
-export type TreeFileOpenWith = z.infer<typeof TreeFileOpenWithSchema>
-
-/**
- * `default-app` is refused for a file `notOpened`, and `browser` for a program
- * or a file that isn't HTML.
- */
-export const TreeFileOpenCommand = z.strictObject({
-  type: z.literal('tree-file.open'),
-  fileId: TreeFileIdSchema,
-  with: TreeFileOpenWithSchema,
-})
-
-export const TreeFileRevealCommand = z.strictObject({
-  type: z.literal('tree-file.reveal'),
-  fileId: TreeFileIdSchema,
-})
-
-export const TreeFileSaveCopyCommand = z.strictObject({
-  type: z.literal('tree-file.save-copy'),
-  fileId: TreeFileIdSchema,
-})
-
-export const TreeFileThumbnailCommand = z.strictObject({
-  type: z.literal('tree-file.thumbnail'),
-  fileId: TreeFileIdSchema,
-})
-
-export const TreeFileThumbnailResult = z.strictObject({
-  dataUrl: z.string().startsWith('data:image/').nullable(),
-})
-
 export const LayoutUpdateCommand = z.strictObject({
   type: z.literal('layout.update'),
   changes: LayoutUpdateSchema,
@@ -356,6 +284,7 @@ export const CommandSchema = z.discriminatedUnion('type', [
   ...ARCHIVE_COMMANDS,
   ...SUMMARY_COMMANDS,
   ...STORAGE_COMMANDS,
+  ...DIAGNOSTICS_COMMANDS,
   PromptSendCommand,
   PromptDeleteCommand,
   ReplyStopCommand,
@@ -372,14 +301,7 @@ export const CommandSchema = z.discriminatedUnion('type', [
   ...THEME_COMMANDS,
   LayoutUpdateCommand,
   SnapshotsDownloadAgainCommand,
-  TreeFilesListCommand,
-  TreeFilesSaveCopyCommand,
-  TreeFilesShowCommand,
-  TreeFileDescribeCommand,
-  TreeFileOpenCommand,
-  TreeFileRevealCommand,
-  TreeFileSaveCopyCommand,
-  TreeFileThumbnailCommand,
+  ...TREE_FILE_COMMANDS,
 ])
 
 export type Command = z.infer<typeof CommandSchema>
@@ -409,6 +331,7 @@ const resultSchemas = {
   ...ARCHIVE_RESULTS,
   ...SUMMARY_RESULTS,
   ...STORAGE_RESULTS,
+  ...DIAGNOSTICS_RESULTS,
   'prompt.send': PromptSendResult,
   'prompt.delete': PromptDeleteResult,
   'reply.stop': Done,
@@ -427,14 +350,7 @@ const resultSchemas = {
   ...SKILL_RESULTS,
   'layout.update': LayoutSchema,
   'snapshots.download-again': Done,
-  'tree-files.list': TreeFilesListResult,
-  'tree-files.save-copy': SavedResult,
-  'tree-files.show': Done,
-  'tree-file.describe': TreeFileDetailsSchema,
-  'tree-file.open': Done,
-  'tree-file.reveal': Done,
-  'tree-file.save-copy': SavedResult,
-  'tree-file.thumbnail': TreeFileThumbnailResult,
+  ...TREE_FILE_RESULTS,
 } as const satisfies Record<CommandType, z.ZodType>
 
 export type CommandResult<T extends CommandType> = z.infer<
