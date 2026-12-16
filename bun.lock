@@ -143,6 +143,13 @@
         "zod": "^4.6.7",
       },
     },
+    "shared/relay": {
+      "name": "@uz/relay",
+      "dependencies": {
+        "@uz/contract": "workspace:*",
+        "zod": "^4.6.7",
+      },
+    },
     "shared/vendor-program": {
       "name": "@uz/vendor-program",
       "dependencies": {
@@ -787,6 +794,8 @@
     "@uz/preload": ["@uz/preload@workspace:app/preload"],
 
     "@uz/provider-host": ["@uz/provider-host@workspace:app/provider-host"],
+
+    "@uz/relay": ["@uz/relay@workspace:shared/relay"],
 
     "@uz/renderer": ["@uz/renderer@workspace:app/renderer"],
 

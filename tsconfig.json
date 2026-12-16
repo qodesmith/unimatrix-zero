@@ -3,6 +3,7 @@
   "references": [
     {"path": "./shared/contract"},
     {"path": "./shared/vendor-program"},
+    {"path": "./shared/relay"},
     {"path": "./app/main"},
     {"path": "./app/preload"},
     {"path": "./app/renderer"},
