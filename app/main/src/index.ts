@@ -74,6 +74,7 @@ import {hostHandlers} from './host-handlers'
 import {startMainDiagnostics} from './main-diagnostics'
 import {listenForOpenedFiles} from './opened-files'
 import {createProviderConnections} from './provider-connections'
+import {openThenQuitWork} from './quit-work'
 import {sandboxFoldersOf} from './sandbox-folders'
 
 const dev = readDevRun(process.env)
@@ -430,11 +431,12 @@ async function start() {
     return
   }
 
-  openWindow(db, diagnostics)
-  // After openWindow's will-quit, which saves Replies still streaming.
-  app.on('will-quit', () => db.$client.close())
-  // Last, so a crash in the quit work above is found on the next launch.
-  app.on('will-quit', () => diagnostics.quitCleanly())
+  openThenQuitWork(app, () => openWindow(db, diagnostics), [
+    // After openWindow's will-quit, which saves Replies still streaming.
+    () => db.$client.close(),
+    // Last, so a crash in the quit work above is found on the next launch.
+    () => diagnostics.quitCleanly(),
+  ])
 }
 
 void start()

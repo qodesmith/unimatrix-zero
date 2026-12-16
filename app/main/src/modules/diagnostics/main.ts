@@ -199,7 +199,7 @@ export function startDiagnostics({
     async save(file: string) {
       const written = text()
 
-      await saving('diagnostics', async () =>
+      await saving('Diagnostics', async () =>
         fs.promises.writeFile(file, written)
       )
     },
