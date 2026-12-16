@@ -693,6 +693,17 @@ function standInFailures(resets: number) {
       },
       body: RATE_LIMITED,
     },
+    'seven-day-opus': {
+      status: 429,
+      headers: {
+        'retry-after': String(2 * HOUR_IN_SECONDS),
+        'anthropic-ratelimit-unified-status': 'rejected',
+        'anthropic-ratelimit-unified-reset': String(resets),
+        'anthropic-ratelimit-unified-representative-claim': 'seven_day_opus',
+        'anthropic-ratelimit-unified-overage-status': 'rejected',
+      },
+      body: RATE_LIMITED,
+    },
     throttle: {status: 429, headers: {}, body: RATE_LIMITED},
     'server-error': {
       status: 500,
@@ -3391,7 +3402,7 @@ describe.skipIf(!program || !configDir)('a live Claude', () => {
     }
   }, 300_000)
 
-  it('[dep:claude-failure-fields] fails a Reply the stand-in API refuses with a rejected five-hour limit as limit-reached at its reset time, reporting that window full until then, with a credit balance too low as limit-reached with none, and with a 402, a 500 or a 529 as a provider error', async () => {
+  it('[dep:claude-failure-fields] fails a Reply the stand-in API refuses with a rejected five-hour limit as limit-reached at its reset time, reporting that window full until then, with a rejected Opus weekly reported full under Opus, with a credit balance too low as limit-reached with none, and with a 402, a 500 or a 529 as a provider error', async () => {
     const live = liveDriver([])
     const reports: UsageReport[] = []
     live.driver.onUsage(report => reports.push(report))
@@ -3445,6 +3456,17 @@ describe.skipIf(!program || !configDir)('a live Claude', () => {
         id: 'five_hour',
         usedPercent: 100,
         resetsAt: new Date(fiveHour.resets * 1000).toISOString(),
+      })
+    )
+
+    const opusWeekly = await answeredWith('seven-day-opus')
+
+    expect(opusWeekly.reports.flatMap(report => report.windows)).toContainEqual(
+      expect.objectContaining({
+        id: 'seven_day_opus',
+        model: 'Opus',
+        usedPercent: 100,
+        resetsAt: new Date(opusWeekly.resets * 1000).toISOString(),
       })
     )
 

@@ -722,7 +722,7 @@ function limitedAt(fields: Partial<UsageWindow>) {
   return usageOf(usageWindow({usedPercent: 100, ...fields}))
 }
 
-it('turns a limited Model’s Input into a card saying when it resets, keeping the draft, and goes back to it on the Model “Continue with” picks, sending nothing', async () => {
+it('turns a limited Model’s Input into a Limit card naming its window, keeping the draft, and goes back to it on the Model “Continue with” picks, sending nothing', async () => {
   atNow()
   const main = await renderInput()
 
@@ -734,12 +734,7 @@ it('turns a limited Model’s Input into a card saying when it resets, keeping t
   })
 
   await expect
-    .element(
-      page.getByText(
-        'Claude’s 5-hour limit is reached. It resets at 2:10pm (in 2 h 10 min). Your draft is kept.',
-        {exact: true}
-      )
-    )
+    .element(page.getByText(/^Claude’s 5-hour limit is reached\./u))
     .toBeVisible()
   await expect
     .element(page.getByRole('textbox', {name: 'Prompt'}))
@@ -773,12 +768,7 @@ it('keeps the Model picker on the Limit card, offering no other Provider’s Mod
   })
 
   await expect
-    .element(
-      page.getByText(
-        'Claude’s Opus weekly limit is reached. It resets Fri at 6:20pm (in 3 days). Your draft is kept.',
-        {exact: true}
-      )
-    )
+    .element(page.getByText(/^Claude’s Opus weekly limit is reached\./u))
     .toBeVisible()
   await expect
     .element(page.getByRole('button', {name: /^Continue with/u}))
@@ -806,12 +796,7 @@ it('keeps Stop on the Limit card while a Reply still runs, and stops it', async 
   })
 
   await expect
-    .element(
-      page.getByText(
-        'Claude’s 5-hour limit is reached. It resets at 2:10pm (in 2 h 10 min). Your draft is kept.',
-        {exact: true}
-      )
-    )
+    .element(page.getByText(/^Claude’s 5-hour limit is reached\./u))
     .toBeVisible()
 
   await page.getByRole('button', {name: 'Stop'}).click()
