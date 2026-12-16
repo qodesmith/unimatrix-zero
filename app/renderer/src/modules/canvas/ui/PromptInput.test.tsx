@@ -25,6 +25,7 @@ import {goOffline, goOnline} from '#modules/test-online/main'
 import {CAPABILITIES} from '#modules/test-providers/main'
 import {LinkedFolderContext} from '#modules/tree-files/main'
 import {TreesContext} from '#modules/trees/main'
+import {LiveReplies} from '#modules/turns/main'
 import {QueryClient, QueryClientProvider} from '@tanstack/react-query'
 import {fromPartial} from '@total-typescript/shoehorn'
 import {
@@ -130,6 +131,7 @@ interface Setup {
   systemPromptId?: string
   linkedFolder?: Tree['linkedFolder']
   usage?: Record<ProviderId, Usage | null>
+  stopReplyId?: string
 }
 
 interface Sends {
@@ -345,6 +347,7 @@ async function renderInput(setup: Setup = {}) {
     systemPromptId = SYSTEM_PROMPT_ID,
     linkedFolder = null,
     treeMode = null,
+    stopReplyId,
   } = setup
 
   const canvas = fromPartial<CanvasState>({
@@ -361,11 +364,13 @@ async function renderInput(setup: Setup = {}) {
           <LayoutProvider>
             <SandboxNoticeProvider>
               <ConnectionsProvider>
-                <TreesContext value={trees}>
-                  <LinkedFolderContext value={linkedFolder}>
-                    <CanvasContext value={canvas}>{children}</CanvasContext>
-                  </LinkedFolderContext>
-                </TreesContext>
+                <LiveReplies>
+                  <TreesContext value={trees}>
+                    <LinkedFolderContext value={linkedFolder}>
+                      <CanvasContext value={canvas}>{children}</CanvasContext>
+                    </LinkedFolderContext>
+                  </TreesContext>
+                </LiveReplies>
               </ConnectionsProvider>
             </SandboxNoticeProvider>
           </LayoutProvider>
@@ -383,6 +388,7 @@ async function renderInput(setup: Setup = {}) {
         parentReplyId={attachedTo?.id ?? null}
         draft={draft}
         onDraftChange={setDraft}
+        stopReplyId={stopReplyId}
       />
     )
   }
@@ -710,6 +716,94 @@ it('counts a window that limits one Model when the picked entry is the default t
   await expect
     .element(page.getByText('90% of Opus weekly · resets Fri 6:20pm'))
     .toBeVisible()
+})
+
+function limitedAt(fields: Partial<UsageWindow>) {
+  return usageOf(usageWindow({usedPercent: 100, ...fields}))
+}
+
+it('turns a limited Model’s Input into a Limit card naming its window, keeping the draft, and goes back to it on the Model “Continue with” picks, sending nothing', async () => {
+  atNow()
+  const main = await renderInput()
+
+  await page.getByRole('textbox', {name: 'Prompt'}).fill('Hello?')
+  main.publish({
+    type: 'USAGE_UPDATED',
+    provider: 'claude',
+    usage: limitedAt({resetsAt: new Date(2026, 11, 15, 14, 10).toISOString()}),
+  })
+
+  await expect
+    .element(page.getByText(/^Claude’s 5-hour limit is reached\./u))
+    .toBeVisible()
+  await expect
+    .element(page.getByRole('textbox', {name: 'Prompt'}))
+    .not.toBeInTheDocument()
+  await expect
+    .element(page.getByRole('button', {name: 'Send'}))
+    .not.toBeInTheDocument()
+
+  await page.getByRole('button', {name: 'Continue with GPT-5'}).click()
+
+  await expectPicked('ChatGPT', 'GPT-5')
+  await expect
+    .element(page.getByRole('textbox', {name: 'Prompt'}))
+    .toHaveValue('Hello?')
+  expect(sentTexts(main)).toEqual([])
+})
+
+it('keeps the Model picker on the Limit card, offering no other Provider’s Model when none is connected, and brings the Input back on a Model the limit leaves usable', async () => {
+  atNow()
+  await renderInput({
+    providers: READY.filter(({provider}) => provider === 'claude'),
+    usage: {
+      claude: limitedAt({
+        id: 'opus',
+        minutes: 10_080,
+        model: 'Opus',
+        resetsAt: new Date(2026, 11, 18, 18, 20).toISOString(),
+      }),
+      chatgpt: null,
+    },
+  })
+
+  await expect
+    .element(page.getByText(/^Claude’s Opus weekly limit is reached\./u))
+    .toBeVisible()
+  await expect
+    .element(page.getByRole('button', {name: /^Continue with/u}))
+    .not.toBeInTheDocument()
+
+  await picker().click()
+  await page.getByRole('option', {name: 'Haiku'}).click()
+  await expect
+    .element(page.getByRole('textbox', {name: 'Prompt'}))
+    .toBeVisible()
+})
+
+it('keeps Stop on the Limit card while a Reply still runs, and stops it', async () => {
+  atNow()
+  const replyId = crypto.randomUUID()
+
+  const main = await renderInput({
+    stopReplyId: replyId,
+    usage: {
+      claude: limitedAt({
+        resetsAt: new Date(2026, 11, 15, 14, 10).toISOString(),
+      }),
+      chatgpt: null,
+    },
+  })
+
+  await expect
+    .element(page.getByText(/^Claude’s 5-hour limit is reached\./u))
+    .toBeVisible()
+
+  await page.getByRole('button', {name: 'Stop'}).click()
+
+  await expect
+    .poll(() => main.sent)
+    .toContainEqual({type: 'reply.stop', treeId, replyId})
 })
 
 it('shows no ring for a Provider whose usage hasn’t been read', async () => {

@@ -1,5 +1,5 @@
 export {ModelPicker} from './ui/ModelPicker'
 
-export {useModelName, useModelPick} from './use-model-pick'
+export {useModelName, useModelPick, useOffer} from './use-model-pick'
 
-export type {WantedModel} from './pick-model'
+export type {ModelPick, SelectedModel, WantedModel} from './pick-model'

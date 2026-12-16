@@ -1,7 +1,8 @@
 import type {OneShotRequest, ReplyRequest} from '@uz/contract/host'
+import type {UsageReport} from '@uz/contract/providers'
 
 import {DEFAULT_TREE_TOOLS} from '@uz/contract/tools'
-import {expect, it} from 'vitest'
+import {afterEach, expect, it, vi} from 'vitest'
 
 import {createFakeDriver} from './main'
 
@@ -144,4 +145,50 @@ it('fails a Prompt with /wont-start at once, as a program that won’t start', a
     status: 'failed',
     failure: {code: 'program-wont-start'},
   })
+})
+
+afterEach(() => {
+  vi.useRealTimers()
+})
+
+it('fails a Prompt with /limit at once as a reached limit, reporting the five-hour window full until its reset first', async () => {
+  vi.useFakeTimers({toFake: ['Date'], now: new Date('2026-12-16T10:30:00Z')})
+  const driver = createFakeDriver({delayMs: 0})
+  const seen: (string | UsageReport)[] = []
+  driver.onUsage(report => seen.push(report))
+  const resetsAt = '2026-12-16T12:40:00.000Z'
+
+  let end: unknown
+
+  for await (const event of driver.startReply(replyTo('Try /limit'))) {
+    seen.push(event.type)
+    end = event
+  }
+
+  expect(end).toMatchObject({
+    status: 'failed',
+    failure: {
+      code: 'limit-reached',
+      message: 'The fake Provider’s limit is reached on purpose.',
+      resetsAt,
+    },
+  })
+  expect(seen).toEqual([
+    'RUN_STARTED',
+    {
+      windows: [
+        {
+          id: 'five_hour',
+          minutes: 300,
+          model: null,
+          usedPercent: 100,
+          resetsAt,
+        },
+      ],
+      partial: true,
+      onCredits: false,
+      readable: true,
+    },
+    'RUN_FINISHED',
+  ])
 })

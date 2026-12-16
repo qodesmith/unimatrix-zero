@@ -35,7 +35,7 @@ const CLOSING = `Found it. A few things worth knowing:
 
 - Every word you see was saved by main before it reached this window.
 - Reloading mid-stream picks up exactly where the Reply was.
-- A Prompt containing \`/fail\` fails partway; \`/hang\` stops sending until the Reply is stopped.
+- A Prompt containing \`/fail\` fails partway; \`/limit\` is refused at a reached 5-hour limit; \`/hang\` stops sending until stopped.
 - A Prompt containing \`/signed-out\` fails as if the sign-in expired, and signing in again brings the Provider back; \`/wont-start\` fails as if its program won't start.
 - A Prompt containing \`/outside\` shows an edit outside the Tree's files, marked not versioned. No file is touched.
 
@@ -138,6 +138,14 @@ function failureAtOnce(signedOut: boolean, prompt: string) {
   return prompt.includes('/wont-start') ? WONT_START : null
 }
 
+function limitReached(resetsAt: string): RunFailure {
+  return {
+    code: 'limit-reached',
+    message: 'The fake Provider’s limit is reached on purpose.',
+    resetsAt,
+  }
+}
+
 interface FakeDriverOptions {
   delayMs?: number
   signInAnswerMs?: number | null
@@ -152,6 +160,7 @@ export function createFakeDriver({
   sandbox = {available: true},
 }: FakeDriverOptions = {}): ProviderDriver {
   const probed = createProbeFeed(async () => sandbox)
+  const usage = createFakeUsage()
   let signedOut = false
 
   async function runOneShot(
@@ -209,17 +218,18 @@ export function createFakeDriver({
       finished: {...ids, type: 'RUN_FINISHED', status: 'stopped'},
     }
 
+    function failed(failure: RunFailure): Ending {
+      return {
+        finished: {...ids, type: 'RUN_FINISHED', status: 'failed', failure},
+      }
+    }
+
     const failedAtOnce = failureAtOnce(signedOut, request.prompt.text)
 
-    if (failedAtOnce) {
-      return {
-        finished: {
-          ...ids,
-          type: 'RUN_FINISHED',
-          status: 'failed',
-          failure: failedAtOnce,
-        },
-      }
+    if (failedAtOnce) return failed(failedAtOnce)
+
+    if (request.prompt.text.includes('/limit')) {
+      return failed(limitReached(usage.reportLimitReached()))
     }
 
     async function* streamWords(
@@ -368,7 +378,7 @@ export function createFakeDriver({
     onModelsChanged: () => undefined,
     ...probed,
     smallestModel: async () => 'fake-small',
-    ...createFakeUsage(),
+    ...usage.driven,
     ...createFakeSignIn({
       delayMs,
       answerMs: signInAnswerMs,

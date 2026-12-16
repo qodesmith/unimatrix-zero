@@ -6,6 +6,7 @@ import {
   buildOf,
   claimRecordings,
   replaceAcross,
+  shortenedTempPaths,
   tempFolderNames,
 } from '#modules/test-recordings/main'
 import os from 'node:os'
@@ -143,6 +144,10 @@ function withDeltasScrubbed(
       texts = replaceAcross(texts, from, to)
     }
 
+    for (const [from, to] of shortenedTempPaths(texts.join(''))) {
+      texts = replaceAcross(texts, from, to)
+    }
+
     for (const [at, piece] of block.entries()) {
       scrubbed.set(piece.at, {
         ...scrubbed.get(piece.at),
@@ -210,6 +215,10 @@ function scrub(lines: RecordedLine[]) {
       let scrubbed = JSON.stringify(line)
 
       for (const [from, to] of replacements) {
+        scrubbed = scrubbed.replaceAll(from, to)
+      }
+
+      for (const [from, to] of shortenedTempPaths(scrubbed)) {
         scrubbed = scrubbed.replaceAll(from, to)
       }
 

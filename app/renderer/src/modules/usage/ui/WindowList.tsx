@@ -1,7 +1,7 @@
 import type {WindowReading} from '../usage'
 import type {Usage} from '@uz/contract/providers'
 
-import {useNow} from '#modules/trees/main'
+import {useNow} from '#modules/now/main'
 import {Tooltip, TooltipContent, TooltipTrigger} from '#shadcn/ui/tooltip'
 import {cn} from 'cn'
 

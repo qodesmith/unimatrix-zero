@@ -5,8 +5,8 @@ import {
   useProviderStatus,
   useUsageRefresh,
 } from '#modules/connections/main'
+import {useNow} from '#modules/now/main'
 import {useOnline} from '#modules/online/main'
-import {useNow} from '#modules/trees/main'
 import {Button} from '#shadcn/ui/button'
 import {Tooltip, TooltipContent, TooltipTrigger} from '#shadcn/ui/tooltip'
 import {PROVIDER_NAMES} from '@uz/contract/providers'

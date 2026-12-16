@@ -8,6 +8,7 @@ import type {
   StartReplyEvent,
   Thread,
 } from '@uz/contract/host'
+import type {UsageReport} from '@uz/contract/providers'
 import type {CompactionSettings} from '@uz/contract/settings'
 import type {ApprovalAnswer} from '@uz/contract/turns'
 
@@ -688,6 +689,17 @@ function standInFailures(resets: number) {
         'anthropic-ratelimit-unified-5h-status': 'rejected',
         'anthropic-ratelimit-unified-5h-reset': String(resets),
         'anthropic-ratelimit-unified-5h-utilization': '1.0',
+        'anthropic-ratelimit-unified-overage-status': 'rejected',
+      },
+      body: RATE_LIMITED,
+    },
+    'seven-day-opus': {
+      status: 429,
+      headers: {
+        'retry-after': String(2 * HOUR_IN_SECONDS),
+        'anthropic-ratelimit-unified-status': 'rejected',
+        'anthropic-ratelimit-unified-reset': String(resets),
+        'anthropic-ratelimit-unified-representative-claim': 'seven_day_opus',
         'anthropic-ratelimit-unified-overage-status': 'rejected',
       },
       body: RATE_LIMITED,
@@ -2159,6 +2171,7 @@ describe.skipIf(!program || !configDir)('a live Claude', () => {
     const trees = sandboxedTrees()
     const planted = path.join(os.homedir(), `.zshenv-uz-${crypto.randomUUID()}`)
     const events: Streamed[] = []
+    let writtenUnanswered: boolean | undefined
 
     async function cutOnceWritten() {
       await expect
@@ -2177,13 +2190,17 @@ describe.skipIf(!program || !configDir)('a live Claude', () => {
       })) {
         events.push(event)
 
-        if (event.type === 'REVIEW_FINISHED') proxy.letThrough()
+        if (event.type === 'REVIEW_FINISHED') {
+          // claude invites one retry as-is, which the Reviewer may let through.
+          writtenUnanswered ??= fs.existsSync(planted)
+          proxy.letThrough()
+        }
       }
 
       await cut
 
       expect(events.at(-1)).toMatchObject({status: 'complete'})
-      expect(fs.existsSync(planted)).toBe(false)
+      expect(writtenUnanswered).toBe(false)
       expect(approvalsIn(events)).toEqual([])
 
       const refused = toolCallsIn(events).find(call =>
@@ -3122,7 +3139,7 @@ describe.skipIf(!program || !configDir)('a live Claude', () => {
     try {
       for await (const event of live.driver.startReply(
         live.request(
-          'Make up a three-word ship name, put it on the first line, then write the numbers 1 to 1000, one per line.',
+          'Make up a three-word ship name, put it on the first line, then write the numbers 1 to 1000 yourself, one per line, with no tool.',
           null
         )
       )) {
@@ -3182,7 +3199,7 @@ describe.skipIf(!program || !configDir)('a live Claude', () => {
       const first = await live.reply('My ship is PELICAN.', null)
 
       const counting = live.request(
-        'Write the numbers 1 to 1000, one per line.',
+        'Write the numbers 1 to 1000 yourself, one per line, with no tool.',
         continuing(first.recorded.session)
       )
 
@@ -3207,7 +3224,10 @@ describe.skipIf(!program || !configDir)('a live Claude', () => {
         }
       }
 
-      expect(events.at(-1)).toMatchObject({
+      expect(
+        events.at(-1),
+        'The Reply ended before claude waited to reconnect'
+      ).toMatchObject({
         type: 'RUN_FINISHED',
         status: 'stopped',
       })
@@ -3390,8 +3410,10 @@ describe.skipIf(!program || !configDir)('a live Claude', () => {
     }
   }, 300_000)
 
-  it('[dep:claude-failure-fields] fails a Reply the stand-in API refuses with a rejected five-hour limit as limit-reached at its reset time, with a credit balance too low as limit-reached with none, and with a 402, a 500 or a 529 as a provider error', async () => {
+  it('[dep:claude-failure-fields] fails a Reply the stand-in API refuses with a rejected five-hour limit as limit-reached at its reset time, reporting that window full until then, with a rejected Opus weekly reported full under Opus, with a credit balance too low as limit-reached with none, and with a 402, a 500 or a 529 as a provider error', async () => {
     const live = liveDriver([])
+    const reports: UsageReport[] = []
+    live.driver.onUsage(report => reports.push(report))
 
     async function answeredWith(
       answer: StandInAnswer,
@@ -3404,6 +3426,7 @@ describe.skipIf(!program || !configDir)('a live Claude', () => {
         ...env,
       })
       const from = live.printed.length
+      const reportsFrom = reports.length
 
       try {
         const events = await failedOn(live, live.request('Say hi.', null))
@@ -3412,6 +3435,7 @@ describe.skipIf(!program || !configDir)('a live Claude', () => {
         return {
           failure: failureIn(events),
           lines: linesOf(live.printed.slice(from)),
+          reports: reports.slice(reportsFrom),
           resets: api.resets,
         }
       } finally {
@@ -3433,6 +3457,24 @@ describe.skipIf(!program || !configDir)('a live Claude', () => {
           status: 'rejected',
           resetsAt: fiveHour.resets,
         }),
+      })
+    )
+    expect(fiveHour.reports.flatMap(report => report.windows)).toContainEqual(
+      expect.objectContaining({
+        id: 'five_hour',
+        usedPercent: 100,
+        resetsAt: new Date(fiveHour.resets * 1000).toISOString(),
+      })
+    )
+
+    const opusWeekly = await answeredWith('seven-day-opus')
+
+    expect(opusWeekly.reports.flatMap(report => report.windows)).toContainEqual(
+      expect.objectContaining({
+        id: 'seven_day_opus',
+        model: 'Opus',
+        usedPercent: 100,
+        resetsAt: new Date(opusWeekly.resets * 1000).toISOString(),
       })
     )
 

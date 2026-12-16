@@ -256,12 +256,17 @@ export function createTurns({
       }
     },
 
-    retry(treeId: string, replyId: string): Reply | null {
-      const recovered = recovery(db, treeId, replyId)
+    retry(
+      treeId: string,
+      replyId: string,
+      retryWith?: ModelChoice
+    ): Reply | null {
+      const recovered = recovery(db, treeId, replyId, retryWith?.provider)
 
       if (!recovered) return null
 
-      const {provider, model, systemPrompt, text, promptId, session} = recovered
+      const {systemPrompt, text, promptId, session} = recovered
+      const {provider, model} = retryWith ?? recovered
 
       refuseUnretryable(hosts, provider)
 
@@ -286,9 +291,12 @@ export function createTurns({
       })
 
       const mode = effectivePermissionMode(db, treeId, permissionMode())
-      resetReply(db, replyId, mode)
+      resetReply(db, replyId, {
+        permissionMode: mode,
+        model: {provider, model},
+      })
 
-      return startOnHost(
+      const started = startOnHost(
         provider,
         {
           treeId,
@@ -316,6 +324,10 @@ export function createTurns({
         },
         {systemPromptText: systemPrompt.text, copy}
       )
+
+      if (retryWith) publish({type: 'LAST_MODEL_CHANGED', model: retryWith})
+
+      return started
     },
 
     stop(treeId: string, replyId: string) {

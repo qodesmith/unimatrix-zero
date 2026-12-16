@@ -1,4 +1,6 @@
-import type {Usage, UsageWindow} from '@uz/contract/providers'
+import type {ProviderId, Usage, UsageWindow} from '@uz/contract/providers'
+
+import {PROVIDER_NAMES} from '@uz/contract/providers'
 
 const HOUR = 60
 const DAY = 24 * HOUR
@@ -122,18 +124,32 @@ function sameDay(a: Date, b: Date) {
   return a.toDateString() === b.toDateString()
 }
 
-export function resetText(resetsAt: string, now: number) {
-  const reset = new Date(resetsAt)
+function dayOf(reset: Date, now: number) {
   const today = new Date(now)
   const tomorrow = new Date(now)
 
   tomorrow.setDate(today.getDate() + 1)
 
-  if (sameDay(reset, today)) return clock(reset)
+  if (sameDay(reset, today)) return ''
 
-  if (sameDay(reset, tomorrow)) return `tomorrow ${clock(reset)}`
+  return sameDay(reset, tomorrow) ? 'tomorrow' : WEEKDAYS[reset.getDay()]
+}
 
-  return `${WEEKDAYS[reset.getDay()]} ${clock(reset)}`
+function when(resetsAt: string, now: number, beforeClock: string) {
+  const reset = new Date(resetsAt)
+
+  return [dayOf(reset, now), beforeClock, clock(reset)]
+    .filter(Boolean)
+    .join(' ')
+}
+
+export function resetText(resetsAt: string, now: number) {
+  return when(resetsAt, now, '')
+}
+
+/** "at 12:40pm", "tomorrow at 12:40pm" or "Mon at 12:40pm". */
+export function atTime(resetsAt: string, now: number) {
+  return when(resetsAt, now, 'at')
 }
 
 export function countdown(resetsAt: string, now: number) {
@@ -175,12 +191,16 @@ export function resetOf(window: UsageWindow, now: number) {
   return resetsAt !== null && Date.parse(resetsAt) > now ? resetsAt : null
 }
 
-function phrase(window: UsageWindow) {
+function limitName(window: UsageWindow) {
   const {minutes, model} = window
 
-  if (minutes === null && model === null) return 'the limit'
+  if (minutes === null && model === null) return null
 
   return model === null ? lengthName(minutes).toLowerCase() : windowName(window)
+}
+
+function phrase(window: UsageWindow) {
+  return limitName(window) ?? 'the limit'
 }
 
 /** "82% of 5-hour", or "5-hour limit reached". */
@@ -197,6 +217,58 @@ export function summary(reading: WindowReading, now: number) {
   return reset === null
     ? share(reading)
     : `${share(reading)} · resets ${resetText(reset, now)}`
+}
+
+export interface Limit {
+  window: UsageWindow
+  resetsAt: string
+}
+
+/** The Model is usable again only once the last of them resets. */
+function latestLimit(
+  usage: Usage | null,
+  now: number,
+  counts: (window: UsageWindow) => boolean
+) {
+  if (!usage || usage.onCredits) return null
+
+  let latest: Limit | null = null
+
+  for (const window of usage.windows) {
+    const resetsAt = resetOf(window, now)
+
+    if (
+      resetsAt !== null &&
+      counts(window) &&
+      percentAt(window, now) >= LIMIT_AT &&
+      (latest === null || Date.parse(resetsAt) > Date.parse(latest.resetsAt))
+    ) {
+      latest = {window, resetsAt}
+    }
+  }
+
+  return latest
+}
+
+export function limitOnModel(
+  usage: Usage | null,
+  modelName: string,
+  now: number
+) {
+  return latestLimit(usage, now, window => limits(window, modelName))
+}
+
+/** Only a window that limits every Model holds the whole Provider. */
+export function providerLimit(usage: Usage | null, now: number) {
+  return latestLimit(usage, now, ({model}) => model === null)
+}
+
+export function limitNotice(provider: ProviderId, limit: Limit, now: number) {
+  const name = limitName(limit.window)
+  const which = name === null ? '' : `${name} `
+  const {resetsAt} = limit
+
+  return `${PROVIDER_NAMES[provider]}’s ${which}limit is reached. It resets ${atTime(resetsAt, now)} (in ${countdown(resetsAt, now)}). Your draft is kept.`
 }
 
 interface FreshnessInput {

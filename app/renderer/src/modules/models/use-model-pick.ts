@@ -3,9 +3,10 @@ import type {ProviderId} from '@uz/contract/providers'
 import type {Reply} from '@uz/contract/turns'
 
 import {useConnections} from '#modules/connections/main'
+import {useNow} from '#modules/now/main'
 import {modelName} from '@uz/contract/providers'
 
-import {pickModel, wantedOf} from './pick-model'
+import {offerFor, pickModel, wantedOf} from './pick-model'
 
 const NOT_LOADED: ModelPick = {
   groups: [],
@@ -35,4 +36,13 @@ export function useModelName(provider: ProviderId, id: string) {
   const {state} = useConnections()
 
   return modelName(state.models[provider], id)
+}
+
+export function useOffer(limited: ProviderId | null) {
+  const {state} = useConnections()
+  const now = useNow()
+
+  if (limited === null || !state.loaded) return null
+
+  return offerFor(limited, state, now)
 }

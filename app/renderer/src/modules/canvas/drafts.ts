@@ -1,7 +1,7 @@
 import type {WantedModel} from '#modules/models/main'
 import type {TreeIndex} from './tree'
 import type {Attachment} from '@uz/contract/attachments'
-import type {Prompt} from '@uz/contract/turns'
+import type {Prompt, Reply} from '@uz/contract/turns'
 
 export interface Draft {
   text: string
@@ -128,6 +128,36 @@ function takeOut(
   restored.set(stacked.replyId, {at, before, after: rebased})
 }
 
+function modelOf({provider, model}: Reply): WantedModel {
+  return {provider, model, entry: null}
+}
+
+/**
+ * A Retry with runs the Reply again on another Model, which the restored Prompt
+ * follows unless the user picked one for it.
+ */
+function followRetry(
+  byInput: Map<DraftKey, Draft>,
+  restored: Map<string, Restored>,
+  reply: Reply
+) {
+  const taken = restored.get(reply.id)
+
+  if (!taken) return false
+
+  const {at, after} = taken
+  const model = modelOf(reply)
+  const draft = byInput.get(at)
+
+  if (sameModel(after.model, model) || !draft) return false
+
+  restored.set(reply.id, {...taken, after: {...after, model}})
+
+  if (sameModel(draft.model, after.model)) byInput.set(at, {...draft, model})
+
+  return true
+}
+
 /**
  * A failed Reply's Prompt returns to its Input below any draft; a successful
  * Retry, or a send from another window, takes it back out unless edited.
@@ -139,9 +169,15 @@ export function reconcileDrafts(drafts: Drafts, index: TreeIndex): Drafts {
 
   for (const replyId of drafts.restored.keys()) {
     const taken = restored.get(replyId)
-    const status = index.replyById.get(replyId)?.status
+    const reply = index.replyById.get(replyId)
 
-    if (!taken || status === 'failed' || status === 'streaming') continue
+    if (reply?.status === 'failed' || reply?.status === 'streaming') {
+      changed = followRetry(byInput, restored, reply) || changed
+
+      continue
+    }
+
+    if (!taken) continue
 
     restored.delete(replyId)
     takeOut(byInput, restored, taken, index)
@@ -160,7 +196,7 @@ export function reconcileDrafts(drafts: Drafts, index: TreeIndex): Drafts {
 
     const after: Draft = {
       ...withPromptBelow(before, prompt),
-      model: {provider: reply.provider, model: reply.model, entry: null},
+      model: modelOf(reply),
     }
 
     byInput.set(at, after)

@@ -4,11 +4,15 @@ import {beforeEach, describe, expect, it, vi} from 'vitest'
 
 import {
   ago,
+  atTime,
   countdown,
   freshness,
   fullestWindow,
   levelOf,
+  limitNotice,
+  limitOnModel,
   percentText,
+  providerLimit,
   resetText,
   summary,
   tightestWindow,
@@ -108,6 +112,69 @@ it('finds no window when the Provider reports none', () => {
   expect(fullestWindow(usage([]), NOW)).toBeNull()
 })
 
+function full(fields: Partial<UsageWindow>) {
+  return usageWindow({...fields, usedPercent: 100})
+}
+
+const inOneHour = new Date(NOW + 60 * 60_000).toISOString()
+const inTwoDays = new Date(NOW + 2 * 24 * 60 * 60_000).toISOString()
+
+it('holds a Model until the latest reset among the full windows that limit it', () => {
+  const inThreeHours = new Date(NOW + 3 * 60 * 60_000).toISOString()
+  const fullFable = full({...fable, resetsAt: inTwoDays})
+  const fullWeekly = full({...weekly, resetsAt: inThreeHours})
+
+  const read = usage([
+    full({...fiveHour, resetsAt: inOneHour}),
+    fullFable,
+    fullWeekly,
+  ])
+
+  expect(limitOnModel(read, 'Claude Fable 5', NOW)).toEqual({
+    window: fullFable,
+    resetsAt: inTwoDays,
+  })
+  expect(limitOnModel(read, 'Opus', NOW)?.window).toBe(fullWeekly)
+})
+
+it('holds a Provider’s limit only on a window that limits every Model', () => {
+  const fullFable = full({...fable, resetsAt: inTwoDays})
+
+  expect(providerLimit(usage([fiveHour, fullFable]), NOW)).toBeNull()
+  expect(
+    providerLimit(
+      usage([full({...fiveHour, resetsAt: inOneHour}), fullFable]),
+      NOW
+    )?.resetsAt
+  ).toBe(inOneHour)
+})
+
+it.each([
+  ['its reset has passed', {resetsAt: new Date(NOW - 1000).toISOString()}, {}],
+  ['the Provider gave no reset', {resetsAt: null}, {}],
+  ['Replies spend usage credits', {resetsAt: inOneHour}, {onCredits: true}],
+] satisfies [string, Partial<UsageWindow>, Partial<Usage>][])(
+  'holds no limit on a window once %s',
+  (_, fields, usageFields) => {
+    const read = usage([full({...fiveHour, ...fields})], usageFields)
+
+    expect(limitOnModel(read, 'Opus', NOW)).toBeNull()
+    expect(providerLimit(read, NOW)).toBeNull()
+  }
+)
+
+it('holds no limit on a window short of full', () => {
+  const read = usage([{...fiveHour, usedPercent: 99.9, resetsAt: inOneHour}])
+
+  expect(limitOnModel(read, 'Opus', NOW)).toBeNull()
+  expect(providerLimit(read, NOW)).toBeNull()
+})
+
+it('holds no limit for a Provider not read yet', () => {
+  expect(limitOnModel(null, 'Opus', NOW)).toBeNull()
+  expect(providerLimit(null, NOW)).toBeNull()
+})
+
 function minutesAgo(minutes: number) {
   return new Date(NOW - minutes * 60_000).toISOString()
 }
@@ -124,6 +191,37 @@ describe('words, in local time', () => {
     ['2026-12-18T18:20:00Z', 'Fri 6:20pm'],
   ])('says a reset at %s as "%s"', (resetsAt, text) => {
     expect(resetText(resetsAt, NOW)).toBe(text)
+  })
+
+  it.each([
+    ['2026-12-15T18:20:00Z', 'at 6:20pm'],
+    ['2026-12-16T00:05:00Z', 'tomorrow at 12:05am'],
+    ['2026-12-18T18:20:00Z', 'Fri at 6:20pm'],
+  ])('says a limit lifting at %s as "%s"', (resetsAt, text) => {
+    expect(atTime(resetsAt, NOW)).toBe(text)
+  })
+
+  it.each([
+    [
+      fiveHour,
+      'Claude’s 5-hour limit is reached. It resets at 2:10pm (in 2 h 10 min). Your draft is kept.',
+    ],
+    [
+      weekly,
+      'Claude’s weekly limit is reached. It resets at 2:10pm (in 2 h 10 min). Your draft is kept.',
+    ],
+    [
+      fable,
+      'Claude’s Fable weekly limit is reached. It resets at 2:10pm (in 2 h 10 min). Your draft is kept.',
+    ],
+    [
+      usageWindow({minutes: null}),
+      'Claude’s limit is reached. It resets at 2:10pm (in 2 h 10 min). Your draft is kept.',
+    ],
+  ])('says a reached limit on %o as "%s"', (window, text) => {
+    const resetsAt = '2026-12-15T14:10:00Z'
+
+    expect(limitNotice('claude', {window, resetsAt}, NOW)).toBe(text)
   })
 
   it('names the day in local time, not the UTC one', () => {

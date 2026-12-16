@@ -387,12 +387,15 @@ export const handlers: Handlers = {
     return {}
   },
 
-  'reply.retry': async ({treeId, replyId}, {trees, turns, treeFiles}) => {
+  'reply.retry': async (
+    {treeId, replyId, model},
+    {trees, turns, treeFiles}
+  ) => {
     found(trees.get(treeId))
 
     await refuseUnfit(treeFiles, turns.plannedRetry({treeId, replyId}), 'retry')
 
-    const reply = turns.retry(treeId, replyId)
+    const reply = turns.retry(treeId, replyId, model)
 
     if (!reply) throw new NotFoundError(REPLY_GONE)
 

@@ -1,5 +1,5 @@
 import {ProviderMark} from '#modules/connections/main'
-import {useNow} from '#modules/trees/main'
+import {useNow} from '#modules/now/main'
 import {PROVIDER_NAMES} from '@uz/contract/providers'
 
 import {fullestWindow, share, standingOf} from '../usage'

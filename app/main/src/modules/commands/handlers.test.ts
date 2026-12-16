@@ -2,6 +2,7 @@ import type {Database} from '#modules/database/main'
 import type {TreeFiles} from '#modules/tree-files/main'
 import type {Turns} from '#modules/turns/main'
 import type {HostCommand} from '@uz/contract/host'
+import type {ModelChoice} from '@uz/contract/providers'
 import type {Prompt} from '@uz/contract/turns'
 
 import {openDatabase, schema} from '#modules/database/main'
@@ -130,8 +131,11 @@ async function send(parentReplyId: string | null) {
   return sent.reply.id
 }
 
-async function retry(replyId: string) {
-  return handlers['reply.retry']({type: 'reply.retry', treeId, replyId}, deps())
+async function retry(replyId: string, model?: ModelChoice) {
+  return handlers['reply.retry'](
+    {type: 'reply.retry', treeId, replyId, model},
+    deps()
+  )
 }
 
 function startOf(replyId: string) {
@@ -237,6 +241,15 @@ it('refuses a Retry that must fill a new Working copy while 1 GiB isn’t free, 
   await expect
     .poll(() => path.dirname(startOf(failed)?.workingCopy ?? ''))
     .toBe(path.join(userData, 'working-copies', treeId))
+})
+
+it('runs a Retry with on its Model', async () => {
+  const failed = await send(null)
+  await finish(failed, 'failed')
+
+  const {reply} = await retry(failed, {provider: 'chatgpt', model: 'gpt-6-sol'})
+
+  expect(reply).toMatchObject({provider: 'chatgpt', model: 'gpt-6-sol'})
 })
 
 it('says a deleted Reply is gone, not that space is short, when a send answers it on a critical disk', async () => {

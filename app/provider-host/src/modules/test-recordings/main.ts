@@ -13,6 +13,9 @@ const ID =
 
 const MAC_TEMP = /\/var\/folders\/|-var-folders-/g
 
+// A Model can write a temp path shortened, which no swap of the whole path finds.
+const SHORTENED_TEMP = /(?:\/private)?\/var\/folders\/[^\s"\\]*/g
+
 const VERSION = /\d+\.\d+\.\d+[\w.+-]*/
 
 const TEMP_FOLDER_STAND_IN = '/temp-folder'
@@ -63,6 +66,13 @@ export function tempFolderNames() {
         [asProjectKey(folder), asProjectKey(TEMP_FOLDER_STAND_IN)] as const
     ),
   }
+}
+
+/** Each temp path left after the whole ones are swapped, with its stand-in. */
+export function shortenedTempPaths(text: string) {
+  return [...new Set(text.match(SHORTENED_TEMP))].map(
+    found => [found, TEMP_FOLDER_STAND_IN] as const
+  )
 }
 
 /** In the order a recorder swaps them. */

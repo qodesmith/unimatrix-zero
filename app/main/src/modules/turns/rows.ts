@@ -21,6 +21,7 @@ import {
 import {and, asc, desc, eq, isNotNull, isNull} from 'drizzle-orm'
 import {z} from 'zod'
 
+import {cutBelow} from './continuation'
 import {removeTurns} from './deletion'
 
 const {compactions, prompts, replies, systemPrompts, trees} = schema
@@ -345,35 +346,66 @@ export function insertExchange<Planned>(
   })
 }
 
+const NO_SESSION = {
+  sessionId: null,
+  sessionPromptId: null,
+  sessionDropFrom: null,
+}
+
+/** Where the Reply above drops the failed attempt's Prompt from its session. */
+function attemptCut(db: Database, row: ReplyRow) {
+  const prompt = db
+    .select({id: prompts.id, parentReplyId: prompts.parentReplyId})
+    .from(prompts)
+    .where(eq(prompts.id, row.promptId))
+    .get()
+
+  return prompt ? cutBelow(db, row.treeId, prompt, [row]) : null
+}
+
 /**
  * Keeps `sessionPromptId` until the Provider drops it: a Retry that fails first
- * still has to cut there.
+ * still has to cut there. A Retry on the other Provider leaves the session, and
+ * the Reply above cuts the failed attempt when the Thread next goes on from it.
  */
 export function resetReply(
   db: Database,
   replyId: string,
-  permissionMode: PermissionMode
+  {permissionMode, model}: {permissionMode: PermissionMode; model: ModelChoice}
 ): void {
+  const before = db.select().from(replies).where(eq(replies.id, replyId)).get()
+
+  if (!before) throw new Error('That Reply was not saved.')
+
+  const moved = before.provider !== model.provider
+  const cut = moved ? attemptCut(db, before) : null
+
   db.transaction(tx => {
     tx.update(compactions)
       .set({replyId: null})
       .where(eq(compactions.replyId, replyId))
       .run()
 
-    const row = tx
-      .update(replies)
+    if (cut) {
+      tx.update(replies)
+        .set({sessionDropFrom: cut.session.dropFrom})
+        .where(eq(replies.id, cut.replyId))
+        .run()
+    }
+
+    tx.update(replies)
       .set({
         ...NEW_REPLY_ROW,
+        ...(moved ? NO_SESSION : {}),
+        provider: model.provider,
+        model: model.model,
         sessionMessageId: null,
         snapshotCommit: null,
         noSnapshot: null,
         permissionMode,
       })
       .where(eq(replies.id, replyId))
-      .returning()
-      .get()
-
-    if (!row) throw new Error('That Reply was not saved.')
+      .run()
 
     indexReply(tx, replyId)
   })

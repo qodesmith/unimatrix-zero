@@ -1797,25 +1797,159 @@ it('fails the Reply when the app can’t save its rollout, and still closes Code
   await codex.allClosed()
 })
 
-it('names when a limit lifts by the full window Codex reported', async () => {
-  const limited = edited('started.ndjson', text =>
-    text
-      .replace(/"usedPercent":[\d.]+/u, '"usedPercent":100')
-      .replace(
-        '"status":"completed","error":null',
-        '"status":"failed","error":{"message":"You’ve hit your usage limit.","codexErrorInfo":"usageLimitExceeded"}'
-      )
-  )
+const LIMIT_REFUSED = {
+  message:
+    'You’ve hit your usage limit. Upgrade to Pro (https://chatgpt.com/explore/pro), visit https://chatgpt.com/settings/usage to purchase more credits or try again at 8:01 AM.',
+  codexErrorInfo: 'usageLimitExceeded',
+  additionalDetails: null,
+  misalignment: null,
+}
 
+function sentOut(message: {method: string; params: unknown}) {
+  return JSON.stringify({kind: 'out', message})
+}
+
+/**
+ * The first Turn as Codex 0.163.0 sent it when a stand-in API refused its usage
+ * limit.
+ */
+function refusedAtLimit() {
+  const {primary, secondary} = STARTED.rateLimits()
+  const at = {threadId: THREAD_ID, turnId: FIRST_TURN}
+
+  const refusal = [
+    sentOut({
+      method: 'account/rateLimits/updated',
+      params: {
+        rateLimits: {
+          limitId: 'codex',
+          limitName: null,
+          normalModelSlug: null,
+          primary: {...primary, usedPercent: 100},
+          secondary,
+          credits: null,
+          individualLimit: null,
+          spendControlReached: null,
+          planType: null,
+          rateLimitReachedType: 'rate_limit_reached',
+        },
+      },
+    }),
+    sentOut({
+      method: 'thread/status/changed',
+      params: {threadId: THREAD_ID, status: {type: 'systemError'}},
+    }),
+    sentOut({
+      method: 'error',
+      params: {willRetry: false, error: LIMIT_REFUSED, ...at},
+    }),
+    sentOut({
+      method: 'turn/completed',
+      params: {
+        threadId: THREAD_ID,
+        turn: {
+          id: FIRST_TURN,
+          rootTurnId: FIRST_TURN,
+          items: [],
+          itemsView: 'notLoaded',
+          status: 'failed',
+          error: LIMIT_REFUSED,
+          startedAt: 1_797_300_972,
+          completedAt: 1_797_300_973,
+          durationMs: 155,
+        },
+      },
+    }),
+  ]
+
+  return edited('started.ndjson', text => {
+    const lines = text.split('\n')
+    const from = lines.findIndex(line => line.includes('"type":"agentMessage"'))
+
+    const to = lines.findIndex(line =>
+      line.includes('"method":"turn/completed"')
+    )
+
+    return lines.toSpliced(from, to - from + 1, ...refusal).join('\n')
+  })
+}
+
+it('fails a Reply refused at a usage limit as limit-reached at the full window’s reset, and reports that window full', async () => {
+  const {primary, secondary} = STARTED.rateLimits()
   vi.useFakeTimers({toFake: ['Date'], now: new Date('2026-10-23T09:00:00Z')})
-  const codex = await setUp([limited])
+  const codex = await setUp([refusedAtLimit()])
+  const reports: UsageReport[] = []
+  codex.driver.onUsage(report => reports.push(report))
 
   const events = await codex.reply(FIRST_PROMPT)
 
   expect(events.at(-1)).toMatchObject({
     status: 'failed',
-    failure: {code: 'limit-reached', resetsAt: LIMIT_LIFTS},
+    failure: {
+      code: 'limit-reached',
+      message: LIMIT_REFUSED.message,
+      resetsAt: LIMIT_LIFTS,
+    },
   })
+  expect(reports).toEqual([
+    {
+      windows: [
+        windowOf('primary', {...primary, usedPercent: 100}),
+        windowOf('secondary', secondary),
+      ],
+      partial: true,
+      onCredits: false,
+      readable: true,
+    },
+  ])
+})
+
+it('lets a Turn running when its window fills finish complete, and reports that window full', async () => {
+  const {primary, secondary} = STARTED.rateLimits()
+
+  const filledMidTurn = edited('started.ndjson', text => {
+    const lines = text.split('\n')
+
+    const from = lines.findIndex(line =>
+      line.includes('account/rateLimits/updated')
+    )
+
+    const full = (lines[from] ?? '')
+      .replace(/"usedPercent":[\d.]+/u, '"usedPercent":100')
+      .replace(
+        '"rateLimitReachedType":null',
+        '"rateLimitReachedType":"rate_limit_reached"'
+      )
+
+    const to = lines.findIndex(line =>
+      line.includes('"method":"item/agentMessage/delta"')
+    )
+
+    return lines
+      .toSpliced(from, 1)
+      .toSpliced(to + 1, 0, full)
+      .join('\n')
+  })
+
+  const codex = await setUp([filledMidTurn])
+  const reports: UsageReport[] = []
+  codex.driver.onUsage(report => reports.push(report))
+
+  const events = await codex.reply(FIRST_PROMPT)
+
+  expect(textOf(events)).toBe(STARTED.turn(0).text)
+  expect(events.at(-1)).toMatchObject({status: 'complete'})
+  expect(reports).toEqual([
+    {
+      windows: [
+        windowOf('primary', {...primary, usedPercent: 100}),
+        windowOf('secondary', secondary),
+      ],
+      partial: true,
+      onCredits: false,
+      readable: true,
+    },
+  ])
 })
 
 it('names a workspace out of credits a reached limit, with no reset time, though a window is full', async () => {

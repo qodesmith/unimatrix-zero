@@ -113,7 +113,7 @@ Ending a streaming Reply early, by its button or Esc; a Setting turns Esc's part
 _Avoid_: Cancel, abort, interrupt (the Providers' word for what Stop asks of them)
 
 **Retry**:
-Running a failed Reply's Prompt again in the same place, from its Failed chip: the chip gives way to the Prompt and its Reply, which streams again from nothing in the Provider session as it was at the Reply its Prompt answers. It is a recovery, never a Fork, and the app never retries on its own.
+Running a failed Reply's Prompt again in the same place, from its Failed chip: the chip gives way to the Prompt and its Reply, which streams again from nothing in the Provider session as it was at the Reply its Prompt answers. It is a recovery, never a Fork, and the app never retries on its own. Until a reached limit resets, the chip offers _Retry with_ a Model on the other Provider instead, and the Thread goes on there.
 _Avoid_: Regenerate, resend, re-run
 
 **Failed chip**:
@@ -155,6 +155,10 @@ _Avoid_: The Model's limit, the Model's window, max tokens (that is output)
 **Usage window**:
 One of the plan limits a Provider reports for the account: how much of it is used and when it resets, named by its length (5-hour, Daily, Weekly, Monthly). Most limit every Model on the Provider; a per-Model weekly limits only the one Model it names.
 _Avoid_: Quota, rate limit, the Model's limit, Context window (that is tokens in one Thread)
+
+**Limit card**:
+What an Input becomes while a full Usage window limits its picked Model: it names the limit and when it resets, keeps the draft, and offers to continue with a Model on the other Provider.
+_Avoid_: Limit banner, blocked Input, limit screen
 
 **Refresh session**:
 The `claude` the app opens to read Claude's Usage windows when the user presses ⟳ Refresh and no other `claude` is open. It carries no Prompt.

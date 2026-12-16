@@ -25,6 +25,7 @@ import {usePromptSend} from '../prompt-send/use-prompt-send'
 import {useFolderChip} from '../use-folder-chip'
 import {useReReadNote} from '../use-re-read-note'
 import {AttachButton} from './AttachButton'
+import {LimitCard} from './LimitCard'
 import {attachmentsHeldBecause, sendsOn} from './prompt-input'
 import {PromptField} from './PromptField'
 import {StopButton} from './StopButton'
@@ -250,60 +251,72 @@ export function PromptInput({
         </p>
       )}
       <OfflineNote online={online} />
-      <InputGroup className="bg-background">
-        <DraftAttachments
-          attachments={attachments}
-          provider={selected?.provider}
-          pending={adds.pending}
-          onRemove={id =>
-            updateDraft({
-              attachments: withoutAttachments(latest.current.attachments, [id]),
-            })
-          }
-          onDismiss={adds.dismiss}
-          onWorkInFolder={folderChip.onWorkInFolder}
-        />
-        <PromptField
-          ref={ref}
-          aria-label="Prompt"
-          placeholder={parentReplyId === null ? 'Ask anything' : 'Reply…'}
-          size={fieldSize}
-          onResize={setFieldSize}
-          value={draft}
-          onFocus={onFocus}
-          onChange={event => updateDraft({text: event.target.value})}
-          onKeyDown={onKeyDown}
-          onPaste={event => {
-            const files = [...event.clipboardData.files]
+      <LimitCard
+        treeId={treeId}
+        stopReplyId={stopReplyId}
+        picked={selected}
+        pick={pick}
+        onPick={model => updateDraft({model})}
+      >
+        <InputGroup className="bg-background">
+          <DraftAttachments
+            attachments={attachments}
+            provider={selected?.provider}
+            pending={adds.pending}
+            onRemove={id =>
+              updateDraft({
+                attachments: withoutAttachments(latest.current.attachments, [
+                  id,
+                ]),
+              })
+            }
+            onDismiss={adds.dismiss}
+            onWorkInFolder={folderChip.onWorkInFolder}
+          />
+          <PromptField
+            ref={ref}
+            aria-label="Prompt"
+            placeholder={parentReplyId === null ? 'Ask anything' : 'Reply…'}
+            size={fieldSize}
+            onResize={setFieldSize}
+            value={draft}
+            onFocus={onFocus}
+            onChange={event => updateDraft({text: event.target.value})}
+            onKeyDown={onKeyDown}
+            onPaste={event => {
+              const files = [...event.clipboardData.files]
 
-            if (files.length === 0) return
+              if (files.length === 0) return
 
-            event.preventDefault()
-            adds.attach(files)
-          }}
-        />
-        <InputGroupAddon
-          align="block-end"
-          className="flex-wrap justify-between"
-        >
-          <FieldError className="text-xs">
-            {filesHeldBecause ?? refusalOf(promptSend.state)}
-          </FieldError>
-          <div className="ml-auto flex items-center gap-1">
-            <AttachButton onPicked={adds.attach} />
-            <TreePermissionModeLabel treeId={treeId} />
-            <InputUsage picked={selected} />
-            <ModelPicker pick={pick} onPick={model => updateDraft({model})} />
-            <SendOrStop
-              treeId={treeId}
-              stopReplyId={stopReplyId}
-              canSend={!held && selected !== null && !empty}
-              onStopped={() => form.current?.querySelector('textarea')?.focus()}
-            />
-          </div>
-          <PickNotes pick={pick} />
-        </InputGroupAddon>
-      </InputGroup>
+              event.preventDefault()
+              adds.attach(files)
+            }}
+          />
+          <InputGroupAddon
+            align="block-end"
+            className="flex-wrap justify-between"
+          >
+            <FieldError className="text-xs">
+              {filesHeldBecause ?? refusalOf(promptSend.state)}
+            </FieldError>
+            <div className="ml-auto flex items-center gap-1">
+              <AttachButton onPicked={adds.attach} />
+              <TreePermissionModeLabel treeId={treeId} />
+              <InputUsage picked={selected} />
+              <ModelPicker pick={pick} onPick={model => updateDraft({model})} />
+              <SendOrStop
+                treeId={treeId}
+                stopReplyId={stopReplyId}
+                canSend={!held && selected !== null && !empty}
+                onStopped={() =>
+                  form.current?.querySelector('textarea')?.focus()
+                }
+              />
+            </div>
+            <PickNotes pick={pick} />
+          </InputGroupAddon>
+        </InputGroup>
+      </LimitCard>
       <WorkInFolderDialog {...folderChip.dialog} />
     </form>
   )

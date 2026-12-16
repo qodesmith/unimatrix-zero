@@ -858,6 +858,54 @@
     "treeId": "01a16096-00ad-7d3b-8205-6b76ddc26ce0",
     "replyId": "01a16096-00ae-7d3b-8205-6b76ddc26ce0",
     "type": "TEXT_DELTA",
+    "delta": "`/limit` "
+  },
+  {
+    "treeId": "01a16096-00ad-7d3b-8205-6b76ddc26ce0",
+    "replyId": "01a16096-00ae-7d3b-8205-6b76ddc26ce0",
+    "type": "TEXT_DELTA",
+    "delta": "is "
+  },
+  {
+    "treeId": "01a16096-00ad-7d3b-8205-6b76ddc26ce0",
+    "replyId": "01a16096-00ae-7d3b-8205-6b76ddc26ce0",
+    "type": "TEXT_DELTA",
+    "delta": "refused "
+  },
+  {
+    "treeId": "01a16096-00ad-7d3b-8205-6b76ddc26ce0",
+    "replyId": "01a16096-00ae-7d3b-8205-6b76ddc26ce0",
+    "type": "TEXT_DELTA",
+    "delta": "at "
+  },
+  {
+    "treeId": "01a16096-00ad-7d3b-8205-6b76ddc26ce0",
+    "replyId": "01a16096-00ae-7d3b-8205-6b76ddc26ce0",
+    "type": "TEXT_DELTA",
+    "delta": "a "
+  },
+  {
+    "treeId": "01a16096-00ad-7d3b-8205-6b76ddc26ce0",
+    "replyId": "01a16096-00ae-7d3b-8205-6b76ddc26ce0",
+    "type": "TEXT_DELTA",
+    "delta": "reached "
+  },
+  {
+    "treeId": "01a16096-00ad-7d3b-8205-6b76ddc26ce0",
+    "replyId": "01a16096-00ae-7d3b-8205-6b76ddc26ce0",
+    "type": "TEXT_DELTA",
+    "delta": "5-hour "
+  },
+  {
+    "treeId": "01a16096-00ad-7d3b-8205-6b76ddc26ce0",
+    "replyId": "01a16096-00ae-7d3b-8205-6b76ddc26ce0",
+    "type": "TEXT_DELTA",
+    "delta": "limit; "
+  },
+  {
+    "treeId": "01a16096-00ad-7d3b-8205-6b76ddc26ce0",
+    "replyId": "01a16096-00ae-7d3b-8205-6b76ddc26ce0",
+    "type": "TEXT_DELTA",
     "delta": "`/hang` "
   },
   {
@@ -877,24 +925,6 @@
     "replyId": "01a16096-00ae-7d3b-8205-6b76ddc26ce0",
     "type": "TEXT_DELTA",
     "delta": "until "
-  },
-  {
-    "treeId": "01a16096-00ad-7d3b-8205-6b76ddc26ce0",
-    "replyId": "01a16096-00ae-7d3b-8205-6b76ddc26ce0",
-    "type": "TEXT_DELTA",
-    "delta": "the "
-  },
-  {
-    "treeId": "01a16096-00ad-7d3b-8205-6b76ddc26ce0",
-    "replyId": "01a16096-00ae-7d3b-8205-6b76ddc26ce0",
-    "type": "TEXT_DELTA",
-    "delta": "Reply "
-  },
-  {
-    "treeId": "01a16096-00ad-7d3b-8205-6b76ddc26ce0",
-    "replyId": "01a16096-00ae-7d3b-8205-6b76ddc26ce0",
-    "type": "TEXT_DELTA",
-    "delta": "is "
   },
   {
     "treeId": "01a16096-00ad-7d3b-8205-6b76ddc26ce0",
@@ -1477,8 +1507,8 @@
     "replyId": "01a16096-00ae-7d3b-8205-6b76ddc26ce0",
     "type": "TOKENS",
     "inputTokens": 3,
-    "outputTokens": 184,
-    "contextSize": 187,
+    "outputTokens": 189,
+    "contextSize": 192,
     "contextWindow": 200000
   },
   {

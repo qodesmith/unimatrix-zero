@@ -1,9 +1,14 @@
-import type {Model, ProviderStatus} from '@uz/contract/providers'
+import type {
+  Model,
+  ProviderStatus,
+  Usage,
+  UsageWindow,
+} from '@uz/contract/providers'
 
 import {CAPABILITIES} from '#modules/test-providers/main'
 import {expect, it} from 'vitest'
 
-import {pickModel, wantedOf} from './pick-model'
+import {offerFor, pickModel, wantedOf} from './pick-model'
 
 const account = {email: 'sam@example.com', plan: 'Max'}
 
@@ -450,4 +455,91 @@ it('holds Send while the first connected Provider’s host restarts, when nothin
 
   expect(pick.selected).toMatchObject({provider: 'claude', model: 'opus-4-7'})
   expect(pick.heldBecause).toBe('Claude is starting…')
+})
+
+const NOW = Date.parse('2026-12-15T12:00:00.000Z')
+const inOneHour = new Date(NOW + 60 * 60_000).toISOString()
+
+function fullUsage(fields: Partial<UsageWindow>): Usage {
+  return {
+    windows: [
+      {
+        id: 'window',
+        minutes: 300,
+        model: null,
+        usedPercent: 100,
+        resetsAt: inOneHour,
+        ...fields,
+      },
+    ],
+    onCredits: false,
+    readable: true,
+    updatedAt: new Date(NOW).toISOString(),
+  }
+}
+
+const NO_USAGE = {claude: null, chatgpt: null}
+
+it('offers, for a limited Provider, the other Provider’s default by the concrete Model it runs', () => {
+  const offer = offerFor(
+    'chatgpt',
+    {
+      statuses: connected,
+      models: {
+        ...models,
+        claude: [
+          model('default', {
+            name: 'Default (recommended)',
+            isDefault: true,
+            resolvesTo: 'opus-5-5',
+          }),
+          model('opus', {name: 'Opus 5.5', resolvesTo: 'opus-5-5'}),
+        ],
+      },
+      usage: NO_USAGE,
+    },
+    NOW
+  )
+
+  expect(offer).toEqual({
+    provider: 'claude',
+    model: 'opus-5-5',
+    entry: 'opus',
+    name: 'Opus 5.5',
+  })
+})
+
+it.each([
+  ['isn’t connected', only('claude', 'not-connected', false), models],
+  ['is signed out', only('claude', 'signed-out'), models],
+  ['lists no Models yet', connected, {...models, claude: []}],
+  [
+    'offers no Model this app version can use',
+    connected,
+    {...models, claude: [model('opus', {needsAppUpdate: true})]},
+  ],
+] satisfies [string, ProviderStatus[], typeof models][])(
+  'offers no Model when the other Provider %s',
+  (_, statuses, listed) => {
+    expect(
+      offerFor('chatgpt', {statuses, models: listed, usage: NO_USAGE}, NOW)
+    ).toBeNull()
+  }
+)
+
+function offeredFor(chatgpt: Usage) {
+  return offerFor(
+    'claude',
+    {statuses: connected, models, usage: {claude: null, chatgpt}},
+    NOW
+  )
+}
+
+it('passes over a Model on the other Provider whose own limit holds, and offers none once that Provider’s limit holds', () => {
+  expect(
+    offeredFor(fullUsage({minutes: 10_080, model: 'GPT-5'}))
+  ).toMatchObject({
+    model: 'gpt-5-mini',
+  })
+  expect(offeredFor(fullUsage({}))).toBeNull()
 })

@@ -1821,41 +1821,138 @@ it('names a credit balance too low a reached limit, with no reset time', async (
   await claude.allClosed()
 })
 
-it('names when a limit lifts as Claude reported it apart from the message', async () => {
-  const limited = edited('warm.ndjson', lines =>
-    lines.map(line => {
-      if (line.kind !== 'out') return line
+const LIMIT_RESETS = 1_797_429_559
 
-      if (line.message.type === 'rate_limit_event') {
-        return {
-          ...line,
-          message: {
-            ...line.message,
-            rate_limit_info: {status: 'rejected', resetsAt: 1793970000},
-          },
-        }
-      }
+/** What `claude` 2.1.307 sent when a stand-in API refused its five-hour limit. */
+const LIMIT_REFUSAL: RecordedLine[] = [
+  {
+    kind: 'out',
+    message: {
+      type: 'rate_limit_event',
+      rate_limit_info: {
+        status: 'rejected',
+        resetsAt: LIMIT_RESETS,
+        rateLimitType: 'five_hour',
+        overageStatus: 'rejected',
+        isUsingOverage: false,
+      },
+      session_id: SESSION_ID,
+      uuid: crypto.randomUUID(),
+    },
+  },
+  apiErrorMessage('rate_limit'),
+]
 
-      return line.message.type === 'result'
-        ? {
+function refusedAtLimit() {
+  return edited('warm.ndjson', lines => {
+    const result = lines.findIndex(
+      line => line.kind === 'out' && line.message.type === 'result'
+    )
+
+    return lines.flatMap((line, index) => {
+      if (index > result || line.kind !== 'out') return [line]
+
+      if (index === result) {
+        return [
+          ...LIMIT_REFUSAL,
+          {
             ...line,
             message: {
               ...line.message,
               is_error: true,
-              result: 'You’ve hit your limit · resets 3pm (Europe/London)',
+              result: REWORDED,
+              terminal_reason: 'api_error',
+              api_error_status: 429,
             },
-          }
-        : line
-    })
-  )
+          },
+        ]
+      }
 
-  const claude = await setUp([limited])
+      return ['stream_event', 'assistant', 'rate_limit_event'].includes(
+        line.message.type
+      )
+        ? []
+        : [line]
+    })
+  })
+}
+
+it('fails a Reply refused at a usage limit as limit-reached at its reset, and reports that window full until then', async () => {
+  const claude = await setUp([refusedAtLimit()])
+  const reports: UsageReport[] = []
+  claude.driver.onUsage(report => reports.push(report))
+  const resetsAt = new Date(LIMIT_RESETS * 1000).toISOString()
 
   const events = await claude.reply(FIRST_PROMPT)
 
   expect(events.at(-1)).toMatchObject({
     status: 'failed',
-    failure: {code: 'limit-reached', resetsAt: '2026-11-06T13:00:00.000Z'},
+    failure: {code: 'limit-reached', message: REWORDED, resetsAt},
+  })
+  expect(reports).toEqual([
+    {
+      windows: [
+        {
+          id: 'five_hour',
+          minutes: 300,
+          model: null,
+          usedPercent: 100,
+          resetsAt,
+        },
+      ],
+      partial: true,
+      onCredits: false,
+      readable: true,
+    },
+  ])
+  await claude.allClosed()
+})
+
+function refusedAfterToolCalls() {
+  return edited('tools.ndjson', lines => {
+    const lastToolResult = lines.findLastIndex(
+      line => line.kind === 'out' && line.message.type === 'user'
+    )
+
+    return lines.flatMap((line, index) => {
+      if (index <= lastToolResult || line.kind !== 'out') return [line]
+
+      if (line.message.type === 'result') {
+        return [
+          ...LIMIT_REFUSAL,
+          {
+            ...line,
+            message: {
+              ...line.message,
+              is_error: true,
+              result: REWORDED,
+              terminal_reason: 'api_error',
+              api_error_status: 429,
+            },
+          },
+        ]
+      }
+
+      return ['stream_event', 'assistant'].includes(line.message.type)
+        ? []
+        : [line]
+    })
+  })
+}
+
+it('fails a Reply refused at a usage limit on the request after its tool calls as limit-reached at its reset', async () => {
+  const claude = await setUp([refusedAfterToolCalls()])
+  const resetsAt = new Date(LIMIT_RESETS * 1000).toISOString()
+
+  const events = await claude.reply('Write notes.txt, then cat it.')
+
+  expect(shown(events).content).toEqual([
+    expect.objectContaining({toolName: 'Write'}),
+    expect.objectContaining({toolName: 'Bash'}),
+  ])
+  expect(events.at(-1)).toMatchObject({
+    status: 'failed',
+    failure: {code: 'limit-reached', message: REWORDED, resetsAt},
   })
   await claude.allClosed()
 })

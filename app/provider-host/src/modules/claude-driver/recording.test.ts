@@ -109,3 +109,63 @@ it('records the variables the app gave claude and none of the host’s, naming t
     fs.rmSync(folder, {recursive: true, force: true})
   }
 })
+
+it('swaps a temp path the Model shortened for the stand-in, in a message and across streamed pieces', async () => {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'uz-recorder-'))
+  const file = path.join(folder, 'shortened.ndjson')
+  const shortened = '/private/var/folders/47/.../uz-live-tree-FKdQs5'
+
+  const printed = [
+    {
+      type: 'stream_event',
+      session_id: 's',
+      event: {type: 'content_block_start', index: 0},
+    },
+    ...[
+      'I’ll write in /private/var/fol',
+      'ders/47/.../uz-live-tree-FKdQs5 now',
+    ].map(thinking => ({
+      type: 'stream_event',
+      session_id: 's',
+      event: {type: 'content_block_delta', index: 0, delta: {thinking}},
+    })),
+    {
+      type: 'assistant',
+      message: {content: [{type: 'thinking', thinking: `In ${shortened} now`}]},
+    },
+  ]
+
+  const recorder = createRecorder(
+    ({command, args}) => spawn(command, args, {stdio: 'pipe'}),
+    [file],
+    folder
+  )
+
+  try {
+    recorder
+      .spawn({
+        command: process.execPath,
+        args: [
+          '-e',
+          `process.stdout.write(${JSON.stringify(printed.map(line => JSON.stringify(line)).join('\n'))} + '\\n')`,
+        ],
+        env: claudeReplyEnvironment({PATH: '/usr/bin'}, folder),
+        signal: new AbortController().signal,
+      })
+      .stdin.end()
+    await recorder.done()
+
+    const thinking = Array.from(
+      fs.readFileSync(file, 'utf8').matchAll(/"thinking":"([^"]*)"/g),
+      ([, text]) => text
+    )
+
+    expect(thinking).toEqual([
+      'I’ll write in /temp-folder',
+      ' now',
+      'In /temp-folder now',
+    ])
+  } finally {
+    fs.rmSync(folder, {recursive: true, force: true})
+  }
+})

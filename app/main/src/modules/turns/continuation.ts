@@ -271,7 +271,8 @@ export function cutBelow(
 export function recovery(
   db: Database,
   treeId: string,
-  replyId: string
+  replyId: string,
+  runsOn?: ProviderId
 ): Recovery | null {
   const row = db
     .select()
@@ -325,7 +326,7 @@ export function recovery(
     promptId: prompt.id,
     parentReplyId: prompt.parentReplyId,
     session:
-      continued?.session && continued.provider === row.provider
+      continued?.session && continued.provider === (runsOn ?? row.provider)
         ? rewound(continued.session, parent, row)
         : null,
   }

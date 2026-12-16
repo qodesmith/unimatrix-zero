@@ -5,10 +5,15 @@ import {afterEach, expect, it, vi} from 'vitest'
 
 import {
   describeFailure,
+  heldOnce,
+  retriesOffered,
   retryHeldBecause,
   retryHeldForSignIn,
+  retryOption,
   stoppedLine,
 } from './failure-words'
+
+const NOW = Date.parse('2026-10-19T12:00:00.000Z')
 
 afterEach(() => {
   vi.unstubAllEnvs()
@@ -62,7 +67,7 @@ it.each([
 ] satisfies [RunFailure, string][])(
   'says why a Reply failed: %o reads "%s"',
   (failure, line) => {
-    expect(describeFailure(failure, 'claude')).toBe(line)
+    expect(describeFailure(failure, 'claude', NOW)).toBe(line)
   }
 )
 
@@ -83,19 +88,48 @@ it.each([
   }
 )
 
+function limit(resetsAt?: string): RunFailure {
+  return {code: 'limit-reached', message: '5-hour limit', resetsAt}
+}
+
 it('says when a reached limit lifts, in local time', () => {
   vi.stubEnv('TZ', 'Asia/Kolkata')
 
   expect(
-    describeFailure(
-      {
-        code: 'limit-reached',
-        message: '5-hour limit',
-        resetsAt: '2026-10-19T15:05:00.000Z',
-      },
-      'claude'
-    )
-  ).toMatch(/^Limit reached · resets at (20|0?8):35\b/u)
+    describeFailure(limit('2026-10-19T15:05:00.000Z'), 'claude', NOW)
+  ).toBe('Limit reached · back at 8:35pm')
+})
+
+it('says only that the limit was reached once its reset has passed', () => {
+  expect(
+    describeFailure(limit('2026-10-19T11:59:00.000Z'), 'claude', NOW)
+  ).toBe('Limit reached')
+})
+
+it.each([
+  [
+    'before its reset',
+    '2026-10-19T15:05:00.000Z',
+    {retryWith: true, retry: false},
+  ],
+  [
+    'after its reset',
+    '2026-10-19T11:59:00.000Z',
+    {retryWith: false, retry: true},
+  ],
+  [
+    'with no reset, such as a credit balance too low',
+    undefined,
+    {retryWith: true, retry: true},
+  ],
+])('offers, for a reached limit %s, %o', (_, resetsAt, offered) => {
+  expect(retriesOffered(limit(resetsAt), NOW)).toEqual(offered)
+})
+
+it('offers only plain Retry for a failure other than a limit', () => {
+  expect(
+    retriesOffered({code: 'connection-lost', message: 'ECONNRESET'}, NOW)
+  ).toEqual({retryWith: false, retry: true})
 })
 
 it.each([
@@ -120,3 +154,35 @@ it.each([
     expect(retryHeldForSignIn(online, status)).toBe(opens)
   }
 )
+
+type Status = ProviderStatus['status']
+
+function heldReasons(online: boolean, [other, own]: [Status, Status]) {
+  const options = [
+    retryOption(online, {
+      label: 'Retry with GPT-6',
+      provider: 'chatgpt',
+      status: other,
+    }),
+    retryOption(online, {
+      label: 'Retry',
+      provider: 'claude',
+      status: own,
+    }),
+  ]
+
+  return heldOnce(options).map(({held}) => held)
+}
+
+it('says once that both Retry options wait while offline', () => {
+  expect(heldReasons(false, ['ready', 'ready'])).toEqual([
+    'Offline · Retry waits for the connection',
+  ])
+})
+
+it('says each reason when the two Retry options are held for different ones', () => {
+  expect(heldReasons(true, ['not-connected', 'starting'])).toEqual([
+    'Connect ChatGPT to retry',
+    'Claude is starting…',
+  ])
+})

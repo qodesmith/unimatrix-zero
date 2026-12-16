@@ -1,6 +1,11 @@
-import type {ProviderId, ProviderStatus} from '@uz/contract/providers'
+import type {
+  ModelChoice,
+  ProviderId,
+  ProviderStatus,
+} from '@uz/contract/providers'
 import type {RunFailure} from '@uz/contract/turns'
 
+import {atTime} from '#modules/usage/main'
 import {PROVIDER_NAMES} from '@uz/contract/providers'
 
 const NOT_READY: Record<
@@ -35,19 +40,53 @@ export function retryHeldForSignIn(
   return online && status === 'signed-out'
 }
 
-const RESET_TIME = {hour: 'numeric', minute: '2-digit'} as const
+export interface RetryOption {
+  label: string
+  provider: ProviderId
+  status: ProviderStatus['status'] | null
+  held: string | null
+  model?: ModelChoice
+}
+
+export function retryOption(
+  online: boolean,
+  option: Omit<RetryOption, 'held'>
+): RetryOption {
+  return {
+    ...option,
+    held: retryHeldBecause(online, option.status, option.provider),
+  }
+}
+
+/** Offline holds both the same way, so it is said once. */
+export function heldOnce(options: RetryOption[]) {
+  return options.flatMap((option, at) => {
+    const {held} = option
+
+    return held && options.findIndex(one => one.held === held) === at
+      ? [{...option, held}]
+      : []
+  })
+}
 
 const wholeNumber = new Intl.NumberFormat()
 
+function upcoming({resetsAt}: RunFailure, now: number) {
+  return resetsAt !== undefined && Date.parse(resetsAt) > now ? resetsAt : null
+}
+
 const FAILURE_LINES: Record<
   RunFailure['code'],
-  (failure: RunFailure, name: string) => string
+  (failure: RunFailure, name: string, now: number) => string
 > = {
   'connection-lost': () => 'Connection lost',
-  'limit-reached': ({resetsAt}) =>
-    resetsAt === undefined
+  'limit-reached': (failure, _, now) => {
+    const resetsAt = upcoming(failure, now)
+
+    return resetsAt === null
       ? 'Limit reached'
-      : `Limit reached · resets at ${new Date(resetsAt).toLocaleTimeString(undefined, RESET_TIME)}`,
+      : `Limit reached · back ${atTime(resetsAt, now)}`
+  },
   'program-crashed': (_, name) => `${name} stopped unexpectedly`,
   'host-crashed': (_, name) => `${name} stopped unexpectedly`,
   'disk-full': () => 'Disk full',
@@ -74,8 +113,28 @@ const FAILURE_LINES: Record<
   'provider-signed-out': (_, name) => `Stopped: you signed out of ${name}`,
 }
 
-export function describeFailure(failure: RunFailure, provider: ProviderId) {
-  return FAILURE_LINES[failure.code](failure, PROVIDER_NAMES[provider])
+export function describeFailure(
+  failure: RunFailure,
+  provider: ProviderId,
+  now: number
+) {
+  return FAILURE_LINES[failure.code](failure, PROVIDER_NAMES[provider], now)
+}
+
+/**
+ * Until a limit resets, Retry would only be refused again, so the chip offers
+ * a Model on the other Provider instead.
+ */
+export function retriesOffered(failure: RunFailure | null, now: number) {
+  if (failure?.code === 'too-long') return {retryWith: false, retry: false}
+
+  if (failure?.code !== 'limit-reached') return {retryWith: false, retry: true}
+
+  if (failure.resetsAt === undefined) return {retryWith: true, retry: true}
+
+  const holds = upcoming(failure, now) !== null
+
+  return {retryWith: holds, retry: !holds}
 }
 
 const APP_STOPS: readonly RunFailure['code'][] = [
@@ -86,6 +145,6 @@ const APP_STOPS: readonly RunFailure['code'][] = [
 /** Main puts its own reason on a Reply it stopped. */
 export function stoppedLine(failure: RunFailure | null, provider: ProviderId) {
   return failure && APP_STOPS.includes(failure.code)
-    ? describeFailure(failure, provider)
+    ? describeFailure(failure, provider, Date.now())
     : 'Stopped'
 }
