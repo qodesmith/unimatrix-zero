@@ -50,6 +50,20 @@ it('records an uncaught error and an unhandled rejection by class and the app’
   ])
 })
 
+it('skips an error event with no error, such as a ResizeObserver loop warning', () => {
+  const window = new EventTarget()
+  const recorded: DescribedError[] = []
+
+  recordErrors(window, [ROOT], async described => {
+    recorded.push(described)
+  })
+
+  window.dispatchEvent(Object.assign(new Event('error'), {error: null}))
+  window.dispatchEvent(new Event('error'))
+
+  expect(recorded).toEqual([])
+})
+
 it('swallows a record that fails or throws, so recording never raises an error of its own', async () => {
   const rejects = new EventTarget()
   const throws = new EventTarget()
