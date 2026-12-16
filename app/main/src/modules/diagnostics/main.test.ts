@@ -136,7 +136,6 @@ function writtenLine(errorClass: string, at: Date) {
   throw new Error(`No entry fills ${LINE_BYTES} bytes.`)
 }
 
-/** `count` entries a millisecond apart, the oldest first and named `Oldest`. */
 function writeEntries(count: number) {
   const start = clock.getTime() - DAY_MS
 
@@ -398,4 +397,35 @@ it('records a Provider host crash with its exit code, leaving the Band to the ho
     }),
   ])
   expect(diagnostics.crash()).toBeNull()
+})
+
+function unreadable() {
+  const diagnostics = launch()
+  const file = path.join(folder, 'diagnostics.jsonl')
+  fs.rmSync(file)
+  fs.mkdirSync(file)
+
+  return diagnostics
+}
+
+it('says in plain words to quit and reopen when Diagnostics can’t be read, for Copy and for Export', async () => {
+  const diagnostics = unreadable()
+
+  const said =
+    'Diagnostics couldn’t be read. Quit Unimatrix Zero, open it again, and try once more.'
+
+  expect(() => diagnostics.text()).toThrow(new Error(said))
+  await expect(
+    diagnostics.save(path.join(root, 'diagnostics.json'))
+  ).rejects.toThrow(new Error(said))
+})
+
+it('says in plain words to quit and reopen when Diagnostics can’t be cleared', () => {
+  const diagnostics = unreadable()
+
+  expect(() => diagnostics.clear()).toThrow(
+    new Error(
+      'Diagnostics couldn’t be cleared. Quit Unimatrix Zero, open it again, and try once more.'
+    )
+  )
 })

@@ -7,7 +7,6 @@ import {page} from 'vitest/browser'
 
 import {DiagnosticsSection} from './DiagnosticsSection'
 
-/** Main answers each command with the next outcome queued for its type. */
 async function renderSection(
   outcomes: {[T in CommandType]?: CommandOutcome<T>[]} = {}
 ) {
@@ -68,7 +67,11 @@ it('shows main’s words when it refuses, in place of the last action’s note',
     'diagnostics.clear': [
       {
         ok: false,
-        error: {code: 'handler-failed', message: 'Couldn’t clear Diagnostics.'},
+        error: {
+          code: 'handler-failed',
+          message:
+            'Diagnostics couldn’t be cleared. Quit Unimatrix Zero, open it again, and try once more.',
+        },
       },
     ],
   })
@@ -79,6 +82,8 @@ it('shows main’s words when it refuses, in place of the last action’s note',
   await button('Clear diagnostics').click()
   await expect
     .element(page.getByRole('alert'))
-    .toHaveTextContent('Couldn’t clear Diagnostics.')
+    .toHaveTextContent(
+      'Diagnostics couldn’t be cleared. Quit Unimatrix Zero, open it again, and try once more.'
+    )
   await expect.element(page.getByRole('status')).toBeEmptyDOMElement()
 })

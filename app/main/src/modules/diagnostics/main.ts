@@ -45,6 +45,21 @@ type Recorded = Omit<DiagnosticEntry, 'at' | 'launchedAt' | 'appVersion'>
 
 const NO_ERROR = {errorClass: null, code: null, causes: [], frames: []}
 
+const TRY_AGAIN = 'Quit Unimatrix Zero, open it again, and try once more.'
+
+const COULDNT_READ = `Diagnostics couldn’t be read. ${TRY_AGAIN}`
+
+const COULDNT_CLEAR = `Diagnostics couldn’t be cleared. ${TRY_AGAIN}`
+
+/** A read or a clear the user asked for fails in words they can act on. */
+function asked<T>(run: () => T, failure: string): T {
+  try {
+    return run()
+  } catch (error) {
+    throw new Error(failure, {cause: error})
+  }
+}
+
 /** Diagnostics never stop main: a write that fails goes to stderr. */
 function tried<T>(run: () => T, fallback: T): T {
   try {
@@ -97,7 +112,10 @@ export function startDiagnostics({
   }
 
   function text() {
-    return renderDiagnostics(about, store.read())
+    return renderDiagnostics(
+      about,
+      asked(() => store.read(), COULDNT_READ)
+    )
   }
 
   function record(fields: Recorded) {
@@ -110,7 +128,6 @@ export function startDiagnostics({
   }
 
   return {
-    /** Never prompts: main keeps running. */
     // oxlint-disable-next-line anti-slop/no-unknown-parameters -- anything can be thrown; describeError keeps only its class and frames
     recordError(error: unknown) {
       record({
@@ -178,14 +195,17 @@ export function startDiagnostics({
 
     text,
 
+    /** Reads before `saving`, whose advice fits only a failed write. */
     async save(file: string) {
+      const written = text()
+
       await saving('diagnostics', async () =>
-        fs.promises.writeFile(file, text())
+        fs.promises.writeFile(file, written)
       )
     },
 
     /** The launch marker stays: it isn't an entry. */
-    clear: () => store.clear(),
+    clear: () => asked(() => store.clear(), COULDNT_CLEAR),
 
     crash: () => crash,
 
