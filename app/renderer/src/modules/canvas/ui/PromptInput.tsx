@@ -252,6 +252,8 @@ export function PromptInput({
       )}
       <OfflineNote online={online} />
       <LimitCard
+        treeId={treeId}
+        stopReplyId={stopReplyId}
         picked={selected}
         pick={pick}
         onPick={model => updateDraft({model})}

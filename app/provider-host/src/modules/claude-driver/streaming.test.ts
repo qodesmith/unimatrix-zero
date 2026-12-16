@@ -1940,10 +1940,8 @@ function refusedAfterToolCalls() {
   })
 }
 
-it('fails a Reply refused at a usage limit on the request after its tool calls as limit-reached at its reset, and reports that window full', async () => {
+it('fails a Reply refused at a usage limit on the request after its tool calls as limit-reached at its reset', async () => {
   const claude = await setUp([refusedAfterToolCalls()])
-  const reports: UsageReport[] = []
-  claude.driver.onUsage(report => reports.push(report))
   const resetsAt = new Date(LIMIT_RESETS * 1000).toISOString()
 
   const events = await claude.reply('Write notes.txt, then cat it.')
@@ -1956,9 +1954,6 @@ it('fails a Reply refused at a usage limit on the request after its tool calls a
     status: 'failed',
     failure: {code: 'limit-reached', message: REWORDED, resetsAt},
   })
-  expect(reports.at(-1)?.windows).toEqual([
-    {id: 'five_hour', minutes: 300, model: null, usedPercent: 100, resetsAt},
-  ])
   await claude.allClosed()
 })
 

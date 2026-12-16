@@ -25,6 +25,7 @@ import {goOffline, goOnline} from '#modules/test-online/main'
 import {CAPABILITIES} from '#modules/test-providers/main'
 import {LinkedFolderContext} from '#modules/tree-files/main'
 import {TreesContext} from '#modules/trees/main'
+import {LiveReplies} from '#modules/turns/main'
 import {QueryClient, QueryClientProvider} from '@tanstack/react-query'
 import {fromPartial} from '@total-typescript/shoehorn'
 import {
@@ -130,6 +131,7 @@ interface Setup {
   systemPromptId?: string
   linkedFolder?: Tree['linkedFolder']
   usage?: Record<ProviderId, Usage | null>
+  stopReplyId?: string
 }
 
 interface Sends {
@@ -345,6 +347,7 @@ async function renderInput(setup: Setup = {}) {
     systemPromptId = SYSTEM_PROMPT_ID,
     linkedFolder = null,
     treeMode = null,
+    stopReplyId,
   } = setup
 
   const canvas = fromPartial<CanvasState>({
@@ -361,11 +364,13 @@ async function renderInput(setup: Setup = {}) {
           <LayoutProvider>
             <SandboxNoticeProvider>
               <ConnectionsProvider>
-                <TreesContext value={trees}>
-                  <LinkedFolderContext value={linkedFolder}>
-                    <CanvasContext value={canvas}>{children}</CanvasContext>
-                  </LinkedFolderContext>
-                </TreesContext>
+                <LiveReplies>
+                  <TreesContext value={trees}>
+                    <LinkedFolderContext value={linkedFolder}>
+                      <CanvasContext value={canvas}>{children}</CanvasContext>
+                    </LinkedFolderContext>
+                  </TreesContext>
+                </LiveReplies>
               </ConnectionsProvider>
             </SandboxNoticeProvider>
           </LayoutProvider>
@@ -383,6 +388,7 @@ async function renderInput(setup: Setup = {}) {
         parentReplyId={attachedTo?.id ?? null}
         draft={draft}
         onDraftChange={setDraft}
+        stopReplyId={stopReplyId}
       />
     )
   }
@@ -783,6 +789,36 @@ it('keeps the Model picker on the limit card, offering no other Provider’s Mod
   await expect
     .element(page.getByRole('textbox', {name: 'Prompt'}))
     .toBeVisible()
+})
+
+it('keeps Stop on the limit card while a Reply still runs, and stops it', async () => {
+  atNow()
+  const replyId = crypto.randomUUID()
+
+  const main = await renderInput({
+    stopReplyId: replyId,
+    usage: {
+      claude: limitedAt({
+        resetsAt: new Date(2026, 11, 15, 14, 10).toISOString(),
+      }),
+      chatgpt: null,
+    },
+  })
+
+  await expect
+    .element(
+      page.getByText(
+        'Claude’s 5-hour limit is reached. It resets at 2:10pm (in 2 h 10 min). Your draft is kept.',
+        {exact: true}
+      )
+    )
+    .toBeVisible()
+
+  await page.getByRole('button', {name: 'Stop'}).click()
+
+  await expect
+    .poll(() => main.sent)
+    .toContainEqual({type: 'reply.stop', treeId, replyId})
 })
 
 it('shows no ring for a Provider whose usage hasn’t been read', async () => {
