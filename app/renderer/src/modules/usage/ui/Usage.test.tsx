@@ -20,6 +20,7 @@ import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 import {render} from 'vitest-browser-react'
 import {page} from 'vitest/browser'
 
+import {InputUsage} from './InputUsage'
 import {ProviderUsage} from './ProviderUsage'
 import {UsageSection} from './UsageSection'
 
@@ -219,7 +220,7 @@ describe('the sidebar’s Usage section', () => {
       usage: read({windows: [], readable: false}),
     })
     await expect
-      .element(region('Claude').getByText('Not read yet'))
+      .element(region('Claude').getByText('Fills in after your next Reply'))
       .toBeVisible()
     await expect
       .element(region('Claude').getByText('No limits reported'))
@@ -282,6 +283,29 @@ describe('the sidebar’s Usage section', () => {
     })
 
     await expect.element(page.getByText('On usage credits')).toBeVisible()
+  })
+})
+
+describe('the Input', () => {
+  it('says a full window lets Replies through on usage credits', async () => {
+    await renderUsage(
+      <InputUsage
+        picked={{provider: 'claude', model: 'claude-sonnet', name: 'Sonnet'}}
+      />,
+      {
+        usage: {
+          claude: read({
+            windows: [{...fiveHour, usedPercent: 100}],
+            onCredits: true,
+          }),
+          chatgpt: null,
+        },
+      }
+    )
+
+    const words = 'On usage credits · 5-hour limit reached · resets 6:20pm'
+    await expect.element(page.getByRole('meter', {name: words})).toBeVisible()
+    await expect.element(page.getByText(words)).toBeVisible()
   })
 })
 

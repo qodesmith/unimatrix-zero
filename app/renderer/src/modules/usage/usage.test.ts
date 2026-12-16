@@ -190,7 +190,7 @@ it.each([
   [
     {readable: false, updatedAt: minutesAgo(30)},
     {online: true, refreshFailed: false},
-    'Not read yet',
+    'Fills in after your next Reply',
   ],
 ] satisfies [
   Partial<Usage>,

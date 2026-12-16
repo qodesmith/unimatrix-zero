@@ -7,7 +7,7 @@ import {findModel} from '@uz/contract/providers'
 import {cn} from 'cn'
 
 import {TEXT_TONE} from '../tones'
-import {levelOf, summary, tightestWindow} from '../usage'
+import {standingOf, summary, tightestWindow} from '../usage'
 import {UsageRing} from './UsageMeters'
 
 interface InputUsageProps {
@@ -26,11 +26,14 @@ export function InputUsage({picked}: InputUsageProps) {
   const name = findModel(models, picked.model)?.name ?? picked.name
   const reading = usage && tightestWindow(usage, name, now)
 
-  if (!reading) return null
+  if (!usage || !reading) return null
 
-  const level = levelOf(reading.percent)
-  const text = summary(reading, now)
-  const ring = <UsageRing percent={reading.percent} label={text} />
+  const {level, prefix} = standingOf(usage, reading.percent)
+  const text = prefix + summary(reading, now)
+
+  const ring = (
+    <UsageRing percent={reading.percent} label={text} level={level} />
+  )
 
   if (level === 'ok') {
     return (

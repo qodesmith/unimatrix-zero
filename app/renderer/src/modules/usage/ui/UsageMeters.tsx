@@ -1,3 +1,5 @@
+import type {UsageLevel} from '../usage'
+
 import {cn} from 'cn'
 
 import {FILL_TONE, STROKE_TONE} from '../tones'
@@ -13,10 +15,16 @@ function shown(percent: number) {
 interface UsageRingProps {
   percent: number
   label: string
+  level?: UsageLevel
   className?: string
 }
 
-export function UsageRing({percent, label, className}: UsageRingProps) {
+export function UsageRing({
+  percent,
+  label,
+  level = levelOf(percent),
+  className,
+}: UsageRingProps) {
   const filled = (shown(percent) / 100) * CIRCUMFERENCE
 
   return (
@@ -45,7 +53,7 @@ export function UsageRing({percent, label, className}: UsageRingProps) {
         strokeWidth="2.5"
         strokeDasharray={`${filled} ${CIRCUMFERENCE}`}
         transform="rotate(-90 7 7)"
-        className={STROKE_TONE[levelOf(percent)]}
+        className={STROKE_TONE[level]}
       />
     </svg>
   )

@@ -91,6 +91,17 @@ export function levelOf(percent: number): UsageLevel {
   return percent >= WARN_AT ? 'warn' : 'ok'
 }
 
+/** On usage credits a full window still lets Replies through, so it warns. */
+export function standingOf(usage: Usage, percent: number) {
+  const level = levelOf(percent)
+  const onCredits = usage.onCredits && level === 'limit'
+
+  return {
+    level: onCredits ? 'warn' : level,
+    prefix: onCredits ? 'On usage credits · ' : '',
+  }
+}
+
 /** Never "100%" short of the limit. */
 export function percentText(percent: number) {
   return percent >= LIMIT_AT
@@ -211,7 +222,7 @@ export function freshness(
   if (!usage.readable) {
     return usage.windows.length > 0
       ? {line: `From your last Reply, ${age}`, stale}
-      : {line: 'Not read yet', stale: false}
+      : {line: 'Fills in after your next Reply', stale: false}
   }
 
   if (!online || refreshFailed) {
