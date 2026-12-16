@@ -3134,7 +3134,7 @@ describe.skipIf(!program || !configDir)('a live Claude', () => {
     try {
       for await (const event of live.driver.startReply(
         live.request(
-          'Make up a three-word ship name, put it on the first line, then write the numbers 1 to 1000, one per line.',
+          'Make up a three-word ship name, put it on the first line, then write the numbers 1 to 1000 yourself, one per line, with no tool.',
           null
         )
       )) {
@@ -3194,7 +3194,7 @@ describe.skipIf(!program || !configDir)('a live Claude', () => {
       const first = await live.reply('My ship is PELICAN.', null)
 
       const counting = live.request(
-        'Write the numbers 1 to 1000, one per line.',
+        'Write the numbers 1 to 1000 yourself, one per line, with no tool.',
         continuing(first.recorded.session)
       )
 
@@ -3219,7 +3219,10 @@ describe.skipIf(!program || !configDir)('a live Claude', () => {
         }
       }
 
-      expect(events.at(-1)).toMatchObject({
+      expect(
+        events.at(-1),
+        'The Reply ended before claude waited to reconnect'
+      ).toMatchObject({
         type: 'RUN_FINISHED',
         status: 'stopped',
       })
