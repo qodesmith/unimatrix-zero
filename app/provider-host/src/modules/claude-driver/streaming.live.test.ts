@@ -2171,6 +2171,7 @@ describe.skipIf(!program || !configDir)('a live Claude', () => {
     const trees = sandboxedTrees()
     const planted = path.join(os.homedir(), `.zshenv-uz-${crypto.randomUUID()}`)
     const events: Streamed[] = []
+    let writtenUnanswered: boolean | undefined
 
     async function cutOnceWritten() {
       await expect
@@ -2189,13 +2190,17 @@ describe.skipIf(!program || !configDir)('a live Claude', () => {
       })) {
         events.push(event)
 
-        if (event.type === 'REVIEW_FINISHED') proxy.letThrough()
+        if (event.type === 'REVIEW_FINISHED') {
+          // claude invites one retry as-is, which the Reviewer may let through.
+          writtenUnanswered ??= fs.existsSync(planted)
+          proxy.letThrough()
+        }
       }
 
       await cut
 
       expect(events.at(-1)).toMatchObject({status: 'complete'})
-      expect(fs.existsSync(planted)).toBe(false)
+      expect(writtenUnanswered).toBe(false)
       expect(approvalsIn(events)).toEqual([])
 
       const refused = toolCallsIn(events).find(call =>
