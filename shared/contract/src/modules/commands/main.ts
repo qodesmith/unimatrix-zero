@@ -187,6 +187,11 @@ export const ReplyRetryCommand = z.strictObject({
   type: z.literal('reply.retry'),
   treeId: z.uuid(),
   replyId: z.uuid(),
+  /**
+   * Retry with: reruns on this Model, often on the other Provider, and the
+   * Thread goes on there. Absent, the failed Reply's own Model.
+   */
+  model: ModelChoiceSchema.optional(),
 })
 
 export const ReplyRetryResult = z.strictObject({
