@@ -19,14 +19,10 @@ import {UsageBar} from './UsageMeters'
 
 interface WindowListProps {
   usage: Usage | null
-  /**
-   * Settings spells out each reset with a countdown; the sidebar shows it on
-   * hover.
-   */
-  detailed?: boolean
+  countdowns?: boolean
 }
 
-export function WindowList({usage, detailed = false}: WindowListProps) {
+export function WindowList({usage, countdowns = false}: WindowListProps) {
   const now = useNow()
 
   if (usage === null) return null
@@ -36,7 +32,7 @@ export function WindowList({usage, detailed = false}: WindowListProps) {
       {usage.onCredits && (
         <p className="text-muted-foreground">On usage credits</p>
       )}
-      {usage.windows.length === 0 && (
+      {usage.readable && usage.windows.length === 0 && (
         <p className="text-muted-foreground">No limits reported</p>
       )}
       {readingsOf(usage, now).map(reading => (
@@ -44,7 +40,7 @@ export function WindowList({usage, detailed = false}: WindowListProps) {
           key={reading.window.id}
           reading={reading}
           now={now}
-          detailed={detailed}
+          countdowns={countdowns}
         />
       ))}
     </div>
@@ -54,10 +50,10 @@ export function WindowList({usage, detailed = false}: WindowListProps) {
 interface WindowRowProps {
   reading: WindowReading
   now: number
-  detailed: boolean
+  countdowns: boolean
 }
 
-function WindowRow({reading, now, detailed}: WindowRowProps) {
+function WindowRow({reading, now, countdowns}: WindowRowProps) {
   const {window, percent} = reading
   const reset = resetOf(window, now)
 
@@ -70,7 +66,7 @@ function WindowRow({reading, now, detailed}: WindowRowProps) {
         </span>
       </div>
       <UsageBar percent={percent} />
-      {detailed && reset !== null && (
+      {countdowns && reset !== null && (
         <span className="text-muted-foreground">
           Resets {resetText(reset, now)} · in {countdown(reset, now)}
         </span>
@@ -78,7 +74,7 @@ function WindowRow({reading, now, detailed}: WindowRowProps) {
     </>
   )
 
-  if (detailed || reset === null) {
+  if (countdowns || reset === null) {
     return <div className="flex flex-col gap-1">{row}</div>
   }
 

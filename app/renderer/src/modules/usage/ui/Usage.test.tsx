@@ -196,7 +196,7 @@ describe('the sidebar’s Usage section', () => {
   })
 
   it('says when a Provider reports no limits, and when it hasn’t been read yet', async () => {
-    await renderUsage(<UsageSection />, {
+    const main = await renderUsage(<UsageSection />, {
       usage: {claude: read({windows: []}), chatgpt: null},
       chatgpt: 'ready',
     })
@@ -212,6 +212,18 @@ describe('the sidebar’s Usage section', () => {
         region('ChatGPT').getByRole('button', {name: 'Refresh ChatGPT usage'})
       )
       .toBeVisible()
+
+    main.tell({
+      type: 'USAGE_UPDATED',
+      provider: 'claude',
+      usage: read({windows: [], readable: false}),
+    })
+    await expect
+      .element(region('Claude').getByText('Not read yet'))
+      .toBeVisible()
+    await expect
+      .element(region('Claude').getByText('No limits reported'))
+      .not.toBeInTheDocument()
   })
 
   it('refreshes on ⟳, held while it runs, and says so with main’s reason when it fails until a new figure comes', async () => {

@@ -18,7 +18,7 @@ export function ProviderUsage({provider}: {provider: ProviderId}) {
         </h3>
         <Freshness provider={provider} />
       </div>
-      <WindowList usage={state.usage[provider]} detailed />
+      <WindowList usage={state.usage[provider]} countdowns />
     </section>
   )
 }

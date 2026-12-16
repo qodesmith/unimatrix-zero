@@ -1,9 +1,16 @@
-import type {SDKRateLimitInfo} from '@anthropic-ai/claude-agent-sdk'
+import type {Query, SDKRateLimitInfo} from '@anthropic-ai/claude-agent-sdk'
 import type {z} from 'zod'
 
+import {fromPartial} from '@total-typescript/shoehorn'
 import {expect, it} from 'vitest'
 
-import {UsageAnswerSchema, usageOfAnswer, usageOfRateLimit} from './usage'
+import {
+  USAGE_READ,
+  UsageAnswerSchema,
+  askUsage,
+  usageOfAnswer,
+  usageOfRateLimit,
+} from './usage'
 
 /** A Max account's answer, trimmed: the code-named keys are all null. */
 const MAX_ANSWER = {
@@ -152,10 +159,16 @@ it('reads no windows for an account whose plan has no limits', () => {
   })
 })
 
-it('fails on an answer that no longer carries the windows where they were', () => {
-  expect(() =>
-    UsageAnswerSchema.parse({...MAX_ANSWER, rate_limits: undefined})
-  ).toThrow('rate_limits')
+it('fails in plain words on an answer that no longer carries the windows where they were', async () => {
+  const running = fromPartial<Query>({
+    async [USAGE_READ]() {
+      return {...MAX_ANSWER, rate_limits: undefined}
+    },
+  })
+
+  await expect(askUsage(running)).rejects.toThrow(
+    'Claude answered in a form this version of the app can’t read. An app update may fix it.'
+  )
 })
 
 const SEEN: SDKRateLimitInfo = {

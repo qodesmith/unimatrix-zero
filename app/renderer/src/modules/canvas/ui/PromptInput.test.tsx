@@ -677,6 +677,41 @@ it('counts a window that limits one Model only once that Model is picked', async
     .toBeVisible()
 })
 
+it('counts a window that limits one Model when the picked entry is the default that runs it', async () => {
+  atNow()
+
+  await renderInput({
+    models: {
+      claude: [
+        model('default', 'Default (recommended)', {
+          isDefault: true,
+          resolvesTo: 'opus-5-5',
+        }),
+        model('opus', 'Opus 5.5', {resolvesTo: 'opus-5-5'}),
+      ],
+      chatgpt: [],
+    },
+    usage: {
+      claude: usageOf(
+        usageWindow({usedPercent: 34}),
+        usageWindow({
+          id: 'seven_day_opus',
+          minutes: 10_080,
+          model: 'Opus',
+          usedPercent: 90,
+          resetsAt: new Date(2026, 11, 18, 18, 20).toISOString(),
+        })
+      ),
+      chatgpt: null,
+    },
+  })
+
+  await expectPicked('Claude', 'Default (recommended)')
+  await expect
+    .element(page.getByText('90% of Opus weekly · resets Fri 6:20pm'))
+    .toBeVisible()
+})
+
 it('shows no ring for a Provider whose usage hasn’t been read', async () => {
   await renderInput({
     usage: {claude: null, chatgpt: usageOf(usageWindow({usedPercent: 50}))},

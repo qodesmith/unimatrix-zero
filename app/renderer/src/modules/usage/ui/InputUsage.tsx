@@ -3,6 +3,7 @@ import type {ProviderId} from '@uz/contract/providers'
 import {useConnections} from '#modules/connections/main'
 import {useNow} from '#modules/trees/main'
 import {Tooltip, TooltipContent, TooltipTrigger} from '#shadcn/ui/tooltip'
+import {findModel} from '@uz/contract/providers'
 import {cn} from 'cn'
 
 import {TEXT_TONE} from '../tones'
@@ -10,15 +11,20 @@ import {levelOf, summary, tightestWindow} from '../usage'
 import {UsageRing} from './UsageMeters'
 
 interface InputUsageProps {
-  picked: {provider: ProviderId; name: string} | null
+  picked: {provider: ProviderId; model: string; name: string} | null
 }
 
 /** The window nearest its limit for the picked Model, spelled out from 80%. */
 export function InputUsage({picked}: InputUsageProps) {
   const {state} = useConnections()
   const now = useNow()
-  const usage = picked && state.usage[picked.provider]
-  const reading = usage && tightestWindow(usage, picked.name, now)
+
+  if (!picked) return null
+
+  const usage = state.usage[picked.provider]
+  const models = state.models[picked.provider]
+  const name = findModel(models, picked.model)?.name ?? picked.name
+  const reading = usage && tightestWindow(usage, name, now)
 
   if (!reading) return null
 

@@ -214,7 +214,15 @@ export async function askUsage(running: Query): Promise<UsageRead> {
   // oxlint-disable-next-line anti-slop/no-runtime-typeof -- the SDK types the method as always there, and an upgrade can drop it
   if (typeof running[USAGE_READ] !== 'function') return null
 
-  const answer = await running[USAGE_READ]({skipBehaviors: true})
+  const parsed = UsageAnswerSchema.safeParse(
+    await running[USAGE_READ]({skipBehaviors: true})
+  )
 
-  return {answer: UsageAnswerSchema.parse(answer)}
+  if (!parsed.success) {
+    throw new Error(
+      'Claude answered in a form this version of the app can’t read. An app update may fix it.'
+    )
+  }
+
+  return {answer: parsed.data}
 }
