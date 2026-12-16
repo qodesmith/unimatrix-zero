@@ -163,17 +163,19 @@ it('keeps at launch every entry when they fill 5 MB exactly', () => {
   expect(fileSize()).toBe(5 * MIB)
 })
 
-it('drops at launch the oldest entry once they pass 5 MB', () => {
+const FILLS_4_MB = (4 * MIB) / LINE_BYTES
+
+it('keeps at launch only the newest 4 MB once the entries pass 5 MB', () => {
   writeEntries(FILLS_5_MB + 1)
 
   const entries = exported(launch())
 
-  expect(entries).toHaveLength(FILLS_5_MB)
+  expect(entries).toHaveLength(FILLS_4_MB)
   expect(entries[0]?.errorClass).toBe('Newer')
-  expect(fileSize()).toBe(5 * MIB)
+  expect(fileSize()).toBe(4 * MIB)
 })
 
-it('drops the oldest entry when a new one takes Diagnostics past 5 MB', () => {
+it('keeps only the newest 4 MB when a new entry takes Diagnostics past 5 MB', () => {
   writeEntries(FILLS_5_MB)
   const diagnostics = launch()
 
@@ -182,7 +184,21 @@ it('drops the oldest entry when a new one takes Diagnostics past 5 MB', () => {
   const entries = exported(diagnostics)
   expect(entries[0]?.errorClass).toBe('Newer')
   expect(entries.at(-1)?.errorClass).toBe('Newest')
-  expect(fileSize()).toBeLessThanOrEqual(5 * MIB)
+  expect(fileSize()).toBeLessThanOrEqual(4 * MIB)
+})
+
+it('doesn’t trim again on the next entry after a trim down to 4 MB', () => {
+  writeEntries(FILLS_5_MB)
+  const diagnostics = launch()
+  diagnostics.recordWindowError(caught('First'))
+  const trimmed = exported(diagnostics)
+
+  diagnostics.recordWindowError(caught('Second'))
+
+  const entries = exported(diagnostics)
+  expect(entries).toHaveLength(trimmed.length + 1)
+  expect(entries[0]).toEqual(trimmed[0])
+  expect(entries.at(-1)?.errorClass).toBe('Second')
 })
 
 it('drops an entry that turned 14 days old while the app stayed open', () => {

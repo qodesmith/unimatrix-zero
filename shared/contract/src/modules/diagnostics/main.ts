@@ -186,7 +186,7 @@ export function renderDiagnostics(
 
 /** The crash a Band tells the user about until they dismiss it. */
 export const CrashSchema = z.strictObject({
-  process: z.enum(['main', 'renderer']),
+  process: FailedProcessSchema.exclude(['provider-host']),
 })
 
 export type Crash = z.infer<typeof CrashSchema>

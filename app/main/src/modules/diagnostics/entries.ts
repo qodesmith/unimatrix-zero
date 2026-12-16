@@ -9,6 +9,8 @@ const KEEP_FOR_MS = 14 * 24 * 60 * 60 * 1000
 
 const MAX_BYTES = 5 * MIB
 
+const TRIM_TO_BYTES = 4 * MIB
+
 function entryOf(line: string): DiagnosticEntry[] {
   try {
     const parsed = DiagnosticEntrySchema.safeParse(JSON.parse(line))
@@ -23,23 +25,29 @@ function lineOf(entry: DiagnosticEntry) {
   return `${JSON.stringify(entry)}\n`
 }
 
-/** The newest whole entries of the last 14 days that fit in `MAX_BYTES`. */
+/**
+ * The entries of the last 14 days. Past `MAX_BYTES`, only the newest that fit
+ * in `TRIM_TO_BYTES`, so appends have room before the next trim.
+ */
 function kept(entries: DiagnosticEntry[], now: Date): DiagnosticEntry[] {
   const since = now.getTime() - KEEP_FOR_MS
 
   const newestFirst = entries
     .filter(({at}) => Date.parse(at) >= since)
     .toSorted((a, b) => Date.parse(b.at) - Date.parse(a.at))
+    .map(entry => ({entry, bytes: Buffer.byteLength(lineOf(entry))}))
 
+  const total = newestFirst.reduce((sum, {bytes}) => sum + bytes, 0)
+  const limit = total > MAX_BYTES ? TRIM_TO_BYTES : MAX_BYTES
   const fit: DiagnosticEntry[] = []
   let bytes = 0
 
-  for (const entry of newestFirst) {
-    bytes += Buffer.byteLength(lineOf(entry))
+  for (const line of newestFirst) {
+    bytes += line.bytes
 
-    if (bytes > MAX_BYTES) break
+    if (bytes > limit) break
 
-    fit.unshift(entry)
+    fit.unshift(line.entry)
   }
 
   return fit
@@ -47,8 +55,8 @@ function kept(entries: DiagnosticEntry[], now: Date): DiagnosticEntry[] {
 
 /**
  * One entry per line. A line that isn't an entry is dropped on read. Trims
- * whenever an entry has aged out or the file has passed `MAX_BYTES`, so a
- * burst of errors doesn't rewrite the file for each one.
+ * whenever an entry has aged out or the file has passed `MAX_BYTES`, down to
+ * `TRIM_TO_BYTES`, so a burst of errors doesn't rewrite the file for each one.
  */
 export function entriesFile(folder: string, now: () => Date) {
   const file = path.join(folder, 'diagnostics.jsonl')
