@@ -8,6 +8,7 @@ import type {
   StartReplyEvent,
   Thread,
 } from '@uz/contract/host'
+import type {UsageReport} from '@uz/contract/providers'
 import type {CompactionSettings} from '@uz/contract/settings'
 import type {ApprovalAnswer} from '@uz/contract/turns'
 
@@ -3390,8 +3391,10 @@ describe.skipIf(!program || !configDir)('a live Claude', () => {
     }
   }, 300_000)
 
-  it('[dep:claude-failure-fields] fails a Reply the stand-in API refuses with a rejected five-hour limit as limit-reached at its reset time, with a credit balance too low as limit-reached with none, and with a 402, a 500 or a 529 as a provider error', async () => {
+  it('[dep:claude-failure-fields] fails a Reply the stand-in API refuses with a rejected five-hour limit as limit-reached at its reset time, reporting that window full until then, with a credit balance too low as limit-reached with none, and with a 402, a 500 or a 529 as a provider error', async () => {
     const live = liveDriver([])
+    const reports: UsageReport[] = []
+    live.driver.onUsage(report => reports.push(report))
 
     async function answeredWith(
       answer: StandInAnswer,
@@ -3404,6 +3407,7 @@ describe.skipIf(!program || !configDir)('a live Claude', () => {
         ...env,
       })
       const from = live.printed.length
+      const reportsFrom = reports.length
 
       try {
         const events = await failedOn(live, live.request('Say hi.', null))
@@ -3412,6 +3416,7 @@ describe.skipIf(!program || !configDir)('a live Claude', () => {
         return {
           failure: failureIn(events),
           lines: linesOf(live.printed.slice(from)),
+          reports: reports.slice(reportsFrom),
           resets: api.resets,
         }
       } finally {
@@ -3433,6 +3438,13 @@ describe.skipIf(!program || !configDir)('a live Claude', () => {
           status: 'rejected',
           resetsAt: fiveHour.resets,
         }),
+      })
+    )
+    expect(fiveHour.reports.flatMap(report => report.windows)).toContainEqual(
+      expect.objectContaining({
+        id: 'five_hour',
+        usedPercent: 100,
+        resetsAt: new Date(fiveHour.resets * 1000).toISOString(),
       })
     )
 

@@ -233,3 +233,53 @@ it('falls back on the one window the event names when it carries no others, and 
     usageOfRateLimit({...SEEN, rateLimitType: 'overage'}, true).windows
   ).toEqual([])
 })
+
+/** What `claude` 2.1.307 sent for a 429 whose headers name no utilization. */
+const REJECTED: SDKRateLimitInfo = {
+  status: 'rejected',
+  resetsAt: 1_796_871_600,
+  rateLimitType: 'five_hour',
+  overageStatus: 'rejected',
+  isUsingOverage: false,
+}
+
+it('reads the window a rejected event names as full until its reset, though the event gives no figure for it', () => {
+  expect(usageOfRateLimit(REJECTED, true).windows).toEqual([
+    {
+      id: 'five_hour',
+      minutes: 300,
+      model: null,
+      usedPercent: 100,
+      resetsAt: '2026-12-10T03:00:00.000Z',
+    },
+  ])
+})
+
+it('reads the window a rejected event names as full over a lower figure, keeping the other window as sent', () => {
+  const info = {
+    ...REJECTED,
+    rateLimitType: 'seven_day' as const,
+    resetsAt: 1_796_958_000,
+    unifiedWindows: {
+      five_hour: {utilization: 0.4, resetsAt: 1_796_871_600},
+      seven_day: {utilization: 0.97, resetsAt: 1_796_900_000},
+    },
+  }
+
+  expect(usageOfRateLimit(info, true).windows).toEqual([
+    {
+      id: 'five_hour',
+      minutes: 300,
+      model: null,
+      usedPercent: 40,
+      resetsAt: '2026-12-10T03:00:00.000Z',
+    },
+    {
+      id: 'seven_day',
+      minutes: 10_080,
+      model: null,
+      usedPercent: 100,
+      resetsAt: '2026-12-11T03:00:00.000Z',
+    },
+  ])
+})

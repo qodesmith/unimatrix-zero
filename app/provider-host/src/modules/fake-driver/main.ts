@@ -37,6 +37,7 @@ const CLOSING = `Found it. A few things worth knowing:
 - Reloading mid-stream picks up exactly where the Reply was.
 - A Prompt containing \`/fail\` fails partway; \`/hang\` stops sending until the Reply is stopped.
 - A Prompt containing \`/signed-out\` fails as if the sign-in expired, and signing in again brings the Provider back; \`/wont-start\` fails as if its program won't start.
+- A Prompt containing \`/limit\` is refused at once, as if the Provider's 5-hour limit were reached until 2 h 10 min from now.
 - A Prompt containing \`/outside\` shows an edit outside the Tree's files, marked not versioned. No file is touched.
 
 \`\`\`ts
@@ -132,8 +133,20 @@ function behaviorOf(prompt: string): Behavior {
   return 'complete'
 }
 
-function failureAtOnce(signedOut: boolean, prompt: string) {
+function failureAtOnce(
+  signedOut: boolean,
+  prompt: string,
+  limitReached: () => string
+): RunFailure | null {
   if (signedOut) return SIGNED_OUT
+
+  if (prompt.includes('/limit')) {
+    return {
+      code: 'limit-reached',
+      message: 'The fake Provider’s limit is reached on purpose.',
+      resetsAt: limitReached(),
+    }
+  }
 
   return prompt.includes('/wont-start') ? WONT_START : null
 }
@@ -152,6 +165,7 @@ export function createFakeDriver({
   sandbox = {available: true},
 }: FakeDriverOptions = {}): ProviderDriver {
   const probed = createProbeFeed(async () => sandbox)
+  const usage = createFakeUsage()
   let signedOut = false
 
   async function runOneShot(
@@ -209,7 +223,11 @@ export function createFakeDriver({
       finished: {...ids, type: 'RUN_FINISHED', status: 'stopped'},
     }
 
-    const failedAtOnce = failureAtOnce(signedOut, request.prompt.text)
+    const failedAtOnce = failureAtOnce(
+      signedOut,
+      request.prompt.text,
+      usage.limitReached
+    )
 
     if (failedAtOnce) {
       return {
@@ -368,7 +386,7 @@ export function createFakeDriver({
     onModelsChanged: () => undefined,
     ...probed,
     smallestModel: async () => 'fake-small',
-    ...createFakeUsage(),
+    ...usage.driven,
     ...createFakeSignIn({
       delayMs,
       answerMs: signInAnswerMs,

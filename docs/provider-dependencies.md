@@ -1067,12 +1067,12 @@ An entry that goes stale on the app side in a PR that moves no pin and leaves th
 - **Relies on:** the fields `claude` sends over a Reply that fails, as #248 recorded them:
   - **A lost connection** that runs out of retries ends with a `result` whose `terminal_reason` is `api_error` and `api_error_status` is null, after an `api_retry` whose `error_status` is null. A 500 or 529 carries its status in both.
   - **A failed Compaction** in a blocked turn sends a `status` message with `compact_result: 'failed'`, then a `result` with `terminal_reason: 'blocking_limit'`. A refused connection and a 500 on the summary request send the same fields.
-  - **A rejected usage limit** sends a `rate_limit_event` with `status: 'rejected'`, and `resetsAt` when the response has a reset header.
+  - **A rejected usage limit** sends a `rate_limit_event` with `status: 'rejected'`, the window in `rateLimitType`, and `resetsAt` when the response has a reset header. Its `unifiedWindows` holds only that window, and only when the response carries the window's utilization header.
   - **A credit balance too low** sends an assistant message with `error: 'billing_error'`, and no `rate_limit_event`. A 402 sends `error: 'unknown'`.
-- **App side:** `claude-driver` reads these over the Reply, and `failures` sorts a Claude failure into connection-lost and limit-reached from them alone. The reset time comes only from `resetsAt`.
+- **App side:** `claude-driver` reads these over the Reply, and `failures` sorts a Claude failure into connection-lost and limit-reached from them alone. The reset time comes only from `resetsAt`. `claude-driver` reports a rejected event's window full until `resetsAt`, which turns every Input on Claude into a Limit card.
 - **User would see:** the vendor's raw text as a provider error instead of "Connection lost" or "Limit reached · resets at…", or no reset time. A changed status could show a server error as a lost connection.
 - **Changed by:** upgrade + drift. `claude` maps the answers to fields, and Anthropic's servers send the answers.
-- **Check:** `[dep:claude-failure-fields]` in `claude-driver`: a Reply whose connections are refused past a lowered retry limit fails as connection-lost, and one a local stand-in API answers with a 500 fails as a provider error. A Compaction fails as connection-lost both when its connections are refused and when the stand-in answers its summary request with a 500. The stand-in's rejected five-hour limit fails as limit-reached with its reset time, and its credit-balance 400 as limit-reached with none. Its 402 fails as a provider error, and so does its 529 under a lowered `CLAUDE_CODE_RETRY_WATCHDOG_MAX_WAIT_MS`.
+- **Check:** `[dep:claude-failure-fields]` in `claude-driver`: a Reply whose connections are refused past a lowered retry limit fails as connection-lost, and one a local stand-in API answers with a 500 fails as a provider error. A Compaction fails as connection-lost both when its connections are refused and when the stand-in answers its summary request with a 500. The stand-in's rejected five-hour limit fails as limit-reached with its reset time and reports the five-hour window at 100% until then, and its credit-balance 400 as limit-reached with none. Its 402 fails as a provider error, and so does its 529 under a lowered `CLAUDE_CODE_RETRY_WATCHDOG_MAX_WAIT_MS`.
 
 ### Codex's error codes
 
@@ -1106,7 +1106,7 @@ An entry that goes stale on the app side in a PR that moves no pin and leaves th
 - **Kind:** D
 - **Provider:** Claude
 - **Relies on:** each Turn's `rate_limit_event` carries `rate_limit_info.unifiedWindows`, which no SDK type names, with `five_hour` and `seven_day` as `{utilization, resetsAt}`: `utilization` a fraction from 0 to 1 and `resetsAt` in Unix seconds. The typed `rateLimitType`, `utilization` and `resetsAt` describe only one window. `isUsingOverage` says when Replies spend usage credits. `claude` sends the event again only when the figures change, so a Turn can bring none.
-- **App side:** `claude-driver` reports both windows from each event, falling back on the one window the typed fields name when `unifiedWindows` is missing.
+- **App side:** `claude-driver` reports both windows from each event, falling back on the one window the typed fields name when `unifiedWindows` is missing. A rejected event's named window is reported at 100%, whatever its figures say.
 - **User would see:** only one of the two windows updated by a Reply, and the other left at its last read.
 - **Changed by:** upgrade + drift
 - **Check:** `[dep:claude-rate-limit-windows]` in `claude-driver`: one short Turn on Haiku brings both windows.

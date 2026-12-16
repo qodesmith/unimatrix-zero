@@ -73,7 +73,7 @@ function fromEvent(
   )
 }
 
-function eventWindows(info: SDKRateLimitInfo) {
+function reportedWindows(info: SDKRateLimitInfo) {
   const {unifiedWindows} = UnifiedWindowsSchema.parse(info)
 
   if (unifiedWindows) {
@@ -89,6 +89,19 @@ function eventWindows(info: SDKRateLimitInfo) {
   return isEventWindow(rateLimitType) && utilization !== undefined
     ? [fromEvent(rateLimitType, utilization, resetsAt)]
     : []
+}
+
+// A refusal often carries no figure for the window it names, and the limit card needs it full.
+function eventWindows(info: SDKRateLimitInfo) {
+  const windows = reportedWindows(info)
+  const {status, rateLimitType, resetsAt} = info
+
+  if (status !== 'rejected' || !isEventWindow(rateLimitType)) return windows
+
+  return [
+    ...windows.filter(window => window.id !== rateLimitType),
+    fromEvent(rateLimitType, 1, resetsAt),
+  ]
 }
 
 /** What a Turn's `rate_limit_event` brings. */
