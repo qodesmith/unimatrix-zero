@@ -2,7 +2,6 @@ import type {HostEvent, HostState} from './host-lifecycle/machine'
 import type {HostProcess} from './host-process'
 import type {
   HostCommand,
-  HostMessage,
   McpSignInRequest,
   OneShotFinished,
   OneShotRequest,
@@ -22,6 +21,7 @@ import type {
   ProviderId,
   ProviderStatus,
   SignInUpdate,
+  UsageReport,
 } from '@uz/contract/providers'
 import type {ReplyEvent} from '@uz/contract/turns'
 
@@ -30,14 +30,18 @@ import {PROVIDER_NAMES} from '@uz/contract/providers'
 import {randomUUID} from 'node:crypto'
 
 import {childOf, hostTransition, startingHost} from './host-lifecycle/machine'
+import {isMcpMessage, routeMcpMessage} from './mcp-messages'
 import {createMcpSignIns} from './mcp-sign-ins'
 import {createSignOuts} from './sign-outs'
+import {createUsageReads} from './usage-reads'
 
 export type {HostProcess} from './host-process'
 
 export {RESTART_DELAYS_MS} from './host-lifecycle/machine'
 
 export {SIGN_OUT_TIMEOUT_MS} from './sign-outs'
+
+export {USAGE_READ_TIMEOUT_MS} from './usage-reads'
 
 export const STABLE_AFTER_MS = 60_000
 
@@ -66,24 +70,8 @@ interface Host {
   timers: Set<ReturnType<typeof setTimeout>>
   oneShots: Map<string, PendingOneShot>
   signOuts: ReturnType<typeof createSignOuts>
+  usageReads: ReturnType<typeof createUsageReads>
   mcpSignIns: ReturnType<typeof createMcpSignIns>
-}
-
-const MCP_MESSAGE_TYPES = [
-  'MCP_SERVER_STATUS',
-  'MCP_SIGN_IN_PAGE',
-  'MCP_SIGN_IN_FINISHED',
-] as const satisfies readonly HostMessage['type'][]
-
-type McpMessage = Extract<
-  HostMessage,
-  {type: (typeof MCP_MESSAGE_TYPES)[number]}
->
-
-const MCP_MESSAGES = new Set<HostMessage['type']>(MCP_MESSAGE_TYPES)
-
-function isMcpMessage(message: HostMessage): message is McpMessage {
-  return MCP_MESSAGES.has(message.type)
 }
 
 export type HostStatus = Extract<
@@ -103,6 +91,7 @@ interface ProviderHostsOptions {
   onSignInUpdate: (provider: ProviderId, update: SignInUpdate) => void
   onModels: (provider: ProviderId, models: Model[]) => void
   onSandbox: (provider: ProviderId, probed: SandboxProbed) => void
+  onUsage: (provider: ProviderId, report: UsageReport) => void
   onSessionStore: (
     provider: ProviderId,
     request: SessionStoreRequest
@@ -126,6 +115,7 @@ export function createProviderHosts({
   onSignInUpdate,
   onModels,
   onSandbox,
+  onUsage,
   onSessionStore,
   onCapabilities,
   onStatus,
@@ -179,24 +169,9 @@ export function createProviderHosts({
 
     host.oneShots.clear()
     host.signOuts.fail(message)
+    host.usageReads.fail(message)
 
     host.mcpSignIns.failAll(message)
-  }
-
-  function mcpMessage(provider: ProviderId, host: Host, message: McpMessage) {
-    switch (message.type) {
-      case 'MCP_SERVER_STATUS':
-        onMcpServerStatus({...message, provider})
-        break
-      case 'MCP_SIGN_IN_PAGE':
-        host.mcpSignIns.pageOpened(message.requestId, message.url)
-        break
-      case 'MCP_SIGN_IN_FINISHED':
-        host.mcpSignIns.finished(message)
-        break
-      default:
-        throw new Error('Unknown MCP message.')
-    }
   }
 
   function send(host: Host, event: HostEvent) {
@@ -228,7 +203,11 @@ export function createProviderHosts({
       const message = parsed.data
 
       if (isMcpMessage(message)) {
-        mcpMessage(provider, host, message)
+        routeMcpMessage(message, {
+          provider,
+          mcpSignIns: host.mcpSignIns,
+          onMcpServerStatus,
+        })
       } else if (message.type === 'HOST_READY') {
         const {smallestModel} = message
 
@@ -243,6 +222,10 @@ export function createProviderHosts({
         const {type: _type, ...probed} = message
 
         onSandbox(provider, probed)
+      } else if (message.type === 'USAGE') {
+        onUsage(provider, message.report)
+      } else if (message.type === 'USAGE_READ_FINISHED') {
+        host.usageReads.finished(message)
       } else if (
         message.type === 'SIGN_IN_STEP' ||
         message.type === 'SIGN_IN_FINISHED'
@@ -335,6 +318,7 @@ export function createProviderHosts({
         timers: new Set(),
         oneShots: new Map(),
         signOuts: createSignOuts(PROVIDER_NAMES[provider]),
+        usageReads: createUsageReads(PROVIDER_NAMES[provider]),
         mcpSignIns: createMcpSignIns(),
       }
 
@@ -427,6 +411,27 @@ export function createProviderHosts({
         type: 'sign-out',
         vendorProgram,
       })
+    },
+
+    /** Settles once the host has read every usage window, as the user asked. */
+    async readUsage(
+      provider: ProviderId,
+      vendorProgram: SignInRequest
+    ): Promise<void> {
+      const host = hosts.get(provider)
+
+      if (host?.state.status !== 'ready') {
+        throw new Error(
+          `${PROVIDER_NAMES[provider]} isn’t running, so its usage can’t be read now.`
+        )
+      }
+
+      const {child} = host.state
+
+      return host.usageReads.start(
+        command => child.post(command),
+        vendorProgram
+      )
     },
 
     /** Resolves once the Provider's vendor program holds the server's tokens. */

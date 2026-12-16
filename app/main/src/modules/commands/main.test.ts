@@ -269,6 +269,7 @@ beforeEach(async () => {
         send: sendToHost,
         stop: () => undefined,
         signOut: async () => undefined,
+        readUsage: async () => undefined,
       },
       replies: {
         runningOn: provider => deps.turns.runningOn(provider),

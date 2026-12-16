@@ -211,8 +211,7 @@ function openWindow(db: Database) {
 
       turns.hostEvent(provider, event)
     },
-    onPromptRecorded: (provider, recorded) =>
-      turns.hostPromptRecorded(provider, recorded),
+    onPromptRecorded: (...recorded) => turns.hostPromptRecorded(...recorded),
     onPromptDropped: (provider, dropped) =>
       turns.hostPromptDropped(provider, dropped),
     onSessionCut: (provider, cut) => turns.hostSessionCut(provider, cut),
@@ -223,6 +222,7 @@ function openWindow(db: Database) {
       connections.applySignInUpdate(provider, update),
     onModels: (provider, models) => connections.applyModels(provider, models),
     onSandbox: (...probed) => connections.applySandbox(...probed),
+    onUsage: (provider, report) => connections.applyUsage(provider, report),
     onCapabilities: (provider, capabilities) =>
       connections.applyCapabilities(provider, capabilities),
     onStatus: (provider, status) => {

@@ -1,6 +1,9 @@
 import type {Handlers} from './handlers'
 
-type ConnectionCommand = `provider.${string}` | `sign-in.${string}`
+type ConnectionCommand =
+  | `provider.${string}`
+  | `sign-in.${string}`
+  | `usage.${string}`
 
 export const connectionHandlers = {
   'provider.connect': ({provider}, {connections}) => {
@@ -45,6 +48,12 @@ export const connectionHandlers = {
 
   'provider.download-again': ({provider}, {connections}) => {
     connections.downloadAgain(provider)
+
+    return {}
+  },
+
+  'usage.refresh': async ({provider}, {connections}) => {
+    await connections.refreshUsage(provider)
 
     return {}
   },
