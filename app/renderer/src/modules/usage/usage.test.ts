@@ -221,7 +221,7 @@ describe('words, in local time', () => {
   ])('says a reached limit on %o as "%s"', (window, text) => {
     const resetsAt = '2026-12-15T14:10:00Z'
 
-    expect(limitNotice('Claude', {window, resetsAt}, NOW)).toBe(text)
+    expect(limitNotice('claude', {window, resetsAt}, NOW)).toBe(text)
   })
 
   it('names the day in local time, not the UTC one', () => {

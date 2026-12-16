@@ -757,7 +757,7 @@ it('turns a limited Model’s Input into a card saying when it resets, keeping t
   expect(sentTexts(main)).toEqual([])
 })
 
-it('keeps the Model picker on the limit card, offering no other Provider’s Model when none is connected, and brings the Input back on a Model the limit leaves usable', async () => {
+it('keeps the Model picker on the Limit card, offering no other Provider’s Model when none is connected, and brings the Input back on a Model the limit leaves usable', async () => {
   atNow()
   await renderInput({
     providers: READY.filter(({provider}) => provider === 'claude'),
@@ -791,7 +791,7 @@ it('keeps the Model picker on the limit card, offering no other Provider’s Mod
     .toBeVisible()
 })
 
-it('keeps Stop on the limit card while a Reply still runs, and stops it', async () => {
+it('keeps Stop on the Limit card while a Reply still runs, and stops it', async () => {
   atNow()
   const replyId = crypto.randomUUID()
 

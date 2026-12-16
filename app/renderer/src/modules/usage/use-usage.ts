@@ -2,7 +2,7 @@ import type {ModelChoice} from '@uz/contract/providers'
 
 import {useConnections} from '#modules/connections/main'
 import {useNow} from '#modules/now/main'
-import {PROVIDER_NAMES, findModel} from '@uz/contract/providers'
+import {findModel} from '@uz/contract/providers'
 
 import {limitNotice, limitOnModel} from './usage'
 
@@ -32,5 +32,5 @@ export function useLimitNotice(picked: (ModelChoice & {name: string}) | null) {
 
   const limit = limitOnModel(state.usage[provider], name, now)
 
-  return limit && limitNotice(PROVIDER_NAMES[provider], limit, now)
+  return limit && limitNotice(provider, limit, now)
 }

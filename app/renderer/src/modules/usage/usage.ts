@@ -1,4 +1,6 @@
-import type {Usage, UsageWindow} from '@uz/contract/providers'
+import type {ProviderId, Usage, UsageWindow} from '@uz/contract/providers'
+
+import {PROVIDER_NAMES} from '@uz/contract/providers'
 
 const HOUR = 60
 const DAY = 24 * HOUR
@@ -122,7 +124,6 @@ function sameDay(a: Date, b: Date) {
   return a.toDateString() === b.toDateString()
 }
 
-/** "", "tomorrow" or the weekday. */
 function dayOf(reset: Date, now: number) {
   const today = new Date(now)
   const tomorrow = new Date(now)
@@ -262,12 +263,12 @@ export function providerLimit(usage: Usage | null, now: number) {
   return latestLimit(usage, now, ({model}) => model === null)
 }
 
-export function limitNotice(provider: string, limit: Limit, now: number) {
+export function limitNotice(provider: ProviderId, limit: Limit, now: number) {
   const name = limitName(limit.window)
   const which = name === null ? '' : `${name} `
   const {resetsAt} = limit
 
-  return `${provider}’s ${which}limit is reached. It resets ${atTime(resetsAt, now)} (in ${countdown(resetsAt, now)}). Your draft is kept.`
+  return `${PROVIDER_NAMES[provider]}’s ${which}limit is reached. It resets ${atTime(resetsAt, now)} (in ${countdown(resetsAt, now)}). Your draft is kept.`
 }
 
 interface FreshnessInput {

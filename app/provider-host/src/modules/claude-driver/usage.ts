@@ -108,7 +108,7 @@ function eventWindows(info: SDKRateLimitInfo) {
   const {status, rateLimitType, resetsAt} = info
   const plan = planWindow(rateLimitType)
 
-  if (status !== 'rejected' || !plan) return windows
+  if (status !== 'rejected' || !plan || resetsAt === undefined) return windows
 
   return [
     ...windows.filter(window => window.id !== plan[0]),

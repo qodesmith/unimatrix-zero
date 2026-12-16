@@ -255,6 +255,26 @@ it('reads the window a rejected event names as full until its reset, though the 
   ])
 })
 
+it('reads a rejected event with no reset time as sent, since nothing says when the window empties', () => {
+  const {resetsAt: _, ...noReset} = REJECTED
+
+  const withFigure = {
+    ...noReset,
+    unifiedWindows: {five_hour: {utilization: 0.4}},
+  }
+
+  expect(usageOfRateLimit(noReset, true).windows).toEqual([])
+  expect(usageOfRateLimit(withFigure, true).windows).toEqual([
+    {
+      id: 'five_hour',
+      minutes: 300,
+      model: null,
+      usedPercent: 40,
+      resetsAt: null,
+    },
+  ])
+})
+
 it('reads the window a rejected event names as full over a lower figure, keeping the other window as sent', () => {
   const info = {
     ...REJECTED,

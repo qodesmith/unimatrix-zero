@@ -2129,7 +2129,7 @@ it('sends the restored Prompt unchanged as Retry would, on its Model, in place o
   ).toBeNull()
 })
 
-it('shows the Input a Prompt refused for a reached limit went back to as the limit card, keeping the Prompt as its draft', async () => {
+it('shows the Input a Prompt refused for a reached limit went back to as the Limit card, keeping the Prompt as its draft', async () => {
   const resetsAt = new Date(Date.now() + 2 * 24 * 60 * 60_000).toISOString()
   const saved = endingIn('failed', 'Cut off')
 
