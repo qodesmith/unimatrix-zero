@@ -1,3 +1,7 @@
+import type {
+  UsageRefreshEvent,
+  UsageRefreshState,
+} from './usage-refresh/machine'
 import type {AppEvent} from '@uz/contract/events'
 import type {
   Account,
@@ -11,6 +15,11 @@ import type {
 } from '@uz/contract/providers'
 
 import {ProviderIdSchema} from '@uz/contract/providers'
+
+import {
+  initialUsageRefresh,
+  usageRefreshTransition,
+} from './usage-refresh/machine'
 
 export type Card =
   | {kind: 'idle'}
@@ -32,10 +41,8 @@ export interface ConnectionsState {
   models: Record<ProviderId, Model[]>
   lastModel: ModelChoice | null
   usage: Record<ProviderId, Usage | null>
-  refreshes: Partial<Record<ProviderId, Refresh>>
+  refreshes: Partial<Record<ProviderId, UsageRefreshState>>
 }
-
-export type Refresh = 'refreshing' | 'failed'
 
 export const NOT_LOADED: ConnectionsState = {
   loaded: false,
@@ -66,17 +73,23 @@ function without<T>(
   )
 }
 
-export function withRefresh(
+/** The same state back when the event moves nothing. */
+export function withUsageRefresh(
   state: ConnectionsState,
   provider: ProviderId,
-  refresh: Refresh | null
+  event: UsageRefreshEvent
 ): ConnectionsState {
+  const before = state.refreshes[provider] ?? initialUsageRefresh
+  const after = usageRefreshTransition(before, event)
+
+  if (after === before) return state
+
   return {
     ...state,
     refreshes:
-      refresh === null
+      after.status === 'idle'
         ? without(state.refreshes, provider)
-        : {...state.refreshes, [provider]: refresh},
+        : {...state.refreshes, [provider]: after},
   }
 }
 
@@ -117,9 +130,7 @@ export function applyConnectionEvent(
       usage: {...state.usage, [event.provider]: event.usage},
     }
 
-    return state.refreshes[event.provider] === 'failed'
-      ? withRefresh(updated, event.provider, null)
-      : updated
+    return withUsageRefresh(updated, event.provider, {type: 'usageUpdated'})
   }
 
   if (event.type === 'MODELS_CHANGED') {

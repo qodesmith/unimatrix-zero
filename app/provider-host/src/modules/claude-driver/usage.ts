@@ -153,10 +153,7 @@ function fromAnswer(
   id: string,
   minutes: number,
   model: string | null,
-  window:
-    | {utilization: number | null; resets_at: string | null}
-    | null
-    | undefined
+  window: z.infer<typeof AnswerWindowSchema>
 ) {
   if (!window || window.utilization === null) return []
 

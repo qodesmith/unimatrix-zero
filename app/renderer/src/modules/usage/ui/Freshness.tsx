@@ -1,6 +1,6 @@
 import type {ProviderId} from '@uz/contract/providers'
 
-import {useConnections} from '#modules/connections/main'
+import {useConnections, useUsageRefresh} from '#modules/connections/main'
 import {useOnline} from '#modules/online/main'
 import {useNow} from '#modules/trees/main'
 import {Button} from '#shadcn/ui/button'
@@ -12,12 +12,12 @@ import {freshness} from '../usage'
 
 /** How fresh the figure is, and ⟳ Refresh where the Provider can be read. */
 export function Freshness({provider}: {provider: ProviderId}) {
-  const {state, refreshUsage} = useConnections()
+  const {state} = useConnections()
+  const {state: refresh, refresh: refreshUsage} = useUsageRefresh(provider)
   const online = useOnline()
   const now = useNow()
   const usage = state.usage[provider]
-  const refresh = state.refreshes[provider]
-  const refreshFailed = refresh === 'failed'
+  const refreshFailed = refresh.status === 'failed'
   const fresh = usage && freshness(usage, {online, refreshFailed}, now)
 
   return (
@@ -30,12 +30,12 @@ export function Freshness({provider}: {provider: ProviderId}) {
           variant="ghost"
           size="icon-xs"
           aria-label={`Refresh ${PROVIDER_NAMES[provider]} usage`}
-          disabled={refresh === 'refreshing'}
-          onClick={() => void refreshUsage(provider)}
+          disabled={refresh.status === 'refreshing'}
+          onClick={refreshUsage}
         >
           <RotateCwIcon
             className={cn(
-              refresh === 'refreshing' && 'motion-safe:animate-spin'
+              refresh.status === 'refreshing' && 'motion-safe:animate-spin'
             )}
           />
         </Button>

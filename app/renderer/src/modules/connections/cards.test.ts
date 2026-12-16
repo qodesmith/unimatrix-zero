@@ -14,7 +14,7 @@ import {
   cardOf,
   switchedAccount,
   withFailure,
-  withRefresh,
+  withUsageRefresh,
 } from './cards'
 
 const url = 'https://claude.com/cai/oauth/authorize?code=true&state=s'
@@ -282,10 +282,14 @@ it("keeps each Provider's usage from the SNAPSHOT, then from each update", () =>
 it('forgets a failed Refresh once a new figure comes, but not one still running', () => {
   const loaded = fold([{...snapshot, usage: {claude: read, chatgpt: read}}])
 
-  const failed = withRefresh(
-    withRefresh(loaded, 'claude', 'failed'),
+  const failed = withUsageRefresh(
+    withUsageRefresh(
+      withUsageRefresh(loaded, 'claude', {type: 'refreshAsked'}),
+      'claude',
+      {type: 'refreshFailed'}
+    ),
     'chatgpt',
-    'refreshing'
+    {type: 'refreshAsked'}
   )
 
   const updated = (
@@ -295,7 +299,7 @@ it('forgets a failed Refresh once a new figure comes, but not one still running'
     ] satisfies AppEvent[]
   ).reduce<ConnectionsState>(applyConnectionEvent, failed)
 
-  expect(updated.refreshes).toEqual({chatgpt: 'refreshing'})
+  expect(updated.refreshes).toEqual({chatgpt: {status: 'refreshing'}})
 })
 
 const signedOut: AppEvent = {

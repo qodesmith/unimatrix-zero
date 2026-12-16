@@ -101,7 +101,7 @@ export function createClaudeReplies(deps: ClaudeRepliesDeps) {
     },
   })
 
-  /** On an open `claude`; a new one only when the user asked (PRD §16). */
+  /** On an open `claude`; a new one only when the user asked. */
   async function readUsage(vendorProgram: SignInRequest, asked: boolean) {
     const warmSession = warm.any()
 

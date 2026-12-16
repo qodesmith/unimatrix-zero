@@ -7,7 +7,7 @@ import {useSelector} from '@tanstack/react-store'
 import {createContext, use} from 'react'
 import {toast} from 'sonner'
 
-import {withFailure, withRefresh} from './cards'
+import {withFailure} from './cards'
 import {useSignInAgainStore} from './sign-in-again'
 
 export const ConnectionsStoreContext = createContext<ConnectionsStore | null>(
@@ -65,13 +65,6 @@ export function useConnections() {
       })
 
       if (!outcome.ok) toast(outcome.error.message)
-    },
-    refreshUsage: async (provider: ProviderId) => {
-      store.setState(current => withRefresh(current, provider, 'refreshing'))
-      const outcome = await bridge().send({type: 'usage.refresh', provider})
-      store.setState(current =>
-        withRefresh(current, provider, outcome.ok ? null : 'failed')
-      )
     },
   }
 }
