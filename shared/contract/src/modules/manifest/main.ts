@@ -55,10 +55,15 @@ const ReportsChannelSchema = z.strictObject({
 
 export type ReportsChannel = z.infer<typeof ReportsChannelSchema>
 
-/** An issue closed as fixed, and the first app version with the fix. */
+/**
+ * An issue closed as fixed, the first app version with the fix, its
+ * fingerprints and the issues closed as its duplicates (ADR 0007).
+ */
 const FixedSchema = z.strictObject({
   issue: z.int().positive(),
   version: z.string().regex(/^\d+\.\d+\.\d+/),
+  fingerprints: z.array(z.string().regex(/^fp-[\da-f]{8}$/)),
+  duplicates: z.array(z.int().positive()),
 })
 
 export const ManifestSchema = z.strictObject({

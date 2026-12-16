@@ -135,7 +135,11 @@ function errorSection(error: ReportError | null): string {
   ].join('\n')
 }
 
-function descriptionSection(description: string | null): string {
+/**
+ * The Description section as the issue's body holds it, for the relay's comment
+ * when a Report lands on an issue that already exists.
+ */
+export function reportDescription({description}: Report): string {
   if (description === null) return '## Description\n\nNone.'
 
   return [
@@ -173,7 +177,7 @@ export function reportBody(report: Report): string {
 
   const sections = [
     errorSection(parsed.error),
-    descriptionSection(parsed.description),
+    reportDescription(parsed),
     appSection(parsed),
     '## The Report',
     fenced(JSON.stringify(parsed, null, 2), 'json'),
