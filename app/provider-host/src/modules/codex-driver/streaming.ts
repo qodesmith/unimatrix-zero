@@ -44,6 +44,9 @@ import {createSubagents} from './subagents'
 import {configOf} from './threads'
 import {usageOf} from './usage'
 
+/** A push for any other bucket carries another limit's windows, not the plan's. */
+const PLAN_LIMIT_ID = 'codex'
+
 export const IDLE_CLOSE_MS = 10 * 60 * 1000
 
 export interface CodexRepliesDeps {
@@ -74,7 +77,7 @@ function resumable(request: ReplyRequest) {
 }
 
 export function createCodexReplies(deps: CodexRepliesDeps) {
-  let limits: RateLimits = {primary: null, secondary: null}
+  let limits: RateLimits = {limitId: null, primary: null, secondary: null}
   const cuts = new Map<string, Promise<unknown>>()
   const replyingOn = new Map<string, number>()
 
@@ -105,12 +108,14 @@ export function createCodexReplies(deps: CodexRepliesDeps) {
     if (notification.method !== 'account/rateLimits/updated') return
 
     const pushed = notification.params.rateLimits
-    const {primary, secondary, rateLimitReachedType} = pushed
+    const {limitId, primary, secondary, rateLimitReachedType} = pushed
     const report = usageOf(pushed, true)
+    const planBucket = limitId === null || limitId === PLAN_LIMIT_ID
 
-    if (report.windows.length > 0) tellUsage(report)
+    if (planBucket && report.windows.length > 0) tellUsage(report)
 
     limits = {
+      limitId,
       primary: primary ?? limits.primary,
       secondary: secondary ?? limits.secondary,
       rateLimitReachedType,

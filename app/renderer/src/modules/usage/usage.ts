@@ -164,13 +164,12 @@ export function resetOf(window: UsageWindow, now: number) {
   return resetsAt !== null && Date.parse(resetsAt) > now ? resetsAt : null
 }
 
-function phrase({minutes, model}: UsageWindow) {
+function phrase(window: UsageWindow) {
+  const {minutes, model} = window
+
   if (minutes === null && model === null) return 'the limit'
 
-  const length = lengthName(minutes)
-  const lower = /^\d/u.test(length) ? length : length.toLowerCase()
-
-  return model === null ? lower : `${model} ${length.toLowerCase()}`
+  return model === null ? lengthName(minutes).toLowerCase() : windowName(window)
 }
 
 /** "82% of 5-hour", or "5-hour limit reached". */

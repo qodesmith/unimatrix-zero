@@ -46,7 +46,6 @@ export function fakeUsage(
     chatgpt: null,
   }
 
-  /** Reads the same figures again, now. */
   function refresh({provider}: Extract<Command, {type: 'usage.refresh'}>) {
     const read = usage[provider]
 

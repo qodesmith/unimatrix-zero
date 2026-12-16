@@ -1024,7 +1024,7 @@ describe('reading usage when asked', () => {
     hosts.connect('claude')
 
     await expect(hosts.readUsage('claude', vendorProgram)).rejects.toThrow(
-      'Claude isn’t running'
+      'Claude isn’t running, so its usage can’t be read now.'
     )
     expect(latest().received).toEqual([])
   })
@@ -1035,20 +1035,22 @@ describe('reading usage when asked', () => {
     const stopped = hosts.readUsage('claude', vendorProgram)
     hosts.stop('claude')
 
-    await expect(stopped).rejects.toThrow('stopped')
+    await expect(stopped).rejects.toThrow('The claude host was stopped.')
 
     hosts.connect('claude')
     latest().say(hostReady)
     const crashed = hosts.readUsage('claude', vendorProgram)
     latest().crash()
 
-    await expect(crashed).rejects.toThrow('stopped unexpectedly')
+    await expect(crashed).rejects.toThrow(
+      'The claude host stopped unexpectedly.'
+    )
 
     vi.advanceTimersByTime(RESTART_DELAYS_MS[0] ?? 0)
     latest().say(hostReady)
     const slow = hosts.readUsage('claude', vendorProgram)
     vi.advanceTimersByTime(USAGE_READ_TIMEOUT_MS)
 
-    await expect(slow).rejects.toThrow('took too long')
+    await expect(slow).rejects.toThrow('Claude took too long to answer.')
   })
 })

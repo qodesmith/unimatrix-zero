@@ -9,6 +9,7 @@ const RateLimitWindowSchema = z.looseObject({
 }) satisfies z.ZodType<RateLimitWindow>
 
 export const RateLimitsSchema = z.looseObject({
+  limitId: z.string().nullable().catch(null),
   primary: RateLimitWindowSchema.nullable().catch(null),
   secondary: RateLimitWindowSchema.nullable().catch(null),
   rateLimitReachedType: z.string().nullable().optional().catch(null),

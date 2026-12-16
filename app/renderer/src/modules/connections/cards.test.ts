@@ -1,4 +1,3 @@
-import type {ConnectionsState} from './cards'
 import type {AppEvent} from '@uz/contract/events'
 
 import {CAPABILITIES} from '#modules/test-providers/main'
@@ -279,27 +278,26 @@ it("keeps each Provider's usage from the SNAPSHOT, then from each update", () =>
   ).toEqual({claude: read, chatgpt: later})
 })
 
-it('forgets a failed Refresh once a new figure comes, but not one still running', () => {
+it("forgets a Provider's failed Refresh when its own new figure comes, not another Provider's", () => {
   const loaded = fold([{...snapshot, usage: {claude: read, chatgpt: read}}])
 
-  const failed = withUsageRefresh(
-    withUsageRefresh(
-      withUsageRefresh(loaded, 'claude', {type: 'refreshAsked'}),
-      'claude',
-      {type: 'refreshFailed'}
-    ),
-    'chatgpt',
-    {type: 'refreshAsked'}
+  const failed = (['claude', 'chatgpt'] as const).reduce(
+    (state, provider) =>
+      withUsageRefresh(
+        withUsageRefresh(state, provider, {type: 'refreshAsked'}),
+        provider,
+        {type: 'refreshFailed'}
+      ),
+    loaded
   )
 
-  const updated = (
-    [
-      {type: 'USAGE_UPDATED', provider: 'claude', usage: read},
-      {type: 'USAGE_UPDATED', provider: 'chatgpt', usage: read},
-    ] satisfies AppEvent[]
-  ).reduce<ConnectionsState>(applyConnectionEvent, failed)
+  const updated = applyConnectionEvent(failed, {
+    type: 'USAGE_UPDATED',
+    provider: 'claude',
+    usage: read,
+  })
 
-  expect(updated.refreshes).toEqual({chatgpt: {status: 'refreshing'}})
+  expect(updated.refreshes).toEqual({chatgpt: {status: 'failed'}})
 })
 
 const signedOut: AppEvent = {

@@ -1943,6 +1943,20 @@ it('reports the windows each rate-limit update in a Reply carries, leaving out t
   ])
 })
 
+it('reports no windows from a rate-limit update for a bucket other than the plan’s', async () => {
+  const otherBucket = edited('started.ndjson', text =>
+    text.replaceAll('"limitId":"codex"', '"limitId":"codex_other"')
+  )
+
+  const codex = await setUp([otherBucket])
+  const reports: UsageReport[] = []
+  codex.driver.onUsage(report => reports.push(report))
+
+  await codex.reply(FIRST_PROMPT)
+
+  expect(reports).toEqual([])
+})
+
 it('reads every window on an app-server that closes once idle, when asked or not', async () => {
   const codex = await setUp(['usage-read.ndjson', 'usage-read.ndjson'])
   const reports: UsageReport[] = []

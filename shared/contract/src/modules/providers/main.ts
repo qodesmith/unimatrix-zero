@@ -240,7 +240,7 @@ export const ProviderStatusEvent = ProviderStatusSchema.extend({
 export const UsageUpdatedEvent = z.strictObject({
   type: z.literal('USAGE_UPDATED'),
   provider: ProviderIdSchema,
-  /** Null once the Provider is removed. */
+  /** Null once the Provider is removed, or another account signs in to it. */
   usage: UsageSchema.nullable(),
 })
 
