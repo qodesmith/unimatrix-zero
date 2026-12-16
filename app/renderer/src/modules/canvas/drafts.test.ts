@@ -119,7 +119,7 @@ it('puts a second failed Prompt below the first in its Input after a blank line,
   expect(bothDone.byInput.get('R1')).toBeUndefined()
 })
 
-it('moves the restored Prompt onto the Model a Retry with reran its Reply on, and takes it back out once that succeeds', () => {
+it('moves the restored Prompt onto the Model a Retry with ran its Reply again on, and takes it back out once that succeeds', () => {
   const onGpt5 = {provider: 'chatgpt', model: 'gpt-5'} as const
   const failed = reconcileDrafts(NO_DRAFTS, endingIn('failed'))
 
@@ -153,7 +153,7 @@ it('moves the restored Prompt onto the Model a Retry with reran its Reply on, an
   expect(done.byInput.get('R1')).toBeUndefined()
 })
 
-it('leaves the Model the user picked for the restored Prompt when a Retry with reruns its Reply elsewhere', () => {
+it('leaves the Model the user picked for the restored Prompt when a Retry with runs its Reply again elsewhere', () => {
   const failed = reconcileDrafts(NO_DRAFTS, endingIn('failed'))
   const swift = {provider: 'claude', model: 'swift', entry: 'swift'} as const
 

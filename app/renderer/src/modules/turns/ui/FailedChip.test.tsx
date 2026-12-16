@@ -323,7 +323,7 @@ describe('a Reply refused for a reached limit', () => {
     vi.useRealTimers()
   })
 
-  it('reruns, until the reset, on the other Provider’s Model, offering no plain Retry', async () => {
+  it('runs again, until the reset, on the other Provider’s Model, offering no plain Retry', async () => {
     withChatgpt('ready')
     const screen = await renderSaved(refused)
 

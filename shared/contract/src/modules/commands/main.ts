@@ -188,7 +188,7 @@ export const ReplyRetryCommand = z.strictObject({
   treeId: z.uuid(),
   replyId: z.uuid(),
   /**
-   * Retry with: reruns on this Model, often on the other Provider, and the
+   * Retry with: runs again on this Model, often on the other Provider, and the
    * Thread goes on there. Absent, the failed Reply's own Model.
    */
   model: ModelChoiceSchema.optional(),

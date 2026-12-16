@@ -25,7 +25,7 @@ interface RetryInput extends ReplyRunInput {
 
 /**
  * Main hands back the same Reply id, streaming from nothing on the Model it
- * reran on, which takes the old one's place in the saved Turns.
+ * ran again on, which takes the old one's place in the saved Turns.
  */
 export async function askToRetry({
   treeId,

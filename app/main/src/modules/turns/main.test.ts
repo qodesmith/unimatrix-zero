@@ -2798,7 +2798,7 @@ describe('retrying a Reply with another Model', () => {
     return turns.sendPrompt({model: GPT, treeId, parentReplyId, text: 'On'})
   }
 
-  it('reruns in place on the other Provider’s Model, with no session and the Thread up to the Reply above, and the Thread goes on there', () => {
+  it('runs again in place on the other Provider’s Model, with no session and the Thread up to the Reply above, and the Thread goes on there', () => {
     const failed = attemptFailedBelow(savedRoot())
 
     const reply = turns.retry(treeId, failed, GPT)
@@ -2877,7 +2877,7 @@ describe('retrying a Reply with another Model', () => {
     ])
   })
 
-  it('leaves the failed attempt’s session behind, so a Prompt below the rerun that was stopped before it saved goes on from the Reply above', () => {
+  it('leaves the failed attempt’s session behind, so a Prompt below the retried Reply that was stopped before it saved goes on from the Reply above', () => {
     const root = turns.sendPrompt({
       model: GPT,
       treeId,
@@ -2900,7 +2900,7 @@ describe('retrying a Reply with another Model', () => {
     ])
   })
 
-  it('cuts the failed attempt’s Prompt from its own Provider’s session once the rerun is deleted and the Thread goes on from the Reply above there', () => {
+  it('cuts the failed attempt’s Prompt from its own Provider’s session once the retried Reply is deleted and the Thread goes on from the Reply above there', () => {
     const root = savedRoot()
     const failed = attemptFailedBelow(root)
     turns.retry(treeId, failed, GPT)

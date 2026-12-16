@@ -1,4 +1,8 @@
-import type {ProviderId, ProviderStatus} from '@uz/contract/providers'
+import type {
+  ModelChoice,
+  ProviderId,
+  ProviderStatus,
+} from '@uz/contract/providers'
 import type {RunFailure} from '@uz/contract/turns'
 
 import {atTime} from '#modules/usage/main'
@@ -34,6 +38,35 @@ export function retryHeldForSignIn(
   status: ProviderStatus['status'] | null
 ) {
   return online && status === 'signed-out'
+}
+
+export interface RetryOption {
+  label: string
+  provider: ProviderId
+  status: ProviderStatus['status'] | null
+  held: string | null
+  model?: ModelChoice
+}
+
+export function retryOption(
+  online: boolean,
+  option: Omit<RetryOption, 'held'>
+): RetryOption {
+  return {
+    ...option,
+    held: retryHeldBecause(online, option.status, option.provider),
+  }
+}
+
+/** Offline holds both the same way, so it is said once. */
+export function heldOnce(options: RetryOption[]) {
+  return options.flatMap((option, at) => {
+    const {held} = option
+
+    return held && options.findIndex(one => one.held === held) === at
+      ? [{...option, held}]
+      : []
+  })
 }
 
 const wholeNumber = new Intl.NumberFormat()

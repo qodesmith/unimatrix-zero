@@ -133,7 +133,7 @@ function modelOf({provider, model}: Reply): WantedModel {
 }
 
 /**
- * A Retry with reruns the Reply on another Model, which the restored Prompt
+ * A Retry with runs the Reply again on another Model, which the restored Prompt
  * follows unless the user picked one for it.
  */
 function followRetry(

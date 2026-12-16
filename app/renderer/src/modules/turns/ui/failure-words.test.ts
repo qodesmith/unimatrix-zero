@@ -5,9 +5,11 @@ import {afterEach, expect, it, vi} from 'vitest'
 
 import {
   describeFailure,
+  heldOnce,
   retriesOffered,
   retryHeldBecause,
   retryHeldForSignIn,
+  retryOption,
   stoppedLine,
 } from './failure-words'
 
@@ -152,3 +154,35 @@ it.each([
     expect(retryHeldForSignIn(online, status)).toBe(opens)
   }
 )
+
+type Status = ProviderStatus['status']
+
+function heldReasons(online: boolean, [other, own]: [Status, Status]) {
+  const options = [
+    retryOption(online, {
+      label: 'Retry with GPT-6',
+      provider: 'chatgpt',
+      status: other,
+    }),
+    retryOption(online, {
+      label: 'Retry',
+      provider: 'claude',
+      status: own,
+    }),
+  ]
+
+  return heldOnce(options).map(({held}) => held)
+}
+
+it('says once that both Retry options wait while offline', () => {
+  expect(heldReasons(false, ['ready', 'ready'])).toEqual([
+    'Offline · Retry waits for the connection',
+  ])
+})
+
+it('says each reason when the two Retry options are held for different ones', () => {
+  expect(heldReasons(true, ['not-connected', 'starting'])).toEqual([
+    'Connect ChatGPT to retry',
+    'Claude is starting…',
+  ])
+})

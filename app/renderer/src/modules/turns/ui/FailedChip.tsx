@@ -1,8 +1,5 @@
-import type {
-  ModelChoice,
-  ProviderId,
-  ProviderStatus,
-} from '@uz/contract/providers'
+import type {RetryOption} from './failure-words'
+import type {ProviderId} from '@uz/contract/providers'
 import type {Reply, RunFailure} from '@uz/contract/turns'
 
 import {useConnections, useProviderStatus} from '#modules/connections/main'
@@ -15,9 +12,10 @@ import {useReplyRun} from '../reply-run/use-reply-run'
 import {useReply} from '../use-live-reply'
 import {
   describeFailure,
+  heldOnce,
   retriesOffered,
-  retryHeldBecause,
   retryHeldForSignIn,
+  retryOption,
 } from './failure-words'
 
 interface HeldWordsProps {
@@ -43,24 +41,6 @@ function HeldWords({provider, words, opensSignIn}: HeldWordsProps) {
       {words}
     </Button>
   )
-}
-
-interface RetryOption {
-  label: string
-  provider: ProviderId
-  status: ProviderStatus['status'] | null
-  held: string | null
-  model?: ModelChoice
-}
-
-function retryOption(
-  online: boolean,
-  option: Omit<RetryOption, 'held'>
-): RetryOption {
-  return {
-    ...option,
-    held: retryHeldBecause(online, option.status, option.provider),
-  }
 }
 
 function useRetryOptions(reply: Reply, failure: RunFailure | null) {
@@ -95,17 +75,6 @@ function useRetryOptions(reply: Reply, failure: RunFailure | null) {
   }
 
   return {online, options}
-}
-
-/** Offline holds both the same way, so it is said once. */
-function heldOnce(options: RetryOption[]) {
-  return options.flatMap((option, at) => {
-    const {held} = option
-
-    return held && options.findIndex(one => one.held === held) === at
-      ? [{...option, held}]
-      : []
-  })
 }
 
 function RetryControls({
