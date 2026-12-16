@@ -10,14 +10,14 @@ function window(
   minutes: number,
   usedPercent: number,
   resetsInMs: number
-): UsageWindow {
+) {
   return {
     id,
     minutes,
     model: null,
     usedPercent,
     resetsAt: new Date(Date.now() + resetsInMs).toISOString(),
-  }
+  } satisfies UsageWindow
 }
 
 export function createFakeUsage() {
@@ -44,23 +44,12 @@ export function createFakeUsage() {
     },
   }
 
-  /**
-   * Reports the five-hour window full, as a refused Reply brings it, and
-   * returns its reset.
-   */
-  function limitReached() {
-    const resetsAt = new Date(Date.now() + LIMIT_RESETS_IN_MS).toISOString()
-    const full = {id: 'five_hour', minutes: 300, model: null, usedPercent: 100}
+  function reportLimitReached() {
+    const full = window('five_hour', 300, 100, LIMIT_RESETS_IN_MS)
+    tell({windows: [full], partial: true, onCredits: false, readable: true})
 
-    tell({
-      windows: [{...full, resetsAt}],
-      partial: true,
-      onCredits: false,
-      readable: true,
-    })
-
-    return resetsAt
+    return full.resetsAt
   }
 
-  return {driven, limitReached}
+  return {driven, reportLimitReached}
 }

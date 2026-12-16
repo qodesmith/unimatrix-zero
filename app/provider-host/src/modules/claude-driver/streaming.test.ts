@@ -1908,6 +1908,60 @@ it('fails a Reply refused at a usage limit as limit-reached at its reset, and re
   await claude.allClosed()
 })
 
+function refusedAfterToolCalls() {
+  return edited('tools.ndjson', lines => {
+    const lastToolResult = lines.findLastIndex(
+      line => line.kind === 'out' && line.message.type === 'user'
+    )
+
+    return lines.flatMap((line, index) => {
+      if (index <= lastToolResult || line.kind !== 'out') return [line]
+
+      if (line.message.type === 'result') {
+        return [
+          ...LIMIT_REFUSAL,
+          {
+            ...line,
+            message: {
+              ...line.message,
+              is_error: true,
+              result: REWORDED,
+              terminal_reason: 'api_error',
+              api_error_status: 429,
+            },
+          },
+        ]
+      }
+
+      return ['stream_event', 'assistant'].includes(line.message.type)
+        ? []
+        : [line]
+    })
+  })
+}
+
+it('fails a Reply refused at a usage limit on the request after its tool calls as limit-reached at its reset, and reports that window full', async () => {
+  const claude = await setUp([refusedAfterToolCalls()])
+  const reports: UsageReport[] = []
+  claude.driver.onUsage(report => reports.push(report))
+  const resetsAt = new Date(LIMIT_RESETS * 1000).toISOString()
+
+  const events = await claude.reply('Write notes.txt, then cat it.')
+
+  expect(shown(events).content).toEqual([
+    expect.objectContaining({toolName: 'Write'}),
+    expect.objectContaining({toolName: 'Bash'}),
+  ])
+  expect(events.at(-1)).toMatchObject({
+    status: 'failed',
+    failure: {code: 'limit-reached', message: REWORDED, resetsAt},
+  })
+  expect(reports.at(-1)?.windows).toEqual([
+    {id: 'five_hour', minutes: 300, model: null, usedPercent: 100, resetsAt},
+  ])
+  await claude.allClosed()
+})
+
 it('fails the Reply as a crash when `claude` exits before its result, keeping the text so far', async () => {
   const crashing = edited('warm.ndjson', lines => {
     const result = lines.findIndex(

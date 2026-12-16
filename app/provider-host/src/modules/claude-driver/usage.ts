@@ -91,7 +91,7 @@ function reportedWindows(info: SDKRateLimitInfo) {
     : []
 }
 
-// A refusal often carries no figure for the window it names, and the limit card needs it full.
+// A refusal often carries no figure for the window it names.
 function eventWindows(info: SDKRateLimitInfo) {
   const windows = reportedWindows(info)
   const {status, rateLimitType, resetsAt} = info

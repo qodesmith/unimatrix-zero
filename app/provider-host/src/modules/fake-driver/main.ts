@@ -133,22 +133,18 @@ function behaviorOf(prompt: string): Behavior {
   return 'complete'
 }
 
-function failureAtOnce(
-  signedOut: boolean,
-  prompt: string,
-  limitReached: () => string
-): RunFailure | null {
+function failureAtOnce(signedOut: boolean, prompt: string) {
   if (signedOut) return SIGNED_OUT
 
-  if (prompt.includes('/limit')) {
-    return {
-      code: 'limit-reached',
-      message: 'The fake Provider’s limit is reached on purpose.',
-      resetsAt: limitReached(),
-    }
-  }
-
   return prompt.includes('/wont-start') ? WONT_START : null
+}
+
+function limitReached(resetsAt: string): RunFailure {
+  return {
+    code: 'limit-reached',
+    message: 'The fake Provider’s limit is reached on purpose.',
+    resetsAt,
+  }
 }
 
 interface FakeDriverOptions {
@@ -223,21 +219,18 @@ export function createFakeDriver({
       finished: {...ids, type: 'RUN_FINISHED', status: 'stopped'},
     }
 
-    const failedAtOnce = failureAtOnce(
-      signedOut,
-      request.prompt.text,
-      usage.limitReached
-    )
-
-    if (failedAtOnce) {
+    function failed(failure: RunFailure): Ending {
       return {
-        finished: {
-          ...ids,
-          type: 'RUN_FINISHED',
-          status: 'failed',
-          failure: failedAtOnce,
-        },
+        finished: {...ids, type: 'RUN_FINISHED', status: 'failed', failure},
       }
+    }
+
+    const failedAtOnce = failureAtOnce(signedOut, request.prompt.text)
+
+    if (failedAtOnce) return failed(failedAtOnce)
+
+    if (request.prompt.text.includes('/limit')) {
+      return failed(limitReached(usage.reportLimitReached()))
     }
 
     async function* streamWords(

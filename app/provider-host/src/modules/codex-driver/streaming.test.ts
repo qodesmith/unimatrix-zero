@@ -1904,6 +1904,54 @@ it('fails a Reply refused at a usage limit as limit-reached at the full windowâ€
   ])
 })
 
+it('lets a Turn running when its window fills finish complete, and reports that window full', async () => {
+  const {primary, secondary} = STARTED.rateLimits()
+
+  const filledMidTurn = edited('started.ndjson', text => {
+    const lines = text.split('\n')
+
+    const from = lines.findIndex(line =>
+      line.includes('account/rateLimits/updated')
+    )
+
+    const full = (lines[from] ?? '')
+      .replace(/"usedPercent":[\d.]+/u, '"usedPercent":100')
+      .replace(
+        '"rateLimitReachedType":null',
+        '"rateLimitReachedType":"rate_limit_reached"'
+      )
+
+    const to = lines.findIndex(line =>
+      line.includes('"method":"item/agentMessage/delta"')
+    )
+
+    return lines
+      .toSpliced(from, 1)
+      .toSpliced(to + 1, 0, full)
+      .join('\n')
+  })
+
+  const codex = await setUp([filledMidTurn])
+  const reports: UsageReport[] = []
+  codex.driver.onUsage(report => reports.push(report))
+
+  const events = await codex.reply(FIRST_PROMPT)
+
+  expect(textOf(events)).toBe(STARTED.turn(0).text)
+  expect(events.at(-1)).toMatchObject({status: 'complete'})
+  expect(reports).toEqual([
+    {
+      windows: [
+        windowOf('primary', {...primary, usedPercent: 100}),
+        windowOf('secondary', secondary),
+      ],
+      partial: true,
+      onCredits: false,
+      readable: true,
+    },
+  ])
+})
+
 it('names a workspace out of credits a reached limit, with no reset time, though a window is full', async () => {
   const limited = edited('started.ndjson', text =>
     text
