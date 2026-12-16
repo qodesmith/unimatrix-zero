@@ -1,11 +1,11 @@
-import type {UsageAsked} from './usage'
+import type {UsageRead} from './usage'
 import type {SDKMessage} from '@anthropic-ai/claude-agent-sdk'
 import type {UsageReport} from '@uz/contract/providers'
 
 import {usageOfAnswer, usageOfRateLimit} from './usage'
 
 export interface UsageReader {
-  usage(): Promise<UsageAsked>
+  usage(): Promise<UsageRead>
 }
 
 export type UsageFeed = ReturnType<typeof createUsageFeed>
@@ -21,9 +21,9 @@ export function createUsageFeed() {
     for (const listener of listeners) listener(told)
   }
 
-  function report(asked: UsageAsked) {
-    if (asked) {
-      tell(usageOfAnswer(asked.answer))
+  function report(read: UsageRead) {
+    if (read) {
+      tell(usageOfAnswer(read.answer))
 
       return
     }

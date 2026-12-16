@@ -1,7 +1,7 @@
 import type {Attempt, UserInput} from '#modules/sign-in/main'
 import type {AccountRead} from './account'
 import type {ClaudeCommand, Login, LoginEvents} from './login'
-import type {UsageAsked} from './usage'
+import type {UsageRead} from './usage'
 import type {ModelInfo} from '@anthropic-ai/claude-agent-sdk'
 import type {SignInRequest} from '@uz/contract/host'
 import type {SignInFinished, SignInUpdate} from '@uz/contract/providers'
@@ -59,7 +59,7 @@ export interface ClaudeSignInDeps {
   ) => Promise<void>
   hostEnv: (vendorProgram: SignInRequest) => Promise<NodeJS.ProcessEnv>
   closeSessions: () => Promise<void>
-  reportUsage: (asked: UsageAsked) => void
+  reportUsage: (read: UsageRead) => void
   timeoutMs: number
 }
 

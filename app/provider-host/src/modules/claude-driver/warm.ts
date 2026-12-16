@@ -245,7 +245,7 @@ export function createWarmSessions<Session extends WarmSession>({
       close(session, 'abort')
     },
 
-    /** One writing a Reply too. */
+    /** Any open session, one writing a Reply included. */
     any(): Session | undefined {
       return open.values().next().value
     },

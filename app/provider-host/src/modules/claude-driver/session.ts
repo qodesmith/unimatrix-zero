@@ -1,5 +1,5 @@
 import type {ContentPart} from '#modules/prompt-content/main'
-import type {UsageAsked} from './usage'
+import type {UsageRead} from './usage'
 import type {
   McpServerStatus,
   ModelInfo,
@@ -72,7 +72,7 @@ export interface ClaudeSession {
   abort(): Promise<void>
   models(): Promise<ModelInfo[]>
   mcpServerStatus(): Promise<McpServerStatus[]>
-  usage(): Promise<UsageAsked>
+  usage(): Promise<UsageRead>
 }
 
 export function openSession(query: QueryFn, options: Options): ClaudeSession {

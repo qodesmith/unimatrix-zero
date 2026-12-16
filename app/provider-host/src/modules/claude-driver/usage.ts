@@ -208,9 +208,9 @@ export const USAGE_READ =
   'usage_EXPERIMENTAL_MAY_CHANGE_DO_NOT_RELY_ON_THIS_API_YET' satisfies keyof Query
 
 /** What a read brought: null once this SDK no longer has the experimental read. */
-export type UsageAsked = {answer: UsageAnswer} | null
+export type UsageRead = {answer: UsageAnswer} | null
 
-export async function askUsage(running: Query): Promise<UsageAsked> {
+export async function askUsage(running: Query): Promise<UsageRead> {
   // oxlint-disable-next-line anti-slop/no-runtime-typeof -- the SDK types the method as always there, and an upgrade can drop it
   if (typeof running[USAGE_READ] !== 'function') return null
 

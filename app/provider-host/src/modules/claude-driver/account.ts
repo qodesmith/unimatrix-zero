@@ -1,4 +1,4 @@
-import type {UsageAsked} from './usage'
+import type {UsageRead} from './usage'
 import type {
   AccountInfo,
   ModelInfo,
@@ -38,7 +38,7 @@ interface SessionOptions {
 export interface AccountRead {
   account: AccountInfo
   models: ModelInfo[]
-  usage?: UsageAsked
+  usage?: UsageRead
 }
 
 export async function readAccount({
