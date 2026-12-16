@@ -62,6 +62,14 @@ const PROGRAMS = {
   chatgpt: 'codex',
 } as const satisfies Record<ProviderId, keyof Manifest['vendorPrograms']>
 
+/** The version of the Provider's vendor program the app runs. */
+export function vendorVersionFor(
+  provider: ProviderId,
+  manifest: Manifest = DEV_MANIFEST
+) {
+  return manifest.vendorPrograms[PROGRAMS[provider]].version
+}
+
 function buildFor({builds}: VendorProgram, {platform, arch}: Machine) {
   const target = PlatformSchema.safeParse(`${platform}-${arch}`)
 

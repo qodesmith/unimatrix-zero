@@ -36,6 +36,8 @@ export async function dispatchCommand(
     }
   }
 
+  deps.diagnostics.commandSent(parsed.data.type)
+
   try {
     return {ok: true, value: await runHandler(parsed.data, deps)}
   } catch (cause) {

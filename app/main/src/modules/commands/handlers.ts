@@ -7,6 +7,7 @@ import type {Exports} from '#modules/exports/main'
 import type {LayoutStore} from '#modules/layout/main'
 import type {Mcp, McpServers} from '#modules/mcp-servers/main'
 import type {RemoteImages} from '#modules/remote-images/main'
+import type {Reports} from '#modules/reports/main'
 import type {Search} from '#modules/search/main'
 import type {SettingsStore} from '#modules/settings/main'
 import type {Skills} from '#modules/skills/main'
@@ -28,8 +29,10 @@ import {refuseUnfit} from './copy-space'
 import {diagnosticsHandlers} from './diagnostics'
 import {mcpServerHandlers} from './mcp-servers'
 import {NotFoundError, found} from './not-found'
+import {reportHandlers} from './reports'
 import {skillHandlers} from './skills'
 import {storageHandlers} from './storage'
+import {summaryHandlers} from './summaries'
 import {systemPromptHandlers} from './system-prompts'
 import {themeHandlers} from './themes'
 
@@ -97,6 +100,7 @@ export interface HandlerDeps {
   search: Search
   downloadGitAgain: () => void
   diagnostics: Diagnostics
+  reports: Reports
   desktop: Pick<Desktop, 'pickSaveFile'>
   clipboard: Pick<Clipboard, 'writeText'>
   publish: (event: AppEvent) => void
@@ -465,32 +469,9 @@ export const handlers: Handlers = {
   ...storageHandlers,
   ...archiveHandlers,
   ...diagnosticsHandlers,
+  ...reportHandlers,
 
-  'summary.plan': async ({treeId, target, model}, {summaries}) =>
-    found(await summaries.plan({treeId, target, model})),
-
-  'summary.start': async ({summaryId, treeId, target, model}, {summaries}) =>
-    found(await summaries.start({summaryId, treeId, target, model})),
-
-  'summary.stop': ({summaryId}, {summaries}) => {
-    summaries.stop(summaryId)
-
-    return {}
-  },
-
-  'summary.save': async ({summaryId}, {summaries}) => {
-    const saved = await summaries.save(summaryId)
-
-    if (!saved) throw new NotFoundError('That Summary was closed.')
-
-    return saved
-  },
-
-  'summary.close': ({summaryId}, {summaries}) => {
-    summaries.close(summaryId)
-
-    return {}
-  },
+  ...summaryHandlers,
 
   'tree-files.show': ({shown}, {treeFiles}) => {
     treeFiles.showFiles(shown)

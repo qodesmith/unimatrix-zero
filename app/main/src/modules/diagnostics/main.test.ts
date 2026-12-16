@@ -110,6 +110,7 @@ function writtenLine(errorClass: string, at: Date) {
     exit: null,
     code: null,
     ...caught(errorClass),
+    lastCommand: null,
   }
 
   for (let count = 1; count <= 30; count += 1) {

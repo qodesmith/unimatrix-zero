@@ -38,6 +38,8 @@ export {createRestore} from './restore'
 
 export {createForgetting} from './forgetting'
 
+export {OwnFilesUnreadable} from './unreadable'
+
 export interface ArchivesDeps {
   db: Database
   trees: Pick<Trees, 'get' | 'list'>
