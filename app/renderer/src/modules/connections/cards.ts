@@ -93,10 +93,6 @@ export function withUsageRefresh(
   }
 }
 
-function withoutFailure(state: ConnectionsState, provider: ProviderId) {
-  return without(state.failures, provider)
-}
-
 export function withFailure(
   state: ConnectionsState,
   provider: ProviderId,
@@ -134,10 +130,7 @@ export function applyConnectionEvent(
   }
 
   if (event.type === 'MODELS_CHANGED') {
-    return {
-      ...state,
-      models: {...state.models, [event.provider]: event.models},
-    }
+    return {...state, models: {...state.models, [event.provider]: event.models}}
   }
 
   if (event.type === 'LAST_MODEL_CHANGED') {
@@ -162,7 +155,7 @@ export function applyConnectionEvent(
       pasting:
         event.step === 'paste-code' ||
         (state.pasting && state.signIn?.provider === event.provider),
-      failures: withoutFailure(state, event.provider),
+      failures: without(state.failures, event.provider),
     }
   }
 
@@ -172,7 +165,7 @@ export function applyConnectionEvent(
       ...state,
       signIn: null,
       pasting: false,
-      failures: withoutFailure(state, event.provider),
+      failures: without(state.failures, event.provider),
     }
 
     return event.outcome === 'failed'

@@ -11,6 +11,19 @@ import {RotateCwIcon} from 'lucide-react'
 
 import {freshness} from '../usage'
 
+function refreshView(refresh: ReturnType<typeof useUsageRefresh>['state']) {
+  switch (refresh.status) {
+    case 'idle':
+      return {refreshing: false, error: null}
+    case 'refreshing':
+      return {refreshing: true, error: null}
+    case 'failed':
+      return {refreshing: false, error: refresh.error}
+    default:
+      throw new Error('Unknown refresh state.')
+  }
+}
+
 /** How fresh the figure is, and ⟳ Refresh where the Provider can be read. */
 export function Freshness({provider}: {provider: ProviderId}) {
   const {state} = useConnections()
@@ -18,7 +31,8 @@ export function Freshness({provider}: {provider: ProviderId}) {
   const online = useOnline()
   const now = useNow()
   const usage = state.usage[provider]
-  const refreshFailed = refresh.status === 'failed'
+  const {refreshing, error} = refreshView(refresh)
+  const refreshFailed = error !== null
   const fresh = usage && freshness(usage, {online, refreshFailed}, now)
 
   const line = (
@@ -29,10 +43,10 @@ export function Freshness({provider}: {provider: ProviderId}) {
 
   return (
     <div className="flex min-w-0 items-center gap-0.5 text-xs text-muted-foreground">
-      {refresh.status === 'failed' ? (
+      {refreshFailed ? (
         <Tooltip>
           <TooltipTrigger render={line} />
-          <TooltipContent>{refresh.error}</TooltipContent>
+          <TooltipContent>{error}</TooltipContent>
         </Tooltip>
       ) : (
         line
@@ -42,13 +56,11 @@ export function Freshness({provider}: {provider: ProviderId}) {
           variant="ghost"
           size="icon-xs"
           aria-label={`Refresh ${PROVIDER_NAMES[provider]} usage`}
-          disabled={refresh.status === 'refreshing'}
+          disabled={refreshing}
           onClick={refreshUsage}
         >
           <RotateCwIcon
-            className={cn(
-              refresh.status === 'refreshing' && 'motion-safe:animate-spin'
-            )}
+            className={cn(refreshing && 'motion-safe:animate-spin')}
           />
         </Button>
       )}
