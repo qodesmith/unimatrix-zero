@@ -152,6 +152,14 @@ _Avoid_: Token count (ambiguous with the Turn's own size)
 The most tokens the Model can carry in one Thread, which the Context size meter fills toward. Neither vendor lists it per Model, so each Reply keeps the window its Provider reported for it, and a Reply whose Provider reported none has no meter.
 _Avoid_: The Model's limit, the Model's window, max tokens (that is output)
 
+**Usage window**:
+One of the plan limits a Provider reports for the account: how much of it is used and when it resets, named by its length (5-hour, Daily, Weekly, Monthly). Most limit every Model on the Provider; a per-Model weekly limits only the one Model it names.
+_Avoid_: Quota, rate limit, the Model's limit, Context window (that is tokens in one Thread)
+
+**Refresh session**:
+The `claude` the app opens to read Claude's Usage windows when the user presses ⟳ Refresh and no other `claude` is open. It carries no Prompt.
+_Avoid_: Usage session, background read, poll
+
 ### Views
 
 **Canvas mode**:

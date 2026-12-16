@@ -9,6 +9,8 @@ import type {
   ModelChoice,
   ProviderId,
   ProviderStatus,
+  Usage,
+  UsageWindow,
 } from '@uz/contract/providers'
 import type {Settings} from '@uz/contract/settings'
 import type {Tree} from '@uz/contract/trees'
@@ -38,7 +40,7 @@ import {DEFAULT_SETTINGS} from '@uz/contract/settings'
 import {PRESETS} from '@uz/contract/system-prompts'
 import {BUILT_IN_THEMES} from '@uz/contract/theme'
 import {useState} from 'react'
-import {expect, it, vi} from 'vitest'
+import {expect, it, onTestFinished, vi} from 'vitest'
 import {render} from 'vitest-browser-react'
 import {page, userEvent} from 'vitest/browser'
 
@@ -127,6 +129,7 @@ interface Setup {
   attachments?: Attachment[]
   systemPromptId?: string
   linkedFolder?: Tree['linkedFolder']
+  usage?: Record<ProviderId, Usage | null>
 }
 
 interface Sends {
@@ -174,6 +177,7 @@ function fakeMain({
   sendKey = DEFAULT_SETTINGS.sendKey,
   reReadNote = DEFAULT_SETTINGS.reReadNote,
   permissionMode = DEFAULT_SETTINGS.permissionMode,
+  usage = {claude: null, chatgpt: null},
 }: Setup) {
   const sent: Command[] = []
   const listeners: ((event: AppEvent) => void)[] = []
@@ -290,6 +294,7 @@ function fakeMain({
         adminAsks: [],
         providers,
         models,
+        usage,
         lastModel,
         signIn: null,
         settings: {...DEFAULT_SETTINGS, sendKey, reReadNote, permissionMode},
@@ -586,6 +591,134 @@ it('offers to sign in again beside a signed-out Provider’s Model, holding Send
     type: 'provider.connect',
     provider: 'claude',
   })
+})
+
+const NOW = new Date(2026, 11, 15, 12, 0).getTime()
+
+function usageWindow(fields: Partial<UsageWindow>): UsageWindow {
+  return {
+    id: 'five_hour',
+    minutes: 300,
+    model: null,
+    usedPercent: 0,
+    resetsAt: new Date(2026, 11, 15, 18, 20).toISOString(),
+    ...fields,
+  }
+}
+
+function usageOf(...windows: UsageWindow[]): Usage {
+  return {
+    windows,
+    onCredits: false,
+    readable: true,
+    updatedAt: new Date(NOW).toISOString(),
+  }
+}
+
+function atNow() {
+  vi.useFakeTimers({toFake: ['Date']})
+  vi.setSystemTime(NOW)
+  onTestFinished(() => {
+    vi.useRealTimers()
+  })
+}
+
+it('shows how full the picked Model’s tightest window is as a ring, spelling it out from 80%', async () => {
+  atNow()
+
+  const main = await renderInput({
+    usage: {claude: usageOf(usageWindow({usedPercent: 34})), chatgpt: null},
+  })
+
+  await expect
+    .element(page.getByRole('meter', {name: '34% of 5-hour · resets 6:20pm'}))
+    .toBeVisible()
+  await expect
+    .element(page.getByText('34% of 5-hour · resets 6:20pm'))
+    .not.toBeInTheDocument()
+
+  main.publish({
+    type: 'USAGE_UPDATED',
+    provider: 'claude',
+    usage: usageOf(usageWindow({usedPercent: 82})),
+  })
+  await expect
+    .element(page.getByText('82% of 5-hour · resets 6:20pm'))
+    .toBeVisible()
+})
+
+it('counts a window that limits one Model only once that Model is picked', async () => {
+  atNow()
+
+  await renderInput({
+    usage: {
+      claude: usageOf(
+        usageWindow({usedPercent: 34}),
+        usageWindow({
+          id: 'haiku',
+          minutes: 10_080,
+          model: 'Haiku',
+          usedPercent: 90,
+          resetsAt: new Date(2026, 11, 18, 18, 20).toISOString(),
+        })
+      ),
+      chatgpt: null,
+    },
+  })
+
+  await expect
+    .element(page.getByRole('meter', {name: '34% of 5-hour · resets 6:20pm'}))
+    .toBeVisible()
+
+  await picker().click()
+  await page.getByRole('option', {name: 'Haiku'}).click()
+  await expect
+    .element(page.getByText('90% of Haiku weekly · resets Fri 6:20pm'))
+    .toBeVisible()
+})
+
+it('counts a window that limits one Model when the picked entry is the default that runs it', async () => {
+  atNow()
+
+  await renderInput({
+    models: {
+      claude: [
+        model('default', 'Default (recommended)', {
+          isDefault: true,
+          resolvesTo: 'opus-5-5',
+        }),
+        model('opus', 'Opus 5.5', {resolvesTo: 'opus-5-5'}),
+      ],
+      chatgpt: [],
+    },
+    usage: {
+      claude: usageOf(
+        usageWindow({usedPercent: 34}),
+        usageWindow({
+          id: 'seven_day_opus',
+          minutes: 10_080,
+          model: 'Opus',
+          usedPercent: 90,
+          resetsAt: new Date(2026, 11, 18, 18, 20).toISOString(),
+        })
+      ),
+      chatgpt: null,
+    },
+  })
+
+  await expectPicked('Claude', 'Default (recommended)')
+  await expect
+    .element(page.getByText('90% of Opus weekly · resets Fri 6:20pm'))
+    .toBeVisible()
+})
+
+it('shows no ring for a Provider whose usage hasn’t been read', async () => {
+  await renderInput({
+    usage: {claude: null, chatgpt: usageOf(usageWindow({usedPercent: 50}))},
+  })
+
+  await expectPicked('Claude', 'Opus')
+  await expect.element(page.getByRole('meter')).not.toBeInTheDocument()
 })
 
 it('holds Send while offline, saying so and keeping the Prompt, and sends it only once asked after the connection is back', async () => {

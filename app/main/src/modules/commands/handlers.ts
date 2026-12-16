@@ -67,6 +67,7 @@ export interface HandlerDeps {
     | 'signOut'
     | 'remove'
     | 'downloadAgain'
+    | 'refreshUsage'
   >
   attachments: Pick<Attachments, 'add' | 'withMissingCopies' | 'makeTreeLinks'>
   exports: Exports

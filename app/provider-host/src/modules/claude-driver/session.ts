@@ -1,4 +1,5 @@
 import type {ContentPart} from '#modules/prompt-content/main'
+import type {UsageRead} from './usage'
 import type {
   McpServerStatus,
   ModelInfo,
@@ -11,6 +12,8 @@ import type {UUID} from 'node:crypto'
 
 import {createInbox} from '#modules/inbox/main'
 import {setTimeout as delay} from 'node:timers/promises'
+
+import {askUsage} from './usage'
 
 export const CLOSE_TIMEOUT_MS = 30_000
 
@@ -69,6 +72,7 @@ export interface ClaudeSession {
   abort(): Promise<void>
   models(): Promise<ModelInfo[]>
   mcpServerStatus(): Promise<McpServerStatus[]>
+  usage(): Promise<UsageRead>
 }
 
 export function openSession(query: QueryFn, options: Options): ClaudeSession {
@@ -164,6 +168,10 @@ export function openSession(query: QueryFn, options: Options): ClaudeSession {
 
     async mcpServerStatus() {
       return running.mcpServerStatus()
+    },
+
+    async usage() {
+      return askUsage(running)
     },
 
     async close() {

@@ -5,7 +5,7 @@ import type {
   Model,
   SandboxAvailability,
   SignInUpdate,
-  Usage,
+  UsageReport,
 } from '#modules/providers/main'
 import type {ApprovalAnswer} from '#modules/turns/main'
 import type {
@@ -47,7 +47,15 @@ export interface ProviderDriver {
   ): Promise<SandboxAvailability>
   onSandboxProbed(listener: (probed: SandboxProbed) => void): void
   smallestModel(): Promise<string | null>
-  readUsage(): Promise<Usage>
+  /**
+   * Reads every usage window, reported through `onUsage`. `asked` is the user's
+   * ⟳ Refresh. Without it a driver may skip a read that would start a vendor
+   * program of its own: Claude does, Codex reads anyway. Rejects when the read
+   * fails.
+   */
+  readUsage(vendorProgram: SignInRequest, asked: boolean): Promise<void>
+  /** Also told what each Turn brings, and the read at sign-in. */
+  onUsage(listener: (report: UsageReport) => void): void
   /** Ends with `RUN_FINISHED`, even after `stop`. */
   startReply(request: ReplyRequest): AsyncIterable<StartReplyEvent>
   stop(replyId: string): Promise<void>

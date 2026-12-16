@@ -10,24 +10,32 @@ import type {Outcome} from './outcome'
 import type {Restore} from './resumption'
 import type {QueryFn} from './session'
 import type {ClaudeSignInDeps} from './sign-in'
+import type {UsageFeed} from './usage-feed'
 import type {
   ModelInfo,
   SpawnOptions,
   SpawnedProcess,
 } from '@anthropic-ai/claude-agent-sdk'
-import type {ProviderDriver, ReplyRequest} from '@uz/contract/host'
+import type {
+  ProviderDriver,
+  ReplyRequest,
+  SignInRequest,
+} from '@uz/contract/host'
 import type {RunFailure} from '@uz/contract/turns'
 
 import {failureOf} from '#modules/failures/main'
 import {createReplyRuns} from '#modules/reply-runs/main'
 
 import {createApprovalFeed} from './approval-feed'
+import {claudeEnvironment} from './environment'
 import {firstHeard, silentEnding, startingWith} from './heard'
 import {startLive, storeFor} from './live'
 import {sessionLost} from './outcome'
+import {createRefreshSession} from './refresh'
 import {createReplyMapper} from './replies'
 import {contentOf, cutAt, resumption, servedThrough} from './resumption'
 import {createClaudeReviews} from './reviews'
+import {openSession} from './session'
 import {
   projectKeyOf,
   saveNewToolResults,
@@ -49,6 +57,8 @@ export interface ClaudeRepliesDeps {
   resolveModel: (id: string) => string
   approvals: Approvals
   mcpStatus: McpStatusFeed
+  usage: UsageFeed
+  refreshIdle: WhenIdle
 }
 
 type Mapper = ReturnType<typeof createReplyMapper>
@@ -72,6 +82,37 @@ export function createClaudeReplies(deps: ClaudeRepliesDeps) {
     max: deps.maxWarm,
     resolveModel: deps.resolveModel,
   })
+
+  const refresh = createRefreshSession({
+    whenIdle: deps.refreshIdle,
+    open: async vendorProgram => {
+      const {program, configDir} = vendorProgram
+
+      if (!program) throw new Error('The manifest names no Claude program.')
+
+      return openSession(deps.query, {
+        pathToClaudeCodeExecutable: program.path,
+        env: claudeEnvironment(await deps.hostEnv(vendorProgram), configDir),
+        cwd: configDir,
+        settingSources: [],
+        settings: {autoMemoryEnabled: false},
+        spawnClaudeCodeProcess: deps.spawn,
+      })
+    },
+  })
+
+  /** On an open `claude`; a new one only when the user asked. */
+  async function readUsage(vendorProgram: SignInRequest, asked: boolean) {
+    const warmSession = warm.any()
+
+    if (warmSession) {
+      await deps.usage.readOn(warmSession)
+
+      return
+    }
+
+    await refresh.read(vendorProgram, asked, deps.usage.readOn)
+  }
 
   async function filesOf(request: ReplyRequest, restore: Restore) {
     if (request.session) await warm.closed(request.session.sessionId)
@@ -162,6 +203,7 @@ export function createClaudeReplies(deps: ClaudeRepliesDeps) {
           if (fed.message.type === 'result') return {result: fed.message}
 
           deps.mcpStatus.seen(fed.message, request.mcpServers)
+          deps.usage.seen(fed.message)
           yield* mapper.map(fed.message)
           yield* reviews.seen(fed.message)
         }
@@ -352,8 +394,11 @@ export function createClaudeReplies(deps: ClaudeRepliesDeps) {
     ...createReplyRuns(write),
     /** `claude` cuts with `resumeSessionAt` when the next Prompt resumes. */
     cutSession: async () => false,
+    readUsage,
     mcpSignedIn: warm.closeHolding,
-    signingIn: warm.closeAll,
+    signingIn: async () => {
+      await Promise.all([warm.closeAll(), refresh.closeAll()])
+    },
     forgetSessions: warm.closeIdle,
   }
 }

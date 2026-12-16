@@ -16,7 +16,6 @@ import type {McpToolCallStatus} from './protocol/v2/McpToolCallStatus'
 import type {Model as CodexModel} from './protocol/v2/Model'
 import type {ModelListResponse} from './protocol/v2/ModelListResponse'
 import type {PatchChangeKind} from './protocol/v2/PatchChangeKind'
-import type {RateLimitWindow} from './protocol/v2/RateLimitWindow'
 import type {ServerRequestResolvedNotification} from './protocol/v2/ServerRequestResolvedNotification'
 import type {Thread} from './protocol/v2/Thread'
 import type {ThreadItem} from './protocol/v2/ThreadItem'
@@ -29,6 +28,7 @@ import type {TurnError} from './protocol/v2/TurnError'
 import {RefusalSchema} from '#modules/failures/main'
 import {z} from 'zod'
 
+import {RateLimitsSchema} from './rate-limit-wire'
 import {SKILL_RESPONSES} from './skill-wire'
 
 const ThreadSchema = z.looseObject({
@@ -103,6 +103,7 @@ export const RESPONSES = {
     account: AccountSchema.nullable(),
   }),
   'account/logout': z.looseObject({}),
+  'account/rateLimits/read': z.looseObject({rateLimits: RateLimitsSchema}),
   'thread/start': OpenedThreadSchema,
   'thread/resume': OpenedThreadSchema,
   'thread/fork': OpenedThreadSchema,
@@ -282,19 +283,6 @@ export function pathsReached(changes: FileChanges) {
 // the `{id}`-only item can't tell one that installed nothing apart.
 export const CONTEXT_COMPACTION =
   'contextCompaction' satisfies ThreadItem['type']
-
-const RateLimitWindowSchema = z.looseObject({
-  usedPercent: z.number(),
-  resetsAt: z.number().nullable(),
-}) satisfies z.ZodType<Pick<RateLimitWindow, 'usedPercent' | 'resetsAt'>>
-
-const RateLimitsSchema = z.looseObject({
-  primary: RateLimitWindowSchema.nullable().catch(null),
-  secondary: RateLimitWindowSchema.nullable().catch(null),
-  rateLimitReachedType: z.string().nullable().optional().catch(null),
-})
-
-export type RateLimits = z.infer<typeof RateLimitsSchema>
 
 function notification<
   M extends ServerNotification['method'],

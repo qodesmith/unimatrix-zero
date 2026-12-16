@@ -14,6 +14,7 @@ import type {
   Model,
   ProviderId,
   SignInUpdate,
+  UsageReport,
 } from '@uz/contract/providers'
 import type {ReplyEvent} from '@uz/contract/turns'
 
@@ -25,6 +26,7 @@ import {
   RESTART_DELAYS_MS,
   SIGN_OUT_TIMEOUT_MS,
   STABLE_AFTER_MS,
+  USAGE_READ_TIMEOUT_MS,
   createProviderHosts,
 } from './main'
 
@@ -92,6 +94,7 @@ let crashes: ProviderId[]
 let modelLists: {provider: ProviderId; models: Model[]}[]
 let sandboxes: {provider: ProviderId; probed: SandboxProbed}[]
 let mcpStatuses: unknown[]
+let usageReports: {provider: ProviderId; report: UsageReport}[]
 
 let capabilityReports: {
   provider: ProviderId
@@ -131,6 +134,7 @@ function setUp(loginPath = Promise.withResolvers<string | null>().promise) {
     onCrash: provider => crashes.push(provider),
     onModels: (provider, models) => modelLists.push({provider, models}),
     onSandbox: (provider, probed) => sandboxes.push({provider, probed}),
+    onUsage: (provider, report) => usageReports.push({provider, report}),
     onMcpServerStatus: status => mcpStatuses.push(status),
   })
 }
@@ -158,6 +162,7 @@ beforeEach(() => {
   modelLists = []
   sandboxes = []
   mcpStatuses = []
+  usageReports = []
   capabilityReports = []
 })
 
@@ -258,6 +263,31 @@ it('passes on what a host’s probe found of its Sandbox, with the mode of the R
     {provider: 'claude', probed: {sandbox}},
     {provider: 'claude', probed: {sandbox, replyMode: 'auto'}},
   ])
+  expect(events).toEqual([])
+})
+
+it('passes on the usage a host reports', () => {
+  const hosts = setUp()
+  hosts.connect('chatgpt')
+
+  const report = {
+    windows: [
+      {
+        id: 'primary',
+        minutes: 300,
+        model: null,
+        usedPercent: 20,
+        resetsAt: null,
+      },
+    ],
+    partial: true,
+    onCredits: false,
+    readable: true,
+  }
+
+  latest().say({type: 'USAGE', report})
+
+  expect(usageReports).toEqual([{provider: 'chatgpt', report}])
   expect(events).toEqual([])
 })
 
@@ -553,6 +583,7 @@ it('does not restart a host that was stopped while its crash was handled', () =>
     onSignInUpdate: () => undefined,
     onModels: () => undefined,
     onSandbox: () => undefined,
+    onUsage: () => undefined,
     onSessionStore: () => null,
     onCapabilities: () => undefined,
     onStatus: (_provider, status) => statuses.push(status),
@@ -935,5 +966,91 @@ describe('signing out', () => {
     vi.advanceTimersByTime(SIGN_OUT_TIMEOUT_MS)
 
     await expect(slow).rejects.toThrow('took too long')
+  })
+})
+
+function usageReadsAsked() {
+  return latest().received.flatMap(command =>
+    command.type === 'usage.read' ? [command] : []
+  )
+}
+
+describe('reading usage when asked', () => {
+  it('asks the host once for every Refresh made while it reads, settling them with its answer to that read', async () => {
+    const hosts = readyHost()
+
+    const first = hosts.readUsage('claude', vendorProgram)
+    const second = hosts.readUsage('claude', vendorProgram)
+    const [read] = usageReadsAsked()
+
+    expect(usageReadsAsked()).toEqual([
+      {
+        type: 'usage.read',
+        requestId: expect.any(String),
+        vendorProgram,
+        asked: true,
+      },
+    ])
+
+    latest().say({
+      type: 'USAGE_READ_FINISHED',
+      requestId: 'an-unasked-read',
+      outcome: {ok: false, message: 'Not that one.'},
+    })
+    latest().say({
+      type: 'USAGE_READ_FINISHED',
+      requestId: read?.requestId,
+      outcome: {ok: true},
+    })
+
+    await expect(Promise.all([first, second])).resolves.toEqual([
+      undefined,
+      undefined,
+    ])
+
+    const failing = hosts.readUsage('claude', vendorProgram)
+    const [, again] = usageReadsAsked()
+    latest().say({
+      type: 'USAGE_READ_FINISHED',
+      requestId: again?.requestId,
+      outcome: {ok: false, message: 'Rate limited.'},
+    })
+
+    await expect(failing).rejects.toThrow('Rate limited.')
+  })
+
+  it('is refused while its host isn’t ready', async () => {
+    const hosts = setUp()
+    hosts.connect('claude')
+
+    await expect(hosts.readUsage('claude', vendorProgram)).rejects.toThrow(
+      'Claude isn’t running, so its usage can’t be read now.'
+    )
+    expect(latest().received).toEqual([])
+  })
+
+  it('fails when its host stops, crashes or takes too long', async () => {
+    const hosts = readyHost()
+
+    const stopped = hosts.readUsage('claude', vendorProgram)
+    hosts.stop('claude')
+
+    await expect(stopped).rejects.toThrow('The claude host was stopped.')
+
+    hosts.connect('claude')
+    latest().say(hostReady)
+    const crashed = hosts.readUsage('claude', vendorProgram)
+    latest().crash()
+
+    await expect(crashed).rejects.toThrow(
+      'The claude host stopped unexpectedly.'
+    )
+
+    vi.advanceTimersByTime(RESTART_DELAYS_MS[0] ?? 0)
+    latest().say(hostReady)
+    const slow = hosts.readUsage('claude', vendorProgram)
+    vi.advanceTimersByTime(USAGE_READ_TIMEOUT_MS)
+
+    await expect(slow).rejects.toThrow('Claude took too long to answer.')
   })
 })

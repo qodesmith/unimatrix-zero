@@ -1,6 +1,7 @@
 import type {Attempt, UserInput} from '#modules/sign-in/main'
 import type {AccountRead} from './account'
 import type {ClaudeCommand, Login, LoginEvents} from './login'
+import type {UsageRead} from './usage'
 import type {ModelInfo} from '@anthropic-ai/claude-agent-sdk'
 import type {SignInRequest} from '@uz/contract/host'
 import type {SignInFinished, SignInUpdate} from '@uz/contract/providers'
@@ -49,6 +50,7 @@ export interface ClaudeSignInDeps {
     program: string
     env: Record<string, string>
     cwd: string
+    readUsage?: boolean
   }) => Promise<AccountRead>
   learnModels: (models: ModelInfo[]) => void
   signOut: (
@@ -57,6 +59,7 @@ export interface ClaudeSignInDeps {
   ) => Promise<void>
   hostEnv: (vendorProgram: SignInRequest) => Promise<NodeJS.ProcessEnv>
   closeSessions: () => Promise<void>
+  reportUsage: (read: UsageRead) => void
   timeoutMs: number
 }
 
@@ -233,7 +236,12 @@ export function createClaudeSignIn(deps: ClaudeSignInDeps) {
     await closed
 
     const read = await deps
-      .readAccount({program: program.path, env, cwd: configDir})
+      .readAccount({
+        program: program.path,
+        env,
+        cwd: configDir,
+        readUsage: true,
+      })
       .catch(() => null)
 
     // Canceled while the plan was read, which is never cut short.
@@ -272,6 +280,8 @@ export function createClaudeSignIn(deps: ClaudeSignInDeps) {
       outcome: 'connected',
       account: {email: read.account.email ?? '', plan},
     }
+
+    if (read.usage !== undefined) deps.reportUsage(read.usage)
   }
 
   return createSignIn(connect)

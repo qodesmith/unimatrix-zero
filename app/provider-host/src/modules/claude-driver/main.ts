@@ -31,9 +31,11 @@ import {MCP_SIGN_IN_TIMEOUT_MS, signInToMcpServer} from './mcp-sign-in'
 import {createMcpStatusFeed} from './mcp-status'
 import {createModelList} from './models'
 import {runClaudeOneShot} from './one-shot'
+import {REFRESH_IDLE_MS} from './refresh'
 import {SIGN_IN_TIMEOUT_MS, createClaudeSignIn} from './sign-in'
 import {createClaudeSignOut} from './sign-out'
 import {createClaudeReplies} from './streaming'
+import {createUsageFeed} from './usage-feed'
 import {IDLE_CLOSE_MS, MAX_WARM} from './warm'
 
 /**
@@ -83,6 +85,7 @@ type ClaudeDriverOptions = Pick<ClaudeRepliesDeps, 'store'> &
       | 'probeSandbox'
       | 'approvals'
       | 'mcpStatus'
+      | 'usage'
     >
   > & {
     env?: NodeJS.ProcessEnv
@@ -100,6 +103,7 @@ export function createClaudeDriver({
   whenIdle = idleFor(IDLE_CLOSE_MS),
   maxWarm = MAX_WARM,
   whenSilent = idleFor(HEARD_WITHIN_MS),
+  refreshIdle = idleFor(REFRESH_IDLE_MS),
   probe = async vendorProgram =>
     probeClaudeSandbox(vendorProgram, probeDeps(platform)),
 }: ClaudeDriverOptions): ProviderDriver {
@@ -116,6 +120,7 @@ export function createClaudeDriver({
   const models = createModelList(readModelsWith(hostEnv))
   const approvals = createApprovals()
   const mcpStatus = createMcpStatusFeed()
+  const usage = createUsageFeed()
 
   const replies = createClaudeReplies({
     store,
@@ -131,6 +136,8 @@ export function createClaudeDriver({
     resolveModel: models.resolve,
     approvals,
     mcpStatus,
+    usage,
+    refreshIdle,
   })
 
   return {
@@ -144,6 +151,7 @@ export function createClaudeDriver({
       learnModels: models.learn,
       hostEnv,
       closeSessions: replies.signingIn,
+      reportUsage: usage.report,
       timeoutMs: SIGN_IN_TIMEOUT_MS,
     }),
     signOut: createClaudeSignOut({
@@ -157,7 +165,8 @@ export function createClaudeDriver({
     probeSandbox,
     onSandboxProbed,
     smallestModel: async () => SMALLEST_MODEL,
-    readUsage: notYet,
+    readUsage: replies.readUsage,
+    onUsage: usage.on,
     startReply: replies.startReply,
     stop: replies.stop,
     answerApproval: async (approvalId, answer) => {

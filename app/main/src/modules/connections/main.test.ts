@@ -45,6 +45,9 @@ let download: ReturnType<typeof Promise.withResolvers<void>>
 let downloadProgress: DownloadProgress[]
 let downloadSignals: AbortSignal[]
 let downloads: ProviderId[]
+let clock: Date
+let usageReads: ProviderId[]
+let usageReadFails: string | null
 
 function setUp() {
   return createConnections({
@@ -62,6 +65,12 @@ function setUp() {
         signOuts.push(provider)
 
         if (signOutFails) throw new Error(signOutFails)
+      },
+      readUsage: async (provider, vendorProgram) => {
+        expect(vendorProgram).toEqual(request)
+        usageReads.push(provider)
+
+        if (usageReadFails) throw new Error(usageReadFails)
       },
     },
     replies: {
@@ -85,7 +94,7 @@ function setUp() {
     publish: event => published.push(event),
     requestFor: provider => (requestable.has(provider) ? request : null),
     openExternal: page => opened.push(page),
-    now: () => new Date('2026-10-21T12:00:00.000Z'),
+    now: () => clock,
     onReady: provider => readied.push(provider),
   })
 }
@@ -109,6 +118,9 @@ beforeEach(() => {
   downloadProgress = []
   downloadSignals = []
   downloads = []
+  clock = new Date('2026-10-21T12:00:00.000Z')
+  usageReads = []
+  usageReadFails = null
 })
 
 function connected(connections: ReturnType<typeof setUp>) {
@@ -433,18 +445,28 @@ it('tells the window once a Reply’s own probe finds the Sandbox off, naming th
   )
 })
 
-it('asks a connected Provider for its Models and to probe its Sandbox, and says it is ready, once connected and whenever its host is ready', () => {
+it('asks a connected Provider for its Models, to probe its Sandbox and to read its usage unasked, and says it is ready, once connected and whenever its host is ready', () => {
   const connections = setUp()
   connections.connect('claude')
   connections.applyHostStatus('claude', 'ready')
 
-  const asked = ['models.list', 'sandbox.probe'].map(type => ({
-    provider: 'claude',
-    command: {type, vendorProgram: request},
-  }))
+  const asked = [
+    ...['models.list', 'sandbox.probe'].map(type => ({
+      provider: 'claude',
+      command: {type, vendorProgram: request},
+    })),
+    {
+      provider: 'claude',
+      command: {
+        type: 'usage.read',
+        requestId: expect.any(String),
+        vendorProgram: request,
+        asked: false,
+      },
+    },
+  ]
 
-  expect(sent).not.toContainEqual(asked[0])
-  expect(sent).not.toContainEqual(asked[1])
+  expect(sent.map(({command}) => command.type)).toEqual(['sign-in.start'])
   expect(readied).toEqual([])
 
   connections.applySignInUpdate('claude', {
@@ -474,6 +496,120 @@ it('skips asking for Models when the Provider can’t be connected here or its h
   expect(published.at(-1)).toMatchObject({
     type: 'PROVIDER_STATUS',
     status: 'ready',
+  })
+})
+
+const fiveHour = {
+  id: 'five-hour',
+  minutes: 300,
+  model: null,
+  usedPercent: 40,
+  resetsAt: '2026-10-21T15:00:00.000Z',
+}
+
+const weekly = {
+  id: 'weekly',
+  minutes: 10_080,
+  model: null,
+  usedPercent: 12,
+  resetsAt: '2026-10-25T09:00:00.000Z',
+}
+
+const fableWeekly = {
+  id: 'weekly-fable',
+  minutes: 10_080,
+  model: 'Fable',
+  usedPercent: 70,
+  resetsAt: '2026-10-25T09:00:00.000Z',
+}
+
+const fullRead = {partial: false, onCredits: false, readable: true}
+
+describe('usage', () => {
+  it('keeps the last usage a Provider reported through a relaunch, a full read replacing every window', () => {
+    const connections = setUp()
+    connected(connections)
+    connections.applyUsage('claude', {...fullRead, windows: [fiveHour, weekly]})
+    clock = new Date('2026-10-21T12:05:00.000Z')
+
+    connections.applyUsage('claude', {
+      ...fullRead,
+      windows: [weekly],
+      onCredits: true,
+    })
+
+    const usage = {
+      windows: [weekly],
+      onCredits: true,
+      readable: true,
+      updatedAt: '2026-10-21T12:05:00.000Z',
+    }
+
+    expect(published.at(-1)).toEqual({
+      type: 'USAGE_UPDATED',
+      provider: 'claude',
+      usage,
+    })
+    expect(setUp().snapshot().usage).toEqual({claude: usage, chatgpt: null})
+  })
+
+  it('replaces only the windows a Turn’s report names, keeping the rest', () => {
+    const connections = setUp()
+    connected(connections)
+    connections.applyUsage('claude', {
+      ...fullRead,
+      windows: [fiveHour, weekly, fableWeekly],
+    })
+    clock = new Date('2026-10-21T12:05:00.000Z')
+    const fuller = {...fiveHour, usedPercent: 55}
+
+    connections.applyUsage('claude', {
+      ...fullRead,
+      partial: true,
+      windows: [fuller],
+    })
+
+    expect(connections.snapshot().usage.claude).toEqual({
+      windows: [fuller, weekly, fableWeekly],
+      onCredits: false,
+      readable: true,
+      updatedAt: '2026-10-21T12:05:00.000Z',
+    })
+  })
+
+  it('drops the per-Model windows once the Provider can’t be read on demand, without counting that as fresh figures', () => {
+    const connections = setUp()
+    connected(connections)
+    connections.applyUsage('claude', {
+      ...fullRead,
+      windows: [fiveHour, fableWeekly],
+      onCredits: true,
+    })
+    clock = new Date('2026-10-21T12:05:00.000Z')
+
+    connections.applyUsage('claude', {
+      partial: true,
+      windows: [],
+      onCredits: false,
+      readable: false,
+    })
+
+    expect(connections.snapshot().usage.claude).toEqual({
+      windows: [fiveHour],
+      onCredits: false,
+      readable: false,
+      updatedAt: '2026-10-21T12:00:00.000Z',
+    })
+  })
+
+  it('ignores a report from a Provider that isn’t connected', () => {
+    const connections = setUp()
+    connections.connect('claude')
+
+    connections.applyUsage('claude', {...fullRead, windows: [fiveHour]})
+
+    expect(published.map(({type}) => type)).not.toContain('USAGE_UPDATED')
+    expect(connections.snapshot().usage.claude).toBeNull()
   })
 })
 
@@ -544,7 +680,7 @@ it('signs a signed-out Provider in again, as another account, and counts it read
     account: otherAccount,
   })
 
-  expect(sent.at(-3)).toEqual({
+  expect(sent.at(-4)).toEqual({
     provider: 'claude',
     command: {type: 'sign-in.start', request},
   })
@@ -552,6 +688,34 @@ it('signs a signed-out Provider in again, as another account, and counts it read
   expect(connections.readyProviders()).toEqual(['claude'])
   expect(setUp().snapshot().providers[0]).toMatchObject({
     account: otherAccount,
+  })
+})
+
+it('drops the last account’s usage when signing in again as another account, and keeps it for the same one', () => {
+  const connections = signedOut()
+  connections.applyUsage('claude', {...fullRead, windows: [fiveHour]})
+  connections.connect('claude')
+  connections.applySignInUpdate('claude', {
+    type: 'SIGN_IN_FINISHED',
+    outcome: 'connected',
+    account,
+  })
+
+  expect(connections.snapshot().usage.claude).not.toBeNull()
+
+  connections.replyFinished(signedOutReply)
+  connections.connect('claude')
+  connections.applySignInUpdate('claude', {
+    type: 'SIGN_IN_FINISHED',
+    outcome: 'connected',
+    account: otherAccount,
+  })
+
+  expect(connections.snapshot().usage.claude).toBeNull()
+  expect(published).toContainEqual({
+    type: 'USAGE_UPDATED',
+    provider: 'claude',
+    usage: null,
   })
 })
 
@@ -595,6 +759,46 @@ function ready(connections: ReturnType<typeof setUp>) {
 function lastStatus() {
   return published.findLast(event => event.type === 'PROVIDER_STATUS')
 }
+
+describe('refreshing usage', () => {
+  it('reads it through the Provider’s host, saying in plain words when the read fails', async () => {
+    const connections = setUp()
+    ready(connections)
+
+    await connections.refreshUsage('claude')
+
+    expect(usageReads).toEqual(['claude'])
+
+    usageReadFails = 'Claude took too long to answer.'
+
+    await expect(connections.refreshUsage('claude')).rejects.toThrow(
+      'Couldn’t refresh Claude’s usage: Claude took too long to answer.'
+    )
+  })
+
+  it('is refused while its host isn’t ready, and for a Provider that isn’t signed in', async () => {
+    const connections = setUp()
+
+    await expect(connections.refreshUsage('claude')).rejects.toThrow(
+      'Claude isn’t signed in.'
+    )
+
+    ready(connections)
+    connections.applyHostStatus('claude', 'restarting')
+
+    await expect(connections.refreshUsage('claude')).rejects.toThrow(
+      'Claude isn’t running, so its usage can’t be refreshed now.'
+    )
+
+    connections.applyHostStatus('claude', 'ready')
+    connections.replyFinished(signedOutReply)
+
+    await expect(connections.refreshUsage('claude')).rejects.toThrow(
+      'Claude isn’t signed in.'
+    )
+    expect(usageReads).toEqual([])
+  })
+})
 
 describe('signing out', () => {
   it('stops the Provider’s Replies, signs its program out and keeps it set up, through a relaunch', async () => {
@@ -713,6 +917,7 @@ describe('removing a Provider', () => {
         needsAppUpdate: false,
       },
     ])
+    connections.applyUsage('claude', {...fullRead, windows: [fiveHour]})
     runningReplies.set('claude', 1)
 
     await connections.remove('claude')
@@ -734,6 +939,11 @@ describe('removing a Provider', () => {
       provider: 'claude',
       models: [],
     })
+    expect(published).toContainEqual({
+      type: 'USAGE_UPDATED',
+      provider: 'claude',
+      usage: null,
+    })
     expect(lastStatus()).toEqual({
       type: 'PROVIDER_STATUS',
       provider: 'claude',
@@ -744,8 +954,9 @@ describe('removing a Provider', () => {
       signedOutBy: null,
       program: null,
     })
-    expect(setUp().snapshot().providers[0]).toMatchObject({
-      status: 'not-connected',
+    expect(setUp().snapshot()).toMatchObject({
+      providers: [{status: 'not-connected'}, {}],
+      usage: {claude: null},
     })
   })
 

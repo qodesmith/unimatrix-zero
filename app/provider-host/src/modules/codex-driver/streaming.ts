@@ -10,17 +10,18 @@ import type {SessionStoreClient} from '#modules/session-store/main'
 import type {OpenAppServer} from './app-server'
 import type {Received} from './asking'
 import type {UserInput} from './protocol/v2/UserInput'
+import type {RateLimits} from './rate-limit-wire'
 import type {RunFinished} from './replies'
 import type {Running} from './running'
 import type {LoadedThread} from './threads'
-import type {Notification, RateLimits} from './wire'
+import type {Notification} from './wire'
 import type {
   PromptRecorded,
   ProviderDriver,
   ReplyRequest,
   SignInRequest,
 } from '@uz/contract/host'
-import type {SandboxAvailability} from '@uz/contract/providers'
+import type {SandboxAvailability, UsageReport} from '@uz/contract/providers'
 
 import {createInbox} from '#modules/inbox/main'
 import {ProgramCrashed, createReplyRuns} from '#modules/reply-runs/main'
@@ -41,6 +42,10 @@ import {signedOutIf} from './signed-out'
 import {skillRulesOf} from './skills'
 import {createSubagents} from './subagents'
 import {configOf} from './threads'
+import {usageOf} from './usage'
+
+/** A push for any other bucket carries another limit's windows, not the plan's. */
+const PLAN_LIMIT_ID = 'codex'
 
 export const IDLE_CLOSE_MS = 10 * 60 * 1000
 
@@ -72,7 +77,7 @@ function resumable(request: ReplyRequest) {
 }
 
 export function createCodexReplies(deps: CodexRepliesDeps) {
-  let limits: RateLimits = {primary: null, secondary: null}
+  let limits: RateLimits = {limitId: null, primary: null, secondary: null}
   const cuts = new Map<string, Promise<unknown>>()
   const replyingOn = new Map<string, number>()
 
@@ -89,13 +94,28 @@ export function createCodexReplies(deps: CodexRepliesDeps) {
     }
   }
 
+  const usageListeners: ((report: UsageReport) => void)[] = []
+
+  function onUsage(listener: (report: UsageReport) => void) {
+    usageListeners.push(listener)
+  }
+
+  function tellUsage(report: UsageReport) {
+    for (const listener of usageListeners) listener(report)
+  }
+
   function onRateLimits(notification: Notification) {
     if (notification.method !== 'account/rateLimits/updated') return
 
-    const {primary, secondary, rateLimitReachedType} =
-      notification.params.rateLimits
+    const pushed = notification.params.rateLimits
+    const {limitId, primary, secondary, rateLimitReachedType} = pushed
+    const report = usageOf(pushed, true)
+    const planBucket = limitId === null || limitId === PLAN_LIMIT_ID
+
+    if (planBucket && report.windows.length > 0) tellUsage(report)
 
     limits = {
+      limitId,
       primary: primary ?? limits.primary,
       secondary: secondary ?? limits.secondary,
       rateLimitReachedType,
@@ -184,6 +204,21 @@ export function createCodexReplies(deps: CodexRepliesDeps) {
 
     try {
       return await readModels(running.server)
+    } finally {
+      release(running)
+    }
+  }
+
+  async function readUsage(vendorProgram: SignInRequest) {
+    const running = await claim(vendorProgram)
+
+    try {
+      const {rateLimits} = await running.server.request(
+        'account/rateLimits/read',
+        {excludeResetCreditDetails: true}
+      )
+
+      tellUsage(usageOf(rateLimits, false))
     } finally {
       release(running)
     }
@@ -434,6 +469,8 @@ export function createCodexReplies(deps: CodexRepliesDeps) {
     deleteSessions,
     forgetSessions,
     listModels,
+    readUsage,
+    onUsage,
     mcpSignedIn,
     closeAll,
   }

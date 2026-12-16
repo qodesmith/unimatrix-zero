@@ -43,6 +43,12 @@ const ProviderDownloadAgainCommand = z.strictObject({
   provider: ProviderIdSchema,
 })
 
+/** Reads every usage window again; fails when the read does. */
+const UsageRefreshCommand = z.strictObject({
+  type: z.literal('usage.refresh'),
+  provider: ProviderIdSchema,
+})
+
 export const CONNECTION_COMMANDS = [
   ProviderConnectCommand,
   SignInOpenPageCommand,
@@ -52,6 +58,7 @@ export const CONNECTION_COMMANDS = [
   ProviderSignOutCommand,
   ProviderRemoveCommand,
   ProviderDownloadAgainCommand,
+  UsageRefreshCommand,
 ] as const
 
 const Done = z.strictObject({})
@@ -65,4 +72,5 @@ export const CONNECTION_RESULTS = {
   'provider.sign-out': Done,
   'provider.remove': Done,
   'provider.download-again': Done,
+  'usage.refresh': Done,
 } as const

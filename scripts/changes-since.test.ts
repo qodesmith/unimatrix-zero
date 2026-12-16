@@ -185,8 +185,10 @@ describe('the live tests a change reaches', () => {
     const both = [
       `${CLAUDE}/mcp-servers.live.test.ts`,
       `${CLAUDE}/streaming.live.test.ts`,
+      `${CLAUDE}/usage.live.test.ts`,
       `${CODEX}/mcp-servers.live.test.ts`,
       `${CODEX}/streaming.live.test.ts`,
+      `${CODEX}/usage.live.test.ts`,
     ]
 
     const every = [
@@ -195,11 +197,13 @@ describe('the live tests a change reaches', () => {
       `${CLAUDE}/mcp-servers.live.test.ts`,
       `${CLAUDE}/sign-out.live.test.ts`,
       `${CLAUDE}/streaming.live.test.ts`,
+      `${CLAUDE}/usage.live.test.ts`,
       `${CODEX}/deletion.live.test.ts`,
       `${CODEX}/instruction-files.live.test.ts`,
       `${CODEX}/mcp-servers.live.test.ts`,
       `${CODEX}/sign-out.live.test.ts`,
       `${CODEX}/streaming.live.test.ts`,
+      `${CODEX}/usage.live.test.ts`,
     ]
 
     expect(reached).toEqual(
@@ -212,6 +216,7 @@ describe('the live tests a change reaches', () => {
             `${CLAUDE}/mcp-servers.live.test.ts`,
             `${CLAUDE}/sign-out.live.test.ts`,
             `${CLAUDE}/streaming.live.test.ts`,
+            `${CLAUDE}/usage.live.test.ts`,
           ],
         ],
         ['app/provider-host/src/modules/test-recordings/main.ts', both],

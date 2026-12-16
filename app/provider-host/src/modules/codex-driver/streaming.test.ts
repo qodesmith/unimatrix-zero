@@ -14,7 +14,7 @@ import type {
 } from '@uz/contract/host'
 import type {McpServerConfig} from '@uz/contract/mcp-servers'
 import type {ApprovalGrant, PermissionMode} from '@uz/contract/permissions'
-import type {SandboxAvailability} from '@uz/contract/providers'
+import type {SandboxAvailability, UsageReport} from '@uz/contract/providers'
 import type {CompactionSettings} from '@uz/contract/settings'
 import type {TreeTools} from '@uz/contract/tools'
 import type {ApprovalAnswer} from '@uz/contract/turns'
@@ -71,6 +71,7 @@ const SANDBOX = readRecording('sandbox.ndjson')
 const AUTO_REVIEW = readRecording('auto-review.ndjson')
 const ACCEPTING = readRecording('auto-accept-edits.ndjson')
 const UNANSWERED = readRecording('auto-review-unanswered.ndjson')
+const USAGE_READ = readRecording('usage-read.ndjson')
 
 const {id: THREAD_ID, rollout: ROLLOUT} = STARTED.thread('thread/start')
 const FIRST_TURN = STARTED.turn(0).id
@@ -1881,6 +1882,104 @@ it('names when a limit lifts by a full window a later update leaves out', async 
     status: 'failed',
     failure: {code: 'limit-reached', resetsAt: LIMIT_LIFTS},
   })
+})
+
+function windowOf(
+  id: string,
+  {
+    usedPercent,
+    windowDurationMins,
+    resetsAt,
+  }: ReturnType<typeof STARTED.rateLimits>['primary']
+) {
+  return {
+    id,
+    minutes: windowDurationMins,
+    model: null,
+    usedPercent,
+    resetsAt: new Date(resetsAt * 1000).toISOString(),
+  }
+}
+
+it('reports the windows each rate-limit update in a Reply carries, leaving out the ones it doesn’t', async () => {
+  const {primary, secondary} = STARTED.rateLimits()
+
+  const updated = edited('started.ndjson', text => {
+    const lines = text.split('\n')
+
+    const at = lines.findIndex(line =>
+      line.includes('account/rateLimits/updated')
+    )
+
+    return lines
+      .toSpliced(
+        at + 1,
+        0,
+        JSON.stringify({
+          kind: 'out',
+          message: {
+            method: 'account/rateLimits/updated',
+            params: {rateLimits: {primary: null, secondary}},
+          },
+        })
+      )
+      .join('\n')
+  })
+
+  const codex = await setUp([updated])
+  const reports: UsageReport[] = []
+  codex.driver.onUsage(report => reports.push(report))
+
+  await codex.reply(FIRST_PROMPT)
+
+  const pushed = {partial: true, onCredits: false, readable: true}
+
+  expect(reports).toEqual([
+    {
+      ...pushed,
+      windows: [windowOf('primary', primary), windowOf('secondary', secondary)],
+    },
+    {...pushed, windows: [windowOf('secondary', secondary)]},
+  ])
+})
+
+it('reports no windows from a rate-limit update for a bucket other than the plan’s', async () => {
+  const otherBucket = edited('started.ndjson', text =>
+    text.replaceAll('"limitId":"codex"', '"limitId":"codex_other"')
+  )
+
+  const codex = await setUp([otherBucket])
+  const reports: UsageReport[] = []
+  codex.driver.onUsage(report => reports.push(report))
+
+  await codex.reply(FIRST_PROMPT)
+
+  expect(reports).toEqual([])
+})
+
+it('reads every window on an app-server that closes once idle, when asked or not', async () => {
+  const codex = await setUp(['usage-read.ndjson', 'usage-read.ndjson'])
+  const reports: UsageReport[] = []
+  codex.driver.onUsage(report => reports.push(report))
+
+  await codex.driver.readUsage(codex.vendorProgram, false)
+  await codex.allClosed()
+  await codex.driver.readUsage(codex.vendorProgram, true)
+
+  const {primary, secondary} = USAGE_READ.readRateLimits()
+
+  const read = {
+    windows: [windowOf('primary', primary), windowOf('secondary', secondary)],
+    partial: false,
+    onCredits: false,
+    readable: true,
+  }
+
+  expect(reports).toEqual([read, read])
+  expect(codex.reports().map(report => report.ended)).toEqual([
+    'input-closed',
+    null,
+  ])
 })
 
 it('takes the Prompt to a new app-server when the last one stopped unheard', async () => {

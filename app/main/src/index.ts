@@ -75,6 +75,7 @@ import os from 'node:os'
 import path from 'node:path'
 
 import {createDataTools} from './data-tools'
+import {hostHandlers} from './host-handlers'
 import {listenForOpenedFiles} from './opened-files'
 import {createProviderConnections} from './provider-connections'
 
@@ -204,37 +205,14 @@ function openWindow(db: Database) {
   const hosts = createProviderHosts({
     spawn: utilityHost(bundle.hostsDist, dev?.fakeProvider ? ['--fake'] : []),
     loginPath: loginEnvironment.then(env => readVariable(env, 'PATH')),
-    onReplyEvent: (provider, event) => {
-      if (event.type === 'TOOL_RESULT') {
-        adminAsks.commandEnded(event.replyId, event.toolCallId)
-      }
-
-      turns.hostEvent(provider, event)
-    },
-    onPromptRecorded: (provider, recorded) =>
-      turns.hostPromptRecorded(provider, recorded),
-    onPromptDropped: (provider, dropped) =>
-      turns.hostPromptDropped(provider, dropped),
-    onSessionCut: (provider, cut) => turns.hostSessionCut(provider, cut),
-    onReplyRecorded: (provider, recorded) =>
-      turns.hostRecorded(provider, recorded),
-    onSessionStore: sessions.handle,
-    onSignInUpdate: (provider, update) =>
-      connections.applySignInUpdate(provider, update),
-    onModels: (provider, models) => connections.applyModels(provider, models),
-    onSandbox: (...probed) => connections.applySandbox(...probed),
-    onCapabilities: (provider, capabilities) =>
-      connections.applyCapabilities(provider, capabilities),
-    onStatus: (provider, status) => {
-      connections.applyHostStatus(provider, status)
-
-      if (status === 'ready') hostReady(provider)
-    },
-    onMcpServerStatus: mcp.statusChanged,
-    onCrash: provider => {
-      turns.hostCrashed(provider)
-      connections.hostCrashed(provider)
-    },
+    ...hostHandlers(() => ({
+      turns,
+      connections,
+      adminAsks,
+      mcp,
+      onSessionStore: sessions.handle,
+      onReady: hostReady,
+    })),
   })
 
   const machine = thisMachine(app.getPath('userData'))

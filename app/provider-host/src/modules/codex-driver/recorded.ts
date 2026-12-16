@@ -67,9 +67,16 @@ const ReviewSchema = z.looseObject({
   }),
 })
 
+const RecordedWindowSchema = z.looseObject({
+  usedPercent: z.number(),
+  windowDurationMins: z.number(),
+  resetsAt: z.number(),
+})
+
 const RateLimitsSchema = z.looseObject({
   rateLimits: z.looseObject({
-    primary: z.looseObject({resetsAt: z.number()}),
+    primary: RecordedWindowSchema,
+    secondary: RecordedWindowSchema,
   }),
 })
 
@@ -309,9 +316,14 @@ export function readRecording(name: string) {
         ReviewSchema.parse(params)
       )
     },
-    rateLimits() {
+    readRateLimits() {
       return RateLimitsSchema.parse(
-        nth(sent('account/rateLimits/updated', false), 0, 'rate limits')
+        nth(resultsOf('account/rateLimits/read'), 0, 'rate limits read')
+      ).rateLimits
+    },
+    rateLimits(at = 0) {
+      return RateLimitsSchema.parse(
+        nth(sent('account/rateLimits/updated', false), at, 'rate limits')
       ).rateLimits
     },
     mcpToolCalls() {

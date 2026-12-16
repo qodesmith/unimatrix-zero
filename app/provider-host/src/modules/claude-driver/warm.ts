@@ -245,6 +245,11 @@ export function createWarmSessions<Session extends WarmSession>({
       close(session, 'abort')
     },
 
+    /** Any open session, one writing a Reply included. */
+    any(): Session | undefined {
+      return open.values().next().value
+    },
+
     async closed(sessionId: string) {
       await Promise.all(closing.get(sessionId) ?? new Set<Promise<void>>())
     },

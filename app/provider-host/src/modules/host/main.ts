@@ -147,6 +147,30 @@ export async function runHost(
     }
   }
 
+  async function readUsage({
+    requestId,
+    vendorProgram,
+    asked,
+  }: Extract<HostCommand, {type: 'usage.read'}>) {
+    try {
+      await driver.readUsage(vendorProgram, asked)
+      port.postMessage({
+        type: 'USAGE_READ_FINISHED',
+        requestId,
+        outcome: {ok: true},
+      })
+    } catch (error) {
+      port.postMessage({
+        type: 'USAGE_READ_FINISHED',
+        requestId,
+        outcome: {
+          ok: false,
+          message: error instanceof Error ? error.message : String(error),
+        },
+      })
+    }
+  }
+
   async function cut(command: Extract<HostCommand, {type: 'session.cut'}>) {
     const {treeId, replyId, session, subagentIds, vendorProgram} = command
 
@@ -334,6 +358,9 @@ export async function runHost(
       case 'sandbox.probe':
         void driver.probeSandbox(command.vendorProgram).catch(() => undefined)
         break
+      case 'usage.read':
+        void readUsage(command)
+        break
     }
   }
 
@@ -343,6 +370,10 @@ export async function runHost(
 
   driver.onSandboxProbed(probed => {
     port.postMessage({type: 'SANDBOX_PROBED', ...probed})
+  })
+
+  driver.onUsage(report => {
+    port.postMessage({type: 'USAGE', report})
   })
 
   driver.onMcpServerStatus(status => {

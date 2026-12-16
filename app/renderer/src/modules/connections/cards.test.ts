@@ -13,6 +13,7 @@ import {
   cardOf,
   switchedAccount,
   withFailure,
+  withUsageRefresh,
 } from './cards'
 
 const url = 'https://claude.com/cai/oauth/authorize?code=true&state=s'
@@ -50,6 +51,7 @@ const snapshot: AppEvent = {
     },
   ],
   models: {claude: [], chatgpt: []},
+  usage: {claude: null, chatgpt: null},
   lastModel: null,
   signIn: null,
   settings: DEFAULT_SETTINGS,
@@ -140,7 +142,12 @@ it('shows a failure until connecting starts again', () => {
   const failed = fold([
     snapshot,
     {type: 'SIGN_IN_STEP', provider: 'claude', step: 'check-plan'},
-    {type: 'SIGN_IN_FINISHED', provider: 'claude', outcome: 'failed', failure},
+    {
+      type: 'SIGN_IN_FINISHED',
+      provider: 'claude',
+      outcome: 'failed',
+      failure,
+    },
   ])
 
   expect(cardOf(failed, 'claude')).toEqual({kind: 'failed', failure})
@@ -238,6 +245,61 @@ it('follows the last-used Model from the SNAPSHOT, then from each send', () => {
     applyConnectionEvent(loaded, {type: 'LAST_MODEL_CHANGED', model: next})
       .lastModel
   ).toEqual(next)
+})
+
+const read = {
+  windows: [
+    {
+      id: 'five-hour',
+      minutes: 300,
+      model: null,
+      usedPercent: 40,
+      resetsAt: null,
+    },
+  ],
+  onCredits: false,
+  readable: true,
+  updatedAt: '2026-12-15T12:00:00.000Z',
+}
+
+it("keeps each Provider's usage from the SNAPSHOT, then from each update", () => {
+  const loaded = fold([{...snapshot, usage: {claude: read, chatgpt: null}}])
+
+  expect(loaded.usage).toEqual({claude: read, chatgpt: null})
+
+  const later = {...read, updatedAt: '2026-12-15T12:05:00.000Z'}
+
+  expect(
+    applyConnectionEvent(loaded, {
+      type: 'USAGE_UPDATED',
+      provider: 'chatgpt',
+      usage: later,
+    }).usage
+  ).toEqual({claude: read, chatgpt: later})
+})
+
+it("forgets a Provider's failed Refresh when its own new figure comes, not another Provider's", () => {
+  const loaded = fold([{...snapshot, usage: {claude: read, chatgpt: read}}])
+
+  const failed = (['claude', 'chatgpt'] as const).reduce(
+    (state, provider) =>
+      withUsageRefresh(
+        withUsageRefresh(state, provider, {type: 'refreshAsked'}),
+        provider,
+        {type: 'refreshFailed', error: 'The read timed out.'}
+      ),
+    loaded
+  )
+
+  const updated = applyConnectionEvent(failed, {
+    type: 'USAGE_UPDATED',
+    provider: 'claude',
+    usage: read,
+  })
+
+  expect(updated.refreshes).toEqual({
+    chatgpt: {status: 'failed', error: 'The read timed out.'},
+  })
 })
 
 const signedOut: AppEvent = {

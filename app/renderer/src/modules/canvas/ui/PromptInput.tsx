@@ -10,6 +10,7 @@ import {PermissionModeLabel, useTreeMode} from '#modules/permissions/main'
 import {useSettings} from '#modules/settings/main'
 import {WorkInFolderDialog} from '#modules/tree-files/main'
 import {useTree} from '#modules/trees/main'
+import {InputUsage} from '#modules/usage/main'
 import {FieldError} from '#shadcn/ui/field'
 import {
   InputGroup,
@@ -291,6 +292,7 @@ export function PromptInput({
           <div className="ml-auto flex items-center gap-1">
             <AttachButton onPicked={adds.attach} />
             <TreePermissionModeLabel treeId={treeId} />
+            <InputUsage picked={selected} />
             <ModelPicker pick={pick} onPick={model => updateDraft({model})} />
             <SendOrStop
               treeId={treeId}

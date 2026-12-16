@@ -92,6 +92,7 @@ export function fakeMain(options: FakeMainOptions = {}) {
         adminAsks: [],
         providers: [],
         models: {claude: [], chatgpt: []},
+        usage: {claude: null, chatgpt: null},
         lastModel: null,
         signIn: null,
         settings: {...settings},

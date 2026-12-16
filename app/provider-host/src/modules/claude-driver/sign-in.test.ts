@@ -67,6 +67,7 @@ function deps(overrides: Partial<ClaudeSignInDeps> = {}) {
     learnModels: vi.fn<ClaudeSignInDeps['learnModels']>(),
     hostEnv: async () => HOST_ENV,
     closeSessions: async () => undefined,
+    reportUsage: vi.fn<ClaudeSignInDeps['reportUsage']>(),
     timeoutMs: 10_000,
     ...overrides,
   } satisfies ClaudeSignInDeps
@@ -192,6 +193,55 @@ it('starts the login and the plan read in the host’s environment for the reque
 
   expect(loginEnv?.DEVELOPER_DIR).toBe('/data/developer/named')
   expect(session?.env.DEVELOPER_DIR).toBe('/data/developer/named')
+})
+
+it('reads usage with the plan, and tells it once connected', async () => {
+  const usage = {answer: {rate_limits: null}}
+  const told: string[] = []
+
+  const used = deps({
+    hostEnv: answering('yes'),
+    readAccount: vi.fn<ClaudeSignInDeps['readAccount']>(async () => ({
+      ...read(maxAccount),
+      usage,
+    })),
+    reportUsage: vi.fn<ClaudeSignInDeps['reportUsage']>(() => {
+      told.push('usage')
+    }),
+  })
+
+  await connect(createClaudeSignIn(used), update => {
+    if (update.type === 'SIGN_IN_FINISHED') told.push(update.outcome)
+  })
+
+  expect(used.readAccount).toHaveBeenCalledWith(
+    expect.objectContaining({readUsage: true})
+  )
+  expect(used.reportUsage).toHaveBeenCalledWith(usage)
+  expect(told).toEqual(['connected', 'usage'])
+})
+
+it('connects when the usage read at connect failed', async () => {
+  const used = deps({hostEnv: answering('yes')})
+
+  const updates = await connect(createClaudeSignIn(used))
+
+  expect(updates.at(-1)).toMatchObject({outcome: 'connected'})
+  expect(used.reportUsage).not.toHaveBeenCalled()
+})
+
+it('tells no usage for an account it refuses', async () => {
+  const used = deps({
+    hostEnv: answering('yes'),
+    readAccount: vi.fn<ClaudeSignInDeps['readAccount']>(async () => ({
+      ...read({subscriptionType: 'Claude API'}),
+      usage: {answer: {rate_limits: null}},
+    })),
+  })
+
+  await connect(createClaudeSignIn(used))
+
+  expect(used.reportUsage).not.toHaveBeenCalled()
 })
 
 it('closes the warm `claude`s as the sign-in starts, and reads the plan only once they have ended', async () => {

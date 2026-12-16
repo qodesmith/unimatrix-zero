@@ -28,10 +28,15 @@ import {eq} from 'drizzle-orm'
 
 import {createModels} from './models'
 import {createProgramTrouble} from './program-trouble'
+import {createReadyAsks} from './ready-asks'
+import {createUsage} from './usage'
 
 interface ConnectionsOptions {
   db: Database
-  hosts: Pick<ProviderHosts, 'connect' | 'send' | 'stop' | 'signOut'>
+  hosts: Pick<
+    ProviderHosts,
+    'connect' | 'send' | 'stop' | 'signOut' | 'readUsage'
+  >
   replies: {
     runningOn: (provider: ProviderId) => number
     stopAllOn: (provider: ProviderId, why: RunFailure) => void
@@ -67,6 +72,8 @@ export function createConnections({
 }: ConnectionsOptions) {
   const {providers} = schema
   const {modelsOf, applyModels, markNeedsAppUpdate} = createModels(db, publish)
+  const usage = createUsage({db, publish, now, readUsage: hosts.readUsage})
+  const askOnReady = createReadyAsks({hosts, requestFor, onReady})
   const hostStatuses = new Map<ProviderId, HostStatus>()
   const capabilities = new Map<ProviderId, Capabilities>()
   const sandboxes = new Map<ProviderId, SandboxAvailability>()
@@ -133,6 +140,8 @@ export function createConnections({
   }
 
   function save(provider: ProviderId, account: Account) {
+    if (accountOf(provider)?.email !== account.email) usage.forget(provider)
+
     db.insert(providers)
       .values({provider, ...account, connectedAt: now()})
       .onConflictDoUpdate({
@@ -164,18 +173,6 @@ export function createConnections({
     }
   }
 
-  function ask(provider: ProviderId, type: 'models.list' | 'sandbox.probe') {
-    const vendorProgram = requestFor(provider)
-
-    if (!vendorProgram) return
-
-    try {
-      hosts.send(provider, {type, vendorProgram})
-    } catch {
-      // The next time the host is ready asks again.
-    }
-  }
-
   function finish(provider: ProviderId, update: SignInFinished) {
     signIn = null
 
@@ -190,9 +187,7 @@ export function createConnections({
 
     if (update.outcome === 'connected') {
       publishStatus(provider)
-      ask(provider, 'models.list')
-      ask(provider, 'sandbox.probe')
-      onReady(provider)
+      askOnReady(provider)
     }
   }
 
@@ -254,6 +249,7 @@ export function createConnections({
     sandboxes.delete(provider)
     db.delete(providers).where(eq(providers.provider, provider)).run()
     publish({type: 'MODELS_CHANGED', provider, models: []})
+    publish({type: 'USAGE_UPDATED', provider, usage: null})
     publishStatus(provider)
 
     await downloadStopped
@@ -276,7 +272,12 @@ export function createConnections({
         chatgpt: modelsOf('chatgpt'),
       }
 
-      return {providers: ProviderIdSchema.options.map(statusOf), models, signIn}
+      return {
+        providers: ProviderIdSchema.options.map(statusOf),
+        models,
+        usage: usage.all(),
+        signIn,
+      }
     },
 
     readyProviders(): ProviderId[] {
@@ -375,13 +376,12 @@ export function createConnections({
 
       if (status !== 'ready') return
 
-      ask(provider, 'models.list')
-      ask(provider, 'sandbox.probe')
-      onReady(provider)
+      askOnReady(provider)
     },
 
     applyModels,
     applySandbox,
+    applyUsage: usage.applyUsage,
 
     signedOut: isSignedOut,
 
@@ -413,6 +413,20 @@ export function createConnections({
       }
 
       markSignedOut(provider, 'user')
+    },
+
+    async refreshUsage(provider: ProviderId) {
+      signedInOrThrow(provider)
+
+      const request = requestFor(provider)
+
+      if (hostStatuses.get(provider) !== 'ready' || !request) {
+        throw new Error(
+          `${PROVIDER_NAMES[provider]} isn’t running, so its usage can’t be refreshed now.`
+        )
+      }
+
+      await usage.refresh(provider, request)
     },
 
     /** The Trees stay; only the app's link to the Provider goes. */

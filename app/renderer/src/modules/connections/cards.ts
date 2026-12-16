@@ -1,3 +1,7 @@
+import type {
+  UsageRefreshEvent,
+  UsageRefreshState,
+} from './usage-refresh/machine'
 import type {AppEvent} from '@uz/contract/events'
 import type {
   Account,
@@ -7,9 +11,15 @@ import type {
   ProviderStatus,
   SignInFailure,
   SignInStep,
+  Usage,
 } from '@uz/contract/providers'
 
 import {ProviderIdSchema} from '@uz/contract/providers'
+
+import {
+  initialUsageRefresh,
+  usageRefreshTransition,
+} from './usage-refresh/machine'
 
 export type Card =
   | {kind: 'idle'}
@@ -30,6 +40,8 @@ export interface ConnectionsState {
   failures: Partial<Record<ProviderId, SignInFailure>>
   models: Record<ProviderId, Model[]>
   lastModel: ModelChoice | null
+  usage: Record<ProviderId, Usage | null>
+  refreshes: Partial<Record<ProviderId, UsageRefreshState>>
 }
 
 export const NOT_LOADED: ConnectionsState = {
@@ -48,12 +60,37 @@ export const NOT_LOADED: ConnectionsState = {
   failures: {},
   models: {claude: [], chatgpt: []},
   lastModel: null,
+  usage: {claude: null, chatgpt: null},
+  refreshes: {},
 }
 
-function withoutFailure(state: ConnectionsState, provider: ProviderId) {
+function without<T>(
+  record: Partial<Record<ProviderId, T>>,
+  provider: ProviderId
+) {
   return Object.fromEntries(
-    Object.entries(state.failures).filter(([id]) => id !== provider)
+    Object.entries(record).filter(([id]) => id !== provider)
   )
+}
+
+/** The same state back when the event moves nothing. */
+export function withUsageRefresh(
+  state: ConnectionsState,
+  provider: ProviderId,
+  event: UsageRefreshEvent
+): ConnectionsState {
+  const before = state.refreshes[provider] ?? initialUsageRefresh
+  const after = usageRefreshTransition(before, event)
+
+  if (after === before) return state
+
+  return {
+    ...state,
+    refreshes:
+      after.status === 'idle'
+        ? without(state.refreshes, provider)
+        : {...state.refreshes, [provider]: after},
+  }
 }
 
 export function withFailure(
@@ -78,7 +115,18 @@ export function applyConnectionEvent(
       failures: {},
       models: event.models,
       lastModel: event.lastModel,
+      usage: event.usage,
+      refreshes: state.refreshes,
     }
+  }
+
+  if (event.type === 'USAGE_UPDATED') {
+    const updated = {
+      ...state,
+      usage: {...state.usage, [event.provider]: event.usage},
+    }
+
+    return withUsageRefresh(updated, event.provider, {type: 'usageUpdated'})
   }
 
   if (event.type === 'MODELS_CHANGED') {
@@ -107,7 +155,7 @@ export function applyConnectionEvent(
       pasting:
         event.step === 'paste-code' ||
         (state.pasting && state.signIn?.provider === event.provider),
-      failures: withoutFailure(state, event.provider),
+      failures: without(state.failures, event.provider),
     }
   }
 
@@ -117,7 +165,7 @@ export function applyConnectionEvent(
       ...state,
       signIn: null,
       pasting: false,
-      failures: withoutFailure(state, event.provider),
+      failures: without(state.failures, event.provider),
     }
 
     return event.outcome === 'failed'

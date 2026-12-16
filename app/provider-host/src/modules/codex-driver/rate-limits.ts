@@ -1,5 +1,5 @@
 import type {RateLimitReachedType} from './protocol/v2/RateLimitReachedType'
-import type {RateLimits} from './wire'
+import type {RateLimits} from './rate-limit-wire'
 
 /** A plain usage limit: credits and spend caps lift on no window's reset. */
 const WINDOWED = 'rate_limit_reached' satisfies RateLimitReachedType

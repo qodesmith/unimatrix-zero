@@ -7,7 +7,7 @@ import type {
   SandboxProbed,
   StartReplyEvent,
 } from '@uz/contract/host'
-import type {Model} from '@uz/contract/providers'
+import type {Model, UsageReport} from '@uz/contract/providers'
 import type {ProgramTarget} from '@uz/vendor-program'
 
 import {createFakeDriver} from '#modules/fake-driver/main'
@@ -257,6 +257,74 @@ it('tells main what each probe of the Sandbox finds, with the mode of the Reply 
   expect(main.sent.slice(1)).toEqual([
     {type: 'SANDBOX_PROBED', sandbox: off},
     {type: 'SANDBOX_PROBED', sandbox: off, replyMode: 'supervised'},
+  ])
+})
+
+const usageReport: UsageReport = {
+  windows: [
+    {
+      id: 'five_hour',
+      minutes: 300,
+      model: null,
+      usedPercent: 34,
+      resetsAt: '2026-12-15T20:00:00.000Z',
+    },
+  ],
+  partial: false,
+  onCredits: false,
+  readable: true,
+}
+
+it('reads usage as main asks, telling main each report and then that the read finished, or with the driver’s words when it failed', async () => {
+  const main = fakeMain()
+  const asked: unknown[] = []
+  const listeners: ((report: UsageReport) => void)[] = []
+
+  const outcomes = [
+    async () => {
+      for (const listener of listeners) listener(usageReport)
+    },
+    async () => {
+      throw new Error('Claude didn’t answer')
+    },
+  ]
+
+  await runHost(main.port, 'claude', () => ({
+    ...createFakeDriver({delayMs: 0}),
+    onUsage: listener => listeners.push(listener),
+    async readUsage(...input) {
+      asked.push(input)
+      await outcomes.shift()?.()
+    },
+  }))
+
+  main.command({
+    type: 'usage.read',
+    requestId: 'r1',
+    vendorProgram,
+    asked: true,
+  })
+  await expect.poll(() => main.sent.length).toBe(3)
+  main.command({
+    type: 'usage.read',
+    requestId: 'r2',
+    vendorProgram,
+    asked: false,
+  })
+  await expect.poll(() => main.sent.length).toBe(4)
+
+  expect(asked).toEqual([
+    [vendorProgram, true],
+    [vendorProgram, false],
+  ])
+  expect(main.sent.slice(1)).toEqual([
+    {type: 'USAGE', report: usageReport},
+    {type: 'USAGE_READ_FINISHED', requestId: 'r1', outcome: {ok: true}},
+    {
+      type: 'USAGE_READ_FINISHED',
+      requestId: 'r2',
+      outcome: {ok: false, message: 'Claude didn’t answer'},
+    },
   ])
 })
 
