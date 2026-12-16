@@ -157,7 +157,7 @@ One of the plan limits a Provider reports for the account: how much of it is use
 _Avoid_: Quota, rate limit, the Model's limit, Context window (that is tokens in one Thread)
 
 **Limit card**:
-What an Input becomes while a full Usage window limits its picked Model: it names the limit and when it resets, keeps the draft, and offers to continue with a Model on the other Provider. Picking a Model the limit doesn't hold brings the Input back with its draft.
+What an Input becomes while a full Usage window limits its picked Model: it names the limit and when it resets, keeps the draft, and offers to continue with a Model on the other Provider.
 _Avoid_: Limit banner, blocked Input, limit screen
 
 **Refresh session**:
