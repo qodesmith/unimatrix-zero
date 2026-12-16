@@ -1,6 +1,10 @@
 import type {ProviderId} from '@uz/contract/providers'
 
-import {useConnections, useUsageRefresh} from '#modules/connections/main'
+import {
+  useConnections,
+  useProviderStatus,
+  useUsageRefresh,
+} from '#modules/connections/main'
 import {useOnline} from '#modules/online/main'
 import {useNow} from '#modules/trees/main'
 import {Button} from '#shadcn/ui/button'
@@ -24,12 +28,16 @@ function refreshView(refresh: ReturnType<typeof useUsageRefresh>['state']) {
   }
 }
 
-/** How fresh the figure is, and ⟳ Refresh where the Provider can be read. */
+/**
+ * How fresh the figure is, and ⟳ Refresh where the Provider can be read and
+ * is signed in.
+ */
 export function Freshness({provider}: {provider: ProviderId}) {
   const {state} = useConnections()
   const {state: refresh, refresh: refreshUsage} = useUsageRefresh(provider)
   const online = useOnline()
   const now = useNow()
+  const signedOut = useProviderStatus(provider) === 'signed-out'
   const usage = state.usage[provider]
   const {refreshing, error} = refreshView(refresh)
   const refreshFailed = error !== null
@@ -51,7 +59,7 @@ export function Freshness({provider}: {provider: ProviderId}) {
       ) : (
         line
       )}
-      {(usage?.readable ?? true) && (
+      {(usage?.readable ?? true) && !signedOut && (
         <Button
           variant="ghost"
           size="icon-xs"

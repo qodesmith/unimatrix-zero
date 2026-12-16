@@ -197,14 +197,20 @@ it('closes its `claude` once idle by ending its input and waiting for it to exit
   expect(claude?.closedThroughSdk).toBe(false)
 })
 
-it('closes its `claude` before a sign-out', async () => {
+it('closes its `claude`, and one whose read failed, at once before a sign-out', async () => {
   const claudes = fakeClaudes()
   const {driver} = setUp(claudes)
+  claudes.answers.push(async () => {
+    throw new Error('Query closed before response received')
+  })
+  await expect(driver.readUsage(vendorProgram, true)).rejects.toThrow(
+    'Query closed before response received'
+  )
   await driver.readUsage(vendorProgram, true)
 
   await expect(driver.signOut(vendorProgram)).rejects.toThrow('ENOENT')
 
-  expect(claudes.opened[0]?.inputEnded).toBe(true)
+  expect(claudes.opened.map(claude => claude.inputEnded)).toEqual([true, true])
 })
 
 it('says the Provider can no longer be read once the SDK drops the experimental read', async () => {
@@ -218,9 +224,9 @@ it('says the Provider can no longer be read once the SDK drops the experimental 
   ])
 })
 
-it('fails a read with what went wrong', async () => {
+it('fails a read with what went wrong, keeps its `claude` open until idle, and reads next on a fresh one', async () => {
   const claudes = fakeClaudes()
-  const {driver, reports} = setUp(claudes)
+  const {driver, reports, refreshIdle} = setUp(claudes)
   claudes.answers.push(async () => {
     throw new Error('Query closed before response received')
   })
@@ -228,5 +234,14 @@ it('fails a read with what went wrong', async () => {
   await expect(driver.readUsage(vendorProgram, true)).rejects.toThrow(
     'Query closed before response received'
   )
-  expect(reports).toEqual([])
+  await driver.readUsage(vendorProgram, true)
+
+  expect(reports).toEqual([READ])
+  const [failed, fresh] = claudes.opened
+  expect(failed?.reads).toBe(1)
+  expect(fresh?.reads).toBe(1)
+  expect(failed?.inputEnded).toBe(false)
+
+  refreshIdle.pass()
+  await expect.poll(() => failed?.inputEnded).toBe(true)
 })

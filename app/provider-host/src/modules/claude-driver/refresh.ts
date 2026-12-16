@@ -24,9 +24,12 @@ interface RefreshDeps {
  */
 export function createRefreshSession({open, whenIdle}: RefreshDeps) {
   let current: Held | null = null
+  const unclosed = new Set<Held>()
 
   async function close(held: Held) {
     if (current === held) current = null
+
+    unclosed.delete(held)
 
     held.wake?.()
     held.wake = null
@@ -41,6 +44,18 @@ export function createRefreshSession({open, whenIdle}: RefreshDeps) {
     if (current === held) current = null
 
     held.closeSoon = true
+  }
+
+  /**
+   * Takes no new read. A `claude` that opened still waits out its idle time,
+   * so a token refresh it began completes.
+   */
+  async function fail(held: Held) {
+    if (current === held) current = null
+
+    const opened = await held.session.then(() => true).catch(() => false)
+
+    if (!opened) held.closeSoon = true
   }
 
   function release(held: Held) {
@@ -68,6 +83,7 @@ export function createRefreshSession({open, whenIdle}: RefreshDeps) {
         closeSoon: false,
         closed: Promise.withResolvers(),
       }
+      unclosed.add(current)
     }
 
     const held = current
@@ -95,24 +111,24 @@ export function createRefreshSession({open, whenIdle}: RefreshDeps) {
       try {
         await readOn(await held.session)
       } catch (error) {
-        retire(held)
+        await fail(held)
         throw error
       } finally {
         release(held)
       }
     },
 
-    /** Resolves once it has closed, after any read on it ends. */
+    /** Resolves once each has closed, after any read on it ends. */
     async closeAll() {
-      const held = current
+      const all = [...unclosed]
 
-      if (!held) return
+      for (const held of all) {
+        retire(held)
 
-      retire(held)
+        if (held.reads === 0) void close(held)
+      }
 
-      if (held.reads === 0) void close(held)
-
-      await held.closed.promise
+      await Promise.all(all.map(async held => held.closed.promise))
     },
   }
 }

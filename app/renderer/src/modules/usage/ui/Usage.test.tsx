@@ -277,6 +277,21 @@ describe('the sidebar’s Usage section', () => {
       .not.toBeInTheDocument()
   })
 
+  it('lists a signed-out Provider’s last figures with no Refresh until it signs in again', async () => {
+    const main = await renderUsage(<UsageSection />, {
+      usage: {claude: read(), chatgpt: read()},
+      chatgpt: 'signed-out',
+    })
+
+    const chatgpt = region('ChatGPT')
+    await expect.element(chatgpt.getByText('Updated 4 min ago')).toBeVisible()
+    const refresh = chatgpt.getByRole('button', {name: 'Refresh ChatGPT usage'})
+    await expect.element(refresh).not.toBeInTheDocument()
+
+    main.tell({type: 'PROVIDER_STATUS', ...status('chatgpt')})
+    await expect.element(refresh).toBeVisible()
+  })
+
   it('says when Replies spend usage credits', async () => {
     await renderUsage(<UsageSection />, {
       usage: {claude: read({onCredits: true}), chatgpt: null},

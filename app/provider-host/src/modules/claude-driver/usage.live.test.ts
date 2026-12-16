@@ -1,4 +1,8 @@
-import type {SignInRequest} from '@uz/contract/host'
+import type {
+  ReplyRequest,
+  SignInRequest,
+  StartReplyEvent,
+} from '@uz/contract/host'
 import type {UsageReport} from '@uz/contract/providers'
 
 import {heldIdle} from '#modules/test-idle/main'
@@ -59,6 +63,40 @@ function liveDriver() {
   }
 }
 
+function replyRequest(tree: string): ReplyRequest {
+  return {
+    treeId: RECORDED_TREE_ID,
+    replyId: crypto.randomUUID(),
+    model: 'haiku',
+    systemPrompt: 'You answer in as few words as you can.',
+    prompt: {
+      text: 'Reply with the single word TEAL.',
+      attachments: [],
+      messageId: crypto.randomUUID(),
+    },
+    vendorProgram,
+    workingCopy: tree,
+    session: null,
+    thread: [],
+    subagentIds: [],
+    compactionSettings: {auto: true, threshold: null},
+    systemPromptChanged: false,
+    tools: TOOLS_BUT_SUBAGENTS,
+    mcpServers: [],
+    permissionMode: 'full-access',
+    hiddenFolders: [],
+    treesFolder: '/trees',
+    workingCopiesFolder: '/working-copies',
+    attachmentFolders: {
+      own: '/tree-attachments/own',
+      all: '/tree-attachments',
+    },
+    skills: [],
+    skillRoots: [],
+    grants: [],
+  }
+}
+
 function idsOf(report: UsageReport | undefined) {
   return report?.windows.map(window => window.id) ?? []
 }
@@ -92,37 +130,7 @@ describe.skipIf(!program)('a live Claude', () => {
 
     try {
       const events = await Array.fromAsync(
-        live.driver.startReply({
-          treeId: RECORDED_TREE_ID,
-          replyId: crypto.randomUUID(),
-          model: 'haiku',
-          systemPrompt: 'You answer in as few words as you can.',
-          prompt: {
-            text: 'Reply with the single word TEAL.',
-            attachments: [],
-            messageId: crypto.randomUUID(),
-          },
-          vendorProgram,
-          workingCopy: tree,
-          session: null,
-          thread: [],
-          subagentIds: [],
-          compactionSettings: {auto: true, threshold: null},
-          systemPromptChanged: false,
-          tools: TOOLS_BUT_SUBAGENTS,
-          mcpServers: [],
-          permissionMode: 'full-access',
-          hiddenFolders: [],
-          treesFolder: '/trees',
-          workingCopiesFolder: '/working-copies',
-          attachmentFolders: {
-            own: '/tree-attachments/own',
-            all: '/tree-attachments',
-          },
-          skills: [],
-          skillRoots: [],
-          grants: [],
-        })
+        live.driver.startReply(replyRequest(tree))
       )
 
       expect(events.at(-1)).toMatchObject({status: 'complete'})
@@ -132,6 +140,43 @@ describe.skipIf(!program)('a live Claude', () => {
         expect(report.partial).toBe(true)
         expect(idsOf(report)).toEqual(['five_hour', 'seven_day'])
       }
+    } finally {
+      await live.done()
+      fs.rmSync(tree, {recursive: true, force: true})
+    }
+  }, 120_000)
+
+  it('[dep:claude-usage-read] reads on a `claude` writing a Reply, and the Reply finishes', async () => {
+    const live = liveDriver()
+
+    const tree = fs.realpathSync(
+      fs.mkdtempSync(path.join(os.tmpdir(), 'uz-live-tree-'))
+    )
+
+    try {
+      const deltas: string[] = []
+      let reading: Promise<void> | null = null
+      let finished: StartReplyEvent | null = null
+
+      for await (const event of live.driver.startReply(replyRequest(tree))) {
+        if (event.type === 'TEXT_DELTA') {
+          deltas.push(event.delta)
+          reading ??= live.driver.readUsage(vendorProgram, false)
+        }
+
+        finished = event
+      }
+
+      await reading
+
+      expect(finished).toMatchObject({status: 'complete'})
+      expect(deltas.join('')).toMatch(/TEAL/iv)
+      expect(live.exits).toHaveLength(1)
+      const read = live.reports.find(report => !report.partial)
+      expect(read).toMatchObject({readable: true})
+      expect(idsOf(read)).toEqual(
+        expect.arrayContaining(['five_hour', 'seven_day'])
+      )
     } finally {
       await live.done()
       fs.rmSync(tree, {recursive: true, force: true})
