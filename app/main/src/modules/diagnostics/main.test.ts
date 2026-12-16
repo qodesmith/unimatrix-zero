@@ -1,0 +1,365 @@
+import type {Recorded} from './main'
+import type {DiagnosticEntry, StackFrame} from '@uz/contract/diagnostics'
+import type {AppEvent} from '@uz/contract/events'
+import type {Event as ElectronEvent, RenderProcessGoneDetails} from 'electron'
+
+import {fromPartial} from '@total-typescript/shoehorn'
+import {DiagnosticsExportSchema, aboutOf} from '@uz/contract/diagnostics'
+import {MIB} from '@uz/contract/sizes'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import {pathToFileURL} from 'node:url'
+import {afterEach, beforeEach, expect, it} from 'vitest'
+
+import {
+  RELOAD_GUARD_MS,
+  rootsOf,
+  startDiagnostics,
+  watchRendererCrashes,
+} from './main'
+
+let root: string
+let folder: string
+let clock: Date
+
+beforeEach(() => {
+  root = fs.mkdtempSync(path.join(os.tmpdir(), 'uz-diagnostics-'))
+  folder = path.join(root, 'logs')
+  clock = new Date('2026-12-01T09:00:00.000Z')
+})
+
+afterEach(() => {
+  fs.rmSync(root, {recursive: true, force: true})
+})
+
+function launch(appVersion = '1.2.0', roots: string[] = []) {
+  return startDiagnostics({
+    folder,
+    about: aboutOf({
+      appVersion,
+      electronVersion: '45.4.1',
+      platform: 'darwin',
+      arch: 'arm64',
+    }),
+    roots,
+    now: () => clock,
+  })
+}
+
+function exported(diagnostics: ReturnType<typeof launch>) {
+  return DiagnosticsExportSchema.parse(JSON.parse(diagnostics.text())).entries
+}
+
+it('records a launch that never quit cleanly once, as a main crash from that launch’s version, and shows its Band', () => {
+  launch('1.2.0')
+  clock = new Date('2026-12-02T09:00:00.000Z')
+
+  const next = launch('1.3.0')
+
+  expect(next.crash()).toEqual({process: 'main'})
+  expect(exported(next)).toEqual([
+    expect.objectContaining({
+      appVersion: '1.2.0',
+      process: 'main',
+      fatal: true,
+      exit: {reason: 'unclean-quit', code: null},
+    }),
+  ])
+
+  next.quitCleanly()
+  const after = launch('1.3.0')
+
+  expect(after.crash()).toBeNull()
+  expect(exported(after)).toHaveLength(1)
+})
+
+const DAY_MS = 24 * 60 * 60 * 1000
+
+function caught(errorClass: string): Recorded {
+  return {
+    process: 'renderer',
+    provider: null,
+    fatal: false,
+    exit: null,
+    errorClass,
+    code: null,
+    causes: [],
+    frames: [],
+  }
+}
+
+function later(ms: number) {
+  clock = new Date(clock.getTime() + ms)
+}
+
+it('drops at launch an entry more than 14 days old, and keeps one exactly 14 days old', () => {
+  const first = launch()
+  first.record(caught('RangeError'))
+  later(1)
+  first.record(caught('TypeError'))
+  first.quitCleanly()
+  later(14 * DAY_MS)
+
+  expect(exported(launch()).map(({errorClass}) => errorClass)).toEqual([
+    'TypeError',
+  ])
+})
+
+const LINE_BYTES = 1024
+
+/** An entry an earlier launch wrote, its line padded to `LINE_BYTES`. */
+function writtenLine(errorClass: string, at: Date) {
+  const entry: DiagnosticEntry = {
+    at: at.toISOString(),
+    launchedAt: at.toISOString(),
+    appVersion: '1.2.0',
+    ...caught(errorClass),
+  }
+
+  for (let count = 1; count <= 30; count += 1) {
+    const frames: StackFrame[] = Array.from({length: count}, () => ({
+      module: 'main/dist/index.mjs',
+      function: 'f',
+      line: 1,
+      column: 1,
+    }))
+
+    let short = LINE_BYTES - `${JSON.stringify({...entry, frames})}\n`.length
+
+    if (short < 0 || short > 99 * count) continue
+
+    for (const frame of frames) {
+      const grow = Math.min(short, 99)
+      frame.function += 'f'.repeat(grow)
+      short -= grow
+    }
+
+    return `${JSON.stringify({...entry, frames})}\n`
+  }
+
+  throw new Error(`No entry fills ${LINE_BYTES} bytes.`)
+}
+
+/** `count` entries a millisecond apart, the oldest first and named `Oldest`. */
+function writeEntries(count: number) {
+  const start = clock.getTime() - DAY_MS
+
+  const lines = Array.from({length: count}, (_, index) =>
+    writtenLine(index === 0 ? 'Oldest' : 'Newer', new Date(start + index))
+  )
+
+  fs.mkdirSync(folder, {recursive: true})
+  fs.writeFileSync(path.join(folder, 'diagnostics.jsonl'), lines.join(''))
+}
+
+function fileSize() {
+  return fs.statSync(path.join(folder, 'diagnostics.jsonl')).size
+}
+
+const FILLS_5_MB = (5 * MIB) / LINE_BYTES
+
+it('keeps at launch every entry when they fill 5 MB exactly', () => {
+  writeEntries(FILLS_5_MB)
+
+  const entries = exported(launch())
+
+  expect(entries).toHaveLength(FILLS_5_MB)
+  expect(fileSize()).toBe(5 * MIB)
+})
+
+it('drops at launch the oldest entry once they pass 5 MB', () => {
+  writeEntries(FILLS_5_MB + 1)
+
+  const entries = exported(launch())
+
+  expect(entries).toHaveLength(FILLS_5_MB)
+  expect(entries[0]?.errorClass).toBe('Newer')
+  expect(fileSize()).toBe(5 * MIB)
+})
+
+it('drops the oldest entry when a new one takes Diagnostics past 5 MB', () => {
+  writeEntries(FILLS_5_MB)
+  const diagnostics = launch()
+
+  diagnostics.record(caught('Newest'))
+
+  const entries = exported(diagnostics)
+  expect(entries[0]?.errorClass).toBe('Newer')
+  expect(entries.at(-1)?.errorClass).toBe('Newest')
+  expect(fileSize()).toBeLessThanOrEqual(5 * MIB)
+})
+
+it('drops an entry that turned 14 days old while the app stayed open', () => {
+  const diagnostics = launch()
+  diagnostics.record(caught('RangeError'))
+  later(14 * DAY_MS + 1)
+
+  diagnostics.record(caught('TypeError'))
+
+  expect(exported(diagnostics).map(({errorClass}) => errorClass)).toEqual([
+    'TypeError',
+  ])
+})
+
+function watchedWindow() {
+  const diagnostics = launch()
+  const published: AppEvent[] = []
+
+  const listeners: ((
+    event: ElectronEvent,
+    details: RenderProcessGoneDetails
+  ) => void)[] = []
+
+  let reloads = 0
+
+  watchRendererCrashes({
+    contents: {
+      on: (_event, listener) => {
+        listeners.push(listener)
+      },
+      reload: () => {
+        reloads += 1
+      },
+    },
+    diagnostics,
+    publish: event => {
+      published.push(event)
+    },
+    now: () => clock,
+  })
+
+  return {
+    diagnostics,
+    published,
+    gone(reason: RenderProcessGoneDetails['reason'], exitCode = 0) {
+      for (const listener of listeners) {
+        listener(fromPartial<ElectronEvent>({}), {reason, exitCode})
+      }
+    },
+    reloads: () => reloads,
+  }
+}
+
+it('records a renderer crash, shows its Band and reloads the window', () => {
+  const window = watchedWindow()
+
+  window.gone('crashed', 11)
+
+  expect(exported(window.diagnostics)).toEqual([
+    expect.objectContaining({
+      process: 'renderer',
+      fatal: true,
+      exit: {reason: 'crashed', code: 11},
+    }),
+  ])
+  expect(window.diagnostics.crash()).toEqual({process: 'renderer'})
+  expect(window.published).toEqual([
+    {type: 'CRASH_CHANGED', crash: {process: 'renderer'}},
+  ])
+  expect(window.reloads()).toBe(1)
+})
+
+it('neither records nor reloads a renderer that exited cleanly', () => {
+  const window = watchedWindow()
+
+  window.gone('clean-exit')
+
+  expect(exported(window.diagnostics)).toEqual([])
+  expect(window.diagnostics.crash()).toBeNull()
+  expect(window.reloads()).toBe(0)
+})
+
+it.each([
+  ['leaves the window crashed when it crashes again just under', -1, 1],
+  ['reloads the window again when it crashes again', 0, 2],
+])(
+  '%s 10 s after its reload, so a crash at load never loops',
+  (_case, offset, reloads) => {
+    const window = watchedWindow()
+    window.gone('crashed')
+    later(RELOAD_GUARD_MS + offset)
+
+    window.gone('oom')
+
+    expect(exported(window.diagnostics)).toHaveLength(2)
+    expect(window.reloads()).toBe(reloads)
+  }
+)
+
+it('records an error main threw by its class and main’s own frames, never its message', () => {
+  const appFolder = path.join(root, 'Unimatrix Zero', 'app')
+  const diagnostics = launch('1.2.0', rootsOf(appFolder))
+  const error = new TypeError('Can’t read notes.txt of Ada')
+  error.stack = [
+    'TypeError: Can’t read notes.txt of Ada',
+    `    at saveTree (${pathToFileURL(appFolder).href}/main/dist/index.mjs:10:5)`,
+    '    at node:internal/process/task_queues:95:5',
+  ].join('\n')
+
+  diagnostics.recordError(error)
+
+  expect(diagnostics.text()).not.toContain('Ada')
+  expect(exported(diagnostics)).toEqual([
+    expect.objectContaining({
+      process: 'main',
+      fatal: false,
+      errorClass: 'TypeError',
+      frames: [
+        {
+          module: 'main/dist/index.mjs',
+          function: 'saveTree',
+          line: 10,
+          column: 5,
+        },
+      ],
+    }),
+  ])
+})
+
+it('never throws when it can’t write an entry, since main records its own uncaught errors', () => {
+  const diagnostics = launch()
+  fs.rmSync(folder, {recursive: true})
+
+  expect(() => diagnostics.recordError(new Error('No space'))).not.toThrow()
+})
+
+it('records a failed Reply’s error code without prompting, and nothing for a Reply stopped with a reason', () => {
+  const diagnostics = launch()
+
+  diagnostics.replyFinished({
+    provider: 'claude',
+    status: 'failed',
+    failure: {code: 'disk-full', message: 'The disk is full.'},
+  })
+  diagnostics.replyFinished({
+    provider: 'chatgpt',
+    status: 'stopped',
+    failure: {code: 'provider-removed', message: 'ChatGPT was removed.'},
+  })
+
+  expect(exported(diagnostics)).toEqual([
+    expect.objectContaining({
+      process: 'provider-host',
+      provider: 'claude',
+      fatal: false,
+      code: 'disk-full',
+    }),
+  ])
+})
+
+it('records a Provider host crash with its exit code, leaving the Band to the host’s own status', () => {
+  const diagnostics = launch()
+
+  diagnostics.hostCrashed('chatgpt', 134)
+
+  expect(exported(diagnostics)).toEqual([
+    expect.objectContaining({
+      process: 'provider-host',
+      provider: 'chatgpt',
+      fatal: true,
+      exit: {reason: 'exited', code: 134},
+    }),
+  ])
+  expect(diagnostics.crash()).toBeNull()
+})

@@ -2,6 +2,7 @@ import type {AdminAsks} from '#modules/admin-asks/main'
 import type {Archives, Restore} from '#modules/archives/main'
 import type {Attachments} from '#modules/attachments/main'
 import type {Connections} from '#modules/connections/main'
+import type {Diagnostics} from '#modules/diagnostics/main'
 import type {Exports} from '#modules/exports/main'
 import type {LayoutStore} from '#modules/layout/main'
 import type {Mcp, McpServers} from '#modules/mcp-servers/main'
@@ -13,16 +14,18 @@ import type {Storage} from '#modules/storage/main'
 import type {Summaries} from '#modules/summaries/main'
 import type {SystemPrompts} from '#modules/system-prompts/main'
 import type {Themes} from '#modules/themes/main'
-import type {TreeFiles} from '#modules/tree-files/main'
+import type {Desktop, TreeFiles} from '#modules/tree-files/main'
 import type {Trees} from '#modules/trees/main'
 import type {Turns} from '#modules/turns/main'
 import type {Command, CommandResult, CommandType} from '@uz/contract/commands'
 import type {AppEvent} from '@uz/contract/events'
+import type {Clipboard} from 'electron'
 
 import {archiveHandlers} from './archives'
 import {collectionHandlers} from './collections'
 import {connectionHandlers} from './connections'
 import {refuseUnfit} from './copy-space'
+import {diagnosticsHandlers} from './diagnostics'
 import {mcpServerHandlers} from './mcp-servers'
 import {NotFoundError, found} from './not-found'
 import {skillHandlers} from './skills'
@@ -93,6 +96,9 @@ export interface HandlerDeps {
   layout: LayoutStore
   search: Search
   downloadGitAgain: () => void
+  diagnostics: Diagnostics
+  desktop: Pick<Desktop, 'pickSaveFile'>
+  clipboard: Pick<Clipboard, 'writeText'>
   publish: (event: AppEvent) => void
 }
 
@@ -458,6 +464,7 @@ export const handlers: Handlers = {
 
   ...storageHandlers,
   ...archiveHandlers,
+  ...diagnosticsHandlers,
 
   'summary.plan': async ({treeId, target, model}, {summaries}) =>
     found(await summaries.plan({treeId, target, model})),

@@ -1,5 +1,6 @@
 import type {AdminAsks} from '#modules/admin-asks/main'
 import type {Connections} from '#modules/connections/main'
+import type {Diagnostics} from '#modules/diagnostics/main'
 import type {Mcp} from '#modules/mcp-servers/main'
 import type {createProviderHosts} from '#modules/provider-hosts/main'
 import type {Turns} from '#modules/turns/main'
@@ -15,6 +16,7 @@ interface HostHandlersDeps {
   connections: Connections
   adminAsks: Pick<AdminAsks, 'commandEnded'>
   mcp: Pick<Mcp, 'statusChanged'>
+  diagnostics: Pick<Diagnostics, 'hostCrashed'>
   onSessionStore: HostHandlers['onSessionStore']
   onReady: (provider: ProviderId) => void
 }
@@ -53,7 +55,8 @@ export function hostHandlers(deps: () => HostHandlersDeps): HostHandlers {
       if (status === 'ready') deps().onReady(provider)
     },
     onMcpServerStatus: status => deps().mcp.statusChanged(status),
-    onCrash: provider => {
+    onCrash: (provider, code) => {
+      deps().diagnostics.hostCrashed(provider, code)
       deps().turns.hostCrashed(provider)
       deps().connections.hostCrashed(provider)
     },

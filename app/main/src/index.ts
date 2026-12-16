@@ -1,4 +1,5 @@
 import type {Database} from '#modules/database/main'
+import type {Diagnostics} from '#modules/diagnostics/main'
 import type {ProviderId} from '@uz/contract/providers'
 import type {BrowserWindow} from 'electron'
 
@@ -19,6 +20,7 @@ import {dataFolderOf, openAppData} from '#modules/database/main'
 import {createDesktop} from '#modules/desktop/main'
 import {readDevRun} from '#modules/dev/main'
 import {writeProgramFolders} from '#modules/developer-folder/main'
+import {watchRendererCrashes} from '#modules/diagnostics/main'
 import {startDiskSpace} from '#modules/disk-space/main'
 import {createDroppedFiles} from '#modules/dropped-files/main'
 import {
@@ -69,13 +71,14 @@ import {
 } from '#modules/window/main'
 import {compactionSettingsFor} from '@uz/contract/settings'
 import {getProgramReady} from '@uz/vendor-program'
-import {app, dialog, ipcMain, protocol, session} from 'electron'
+import {app, clipboard, dialog, ipcMain, protocol, session} from 'electron'
 import {randomUUID} from 'node:crypto'
 import os from 'node:os'
 import path from 'node:path'
 
 import {createDataTools} from './data-tools'
 import {hostHandlers} from './host-handlers'
+import {startMainDiagnostics} from './main-diagnostics'
 import {listenForOpenedFiles} from './opened-files'
 import {createProviderConnections} from './provider-connections'
 
@@ -92,7 +95,7 @@ app.setName('Unimatrix Zero')
 
 registerAppSchemes()
 
-function openWindow(db: Database) {
+function openWindow(db: Database, diagnostics: Diagnostics) {
   const loginEnvironment = readLoginEnvironment(process.env, process.platform)
   const windowSession = session.defaultSession
   hardenSession(windowSession, dev ? [hmrOrigin({port: dev.vitePort})] : [])
@@ -132,6 +135,7 @@ function openWindow(db: Database) {
     skills: skills.list(),
     layout: layout.read(),
     disk: diskSpace.current(),
+    crash: diagnostics.crash(),
   }))
 
   const mcp = createMcp({
@@ -210,6 +214,7 @@ function openWindow(db: Database) {
       connections,
       adminAsks,
       mcp,
+      diagnostics,
       onSessionStore: sessions.handle,
       onReady: hostReady,
     })),
@@ -299,6 +304,7 @@ function openWindow(db: Database) {
     onTurnsChanged: treeRows.turnsChanged,
     onReplyFinished: finished => {
       connections.replyFinished(finished)
+      diagnostics.replyFinished(finished)
 
       adminAsks.replyEnded(finished.replyId)
       treeRows.replyFinished(finished)
@@ -388,6 +394,9 @@ function openWindow(db: Database) {
       downloadGitAgain: () => {
         void downloadGitAgain()
       },
+      diagnostics,
+      desktop,
+      clipboard,
       publish: hub.publish,
     }
   )
@@ -401,6 +410,12 @@ function openWindow(db: Database) {
     url,
     packaged: app.isPackaged,
   })
+  watchRendererCrashes({
+    contents: appWindow.webContents,
+    diagnostics,
+    publish: hub.publish,
+    now: () => new Date(),
+  })
   listenForOpenedFiles(
     app,
     () => appWindow,
@@ -410,6 +425,9 @@ function openWindow(db: Database) {
 
 async function start() {
   await app.whenReady()
+
+  // Before anything else can fail, so a crash from here on is found.
+  const diagnostics = startMainDiagnostics(bundle.appFolder)
 
   const db = openAppData(
     app.getPath('userData'),
@@ -423,7 +441,7 @@ async function start() {
     return
   }
 
-  openWindow(db)
+  openWindow(db, diagnostics)
   // After openWindow's will-quit, which saves Replies still streaming.
   app.on('will-quit', () => db.$client.close())
 }

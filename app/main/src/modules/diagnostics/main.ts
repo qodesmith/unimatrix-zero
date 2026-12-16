@@ -1,0 +1,183 @@
+import type {FinishedReply} from '#modules/turns/main'
+import type {
+  About,
+  Crash,
+  DescribedError,
+  DiagnosticEntry,
+} from '@uz/contract/diagnostics'
+import type {ProviderId} from '@uz/contract/providers'
+
+import {saving} from '#modules/exports/main'
+import {
+  DiagnosticEntrySchema,
+  describeError,
+  renderDiagnostics,
+} from '@uz/contract/diagnostics'
+import fs from 'node:fs'
+import path from 'node:path'
+import {pathToFileURL} from 'node:url'
+
+import {entriesFile} from './entries'
+import {removeMarker, replaceMarker} from './launch-marker'
+
+export {RELOAD_GUARD_MS, watchRendererCrashes} from './renderer-crashes'
+
+interface DiagnosticsOptions {
+  /** `userData/logs`. */
+  folder: string
+  about: About
+  /** Where main's own code lies, as its stack lines name it. */
+  roots: string[]
+  now: () => Date
+}
+
+export type Diagnostics = ReturnType<typeof startDiagnostics>
+
+/**
+ * The app folder as main's stack lines start: a `file://` URL for an ES
+ * module, a path otherwise.
+ */
+export function rootsOf(appFolder: string) {
+  return [`${pathToFileURL(appFolder).href}/`, `${appFolder}${path.sep}`]
+}
+
+/** What an entry holds beyond when, and which launch and version, made it. */
+export type Recorded = Omit<DiagnosticEntry, 'at' | 'launchedAt' | 'appVersion'>
+
+const NO_ERROR = {errorClass: null, code: null, causes: [], frames: []}
+
+/** Call as early in the launch as it can run: it marks the launch. */
+export function startDiagnostics({
+  folder,
+  about,
+  roots,
+  now,
+}: DiagnosticsOptions) {
+  fs.mkdirSync(folder, {recursive: true})
+
+  const store = entriesFile(folder, now)
+  store.trim()
+  const launchedAt = now().toISOString()
+  let crash: Crash | null = null
+
+  function append(entry: DiagnosticEntry) {
+    try {
+      store.append(DiagnosticEntrySchema.parse(entry))
+    } catch (error) {
+      process.stderr.write(`Diagnostics: ${String(error)}\n`)
+    }
+  }
+
+  const unclean = replaceMarker(folder, {
+    launchedAt,
+    appVersion: about.appVersion,
+  })
+
+  if (unclean) {
+    append({
+      at: unclean.launchedAt,
+      launchedAt: unclean.launchedAt,
+      appVersion: unclean.appVersion,
+      process: 'main',
+      provider: null,
+      fatal: true,
+      exit: {reason: 'unclean-quit', code: null},
+      ...NO_ERROR,
+    })
+    crash = {process: 'main'}
+  }
+
+  function text() {
+    return renderDiagnostics(about, store.read())
+  }
+
+  function record(fields: Recorded) {
+    append({
+      at: now().toISOString(),
+      launchedAt,
+      appVersion: about.appVersion,
+      ...fields,
+    })
+  }
+
+  return {
+    record,
+
+    /** Never prompts: main keeps running. */
+    // oxlint-disable-next-line anti-slop/no-unknown-parameters -- anything can be thrown; describeError keeps only its class and frames
+    recordError(error: unknown) {
+      record({
+        process: 'main',
+        provider: null,
+        fatal: false,
+        exit: null,
+        code: null,
+        ...describeError(error, roots),
+      })
+    },
+
+    /** An error the window caught itself. */
+    recordWindowError(error: DescribedError) {
+      record({
+        process: 'renderer',
+        provider: null,
+        fatal: false,
+        exit: null,
+        code: null,
+        ...error,
+      })
+    },
+
+    replyFinished({
+      provider,
+      status,
+      failure,
+    }: Pick<FinishedReply, 'provider' | 'status' | 'failure'>) {
+      if (status !== 'failed' || !failure) return
+
+      record({
+        process: 'provider-host',
+        provider,
+        fatal: false,
+        exit: null,
+        ...NO_ERROR,
+        code: failure.code,
+      })
+    },
+
+    /** The host's own status shows its Band once restarts run out. */
+    hostCrashed(provider: ProviderId, code: number) {
+      record({
+        process: 'provider-host',
+        provider,
+        fatal: true,
+        exit: {reason: 'exited', code},
+        ...NO_ERROR,
+      })
+    },
+
+    text,
+
+    async save(file: string) {
+      await saving('diagnostics', async () =>
+        fs.promises.writeFile(file, text())
+      )
+    },
+
+    /** The launch marker stays: it isn't an entry. */
+    clear: () => store.clear(),
+
+    /** The crash the Band shows, until the user dismisses it. */
+    crash: () => crash,
+
+    crashed(next: Crash) {
+      crash = next
+    },
+
+    dismissCrash() {
+      crash = null
+    },
+
+    quitCleanly: () => removeMarker(folder),
+  }
+}
