@@ -286,7 +286,7 @@ it("forgets a Provider's failed Refresh when its own new figure comes, not anoth
       withUsageRefresh(
         withUsageRefresh(state, provider, {type: 'refreshAsked'}),
         provider,
-        {type: 'refreshFailed'}
+        {type: 'refreshFailed', error: 'The read timed out.'}
       ),
     loaded
   )
@@ -297,7 +297,9 @@ it("forgets a Provider's failed Refresh when its own new figure comes, not anoth
     usage: read,
   })
 
-  expect(updated.refreshes).toEqual({chatgpt: {status: 'failed'}})
+  expect(updated.refreshes).toEqual({
+    chatgpt: {status: 'failed', error: 'The read timed out.'},
+  })
 })
 
 const signedOut: AppEvent = {

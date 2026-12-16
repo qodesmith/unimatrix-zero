@@ -6,12 +6,18 @@ import {initialUsageRefresh, usageRefreshTransition} from './machine'
 
 const refreshing = {status: 'refreshing'} satisfies UsageRefreshState
 
-const failed = {status: 'failed'} satisfies UsageRefreshState
+const failed = {
+  status: 'failed',
+  error: 'Claude isn’t signed in.',
+} satisfies UsageRefreshState
+
+// @ts-expect-error a failed Refresh holds its reason
+void ({status: 'failed'} satisfies UsageRefreshState)
 
 const EVENTS = {
   refreshAsked: {type: 'refreshAsked'},
   refreshed: {type: 'refreshed'},
-  refreshFailed: {type: 'refreshFailed'},
+  refreshFailed: {type: 'refreshFailed', error: 'Claude isn’t signed in.'},
   usageUpdated: {type: 'usageUpdated'},
 } satisfies Record<UsageRefreshEvent['type'], UsageRefreshEvent>
 
@@ -31,7 +37,7 @@ it('starts a Refresh from rest or after a failed one, never while one runs', () 
   expect(movedBy(refreshing)).not.toContain('refreshAsked')
 })
 
-it('settles a running Refresh by how it ended', () => {
+it('settles a running Refresh by how it ended, keeping why it failed', () => {
   expect(usageRefreshTransition(refreshing, EVENTS.refreshed)).toEqual(
     initialUsageRefresh
   )

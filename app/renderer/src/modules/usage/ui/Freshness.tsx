@@ -4,6 +4,7 @@ import {useConnections, useUsageRefresh} from '#modules/connections/main'
 import {useOnline} from '#modules/online/main'
 import {useNow} from '#modules/trees/main'
 import {Button} from '#shadcn/ui/button'
+import {Tooltip, TooltipContent, TooltipTrigger} from '#shadcn/ui/tooltip'
 import {PROVIDER_NAMES} from '@uz/contract/providers'
 import {cn} from 'cn'
 import {RotateCwIcon} from 'lucide-react'
@@ -20,11 +21,22 @@ export function Freshness({provider}: {provider: ProviderId}) {
   const refreshFailed = refresh.status === 'failed'
   const fresh = usage && freshness(usage, {online, refreshFailed}, now)
 
+  const line = (
+    <span className={cn('truncate', fresh?.stale && 'text-warning')}>
+      {fresh?.line ?? (refreshFailed ? 'Couldn’t refresh' : 'Not read yet')}
+    </span>
+  )
+
   return (
     <div className="flex min-w-0 items-center gap-0.5 text-xs text-muted-foreground">
-      <span className={cn('truncate', fresh?.stale && 'text-warning')}>
-        {fresh?.line ?? (refreshFailed ? 'Couldn’t refresh' : 'Not read yet')}
-      </span>
+      {refresh.status === 'failed' ? (
+        <Tooltip>
+          <TooltipTrigger render={line} />
+          <TooltipContent>{refresh.error}</TooltipContent>
+        </Tooltip>
+      ) : (
+        line
+      )}
       {(usage?.readable ?? true) && (
         <Button
           variant="ghost"

@@ -82,10 +82,6 @@ export function createRefreshSession({open, whenIdle}: RefreshDeps) {
   }
 
   return {
-    get isOpen() {
-      return current !== null
-    },
-
     /** Reads only on an open one, unless `asked`; resolves at once with none. */
     async read(
       vendorProgram: SignInRequest,

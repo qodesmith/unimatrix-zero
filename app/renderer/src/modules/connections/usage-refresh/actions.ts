@@ -9,5 +9,9 @@ interface UsageRefreshInput {
 export async function askToRefresh({refresh, send}: UsageRefreshInput) {
   const outcome = await refresh()
 
-  send({type: outcome.ok ? 'refreshed' : 'refreshFailed'})
+  send(
+    outcome.ok
+      ? {type: 'refreshed'}
+      : {type: 'refreshFailed', error: outcome.error.message}
+  )
 }

@@ -214,7 +214,7 @@ describe('the sidebar’s Usage section', () => {
       .toBeVisible()
   })
 
-  it('refreshes on ⟳, held while it runs, and says so when it fails until a new figure comes', async () => {
+  it('refreshes on ⟳, held while it runs, and says so with main’s reason when it fails until a new figure comes', async () => {
     const main = await renderUsage(<UsageSection />, {
       usage: {claude: read(), chatgpt: null},
     })
@@ -225,10 +225,11 @@ describe('the sidebar’s Usage section', () => {
     await expect.element(refresh).toBeDisabled()
 
     main.finishRefresh('Claude couldn’t be reached.')
-    await expect
-      .element(page.getByText('Couldn’t refresh · updated 4 min ago'))
-      .toBeVisible()
+    const failed = page.getByText('Couldn’t refresh · updated 4 min ago')
+    await expect.element(failed).toBeVisible()
     await expect.element(refresh).toBeEnabled()
+    await failed.hover()
+    await expect.poll(tooltipText).toBe('Claude couldn’t be reached.')
 
     main.tell({
       type: 'USAGE_UPDATED',
