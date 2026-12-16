@@ -2811,6 +2811,42 @@ it('keeps focus on the slideout’s Stop pressed from the keyboard through Stopp
   await expect.element(slideoutInput()).toHaveFocus()
 })
 
+it('hands focus from the Limit card’s Stop pressed from the keyboard to its Model picker once the Reply ends', async () => {
+  const saved = endingIn('streaming', '')
+
+  saved.usage = {
+    claude: {
+      windows: [
+        {
+          id: 'five_hour',
+          minutes: 300,
+          model: null,
+          usedPercent: 100,
+          resetsAt: new Date(Date.now() + 60 * 60_000).toISOString(),
+        },
+      ],
+      onCredits: false,
+      readable: true,
+      updatedAt: new Date().toISOString(),
+    },
+    chatgpt: null,
+  }
+
+  const {main} = await renderCanvas(saved)
+
+  await expect.element(page.getByText('Writing…')).toBeVisible()
+  await openChatAt('Writing…')
+  await expect
+    .element(slideout().getByText(/^Claude’s 5-hour limit is reached\./u))
+    .toBeVisible()
+  await pressStop(slideout().getByRole('button', {name: 'Stop'}))
+
+  finishStopped(main, uuid(12))
+  await expect
+    .element(slideout().getByRole('combobox', {name: 'Model'}))
+    .toHaveFocus()
+})
+
 it('keeps the slideout on the newest text of a streaming Reply until the user scrolls up', async () => {
   const {main} = await renderCanvas(endingIn('streaming', ''))
   await expect.element(page.getByText('Writing…')).toBeVisible()

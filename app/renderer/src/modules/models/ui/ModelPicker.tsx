@@ -1,4 +1,5 @@
 import type {ModelPick, WantedModel} from '../pick-model'
+import type {Ref} from 'react'
 
 import {ProviderMark, useConnections} from '#modules/connections/main'
 import {InputGroupButton} from '#shadcn/ui/input-group'
@@ -24,9 +25,15 @@ interface ModelPickerProps {
   pick: ModelPick
   onPick: (picked: WantedModel) => void
   className?: string
+  triggerRef?: Ref<HTMLButtonElement>
 }
 
-export function ModelPicker({pick, onPick, className}: ModelPickerProps) {
+export function ModelPicker({
+  pick,
+  onPick,
+  className,
+  triggerRef,
+}: ModelPickerProps) {
   const {openSignInAgain} = useConnections()
   const {selected, groups, signInAgain} = pick
 
@@ -48,6 +55,7 @@ export function ModelPicker({pick, onPick, className}: ModelPickerProps) {
         }}
       >
         <SelectTrigger
+          ref={triggerRef}
           aria-label="Model"
           className={cn(
             'h-6 max-w-48 gap-1 border-transparent bg-transparent px-1.5 shadow-none hover:bg-muted aria-expanded:bg-muted dark:bg-transparent dark:hover:bg-muted/50',
