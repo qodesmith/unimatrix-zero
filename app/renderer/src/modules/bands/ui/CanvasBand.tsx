@@ -20,7 +20,7 @@ export function CanvasBand() {
     useOnline(),
     connections.state.statuses,
     disk.state,
-    crash.crash
+    crash.state
   )
 
   if (!band) return null

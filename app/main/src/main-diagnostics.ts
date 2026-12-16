@@ -1,5 +1,5 @@
 import {rootsOf, startDiagnostics} from '#modules/diagnostics/main'
-import {aboutOf} from '@uz/contract/diagnostics'
+import {AboutSchema} from '@uz/contract/diagnostics'
 import {app} from 'electron'
 import path from 'node:path'
 
@@ -12,12 +12,14 @@ import path from 'node:path'
 export function startMainDiagnostics(appFolder: string) {
   const diagnostics = startDiagnostics({
     folder: path.join(app.getPath('userData'), 'logs'),
-    about: aboutOf({
+    about: {
       appVersion: app.getVersion(),
       electronVersion: process.versions.electron,
-      platform: process.platform,
-      arch: process.arch,
-    }),
+      platform: AboutSchema.shape.platform
+        .catch('other')
+        .parse(process.platform),
+      arch: AboutSchema.shape.arch.catch('other').parse(process.arch),
+    },
     roots: rootsOf(appFolder),
     now: () => new Date(),
   })

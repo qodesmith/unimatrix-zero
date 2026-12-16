@@ -1,10 +1,9 @@
-import type {Recorded} from './main'
 import type {DiagnosticEntry, StackFrame} from '@uz/contract/diagnostics'
 import type {AppEvent} from '@uz/contract/events'
 import type {Event as ElectronEvent, RenderProcessGoneDetails} from 'electron'
 
 import {fromPartial} from '@total-typescript/shoehorn'
-import {DiagnosticsExportSchema, aboutOf} from '@uz/contract/diagnostics'
+import {DiagnosticsExportSchema} from '@uz/contract/diagnostics'
 import {MIB} from '@uz/contract/sizes'
 import fs from 'node:fs'
 import os from 'node:os'
@@ -36,12 +35,12 @@ afterEach(() => {
 function launch(appVersion = '1.2.0', roots: string[] = []) {
   return startDiagnostics({
     folder,
-    about: aboutOf({
+    about: {
       appVersion,
       electronVersion: '45.4.1',
       platform: 'darwin',
       arch: 'arm64',
-    }),
+    },
     roots,
     now: () => clock,
   })
@@ -76,17 +75,8 @@ it('records a launch that never quit cleanly once, as a main crash from that lau
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
-function caught(errorClass: string): Recorded {
-  return {
-    process: 'renderer',
-    provider: null,
-    fatal: false,
-    exit: null,
-    errorClass,
-    code: null,
-    causes: [],
-    frames: [],
-  }
+function caught(errorClass: string) {
+  return {errorClass, causes: [], frames: []}
 }
 
 function later(ms: number) {
@@ -95,9 +85,9 @@ function later(ms: number) {
 
 it('drops at launch an entry more than 14 days old, and keeps one exactly 14 days old', () => {
   const first = launch()
-  first.record(caught('RangeError'))
+  first.recordWindowError(caught('RangeError'))
   later(1)
-  first.record(caught('TypeError'))
+  first.recordWindowError(caught('TypeError'))
   first.quitCleanly()
   later(14 * DAY_MS)
 
@@ -114,6 +104,11 @@ function writtenLine(errorClass: string, at: Date) {
     at: at.toISOString(),
     launchedAt: at.toISOString(),
     appVersion: '1.2.0',
+    process: 'renderer',
+    provider: null,
+    fatal: false,
+    exit: null,
+    code: null,
     ...caught(errorClass),
   }
 
@@ -182,7 +177,7 @@ it('drops the oldest entry when a new one takes Diagnostics past 5 MB', () => {
   writeEntries(FILLS_5_MB)
   const diagnostics = launch()
 
-  diagnostics.record(caught('Newest'))
+  diagnostics.recordWindowError(caught('Newest'))
 
   const entries = exported(diagnostics)
   expect(entries[0]?.errorClass).toBe('Newer')
@@ -192,10 +187,10 @@ it('drops the oldest entry when a new one takes Diagnostics past 5 MB', () => {
 
 it('drops an entry that turned 14 days old while the app stayed open', () => {
   const diagnostics = launch()
-  diagnostics.record(caught('RangeError'))
+  diagnostics.recordWindowError(caught('RangeError'))
   later(14 * DAY_MS + 1)
 
-  diagnostics.record(caught('TypeError'))
+  diagnostics.recordWindowError(caught('TypeError'))
 
   expect(exported(diagnostics).map(({errorClass}) => errorClass)).toEqual([
     'TypeError',
@@ -337,6 +332,15 @@ it('never throws when it can’t write an entry, since main records its own unca
   const diagnostics = launch()
   fs.rmSync(folder, {recursive: true})
 
+  expect(() => diagnostics.recordError(new Error('No space'))).not.toThrow()
+})
+
+it('starts with no crash and never throws when its folder can’t be written, so the window still opens', () => {
+  fs.writeFileSync(folder, '')
+
+  const diagnostics = launch()
+
+  expect(diagnostics.crash()).toBeNull()
   expect(() => diagnostics.recordError(new Error('No space'))).not.toThrow()
 })
 

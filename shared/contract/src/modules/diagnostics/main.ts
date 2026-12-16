@@ -81,7 +81,7 @@ type FingerprintFields = Pick<
 /**
  * Stays the same across releases, so it never holds a line or a column: our
  * error code, else the class plus the top frame's module and function, else
- * how the process exited.
+ * how the process exited, else the class and the process (ADR 0017).
  */
 export function fingerprintKeyOf({
   process,
@@ -124,7 +124,7 @@ const PlatformSchema = z.enum(['darwin', 'win32', 'linux', 'other'])
 
 const ArchSchema = z.enum(['arm64', 'x64', 'other'])
 
-const AboutSchema = z.strictObject({
+export const AboutSchema = z.strictObject({
   appVersion: VersionSchema,
   electronVersion: VersionSchema,
   platform: PlatformSchema,
@@ -132,23 +132,6 @@ const AboutSchema = z.strictObject({
 })
 
 export type About = z.infer<typeof AboutSchema>
-
-export function aboutOf(versions: {
-  appVersion: string
-  electronVersion: string
-  platform: string
-  arch: string
-}): About {
-  const platform = PlatformSchema.safeParse(versions.platform)
-  const arch = ArchSchema.safeParse(versions.arch)
-
-  return {
-    appVersion: versions.appVersion,
-    electronVersion: versions.electronVersion,
-    platform: platform.success ? platform.data : 'other',
-    arch: arch.success ? arch.data : 'other',
-  }
-}
 
 /**
  * Clock times never leave the app: each entry says which launch it came from,

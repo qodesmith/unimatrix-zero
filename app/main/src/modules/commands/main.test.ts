@@ -32,7 +32,7 @@ import {
   TreeListResult,
   TreeTurnsResult,
 } from '@uz/contract/commands'
-import {DiagnosticsExportSchema, aboutOf} from '@uz/contract/diagnostics'
+import {DiagnosticsExportSchema} from '@uz/contract/diagnostics'
 import {DEFAULT_LAYOUT} from '@uz/contract/layout'
 import {McpServerLibrarySchema} from '@uz/contract/mcp-servers'
 import {NO_SEARCH_FILTERS} from '@uz/contract/search'
@@ -123,12 +123,12 @@ beforeEach(async () => {
 
   diagnostics = startDiagnostics({
     folder: path.join(attachmentsDir, 'logs'),
-    about: aboutOf({
+    about: {
       appVersion: '1.2.0',
       electronVersion: '45.4.1',
       platform: 'darwin',
       arch: 'arm64',
-    }),
+    },
     roots: [],
     now,
   })
@@ -3843,14 +3843,19 @@ describe('Diagnostics', () => {
   })
 
   it('dismisses the crash Band and tells the window, keeping the crash in Diagnostics', async () => {
-    await send(caught)
-    diagnostics.crashed({process: 'renderer'})
+    diagnostics.rendererCrashed('crashed', 139)
 
     await send({type: 'diagnostics.dismiss-crash'})
     await send({type: 'diagnostics.copy'})
 
     expect(diagnostics.crash()).toBeNull()
     expect(published).toEqual([{type: 'CRASH_CHANGED', crash: null}])
-    expect(entriesIn(copied[0])).toHaveLength(1)
+    expect(entriesIn(copied[0])).toEqual([
+      expect.objectContaining({
+        process: 'renderer',
+        fatal: true,
+        exit: {reason: 'crashed', code: 139},
+      }),
+    ])
   })
 })

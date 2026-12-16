@@ -60,6 +60,12 @@ describe('fingerprintKeyOf', () => {
       )
     ).toBe('renderer exited: crashed')
   })
+
+  it('is the class and the process for an error that neither has a frame of ours nor exited', () => {
+    expect(fingerprintKeyOf(entry({errorClass: 'NonError', frames: []}))).toBe(
+      'NonError in main'
+    )
+  })
 })
 
 describe('fingerprintOf', () => {

@@ -41,9 +41,20 @@ export function rootsOf(appFolder: string) {
   return [`${pathToFileURL(appFolder).href}/`, `${appFolder}${path.sep}`]
 }
 
-export type Recorded = Omit<DiagnosticEntry, 'at' | 'launchedAt' | 'appVersion'>
+type Recorded = Omit<DiagnosticEntry, 'at' | 'launchedAt' | 'appVersion'>
 
 const NO_ERROR = {errorClass: null, code: null, causes: [], frames: []}
+
+/** Diagnostics never stop main: a write that fails goes to stderr. */
+function tried<T>(run: () => T, fallback: T): T {
+  try {
+    return run()
+  } catch (error) {
+    process.stderr.write(`Diagnostics: ${String(error)}\n`)
+
+    return fallback
+  }
+}
 
 /** Call as early in the launch as it can run: it marks the launch. */
 export function startDiagnostics({
@@ -52,25 +63,24 @@ export function startDiagnostics({
   roots,
   now,
 }: DiagnosticsOptions) {
-  fs.mkdirSync(folder, {recursive: true})
-
   const store = entriesFile(folder, now)
-  store.trim()
+
+  tried(() => {
+    fs.mkdirSync(folder, {recursive: true})
+    store.trim()
+  }, undefined)
+
   const launchedAt = now().toISOString()
   let crash: Crash | null = null
 
   function append(entry: DiagnosticEntry) {
-    try {
-      store.append(DiagnosticEntrySchema.parse(entry))
-    } catch (error) {
-      process.stderr.write(`Diagnostics: ${String(error)}\n`)
-    }
+    tried(() => store.append(DiagnosticEntrySchema.parse(entry)), undefined)
   }
 
-  const unclean = replaceMarker(folder, {
-    launchedAt,
-    appVersion: about.appVersion,
-  })
+  const unclean = tried(
+    () => replaceMarker(folder, {launchedAt, appVersion: about.appVersion}),
+    null
+  )
 
   if (unclean) {
     append({
@@ -100,8 +110,6 @@ export function startDiagnostics({
   }
 
   return {
-    record,
-
     /** Never prompts: main keeps running. */
     // oxlint-disable-next-line anti-slop/no-unknown-parameters -- anything can be thrown; describeError keeps only its class and frames
     recordError(error: unknown) {
@@ -154,7 +162,6 @@ export function startDiagnostics({
       })
     },
 
-    /** Electron's reason for a gone window, else `abnormal-exit`. */
     rendererCrashed(reason: string, exitCode: number) {
       record({
         process: 'renderer',
@@ -181,10 +188,6 @@ export function startDiagnostics({
     clear: () => store.clear(),
 
     crash: () => crash,
-
-    crashed(next: Crash) {
-      crash = next
-    },
 
     dismissCrash() {
       crash = null

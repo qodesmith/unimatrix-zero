@@ -12,7 +12,7 @@ export function useCrash() {
   if (!store) throw new Error('useCrash needs <BandsProvider> above it')
 
   return {
-    crash: useSelector(store, current => current),
+    state: useSelector(store, current => current),
     dismiss: () => {
       store.setState(() => null)
       void bridge().send({type: 'diagnostics.dismiss-crash'})
