@@ -3,11 +3,12 @@ import {ProviderIdSchema} from '#modules/providers/main'
 import {RunFailureSchema} from '#modules/turns/main'
 import {z} from 'zod'
 
-import {ErrorClassSchema, StackFrameSchema} from './stack'
+import {DescribedErrorSchema, ErrorClassSchema} from './stack'
 
 export type {DescribedError, ErrorClass, StackFrame} from './stack'
 
 export {
+  DescribedErrorSchema,
   ErrorClassSchema,
   StackFrameSchema,
   describeError,
@@ -66,8 +67,8 @@ export const DiagnosticEntrySchema = z.strictObject({
     .nullable(),
   errorClass: ErrorClassSchema.nullable(),
   code: ErrorCodeSchema.nullable(),
-  causes: z.array(ErrorClassSchema).max(10),
-  frames: z.array(StackFrameSchema).max(30),
+  causes: DescribedErrorSchema.shape.causes,
+  frames: DescribedErrorSchema.shape.frames,
 })
 
 export type DiagnosticEntry = z.infer<typeof DiagnosticEntrySchema>

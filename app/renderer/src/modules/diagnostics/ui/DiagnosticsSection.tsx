@@ -12,7 +12,7 @@ type Note = {said: string | null} | {refused: string}
 export function DiagnosticsSection() {
   const [note, setNote] = useState<Note>({said: null})
 
-  function noteOf<T extends CommandType>(
+  function showNote<T extends CommandType>(
     outcome: CommandOutcome<T>,
     said: string | null
   ) {
@@ -20,17 +20,17 @@ export function DiagnosticsSection() {
   }
 
   async function copy() {
-    noteOf(await bridge().send({type: 'diagnostics.copy'}), 'Copied')
+    showNote(await bridge().send({type: 'diagnostics.copy'}), 'Copied')
   }
 
   async function exportToFile() {
     const outcome = await bridge().send({type: 'diagnostics.export'})
 
-    noteOf(outcome, outcome.ok && outcome.value.saved ? 'Saved' : null)
+    showNote(outcome, outcome.ok && outcome.value.saved ? 'Saved' : null)
   }
 
   async function clear() {
-    noteOf(await bridge().send({type: 'diagnostics.clear'}), 'Cleared')
+    showNote(await bridge().send({type: 'diagnostics.clear'}), 'Cleared')
   }
 
   return (

@@ -192,7 +192,7 @@ A named group of Trees in the sidebar, made by the user. A Tree is in at most on
 _Avoid_: Folder, project, group
 
 **Band**:
-A strip across the top of the canvas, over it so nothing moves, for a problem that affects the whole app or a whole Provider rather than one Reply, such as being offline, a Provider signed out, its host restarting or the app having crashed. Only the worst one shows, with at most one action; a low disk or crash one can also be dismissed.
+A strip across the top of the main area, over the canvas, or over the empty view when no Tree is open, so nothing moves, for a problem that affects the whole app or a whole Provider rather than one Reply, such as being offline, a Provider signed out, its host restarting or the app having crashed. Only the worst one shows, with at most one action; a low disk or crash one can also be dismissed.
 _Avoid_: Banner, alert, toast
 
 **Settings**:

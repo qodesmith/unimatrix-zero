@@ -10,6 +10,7 @@ import type {ProviderId} from '@uz/contract/providers'
 import {saving} from '#modules/exports/main'
 import {
   DiagnosticEntrySchema,
+  ExitReasonSchema,
   describeError,
   renderDiagnostics,
 } from '@uz/contract/diagnostics'
@@ -151,6 +152,21 @@ export function startDiagnostics({
         exit: {reason: 'exited', code},
         ...NO_ERROR,
       })
+    },
+
+    /** Electron's reason for a gone window, else `abnormal-exit`. */
+    rendererCrashed(reason: string, exitCode: number) {
+      record({
+        process: 'renderer',
+        provider: null,
+        fatal: true,
+        exit: {
+          reason: ExitReasonSchema.catch('abnormal-exit').parse(reason),
+          code: Number.isInteger(exitCode) ? exitCode : null,
+        },
+        ...NO_ERROR,
+      })
+      crash = {process: 'renderer'}
     },
 
     text,

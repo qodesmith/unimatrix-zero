@@ -2,8 +2,6 @@ import type {Diagnostics} from './main'
 import type {AppEvent} from '@uz/contract/events'
 import type {Event as ElectronEvent, RenderProcessGoneDetails} from 'electron'
 
-import {ExitReasonSchema} from '@uz/contract/diagnostics'
-
 /**
  * A window that crashes again this soon after its reload waits this long
  * before the next one, so a crash at load never spins.
@@ -20,7 +18,7 @@ interface WindowContents {
 
 interface WatchOptions {
   contents: WindowContents
-  diagnostics: Pick<Diagnostics, 'record' | 'crashed' | 'crash'>
+  diagnostics: Pick<Diagnostics, 'rendererCrashed' | 'crash'>
   publish: (event: AppEvent) => void
   now: () => Date
   wait: (ms: number, run: () => void) => void
@@ -46,20 +44,7 @@ export function watchRendererCrashes({
   contents.on('render-process-gone', (_event, {reason, exitCode}) => {
     if (reason === 'clean-exit') return
 
-    diagnostics.record({
-      process: 'renderer',
-      provider: null,
-      fatal: true,
-      exit: {
-        reason: ExitReasonSchema.catch('abnormal-exit').parse(reason),
-        code: Number.isInteger(exitCode) ? exitCode : null,
-      },
-      errorClass: null,
-      code: null,
-      causes: [],
-      frames: [],
-    })
-    diagnostics.crashed({process: 'renderer'})
+    diagnostics.rendererCrashed(reason, exitCode)
     publish({type: 'CRASH_CHANGED', crash: diagnostics.crash()})
 
     if (waiting) return

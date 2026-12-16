@@ -16,7 +16,7 @@ import {
 import {createAttachments} from '#modules/attachments/main'
 import {bundleFolders} from '#modules/bundle-folders/main'
 import {registerCommandChannel} from '#modules/commands/main'
-import {dataFolderOf, openAppData} from '#modules/database/main'
+import {openAppData} from '#modules/database/main'
 import {createDesktop} from '#modules/desktop/main'
 import {readDevRun} from '#modules/dev/main'
 import {writeProgramFolders} from '#modules/developer-folder/main'
@@ -43,13 +43,7 @@ import {createSkills} from '#modules/skills/main'
 import {createSystemPrompts} from '#modules/system-prompts/main'
 import {createThemes} from '#modules/themes/main'
 import {createTitles} from '#modules/titles/main'
-import {
-  clearCopies,
-  createTreeFiles,
-  storesFolderOf,
-  treesFolderOf,
-  workingCopiesFolderOf,
-} from '#modules/tree-files/main'
+import {clearCopies, createTreeFiles} from '#modules/tree-files/main'
 import {createTreeRows, createTrees} from '#modules/trees/main'
 import {createTurns} from '#modules/turns/main'
 import {
@@ -57,7 +51,6 @@ import {
   adminSystemFor,
   gitTargetFor,
   needsNewerLinux,
-  providersFolderOf,
   signInRequestFor,
   thisMachine,
 } from '#modules/vendor-programs/main'
@@ -81,6 +74,7 @@ import {hostHandlers} from './host-handlers'
 import {startMainDiagnostics} from './main-diagnostics'
 import {listenForOpenedFiles} from './opened-files'
 import {createProviderConnections} from './provider-connections'
+import {sandboxFoldersOf} from './sandbox-folders'
 
 const dev = readDevRun(process.env)
 
@@ -289,15 +283,7 @@ function openWindow(db: Database, diagnostics: Diagnostics) {
       compactionSettingsFor(settings.read(), provider),
     permissionMode: () => settings.read().permissionMode,
     platform: process.platform,
-    sandboxFolders: {
-      hiddenFolders: [
-        providersFolderOf(machine.userData),
-        storesFolderOf(machine.userData),
-        dataFolderOf(machine.userData),
-      ],
-      treesFolder: treesFolderOf(machine.userData),
-      workingCopiesFolder: workingCopiesFolderOf(machine.userData),
-    },
+    sandboxFolders: sandboxFoldersOf(machine.userData),
     listedModels: provider => connections.models(provider),
     attachmentDirs: {store: attachmentsDir, links: treeAttachmentsDir},
     now: () => new Date(),
@@ -438,6 +424,7 @@ async function start() {
   )
 
   if (!db) {
+    diagnostics.quitCleanly()
     app.quit()
 
     return
@@ -446,6 +433,8 @@ async function start() {
   openWindow(db, diagnostics)
   // After openWindow's will-quit, which saves Replies still streaming.
   app.on('will-quit', () => db.$client.close())
+  // Last, so a crash in the quit work above is found on the next launch.
+  app.on('will-quit', () => diagnostics.quitCleanly())
 }
 
 void start()

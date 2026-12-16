@@ -4,9 +4,10 @@ import {app} from 'electron'
 import path from 'node:path'
 
 /**
- * Diagnostics for this launch, recording main's own uncaught errors. A quit
- * removes the launch marker, and Electron quits on SIGINT and SIGTERM too, so
- * stopping `bun run dev` isn't a crash.
+ * Diagnostics for this launch, recording main's own uncaught errors. The caller
+ * calls `quitCleanly` once its quit work is done, which removes the launch
+ * marker. Electron quits on SIGINT and SIGTERM too, so stopping `bun run dev`
+ * isn't a crash.
  */
 export function startMainDiagnostics(appFolder: string) {
   const diagnostics = startDiagnostics({
@@ -20,8 +21,6 @@ export function startMainDiagnostics(appFolder: string) {
     roots: rootsOf(appFolder),
     now: () => new Date(),
   })
-
-  app.on('will-quit', () => diagnostics.quitCleanly())
 
   process.on('uncaughtException', error => diagnostics.recordError(error))
   process.on('unhandledRejection', reason => {

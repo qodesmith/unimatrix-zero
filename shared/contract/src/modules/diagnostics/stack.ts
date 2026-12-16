@@ -33,6 +33,14 @@ const MAX_FRAMES = 30
 
 const MAX_CAUSES = 10
 
+export const DescribedErrorSchema = z.strictObject({
+  errorClass: ErrorClassSchema,
+  causes: z.array(ErrorClassSchema).max(MAX_CAUSES),
+  frames: z.array(StackFrameSchema).max(MAX_FRAMES),
+})
+
+export type DescribedError = z.infer<typeof DescribedErrorSchema>
+
 const FRAME_LINE =
   /^\s*at (?:async )?(?:new )?(?:(?<name>.+?) \()?(?<location>.+?):(?<line>\d+):(?<column>\d+)\)?$/
 
@@ -130,7 +138,7 @@ function causeClassesOf(error: unknown): ErrorClass[] {
  * What a Report may keep of an error: its class, its causes' classes and the
  * app's own frames. Never its message.
  */
-export function describeError(error: unknown, roots: string[]) {
+export function describeError(error: unknown, roots: string[]): DescribedError {
   return {
     errorClass: classOf(error),
     causes: causeClassesOf(error),
@@ -138,5 +146,3 @@ export function describeError(error: unknown, roots: string[]) {
       error instanceof Error && error.stack ? framesOf(error.stack, roots) : [],
   }
 }
-
-export type DescribedError = ReturnType<typeof describeError>
