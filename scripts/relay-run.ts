@@ -4,6 +4,8 @@ const root = path.resolve(import.meta.dirname, '..')
 
 export const relayFolder = path.join(root, 'shared/relay')
 
+export const relayConfigPath = path.join(relayFolder, 'wrangler.jsonc')
+
 export const deployFolder = path.join(relayFolder, 'deploy')
 
 export const wrangler = path.join(deployFolder, 'node_modules/.bin/wrangler')
