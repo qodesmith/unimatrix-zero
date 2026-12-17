@@ -14,7 +14,6 @@ import {
 import {ReportBody} from './ReportBody'
 
 interface ReportProblemButtonProps {
-  /** Where it opens from, which picks the problem the dialog starts on. */
   reportFor: ReportFor
   size?: ComponentProps<typeof Button>['size']
   variant?: ComponentProps<typeof Button>['variant']

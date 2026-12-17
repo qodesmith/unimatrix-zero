@@ -1,3 +1,4 @@
+import {OWN_FILES_UNREADABLE} from '@uz/contract/archives'
 import {MIB} from '@uz/contract/sizes'
 import {expect, it} from 'vitest'
 
@@ -94,10 +95,8 @@ it('says more attachments are missing in the plural', () => {
 })
 
 it('offers to report an Archive that can’t read the app’s own files, and no other refusal', () => {
-  expect(
-    reportForRefusal(
-      'Unimatrix Zero can’t read some of its own files, so it can’t make this Archive. Restart the app and try again, and if that doesn’t help, report the problem.'
-    )
-  ).toEqual({kind: 'own-files-unreadable'})
+  expect(reportForRefusal(OWN_FILES_UNREADABLE)).toEqual({
+    kind: 'own-files-unreadable',
+  })
   expect(reportForRefusal('That Tree is gone.')).toBeNull()
 })
