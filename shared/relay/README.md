@@ -12,10 +12,10 @@ Wrangler, Cloudflare's command-line tool, is pinned in `deploy/`, a package outs
 
 The scripts read the two secrets from Bitwarden with its CLI, `bw`, so nothing secret is typed, exported or written to disk. Install it (`bun add -g @bitwarden/cli`) and run `bw login` once. When the vault is locked, a script asks for your master password itself. The items must have exactly these names:
 
-| Bitwarden item                                 | Field    | Holds                                           |
-| ---------------------------------------------- | -------- | ----------------------------------------------- |
-| `Unimatrix Zero relay: Cloudflare API token`   | Password | The token from step 1                           |
-| `Unimatrix Zero relay: GitHub App private key` | Notes    | The whole `.pem` from step 2, as GitHub gave it |
+| Bitwarden item                                | Field    | Holds                                           |
+| --------------------------------------------- | -------- | ----------------------------------------------- |
+| `Unimatrix Zero relay deploy API token`       | Password | The token from step 1                           |
+| `Unimatrix Zero relay GitHub App private key` | Notes    | The whole `.pem` from step 2, as GitHub gave it |
 
 A `CLOUDFLARE_API_TOKEN` set in your shell is used instead of the Bitwarden item.
 
@@ -31,7 +31,7 @@ Make a free Cloudflare account if there isn't one. Then, in the dashboard:
 
 This is a token for your user, not an Account API token: the template's user-level permissions only fit a user token, and it's the kind Wrangler's docs use.
 
-Save the token as the password of the Bitwarden item `Unimatrix Zero relay: Cloudflare API token`.
+Save the token as the password of the Bitwarden item `Unimatrix Zero relay deploy API token`.
 
 Your Account ID is the long hex string in the dashboard's address once you're in your account: `dash.cloudflare.com/<account id>/home`. It isn't secret: set it as `account_id` in `wrangler.jsonc`.
 
@@ -47,7 +47,7 @@ On GitHub, go to Settings → Developer settings → GitHub Apps → **New GitHu
 
 Click **Create GitHub App**. Its page shows a **Client ID**. It isn't secret: set it as `GITHUB_APP_ID` in `wrangler.jsonc`'s `vars`.
 
-GitHub won't install the App until it has a private key. Open **Credentials → Key pairs** in the App's sidebar and click **New key**. Your browser downloads a `.pem` file. Paste all of it, the BEGIN and END lines included, into the notes of the Bitwarden item `Unimatrix Zero relay: GitHub App private key`, then delete the file. No conversion: the scripts convert it in memory when they set it.
+GitHub won't install the App until it has a private key. Open **Credentials → Key pairs** in the App's sidebar and click **New key**. Your browser downloads a `.pem` file. Paste all of it, the BEGIN and END lines included, into the notes of the Bitwarden item `Unimatrix Zero relay GitHub App private key`, then delete the file. No conversion: the scripts convert it in memory when they set it.
 
 ### 3. Install the App on this repo only
 
