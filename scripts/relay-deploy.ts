@@ -24,9 +24,20 @@ import {
   wrangler,
 } from './relay-run.ts'
 
+/**
+ * Untracked files can't ship: Wrangler bundles only what the committed code
+ * imports. So a worktree or a scratch file in the checkout doesn't stop it.
+ */
 async function onMergedMain() {
-  if ((await run(['git', 'status', '--porcelain'], {quiet: true})) !== '') {
-    stop(['Commit or set aside your changes first: only merged code deploys.'])
+  const changed = await run(
+    ['git', 'status', '--porcelain', '--untracked-files=no'],
+    {quiet: true}
+  )
+
+  if (changed !== '') {
+    stop([
+      'Commit or set aside your changes to tracked files first: only merged code deploys.',
+    ])
   }
 
   await run(['git', 'fetch', '--quiet', 'origin', 'main'], {quiet: true})

@@ -75,7 +75,7 @@ gh label create no-error --description "A Report with no error: only its descrip
 
 ### 6. Deploy
 
-Check out `main` with no changes of your own, then:
+Check out `main` with no changes to its files, then:
 
 ```sh
 git pull
@@ -110,7 +110,7 @@ To check the whole path, run `bun run dev` with the field set, choose **Report a
 
 After the relay's code or `wrangler.jsonc` changes on `main`, check out `main`, run `git pull`, then `bun run deploy`. It stops, saying why, unless:
 
-1. The checkout is `origin/main` with no changes, so only merged code ships.
+1. The checkout is `origin/main` with no changes to tracked files, so only merged code ships. Untracked files, such as a worktree inside the checkout, can't ship, so they don't stop it.
 2. The relay's tests pass.
 3. Wrangler's pin is current (below).
 4. The Cloudflare token comes out of Bitwarden, or your shell.
