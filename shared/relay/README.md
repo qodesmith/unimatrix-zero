@@ -10,7 +10,7 @@ Do these once, in order, from the maintainer's machine. Never from CI. Every com
 
 Wrangler, Cloudflare's command-line tool, is pinned in `deploy/`, a package outside the workspace, so the repo's `bun install` and CI never fetch it. The scripts install that pinned copy and run it. Don't use `bunx wrangler`: it runs whatever version it fetches.
 
-The scripts read the two secrets from Bitwarden with its CLI, `bw`, so nothing secret is typed, exported or written to disk. Install it (`bun add -g @bitwarden/cli`) and run `bw login` once. When the vault is locked, a script asks for your master password itself. The items must have exactly these names:
+The scripts read the two secrets from Bitwarden with its CLI, `bw`, so no secret is exported, pasted into a command or written to disk. Install it (`bun add -g @bitwarden/cli`) and run `bw login` once. When the vault is locked, a script asks for your master password itself. The items must have exactly these names:
 
 | Bitwarden item                                | Field    | Holds                                           |
 | --------------------------------------------- | -------- | ----------------------------------------------- |
@@ -47,7 +47,13 @@ On GitHub, go to Settings → Developer settings → GitHub Apps → **New GitHu
 
 Click **Create GitHub App**. Its page shows a **Client ID**. It isn't secret: set it as `GITHUB_APP_ID` in `wrangler.jsonc`'s `vars`.
 
-GitHub won't install the App until it has a private key. Open **Credentials → Key pairs** in the App's sidebar and click **New key**. Your browser downloads a `.pem` file. Paste all of it, the BEGIN and END lines included, into the notes of the Bitwarden item `Unimatrix Zero relay GitHub App private key`, then delete the file. No conversion: the scripts convert it in memory when they set it.
+GitHub won't install the App until it has a private key. Open **Credentials → Key pairs** in the App's sidebar and click **New key**. Your browser downloads a `.pem` file. Move it into Bitwarden, then off your disk:
+
+1. Copy it: `pbcopy < ~/Downloads/<app-name>.<date>.private-key.pem`.
+2. In Bitwarden, make a **Secure Note** named exactly `Unimatrix Zero relay GitHub App private key` and paste into its notes. It runs from `-----BEGIN RSA PRIVATE KEY-----` to `-----END RSA PRIVATE KEY-----`. No conversion: the scripts convert it in memory when they set it.
+3. Delete the file and clear the clipboard: `rm ~/Downloads/<app-name>.<date>.private-key.pem && pbcopy < /dev/null`.
+
+Bitwarden then holds the only copy: GitHub keeps only a fingerprint. If it's lost, make a new key and follow [Replacing the GitHub App's key](#replacing-the-github-apps-key).
 
 ### 3. Install the App on this repo only
 
@@ -69,11 +75,14 @@ gh label create no-error --description "A Report with no error: only its descrip
 
 ### 6. Deploy
 
-Check out `origin/main` with no changes of your own, then:
+Check out `main` with no changes of your own, then:
 
 ```sh
+git pull
 bun run deploy
 ```
+
+Once the tests and the pin check pass, it asks for your Bitwarden master password, once.
 
 The first deploy creates the Worker, prints its address, `https://unimatrix-zero-relay.<subdomain>.workers.dev`, and sets the GitHub App's key from Bitwarden, since the Worker doesn't hold it yet. What `bun run deploy` checks is under [Deploying](#deploying).
 
