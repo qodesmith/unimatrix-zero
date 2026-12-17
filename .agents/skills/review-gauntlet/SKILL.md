@@ -7,7 +7,7 @@ argument-hint: "<PR number> [rounds]"
 
 You are the **orchestrator** of a gauntlet: up to N **rounds** of review → verify → implement on one PR. Each step runs in a **fresh agent** so that no context both writes a finding and judges it. Your job is the loop: relay each step's output to the next **verbatim**, keep the round count, the **change log** and the **open calls**, and decide when to stop. The judgments about code belong to the agents.
 
-Every agent you launch uses `subagent_type: "general-purpose"`. Never `fork`: a fork inherits this conversation, and with it every earlier report.
+Every agent you launch uses `subagent_type: "general-purpose"` and the `model` its step names, plus `effort` where the step names one. Start each with a fresh context, never `fork`: a fork inherits this conversation, and with it every earlier report, and it ignores `model`.
 
 The gauntlet is **quiet**. Between setup and the final report, the only thing you say to the user is a three-line summary when a round ends, the duration taken from step 2's timing command:
 
@@ -51,9 +51,11 @@ The `awk` line prints the round's duration for its summary.
 
 Invoke the `code-review` skill with fixed point `origin/<baseRefName>` and spec `$GAUNTLET/spec.md`. Its two reviewers are fresh agents. For its standards sources, read `CODE_STYLE.md` and follow its section Review a diff: name `CODE_STYLE.md` and every skill and topic file that section brings in for this diff, so every round reviews against the same standards. You run `code-review` yourself rather than handing it to an agent because it starts agents of its own, and an agent can't. Where it says to present the reports "verbatim or lightly cleaned", write them verbatim, both axes and the summary line, to `$GAUNTLET/round-K-review.md`.
 
+Launch both reviewers with `model: "opus"`. A finding the review misses never reaches the verifier, so the reviewers get a strong model. It's a different model from the verifier's, so the agent judging a finding doesn't share the blind spots of the agent that wrote it.
+
 ### Verify
 
-Launch a fresh agent with this prompt, filling in the paths and the diff command:
+Launch a fresh agent with `model: "fable"` and `effort: "high"`. Verify is the gate: every change the implementer makes and every finding the gauntlet drops goes through its judgment, so it gets the strongest model. Give it this prompt, filling in the paths and the diff command:
 
 > A code review of this branch is in `<round-K-review.md>`. The diff it reviewed is `git diff origin/<base>...HEAD`, and the spec the PR implements is in `<spec.md>`.
 >
@@ -83,7 +85,7 @@ Write the reply verbatim to `$GAUNTLET/round-K-verified.md`. Write the `## Chang
 
 ### Implement
 
-Launch a fresh agent with this prompt:
+Launch a fresh agent with `model: "sonnet"` and `effort: "medium"`. The verifier has already named each fix and its `file:line`, so this step carries out decisions rather than making them. Give it this prompt:
 
 > `<round-K-changes.md>` lists changes this branch needs. Make each one. If, once you're in the code, an item turns out to be wrong, skip it and say why.
 >
