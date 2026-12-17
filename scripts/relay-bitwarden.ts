@@ -4,9 +4,7 @@ import {run, stop} from './relay-run.ts'
 
 /** The Bitwarden items the relay's scripts read, by their exact names. */
 export const BITWARDEN_ITEMS = {
-  /** Its password field holds the Cloudflare API token. */
   cloudflareToken: 'Unimatrix Zero relay deploy API token',
-  /** Its notes hold the GitHub App's private key, as GitHub gave it. */
   githubKey: 'Unimatrix Zero relay GitHub App private key',
 }
 
