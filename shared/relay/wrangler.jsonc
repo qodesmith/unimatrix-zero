@@ -1,6 +1,7 @@
 {
   "name": "unimatrix-zero-relay",
   "main": "src/index.ts",
+  "account_id": "d620f468d43619c8d82195df5286e1d6",
   "compatibility_date": "2026-12-01",
 
   // Five Reports a minute per address. The binding counts per Cloudflare
@@ -23,9 +24,12 @@
   },
   "logpush": false,
 
-  // GITHUB_APP_ID, GITHUB_APP_PRIVATE_KEY and GITHUB_INSTALLATION_ID are
-  // secrets, set with `wrangler secret put` (README.md).
+  // None of these is secret: the App id is its Client ID, and only the
+  // App's private key signs anything. That key is the one secret,
+  // GITHUB_APP_PRIVATE_KEY, which `bun run deploy` sets from Bitwarden.
   "vars": {
+    "GITHUB_APP_ID": "Iv23li5bluUbkiwAAI4d",
+    "GITHUB_INSTALLATION_ID": "194068685",
     "GITHUB_REPO": "qodesmith/unimatrix-zero",
     "MANIFEST_URL": "https://unimatrixzero.dev/manifest.json",
   },

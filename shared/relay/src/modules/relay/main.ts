@@ -13,8 +13,8 @@ interface RateLimiter {
 }
 
 /**
- * The Worker's bindings: vars and the limiter from wrangler.jsonc, the rest
- * secrets.
+ * The Worker's bindings: vars and the limiter from wrangler.jsonc, the App's
+ * private key a secret.
  */
 export interface RelayEnv {
   REPORT_LIMITER: RateLimiter

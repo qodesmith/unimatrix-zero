@@ -1,9 +1,12 @@
+import {generateKeyPairSync} from 'node:crypto'
 import {describe, expect, it} from 'vitest'
 
 import {
   WorkerSettingsSchema,
+  hasSecret,
   keptRequests,
   pinVerdict,
+  pkcs8Of,
   workerUrlOf,
 } from './relay-deploy-checks.ts'
 
@@ -140,5 +143,54 @@ describe('keptRequests', () => {
         WorkerSettingsSchema.parse({observability: null, tail_consumers: null})
       )
     ).toEqual([])
+  })
+})
+
+function githubKey() {
+  return generateKeyPairSync('rsa', {modulusLength: 2048})
+    .privateKey.export({type: 'pkcs1', format: 'pem'})
+    .toString()
+}
+
+async function importsInWebCrypto(pem: string) {
+  const der = Buffer.from(pem.replaceAll(/-----[A-Z ]+-----|\s/g, ''), 'base64')
+
+  await crypto.subtle.importKey(
+    'pkcs8',
+    der,
+    {name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256'},
+    false,
+    ['sign']
+  )
+}
+
+describe('pkcs8Of', () => {
+  it('turns the key GitHub hands out into one the relay’s WebCrypto imports', async () => {
+    const original = githubKey()
+
+    const converted = pkcs8Of(original) ?? ''
+
+    expect(converted).toMatch(/^-----BEGIN PRIVATE KEY-----/)
+    await expect(importsInWebCrypto(converted)).resolves.toBeUndefined()
+  })
+
+  it('is null for text that is no private key', () => {
+    expect(pkcs8Of('my GitHub App notes')).toBeNull()
+  })
+})
+
+describe('hasSecret', () => {
+  it('finds a secret wrangler secret list names, and only that one', () => {
+    const listed = JSON.stringify([
+      {name: 'GITHUB_APP_PRIVATE_KEY', type: 'secret_text'},
+    ])
+
+    expect(hasSecret(listed, 'GITHUB_APP_PRIVATE_KEY')).toBe(true)
+    expect(
+      hasSecret(
+        JSON.stringify([{name: 'SOME_OTHER_SECRET', type: 'secret_text'}]),
+        'GITHUB_APP_PRIVATE_KEY'
+      )
+    ).toBe(false)
   })
 })
