@@ -192,6 +192,11 @@ describe('hasSecret', () => {
     ])
 
     expect(hasSecret(listed, 'GITHUB_APP_PRIVATE_KEY')).toBe(true)
-    expect(hasSecret('[]', 'GITHUB_APP_PRIVATE_KEY')).toBe(false)
+    expect(
+      hasSecret(
+        JSON.stringify([{name: 'SOME_OTHER_SECRET', type: 'secret_text'}]),
+        'GITHUB_APP_PRIVATE_KEY'
+      )
+    ).toBe(false)
   })
 })
