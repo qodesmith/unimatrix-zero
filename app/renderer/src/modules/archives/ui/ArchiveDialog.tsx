@@ -124,7 +124,6 @@ function ArchiveBody({of, save, onSaved}: ArchiveBodyProps) {
   )
 }
 
-/** Main's words, and "Report a problem…" when they ask for a report. */
 function ArchiveRefusal({error}: {error: string | null}) {
   const reportFor = error === null ? null : reportForRefusal(error)
 

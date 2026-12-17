@@ -43,7 +43,7 @@ export interface ReportsDeps {
 
 export type Reports = ReturnType<typeof createReports>
 
-/** What the picker offers: the newest of each problem. */
+/** Older problems are left off the picker past this. */
 const MOST_LISTED = 10
 
 const COMMAND_NAMES = new Set<string>(
