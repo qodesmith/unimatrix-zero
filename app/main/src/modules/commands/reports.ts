@@ -6,7 +6,9 @@ type ReportsCommand = `reports.${string}`
 
 function problemFound<T>(value: T | null): T {
   if (value === null) {
-    throw new NotFoundError('That problem is no longer in Diagnostics.')
+    throw new NotFoundError(
+      'That problem is no longer in Diagnostics. Close this and open Report a problem… again.'
+    )
   }
 
   return value

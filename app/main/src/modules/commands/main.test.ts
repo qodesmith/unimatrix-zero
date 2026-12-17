@@ -4015,7 +4015,8 @@ describe('Reports', () => {
       ok: false,
       error: {
         code: 'not-found',
-        message: 'That problem is no longer in Diagnostics.',
+        message:
+          'That problem is no longer in Diagnostics. Close this and open Report a problem… again.',
       },
     })
   })
