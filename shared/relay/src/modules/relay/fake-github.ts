@@ -1,7 +1,5 @@
 import {z} from 'zod'
 
-/** GitHub's REST API as far as the relay uses it, kept in memory. */
-
 export interface FakeIssue {
   number: number
   title: string

@@ -38,11 +38,11 @@ const INCLUDED = [
   'What you write here',
 ]
 
-type Report = ReturnType<typeof useReport>
+type Dialog = ReturnType<typeof useReport>
 
 export function ReportBody({reportFor}: {reportFor: ReportFor}) {
-  const report = useReport(reportFor)
-  const {state, problems} = report
+  const dialog = useReport(reportFor)
+  const {state, problems} = dialog
 
   if (problems.isError) return <Refusal error={problems.error.message} />
 
@@ -60,13 +60,19 @@ export function ReportBody({reportFor}: {reportFor: ReportFor}) {
       return <Sent issue={state.issue} link={state.link} />
     case 'reported-before':
       return <Done words={reportedBefore(state.issue)} />
-    case 'editing':
-    case 'sending':
     case 'not-sent':
       return (
         <>
-          <Form report={report} problems={problems.data} />
-          <Footer report={report} state={state} />
+          <Form dialog={dialog} problems={problems.data} />
+          <NotSent dialog={dialog} {...state} />
+        </>
+      )
+    case 'editing':
+    case 'sending':
+      return (
+        <>
+          <Form dialog={dialog} problems={problems.data} />
+          <Footer dialog={dialog} state={state} />
         </>
       )
     default:
@@ -78,13 +84,13 @@ function reportedBefore(issue: number) {
   return `You’ve reported this before (#${issue}).`
 }
 
-function Form({report, problems}: {report: Report; problems: ReportProblem[]}) {
+function Form({dialog, problems}: {dialog: Dialog; problems: ReportProblem[]}) {
   const pickerId = useId()
   const descriptionId = useId()
   // oxlint-disable-next-line react/hook-use-state -- read once, so the labels hold still while the dialog is open
   const [now] = useState(Date.now)
-  const editing = report.state.status === 'editing'
-  const required = report.choice === 'none'
+  const editing = dialog.state.status === 'editing'
+  const required = dialog.choice === 'none'
 
   const items = [
     ...problems.map(problem => ({
@@ -100,10 +106,10 @@ function Form({report, problems}: {report: Report; problems: ReportProblem[]}) {
         <FieldLabel htmlFor={pickerId}>What went wrong?</FieldLabel>
         <Select
           items={items}
-          value={report.choice}
+          value={dialog.choice}
           disabled={!editing}
           onValueChange={value => {
-            if (value !== null) report.choose(value)
+            if (value !== null) dialog.choose(value)
           }}
         >
           <SelectTrigger id={pickerId} className="w-full">
@@ -128,17 +134,17 @@ function Form({report, problems}: {report: Report; problems: ReportProblem[]}) {
           maxLength={DESCRIPTION_MAX_LENGTH}
           disabled={!editing}
           placeholder="What were you doing when it went wrong?"
-          value={report.description}
-          onChange={event => report.describe(event.target.value)}
+          value={dialog.description}
+          onChange={event => dialog.describe(event.target.value)}
         />
         <FieldDescription>
           Please don’t write your name or anything private.{' '}
-          {report.description.length.toLocaleString('en-US')}/
+          {dialog.description.length.toLocaleString('en-US')}/
           {DESCRIPTION_MAX_LENGTH.toLocaleString('en-US')}
         </FieldDescription>
       </Field>
       <Included />
-      <ExactText report={report} />
+      <ExactText dialog={dialog} />
     </>
   )
 }
@@ -159,13 +165,13 @@ function Included() {
   )
 }
 
-function ExactText({report}: {report: Report}) {
+function ExactText({dialog}: {dialog: Dialog}) {
   function shown() {
-    if (report.previewError !== null) return report.previewError
+    if (dialog.previewError !== null) return dialog.previewError
 
-    if (report.preview === null) return 'Getting the exact text…'
+    if (dialog.preview === null) return 'Getting the exact text…'
 
-    return report.preview.text ?? 'Write what went wrong to see the exact text.'
+    return dialog.preview.text ?? 'Write what went wrong to see the exact text.'
   }
 
   return (
@@ -183,11 +189,15 @@ function ExactText({report}: {report: Report}) {
   )
 }
 
-function Footer({report, state}: {report: Report; state: ReportState}) {
-  if (state.status === 'not-sent') return <NotSent report={report} {...state} />
-
-  if (report.reported !== null) {
-    return <Done words={reportedBefore(report.reported)} />
+function Footer({
+  dialog,
+  state,
+}: {
+  dialog: Dialog
+  state: Extract<ReportState, {status: 'editing' | 'sending'}>
+}) {
+  if (dialog.reported !== null) {
+    return <Done words={reportedBefore(dialog.reported)} />
   }
 
   const sending = state.status === 'sending'
@@ -196,14 +206,14 @@ function Footer({report, state}: {report: Report; state: ReportState}) {
     <>
       <Refusal error={state.status === 'editing' ? state.refusal : null} />
       <DialogFooter className="items-center">
-        {report.blocker !== null && (
+        {dialog.blocker !== null && (
           <p className="min-w-0 flex-1 text-sm text-muted-foreground">
-            {report.blocker}
+            {dialog.blocker}
           </p>
         )}
         <Button
-          disabled={sending || report.blocker !== null}
-          onClick={report.send}
+          disabled={sending || dialog.blocker !== null}
+          onClick={dialog.send}
         >
           {sending ? 'Sending…' : 'Send'}
         </Button>
@@ -213,11 +223,11 @@ function Footer({report, state}: {report: Report; state: ReportState}) {
 }
 
 function NotSent({
-  report,
+  dialog,
   reason,
   copied,
   refusal,
-}: {report: Report} & Extract<ReportState, {status: 'not-sent'}>) {
+}: {dialog: Dialog} & Extract<ReportState, {status: 'not-sent'}>) {
   const {words, canOpenIssue} = notSentOf(reason)
 
   return (
@@ -226,12 +236,12 @@ function NotSent({
         {words}
       </p>
       <div className="flex flex-wrap items-center gap-2">
-        <Button variant="outline" onClick={report.copy}>
+        <Button variant="outline" onClick={dialog.copy}>
           Copy
         </Button>
         {canOpenIssue && (
           <>
-            <Button variant="outline" onClick={report.openIssue}>
+            <Button variant="outline" onClick={dialog.openIssue}>
               Open a GitHub issue
             </Button>
             <span className="text-sm text-muted-foreground">
