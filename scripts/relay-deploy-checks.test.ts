@@ -139,6 +139,20 @@ describe('keptRequests', () => {
     ])
   })
 
+  it('finds nothing kept when invocation logs read on but logs themselves are off, as Cloudflare reports them for this Worker', () => {
+    const settings = WorkerSettingsSchema.parse({
+      logpush: false,
+      observability: {
+        enabled: false,
+        logs: {enabled: false, invocation_logs: true},
+        traces: {enabled: false},
+      },
+      tail_consumers: [],
+    })
+
+    expect(keptRequests(settings)).toEqual([])
+  })
+
   it('finds nothing kept when Cloudflare answers with no observability at all', () => {
     expect(
       keptRequests(

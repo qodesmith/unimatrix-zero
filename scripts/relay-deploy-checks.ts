@@ -107,23 +107,24 @@ export function keptRequests(
   settings: z.infer<typeof WorkerSettingsSchema>
 ): string[] {
   const {logpush, observability, tail_consumers: tails} = settings
-  const kept: string[] = []
+  const observing = observability?.enabled === true
+  const logging = observability?.logs?.enabled === true
 
-  if (logpush === true) kept.push('Logpush is on.')
+  // Invocation logs are part of Workers Logs, and Cloudflare reports them on
+  // while logs are off: they keep requests only once logs are on.
+  const invocations =
+    (observing || logging) && observability.logs?.invocation_logs === true
 
-  if (observability?.enabled === true) kept.push('Observability is on.')
+  const rules: [boolean, string][] = [
+    [logpush === true, 'Logpush is on.'],
+    [observing, 'Observability is on.'],
+    [logging, 'Workers Logs are on.'],
+    [invocations, 'Invocation logs are on.'],
+    [observability?.traces?.enabled === true, 'Traces are on.'],
+    [(tails ?? []).length > 0, 'A Tail Worker reads its requests.'],
+  ]
 
-  if (observability?.logs?.enabled === true) kept.push('Workers Logs are on.')
-
-  if (observability?.logs?.invocation_logs === true) {
-    kept.push('Invocation logs are on.')
-  }
-
-  if (observability?.traces?.enabled === true) kept.push('Traces are on.')
-
-  if (tails && tails.length > 0) kept.push('A Tail Worker reads its requests.')
-
-  return kept
+  return rules.flatMap(([on, line]) => (on ? [line] : []))
 }
 
 /**
