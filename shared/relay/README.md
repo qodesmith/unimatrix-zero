@@ -117,7 +117,7 @@ Then it deploys and checks the live Worker:
 - A GET gets `405` and an empty POST gets `400`. Neither reaches GitHub.
 - Cloudflare's API reports Logpush, observability, Workers Logs, invocation logs, traces and Tail Workers all off. New Workers turn logs on by default, and those logs keep client addresses (ADR 0017).
 
-Pointing the relay at another repo is a change to `GITHUB_REPO` plus the manifest's `reports` entry, never a bundle release.
+Pointing the relay at another repo is a change to `GITHUB_REPO` plus the manifest's `reports` entry. That takes no release once the app reads the published manifest.
 
 ## Keeping Wrangler current
 

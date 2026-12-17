@@ -83,10 +83,11 @@ function newest(
   return newestFirst(problems).find(matches) ?? null
 }
 
-function wanted(problems: ReportProblem[], reportFor: ReportFor) {
+function wanted(
+  problems: ReportProblem[],
+  reportFor: Exclude<ReportFor, {kind: 'something-else'}>
+) {
   switch (reportFor.kind) {
-    case 'something-else':
-      return null
     case 'crash':
       return newest(
         problems,

@@ -5,16 +5,16 @@ import {z} from 'zod'
 /** Oldest dropped past this, so the file stays small. */
 const MOST_KEPT = 100
 
-const SentReportSchema = z.strictObject({
+const SentEntrySchema = z.strictObject({
   issue: z.int().positive(),
   fingerprint: FingerprintSchema,
   version: VersionSchema,
   at: z.iso.datetime(),
 })
 
-type SentReport = z.infer<typeof SentReportSchema>
+type SentEntry = z.infer<typeof SentEntrySchema>
 
-const SentRecordSchema = z.array(SentReportSchema)
+const SentRecordSchema = z.array(SentEntrySchema)
 
 /**
  * The Reports this app sent, so it sends each fingerprint once per version
@@ -22,7 +22,7 @@ const SentRecordSchema = z.array(SentReportSchema)
  * and never archived. A damaged file reads as empty.
  */
 export function sentRecord(file: string) {
-  function read(): SentReport[] {
+  function read(): SentEntry[] {
     try {
       return SentRecordSchema.parse(JSON.parse(fs.readFileSync(file, 'utf8')))
     } catch {
@@ -33,19 +33,18 @@ export function sentRecord(file: string) {
   return {
     issueFor(fingerprint: string, version: string): number | null {
       const sent = read().findLast(
-        report =>
-          report.fingerprint === fingerprint && report.version === version
+        entry => entry.fingerprint === fingerprint && entry.version === version
       )
 
       return sent?.issue ?? null
     },
 
-    add(report: SentReport) {
+    add(entry: SentEntry) {
       const temporary = `${file}.tmp`
 
       fs.writeFileSync(
         temporary,
-        JSON.stringify([...read(), report].slice(-MOST_KEPT), null, 2)
+        JSON.stringify([...read(), entry].slice(-MOST_KEPT), null, 2)
       )
       fs.renameSync(temporary, file)
     },

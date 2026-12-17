@@ -23,9 +23,6 @@ export type {ReportGroup} from './groups'
 
 export {ReportGroupSchema, groupOf, tellsWhatUserWasDoing} from './groups'
 
-/** Where the pre-filled issue goes when the manifest names no channel. */
-export const DEFAULT_REPORTS_REPO = 'qodesmith/unimatrix-zero'
-
 export const ReportErrorSchema = DiagnosticEntrySchema.pick({
   process: true,
   fatal: true,

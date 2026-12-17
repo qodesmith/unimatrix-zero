@@ -13,7 +13,6 @@ import type {Clipboard} from 'electron'
 import {CommandSchema} from '@uz/contract/commands'
 import {fingerprintOf} from '@uz/contract/diagnostics'
 import {
-  DEFAULT_REPORTS_REPO,
   cleanDescription,
   groupOf,
   prefilledIssueLink,
@@ -22,6 +21,9 @@ import {
 
 import {RELAY_TIMEOUT_MS, postReport} from './relay'
 import {sentRecord} from './sent-record'
+
+/** Where the pre-filled issue goes when the manifest names no channel. */
+const DEFAULT_REPORTS_REPO = 'qodesmith/unimatrix-zero'
 
 export interface ReportsDeps {
   entries: () => DiagnosticEntry[]
