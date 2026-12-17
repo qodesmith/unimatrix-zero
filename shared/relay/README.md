@@ -8,15 +8,16 @@ The app works without it: until the manifest's `reports` field names the relay, 
 
 Do these once, in order, from the maintainer's machine. Never from CI. Every command runs in `shared/relay`.
 
-### 1. Sign in to Cloudflare
+Wrangler, Cloudflare's command-line tool, is pinned in `deploy/`, a package outside the workspace, so the repo's `bun install` and CI never fetch it. `bun run wrangler …` installs that pinned copy on first use and runs it. Don't use `bunx wrangler`: it runs whatever version it fetches.
 
-Make a free Cloudflare account if there isn't one, then:
+### 1. Make a Cloudflare API token
+
+Make a free Cloudflare account if there isn't one. In the dashboard, go to My Profile → API Tokens → Create Token and pick the **Edit Cloudflare Workers** template. Save the token and your Account ID (shown in the dashboard beside your account, and on the Workers & Pages overview) in Bitwarden, then load them into your shell before any command below:
 
 ```sh
-bunx wrangler login
+export CLOUDFLARE_API_TOKEN=…
+export CLOUDFLARE_ACCOUNT_ID=…
 ```
-
-Or set `CLOUDFLARE_API_TOKEN` from the token kept in Bitwarden.
 
 ### 2. Make the GitHub App
 
@@ -48,11 +49,13 @@ gh label create no-error --description "A Report with no error: only its descrip
 
 ### 6. Deploy
 
+Check out `origin/main` with no changes of your own, then:
+
 ```sh
-bunx wrangler deploy
+bun run deploy
 ```
 
-The first deploy creates the Worker and prints its address, `https://unimatrix-zero-relay.<subdomain>.workers.dev`. It can't reach GitHub yet, but nothing sends to it until step 9.
+The first deploy creates the Worker and prints its address, `https://unimatrix-zero-relay.<subdomain>.workers.dev`. It can't reach GitHub yet, but nothing sends to it until step 8. What `bun run deploy` checks is under [Deploying](#deploying).
 
 ### 7. Set the secrets
 
@@ -60,23 +63,14 @@ GitHub hands out the key as PKCS#1 (`BEGIN RSA PRIVATE KEY`), which WebCrypto ca
 
 ```sh
 openssl pkcs8 -topk8 -inform PEM -outform PEM -nocrypt -in app.private-key.pem -out app.pkcs8.pem
-bunx wrangler secret put GITHUB_APP_PRIVATE_KEY < app.pkcs8.pem
-bunx wrangler secret put GITHUB_APP_ID           # the Client ID from step 2
-bunx wrangler secret put GITHUB_INSTALLATION_ID  # the number from step 3
+bun run wrangler secret put GITHUB_APP_PRIVATE_KEY < app.pkcs8.pem
+bun run wrangler secret put GITHUB_APP_ID           # the Client ID from step 2
+bun run wrangler secret put GITHUB_INSTALLATION_ID  # the number from step 3
 ```
 
 Save the converted key in Bitwarden, then delete both `.pem` files. The key and the Cloudflare token live only in Bitwarden, never in a file in the repo.
 
-### 8. Check it
-
-- In the Cloudflare dashboard, open the Worker's Settings → Observability and confirm logs and traces are off. `wrangler.jsonc` turns them off, but Cloudflare's docs don't promise that config alone does.
-- Send it something that isn't a Report. It should answer `400` without touching GitHub:
-
-  ```sh
-  curl -i -X POST https://unimatrix-zero-relay.<subdomain>.workers.dev -d '{}'
-  ```
-
-### 9. Turn it on
+### 8. Turn it on
 
 Add the `reports` field to the app's manifest:
 
@@ -94,15 +88,27 @@ Today the app reads the manifest bundled with it, `app/main/src/modules/vendor-p
 
 To check the whole path, run `bun run dev` with the field set, choose **Report a problem…** in Settings → Updates & About, pick **Something else**, write "Relay test" and click **Send**. The dialog should say "Sent as #N". Close that issue afterward.
 
-## Later deploys
+## Deploying
 
-After changing the Worker's code or `wrangler.jsonc`:
+After the relay's code or `wrangler.jsonc` changes on `main`, check out `origin/main` and run `bun run deploy`. Secrets stay set between deploys. It stops, saying why, unless:
 
-```sh
-bunx wrangler deploy
-```
+1. The Cloudflare token and account id are set.
+2. The checkout is `origin/main` with no changes, so only merged code ships.
+3. The relay's tests pass.
+4. Wrangler's pin is current (below).
 
-Secrets stay set between deploys. Pointing the relay at another repo is a change to `GITHUB_REPO` plus the manifest's `reports` entry, never a bundle release.
+Then it deploys and checks the live Worker:
+
+- A GET gets `405` and an empty POST gets `400`. Neither reaches GitHub.
+- Cloudflare's API reports Logpush, observability, Workers Logs, invocation logs, traces and Tail Workers all off. New Workers turn logs on by default, and those logs keep client addresses (ADR 0017).
+
+Pointing the relay at another repo is a change to `GITHUB_REPO` plus the manifest's `reports` entry, never a bundle release.
+
+## Keeping Wrangler current
+
+Dependabot watches `deploy/` and opens a PR for each new Wrangler release once it's old enough: 3 days for a patch, 7 for a minor, 14 for a major. That cooldown waits out a bad release before the machine holding the GitHub App's key runs it. Merge those PRs like any other.
+
+`bun run deploy` stops while one of those PRs is open, and asks you to merge it first. It also stops when the pin has sat behind a newer release for over 60 days, since that means Dependabot has stopped proposing them.
 
 ## Answers
 

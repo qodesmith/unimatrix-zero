@@ -1,0 +1,8 @@
+{
+  "name": "relay-deploy",
+  "private": true,
+  "description": "Wrangler for deploying the relay. Outside the workspace, so the repo's bun install and CI never fetch it; Dependabot moves the pin.",
+  "devDependencies": {
+    "wrangler": "4.175.0"
+  }
+}
