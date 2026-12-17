@@ -1,3 +1,4 @@
+import type {ReportFor} from '#modules/reports/main'
 import type {DiskState} from './disk-store'
 import type {Crash} from '@uz/contract/diagnostics'
 import type {
@@ -130,6 +131,8 @@ interface Words {
   warns: boolean
   /** The Provider whose program the Band offers to download again. */
   downloadAgain: ProviderId | null
+  /** What "Report a problem…" opens on, when the Band offers it. */
+  report: ReportFor | null
 }
 
 export function wordsOf(band: Band): Words {
@@ -143,6 +146,7 @@ export function wordsOf(band: Band): Words {
         detail: 'Your Trees are safe.',
         warns: true,
         downloadAgain: null,
+        report: {kind: 'crash', process: band.process},
       }
     case 'offline':
       return {
@@ -151,6 +155,7 @@ export function wordsOf(band: Band): Words {
           'Sending waits for the connection. Browsing, search, Exports and Archives still work.',
         warns: false,
         downloadAgain: null,
+        report: null,
       }
     case 'signed-out':
       return {
@@ -158,6 +163,7 @@ export function wordsOf(band: Band): Words {
         detail: 'Sign-ins expire every few weeks. Nothing is lost.',
         warns: true,
         downloadAgain: null,
+        report: null,
       }
     case 'wont-start':
       return {
@@ -165,6 +171,7 @@ export function wordsOf(band: Band): Words {
         detail: 'Its files are missing or damaged. Your Trees are safe.',
         warns: true,
         downloadAgain: band.provider,
+        report: null,
       }
     case 'host-failed':
       return {
@@ -172,6 +179,7 @@ export function wordsOf(band: Band): Words {
         detail: 'A fresh download usually fixes this. Your Trees are safe.',
         warns: true,
         downloadAgain: band.provider,
+        report: null,
       }
     case 'downloading':
       return {
@@ -179,6 +187,7 @@ export function wordsOf(band: Band): Words {
         detail: 'Sending waits until it’s ready.',
         warns: false,
         downloadAgain: null,
+        report: null,
       }
     case 'download-failed':
       return {
@@ -186,6 +195,7 @@ export function wordsOf(band: Band): Words {
         detail: 'Check your connection and try again. Your Trees are safe.',
         warns: true,
         downloadAgain: band.provider,
+        report: null,
       }
     case 'still-wont-start':
       return {
@@ -194,6 +204,7 @@ export function wordsOf(band: Band): Words {
           'Please report this problem so it can be fixed. Your Trees are safe.',
         warns: true,
         downloadAgain: null,
+        report: {kind: 'still-wont-start', provider: band.provider},
       }
     case 'restarting':
       return {
@@ -201,6 +212,7 @@ export function wordsOf(band: Band): Words {
         detail: 'Sending waits until it’s ready.',
         warns: false,
         downloadAgain: null,
+        report: null,
       }
     case 'low-disk':
       return {
@@ -208,6 +220,7 @@ export function wordsOf(band: Band): Words {
         detail: '',
         warns: true,
         downloadAgain: null,
+        report: null,
       }
     case 'critical-disk':
       return {
@@ -216,6 +229,7 @@ export function wordsOf(band: Band): Words {
           'Replies keep running, but anything that needs more room on it is refused until you free up space.',
         warns: true,
         downloadAgain: null,
+        report: null,
       }
     default:
       throw new Error('Unknown band.')

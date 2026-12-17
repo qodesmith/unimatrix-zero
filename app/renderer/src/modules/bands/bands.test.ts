@@ -1,3 +1,4 @@
+import type {ReportFor} from '#modules/reports/main'
 import type {Band} from './bands'
 import type {AppEvent} from '@uz/contract/events'
 import type {ProviderId, ProviderStatus} from '@uz/contract/providers'
@@ -307,5 +308,26 @@ it.each([
   'says what %o means, offering to download the program again: %s %s %s',
   (band, headline, detail, downloadAgain) => {
     expect(wordsOf(band)).toMatchObject({headline, detail, downloadAgain})
+  }
+)
+
+it.each([
+  [
+    {kind: 'crash', process: 'renderer'},
+    {kind: 'crash', process: 'renderer'},
+  ],
+  [
+    {kind: 'crash', process: 'main'},
+    {kind: 'crash', process: 'main'},
+  ],
+  [
+    {kind: 'still-wont-start', provider: 'chatgpt'},
+    {kind: 'still-wont-start', provider: 'chatgpt'},
+  ],
+  [{kind: 'host-failed', provider: 'chatgpt'}, null],
+] satisfies [Band, ReportFor | null][])(
+  'offers to report %o as a problem about %o',
+  (band, report) => {
+    expect(wordsOf(band).report).toEqual(report)
   }
 )

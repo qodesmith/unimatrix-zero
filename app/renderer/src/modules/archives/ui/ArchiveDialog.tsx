@@ -2,6 +2,7 @@ import type {ArchiveOf} from '../use-archive'
 import type {ArchiveContents} from '@uz/contract/archives'
 
 import {Refusal} from '#modules/bridge/main'
+import {ReportProblemButton} from '#modules/reports/main'
 import {Alert, AlertDescription} from '#shadcn/ui/alert'
 import {Button} from '#shadcn/ui/button'
 import {
@@ -17,7 +18,12 @@ import {Table, TableBody, TableCell, TableRow} from '#shadcn/ui/table'
 import {notEnoughSpace} from '@uz/contract/archives'
 import {fitsOnDisk, formatSize} from '@uz/contract/sizes'
 
-import {archiveLine, missingAttachmentsLine, partRows} from '../archive-words'
+import {
+  archiveLine,
+  missingAttachmentsLine,
+  partRows,
+  reportForRefusal,
+} from '../archive-words'
 import {targetOf, useArchiveContents, useArchiveSave} from '../use-archive'
 
 interface ArchiveDialogProps {
@@ -67,7 +73,7 @@ function ArchiveBody({of, save, onSaved}: ArchiveBodyProps) {
   const target = targetOf(of)
   const contents = useArchiveContents(target)
 
-  if (contents.isError) return <Refusal error={contents.error.message} />
+  if (contents.isError) return <ArchiveRefusal error={contents.error.message} />
 
   if (contents.isPending) {
     return (
@@ -96,7 +102,7 @@ function ArchiveBody({of, save, onSaved}: ArchiveBodyProps) {
           </AlertDescription>
         </Alert>
       )}
-      <Refusal error={save.error?.message ?? null} />
+      <ArchiveRefusal error={save.error?.message ?? null} />
       <DialogFooter className="items-center">
         <span className="min-w-0 flex-1 truncate font-mono text-xs text-muted-foreground">
           {name}
@@ -114,6 +120,21 @@ function ArchiveBody({of, save, onSaved}: ArchiveBodyProps) {
           {saveLabel(save.isPending, fits)}
         </Button>
       </DialogFooter>
+    </>
+  )
+}
+
+function ArchiveRefusal({error}: {error: string | null}) {
+  const reportFor = error === null ? null : reportForRefusal(error)
+
+  return (
+    <>
+      <Refusal error={error} />
+      {reportFor !== null && (
+        <div>
+          <ReportProblemButton reportFor={reportFor} variant="outline" />
+        </div>
+      )}
     </>
   )
 }

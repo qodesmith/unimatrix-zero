@@ -13,6 +13,10 @@
       "entry": ["src/modules/*/main.ts"],
       "project": ["src/**/*.ts"]
     },
+    "shared/relay": {
+      "entry": ["src/index.ts"],
+      "project": ["src/**/*.ts"]
+    },
     "shared/vendor-program": {
       "project": ["src/**/*.ts"]
     },

@@ -24,6 +24,7 @@ function entry(fields: Partial<DiagnosticEntry> = {}): DiagnosticEntry {
     code: null,
     causes: [],
     frames: [FRAME],
+    lastCommand: null,
     ...fields,
   }
 }

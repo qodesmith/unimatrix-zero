@@ -1,7 +1,13 @@
+import {OWN_FILES_UNREADABLE} from '@uz/contract/archives'
 import {MIB} from '@uz/contract/sizes'
 import {expect, it} from 'vitest'
 
-import {archiveLine, missingAttachmentsLine, partRows} from './archive-words'
+import {
+  archiveLine,
+  missingAttachmentsLine,
+  partRows,
+  reportForRefusal,
+} from './archive-words'
 
 const TREE = '00000000-0000-4000-8000-000000000000'
 
@@ -86,4 +92,11 @@ it('says more attachments are missing in the plural', () => {
   expect(missingAttachmentsLine(3)).toBe(
     '3 attachments are missing and won’t be in the Archive.'
   )
+})
+
+it('offers to report an Archive that can’t read the app’s own files, and no other refusal', () => {
+  expect(reportForRefusal(OWN_FILES_UNREADABLE)).toEqual({
+    kind: 'own-files-unreadable',
+  })
+  expect(reportForRefusal('That Tree is gone.')).toBeNull()
 })

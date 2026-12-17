@@ -11,12 +11,14 @@ import type {StorageTarget} from '@uz/contract/storage'
 import type {TreeTools} from '@uz/contract/tools'
 
 import {createAdminAsks} from '#modules/admin-asks/main'
+import {OwnFilesUnreadable} from '#modules/archives/main'
 import {createAttachments} from '#modules/attachments/main'
 import {createConnections} from '#modules/connections/main'
 import {openDatabase} from '#modules/database/main'
 import {startDiagnostics} from '#modules/diagnostics/main'
 import {createLayout} from '#modules/layout/main'
 import {createMcp, createMcpServers} from '#modules/mcp-servers/main'
+import {createReports} from '#modules/reports/main'
 import {createSearch} from '#modules/search/main'
 import {createSettings} from '#modules/settings/main'
 import {createSkills} from '#modules/skills/main'
@@ -97,6 +99,7 @@ let diagnostics: ReturnType<typeof startDiagnostics>
 let copied: string[]
 let saveAs: string | null
 let offeredNames: string[]
+let relayed: string[]
 
 beforeEach(async () => {
   mcpSignIns = []
@@ -120,6 +123,7 @@ beforeEach(async () => {
   copied = []
   saveAs = null
   offeredNames = []
+  relayed = []
 
   diagnostics = startDiagnostics({
     folder: path.join(attachmentsDir, 'logs'),
@@ -344,6 +348,28 @@ beforeEach(async () => {
       downloadsAgain += 1
     },
     diagnostics,
+    reports: createReports({
+      entries: () => diagnostics.entries(),
+      about: diagnostics.about,
+      vendorVersion: () => '2.1.307',
+      channel: {
+        relay: 'https://relay.example.workers.dev/reports',
+        repo: 'qodesmith/unimatrix-zero',
+        issuesOpen: true,
+      },
+      fetch: async url => {
+        relayed.push(url)
+
+        return Response.json({issue: 41})
+      },
+      isOnline: () => true,
+      now,
+      newId: () => crypto.randomUUID(),
+      clipboard: {writeText: async () => undefined},
+      openExternal: async () => undefined,
+      lastCommand: () => diagnostics.lastCommand(),
+      sentFile: path.join(attachmentsDir, 'sent-reports.json'),
+    }),
     desktop: {
       pickSaveFile: async name => {
         offeredNames.push(name)
@@ -3842,6 +3868,73 @@ describe('Diagnostics', () => {
     expect(entriesIn(copied[0])).toEqual([])
   })
 
+  async function lastCommandStamped() {
+    await send(caught)
+    await send({type: 'diagnostics.copy'})
+
+    return entriesIn(copied.at(-1)).at(-1)?.lastCommand
+  }
+
+  it('stamps an entry with the window’s last command up to 60 s before it', async () => {
+    await send({type: 'tree.list'})
+    clock = new Date(clock.getTime() + 60_000)
+
+    expect(await lastCommandStamped()).toBe('tree.list')
+  })
+
+  it('stamps no last command on an entry more than 60 s after it', async () => {
+    await send({type: 'tree.list'})
+    clock = new Date(clock.getTime() + 60_001)
+
+    expect(await lastCommandStamped()).toBeNull()
+  })
+
+  it('never takes a ping, the window’s own error or the Report dialog’s commands as what the user was doing', async () => {
+    await send({type: 'tree.list'})
+    await send({type: 'app.ping', nonce: 'n'})
+    await send({type: 'reports.problems'})
+    await send(caught)
+
+    expect(await lastCommandStamped()).toBe('tree.list')
+  })
+
+  it('records once, by our code and its classes, an Archive that can’t read the app’s own files, and still tells the window why', async () => {
+    const unreadable = new OwnFilesUnreadable(
+      new Error('EACCES: permission denied, open /Users/zebulon/notes.png')
+    )
+
+    deps.archives = {
+      contents: async () => {
+        throw unreadable
+      },
+      save: async () => {
+        throw new Error('Not enough space there.')
+      },
+    }
+
+    const outcome = await send({
+      type: 'archive.contents',
+      target: {kind: 'everything'},
+    })
+
+    await send({type: 'archive.save', target: {kind: 'everything'}})
+    await send({type: 'diagnostics.copy'})
+
+    expect(outcome).toEqual({
+      ok: false,
+      error: {code: 'handler-failed', message: unreadable.message},
+    })
+    expect(entriesIn(copied[0])).toEqual([
+      expect.objectContaining({
+        process: 'main',
+        fatal: false,
+        errorClass: 'OwnFilesUnreadable',
+        code: 'own-files-unreadable',
+        causes: ['Error'],
+      }),
+    ])
+  })
+
   it('dismisses the crash Band and tells the window, keeping the crash in Diagnostics', async () => {
     diagnostics.rendererCrashed('crashed', 139)
 
@@ -3857,5 +3950,74 @@ describe('Diagnostics', () => {
         exit: {reason: 'crashed', code: 139},
       }),
     ])
+  })
+})
+
+async function problemsListed() {
+  const outcome = await send({type: 'reports.problems'})
+
+  return outcome.ok && 'problems' in outcome.value ? outcome.value.problems : []
+}
+
+describe('Reports', () => {
+  const caught: Extract<Command, {type: 'diagnostics.record'}> = {
+    type: 'diagnostics.record',
+    errorClass: 'TypeError',
+    causes: [],
+    frames: [
+      {module: 'renderer/src/app.tsx', function: 'render', line: 4, column: 2},
+    ],
+  }
+
+  it('remembers a sent Report through Clear diagnostics, so the same problem says where it went', async () => {
+    await send(caught)
+
+    const [problem] = await problemsListed()
+    const fingerprint = problem?.fingerprint ?? ''
+
+    const sent = await send({
+      type: 'reports.send',
+      problem: fingerprint,
+      description: '',
+    })
+
+    await send({type: 'diagnostics.clear'})
+    await send(caught)
+
+    expect(sent).toEqual({
+      ok: true,
+      value: {
+        status: 'sent',
+        issue: 41,
+        link: 'https://github.com/qodesmith/unimatrix-zero/issues/41',
+      },
+    })
+    expect(
+      await send({type: 'reports.send', problem: fingerprint, description: ''})
+    ).toEqual({ok: true, value: {status: 'reported-before', issue: 41}})
+    expect(relayed).toEqual(['https://relay.example.workers.dev/reports'])
+  })
+
+  it('says a problem cleared from Diagnostics is gone', async () => {
+    await send(caught)
+
+    const [problem] = await problemsListed()
+
+    await send({type: 'diagnostics.clear'})
+
+    expect(
+      await send({
+        type: 'reports.preview',
+        problem: problem?.fingerprint ?? '',
+        description: '',
+      })
+    ).toEqual({
+      ok: false,
+      error: {
+        code: 'not-found',
+        message:
+          'That problem is no longer in Diagnostics. Close this and open Report a problem… again.',
+      },
+    })
   })
 })

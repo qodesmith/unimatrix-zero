@@ -35,6 +35,7 @@ app/renderer/       React, Tailwind and shadcn, styled only by Theme tokens
 app/extractor/      the extraction window's page: office files and PDFs to text, PDF pages to JPEGs
 app/provider-host/  one utility process per Provider: claude and chatgpt entries
 shared/contract/    Zod schemas for commands and events; every type derives from them. Also `machine()`, the state machine helper every process shares
+shared/relay/       the Cloudflare Worker that files Reports as GitHub issues, validating them with the contract's schema (ADR 0017)
 shared/vendor-program/  downloads a manifest build, checks it and unpacks it, and holds the settings that keep the app's `git` from asking for a login; main and the Provider hosts share it
 tooling/            the shared Vite build helper and the repo's own lint rules
 scripts/            dev loop, test runner, runtime pinning

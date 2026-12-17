@@ -3,7 +3,6 @@ import type {CommandOutcome, CommandType} from '@uz/contract/commands'
 import {Refusal, bridge} from '#modules/bridge/main'
 import {Group} from '#modules/settings/main'
 import {Button} from '#shadcn/ui/button'
-import {FieldDescription} from '#shadcn/ui/field'
 import {useState} from 'react'
 
 type Note = {said: string | null} | {refused: string}
@@ -53,10 +52,6 @@ export function DiagnosticsSection() {
         {'said' in note ? note.said : null}
       </p>
       <Refusal error={'refused' in note ? note.refused : null} />
-      <FieldDescription>
-        Reports go to a GitHub issue. The app keeps no copy beyond Diagnostics,
-        and the relay keeps nothing.
-      </FieldDescription>
     </Group>
   )
 }

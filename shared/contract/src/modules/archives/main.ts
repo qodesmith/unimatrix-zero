@@ -7,6 +7,14 @@ import {z} from 'zod'
 
 export const ARCHIVE_EXTENSION = '.uzarchive'
 
+/**
+ * Main's words when an Archive can't read the app's own files. Its refusal has
+ * no code of its own, so the window tells it apart by these words and offers
+ * "Report a problem…".
+ */
+export const OWN_FILES_UNREADABLE =
+  'Unimatrix Zero can’t read some of its own files, so it can’t make this Archive. Restart the app and try again, and if that doesn’t help, report the problem.'
+
 export const ArchiveTargetSchema = z.discriminatedUnion('kind', [
   z.strictObject({kind: z.literal('tree'), treeId: z.uuid()}),
   z.strictObject({kind: z.literal('everything')}),

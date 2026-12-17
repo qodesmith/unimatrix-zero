@@ -21,6 +21,7 @@
     "./permissions": "./src/modules/permissions/main.ts",
     "./provider-capabilities": "./src/modules/provider-capabilities/main.ts",
     "./providers": "./src/modules/providers/main.ts",
+    "./reports": "./src/modules/reports/main.ts",
     "./search": "./src/modules/search/main.ts",
     "./sizes": "./src/modules/sizes/main.ts",
     "./storage": "./src/modules/storage/main.ts",

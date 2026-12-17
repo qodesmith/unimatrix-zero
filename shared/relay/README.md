@@ -1,0 +1,132 @@
+# Report relay
+
+The Cloudflare Worker that files a Report as a GitHub issue ([ADR 0017](../../docs/adr/0017-reports-go-through-a-stateless-relay-into-github-issues.md)). It checks the Report with the contract's schema, files or tallies it through a GitHub App that has `issues:write` on this repo only, and keeps nothing.
+
+The app works without it: until the manifest's `reports` field names the relay, every Report takes the fallback (Copy, or a pre-filled GitHub issue).
+
+## First-time setup
+
+Do these once, in order, from the maintainer's machine. Never from CI. Every command runs in `shared/relay`.
+
+Wrangler, Cloudflare's command-line tool, is pinned in `deploy/`, a package outside the workspace, so the repo's `bun install` and CI never fetch it. `bun run wrangler …` installs that pinned copy on first use and runs it. Don't use `bunx wrangler`: it runs whatever version it fetches.
+
+### 1. Make a Cloudflare API token
+
+Make a free Cloudflare account if there isn't one. Then, in the dashboard:
+
+1. Open your user settings and choose **API credentials → API tokens**. Not **API keys**: the Global API key there holds every permission on the account.
+2. Click **Create token**. Name it, for example "Unimatrix Zero relay deploy", and pick **Edit Cloudflare Workers** under **Policies**. It becomes three policies: Zone, Account and User.
+3. Delete the **Zone policy**. It grants Workers Routes Write on one of your domains, and the relay uses none: it answers only on its `workers.dev` address.
+4. Edit the **Account policy** and choose your own account, not **All accounts**.
+5. Leave the expiration and the IP filter as they are, click **Continue to summary**, then **Create token**. Cloudflare shows the token once.
+
+This is a token for your user, not an Account API token: the template's user-level permissions only fit a user token, and it's the kind Wrangler's docs use.
+
+Your Account ID is the long hex string in the dashboard's address once you're in your account: `dash.cloudflare.com/<account id>/home`.
+
+Save the token and the Account ID in Bitwarden, then load them into your shell before any command below:
+
+```sh
+export CLOUDFLARE_API_TOKEN=…
+export CLOUDFLARE_ACCOUNT_ID=…
+```
+
+### 2. Make the GitHub App
+
+On GitHub, go to Settings → Developer settings → GitHub Apps → **New GitHub App**. GitHub may ask you to confirm access first.
+
+- **GitHub App name:** any name not taken on GitHub, such as "Unimatrix Zero Reports". Issues it files show this name as their author.
+- **Homepage URL:** the repo's URL.
+- **Webhook:** turn off **Active**. The relay never listens to GitHub.
+- **Repository permissions:** **Issues: Read and write**. Leave everything else at No access; Metadata stays read-only, as GitHub requires.
+- **Where can this GitHub App be installed?** Only on this account.
+
+Click **Create GitHub App**. Its page shows a **Client ID**: note it for step 7.
+
+GitHub won't install the App until it has a private key. Open **Credentials → Key pairs** in the App's sidebar and click **New key**. Your browser downloads a `.pem` file: leave it for step 7.
+
+### 3. Install the App on this repo only
+
+In the App's sidebar, choose **Install App**, then **Install** beside your account. The page defaults to **All repositories**: choose **Only select repositories** instead, pick `unimatrix-zero`, and click **Install**. The page you land on ends in `/installations/<number>`: that number is the installation id, for step 7.
+
+### 4. Make the labels it applies
+
+The relay labels every issue `needs-triage`, and a Report with no error `no-error` too. Make any that are missing:
+
+```sh
+gh label create no-error --description "A Report with no error: only its description says what went wrong"
+```
+
+### 5. Check `wrangler.jsonc`
+
+- `GITHUB_REPO` is the repo issues go to.
+- `MANIFEST_URL` must be where the app's manifest is published, as plain JSON. The relay reads its `fixed` list to decide when a match is a regression. If the URL is wrong, every match on a fixed issue is tallied there and no regression issue opens. It points at `https://unimatrixzero.dev/manifest.json`, which answers 404 until the site and its first release exist ([#110](https://github.com/qodesmith/unimatrix-zero/issues/110)); until then nothing has been fixed, so nothing is lost.
+
+### 6. Deploy
+
+Check out `origin/main` with no changes of your own, then:
+
+```sh
+bun run deploy
+```
+
+The first deploy creates the Worker and prints its address, `https://unimatrix-zero-relay.<subdomain>.workers.dev`. It can't reach GitHub yet, but nothing sends to it until step 8. What `bun run deploy` checks is under [Deploying](#deploying).
+
+### 7. Set the secrets
+
+GitHub hands out the key as PKCS#1 (`BEGIN RSA PRIVATE KEY`), which WebCrypto can't import. Convert it, then set all three secrets:
+
+```sh
+openssl pkcs8 -topk8 -inform PEM -outform PEM -nocrypt -in app.private-key.pem -out app.pkcs8.pem
+bun run wrangler secret put GITHUB_APP_PRIVATE_KEY < app.pkcs8.pem
+bun run wrangler secret put GITHUB_APP_ID           # the Client ID from step 2
+bun run wrangler secret put GITHUB_INSTALLATION_ID  # the number from step 3
+```
+
+Save the converted key in Bitwarden, then delete both `.pem` files. The key and the Cloudflare token live only in Bitwarden, never in a file in the repo.
+
+### 8. Turn it on
+
+Add the `reports` field to the app's manifest:
+
+```json
+"reports": {
+  "relay": "https://unimatrix-zero-relay.<subdomain>.workers.dev",
+  "repo": "qodesmith/unimatrix-zero",
+  "issuesOpen": true
+}
+```
+
+`issuesOpen` is false while the repo is private, so "Sent as #123" never links to a page the user can't open. Removing the field turns the relay off again: that's the kill switch.
+
+Today the app reads the manifest bundled with it, `app/main/src/modules/vendor-programs/dev-manifest.json`, so turning the relay on or off takes a release until the app reads the published manifest.
+
+To check the whole path, run `bun run dev` with the field set, choose **Report a problem…** in Settings → Updates & About, pick **Something else**, write "Relay test" and click **Send**. The dialog should say "Sent as #N". Close that issue afterward.
+
+## Deploying
+
+After the relay's code or `wrangler.jsonc` changes on `main`, check out `origin/main` and run `bun run deploy`. Secrets stay set between deploys. It stops, saying why, unless:
+
+1. The Cloudflare token and account id are set.
+2. The checkout is `origin/main` with no changes, so only merged code ships.
+3. The relay's tests pass.
+4. Wrangler's pin is current (below).
+
+Then it deploys and checks the live Worker:
+
+- A GET gets `405` and an empty POST gets `400`. Neither reaches GitHub.
+- Cloudflare's API reports Logpush, observability, Workers Logs, invocation logs, traces and Tail Workers all off. New Workers turn logs on by default, and those logs keep client addresses (ADR 0017).
+
+Pointing the relay at another repo is a change to `GITHUB_REPO` plus the manifest's `reports` entry. That takes no release once the app reads the published manifest.
+
+## Keeping Wrangler current
+
+Dependabot watches `deploy/` and opens a PR for each new Wrangler release once it's old enough: 3 days for a patch, 7 for a minor, 14 for a major. That cooldown waits out a bad release before the machine holding the GitHub App's key runs it. Merge those PRs like any other.
+
+`bun run deploy` stops while one of those PRs is open, and asks you to merge it first. It also stops when the pin has sat behind a newer release for over 60 days, since that means Dependabot has stopped proposing them.
+
+## Answers
+
+- `201 {"issue": N}`: filed as a new issue, a regression of a fixed one included.
+- `200 {"issue": N}`: tallied on the issue that already has the Report's fingerprint.
+- `400`: not a Report. `405`: not a POST. `429`: over the per-address limit. `502`: GitHub refused.

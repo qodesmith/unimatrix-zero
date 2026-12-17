@@ -1,0 +1,16 @@
+{
+  "name": "@uz/relay",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "deploy": "bun run ../../scripts/relay-deploy.ts",
+    "wrangler": "bun install --cwd deploy --frozen-lockfile --silent && deploy/node_modules/.bin/wrangler"
+  },
+  "imports": {
+    "#modules/*": "./src/modules/*.ts"
+  },
+  "dependencies": {
+    "@uz/contract": "workspace:*",
+    "zod": "^4.6.7"
+  }
+}

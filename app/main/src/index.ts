@@ -72,6 +72,7 @@ import path from 'node:path'
 import {createDataTools} from './data-tools'
 import {hostHandlers} from './host-handlers'
 import {startMainDiagnostics} from './main-diagnostics'
+import {startReports} from './main-reports'
 import {listenForOpenedFiles} from './opened-files'
 import {createProviderConnections} from './provider-connections'
 import {openThenQuitWork} from './quit-work'
@@ -382,6 +383,7 @@ function openWindow(db: Database, diagnostics: Diagnostics) {
         void downloadGitAgain()
       },
       diagnostics,
+      reports: startReports(diagnostics),
       desktop,
       clipboard,
       publish: hub.publish,

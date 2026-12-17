@@ -4,6 +4,7 @@ import type {
   Crash,
   DescribedError,
   DiagnosticEntry,
+  ErrorCode,
 } from '@uz/contract/diagnostics'
 import type {ProviderId} from '@uz/contract/providers'
 
@@ -14,6 +15,7 @@ import {
   describeError,
   renderDiagnostics,
 } from '@uz/contract/diagnostics'
+import {tellsWhatUserWasDoing} from '@uz/contract/reports'
 import fs from 'node:fs'
 import path from 'node:path'
 import {pathToFileURL} from 'node:url'
@@ -41,7 +43,13 @@ export function rootsOf(appFolder: string) {
   return [`${pathToFileURL(appFolder).href}/`, `${appFolder}${path.sep}`]
 }
 
-type Recorded = Omit<DiagnosticEntry, 'at' | 'launchedAt' | 'appVersion'>
+type Recorded = Omit<
+  DiagnosticEntry,
+  'at' | 'launchedAt' | 'appVersion' | 'lastCommand'
+>
+
+/** How long a command still says what the user was doing. */
+const LAST_COMMAND_MS = 60_000
 
 const NO_ERROR = {errorClass: null, code: null, causes: [], frames: []}
 
@@ -107,15 +115,27 @@ export function startDiagnostics({
       fatal: true,
       exit: {reason: 'unclean-quit', code: null},
       ...NO_ERROR,
+      lastCommand: null,
     })
     crash = {process: 'main'}
   }
 
+  let sent: {type: string; at: number} | null = null
+
+  function lastCommand() {
+    if (sent === null || now().getTime() - sent.at > LAST_COMMAND_MS) {
+      return null
+    }
+
+    return sent.type
+  }
+
+  function entries() {
+    return asked(() => store.read(), COULDNT_READ)
+  }
+
   function text() {
-    return renderDiagnostics(
-      about,
-      asked(() => store.read(), COULDNT_READ)
-    )
+    return renderDiagnostics(about, entries())
   }
 
   function record(fields: Recorded) {
@@ -124,18 +144,34 @@ export function startDiagnostics({
       launchedAt,
       appVersion: about.appVersion,
       ...fields,
+      lastCommand: lastCommand(),
     })
   }
 
   return {
-    // oxlint-disable-next-line anti-slop/no-unknown-parameters -- anything can be thrown; describeError keeps only its class and frames
-    recordError(error: unknown) {
+    about,
+
+    /** Every command the window sends, so an entry can say what it was doing. */
+    commandSent(type: string) {
+      if (tellsWhatUserWasDoing(type)) sent = {type, at: now().getTime()}
+    },
+
+    /** The window's last command in the minute before now, if there was one. */
+    lastCommand,
+
+    entries,
+
+    recordError(
+      // oxlint-disable-next-line anti-slop/no-unknown-parameters -- anything can be thrown; describeError keeps only its class and frames
+      error: unknown,
+      code: ErrorCode | null = null
+    ) {
       record({
         process: 'main',
         provider: null,
         fatal: false,
         exit: null,
-        code: null,
+        code,
         ...describeError(error, roots),
       })
     },

@@ -15,7 +15,7 @@ export {
   framesOf,
 } from './stack'
 
-const VersionSchema = z
+export const VersionSchema = z
   .string()
   .max(64)
   .regex(/^\d+\.\d+\.\d+[\w.+-]*$/)
@@ -43,8 +43,22 @@ export const ExitReasonSchema = z.enum([
 
 export type ExitReason = z.infer<typeof ExitReasonSchema>
 
-/** Our own error codes: why a Reply failed. */
-export const ErrorCodeSchema = RunFailureSchema.shape.code
+/** Our own error codes: why a Reply failed, or why main couldn't go on. */
+export const ErrorCodeSchema = z.enum([
+  ...RunFailureSchema.shape.code.options,
+  'own-files-unreadable',
+])
+
+export type ErrorCode = z.infer<typeof ErrorCodeSchema>
+
+/**
+ * A command's `type` from the IPC contract, such as `tree.open`. The reports
+ * module checks it against the contract's own list before it leaves the app.
+ */
+export const CommandNameSchema = z
+  .string()
+  .max(64)
+  .regex(/^[a-z]+(?:-[a-z]+)*(?:\.[a-z]+(?:-[a-z]+)*)+$/)
 
 /**
  * One error in Diagnostics, in the form a Report takes (ADR 0017): versions,
@@ -69,6 +83,8 @@ export const DiagnosticEntrySchema = z.strictObject({
   code: ErrorCodeSchema.nullable(),
   causes: DescribedErrorSchema.shape.causes,
   frames: DescribedErrorSchema.shape.frames,
+  /** The window's last command in the minute before, if there was one. */
+  lastCommand: CommandNameSchema.nullable(),
 })
 
 export type DiagnosticEntry = z.infer<typeof DiagnosticEntrySchema>

@@ -9,3 +9,19 @@ updates:
         patterns: ['*']
     commit-message:
       prefix: 'CI:'
+
+  # Wrangler deploys the relay from the maintainer's machine. Its package sits
+  # outside the workspace so the repo's bun install never fetches it, and this
+  # keeps its pin moving. The cooldown waits out a bad release before the
+  # machine holding the GitHub App's key runs it.
+  - package-ecosystem: bun
+    directory: /shared/relay/deploy
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+      semver-major-days: 14
+      semver-minor-days: 7
+      semver-patch-days: 3
+    commit-message:
+      prefix: 'Relay:'

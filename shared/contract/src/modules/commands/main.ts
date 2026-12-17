@@ -32,6 +32,7 @@ import {CONNECTION_COMMANDS, CONNECTION_RESULTS} from './connections'
 import {DIAGNOSTICS_COMMANDS, DIAGNOSTICS_RESULTS} from './diagnostics'
 import {EXPORT_COMMANDS, EXPORT_RESULTS} from './exports'
 import {MCP_SERVER_COMMANDS, MCP_SERVER_RESULTS} from './mcp-servers'
+import {REPORT_COMMANDS, REPORT_RESULTS} from './reports'
 import {SKILL_COMMANDS, SKILL_RESULTS} from './skills'
 import {STORAGE_COMMANDS, STORAGE_RESULTS} from './storage'
 import {SUMMARY_COMMANDS, SUMMARY_RESULTS} from './summaries'
@@ -47,6 +48,15 @@ export type {
   ExportFormat,
   ExportOptions,
 } from './exports'
+
+export type {
+  ReportProblem,
+  ReportProblemChoice,
+  ReportRequest,
+  ReportSendResult,
+} from './reports'
+
+export {ReportProblemChoiceSchema, lacksDescription} from './reports'
 
 export type {SummaryPlan} from './summaries'
 
@@ -285,6 +295,7 @@ export const CommandSchema = z.discriminatedUnion('type', [
   ...SUMMARY_COMMANDS,
   ...STORAGE_COMMANDS,
   ...DIAGNOSTICS_COMMANDS,
+  ...REPORT_COMMANDS,
   PromptSendCommand,
   PromptDeleteCommand,
   ReplyStopCommand,
@@ -332,6 +343,7 @@ const resultSchemas = {
   ...SUMMARY_RESULTS,
   ...STORAGE_RESULTS,
   ...DIAGNOSTICS_RESULTS,
+  ...REPORT_RESULTS,
   'prompt.send': PromptSendResult,
   'prompt.delete': PromptDeleteResult,
   'reply.stop': Done,

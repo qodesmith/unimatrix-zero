@@ -1,5 +1,6 @@
 import {useConnections} from '#modules/connections/main'
 import {useOnline} from '#modules/online/main'
+import {ReportProblemButton} from '#modules/reports/main'
 import {useSettingsSheet} from '#modules/settings/main'
 import {Button} from '#shadcn/ui/button'
 import {PROVIDER_NAMES} from '@uz/contract/providers'
@@ -25,7 +26,7 @@ export function CanvasBand() {
 
   if (!band) return null
 
-  const {headline, detail, warns, downloadAgain} = wordsOf(band)
+  const {headline, detail, warns, downloadAgain, report} = wordsOf(band)
   const isDisk = band.kind === 'low-disk' || band.kind === 'critical-disk'
 
   return (
@@ -55,6 +56,7 @@ export function CanvasBand() {
           Download {PROVIDER_NAMES[downloadAgain]} again
         </Button>
       )}
+      {report !== null && <ReportProblemButton reportFor={report} size="xs" />}
       {isDisk && (
         <Button
           variant="link"
