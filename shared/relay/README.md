@@ -15,13 +15,16 @@ Wrangler, Cloudflare's command-line tool, is pinned in `deploy/`, a package outs
 Make a free Cloudflare account if there isn't one. Then, in the dashboard:
 
 1. Open your user settings and choose **API credentials → API tokens**. Not **API keys**: the Global API key there holds every permission on the account.
-2. Click **Create Token**, find the **Edit Cloudflare Workers** template and click **Use template**.
-3. Under **Account Resources**, choose **Include** and your account. Under **Zone Resources**, choose **All zones from an account** and your account: the template asks for it to manage Workers routes, which the relay never uses, since it answers only on its `workers.dev` address.
-4. Leave the IP filter and TTL empty, click **Continue to summary**, then **Create Token**. Cloudflare shows the token once.
+2. Click **Create token**. Name it, for example "Unimatrix Zero relay deploy", and pick **Edit Cloudflare Workers** under **Policies**. It becomes three policies: Zone, Account and User.
+3. Delete the **Zone policy**. It grants Workers Routes Write on one of your domains, and the relay uses none: it answers only on its `workers.dev` address.
+4. Edit the **Account policy** and choose your own account, not **All accounts**.
+5. Leave the expiration and the IP filter as they are, click **Continue to summary**, then **Create token**. Cloudflare shows the token once.
 
 This is a token for your user, not an Account API token: the template's user-level permissions only fit a user token, and it's the kind Wrangler's docs use.
 
-Save the token and your Account ID (shown in the dashboard beside your account, and on the Workers & Pages overview) in Bitwarden, then load them into your shell before any command below:
+Your Account ID is the long hex string in the dashboard's address once you're in your account: `dash.cloudflare.com/<account id>/home`.
+
+Save the token and the Account ID in Bitwarden, then load them into your shell before any command below:
 
 ```sh
 export CLOUDFLARE_API_TOKEN=…
