@@ -12,7 +12,16 @@ Wrangler, Cloudflare's command-line tool, is pinned in `deploy/`, a package outs
 
 ### 1. Make a Cloudflare API token
 
-Make a free Cloudflare account if there isn't one. In the dashboard, go to My Profile → API Tokens → Create Token and pick the **Edit Cloudflare Workers** template. Save the token and your Account ID (shown in the dashboard beside your account, and on the Workers & Pages overview) in Bitwarden, then load them into your shell before any command below:
+Make a free Cloudflare account if there isn't one. Then, in the dashboard:
+
+1. Open your user settings and choose **API credentials → API tokens**. Not **API keys**: the Global API key there holds every permission on the account.
+2. Click **Create Token**, find the **Edit Cloudflare Workers** template and click **Use template**.
+3. Under **Account Resources**, choose **Include** and your account. Under **Zone Resources**, choose **All zones from an account** and your account: the template asks for it to manage Workers routes, which the relay never uses, since it answers only on its `workers.dev` address.
+4. Leave the IP filter and TTL empty, click **Continue to summary**, then **Create Token**. Cloudflare shows the token once.
+
+This is a token for your user, not an Account API token: the template's user-level permissions only fit a user token, and it's the kind Wrangler's docs use.
+
+Save the token and your Account ID (shown in the dashboard beside your account, and on the Workers & Pages overview) in Bitwarden, then load them into your shell before any command below:
 
 ```sh
 export CLOUDFLARE_API_TOKEN=…
