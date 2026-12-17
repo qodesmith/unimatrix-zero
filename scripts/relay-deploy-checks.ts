@@ -148,3 +148,25 @@ export function hasSecret(listed: string, name: string) {
     secret => secret.name === name
   )
 }
+
+/** What a status of 0 stands for: the request never got an answer. */
+export const NO_ANSWER = 0
+
+function notLive(status: number) {
+  return status === 404 || status === NO_ANSWER
+}
+
+/**
+ * How the live Worker answered a GET and an empty POST. A brand-new
+ * `workers.dev` address answers 404, or not at all, for a minute or two:
+ * that is "not live yet", worth waiting out. Anything else but 405 and 400
+ * is the relay itself going wrong.
+ */
+export function answersVerdict(
+  get: number,
+  post: number
+): 'right' | 'not-live-yet' | 'wrong' {
+  if (get === 405 && post === 400) return 'right'
+
+  return notLive(get) && notLive(post) ? 'not-live-yet' : 'wrong'
+}

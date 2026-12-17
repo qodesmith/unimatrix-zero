@@ -86,7 +86,7 @@ Once the tests and the pin check pass, it asks for your Bitwarden master passwor
 
 The first deploy creates the Worker, prints its address, `https://unimatrix-zero-relay.<subdomain>.workers.dev`, and sets the GitHub App's key from Bitwarden, since the Worker doesn't hold it yet. What `bun run deploy` checks is under [Deploying](#deploying).
 
-If your Cloudflare account has never had a Worker, Wrangler may first ask you to pick a `workers.dev` subdomain in the dashboard under **Workers & Pages**. A brand-new address can take a minute or two to answer, so if the check right after deploying can't reach it, wait and run `bun run deploy` again.
+If your Cloudflare account has never had a Worker, Wrangler may first ask you to pick a `workers.dev` subdomain in the dashboard under **Workers & Pages**. A brand-new address can take a minute or two to answer: the check right after deploying waits up to two minutes for it.
 
 ### 7. Turn it on
 
@@ -117,7 +117,7 @@ After the relay's code or `wrangler.jsonc` changes on `main`, check out `main`, 
 
 Then it deploys and checks the live Worker:
 
-- A GET gets `405` and an empty POST gets `400`. Neither reaches GitHub.
+- A GET gets `405` and an empty POST gets `400`. Neither reaches GitHub. While the address answers only 404, or not at all, it waits up to two minutes.
 - Cloudflare's API reports Logpush, observability, Workers Logs, invocation logs, traces and Tail Workers all off. New Workers turn logs on by default, and those logs keep client addresses (ADR 0017).
 
 Last, it sets the GitHub App's key from Bitwarden if the Worker doesn't hold it. A key already set stays.

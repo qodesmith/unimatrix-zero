@@ -10,7 +10,9 @@ import {z} from 'zod'
 import {cloudflare, keyIsSet, putKey, relayConfig} from './relay-cloudflare.ts'
 import {
   Bumps,
+  NO_ANSWER,
   WorkerSettingsSchema,
+  answersVerdict,
   keptRequests,
   pinVerdict,
   workerUrlOf,
@@ -102,14 +104,46 @@ async function checkPin() {
 }
 
 /** Neither request reaches GitHub: the method and the schema turn them away. */
-async function checkAnswers(url: string) {
-  const asked = await fetch(url)
-  const empty = await fetch(url, {method: 'POST', body: '{}'})
+/** A first deploy's `workers.dev` address can take a minute or two to answer. */
+const LIVE_WITHIN_MS = 2 * 60 * 1000
 
-  if (asked.status !== 405 || empty.status !== 400) {
-    stop([
-      `The Worker is deployed, but it answered a GET with ${asked.status} (not 405) and an empty POST with ${empty.status} (not 400).`,
-    ])
+const RETRY_EVERY_MS = 5000
+
+async function statusOf(url: string, init?: RequestInit) {
+  try {
+    return (await fetch(url, init)).status
+  } catch {
+    return NO_ANSWER
+  }
+}
+
+/** Neither request reaches GitHub: the method and the schema turn them away. */
+async function checkAnswers(url: string) {
+  const giveUpAt = Date.now() + LIVE_WITHIN_MS
+  let waited = false
+
+  for (;;) {
+    const get = await statusOf(url)
+    const post = await statusOf(url, {method: 'POST', body: '{}'})
+    const verdict = answersVerdict(get, post)
+
+    if (verdict === 'right') break
+
+    if (verdict === 'wrong' || Date.now() >= giveUpAt) {
+      stop([
+        `The Worker is deployed, but it answered a GET with ${get} (not 405) and an empty POST with ${post} (not 400).`,
+        ...(verdict === 'not-live-yet'
+          ? [
+              'Its address still isn’t answering. Wait a few minutes, then run bun run deploy again.',
+            ]
+          : []),
+      ])
+    }
+
+    if (!waited) console.log('Waiting for the new address to answer…')
+
+    waited = true
+    await Bun.sleep(RETRY_EVERY_MS)
   }
 
   console.log('It turns away a GET and a Report that isn’t one.')
