@@ -8,7 +8,7 @@ import type {
 import type {ReactNode} from 'react'
 
 import {QueryClient, QueryClientProvider} from '@tanstack/react-query'
-import {expect, it} from 'vitest'
+import {beforeEach, expect, it, vi} from 'vitest'
 import {render} from 'vitest-browser-react'
 import {page} from 'vitest/browser'
 
@@ -17,9 +17,15 @@ import {ReportSection} from './ReportSection'
 
 const MINUTE_MS = 60_000
 
-/** Half a minute past, so the label holds while the test runs. */
+const NOW = Date.parse('2026-11-01T12:00:00.000Z')
+
+beforeEach(() => {
+  vi.useFakeTimers({toFake: ['Date']})
+  vi.setSystemTime(NOW)
+})
+
 function minutesAgo(minutes: number) {
-  return new Date(Date.now() - (minutes + 0.5) * MINUTE_MS).toISOString()
+  return new Date(NOW - minutes * MINUTE_MS).toISOString()
 }
 
 const WINDOW_CRASH: ReportProblem = {

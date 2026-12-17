@@ -11,7 +11,7 @@ import {QueryClient, QueryClientProvider} from '@tanstack/react-query'
 import {OWN_FILES_UNREADABLE, notEnoughSpace} from '@uz/contract/archives'
 import {GIB, MIB} from '@uz/contract/sizes'
 import {useState} from 'react'
-import {expect, it} from 'vitest'
+import {beforeEach, expect, it, vi} from 'vitest'
 import {render} from 'vitest-browser-react'
 import {page, userEvent} from 'vitest/browser'
 
@@ -38,8 +38,15 @@ const LISBON: ArchiveContents = {
   missingAttachments: 0,
 }
 
+const NOW = Date.parse('2026-11-01T12:00:00.000Z')
+
+beforeEach(() => {
+  vi.useFakeTimers({toFake: ['Date']})
+  vi.setSystemTime(NOW)
+})
+
 const UNREADABLE: ReportProblem = {
-  at: new Date(Date.now() - 2.5 * 60_000).toISOString(),
+  at: new Date(NOW - 2 * 60_000).toISOString(),
   process: 'main',
   provider: null,
   fatal: false,

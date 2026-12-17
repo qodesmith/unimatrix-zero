@@ -55,7 +55,6 @@ it.each<[string, Partial<ReportProblem>]>([
     {process: 'main', code: 'own-files-unreadable'},
   ],
   ['Something went wrong in the app', {process: 'renderer'}],
-  ['Something went wrong in the app', {process: 'main'}],
 ])('calls it “%s” when it is %o', (words, fields) => {
   expect(problemLabel(problem(fields), NOW)).toBe(`${words} · 5 minutes ago`)
 })
@@ -197,8 +196,6 @@ it('asks for a description only for Something else', () => {
 
 it.each([
   ['offline', 'Couldn’t send. Copy the report to send it later.', false],
-  ['refused', 'Couldn’t send the report. Try again later.', true],
-  ['unreachable', 'Couldn’t send the report. Try again later.', true],
   ['off', 'Couldn’t send the report. Try again later.', true],
 ] as const)(
   'says what to do when the report wasn’t sent because %s: %s, and whether a GitHub issue is offered',

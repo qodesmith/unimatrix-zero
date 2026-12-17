@@ -161,7 +161,6 @@ export function startDiagnostics({
 
     entries,
 
-    /** Main's own error, with our code for it when there is one. */
     recordError(
       // oxlint-disable-next-line anti-slop/no-unknown-parameters -- anything can be thrown; describeError keeps only its class and frames
       error: unknown,

@@ -16,11 +16,18 @@ import {DEFAULT_SETTINGS} from '@uz/contract/settings'
 import {GIB} from '@uz/contract/sizes'
 import {PRESETS} from '@uz/contract/system-prompts'
 import {BUILT_IN_THEMES} from '@uz/contract/theme'
-import {expect, it} from 'vitest'
+import {beforeEach, expect, it, vi} from 'vitest'
 import {render} from 'vitest-browser-react'
 import {page, userEvent} from 'vitest/browser'
 
 import {BandsProvider, CanvasBand} from '../main'
+
+const NOW = Date.parse('2026-11-01T12:00:00.000Z')
+
+beforeEach(() => {
+  vi.useFakeTimers({toFake: ['Date']})
+  vi.setSystemTime(NOW)
+})
 
 const account = {email: 'sam@example.com', plan: 'Max'}
 
@@ -292,7 +299,7 @@ function crashOf(
   minutes: number
 ): ReportProblem {
   return {
-    at: new Date(Date.now() - (minutes + 0.5) * 60_000).toISOString(),
+    at: new Date(NOW - minutes * 60_000).toISOString(),
     process,
     provider: null,
     fatal: true,

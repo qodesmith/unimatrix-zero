@@ -1,12 +1,12 @@
 /**
  * Deploys the Report relay from the maintainer's machine: only merged code,
  * only a current Wrangler, and only a Worker that keeps nothing (ADR 0017).
- * Run it as `bun run deploy` in `shared/relay`.
  */
 import path from 'node:path'
 import {z} from 'zod'
 
 import {
+  Bumps,
   WorkerSettingsSchema,
   keptRequests,
   pinVerdict,
@@ -78,8 +78,6 @@ async function onMergedMain() {
 }
 
 const Versioned = z.looseObject({version: z.string()})
-
-const Bumps = z.array(z.strictObject({number: z.int(), title: z.string()}))
 
 async function checkPin() {
   const pinned = Versioned.parse(

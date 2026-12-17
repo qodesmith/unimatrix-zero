@@ -19,7 +19,6 @@ function minutesAgo(minutes: number) {
   return new Date(Date.now() - minutes * MINUTE_MS).toISOString()
 }
 
-/** A crash of the window and a failed Reply, as Diagnostics might hold. */
 function problems(): ReportProblem[] {
   return [
     {

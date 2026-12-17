@@ -46,7 +46,6 @@ export type ExitReason = z.infer<typeof ExitReasonSchema>
 /** Our own error codes: why a Reply failed, or why main couldn't go on. */
 export const ErrorCodeSchema = z.enum([
   ...RunFailureSchema.shape.code.options,
-  /** An Archive couldn't read the app's own files. */
   'own-files-unreadable',
 ])
 

@@ -5,6 +5,10 @@ const STUCK_AFTER_DAYS = 60
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
+export const Bumps = z.array(
+  z.strictObject({number: z.int(), title: z.string()})
+)
+
 interface PinFacts {
   pinned: string
   /** Wrangler's newest release on npm. */
@@ -13,7 +17,7 @@ interface PinFacts {
   pinMovedAt: Date
   now: Date
   /** Open Dependabot PRs that move Wrangler. */
-  openBumps: {number: number; title: string}[]
+  openBumps: z.infer<typeof Bumps>
 }
 
 export type PinVerdict =

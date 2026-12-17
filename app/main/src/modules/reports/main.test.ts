@@ -264,7 +264,7 @@ it('makes a new id for the next Report once a send succeeds, and keeps it throug
 
   await sender.send('none', 'First')
   refuse = false
-  await sender.send('none', 'Second')
+  await sender.send('none', 'First')
   await sender.send(fingerprint, '')
 
   expect(posted.map((_, index) => postedReport(index).id)).toEqual([
@@ -272,6 +272,21 @@ it('makes a new id for the next Report once a send succeeds, and keeps it throug
     '00000001-0000-4000-8000-000000000000',
     '00000002-0000-4000-8000-000000000000',
   ])
+})
+
+it('makes a new id for a different Report, even when the first was only copied', async () => {
+  let ids = 0
+
+  const sender = reports({
+    channel: CHANNEL,
+    fetch: filing(9),
+    newId: () => `0000000${(ids += 1)}-0000-4000-8000-000000000000`,
+  })
+
+  await sender.copy('none', 'First')
+  await sender.send('none', 'Second')
+
+  expect(postedReport().id).toBe('00000002-0000-4000-8000-000000000000')
 })
 
 it('links no issue while the manifest says issues can’t be opened', async () => {

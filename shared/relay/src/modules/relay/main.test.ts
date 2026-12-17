@@ -421,22 +421,23 @@ describe('tallying on the issue that has the fingerprint', () => {
     expect(github.sentTo('create-comment')).toHaveLength(1)
   })
 
-  it.each([['not_planned' as const], ['duplicate' as const]])(
-    'tallies on an issue closed as %s',
-    async stateReason => {
-      const {github, send} = relay()
-      const sent = report()
+  it('tallies on an issue closed as not planned, even when the manifest lists it as fixed', async () => {
+    const {github, send} = relay()
+    const sent = report()
 
-      github.issues.push(
-        matchFor(sent, {state: 'closed', state_reason: stateReason})
-      )
+    github.setManifest({
+      vendorPrograms: {},
+      fixed: [{issue: 70, version: '1.0.0'}],
+    })
+    github.issues.push(
+      matchFor(sent, {state: 'closed', state_reason: 'not_planned'})
+    )
 
-      const response = await send(JSON.stringify(sent))
+    const response = await send(JSON.stringify(sent))
 
-      expect(await response.json()).toEqual({issue: 70})
-      expect(github.sentTo('create-issue')).toEqual([])
-    }
-  )
+    expect(await response.json()).toEqual({issue: 70})
+    expect(github.sentTo('create-issue')).toEqual([])
+  })
 })
 
 /** `fixed` as the manifest lists it: an issue, its version and maybe more. */

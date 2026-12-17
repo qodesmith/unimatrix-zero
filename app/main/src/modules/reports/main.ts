@@ -82,8 +82,15 @@ export function createReports(deps: ReportsDeps) {
   const record = sentRecord(deps.sentFile)
   const version = deps.about.appVersion
 
-  /** Kept until a send succeeds, so the preview shows the id it sends. */
-  let id: string | null = null
+  /**
+   * Kept for the same problem and description until a send succeeds, so the
+   * preview shows the id it sends.
+   */
+  let issued: {
+    id: string
+    problem: ReportProblemChoice
+    description: string | null
+  } | null = null
 
   function reportedIssue(fingerprint: string) {
     return record.issueFor(fingerprint, version)
@@ -141,7 +148,17 @@ export function createReports(deps: ReportsDeps) {
 
     if (picked === null) return null
 
-    id ??= deps.newId()
+    const cleaned = cleanDescription(description)
+
+    if (
+      issued === null ||
+      issued.problem !== problem ||
+      issued.description !== cleaned
+    ) {
+      issued = {id: deps.newId(), problem, description: cleaned}
+    }
+
+    const {id} = issued
     const lastCommand = knownCommand(picked.lastCommand)
 
     return {
@@ -153,7 +170,7 @@ export function createReports(deps: ReportsDeps) {
       group: groupOf(lastCommand),
       lastCommand,
       error: picked.error,
-      description: cleanDescription(description),
+      description: cleaned,
     }
   }
 
@@ -179,7 +196,7 @@ export function createReports(deps: ReportsDeps) {
       return {status: 'not-sent', reason: outcome.status}
     }
 
-    id = null
+    issued = null
     recordSent(outcome.issue, report)
 
     return {
@@ -221,7 +238,6 @@ export function createReports(deps: ReportsDeps) {
   return {
     problems,
 
-    /** Null when the problem is no longer in Diagnostics. */
     preview(problem: ReportProblemChoice, description: string) {
       const report = assemble(problem, description)
 
@@ -240,7 +256,6 @@ export function createReports(deps: ReportsDeps) {
       }
     },
 
-    /** Null when the problem is no longer in Diagnostics. */
     async send(problem: ReportProblemChoice, description: string) {
       const report = assemble(problem, description)
 
