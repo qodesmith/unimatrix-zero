@@ -2,11 +2,13 @@ import path from 'node:path'
 
 const root = path.resolve(import.meta.dirname, '..')
 
-export const relayFolder = path.join(root, 'shared/relay')
+const relayFolder = path.join(root, 'shared/relay')
+
+export const relayConfigPath = path.join(relayFolder, 'wrangler.jsonc')
 
 export const deployFolder = path.join(relayFolder, 'deploy')
 
-export const wrangler = path.join(deployFolder, 'node_modules/.bin/wrangler')
+const wrangler = path.join(deployFolder, 'node_modules/.bin/wrangler')
 
 export function stop(lines: string[]): never {
   console.error(lines.join('\n'))
@@ -26,6 +28,20 @@ interface RunOptions {
   input?: string
   /** What to say when it fails, in place of naming the command. */
   failure?: string[]
+}
+
+/**
+ * Every Wrangler run names its config: left to look, Wrangler takes an
+ * untracked `wrangler.json` before the tracked `wrangler.jsonc`.
+ */
+export async function runWrangler(
+  args: string[],
+  options: Omit<RunOptions, 'cwd'>
+): Promise<string> {
+  return run([wrangler, ...args, '--config', relayConfigPath], {
+    ...options,
+    cwd: relayFolder,
+  })
 }
 
 /** Runs a command, echoing its output, and stops the script if it fails. */

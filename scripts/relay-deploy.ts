@@ -15,18 +15,22 @@ import {
   pinVerdict,
   workerUrlOf,
 } from './relay-deploy-checks.ts'
-import {
-  deployFolder,
-  relayFolder,
-  run,
-  step,
-  stop,
-  wrangler,
-} from './relay-run.ts'
+import {deployFolder, run, runWrangler, step, stop} from './relay-run.ts'
 
+/**
+ * Untracked files don't stop the deploy: one ships only by shadowing a tracked
+ * file, as `app-token.tsx` would shadow `app-token.ts`.
+ */
 async function onMergedMain() {
-  if ((await run(['git', 'status', '--porcelain'], {quiet: true})) !== '') {
-    stop(['Commit or set aside your changes first: only merged code deploys.'])
+  const changed = await run(
+    ['git', 'status', '--porcelain', '--untracked-files=no'],
+    {quiet: true}
+  )
+
+  if (changed !== '') {
+    stop([
+      'Commit or set aside your changes to tracked files first: only merged code deploys.',
+    ])
   }
 
   await run(['git', 'fetch', '--quiet', 'origin', 'main'], {quiet: true})
@@ -144,7 +148,7 @@ async function checkKeepsNothing(worker: string, {token, account}: Cloudflare) {
 }
 
 async function deploy({env}: Cloudflare) {
-  const output = await run([wrangler, 'deploy'], {cwd: relayFolder, env})
+  const output = await runWrangler(['deploy'], {env})
 
   const url = workerUrlOf(output)
 
