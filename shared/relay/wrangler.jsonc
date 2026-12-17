@@ -27,6 +27,6 @@
   // secrets, set with `wrangler secret put` (README.md).
   "vars": {
     "GITHUB_REPO": "qodesmith/unimatrix-zero",
-    "MANIFEST_URL": "https://qodesmith.github.io/unimatrix-zero/manifest.json",
+    "MANIFEST_URL": "https://unimatrixzero.dev/manifest.json",
   },
 }

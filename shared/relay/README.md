@@ -60,7 +60,7 @@ gh label create no-error --description "A Report with no error: only its descrip
 ### 5. Check `wrangler.jsonc`
 
 - `GITHUB_REPO` is the repo issues go to.
-- `MANIFEST_URL` must be where the app's manifest is published, as plain JSON. The relay reads its `fixed` list to decide when a match is a regression. If the URL is wrong, every match on a fixed issue is tallied there and no regression issue opens.
+- `MANIFEST_URL` must be where the app's manifest is published, as plain JSON. The relay reads its `fixed` list to decide when a match is a regression. If the URL is wrong, every match on a fixed issue is tallied there and no regression issue opens. It points at `https://unimatrixzero.dev/manifest.json`, which answers 404 until the site and its first release exist ([#110](https://github.com/qodesmith/unimatrix-zero/issues/110)); until then nothing has been fixed, so nothing is lost.
 
 ### 6. Deploy
 
