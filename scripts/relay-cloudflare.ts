@@ -48,7 +48,7 @@ export async function cloudflare(): Promise<Cloudflare> {
   }
 }
 
-export async function keyIsSet({env}: Cloudflare): Promise<boolean> {
+export async function keyIsSet({env}: Cloudflare) {
   return hasSecret(
     await run([wrangler, 'secret', 'list', '--format', 'json'], {
       cwd: relayFolder,

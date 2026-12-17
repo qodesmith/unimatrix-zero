@@ -65,10 +65,7 @@ async function unlocked() {
 }
 
 /** One field of one item. Stops, naming the item, when it isn't there. */
-export async function fromBitwarden(
-  field: 'password' | 'notes',
-  item: string
-): Promise<string> {
+export async function fromBitwarden(field: 'password' | 'notes', item: string) {
   const env = await unlocked()
 
   const missing = [

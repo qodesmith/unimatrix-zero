@@ -128,8 +128,7 @@ export function keptRequests(
 
 /**
  * The key in the PKCS#8 form WebCrypto imports. GitHub hands out PKCS#1
- * (`BEGIN RSA PRIVATE KEY`); either form is read, in memory only. Null when
- * the text is no private key at all.
+ * (`BEGIN RSA PRIVATE KEY`); either form is read, in memory only.
  */
 export function pkcs8Of(pem: string): string | null {
   try {
@@ -144,7 +143,7 @@ export function pkcs8Of(pem: string): string | null {
 const SecretListSchema = z.array(z.looseObject({name: z.string()}))
 
 /** Whether `wrangler secret list` names the secret. */
-export function hasSecret(listed: string, name: string): boolean {
+export function hasSecret(listed: string, name: string) {
   return SecretListSchema.parse(JSON.parse(listed)).some(
     secret => secret.name === name
   )
