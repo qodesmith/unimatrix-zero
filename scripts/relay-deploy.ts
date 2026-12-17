@@ -144,7 +144,7 @@ async function checkAnswers(url: string) {
         `The Worker is deployed, but a GET got ${shown(get)} (not 405) and an empty POST got ${shown(post)} (not 400).`,
         ...(verdict === 'not-live-yet'
           ? [
-              'Its address still isn’t answering. Wait a few minutes, then run bun run deploy again.',
+              'Its address still isn’t live. Wait a few minutes, then run bun run deploy again.',
             ]
           : []),
       ])

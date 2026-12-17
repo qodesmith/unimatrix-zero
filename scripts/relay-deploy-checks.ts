@@ -158,10 +158,8 @@ function notLive(status: number) {
 }
 
 /**
- * How the live Worker answered a GET and an empty POST. A brand-new
- * `workers.dev` address answers 404, or not at all, for a minute or two:
- * that is "not live yet", worth waiting out. Anything else but 405 and 400
- * is the relay itself going wrong.
+ * A brand-new `workers.dev` address answers 404, or not at all: that is "not
+ * live yet", not the relay going wrong.
  */
 export function answersVerdict(
   get: number,

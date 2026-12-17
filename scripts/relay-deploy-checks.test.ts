@@ -223,6 +223,6 @@ describe('answersVerdict', () => {
 
   it('is wrong when the relay answers, but not as it should', () => {
     expect(answersVerdict(405, 500)).toBe('wrong')
-    expect(answersVerdict(200, 200)).toBe('wrong')
+    expect(answersVerdict(405, 404)).toBe('wrong')
   })
 })
