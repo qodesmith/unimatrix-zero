@@ -10,7 +10,6 @@ export const BITWARDEN_ITEMS = {
   githubKey: 'Unimatrix Zero relay GitHub App private key',
 }
 
-/** What `bw status` says about the vault, read loosely. */
 const BitwardenStatusSchema = z.looseObject({
   status: z.enum(['unauthenticated', 'locked', 'unlocked']),
 })
@@ -26,7 +25,7 @@ const WRONG_PASSWORD = [
 ]
 
 /** `bw` can crash on a prompt it can't show and still exit 0, with no session. */
-async function unlock(): Promise<string> {
+async function unlock() {
   const opened = await run(['bw', 'unlock', '--raw'], {
     quiet: true,
     failure: WRONG_PASSWORD,
@@ -41,7 +40,7 @@ async function unlock(): Promise<string> {
  * The vault, unlocked once per run. `bw unlock` asks for the master password
  * itself, and the session reaches `bw` only through its environment.
  */
-async function unlocked(): Promise<Record<string, string>> {
+async function unlocked() {
   if (session) return session
 
   if (!Bun.which('bw')) {

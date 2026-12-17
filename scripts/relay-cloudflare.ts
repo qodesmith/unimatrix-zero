@@ -5,7 +5,7 @@ import {BITWARDEN_ITEMS, fromBitwarden} from './relay-bitwarden.ts'
 import {hasSecret, pkcs8Of} from './relay-deploy-checks.ts'
 import {relayFolder, run, stop, wrangler} from './relay-run.ts'
 
-export const KEY_SECRET = 'GITHUB_APP_PRIVATE_KEY'
+const KEY_SECRET = 'GITHUB_APP_PRIVATE_KEY'
 
 const ConfigSchema = z.looseObject({
   name: z.string(),
@@ -50,7 +50,7 @@ export async function cloudflare(): Promise<Cloudflare> {
 
 export async function keyIsSet({env}: Cloudflare): Promise<boolean> {
   return hasSecret(
-    await run([wrangler, 'secret', 'list'], {
+    await run([wrangler, 'secret', 'list', '--format', 'json'], {
       cwd: relayFolder,
       quiet: true,
       env,

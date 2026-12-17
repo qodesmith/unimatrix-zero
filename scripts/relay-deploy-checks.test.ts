@@ -146,7 +146,6 @@ describe('keptRequests', () => {
   })
 })
 
-/** A key in the form GitHub hands out: PKCS#1, `BEGIN RSA PRIVATE KEY`. */
 function githubKey() {
   return generateKeyPairSync('rsa', {modulusLength: 2048})
     .privateKey.export({type: 'pkcs1', format: 'pem'})
