@@ -103,15 +103,25 @@ async function checkPin() {
   )
 }
 
-/** Neither request reaches GitHub: the method and the schema turn them away. */
 /** A first deploy's `workers.dev` address can take a minute or two to answer. */
 const LIVE_WITHIN_MS = 2 * 60 * 1000
 
 const RETRY_EVERY_MS = 5000
 
+const REQUEST_TIMEOUT_MS = 10_000
+
+function shown(status: number) {
+  return status === NO_ANSWER ? 'no answer' : String(status)
+}
+
 async function statusOf(url: string, init?: RequestInit) {
   try {
-    return (await fetch(url, init)).status
+    return (
+      await fetch(url, {
+        ...init,
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      })
+    ).status
   } catch {
     return NO_ANSWER
   }
@@ -131,7 +141,7 @@ async function checkAnswers(url: string) {
 
     if (verdict === 'wrong' || Date.now() >= giveUpAt) {
       stop([
-        `The Worker is deployed, but it answered a GET with ${get} (not 405) and an empty POST with ${post} (not 400).`,
+        `The Worker is deployed, but a GET got ${shown(get)} (not 405) and an empty POST got ${shown(post)} (not 400).`,
         ...(verdict === 'not-live-yet'
           ? [
               'Its address still isn’t answering. Wait a few minutes, then run bun run deploy again.',

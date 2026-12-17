@@ -111,7 +111,7 @@ export function keptRequests(
   const logging = observability?.logs?.enabled === true
 
   // Invocation logs are part of Workers Logs, and Cloudflare reports them on
-  // while logs are off: they keep requests only once logs are on.
+  // while logs are off: they keep requests only once observability or logs are on.
   const invocations =
     (observing || logging) && observability.logs?.invocation_logs === true
 
