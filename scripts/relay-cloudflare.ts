@@ -38,7 +38,7 @@ export async function cloudflare(): Promise<Cloudflare> {
 
   const token =
     fromShell === undefined || fromShell === ''
-      ? await fromBitwarden('password', BITWARDEN_ITEMS.cloudflareToken)
+      ? await fromBitwarden(BITWARDEN_ITEMS.cloudflareToken)
       : fromShell
 
   return {
@@ -61,7 +61,7 @@ export async function keyIsSet({env}: Cloudflare) {
 
 /** The GitHub App's key never touches the disk. */
 export async function putKey({env}: Cloudflare) {
-  const key = pkcs8Of(await fromBitwarden('notes', BITWARDEN_ITEMS.githubKey))
+  const key = pkcs8Of(await fromBitwarden(BITWARDEN_ITEMS.githubKey))
 
   if (key === null) {
     stop([

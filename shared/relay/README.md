@@ -10,12 +10,12 @@ Do these once, in order, from the maintainer's machine. Never from CI. Every com
 
 Wrangler, Cloudflare's command-line tool, is pinned in `deploy/`, a package outside the workspace, so the repo's `bun install` and CI never fetch it. The scripts install that pinned copy and run it. Don't use `bunx wrangler`: it runs whatever version it fetches.
 
-The scripts read the two secrets from Bitwarden with its CLI, `bw`, so no secret is exported, pasted into a command or written to disk. Install it (`bun add -g @bitwarden/cli`) and run `bw login` once. When the vault is locked, a script asks for your master password itself. The items must have exactly these names:
+The scripts read the two secrets from Bitwarden with its CLI, `bw`, so no secret is exported, pasted into a command or written to disk. Install it (`bun add -g @bitwarden/cli`) and run `bw login` once. When the vault is locked, a script asks for your master password itself. Both are Secure Notes, holding their secret in the notes, with exactly these names:
 
-| Bitwarden item                                | Field    | Holds                                           |
-| --------------------------------------------- | -------- | ----------------------------------------------- |
-| `Unimatrix Zero relay deploy API token`       | Password | The token from step 1                           |
-| `Unimatrix Zero relay GitHub App private key` | Notes    | The whole `.pem` from step 2, as GitHub gave it |
+| Bitwarden item                                | Field | Holds                                           |
+| --------------------------------------------- | ----- | ----------------------------------------------- |
+| `Unimatrix Zero relay deploy API token`       | Notes | The token from step 1                           |
+| `Unimatrix Zero relay GitHub App private key` | Notes | The whole `.pem` from step 2, as GitHub gave it |
 
 A `CLOUDFLARE_API_TOKEN` set in your shell is used instead of the Bitwarden item.
 
@@ -31,7 +31,7 @@ Make a free Cloudflare account if there isn't one. Then, in the dashboard:
 
 This is a token for your user, not an Account API token: the template's user-level permissions only fit a user token, and it's the kind Wrangler's docs use.
 
-Save the token as the password of the Bitwarden item `Unimatrix Zero relay deploy API token`.
+Save the token in the notes of a Bitwarden **Secure Note** named exactly `Unimatrix Zero relay deploy API token`.
 
 Your Account ID is the long hex string in the dashboard's address once you're in your account: `dash.cloudflare.com/<account id>/home`. It isn't secret: set it as `account_id` in `wrangler.jsonc`.
 

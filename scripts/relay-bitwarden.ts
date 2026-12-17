@@ -62,16 +62,20 @@ async function unlocked() {
   return session
 }
 
-/** One field of one item. Stops, naming the item, when it isn't there. */
-export async function fromBitwarden(field: 'password' | 'notes', item: string) {
+/**
+ * The notes of one Secure Note: both items are notes, so neither depends on a
+ * field a Login has and a note lacks. Stops, naming the item, when it isn't
+ * there.
+ */
+export async function fromBitwarden(item: string) {
   const env = await unlocked()
 
   const missing = [
-    `Bitwarden has no one item named "${item}" with its ${field} filled in.`,
-    'Name the item exactly that (shared/relay/README.md lists them).',
+    `Bitwarden has no one Secure Note named "${item}" with its notes filled in.`,
+    'Name the note exactly that (shared/relay/README.md lists them).',
   ]
 
-  const value = await run(['bw', 'get', field, item], {
+  const value = await run(['bw', 'get', 'notes', item], {
     quiet: true,
     env,
     failure: missing,
