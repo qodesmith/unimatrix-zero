@@ -2,7 +2,7 @@ import type {ReportsDeps} from './main'
 import type {DiagnosticEntry} from '@uz/contract/diagnostics'
 import type {ReportsChannel} from '@uz/contract/manifest'
 
-import {ReportSchema, reportText} from '@uz/contract/reports'
+import {ReportSchema} from '@uz/contract/reports'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -10,6 +10,7 @@ import {afterEach, beforeEach, expect, it} from 'vitest'
 import {z} from 'zod'
 
 import {createReports} from './main'
+import {reportText} from './report-text'
 
 const LAUNCHED_AT = '2026-12-01T09:00:00.000Z'
 

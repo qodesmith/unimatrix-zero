@@ -8,10 +8,8 @@ import {
   ReportSchema,
   cleanDescription,
   groupOf,
-  prefilledIssueLink,
   reportBody,
   reportLabels,
-  reportText,
   reportTitle,
   tellsWhatUserWasDoing,
 } from './main'
@@ -63,12 +61,10 @@ function jsonBlockOf(body: string): Report {
 }
 
 describe('reportBody', () => {
-  it('holds the Report whole as JSON, and Copy gives the same body under the issue’s title', () => {
+  it('holds the Report whole as JSON', () => {
     const sent = report({description: 'It froze after I opened a Tree.'})
-    const body = reportBody(sent)
 
-    expect(jsonBlockOf(body)).toEqual(sent)
-    expect(reportText(sent)).toBe(`# ${reportTitle(sent)}\n\n${body}`)
+    expect(jsonBlockOf(reportBody(sent))).toEqual(sent)
   })
 
   it('fences the description one backtick longer than its longest run, so Markdown and mentions in it stay text', () => {
@@ -166,29 +162,6 @@ describe('reportTitle', () => {
     expect(reportTitle(noError)).not.toContain('[fp-')
     expect(reportLabels(noError)).toEqual(['needs-triage', 'no-error'])
     expect(reportLabels(report())).toEqual(['needs-triage'])
-  })
-})
-
-describe('prefilledIssueLink', () => {
-  it('opens a new issue in the repo with the title and body filled in', () => {
-    const sent = report()
-    const url = new URL(prefilledIssueLink(sent, 'owner/repo'))
-
-    expect(url.origin + url.pathname).toBe(
-      'https://github.com/owner/repo/issues/new'
-    )
-    expect(url.searchParams.get('title')).toBe(reportTitle(sent))
-    expect(url.searchParams.get('body')).toBe(reportBody(sent))
-  })
-
-  it('asks for the copied text instead when the body would make the link too long', () => {
-    const url = new URL(
-      prefilledIssueLink(report({description: 'ü'.repeat(2000)}), 'owner/repo')
-    )
-
-    expect(url.searchParams.get('body')).toBe(
-      'Paste the report you copied from Unimatrix Zero here.'
-    )
   })
 })
 
