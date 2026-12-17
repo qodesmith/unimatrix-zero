@@ -37,8 +37,8 @@ async function unlock() {
 }
 
 /**
- * The vault, unlocked once per run. `bw unlock` asks for the master password
- * itself, and the session reaches `bw` only through its environment.
+ * `bw unlock` asks for the master password itself, and the session reaches `bw`
+ * only through its environment.
  */
 async function unlocked() {
   if (session) return session
