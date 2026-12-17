@@ -8,7 +8,16 @@ The app works without it: until the manifest's `reports` field names the relay, 
 
 Do these once, in order, from the maintainer's machine. Never from CI. Every command runs in `shared/relay`.
 
-Wrangler, Cloudflare's command-line tool, is pinned in `deploy/`, a package outside the workspace, so the repo's `bun install` and CI never fetch it. `bun run wrangler …` installs that pinned copy on first use and runs it. Don't use `bunx wrangler`: it runs whatever version it fetches.
+Wrangler, Cloudflare's command-line tool, is pinned in `deploy/`, a package outside the workspace, so the repo's `bun install` and CI never fetch it. The scripts install that pinned copy and run it. Don't use `bunx wrangler`: it runs whatever version it fetches.
+
+The scripts read the two secrets from Bitwarden with its CLI, `bw`, so nothing secret is typed, exported or written to disk. Install it (`bun add -g @bitwarden/cli`) and run `bw login` once. When the vault is locked, a script asks for your master password itself. The items must have exactly these names:
+
+| Bitwarden item                                 | Field    | Holds                                           |
+| ---------------------------------------------- | -------- | ----------------------------------------------- |
+| `Unimatrix Zero relay: Cloudflare API token`   | Password | The token from step 1                           |
+| `Unimatrix Zero relay: GitHub App private key` | Notes    | The whole `.pem` from step 2, as GitHub gave it |
+
+A `CLOUDFLARE_API_TOKEN` set in your shell is used instead of the Bitwarden item.
 
 ### 1. Make a Cloudflare API token
 
@@ -22,14 +31,9 @@ Make a free Cloudflare account if there isn't one. Then, in the dashboard:
 
 This is a token for your user, not an Account API token: the template's user-level permissions only fit a user token, and it's the kind Wrangler's docs use.
 
-Your Account ID is the long hex string in the dashboard's address once you're in your account: `dash.cloudflare.com/<account id>/home`.
+Save the token as the password of the Bitwarden item `Unimatrix Zero relay: Cloudflare API token`.
 
-Save the token and the Account ID in Bitwarden, then load them into your shell before any command below:
-
-```sh
-export CLOUDFLARE_API_TOKEN=…
-export CLOUDFLARE_ACCOUNT_ID=…
-```
+Your Account ID is the long hex string in the dashboard's address once you're in your account: `dash.cloudflare.com/<account id>/home`. It isn't secret: set it as `account_id` in `wrangler.jsonc`.
 
 ### 2. Make the GitHub App
 
@@ -41,13 +45,13 @@ On GitHub, go to Settings → Developer settings → GitHub Apps → **New GitHu
 - **Repository permissions:** **Issues: Read and write**. Leave everything else at No access; Metadata stays read-only, as GitHub requires.
 - **Where can this GitHub App be installed?** Only on this account.
 
-Click **Create GitHub App**. Its page shows a **Client ID**: note it for step 7.
+Click **Create GitHub App**. Its page shows a **Client ID**. It isn't secret: set it as `GITHUB_APP_ID` in `wrangler.jsonc`'s `vars`.
 
-GitHub won't install the App until it has a private key. Open **Credentials → Key pairs** in the App's sidebar and click **New key**. Your browser downloads a `.pem` file: leave it for step 7.
+GitHub won't install the App until it has a private key. Open **Credentials → Key pairs** in the App's sidebar and click **New key**. Your browser downloads a `.pem` file. Paste all of it, the BEGIN and END lines included, into the notes of the Bitwarden item `Unimatrix Zero relay: GitHub App private key`, then delete the file. No conversion: the scripts convert it in memory when they set it.
 
 ### 3. Install the App on this repo only
 
-In the App's sidebar, choose **Install App**, then **Install** beside your account. The page defaults to **All repositories**: choose **Only select repositories** instead, pick `unimatrix-zero`, and click **Install**. The page you land on ends in `/installations/<number>`: that number is the installation id, for step 7.
+In the App's sidebar, choose **Install App**, then **Install** beside your account. The page defaults to **All repositories**: choose **Only select repositories** instead, pick `unimatrix-zero`, and click **Install**. The page you land on ends in `/installations/<number>`: that number is the installation id. Set it as `GITHUB_INSTALLATION_ID` in `wrangler.jsonc`'s `vars`.
 
 ### 4. Make the labels it applies
 
@@ -59,6 +63,7 @@ gh label create no-error --description "A Report with no error: only its descrip
 
 ### 5. Check `wrangler.jsonc`
 
+- `account_id`, `GITHUB_APP_ID` and `GITHUB_INSTALLATION_ID` hold the values from steps 1 to 3.
 - `GITHUB_REPO` is the repo issues go to.
 - `MANIFEST_URL` must be where the app's manifest is published, as plain JSON. The relay reads its `fixed` list to decide when a match is a regression. If the URL is wrong, every match on a fixed issue is tallied there and no regression issue opens. It points at `https://unimatrixzero.dev/manifest.json`, which answers 404 until the site and its first release exist ([#110](https://github.com/qodesmith/unimatrix-zero/issues/110)); until then nothing has been fixed, so nothing is lost.
 
@@ -70,22 +75,11 @@ Check out `origin/main` with no changes of your own, then:
 bun run deploy
 ```
 
-The first deploy creates the Worker and prints its address, `https://unimatrix-zero-relay.<subdomain>.workers.dev`. It can't reach GitHub yet, but nothing sends to it until step 8. What `bun run deploy` checks is under [Deploying](#deploying).
+The first deploy creates the Worker, prints its address, `https://unimatrix-zero-relay.<subdomain>.workers.dev`, and sets the GitHub App's key from Bitwarden, since the Worker doesn't hold it yet. What `bun run deploy` checks is under [Deploying](#deploying).
 
-### 7. Set the secrets
+If your Cloudflare account has never had a Worker, Wrangler may first ask you to pick a `workers.dev` subdomain in the dashboard under **Workers & Pages**. A brand-new address can take a minute or two to answer, so if the check right after deploying can't reach it, wait and run `bun run deploy` again.
 
-GitHub hands out the key as PKCS#1 (`BEGIN RSA PRIVATE KEY`), which WebCrypto can't import. Convert it, then set all three secrets:
-
-```sh
-openssl pkcs8 -topk8 -inform PEM -outform PEM -nocrypt -in app.private-key.pem -out app.pkcs8.pem
-bun run wrangler secret put GITHUB_APP_PRIVATE_KEY < app.pkcs8.pem
-bun run wrangler secret put GITHUB_APP_ID           # the Client ID from step 2
-bun run wrangler secret put GITHUB_INSTALLATION_ID  # the number from step 3
-```
-
-Save the converted key in Bitwarden, then delete both `.pem` files. The key and the Cloudflare token live only in Bitwarden, never in a file in the repo.
-
-### 8. Turn it on
+### 7. Turn it on
 
 Add the `reports` field to the app's manifest:
 
@@ -105,17 +99,29 @@ To check the whole path, run `bun run dev` with the field set, choose **Report a
 
 ## Deploying
 
-After the relay's code or `wrangler.jsonc` changes on `main`, check out `origin/main` and run `bun run deploy`. Secrets stay set between deploys. It stops, saying why, unless:
+After the relay's code or `wrangler.jsonc` changes on `main`, check out `origin/main` and run `bun run deploy`. It stops, saying why, unless:
 
-1. The Cloudflare token and account id are set.
-2. The checkout is `origin/main` with no changes, so only merged code ships.
-3. The relay's tests pass.
-4. Wrangler's pin is current (below).
+1. The checkout is `origin/main` with no changes, so only merged code ships.
+2. The relay's tests pass.
+3. Wrangler's pin is current (below).
+4. The Cloudflare token comes out of Bitwarden, or your shell.
 
 Then it deploys and checks the live Worker:
 
 - A GET gets `405` and an empty POST gets `400`. Neither reaches GitHub.
 - Cloudflare's API reports Logpush, observability, Workers Logs, invocation logs, traces and Tail Workers all off. New Workers turn logs on by default, and those logs keep client addresses (ADR 0017).
+
+Last, it sets the GitHub App's key from Bitwarden if the Worker doesn't hold it. A key already set stays.
+
+## Replacing the GitHub App's key
+
+After making a new key on GitHub (**Credentials → Key pairs → New key**), put it in the Bitwarden item's notes in place of the old one, then:
+
+```sh
+bun run set-key
+```
+
+Once the relay files a Report with it, delete the old key on GitHub.
 
 Pointing the relay at another repo is a change to `GITHUB_REPO` plus the manifest's `reports` entry. That takes no release once the app reads the published manifest.
 

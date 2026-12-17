@@ -1,3 +1,5 @@
+import type {Cloudflare} from './relay-cloudflare.ts'
+
 /**
  * Deploys the Report relay from the maintainer's machine: only merged code,
  * only a current Wrangler, and only a Worker that keeps nothing (ADR 0017).
@@ -5,6 +7,7 @@
 import path from 'node:path'
 import {z} from 'zod'
 
+import {cloudflare, keyIsSet, putKey, relayConfig} from './relay-cloudflare.ts'
 import {
   Bumps,
   WorkerSettingsSchema,
@@ -12,53 +15,14 @@ import {
   pinVerdict,
   workerUrlOf,
 } from './relay-deploy-checks.ts'
-
-const root = path.resolve(import.meta.dirname, '..')
-const deployFolder = path.join(root, 'shared/relay/deploy')
-
-function stop(lines: string[]): never {
-  console.error(lines.join('\n'))
-  process.exit(1)
-}
-
-function step(name: string) {
-  console.log(`\n▸ ${name}`)
-}
-
-/** Runs a command, echoing its output, and stops the deploy if it fails. */
-async function run(
-  command: string[],
-  {cwd = root, quiet = false}: {cwd?: string; quiet?: boolean} = {}
-): Promise<string> {
-  const child = Bun.spawn(command, {
-    cwd,
-    stdout: 'pipe',
-    stderr: 'inherit',
-    env: {...process.env, WRANGLER_SEND_METRICS: 'false'},
-  })
-
-  const output = await new Response(child.stdout).text()
-
-  if (!quiet) process.stdout.write(output)
-
-  if ((await child.exited) !== 0) stop([`${command.join(' ')} failed.`])
-
-  return output.trim()
-}
-
-function credentials() {
-  const token = process.env.CLOUDFLARE_API_TOKEN
-  const account = process.env.CLOUDFLARE_ACCOUNT_ID
-
-  if (!token || !account) {
-    stop([
-      'Set CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID from Bitwarden first.',
-      'The token needs the "Edit Cloudflare Workers" template (shared/relay/README.md).',
-    ])
-  }
-
-  return {token, account}
-}
+import {
+  deployFolder,
+  relayFolder,
+  run,
+  step,
+  stop,
+  wrangler,
+} from './relay-run.ts'
 
 async function onMergedMain() {
   if ((await run(['git', 'status', '--porcelain'], {quiet: true})) !== '') {
@@ -152,10 +116,7 @@ const SettingsAnswer = z.looseObject({
   result: WorkerSettingsSchema.nullable(),
 })
 
-async function checkKeepsNothing(
-  worker: string,
-  {token, account}: {token: string; account: string}
-) {
+async function checkKeepsNothing(worker: string, {token, account}: Cloudflare) {
   const response = await fetch(
     `https://api.cloudflare.com/client/v4/accounts/${account}/workers/workers/${worker}`,
     {headers: {authorization: `Bearer ${token}`}}
@@ -182,11 +143,8 @@ async function checkKeepsNothing(
   console.log('Logs, traces, Logpush and Tail Workers are all off.')
 }
 
-async function deploy() {
-  const output = await run(
-    ['./node_modules/.bin/wrangler', 'deploy', '--config', '../wrangler.jsonc'],
-    {cwd: deployFolder}
-  )
+async function deploy({env}: Cloudflare) {
+  const output = await run([wrangler, 'deploy'], {cwd: relayFolder, env})
 
   const url = workerUrlOf(output)
 
@@ -198,8 +156,6 @@ async function deploy() {
 
   return url
 }
-
-const keys = credentials()
 
 const steps: [string, () => Promise<void>][] = [
   ['Checking this is merged code', onMergedMain],
@@ -231,15 +187,28 @@ for (const [name, action] of steps) {
   await action()
 }
 
+step('Signing in to Cloudflare')
+
+const keys = await cloudflare()
+
 step('Deploying')
 
-const url = await deploy()
-const [worker = ''] = new URL(url).hostname.split('.')
+const url = await deploy(keys)
+const {name: worker} = await relayConfig()
 
 step(`Checking ${url}`)
 
 await checkAnswers(url)
 
 await checkKeepsNothing(worker, keys)
+
+step('Checking the GitHub App’s key')
+
+if (await keyIsSet(keys)) {
+  console.log('Cloudflare holds it. To replace it, run bun run set-key.')
+} else {
+  await putKey(keys)
+  console.log('Set from Bitwarden.')
+}
 
 console.log('\nThe relay is deployed.')
