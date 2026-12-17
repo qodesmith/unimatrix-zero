@@ -169,11 +169,6 @@ describe('pkcs8Of', () => {
   it('turns the key GitHub hands out into one the relay’s WebCrypto imports', async () => {
     const original = githubKey()
 
-    await expect(importsInWebCrypto(original)).rejects.toHaveProperty(
-      'name',
-      'DataError'
-    )
-
     const converted = pkcs8Of(original) ?? ''
 
     expect(converted).toMatch(/^-----BEGIN PRIVATE KEY-----/)

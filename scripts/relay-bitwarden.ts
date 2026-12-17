@@ -1,4 +1,5 @@
-import {BitwardenStatusSchema} from './relay-deploy-checks.ts'
+import {z} from 'zod'
+
 import {run, stop} from './relay-run.ts'
 
 /** The Bitwarden items the relay's scripts read, by their exact names. */
@@ -9,17 +10,26 @@ export const BITWARDEN_ITEMS = {
   githubKey: 'Unimatrix Zero relay GitHub App private key',
 }
 
+/** What `bw status` says about the vault, read loosely. */
+const BitwardenStatusSchema = z.looseObject({
+  status: z.enum(['unauthenticated', 'locked', 'unlocked']),
+})
+
 let session: Record<string, string> | null = null
 
 const STAYED_LOCKED = [
   'Bitwarden stayed locked. Run this from a terminal, where it can ask for your master password.',
 ]
 
+const WRONG_PASSWORD = [
+  'Bitwarden stayed locked. Check your master password and run this again.',
+]
+
 /** `bw` can crash on a prompt it can't show and still exit 0, with no session. */
 async function unlock(): Promise<string> {
   const opened = await run(['bw', 'unlock', '--raw'], {
     quiet: true,
-    failure: STAYED_LOCKED,
+    failure: WRONG_PASSWORD,
   })
 
   if (opened === '') stop(STAYED_LOCKED)

@@ -108,7 +108,7 @@ To check the whole path, run `bun run dev` with the field set, choose **Report a
 
 ## Deploying
 
-After the relay's code or `wrangler.jsonc` changes on `main`, check out `origin/main` and run `bun run deploy`. It stops, saying why, unless:
+After the relay's code or `wrangler.jsonc` changes on `main`, check out `main`, run `git pull`, then `bun run deploy`. It stops, saying why, unless:
 
 1. The checkout is `origin/main` with no changes, so only merged code ships.
 2. The relay's tests pass.

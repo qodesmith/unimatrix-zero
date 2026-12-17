@@ -28,7 +28,7 @@ interface RunOptions {
   failure?: string[]
 }
 
-/** Runs a command, echoing its output, and stops the deploy if it fails. */
+/** Runs a command, echoing its output, and stops the script if it fails. */
 export async function run(
   command: string[],
   {cwd = root, quiet = false, env = {}, input, failure}: RunOptions = {}

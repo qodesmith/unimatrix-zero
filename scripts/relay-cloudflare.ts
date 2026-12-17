@@ -59,11 +59,7 @@ export async function keyIsSet({env}: Cloudflare): Promise<boolean> {
   )
 }
 
-/**
- * Reads the GitHub App's key from Bitwarden and hands it to Cloudflare through
- * Wrangler's input, converted for WebCrypto in memory. It never touches the
- * disk.
- */
+/** The GitHub App's key never touches the disk. */
 export async function putKey({env}: Cloudflare) {
   const key = pkcs8Of(await fromBitwarden('notes', BITWARDEN_ITEMS.githubKey))
 

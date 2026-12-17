@@ -126,11 +126,6 @@ export function keptRequests(
   return kept
 }
 
-/** What `bw status` says about the vault, read loosely. */
-export const BitwardenStatusSchema = z.looseObject({
-  status: z.enum(['unauthenticated', 'locked', 'unlocked']),
-})
-
 /**
  * The key in the PKCS#8 form WebCrypto imports. GitHub hands out PKCS#1
  * (`BEGIN RSA PRIVATE KEY`); either form is read, in memory only. Null when

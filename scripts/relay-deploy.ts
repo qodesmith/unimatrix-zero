@@ -1,9 +1,9 @@
-import type {Cloudflare} from './relay-cloudflare.ts'
-
 /**
  * Deploys the Report relay from the maintainer's machine: only merged code,
  * only a current Wrangler, and only a Worker that keeps nothing (ADR 0017).
  */
+import type {Cloudflare} from './relay-cloudflare.ts'
+
 import path from 'node:path'
 import {z} from 'zod'
 
@@ -189,25 +189,25 @@ for (const [name, action] of steps) {
 
 step('Signing in to Cloudflare')
 
-const keys = await cloudflare()
+const access = await cloudflare()
 
 step('Deploying')
 
-const url = await deploy(keys)
+const url = await deploy(access)
 const {name: worker} = await relayConfig()
 
 step(`Checking ${url}`)
 
 await checkAnswers(url)
 
-await checkKeepsNothing(worker, keys)
+await checkKeepsNothing(worker, access)
 
 step('Checking the GitHub App’s key')
 
-if (await keyIsSet(keys)) {
+if (await keyIsSet(access)) {
   console.log('Cloudflare holds it. To replace it, run bun run set-key.')
 } else {
-  await putKey(keys)
+  await putKey(access)
   console.log('Set from Bitwarden.')
 }
 
