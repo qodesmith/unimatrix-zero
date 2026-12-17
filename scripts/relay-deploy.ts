@@ -15,15 +15,7 @@ import {
   pinVerdict,
   workerUrlOf,
 } from './relay-deploy-checks.ts'
-import {
-  deployFolder,
-  relayConfigPath,
-  relayFolder,
-  run,
-  step,
-  stop,
-  wrangler,
-} from './relay-run.ts'
+import {deployFolder, run, runWrangler, step, stop} from './relay-run.ts'
 
 /**
  * Untracked files don't stop the deploy: one ships only by shadowing a tracked
@@ -156,10 +148,7 @@ async function checkKeepsNothing(worker: string, {token, account}: Cloudflare) {
 }
 
 async function deploy({env}: Cloudflare) {
-  const output = await run([wrangler, 'deploy', '--config', relayConfigPath], {
-    cwd: relayFolder,
-    env,
-  })
+  const output = await runWrangler(['deploy'], {env})
 
   const url = workerUrlOf(output)
 

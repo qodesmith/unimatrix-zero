@@ -2,7 +2,7 @@ import {z} from 'zod'
 
 import {BITWARDEN_ITEMS, fromBitwarden} from './relay-bitwarden.ts'
 import {hasSecret, pkcs8Of} from './relay-deploy-checks.ts'
-import {relayConfigPath, relayFolder, run, stop, wrangler} from './relay-run.ts'
+import {relayConfigPath, runWrangler, stop} from './relay-run.ts'
 
 const KEY_SECRET = 'GITHUB_APP_PRIVATE_KEY'
 
@@ -47,22 +47,10 @@ export async function cloudflare(): Promise<Cloudflare> {
 
 export async function keyIsSet({env}: Cloudflare) {
   return hasSecret(
-    await run(
-      [
-        wrangler,
-        'secret',
-        'list',
-        '--format',
-        'json',
-        '--config',
-        relayConfigPath,
-      ],
-      {
-        cwd: relayFolder,
-        quiet: true,
-        env,
-      }
-    ),
+    await runWrangler(['secret', 'list', '--format', 'json'], {
+      quiet: true,
+      env,
+    }),
     KEY_SECRET
   )
 }
@@ -78,12 +66,5 @@ export async function putKey({env}: Cloudflare) {
     ])
   }
 
-  await run(
-    [wrangler, 'secret', 'put', KEY_SECRET, '--config', relayConfigPath],
-    {
-      cwd: relayFolder,
-      env,
-      input: key,
-    }
-  )
+  await runWrangler(['secret', 'put', KEY_SECRET], {env, input: key})
 }
