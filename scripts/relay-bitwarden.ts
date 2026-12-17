@@ -63,9 +63,8 @@ async function unlocked() {
 }
 
 /**
- * The notes of one Secure Note: both items are notes, so neither depends on a
- * field a Login has and a note lacks. Stops, naming the item, when it isn't
- * there.
+ * One item's notes: a Secure Note has no password field to read. Stops, naming
+ * the item, when it isn't there.
  */
 export async function fromBitwarden(item: string) {
   const env = await unlocked()

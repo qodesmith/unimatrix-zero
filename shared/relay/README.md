@@ -10,12 +10,12 @@ Do these once, in order, from the maintainer's machine. Never from CI. Every com
 
 Wrangler, Cloudflare's command-line tool, is pinned in `deploy/`, a package outside the workspace, so the repo's `bun install` and CI never fetch it. The scripts install that pinned copy and run it. Don't use `bunx wrangler`: it runs whatever version it fetches.
 
-The scripts read the two secrets from Bitwarden with its CLI, `bw`, so no secret is exported, pasted into a command or written to disk. Install it (`bun add -g @bitwarden/cli`) and run `bw login` once. When the vault is locked, a script asks for your master password itself. Both are Secure Notes, holding their secret in the notes, with exactly these names:
+The scripts read the two secrets from Bitwarden with its CLI, `bw`, so no secret is exported, pasted into a command or written to disk. Install it (`bun add -g @bitwarden/cli`) and run `bw login` once. When the vault is locked, a script asks for your master password itself. Both items are Secure Notes, holding their secret in the notes, with exactly these names:
 
-| Bitwarden item                                | Field | Holds                                           |
-| --------------------------------------------- | ----- | ----------------------------------------------- |
-| `Unimatrix Zero relay deploy API token`       | Notes | The token from step 1                           |
-| `Unimatrix Zero relay GitHub App private key` | Notes | The whole `.pem` from step 2, as GitHub gave it |
+| Bitwarden item                                | Holds                                           |
+| --------------------------------------------- | ----------------------------------------------- |
+| `Unimatrix Zero relay deploy API token`       | The token from step 1                           |
+| `Unimatrix Zero relay GitHub App private key` | The whole `.pem` from step 2, as GitHub gave it |
 
 A `CLOUDFLARE_API_TOKEN` set in your shell is used instead of the Bitwarden item.
 
@@ -75,7 +75,7 @@ gh label create no-error --description "A Report with no error: only its descrip
 
 ### 6. Deploy
 
-Check out `main` with no changes to its files, then:
+Check out `main` with no changes to tracked files, then:
 
 ```sh
 git pull
@@ -110,7 +110,7 @@ To check the whole path, run `bun run dev` with the field set, choose **Report a
 
 After the relay's code or `wrangler.jsonc` changes on `main`, check out `main`, run `git pull`, then `bun run deploy`. It stops, saying why, unless:
 
-1. The checkout is `origin/main` with no changes to tracked files, so only merged code ships. Untracked files, such as a worktree inside the checkout, can't ship, so they don't stop it.
+1. The checkout is `origin/main` with no changes to tracked files, so only merged code ships. Untracked files, such as a scratch file, don't stop it.
 2. The relay's tests pass.
 3. Wrangler's pin is current (below).
 4. The Cloudflare token comes out of Bitwarden, or your shell.

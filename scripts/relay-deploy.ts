@@ -25,8 +25,8 @@ import {
 } from './relay-run.ts'
 
 /**
- * Untracked files can't ship: Wrangler bundles only what the committed code
- * imports. So a worktree or a scratch file in the checkout doesn't stop it.
+ * Untracked files don't stop the deploy: one ships only by shadowing a tracked
+ * file, as `wrangler.json` would shadow `wrangler.jsonc`.
  */
 async function onMergedMain() {
   const changed = await run(
