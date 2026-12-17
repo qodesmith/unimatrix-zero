@@ -33,18 +33,21 @@ export CLOUDFLARE_ACCOUNT_ID=…
 
 ### 2. Make the GitHub App
 
-On GitHub, go to Settings → Developer settings → GitHub Apps → New GitHub App:
+On GitHub, go to Settings → Developer settings → GitHub Apps → **New GitHub App**. GitHub may ask you to confirm access first.
 
+- **GitHub App name:** any name not taken on GitHub, such as "Unimatrix Zero Reports". Issues it files show this name as their author.
 - **Homepage URL:** the repo's URL.
 - **Webhook:** turn off **Active**. The relay never listens to GitHub.
 - **Repository permissions:** **Issues: Read and write**. Leave everything else at No access; Metadata stays read-only, as GitHub requires.
 - **Where can this GitHub App be installed?** Only on this account.
 
-Once it's created, note its **Client ID** from the App's page. Then click **Generate a private key**, which downloads a `.pem` file.
+Click **Create GitHub App**. Its page shows a **Client ID**: note it for step 7.
+
+GitHub won't install the App until it has a private key. Open **Credentials → Key pairs** in the App's sidebar and click **New key**. Your browser downloads a `.pem` file: leave it for step 7.
 
 ### 3. Install the App on this repo only
 
-From the App's page, choose **Install App**, pick the account, choose **Only select repositories**, and pick `unimatrix-zero`. The page you land on ends in `/installations/<number>`: that number is the installation id.
+In the App's sidebar, choose **Install App**, then **Install** beside your account. The page defaults to **All repositories**: choose **Only select repositories** instead, pick `unimatrix-zero`, and click **Install**. The page you land on ends in `/installations/<number>`: that number is the installation id, for step 7.
 
 ### 4. Make the labels it applies
 
