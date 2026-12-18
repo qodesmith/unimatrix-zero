@@ -2,7 +2,9 @@ import {generateKeyPairSync} from 'node:crypto'
 import {describe, expect, it} from 'vitest'
 
 import {
+  NO_ANSWER,
   WorkerSettingsSchema,
+  answersVerdict,
   hasSecret,
   keptRequests,
   pinVerdict,
@@ -137,6 +139,20 @@ describe('keptRequests', () => {
     ])
   })
 
+  it('finds nothing kept when invocation logs read on but logs themselves are off, as Cloudflare reports them for this Worker', () => {
+    const settings = WorkerSettingsSchema.parse({
+      logpush: false,
+      observability: {
+        enabled: false,
+        logs: {enabled: false, invocation_logs: true},
+        traces: {enabled: false},
+      },
+      tail_consumers: [],
+    })
+
+    expect(keptRequests(settings)).toEqual([])
+  })
+
   it('finds nothing kept when Cloudflare answers with no observability at all', () => {
     expect(
       keptRequests(
@@ -192,5 +208,25 @@ describe('hasSecret', () => {
         'GITHUB_APP_PRIVATE_KEY'
       )
     ).toBe(false)
+  })
+})
+
+describe('answersVerdict', () => {
+  it('is right when a GET gets 405 and an empty POST gets 400', () => {
+    expect(answersVerdict(405, 400)).toBe('right')
+  })
+
+  it('waits while a new address answers 404, or not at all', () => {
+    expect(answersVerdict(404, 404)).toBe('not-live-yet')
+    expect(answersVerdict(NO_ANSWER, NO_ANSWER)).toBe('not-live-yet')
+  })
+
+  it('waits while the address goes live between the GET and the POST', () => {
+    expect(answersVerdict(405, 404)).toBe('not-live-yet')
+  })
+
+  it('is wrong when the relay answers, but not as it should', () => {
+    expect(answersVerdict(500, 400)).toBe('wrong')
+    expect(answersVerdict(404, 500)).toBe('wrong')
   })
 })

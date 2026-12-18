@@ -107,23 +107,24 @@ export function keptRequests(
   settings: z.infer<typeof WorkerSettingsSchema>
 ): string[] {
   const {logpush, observability, tail_consumers: tails} = settings
-  const kept: string[] = []
+  const observing = observability?.enabled === true
+  const logging = observability?.logs?.enabled === true
 
-  if (logpush === true) kept.push('Logpush is on.')
+  // Invocation logs are part of Workers Logs, and Cloudflare reports them on
+  // while logs are off: they keep requests only once observability or logs are on.
+  const invocations =
+    (observing || logging) && observability.logs?.invocation_logs === true
 
-  if (observability?.enabled === true) kept.push('Observability is on.')
+  const rules: [boolean, string][] = [
+    [logpush === true, 'Logpush is on.'],
+    [observing, 'Observability is on.'],
+    [logging, 'Workers Logs are on.'],
+    [invocations, 'Invocation logs are on.'],
+    [observability?.traces?.enabled === true, 'Traces are on.'],
+    [(tails ?? []).length > 0, 'A Tail Worker reads its requests.'],
+  ]
 
-  if (observability?.logs?.enabled === true) kept.push('Workers Logs are on.')
-
-  if (observability?.logs?.invocation_logs === true) {
-    kept.push('Invocation logs are on.')
-  }
-
-  if (observability?.traces?.enabled === true) kept.push('Traces are on.')
-
-  if (tails && tails.length > 0) kept.push('A Tail Worker reads its requests.')
-
-  return kept
+  return rules.flatMap(([on, line]) => (on ? [line] : []))
 }
 
 /**
@@ -147,4 +148,30 @@ export function hasSecret(listed: string, name: string) {
   return SecretListSchema.parse(JSON.parse(listed)).some(
     secret => secret.name === name
   )
+}
+
+/** What a status of 0 stands for: the request never got an answer. */
+export const NO_ANSWER = 0
+
+function notLive(status: number) {
+  return status === 404 || status === NO_ANSWER
+}
+
+function answersWrongly(status: number, right: number) {
+  return status !== right && !notLive(status)
+}
+
+/**
+ * A brand-new `workers.dev` address answers 404, or not at all, and can go live
+ * between the GET and the POST: that is "not live yet", not the relay failing.
+ */
+export function answersVerdict(
+  get: number,
+  post: number
+): 'right' | 'not-live-yet' | 'wrong' {
+  if (get === 405 && post === 400) return 'right'
+
+  return answersWrongly(get, 405) || answersWrongly(post, 400)
+    ? 'wrong'
+    : 'not-live-yet'
 }

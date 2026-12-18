@@ -54,7 +54,12 @@ export async function run(
     stdin: input === undefined ? 'inherit' : new Blob([input]),
     stdout: 'pipe',
     stderr: 'inherit',
-    env: {...process.env, WRANGLER_SEND_METRICS: 'false', ...env},
+    env: {
+      ...process.env,
+      WRANGLER_SEND_METRICS: 'false',
+      WRANGLER_HIDE_BANNER: 'true',
+      ...env,
+    },
   })
 
   const output = await new Response(child.stdout).text()
