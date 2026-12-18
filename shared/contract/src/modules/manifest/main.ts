@@ -12,16 +12,18 @@ export const PlatformSchema = z.enum([
 
 export type Platform = z.infer<typeof PlatformSchema>
 
+const Sha256Schema = z.string().regex(/^[0-9a-f]{64}$/)
+
+const ArchiveSchema = z.strictObject({
+  format: z.literal('tar.gz'),
+  entrypoint: z.string().min(1),
+})
+
 export const VendorBuildSchema = z.strictObject({
   url: z.url({protocol: /^https$/}),
-  sha256: z.string().regex(/^[0-9a-f]{64}$/),
+  sha256: Sha256Schema,
   size: z.int().positive(),
-  archive: z
-    .strictObject({
-      format: z.literal('tar.gz'),
-      entrypoint: z.string().min(1),
-    })
-    .optional(),
+  archive: ArchiveSchema.optional(),
 })
 
 export type VendorBuild = z.infer<typeof VendorBuildSchema>
@@ -90,21 +92,16 @@ export type Manifest = z.infer<typeof ManifestSchema>
  */
 const LooseBuildSchema = z.object({
   ...VendorBuildSchema.shape,
-  archive: z
-    .object({
-      format: z.literal('tar.gz'),
-      entrypoint: z.string().min(1),
-    })
-    .optional(),
+  archive: z.object(ArchiveSchema.shape).optional(),
 })
 
 const LooseProgramSchema = z.object({
-  version: z.string().min(1),
+  ...VendorProgramSchema.shape,
   builds: z.looseRecord(PlatformSchema, LooseBuildSchema),
 })
 
 const LooseLinuxHelperSchema = z.object({
-  version: z.string().min(1),
+  ...LinuxHelperSchema.shape,
   builds: z.object({
     'linux-arm64': LooseBuildSchema,
     'linux-x64': LooseBuildSchema,
@@ -125,8 +122,6 @@ const LooseLinuxHelpersSchema = z.object({
 const LooseReportsChannelSchema = z.object(ReportsChannelSchema.shape)
 
 const LooseFixedSchema = z.object(FixedSchema.shape)
-
-const Sha256Schema = z.string().regex(/^[0-9a-f]{64}$/)
 
 /** An Ed25519 signature, base64. */
 export const SignatureSchema = z.base64().length(88)

@@ -48,7 +48,7 @@ export function openAppData(
   userData: string,
   migrationsFolder: string,
   tell: (title: string, message: string) => void,
-  onMigrating?: (migrating: Migrating) => void
+  onMigrating: (migrating: Migrating) => void
 ): Database | null {
   const file = path.join(dataFolderOf(userData), 'unimatrix.sqlite')
 
@@ -56,7 +56,7 @@ export function openAppData(
     return openDatabase({
       file,
       migrationsFolder,
-      onMigrating: backup => onMigrating?.({file, backup}),
+      onMigrating: backup => onMigrating({file, backup}),
     })
   } catch (error) {
     tell(
