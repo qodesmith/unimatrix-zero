@@ -65,7 +65,7 @@ jobs:
               "",
               "Move Electron to a patched version on our major and ship a shell for it (PRD §20, ADR 0014).",
               "",
-              "Bun resolves no release younger than `minimumReleaseAge` in `bunfig.toml`, but keeps installing one already in `bun.lock`. To take a newer patch now, run `bun add electron@<version> --minimum-release-age=0`; the comment there covers rebuilding `bun.lock` during the wait."
+              "Bun resolves no release younger than `minimumReleaseAge` in `bunfig.toml`, but keeps installing one already in `bun.lock`. To take a newer patch now, run `bun add electron@<version> --minimum-release-age=0`; the comment on it in `bunfig.toml` covers rebuilding `bun.lock` during the wait."
             ' <<<"$advisory" >body.md
 
             gh issue create --title "Electron $severity advisory $ghsa: $summary" \

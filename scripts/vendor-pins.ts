@@ -288,11 +288,11 @@ export function settledSdkRelease(
 
 export function bumpedPins(
   files: {manifest: string; hostPackage: string},
-  latest: Releases
+  settled: Releases
 ) {
-  if (latest.claude.version !== latest.sdk.claudeCodeVersion) {
+  if (settled.claude.version !== settled.sdk.claudeCodeVersion) {
     throw new Error(
-      `Agent SDK ${latest.sdk.version} drives claude ${latest.sdk.claudeCodeVersion}, not claude ${latest.claude.version}.`
+      `Agent SDK ${settled.sdk.version} drives claude ${settled.sdk.claudeCodeVersion}, not claude ${settled.claude.version}.`
     )
   }
 
@@ -303,8 +303,8 @@ export function bumpedPins(
   const dependencies = Json.parse(hostPackage.dependencies)
 
   // The SDK drives one claude build, so the two move together.
-  const moveSdk = isNewer(latest.sdk.version, pinned.get(SDK))
-  const codexVersion = latest.codex.tag_name.replace(/^rust-v/, '')
+  const moveSdk = isNewer(settled.sdk.version, pinned.get(SDK))
+  const codexVersion = settled.codex.tag_name.replace(/^rust-v/, '')
   const moveCodex = isNewer(codexVersion, pinned.get('codex'))
 
   const bumpedManifest = {
@@ -314,15 +314,15 @@ export function bumpedPins(
       claude: moveSdk
         ? bumpedBuilds(
             vendorPrograms.claude,
-            latest.claude.version,
-            claudeBuild(latest.claude)
+            settled.claude.version,
+            claudeBuild(settled.claude)
           )
         : vendorPrograms.claude,
       codex: moveCodex
         ? bumpedBuilds(
             vendorPrograms.codex,
             codexVersion,
-            codexBuild(latest.codex)
+            codexBuild(settled.codex)
           )
         : vendorPrograms.codex,
     },
@@ -332,7 +332,7 @@ export function bumpedPins(
     ...hostPackage,
     dependencies: {
       ...dependencies,
-      [SDK]: moveSdk ? latest.sdk.version : dependencies[SDK],
+      [SDK]: moveSdk ? settled.sdk.version : dependencies[SDK],
     },
   }
 
@@ -349,10 +349,10 @@ export function bumpedPins(
 
 // Rebuilds of one git keep their own version (2.56.0-2), so each unpacks into
 // its own folder.
-export function bumpedGit(manifest: string, latest: GitHubRelease) {
+export function bumpedGit(manifest: string, settled: GitHubRelease) {
   const parsed = BumpableManifest.parse(JSON.parse(manifest))
   const {git} = parsed.vendorPrograms
-  const version = latest.tag_name.replace(/^v/, '')
+  const version = settled.tag_name.replace(/^v/, '')
 
   if (!isNewer(version, git.version)) return {manifest, changes: []}
 
@@ -360,7 +360,7 @@ export function bumpedGit(manifest: string, latest: GitHubRelease) {
     ...parsed,
     vendorPrograms: {
       ...parsed.vendorPrograms,
-      git: bumpedBuilds(git, version, gitBuild(latest)),
+      git: bumpedBuilds(git, version, gitBuild(settled)),
     },
   }
 
