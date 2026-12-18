@@ -102,7 +102,7 @@ Add the `reports` field to the app's manifest:
 
 `issuesOpen` is false while the repo is private, so "Sent as #123" never links to a page the user can't open. Removing the field turns the relay off again: that's the kill switch.
 
-Today the app reads the manifest bundled with it, `app/main/src/modules/vendor-programs/dev-manifest.json`, so turning the relay on or off takes a release until the app reads the published manifest.
+An installed app reads `reports` from the newest signed manifest its loader has checked, so the field on the project site turns the relay on or off with no release once the app fetches it (#111). A dev run reads `app/main/src/modules/vendor-programs/dev-manifest.json`.
 
 To check the whole path, run `bun run dev` with the field set, choose **Report a problem…** in Settings → Updates & About, pick **Something else**, write "Relay test" and click **Send**. The dialog should say "Sent as #N". Close that issue afterward.
 
