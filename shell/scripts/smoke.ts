@@ -1,3 +1,8 @@
+/**
+ * Runs a packaged installer's app, as a user gets it, and checks the loader:
+ * a test build opens, migrates, renders and marks its bundle good; a release
+ * build refuses the same bundle, signed with the test key (ADR 0016).
+ */
 import {BundleInfoSchema} from '@uz/contract/manifest'
 import {spawn, spawnSync} from 'node:child_process'
 import fs from 'node:fs'
@@ -8,11 +13,6 @@ import {z} from 'zod'
 
 import {BUNDLE_INFO} from '../src/modules/bundle-files/main'
 
-/**
- * Runs a packaged installer's app, as a user gets it, and checks the loader:
- * a test build opens, migrates, renders and marks its bundle good; a release
- * build refuses the same bundle, signed with the test key (ADR 0016).
- */
 const {values} = parseArgs({
   options: {release: {type: 'boolean', default: false}},
 })

@@ -63,13 +63,16 @@ describe('where Reports go', () => {
       shellAnswering({version: '1.0.0', manifest: signedManifest({})})
     )
 
-    expect(DEV_MANIFEST.reports).toBeDefined()
-    expect(reportsChannel(launch, DEV_MANIFEST)).toBeUndefined()
+    expect(
+      reportsChannel(launch, {...DEV_MANIFEST, reports: RELAY})
+    ).toBeUndefined()
   })
 
   it('follows the dev manifest in a dev run, which has no loader', () => {
     const launch = takeLaunch(new EventEmitter())
 
-    expect(reportsChannel(launch, DEV_MANIFEST)).toBe(DEV_MANIFEST.reports)
+    expect(reportsChannel(launch, {...DEV_MANIFEST, reports: RELAY})).toEqual(
+      RELAY
+    )
   })
 })

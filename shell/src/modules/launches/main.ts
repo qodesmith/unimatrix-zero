@@ -1,3 +1,5 @@
+import type {Migrating} from '@uz/contract/launch'
+
 import {MigratingSchema} from '@uz/contract/launch'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -73,7 +75,7 @@ export function settle(launches: Launches | null) {
 }
 
 /** Puts the database file back as `restore` says, as main's own guard does. */
-export function putBack({file, backup}: z.infer<typeof MigratingSchema>) {
+export function putBack({file, backup}: Migrating) {
   for (const suffix of ['', '-wal', '-shm'])
     fs.rmSync(file + suffix, {force: true})
 
@@ -139,7 +141,7 @@ export function recordTrying(bundlesDir: string, version: string) {
 export function recordMigrating(
   bundlesDir: string,
   version: string,
-  restore: z.infer<typeof MigratingSchema>
+  restore: Migrating
 ) {
   const launches = readLaunches(bundlesDir) ?? FIRST
 

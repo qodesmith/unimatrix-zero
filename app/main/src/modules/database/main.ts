@@ -1,3 +1,4 @@
+import type {Migrating} from '@uz/contract/launch'
 import type {NodeSQLiteDatabase} from 'drizzle-orm/node-sqlite'
 
 import {readMigrationFiles} from 'drizzle-orm/migrator'
@@ -47,7 +48,7 @@ export function openAppData(
   userData: string,
   migrationsFolder: string,
   tell: (title: string, message: string) => void,
-  onMigrating?: (migrating: {file: string; backup: string | null}) => void
+  onMigrating?: (migrating: Migrating) => void
 ): Database | null {
   const file = path.join(dataFolderOf(userData), 'unimatrix.sqlite')
 

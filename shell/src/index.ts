@@ -1,13 +1,14 @@
 import type {Chosen} from '#modules/loader/main'
 import type {Launch} from '@uz/contract/launch'
 
-import {recordGood, recordMigrating, recordTrying} from '#modules/launches/main'
+import {recordGood, recordMigrating} from '#modules/launches/main'
 import {chooseBundle} from '#modules/loader/main'
 import {
   RELEASE_PUBLIC_KEY,
   TEST_PUBLIC_KEY,
   publicKeyOf,
 } from '#modules/signature/main'
+import {start} from '#modules/start/main'
 import {MigratingSchema, SHELL_EVENTS} from '@uz/contract/launch'
 import {app, dialog} from 'electron'
 import path from 'node:path'
@@ -19,8 +20,6 @@ declare const __UZ_SHELL_GENERATION__: number
 
 /** Fixed for good: every Tree and bundle lives under it (ADR 0012). */
 const USER_DATA_FOLDER = 'unimatrix-zero'
-
-const DOWNLOAD_PAGE = 'https://unimatrixzero.dev'
 
 const appEvents: NodeJS.EventEmitter = app
 
@@ -72,50 +71,20 @@ function launch() {
     generation: __UZ_SHELL_GENERATION__,
   })
 
-  if (!chosen) {
-    refuse()
+  if (chosen) {
+    if (movesToApplications(chosen)) return
 
-    return
+    answerMain(chosen)
   }
 
-  if (movesToApplications(chosen)) return
-
-  recordTrying(chosen.bundlesDir, chosen.info.version)
-
-  answerMain(chosen)
-  void runMain(chosen)
-}
-
-async function runMain({asar, info, builtInVersion}: Chosen) {
-  try {
-    await import(
-      pathToFileURL(path.join(asar, 'main', 'dist', 'main.mjs')).href
-    )
-  } catch (error) {
-    process.stderr.write(`uz-shell: ${info.version} failed: ${String(error)}\n`)
-
-    // The next launch rolls it back; the built-in copy is the last resort.
-    if (info.version === builtInVersion) {
-      dialog.showErrorBox(
-        'Unimatrix Zero couldn’t start',
-        `Reinstall it from ${DOWNLOAD_PAGE}.`
-      )
-    } else {
-      app.relaunch()
-    }
-
-    app.exit(1)
-  }
-}
-
-/** No bundle on disk checks against the key: never run one that doesn't. */
-function refuse() {
-  process.stderr.write('uz-shell: no bundle passed verification\n')
-  dialog.showErrorBox(
-    'Unimatrix Zero couldn’t be verified',
-    `Reinstall it from ${DOWNLOAD_PAGE}.`
-  )
-  app.exit(2)
+  void start(chosen, {
+    tell: (title, message) => dialog.showErrorBox(title, message),
+    relaunch: () => app.relaunch(),
+    exit: code => app.exit(code),
+    load: async url => {
+      await import(url)
+    },
+  })
 }
 
 function answerMain({bundlesDir, info, manifest}: Chosen) {

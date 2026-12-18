@@ -17,7 +17,7 @@ export const FUSES = {
   [FuseV1Options.EnableEmbeddedAsarIntegrityValidation]: true,
   [FuseV1Options.OnlyLoadAppFromAsar]: true,
   // Off: it keeps its key in the macOS Keychain, and the app keeps no
-  // secrets and uses no Keychain (PRD §20).
+  // secrets and uses no Keychain (ADR 0006).
   [FuseV1Options.EnableCookieEncryption]: false,
   [FuseV1Options.LoadBrowserProcessSpecificV8Snapshot]: false,
   // The window never loads `file://` (ADR 0014).

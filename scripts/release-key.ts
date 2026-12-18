@@ -1,3 +1,8 @@
+/**
+ * Makes the release signing key once (ADR 0007, ADR 0016): the private key
+ * goes straight into Bitwarden, and only the public key is written, into the
+ * shell's source.
+ */
 import {createPublicKey, generateKeyPairSync} from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -5,11 +10,6 @@ import path from 'node:path'
 import {fromBitwarden, toBitwarden} from './relay-bitwarden.ts'
 import {stop} from './relay-run.ts'
 
-/**
- * Makes the release signing key once (ADR 0007, ADR 0016): the private key
- * goes straight into Bitwarden, and only the public key is written, into the
- * shell's source.
- */
 const ITEM = 'Unimatrix Zero release signing key'
 
 const KEYS_FILE = path.resolve(

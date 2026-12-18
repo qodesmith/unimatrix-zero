@@ -7,6 +7,7 @@ import {
   recordTrying,
 } from '#modules/launches/main'
 import {
+  RELEASE_PUBLIC_KEY,
   TEST_PUBLIC_KEY,
   publicKeyOf,
   signBytes,
@@ -124,10 +125,17 @@ describe('the bundle it runs', () => {
     expect(choose()?.info.version).toBe('1.10.0')
   })
 
-  it('refuses a release-key shell a bundle signed with another key', async () => {
-    await shipBuiltIn(infoOf('1.0.0'), otherKey())
+  it('a shell that trusts the release key refuses a bundle signed with the test key', async () => {
+    await shipBuiltIn(infoOf('1.0.0'))
 
-    expect(choose()).toBeNull()
+    expect(
+      chooseBundle({
+        userData,
+        builtIn,
+        key: publicKeyOf(RELEASE_PUBLIC_KEY),
+        generation: 1,
+      })
+    ).toBeNull()
     expect(
       fs.readdirSync(bundles).filter(name => name.endsWith('.asar'))
     ).toEqual([])
