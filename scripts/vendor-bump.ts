@@ -52,7 +52,7 @@ const {install} = Bunfig.parse(
 
 const settledBy = new Date(Date.now() - install.minimumReleaseAge * 1000)
 
-async function settledRelease(publisher: string, repo: string) {
+async function settledRelease(repo: string) {
   const releases = z
     .array(GitHubRelease)
     .parse(
@@ -62,7 +62,7 @@ async function settledRelease(publisher: string, repo: string) {
       )
     )
 
-  return settledGitHubRelease(publisher, releases, settledBy)
+  return settledGitHubRelease(repo, releases, settledBy)
 }
 
 const manifest = fs.readFileSync(path.join(root, MANIFEST), 'utf8')
@@ -77,7 +77,7 @@ async function bumpedProviders() {
     get(
       `https://downloads.claude.ai/claude-code-releases/${sdk.claudeCodeVersion}/manifest.json`
     ).then(release => ClaudeRelease.parse(release)),
-    settledRelease('Codex', 'openai/codex'),
+    settledRelease('openai/codex'),
   ])
 
   return bumpedPins(
@@ -91,10 +91,7 @@ async function bumpedProviders() {
 
 const bumped: {manifest: string; hostPackage?: string; changes: string[]} =
   target.data === 'git'
-    ? bumpedGit(
-        manifest,
-        await settledRelease('dugite-native', 'desktop/dugite-native')
-      )
+    ? bumpedGit(manifest, await settledRelease('desktop/dugite-native'))
     : await bumpedProviders()
 
 fs.writeFileSync(path.join(root, MANIFEST), bumped.manifest)

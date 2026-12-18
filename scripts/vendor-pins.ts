@@ -243,7 +243,7 @@ function publishedBy(time: string | undefined, settledBy: Date) {
 
 // GitHub lists releases newest first.
 export function settledGitHubRelease(
-  publisher: string,
+  repo: string,
   releases: GitHubRelease[],
   settledBy: Date
 ) {
@@ -253,7 +253,7 @@ export function settledGitHubRelease(
 
   if (!release) {
     throw new Error(
-      `${publisher} has no release published by ${settledBy.toISOString()}.`
+      `${repo} has no release published by ${settledBy.toISOString()}.`
     )
   }
 

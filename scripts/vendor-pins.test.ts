@@ -439,9 +439,9 @@ describe('the release a weekly bump moves to', () => {
       githubRelease('rust-v0.178.0', '2026-12-10T00:00:00Z'),
     ]
 
-    expect(settledGitHubRelease('Codex', releases, SETTLED_BY).tag_name).toBe(
-      'rust-v0.179.0'
-    )
+    expect(
+      settledGitHubRelease('openai/codex', releases, SETTLED_BY).tag_name
+    ).toBe('rust-v0.179.0')
   })
 
   it('is the highest Agent SDK version published by the cutoff, up to npm’s latest tag', () => {
