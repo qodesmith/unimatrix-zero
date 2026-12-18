@@ -1,6 +1,6 @@
 import type {Chosen} from '#modules/loader/main'
 
-import {recordGood} from '#modules/launches/main'
+import {readLaunches, recordGood} from '#modules/launches/main'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -92,7 +92,10 @@ describe('what the shell does when a bundle will not run', () => {
 
     await start(chosenOf('1.1.0'), fx)
 
-    expect(fx.tell).toHaveBeenCalledOnce()
+    expect(fx.tell).toHaveBeenCalledExactlyOnceWith(
+      'Unimatrix Zero couldn’t start',
+      'Reinstall it from https://unimatrixzero.dev.'
+    )
     expect(fx.relaunch).not.toHaveBeenCalled()
   })
 
@@ -100,17 +103,14 @@ describe('what the shell does when a bundle will not run', () => {
     let tryingWhenRun: string | undefined
 
     const fx = effects(async () => {
-      tryingWhenRun = fs.readFileSync(
-        path.join(folder, 'launches.json'),
-        'utf8'
-      )
+      tryingWhenRun = readLaunches(folder)?.trying?.version
 
       await Promise.resolve()
     })
 
     await start(chosenOf('1.1.0'), fx)
 
-    expect(tryingWhenRun).toContain('"version": "1.1.0"')
+    expect(tryingWhenRun).toBe('1.1.0')
     expect(fx.exit).not.toHaveBeenCalled()
   })
 })

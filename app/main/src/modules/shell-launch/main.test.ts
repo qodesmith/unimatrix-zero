@@ -58,6 +58,32 @@ describe('where Reports go', () => {
     expect(reportsChannel(launch, DEV_MANIFEST)).toEqual(RELAY)
   })
 
+  it('still follows a signed manifest that adds a `reports` field and a vendor program', () => {
+    const base = signedManifest({})
+    const [bundle] = base.bundles
+
+    const launch = takeLaunch(
+      shellAnswering({
+        version: '1.0.0',
+        manifest: {
+          ...base,
+          bundles: [
+            {
+              ...bundle,
+              vendorPrograms: {
+                ...DEV_MANIFEST.vendorPrograms,
+                gemini: DEV_MANIFEST.vendorPrograms.claude,
+              },
+            },
+          ],
+          reports: {...RELAY, labels: ['bug']},
+        },
+      })
+    )
+
+    expect(reportsChannel(launch, DEV_MANIFEST)).toEqual(RELAY)
+  })
+
   it('is off when the signed manifest drops `reports`, whatever the dev manifest says', () => {
     const launch = takeLaunch(
       shellAnswering({version: '1.0.0', manifest: signedManifest({})})

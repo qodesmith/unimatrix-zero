@@ -83,6 +83,49 @@ export const ManifestSchema = z.strictObject({
 
 export type Manifest = z.infer<typeof ManifestSchema>
 
+/**
+ * The signed manifest's copies of the pieces above, not strict: a newer
+ * manifest may add a field or a platform, and an older bundle keeps what it
+ * knows.
+ */
+const LooseBuildSchema = z.object({
+  ...VendorBuildSchema.shape,
+  archive: z
+    .object({
+      format: z.literal('tar.gz'),
+      entrypoint: z.string().min(1),
+    })
+    .optional(),
+})
+
+const LooseProgramSchema = z.object({
+  version: z.string().min(1),
+  builds: z.looseRecord(PlatformSchema, LooseBuildSchema),
+})
+
+const LooseLinuxHelperSchema = z.object({
+  version: z.string().min(1),
+  builds: z.object({
+    'linux-arm64': LooseBuildSchema,
+    'linux-x64': LooseBuildSchema,
+  }),
+})
+
+const LooseVendorProgramsSchema = z.object({
+  claude: LooseProgramSchema,
+  codex: LooseProgramSchema,
+  git: LooseProgramSchema,
+})
+
+const LooseLinuxHelpersSchema = z.object({
+  bubblewrap: LooseLinuxHelperSchema,
+  socat: LooseLinuxHelperSchema,
+})
+
+const LooseReportsChannelSchema = z.object(ReportsChannelSchema.shape)
+
+const LooseFixedSchema = z.object(FixedSchema.shape)
+
 const Sha256Schema = z.string().regex(/^[0-9a-f]{64}$/)
 
 /** An Ed25519 signature, base64. */
@@ -109,8 +152,8 @@ const ListedBundleSchema = BundleInfoSchema.extend({
   size: z.int().positive(),
   /** Ed25519 over the `.asar`'s bytes, so a bundle checks on its own. */
   signature: SignatureSchema,
-  vendorPrograms: ManifestSchema.shape.vendorPrograms,
-  linuxHelpers: ManifestSchema.shape.linuxHelpers,
+  vendorPrograms: LooseVendorProgramsSchema,
+  linuxHelpers: LooseLinuxHelpersSchema,
 })
 
 /** The newest shell, which every shell updates to (ADR 0007). */
@@ -132,8 +175,8 @@ export const SignedManifestSchema = z.object({
   expires: z.iso.datetime({offset: true}),
   bundles: z.array(ListedBundleSchema).min(1),
   shell: ShellReleaseSchema,
-  reports: ReportsChannelSchema.optional(),
-  fixed: z.array(FixedSchema).optional(),
+  reports: LooseReportsChannelSchema.optional(),
+  fixed: z.array(LooseFixedSchema).optional(),
 })
 
 export type SignedManifest = z.infer<typeof SignedManifestSchema>

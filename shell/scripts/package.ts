@@ -166,7 +166,6 @@ async function afterPack({
 
   const electron = {
     darwin: path.join(appOutDir, `${name}.app`),
-    mas: path.join(appOutDir, `${name}.app`),
     win32: path.join(appOutDir, `${name}.exe`),
     linux: path.join(appOutDir, LINUX_BINARY),
   }[electronPlatformName]
@@ -193,6 +192,7 @@ const config: Configuration = {
       ext: 'uzarchive',
       name: 'Unimatrix Zero Archive',
       role: 'Editor',
+      rank: 'Owner',
       mimeType: 'application/x-unimatrix-zero-archive',
     },
   ],
