@@ -69,7 +69,6 @@ function reports(overrides: Partial<ReportsDeps> = {}) {
     now: () => new Date('2026-12-02T09:00:00.000Z'),
     newId: () => crypto.randomUUID(),
     clipboard: {writeText: async () => undefined},
-    openExternal: async () => undefined,
     lastCommand: () => null,
     sentFile,
     ...overrides,
@@ -462,52 +461,6 @@ it('copies the text the preview shows', async () => {
   await sender.copy(fingerprint, 'It froze.')
 
   expect(copied).toEqual([sender.preview(fingerprint, 'It froze.')?.text])
-})
-
-function issueOpener(channel: ReportsChannel | undefined) {
-  const copied: string[] = []
-  const opened: string[] = []
-
-  const sender = reports({
-    channel,
-    clipboard: {
-      writeText: async text => {
-        copied.push(text)
-      },
-    },
-    openExternal: async url => {
-      opened.push(url)
-    },
-  })
-
-  return {sender, copied, opened}
-}
-
-it('copies the Report and opens a new issue filled with it, on the manifest’s repo', async () => {
-  const fingerprint = oneProblem()
-  const {sender, copied, opened} = issueOpener(CHANNEL)
-
-  await sender.openIssue(fingerprint, 'It froze.')
-
-  const [page] = opened.map(url => new URL(url))
-
-  expect(copied).toEqual([sender.preview(fingerprint, 'It froze.')?.text])
-  expect(opened.map(url => url.split('?')[0])).toEqual([
-    'https://github.com/qodesmith/intake/issues/new',
-  ])
-  expect(page?.searchParams.get('title')).toContain(fingerprint)
-  expect(page?.searchParams.get('body')).toContain('It froze.')
-})
-
-it('opens the new issue on the app’s own repo while the manifest names no relay', async () => {
-  const fingerprint = oneProblem()
-  const {sender, opened} = issueOpener(undefined)
-
-  await sender.openIssue(fingerprint, '')
-
-  expect(opened.map(url => new URL(url).pathname)).toEqual([
-    '/qodesmith/unimatrix-zero/issues/new',
-  ])
 })
 
 function sentFingerprints(count: number) {

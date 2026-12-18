@@ -45,8 +45,8 @@ function problems(): ReportProblem[] {
 }
 
 /**
- * Like main with the dev manifest, which names no relay yet: every Report is
- * not sent, and only Copy or a GitHub issue are left.
+ * Like main when the manifest names no relay: every Report is not sent, and
+ * only Copy is left.
  */
 export function fakeReports() {
   return (command: ReportCommand): CommandOutcome<CommandType> => {
@@ -71,7 +71,6 @@ export function fakeReports() {
       case 'reports.send':
         return {ok: true, value: {status: 'not-sent', reason: 'off'}}
       case 'reports.copy':
-      case 'reports.open-issue':
         return {ok: true, value: {}}
       default:
         throw new Error('Unknown reports command.')

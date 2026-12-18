@@ -222,33 +222,25 @@ function Footer({
   )
 }
 
+/**
+ * Copy alone: only collaborators may open issues on the repo, so a GitHub issue
+ * is no way in for a user (ADR 0017).
+ */
 function NotSent({
   dialog,
   reason,
   copied,
   refusal,
 }: {dialog: Dialog} & Extract<ReportState, {status: 'not-sent'}>) {
-  const {words, canOpenIssue} = notSentOf(reason)
-
   return (
     <>
       <p role="alert" className="text-sm text-destructive">
-        {words}
+        {notSentOf(reason)}
       </p>
       <div className="flex flex-wrap items-center gap-2">
         <Button variant="outline" onClick={dialog.copy}>
           Copy
         </Button>
-        {canOpenIssue && (
-          <>
-            <Button variant="outline" onClick={dialog.openIssue}>
-              Open a GitHub issue
-            </Button>
-            <span className="text-sm text-muted-foreground">
-              This needs a GitHub account.
-            </span>
-          </>
-        )}
       </div>
       <p role="status" className="text-sm text-muted-foreground">
         {copied ? 'Copied.' : null}

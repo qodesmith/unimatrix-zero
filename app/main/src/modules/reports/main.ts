@@ -15,11 +15,8 @@ import {fingerprintOf} from '@uz/contract/diagnostics'
 import {cleanDescription, groupOf} from '@uz/contract/reports'
 
 import {RELAY_TIMEOUT_MS, postReport} from './relay'
-import {prefilledIssueLink, reportText} from './report-text'
+import {reportText} from './report-text'
 import {sentRecord} from './sent-record'
-
-/** Where the pre-filled issue goes when the manifest names no channel. */
-const DEFAULT_REPORTS_REPO = 'qodesmith/unimatrix-zero'
 
 export interface ReportsDeps {
   entries: () => DiagnosticEntry[]
@@ -32,7 +29,6 @@ export interface ReportsDeps {
   now: () => Date
   newId: () => string
   clipboard: Pick<Clipboard, 'writeText'>
-  openExternal: (url: string) => Promise<void>
   lastCommand: () => string | null
   /** The record of sent Reports, outside Diagnostics. */
   sentFile: string
@@ -261,18 +257,5 @@ export function createReports(deps: ReportsDeps) {
     },
 
     copy,
-
-    /** Copies it too, since a long Report leaves the page's body empty. */
-    async openIssue(problem: ReportProblemChoice, description: string) {
-      const report = await copy(problem, description)
-
-      if (report === null) return null
-
-      await deps.openExternal(
-        prefilledIssueLink(report, deps.channel?.repo ?? DEFAULT_REPORTS_REPO)
-      )
-
-      return report
-    },
   }
 }

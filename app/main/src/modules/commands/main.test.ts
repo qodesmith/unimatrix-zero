@@ -366,7 +366,6 @@ beforeEach(async () => {
       now,
       newId: () => crypto.randomUUID(),
       clipboard: {writeText: async () => undefined},
-      openExternal: async () => undefined,
       lastCommand: () => diagnostics.lastCommand(),
       sentFile: path.join(attachmentsDir, 'sent-reports.json'),
     }),

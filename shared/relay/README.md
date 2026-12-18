@@ -2,7 +2,7 @@
 
 The Cloudflare Worker that files a Report as a GitHub issue ([ADR 0017](../../docs/adr/0017-reports-go-through-a-stateless-relay-into-github-issues.md)). It checks the Report with the contract's schema, files or tallies it through a GitHub App that has `issues:write` on this repo only, and keeps nothing.
 
-The app works without it: until the manifest's `reports` field names the relay, every Report takes the fallback (Copy, or a pre-filled GitHub issue).
+The app works without it: until the manifest's `reports` field names the relay, every Report takes the fallback: it stays in the dialog to copy.
 
 ## First-time setup
 

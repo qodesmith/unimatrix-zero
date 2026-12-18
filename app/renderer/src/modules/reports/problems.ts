@@ -138,20 +138,8 @@ export function sendBlocker({problem, description}: ReportRequest) {
   return null
 }
 
-/**
- * Offline, the Report waits to be copied. Otherwise the relay refused it,
- * couldn't be reached or is off, and a GitHub issue is the other way in.
- */
 export function notSentOf(reason: NotSentReason) {
-  if (reason === 'offline') {
-    return {
-      words: 'Couldn’t send. Copy the report to send it later.',
-      canOpenIssue: false,
-    }
-  }
-
-  return {
-    words: 'Couldn’t send the report. Try again later.',
-    canOpenIssue: true,
-  }
+  return reason === 'offline'
+    ? 'Couldn’t send. Copy the report to send it later.'
+    : 'Couldn’t send the report. Try again later.'
 }

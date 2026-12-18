@@ -30,10 +30,4 @@ export const reportHandlers = {
 
     return {}
   },
-
-  'reports.open-issue': async ({problem, description}, {reports}) => {
-    problemFound(await reports.openIssue(problem, description))
-
-    return {}
-  },
 } satisfies Pick<Handlers, Extract<keyof Handlers, ReportsCommand>>

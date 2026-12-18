@@ -4,7 +4,7 @@ import {fingerprintOf} from '@uz/contract/diagnostics'
 import {reportBody, reportTitle} from '@uz/contract/reports'
 import {describe, expect, it} from 'vitest'
 
-import {prefilledIssueLink, reportText} from './report-text'
+import {reportText} from './report-text'
 
 function report(fields: Partial<Report> = {}): Report {
   const error = {
@@ -46,29 +46,6 @@ describe('reportText', () => {
 
     expect(reportText(sent)).toBe(
       `# ${reportTitle(sent)}\n\n${reportBody(sent)}`
-    )
-  })
-})
-
-describe('prefilledIssueLink', () => {
-  it('opens a new issue in the repo with the title and body filled in', () => {
-    const sent = report()
-    const url = new URL(prefilledIssueLink(sent, 'owner/repo'))
-
-    expect(url.origin + url.pathname).toBe(
-      'https://github.com/owner/repo/issues/new'
-    )
-    expect(url.searchParams.get('title')).toBe(reportTitle(sent))
-    expect(url.searchParams.get('body')).toBe(reportBody(sent))
-  })
-
-  it('asks for the copied text instead when the body would make the link too long', () => {
-    const url = new URL(
-      prefilledIssueLink(report({description: 'ü'.repeat(2000)}), 'owner/repo')
-    )
-
-    expect(url.searchParams.get('body')).toBe(
-      'Paste the report you copied from Unimatrix Zero here.'
     )
   })
 })

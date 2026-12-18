@@ -229,7 +229,7 @@ it('opens on Something else from Settings, needs a description for it, says why 
   ])
 })
 
-it('keeps a Report the relay refused, to copy or to open as a GitHub issue, which needs an account', async () => {
+it('keeps a Report the relay refused, to copy, and offers no GitHub issue', async () => {
   const main = await openReport(
     <ReportProblemButton reportFor={WINDOW_CRASH_REPORT} />,
     {
@@ -245,43 +245,7 @@ it('keeps a Report the relay refused, to copy or to open as a GitHub issue, whic
   await expect
     .element(dialog().getByRole('alert'))
     .toHaveTextContent('Couldn’t send the report. Try again later.')
-  await expect
-    .element(dialog().getByText('This needs a GitHub account.'))
-    .toBeVisible()
   await expect.element(button('Send')).not.toBeInTheDocument()
-
-  await button('Copy').click()
-  await expect
-    .element(dialog().getByRole('status'))
-    .toHaveTextContent('Copied.')
-
-  await button('Open a GitHub issue').click()
-
-  const request = {problem: WINDOW_CRASH.fingerprint, description: 'Again'}
-
-  await expect
-    .poll(() => main.ofType('reports.open-issue'))
-    .toEqual([{type: 'reports.open-issue', ...request}])
-  expect(main.ofType('reports.copy')).toEqual([
-    {type: 'reports.copy', ...request},
-  ])
-})
-
-it('offers only Copy offline, and says it copied', async () => {
-  const main = await openReport(
-    <ReportProblemButton reportFor={WINDOW_CRASH_REPORT} />,
-    {
-      'reports.send': [
-        {ok: true, value: {status: 'not-sent', reason: 'offline'}},
-      ],
-    }
-  )
-
-  await button('Send').click()
-
-  await expect
-    .element(dialog().getByRole('alert'))
-    .toHaveTextContent('Couldn’t send. Copy the report to send it later.')
   await expect.element(button('Open a GitHub issue')).not.toBeInTheDocument()
 
   await button('Copy').click()
@@ -289,7 +253,11 @@ it('offers only Copy offline, and says it copied', async () => {
     .element(dialog().getByRole('status'))
     .toHaveTextContent('Copied.')
   expect(main.ofType('reports.copy')).toEqual([
-    {type: 'reports.copy', problem: WINDOW_CRASH.fingerprint, description: ''},
+    {
+      type: 'reports.copy',
+      problem: WINDOW_CRASH.fingerprint,
+      description: 'Again',
+    },
   ])
 })
 

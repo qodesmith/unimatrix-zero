@@ -2,7 +2,7 @@ import type {Diagnostics} from '#modules/diagnostics/main'
 
 import {createReports} from '#modules/reports/main'
 import {DEV_MANIFEST, vendorVersionFor} from '#modules/vendor-programs/main'
-import {app, clipboard, net, shell} from 'electron'
+import {app, clipboard, net} from 'electron'
 import {randomUUID} from 'node:crypto'
 import path from 'node:path'
 
@@ -23,7 +23,6 @@ export function startReports(diagnostics: Diagnostics) {
     now: () => new Date(),
     newId: randomUUID,
     clipboard,
-    openExternal: async link => shell.openExternal(link),
     lastCommand: () => diagnostics.lastCommand(),
     sentFile: path.join(app.getPath('userData'), 'sent-reports.json'),
   })

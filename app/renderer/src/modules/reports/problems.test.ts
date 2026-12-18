@@ -195,11 +195,11 @@ it('asks for a description only for Something else', () => {
 })
 
 it.each([
-  ['offline', 'Couldn’t send. Copy the report to send it later.', false],
-  ['off', 'Couldn’t send the report. Try again later.', true],
+  ['offline', 'Couldn’t send. Copy the report to send it later.'],
+  ['off', 'Couldn’t send the report. Try again later.'],
 ] as const)(
-  'says what to do when the report wasn’t sent because %s: %s, and whether a GitHub issue is offered',
-  (reason, words, canOpenIssue) => {
-    expect(notSentOf(reason)).toEqual({words, canOpenIssue})
+  'says what to do when the report wasn’t sent because %s: %s',
+  (reason, words) => {
+    expect(notSentOf(reason)).toBe(words)
   }
 )
