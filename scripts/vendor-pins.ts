@@ -271,7 +271,9 @@ export function settledSdkRelease(
   const version = Object.keys(packument.versions)
     .filter(
       each =>
-        !isNewer(each, latest) && publishedBy(packument.time[each], settledBy)
+        !each.includes('-') &&
+        !isNewer(each, latest) &&
+        publishedBy(packument.time[each], settledBy)
     )
     .reduce((newest, each) => (isNewer(each, newest) ? each : newest), '')
 

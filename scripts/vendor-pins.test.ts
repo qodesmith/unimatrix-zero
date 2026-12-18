@@ -444,10 +444,11 @@ describe('the release a weekly bump moves to', () => {
     ).toBe('rust-v0.179.0')
   })
 
-  it('is the highest Agent SDK version published by the cutoff, up to npm’s latest tag', () => {
+  it('is the highest Agent SDK version published by the cutoff, up to npm’s latest tag, skipping a prerelease', () => {
     const packument = sdkPackument('0.3.340', {
       '0.3.338': '2026-12-13T00:00:00Z',
       '0.3.339': '2026-12-14T12:00:00Z',
+      '0.3.339-beta.1': '2026-12-01T00:00:00Z',
       '0.3.341': '2026-12-01T00:00:00Z',
       '0.3.340': '2026-12-14T12:00:01Z',
       '0.2.99': '2026-12-14T00:00:00Z',
