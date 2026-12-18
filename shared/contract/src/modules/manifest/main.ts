@@ -82,3 +82,58 @@ export const ManifestSchema = z.strictObject({
 })
 
 export type Manifest = z.infer<typeof ManifestSchema>
+
+const Sha256Schema = z.string().regex(/^[0-9a-f]{64}$/)
+
+/** An Ed25519 signature, base64. */
+export const SignatureSchema = z.base64().length(88)
+
+/**
+ * What a bundle says of itself, in the `bundle.json` packed in its `.asar`, so
+ * its signature covers it (ADR 0007).
+ */
+export const BundleInfoSchema = z.object({
+  version: VersionSchema,
+  commit: z.string().regex(/^[0-9a-f]{40}$/),
+  minShell: z.int().positive(),
+})
+
+export type BundleInfo = z.infer<typeof BundleInfoSchema>
+
+/**
+ * A bundle as the signed manifest lists it, with the vendor programs it runs:
+ * an older shell takes an older bundle, with that bundle's programs.
+ */
+const ListedBundleSchema = BundleInfoSchema.extend({
+  sha256: Sha256Schema,
+  size: z.int().positive(),
+  /** Ed25519 over the `.asar`'s bytes, so a bundle checks on its own. */
+  signature: SignatureSchema,
+  vendorPrograms: ManifestSchema.shape.vendorPrograms,
+  linuxHelpers: ManifestSchema.shape.linuxHelpers,
+})
+
+/** The newest shell, which every shell updates to (ADR 0007). */
+const ShellReleaseSchema = z.object({
+  generation: z.int().positive(),
+  tag: z.string().regex(/^shell-\d+$/),
+  /** Installer file name to its SHA-256. */
+  files: z.record(z.string().min(1), Sha256Schema),
+})
+
+/**
+ * The manifest on the project site, signed with the release key (ADR 0007,
+ * ADR 0016). Not strict: an older bundle reads a manifest newer bundles wrote,
+ * and keeps what it knows.
+ */
+export const SignedManifestSchema = z.object({
+  /** Never goes backward: a lower one is refused. */
+  sequence: z.int().nonnegative(),
+  expires: z.iso.datetime({offset: true}),
+  bundles: z.array(ListedBundleSchema).min(1),
+  shell: ShellReleaseSchema,
+  reports: ReportsChannelSchema.optional(),
+  fixed: z.array(FixedSchema).optional(),
+})
+
+export type SignedManifest = z.infer<typeof SignedManifestSchema>

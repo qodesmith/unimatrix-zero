@@ -291,6 +291,49 @@ jobs:
             exit 1
           fi
 
+  packaged-smoke:
+    name: Packaged smoke (${{ matrix.name }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: mac-arm64, os: macos-15}
+          - {name: mac-x64, os: macos-15-intel}
+          - {name: windows-x64, os: windows-latest}
+          - {name: linux-x64, os: ubuntu-24.04}
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+      - if: runner.os == 'Windows'
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: shell/git-exe/go.mod
+          cache: false
+      - run: bun install --frozen-lockfile
+      # The Windows shell ships them (ADR 0007).
+      - if: runner.os == 'Windows'
+        working-directory: shell
+        run: bun run build:git-exe && bun run build:admin-exe
+      # Both runs use the real installers, fused as users get them. The test
+      # build opens, migrates, renders and marks its bundle good; the release
+      # build refuses the same bundle, signed with the test key (ADR 0016).
+      - run: bun run package --test
+      - if: runner.os != 'Linux'
+        run: bun run smoke
+      - if: runner.os == 'Linux'
+        run: xvfb-run -a bun run smoke
+      - run: bun run package
+      - if: runner.os != 'Linux'
+        run: bun run smoke --release
+      - if: runner.os == 'Linux'
+        run: xvfb-run -a bun run smoke --release
+
   ci:
     name: CI
     if: always()
@@ -305,6 +348,7 @@ jobs:
         sandbox-probe-windows,
         provider-checks,
         interaction-limits-renewal,
+        packaged-smoke,
       ]
     runs-on: ubuntu-latest
     steps:
@@ -318,4 +362,5 @@ jobs:
           echo "sandbox-probe-windows: ${{ needs.sandbox-probe-windows.result }}"
           echo "provider-checks: ${{ needs.provider-checks.result }}"
           echo "interaction-limits-renewal: ${{ needs.interaction-limits-renewal.result }}"
-          test "${{ needs.checks.result }}" = success && test "${{ needs.unit.result }}" = success && test "${{ needs.no-developer-tools.result }}" = success && test "${{ needs.linux-no-git.result }}" = success && test "${{ needs.windows-no-git.result }}" = success && test "${{ needs.sandbox-probe-linux.result }}" = success && test "${{ needs.sandbox-probe-windows.result }}" = success && test "${{ needs.provider-checks.result }}" = success && test "${{ needs.interaction-limits-renewal.result }}" = success
+          echo "packaged-smoke: ${{ needs.packaged-smoke.result }}"
+          test "${{ needs.checks.result }}" = success && test "${{ needs.unit.result }}" = success && test "${{ needs.no-developer-tools.result }}" = success && test "${{ needs.linux-no-git.result }}" = success && test "${{ needs.windows-no-git.result }}" = success && test "${{ needs.sandbox-probe-linux.result }}" = success && test "${{ needs.sandbox-probe-windows.result }}" = success && test "${{ needs.provider-checks.result }}" = success && test "${{ needs.interaction-limits-renewal.result }}" = success && test "${{ needs.packaged-smoke.result }}" = success

@@ -1,7 +1,7 @@
 import type {Plugin} from 'vite'
 
 import tailwindcss from '@tailwindcss/vite'
-import {chromeTarget} from '@uz/tooling/vite'
+import {KEEP_NAMES, chromeTarget} from '@uz/tooling/vite'
 import react from '@vitejs/plugin-react'
 import {playwright} from '@vitest/browser-playwright'
 import {readFileSync, readdirSync} from 'node:fs'
@@ -64,6 +64,7 @@ export default defineConfig({
     target: chromeTarget,
     sourcemap: true,
     chunkSizeWarningLimit: 2600,
+    ...KEEP_NAMES,
   },
   test: {
     name: 'renderer',

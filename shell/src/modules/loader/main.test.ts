@@ -1,0 +1,231 @@
+import type {BundleInfo} from '@uz/contract/manifest'
+
+import {
+  readLaunches,
+  recordGood,
+  recordMigrating,
+  recordTrying,
+} from '#modules/launches/main'
+import {
+  TEST_PUBLIC_KEY,
+  publicKeyOf,
+  signBytes,
+  signManifest,
+} from '#modules/signature/main'
+import {createPackage} from '@electron/asar'
+import {generateKeyPairSync} from 'node:crypto'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import wholeFiles from 'original-fs'
+import {afterEach, beforeEach, describe, expect, it} from 'vitest'
+
+import {chooseBundle} from './main'
+
+const TEST_KEY = fs.readFileSync(
+  path.join(import.meta.dirname, '../../../test-key/private.pem'),
+  'utf8'
+)
+
+const key = publicKeyOf(TEST_PUBLIC_KEY)
+
+let folder: string
+let userData: string
+let builtIn: string
+let bundles: string
+
+beforeEach(() => {
+  folder = fs.mkdtempSync(path.join(os.tmpdir(), 'uz-loader-'))
+  userData = path.join(folder, 'user-data')
+  builtIn = path.join(folder, 'resources', 'bundle')
+  bundles = path.join(userData, 'bundles')
+  fs.mkdirSync(builtIn, {recursive: true})
+})
+
+afterEach(() => {
+  wholeFiles.rmSync(folder, {recursive: true, force: true})
+})
+
+function infoOf(version: string, minShell = 1): BundleInfo {
+  return {version, commit: 'a'.repeat(40), minShell}
+}
+
+/** An `.asar` holding `bundle.json`, written as a plain file. */
+async function packed(info: BundleInfo) {
+  const stage = fs.mkdtempSync(path.join(folder, 'stage-'))
+  fs.writeFileSync(path.join(stage, 'bundle.json'), JSON.stringify(info))
+  const file = path.join(folder, `${stage}.pack`)
+  await createPackage(stage, file)
+
+  return wholeFiles.readFileSync(file)
+}
+
+async function shipBuiltIn(info: BundleInfo, privateKey = TEST_KEY) {
+  const bytes = await packed(info)
+  wholeFiles.writeFileSync(path.join(builtIn, 'app.uzbundle'), bytes)
+  fs.writeFileSync(
+    path.join(builtIn, 'app.uzbundle.sig'),
+    signBytes(bytes, privateKey)
+  )
+  fs.writeFileSync(path.join(builtIn, 'bundle.json'), JSON.stringify(info))
+}
+
+/** A bundle as an update would have left it in `bundles/`. */
+async function downloaded(info: BundleInfo, privateKey = TEST_KEY) {
+  const bytes = await packed(info)
+  const asar = path.join(bundles, `${info.version}.asar`)
+  fs.mkdirSync(bundles, {recursive: true})
+  wholeFiles.writeFileSync(asar, bytes)
+  fs.writeFileSync(`${asar}.sig`, signBytes(bytes, privateKey))
+
+  return asar
+}
+
+/**
+ * Another bundle claiming the same version: it reads fine, but isn't what was
+ * signed.
+ */
+function swapped(version: string): BundleInfo {
+  return {...infoOf(version), commit: 'b'.repeat(40)}
+}
+
+function manifest(sequence: number, privateKey = TEST_KEY) {
+  return signManifest({sequence, note: `sequence ${sequence}`}, privateKey)
+}
+
+function choose(generation = 1) {
+  return chooseBundle({userData, builtIn, key, generation})
+}
+
+function otherKey() {
+  return generateKeyPairSync('ed25519')
+    .privateKey.export({type: 'pkcs8', format: 'pem'})
+    .toString()
+}
+
+describe('the bundle it runs', () => {
+  it('installs the built-in copy on a first launch and runs it', async () => {
+    await shipBuiltIn(infoOf('1.0.0'))
+
+    const chosen = choose()
+
+    expect(chosen?.info.version).toBe('1.0.0')
+    expect(chosen?.asar).toBe(path.join(bundles, '1.0.0.asar'))
+    expect(chosen?.first).toBe(true)
+    expect(choose()?.first).toBe(false)
+  })
+
+  it('runs the newest bundle this shell can run', async () => {
+    await shipBuiltIn(infoOf('1.0.0'))
+    await downloaded(infoOf('1.2.0'))
+    await downloaded(infoOf('1.10.0'))
+    await downloaded(infoOf('2.0.0', 2))
+
+    expect(choose()?.info.version).toBe('1.10.0')
+  })
+
+  it('refuses a release-key shell a bundle signed with another key', async () => {
+    await shipBuiltIn(infoOf('1.0.0'), otherKey())
+
+    expect(choose()).toBeNull()
+    expect(
+      fs.readdirSync(bundles).filter(name => name.endsWith('.asar'))
+    ).toEqual([])
+  })
+
+  it('never runs a bundle whose bytes changed after signing: not the newest, the last good one or the built-in copy', async () => {
+    await shipBuiltIn(infoOf('1.0.0'))
+    const good = await downloaded(infoOf('1.1.0'))
+    recordGood(bundles, '1.1.0')
+    const newest = await downloaded(infoOf('1.2.0'))
+    wholeFiles.writeFileSync(newest, await packed(swapped('1.2.0')))
+
+    expect(choose()?.info.version).toBe('1.1.0')
+
+    wholeFiles.writeFileSync(good, await packed(swapped('1.1.0')))
+
+    expect(choose()?.info.version).toBe('1.0.0')
+
+    const installed = path.join(bundles, '1.0.0.asar')
+    wholeFiles.writeFileSync(installed, await packed(swapped('1.0.0')))
+
+    expect(choose()).toBeNull()
+  })
+
+  it('refuses a bundle whose file name says another version than it signed', async () => {
+    await shipBuiltIn(infoOf('1.0.0'))
+    const asar = await downloaded(infoOf('1.0.1'))
+    wholeFiles.renameSync(asar, path.join(bundles, '9.0.0.asar'))
+    fs.renameSync(`${asar}.sig`, path.join(bundles, '9.0.0.asar.sig'))
+
+    expect(choose()?.info.version).toBe('1.0.0')
+  })
+})
+
+describe('a bundle that never gets to good', () => {
+  it('rolls back to the last good bundle and puts the database back', async () => {
+    await shipBuiltIn(infoOf('1.0.0'))
+    choose()
+    recordGood(bundles, '1.0.0')
+    const database = path.join(userData, 'data', 'unimatrix.sqlite')
+    const backup = path.join(userData, 'data', 'backups', 'unimatrix-1.sqlite')
+    fs.mkdirSync(path.dirname(backup), {recursive: true})
+    fs.writeFileSync(backup, 'before 1.1.0 migrated')
+    await downloaded(infoOf('1.1.0'))
+
+    expect(choose()?.info.version).toBe('1.1.0')
+
+    recordTrying(bundles, '1.1.0')
+    recordMigrating(bundles, '1.1.0', {file: database, backup})
+    fs.writeFileSync(database, 'migrated by 1.1.0')
+    fs.writeFileSync(`${database}-wal`, 'migrated by 1.1.0')
+
+    expect(choose()?.info.version).toBe('1.0.0')
+    expect(fs.readFileSync(database, 'utf8')).toBe('before 1.1.0 migrated')
+    expect(fs.existsSync(`${database}-wal`)).toBe(false)
+    expect(choose()?.info.version).toBe('1.0.0')
+  })
+
+  it('stays good once it got there', async () => {
+    await shipBuiltIn(infoOf('1.0.0'))
+    await downloaded(infoOf('1.1.0'))
+    recordTrying(bundles, '1.1.0')
+    recordGood(bundles, '1.1.0')
+
+    expect(choose()?.info.version).toBe('1.1.0')
+    expect(readLaunches(bundles)?.failed).toEqual([])
+  })
+
+  it('still runs the built-in copy when it is all there is', async () => {
+    await shipBuiltIn(infoOf('1.0.0'))
+    choose()
+    recordTrying(bundles, '1.0.0')
+
+    expect(choose()?.info.version).toBe('1.0.0')
+  })
+})
+
+describe('the manifest it hands main', () => {
+  it('takes the saved or built-in manifest with the higher sequence, and never goes back', async () => {
+    await shipBuiltIn(infoOf('1.0.0'))
+    fs.writeFileSync(path.join(builtIn, 'manifest.json'), manifest(3))
+    fs.mkdirSync(userData, {recursive: true})
+    fs.writeFileSync(path.join(userData, 'manifest.json'), manifest(5))
+
+    expect(choose()?.manifest).toMatchObject({sequence: 5})
+
+    fs.writeFileSync(path.join(userData, 'manifest.json'), manifest(4))
+
+    expect(choose()?.manifest).toBeNull()
+  })
+
+  it('drops a manifest signed with another key', async () => {
+    await shipBuiltIn(infoOf('1.0.0'))
+    fs.writeFileSync(
+      path.join(builtIn, 'manifest.json'),
+      manifest(3, otherKey())
+    )
+
+    expect(choose()?.manifest).toBeNull()
+  })
+})

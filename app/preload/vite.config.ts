@@ -8,5 +8,6 @@ export default defineConfig(({mode}) =>
     format: 'cjs',
     mode,
     plugins: [selfContainedPreload()],
+    oneFile: true,
   })
 )

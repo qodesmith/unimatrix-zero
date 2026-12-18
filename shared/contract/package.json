@@ -15,6 +15,7 @@
     "./extraction": "./src/modules/extraction/main.ts",
     "./bridge": "./src/modules/bridge/main.ts",
     "./host": "./src/modules/host/main.ts",
+    "./launch": "./src/modules/launch/main.ts",
     "./layout": "./src/modules/layout/main.ts",
     "./manifest": "./src/modules/manifest/main.ts",
     "./mcp-servers": "./src/modules/mcp-servers/main.ts",

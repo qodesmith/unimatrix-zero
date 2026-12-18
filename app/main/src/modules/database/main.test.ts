@@ -212,6 +212,28 @@ describe('opening', () => {
 })
 
 describe('migrating', () => {
+  // The shell puts this backup back if the bundle never gets to good (ADR 0007).
+  it('names the backup before migrating, null for a new database, nothing with none pending', () => {
+    const told: (string | null)[] = []
+
+    function onMigrating(backup: string | null) {
+      told.push(backup)
+    }
+
+    openDatabase({file, migrationsFolder, onMigrating}).$client.close()
+    openDatabase({file, migrationsFolder, onMigrating}).$client.close()
+    addMigration(
+      '29990101000000_tree_note',
+      'ALTER TABLE `trees` ADD `note` text;'
+    )
+    openDatabase({file, migrationsFolder, onMigrating}).$client.close()
+
+    expect(told).toEqual([
+      null,
+      path.join(folder, 'data', 'backups', backups()[0] ?? ''),
+    ])
+  })
+
   it('backs up before applying a pending migration', () => {
     withTreeAndPrompt()
     addMigration(

@@ -1,0 +1,221 @@
+import type {AfterPackContext, Configuration} from 'electron-builder'
+
+import {Arch, Platform, build} from 'electron-builder'
+import {spawnSync} from 'node:child_process'
+import fs from 'node:fs'
+import path from 'node:path'
+import {parseArgs} from 'node:util'
+
+import runtime from '../../electron-runtime.json' with {type: 'json'}
+import shell from '../package.json' with {type: 'json'}
+import {
+  BUILT_IN_BUNDLE,
+  BUNDLE_INFO,
+  MANIFEST_FILE,
+} from '../src/modules/bundle-files/main'
+import {
+  TEST_PRIVATE_KEY,
+  manifestFor,
+  packBundle,
+  signBundle,
+  writeManifest,
+} from './bundle'
+import {flipAllFuses} from './fuses'
+
+const ROOT = path.resolve(import.meta.dirname, '../..')
+const SHELL = path.resolve(import.meta.dirname, '..')
+
+const PRODUCT_NAME = 'Unimatrix Zero'
+
+/** Fixed for good (ADR 0012). */
+const APP_ID = 'com.qodesmith.unimatrixzero'
+const LINUX_BINARY = 'unimatrix-zero'
+
+const GENERATION = Number(shell.version.split('.')[0])
+
+const {values} = parseArgs({
+  options: {
+    test: {type: 'boolean', default: false},
+    os: {type: 'string', default: process.platform},
+    arch: {type: 'string', default: process.arch},
+    version: {type: 'string', default: '0.0.0-dev'},
+    dir: {type: 'boolean', default: false},
+  },
+})
+
+function fail(message: string): never {
+  console.error(message)
+  process.exit(1)
+}
+
+function run(command: string, args: string[], cwd: string) {
+  const result = spawnSync(command, args, {cwd, stdio: 'inherit'})
+
+  if (result.status !== 0) fail(`${command} ${args.join(' ')} failed in ${cwd}`)
+}
+
+const PLATFORMS = {
+  darwin: Platform.MAC,
+  win32: Platform.WINDOWS,
+  linux: Platform.LINUX,
+}
+
+const ARCHES = {x64: Arch.x64, arm64: Arch.arm64, universal: Arch.universal}
+const TARGETS = {darwin: 'dmg', win32: 'nsis', linux: 'AppImage'}
+
+function isKey<T extends object>(
+  table: T,
+  key: string
+): key is Extract<keyof T, string> {
+  return Object.hasOwn(table, key)
+}
+
+const {os, arch} = values
+
+if (!isKey(PLATFORMS, os)) fail(`--os is darwin, win32 or linux, not ${os}.`)
+
+if (!isKey(ARCHES, arch))
+  fail(`--arch is x64, arm64 or universal, not ${arch}.`)
+
+const out = path.join(SHELL, 'out', values.test ? 'test' : 'release')
+const builtIn = path.join(out, 'bundle')
+
+console.log('Building the app in production mode…')
+
+for (const folder of [
+  'app/main',
+  'app/preload',
+  'app/renderer',
+  'app/extractor',
+  'app/provider-host',
+]) {
+  run(
+    process.execPath,
+    ['x', 'vite', 'build', '--mode', 'production'],
+    path.join(ROOT, folder)
+  )
+}
+
+run(
+  process.execPath,
+  ['x', 'vite', 'build', '--mode', values.test ? 'test' : 'production'],
+  SHELL
+)
+
+const info = {
+  version: values.version,
+  commit: spawnSync('git', ['rev-parse', 'HEAD'], {
+    cwd: ROOT,
+    encoding: 'utf8',
+  }).stdout.trim(),
+  minShell: GENERATION,
+}
+
+fs.rmSync(builtIn, {recursive: true, force: true})
+
+fs.mkdirSync(builtIn, {recursive: true})
+
+const bundleFile = path.join(builtIn, BUILT_IN_BUNDLE)
+
+await packBundle(info, bundleFile)
+
+fs.writeFileSync(path.join(builtIn, BUNDLE_INFO), `${JSON.stringify(info)}\n`)
+
+// The release script signs with the release key (ADR 0016); here only the test
+// key exists, so a shell that trusts the release key refuses this bundle.
+const testKey = fs.readFileSync(TEST_PRIVATE_KEY, 'utf8')
+const signature = signBundle(bundleFile, testKey)
+
+writeManifest(
+  path.join(builtIn, MANIFEST_FILE),
+  manifestFor({
+    info,
+    file: bundleFile,
+    signature,
+    sequence: 1,
+    expires: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+    generation: GENERATION,
+  }),
+  testKey
+)
+
+/**
+ * Native programs ship in the shell (ADR 0007): Windows' `git.exe` and
+ * `uz-admin.exe`.
+ */
+function windowsPrograms() {
+  return ['git-exe', 'admin-exe'].map(program => {
+    const from = path.join(SHELL, program, 'dist')
+
+    if (!fs.existsSync(from)) {
+      fail(
+        `Build ${program} first: bun run --filter @uz/shell build:${program}`
+      )
+    }
+
+    return {from, to: program}
+  })
+}
+
+async function afterPack({
+  appOutDir,
+  electronPlatformName,
+  packager,
+}: AfterPackContext) {
+  const name = packager.appInfo.productFilename
+
+  const electron = {
+    darwin: path.join(appOutDir, `${name}.app`),
+    mas: path.join(appOutDir, `${name}.app`),
+    win32: path.join(appOutDir, `${name}.exe`),
+    linux: path.join(appOutDir, LINUX_BINARY),
+  }[electronPlatformName]
+
+  if (!electron) fail(`No fuses for ${electronPlatformName}.`)
+
+  await flipAllFuses(electron)
+}
+
+const config: Configuration = {
+  appId: APP_ID,
+  productName: PRODUCT_NAME,
+  electronVersion: runtime.electron,
+  directories: {app: SHELL, output: out},
+  extraMetadata: {name: LINUX_BINARY, main: 'dist/index.cjs'},
+  files: ['package.json', 'dist/**/*', '!dist/**/*.map'],
+  asar: true,
+  extraResources: [{from: builtIn, to: 'bundle'}],
+  // No version: the download page and `install.sh` link one name (ADR 0007).
+  artifactName: `${LINUX_BINARY}-\${os}-\${arch}.\${ext}`,
+  afterPack,
+  fileAssociations: [
+    {
+      ext: 'uzarchive',
+      name: 'Unimatrix Zero Archive',
+      role: 'Editor',
+      mimeType: 'application/x-unimatrix-zero-archive',
+    },
+  ],
+  mac: {
+    // Ad-hoc (ADR 0006): with the hardened runtime on, an ad-hoc signature
+    // can't load Electron's own frameworks.
+    identity: '-',
+    hardenedRuntime: false,
+    category: 'public.app-category.productivity',
+  },
+  ...(os === 'win32' && {win: {extraResources: windowsPrograms()}}),
+  nsis: {oneClick: true, perMachine: false},
+  linux: {executableName: LINUX_BINARY, category: 'Utility'},
+  toolsets: {appimage: '1.0.3'},
+}
+
+await build({
+  projectDir: SHELL,
+  targets: PLATFORMS[os].createTarget(
+    values.dir ? 'dir' : TARGETS[os],
+    ARCHES[arch]
+  ),
+  config,
+})
+
+console.log(`Packaged into ${path.relative(ROOT, out)}`)
