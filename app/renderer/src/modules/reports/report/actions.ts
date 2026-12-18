@@ -21,15 +21,8 @@ export async function sendReport({request, command, send}: ActionInput) {
   )
 }
 
-/** Opening the pre-filled issue copies the Report as well. */
-export async function copyReport({
-  request,
-  command,
-  send,
-  andOpenIssue,
-}: ActionInput & {andOpenIssue: boolean}) {
-  const type = andOpenIssue ? 'reports.open-issue' : 'reports.copy'
-  const outcome = await command({type, ...request})
+export async function copyReport({request, command, send}: ActionInput) {
+  const outcome = await command({type: 'reports.copy', ...request})
 
   send(
     outcome.ok

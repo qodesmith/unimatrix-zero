@@ -71,7 +71,6 @@ export function fakeReports() {
       case 'reports.send':
         return {ok: true, value: {status: 'not-sent', reason: 'off'}}
       case 'reports.copy':
-      case 'reports.open-issue':
         return {ok: true, value: {}}
       default:
         throw new Error('Unknown reports command.')

@@ -122,15 +122,10 @@ export function useReport(reportFor: ReportFor) {
     void sendReport({request, command, send: dispatch})
   }
 
-  function copy(andOpenIssue: boolean) {
+  function copy() {
     if (state.status !== 'not-sent') return
 
-    void copyReport({
-      request: state.request,
-      command,
-      send: dispatch,
-      andOpenIssue,
-    })
+    void copyReport({request: state.request, command, send: dispatch})
   }
 
   return {
@@ -145,7 +140,6 @@ export function useReport(reportFor: ReportFor) {
     reported: preview.reported,
     blocker: request === null ? null : sendBlocker(request),
     send: startSending,
-    copy: () => copy(false),
-    openIssue: () => copy(true),
+    copy,
   }
 }

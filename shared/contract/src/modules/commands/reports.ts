@@ -52,17 +52,11 @@ const ReportsCopyCommand = ReportRequestSchema.extend({
   type: z.literal('reports.copy'),
 }).refine(request => !lacksDescription(request), NEEDS_DESCRIPTION)
 
-/** Copies the Report too, since a long one leaves the page's body empty. */
-const ReportsOpenIssueCommand = ReportRequestSchema.extend({
-  type: z.literal('reports.open-issue'),
-}).refine(request => !lacksDescription(request), NEEDS_DESCRIPTION)
-
 export const REPORT_COMMANDS = [
   ReportsProblemsCommand,
   ReportsPreviewCommand,
   ReportsSendCommand,
   ReportsCopyCommand,
-  ReportsOpenIssueCommand,
 ] as const
 
 const IssueSchema = z.int().positive()
@@ -115,5 +109,4 @@ export const REPORT_RESULTS = {
   }),
   'reports.send': ReportSendResultSchema,
   'reports.copy': Done,
-  'reports.open-issue': Done,
 } as const

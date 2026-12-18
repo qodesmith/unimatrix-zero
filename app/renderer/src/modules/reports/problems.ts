@@ -139,19 +139,11 @@ export function sendBlocker({problem, description}: ReportRequest) {
 }
 
 /**
- * Offline, the Report waits to be copied. Otherwise the relay refused it,
- * couldn't be reached or is off, and a GitHub issue is the other way in.
+ * Copy is the one way on in every case: only collaborators may open issues on
+ * the repo, so a GitHub issue is no way in for a user (ADR 0017).
  */
 export function notSentOf(reason: NotSentReason) {
-  if (reason === 'offline') {
-    return {
-      words: 'Couldn’t send. Copy the report to send it later.',
-      canOpenIssue: false,
-    }
-  }
-
-  return {
-    words: 'Couldn’t send the report. Try again later.',
-    canOpenIssue: true,
-  }
+  return reason === 'offline'
+    ? 'Couldn’t send. Copy the report to send it later.'
+    : 'Couldn’t send the report. Try again later.'
 }
