@@ -3242,6 +3242,9 @@ it('keeps the Reply a deleted Prompt answered where it is on screen, in both ori
   await expect
     .poll(() => document.querySelectorAll('.react-flow__node-exchange').length)
     .toBe(4)
+  await expect
+    .poll(() => document.querySelector('.canvas-switching'))
+    .toBeNull()
   await settledViewport()
   const card = rect('Reply one')
 
