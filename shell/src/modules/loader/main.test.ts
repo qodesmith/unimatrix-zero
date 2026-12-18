@@ -54,7 +54,7 @@ function infoOf(version: string, minShell = 1): BundleInfo {
 async function packed(info: BundleInfo) {
   const stage = fs.mkdtempSync(path.join(folder, 'stage-'))
   fs.writeFileSync(path.join(stage, 'bundle.json'), JSON.stringify(info))
-  const file = path.join(folder, `${stage}.pack`)
+  const file = `${stage}.pack`
   await createPackage(stage, file)
 
   return wholeFiles.readFileSync(file)
