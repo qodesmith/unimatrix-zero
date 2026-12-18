@@ -253,7 +253,7 @@ export function settledGitHubRelease(
 
   if (!release) {
     throw new Error(
-      `${repo} has no release published by ${settledBy.toISOString()}.`
+      `${repo} has no full release published by ${settledBy.toISOString()} among its newest ${releases.length}.`
     )
   }
 
