@@ -1,4 +1,9 @@
 {
+  "reports": {
+    "relay": "https://unimatrix-zero-relay.theqodesmith.workers.dev",
+    "repo": "qodesmith/unimatrix-zero",
+    "issuesOpen": true
+  },
   "vendorPrograms": {
     "claude": {
       "version": "2.1.307",
