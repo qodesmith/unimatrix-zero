@@ -7,6 +7,11 @@ import {z} from 'zod'
 export const SHELL_EVENTS = {
   /** Main asks; the shell answers with a `Launch`. No answer in a dev run. */
   takeLaunch: 'uz:take-launch',
+  /**
+   * Main asks for the files macOS opened the app with; the shell hands them
+   * over.
+   */
+  takeOpenedFiles: 'uz:take-opened-files',
   /** Main is about to migrate: a `Migrating`. */
   migrating: 'uz:migrating',
   /** The database opened, migrations ran and the window rendered. */

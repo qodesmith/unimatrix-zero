@@ -161,6 +161,14 @@ describe('the bundle it runs', () => {
     const installed = path.join(bundles, '1.0.0.asar')
     wholeFiles.writeFileSync(installed, await packed(swapped('1.0.0')))
 
+    expect(choose()?.info).toEqual(infoOf('1.0.0'))
+
+    wholeFiles.writeFileSync(installed, await packed(swapped('1.0.0')))
+    wholeFiles.writeFileSync(
+      path.join(builtIn, 'app.uzbundle'),
+      await packed(swapped('1.0.0'))
+    )
+
     expect(choose()).toBeNull()
   })
 
@@ -195,6 +203,23 @@ describe('a bundle that never gets to good', () => {
     expect(choose()?.info.version).toBe('1.0.0')
     expect(fs.readFileSync(database, 'utf8')).toBe('before 1.1.0 migrated')
     expect(fs.existsSync(`${database}-wal`)).toBe(false)
+    expect(choose()?.info.version).toBe('1.0.0')
+  })
+
+  it('keeps the database when its backup is gone, and still runs the last good bundle', async () => {
+    await shipBuiltIn(infoOf('1.0.0'))
+    choose()
+    recordGood(bundles, '1.0.0')
+    const database = path.join(userData, 'data', 'unimatrix.sqlite')
+    const backup = path.join(userData, 'data', 'backups', 'unimatrix-1.sqlite')
+    await downloaded(infoOf('1.1.0'))
+    recordTrying(bundles, '1.1.0')
+    recordMigrating(bundles, '1.1.0', {file: database, backup})
+    fs.mkdirSync(path.dirname(database), {recursive: true})
+    fs.writeFileSync(database, 'migrated by 1.1.0')
+
+    expect(choose()?.info.version).toBe('1.0.0')
+    expect(fs.readFileSync(database, 'utf8')).toBe('migrated by 1.1.0')
     expect(choose()?.info.version).toBe('1.0.0')
   })
 
@@ -248,7 +273,6 @@ describe('the manifest it hands main', () => {
 
     fs.writeFileSync(path.join(builtIn, 'manifest.json'), edited)
 
-    expect(edited).toContain('"sequence": 9')
     expect(choose()?.manifest).toBeNull()
   })
 

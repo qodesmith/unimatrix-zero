@@ -50,10 +50,13 @@ function keepOpened(event: Electron.Event, file: string) {
 
 app.on('open-file', keepOpened)
 
-appEvents.once('uz:take-opened-files', (take: (files: string[]) => void) => {
-  app.off('open-file', keepOpened)
-  take(openedFiles.splice(0))
-})
+appEvents.once(
+  SHELL_EVENTS.takeOpenedFiles,
+  (take: (files: string[]) => void) => {
+    app.off('open-file', keepOpened)
+    take(openedFiles.splice(0))
+  }
+)
 
 if (!app.requestSingleInstanceLock()) {
   app.quit()

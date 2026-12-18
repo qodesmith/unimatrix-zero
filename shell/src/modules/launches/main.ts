@@ -76,10 +76,14 @@ export function settle(launches: Launches | null) {
 
 /** Puts the database file back as `restore` says, as main's own guard does. */
 export function putBack({file, backup}: Migrating) {
-  for (const suffix of ['', '-wal', '-shm'])
-    fs.rmSync(file + suffix, {force: true})
+  const incoming = `${file}.incoming`
 
-  if (backup) fs.copyFileSync(backup, file)
+  if (backup) fs.copyFileSync(backup, incoming)
+
+  for (const suffix of ['-wal', '-shm']) fs.rmSync(file + suffix, {force: true})
+
+  if (backup) fs.renameSync(incoming, file)
+  else fs.rmSync(file, {force: true})
 }
 
 /**

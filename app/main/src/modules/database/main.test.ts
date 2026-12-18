@@ -212,7 +212,6 @@ describe('opening', () => {
 })
 
 describe('migrating', () => {
-  // The shell puts this backup back if the bundle never gets to good (ADR 0007).
   it('names the backup before migrating, null for a new database, nothing with none pending', () => {
     const told: (string | null)[] = []
 

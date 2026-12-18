@@ -1,7 +1,6 @@
 import type {App, BrowserWindow} from 'electron'
 
-/** The shell hands over the files macOS opened the app with before main ran. */
-const TAKE_SHELL_FILES = 'uz:take-opened-files'
+import {SHELL_EVENTS} from '@uz/contract/launch'
 
 /**
  * Hands `opened` each file the system opens the app with: macOS sends
@@ -13,7 +12,7 @@ export function listenForOpenedFiles(
   window: () => BrowserWindow | null,
   opened: (file: string) => void
 ) {
-  app.emit(TAKE_SHELL_FILES, (files: string[]) => {
+  app.emit(SHELL_EVENTS.takeOpenedFiles, (files: string[]) => {
     for (const file of files) opened(file)
   })
 

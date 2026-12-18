@@ -55,7 +55,15 @@ export function chooseBundle(options: LoaderOptions): Chosen | null {
   const recorded = readLaunches(bundlesDir)
   const {launches, restore} = settle(recorded)
 
-  if (restore) putBack(restore)
+  if (restore) {
+    try {
+      putBack(restore)
+    } catch (error) {
+      process.stderr.write(
+        `Could not put the database back: ${String(error)}\n`
+      )
+    }
+  }
 
   const builtInVersion = installBuiltIn(bundlesDir, options)
 
@@ -148,7 +156,7 @@ function installBuiltIn(bundlesDir: string, options: LoaderOptions) {
   const {bytes, signature, version} = shipped
   const asar = path.join(bundlesDir, `${version}.asar`)
 
-  if (sameSignature(asar, signature)) return version
+  if (sameInstalled(asar, bytes, signature)) return version
 
   if (!verifyBytes(bytes, signature, options.key)) return null
 
@@ -176,9 +184,12 @@ function readBuiltIn(builtIn: string) {
   }
 }
 
-function sameSignature(asar: string, signature: string) {
+function sameInstalled(asar: string, bytes: Buffer, signature: string) {
   try {
-    return fs.readFileSync(`${asar}.sig`, 'utf8').trim() === signature
+    return (
+      fs.readFileSync(`${asar}.sig`, 'utf8').trim() === signature &&
+      wholeFiles.readFileSync(asar).equals(bytes)
+    )
   } catch {
     return false
   }
