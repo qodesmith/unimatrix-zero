@@ -44,7 +44,11 @@ beforeEach(() => {
 })
 
 afterEach(() => {
-  wholeFiles.rmSync(folder, {recursive: true, force: true})
+  // Electron keeps every `.asar` it has read open until the process exits, and
+  // Windows won't remove an open file: the temp folder outlives the test there.
+  if (process.platform !== 'win32') {
+    wholeFiles.rmSync(folder, {recursive: true, force: true})
+  }
 })
 
 function infoOf(version: string, minShell = 1): BundleInfo {
