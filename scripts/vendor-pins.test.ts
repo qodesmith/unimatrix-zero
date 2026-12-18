@@ -8,6 +8,8 @@ import {
   bumpOf,
   bumpedGit,
   bumpedPins,
+  settledGitHubRelease,
+  settledSdkRelease,
   unbumpedPrograms,
 } from './vendor-pins.ts'
 
@@ -167,6 +169,8 @@ const LATEST: Releases = {
   },
   codex: {
     tag_name: 'rust-v0.174.0',
+    published_at: '2026-12-01T00:00:00Z',
+    prerelease: false,
     assets: [MAC_CODEX, INTEL_MAC_CODEX],
   },
 }
@@ -333,6 +337,8 @@ const WINDOWS_GIT = gitAsset(
 
 const LATEST_GIT = {
   tag_name: 'v2.57.0-1',
+  published_at: '2026-12-01T00:00:00Z',
+  prerelease: false,
   assets: [
     gitAsset('macOS-x64.tar.gz', 'sha256:unused', 99),
     gitAsset('macOS-arm64.tar.gz.sha256', 'sha256:unused', 99),
@@ -402,6 +408,56 @@ describe('a weekly git bump', () => {
     expect(() => bumpedGit(PINNED_GIT, {...LATEST_GIT, assets})).toThrow(
       'dugite-native v2.57.0-1 publishes no build ending -windows-arm64.tar.gz.'
     )
+  })
+})
+
+const SETTLED_BY = new Date('2026-12-14T12:00:00Z')
+
+function githubRelease(tag: string, publishedAt: string, prerelease = false) {
+  return {tag_name: tag, published_at: publishedAt, prerelease, assets: []}
+}
+
+function sdkPackument(latest: string, published: Record<string, string>) {
+  return {
+    'dist-tags': {latest},
+    time: {created: '2025-01-01T00:00:00Z', ...published},
+    versions: Object.fromEntries(
+      Object.keys(published).map(version => [
+        version,
+        {version, claudeCodeVersion: version.replace(/^0\.\d+/, '2.1')},
+      ])
+    ),
+  }
+}
+
+describe('the release a weekly bump moves to', () => {
+  it('is the newest GitHub release published by the cutoff, skipping a newer one and a prerelease', () => {
+    const releases = [
+      githubRelease('rust-v0.180.0', '2026-12-14T12:00:01Z'),
+      githubRelease('rust-v0.180.0-alpha.1', '2026-12-14T12:00:00Z', true),
+      githubRelease('rust-v0.179.0', '2026-12-14T12:00:00Z'),
+      githubRelease('rust-v0.178.0', '2026-12-10T00:00:00Z'),
+    ]
+
+    expect(
+      settledGitHubRelease('openai/codex', releases, SETTLED_BY).tag_name
+    ).toBe('rust-v0.179.0')
+  })
+
+  it('is the highest Agent SDK version published by the cutoff, up to npm’s latest tag, skipping a prerelease', () => {
+    const packument = sdkPackument('0.3.340', {
+      '0.3.338': '2026-12-13T00:00:00Z',
+      '0.3.339': '2026-12-14T12:00:00Z',
+      '0.3.339-beta.1': '2026-12-01T00:00:00Z',
+      '0.3.341': '2026-12-01T00:00:00Z',
+      '0.3.340': '2026-12-14T12:00:01Z',
+      '0.2.99': '2026-12-14T00:00:00Z',
+    })
+
+    expect(settledSdkRelease(packument, SETTLED_BY)).toEqual({
+      version: '0.3.339',
+      claudeCodeVersion: '2.1.339',
+    })
   })
 })
 

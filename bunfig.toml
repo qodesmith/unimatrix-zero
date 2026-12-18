@@ -1,3 +1,7 @@
 [install]
 linker = "isolated"
 hoist = false
+# scripts/vendor-bump.ts reads this too. For a security fix, run
+# `bun add <package>@<version> --minimum-release-age=0`; to rebuild bun.lock
+# within the 3 days, list the package in `minimumReleaseAgeExcludes`.
+minimumReleaseAge = 259200

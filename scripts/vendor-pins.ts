@@ -60,8 +60,16 @@ export const ClaudeRelease = z.looseObject({
   ),
 })
 
+export const SdkPackument = z.looseObject({
+  'dist-tags': z.looseObject({latest: z.string()}),
+  time: z.record(z.string(), z.string()),
+  versions: z.record(z.string(), z.unknown()),
+})
+
 export const GitHubRelease = z.looseObject({
   tag_name: z.string(),
+  published_at: z.string(),
+  prerelease: z.boolean(),
   assets: z.array(
     z.looseObject({
       name: z.string(),
@@ -229,13 +237,62 @@ function isNewer(version: string, than = '') {
   return version.localeCompare(than, 'en', {numeric: true}) > 0
 }
 
+function publishedBy(time: string | undefined, settledBy: Date) {
+  return Date.parse(time ?? '') <= settledBy.getTime()
+}
+
+// GitHub lists releases newest first.
+export function settledGitHubRelease(
+  repo: string,
+  releases: GitHubRelease[],
+  settledBy: Date
+) {
+  const release = releases.find(
+    each => !each.prerelease && publishedBy(each.published_at, settledBy)
+  )
+
+  if (!release) {
+    throw new Error(
+      `${repo} has no full release published by ${settledBy.toISOString()} among its newest ${releases.length}.`
+    )
+  }
+
+  return release
+}
+
+// npm's latest tag can move back off a bad release, so nothing above it is
+// picked.
+export function settledSdkRelease(
+  packument: z.infer<typeof SdkPackument>,
+  settledBy: Date
+) {
+  const {latest} = packument['dist-tags']
+
+  const version = Object.keys(packument.versions)
+    .filter(
+      each =>
+        !each.includes('-') &&
+        !isNewer(each, latest) &&
+        publishedBy(packument.time[each], settledBy)
+    )
+    .reduce((newest, each) => (isNewer(each, newest) ? each : newest), '')
+
+  if (!version) {
+    throw new Error(
+      `${SDK} has no release up to ${latest} published by ${settledBy.toISOString()}.`
+    )
+  }
+
+  return SdkRelease.parse(packument.versions[version])
+}
+
 export function bumpedPins(
   files: {manifest: string; hostPackage: string},
-  latest: Releases
+  settled: Releases
 ) {
-  if (latest.claude.version !== latest.sdk.claudeCodeVersion) {
+  if (settled.claude.version !== settled.sdk.claudeCodeVersion) {
     throw new Error(
-      `Agent SDK ${latest.sdk.version} drives claude ${latest.sdk.claudeCodeVersion}, not claude ${latest.claude.version}.`
+      `Agent SDK ${settled.sdk.version} drives claude ${settled.sdk.claudeCodeVersion}, not claude ${settled.claude.version}.`
     )
   }
 
@@ -246,8 +303,8 @@ export function bumpedPins(
   const dependencies = Json.parse(hostPackage.dependencies)
 
   // The SDK drives one claude build, so the two move together.
-  const moveSdk = isNewer(latest.sdk.version, pinned.get(SDK))
-  const codexVersion = latest.codex.tag_name.replace(/^rust-v/, '')
+  const moveSdk = isNewer(settled.sdk.version, pinned.get(SDK))
+  const codexVersion = settled.codex.tag_name.replace(/^rust-v/, '')
   const moveCodex = isNewer(codexVersion, pinned.get('codex'))
 
   const bumpedManifest = {
@@ -257,15 +314,15 @@ export function bumpedPins(
       claude: moveSdk
         ? bumpedBuilds(
             vendorPrograms.claude,
-            latest.claude.version,
-            claudeBuild(latest.claude)
+            settled.claude.version,
+            claudeBuild(settled.claude)
           )
         : vendorPrograms.claude,
       codex: moveCodex
         ? bumpedBuilds(
             vendorPrograms.codex,
             codexVersion,
-            codexBuild(latest.codex)
+            codexBuild(settled.codex)
           )
         : vendorPrograms.codex,
     },
@@ -275,7 +332,7 @@ export function bumpedPins(
     ...hostPackage,
     dependencies: {
       ...dependencies,
-      [SDK]: moveSdk ? latest.sdk.version : dependencies[SDK],
+      [SDK]: moveSdk ? settled.sdk.version : dependencies[SDK],
     },
   }
 
@@ -292,10 +349,10 @@ export function bumpedPins(
 
 // Rebuilds of one git keep their own version (2.56.0-2), so each unpacks into
 // its own folder.
-export function bumpedGit(manifest: string, latest: GitHubRelease) {
+export function bumpedGit(manifest: string, settled: GitHubRelease) {
   const parsed = BumpableManifest.parse(JSON.parse(manifest))
   const {git} = parsed.vendorPrograms
-  const version = latest.tag_name.replace(/^v/, '')
+  const version = settled.tag_name.replace(/^v/, '')
 
   if (!isNewer(version, git.version)) return {manifest, changes: []}
 
@@ -303,7 +360,7 @@ export function bumpedGit(manifest: string, latest: GitHubRelease) {
     ...parsed,
     vendorPrograms: {
       ...parsed.vendorPrograms,
-      git: bumpedBuilds(git, version, gitBuild(latest)),
+      git: bumpedBuilds(git, version, gitBuild(settled)),
     },
   }
 
