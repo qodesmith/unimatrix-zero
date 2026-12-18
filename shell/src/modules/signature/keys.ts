@@ -2,5 +2,8 @@
 export const TEST_PUBLIC_KEY =
   'MCowBQYDK2VwAyEADb3EtMoeqqtjOapStJwY+kgeQ0cuyVNuQ/g3KbsVeB8='
 
-/** Its private key is kept only in Bitwarden (ADR 0007). */
-export const RELEASE_PUBLIC_KEY = 'TODO-release-public-key'
+/**
+ * Its private key is kept only in Bitwarden (ADR 0007), where
+ * `bun run release-key` put it.
+ */
+export const RELEASE_PUBLIC_KEY = ''

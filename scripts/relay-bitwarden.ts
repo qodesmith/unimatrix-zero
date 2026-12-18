@@ -84,3 +84,45 @@ export async function fromBitwarden(item: string) {
 
   return value
 }
+
+const ItemsSchema = z.array(z.looseObject({name: z.string()}))
+
+/**
+ * Saves a new Secure Note. The secret reaches `bw` on its input, never in its
+ * arguments, and `bw`'s echo of the item is never printed.
+ */
+export async function toBitwarden(item: string, notes: string) {
+  const env = await unlocked()
+
+  const found = ItemsSchema.parse(
+    JSON.parse(
+      await run(['bw', 'list', 'items', '--search', item], {quiet: true, env})
+    )
+  )
+
+  if (found.some(({name}) => name === item)) {
+    stop([`Bitwarden already has a note named "${item}". Nothing was changed.`])
+  }
+
+  const note = {
+    type: 2,
+    name: item,
+    notes,
+    secureNote: {type: 0},
+    organizationId: null,
+    folderId: null,
+    favorite: false,
+    fields: [],
+    login: null,
+    card: null,
+    identity: null,
+    reprompt: 0,
+  }
+
+  await run(['bw', 'create', 'item'], {
+    quiet: true,
+    env,
+    input: Buffer.from(JSON.stringify(note)).toString('base64'),
+    failure: [`Bitwarden didn't save "${item}". Nothing was changed.`],
+  })
+}
