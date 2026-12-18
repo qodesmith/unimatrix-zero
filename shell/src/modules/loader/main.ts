@@ -16,11 +16,10 @@ import {
   writeLaunches,
 } from '#modules/launches/main'
 import {verifiedManifest, verifyBytes} from '#modules/signature/main'
-import {BundleInfoSchema} from '@uz/contract/manifest'
+import {BundleInfoSchema, SignedManifestSchema} from '@uz/contract/manifest'
 import fs from 'node:fs'
 import path from 'node:path'
 import wholeFiles from 'original-fs'
-import {z} from 'zod'
 
 interface LoaderOptions {
   userData: string
@@ -195,7 +194,7 @@ function sameInstalled(asar: string, bytes: Buffer, signature: string) {
   }
 }
 
-const SequenceSchema = z.object({sequence: z.int().nonnegative()})
+const SequenceSchema = SignedManifestSchema.pick({sequence: true})
 
 /**
  * The saved manifest or the built-in one, whichever checks with the higher

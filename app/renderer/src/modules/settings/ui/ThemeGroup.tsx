@@ -21,7 +21,7 @@ import {useThemeFiles} from '../use-theme-files'
 import {Group} from './Controls'
 import {DeleteTheme} from './DeleteTheme'
 
-const GALLERY = 'https://qodesmith.github.io/unimatrix-zero/themes/'
+const GALLERY = 'https://unimatrixzero.dev/themes/'
 
 type SwatchToken =
   | 'background'
