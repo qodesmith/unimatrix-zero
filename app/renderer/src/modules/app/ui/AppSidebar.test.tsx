@@ -1106,11 +1106,11 @@ async function nextFrame() {
   })
 }
 
-async function renderAppWithNoRoom(main: FakeMain) {
+async function renderAppInRoom(main: FakeMain, width: string) {
   globalThis.window.uz = main
   const room = document.createElement('div')
   room.style.height = '100vh'
-  room.style.width = '0px'
+  room.style.width = width
   document.body.append(room)
   onTestFinished(() => room.remove())
 
@@ -1157,7 +1157,11 @@ describe('the sidebar’s width', () => {
   })
 
   it('slides open at its full width, even when the window resizes mid-slide', async () => {
-    await renderApp(fakeMain({layout: {sidebarOpen: false}}))
+    const room = await renderAppInRoom(
+      fakeMain({layout: {sidebarOpen: false}}),
+      '1280px'
+    )
+
     await expect.poll(sidebarRight).toBeLessThanOrEqual(0)
 
     await cdp().send('Animation.enable')
@@ -1167,8 +1171,7 @@ describe('the sidebar’s width', () => {
 
     await expect.poll(() => flexGrowTransition(sidebarPanel())).toBeDefined()
     const first = flexGrowTransition(sidebarPanel())
-    await page.viewport(1000, 800)
-    onTestFinished(async () => page.viewport(1280, 800))
+    room.style.width = '1000px'
     await expect.poll(() => flexGrowTransition(sidebarPanel())).not.toBe(first)
     const transition = flexGrowTransition(sidebarPanel())
 
@@ -1202,8 +1205,9 @@ describe('the sidebar’s width', () => {
   })
 
   it('opens as wide as it was saved when it mounts with no width, then gets some', async () => {
-    const room = await renderAppWithNoRoom(
-      fakeMain({layout: {sidebarWidth: 400}})
+    const room = await renderAppInRoom(
+      fakeMain({layout: {sidebarWidth: 400}}),
+      '0px'
     )
 
     await expect.poll(savedSidebarWidth).toBe('400px')
