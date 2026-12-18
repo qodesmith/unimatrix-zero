@@ -1156,7 +1156,7 @@ describe('the sidebar’s width', () => {
     ])
   })
 
-  it('slides open at its full width', async () => {
+  it('slides open at its full width, even when the window resizes mid-slide', async () => {
     await renderApp(fakeMain({layout: {sidebarOpen: false}}))
     await expect.poll(sidebarRight).toBeLessThanOrEqual(0)
 
@@ -1166,6 +1166,10 @@ describe('the sidebar’s width', () => {
     await userEvent.keyboard('{Meta>}b{/Meta}')
 
     await expect.poll(() => flexGrowTransition(sidebarPanel())).toBeDefined()
+    const first = flexGrowTransition(sidebarPanel())
+    await page.viewport(1000, 800)
+    onTestFinished(async () => page.viewport(1280, 800))
+    await expect.poll(() => flexGrowTransition(sidebarPanel())).not.toBe(first)
     const transition = flexGrowTransition(sidebarPanel())
 
     if (!transition) throw new Error('No flex-grow transition')
