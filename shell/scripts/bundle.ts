@@ -7,6 +7,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import {z} from 'zod'
 
+import {BUNDLE_INFO} from '../src/modules/bundle-files/main'
 import {signBytes, signManifest} from '../src/modules/signature/main'
 
 const ROOT = path.resolve(import.meta.dirname, '../..')
@@ -45,7 +46,7 @@ export async function packBundle(info: BundleInfo, file: string) {
   }
 
   fs.writeFileSync(
-    path.join(stage, 'bundle.json'),
+    path.join(stage, BUNDLE_INFO),
     `${JSON.stringify(info, null, 2)}\n`
   )
 

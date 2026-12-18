@@ -31,9 +31,7 @@ function chosenOf(version: string, builtInVersion = '1.0.0'): Chosen {
   }
 }
 
-async function loads() {
-  // Main ran and returned.
-}
+async function loads() {}
 
 async function throws() {
   await Promise.resolve()

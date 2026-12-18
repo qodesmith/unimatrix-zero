@@ -240,4 +240,36 @@ describe('the manifest it hands main', () => {
 
     expect(choose()?.manifest).toBeNull()
   })
+
+  it('drops a manifest edited after it was signed', async () => {
+    await shipBuiltIn(infoOf('1.0.0'))
+
+    const edited = manifest(3).replace('"sequence": 3', '"sequence": 9')
+
+    fs.writeFileSync(path.join(builtIn, 'manifest.json'), edited)
+
+    expect(edited).toContain('"sequence": 9')
+    expect(choose()?.manifest).toBeNull()
+  })
+
+  it('still takes a signed manifest laid out with reordered keys and no whitespace', async () => {
+    await shipBuiltIn(infoOf('1.0.0'))
+
+    const signed = signManifest(
+      {sequence: 3, nested: {a: 1, b: {c: 2, d: 3}}},
+      TEST_KEY
+    )
+
+    const {signature} = JSON.parse(signed) as {signature: string}
+
+    const reordered = JSON.stringify({
+      signature,
+      nested: {b: {d: 3, c: 2}, a: 1},
+      sequence: 3,
+    })
+
+    fs.writeFileSync(path.join(builtIn, 'manifest.json'), reordered)
+
+    expect(choose()?.manifest).toMatchObject({sequence: 3})
+  })
 })

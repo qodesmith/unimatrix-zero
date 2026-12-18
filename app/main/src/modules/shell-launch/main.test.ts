@@ -58,7 +58,7 @@ describe('where Reports go', () => {
     expect(reportsChannel(launch, DEV_MANIFEST)).toEqual(RELAY)
   })
 
-  it('still follows a signed manifest that adds a `reports` field and a vendor program', () => {
+  it('still follows a signed manifest that adds a field inside `reports` and a vendor program', () => {
     const base = signedManifest({})
     const [bundle] = base.bundles
 
