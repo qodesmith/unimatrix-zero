@@ -221,8 +221,12 @@ describe('answersVerdict', () => {
     expect(answersVerdict(NO_ANSWER, NO_ANSWER)).toBe('not-live-yet')
   })
 
+  it('waits while the address goes live between the GET and the POST', () => {
+    expect(answersVerdict(405, 404)).toBe('not-live-yet')
+  })
+
   it('is wrong when the relay answers, but not as it should', () => {
-    expect(answersVerdict(405, 500)).toBe('wrong')
-    expect(answersVerdict(405, 404)).toBe('wrong')
+    expect(answersVerdict(500, 400)).toBe('wrong')
+    expect(answersVerdict(404, 500)).toBe('wrong')
   })
 })

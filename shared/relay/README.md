@@ -117,7 +117,7 @@ After the relay's code or `wrangler.jsonc` changes on `main`, check out `main`, 
 
 Then it deploys and checks the live Worker:
 
-- A GET gets `405` and an empty POST gets `400`. Neither reaches GitHub. While the address answers only 404, or not at all, it waits up to two minutes.
+- A GET gets `405` and an empty POST gets `400`. Neither reaches GitHub. While either request gets 404 or no answer, it waits up to two minutes.
 - Cloudflare's API reports Logpush, observability, Workers Logs, traces and Tail Workers all off. Invocation logs count only while observability or Workers Logs is on: Cloudflare reports them on even when both are off, and they keep nothing then. New Workers turn logs on by default, and those logs keep client addresses (ADR 0017).
 
 Last, it sets the GitHub App's key from Bitwarden if the Worker doesn't hold it. A key already set stays.

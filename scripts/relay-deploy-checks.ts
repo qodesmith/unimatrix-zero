@@ -157,9 +157,13 @@ function notLive(status: number) {
   return status === 404 || status === NO_ANSWER
 }
 
+function answersWrongly(status: number, right: number) {
+  return status !== right && !notLive(status)
+}
+
 /**
- * A brand-new `workers.dev` address answers 404, or not at all: that is "not
- * live yet", not the relay going wrong.
+ * A brand-new `workers.dev` address answers 404, or not at all, and can go live
+ * between the GET and the POST: that is "not live yet", not the relay failing.
  */
 export function answersVerdict(
   get: number,
@@ -167,5 +171,7 @@ export function answersVerdict(
 ): 'right' | 'not-live-yet' | 'wrong' {
   if (get === 405 && post === 400) return 'right'
 
-  return notLive(get) && notLive(post) ? 'not-live-yet' : 'wrong'
+  return answersWrongly(get, 405) || answersWrongly(post, 400)
+    ? 'wrong'
+    : 'not-live-yet'
 }
