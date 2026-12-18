@@ -1,3 +1,10 @@
 [install]
 linker = "isolated"
 hoist = false
+# A release must be 3 days old before Bun resolves it: a supply-chain attack is
+# usually caught and pulled by then. The weekly vendor bump reads this too
+# (scripts/vendor-bump.ts). To take a security fix sooner, run
+# `bun add <package>@<version> --minimum-release-age=0`: later installs keep the
+# locked version. Rebuilding bun.lock within the 3 days needs the package in
+# `minimumReleaseAgeExcludes` here.
+minimumReleaseAge = 259200

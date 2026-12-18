@@ -60,8 +60,16 @@ export const ClaudeRelease = z.looseObject({
   ),
 })
 
+export const SdkPackument = z.looseObject({
+  'dist-tags': z.looseObject({latest: z.string()}),
+  time: z.record(z.string(), z.string()),
+  versions: z.record(z.string(), z.unknown()),
+})
+
 export const GitHubRelease = z.looseObject({
   tag_name: z.string(),
+  published_at: z.string(),
+  prerelease: z.boolean(),
   assets: z.array(
     z.looseObject({
       name: z.string(),
@@ -227,6 +235,53 @@ function gitBuild(release: GitHubRelease) {
 
 function isNewer(version: string, than = '') {
   return version.localeCompare(than, 'en', {numeric: true}) > 0
+}
+
+function publishedBy(time: string | undefined, settledBy: Date) {
+  return Date.parse(time ?? '') <= settledBy.getTime()
+}
+
+// GitHub lists releases newest first.
+export function settledGitHubRelease(
+  publisher: string,
+  releases: GitHubRelease[],
+  settledBy: Date
+) {
+  const release = releases.find(
+    each => !each.prerelease && publishedBy(each.published_at, settledBy)
+  )
+
+  if (!release) {
+    throw new Error(
+      `${publisher} has no release published by ${settledBy.toISOString()}.`
+    )
+  }
+
+  return release
+}
+
+// npm's latest tag can move back off a bad release, so nothing above it is
+// picked.
+export function settledSdkRelease(
+  packument: z.infer<typeof SdkPackument>,
+  settledBy: Date
+) {
+  const {latest} = packument['dist-tags']
+
+  const version = Object.keys(packument.versions)
+    .filter(
+      each =>
+        !isNewer(each, latest) && publishedBy(packument.time[each], settledBy)
+    )
+    .reduce((newest, each) => (isNewer(each, newest) ? each : newest), '')
+
+  if (!version) {
+    throw new Error(
+      `${SDK} has no release up to ${latest} published by ${settledBy.toISOString()}.`
+    )
+  }
+
+  return SdkRelease.parse(packument.versions[version])
 }
 
 export function bumpedPins(

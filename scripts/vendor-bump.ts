@@ -12,9 +12,11 @@ import {
   HOST_PACKAGE,
   MANIFEST,
   SDK,
-  SdkRelease,
+  SdkPackument,
   bumpedGit,
   bumpedPins,
+  settledGitHubRelease,
+  settledSdkRelease,
 } from './vendor-pins.ts'
 
 const root = path.resolve(import.meta.dirname, '..')
@@ -40,27 +42,42 @@ const githubHeaders: Record<string, string> = token
   ? {authorization: `Bearer ${token}`}
   : {}
 
-async function latestRelease(repo: string) {
-  return GitHubRelease.parse(
-    await get(
-      `https://api.github.com/repos/${repo}/releases/latest`,
-      githubHeaders
+const Bunfig = z.looseObject({
+  install: z.looseObject({minimumReleaseAge: z.number()}),
+})
+
+const {install} = Bunfig.parse(
+  Bun.TOML.parse(await Bun.file(path.join(root, 'bunfig.toml')).text())
+)
+
+const settledBy = new Date(Date.now() - install.minimumReleaseAge * 1000)
+
+async function settledRelease(publisher: string, repo: string) {
+  const releases = z
+    .array(GitHubRelease)
+    .parse(
+      await get(
+        `https://api.github.com/repos/${repo}/releases?per_page=100`,
+        githubHeaders
+      )
     )
-  )
+
+  return settledGitHubRelease(publisher, releases, settledBy)
 }
 
 const manifest = fs.readFileSync(path.join(root, MANIFEST), 'utf8')
 
 async function bumpedProviders() {
-  const sdk = SdkRelease.parse(
-    await get(`https://registry.npmjs.org/${SDK}/latest`)
+  const sdk = settledSdkRelease(
+    SdkPackument.parse(await get(`https://registry.npmjs.org/${SDK}`)),
+    settledBy
   )
 
   const [claude, codex] = await Promise.all([
     get(
       `https://downloads.claude.ai/claude-code-releases/${sdk.claudeCodeVersion}/manifest.json`
     ).then(release => ClaudeRelease.parse(release)),
-    latestRelease('openai/codex'),
+    settledRelease('Codex', 'openai/codex'),
   ])
 
   return bumpedPins(
@@ -74,7 +91,10 @@ async function bumpedProviders() {
 
 const bumped: {manifest: string; hostPackage?: string; changes: string[]} =
   target.data === 'git'
-    ? bumpedGit(manifest, await latestRelease('desktop/dugite-native'))
+    ? bumpedGit(
+        manifest,
+        await settledRelease('dugite-native', 'desktop/dugite-native')
+      )
     : await bumpedProviders()
 
 fs.writeFileSync(path.join(root, MANIFEST), bumped.manifest)
