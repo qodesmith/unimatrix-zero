@@ -138,10 +138,6 @@ export function sendBlocker({problem, description}: ReportRequest) {
   return null
 }
 
-/**
- * Copy is the one way on in every case: only collaborators may open issues on
- * the repo, so a GitHub issue is no way in for a user (ADR 0017).
- */
 export function notSentOf(reason: NotSentReason) {
   return reason === 'offline'
     ? 'Couldn’t send. Copy the report to send it later.'

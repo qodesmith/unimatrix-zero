@@ -45,8 +45,8 @@ function problems(): ReportProblem[] {
 }
 
 /**
- * Like main with the dev manifest, which names no relay yet: every Report is
- * not sent, and only Copy or a GitHub issue are left.
+ * Like main when the manifest names no relay: every Report is not sent, and
+ * only Copy is left.
  */
 export function fakeReports() {
   return (command: ReportCommand): CommandOutcome<CommandType> => {

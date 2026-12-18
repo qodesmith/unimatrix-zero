@@ -229,7 +229,7 @@ it('opens on Something else from Settings, needs a description for it, says why 
   ])
 })
 
-it('keeps a Report the relay refused, to copy, and offers no GitHub issue, which only collaborators may open', async () => {
+it('keeps a Report the relay refused, to copy, and offers no GitHub issue', async () => {
   const main = await openReport(
     <ReportProblemButton reportFor={WINDOW_CRASH_REPORT} />,
     {

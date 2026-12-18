@@ -222,6 +222,10 @@ function Footer({
   )
 }
 
+/**
+ * Copy alone: only collaborators may open issues on the repo, so a GitHub issue
+ * is no way in for a user (ADR 0017).
+ */
 function NotSent({
   dialog,
   reason,
