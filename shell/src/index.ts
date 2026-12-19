@@ -92,7 +92,11 @@ function launch() {
 
 function answerMain({bundlesDir, info, manifest}: Chosen) {
   appEvents.on(SHELL_EVENTS.takeLaunch, (take: (launch: Launch) => void) => {
-    take({version: info.version, manifest})
+    take({
+      version: info.version,
+      generation: __UZ_SHELL_GENERATION__,
+      manifest,
+    })
   })
 
   // oxlint-disable-next-line anti-slop/no-unknown-parameters -- from the bundle, which may be newer than this shell: MigratingSchema parses it

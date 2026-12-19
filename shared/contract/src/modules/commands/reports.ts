@@ -13,11 +13,17 @@ export const ReportProblemChoiceSchema = z.union([
 
 export type ReportProblemChoice = z.infer<typeof ReportProblemChoiceSchema>
 
-/** What the user picked and wrote: main assembles the Report from it. */
+/**
+ * What the user picked and wrote, and what only the window knows about the
+ * open Tree: main assembles the Report from it.
+ */
 const ReportRequestSchema = z.strictObject({
   problem: ReportProblemChoiceSchema,
   /** Main strips control characters and trims it. */
   description: z.string().max(DESCRIPTION_MAX_LENGTH),
+  /** Null with no Tree open. */
+  treeId: z.uuid().nullable(),
+  chatOpen: z.boolean(),
 })
 
 export type ReportRequest = z.infer<typeof ReportRequestSchema>
@@ -26,7 +32,10 @@ export type ReportRequest = z.infer<typeof ReportRequestSchema>
  * A Report with no problem picked holds only what the user wrote, so it can't
  * be made until the description has something left once cleaned.
  */
-export function lacksDescription({problem, description}: ReportRequest) {
+export function lacksDescription({
+  problem,
+  description,
+}: Pick<ReportRequest, 'problem' | 'description'>) {
   return problem === 'none' && cleanDescription(description) === null
 }
 

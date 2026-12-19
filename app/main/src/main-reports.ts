@@ -1,7 +1,10 @@
+import type {Database} from '#modules/database/main'
 import type {Diagnostics} from '#modules/diagnostics/main'
+import type {SettingsStore} from '#modules/settings/main'
+import type {Trees} from '#modules/trees/main'
 import type {ReportsChannel} from '@uz/contract/manifest'
 
-import {createReports} from '#modules/reports/main'
+import {createReports, readReportTree} from '#modules/reports/main'
 import {vendorVersionFor} from '#modules/vendor-programs/main'
 import {app, clipboard, net} from 'electron'
 import {randomUUID} from 'node:crypto'
@@ -13,13 +16,31 @@ import path from 'node:path'
  */
 export function startReports(
   diagnostics: Diagnostics,
-  channel: ReportsChannel | undefined
+  launch: {
+    shellGeneration: number | null
+    channel: ReportsChannel | undefined
+  },
+  {
+    db,
+    trees,
+    settings,
+  }: {
+    db: Database
+    trees: Pick<Trees, 'get'>
+    settings: Pick<SettingsStore, 'read'>
+  }
 ) {
   return createReports({
     entries: () => diagnostics.entries(),
     about: diagnostics.about,
+    shellGeneration: launch.shellGeneration,
+    openTree: readReportTree({
+      db,
+      tree: id => trees.get(id),
+      settings: () => settings.read(),
+    }),
     vendorVersion: provider => vendorVersionFor(provider),
-    channel,
+    channel: launch.channel,
     // Node's fetch, as main's other requests use: `net.fetch` goes through
     // the window's session, whose hardening cancels any origin it doesn't list.
     fetch: globalThis.fetch,

@@ -31,10 +31,13 @@ import {useReport} from '../report/use-report'
 const SOMETHING_ELSE = 'Something else'
 
 const INCLUDED = [
-  'The app’s version, Electron’s version and your system',
+  'The app’s version, the version you installed, Electron’s version and your system',
   'Which AI it was, and its program’s version',
   'Which part of the app you were using',
   'The kind of error, and where in the app’s own code it happened',
+  'How big the open Tree is, and whether chat mode is open',
+  'Whether the Tree has a linked folder, its Permission mode, and how many Skills, MCP servers and Plugins it has on',
+  'Which way the canvas runs, and your Theme and its mode (a Theme you made is just “custom”)',
   'What you write here',
 ]
 
@@ -159,7 +162,7 @@ function Included() {
         ))}
       </ul>
       <p className="mt-1 text-muted-foreground">
-        Never your conversations, files, names, Settings or Tree titles.
+        Never your conversations, files, names, folder paths or Tree titles.
       </p>
     </div>
   )

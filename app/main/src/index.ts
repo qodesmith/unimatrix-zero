@@ -385,7 +385,7 @@ function openWindow(db: Database, diagnostics: Diagnostics) {
         void downloadGitAgain()
       },
       diagnostics,
-      reports: startReports(diagnostics, reports),
+      reports: startReports(diagnostics, reports, {db, trees, settings}),
       desktop,
       clipboard,
       publish: hub.publish,

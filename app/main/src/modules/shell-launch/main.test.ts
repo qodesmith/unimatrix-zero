@@ -50,6 +50,7 @@ describe('where Reports go', () => {
     const launch = takeLaunch(
       shellAnswering({
         version: '1.0.0',
+        generation: 3,
         manifest: signedManifest({reports: RELAY}),
       })
     )
@@ -65,6 +66,7 @@ describe('where Reports go', () => {
     const launch = takeLaunch(
       shellAnswering({
         version: '1.0.0',
+        generation: 3,
         manifest: {
           ...base,
           bundles: [
@@ -86,7 +88,11 @@ describe('where Reports go', () => {
 
   it('is off when the signed manifest drops `reports`, whatever the dev manifest says', () => {
     const launch = takeLaunch(
-      shellAnswering({version: '1.0.0', manifest: signedManifest({})})
+      shellAnswering({
+        version: '1.0.0',
+        generation: 3,
+        manifest: signedManifest({}),
+      })
     )
 
     expect(
@@ -101,4 +107,16 @@ describe('where Reports go', () => {
       RELAY
     )
   })
+})
+
+it('says which shell generation loaded the bundle, for a Report', () => {
+  const launch = takeLaunch(
+    shellAnswering({
+      version: '1.0.0',
+      generation: 3,
+      manifest: signedManifest({}),
+    })
+  )
+
+  expect(launch?.generation).toBe(3)
 })

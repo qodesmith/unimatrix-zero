@@ -27,6 +27,7 @@ function report(fields: Partial<Report> = {}): Report {
   return {
     id: '0193b3c8-7d1a-7000-8000-000000000001',
     appVersion: '1.2.0',
+    shellGeneration: 3,
     electronVersion: '39.0.0',
     platform: 'darwin',
     arch: 'arm64',
@@ -36,6 +37,7 @@ function report(fields: Partial<Report> = {}): Report {
     lastCommand: 'tree.open',
     error: {...error, fingerprint: fingerprintOf(error)},
     description: null,
+    tree: null,
     ...fields,
   }
 }

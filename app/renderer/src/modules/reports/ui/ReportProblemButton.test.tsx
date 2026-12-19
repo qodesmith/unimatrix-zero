@@ -12,6 +12,7 @@ import {beforeEach, expect, it, vi} from 'vitest'
 import {render} from 'vitest-browser-react'
 import {page} from 'vitest/browser'
 
+import {useChatOpenForReports, useTreeOpenForReports} from '../open-tree'
 import {ReportProblemButton} from './ReportProblemButton'
 import {ReportSection} from './ReportSection'
 
@@ -175,8 +176,43 @@ it('opens on the problem it was asked about, lists the rest newest first, and se
       type: 'reports.send',
       problem: REPLY_FAILED.fingerprint,
       description: 'It froze',
+      treeId: null,
+      chatOpen: false,
     },
   ])
+})
+
+/** Says what the canvas says, as it does while a Tree is open. */
+function OpenCanvas({treeId, chatOpen}: {treeId: string; chatOpen: boolean}) {
+  useTreeOpenForReports(treeId)
+  useChatOpenForReports(chatOpen)
+
+  return null
+}
+
+it('tells main which Tree the canvas shows and whether chat mode is open, so the Report carries its shape', async () => {
+  const treeId = crypto.randomUUID()
+
+  const main = await openReport(
+    <>
+      <OpenCanvas treeId={treeId} chatOpen />
+      <ReportProblemButton reportFor={WINDOW_CRASH_REPORT} />
+    </>,
+    {'reports.send': [sentAs(null)]}
+  )
+
+  await button('Send').click()
+
+  await expect
+    .element(dialog().getByRole('status'))
+    .toHaveTextContent('Sent as #57.')
+  expect(main.ofType('reports.send')).toEqual([
+    expect.objectContaining({treeId, chatOpen: true}),
+  ])
+  expect(main.ofType('reports.preview').at(-1)).toMatchObject({
+    treeId,
+    chatOpen: true,
+  })
 })
 
 it('opens on Something else from Settings, needs a description for it, says why Send is off, and shows main’s words when it refuses', async () => {
@@ -220,11 +256,15 @@ it('opens on Something else from Settings, needs a description for it, says why 
       type: 'reports.send',
       problem: 'none',
       description: 'The sidebar is empty',
+      treeId: null,
+      chatOpen: false,
     },
     {
       type: 'reports.send',
       problem: 'none',
       description: 'The sidebar is empty',
+      treeId: null,
+      chatOpen: false,
     },
   ])
 })
@@ -257,6 +297,8 @@ it('keeps a Report the relay refused, to copy, and offers no GitHub issue', asyn
       type: 'reports.copy',
       problem: WINDOW_CRASH.fingerprint,
       description: 'Again',
+      treeId: null,
+      chatOpen: false,
     },
   ])
 })
@@ -290,5 +332,7 @@ it('shows the exact text main will send, and again once the description changes'
     type: 'reports.preview',
     problem: WINDOW_CRASH.fingerprint,
     description: 'It froze',
+    treeId: null,
+    chatOpen: false,
   })
 })

@@ -21,6 +21,8 @@ export const SHELL_EVENTS = {
 export const LaunchSchema = z.object({
   /** The bundle's product version. */
   version: z.string(),
+  /** The shell's own generation, the major of its version (ADR 0007). */
+  generation: z.int().positive(),
   /** The newest signed manifest that checked, its signature removed. */
   manifest: z.unknown().nullable(),
 })

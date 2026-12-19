@@ -4,9 +4,15 @@ import {describe, expect, it} from 'vitest'
 
 import {initialReport, reportTransition} from './machine'
 
-const CRASH = {problem: 'fp-0000abcd', description: ''} as const
+const NO_TREE = {treeId: null, chatOpen: false} as const
 
-const SOMETHING_ELSE = {problem: 'none', description: 'It froze'} as const
+const CRASH = {problem: 'fp-0000abcd', description: '', ...NO_TREE} as const
+
+const SOMETHING_ELSE = {
+  problem: 'none',
+  description: 'It froze',
+  ...NO_TREE,
+} as const
 
 const pressed = {type: 'sendPressed', request: CRASH} as const
 
@@ -88,7 +94,7 @@ describe('editing', () => {
   it('won’t send Something else with nothing written', () => {
     const empty = {
       type: 'sendPressed',
-      request: {problem: 'none', description: '  '},
+      request: {problem: 'none', description: '  ', ...NO_TREE},
     } as const
 
     expect(reportTransition(editing, empty)).toBe(editing)

@@ -7,6 +7,8 @@ function sends(description: string) {
     type: 'reports.send',
     problem: 'none',
     description,
+    treeId: null,
+    chatOpen: false,
   }).success
 }
 
