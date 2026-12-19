@@ -8,9 +8,8 @@ import {SignedManifestSchema} from '@uz/contract/manifest'
 type AppEvents = Pick<NodeJS.EventEmitter, 'emit'>
 
 /**
- * What the shell's loader says about this launch (ADR 0007): the bundle's
- * version, the shell's generation and the signed manifest. Null in a dev run,
- * which has no loader.
+ * What the shell's loader says about this launch (ADR 0007). Null in a dev
+ * run, which has no loader.
  */
 export function takeLaunch(app: AppEvents) {
   const answers: unknown[] = []
