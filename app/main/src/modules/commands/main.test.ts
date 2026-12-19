@@ -176,7 +176,10 @@ beforeEach(async () => {
     checkStatus: (provider, {servers}) => {
       if (!hostReachable) throw new Error('The claude host is not running.')
 
-      mcpChecks.push({provider, serverIds: servers.map(server => server.id)})
+      mcpChecks.push({
+        provider,
+        serverIds: servers.map(server => server.id),
+      })
     },
   })
   const rows = createTreeRows(trees, publish)
@@ -469,7 +472,10 @@ function changed() {
 describe('app.ping', () => {
   it('rejects a command carrying an unknown key', async () => {
     const outcome = await send({type: 'app.ping', nonce: 'n-1', extra: true})
-    expect(outcome).toMatchObject({ok: false, error: {code: 'invalid-command'}})
+    expect(outcome).toMatchObject({
+      ok: false,
+      error: {code: 'invalid-command'},
+    })
   })
 
   it('refuses a sender that is not the top-level app frame', async () => {
@@ -526,7 +532,11 @@ describe('Trees', () => {
 
   it('finds a Tree by the title it was renamed to', async () => {
     const tree = await createTree()
-    await send({type: 'tree.rename', treeId: tree.id, title: 'Trip planning'})
+    await send({
+      type: 'tree.rename',
+      treeId: tree.id,
+      title: 'Trip planning',
+    })
 
     expect(
       await send({
@@ -566,7 +576,10 @@ describe('Trees', () => {
       command: '  ',
     })
 
-    expect(cleared).toEqual({ok: true, value: {...tree, setupCommand: null}})
+    expect(cleared).toEqual({
+      ok: true,
+      value: {...tree, setupCommand: null},
+    })
   })
 })
 
@@ -596,7 +609,10 @@ describe('a Tree’s own Permission mode', () => {
       mode: null,
     })
 
-    expect(cleared).toEqual({ok: true, value: {...tree, permissionMode: null}})
+    expect(cleared).toEqual({
+      ok: true,
+      value: {...tree, permissionMode: null},
+    })
     expect(published.at(-1)).toEqual({
       type: 'TREE_CHANGED',
       tree: {...tree, permissionMode: null},
@@ -980,7 +996,10 @@ describe('Collections', () => {
       })
     ).toEqual({
       ok: false,
-      error: {code: 'not-found', message: 'That Collection no longer exists.'},
+      error: {
+        code: 'not-found',
+        message: 'That Collection no longer exists.',
+      },
     })
     expect(published).toHaveLength(count)
     expect(await listedCollections()).toEqual([])
@@ -1040,7 +1059,10 @@ describe('deleting a Collection', () => {
       await send({type: 'collection.delete', collectionId: work.id})
     ).toEqual({
       ok: false,
-      error: {code: 'not-found', message: 'That Collection no longer exists.'},
+      error: {
+        code: 'not-found',
+        message: 'That Collection no longer exists.',
+      },
     })
     expect(published).toEqual([])
   })
@@ -1132,7 +1154,10 @@ describe('moving Trees to a Collection', () => {
       })
     ).toEqual({
       ok: false,
-      error: {code: 'not-found', message: 'That Collection no longer exists.'},
+      error: {
+        code: 'not-found',
+        message: 'That Collection no longer exists.',
+      },
     })
     expect(published).toEqual([])
     expect((await listed())[0]?.collectionId).toBe(home.id)
@@ -1179,7 +1204,10 @@ describe('Reply commands', () => {
     } as const
 
     expect(await send(stop)).toEqual({ok: true, value: {}})
-    expect(hostCommands.at(-1)).toEqual({type: 'reply.stop', replyId: reply.id})
+    expect(hostCommands.at(-1)).toEqual({
+      type: 'reply.stop',
+      replyId: reply.id,
+    })
     expect(await send({...stop, replyId: crypto.randomUUID()})).toEqual({
       ok: false,
       error: {
@@ -1386,7 +1414,9 @@ describe('attachments', () => {
 
     expect(await send({type: 'tree.turns', treeId: tree.id})).toMatchObject({
       ok: true,
-      value: {prompts: [{attachments: [{id: attachment.id, missing: true}]}]},
+      value: {
+        prompts: [{attachments: [{id: attachment.id, missing: true}]}],
+      },
     })
   })
 
@@ -1414,7 +1444,9 @@ describe('attachments', () => {
       })
     ).toMatchObject({
       ok: true,
-      value: {prompt: {attachments: [{id: attachment.id, missing: true}]}},
+      value: {
+        prompt: {attachments: [{id: attachment.id, missing: true}]},
+      },
     })
   })
 })
@@ -1539,7 +1571,10 @@ describe('connecting a Provider', () => {
     await send({type: 'sign-in.cancel', provider: 'claude'})
 
     expect(hostCommands).toEqual([
-      {type: 'sign-in.start', request: {program: null, configDir: '/claude'}},
+      {
+        type: 'sign-in.start',
+        request: {program: null, configDir: '/claude'},
+      },
       {type: 'sign-in.code', code: 'code#s'},
       {type: 'sign-in.cancel'},
     ])
@@ -1631,7 +1666,10 @@ describe('removing a Provider', () => {
   it('refuses to sign out a Provider that isn’t signed in', async () => {
     expect(
       await send({type: 'provider.sign-out', provider: 'claude'})
-    ).toMatchObject({ok: false, error: {message: 'Claude isn’t signed in.'}})
+    ).toMatchObject({
+      ok: false,
+      error: {message: 'Claude isn’t signed in.'},
+    })
   })
 })
 
@@ -1677,7 +1715,11 @@ describe('the Layout', () => {
 const DEFAULT_PRESET = /^You are a helpful assistant/
 
 async function ownEntry(text: string) {
-  const outcome = await send({type: 'system-prompt.create', name: 'Mine', text})
+  const outcome = await send({
+    type: 'system-prompt.create',
+    name: 'Mine',
+    text,
+  })
 
   if (!outcome.ok) throw new Error(outcome.error.message)
 
@@ -1685,7 +1727,10 @@ async function ownEntry(text: string) {
 }
 
 async function setDefault(id: string) {
-  await send({type: 'settings.update', changes: {defaultSystemPromptId: id}})
+  await send({
+    type: 'settings.update',
+    changes: {defaultSystemPromptId: id},
+  })
 }
 
 async function setSystemPrompt(treeId: string, text: string) {
@@ -1779,7 +1824,10 @@ describe('System prompts', () => {
     const changedTree = await setSystemPrompt(tree.id, 'Answer in French.')
 
     expect(changedTree.systemPrompt.text).toBe('Answer in French.')
-    expect(published.at(-1)).toEqual({type: 'TREE_CHANGED', tree: changedTree})
+    expect(published.at(-1)).toEqual({
+      type: 'TREE_CHANGED',
+      tree: changedTree,
+    })
 
     await sendPrompt(tree.id, first.reply.id)
 
@@ -1802,7 +1850,10 @@ describe('System prompts', () => {
       treeId: tree.id,
       replyId: reply.id,
       status: 'failed',
-      failure: {code: 'host-crashed', message: 'Claude stopped unexpectedly.'},
+      failure: {
+        code: 'host-crashed',
+        message: 'Claude stopped unexpectedly.',
+      },
     })
     await setSystemPrompt(tree.id, 'Answer in French.')
 
@@ -1843,7 +1894,10 @@ describe('the Tools panel', () => {
       chatgptRemotePlugins: true,
     }
 
-    await send({type: 'settings.update', changes: {toolDefaults: defaults}})
+    await send({
+      type: 'settings.update',
+      changes: {toolDefaults: defaults},
+    })
 
     clock = new Date('2026-10-20T12:00:00.000Z')
 
@@ -1878,7 +1932,10 @@ describe('the Tools panel', () => {
       treeId: tree.id,
       replyId: reply.id,
       status: 'failed',
-      failure: {code: 'host-crashed', message: 'Claude stopped unexpectedly.'},
+      failure: {
+        code: 'host-crashed',
+        message: 'Claude stopped unexpectedly.',
+      },
     })
     await send({type: 'reply.retry', treeId: tree.id, replyId: reply.id})
     await sendPrompt(other.id, null)
@@ -2031,7 +2088,11 @@ describe('MCP servers', () => {
 
     expect(mcpChecks).toEqual([])
 
-    await send({type: 'mcp-server.set-on-in-new-trees', id: 'github', on: true})
+    await send({
+      type: 'mcp-server.set-on-in-new-trees',
+      id: 'github',
+      on: true,
+    })
 
     expect(mcpChecks).toEqual([
       {provider: 'claude', serverIds: ['github']},
@@ -2056,7 +2117,10 @@ describe('MCP servers', () => {
       treeId: tree.id,
       replyId: reply.id,
       status: 'failed',
-      failure: {code: 'host-crashed', message: 'Claude stopped unexpectedly.'},
+      failure: {
+        code: 'host-crashed',
+        message: 'Claude stopped unexpectedly.',
+      },
     })
     await send({
       type: 'mcp-server.update',
@@ -2181,7 +2245,10 @@ describe('MCP servers', () => {
       })
     ).toEqual({ok: true, value: {}})
     expect(mcpSignIns).toEqual([
-      {provider: 'chatgpt', server: {id: 'linear', transport: linearServer}},
+      {
+        provider: 'chatgpt',
+        server: {id: 'linear', transport: linearServer},
+      },
     ])
   })
 
@@ -2930,7 +2997,11 @@ describe('Plugins', () => {
         {
           id: 'review-kit-docs',
           name: 'docs',
-          transport: {type: 'http', url: 'https://docs.test/mcp', headers: {}},
+          transport: {
+            type: 'http',
+            url: 'https://docs.test/mcp',
+            headers: {},
+          },
           toReview: false,
           onInTrees: 0,
         },
@@ -3208,7 +3279,10 @@ describe('Plugins', () => {
     const kit = await addPlugin(folder)
     const plain = await addPlugin(bare)
 
-    expect(plain).toMatchObject({name: 'bare', skills: [{namespace: null}]})
+    expect(plain).toMatchObject({
+      name: 'bare',
+      skills: [{namespace: null}],
+    })
 
     const tree = await createTree()
 
@@ -3755,7 +3829,10 @@ describe('Themes', () => {
   ])('refuses an import carrying an unknown key in %s', async (_, theme) => {
     const outcome = await send({type: 'theme.import', theme})
 
-    expect(outcome).toMatchObject({ok: false, error: {code: 'invalid-command'}})
+    expect(outcome).toMatchObject({
+      ok: false,
+      error: {code: 'invalid-command'},
+    })
     expect(published).toEqual([])
   })
 
@@ -3987,7 +4064,12 @@ describe('Reports', () => {
     errorClass: 'TypeError',
     causes: [],
     frames: [
-      {module: 'renderer/src/app.tsx', function: 'render', line: 4, column: 2},
+      {
+        module: 'renderer/src/app.tsx',
+        function: 'render',
+        line: 4,
+        column: 2,
+      },
     ],
   }
 
@@ -4057,6 +4139,28 @@ describe('Reports', () => {
       pluginsOn: 0,
       theme: 'hearth',
       themeMode: 'system',
+    })
+  })
+
+  it('counts the Skills on in the Tree, its own that are off left out, and the Plugins on', async () => {
+    const library = newFolder('library')
+    const kit = newFolder('kit')
+    writeSkill(path.join(library, 'pdf'), 'pdf')
+    writeSkill(path.join(kit, 'skills', 'csv'), 'csv')
+    writeSkill(path.join(kit, 'skills', 'zip'), 'zip')
+    await addSkillFolder(library)
+    await addPlugin(kit)
+    ownFolder = newFolder('copy')
+    writeSkill(path.join(ownFolder, '.agents/skills/review'), 'review')
+    writeSkill(path.join(ownFolder, '.claude/skills/review'), 'review')
+    const tree = await createTree()
+    await ownListed(tree.id)
+
+    expect(
+      (await previewed({treeId: tree.id, chatOpen: false})).tree
+    ).toMatchObject({
+      skillsOn: 4,
+      pluginsOn: 1,
     })
   })
 
