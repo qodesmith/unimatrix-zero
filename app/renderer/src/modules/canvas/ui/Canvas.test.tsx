@@ -15,6 +15,7 @@ import {ConnectionsProvider} from '#modules/connections/main'
 import {LayoutProvider} from '#modules/layout/main'
 import {McpServersProvider} from '#modules/mcp-servers/main'
 import {SandboxNoticeProvider} from '#modules/permissions/main'
+import {ReportProblemButton} from '#modules/reports/main'
 import {SettingsProvider} from '#modules/settings/main'
 import {SummariesProvider, SummaryPanel} from '#modules/summaries/main'
 import {CAPABILITIES} from '#modules/test-providers/main'
@@ -313,6 +314,14 @@ function fakeMain(saved: Saved) {
         return {ok: true, value: {prompt: sentPrompt, reply: started, removed}}
       }
 
+      if (command.type === 'reports.problems') {
+        return {ok: true, value: {problems: []}}
+      }
+
+      if (command.type === 'reports.preview') {
+        return {ok: true, value: {text: 'A report', reported: null}}
+      }
+
       if (command.type === 'summary.plan') {
         const model = command.model ?? {provider: 'claude', model: 'fake'}
 
@@ -467,7 +476,8 @@ function Providers({children}: {children: ReactNode}) {
 
 async function renderCanvas(
   saved: Saved,
-  linkedFolder: Tree['linkedFolder'] = null
+  linkedFolder: Tree['linkedFolder'] = null,
+  beside: ReactNode = null
 ) {
   const main = fakeMain(saved)
   globalThis.window.uz = main
@@ -475,6 +485,7 @@ async function renderCanvas(
   const screen = await render(
     <LinkedFolderContext value={linkedFolder}>
       <Canvas treeId={treeId} systemPromptId={SYSTEM_PROMPT_ID} title="Tree" />
+      {beside}
     </LinkedFolderContext>,
     {
       wrapper: Providers,
@@ -1601,6 +1612,25 @@ it('switches the slideout to another Reply’s Thread with its Input focused, an
   await expect
     .poll(highlightedEdges)
     .toEqual([edge(1, 11), edge(11, 2), edge(2, 12)].toSorted())
+})
+
+it('tells main which Tree the canvas shows and that chat mode is open, so a Report carries its shape', async () => {
+  const {main} = await renderCanvas(
+    forkedTree(),
+    null,
+    <ReportProblemButton reportFor={{kind: 'something-else'}} />
+  )
+
+  await expect.element(page.getByText('Reply five')).toBeVisible()
+  await openChatAt('Reply three')
+  await expect.element(slideout()).toBeVisible()
+  await page.getByRole('button', {name: 'Report a problem…'}).click()
+
+  await expect
+    .poll(() =>
+      main.sent.findLast(command => command.type === 'reports.preview')
+    )
+    .toMatchObject({treeId, chatOpen: true})
 })
 
 function chatRail() {
