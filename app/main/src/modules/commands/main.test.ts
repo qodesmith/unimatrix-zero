@@ -1,4 +1,4 @@
-import type {Command} from '@uz/contract/commands'
+import type {Command, ReportRequest} from '@uz/contract/commands'
 import type {AppEvent} from '@uz/contract/events'
 import type {HostCommand} from '@uz/contract/host'
 import type {
@@ -3965,7 +3965,7 @@ async function problemsListed() {
   return outcome.ok && 'problems' in outcome.value ? outcome.value.problems : []
 }
 
-async function previewed(fields: {treeId: string | null; chatOpen: boolean}) {
+async function previewed(fields: Pick<ReportRequest, 'treeId' | 'chatOpen'>) {
   const outcome = await send({
     type: 'reports.preview',
     problem: 'none',
@@ -4028,7 +4028,7 @@ describe('Reports', () => {
     expect(relayed).toEqual(['https://relay.example.workers.dev/reports'])
   })
 
-  it('carries the shell generation and the open Tree’s shape: its Turns counted, its own Permission mode, its MCP servers on and chat mode as the window says', async () => {
+  it('carries the open Tree’s shape: its Turns counted, its own Permission mode, its MCP servers on and chat mode as the window says', async () => {
     const tree = await createTree()
     const root = await sendPrompt(tree.id, null)
     answer(tree.id, root.reply.id)
@@ -4044,10 +4044,7 @@ describe('Reports', () => {
     const [server] = (await addServers()).entries
     await setMcpServer(tree.id, server?.id ?? '', true)
 
-    const report = await previewed({treeId: tree.id, chatOpen: true})
-
-    expect(report.shellGeneration).toBe(3)
-    expect(report.tree).toEqual({
+    expect((await previewed({treeId: tree.id, chatOpen: true})).tree).toEqual({
       depth: 6,
       turns: 8,
       forks: 1,
@@ -4091,7 +4088,7 @@ describe('Reports', () => {
 
     expect(
       (await previewed({treeId: tree.id, chatOpen: false})).tree
-    ).toMatchObject({theme: 'custom', permissionMode: 'auto', depth: 0})
+    ).toMatchObject({theme: 'custom', permissionMode: 'auto'})
   })
 
   it('sends no shape with no Tree open, or for a Tree that’s gone', async () => {

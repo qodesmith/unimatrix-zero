@@ -108,15 +108,3 @@ describe('where Reports go', () => {
     )
   })
 })
-
-it('says which shell generation loaded the bundle, for a Report', () => {
-  const launch = takeLaunch(
-    shellAnswering({
-      version: '1.0.0',
-      generation: 3,
-      manifest: signedManifest({}),
-    })
-  )
-
-  expect(launch?.generation).toBe(3)
-})

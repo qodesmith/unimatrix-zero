@@ -93,7 +93,6 @@ const OPEN_TREE: ReportTree = {
   themeMode: 'system',
 }
 
-/** With no Tree open. */
 function request(problem: string, description: string) {
   return {problem, description, treeId: null, chatOpen: false}
 }

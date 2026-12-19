@@ -24,7 +24,6 @@ export {readReportTree} from './report-tree'
 export interface ReportsDeps {
   entries: () => DiagnosticEntry[]
   about: About
-  /** Null in a dev run, which has no shell. */
   shellGeneration: number | null
   /** Null for a Tree that no longer exists. */
   openTree: (treeId: string, chatOpen: boolean) => ReportTree | null

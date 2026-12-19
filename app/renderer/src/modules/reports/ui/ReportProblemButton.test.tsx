@@ -182,7 +182,6 @@ it('opens on the problem it was asked about, lists the rest newest first, and se
   ])
 })
 
-/** Says what the canvas says, as it does while a Tree is open. */
 function OpenCanvas({treeId, chatOpen}: {treeId: string; chatOpen: boolean}) {
   useTreeOpenForReports(treeId)
   useChatOpenForReports(chatOpen)

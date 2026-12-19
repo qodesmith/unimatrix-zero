@@ -31,7 +31,7 @@ import {useReport} from '../report/use-report'
 const SOMETHING_ELSE = 'Something else'
 
 const INCLUDED = [
-  'The app’s version, the version you installed, Electron’s version and your system',
+  'The app’s version, which generation of the app you installed, Electron’s version and your system',
   'Which AI it was, and its program’s version',
   'Which part of the app you were using',
   'The kind of error, and where in the app’s own code it happened',

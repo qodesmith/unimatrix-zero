@@ -15,7 +15,6 @@ interface ReportTreeDeps {
   settings: () => Settings
 }
 
-/** A Fork is a Reply two or more Prompts answer. */
 function turnCounts(db: Database, treeId: string) {
   const promptRows = db
     .select({id: prompts.id, parentReplyId: prompts.parentReplyId})
@@ -33,9 +32,9 @@ function turnCounts(db: Database, treeId: string) {
   const answering = Map.groupBy(promptRows, row => row.parentReplyId)
 
   let depth = 0
-  const walk = (answering.get(null) ?? []).map(({id}) => ({id, turns: 1}))
+  const toVisit = (answering.get(null) ?? []).map(({id}) => ({id, turns: 1}))
 
-  for (let next = walk.pop(); next; next = walk.pop()) {
+  for (let next = toVisit.pop(); next; next = toVisit.pop()) {
     const replyId = replyTo.get(next.id)
     const turns = replyId === undefined ? next.turns : next.turns + 1
 
@@ -44,7 +43,7 @@ function turnCounts(db: Database, treeId: string) {
     for (const {id} of replyId === undefined
       ? []
       : (answering.get(replyId) ?? [])) {
-      walk.push({id, turns: turns + 1})
+      toVisit.push({id, turns: turns + 1})
     }
   }
 
@@ -55,10 +54,7 @@ function turnCounts(db: Database, treeId: string) {
   return {depth, turns: promptRows.length + replyRows.length, forks}
 }
 
-/**
- * The shape of the Tree a Report carries (ADR 0017), read from the database
- * and Settings. Null for a Tree that no longer exists.
- */
+/** Reads the open Tree for a Report from the database and Settings. */
 export function readReportTree({db, tree, settings}: ReportTreeDeps) {
   return (treeId: string, chatOpen: boolean): ReportTree | null => {
     const found = tree(treeId)

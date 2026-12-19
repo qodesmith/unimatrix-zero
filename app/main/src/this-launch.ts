@@ -17,7 +17,6 @@ export function readThisLaunch(mainDist: string) {
     appVersion: launch?.version ?? app.getVersion(),
     reports: {
       channel: reportsChannel(launch, DEV_MANIFEST),
-      /** A dev run has no shell. */
       shellGeneration: launch?.generation ?? null,
     },
   }
