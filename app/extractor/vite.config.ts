@@ -1,6 +1,6 @@
 import type {Plugin} from 'vite'
 
-import {chromeTarget} from '@uz/tooling/vite'
+import {KEEP_NAMES, chromeTarget} from '@uz/tooling/vite'
 import {playwright} from '@vitest/browser-playwright'
 import {readFileSync, readdirSync} from 'node:fs'
 import path from 'node:path'
@@ -38,6 +38,7 @@ export default defineConfig({
     target: chromeTarget,
     sourcemap: true,
     chunkSizeWarningLimit: 700,
+    ...KEEP_NAMES,
   },
   optimizeDeps: {include: ['fflate', 'pdfjs-dist', 'zod']},
   test: {

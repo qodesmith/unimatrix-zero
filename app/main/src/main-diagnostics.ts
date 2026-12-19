@@ -9,11 +9,11 @@ import path from 'node:path'
  * marker. Electron quits on SIGINT and SIGTERM too, so stopping `bun run dev`
  * isn't a crash.
  */
-export function startMainDiagnostics(appFolder: string) {
+export function startMainDiagnostics(appFolder: string, appVersion: string) {
   const diagnostics = startDiagnostics({
     folder: path.join(app.getPath('userData'), 'logs'),
     about: {
-      appVersion: app.getVersion(),
+      appVersion,
       electronVersion: process.versions.electron,
       platform: AboutSchema.shape.platform
         .catch('other')

@@ -26,7 +26,7 @@ sudo chmod 4755 node_modules/.bun/electron@*/node_modules/electron/dist/chrome-s
 A Bun-workspaces monorepo, one private package per process plus the contract:
 
 ```text
-shell/              the thin loader that becomes the installed app (placeholder for now)
+shell/              the installed app: a loader that checks and runs a signed app bundle from userData (ADR 0007), and its packaging
 shell/git-exe/      the Windows `git.exe` that runs the app's own `git`, in Go (ADR 0028)
 shell/admin-exe/    the Windows `uz-admin.exe` that runs a command with admin rights once the user allows it, in Go (ADR 0029)
 app/main/           the hub: SQLite, Provider hosts, the window and the hidden extraction window
@@ -71,4 +71,4 @@ Vitest runs in three projects: `node` (contract, main, hosts, shell, scripts, to
 
 Before the `node` tests, Vitest downloads the `git` the manifest names for the machine into `node_modules/.cache/uz-test` (once; later runs check it), and the Snapshot tests run that build, the one the app runs (ADR 0024).
 
-CI runs the checks on Linux and the `node` tests on Mac arm64, Mac x64, Windows x64 and Linux x64. Its "A Mac with no developer tools" job moves Xcode and the Command Line Tools out of the way and runs the `developer-folder` and `vendor-environment` tests there, with `UZ_NO_DEVELOPER_TOOLS=1` (ADR 0025). Its "Linux with no git" job runs the `git-wrapper` tests in a bare Ubuntu container, and its "Windows with no git" job runs them with Git for Windows taken off `PATH`, both with `UZ_NO_GIT=1` (ADR 0026). The Windows job first runs `go test` and the build for each Go program: `bun run build:git-exe` (ADR 0028) and `bun run build:admin-exe` (ADR 0029). The `renderer` and `extractor` tests run on Linux only, in Playwright's Chromium headless shell. There are no git hooks.
+CI runs the checks on Linux and the `node` tests on Mac arm64, Mac x64, Windows x64 and Linux x64. Its "A Mac with no developer tools" job moves Xcode and the Command Line Tools out of the way and runs the `developer-folder` and `vendor-environment` tests there, with `UZ_NO_DEVELOPER_TOOLS=1` (ADR 0025). Its "Linux with no git" job runs the `git-wrapper` tests in a bare Ubuntu container, and its "Windows with no git" job runs them with Git for Windows taken off `PATH`, both with `UZ_NO_GIT=1` (ADR 0026). The Windows job first runs `go test` and the build for each Go program: `bun run build:git-exe` (ADR 0028) and `bun run build:admin-exe` (ADR 0029). The `renderer` and `extractor` tests run on Linux only, in Playwright's Chromium headless shell. Its "Packaged smoke" job runs on all four: `bun run package --test` builds the fused installer with a bundle signed with the checked-in test key (`shell/test-key/`), and `bun run smoke` installs it and waits for the bundle to be marked good; then `bun run package` builds a shell that trusts only the release key, and `bun run smoke --release` checks it refuses that bundle. There are no git hooks.

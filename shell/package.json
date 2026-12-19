@@ -1,15 +1,24 @@
 {
   "name": "@uz/shell",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
+  "imports": {
+    "#modules/*": "./src/modules/*.ts"
+  },
   "scripts": {
     "build": "vite build",
     "build:git-exe": "bun run ../scripts/build-windows-exe.ts git-exe",
     "build:admin-exe": "bun run ../scripts/build-windows-exe.ts admin-exe"
   },
   "devDependencies": {
+    "@electron/asar": "^4.3.4",
+    "@electron/fuses": "^2.1.3",
+    "@uz/contract": "workspace:*",
     "@uz/tooling": "workspace:*",
     "electron": "^45.0.0",
-    "vite": "^8.3.5"
+    "electron-builder": "^26.18.1",
+    "vite": "^8.3.5",
+    "zod": "^4.6.7"
   }
 }

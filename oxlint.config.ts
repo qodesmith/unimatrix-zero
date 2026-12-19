@@ -172,7 +172,7 @@ const config: OxlintConfig = {
       },
     },
     {
-      files: ['scripts/**', 'tooling/**'],
+      files: ['scripts/**', 'shell/scripts/**', 'tooling/**'],
       rules: {
         'no-console': 'off',
       },

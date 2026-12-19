@@ -1,9 +1,19 @@
 import path from 'node:path'
 
-/** `mainDist` is the folder main's bundle runs from. */
-export function bundleFolders(mainDist: string) {
+/**
+ * `mainDist` is the folder main's bundle runs from. `resources` is the
+ * installed shell's resources folder, null in a checkout.
+ */
+export function bundleFolders(mainDist: string, resources: string | null) {
   function inApp(...parts: string[]) {
     return path.join(mainDist, '..', '..', ...parts)
+  }
+
+  // Native programs ship in the shell, not the bundle (ADR 0007).
+  function shipped(program: string) {
+    return resources
+      ? path.join(resources, program)
+      : inApp('..', 'shell', program, 'dist')
   }
 
   return {
@@ -14,9 +24,7 @@ export function bundleFolders(mainDist: string) {
     extractorDist: inApp('extractor', 'dist'),
     hostsDist: inApp('provider-host', 'dist'),
     migrationsFolder: path.join(mainDist, '..', 'drizzle'),
-    // Only in a checkout: a packaged app must ship these and read them from
-    // its resources.
-    gitExes: inApp('..', 'shell', 'git-exe', 'dist'),
-    adminExes: inApp('..', 'shell', 'admin-exe', 'dist'),
+    gitExes: shipped('git-exe'),
+    adminExes: shipped('admin-exe'),
   }
 }

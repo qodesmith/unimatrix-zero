@@ -40,11 +40,11 @@
       "project": ["src/**/*.ts"]
     },
     "shell": {
-      "project": ["src/**/*.ts"]
+      "project": ["src/**/*.ts", "scripts/**/*.ts"]
     }
   },
-  "ignoreDependencies": ["electron"],
-  "ignoreBinaries": ["reg"],
+  "ignoreDependencies": ["electron", "original-fs"],
+  "ignoreBinaries": ["reg", "hdiutil"],
   "ignoreIssues": {
     "app/renderer/package.json": ["subpaths"]
   }

@@ -14,7 +14,6 @@ import {
   serveFiles,
 } from '#modules/app-protocol/main'
 import {createAttachments} from '#modules/attachments/main'
-import {bundleFolders} from '#modules/bundle-folders/main'
 import {registerCommandChannel} from '#modules/commands/main'
 import {openAppData} from '#modules/database/main'
 import {createDesktop} from '#modules/desktop/main'
@@ -39,6 +38,7 @@ import {createRemoteImages} from '#modules/remote-images/main'
 import {createSearch} from '#modules/search/main'
 import {createSessions} from '#modules/sessions/main'
 import {createSettings} from '#modules/settings/main'
+import {tellGood, tellMigrating} from '#modules/shell-launch/main'
 import {createSkills} from '#modules/skills/main'
 import {createSystemPrompts} from '#modules/system-prompts/main'
 import {createThemes} from '#modules/themes/main'
@@ -77,10 +77,11 @@ import {listenForOpenedFiles} from './opened-files'
 import {createProviderConnections} from './provider-connections'
 import {openThenQuitWork} from './quit-work'
 import {sandboxFoldersOf} from './sandbox-folders'
+import {readThisLaunch} from './this-launch'
 
 const dev = readDevRun(process.env)
 
-const bundle = bundleFolders(import.meta.dirname)
+const {bundle, appVersion, reports} = readThisLaunch(import.meta.dirname)
 
 // Electron's default opens a modal dialog that main waits behind.
 process.on('uncaughtException', error => {
@@ -118,7 +119,7 @@ function openWindow(db: Database, diagnostics: Diagnostics) {
 
   const hub = createHub(() => ({
     type: 'SNAPSHOT',
-    app: {version: app.getVersion()},
+    app: {version: appVersion},
     replies: turns.streaming(),
     approvals: turns.waitingApprovals(),
     adminAsks: adminAsks.waiting(),
@@ -349,6 +350,7 @@ function openWindow(db: Database, diagnostics: Diagnostics) {
     })
 
   hub.whenConnected(() => restore.windowConnected())
+  hub.whenConnected(() => tellGood(app))
 
   function hostReady(provider: ProviderId) {
     forgetting.hostReady(provider)
@@ -383,7 +385,7 @@ function openWindow(db: Database, diagnostics: Diagnostics) {
         void downloadGitAgain()
       },
       diagnostics,
-      reports: startReports(diagnostics),
+      reports: startReports(diagnostics, reports),
       desktop,
       clipboard,
       publish: hub.publish,
@@ -418,12 +420,13 @@ async function start() {
 
   // First once Electron is ready, before the database opens, so a crash from
   // here on is found on the next launch.
-  const diagnostics = startMainDiagnostics(bundle.appFolder)
+  const diagnostics = startMainDiagnostics(bundle.appFolder, appVersion)
 
   const db = openAppData(
     app.getPath('userData'),
     bundle.migrationsFolder,
-    (title, message) => dialog.showErrorBox(title, message)
+    (title, message) => dialog.showErrorBox(title, message),
+    migrating => tellMigrating(app, migrating)
   )
 
   if (!db) {

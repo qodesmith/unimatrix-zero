@@ -212,6 +212,52 @@ describe('opening', () => {
 })
 
 describe('migrating', () => {
+  it('names the backup before migrating, null for a new database, nothing with none pending', () => {
+    const told: (string | null)[] = []
+
+    function onMigrating(backup: string | null) {
+      told.push(backup)
+    }
+
+    openDatabase({file, migrationsFolder, onMigrating}).$client.close()
+    openDatabase({file, migrationsFolder, onMigrating}).$client.close()
+    addMigration(
+      '29990101000000_tree_note',
+      'ALTER TABLE `trees` ADD `note` text;'
+    )
+    openDatabase({file, migrationsFolder, onMigrating}).$client.close()
+
+    expect(told).toEqual([
+      null,
+      path.join(folder, 'data', 'backups', backups()[0] ?? ''),
+    ])
+  })
+
+  it('tells the shell before the migration runs, so a migration that dies is still covered', () => {
+    withTreeAndPrompt()
+    addMigration(
+      '29990101000000_tree_note',
+      'ALTER TABLE `trees` ADD `note` text;'
+    )
+
+    let columnsWhenTold: string[] = []
+
+    function onMigrating() {
+      const client = new DatabaseSync(file)
+
+      columnsWhenTold = client
+        .prepare('SELECT name FROM pragma_table_info(?)')
+        .all('trees')
+        .map(row => String(row.name))
+      client.close()
+    }
+
+    openDatabase({file, migrationsFolder, onMigrating}).$client.close()
+
+    expect(columnsWhenTold).not.toHaveLength(0)
+    expect(columnsWhenTold).not.toContain('note')
+  })
+
   it('backs up before applying a pending migration', () => {
     withTreeAndPrompt()
     addMigration(

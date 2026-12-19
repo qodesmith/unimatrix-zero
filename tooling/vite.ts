@@ -23,6 +23,11 @@ interface NodeBundleOptions {
   mode: string
   define?: Record<string, string>
   plugins?: Plugin[]
+  /**
+   * One file, for a sandboxed preload. Everything else keeps a file per module,
+   * so a stack frame names the module it came from in every release.
+   */
+  oneFile?: boolean
 }
 
 export function nodeBundle({
@@ -32,6 +37,7 @@ export function nodeBundle({
   mode,
   define = {},
   plugins = [],
+  oneFile = false,
 }: NodeBundleOptions): UserConfig {
   const ext = format === 'es' ? 'mjs' : 'cjs'
 
@@ -62,9 +68,14 @@ export function nodeBundle({
         fileName: (_format, name) => `${name}.${ext}`,
       },
       rolldownOptions: {
-        external: ['electron', ...nodeBuiltins],
+        external: ['electron', 'original-fs', ...nodeBuiltins],
         output: {
           chunkFileNames: `[name]-[hash].${ext}`,
+          ...(!oneFile && {
+            preserveModules: true,
+            preserveModulesRoot: path.join(root, 'src'),
+            entryFileNames: `[name].${ext}`,
+          }),
           // An ES bundle has no `require`, which a CommonJS dependency such
           // as `yaml` calls for Node's own modules.
           ...(format === 'es' && {
@@ -76,6 +87,22 @@ export function nodeBundle({
     },
   }
 }
+
+/**
+ * A page's build: unminified, a file per module and no hashes, so a window
+ * error's stack names the same module and function in every release (ADR 0017).
+ */
+export const KEEP_NAMES = {
+  minify: false,
+  rolldownOptions: {
+    output: {
+      preserveModules: true,
+      entryFileNames: 'assets/[name].js',
+      chunkFileNames: 'assets/[name].js',
+      assetFileNames: 'assets/[name][extname]',
+    },
+  },
+} satisfies UserConfig['build']
 
 /** A sandboxed preload can only `require('electron')`. */
 export function selfContainedPreload(): Plugin {

@@ -1,3 +1,4 @@
+import type {Migrating} from '@uz/contract/launch'
 import type {NodeSQLiteDatabase} from 'drizzle-orm/node-sqlite'
 
 import {readMigrationFiles} from 'drizzle-orm/migrator'
@@ -35,18 +36,27 @@ export class DatabaseOpenError extends Error {
 interface OpenOptions {
   file: string
   migrationsFolder: string
+  /**
+   * Before migrating a file on disk, with the backup that puts it back as it
+   * was: null when it held no data yet.
+   */
+  onMigrating?: (backup: string | null) => void
 }
 
 /** Null once `tell` has told the user why their data can't be opened. */
 export function openAppData(
   userData: string,
   migrationsFolder: string,
-  tell: (title: string, message: string) => void
+  tell: (title: string, message: string) => void,
+  onMigrating: (migrating: Migrating) => void
 ): Database | null {
+  const file = path.join(dataFolderOf(userData), 'unimatrix.sqlite')
+
   try {
     return openDatabase({
-      file: path.join(dataFolderOf(userData), 'unimatrix.sqlite'),
+      file,
       migrationsFolder,
+      onMigrating: backup => onMigrating({file, backup}),
     })
   } catch (error) {
     tell(
@@ -60,7 +70,11 @@ export function openAppData(
   }
 }
 
-export function openDatabase({file, migrationsFolder}: OpenOptions): Database {
+export function openDatabase({
+  file,
+  migrationsFolder,
+  onMigrating,
+}: OpenOptions): Database {
   const onDisk = file !== ':memory:'
 
   if (onDisk) fs.mkdirSync(path.dirname(file), {recursive: true, mode: 0o700})
@@ -87,6 +101,8 @@ export function openDatabase({file, migrationsFolder}: OpenOptions): Database {
   if (known.size > applied.length) {
     const backup =
       onDisk && applied.length > 0 ? backUp(client, file) : undefined
+
+    if (onDisk) onMigrating?.(backup ?? null)
 
     runGuarded(
       client,
