@@ -1,4 +1,4 @@
-import type {Command} from '@uz/contract/commands'
+import type {Command, ReportRequest} from '@uz/contract/commands'
 import type {AppEvent} from '@uz/contract/events'
 import type {HostCommand} from '@uz/contract/host'
 import type {
@@ -18,7 +18,7 @@ import {openDatabase} from '#modules/database/main'
 import {startDiagnostics} from '#modules/diagnostics/main'
 import {createLayout} from '#modules/layout/main'
 import {createMcp, createMcpServers} from '#modules/mcp-servers/main'
-import {createReports} from '#modules/reports/main'
+import {createReports, readReportTree} from '#modules/reports/main'
 import {createSearch} from '#modules/search/main'
 import {createSettings} from '#modules/settings/main'
 import {createSkills} from '#modules/skills/main'
@@ -37,6 +37,7 @@ import {
 import {DiagnosticsExportSchema} from '@uz/contract/diagnostics'
 import {DEFAULT_LAYOUT} from '@uz/contract/layout'
 import {McpServerLibrarySchema} from '@uz/contract/mcp-servers'
+import {ReportSchema} from '@uz/contract/reports'
 import {NO_SEARCH_FILTERS} from '@uz/contract/search'
 import {
   OwnSkillSchema,
@@ -351,6 +352,12 @@ beforeEach(async () => {
     reports: createReports({
       entries: () => diagnostics.entries(),
       about: diagnostics.about,
+      shellGeneration: 3,
+      openTree: readReportTree({
+        db,
+        tree: id => trees.get(id),
+        settings: () => settings.read(),
+      }),
       vendorVersion: () => '2.1.307',
       channel: {
         relay: 'https://relay.example.workers.dev/reports',
@@ -3958,6 +3965,22 @@ async function problemsListed() {
   return outcome.ok && 'problems' in outcome.value ? outcome.value.problems : []
 }
 
+async function previewed(fields: Pick<ReportRequest, 'treeId' | 'chatOpen'>) {
+  const outcome = await send({
+    type: 'reports.preview',
+    problem: 'none',
+    description: 'It froze.',
+    ...fields,
+  })
+
+  if (!outcome.ok) throw new Error(outcome.error.message)
+
+  const {text} = z.object({text: z.string()}).parse(outcome.value)
+  const json = /```json\n(?<json>[\s\S]*)\n```\n$/.exec(text)?.groups?.json
+
+  return ReportSchema.parse(JSON.parse(json ?? 'null'))
+}
+
 describe('Reports', () => {
   const caught: Extract<Command, {type: 'diagnostics.record'}> = {
     type: 'diagnostics.record',
@@ -3978,6 +4001,8 @@ describe('Reports', () => {
       type: 'reports.send',
       problem: fingerprint,
       description: '',
+      treeId: null,
+      chatOpen: false,
     })
 
     await send({type: 'diagnostics.clear'})
@@ -3992,9 +4017,85 @@ describe('Reports', () => {
       },
     })
     expect(
-      await send({type: 'reports.send', problem: fingerprint, description: ''})
+      await send({
+        type: 'reports.send',
+        problem: fingerprint,
+        description: '',
+        treeId: null,
+        chatOpen: false,
+      })
     ).toEqual({ok: true, value: {status: 'reported-before', issue: 41}})
     expect(relayed).toEqual(['https://relay.example.workers.dev/reports'])
+  })
+
+  it('carries the open Tree’s shape: its Turns counted, its own Permission mode, its MCP servers on and chat mode as the window says', async () => {
+    const tree = await createTree()
+    const root = await sendPrompt(tree.id, null)
+    answer(tree.id, root.reply.id)
+    const branch = await sendPrompt(tree.id, root.reply.id)
+    answer(tree.id, branch.reply.id)
+    await sendPrompt(tree.id, root.reply.id)
+    await sendPrompt(tree.id, branch.reply.id)
+    await send({
+      type: 'tree.set-permission-mode',
+      treeId: tree.id,
+      mode: 'supervised',
+    })
+    const [server] = (await addServers()).entries
+    await setMcpServer(tree.id, server?.id ?? '', true)
+
+    expect((await previewed({treeId: tree.id, chatOpen: true})).tree).toEqual({
+      depth: 6,
+      turns: 8,
+      forks: 1,
+      canvasOrientation: 'vertical',
+      chatOpen: true,
+      linkedFolder: false,
+      permissionMode: 'supervised',
+      skillsOn: 0,
+      mcpServersOn: 1,
+      pluginsOn: 0,
+      theme: 'hearth',
+      themeMode: 'system',
+    })
+  })
+
+  it('names a user’s own Theme only as custom, and takes the global Permission mode for a Tree with none of its own', async () => {
+    const tree = await createTree()
+
+    const ocean = await send({
+      type: 'theme.import',
+      theme: {
+        version: 1,
+        name: 'Ocean',
+        dark: {
+          background: '#101820',
+          foreground: '#e0e6ee',
+          primary: '#4fa3ff',
+        },
+      },
+    })
+
+    if (!ocean.ok) throw new Error(ocean.error.message)
+
+    await send({
+      type: 'settings.update',
+      changes: {
+        themeId: ThemeImportResult.parse(ocean.value).entry.id,
+        permissionMode: 'auto',
+      },
+    })
+
+    expect(
+      (await previewed({treeId: tree.id, chatOpen: false})).tree
+    ).toMatchObject({theme: 'custom', permissionMode: 'auto'})
+  })
+
+  it('sends no shape with no Tree open, or for a Tree that’s gone', async () => {
+    expect((await previewed({treeId: null, chatOpen: false})).tree).toBeNull()
+    expect(
+      (await previewed({treeId: crypto.randomUUID(), chatOpen: true})).tree
+    ).toBeNull()
   })
 
   it('says a problem cleared from Diagnostics is gone', async () => {
@@ -4009,6 +4110,8 @@ describe('Reports', () => {
         type: 'reports.preview',
         problem: problem?.fingerprint ?? '',
         description: '',
+        treeId: null,
+        chatOpen: false,
       })
     ).toEqual({
       ok: false,

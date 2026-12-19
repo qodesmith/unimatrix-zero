@@ -130,7 +130,10 @@ export function preselected(
 }
 
 /** Why Send is off: a Report with no problem holds only what the user wrote. */
-export function sendBlocker({problem, description}: ReportRequest) {
+export function sendBlocker({
+  problem,
+  description,
+}: Pick<ReportRequest, 'problem' | 'description'>) {
   if (lacksDescription({problem, description})) {
     return 'Write what went wrong to send this report.'
   }

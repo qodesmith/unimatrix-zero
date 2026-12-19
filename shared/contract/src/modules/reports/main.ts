@@ -12,6 +12,7 @@ import {z} from 'zod'
 
 import {DescriptionSchema, fenced} from './description'
 import {ReportGroupSchema} from './groups'
+import {ReportTreeSchema, treeSection} from './report-tree'
 
 export {
   DESCRIPTION_MAX_LENGTH,
@@ -22,6 +23,10 @@ export {
 export type {ReportGroup} from './groups'
 
 export {ReportGroupSchema, groupOf, tellsWhatUserWasDoing} from './groups'
+
+export type {ReportTree} from './report-tree'
+
+export {ReportTreeSchema} from './report-tree'
 
 export const ReportErrorSchema = DiagnosticEntrySchema.pick({
   process: true,
@@ -42,20 +47,24 @@ export type ReportError = z.infer<typeof ReportErrorSchema>
 
 /**
  * What a Report sends (ADR 0017): versions, enum values, integers, the app's
- * own stack frames and the description the user wrote. Never a message, a
- * name, a path or a Setting.
+ * own stack frames, the shape of the open Tree and the description the user
+ * wrote. Never a message, a name, a path or a Setting's free text.
  */
 export const ReportSchema = z
   .strictObject({
     /** Made for this Report alone, never reused. */
     id: z.uuid(),
     ...AboutSchema.shape,
+    /** Null in a dev run, which has no shell. */
+    shellGeneration: z.int().positive().nullable(),
     provider: ProviderIdSchema.nullable(),
     vendorVersion: VersionSchema.nullable(),
     group: ReportGroupSchema,
     lastCommand: CommandNameSchema.nullable(),
     error: ReportErrorSchema.nullable(),
     description: DescriptionSchema.nullable(),
+    /** Null when no Tree was open. */
+    tree: ReportTreeSchema.nullable(),
   })
   .refine(({error, description}) => error !== null || description !== null, {
     message: 'A Report with no error needs a description.',
@@ -154,10 +163,15 @@ function appSection(report: Report): string {
       ? 'none'
       : `${inlineCode(report.provider)}, program ${inlineCode(report.vendorVersion)}`
 
+  const shell =
+    report.shellGeneration === null
+      ? '(no shell: a dev run)'
+      : `(shell ${inlineCode(report.shellGeneration)})`
+
   return [
     '## The app',
     '',
-    `- Version: ${inlineCode(report.appVersion)}`,
+    `- Version: ${inlineCode(report.appVersion)} ${shell}`,
     `- Electron: ${inlineCode(report.electronVersion)}`,
     `- System: ${inlineCode(`${report.platform}-${report.arch}`)}`,
     `- Provider: ${provider}`,
@@ -176,6 +190,7 @@ export function reportBody(report: Report): string {
     errorSection(parsed.error),
     reportDescription(parsed),
     appSection(parsed),
+    treeSection(parsed.tree),
     '## The Report',
     fenced(JSON.stringify(parsed, null, 2), 'json'),
   ]

@@ -4,6 +4,7 @@ import type {
   Command,
   ReportProblem,
   ReportProblemChoice,
+  ReportRequest,
 } from '@uz/contract/commands'
 
 import {bridge} from '#modules/bridge/main'
@@ -11,6 +12,7 @@ import {useStateMachine} from '#modules/state-machine/main'
 import {keepPreviousData, useQuery} from '@tanstack/react-query'
 import {useEffect, useState} from 'react'
 
+import {useOpenTree} from '../open-tree'
 import {newestFirst, preselected, sendBlocker} from '../problems'
 import {copyReport, sendReport} from './actions'
 import {initialReport, reportTransition} from './machine'
@@ -69,9 +71,12 @@ function usePreview(
   chosen: ReportProblem | null
 ) {
   const settled = useSettled(description)
+  const openTree = useOpenTree()
 
-  const request =
-    choice === null ? null : {problem: choice, description: settled}
+  const request: ReportRequest | null =
+    choice === null
+      ? null
+      : {problem: choice, description: settled, ...openTree}
 
   const query = useQuery({
     queryKey: ['reports', 'preview', request],
@@ -109,7 +114,10 @@ export function useReport(reportFor: ReportFor) {
   const {problems, choice, chosen, choose} = useChoice(reportFor)
   const [description, setDescription] = useState('')
   const preview = usePreview(choice, description, chosen)
-  const request = choice === null ? null : {problem: choice, description}
+  const openTree = useOpenTree()
+
+  const request: ReportRequest | null =
+    choice === null ? null : {problem: choice, description, ...openTree}
 
   function startSending() {
     if (request === null) return

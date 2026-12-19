@@ -9,6 +9,10 @@ import type {Viewport} from '@xyflow/react'
 import type {ReactNode, Ref} from 'react'
 
 import {CanvasBand} from '#modules/bands/main'
+import {
+  useChatOpenForReports,
+  useTreeOpenForReports,
+} from '#modules/reports/main'
 import {useSettings, useUpdateSettings} from '#modules/settings/main'
 import {useShowTreeFiles} from '#modules/tree-files/main'
 import {useTurns} from '#modules/turns/main'
@@ -105,6 +109,7 @@ export function Canvas({
   ...heading
 }: CanvasProps) {
   const turns = useTurns(treeId)
+  useTreeOpenForReports(treeId)
 
   if (turns.isPending) return <CanvasFrame {...heading} />
 
@@ -161,6 +166,8 @@ function TreeCanvas({
     slidOut: chatClosed,
     follow: followFromChat,
   } = useChatSlideout(index)
+
+  useChatOpenForReports(chatOpen)
 
   const [hoverTurnId, setHoverTurnId] = useState<string | null>(null)
   const [inputToFocus, setInputToFocus] = useState<string | null>(null)

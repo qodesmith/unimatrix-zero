@@ -260,7 +260,7 @@ A named set of visual values (colors, radius, code highlighting, font) with a li
 _Avoid_: Skin, color scheme, palette
 
 **Report**:
-What the user previews and sends about a problem in the app. It becomes a GitHub issue and holds only versions, choices from fixed lists, counts and stack frames from the app's own code, plus an optional description the user writes. Nothing from a conversation, file or Setting is ever in it.
+What the user previews and sends about a problem in the app. It becomes a GitHub issue and holds only versions, choices from fixed lists, counts and stack frames from the app's own code, plus an optional description the user writes. Nothing from a conversation or a file, and no Setting the user wrote or named, is ever in it.
 _Avoid_: Crash report, bug report, telemetry, feedback
 
 **Diagnostics**:
