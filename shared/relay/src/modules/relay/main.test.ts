@@ -37,6 +37,7 @@ function report(fields: Partial<Report> = {}): Report {
   return {
     id: '0193b3c8-7d1a-7000-8000-000000000001',
     appVersion: '1.2.0',
+    shellGeneration: 3,
     electronVersion: '39.0.0',
     platform: 'darwin',
     arch: 'arm64',
@@ -46,6 +47,20 @@ function report(fields: Partial<Report> = {}): Report {
     lastCommand: 'tree.open',
     error: reportError(),
     description: null,
+    tree: {
+      depth: 4,
+      turns: 4,
+      forks: 0,
+      canvasOrientation: 'vertical',
+      chatOpen: false,
+      linkedFolder: false,
+      permissionMode: 'full-access',
+      skillsOn: 0,
+      mcpServersOn: 0,
+      pluginsOn: 0,
+      theme: 'hearth',
+      themeMode: 'system',
+    },
     ...fields,
   }
 }

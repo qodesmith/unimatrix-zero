@@ -2,12 +2,13 @@ import type {Fetch} from './relay'
 import type {
   ReportProblem,
   ReportProblemChoice,
+  ReportRequest,
   ReportSendResult,
 } from '@uz/contract/commands'
 import type {About, DiagnosticEntry} from '@uz/contract/diagnostics'
 import type {ReportsChannel} from '@uz/contract/manifest'
 import type {ProviderId} from '@uz/contract/providers'
-import type {Report, ReportError} from '@uz/contract/reports'
+import type {Report, ReportError, ReportTree} from '@uz/contract/reports'
 import type {Clipboard} from 'electron'
 
 import {CommandSchema} from '@uz/contract/commands'
@@ -18,9 +19,14 @@ import {RELAY_TIMEOUT_MS, postReport} from './relay'
 import {reportText} from './report-text'
 import {sentRecord} from './sent-record'
 
+export {readReportTree} from './report-tree'
+
 export interface ReportsDeps {
   entries: () => DiagnosticEntry[]
   about: About
+  shellGeneration: number | null
+  /** Null for a Tree that no longer exists. */
+  openTree: (treeId: string, chatOpen: boolean) => ReportTree | null
   vendorVersion: (provider: ProviderId) => string
   /** The manifest's `reports` field: absent is the kill switch. */
   channel: ReportsChannel | undefined
@@ -134,10 +140,12 @@ export function createReports(deps: ReportsDeps) {
   }
 
   /** Null when the problem is no longer in Diagnostics. */
-  function assemble(
-    problem: ReportProblemChoice,
-    description: string
-  ): Report | null {
+  function assemble({
+    problem,
+    description,
+    treeId,
+    chatOpen,
+  }: ReportRequest): Report | null {
     const picked = fromProblem(problem)
 
     if (picked === null) return null
@@ -158,6 +166,7 @@ export function createReports(deps: ReportsDeps) {
     return {
       id,
       ...deps.about,
+      shellGeneration: deps.shellGeneration,
       provider: picked.provider,
       vendorVersion:
         picked.provider === null ? null : deps.vendorVersion(picked.provider),
@@ -165,6 +174,7 @@ export function createReports(deps: ReportsDeps) {
       lastCommand,
       error: picked.error,
       description: cleaned,
+      tree: treeId === null ? null : deps.openTree(treeId, chatOpen),
     }
   }
 
@@ -219,8 +229,8 @@ export function createReports(deps: ReportsDeps) {
     }
   }
 
-  async function copy(problem: ReportProblemChoice, description: string) {
-    const report = assemble(problem, description)
+  async function copy(request: ReportRequest) {
+    const report = assemble(request)
 
     if (report === null) return null
 
@@ -232,8 +242,8 @@ export function createReports(deps: ReportsDeps) {
   return {
     problems,
 
-    preview(problem: ReportProblemChoice, description: string) {
-      const report = assemble(problem, description)
+    preview(request: ReportRequest) {
+      const report = assemble(request)
 
       if (report === null) return null
 
@@ -250,8 +260,8 @@ export function createReports(deps: ReportsDeps) {
       }
     },
 
-    async send(problem: ReportProblemChoice, description: string) {
-      const report = assemble(problem, description)
+    async send(request: ReportRequest) {
+      const report = assemble(request)
 
       return report === null ? null : sendAssembled(report)
     },

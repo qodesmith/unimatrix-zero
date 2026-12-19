@@ -19,14 +19,14 @@ export const reportHandlers = {
     problems: reports.problems(),
   }),
 
-  'reports.preview': ({problem, description}, {reports}) =>
-    problemFound(reports.preview(problem, description)),
+  'reports.preview': (request, {reports}) =>
+    problemFound(reports.preview(request)),
 
-  'reports.send': async ({problem, description}, {reports}) =>
-    problemFound(await reports.send(problem, description)),
+  'reports.send': async (request, {reports}) =>
+    problemFound(await reports.send(request)),
 
-  'reports.copy': async ({problem, description}, {reports}) => {
-    problemFound(await reports.copy(problem, description))
+  'reports.copy': async (request, {reports}) => {
+    problemFound(await reports.copy(request))
 
     return {}
   },

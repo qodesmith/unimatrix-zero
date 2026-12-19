@@ -114,7 +114,7 @@ export interface BuiltInTheme extends Theme {
   dark: ThemeTokens
 }
 
-const BuiltInThemeIdSchema = z.enum(['hearth'])
+export const BuiltInThemeIdSchema = z.enum(['hearth'])
 
 export const ThemeIdSchema = z.union([BuiltInThemeIdSchema, z.uuid()])
 

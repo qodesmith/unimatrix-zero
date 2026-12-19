@@ -3,10 +3,7 @@ import {reportsChannel, takeLaunch} from '#modules/shell-launch/main'
 import {DEV_MANIFEST} from '#modules/vendor-programs/main'
 import {app} from 'electron'
 
-/**
- * What the shell's loader says about this launch: the bundle's folders, its
- * product version and where Reports go. A dev run has no loader.
- */
+/** What the shell's loader says about this launch. A dev run has no loader. */
 export function readThisLaunch(mainDist: string) {
   const launch = takeLaunch(app)
 
@@ -14,6 +11,9 @@ export function readThisLaunch(mainDist: string) {
     bundle: bundleFolders(mainDist, launch ? process.resourcesPath : null),
     /** A dev run has only Electron's version. */
     appVersion: launch?.version ?? app.getVersion(),
-    reports: reportsChannel(launch, DEV_MANIFEST),
+    reports: {
+      channel: reportsChannel(launch, DEV_MANIFEST),
+      shellGeneration: launch?.generation ?? null,
+    },
   }
 }

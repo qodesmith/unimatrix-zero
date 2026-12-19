@@ -1,4 +1,4 @@
-import type {Report, ReportError} from './main'
+import type {Report, ReportError, ReportTree} from './main'
 
 import {CommandSchema} from '#modules/commands/main'
 import {fingerprintOf} from '#modules/diagnostics/main'
@@ -36,10 +36,26 @@ function reportError(fields: Partial<ReportError> = {}): ReportError {
   return {...error, fingerprint: fingerprintOf(error)}
 }
 
+const TREE: ReportTree = {
+  depth: 6,
+  turns: 9,
+  forks: 1,
+  canvasOrientation: 'horizontal',
+  chatOpen: true,
+  linkedFolder: true,
+  permissionMode: 'supervised',
+  skillsOn: 2,
+  mcpServersOn: 1,
+  pluginsOn: 0,
+  theme: 'custom',
+  themeMode: 'dark',
+}
+
 function report(fields: Partial<Report> = {}): Report {
   return {
     id: '0193b3c8-7d1a-7000-8000-000000000001',
     appVersion: '1.2.0',
+    shellGeneration: 3,
     electronVersion: '39.0.0',
     platform: 'darwin',
     arch: 'arm64',
@@ -49,6 +65,7 @@ function report(fields: Partial<Report> = {}): Report {
     lastCommand: 'tree.open',
     error: reportError(),
     description: null,
+    tree: TREE,
     ...fields,
   }
 }
@@ -65,6 +82,33 @@ describe('reportBody', () => {
     const sent = report({description: 'It froze after I opened a Tree.'})
 
     expect(jsonBlockOf(reportBody(sent))).toEqual(sent)
+  })
+
+  it('shows the shell generation beside the version, and the Tree’s shape under its own heading', () => {
+    const body = reportBody(report())
+
+    expect(body).toContain('- Version: `1.2.0` (shell `3`)')
+    expect(body).toContain(
+      [
+        '## The Tree',
+        '',
+        '- Depth: `6` Turns',
+        '- Turns: `9`',
+        '- Forks: `1`',
+        '- Canvas: `horizontal`, chat mode `open`',
+        '- Linked folder: `yes`',
+        '- Permission mode: `supervised`',
+        '- On: `2` Skills, `1` MCP servers, `0` Plugins',
+        '- Theme: `custom`, mode `dark`',
+      ].join('\n')
+    )
+  })
+
+  it('says when no Tree was open, and when a dev run had no shell', () => {
+    const body = reportBody(report({tree: null, shellGeneration: null}))
+
+    expect(body).toContain('- Version: `1.2.0` (no shell: a dev run)')
+    expect(body).toContain('## The Tree\n\nNo Tree was open.')
   })
 
   it('fences the description one backtick longer than its longest run, so Markdown and mentions in it stay text', () => {
@@ -94,6 +138,16 @@ describe('ReportSchema', () => {
       ReportSchema.safeParse(report({error: null, description: 'Stuck.'}))
         .success
     ).toBe(true)
+  })
+
+  it('refuses a Tree’s shape that carries anything but its counts, choices and switches', () => {
+    expect(
+      ReportSchema.safeParse(report({tree: {...TREE, skillsOn: -1}})).success
+    ).toBe(false)
+    expect(
+      ReportSchema.safeParse({...report(), tree: {...TREE, title: 'Taxes'}})
+        .success
+    ).toBe(false)
   })
 
   it('refuses a fingerprint the error’s own fields don’t make', () => {

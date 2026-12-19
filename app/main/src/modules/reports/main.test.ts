@@ -1,6 +1,7 @@
 import type {ReportsDeps} from './main'
 import type {DiagnosticEntry} from '@uz/contract/diagnostics'
 import type {ReportsChannel} from '@uz/contract/manifest'
+import type {ReportTree} from '@uz/contract/reports'
 
 import {ReportSchema} from '@uz/contract/reports'
 import fs from 'node:fs'
@@ -60,6 +61,8 @@ function reports(overrides: Partial<ReportsDeps> = {}) {
       platform: 'darwin',
       arch: 'arm64',
     },
+    shellGeneration: null,
+    openTree: () => null,
     vendorVersion: provider => (provider === 'claude' ? '2.1.307' : '0.163.0'),
     channel: undefined,
     fetch: async () => {
@@ -73,6 +76,25 @@ function reports(overrides: Partial<ReportsDeps> = {}) {
     sentFile,
     ...overrides,
   })
+}
+
+const OPEN_TREE: ReportTree = {
+  depth: 2,
+  turns: 2,
+  forks: 0,
+  canvasOrientation: 'vertical',
+  chatOpen: false,
+  linkedFolder: false,
+  permissionMode: 'full-access',
+  skillsOn: 0,
+  mcpServersOn: 0,
+  pluginsOn: 0,
+  theme: 'hearth',
+  themeMode: 'system',
+}
+
+function request(problem: string, description: string) {
+  return {problem, description, treeId: null, chatOpen: false}
 }
 
 function writeSent(
@@ -195,8 +217,9 @@ function oneProblem() {
   return problem?.fingerprint ?? ''
 }
 
-it('posts to the relay, on Send, the exact Report the preview showed, with the entry’s error, its Provider’s program version and what the user was doing, and links the issue', async () => {
+it('posts to the relay, on Send, the exact Report the preview showed, with the entry’s error, its Provider’s program version, what the user was doing, the shell generation and the open Tree, and links the issue', async () => {
   const fingerprint = oneProblem()
+  const treeId = crypto.randomUUID()
 
   let ids = 0
 
@@ -204,10 +227,20 @@ it('posts to the relay, on Send, the exact Report the preview showed, with the e
     channel: CHANNEL,
     fetch: filing(123),
     newId: () => `0000000${(ids += 1)}-0000-4000-8000-000000000000`,
+    shellGeneration: 3,
+    openTree: (id, chatOpen) =>
+      id === treeId ? {...OPEN_TREE, chatOpen} : null,
   })
 
-  const preview = sender.preview(fingerprint, '  It froze.\r\n')
-  const sent = await sender.send(fingerprint, '  It froze.\r\n')
+  const froze = {
+    problem: fingerprint,
+    description: '  It froze.\r\n',
+    treeId,
+    chatOpen: true,
+  }
+
+  const preview = sender.preview(froze)
+  const sent = await sender.send(froze)
 
   expect(sent).toEqual({
     status: 'sent',
@@ -226,6 +259,7 @@ it('posts to the relay, on Send, the exact Report the preview showed, with the e
   expect(postedReport()).toEqual({
     id: '00000001-0000-4000-8000-000000000000',
     appVersion: '1.2.0',
+    shellGeneration: 3,
     electronVersion: '45.4.1',
     platform: 'darwin',
     arch: 'arm64',
@@ -244,6 +278,7 @@ it('posts to the relay, on Send, the exact Report the preview showed, with the e
       fingerprint,
     },
     description: 'It froze.',
+    tree: {...OPEN_TREE, chatOpen: true},
   })
   expect(preview?.text).toBe(reportText(postedReport()))
 })
@@ -262,10 +297,10 @@ it('makes a new id for the next Report once a send succeeds, and keeps it throug
     newId: () => `0000000${(ids += 1)}-0000-4000-8000-000000000000`,
   })
 
-  await sender.send('none', 'First')
+  await sender.send(request('none', 'First'))
   refuse = false
-  await sender.send('none', 'First')
-  await sender.send(fingerprint, '')
+  await sender.send(request('none', 'First'))
+  await sender.send(request(fingerprint, ''))
 
   expect(posted.map((_, index) => postedReport(index).id)).toEqual([
     '00000001-0000-4000-8000-000000000000',
@@ -283,8 +318,8 @@ it('makes a new id for a different Report, even when the first was only copied',
     newId: () => `0000000${(ids += 1)}-0000-4000-8000-000000000000`,
   })
 
-  await sender.copy('none', 'First')
-  await sender.send('none', 'Second')
+  await sender.copy(request('none', 'First'))
+  await sender.send(request('none', 'Second'))
 
   expect(postedReport().id).toBe('00000002-0000-4000-8000-000000000000')
 })
@@ -295,7 +330,7 @@ it('links no issue while the manifest says issues can’t be opened', async () =
   const sent = await reports({
     channel: {...CHANNEL, issuesOpen: false},
     fetch: filing(123),
-  }).send(fingerprint, '')
+  }).send(request(fingerprint, ''))
 
   expect(sent).toEqual({status: 'sent', issue: 123, link: null})
 })
@@ -303,17 +338,17 @@ it('links no issue while the manifest says issues can’t be opened', async () =
 it('sends a problem once per version, saying which issue it went to, even after the app opens again', async () => {
   const fingerprint = oneProblem()
   const first = reports({channel: CHANNEL, fetch: filing(77)})
-  await first.send(fingerprint, '')
+  await first.send(request(fingerprint, ''))
 
-  const again = await first.send(fingerprint, 'Still broken.')
+  const again = await first.send(request(fingerprint, 'Still broken.'))
   const relaunched = reports({channel: CHANNEL, fetch: filing(78)})
 
   expect(again).toEqual({status: 'reported-before', issue: 77})
-  expect(await relaunched.send(fingerprint, '')).toEqual({
+  expect(await relaunched.send(request(fingerprint, ''))).toEqual({
     status: 'reported-before',
     issue: 77,
   })
-  expect(relaunched.preview(fingerprint, '')?.reported).toBe(77)
+  expect(relaunched.preview(request(fingerprint, ''))?.reported).toBe(77)
   expect(posted).toHaveLength(1)
 })
 
@@ -322,8 +357,7 @@ it('sends again a problem reported from another version', async () => {
   writeSent([{issue: 77, fingerprint, version: '1.1.0'}])
 
   const sent = await reports({channel: CHANNEL, fetch: filing(78)}).send(
-    fingerprint,
-    ''
+    request(fingerprint, '')
   )
 
   expect(sent).toMatchObject({status: 'sent', issue: 78})
@@ -336,7 +370,7 @@ it('sends nothing offline', async () => {
     channel: CHANNEL,
     fetch: filing(1),
     isOnline: () => false,
-  }).send(fingerprint, '')
+  }).send(request(fingerprint, ''))
 
   expect(sent).toEqual({status: 'not-sent', reason: 'offline'})
   expect(posted).toEqual([])
@@ -345,7 +379,7 @@ it('sends nothing offline', async () => {
 it('sends nothing while the manifest names no relay', async () => {
   const fingerprint = oneProblem()
 
-  const sent = await reports({fetch: filing(1)}).send(fingerprint, '')
+  const sent = await reports({fetch: filing(1)}).send(request(fingerprint, ''))
 
   expect(sent).toEqual({status: 'not-sent', reason: 'off'})
   expect(posted).toEqual([])
@@ -357,7 +391,7 @@ it('counts a relay’s 429 as refused', async () => {
   const sent = await reports({
     channel: CHANNEL,
     fetch: relayAnswering(async () => new Response(null, {status: 429})),
-  }).send(fingerprint, '')
+  }).send(request(fingerprint, ''))
 
   expect(sent).toEqual({status: 'not-sent', reason: 'refused'})
 })
@@ -368,7 +402,7 @@ it('counts an answer with no issue number as refused', async () => {
   const sent = await reports({
     channel: CHANNEL,
     fetch: relayAnswering(async () => new Response('<html>Hello</html>')),
-  }).send(fingerprint, '')
+  }).send(request(fingerprint, ''))
 
   expect(sent).toEqual({status: 'not-sent', reason: 'refused'})
 })
@@ -381,7 +415,7 @@ it('counts a relay it can’t reach as unreachable', async () => {
     fetch: relayAnswering(async () => {
       throw new TypeError('fetch failed')
     }),
-  }).send(fingerprint, '')
+  }).send(request(fingerprint, ''))
 
   expect(sent).toEqual({status: 'not-sent', reason: 'unreachable'})
 })
@@ -396,7 +430,7 @@ it('stops waiting for a relay that never answers, and counts it unreachable', as
       new Promise((_resolve, reject) => {
         signal?.addEventListener('abort', () => reject(signal.reason))
       }),
-  }).send(fingerprint, '')
+  }).send(request(fingerprint, ''))
 
   expect(sent).toEqual({status: 'not-sent', reason: 'unreachable'})
 })
@@ -408,8 +442,8 @@ it('makes a Report with no problem from what the user wrote and their last comma
     lastCommand: () => 'settings.update',
   })
 
-  const empty = sender.preview('none', ' \n ')
-  await sender.send('none', 'The sidebar is too narrow.')
+  const empty = sender.preview(request('none', ' \n '))
+  await sender.send(request('none', 'The sidebar is too narrow.'))
 
   expect(empty).toEqual({text: null, reported: null})
   expect(postedReport()).toMatchObject({
@@ -427,7 +461,7 @@ it('leaves out a last command an older version wrote that this one doesn’t hav
   const [problem] = reports().problems()
   const sender = reports({channel: CHANNEL, fetch: filing(4)})
 
-  await sender.send(problem?.fingerprint ?? '', '')
+  await sender.send(request(problem?.fingerprint ?? '', ''))
 
   expect(postedReport()).toMatchObject({
     group: 'idle-or-background',
@@ -440,8 +474,8 @@ it('makes no Report of a problem gone from Diagnostics', async () => {
   entries = []
   const sender = reports({channel: CHANNEL, fetch: filing(4)})
 
-  expect(sender.preview(fingerprint, '')).toBeNull()
-  expect(await sender.send(fingerprint, '')).toBeNull()
+  expect(sender.preview(request(fingerprint, ''))).toBeNull()
+  expect(await sender.send(request(fingerprint, ''))).toBeNull()
   expect(posted).toEqual([])
 })
 
@@ -458,9 +492,11 @@ it('copies the text the preview shows', async () => {
     },
   })
 
-  await sender.copy(fingerprint, 'It froze.')
+  await sender.copy(request(fingerprint, 'It froze.'))
 
-  expect(copied).toEqual([sender.preview(fingerprint, 'It froze.')?.text])
+  expect(copied).toEqual([
+    sender.preview(request(fingerprint, 'It froze.'))?.text,
+  ])
 })
 
 function sentFingerprints(count: number) {
@@ -475,7 +511,9 @@ it('keeps the oldest sent Report while the record holds 100', async () => {
   const fingerprint = oneProblem()
   writeSent(sentFingerprints(99))
 
-  await reports({channel: CHANNEL, fetch: filing(500)}).send(fingerprint, '')
+  await reports({channel: CHANNEL, fetch: filing(500)}).send(
+    request(fingerprint, '')
+  )
 
   const kept = JSON.parse(fs.readFileSync(sentFile, 'utf8'))
   expect(kept).toHaveLength(100)
@@ -486,7 +524,9 @@ it('drops the oldest sent Report past 100, keeping the newest', async () => {
   const fingerprint = oneProblem()
   writeSent(sentFingerprints(100))
 
-  await reports({channel: CHANNEL, fetch: filing(500)}).send(fingerprint, '')
+  await reports({channel: CHANNEL, fetch: filing(500)}).send(
+    request(fingerprint, '')
+  )
 
   const kept = JSON.parse(fs.readFileSync(sentFile, 'utf8'))
   expect(kept).toHaveLength(100)
@@ -500,7 +540,7 @@ it('reads a damaged record of sent Reports as empty, and writes it again on the 
   const sender = reports({channel: CHANNEL, fetch: filing(78)})
 
   expect(sender.problems()[0]?.reported).toBeNull()
-  expect(await sender.send(fingerprint, '')).toMatchObject({issue: 78})
+  expect(await sender.send(request(fingerprint, ''))).toMatchObject({issue: 78})
   expect(sender.problems()[0]?.reported).toBe(78)
 })
 
@@ -511,7 +551,7 @@ it('still says it sent a Report it couldn’t record, since the issue is filed',
     channel: CHANNEL,
     fetch: filing(78),
     sentFile: path.join(root, 'gone', 'sent-reports.json'),
-  }).send(fingerprint, '')
+  }).send(request(fingerprint, ''))
 
   expect(sent).toMatchObject({status: 'sent', issue: 78})
 })
