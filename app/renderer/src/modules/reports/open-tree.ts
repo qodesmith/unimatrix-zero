@@ -16,7 +16,7 @@ const openTree = new Store<OpenTree>(NO_TREE)
  * Call it when a Tree is chosen, before its canvas renders: a canvas that
  * throws on its first render never runs its effects.
  */
-export function nameOpenTree(treeId: string) {
+export function setOpenTreeForReports(treeId: string) {
   openTree.setState(current =>
     current.treeId === treeId ? current : {treeId, chatOpen: false}
   )

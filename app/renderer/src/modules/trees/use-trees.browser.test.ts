@@ -44,10 +44,10 @@ function Canvas({treeId, throws}: {treeId: string; throws: boolean}) {
 
 interface TestWindowProps {
   treeToOpen: () => string
-  throwing: string | null
+  throwingTreeId: string | null
 }
 
-function TestWindow({treeToOpen, throwing}: TestWindowProps) {
+function TestWindow({treeToOpen, throwingTreeId}: TestWindowProps) {
   const {trees, openTree, open, openFromSearch, create} = useTrees()
 
   const run: Record<Opener, () => Promise<void>> = {
@@ -69,7 +69,7 @@ function TestWindow({treeToOpen, throwing}: TestWindowProps) {
       createElement(Canvas, {
         key: openTree.id,
         treeId: openTree.id,
-        throws: openTree.id === throwing,
+        throws: openTree.id === throwingTreeId,
       }),
   ]
 }
@@ -113,7 +113,7 @@ async function openWindow({secondThrows = false} = {}) {
   await render(
     createElement(TestWindow, {
       treeToOpen: () => target,
-      throwing: secondThrows ? second.id : null,
+      throwingTreeId: secondThrows ? second.id : null,
     }),
     // React's default reports to the window here, which fails the Vitest run.
     {createRootOptions: {onUncaughtError: () => atError.push(openTreeNow())}}

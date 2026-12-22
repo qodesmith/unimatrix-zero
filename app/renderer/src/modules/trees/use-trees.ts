@@ -2,7 +2,7 @@ import type {Command} from '@uz/contract/commands'
 import type {Collection, Tree} from '@uz/contract/trees'
 
 import {bridge} from '#modules/bridge/main'
-import {nameOpenTree} from '#modules/reports/main'
+import {setOpenTreeForReports} from '#modules/reports/main'
 import {useEffect, useState} from 'react'
 
 import {applyEvent, sortTrees} from './apply-event'
@@ -78,7 +78,7 @@ export function useTrees() {
   }
 
   function show(treeId: string) {
-    nameOpenTree(treeId)
+    setOpenTreeForReports(treeId)
     setOpenTreeId(treeId)
   }
 
