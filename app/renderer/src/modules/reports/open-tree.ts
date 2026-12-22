@@ -52,7 +52,7 @@ export function useTreeOpenForReports(treeId: string) {
 /** The canvas says whether chat mode is open, until it goes. */
 export function useChatOpenForReports(treeId: string, chatOpen: boolean) {
   useEffect(() => {
-    changeFromCanvas(treeId, () => ({treeId, chatOpen}))
+    changeFromCanvas(treeId, current => ({...current, chatOpen}))
 
     return () =>
       changeFromCanvas(treeId, current => ({...current, chatOpen: false}))

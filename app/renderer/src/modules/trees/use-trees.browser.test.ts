@@ -10,7 +10,7 @@ import {
 } from '#modules/reports/main'
 import {fromPartial} from '@total-typescript/shoehorn'
 import {createElement, useState} from 'react'
-import {expect, it, vi} from 'vitest'
+import {expect, it} from 'vitest'
 import {render} from 'vitest-browser-react'
 import {page} from 'vitest/browser'
 
@@ -42,18 +42,17 @@ function Canvas({treeId, throws}: {treeId: string; throws: boolean}) {
   )
 }
 
-interface WindowProps {
-  /** The Tree each opener opens; New Tree always creates the second. */
-  target: () => string
+interface TestWindowProps {
+  treeToOpen: () => string
   throwing: string | null
 }
 
-function Window({target, throwing}: WindowProps) {
+function TestWindow({treeToOpen, throwing}: TestWindowProps) {
   const {trees, openTree, open, openFromSearch, create} = useTrees()
 
   const run: Record<Opener, () => Promise<void>> = {
-    Sidebar: async () => open(target()),
-    Search: async () => openFromSearch(target(), null, ''),
+    Sidebar: async () => open(treeToOpen()),
+    Search: async () => openFromSearch(treeToOpen(), null, ''),
     'New Tree': create,
   }
 
@@ -112,8 +111,8 @@ async function openWindow({secondThrows = false} = {}) {
   })
 
   await render(
-    createElement(Window, {
-      target: () => target,
+    createElement(TestWindow, {
+      treeToOpen: () => target,
       throwing: secondThrows ? second.id : null,
     }),
     // React's default reports to the window here, which fails the Vitest run.
@@ -154,18 +153,6 @@ it.each(OPENERS)(
       .toEqual([{treeId: second.id, chatOpen: false}])
   }
 )
-
-it('keeps chat mode open when the open Tree is opened again', async () => {
-  const {first, open, openInChatMode} = await openWindow()
-  const send = vi.spyOn(globalThis.window.uz, 'send')
-
-  await openInChatMode(first)
-  send.mockClear()
-  await open(first, 'Search')
-  await expect.poll(() => send.mock.settledResults.length).toBe(1)
-
-  expect(openTreeNow()).toEqual({treeId: first.id, chatOpen: true})
-})
 
 it('names no Tree once the open one is deleted, and names it again when it is restored', async () => {
   const {first, publish, openInChatMode} = await openWindow()

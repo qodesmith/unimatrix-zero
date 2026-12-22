@@ -24,3 +24,16 @@ it('keeps naming the Tree just chosen when the old canvas’s effects run late, 
   await oldCanvas.unmount()
   expect(openTreeNow()).toEqual({treeId: chosenTreeId, chatOpen: false})
 })
+
+it('keeps chat mode open when the open Tree is chosen again', async () => {
+  const treeId = crypto.randomUUID()
+
+  nameOpenTree(treeId)
+  await renderHook(() => {
+    useTreeOpenForReports(treeId)
+    useChatOpenForReports(treeId, true)
+  })
+  nameOpenTree(treeId)
+
+  expect(openTreeNow()).toEqual({treeId, chatOpen: true})
+})
