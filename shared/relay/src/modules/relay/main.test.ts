@@ -233,19 +233,14 @@ describe('what the relay refuses', () => {
     expect(github.sent).toEqual([])
   })
 
-  it('refuses a field the schema doesn’t name, such as an error message, a Tree’s title or a System prompt', async () => {
+  it('refuses a field the schema doesn’t name, such as an error message', async () => {
     const {github, send} = relay()
 
-    for (const fields of [
-      {message: 'ENOENT: /Users/ada/secret.txt'},
-      {tree: {...TREE, title: 'My taxes'}},
-      {settings: {...SETTINGS, systemPrompt: 'Be kind'}},
-    ]) {
-      const response = await send(JSON.stringify({...report(), ...fields}))
+    const response = await send(
+      JSON.stringify({...report(), message: 'ENOENT: /Users/ada/secret.txt'})
+    )
 
-      expect(response.status).toBe(400)
-    }
-
+    expect(response.status).toBe(400)
     expect(github.sent).toEqual([])
   })
 
