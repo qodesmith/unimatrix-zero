@@ -76,7 +76,6 @@ const LIGHT: ReportSettings = {
   themeMode: 'light',
 }
 
-/** The database once it's open, holding one Tree. */
 function openedReader(overrides: Partial<ReportReader> = {}): ReportReader {
   return {
     settings: () => LIGHT,
@@ -479,17 +478,6 @@ function recordedParts(diagnostics: ReturnType<typeof launch>) {
   return exported(diagnostics).map(({settings, tree}) => ({settings, tree}))
 }
 
-it('records with a failed Reply the Settings and its own Tree’s shape, chat mode unknown', () => {
-  const diagnostics = launch()
-  diagnostics.readFrom(openedReader())
-
-  diagnostics.replyFinished(DISK_FULL)
-
-  expect(recordedParts(diagnostics)).toEqual([
-    {settings: LIGHT, tree: {...TREE, chatOpen: null}},
-  ])
-})
-
 it('records with a window error the Tree the window had open, and only the Settings with none open or one that’s gone', () => {
   const diagnostics = launch()
   diagnostics.readFrom(openedReader())
@@ -560,16 +548,19 @@ function fails(): never {
   throw new Error('The database is closed')
 }
 
-it('still records an error whose Settings or Tree can’t be read, without that part', () => {
+it('records with a failed Reply the Settings and its own Tree’s shape, chat mode unknown, and leaves out only the part it can’t read', () => {
   const diagnostics = launch()
+  diagnostics.readFrom(openedReader())
+  diagnostics.replyFinished(DISK_FULL)
   diagnostics.readFrom(openedReader({tree: fails}))
   diagnostics.replyFinished(DISK_FULL)
   diagnostics.readFrom(openedReader({settings: fails}))
   diagnostics.replyFinished(DISK_FULL)
 
   expect(recordedParts(diagnostics)).toEqual([
+    {settings: LIGHT, tree: {...TREE, chatOpen: null}},
     {settings: LIGHT, tree: 'not-recorded'},
-    {settings: 'not-recorded', tree: TREE},
+    {settings: 'not-recorded', tree: {...TREE, chatOpen: null}},
   ])
 })
 
@@ -603,6 +594,10 @@ it('lists every entry an older version wrote, its Settings and Tree not recorded
       settings: 'not-recorded',
       tree: 'not-recorded',
     }),
-    expect.objectContaining({errorClass: 'TypeError'}),
+    expect.objectContaining({
+      errorClass: 'TypeError',
+      settings: 'not-recorded',
+      tree: 'not-recorded',
+    }),
   ])
 })

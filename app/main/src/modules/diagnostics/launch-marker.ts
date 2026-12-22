@@ -40,8 +40,13 @@ export function replaceMarker(folder: string, launch: Launch): Launch | null {
   return unclean
 }
 
+/** Whole or not at all: a half-written marker would hide an unclean quit. */
 export function writeMarker(folder: string, launch: Launch) {
-  fs.writeFileSync(markerOf(folder), JSON.stringify(launch))
+  const file = markerOf(folder)
+  const temporary = `${file}.tmp`
+
+  fs.writeFileSync(temporary, JSON.stringify(launch))
+  fs.renameSync(temporary, file)
 }
 
 export function removeMarker(folder: string) {

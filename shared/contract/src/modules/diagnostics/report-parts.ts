@@ -6,7 +6,7 @@ import {z} from 'zod'
 const CountSchema = z.int().nonnegative()
 
 /** The Settings a Report names, read at the same moment as its Tree. */
-export const ReportSettingsSchema = z.strictObject({
+const ReportSettingsSchema = z.strictObject({
   canvasOrientation: CanvasOrientationSchema,
   /** A user's own Theme is `custom`: its name is theirs. */
   theme: z.union([BuiltInThemeIdSchema, z.literal('custom')]),
@@ -19,7 +19,7 @@ export type ReportSettings = z.infer<typeof ReportSettingsSchema>
  * A Tree's shape (ADR 0017): counts, choices and switches, never a title, a
  * name or a path.
  */
-export const ReportTreeSchema = z.strictObject({
+const ReportTreeSchema = z.strictObject({
   /** The most Turns on one Thread. */
   depth: CountSchema,
   turns: CountSchema,
@@ -37,4 +37,11 @@ export const ReportTreeSchema = z.strictObject({
 
 export type ReportTree = z.infer<typeof ReportTreeSchema>
 
-export const NotRecordedSchema = z.literal('not-recorded')
+const NotRecordedSchema = z.literal('not-recorded')
+
+export const RecordedSettingsSchema = z.union([
+  ReportSettingsSchema,
+  NotRecordedSchema,
+])
+
+export const RecordedTreeSchema = z.union([ReportTreeSchema, NotRecordedSchema])

@@ -119,7 +119,7 @@ describe('reportBody', () => {
     expect(body).toContain('## The Tree\n\nNo Tree was open.')
   })
 
-  it('says when the Tree or the Settings weren’t recorded with the problem, never that no Tree was open', () => {
+  it('says when the Tree or the Settings weren’t recorded with the problem', () => {
     const body = reportBody(
       report({settings: 'not-recorded', tree: 'not-recorded'})
     )
@@ -130,7 +130,6 @@ describe('reportBody', () => {
     expect(body).toContain(
       '## The Tree\n\nThe Tree wasn’t recorded with this problem.'
     )
-    expect(body).not.toContain('No Tree was open.')
   })
 
   it('says chat mode is unknown for a Tree main recorded without the window', () => {

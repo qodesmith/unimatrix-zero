@@ -11,8 +11,8 @@ import {app, clipboard, net} from 'electron'
 import {randomUUID} from 'node:crypto'
 import path from 'node:path'
 
-/** Diagnostics records each error with what the reader reads at that moment. */
-export function readReportsFrom(
+/** Diagnostics and Reports read the Settings and Trees through one reader. */
+export function connectReportReader(
   diagnostics: Diagnostics,
   {
     db,

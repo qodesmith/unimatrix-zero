@@ -72,7 +72,7 @@ import path from 'node:path'
 import {createDataTools} from './data-tools'
 import {hostHandlers} from './host-handlers'
 import {startMainDiagnostics} from './main-diagnostics'
-import {readReportsFrom, startReports} from './main-reports'
+import {connectReportReader, startReports} from './main-reports'
 import {listenForOpenedFiles} from './opened-files'
 import {createProviderConnections} from './provider-connections'
 import {openThenQuitWork} from './quit-work'
@@ -202,7 +202,7 @@ function openWindow(db: Database, diagnostics: Diagnostics) {
   })
 
   const trees = createTrees(db)
-  const reportReader = readReportsFrom(diagnostics, {db, trees, settings})
+  const reportReader = connectReportReader(diagnostics, {db, trees, settings})
   attachments.makeTreeLinks(trees.list().map(({id}) => id))
   const treeRows = createTreeRows(trees, hub.publish)
 

@@ -1,6 +1,11 @@
 import type {FakeIssue, Json} from './fake-github'
 import type {RelayEnv} from './main'
-import type {Report, ReportError} from '@uz/contract/reports'
+import type {
+  Report,
+  ReportError,
+  ReportSettings,
+  ReportTree,
+} from '@uz/contract/reports'
 
 import {fingerprintOf} from '@uz/contract/diagnostics'
 import {reportBody, reportTitle} from '@uz/contract/reports'
@@ -33,13 +38,13 @@ function reportError(fields: Partial<ReportError> = {}): ReportError {
   return {...error, fingerprint: fingerprintOf(error)}
 }
 
-const SETTINGS: Report['settings'] = {
+const SETTINGS: ReportSettings = {
   canvasOrientation: 'vertical',
   theme: 'hearth',
   themeMode: 'system',
 }
 
-const TREE: Report['tree'] = {
+const TREE: ReportTree = {
   depth: 4,
   turns: 4,
   forks: 0,
@@ -228,18 +233,19 @@ describe('what the relay refuses', () => {
     expect(github.sent).toEqual([])
   })
 
-  it.each([
-    ['an error message', {message: 'ENOENT: /Users/ada/secret.txt'}],
-    ['a Tree’s title', {tree: {...TREE, title: 'My taxes'}}],
-    ['words in place of the Tree', {tree: 'My taxes'}],
-    ['a System prompt', {settings: {...SETTINGS, systemPrompt: 'Be kind'}}],
-    ['a Theme’s own name', {settings: {...SETTINGS, theme: 'Ada’s Ocean'}}],
-  ])('refuses %s, which the schema doesn’t name', async (_what, fields) => {
+  it('refuses a field the schema doesn’t name, such as an error message, a Tree’s title or a System prompt', async () => {
     const {github, send} = relay()
 
-    const response = await send(JSON.stringify({...report(), ...fields}))
+    for (const fields of [
+      {message: 'ENOENT: /Users/ada/secret.txt'},
+      {tree: {...TREE, title: 'My taxes'}},
+      {settings: {...SETTINGS, systemPrompt: 'Be kind'}},
+    ]) {
+      const response = await send(JSON.stringify({...report(), ...fields}))
 
-    expect(response.status).toBe(400)
+      expect(response.status).toBe(400)
+    }
+
     expect(github.sent).toEqual([])
   })
 

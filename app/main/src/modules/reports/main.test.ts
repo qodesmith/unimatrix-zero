@@ -316,7 +316,7 @@ it('sends a problem with no Tree recorded as not recorded, whatever Tree is open
       errorClass: null,
       code: 'disk-full',
       frames: [],
-      settings: SETTINGS_THEN,
+      settings: {...SETTINGS_THEN, themeMode: 'light'},
     })
   )
 
@@ -334,7 +334,7 @@ it('sends a problem with no Tree recorded as not recorded, whatever Tree is open
   })
 
   expect(postedReport()).toMatchObject({
-    settings: SETTINGS_THEN,
+    settings: {...SETTINGS_THEN, themeMode: 'light'},
     tree: 'not-recorded',
   })
 })

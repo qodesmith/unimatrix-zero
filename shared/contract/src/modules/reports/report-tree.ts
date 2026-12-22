@@ -1,25 +1,16 @@
-import type {ReportSettings, ReportTree} from '#modules/diagnostics/main'
+import type {RecordedSettingsSchema} from '#modules/diagnostics/main'
 
-import {
-  NotRecordedSchema,
-  ReportSettingsSchema,
-  ReportTreeSchema,
-} from '#modules/diagnostics/main'
+import {RecordedTreeSchema} from '#modules/diagnostics/main'
 import {z} from 'zod'
 
-/** `not-recorded` for a problem whose entry in Diagnostics holds none. */
-export const ReportedSettingsSchema = z.union([
-  ReportSettingsSchema,
-  NotRecordedSchema,
-])
-
 export const ReportedTreeSchema = z.union([
-  ReportTreeSchema,
-  NotRecordedSchema,
+  RecordedTreeSchema,
   z.literal('none-open'),
 ])
 
-export function settingsSection(settings: ReportSettings | 'not-recorded') {
+export function settingsSection(
+  settings: z.infer<typeof RecordedSettingsSchema>
+) {
   if (settings === 'not-recorded') {
     return '## The Settings\n\nThe Settings weren’t recorded with this problem.'
   }
@@ -38,7 +29,7 @@ function chatMode(chatOpen: boolean | null) {
   return chatOpen ? 'open' : 'closed'
 }
 
-export function treeSection(tree: ReportTree | 'not-recorded' | 'none-open') {
+export function treeSection(tree: z.infer<typeof ReportedTreeSchema>) {
   if (tree === 'none-open') return '## The Tree\n\nNo Tree was open.'
 
   if (tree === 'not-recorded') {

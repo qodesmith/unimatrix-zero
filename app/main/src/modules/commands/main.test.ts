@@ -4133,8 +4133,8 @@ describe('Reports', () => {
       tree: 'none-open',
     })
     expect(
-      (await previewed({treeId: crypto.randomUUID(), chatOpen: true})).tree
-    ).toBe('none-open')
+      await previewed({treeId: crypto.randomUUID(), chatOpen: true})
+    ).toMatchObject({settings: {theme: 'hearth'}, tree: 'none-open'})
   })
 
   it('describes a window error as it was when it happened, after the user opens another Tree and changes the Theme mode', async () => {

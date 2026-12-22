@@ -162,7 +162,7 @@ function Included() {
         ))}
       </ul>
       <p className="mt-1 text-muted-foreground">
-        For a problem in the list, the Tree and your settings are as they were
+        For a problem in the list, the Tree and your Settings are as they were
         when it happened, not as they are now.
       </p>
       <p className="mt-1 text-muted-foreground">

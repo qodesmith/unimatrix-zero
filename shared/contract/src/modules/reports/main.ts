@@ -3,6 +3,7 @@ import {
   CommandNameSchema,
   DiagnosticEntrySchema,
   FingerprintSchema,
+  RecordedSettingsSchema,
   VersionSchema,
   fingerprintKeyOf,
   fingerprintOf,
@@ -12,12 +13,7 @@ import {z} from 'zod'
 
 import {DescriptionSchema, fenced} from './description'
 import {ReportGroupSchema} from './groups'
-import {
-  ReportedSettingsSchema,
-  ReportedTreeSchema,
-  settingsSection,
-  treeSection,
-} from './report-tree'
+import {ReportedTreeSchema, settingsSection, treeSection} from './report-tree'
 
 export {
   DESCRIPTION_MAX_LENGTH,
@@ -71,7 +67,7 @@ export const ReportSchema = z
      * Both from when the picked problem happened, or from now with none
      * picked.
      */
-    settings: ReportedSettingsSchema,
+    settings: RecordedSettingsSchema,
     tree: ReportedTreeSchema,
   })
   .refine(({error, description}) => error !== null || description !== null, {
