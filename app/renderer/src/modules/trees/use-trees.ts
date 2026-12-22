@@ -2,6 +2,7 @@ import type {Command} from '@uz/contract/commands'
 import type {Collection, Tree} from '@uz/contract/trees'
 
 import {bridge} from '#modules/bridge/main'
+import {nameOpenTree} from '#modules/reports/main'
 import {useEffect, useState} from 'react'
 
 import {applyEvent, sortTrees} from './apply-event'
@@ -76,11 +77,16 @@ export function useTrees() {
     return outcome.ok ? outcome.value : null
   }
 
+  function show(treeId: string) {
+    nameOpenTree(treeId)
+    setOpenTreeId(treeId)
+  }
+
   async function open(treeId: string) {
     const tree = await run({type: 'tree.open', treeId})
 
     if (tree) {
-      setOpenTreeId(tree.id)
+      show(tree.id)
       setSearchMark(null)
     }
   }
@@ -98,7 +104,7 @@ export function useTrees() {
 
     if (!tree) return
 
-    setOpenTreeId(tree.id)
+    show(tree.id)
     setSearchMark(was =>
       turnId === null
         ? null
@@ -109,7 +115,7 @@ export function useTrees() {
   async function create() {
     const tree = await run({type: 'tree.create'})
 
-    if (tree) setOpenTreeId(tree.id)
+    if (tree) show(tree.id)
   }
 
   async function rename(treeId: string, title: string) {

@@ -167,7 +167,7 @@ function TreeCanvas({
     follow: followFromChat,
   } = useChatSlideout(index)
 
-  useChatOpenForReports(chatOpen)
+  useChatOpenForReports(treeId, chatOpen)
 
   const [hoverTurnId, setHoverTurnId] = useState<string | null>(null)
   const [inputToFocus, setInputToFocus] = useState<string | null>(null)

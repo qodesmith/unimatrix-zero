@@ -1,6 +1,7 @@
 export type {ReportFor} from './problems'
 
 export {
+  nameOpenTree,
   openTreeNow,
   useChatOpenForReports,
   useTreeOpenForReports,
