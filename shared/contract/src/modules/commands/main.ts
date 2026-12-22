@@ -49,6 +49,8 @@ export type {
   ExportOptions,
 } from './exports'
 
+export type {OpenTree} from './open-tree'
+
 export type {
   ReportProblem,
   ReportProblemChoice,

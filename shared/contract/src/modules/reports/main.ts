@@ -3,6 +3,7 @@ import {
   CommandNameSchema,
   DiagnosticEntrySchema,
   FingerprintSchema,
+  RecordedSettingsSchema,
   VersionSchema,
   fingerprintKeyOf,
   fingerprintOf,
@@ -12,7 +13,7 @@ import {z} from 'zod'
 
 import {DescriptionSchema, fenced} from './description'
 import {ReportGroupSchema} from './groups'
-import {ReportTreeSchema, treeSection} from './report-tree'
+import {ReportedTreeSchema, settingsSection, treeSection} from './report-tree'
 
 export {
   DESCRIPTION_MAX_LENGTH,
@@ -24,9 +25,7 @@ export type {ReportGroup} from './groups'
 
 export {ReportGroupSchema, groupOf, tellsWhatUserWasDoing} from './groups'
 
-export type {ReportTree} from './report-tree'
-
-export {ReportTreeSchema} from './report-tree'
+export type {ReportSettings, ReportTree} from '#modules/diagnostics/main'
 
 export const ReportErrorSchema = DiagnosticEntrySchema.pick({
   process: true,
@@ -47,8 +46,9 @@ export type ReportError = z.infer<typeof ReportErrorSchema>
 
 /**
  * What a Report sends (ADR 0017): versions, enum values, integers, the app's
- * own stack frames, the shape of the open Tree and the description the user
- * wrote. Never a message, a name, a path or a Setting's free text.
+ * own stack frames, the Tree's shape and the Settings beside it, and the
+ * description the user wrote. Never a message, a name, a path or a Setting's
+ * free text.
  */
 export const ReportSchema = z
   .strictObject({
@@ -63,8 +63,12 @@ export const ReportSchema = z
     lastCommand: CommandNameSchema.nullable(),
     error: ReportErrorSchema.nullable(),
     description: DescriptionSchema.nullable(),
-    /** Null when no Tree was open. */
-    tree: ReportTreeSchema.nullable(),
+    /**
+     * Both from when the picked problem happened, or from now with none
+     * picked.
+     */
+    settings: RecordedSettingsSchema,
+    tree: ReportedTreeSchema,
   })
   .refine(({error, description}) => error !== null || description !== null, {
     message: 'A Report with no error needs a description.',
@@ -190,6 +194,7 @@ export function reportBody(report: Report): string {
     errorSection(parsed.error),
     reportDescription(parsed),
     appSection(parsed),
+    settingsSection(parsed.settings),
     treeSection(parsed.tree),
     '## The Report',
     fenced(JSON.stringify(parsed, null, 2), 'json'),

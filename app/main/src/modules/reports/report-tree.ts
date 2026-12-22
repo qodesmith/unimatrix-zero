@@ -1,5 +1,5 @@
 import type {Database} from '#modules/database/main'
-import type {ReportTree} from '@uz/contract/reports'
+import type {ReportSettings, ReportTree} from '@uz/contract/reports'
 import type {Settings} from '@uz/contract/settings'
 import type {Tree} from '@uz/contract/trees'
 
@@ -9,7 +9,7 @@ import {eq} from 'drizzle-orm'
 
 const {prompts, replies} = schema
 
-interface ReportTreeDeps {
+interface ReportReaderDeps {
   db: Database
   tree: (id: string) => Tree | null
   settings: () => Settings
@@ -54,30 +54,47 @@ function turnCounts(db: Database, treeId: string) {
   return {depth, turns: promptRows.length + replyRows.length, forks}
 }
 
-/** Reads the open Tree for a Report from the database and Settings. */
-export function readReportTree({db, tree, settings}: ReportTreeDeps) {
-  return (treeId: string, chatOpen: boolean): ReportTree | null => {
-    const found = tree(treeId)
+export interface ReportReader {
+  settings: () => ReportSettings
+  /** Null for a Tree that no longer exists. */
+  tree: (treeId: string, chatOpen: boolean | null) => ReportTree | null
+}
 
-    if (found === null) return null
+/** Reads a Report's Settings and Tree as they are now. */
+export function createReportReader({
+  db,
+  tree,
+  settings,
+}: ReportReaderDeps): ReportReader {
+  return {
+    settings() {
+      const {canvasOrientation, themeId, themeMode} = settings()
+      const builtIn = BuiltInThemeIdSchema.safeParse(themeId)
 
-    const {canvasOrientation, themeId, themeMode, permissionMode} = settings()
-    const builtIn = BuiltInThemeIdSchema.safeParse(themeId)
+      return {
+        canvasOrientation,
+        theme: builtIn.success ? builtIn.data : 'custom',
+        themeMode,
+      }
+    },
 
-    return {
-      ...turnCounts(db, treeId),
-      canvasOrientation,
-      chatOpen,
-      linkedFolder: found.linkedFolder !== null,
-      permissionMode: found.permissionMode ?? permissionMode,
-      skillsOn:
-        found.folderSkills.length +
-        found.pluginSkills.length +
-        found.ownSkills.filter(({on}) => on).length,
-      mcpServersOn: found.mcpServerIds.length,
-      pluginsOn: found.wholePluginIds.length,
-      theme: builtIn.success ? builtIn.data : 'custom',
-      themeMode,
-    }
+    tree(treeId, chatOpen) {
+      const found = tree(treeId)
+
+      if (found === null) return null
+
+      return {
+        ...turnCounts(db, treeId),
+        chatOpen,
+        linkedFolder: found.linkedFolder !== null,
+        permissionMode: found.permissionMode ?? settings().permissionMode,
+        skillsOn:
+          found.folderSkills.length +
+          found.pluginSkills.length +
+          found.ownSkills.filter(({on}) => on).length,
+        mcpServersOn: found.mcpServerIds.length,
+        pluginsOn: found.wholePluginIds.length,
+      }
+    },
   }
 }

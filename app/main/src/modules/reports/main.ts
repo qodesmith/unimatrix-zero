@@ -1,5 +1,7 @@
 import type {Fetch} from './relay'
+import type {ReportReader} from './report-tree'
 import type {
+  OpenTree,
   ReportProblem,
   ReportProblemChoice,
   ReportRequest,
@@ -8,7 +10,7 @@ import type {
 import type {About, DiagnosticEntry} from '@uz/contract/diagnostics'
 import type {ReportsChannel} from '@uz/contract/manifest'
 import type {ProviderId} from '@uz/contract/providers'
-import type {Report, ReportError, ReportTree} from '@uz/contract/reports'
+import type {Report, ReportError} from '@uz/contract/reports'
 import type {Clipboard} from 'electron'
 
 import {CommandSchema} from '@uz/contract/commands'
@@ -19,14 +21,15 @@ import {RELAY_TIMEOUT_MS, postReport} from './relay'
 import {reportText} from './report-text'
 import {sentRecord} from './sent-record'
 
-export {readReportTree} from './report-tree'
+export type {ReportReader} from './report-tree'
+
+export {createReportReader} from './report-tree'
 
 export interface ReportsDeps {
   entries: () => DiagnosticEntry[]
   about: About
   shellGeneration: number | null
-  /** Null for a Tree that no longer exists. */
-  openTree: (treeId: string, chatOpen: boolean) => ReportTree | null
+  reader: ReportReader
   vendorVersion: (provider: ProviderId) => string
   /** The manifest's `reports` field: absent is the kill switch. */
   channel: ReportsChannel | undefined
@@ -121,9 +124,22 @@ export function createReports(deps: ReportsDeps) {
     return listed
   }
 
-  function fromProblem(problem: ReportProblemChoice) {
+  function treeNow({treeId, chatOpen}: OpenTree): Report['tree'] {
+    if (treeId === null) return 'none-open'
+
+    return deps.reader.tree(treeId, chatOpen) ?? 'none-open'
+  }
+
+  /** A picked problem never takes the Settings or the Tree from now. */
+  function fromProblem(problem: ReportProblemChoice, openTree: OpenTree) {
     if (problem === 'none') {
-      return {provider: null, lastCommand: deps.lastCommand(), error: null}
+      return {
+        provider: null,
+        lastCommand: deps.lastCommand(),
+        error: null,
+        settings: deps.reader.settings(),
+        tree: treeNow(openTree),
+      }
     }
 
     const entry = newestFirst(deps.entries()).find(
@@ -136,6 +152,8 @@ export function createReports(deps: ReportsDeps) {
       provider: entry.provider,
       lastCommand: entry.lastCommand,
       error: errorOf(entry),
+      settings: entry.settings,
+      tree: entry.tree,
     }
   }
 
@@ -143,10 +161,9 @@ export function createReports(deps: ReportsDeps) {
   function assemble({
     problem,
     description,
-    treeId,
-    chatOpen,
+    ...openTree
   }: ReportRequest): Report | null {
-    const picked = fromProblem(problem)
+    const picked = fromProblem(problem, openTree)
 
     if (picked === null) return null
 
@@ -174,7 +191,8 @@ export function createReports(deps: ReportsDeps) {
       lastCommand,
       error: picked.error,
       description: cleaned,
-      tree: treeId === null ? null : deps.openTree(treeId, chatOpen),
+      settings: picked.settings,
+      tree: picked.tree,
     }
   }
 

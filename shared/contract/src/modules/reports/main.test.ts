@@ -1,4 +1,4 @@
-import type {Report, ReportError, ReportTree} from './main'
+import type {Report, ReportError, ReportSettings, ReportTree} from './main'
 
 import {CommandSchema} from '#modules/commands/main'
 import {fingerprintOf} from '#modules/diagnostics/main'
@@ -36,19 +36,22 @@ function reportError(fields: Partial<ReportError> = {}): ReportError {
   return {...error, fingerprint: fingerprintOf(error)}
 }
 
+const SETTINGS: ReportSettings = {
+  canvasOrientation: 'horizontal',
+  theme: 'custom',
+  themeMode: 'dark',
+}
+
 const TREE: ReportTree = {
   depth: 6,
   turns: 9,
   forks: 1,
-  canvasOrientation: 'horizontal',
   chatOpen: true,
   linkedFolder: true,
   permissionMode: 'supervised',
   skillsOn: 2,
   mcpServersOn: 1,
   pluginsOn: 0,
-  theme: 'custom',
-  themeMode: 'dark',
 }
 
 function report(fields: Partial<Report> = {}): Report {
@@ -65,6 +68,7 @@ function report(fields: Partial<Report> = {}): Report {
     lastCommand: 'tree.open',
     error: reportError(),
     description: null,
+    settings: SETTINGS,
     tree: TREE,
     ...fields,
   }
@@ -84,31 +88,54 @@ describe('reportBody', () => {
     expect(jsonBlockOf(reportBody(sent))).toEqual(sent)
   })
 
-  it('shows the shell generation beside the version, and the Tree’s shape under its own heading', () => {
+  it('shows the shell generation beside the version, and the Settings and the Tree’s shape each under its own heading', () => {
     const body = reportBody(report())
 
     expect(body).toContain('- Version: `1.2.0` (shell `3`)')
     expect(body).toContain(
       [
+        '## The Settings',
+        '',
+        '- Canvas: `horizontal`',
+        '- Theme: `custom`, mode `dark`',
+        '',
         '## The Tree',
         '',
         '- Depth: `6` Turns',
         '- Turns: `9`',
         '- Forks: `1`',
-        '- Canvas: `horizontal`, chat mode `open`',
+        '- Chat mode: `open`',
         '- Linked folder: `yes`',
         '- Permission mode: `supervised`',
         '- On: `2` Skills, `1` MCP servers, `0` Plugins',
-        '- Theme: `custom`, mode `dark`',
       ].join('\n')
     )
   })
 
   it('says when no Tree was open, and when a dev run had no shell', () => {
-    const body = reportBody(report({tree: null, shellGeneration: null}))
+    const body = reportBody(report({tree: 'none-open', shellGeneration: null}))
 
     expect(body).toContain('- Version: `1.2.0` (no shell: a dev run)')
     expect(body).toContain('## The Tree\n\nNo Tree was open.')
+  })
+
+  it('says when the Tree or the Settings weren’t recorded with the problem', () => {
+    const body = reportBody(
+      report({settings: 'not-recorded', tree: 'not-recorded'})
+    )
+
+    expect(body).toContain(
+      '## The Settings\n\nThe Settings weren’t recorded with this problem.'
+    )
+    expect(body).toContain(
+      '## The Tree\n\nThe Tree wasn’t recorded with this problem.'
+    )
+  })
+
+  it('says chat mode is unknown for a Tree main recorded without the window', () => {
+    const body = reportBody(report({tree: {...TREE, chatOpen: null}}))
+
+    expect(body).toContain('- Chat mode: `unknown`')
   })
 
   it('fences the description one backtick longer than its longest run, so Markdown and mentions in it stay text', () => {
@@ -140,13 +167,28 @@ describe('ReportSchema', () => {
     ).toBe(true)
   })
 
-  it('refuses a Tree’s shape that carries anything but its counts, choices and switches', () => {
+  it('refuses a Tree’s shape or Settings that carry anything but their counts, choices and switches', () => {
     expect(
       ReportSchema.safeParse(report({tree: {...TREE, skillsOn: -1}})).success
     ).toBe(false)
     expect(
       ReportSchema.safeParse({...report(), tree: {...TREE, title: 'Taxes'}})
         .success
+    ).toBe(false)
+    expect(
+      ReportSchema.safeParse({...report(), tree: 'My taxes'}).success
+    ).toBe(false)
+    expect(
+      ReportSchema.safeParse({
+        ...report(),
+        settings: {...SETTINGS, theme: 'Ada’s Ocean'},
+      }).success
+    ).toBe(false)
+    expect(
+      ReportSchema.safeParse({
+        ...report(),
+        settings: {...SETTINGS, systemPrompt: 'Be kind'},
+      }).success
     ).toBe(false)
   })
 

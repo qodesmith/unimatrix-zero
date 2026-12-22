@@ -72,7 +72,7 @@ import path from 'node:path'
 import {createDataTools} from './data-tools'
 import {hostHandlers} from './host-handlers'
 import {startMainDiagnostics} from './main-diagnostics'
-import {startReports} from './main-reports'
+import {connectReportReader, startReports} from './main-reports'
 import {listenForOpenedFiles} from './opened-files'
 import {createProviderConnections} from './provider-connections'
 import {openThenQuitWork} from './quit-work'
@@ -113,7 +113,11 @@ function openWindow(db: Database, diagnostics: Diagnostics) {
     followTheme(themes.chosen(themeId), themeMode)
   }
 
-  const settings = createSettings(db, followChosenTheme)
+  const settings = createSettings(db, () => {
+    followChosenTheme()
+    diagnostics.settingsSaved()
+  })
+
   const systemPrompts = createSystemPrompts(db, settings)
   const layout = createLayout(db)
 
@@ -198,6 +202,7 @@ function openWindow(db: Database, diagnostics: Diagnostics) {
   })
 
   const trees = createTrees(db)
+  const reportReader = connectReportReader(diagnostics, {db, trees, settings})
   attachments.makeTreeLinks(trees.list().map(({id}) => id))
   const treeRows = createTreeRows(trees, hub.publish)
 
@@ -385,7 +390,7 @@ function openWindow(db: Database, diagnostics: Diagnostics) {
         void downloadGitAgain()
       },
       diagnostics,
-      reports: startReports(diagnostics, reports, {db, trees, settings}),
+      reports: startReports(diagnostics, reports, reportReader),
       desktop,
       clipboard,
       publish: hub.publish,

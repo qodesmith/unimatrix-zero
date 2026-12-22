@@ -1,6 +1,7 @@
 import type {DescribedError} from '@uz/contract/diagnostics'
 
 import {bridge} from '#modules/bridge/main'
+import {openTreeNow} from '#modules/reports/main'
 import {describeError} from '@uz/contract/diagnostics'
 
 /**
@@ -35,12 +36,12 @@ export function recordErrors(
 }
 
 /** The window's own errors, with frames under the app's origin. */
-export function recordWindowErrors() {
-  recordErrors(
-    globalThis.window,
-    [`${globalThis.location.origin}/`],
-    async described => {
-      await bridge().send({type: 'diagnostics.record', ...described})
-    }
-  )
+export function recordWindowErrors(target: EventTarget = globalThis.window) {
+  recordErrors(target, [`${globalThis.location.origin}/`], async described => {
+    await bridge().send({
+      type: 'diagnostics.record',
+      ...described,
+      ...openTreeNow(),
+    })
+  })
 }

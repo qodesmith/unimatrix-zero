@@ -18,7 +18,7 @@ import {openDatabase} from '#modules/database/main'
 import {startDiagnostics} from '#modules/diagnostics/main'
 import {createLayout} from '#modules/layout/main'
 import {createMcp, createMcpServers} from '#modules/mcp-servers/main'
-import {createReports, readReportTree} from '#modules/reports/main'
+import {createReportReader, createReports} from '#modules/reports/main'
 import {createSearch} from '#modules/search/main'
 import {createSettings} from '#modules/settings/main'
 import {createSkills} from '#modules/skills/main'
@@ -197,6 +197,14 @@ beforeEach(async () => {
     now,
   })
 
+  const reportReader = createReportReader({
+    db,
+    tree: id => trees.get(id),
+    settings: () => settings.read(),
+  })
+
+  diagnostics.readFrom(reportReader)
+
   deps = {
     now,
     trees,
@@ -353,11 +361,7 @@ beforeEach(async () => {
       entries: () => diagnostics.entries(),
       about: diagnostics.about,
       shellGeneration: 3,
-      openTree: readReportTree({
-        db,
-        tree: id => trees.get(id),
-        settings: () => settings.read(),
-      }),
+      reader: reportReader,
       vendorVersion: () => '2.1.307',
       channel: {
         relay: 'https://relay.example.workers.dev/reports',
@@ -3816,6 +3820,8 @@ function entriesIn(text: string | undefined) {
 describe('Diagnostics', () => {
   const caught: Extract<Command, {type: 'diagnostics.record'}> = {
     type: 'diagnostics.record',
+    treeId: null,
+    chatOpen: false,
     errorClass: 'TypeError',
     causes: ['RangeError'],
     frames: [
@@ -3965,7 +3971,9 @@ async function problemsListed() {
   return outcome.ok && 'problems' in outcome.value ? outcome.value.problems : []
 }
 
-async function previewed(fields: Pick<ReportRequest, 'treeId' | 'chatOpen'>) {
+async function previewed(
+  fields: Partial<ReportRequest> & Pick<ReportRequest, 'treeId' | 'chatOpen'>
+) {
   const outcome = await send({
     type: 'reports.preview',
     problem: 'none',
@@ -3984,6 +3992,8 @@ async function previewed(fields: Pick<ReportRequest, 'treeId' | 'chatOpen'>) {
 describe('Reports', () => {
   const caught: Extract<Command, {type: 'diagnostics.record'}> = {
     type: 'diagnostics.record',
+    treeId: null,
+    chatOpen: false,
     errorClass: 'TypeError',
     causes: [],
     frames: [
@@ -4048,15 +4058,12 @@ describe('Reports', () => {
       depth: 6,
       turns: 8,
       forks: 1,
-      canvasOrientation: 'vertical',
       chatOpen: true,
       linkedFolder: false,
       permissionMode: 'supervised',
       skillsOn: 0,
       mcpServersOn: 1,
       pluginsOn: 0,
-      theme: 'hearth',
-      themeMode: 'system',
     })
   })
 
@@ -4110,21 +4117,45 @@ describe('Reports', () => {
       },
     })
 
-    expect(
-      (await previewed({treeId: tree.id, chatOpen: false})).tree
-    ).toMatchObject({
-      theme: 'custom',
-      permissionMode: 'auto',
-      canvasOrientation: 'horizontal',
-      themeMode: 'dark',
+    expect(await previewed({treeId: tree.id, chatOpen: false})).toMatchObject({
+      settings: {
+        theme: 'custom',
+        canvasOrientation: 'horizontal',
+        themeMode: 'dark',
+      },
+      tree: {permissionMode: 'auto'},
     })
   })
 
-  it('sends no shape with no Tree open, or for a Tree that’s gone', async () => {
-    expect((await previewed({treeId: null, chatOpen: false})).tree).toBeNull()
+  it('says no Tree was open with none open, or for a Tree that’s gone, and still reads the Settings', async () => {
+    expect(await previewed({treeId: null, chatOpen: false})).toMatchObject({
+      settings: {theme: 'hearth'},
+      tree: 'none-open',
+    })
     expect(
-      (await previewed({treeId: crypto.randomUUID(), chatOpen: true})).tree
-    ).toBeNull()
+      await previewed({treeId: crypto.randomUUID(), chatOpen: true})
+    ).toMatchObject({settings: {theme: 'hearth'}, tree: 'none-open'})
+  })
+
+  it('describes a window error as it was when it happened, after the user opens another Tree and changes the Theme mode', async () => {
+    const openThen = await createTree()
+    await sendPrompt(openThen.id, null)
+    await send({...caught, treeId: openThen.id, chatOpen: true})
+    const [problem] = await problemsListed()
+
+    const openNow = await createTree()
+    await send({type: 'settings.update', changes: {themeMode: 'dark'}})
+
+    expect(
+      await previewed({
+        problem: problem?.fingerprint ?? '',
+        treeId: openNow.id,
+        chatOpen: false,
+      })
+    ).toMatchObject({
+      settings: {themeMode: 'system'},
+      tree: {turns: 2, chatOpen: true},
+    })
   })
 
   it('says a problem cleared from Diagnostics is gone', async () => {

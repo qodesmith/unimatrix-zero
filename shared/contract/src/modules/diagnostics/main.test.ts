@@ -11,6 +11,24 @@ const FRAME = {
   column: 9,
 }
 
+const SETTINGS = {
+  canvasOrientation: 'vertical',
+  theme: 'hearth',
+  themeMode: 'dark',
+} as const
+
+const TREE = {
+  depth: 2,
+  turns: 2,
+  forks: 0,
+  chatOpen: null,
+  linkedFolder: false,
+  permissionMode: 'auto',
+  skillsOn: 0,
+  mcpServersOn: 0,
+  pluginsOn: 0,
+} as const
+
 function entry(fields: Partial<DiagnosticEntry> = {}): DiagnosticEntry {
   return {
     at: '2026-12-01T10:00:05.000Z',
@@ -25,6 +43,8 @@ function entry(fields: Partial<DiagnosticEntry> = {}): DiagnosticEntry {
     causes: [],
     frames: [FRAME],
     lastCommand: null,
+    settings: 'not-recorded',
+    tree: 'not-recorded',
     ...fields,
   }
 }
@@ -75,6 +95,12 @@ describe('fingerprintOf', () => {
       'fp-d10d94ff'
     )
   })
+
+  it('stays the same for one error under different Trees and Settings, so “already reported” keeps working', () => {
+    expect(fingerprintOf(entry({settings: SETTINGS, tree: TREE}))).toBe(
+      fingerprintOf(entry())
+    )
+  })
 })
 
 describe('renderDiagnostics', () => {
@@ -112,5 +138,13 @@ describe('renderDiagnostics', () => {
     )
 
     expect(rendered.entries[0].fingerprint).toBe('fp-d10d94ff')
+  })
+
+  it('gives each entry the Settings and the Tree’s shape recorded with it', () => {
+    const rendered = JSON.parse(
+      renderDiagnostics(about, [entry({settings: SETTINGS, tree: TREE})])
+    )
+
+    expect(rendered.entries[0]).toMatchObject({settings: SETTINGS, tree: TREE})
   })
 })

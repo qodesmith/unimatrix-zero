@@ -37,7 +37,8 @@ function report(fields: Partial<Report> = {}): Report {
     lastCommand: 'tree.open',
     error: {...error, fingerprint: fingerprintOf(error)},
     description: null,
-    tree: null,
+    settings: 'not-recorded',
+    tree: 'not-recorded',
     ...fields,
   }
 }

@@ -3,7 +3,12 @@ import {ProviderIdSchema} from '#modules/providers/main'
 import {RunFailureSchema} from '#modules/turns/main'
 import {z} from 'zod'
 
+import {RecordedSettingsSchema, RecordedTreeSchema} from './report-parts'
 import {DescribedErrorSchema, ErrorClassSchema} from './stack'
+
+export type {ReportSettings, ReportTree} from './report-parts'
+
+export {RecordedSettingsSchema, RecordedTreeSchema} from './report-parts'
 
 export type {DescribedError, ErrorClass, StackFrame} from './stack'
 
@@ -85,6 +90,10 @@ export const DiagnosticEntrySchema = z.strictObject({
   frames: DescribedErrorSchema.shape.frames,
   /** The window's last command in the minute before, if there was one. */
   lastCommand: CommandNameSchema.nullable(),
+  /** From when it happened. An entry an older version wrote has neither. */
+  settings: RecordedSettingsSchema.default('not-recorded'),
+  /** Recorded only for an error that can name its Tree. */
+  tree: RecordedTreeSchema.default('not-recorded'),
 })
 
 export type DiagnosticEntry = z.infer<typeof DiagnosticEntrySchema>

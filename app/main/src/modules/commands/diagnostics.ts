@@ -25,8 +25,11 @@ export const diagnosticsHandlers = {
     return {}
   },
 
-  'diagnostics.record': ({type: _type, ...error}, {diagnostics}) => {
-    diagnostics.recordWindowError(error)
+  'diagnostics.record': (
+    {type: _type, treeId, chatOpen, ...error},
+    {diagnostics}
+  ) => {
+    diagnostics.recordWindowError(error, {treeId, chatOpen})
 
     return {}
   },

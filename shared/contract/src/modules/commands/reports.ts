@@ -5,6 +5,8 @@ import {
 import {DESCRIPTION_MAX_LENGTH, cleanDescription} from '#modules/reports/main'
 import {z} from 'zod'
 
+import {OpenTreeSchema} from './open-tree'
+
 /** A problem from Diagnostics, by its fingerprint, or none at all. */
 export const ReportProblemChoiceSchema = z.union([
   FingerprintSchema,
@@ -21,9 +23,7 @@ const ReportRequestSchema = z.strictObject({
   problem: ReportProblemChoiceSchema,
   /** Main strips control characters and trims it. */
   description: z.string().max(DESCRIPTION_MAX_LENGTH),
-  /** Null with no Tree open. */
-  treeId: z.uuid().nullable(),
-  chatOpen: z.boolean(),
+  ...OpenTreeSchema.shape,
 })
 
 export type ReportRequest = z.infer<typeof ReportRequestSchema>

@@ -1,6 +1,11 @@
 import type {FakeIssue, Json} from './fake-github'
 import type {RelayEnv} from './main'
-import type {Report, ReportError} from '@uz/contract/reports'
+import type {
+  Report,
+  ReportError,
+  ReportSettings,
+  ReportTree,
+} from '@uz/contract/reports'
 
 import {fingerprintOf} from '@uz/contract/diagnostics'
 import {reportBody, reportTitle} from '@uz/contract/reports'
@@ -33,6 +38,24 @@ function reportError(fields: Partial<ReportError> = {}): ReportError {
   return {...error, fingerprint: fingerprintOf(error)}
 }
 
+const SETTINGS: ReportSettings = {
+  canvasOrientation: 'vertical',
+  theme: 'hearth',
+  themeMode: 'system',
+}
+
+const TREE: ReportTree = {
+  depth: 4,
+  turns: 4,
+  forks: 0,
+  chatOpen: false,
+  linkedFolder: false,
+  permissionMode: 'full-access',
+  skillsOn: 0,
+  mcpServersOn: 0,
+  pluginsOn: 0,
+}
+
 function report(fields: Partial<Report> = {}): Report {
   return {
     id: '0193b3c8-7d1a-7000-8000-000000000001',
@@ -47,20 +70,8 @@ function report(fields: Partial<Report> = {}): Report {
     lastCommand: 'tree.open',
     error: reportError(),
     description: null,
-    tree: {
-      depth: 4,
-      turns: 4,
-      forks: 0,
-      canvasOrientation: 'vertical',
-      chatOpen: false,
-      linkedFolder: false,
-      permissionMode: 'full-access',
-      skillsOn: 0,
-      mcpServersOn: 0,
-      pluginsOn: 0,
-      theme: 'hearth',
-      themeMode: 'system',
-    },
+    settings: SETTINGS,
+    tree: TREE,
     ...fields,
   }
 }
