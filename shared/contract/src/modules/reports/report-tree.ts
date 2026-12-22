@@ -1,38 +1,49 @@
-import {PermissionModeSchema} from '#modules/permissions/main'
-import {CanvasOrientationSchema, ThemeModeSchema} from '#modules/settings/main'
-import {BuiltInThemeIdSchema} from '#modules/theme/main'
+import type {ReportSettings, ReportTree} from '#modules/diagnostics/main'
+
+import {
+  NotRecordedSchema,
+  ReportSettingsSchema,
+  ReportTreeSchema,
+} from '#modules/diagnostics/main'
 import {z} from 'zod'
 
-const CountSchema = z.int().nonnegative()
+/** `not-recorded` for a problem whose entry in Diagnostics holds none. */
+export const ReportedSettingsSchema = z.union([
+  ReportSettingsSchema,
+  NotRecordedSchema,
+])
 
-/**
- * The Tree the user had open when they made the Report (ADR 0017): counts,
- * choices and switches, never a title, a name or a path. Canvas orientation,
- * the Theme and its mode are Settings, read with it.
- */
-export const ReportTreeSchema = z.strictObject({
-  /** The most Turns on one Thread. */
-  depth: CountSchema,
-  turns: CountSchema,
-  forks: CountSchema,
-  canvasOrientation: CanvasOrientationSchema,
-  chatOpen: z.boolean(),
-  linkedFolder: z.boolean(),
-  /** The Tree's own, else the global one. */
-  permissionMode: PermissionModeSchema,
-  skillsOn: CountSchema,
-  mcpServersOn: CountSchema,
-  /** Plugins switched on as a whole. */
-  pluginsOn: CountSchema,
-  /** A user's own Theme is `custom`: its name is theirs. */
-  theme: z.union([BuiltInThemeIdSchema, z.literal('custom')]),
-  themeMode: ThemeModeSchema,
-})
+export const ReportedTreeSchema = z.union([
+  ReportTreeSchema,
+  NotRecordedSchema,
+  z.literal('none-open'),
+])
 
-export type ReportTree = z.infer<typeof ReportTreeSchema>
+export function settingsSection(settings: ReportSettings | 'not-recorded') {
+  if (settings === 'not-recorded') {
+    return '## The Settings\n\nThe Settings weren’t recorded with this problem.'
+  }
 
-export function treeSection(tree: ReportTree | null): string {
-  if (tree === null) return '## The Tree\n\nNo Tree was open.'
+  return [
+    '## The Settings',
+    '',
+    `- Canvas: \`${settings.canvasOrientation}\``,
+    `- Theme: \`${settings.theme}\`, mode \`${settings.themeMode}\``,
+  ].join('\n')
+}
+
+function chatMode(chatOpen: boolean | null) {
+  if (chatOpen === null) return 'unknown'
+
+  return chatOpen ? 'open' : 'closed'
+}
+
+export function treeSection(tree: ReportTree | 'not-recorded' | 'none-open') {
+  if (tree === 'none-open') return '## The Tree\n\nNo Tree was open.'
+
+  if (tree === 'not-recorded') {
+    return '## The Tree\n\nThe Tree wasn’t recorded with this problem.'
+  }
 
   return [
     '## The Tree',
@@ -40,10 +51,9 @@ export function treeSection(tree: ReportTree | null): string {
     `- Depth: \`${tree.depth}\` Turns`,
     `- Turns: \`${tree.turns}\``,
     `- Forks: \`${tree.forks}\``,
-    `- Canvas: \`${tree.canvasOrientation}\`, chat mode \`${tree.chatOpen ? 'open' : 'closed'}\``,
+    `- Chat mode: \`${chatMode(tree.chatOpen)}\``,
     `- Linked folder: \`${tree.linkedFolder ? 'yes' : 'no'}\``,
     `- Permission mode: \`${tree.permissionMode}\``,
     `- On: \`${tree.skillsOn}\` Skills, \`${tree.mcpServersOn}\` MCP servers, \`${tree.pluginsOn}\` Plugins`,
-    `- Theme: \`${tree.theme}\`, mode \`${tree.themeMode}\``,
   ].join('\n')
 }

@@ -6,6 +6,8 @@ import {z} from 'zod'
 const MarkerSchema = z.strictObject({
   launchedAt: z.iso.datetime(),
   appVersion: DiagnosticEntrySchema.shape.appVersion,
+  /** The next launch records an unclean quit with these. */
+  settings: DiagnosticEntrySchema.shape.settings,
 })
 
 export type Launch = z.infer<typeof MarkerSchema>
@@ -33,9 +35,13 @@ export function replaceMarker(folder: string, launch: Launch): Launch | null {
   const file = markerOf(folder)
   const unclean = readMarker(file)
 
-  fs.writeFileSync(file, JSON.stringify(launch))
+  writeMarker(folder, launch)
 
   return unclean
+}
+
+export function writeMarker(folder: string, launch: Launch) {
+  fs.writeFileSync(markerOf(folder), JSON.stringify(launch))
 }
 
 export function removeMarker(folder: string) {

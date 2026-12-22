@@ -1,7 +1,7 @@
 import type {ReportsDeps} from './main'
 import type {DiagnosticEntry} from '@uz/contract/diagnostics'
 import type {ReportsChannel} from '@uz/contract/manifest'
-import type {ReportTree} from '@uz/contract/reports'
+import type {ReportSettings, ReportTree} from '@uz/contract/reports'
 
 import {ReportSchema} from '@uz/contract/reports'
 import fs from 'node:fs'
@@ -48,8 +48,16 @@ function entry(
       {module: 'renderer/src/app.tsx', function: 'render', line: 4, column: 2},
     ],
     lastCommand: null,
+    settings: 'not-recorded',
+    tree: 'not-recorded',
     ...fields,
   }
+}
+
+const SETTINGS_NOW: ReportSettings = {
+  canvasOrientation: 'vertical',
+  theme: 'hearth',
+  themeMode: 'system',
 }
 
 function reports(overrides: Partial<ReportsDeps> = {}) {
@@ -62,7 +70,7 @@ function reports(overrides: Partial<ReportsDeps> = {}) {
       arch: 'arm64',
     },
     shellGeneration: null,
-    openTree: () => null,
+    reader: {settings: () => SETTINGS_NOW, tree: () => null},
     vendorVersion: provider => (provider === 'claude' ? '2.1.307' : '0.163.0'),
     channel: undefined,
     fetch: async () => {
@@ -82,15 +90,12 @@ const OPEN_TREE: ReportTree = {
   depth: 2,
   turns: 2,
   forks: 0,
-  canvasOrientation: 'vertical',
   chatOpen: false,
   linkedFolder: false,
   permissionMode: 'full-access',
   skillsOn: 0,
   mcpServersOn: 0,
   pluginsOn: 0,
-  theme: 'hearth',
-  themeMode: 'system',
 }
 
 function request(problem: string, description: string) {
@@ -200,6 +205,19 @@ function postedReport(index = 0) {
   )
 }
 
+const SETTINGS_THEN: ReportSettings = {
+  canvasOrientation: 'horizontal',
+  theme: 'custom',
+  themeMode: 'dark',
+}
+
+const TREE_THEN: ReportTree = {
+  ...OPEN_TREE,
+  depth: 9,
+  turns: 12,
+  chatOpen: null,
+}
+
 function oneProblem() {
   entries = [
     entry('2026-12-01T10:00:00.000Z', {
@@ -209,6 +227,8 @@ function oneProblem() {
       code: 'disk-full',
       frames: [],
       lastCommand: 'prompt.send',
+      settings: SETTINGS_THEN,
+      tree: TREE_THEN,
     }),
   ]
 
@@ -217,7 +237,7 @@ function oneProblem() {
   return problem?.fingerprint ?? ''
 }
 
-it('posts to the relay, on Send, the exact Report the preview showed, with the entry’s error, its Provider’s program version, what the user was doing, the shell generation and the open Tree, and links the issue', async () => {
+it('posts to the relay, on Send, the exact Report the preview showed, with the entry’s error, its Provider’s program version, what the user was doing, the shell generation and the Settings and Tree recorded with it, and links the issue', async () => {
   const fingerprint = oneProblem()
   const treeId = crypto.randomUUID()
 
@@ -228,8 +248,10 @@ it('posts to the relay, on Send, the exact Report the preview showed, with the e
     fetch: filing(123),
     newId: () => `0000000${(ids += 1)}-0000-4000-8000-000000000000`,
     shellGeneration: 3,
-    openTree: (id, chatOpen) =>
-      id === treeId ? {...OPEN_TREE, chatOpen} : null,
+    reader: {
+      settings: () => SETTINGS_NOW,
+      tree: (_id, chatOpen) => ({...OPEN_TREE, chatOpen}),
+    },
   })
 
   const froze = {
@@ -278,9 +300,43 @@ it('posts to the relay, on Send, the exact Report the preview showed, with the e
       fingerprint,
     },
     description: 'It froze.',
-    tree: {...OPEN_TREE, chatOpen: true},
+    settings: SETTINGS_THEN,
+    tree: TREE_THEN,
   })
   expect(preview?.text).toBe(reportText(postedReport()))
+})
+
+it('sends a problem with no Tree recorded as not recorded, whatever Tree is open now, and takes the newest entry’s shape', async () => {
+  const problem = oneProblem()
+
+  entries.push(
+    entry('2026-12-01T11:00:00.000Z', {
+      process: 'provider-host',
+      provider: 'claude',
+      errorClass: null,
+      code: 'disk-full',
+      frames: [],
+      settings: SETTINGS_THEN,
+    })
+  )
+
+  const sender = reports({
+    channel: CHANNEL,
+    fetch: filing(123),
+    reader: {settings: () => SETTINGS_NOW, tree: () => OPEN_TREE},
+  })
+
+  await sender.send({
+    problem,
+    description: '',
+    treeId: crypto.randomUUID(),
+    chatOpen: true,
+  })
+
+  expect(postedReport()).toMatchObject({
+    settings: SETTINGS_THEN,
+    tree: 'not-recorded',
+  })
 })
 
 it('makes a new id for the next Report once a send succeeds, and keeps it through a failed one', async () => {

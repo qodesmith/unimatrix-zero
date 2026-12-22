@@ -1,6 +1,10 @@
 export type {ReportFor} from './problems'
 
-export {useChatOpenForReports, useTreeOpenForReports} from './open-tree'
+export {
+  openTreeNow,
+  useChatOpenForReports,
+  useTreeOpenForReports,
+} from './open-tree'
 
 export {ReportProblemButton} from './ui/ReportProblemButton'
 

@@ -1,15 +1,14 @@
-import type {ReportRequest} from '@uz/contract/commands'
+import type {OpenTree} from '@uz/contract/commands'
 
 import {Store, useSelector} from '@tanstack/react-store'
 import {useEffect} from 'react'
-
-type OpenTree = Pick<ReportRequest, 'treeId' | 'chatOpen'>
 
 const NO_TREE: OpenTree = {treeId: null, chatOpen: false}
 
 /**
  * What only the window knows about the open Tree, for a Report: the canvas says
- * it, and the Report dialog, which opens from outside the canvas, reads it.
+ * it, and the Report dialog and the recorder of the window's own errors, both
+ * outside the canvas, read it.
  */
 const openTree = new Store<OpenTree>(NO_TREE)
 
@@ -29,6 +28,10 @@ export function useChatOpenForReports(chatOpen: boolean) {
 
     return () => openTree.setState(current => ({...current, chatOpen: false}))
   }, [chatOpen])
+}
+
+export function openTreeNow(): OpenTree {
+  return openTree.state
 }
 
 export function useOpenTree(): OpenTree {

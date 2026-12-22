@@ -1,14 +1,39 @@
 import type {Database} from '#modules/database/main'
 import type {Diagnostics} from '#modules/diagnostics/main'
+import type {ReportReader} from '#modules/reports/main'
 import type {SettingsStore} from '#modules/settings/main'
 import type {Trees} from '#modules/trees/main'
 import type {ReportsChannel} from '@uz/contract/manifest'
 
-import {createReports, readReportTree} from '#modules/reports/main'
+import {createReportReader, createReports} from '#modules/reports/main'
 import {vendorVersionFor} from '#modules/vendor-programs/main'
 import {app, clipboard, net} from 'electron'
 import {randomUUID} from 'node:crypto'
 import path from 'node:path'
+
+/** Diagnostics records each error with what the reader reads at that moment. */
+export function readReportsFrom(
+  diagnostics: Diagnostics,
+  {
+    db,
+    trees,
+    settings,
+  }: {
+    db: Database
+    trees: Pick<Trees, 'get'>
+    settings: Pick<SettingsStore, 'read'>
+  }
+) {
+  const reader = createReportReader({
+    db,
+    tree: id => trees.get(id),
+    settings: () => settings.read(),
+  })
+
+  diagnostics.readFrom(reader)
+
+  return reader
+}
 
 /**
  * "Report a problem…". The record of sent Reports sits in `userData`, outside
@@ -20,25 +45,13 @@ export function startReports(
     shellGeneration: number | null
     channel: ReportsChannel | undefined
   },
-  {
-    db,
-    trees,
-    settings,
-  }: {
-    db: Database
-    trees: Pick<Trees, 'get'>
-    settings: Pick<SettingsStore, 'read'>
-  }
+  reader: ReportReader
 ) {
   return createReports({
     entries: () => diagnostics.entries(),
     about: diagnostics.about,
     shellGeneration: launch.shellGeneration,
-    openTree: readReportTree({
-      db,
-      tree: id => trees.get(id),
-      settings: () => settings.read(),
-    }),
+    reader,
     vendorVersion: provider => vendorVersionFor(provider),
     channel: launch.channel,
     // Node's fetch, as main's other requests use: `net.fetch` goes through

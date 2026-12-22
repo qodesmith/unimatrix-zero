@@ -1,4 +1,6 @@
+import type {ReportReader} from '#modules/reports/main'
 import type {FinishedReply} from '#modules/turns/main'
+import type {OpenTree} from '@uz/contract/commands'
 import type {
   About,
   Crash,
@@ -21,7 +23,7 @@ import path from 'node:path'
 import {pathToFileURL} from 'node:url'
 
 import {entriesFile} from './entries'
-import {removeMarker, replaceMarker} from './launch-marker'
+import {removeMarker, replaceMarker, writeMarker} from './launch-marker'
 
 export {RELOAD_GUARD_MS, watchRendererCrashes} from './renderer-crashes'
 
@@ -45,8 +47,10 @@ export function rootsOf(appFolder: string) {
 
 type Recorded = Omit<
   DiagnosticEntry,
-  'at' | 'launchedAt' | 'appVersion' | 'lastCommand'
+  'at' | 'launchedAt' | 'appVersion' | 'lastCommand' | 'settings' | 'tree'
 >
+
+const NOT_RECORDED = 'not-recorded'
 
 /** How long a command still says what the user was doing. */
 const LAST_COMMAND_MS = 60_000
@@ -95,15 +99,39 @@ export function startDiagnostics({
 
   const launchedAt = now().toISOString()
   let crash: Crash | null = null
+  let reader: ReportReader | null = null
+
+  function settingsNow(): DiagnosticEntry['settings'] {
+    return tried(() => reader?.settings() ?? NOT_RECORDED, NOT_RECORDED)
+  }
+
+  function treeNow(
+    treeId: string,
+    chatOpen: boolean | null
+  ): DiagnosticEntry['tree'] {
+    return tried(
+      () => reader?.tree(treeId, chatOpen) ?? NOT_RECORDED,
+      NOT_RECORDED
+    )
+  }
+
+  function marker() {
+    return {
+      launchedAt,
+      appVersion: about.appVersion,
+      settings: settingsNow(),
+    }
+  }
+
+  function markSettings() {
+    tried(() => writeMarker(folder, marker()), undefined)
+  }
 
   function append(entry: DiagnosticEntry) {
     tried(() => store.append(DiagnosticEntrySchema.parse(entry)), undefined)
   }
 
-  const unclean = tried(
-    () => replaceMarker(folder, {launchedAt, appVersion: about.appVersion}),
-    null
-  )
+  const unclean = tried(() => replaceMarker(folder, marker()), null)
 
   if (unclean) {
     append({
@@ -116,6 +144,8 @@ export function startDiagnostics({
       exit: {reason: 'unclean-quit', code: null},
       ...NO_ERROR,
       lastCommand: null,
+      settings: unclean.settings,
+      tree: NOT_RECORDED,
     })
     crash = {process: 'main'}
   }
@@ -138,18 +168,32 @@ export function startDiagnostics({
     return renderDiagnostics(about, entries())
   }
 
-  function record(fields: Recorded) {
+  function record(
+    fields: Recorded,
+    tree: DiagnosticEntry['tree'] = NOT_RECORDED
+  ) {
     append({
       at: now().toISOString(),
       launchedAt,
       appVersion: about.appVersion,
       ...fields,
       lastCommand: lastCommand(),
+      settings: settingsNow(),
+      tree,
     })
   }
 
   return {
     about,
+
+    /** Call once the database is open: until then, entries record no Settings. */
+    readFrom(opened: ReportReader) {
+      reader = opened
+      markSettings()
+    },
+
+    /** Keeps the launch marker's Settings current, for an unclean quit. */
+    settingsSaved: markSettings,
 
     /** Every command the window sends, so an entry can say what it was doing. */
     commandSent(type: string) {
@@ -176,32 +220,39 @@ export function startDiagnostics({
       })
     },
 
-    recordWindowError(error: DescribedError) {
-      record({
-        process: 'renderer',
-        provider: null,
-        fatal: false,
-        exit: null,
-        code: null,
-        ...error,
-      })
+    recordWindowError(error: DescribedError, {treeId, chatOpen}: OpenTree) {
+      record(
+        {
+          process: 'renderer',
+          provider: null,
+          fatal: false,
+          exit: null,
+          code: null,
+          ...error,
+        },
+        treeId === null ? NOT_RECORDED : treeNow(treeId, chatOpen)
+      )
     },
 
     replyFinished({
       provider,
+      treeId,
       status,
       failure,
-    }: Pick<FinishedReply, 'provider' | 'status' | 'failure'>) {
+    }: Pick<FinishedReply, 'provider' | 'treeId' | 'status' | 'failure'>) {
       if (status !== 'failed' || !failure) return
 
-      record({
-        process: 'provider-host',
-        provider,
-        fatal: false,
-        exit: null,
-        ...NO_ERROR,
-        code: failure.code,
-      })
+      record(
+        {
+          process: 'provider-host',
+          provider,
+          fatal: false,
+          exit: null,
+          ...NO_ERROR,
+          code: failure.code,
+        },
+        treeNow(treeId, null)
+      )
     },
 
     /** The host's own status shows its Band once restarts run out. */

@@ -33,6 +33,24 @@ function reportError(fields: Partial<ReportError> = {}): ReportError {
   return {...error, fingerprint: fingerprintOf(error)}
 }
 
+const SETTINGS: Report['settings'] = {
+  canvasOrientation: 'vertical',
+  theme: 'hearth',
+  themeMode: 'system',
+}
+
+const TREE: Report['tree'] = {
+  depth: 4,
+  turns: 4,
+  forks: 0,
+  chatOpen: false,
+  linkedFolder: false,
+  permissionMode: 'full-access',
+  skillsOn: 0,
+  mcpServersOn: 0,
+  pluginsOn: 0,
+}
+
 function report(fields: Partial<Report> = {}): Report {
   return {
     id: '0193b3c8-7d1a-7000-8000-000000000001',
@@ -47,20 +65,8 @@ function report(fields: Partial<Report> = {}): Report {
     lastCommand: 'tree.open',
     error: reportError(),
     description: null,
-    tree: {
-      depth: 4,
-      turns: 4,
-      forks: 0,
-      canvasOrientation: 'vertical',
-      chatOpen: false,
-      linkedFolder: false,
-      permissionMode: 'full-access',
-      skillsOn: 0,
-      mcpServersOn: 0,
-      pluginsOn: 0,
-      theme: 'hearth',
-      themeMode: 'system',
-    },
+    settings: SETTINGS,
+    tree: TREE,
     ...fields,
   }
 }
@@ -222,12 +228,16 @@ describe('what the relay refuses', () => {
     expect(github.sent).toEqual([])
   })
 
-  it('refuses a field the schema doesn’t name, such as an error message', async () => {
+  it.each([
+    ['an error message', {message: 'ENOENT: /Users/ada/secret.txt'}],
+    ['a Tree’s title', {tree: {...TREE, title: 'My taxes'}}],
+    ['words in place of the Tree', {tree: 'My taxes'}],
+    ['a System prompt', {settings: {...SETTINGS, systemPrompt: 'Be kind'}}],
+    ['a Theme’s own name', {settings: {...SETTINGS, theme: 'Ada’s Ocean'}}],
+  ])('refuses %s, which the schema doesn’t name', async (_what, fields) => {
     const {github, send} = relay()
 
-    const response = await send(
-      JSON.stringify({...report(), message: 'ENOENT: /Users/ada/secret.txt'})
-    )
+    const response = await send(JSON.stringify({...report(), ...fields}))
 
     expect(response.status).toBe(400)
     expect(github.sent).toEqual([])

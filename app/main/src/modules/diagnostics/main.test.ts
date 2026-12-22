@@ -1,4 +1,10 @@
-import type {DiagnosticEntry, StackFrame} from '@uz/contract/diagnostics'
+import type {ReportReader} from '#modules/reports/main'
+import type {
+  DiagnosticEntry,
+  ReportSettings,
+  ReportTree,
+  StackFrame,
+} from '@uz/contract/diagnostics'
 import type {AppEvent} from '@uz/contract/events'
 import type {Event as ElectronEvent, RenderProcessGoneDetails} from 'electron'
 
@@ -50,6 +56,42 @@ function exported(diagnostics: ReturnType<typeof launch>) {
   return DiagnosticsExportSchema.parse(JSON.parse(diagnostics.text())).entries
 }
 
+const TREE_ID = '0193b3c8-7d1a-7000-8000-000000000001'
+
+const TREE: ReportTree = {
+  depth: 4,
+  turns: 6,
+  forks: 1,
+  chatOpen: null,
+  linkedFolder: true,
+  permissionMode: 'auto',
+  skillsOn: 2,
+  mcpServersOn: 1,
+  pluginsOn: 0,
+}
+
+const LIGHT: ReportSettings = {
+  canvasOrientation: 'horizontal',
+  theme: 'custom',
+  themeMode: 'light',
+}
+
+/** The database once it's open, holding one Tree. */
+function openedReader(overrides: Partial<ReportReader> = {}): ReportReader {
+  return {
+    settings: () => LIGHT,
+    tree: (id, chatOpen) => (id === TREE_ID ? {...TREE, chatOpen} : null),
+    ...overrides,
+  }
+}
+
+const DISK_FULL = {
+  provider: 'claude',
+  treeId: TREE_ID,
+  status: 'failed',
+  failure: {code: 'disk-full', message: 'The disk is full.'},
+} as const
+
 it('records a launch that never quit cleanly once, as a main crash from that launch’s version, and shows its Band', () => {
   launch('1.2.0')
   clock = new Date('2026-12-02T09:00:00.000Z')
@@ -79,15 +121,17 @@ function caught(errorClass: string) {
   return {errorClass, causes: [], frames: []}
 }
 
+const NO_TREE = {treeId: null, chatOpen: false}
+
 function later(ms: number) {
   clock = new Date(clock.getTime() + ms)
 }
 
 it('drops at launch an entry more than 14 days old, and keeps one exactly 14 days old', () => {
   const first = launch()
-  first.recordWindowError(caught('RangeError'))
+  first.recordWindowError(caught('RangeError'), NO_TREE)
   later(1)
-  first.recordWindowError(caught('TypeError'))
+  first.recordWindowError(caught('TypeError'), NO_TREE)
   first.quitCleanly()
   later(14 * DAY_MS)
 
@@ -111,6 +155,8 @@ function writtenLine(errorClass: string, at: Date) {
     code: null,
     ...caught(errorClass),
     lastCommand: null,
+    settings: 'not-recorded',
+    tree: 'not-recorded',
   }
 
   for (let count = 1; count <= 30; count += 1) {
@@ -179,7 +225,7 @@ it('keeps only the newest 4 MB when a new entry takes Diagnostics past 5 MB', ()
   writeEntries(FILLS_5_MB)
   const diagnostics = launch()
 
-  diagnostics.recordWindowError(caught('Newest'))
+  diagnostics.recordWindowError(caught('Newest'), NO_TREE)
 
   const entries = exported(diagnostics)
   expect(entries[0]?.errorClass).toBe('Newer')
@@ -190,10 +236,10 @@ it('keeps only the newest 4 MB when a new entry takes Diagnostics past 5 MB', ()
 it('doesn’t trim again on the next entry after a trim down to 4 MB', () => {
   writeEntries(FILLS_5_MB)
   const diagnostics = launch()
-  diagnostics.recordWindowError(caught('First'))
+  diagnostics.recordWindowError(caught('First'), NO_TREE)
   const trimmed = exported(diagnostics)
 
-  diagnostics.recordWindowError(caught('Second'))
+  diagnostics.recordWindowError(caught('Second'), NO_TREE)
 
   const entries = exported(diagnostics)
   expect(entries).toHaveLength(trimmed.length + 1)
@@ -203,7 +249,7 @@ it('doesn’t trim again on the next entry after a trim down to 4 MB', () => {
 
 it('leaves out of Export an entry that turned 14 days old while the app stayed open', () => {
   const diagnostics = launch()
-  diagnostics.recordWindowError(caught('RangeError'))
+  diagnostics.recordWindowError(caught('RangeError'), NO_TREE)
   later(14 * DAY_MS + 1)
 
   expect(exported(diagnostics)).toEqual([])
@@ -361,11 +407,13 @@ it('records a failed Reply’s error code without prompting, and nothing for a R
 
   diagnostics.replyFinished({
     provider: 'claude',
+    treeId: TREE_ID,
     status: 'failed',
     failure: {code: 'disk-full', message: 'The disk is full.'},
   })
   diagnostics.replyFinished({
     provider: 'chatgpt',
+    treeId: TREE_ID,
     status: 'stopped',
     failure: {code: 'provider-removed', message: 'ChatGPT was removed.'},
   })
@@ -425,4 +473,136 @@ it('says in plain words to quit and reopen when Diagnostics can’t be cleared',
       'Diagnostics couldn’t be cleared. Quit Unimatrix Zero, open it again, and try once more.'
     )
   )
+})
+
+function recordedParts(diagnostics: ReturnType<typeof launch>) {
+  return exported(diagnostics).map(({settings, tree}) => ({settings, tree}))
+}
+
+it('records with a failed Reply the Settings and its own Tree’s shape, chat mode unknown', () => {
+  const diagnostics = launch()
+  diagnostics.readFrom(openedReader())
+
+  diagnostics.replyFinished(DISK_FULL)
+
+  expect(recordedParts(diagnostics)).toEqual([
+    {settings: LIGHT, tree: {...TREE, chatOpen: null}},
+  ])
+})
+
+it('records with a window error the Tree the window had open, and only the Settings with none open or one that’s gone', () => {
+  const diagnostics = launch()
+  diagnostics.readFrom(openedReader())
+
+  diagnostics.recordWindowError(caught('Open'), {
+    treeId: TREE_ID,
+    chatOpen: true,
+  })
+  diagnostics.recordWindowError(caught('NoneOpen'), NO_TREE)
+  diagnostics.recordWindowError(caught('Gone'), {
+    treeId: '0193b3c8-7d1a-7000-8000-000000000002',
+    chatOpen: true,
+  })
+
+  expect(recordedParts(diagnostics)).toEqual([
+    {settings: LIGHT, tree: {...TREE, chatOpen: true}},
+    {settings: LIGHT, tree: 'not-recorded'},
+    {settings: LIGHT, tree: 'not-recorded'},
+  ])
+})
+
+it('records only the Settings with a Provider host crash, a window crash and an error of main’s own', () => {
+  const diagnostics = launch()
+  diagnostics.readFrom(openedReader())
+
+  diagnostics.hostCrashed('chatgpt', 134)
+  diagnostics.rendererCrashed('crashed', 11)
+  diagnostics.recordError(new Error('Oops'))
+
+  expect(recordedParts(diagnostics)).toEqual([
+    {settings: LIGHT, tree: 'not-recorded'},
+    {settings: LIGHT, tree: 'not-recorded'},
+    {settings: LIGHT, tree: 'not-recorded'},
+  ])
+})
+
+it('records with an unclean quit the Settings as last saved before it, not as the next launch finds them', () => {
+  let settings = LIGHT
+  const first = launch()
+  first.readFrom(openedReader({settings: () => settings}))
+  settings = {...LIGHT, themeMode: 'dark'}
+  first.settingsSaved()
+
+  const next = launch()
+  next.readFrom(openedReader())
+
+  expect(recordedParts(next)).toEqual([
+    {settings: {...LIGHT, themeMode: 'dark'}, tree: 'not-recorded'},
+  ])
+})
+
+it('still finds an unclean quit an older version’s launch marker left', () => {
+  fs.mkdirSync(folder, {recursive: true})
+  fs.writeFileSync(
+    path.join(folder, 'launch.json'),
+    JSON.stringify({launchedAt: clock.toISOString(), appVersion: '1.1.0'})
+  )
+
+  const diagnostics = launch()
+
+  expect(diagnostics.crash()).toEqual({process: 'main'})
+  expect(recordedParts(diagnostics)).toEqual([
+    {settings: 'not-recorded', tree: 'not-recorded'},
+  ])
+})
+
+function fails(): never {
+  throw new Error('The database is closed')
+}
+
+it('still records an error whose Settings or Tree can’t be read, without that part', () => {
+  const diagnostics = launch()
+  diagnostics.readFrom(openedReader({tree: fails}))
+  diagnostics.replyFinished(DISK_FULL)
+  diagnostics.readFrom(openedReader({settings: fails}))
+  diagnostics.replyFinished(DISK_FULL)
+
+  expect(recordedParts(diagnostics)).toEqual([
+    {settings: LIGHT, tree: 'not-recorded'},
+    {settings: 'not-recorded', tree: TREE},
+  ])
+})
+
+it('lists every entry an older version wrote, its Settings and Tree not recorded', () => {
+  const written = ['RangeError', 'TypeError'].map((errorClass, index) =>
+    JSON.stringify({
+      at: new Date(clock.getTime() + index).toISOString(),
+      launchedAt: clock.toISOString(),
+      appVersion: '1.1.0',
+      process: 'renderer',
+      provider: null,
+      fatal: false,
+      exit: null,
+      errorClass,
+      code: null,
+      causes: [],
+      frames: [],
+      lastCommand: null,
+    })
+  )
+
+  fs.mkdirSync(folder, {recursive: true})
+  fs.writeFileSync(
+    path.join(folder, 'diagnostics.jsonl'),
+    `${written.join('\n')}\n`
+  )
+
+  expect(exported(launch())).toEqual([
+    expect.objectContaining({
+      errorClass: 'RangeError',
+      settings: 'not-recorded',
+      tree: 'not-recorded',
+    }),
+    expect.objectContaining({errorClass: 'TypeError'}),
+  ])
 })

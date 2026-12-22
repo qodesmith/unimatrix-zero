@@ -35,7 +35,7 @@ const INCLUDED = [
   'Which AI it was, and its program’s version',
   'Which part of the app you were using',
   'The kind of error, and where in the app’s own code it happened',
-  'How big the open Tree is, and whether chat mode is open',
+  'How big the Tree is, and whether chat mode is open',
   'Whether the Tree has a linked folder, its Permission mode, and how many Skills, MCP servers and Plugins it has on',
   'Which way the canvas runs, and your Theme and its mode (a Theme you made is just “custom”)',
   'What you write here',
@@ -161,6 +161,10 @@ function Included() {
           <li key={line}>{line}</li>
         ))}
       </ul>
+      <p className="mt-1 text-muted-foreground">
+        For a problem in the list, the Tree and your settings are as they were
+        when it happened, not as they are now.
+      </p>
       <p className="mt-1 text-muted-foreground">
         Never your conversations, files, names, folder paths or Tree titles.
       </p>
