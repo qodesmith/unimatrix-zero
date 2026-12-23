@@ -468,6 +468,18 @@ describe.skipIf(process.platform === 'win32').concurrent('a release', () => {
     expect(output).toContain('Release the shell first: bun run release shell')
     expect(at.published('v1.1.0')).toBeNull()
   })
+
+  it('tags the commit itself when git is set to sign every tag', async ({
+    at,
+  }) => {
+    const commit = at.git('rev-parse', 'HEAD')
+    at.git('config', 'tag.gpgSign', 'true')
+    at.git('config', 'core.editor', 'true')
+    const {output} = await at.first()
+
+    expect(output).toContain('v1.0.0 is out.')
+    expect(at.remoteTag('v1.0.0')).toBe(commit)
+  })
 })
 
 describe.skipIf(process.platform === 'win32').concurrent('preflight', () => {
@@ -520,7 +532,9 @@ describe.skipIf(process.platform === 'win32').concurrent('preflight', () => {
     expect(at.manifest()?.sequence).toBe(1)
   })
 
-  it('waits for the site to catch up with the last release', async ({at}) => {
+  it('stops until the site serves the last release’s manifest', async ({
+    at,
+  }) => {
     await at.first()
     at.git('fetch', '-q', 'origin', 'gh-pages')
     at.site.body = at.git('show', 'FETCH_HEAD:manifest.json')

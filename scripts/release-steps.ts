@@ -174,7 +174,7 @@ export async function release(request: ReleaseRequest, config: ReleaseConfig) {
   const record = {...started, assets: context.kept.hashes(tag)}
 
   context.kept.write(record)
-  await context.repo.git('tag', tag, commit)
+  await context.repo.git('tag', '--no-sign', tag, commit)
 
   step('Running the live tests')
   context.show(context.config.commands.liveTests(tested))
