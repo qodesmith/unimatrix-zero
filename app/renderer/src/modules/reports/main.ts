@@ -2,6 +2,7 @@ export type {ReportFor} from './problems'
 
 export {
   openTreeNow,
+  setOpenTreeForReports,
   useChatOpenForReports,
   useTreeOpenForReports,
 } from './open-tree'

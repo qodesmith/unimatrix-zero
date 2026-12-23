@@ -34,7 +34,7 @@ it('records with an error the Tree the canvas shows and whether chat mode is ope
 
   const canvas = await renderHook(() => {
     useTreeOpenForReports(treeId)
-    useChatOpenForReports(true)
+    useChatOpenForReports(treeId, true)
   })
 
   fail()
