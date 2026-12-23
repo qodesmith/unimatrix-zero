@@ -61,6 +61,24 @@ export async function isDraft(context: Context, tag: string) {
   return ReleaseViewSchema.parse(JSON.parse(view)).isDraft
 }
 
+/** Unlike `isDraft`, takes a release that isn’t there for one nobody can see. */
+function isPublic({config}: Context, tag: string) {
+  const {success, stdout, stderr} = Bun.spawnSync(
+    ['gh', 'release', 'view', tag, '--json', 'isDraft'],
+    {cwd: config.root}
+  )
+
+  if (success) {
+    return !ReleaseViewSchema.parse(JSON.parse(stdout.toString())).isDraft
+  }
+
+  if (!stderr.toString().includes('release not found')) {
+    stop([`gh release view ${tag} --json isDraft failed.`, stderr.toString()])
+  }
+
+  return false
+}
+
 async function cleanUpUnfinished(context: Context) {
   for (const {tag, pushed} of context.kept.unfinished()) {
     const tagged = (await context.repo.remoteTag(tag)) !== null
@@ -71,7 +89,7 @@ async function cleanUpUnfinished(context: Context) {
       ])
     }
 
-    if (tagged || (pushed && !(await isDraft(context, tag)))) {
+    if (tagged || (pushed && isPublic(context, tag))) {
       stop([
         `${tag} is public, but its manifest isn’t. Finish it first: bun run release --resume ${tag}`,
       ])

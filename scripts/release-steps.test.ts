@@ -270,10 +270,6 @@ async function stopBeforeTheManifest(at: World) {
   return stopped
 }
 
-/**
- * A hard kill, then a draft and the tag on GitHub that this script didn't put
- * there.
- */
 async function plantUnpushedDraft(at: World) {
   at.write('killed', '')
   await at.first()
@@ -635,6 +631,30 @@ describe
       const {output} = await at.first()
 
       expect(output).toContain('v1.0.0 is public')
+      expect(at.published('v1.0.0')?.isDraft).toBe(false)
+    })
+
+    it('clears a pushed release that left neither a tag nor a release on GitHub', async ({
+      at,
+    }) => {
+      await stopBeforeTheManifest(at)
+      at.git('push', '-q', 'origin', ':refs/tags/v1.0.0')
+      fs.rmSync(path.join(at.home, 'releases/v1.0.0'), {recursive: true})
+      const {output} = await at.first()
+
+      expect(output).toContain('Clearing v1.0.0')
+      expect(output).toContain('v1.0.0 is out.')
+    })
+
+    it('clears nothing while GitHub won’t say whether a pushed release is a draft', async ({
+      at,
+    }) => {
+      await stopBeforeTheManifest(at)
+      at.git('push', '-q', 'origin', ':refs/tags/v1.0.0')
+      at.write('view-fails', '')
+      const {output} = await at.first()
+
+      expect(output).toContain('gh release view v1.0.0 --json isDraft failed.')
       expect(at.published('v1.0.0')?.isDraft).toBe(false)
     })
 

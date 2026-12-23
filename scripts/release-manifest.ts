@@ -72,7 +72,7 @@ export async function currentManifest({config, repo, kept}: Context) {
   const last = kept.lastSequence()
 
   // Whoever holds the GitHub account can put back or delete a signed manifest,
-  // but can't change what this machine remembers (ADR 0016).
+  // but can't change what this machine remembers.
   if ((fetched?.manifest.sequence ?? 0) < last) {
     stop([
       `${manifestUrl} ${fetched ? 'serves an older manifest' : 'serves no manifest'}, but this machine published number ${last}. Nothing was released: find out who changed it.`,
