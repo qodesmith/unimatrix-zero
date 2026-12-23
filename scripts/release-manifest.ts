@@ -1,3 +1,4 @@
+import type {Context} from './release-context.ts'
 import type {SignedManifest} from '@uz/contract/manifest'
 
 import {SignedManifestSchema} from '@uz/contract/manifest'
@@ -22,7 +23,7 @@ export function readManifest(text: string, publicKey: string) {
 }
 
 /** Null only for a 404: any other trouble stops the release (ADR 0016). */
-export async function fetchManifest(url: string, publicKey: string) {
+async function fetchManifest(url: string, publicKey: string) {
   let response: Response
 
   try {
@@ -37,12 +38,38 @@ export async function fetchManifest(url: string, publicKey: string) {
     return stop([`The manifest at ${url} answered ${response.status}.`])
   }
 
-  return (
-    readManifest(await response.text(), publicKey) ??
-    stop([
+  const text = await response.text()
+  const manifest = readManifest(text, publicKey)
+
+  if (!manifest) {
+    return stop([
       `The manifest at ${url} isn’t signed with the release key. Nothing was released: find out who changed it.`,
     ])
-  )
+  }
+
+  return {manifest, text}
+}
+
+export type FetchedManifest = NonNullable<
+  Awaited<ReturnType<typeof fetchManifest>>
+>
+
+/**
+ * The site can serve an older copy for minutes after a release, and a manifest
+ * built on it would drop that release.
+ */
+export async function currentManifest({config, repo}: Context) {
+  const {manifestUrl, publicKey} = config
+  const fetched = await fetchManifest(manifestUrl, publicKey)
+  const pushed = await repo.manifestOnPagesBranch()
+
+  if ((fetched?.text.trim() ?? null) !== pushed) {
+    stop([
+      `${manifestUrl} doesn’t serve the manifest that was pushed last. After a release, wait a few minutes and try again.`,
+    ])
+  }
+
+  return fetched
 }
 
 function partsOf(version: string) {

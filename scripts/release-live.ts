@@ -1,3 +1,4 @@
+import type {Command} from '@uz/contract/commands'
 /**
  * The live tests of a release (ADR 0016, step 3): the exact `.asar` runs in a
  * test-key app on this checkout's own sign-ins, and each Provider answers.
@@ -5,7 +6,7 @@
 import type {ChildProcess} from 'node:child_process'
 import type {Page} from 'playwright'
 
-import {TreeCreateCommand, TreeTurnsResult} from '@uz/contract/commands'
+import {TreeTurnsResult} from '@uz/contract/commands'
 import {SnapshotEvent} from '@uz/contract/events'
 import {PROVIDER_NAMES, ProviderIdSchema} from '@uz/contract/providers'
 import {TreeSchema} from '@uz/contract/trees'
@@ -86,25 +87,23 @@ async function quit() {
   if (!child) return
 
   child.removeAllListeners('exit')
+
   const gone = new Promise(resolve => {
     child.once('exit', resolve)
   })
+
   child.kill('SIGTERM')
   await Promise.race([gone, Bun.sleep(10_000)])
 }
 
 const OutcomeSchema = z.object({ok: z.literal(true), value: z.unknown()})
 
-async function send<T>(
-  page: Page,
-  command: Record<string, unknown>,
-  result: z.ZodType<T>
-) {
+async function send<T>(page: Page, command: Command, result: z.ZodType<T>) {
   const outcome = OutcomeSchema.safeParse(
     await page.evaluate(`window.uz.send(${JSON.stringify(command)})`)
   )
 
-  if (!outcome.success) fail(`the app refused ${String(command.type)}`)
+  if (!outcome.success) fail(`the app refused ${command.type}`)
 
   return result.parse(outcome.data.value)
 }
@@ -143,11 +142,7 @@ async function answers(page: Page, provider: z.infer<typeof ProviderIdSchema>) {
     )
   })
 
-  const tree = await send(
-    page,
-    TreeCreateCommand.parse({type: 'tree.create'}),
-    TreeSchema
-  )
+  const tree = await send(page, {type: 'tree.create'}, TreeSchema)
 
   await send(
     page,

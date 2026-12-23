@@ -17,9 +17,9 @@ export function releaseGit(root: string) {
   }
 
   async function remoteRef(ref: string) {
-    const [line] = (await git('ls-remote', 'origin', ref)).split('\n')
+    const listed = await git('ls-remote', 'origin', ref)
 
-    return line?.split('\t')[0] || null
+    return /^[0-9a-f]+/.exec(listed)?.[0] ?? null
   }
 
   return {
@@ -40,18 +40,20 @@ export function releaseGit(root: string) {
 
       if (head !== commit || changed !== '') {
         stop([
-          `This checkout isn’t a clean copy of ${commit}. Nothing was released.`,
+          `This checkout isn’t a clean copy of ${commit}, so nothing was released. Commit or set aside your changes, and check that commit out.`,
           ...(changed === '' ? [] : [changed]),
         ])
       }
     },
 
-    async pagesHasManifest() {
-      if ((await remoteRef(`refs/heads/${PAGES_BRANCH}`)) === null) return false
+    async manifestOnPagesBranch() {
+      if ((await remoteRef(`refs/heads/${PAGES_BRANCH}`)) === null) return null
 
       await git('fetch', '--quiet', 'origin', PAGES_BRANCH)
 
       return succeeds('cat-file', '-e', `FETCH_HEAD:${MANIFEST}`)
+        ? git('show', `FETCH_HEAD:${MANIFEST}`)
+        : null
     },
 
     /** Commits onto the site's branch without checking it out. */
