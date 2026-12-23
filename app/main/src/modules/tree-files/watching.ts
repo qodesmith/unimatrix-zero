@@ -6,7 +6,6 @@ import {DEFAULT_EXCLUDES} from './store'
 
 const SETTLE_MS = 250
 
-/** A folder that never stops changing still shows each change this soon. */
 const MAX_WAIT_MS = 1000
 
 /** The user's own `.git` changes with every `git status`, and no file with it. */
@@ -108,10 +107,6 @@ function failure(error: Error) {
   return new Error(`Watching the folder failed: ${error.message}`)
 }
 
-/**
- * At most one watched folder, only to keep the UI live: a watcher that fails
- * closes, and Snapshots never rely on it.
- */
 export function createWatching({
   changed,
   failed,

@@ -37,7 +37,6 @@ function start(store: SummariesStore, run: Omit<SummaryRun, 'summaryId'>) {
   })
 }
 
-/** For an entry point: it starts a Summary without following its text. */
 export function useStartSummary() {
   const store = useSummariesStore()
 

@@ -27,7 +27,6 @@ export type SummaryPanelState =
     }
   | {status: 'failed'; run: SummaryRun; message: string}
 
-/** `Omit` on each member, keeping the union `status` narrows. */
 type WithoutType<Event> = Event extends unknown ? Omit<Event, 'type'> : never
 
 type Finished = WithoutType<SummaryFinished>

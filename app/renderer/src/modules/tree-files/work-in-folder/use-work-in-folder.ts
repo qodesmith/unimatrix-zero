@@ -5,10 +5,6 @@ import {useCallback} from 'react'
 import {workInFolder} from './actions'
 import {initialWorkInFolder, workInFolderTransition} from './machine'
 
-/**
- * With a null `replyId`, main takes the Tree's newest Reply. With `move`, main
- * takes only a new or empty folder.
- */
 export function useWorkInFolder(
   treeId: string,
   replyId: string | null,

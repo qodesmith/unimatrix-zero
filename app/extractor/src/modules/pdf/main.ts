@@ -87,7 +87,6 @@ export async function readPdf(
       page.cleanup()
     }
 
-    // Headings alone would pass for text the AI could read.
     return {...reading, text: anyText ? pages.join('\n\n') : ''}
   } finally {
     await task.destroy()

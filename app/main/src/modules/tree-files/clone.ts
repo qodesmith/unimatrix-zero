@@ -36,7 +36,6 @@ async function isApfs(folder: string) {
   return holding?.type === 'apfs'
 }
 
-/** Linux clones only on some filesystems: one test file tells. */
 async function linuxClones(folder: string) {
   const probe = path.join(folder, `.uz-clone-test-${process.pid}`)
   const source = path.join(folder, `.uz-clone-source-${process.pid}`)
@@ -90,7 +89,6 @@ export async function clonerFor(
   return null
 }
 
-/** Null once the entry passes either cap. */
 function sizeOf(entry: string, budget: {bytes: number; files: number}) {
   const stat = fs.lstatSync(entry)
 
@@ -114,10 +112,6 @@ function sizeOf(entry: string, budget: {bytes: number; files: number}) {
   return bytes
 }
 
-/**
- * Each entry comes whole or not at all: half a `node_modules` is worse than
- * none.
- */
 export function createCappedCopier(): Cloner {
   let left = COPY_TOTAL_BYTES
 

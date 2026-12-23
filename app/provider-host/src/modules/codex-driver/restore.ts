@@ -115,8 +115,6 @@ export function createRestore(deps: RestoreDeps) {
       return {thread, dropped: false}
     }
 
-    // Codex forks and resumes from the rollout on disk, which only a loaded
-    // thread is sure to have written here.
     if (!loaded) {
       await writeSessionBack(
         running.server,

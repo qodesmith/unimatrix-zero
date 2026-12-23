@@ -30,7 +30,6 @@ export function useMissingProgram() {
     missing.find(entry => entry.serverId === serverId)?.program ?? null
 }
 
-/** Falls back to the id: a vendor's connector isn't in the library. */
 export function useMcpServerName() {
   const entries = useMcpServers()
 

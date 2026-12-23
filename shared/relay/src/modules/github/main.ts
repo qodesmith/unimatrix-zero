@@ -7,12 +7,10 @@ const API = 'https://api.github.com'
 export type Fetch = typeof globalThis.fetch
 
 export interface GitHubApp {
-  /** The App's client id, or its App id. */
   appId: string
   /** PKCS#8 PEM. GitHub hands out PKCS#1, which the README converts. */
   privateKey: string
   installationId: string
-  /** `owner/name`. */
   repo: string
 }
 
@@ -60,7 +58,6 @@ const HEADERS = {
   'X-GitHub-Api-Version': '2022-11-28',
 }
 
-/** The App can only file issues and comment, on this one repo (ADR 0017). */
 export function gitHub(app: GitHubApp, fetch: Fetch, now: () => number) {
   const repoPath = `/repos/${app.repo}`
   let token: Promise<string> | null = null
@@ -113,7 +110,6 @@ export function gitHub(app: GitHubApp, fetch: Fetch, now: () => number) {
   }
 
   return {
-    /** Fuzzy, as GitHub's search is, and newest first. */
     async searchTitles(text: string): Promise<IssueHit[]> {
       const query = new URLSearchParams({
         q: `repo:${app.repo} is:issue "${text}" in:title`,

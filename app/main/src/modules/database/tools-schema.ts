@@ -24,7 +24,6 @@ export const plugins = sqliteTable(
     id: id(),
     folder: text('folder').notNull(),
     name: text('name').notNull(),
-    /** The last scan's, so the next can tell a Skill that is new. */
     skillNames: text('skill_names', {mode: 'json'})
       .notNull()
       .$type<string[]>()
@@ -39,7 +38,6 @@ export const plugins = sqliteTable(
   table => [uniqueIndex('plugins_folder').on(table.folder)]
 )
 
-/** Values such as tokens are stored as the user gave them, in plain text. */
 export const mcpServers = sqliteTable(
   'mcp_servers',
   {
@@ -48,11 +46,9 @@ export const mcpServers = sqliteTable(
     name: text('name').notNull(),
     transport: text('transport', {mode: 'json'}).notNull().$type<unknown>(),
     onInNewTrees: onInNewTrees(),
-    /** Null for the library's own entries. */
     pluginId: text('plugin_id').references(() => plugins.id, {
       onDelete: 'cascade',
     }),
-    /** A Plugin's server as the user last accepted it. */
     acceptedTransport: text('accepted_transport', {
       mode: 'json',
     }).$type<unknown>(),
@@ -151,7 +147,6 @@ export const treePluginSkills = sqliteTable(
   ]
 )
 
-/** Switched on as a whole in the Tree: what the Plugin adds later comes on. */
 export const treePlugins = sqliteTable(
   'tree_plugins',
   {

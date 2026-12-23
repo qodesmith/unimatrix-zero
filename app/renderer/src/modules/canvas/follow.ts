@@ -12,7 +12,6 @@ interface Span {
   end: number
 }
 
-/** How far to shift a span into `length`; its end wins when it does not fit. */
 function shiftInto({start, end}: Span, length: number) {
   const last = length - MARGIN
 
@@ -36,10 +35,6 @@ interface FollowOptions {
   panMs: number
 }
 
-/**
- * Keeps a streaming Reply's bottom, its Input included, on the canvas while it
- * grows; panning that bottom away lets it go, panning back follows it again.
- */
 export function useFollow({
   index,
   canvasLayout,
@@ -51,7 +46,6 @@ export function useFollow({
   const width = useStore(state => state.width)
   const height = useStore(state => state.height)
   const followed = useRef<Followed | null>(null)
-  // A move during a glide aims it again rather than cutting it short.
   const glide = useRef(0)
   const glides = useRef(0)
 

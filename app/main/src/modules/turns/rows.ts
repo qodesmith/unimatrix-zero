@@ -152,7 +152,6 @@ export function savedReply(db: Database, replyId: string): Reply {
 interface SessionStart {
   systemPromptId: string
   workingCopyId: string | null
-  /** Null for a Reply from before Replies kept it. */
   permissionMode: PermissionMode | null
 }
 
@@ -277,7 +276,6 @@ export interface NewExchange {
 
 export type Writer = Pick<Database, 'select' | 'insert' | 'update' | 'delete'>
 
-/** A `plan` that throws saves nothing: it runs inside the same transaction. */
 export function insertExchange<Planned>(
   db: Database,
   next: NewExchange,

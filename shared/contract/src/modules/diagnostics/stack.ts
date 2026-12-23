@@ -21,7 +21,6 @@ export const StackFrameSchema = z.strictObject({
 
 export type StackFrame = z.infer<typeof StackFrameSchema>
 
-/** A class name from code, such as `TypeError`, never a message. */
 export const ErrorClassSchema = z
   .string()
   .max(64)
@@ -83,10 +82,6 @@ function frameOf(line: string, roots: string[]): StackFrame | null {
   }
 }
 
-/**
- * Only frames under one of `roots` and outside `node_modules`, each path cut to
- * the part after the root.
- */
 export function framesOf(stack: string, roots: string[]): StackFrame[] {
   return stack
     .split('\n')

@@ -85,14 +85,9 @@ function refuseUnconfirmed(
 }
 
 export interface PutOptions {
-  /** The user confirmed replacing the files of a folder no Thread is in. */
   replaceFolderFiles: boolean
 }
 
-/**
- * A swap snapshots the folder first, then replaces the files its Snapshots
- * hold; what they leave out stays.
- */
 export function createFolderSwaps({
   db,
   userData,
@@ -156,10 +151,6 @@ export function createFolderSwaps({
     }
   }
 
-  /**
-   * The outgoing Thread's row, holding the folder as it left, when its next
-   * Reply can't start from its last Snapshot alone.
-   */
   function leavingRow(
     linked: WorkingCopyRow | null,
     {
@@ -228,10 +219,6 @@ export function createFolderSwaps({
     }
   }
 
-  /**
-   * `forget`: the swap that held the files of a folder no Thread was in,
-   * which the user agreed to lose.
-   */
   async function afterPut(treeId: string, forget: string | null) {
     db.update(trees)
       .set({folderSyncFailure: null})
@@ -247,10 +234,6 @@ export function createFolderSwaps({
     }
   }
 
-  /**
-   * A switch that fails puts the rows and the folder back, unless a Prompt took
-   * the rows meanwhile: its Reply then starts in the folder.
-   */
   async function switchIn(
     plan: Swap,
     {
@@ -357,7 +340,6 @@ export function createFolderSwaps({
       putIn(treeId, replyId, {replaceFolderFiles: false}),
   })
 
-  /** Ignored files aren't in the store, so a copy rebuilt from it lacks them. */
   async function missingIn(treeId: string, folder: string) {
     try {
       return await leftOutOf(

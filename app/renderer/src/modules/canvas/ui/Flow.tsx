@@ -185,8 +185,6 @@ export function Flow({
     return whenTurnsArrive(element, () => setSwitchingTo(null))
   }, [switchingTo])
 
-  // The held Turn moves again as the boxes around it are measured, so it stays
-  // held until they all are; a pan to a focus lets it go.
   const lastCanvasLayout = useRef(canvasLayout)
   const lastCollapsed = useRef(collapsed)
   const lastExpanded = useRef(expanded)
@@ -337,8 +335,6 @@ export function Flow({
 
   const hasFork = index.replies.some(reply => isFork(index, reply.id))
 
-  // Only the first Fork made here zooms out to the whole Tree: a Tree loaded
-  // with Forks was fitted on load.
   const forkShown = useRef(hasFork)
   const centered = useRef(0)
 
@@ -362,7 +358,6 @@ export function Flow({
     void fitAll()
   }, [hasFork, allMeasured, focus, flow, panMs, follow])
 
-  // A Reply folded away is not panned to, then or once it is unfolded.
   useEffect(() => {
     if (!focus || centered.current === focus.sequence) return
 

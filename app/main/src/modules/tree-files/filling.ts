@@ -50,7 +50,6 @@ export function createFilling({
     return indexIn(storeOf(treeId), id)
   }
 
-  /** The left-out files that didn't come, or null when they can't be named. */
   async function leftOutBrought(
     row: WorkingCopyRow,
     parentReplyId: string | null

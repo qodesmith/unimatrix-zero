@@ -3,7 +3,6 @@ import type {OxlintConfig} from 'oxlint'
 // oxlint-disable max-lines -- a split list hides which rules are on
 import {defineConfig} from 'oxlint'
 
-// Leaves out `@tanstack/ai-client` on purpose: it stays a later option.
 const NO_AI_LIBRARY = {
   group: [
     'ai',
@@ -125,7 +124,6 @@ const config: OxlintConfig = {
       },
     },
     {
-      // Registry components import these exact files, so they keep shadcn's layout.
       files: ['app/renderer/src/shadcn/**'],
       rules: {
         'max-lines': 'off',
@@ -417,7 +415,6 @@ const config: OxlintConfig = {
     'import/no-mutable-exports': 'error',
     'import/no-self-import': 'error',
     'import/no-unassigned-import': ['error', {allow: ['**/*.css']}],
-    // Every package sets `"type": "module"`, so this only reports false positives.
     'import/unambiguous': 'off',
 
     'promise/always-return': 'warn',
@@ -434,7 +431,6 @@ const config: OxlintConfig = {
     'uz/no-excluded-shadcn': 'error',
     'uz/no-fixture-assertion': 'error',
     'uz/no-rsc-directives': 'error',
-    // Top level: a Radix import fails anywhere; plain controls only exist in the renderer.
     'uz/shadcn-base-ui': 'error',
     'uz/tsx-under-ui': 'error',
 

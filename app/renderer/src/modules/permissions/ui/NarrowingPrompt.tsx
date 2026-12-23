@@ -21,7 +21,6 @@ import {OwnMode} from './OwnMode'
 
 interface NarrowingPromptProps {
   newGlobalMode: PermissionMode
-  /** Each has a mode of its own the new global mode doesn't cover. */
   trees: readonly Tree[]
   TreeTitle: ComponentType<{tree: Tree}>
   onSwitch: (treeIds: string[]) => void

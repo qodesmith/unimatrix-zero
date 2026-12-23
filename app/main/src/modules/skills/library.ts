@@ -43,7 +43,6 @@ export function createSkillFolders(db: Database) {
   return {
     list: () => rows().map(entryOf),
 
-    /** Oldest first. */
     scanned: () =>
       rows().map(each => ({entry: entryOf(each), createdAt: each.createdAt})),
 
@@ -86,7 +85,6 @@ export function createSkillFolders(db: Database) {
       return updated ? entry(updated.id) : null
     },
 
-    /** Its switches go with it, so its Skills go off in every Tree. */
     delete(id: string): {treeIds: string[]} | null {
       return db.transaction(tx => {
         const treeIds = tx

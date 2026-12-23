@@ -56,7 +56,6 @@ interface FakeSkillsInput {
   plugins: PluginEntry[]
   trees: Tree[]
   replies: Reply[]
-  /** By Reply id. */
   snapshots: Record<string, FakeSnapshot>
   publish: (event: AppEvent) => void
   changeTree: ChangeTree
@@ -244,7 +243,6 @@ export function fakeSkills({
     }
   }
 
-  /** Null for a library server's switch. */
   function switchServer(serverId: string, on: boolean) {
     const plugin = plugins.find(each =>
       each.mcpServers.some(server => server.id === serverId)

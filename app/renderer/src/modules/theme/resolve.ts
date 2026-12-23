@@ -31,7 +31,6 @@ type Followers =
 const WHITE = '#ffffff'
 const BLACK = '#000000'
 
-/** Fixed hues: a Theme's three colors can't say what red means. */
 const STATUS = {destructive: '#d9443a', success: '#4a9a63', warning: '#c58b1b'}
 
 const TOKEN_KEYS = ThemeSetSchema.keyof().options
@@ -83,7 +82,6 @@ function blend({background, foreground, primary}: ThemeSet) {
   } satisfies Omit<Colors, Followers>
 }
 
-/** Colors that copy another, so a Theme's own `card` reaches its popovers. */
 function follow(colors: Omit<Colors, Followers>): Pick<Colors, Followers> {
   return {
     popover: colors.card,
@@ -110,7 +108,6 @@ function givenTokens(set: ThemeSet): Partial<ThemeTokens> {
   return tokens
 }
 
-/** A Theme without a radius, font or code theme takes Hearth's (ADR 0009). */
 export function resolveTheme(
   theme: Theme,
   mode: ResolvedThemeMode

@@ -16,7 +16,6 @@ function changeOf(entry: Entry, before: Entry | undefined): TreeFile['change'] {
   return before.blob === entry.blob ? null : 'edited'
 }
 
-/** `parent` null is no files at all; `own` false lists `commit` unchanged. */
 export async function listSnapshot(
   git: Git,
   store: string,
@@ -51,10 +50,6 @@ function byPath(files: ListedFile[]) {
   )
 }
 
-/**
- * `tree` over the listing of `base`, the Snapshot as the Reply finished: a file
- * the user changed since shows the user's change, every other the Reply's.
- */
 export async function listFolder(
   git: Git,
   store: string,

@@ -55,7 +55,6 @@ export async function openDroppedArchive({
   await openArchive({fileId: registered.id, request, command, send})
 }
 
-/** The picked Archive's id; null when the user cancels or main fails. */
 export async function pickArchive({
   command,
   onFailed,

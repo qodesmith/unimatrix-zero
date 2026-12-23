@@ -6,7 +6,6 @@ import {useEffect} from 'react'
 
 const OVERVIEW_KEY = ['storage', 'overview']
 
-/** Asked each time it mounts, since any Reply since changes it. */
 export function useStorageFigure(target: StorageTarget) {
   return useQuery({
     queryKey: ['storage', 'figure', target],

@@ -7,11 +7,9 @@ import path from 'node:path'
  */
 const INSTRUCTION_FILES = ['CLAUDE.md', 'AGENTS.md']
 
-/** Codex's own default cap on a project's instructions. */
 const MOST_INSTRUCTION_BYTES = 32 * 1024
 
 export interface FolderInstructions {
-  /** Every file name that holds the text, as one is often a link to another. */
   names: string[]
   text: string
   cut: boolean
@@ -41,7 +39,6 @@ function read(file: string) {
   }
 }
 
-/** A folder's own instructions at its root; its parents are never read. */
 export function instructionsIn(folder: string): FolderInstructions[] {
   const found: FolderInstructions[] = []
 

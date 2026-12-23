@@ -89,10 +89,6 @@ async function regressionOf(
   return fixed !== null && !isOlder(report.appVersion, fixed) ? fixed : null
 }
 
-/**
- * A Report whose fingerprint an issue already holds is tallied there, not filed
- * again (ADR 0017).
- */
 export async function fileReport(
   github: GitHub,
   report: Report,

@@ -23,7 +23,6 @@ const ServerSchema = z.looseObject({
   env_vars: z.array(EnvVarSchema).optional(),
   url: z.string().optional(),
   http_headers: ValuesSchema.optional(),
-  /** Each header's value is in the variable it names. */
   env_http_headers: ValuesSchema.optional(),
   bearer_token_env_var: z.string().optional(),
   enabled: z.boolean().optional(),
@@ -165,10 +164,6 @@ function fileIn(text: string) {
   }
 }
 
-/**
- * `[mcp_servers.<name>]` of Codex's `config.toml`. Null for a file that isn't
- * in the form Codex writes.
- */
 export function readCodex(
   text: string,
   env: Environment

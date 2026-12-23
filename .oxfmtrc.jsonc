@@ -30,7 +30,6 @@
   "singleAttributePerLine": false,
   "singleQuote": true,
 
-  // Sorts declarations; the sort-imports lint rule sorts names inside braces.
   "sortImports": {
     "newlinesBetween": true,
     "order": "asc",

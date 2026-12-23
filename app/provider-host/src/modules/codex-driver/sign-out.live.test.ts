@@ -1,7 +1,3 @@
-/**
- * Needs the pinned Codex; signs out only a scratch `CODEX_HOME` with made-up
- * tokens.
- */
 import type {SignInRequest} from '@uz/contract/host'
 
 import {heldIdle} from '#modules/test-idle/main'

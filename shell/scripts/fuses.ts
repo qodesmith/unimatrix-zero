@@ -2,10 +2,6 @@ import type {FuseConfig} from '@electron/fuses'
 
 import {FuseV1Options, FuseVersion, flipFuses} from '@electron/fuses'
 
-/**
- * `strictlyRequireAllFuses` fails the build when an Electron upgrade adds a
- * fuse this list doesn't set (ADR 0014).
- */
 export const FUSES = {
   version: FuseVersion.V1,
   strictlyRequireAllFuses: true,
@@ -19,9 +15,7 @@ export const FUSES = {
   // secrets and uses no Keychain (ADR 0006).
   [FuseV1Options.EnableCookieEncryption]: false,
   [FuseV1Options.LoadBrowserProcessSpecificV8Snapshot]: false,
-  // The window never loads `file://` (ADR 0014).
   [FuseV1Options.GrantFileProtocolExtraPrivileges]: false,
-  // Electron's default, which WebAssembly's speed relies on.
   [FuseV1Options.WasmTrapHandlers]: true,
 } satisfies FuseConfig
 

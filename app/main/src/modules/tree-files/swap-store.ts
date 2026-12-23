@@ -57,10 +57,6 @@ function overwriting(paths: string[]) {
   return `The folder has its own ${named}${more > 0 ? ` and ${String(more)} more` : ''}, which the app doesn’t save, and this Thread has ${one ? 'a file' : 'files'} there too. Move ${one ? 'it' : 'them'} out of the folder, then try again.`
 }
 
-/**
- * A file already at a path the switch from `left` adds is one the app doesn't
- * save, such as `.env`, and the switch would overwrite it with no copy kept.
- */
 export async function refuseOverwrites(
   git: Git,
   {store, folder}: VersionedFolder,

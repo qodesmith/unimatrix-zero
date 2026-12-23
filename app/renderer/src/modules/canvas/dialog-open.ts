@@ -5,7 +5,6 @@ function summaryRunning() {
   return document.querySelector('[data-summary-running]') !== null
 }
 
-/** The slideout's Input doesn't count: it has no use for Esc. */
 export function escapeTakenElsewhere(event: KeyboardEvent) {
   if (event.defaultPrevented || overlayOwnsEscape() || summaryRunning()) {
     return true

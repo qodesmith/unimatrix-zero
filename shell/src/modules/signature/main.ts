@@ -34,7 +34,6 @@ export function publicKeyOf(base64: string): KeyObject {
   })
 }
 
-/** For the release script and test builds; the shell itself never signs. */
 export function signBytes(bytes: Uint8Array, privateKeyPem: string) {
   return sign(null, bytes, createPrivateKey(privateKeyPem)).toString('base64')
 }

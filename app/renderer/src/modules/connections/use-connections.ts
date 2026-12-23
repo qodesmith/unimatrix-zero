@@ -57,7 +57,6 @@ export function useConnections() {
       run(provider, {type: 'sign-in.code', provider, code}),
     cancel: async (provider: ProviderId) =>
       run(provider, {type: 'sign-in.cancel', provider}),
-    /** Asked from a Band, far from the card, so a refusal shows as a toast. */
     downloadAgain: async (provider: ProviderId) => {
       const outcome = await bridge().send({
         type: 'provider.download-again',

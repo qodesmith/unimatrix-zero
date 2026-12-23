@@ -90,7 +90,6 @@ export async function leftOutOf(git: Git, versioned: VersionedFolder) {
   return leftOut(git, versioned)
 }
 
-/** Returns the left-out files it couldn't bring. */
 export async function bringLeftOut(
   git: Git,
   source: VersionedFolder,

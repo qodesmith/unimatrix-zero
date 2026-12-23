@@ -48,7 +48,6 @@ export const SnapshotEvent = z.strictObject({
   adminAsks: z.array(AdminAskRequestedEvent),
   providers: z.array(ProviderStatusSchema),
   models: z.record(ProviderIdSchema, z.array(ModelSchema)),
-  /** Null for a Provider never read since it connected. */
   usage: z.record(ProviderIdSchema, UsageSchema.nullable()),
   lastModel: ModelChoiceSchema.nullable(),
   signIn: SignInStepEvent.nullable(),
@@ -97,14 +96,12 @@ export const McpServersChangedEvent = z.strictObject({
    * main drops a changed or deleted server's.
    */
   mcpServerStatus: z.array(McpServerStatusEvent),
-  /** Checked against the `PATH` read at launch. */
   missingPrograms: z.array(McpMissingProgramSchema),
 })
 
 export const SkillsChangedEvent = z.strictObject({
   type: z.literal('SKILLS_CHANGED'),
   skills: SkillLibrarySchema,
-  /** Skills a rescan switched off, or left off, for one with the same name. */
   clashes: z.array(SkillClashSchema),
   newParts: z.array(NewPluginPartSchema),
 })
@@ -134,7 +131,6 @@ export const TreeDeletedEvent = z.strictObject({
   treeId: z.uuid(),
 })
 
-/** The system opened the app with an Archive. */
 export const ArchiveOpenedEvent = z.strictObject({
   type: z.literal('ARCHIVE_OPENED'),
   fileId: z.uuid(),

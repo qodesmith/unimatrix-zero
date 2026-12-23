@@ -16,7 +16,6 @@ export type ReportProblemChoice = z.infer<typeof ReportProblemChoiceSchema>
 
 const ReportRequestSchema = z.strictObject({
   problem: ReportProblemChoiceSchema,
-  /** Main strips control characters and trims it. */
   description: z.string().max(DESCRIPTION_MAX_LENGTH),
   ...OpenTreeSchema.shape,
 })
@@ -35,7 +34,6 @@ const NEEDS_DESCRIPTION = {
   path: ['description'],
 }
 
-/** The newest of each distinct problem in Diagnostics. */
 const ReportsProblemsCommand = z.strictObject({
   type: z.literal('reports.problems'),
 })
@@ -70,7 +68,6 @@ const ReportProblemSchema = DiagnosticEntrySchema.pick({
   code: true,
 }).extend({
   fingerprint: FingerprintSchema,
-  /** The issue a Report of it from this version went to. */
   reported: IssueSchema.nullable(),
 })
 
@@ -80,16 +77,11 @@ const ReportSendResultSchema = z.discriminatedUnion('status', [
   z.strictObject({
     status: z.literal('sent'),
     issue: IssueSchema,
-    /** Null unless the manifest says the issue can be opened. */
     link: z.url({protocol: /^https$/}).nullable(),
   }),
   z.strictObject({status: z.literal('reported-before'), issue: IssueSchema}),
   z.strictObject({
     status: z.literal('not-sent'),
-    /**
-     * `refused` is the relay's 429 or another refusal, `off` the manifest's
-     * kill switch.
-     */
     reason: z.enum(['offline', 'unreachable', 'refused', 'off']),
   }),
 ])
@@ -103,7 +95,6 @@ export const REPORT_RESULTS = {
     problems: z.array(ReportProblemSchema),
   }),
   'reports.preview': z.strictObject({
-    /** Null while a Report with no error has no description. */
     text: z.string().nullable(),
     reported: IssueSchema.nullable(),
   }),

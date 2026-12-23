@@ -39,7 +39,6 @@ const ALL: PluginAdditionEvent[] = [
   {type: 'refused', error: 'Full'},
 ]
 
-/** The events, other than `types`, that change `state`. */
 function takenBesides(
   state: PluginAdditionState,
   ...types: PluginAdditionEvent['type'][]

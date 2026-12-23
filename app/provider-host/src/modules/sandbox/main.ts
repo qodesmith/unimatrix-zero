@@ -73,7 +73,6 @@ const PLATFORM_CREDENTIALS: Partial<
   ],
 }
 
-/** The user's credentials, which nothing the AI runs or reads may open. */
 export function credentialFolders({home, platform}: UserHome) {
   return [
     ...COMMON_CREDENTIALS,

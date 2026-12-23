@@ -333,10 +333,6 @@ export function createTurns({
       hosts.send(provider, {type: 'reply.stop', replyId})
     },
 
-    /**
-     * False once the card no longer waits. Throws when its host can't be
-     * reached, after keeping an Always allow.
-     */
     answerApproval({treeId, replyId, approvalId, answer}: CardAnswer): boolean {
       const waiting = inFlight.waitingApproval(treeId, replyId, approvalId)
 
@@ -368,7 +364,6 @@ export function createTurns({
 
     runningOn: (provider: ProviderId) => inFlight.countOn(provider),
 
-    /** Ends them at once, as their host may be about to go. */
     stopAllOn(provider: ProviderId, why: RunFailure) {
       for (const replyId of inFlight.stopAllOn(provider, why)) {
         try {

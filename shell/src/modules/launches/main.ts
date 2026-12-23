@@ -5,15 +5,12 @@ import fs from 'node:fs'
 import path from 'node:path'
 import {z} from 'zod'
 
-/** The loader's record of how each bundle's launches went (ADR 0007). */
 const LaunchesSchema = z.object({
   good: z.string().nullable(),
-  /** `restore` is what to put back if the bundle never gets to good. */
   trying: z
     .object({version: z.string(), restore: MigratingSchema.nullable()})
     .nullable(),
   failed: z.array(z.string()),
-  /** The highest manifest `sequence` that checked. */
   sequence: z.int().nonnegative(),
 })
 
@@ -25,7 +22,6 @@ function launchesFile(bundlesDir: string) {
   return path.join(bundlesDir, 'launches.json')
 }
 
-/** Null on a first launch. A record that won't parse starts over. */
 export function readLaunches(bundlesDir: string): Launches | null {
   let text: string
 
@@ -50,10 +46,6 @@ export function writeLaunches(bundlesDir: string, launches: Launches) {
   fs.renameSync(incoming, file)
 }
 
-/**
- * A bundle still trying when the app last quit never got to good: it fails,
- * and the database goes back to how it was before it migrated.
- */
 export function settle(launches: Launches | null) {
   const record = launches ?? FIRST
   const {trying} = record
@@ -107,7 +99,6 @@ export function bundleOrder(
 
 const VERSION = /^(\d+)\.(\d+)\.(\d+)(?:-([\w.]+))?/
 
-/** Semver order: a prerelease sorts before its release. */
 function compareVersions(a: string, b: string) {
   const [, ...left] = VERSION.exec(a) ?? []
   const [, ...right] = VERSION.exec(b) ?? []
@@ -129,7 +120,6 @@ function compareVersions(a: string, b: string) {
   return leftPre < rightPre ? -1 : 1
 }
 
-/** A bundle not yet good is about to run: it fails unless it gets there. */
 export function recordTrying(bundlesDir: string, version: string) {
   const launches = readLaunches(bundlesDir) ?? FIRST
 

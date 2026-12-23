@@ -18,7 +18,6 @@ type Server = Pick<McpServerEntry, 'id' | 'name' | 'transport'>
 interface ServerNotesProps {
   server: Server
   switchedOn: boolean
-  /** Null on a row switched off in this Tree. */
   onTurnOff: (() => void) | null
 }
 
@@ -30,7 +29,6 @@ export function ServerNotes({
   const known = useProviderCapabilities()
   const missingProgram = useMissingProgram()(entry.id)
 
-  // A status is kept per Provider, not per Tree, so it shows only where this Tree has the server on.
   const status = useMcpServerStatus().filter(
     server => switchedOn && server.serverId === entry.id
   )

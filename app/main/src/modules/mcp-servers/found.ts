@@ -4,7 +4,6 @@ import {z} from 'zod'
 
 export interface ServerFound {
   transport: McpTransport | null
-  /** What the library can't hold, in words a non-developer can read. */
   dropped: string[]
 }
 

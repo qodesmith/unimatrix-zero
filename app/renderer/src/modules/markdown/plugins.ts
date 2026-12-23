@@ -90,7 +90,6 @@ export function pluginsFor(theme: Theme): PluginConfig {
 
 const DIAGRAM = /^[ \t]*(?:```|~~~)[ \t]*mermaid\b/mu
 
-/** Matches an unfinished fence too. */
 export function hasDiagram(markdown: string) {
   return DIAGRAM.test(markdown)
 }

@@ -38,10 +38,6 @@ export const gitDownloadTransition = machine<
   GitDownloadEvent
 >(transitions)
 
-/**
- * After a failure the user heard of, only the outcome of the next attempt is
- * news.
- */
 export function downloadingIsNews(state: GitDownloadState) {
   switch (state.status) {
     case 'idle':

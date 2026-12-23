@@ -32,7 +32,6 @@ export function projectKeyOf(cwd: string) {
   return `${key.slice(0, KEY_LENGTH)}-${djb2(normalized)}`
 }
 
-/** Every session under `projectKey`, whichever folder `claude` ran in. */
 export function underOneKey(
   store: SessionStoreClient,
   projectKey: string
@@ -54,7 +53,6 @@ function keyOf({projectKey, sessionId, subpath}: SessionKey) {
     : {projectKey, sessionId, subpath}
 }
 
-/** `through` applies to the session's own transcript, not a Subagent's. */
 export function appSessionStore(
   store: SessionStoreClient,
   through?: string

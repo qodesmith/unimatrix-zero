@@ -6,7 +6,6 @@ import {SignedManifestSchema} from '@uz/contract/manifest'
 
 type AppEvents = Pick<NodeJS.EventEmitter, 'emit'>
 
-/** Null in a dev run, which has no loader (ADR 0007). */
 export function takeLaunch(app: AppEvents) {
   const answers: unknown[] = []
 
@@ -40,7 +39,6 @@ export function reportsChannel(
   return launch ? launch.manifest?.reports : devManifest.reports
 }
 
-/** So the shell can put the database back if this bundle never gets to good. */
 export function tellMigrating(app: AppEvents, migrating: Migrating) {
   app.emit(SHELL_EVENTS.migrating, migrating)
 }

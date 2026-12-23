@@ -35,7 +35,6 @@ function useSettled(value: string) {
   return settled
 }
 
-/** Read again each time the dialog opens, so the list is current. */
 function useProblems() {
   return useQuery({
     queryKey: ['reports', 'problems'],
@@ -95,10 +94,8 @@ function usePreview(
   const fresh = query.isPlaceholderData ? null : query.data
 
   return {
-    /** Null until main answers; its own text is null with nothing to show. */
     shown: query.data ?? null,
     error: query.error?.message ?? null,
-    /** Main checks the record of sent Reports; the list knows it sooner. */
     reported: fresh?.reported ?? chosen?.reported ?? null,
   }
 }

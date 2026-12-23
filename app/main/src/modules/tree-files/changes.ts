@@ -10,7 +10,6 @@ export interface SnapshotPair {
   to: string
 }
 
-/** A `T` is a file that became a link, or the reverse. */
 function changeOf(status: string | undefined): ChangedFile['change'] | null {
   if (status === 'A') return 'created'
 

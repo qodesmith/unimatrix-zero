@@ -35,7 +35,6 @@ beforeEach(() => {
         done: (error: Error | null, stdout: string, stderr: string) => void
       ) => {
         ran.push({program, args})
-        // UAC says no, so the ask ends without waiting for a helper that never comes.
         done(program === shipped ? null : new Error('UAC: no'), '', '')
       }
     )

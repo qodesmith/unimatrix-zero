@@ -36,7 +36,6 @@ function holdsCall(command: string, args: readonly string[]) {
 interface Held {
   command: string
   password: string
-  /** None on a Subagent's card. */
   toolCallId: string | undefined
 }
 
@@ -123,7 +122,6 @@ export function createAdminAsks({publish, newId}: AdminAskDeps) {
       return true
     },
 
-    /** Held until that command's `uz-admin` asks (ADR 0029). */
     hold(replyId: string, given: Held) {
       held.set(replyId, given)
     },

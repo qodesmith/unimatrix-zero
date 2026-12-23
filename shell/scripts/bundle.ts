@@ -27,7 +27,6 @@ export const TEST_PRIVATE_KEY = path.join(
   '../test-key/private.pem'
 )
 
-/** Source maps stay on the maintainer's machine, never shipped. */
 export async function packBundle(info: BundleInfo, file: string) {
   const stage = `${file}.stage`
   fs.rmSync(stage, {recursive: true, force: true})

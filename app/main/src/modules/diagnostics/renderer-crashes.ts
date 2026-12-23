@@ -2,10 +2,6 @@ import type {Diagnostics} from './main'
 import type {AppEvent} from '@uz/contract/events'
 import type {Event as ElectronEvent, RenderProcessGoneDetails} from 'electron'
 
-/**
- * A crash this soon after a reload waits this long before the next one, so a
- * crash at load never spins.
- */
 export const RELOAD_GUARD_MS = 10_000
 
 interface WindowContents {

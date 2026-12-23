@@ -13,7 +13,6 @@ type Listed = Omit<CommandResult<'tree-files.list'>, 'files'> & {
 
 const TRY_PUT = 'choose “Put this Thread in the folder” from the ⋮ menu above.'
 
-/** A Thread the folder will switch to gets no folder of its own. */
 function notOnDiskText(endsThread: boolean, folderWaits: boolean) {
   if (!endsThread) return 'These files are as they were at an earlier Turn.'
 
@@ -24,10 +23,6 @@ function notOnDiskText(endsThread: boolean, folderWaits: boolean) {
     : `${lastReply} Its own folder is made again when you send a Prompt from it.`
 }
 
-/**
- * Main switches a synced folder only once the Reply being written finishes,
- * never while it holds no Thread, and never back to an earlier Turn.
- */
 export function filesNotes(
   {linkedFolder, replyBeingWritten}: FolderState,
   replyId: string,

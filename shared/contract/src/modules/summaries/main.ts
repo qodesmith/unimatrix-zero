@@ -2,7 +2,6 @@ import type {Settings} from '#modules/settings/main'
 
 import {z} from 'zod'
 
-/** `thread` runs from the root to `replyId`. */
 export const SummaryTargetSchema = z.discriminatedUnion('kind', [
   z.strictObject({kind: z.literal('thread'), replyId: z.uuid()}),
   z.strictObject({kind: z.literal('tree')}),
@@ -46,14 +45,12 @@ export const SummaryProgressEvent = z.strictObject({
   summaryId: z.uuid(),
   read: z.int().nonnegative(),
   parts: z.int().positive(),
-  /** How many parts are being read right now. */
   atOnce: z.int().nonnegative(),
   combining: z.boolean(),
 })
 
 export type SummaryProgress = z.infer<typeof SummaryProgressEvent>
 
-/** Only the text the user reads: a split run's parts never stream. */
 export const SummaryTextEvent = z.strictObject({
   type: z.literal('SUMMARY_TEXT'),
   summaryId: z.uuid(),
@@ -71,13 +68,11 @@ export const SummaryFinishedEvent = z.discriminatedUnion('status', [
     status: z.literal('complete'),
     text: z.string().min(1),
   }),
-  /** The text that streamed before the Stop is kept. */
   z.strictObject({
     type: z.literal('SUMMARY_FINISHED'),
     summaryId: z.uuid(),
     status: z.literal('stopped'),
   }),
-  /** A failed run keeps no text: the panel drops what streamed. */
   z.strictObject({
     type: z.literal('SUMMARY_FINISHED'),
     summaryId: z.uuid(),

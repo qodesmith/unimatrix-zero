@@ -64,7 +64,6 @@ export function writingIn(db: Reader, treeId: string) {
   return streaming(db, eq(replies.treeId, treeId))
 }
 
-/** A Thread ends at a leaf, or at a Working copy's head. */
 export function endsThread(db: Reader, treeId: string, replyId: string) {
   if (holding(db, treeId, replyId)) return true
 
@@ -94,7 +93,6 @@ export function replyRow(db: Reader, treeId: string, replyId: string) {
   )
 }
 
-/** What the folder held when its Thread's last Reply finished, if known. */
 export function folderHeld(db: Reader, linked: WorkingCopyRow) {
   if (linked.linkSnapshot !== null) return linked.linkSnapshot
 

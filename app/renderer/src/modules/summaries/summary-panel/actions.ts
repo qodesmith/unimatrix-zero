@@ -52,7 +52,6 @@ export async function stopSummary({
   await command({type: 'summary.stop', summaryId})
 }
 
-/** Resolves once saved, or when the user canceled the picker. */
 export async function saveSummary({
   summaryId,
   command,

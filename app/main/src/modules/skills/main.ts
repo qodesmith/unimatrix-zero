@@ -51,7 +51,6 @@ const VENDOR_FOLDERS: Record<VendorSkillFolder, string[]> = {
 interface SkillsOptions {
   db: Database
   home: string
-  /** The login shell's. */
   environment: Promise<Environment>
   pickFolder: (buttonLabel: string) => Promise<string | null>
   /** False when no window heard it. */
@@ -208,7 +207,6 @@ export function createSkills({
 
     libraryChanged,
 
-    /** Null when the user closed the picker. */
     async addFolder(vendor: VendorSkillFolder | null) {
       const folder =
         vendor === null
@@ -232,7 +230,6 @@ export function createSkills({
       return publishLibrary()
     },
 
-    /** Saves nothing; null when the user closed the picker. */
     async readPlugin() {
       const folder = await pickFolder('Add Plugin')
 
@@ -331,10 +328,6 @@ export function createSkills({
 
     pluginParts,
 
-    /**
-     * Read before the Tree is saved. Of Skills the Model would call the same,
-     * it takes the one added first.
-     */
     newTreeSkills(): NewTreeSkills {
       const taken: Switchable[] = []
 

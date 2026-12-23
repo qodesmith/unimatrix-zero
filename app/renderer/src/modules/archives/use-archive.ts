@@ -11,7 +11,6 @@ export function targetOf(of: ArchiveOf): ArchiveTarget {
   return of.kind === 'tree' ? {kind: 'tree', treeId: of.treeId} : of
 }
 
-/** Measured again each time the dialog opens, so the sizes are current. */
 export function useArchiveContents(target: ArchiveTarget) {
   return useQuery({
     queryKey: ['archive', target],
@@ -26,7 +25,6 @@ export function useArchiveContents(target: ArchiveTarget) {
   })
 }
 
-/** Resolves true once saved, false when the user canceled the picker. */
 export function useArchiveSave() {
   return useMutation({
     mutationFn: async (target: ArchiveTarget) => {

@@ -91,7 +91,6 @@ export function useTrees() {
     }
   }
 
-  /** A null `turnId` opens the Tree as it was left. */
   async function openFromSearch(
     treeId: string,
     turnId: string | null,

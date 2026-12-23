@@ -35,7 +35,6 @@ async function writeNew(dir: string, target: string, write: WriteRestored) {
   }
 }
 
-/** A second name is a hard link to the first, or a copy where links fail. */
 async function nameAgain(kept: string, target: string) {
   if (await exists(target)) return
 
@@ -71,7 +70,6 @@ export function createRestoring({db, dir, extract}: RestoringDeps) {
     await writeNew(dir, shrunkPath(dir, shrunk.sha256, shrunk.mediaType), write)
   }
 
-  /** An Archive holds no Extraction, so each restored file is read again. */
   async function rebuildExtractions(treeIds: string[]) {
     if (treeIds.length === 0) return
 

@@ -1,10 +1,6 @@
 import {VersionSchema} from '@uz/contract/diagnostics'
 import {z} from 'zod'
 
-/**
- * Holds the counts as JSON, so the next tally reads them back rather than the
- * table.
- */
 const MARKER = '<!-- unimatrix-zero-relay occurrences '
 
 const MARKER_END = ' -->'
@@ -59,7 +55,6 @@ function added(counts: Counts, {version, system}: Occurrence): Counts {
   )
 }
 
-/** `previous` is null for the first tally on the issue. */
 export function occurrencesWith(
   previous: string | null,
   occurrence: Occurrence

@@ -38,7 +38,6 @@ import {createClaudeReplies} from './streaming'
 import {createUsageFeed} from './usage-feed'
 import {IDLE_CLOSE_MS, MAX_WARM} from './warm'
 
-/** Claude Code's alias for its current Haiku: the SDK gives no Model sizes. */
 const SMALLEST_MODEL = 'haiku'
 
 async function notYet(): Promise<never> {
@@ -172,7 +171,6 @@ export function createClaudeDriver({
     forkSession: notYet,
     cutSession: replies.cutSession,
     deleteSessions: createSessionDeletion(),
-    // A new `claude` resumes from the app's copy, never `claude`'s own.
     forgetSessions: async ({sessionIds}) => {
       replies.forgetSessions(sessionIds)
     },
@@ -195,7 +193,6 @@ export function createClaudeDriver({
         signal
       )
       replies.mcpSignedIn(request.server.id)
-      // Nothing else reports status until the next Reply.
       mcpStatus.report(
         [{name: request.server.id, status: 'connected'}],
         [request.server]

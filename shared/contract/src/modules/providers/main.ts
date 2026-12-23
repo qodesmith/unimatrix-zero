@@ -85,7 +85,6 @@ export const UsageWindowSchema = z.strictObject({
    * windows.
    */
   id: z.string().min(1),
-  /** Null when the Provider doesn't say. */
   minutes: z.int().positive().nullable(),
   /**
    * As the Provider names it ("Fable"); null for a window that limits every
@@ -100,11 +99,8 @@ export type UsageWindow = z.infer<typeof UsageWindowSchema>
 
 export const UsageReportSchema = z.strictObject({
   windows: z.array(UsageWindowSchema),
-  /** The windows it leaves out keep their last figure. */
   partial: z.boolean(),
-  /** Past a plan limit, so Replies now spend usage credits. */
   onCredits: z.boolean(),
-  /** False when only Turns bring figures: Claude without its experimental read. */
   readable: z.boolean(),
 })
 
@@ -116,35 +112,18 @@ export const UsageSchema = UsageReportSchema.omit({partial: true}).extend({
 
 export type Usage = z.infer<typeof UsageSchema>
 
-/** Only picks which notice the user sees (ADR 0018). */
 export const SandboxOffReasonSchema = z.enum([
-  /**
-   * Claude on native Windows, or Codex on a Windows Server below MXC's minimum
-   * build.
-   */
   'not-on-this-platform',
-  /** Codex on Windows 11 below MXC's minimum build. */
   'update-windows',
-  /** Codex on Windows 10, which MXC never comes to. */
   'update-to-windows-11',
-  /**
-   * Codex on Windows: MXC can't open a network drive, or a disc in a drive, and
-   * then refuses every command.
-   */
   'drive-out-of-reach',
   'helpers-missing',
-  /** Ubuntu's `kernel.apparmor_restrict_unprivileged_userns`. */
   'blocked-by-apparmor',
   'blocked',
 ])
 
 export type SandboxOffReason = z.infer<typeof SandboxOffReasonSchema>
 
-/**
- * Drive letters with nothing in them, such as a disc drive with no disc:
- * Codex's MXC refuses a command let out of the Sandbox while one is there (ADR
- * 0018).
- */
 export const EmptyDrivesSchema = z.array(z.string()).nonempty()
 
 export type EmptyDrives = z.infer<typeof EmptyDrivesSchema>
@@ -188,7 +167,6 @@ export const ProgramTroubleSchema = z.discriminatedUnion('state', [
     progress: DownloadProgressSchema.nullable(),
   }),
   z.strictObject({state: z.literal('download-failed'), message: z.string()}),
-  /** A fresh copy didn't start either, or its host still kept crashing. */
   z.strictObject({state: z.literal('still-wont-start')}),
 ])
 
@@ -205,13 +183,9 @@ export const ProviderStatusSchema = z.strictObject({
     'failed',
   ]),
   account: AccountSchema.nullable(),
-  /** Null while disconnected, and until its host has started once this launch. */
   capabilities: CapabilitiesSchema.nullable(),
-  /** Null while disconnected, and until its host has probed this launch. */
   sandbox: SandboxAvailabilitySchema.nullable(),
-  /** Null unless `status` is `signed-out`. */
   signedOutBy: z.enum(['expiry', 'user']).nullable(),
-  /** Null while its vendor program starts, or nothing has tried it this launch. */
   program: ProgramTroubleSchema.nullable(),
 })
 
@@ -224,7 +198,6 @@ export const ProviderStatusEvent = ProviderStatusSchema.extend({
 export const UsageUpdatedEvent = z.strictObject({
   type: z.literal('USAGE_UPDATED'),
   provider: ProviderIdSchema,
-  /** Null once the Provider is removed, or another account signs in to it. */
   usage: UsageSchema.nullable(),
 })
 
@@ -250,7 +223,6 @@ export const SignInStepUpdate = z.strictObject({
   url: z.url().optional(),
   progress: DownloadProgressSchema.optional(),
   wrongCode: z.literal(true).optional(),
-  /** Main opens `url`, as the vendor program won't; the window never gets it. */
   openPage: z.literal(true).optional(),
 })
 

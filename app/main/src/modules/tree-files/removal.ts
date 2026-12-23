@@ -48,7 +48,6 @@ interface RemovalDeps {
   git: Git
   queue: Queue
   report: (error: Error) => void
-  /** The Trees a Restore has staged a store for and not yet put in place. */
   staging: ReadonlySet<string>
 }
 
@@ -162,7 +161,6 @@ async function collectGarbage(git: Git, store: string) {
   }
 }
 
-/** When refs were last dropped; null when the store is owed no gc. */
 function owedSince(store: string) {
   try {
     return Number(fs.readFileSync(path.join(store, OWED_GC), 'utf8'))
@@ -297,7 +295,6 @@ export function createRemoval({
       )
     },
 
-    /** What only these Turns' Snapshots and User edits hold, as packed. */
     async historyBytesOf(treeId: string, turns: TurnIds) {
       const store = storeOfTree(userData, treeId)
 
@@ -335,7 +332,6 @@ export function createRemoval({
       }, 0)
     },
 
-    /** Those only these Turns and the Working copies they head point to. */
     async ownLargeFilesOf(treeId: string, turns: TurnIds) {
       const store = storeOfTree(userData, treeId)
 

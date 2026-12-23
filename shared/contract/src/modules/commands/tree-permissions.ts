@@ -4,7 +4,6 @@ import {
 } from '#modules/permissions/main'
 import {z} from 'zod'
 
-/** A null mode takes the Tree's own away, so it uses the global one. */
 const TreeSetPermissionModeCommand = z.strictObject({
   type: z.literal('tree.set-permission-mode'),
   treeId: z.uuid(),

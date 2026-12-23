@@ -20,7 +20,6 @@ import {FileActions} from './FileActions'
 import {PreviewBody} from './PreviewBody'
 import {headerLine, opensInApp} from './tree-file-preview'
 
-/** Another dialog over the panel owns Esc; the slideout shares it. */
 function dialogAbove() {
   return (
     document.querySelector(
@@ -134,7 +133,6 @@ export function TreeFilePreview({container}: TreeFilePreviewProps) {
 
   if (!previewed) return null
 
-  // Esc in a field elsewhere, like a Tree's name, belongs to that field. The slideout's Input has no use for it.
   function inFieldElsewhere({target}: Event) {
     return (
       target instanceof Element &&

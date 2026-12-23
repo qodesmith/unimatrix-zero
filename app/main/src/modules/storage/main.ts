@@ -15,7 +15,6 @@ import {attachmentIdsOf, draftAttachmentIdsOf} from './census'
 import {createCleanup} from './cleanup'
 import {createFigures, totalOf} from './figures'
 
-/** Leaves the first seconds after launch to the window and the hosts. */
 const LAUNCH_SWEEP_DELAY_MS = 10_000
 
 export interface StorageDeps extends CleanupDeps {
@@ -28,7 +27,6 @@ export interface StorageDeps extends CleanupDeps {
 
 export type Storage = ReturnType<typeof createStorage>
 
-/** The cleanup runs in the background and never blocks or throws to the caller. */
 export function createStorage({
   afterLaunch = run => setTimeout(run, LAUNCH_SWEEP_DELAY_MS),
   ...deps
@@ -108,12 +106,10 @@ export function createStorage({
       return cleanAfter(treeIds, drafted, target.kind === 'trees', remove)
     },
 
-    /** Leaves the Trees' folders to what replaces them. */
     replacing<T>(treeIds: string[], replace: () => T): T {
       return cleanAfter([...new Set(treeIds)], new Set(), false, replace)
     },
 
-    /** No Input holds a draft from before launch. */
     sweepAfterLaunch() {
       afterLaunch(() => cleanup.sweep(launchedAt))
     },

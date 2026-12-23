@@ -8,7 +8,6 @@ export function readThisLaunch(mainDist: string) {
 
   return {
     bundle: bundleFolders(mainDist, launch ? process.resourcesPath : null),
-    /** A dev run has only Electron's version. */
     appVersion: launch?.version ?? app.getVersion(),
     reports: {
       channel: reportsChannel(launch, DEV_MANIFEST),

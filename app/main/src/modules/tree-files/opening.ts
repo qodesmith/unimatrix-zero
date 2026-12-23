@@ -49,7 +49,6 @@ function refusal(desktop: Desktop, how: TreeFileOpenWith, openable: Openable) {
     return 'Only an HTML file opens in the browser.'
   }
 
-  // A change to a copy of an earlier Turn's file would be lost.
   if (how === 'editor' && !openable.onDisk) return NOT_IN_FOLDER
 
   if (how === 'editor' && desktop.editor() === null) {

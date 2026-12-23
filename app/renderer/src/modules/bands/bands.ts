@@ -32,7 +32,6 @@ function providerBand(
   return hit ? {kind, provider: hit.provider} : null
 }
 
-/** A user who signed out on purpose knows already. */
 function expiredBand(statuses: ProviderStatus[]): Band | null {
   const hit = statuses.find(
     status => status.status === 'signed-out' && status.signedOutBy === 'expiry'
@@ -71,7 +70,6 @@ function troubleBand(provider: ProviderId, trouble: ProgramTrouble): Band {
   }
 }
 
-/** Program trouble says more than its host running out of restarts. */
 function programBand(statuses: ProviderStatus[]): Band | null {
   const troubled = statuses.find(status => status.program !== null)
 

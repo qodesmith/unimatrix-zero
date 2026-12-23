@@ -320,7 +320,6 @@ interface RecordedSubagent {
   model: string | null
   tokens: number | null
   summary: string | null
-  /** Its tool calls by name, and its text, in order. */
   steps: string[]
 }
 

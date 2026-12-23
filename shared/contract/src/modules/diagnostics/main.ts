@@ -29,10 +29,6 @@ export const FailedProcessSchema = z.enum(['main', 'renderer', 'provider-host'])
 
 export type FailedProcess = z.infer<typeof FailedProcessSchema>
 
-/**
- * Electron's reasons, plus `exited` for a Provider host, whose exit gives only
- * a code, and `unclean-quit` for main, found on the next launch.
- */
 export const ExitReasonSchema = z.enum([
   'abnormal-exit',
   'killed',
@@ -73,7 +69,6 @@ export const DiagnosticEntrySchema = z.strictObject({
   appVersion: VersionSchema,
   process: FailedProcessSchema,
   provider: ProviderIdSchema.nullable(),
-  /** A crash: the process is gone. Everything else never prompts. */
   fatal: z.boolean(),
   exit: z
     .strictObject({
@@ -85,11 +80,9 @@ export const DiagnosticEntrySchema = z.strictObject({
   code: ErrorCodeSchema.nullable(),
   causes: DescribedErrorSchema.shape.causes,
   frames: DescribedErrorSchema.shape.frames,
-  /** The window's last command in the minute before. */
   lastCommand: CommandNameSchema.nullable(),
   /** An entry an older version wrote lacks this and `tree`. */
   settings: RecordedSettingsSchema.default('not-recorded'),
-  /** Recorded only for an error that can name its Tree. */
   tree: RecordedTreeSchema.default('not-recorded'),
 })
 
@@ -124,7 +117,6 @@ export function fingerprintKeyOf({
   return `${errorClass ?? 'Error'} in ${process}`
 }
 
-/** FNV-1a, so the app, the window and the relay hash it the same way. */
 function hash32(text: string): string {
   let hash = 0x81_1c_9d_c5
 

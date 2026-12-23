@@ -3,10 +3,6 @@ import {AboutSchema} from '@uz/contract/diagnostics'
 import {app} from 'electron'
 import path from 'node:path'
 
-/**
- * Call `quitCleanly` once the quit work is done. Electron quits on SIGINT and
- * SIGTERM too, so stopping `bun run dev` isn't a crash.
- */
 export function startMainDiagnostics(appFolder: string, appVersion: string) {
   const diagnostics = startDiagnostics({
     folder: path.join(app.getPath('userData'), 'logs'),

@@ -38,11 +38,6 @@ function thresholdSchema({min, max}: CompactionThresholdRange) {
   return z.int().min(min).max(max).nullable()
 }
 
-/**
- * The default System prompt and the Tools defaults reach only Trees created
- * later; the Permission mode and the Compaction Settings reach every Tree from
- * its next Reply. No other key but the Summary prompts reaches the AI.
- */
 export const SettingsSchema = z.strictObject({
   themeMode: ThemeModeSchema,
   themeId: ThemeIdSchema,
@@ -57,7 +52,6 @@ export const SettingsSchema = z.strictObject({
   sendKey: SendKeySchema,
   reReadNote: z.boolean(),
   escStopsReply: z.boolean(),
-  /** Null is the app's default. */
   threadSummaryPrompt: z.string().trim().min(1).nullable(),
   treeSummaryPrompt: z.string().trim().min(1).nullable(),
   openFilesAs: OpenFilesAsSchema,

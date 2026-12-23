@@ -17,10 +17,6 @@ interface RefreshDeps {
   whenIdle: WhenIdle
 }
 
-/**
- * Closes by ending `claude`'s input and waiting for its exit, so a token
- * refresh it began completes.
- */
 export function createRefreshSession({open, whenIdle}: RefreshDeps) {
   let current: Held | null = null
   const unclosed = new Set<Held>()
@@ -96,7 +92,6 @@ export function createRefreshSession({open, whenIdle}: RefreshDeps) {
   }
 
   return {
-    /** Reads only on an open one, unless `asked`; resolves at once with none. */
     async read(
       vendorProgram: SignInRequest,
       asked: boolean,

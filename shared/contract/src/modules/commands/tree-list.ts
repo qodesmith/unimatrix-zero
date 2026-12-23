@@ -14,7 +14,6 @@ export const TreeListResult = z.strictObject({
   collections: z.array(CollectionSchema),
 })
 
-/** Trees already gone are skipped. */
 const TreesDeleteCommand = z.strictObject({
   type: z.literal('trees.delete'),
   treeIds: z.array(z.uuid()).min(1),
@@ -31,13 +30,11 @@ const CollectionRenameCommand = z.strictObject({
   name: CollectionNameSchema,
 })
 
-/** Its Trees go back to the top level. */
 const CollectionDeleteCommand = z.strictObject({
   type: z.literal('collection.delete'),
   collectionId: z.uuid(),
 })
 
-/** A null `collectionId` puts the Trees back at the top level. */
 const TreesMoveToCollectionCommand = z.strictObject({
   type: z.literal('trees.move-to-collection'),
   treeIds: z.array(z.uuid()).min(1),

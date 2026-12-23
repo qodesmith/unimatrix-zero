@@ -77,7 +77,6 @@ export function createUserEdits({
     })
   }
 
-  /** `handEdits`: the folder as its Thread left the Linked folder. */
   async function takeUserEdit(
     copy: VersionedFolder,
     promptId: string,
@@ -103,7 +102,6 @@ export function createUserEdits({
     return files ? {commit, files} : null
   }
 
-  /** After a failed Reply, joins the User edit its replacing Prompt kept. */
   async function catchUserEdit(
     copy: VersionedFolder,
     {

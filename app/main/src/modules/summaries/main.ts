@@ -127,7 +127,6 @@ function markdownOf({header, text}: Summary) {
   ].join('\n')
 }
 
-/** Each Summary's text lives here only, until the window closes it. */
 export function createSummaries({
   exports,
   turns,

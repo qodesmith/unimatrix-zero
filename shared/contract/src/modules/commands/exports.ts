@@ -1,9 +1,5 @@
 import {z} from 'zod'
 
-/**
- * `thread` runs from the root to `replyId`; `per-thread` is one file per
- * Thread, in a folder.
- */
 const ExportFormatSchema = z.discriminatedUnion('kind', [
   z.strictObject({kind: z.literal('thread'), replyId: z.uuid()}),
   z.strictObject({kind: z.literal('outline')}),

@@ -10,7 +10,6 @@ const pdfjs = path.join(import.meta.dirname, 'node_modules/pdfjs-dist')
 
 const PDFJS_FOLDERS = ['cmaps', 'iccs', 'standard_fonts', 'wasm']
 
-// Every limit only catches a hang: a 100-page PDF renders in a few seconds.
 const HANG_MS = 60_000
 
 function pdfjsAssets(): Plugin {

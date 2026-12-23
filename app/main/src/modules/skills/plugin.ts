@@ -106,7 +106,6 @@ function readFolder(folder: string, env: Environment) {
   return {found, hasManifest: manifest !== null}
 }
 
-/** Throws, in plain words, when it can't be read. */
 export function readPlugin(folder: string, env: Environment): PluginFound {
   return readFolder(folder, env).found
 }

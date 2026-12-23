@@ -86,7 +86,6 @@ export function createReplySnapshots({
     if (files) publish({type: 'FILES_CHANGED', treeId, replyId, files})
   }
 
-  /** A Snapshot that fails never fails the Reply or the Turns it belongs to. */
   async function snapshotReporting(
     treeId: string,
     replyId: string,

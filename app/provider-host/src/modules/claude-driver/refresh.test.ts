@@ -42,7 +42,6 @@ const READ: UsageReport = {
 
 const vendorProgram: SignInRequest = {
   program: {
-    // No such file, so a sign-out's `claude auth logout` fails once the sessions closed.
     path: '/no-such-folder/claude',
     build: {url: 'https://example.com/claude', sha256: '', size: 0},
   },

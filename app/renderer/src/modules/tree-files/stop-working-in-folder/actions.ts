@@ -6,7 +6,6 @@ interface StopWorkingInput {
   send: (event: StopWorkingEvent) => void
 }
 
-/** `TREE_CHANGED` takes the Linked folder away, and this machine with it. */
 export async function stopWorkingInFolder({run, send}: StopWorkingInput) {
   const outcome = await run()
 

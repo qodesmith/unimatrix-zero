@@ -48,10 +48,6 @@ function isGranted(
   )
 }
 
-/**
- * An always-allow holds at once for the Tree's other Replies here; main sends
- * it with the Tree's later ones.
- */
 export function createApprovals(platform = process.platform) {
   const waiting = new Map<string, (answer: ApprovalAnswer) => void>()
   const allowedInTree = new Map<string, ApprovalGrant[]>()

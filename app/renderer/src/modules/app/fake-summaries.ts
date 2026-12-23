@@ -14,7 +14,6 @@ export function isSummaryCommand(command: Command): command is SummaryCommand {
 export type FakeSummaryPlan = Partial<
   Pick<SummaryPlan, 'model' | 'parts' | 'forksSession'>
 > & {
-  /** By the Model's id. */
   tokens?: Record<string, number>
   refusal?: string
 }

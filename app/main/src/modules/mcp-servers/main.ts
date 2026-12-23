@@ -58,7 +58,6 @@ const configColumns = {
 
 type ConfigRow = Pick<ServerRow, 'pluginId' | 'transport' | 'acceptedTransport'>
 
-/** A Plugin's local server the user hasn't accepted in this form. */
 export function heldForReview({
   pluginId,
   transport,
@@ -110,7 +109,6 @@ export function createMcpServers(db: Database) {
   }
 
   return {
-    /** A Plugin's servers show under their Plugin instead. */
     list(): McpServerLibrary {
       return {
         entries: db
@@ -154,7 +152,6 @@ export function createMcpServers(db: Database) {
       )
     },
 
-    /** On in new Trees, and off in every Tree already made (ADR 0023). */
     add(drafts: McpServerDraft[], now: Date): McpServerEntry[] {
       return db.transaction(tx => {
         const taken = new Set(
@@ -254,7 +251,6 @@ interface McpOptions {
   db: Database
   publish: (event: AppEvent) => void
   home: string
-  /** The login shell's. */
   environment: Promise<Environment>
   platform: NodeJS.Platform
   vendorProgramFor: (provider: ProviderId) => SignInRequest
@@ -352,7 +348,6 @@ export function createMcp({
       for (const provider of readyProviders()) checkOn(provider, servers)
     },
 
-    /** Statuses live in memory alone, so each is read again at launch. */
     providerReady(provider: ProviderId) {
       checkOn(provider, library.inUse())
     },

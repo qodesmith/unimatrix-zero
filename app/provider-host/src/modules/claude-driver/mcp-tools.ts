@@ -50,7 +50,6 @@ export function createMcpTools(
       read = next
     },
     async isReadOnly(name) {
-      // A tool that can't be looked up asks, as any other MCP tool does.
       if (!readOnly.has(name)) await reread().catch(() => undefined)
 
       return readOnly.get(name) ?? false

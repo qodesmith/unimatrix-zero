@@ -32,7 +32,6 @@ export class NotEnoughSpace extends Error {
   }
 }
 
-/** On the disk of the nearest folder that exists, since `place` may not yet. */
 async function freeSpaceAt(place: string): Promise<number> {
   try {
     const {bavail, bsize} = await fs.statfs(place)

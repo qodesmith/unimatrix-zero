@@ -59,7 +59,6 @@ interface WarmOptions {
   resolveModel: (id: string) => string
 }
 
-/** Only idle sessions are trimmed, so more than `max` can be open. */
 export function createWarmSessions<Session extends WarmSession>({
   whenIdle,
   max,

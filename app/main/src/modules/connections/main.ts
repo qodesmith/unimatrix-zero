@@ -388,7 +388,6 @@ export function createConnections({
     async signOut(provider: ProviderId) {
       signedInOrThrow(provider)
 
-      // Checked before any Reply stops: its host is what signs it out.
       if (hostStatuses.get(provider) !== 'ready') {
         throw new Error(
           `${PROVIDER_NAMES[provider]} isn’t running, so it can’t sign out now.`
@@ -449,7 +448,6 @@ export function createConnections({
       }
     },
 
-    /** Refuses at once; `finished` settles once the download ends. */
     downloadAgain(provider: ProviderId) {
       const name = PROVIDER_NAMES[provider]
 

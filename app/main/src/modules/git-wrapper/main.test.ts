@@ -89,7 +89,6 @@ async function initPushCloneFetch(git: Git) {
     push: push.code,
     clone: clone.code,
     fetch: fetch.code,
-    // PowerShell may end the line its own way.
     fetched: fetched.stdout.trim(),
   }
 }
@@ -107,7 +106,6 @@ const PINNED_VERSION = new RegExp(
   `^git version ${DEV_GIT_VERSION.replaceAll('.', String.raw`\.`)}\\b`
 )
 
-/** CI sets it on a machine whose only `git` is the app's, last on `PATH`. */
 const noGit = process.env.UZ_NO_GIT === '1'
 
 function gitIn(folder: string): Git {
@@ -285,7 +283,6 @@ describe('the Windows git.exe’s folder', () => {
     writeWindowsGitWrapper(folder, program, shipped)
 
     expect(fs.readFileSync(exe, 'utf8')).toBe('first build')
-    // A copy renamed into place would be a new file.
     expect(fs.statSync(exe, {bigint: true}).ino).toBe(first)
 
     fs.writeFileSync(shipped, 'second build')
@@ -311,7 +308,6 @@ function wrapperIn(program: string) {
   return folder
 }
 
-/** Runs `git` by name through PowerShell, as both Providers do there. */
 function gitThrough(env: NodeJS.ProcessEnv): Git {
   return async (args, cwd = os.tmpdir()) => {
     const words = args.map(arg => `'${arg.replaceAll("'", "''")}'`)

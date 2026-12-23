@@ -13,7 +13,6 @@ export const providers = sqliteTable(
     signedOutAt: integer('signed_out_at', {mode: 'timestamp_ms'}),
     signedOutBy: text('signed_out_by', {enum: ['expiry', 'user']}),
     models: text('models', {mode: 'json'}).notNull().default([]),
-    /** Null until the signed-in account's usage is first read. */
     usage: text('usage', {mode: 'json'}),
   },
   table => [uniqueIndex('providers_provider').on(table.provider)]

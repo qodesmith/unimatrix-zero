@@ -46,10 +46,6 @@ function kept(entries: DiagnosticEntry[]): DiagnosticEntry[] {
   return fit
 }
 
-/**
- * Trims from `MAX_BYTES` down to `TRIM_TO_BYTES`, so a burst of errors doesn't
- * rewrite the file for each one.
- */
 export function entriesFile(folder: string, now: () => Date) {
   const file = path.join(folder, 'diagnostics.jsonl')
   let oldestAt = Infinity

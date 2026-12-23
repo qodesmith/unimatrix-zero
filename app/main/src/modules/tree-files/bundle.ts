@@ -21,7 +21,6 @@ async function sizeOf(file: string) {
   return stats?.isFile() ? stats.size : null
 }
 
-/** Never follows a link. */
 async function bytesIn(folder: string): Promise<number> {
   const entries = await fs
     .readdir(folder, {recursive: true, withFileTypes: true})
@@ -79,7 +78,6 @@ export function createBundling({git, queue, storeOf}: BundleDeps) {
       })
     },
 
-    /** The store's objects, about as large as its bundle. */
     async storeSize(treeId: string) {
       return bytesIn(path.join(storeOf(treeId), 'objects'))
     },

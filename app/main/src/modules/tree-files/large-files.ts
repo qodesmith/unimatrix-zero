@@ -46,12 +46,10 @@ export function largeFilesOf(store: string) {
 
 const HASH = /^[\da-f]{64}$/u
 
-/** A copy still being written has a temporary name, not its hash. */
 export function isStoredLargeFile(name: string) {
   return HASH.test(name)
 }
 
-/** The file there is read-only (ADR 0010). */
 export function largeFileIn(store: string, hash: string) {
   return path.join(largeFilesOf(store), hash)
 }
@@ -130,7 +128,6 @@ export async function largeFilesAmong(
   return new Set([...pointers.values()].map(({hash}) => hash))
 }
 
-/** Each blob's size, a large file's its own and not its pointer's. */
 export async function sizesOf(git: Git, store: string, blobs: string[]) {
   if (blobs.length === 0) return new Map<string, number>()
 
@@ -163,7 +160,6 @@ export interface Entry {
 
 const LONG_ENTRY = /^(\d+) blob ([\da-f]+) +(\d+)\t(.+)$/su
 
-/** A large file's size is its own, not its pointer's. */
 export async function entriesOf(
   git: Git,
   store: string,
@@ -213,7 +209,6 @@ async function withLargeFiles(
   return entries
 }
 
-/** Keyed by the file itself, not its path (ADR 0010). */
 const hashed = new Map<string, string>()
 
 function statKey(stat: fs.BigIntStats) {
@@ -385,10 +380,6 @@ export async function addAll(
   if (staged.length > 0) await stagePointers(git, target, staged)
 }
 
-/**
- * After git writes a Snapshot into `folder`, each large file there is its
- * pointer.
- */
 export async function placeLargeFiles(
   git: Git,
   {store, folder}: {store: string; folder: string},

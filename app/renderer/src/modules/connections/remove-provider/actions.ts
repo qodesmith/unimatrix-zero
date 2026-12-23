@@ -11,7 +11,6 @@ interface RemoveInput {
   send: (event: RemoveEvent) => void
 }
 
-/** Removing works without the count, so a refusal to count shows nothing. */
 export async function countRunning({count, send}: CountInput) {
   const counted = await count()
 

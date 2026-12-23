@@ -64,10 +64,6 @@ export function ownSkillsIn(workingCopy: string): OwnSkill[] {
   })
 }
 
-/**
- * A new Skill is on unless one on in the Tree has its name, and one renamed to
- * the name of another on goes off. Null when the Tree's switches didn't change.
- */
 export function recordOwnSkills(
   db: Database,
   treeId: string,

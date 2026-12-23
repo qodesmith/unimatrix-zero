@@ -19,7 +19,6 @@ function serverConfigOf(transport: McpTransport) {
     return {url: transport.url, http_headers: transport.headers, ...APPROVAL}
   }
 
-  // Codex takes no SSE server.
   return null
 }
 
@@ -48,7 +47,6 @@ const NOT_STARTED = 'ChatGPT couldn’t start this server.'
 
 const TERMINAL_COMMAND = /`codex\b[^`]*`/u
 
-/** Codex can chain the same cause twice: `…: closed: init: closed: init`. */
 function withoutRepeats(sentence: string) {
   const parts = sentence.split(': ')
 
@@ -122,7 +120,6 @@ type Listener = (status: HostMcpServerStatus) => void
 
 export type McpStatuses = ReturnType<typeof createMcpStatuses>
 
-/** Reports only the servers a Tree passed, never Codex's own (`codex_apps`). */
 export function createMcpStatuses() {
   const listeners = new Set<Listener>()
   const known = new Set<string>()

@@ -111,7 +111,6 @@ beforeEach(() => {
   storage = newStorage()
 })
 
-/** A new one stands for the next launch: it knows nothing the last one did. */
 function newTreeFiles() {
   return createTreeFiles({
     db,

@@ -22,7 +22,6 @@ const TEMP_FOLDER_STAND_IN = '/temp-folder'
 
 export const HOME_STAND_IN = '/Users/sam'
 
-/** Fixed, so a replay sends the same other-Working-copies folder. */
 export const RECORDED_TREE_ID = '11111111-1111-4111-8111-111111111111'
 
 const claims = new Map<string, symbol>()
@@ -126,7 +125,6 @@ function changedSetting(where, fields, recorded, sent, skip) {
 }
 `
 
-/** A match across pieces goes into the piece it starts in. */
 export function replaceAcross(pieces: string[], from: string, to: string) {
   const whole = pieces.join('')
   let length = 0

@@ -1,7 +1,3 @@
-/**
- * Needs the pinned `claude`; signs out only a scratch config folder with a
- * made-up sign-in.
- */
 import {fakeStore} from '#modules/test-store/main'
 import {spawnSync} from 'node:child_process'
 import {createHash} from 'node:crypto'
@@ -19,7 +15,6 @@ const onMac = process.platform === 'darwin'
 
 const SECURITY = '/usr/bin/security'
 
-/** `claude` names its Keychain item after a hash of the config folder. */
 function keychainItemOf(folder: string) {
   return `Claude Code-credentials-${createHash('sha256').update(folder).digest('hex').slice(0, 8)}`
 }

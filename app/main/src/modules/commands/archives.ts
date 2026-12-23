@@ -7,7 +7,6 @@ import {found} from './not-found'
 
 type ArchiveCommand = `archive.${string}`
 
-/** The dialog asks the user to report it, so Diagnostics keeps it by its code. */
 async function recordingUnreadable<T>(
   diagnostics: Pick<Diagnostics, 'recordError'>,
   run: () => Promise<T>

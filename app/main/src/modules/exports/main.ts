@@ -43,7 +43,6 @@ export function longDate(at: Date) {
 
 const CodeSchema = z.object({code: z.string()})
 
-/** A folder already there keeps its files: the Export takes the next free name. */
 async function newFolder(parent: string, name: string) {
   for (let n = 1; ; n++) {
     const folder = path.join(parent, n === 1 ? name : `${name} ${n}`)

@@ -35,7 +35,6 @@ interface Leftovers {
   removedTrees: string[]
   changedTrees: string[]
   attachments: Unlinked
-  /** The sessions the Trees' Replies referenced before the deletion. */
   sessions?: KeptSession[]
 }
 
@@ -44,7 +43,6 @@ export function errorOf(caught: unknown) {
   return caught instanceof Error ? caught : new Error(String(caught))
 }
 
-/** One step at a time, in order; a step that fails is reported and skipped. */
 export function createCleanup({
   db,
   treeFiles,

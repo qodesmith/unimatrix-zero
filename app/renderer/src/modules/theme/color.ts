@@ -6,7 +6,6 @@ interface Rgba {
   alpha: number
 }
 
-/** Reads `#rgb`, `#rrggbb` or `#rrggbbaa`, the forms a Theme allows. */
 function parse(hex: string): Rgba {
   const digits = hex.slice(1)
 
@@ -34,7 +33,6 @@ function format({red, green, blue, alpha}: Rgba) {
   return alpha >= 1 ? opaque : `${opaque}${toHex(alpha * 255)}`
 }
 
-/** `amount` of the way from `from` to `to`, opaque. */
 export function mix(from: string, to: string, amount: number) {
   const a = parse(from)
   const b = parse(to)
@@ -51,7 +49,6 @@ export function tint(color: string, alpha: number) {
   return format({...parse(color), alpha})
 }
 
-/** What a see-through `color` looks like drawn on `background`. */
 export function flatten(color: string, background: string) {
   const {alpha} = parse(color)
 

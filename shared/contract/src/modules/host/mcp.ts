@@ -18,7 +18,6 @@ export const McpCheckRequestSchema = z.strictObject({
 
 export type McpCheckRequest = z.infer<typeof McpCheckRequestSchema>
 
-/** A host knows its own Provider: main adds it. */
 export const HostMcpServerStatusMessage = McpServerStatusEvent.omit({
   provider: true,
 })

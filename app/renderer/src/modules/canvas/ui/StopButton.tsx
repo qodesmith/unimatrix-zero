@@ -12,7 +12,6 @@ type StopButtonProps = Pick<
 > & {
   treeId: string
   replyId: string
-  /** Stop goes once its Reply ends, and must not drop focus to the body. */
   onGoneWithFocus: () => void
 }
 

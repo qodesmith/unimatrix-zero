@@ -17,7 +17,6 @@ const SubAgentActivitySchema = z.looseObject({
   model: z.string().nullish().catch(null),
 })
 
-/** A message Codex marks as commentary is never the result. */
 const AnswerSchema = AgentMessageItemSchema.extend({
   phase: z.string().nullish().catch(null),
 })
@@ -66,10 +65,6 @@ interface SubagentsOptions {
   outside: ReturnType<typeof createOutsideSandboxTelling>
 }
 
-/**
- * Each Subagent runs on a thread of its own, its id, and each of its turns
- * names the Reply's turn as `rootTurnId`, nested ones too.
- */
 export function createSubagents({
   server,
   ids,
@@ -315,7 +310,6 @@ export function createSubagents({
       return anyRunning()
     },
 
-    /** Includes ones an earlier Reply started, if they had a turn in this one. */
     get ids() {
       return [...subagents.keys()]
     },

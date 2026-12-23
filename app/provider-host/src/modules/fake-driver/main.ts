@@ -84,7 +84,6 @@ const FAKE_MODELS: Model[] = [
   },
 ]
 
-/** Words with the whitespace after them, so the deltas join back exactly. */
 function words(text: string): string[] {
   return text.match(/\S+\s*/g) ?? []
 }

@@ -101,7 +101,6 @@ export const TreeSetSystemPromptCommand = z.strictObject({
   text: SystemPromptTextSchema,
 })
 
-/** An empty command takes the Tree's Setup command away. */
 export const TreeSetSetupCommandCommand = z.strictObject({
   type: z.literal('tree.set-setup-command'),
   treeId: z.uuid(),
@@ -124,10 +123,6 @@ export const TreeTurnsResult = z.strictObject({
   replies: z.array(ReplySchema),
 })
 
-/**
- * Into a Reply that already has a Prompt after it, the Prompt starts a Branch.
- * A failed Prompt there, or a failed root Prompt, goes in the same step.
- */
 export const PromptSendCommand = z
   .strictObject({
     type: z.literal('prompt.send'),
@@ -198,7 +193,6 @@ export const ReplyRetryCommand = z.strictObject({
   type: z.literal('reply.retry'),
   treeId: z.uuid(),
   replyId: z.uuid(),
-  /** Absent, the failed Reply's own Model. */
   model: ModelChoiceSchema.optional(),
 })
 
@@ -252,7 +246,6 @@ export const SystemPromptCreateCommand = z.strictObject({
   text: SystemPromptTextSchema,
 })
 
-/** Refused for a preset; changes no Tree. */
 export const SystemPromptUpdateCommand = z.strictObject({
   type: z.literal('system-prompt.update'),
   id: SystemPromptEntryIdSchema,
@@ -260,7 +253,6 @@ export const SystemPromptUpdateCommand = z.strictObject({
   text: SystemPromptTextSchema,
 })
 
-/** Refused for a preset; the default for new Trees falls back to Default. */
 export const SystemPromptDeleteCommand = z.strictObject({
   type: z.literal('system-prompt.delete'),
   id: SystemPromptEntryIdSchema,

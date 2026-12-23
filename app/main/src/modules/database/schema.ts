@@ -61,13 +61,11 @@ export const trees = sqliteTable('trees', {
   chatgptRemotePlugins: toolSwitch('chatgpt_remote_plugins', false),
   approvalGrants: text('approval_grants', {mode: 'json'}).notNull().default([]),
   setupCommand: text('setup_command'),
-  /** Null while it uses the global one. */
   permissionMode: permissionMode(),
   linkedFolder: text('linked_folder'),
   syncFolder: integer('sync_folder', {mode: 'boolean'})
     .notNull()
     .default(false),
-  /** The Thread that failed to sync ends at `replyId`. */
   folderSyncFailure: text('folder_sync_failure', {mode: 'json'}).$type<{
     replyId: string
     message: string
@@ -162,7 +160,6 @@ export const replies = sqliteTable(
       enum: ['streaming', 'complete', 'stopped', 'failed', 'interrupted'],
     }).notNull(),
     content: text('content', {mode: 'json'}).notNull().$type<unknown[]>(),
-    /** Each Subagent's row; its steps are never stored. */
     subagents: text('subagents', {mode: 'json'})
       .notNull()
       .default([])
@@ -191,14 +188,12 @@ export const replies = sqliteTable(
      * it: the Linked folder's as it was linked.
      */
     filesFrom: text('files_from'),
-    /** Null for a Reply from before Permission modes were recorded. */
     permissionMode: permissionMode(),
     createdAt: createdAt(),
   },
   table => [uniqueIndex('replies_prompt_id').on(table.promptId)]
 )
 
-/** Holds the files of `headReplyId`, and goes when that Reply is deleted. */
 export const workingCopies = sqliteTable('working_copies', {
   id: id(),
   treeId: text('tree_id')
@@ -206,7 +201,6 @@ export const workingCopies = sqliteTable('working_copies', {
     .references(() => trees.id, {onDelete: 'cascade'}),
   /** Relative to `userData`, `/`-separated; absolute for the Linked folder. */
   folder: text('folder').notNull(),
-  /** The app never removes or fills a Linked folder. */
   linked: integer('linked', {mode: 'boolean'}).notNull().default(false),
   /**
    * The Linked folder as linked, until a Reply runs there. A Thread leaving
@@ -220,24 +214,17 @@ export const workingCopies = sqliteTable('working_copies', {
    */
   handEdits: text('hand_edits'),
   headReplyId: text('head_reply_id'),
-  /**
-   * Ignored files the folder it was made from had and it still lacks once the
-   * Tree's Setup command ran.
-   */
   missingFiles: text('missing_files', {mode: 'json'})
     .notNull()
     .default([])
     .$type<string[]>(),
-  /** Left-out files may not have come, and which is unknown. */
   missingUnknown: integer('missing_unknown', {mode: 'boolean'})
     .notNull()
     .default(false),
-  /** Filled from a Snapshot older than the one of the Reply it branched from. */
   olderSnapshot: integer('older_snapshot', {mode: 'boolean'})
     .notNull()
     .default(false),
   setupFailure: text('setup_failure'),
-  /** False until its files are in, so its next Reply fills it again. */
   filled: integer('filled', {mode: 'boolean'}).notNull().default(true),
   createdAt: createdAt(),
 })

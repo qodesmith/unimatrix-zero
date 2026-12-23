@@ -38,10 +38,6 @@ export function contextSizeAt(
   return null
 }
 
-/**
- * When every answer here failed, sending replaces them in their folder instead
- * of starting a new Branch.
- */
 export function forksAt(index: TreeIndex, reply: Reply | null) {
   if (!reply) return false
 

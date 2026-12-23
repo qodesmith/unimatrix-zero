@@ -30,7 +30,6 @@ function isPlainName(name: string) {
   )
 }
 
-/** Relative and inside its folder, in either separator. */
 function isInside(relative: string) {
   if (relative === '') return true
 

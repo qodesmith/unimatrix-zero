@@ -41,10 +41,8 @@ export interface Gained {
 
 export interface Rescanned {
   changed: boolean
-  /** Trees that lost a server gone from its Plugin, or got one it gained. */
   treeIds: string[]
   staleServerIds: string[]
-  /** Plugins with a Skill whose name on Codex changed. */
   renamedIds: string[]
   gained: Gained[]
 }
@@ -110,7 +108,6 @@ function wholeIn(db: Writer, pluginId: string) {
     .map(row => row.treeId)
 }
 
-/** A held one comes on there once accepted. */
 function switchOnWhereWhole(db: Writer, row: ServerRow) {
   const treeIds = wholeIn(db, row.pluginId ?? '')
 
@@ -296,7 +293,6 @@ export function createPluginRows(db: Database) {
 
     entry,
 
-    /** Oldest first. */
     scanned(env: Environment) {
       return rows(db).map(({id, name, onInNewTrees, createdAt, folder}) => ({
         id,
@@ -321,7 +317,6 @@ export function createPluginRows(db: Database) {
       )
     },
 
-    /** On in new Trees, and off in every Tree already made (ADR 0023). */
     add(found: PluginFound, now: Date) {
       return db.transaction(tx => {
         const taken = tx
@@ -358,7 +353,6 @@ export function createPluginRows(db: Database) {
       })
     },
 
-    /** Its servers' too; the servers it now has on, for a status check. */
     setOnInNewTrees(id: string, on: boolean): McpServerConfig[] | null {
       return db.transaction(tx => {
         const row = tx

@@ -15,7 +15,6 @@ interface SearchMarks {
   query: string
 }
 
-/** A new `sequence` opens the same result again. */
 export interface SearchMark extends SearchMarks {
   sequence: number
 }

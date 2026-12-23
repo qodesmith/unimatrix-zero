@@ -8,7 +8,6 @@ export type StorageCommand = Extract<Command, {type: `storage.${string}`}>
 
 export interface FakeStorage {
   free?: number
-  /** By Tree id; a Tree left out holds a little of each. */
   trees?: Record<string, Partial<StorageBreakdown>>
 }
 

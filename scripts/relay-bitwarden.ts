@@ -2,7 +2,6 @@ import {z} from 'zod'
 
 import {run, stop} from './relay-run.ts'
 
-/** The Bitwarden items the relay's scripts read, by their exact names. */
 export const BITWARDEN_ITEMS = {
   cloudflareToken: 'Unimatrix Zero relay deploy API token',
   githubKey: 'Unimatrix Zero relay GitHub App private key',
@@ -59,7 +58,6 @@ async function unlocked() {
   return session
 }
 
-/** Reads the notes: a Secure Note has no password field. */
 export async function fromBitwarden(item: string) {
   const env = await unlocked()
 

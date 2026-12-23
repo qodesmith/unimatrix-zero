@@ -45,7 +45,6 @@ function toggled(id: string) {
   }
 }
 
-/** Unfolds the Forks over a Turn; the topmost, still on screen, keeps its place. */
 function unfoldedOver(index: TreeIndex, replyId: string) {
   return (current: Collapsed): Collapsed => {
     const folded = pathTo(index, replyId).filter(id => current.ids.has(id))
@@ -393,7 +392,6 @@ function TreeCanvas({
     .filter(reply => reply.status === 'failed')
     .map(reply => reply.id)
 
-  // A failed Reply has no Input to focus, and a Retry leaves the cursor alone.
   if (inputToFocus !== null && failed.includes(inputToFocus)) {
     setInputToFocus(null)
   }

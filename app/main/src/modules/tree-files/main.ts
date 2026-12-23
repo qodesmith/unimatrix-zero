@@ -83,7 +83,6 @@ export interface TreeFilesDeps {
   gitProgram: () => string | null
   onWaitingForGit: () => void
   watchFolder?: WatchFolder
-  /** After sync puts another Thread in a Tree's Linked folder, or fails to. */
   onFolderChanged?: (treeId: string) => void
   mostLinkedFiles?: number
   freeSpace?: (folder: string) => Promise<number>
@@ -244,7 +243,6 @@ export function createTreeFiles({
         fs.rmSync(indexOf(treeId, row.id), {force: true})
         live.forgetFolder(folderOf(userData, row))
 
-        // The user's own folder stays as it is.
         if (row.linked) continue
 
         removeWorkingCopy(userData, row.folder).catch(caught => {
@@ -254,7 +252,6 @@ export function createTreeFiles({
     })
   }
 
-  /** A Linked folder that is gone is never recreated. */
   function claimIn(tx: Writer, claim: Claim) {
     const {row, afterReply} = claimRows(tx, userData, claim)
     const folder = folderOf(userData, row)
@@ -278,10 +275,6 @@ export function createTreeFiles({
     return row?.filled ? folderOf(userData, row) : null
   }
 
-  /**
-   * A null `replyId` means the newest Reply, or the Linked folder before the
-   * first. Returns null when no folder is on disk.
-   */
   function threadFolder(treeId: string, replyId: string | null) {
     const headReplyId = replyId ?? newestReply(db, treeId)
 

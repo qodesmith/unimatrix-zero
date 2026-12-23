@@ -24,7 +24,6 @@ function lineOf(text: string, provider: ProviderId) {
   return line
 }
 
-/** Every session the Trees reference, read and checked before any write. */
 export async function readSessions(
   reader: ArchiveReader,
   trees: ArchivedTree[]

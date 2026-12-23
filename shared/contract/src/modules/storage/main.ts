@@ -27,7 +27,6 @@ const StorageBreakdownSchema = z.strictObject({
 
 export type StorageBreakdown = z.infer<typeof StorageBreakdownSchema>
 
-/** Deleting a Prompt deletes it and everything below it. */
 export const StorageTargetSchema = z.discriminatedUnion('kind', [
   z.strictObject({kind: z.literal('trees'), treeIds: z.array(z.uuid()).min(1)}),
   z.strictObject({
@@ -50,7 +49,6 @@ const TreeStorageSchema = z.strictObject({
 
 export type TreeStorage = z.infer<typeof TreeStorageSchema>
 
-/** `trees` is largest first; `fileManager` names Reveal. */
 export const StorageOverviewSchema = z.strictObject({
   total: BytesSchema,
   free: BytesSchema,
@@ -60,7 +58,6 @@ export const StorageOverviewSchema = z.strictObject({
 
 export type StorageOverview = z.infer<typeof StorageOverviewSchema>
 
-/** The worst of the app's disk and every Linked folder's disk. */
 export const DiskSpaceSchema = z.discriminatedUnion('level', [
   z.strictObject({level: z.literal('ok')}),
   z.strictObject({

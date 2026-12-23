@@ -3,7 +3,6 @@ export function createTreeQueue() {
   const running = new Map<string, Promise<void>>()
 
   return {
-    /** Work that fails rejects its own promise and never the next work's. */
     queue: async <T>(treeId: string, work: () => Promise<T>) => {
       const before = running.get(treeId) ?? Promise.resolve()
       const taken = before.then(work)
@@ -20,7 +19,6 @@ export function createTreeQueue() {
       return taken
     },
 
-    /** Settles once the work queued so far has; null when none is. */
     running: (treeId: string): Promise<void> | null =>
       running.get(treeId) ?? null,
   }

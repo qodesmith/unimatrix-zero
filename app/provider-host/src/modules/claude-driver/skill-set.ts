@@ -121,7 +121,6 @@ export function skillSet(
   } catch (error) {
     fs.rmSync(building, {recursive: true, force: true})
 
-    // Another Reply built the same set first.
     if (!fs.existsSync(set)) throw error
   }
 

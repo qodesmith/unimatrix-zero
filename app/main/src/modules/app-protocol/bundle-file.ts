@@ -24,7 +24,6 @@ export interface BundleFile {
   mimeType: string
 }
 
-/** The SPA fallback applies only to extensionless paths, so a missing asset is a 404. */
 export function resolveBundleFile(
   bundleDir: string,
   pathname: string

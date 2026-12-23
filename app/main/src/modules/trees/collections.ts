@@ -40,10 +40,6 @@ export function createCollections(db: Database) {
       return row ? toCollection(row) : null
     },
 
-    /**
-     * The Trees it moved; null, moving nothing, when the Collection is gone. A
-     * null `collectionId` is the top level.
-     */
     moveTrees(ids: string[], collectionId: string | null): string[] | null {
       return db.transaction(tx => {
         const gone =

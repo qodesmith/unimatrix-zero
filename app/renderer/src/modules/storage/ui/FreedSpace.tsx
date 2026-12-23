@@ -3,7 +3,6 @@ import type {StorageTarget} from '@uz/contract/storage'
 import {useStorageFigure} from '../use-storage'
 import {freedWords} from '../words'
 
-/** Shows nothing until main answers, or if it can't: deleting never waits. */
 export function FreedSpace({target}: {target: StorageTarget}) {
   const figure = useStorageFigure(target)
 

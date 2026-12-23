@@ -5,7 +5,6 @@ type PluginRow = typeof schema.plugins.$inferSelect
 
 type Namespaces = PluginRow['skillNamespaces']
 
-/** Undefined when the last scan recorded none, as for a row an older app wrote. */
 function recorded(namespaces: Namespaces, name: string) {
   return Object.hasOwn(namespaces, name) ? namespaces[name] : undefined
 }

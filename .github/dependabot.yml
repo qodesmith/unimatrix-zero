@@ -10,9 +10,6 @@ updates:
     commit-message:
       prefix: 'CI:'
 
-  # Outside the workspace, so the repo's bun install never fetches Wrangler. The
-  # cooldown waits out a bad release before the machine holding the GitHub App's
-  # key runs it.
   - package-ecosystem: bun
     directory: /shared/relay/deploy
     schedule:

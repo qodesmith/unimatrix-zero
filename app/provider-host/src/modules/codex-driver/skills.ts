@@ -65,7 +65,6 @@ export async function skillRulesOf(
     await Promise.all(skills.map(async ({folder}) => real(folder)))
   )
 
-  // Their own switch, "Remote plugins", governs them.
   const remotePlugins = await real(
     path.join(vendorProgram.configDir, 'plugins', 'cache')
   )

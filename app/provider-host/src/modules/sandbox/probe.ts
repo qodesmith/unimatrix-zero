@@ -40,7 +40,6 @@ const DISC_DRIVE = 5
 const WindowsDriveSchema = z.object({
   DeviceID: z.string(),
   DriveType: z.int(),
-  /** Null for an empty drive. */
   Size: z.number().nullable(),
 })
 
@@ -148,7 +147,6 @@ async function firstOnPath(
 async function probeMxc(deps: ProbeDeps): Promise<SandboxAvailability> {
   const build = await deps.windowsBuild()
 
-  // A build it couldn't read is no reason to tell the user to update Windows.
   if (!build) return {available: false, reason: 'blocked'}
 
   if (!hasMxc(build)) return {available: false, reason: withoutMxc(build)}
@@ -283,7 +281,6 @@ const CurrentVersionSchema = z.object({
     .string()
     .regex(/^0x[0-9a-f]+$/i)
     .transform(hex => Number.parseInt(hex, 16)),
-  /** `Client`, or `Server` or `Server Core` on Windows Server. */
   InstallationType: z.string(),
 })
 
@@ -297,7 +294,6 @@ function regValues(stdout: string) {
   )
 }
 
-/** `os.release()` has no revision and can't tell Windows Server apart. */
 async function readWindowsBuild(): Promise<WindowsBuild | null> {
   const build = Number(os.release().split('.')[2])
 

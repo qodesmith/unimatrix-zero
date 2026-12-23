@@ -9,7 +9,6 @@ import {SUDO} from './as-admin'
 import {ASK_FILES, isAsk} from './client'
 import {CLOSED, DENIED, NO_REPLY, shownCommand} from './shared'
 
-/** Matches `sudo`'s and `sudo-rs`'s password prompts. */
 const PROMPT = /\[sudo[^\]]*\][^:]*:\s*/gu
 
 function wrongPassword(said: string) {
@@ -40,7 +39,6 @@ const WRITE_NO_WAIT = fs.constants.O_WRONLY | fs.constants.O_NONBLOCK
 const STILL_THERE_MS = 1000
 
 export interface UnixAdminDeps {
-  /** A temp folder, writable in a Sandbox. */
   asks: string
   ask: AdminAsks['ask']
   replyAt: (folder: string) => {treeId: string; replyId: string} | null
@@ -86,7 +84,6 @@ export function createUnixAdmin(deps: UnixAdminDeps) {
   let watcher: fs.FSWatcher | null = null
   let stopped = false
 
-  /** The client opens each pipe a moment after it asks. */
   async function openForWrite(file: string) {
     for (let tries = 0; tries < CLIENT_OPENS_TRIES; tries++) {
       try {

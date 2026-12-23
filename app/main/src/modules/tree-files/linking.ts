@@ -52,7 +52,6 @@ function tooMany(most: number) {
   return `That folder has more than ${most.toLocaleString('en-US')} files, too many for Unimatrix Zero to keep a copy of each Reply’s files. Pick a smaller folder, such as the folder of one project.`
 }
 
-/** Rebuilt by macOS in every folder it shows; each folder keeps its own. */
 const MAC_FOLDER_FILE = '.DS_Store'
 
 const USERS_GIT = '.git'
@@ -110,10 +109,6 @@ function holdsNothingOrGone(folder: string) {
   )
 }
 
-/**
- * The entries of a folder that can take the Thread's files, each the
- * folder's own; null when it holds files, or a `.git` the Thread's do too.
- */
 function ownEntriesOf(folder: string, threadFolder: string | null) {
   const entries = fs.readdirSync(folder)
 
@@ -159,7 +154,6 @@ function refuseTaken(db: Writer, treeId: string, folder: string) {
   }
 }
 
-/** One entry at a time, so a failure part way leaves each whole somewhere. */
 async function moveInto(
   from: string,
   to: string,

@@ -30,14 +30,9 @@ export interface ProviderDriver {
   signInPageOpened(): void
   submitSignInCode(code: string): void
   cancelSignIn(): void
-  /** Closes the sessions it keeps open first; the vendor program itself stays. */
   signOut(vendorProgram: SignInRequest): Promise<void>
   listModels(vendorProgram: SignInRequest): Promise<Model[]>
   onModelsChanged(listener: (models: Model[]) => void): void
-  /**
-   * Each session runs it first too: that result reaches the same listeners with
-   * its Reply's mode.
-   */
   probeSandbox(
     vendorProgram: SignInRequest,
     replyMode?: PermissionMode
@@ -49,7 +44,6 @@ export interface ProviderDriver {
    * `asked`, a driver may skip a read that would start a vendor program.
    */
   readUsage(vendorProgram: SignInRequest, asked: boolean): Promise<void>
-  /** Also told what each Turn brings, and the read at sign-in. */
   onUsage(listener: (report: UsageReport) => void): void
   /** Ends with `RUN_FINISHED`, even after `stop`. */
   startReply(request: ReplyRequest): AsyncIterable<StartReplyEvent>
@@ -84,19 +78,16 @@ export interface ProviderDriver {
     sessionIds: string[]
     vendorProgram: SignInRequest
   }): Promise<void>
-  /** Once `signal` aborts, a driver still waiting ends its vendor program. */
   runOneShot(
     input: OneShotRequest,
     signal: AbortSignal,
     onText?: (delta: string) => void
   ): Promise<string>
-  /** Resolves once the vendor program holds the server's tokens. */
   mcpSignIn(
     request: McpSignInRequest,
     openPage: (url: string) => void,
     signal: AbortSignal
   ): Promise<void>
-  /** Starts the vendor program with no Prompt; resolves once it has stopped. */
   checkMcpServers(request: McpCheckRequest): Promise<void>
   onMcpServerStatus(listener: (status: HostMcpServerStatus) => void): void
 }

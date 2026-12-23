@@ -59,10 +59,6 @@ export type ReplyStatus = z.infer<typeof ReplyStatusSchema>
 
 const FinishedStatusSchema = ReplyStatusSchema.exclude(['streaming'])
 
-/**
- * On a stopped Reply, the app's own reason for stopping it: `provider-removed`
- * or `provider-signed-out`.
- */
 export const RunFailureSchema = z.strictObject({
   code: z.enum([
     'connection-lost',
@@ -104,14 +100,11 @@ export type SubagentStatus = z.infer<typeof SubagentStatusSchema>
 
 export const SubagentSchema = z.strictObject({
   id: z.string(),
-  /** Null for one the Reply itself started. */
   parentId: z.string().nullable(),
   toolCallId: z.string().nullable(),
-  /** Null where the Provider keeps the task unreadable, as Codex does. */
   task: z.string().nullable(),
   model: z.string().nullable(),
   status: SubagentStatusSchema,
-  /** Never part of the Reply's Context size. */
   tokens: z.number().int().nonnegative().nullable(),
   result: z.string().nullable(),
 })
@@ -292,7 +285,6 @@ export const AdminAskRequestedEvent = z.strictObject({
   askId: z.string(),
   command: z.string(),
   asksPassword: z.boolean(),
-  /** Set when the password given for this command before was wrong. */
   again: z.boolean().optional(),
 })
 
@@ -335,7 +327,6 @@ export const SubagentUpdatedEvent = z.strictObject({
   subagentId: z.string(),
   model: z.string().optional(),
   tokens: z.number().int().nonnegative().optional(),
-  /** A finished Subagent given another turn runs again, its answer to come. */
   status: z.literal('running').optional(),
 })
 
@@ -366,7 +357,6 @@ export const UserEditedEvent = z.strictObject({
   files: z.array(ChangedFileSchema).min(1),
 })
 
-/** Something changed in a watched Working copy, by anyone. */
 export const FolderChangedEvent = z.strictObject({
   type: z.literal('FOLDER_CHANGED'),
   treeId: z.uuid(),

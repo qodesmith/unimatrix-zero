@@ -50,10 +50,6 @@ function useTell(show: Show) {
   }
 }
 
-/**
- * The notice shows once for each Provider; the line stays beside the mode while
- * it's picked (ADR 0018).
- */
 export function useSandboxNotice() {
   const {notice, show} = useShownNotice()
   const found = useUnsandboxed()

@@ -44,7 +44,6 @@ export function ArchiveDialog({open, onOpenChange, of}: ArchiveDialogProps) {
     <Dialog
       open={open}
       onOpenChange={next => {
-        // Closing mid-save would hide whether the Archive was written.
         if (next) onOpenChange(true)
         else if (!save.isPending) close()
       }}

@@ -17,7 +17,6 @@ CREATE TRIGGER IF NOT EXISTS search_docs_updated AFTER UPDATE ON search_docs BEG
 END;
 `
 
-/** Does nothing in a database from before search, as tests open. */
 export function keepSearchIndexInStep(client: DatabaseSync) {
   const indexed = client
     .prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?")

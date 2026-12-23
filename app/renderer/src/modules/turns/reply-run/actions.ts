@@ -23,7 +23,6 @@ interface RetryInput extends ReplyRunInput {
   model?: ModelChoice
 }
 
-/** Main hands back the same Reply id, streaming again from nothing. */
 export async function askToRetry({
   treeId,
   replyId,

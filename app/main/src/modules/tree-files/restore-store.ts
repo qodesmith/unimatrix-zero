@@ -38,7 +38,6 @@ export interface StoreSource {
 }
 
 export interface StagedStore {
-  /** Null when the Tree keeps none. */
   store: string | null
   largeFiles: string[]
 }
@@ -154,10 +153,6 @@ export function createStoreRestore({
   return {
     bundleHeads: async (bundle: string) => bundleHeads(git, bundle),
 
-    /**
-     * Changes nothing the Tree has, so a bundle git refuses rejects before the
-     * caller writes.
-     */
     async stageStore(treeId: string, from: StoreSource): Promise<StagedStore> {
       refuseUnknown(from)
 
@@ -188,10 +183,6 @@ export function createStoreRestore({
       })
     },
 
-    /**
-     * Removes the Tree's Working copies too. With no staged store, the Tree
-     * ends with none.
-     */
     async restoreStore(treeId: string, staged: StagedStore) {
       const store = storeOfTree(userData, treeId)
 

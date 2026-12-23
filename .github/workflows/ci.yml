@@ -103,8 +103,6 @@ jobs:
     runs-on: ubuntu-latest
     container: ubuntu:24.04
     steps:
-      # The image has no git. setup-bun unpacks with unzip and setup-node with
-      # xz, and git's HTTPS needs the system's libcurl (ADR 0026).
       - run: |
           apt-get update
           apt-get install -y --no-install-recommends ca-certificates curl unzip xz-utils libcurl4t64 openssl
@@ -164,7 +162,6 @@ jobs:
       - name: Build uz-admin.exe
         working-directory: shell
         run: bun run build:admin-exe
-      # For this step alone, after every step that needs the runner's own git.
       - name: Run the tests with Git for Windows off PATH
         shell: pwsh
         env:
@@ -318,8 +315,6 @@ jobs:
       - if: runner.os == 'Windows'
         working-directory: shell
         run: bun run build:git-exe && bun run build:admin-exe
-      # The test build runs its bundle; the release build refuses the same one,
-      # signed with the test key (ADR 0016).
       - run: bun run package --test
       - if: runner.os != 'Linux'
         run: bun run smoke

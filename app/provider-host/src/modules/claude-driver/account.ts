@@ -31,7 +31,6 @@ interface SessionOptions {
   program: string
   env: Record<string, string>
   cwd: string
-  /** Left out of the read when it fails. */
   readUsage?: boolean
 }
 

@@ -140,7 +140,6 @@ function moveToApplications() {
 
   if (moved) return
 
-  // Main can't start in this process, which is past `ready`.
   app.relaunch()
   app.exit(0)
 }

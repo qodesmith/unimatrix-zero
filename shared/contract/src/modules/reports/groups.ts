@@ -12,7 +12,6 @@ export const ReportGroupSchema = z.enum([
 
 export type ReportGroup = z.infer<typeof ReportGroupSchema>
 
-/** Keyed by the part of a command's type before its first dot. */
 const GROUP_OF_PREFIX = new Map<string, ReportGroup>(
   Object.entries({
     attachment: 'chat',

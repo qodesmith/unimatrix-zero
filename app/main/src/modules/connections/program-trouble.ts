@@ -10,7 +10,6 @@ interface ProgramTroubleOptions {
     signal: AbortSignal
   ) => AsyncIterable<DownloadProgress>
   onChange: (provider: ProviderId) => void
-  /** Told once a download ends, whatever its outcome, unless it was canceled. */
   onDownloadEnded: (provider: ProviderId) => void
 }
 
@@ -19,7 +18,6 @@ interface Download {
   ended: Promise<void>
 }
 
-/** Whose vendor program won't start, and the downloads that replace it. */
 export function createProgramTrouble({
   downloadProgram,
   onChange,
@@ -27,7 +25,6 @@ export function createProgramTrouble({
 }: ProgramTroubleOptions) {
   const troubles = new Map<ProviderId, ProgramTrouble>()
   const downloads = new Map<ProviderId, Download>()
-  /** Downloaded again and not run since: trouble now is the fresh copy's. */
   const downloadedAgain = new Set<ProviderId>()
 
   function set(provider: ProviderId, trouble: ProgramTrouble) {
@@ -80,7 +77,6 @@ export function createProgramTrouble({
       })
     },
 
-    /** Its host's restarts ran out: after a fresh copy, that copy's at fault. */
     hostFailed(provider: ProviderId) {
       if (downloadedAgain.has(provider)) {
         troubles.set(provider, {state: 'still-wont-start'})

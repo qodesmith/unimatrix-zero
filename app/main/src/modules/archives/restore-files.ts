@@ -119,7 +119,6 @@ async function unzipUnder(
   return target
 }
 
-/** A damaged file fails here, before any row is written. */
 export async function stageAttachments(
   reader: ArchiveReader,
   trees: ArchivedTree[],

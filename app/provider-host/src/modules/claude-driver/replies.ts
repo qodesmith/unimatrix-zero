@@ -39,7 +39,6 @@ const AbandonedStopSchema = z.looseObject({
   }),
 })
 
-/** `shown` holds only the current text part, which a tool call ends. */
 export function createReplyMapper(ids: ReplyIds, workingCopy: string) {
   let shown = ''
   let atMessageStart = ''
@@ -174,7 +173,6 @@ export function createReplyMapper(ids: ReplyIds, workingCopy: string) {
     return []
   }
 
-  /** The blocks before the first one `claude` threw away stay in the session. */
   function onMessageStop(message: SDKPartialAssistantMessage) {
     messageOpen = false
     const stop = AbandonedStopSchema.safeParse(message)
@@ -309,7 +307,6 @@ export function createReplyMapper(ids: ReplyIds, workingCopy: string) {
       ]
     }
 
-    // A blocked or failed compaction sends none.
     if (message.subtype === 'compact_boundary') {
       return [
         {

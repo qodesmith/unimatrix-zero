@@ -11,7 +11,6 @@ const ArchiveContentsCommand = z.strictObject({
   target: ArchiveTargetSchema,
 })
 
-/** Main asks where to save it, then checks that disk before writing. */
 const ArchiveSaveCommand = z.strictObject({
   type: z.literal('archive.save'),
   target: ArchiveTargetSchema,
@@ -39,7 +38,6 @@ export const ARCHIVE_COMMANDS = [
 export const ARCHIVE_RESULTS = {
   'archive.contents': ArchiveContentsSchema,
   'archive.save': z.strictObject({saved: z.boolean()}),
-  /** Null when the user cancels. */
   'archive.pick': z.strictObject({fileId: z.uuid().nullable()}),
   'archive.open': RestorePreviewSchema,
   'archive.restore': z.strictObject({restored: z.int().nonnegative()}),

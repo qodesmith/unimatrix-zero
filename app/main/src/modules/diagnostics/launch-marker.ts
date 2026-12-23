@@ -26,10 +26,6 @@ function readMarker(file: string): Launch | null {
   }
 }
 
-/**
- * Returns the launch before when it never quit cleanly: a quit removes its
- * marker.
- */
 export function replaceMarker(folder: string, launch: Launch): Launch | null {
   const file = markerOf(folder)
   const unclean = readMarker(file)
@@ -39,7 +35,6 @@ export function replaceMarker(folder: string, launch: Launch): Launch | null {
   return unclean
 }
 
-/** Whole or not at all: a half-written marker would hide an unclean quit. */
 export function writeMarker(folder: string, launch: Launch) {
   const file = markerOf(folder)
   const temporary = `${file}.tmp`

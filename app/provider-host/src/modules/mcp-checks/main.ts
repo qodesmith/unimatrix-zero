@@ -11,7 +11,6 @@ export function createMcpChecks() {
       return (serverId: string) => newest.get(serverId) === check
     },
 
-    /** For news from anything but a check: a Reply, a sign-in or a reconnect. */
     overtake(serverId: string) {
       newest.set(serverId, Symbol('overtaken'))
     },

@@ -53,7 +53,6 @@ async function writeFiles(folder: string, result: ReadResult) {
   return hasText
 }
 
-/** Loses a race to an identical job by taking the folder it placed. */
 async function moveIntoPlace(temporary: string, target: string) {
   try {
     await fs.rename(temporary, target)

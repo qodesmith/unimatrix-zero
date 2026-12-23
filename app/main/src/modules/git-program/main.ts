@@ -40,7 +40,6 @@ interface GitProgramDeps {
   tell: (news: GitNews, noSpace?: NoSpace) => boolean
 }
 
-/** The app's own `git`: no Snapshot is taken until it's in place (ADR 0024). */
 export function createGitProgram({
   target,
   needsNewerLinux,

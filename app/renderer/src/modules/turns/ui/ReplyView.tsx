@@ -116,7 +116,6 @@ export function ReplyView({
 }: {
   reply: Reply
   writtenBy?: boolean
-  /** Left out, the block opens on its own. */
   subagentsBlock?: SubagentsOpen | 'hidden'
 }) {
   const blocks = useThinking(reply.id)

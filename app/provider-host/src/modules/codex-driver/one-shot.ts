@@ -34,7 +34,6 @@ export interface CodexOneShotDeps {
   store: SessionStoreClient
 }
 
-/** Ephemeral: Codex writes the thread no rollout, so nothing of it is kept. */
 async function openThread(
   server: OneShotServer,
   store: SessionStoreClient,

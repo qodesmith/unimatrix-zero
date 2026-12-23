@@ -355,7 +355,6 @@ function editTarget(toolName: string, input: ToolInput) {
   return toolName === 'NotebookEdit' ? notebookPath : filePath
 }
 
-/** An edit that's off limits is refused, never carded (ADR 0018). */
 export function editDecision(
   toolName: string,
   input: ToolInput,
@@ -434,7 +433,6 @@ export function permissionOptions(
   }
 
   return {
-    // Under Auto, a call the Reviewer can't decide comes to `canUseTool` too.
     permissionMode: SANDBOXED_MODES[permissionMode].permissionMode,
     canUseTool: askOn(asking, workingCopy),
     // An allow here skips `canUseTool`.

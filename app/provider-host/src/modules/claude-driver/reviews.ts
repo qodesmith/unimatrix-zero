@@ -9,10 +9,8 @@ type ReviewEvent = Extract<
   {type: 'REVIEW_STARTED' | 'REVIEW_FINISHED'}
 >
 
-/** `claude` names a refusal's category in brackets: `[Undermining Oversight]`. */
 const BRACKETED = /^\[(?<reason>[^\]]+)\]$/u
 
-/** A Reviewer that can't be reached refuses with this reason. */
 const UNAVAILABLE = /^classifier unavailable$/iu
 
 function reasonOf(given: string | undefined, message: string) {

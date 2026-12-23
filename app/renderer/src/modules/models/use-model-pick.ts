@@ -16,7 +16,6 @@ const NOT_LOADED: ModelPick = {
   heldBecause: '',
 }
 
-/** Send is held with an empty reason until main's `SNAPSHOT` arrives. */
 export function useModelPick(
   picked: WantedModel | null,
   attachedTo: Reply | null

@@ -69,7 +69,6 @@ function asked<T>(run: () => T, failure: string): T {
   }
 }
 
-/** Diagnostics never stop main: a write that fails goes to stderr. */
 function tried<T>(run: () => T, fallback: T): T {
   try {
     return run()
@@ -80,7 +79,6 @@ function tried<T>(run: () => T, fallback: T): T {
   }
 }
 
-/** Call as early in the launch as it can run: it marks the launch. */
 export function startDiagnostics({
   folder,
   about,
@@ -183,7 +181,6 @@ export function startDiagnostics({
   return {
     about,
 
-    /** Call once the database is open: until then, entries record no Settings. */
     readFrom(opened: ReportReader) {
       reader = opened
       markSettings()

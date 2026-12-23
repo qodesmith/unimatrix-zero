@@ -6,7 +6,6 @@ export type PaletteRow =
   | {kind: 'hit'; hit: SearchHit}
   | {kind: 'match'; hit: SearchHit; match: SearchMatch}
 
-/** A Tree to open, at a Turn unless `match` is null. */
 export interface Opening {
   treeId: string
   match: SearchMatch | null

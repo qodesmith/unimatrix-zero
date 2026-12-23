@@ -31,10 +31,8 @@ interface LoaderOptions {
 export interface Chosen {
   asar: string
   info: BundleInfo
-  /** Null when no manifest checked. */
   manifest: ManifestFields | null
   bundlesDir: string
-  /** No launch was recorded before this one. */
   first: boolean
   builtInVersion: string | null
 }
@@ -43,10 +41,6 @@ function bundlesDirOf(userData: string) {
   return path.join(userData, 'bundles')
 }
 
-/**
- * Null when no bundle on disk checks. Every bundle it returns was checked
- * against `key` just now.
- */
 export function chooseBundle(options: LoaderOptions): Chosen | null {
   const bundlesDir = bundlesDirOf(options.userData)
   const recorded = readLaunches(bundlesDir)

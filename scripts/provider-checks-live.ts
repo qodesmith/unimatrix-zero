@@ -71,10 +71,6 @@ function statusOf(outcomes: string[]): CheckStatus {
     : 'not run'
 }
 
-/**
- * Vitest reports a test the run filtered out as skipped, so only a picked
- * test counts toward an id.
- */
 export function liveOutcome(
   ids: string[],
   reported: Reported[],

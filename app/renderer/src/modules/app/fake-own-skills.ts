@@ -32,7 +32,6 @@ interface FakeOwnSkillsInput {
   plugins: PluginEntry[]
   trees: Tree[]
   replies: Reply[]
-  /** By Reply id. */
   snapshots: Record<string, FakeSnapshot>
   changeTree: (
     treeId: string,

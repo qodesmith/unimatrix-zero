@@ -179,7 +179,6 @@ function settleTree(db: Database, treeId: string) {
   return {off, clashes}
 }
 
-/** Of any two on with one key, switches off the newer. */
 export function settleClashes(db: Database, pluginIds: string[]) {
   if (pluginIds.length === 0) return {clashes: [], treeIds: []}
 
@@ -248,10 +247,6 @@ function isOn(db: Database, treeId: string, skill: Switchable) {
   return onInTree(db, treeId).some(other => sameRef(other.ref, skill.ref))
 }
 
-/**
- * A part stays off where only some of the Plugin's are on, and a Skill where
- * one on there has its name.
- */
 export function takeInGains(db: Database, gained: Gained[]) {
   const clashes = new Map<string, SkillClash>()
   const newParts: NewPluginPart[] = []

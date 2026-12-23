@@ -4,9 +4,7 @@ import type {OneShotFork} from '@uz/contract/host'
 import {outlineUnits} from '#modules/exports/main'
 
 export interface PlannedPart {
-  /** Empty for a fork, which reads the Reply's own session instead. */
   text: string
-  /** The part whose summary this one reads first. */
   parent: number | null
   depth: number
   branch: string | null
@@ -114,7 +112,6 @@ function chain(
 interface ThreadToPlan {
   units: string[]
   budget: number
-  /** The Reply's own session, when the summary runs on the Reply's own Model. */
   fork: OneShotFork | null
   contextSize: number | null
 }

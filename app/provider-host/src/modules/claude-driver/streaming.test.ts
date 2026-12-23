@@ -163,7 +163,6 @@ function stopsWhere(stopAfterDeltas?: number, stopAtSubagentStep = false) {
       event.subagentId !== undefined)
 }
 
-/** `run` counts `claude`s from 0; with none, it skips for every one. */
 function skipping(reason: string, fields: string[], run?: number) {
   return {skip: fields.map(field => ({field, reason, run}))}
 }
@@ -195,7 +194,6 @@ const COMPACTED_EARLY = skipping(
   ['env.CLAUDE_AUTOCOMPACT_PCT_OVERRIDE']
 )
 
-/** Unlike a one-shot's, a sign-in's `claude` has no turn limit. */
 function signingIn({options}: Parameters<QueryFn>[0]) {
   return options.persistSession === false && options.maxTurns === undefined
 }

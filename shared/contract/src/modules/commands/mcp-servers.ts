@@ -11,13 +11,11 @@ import {ProviderIdSchema} from '#modules/providers/main'
 import {TreeSchema} from '#modules/trees/main'
 import {z} from 'zod'
 
-/** Each entry is on in new Trees and off in existing ones. */
 const McpServerAddCommand = z.strictObject({
   type: z.literal('mcp-server.add'),
   servers: z.array(McpServerDraftSchema).min(1),
 })
 
-/** Reaches every Tree that uses it, from its next Reply. */
 const McpServerUpdateCommand = z.strictObject({
   type: z.literal('mcp-server.update'),
   id: McpServerIdSchema,
@@ -36,20 +34,17 @@ const McpServerDeleteCommand = z.strictObject({
   id: McpServerIdSchema,
 })
 
-/** Saves nothing: `mcp-server.add` does. */
 const McpServerImportCommand = z.strictObject({
   type: z.literal('mcp-server.import'),
   from: McpImportSourceSchema,
 })
 
-/** `MCP_SERVER_STATUS` tells how it went. */
 const McpServerSignInCommand = z.strictObject({
   type: z.literal('mcp-server.sign-in'),
   serverId: McpServerIdSchema,
   provider: ProviderIdSchema,
 })
 
-/** The sign-in waiting on the page then fails as canceled. */
 const McpServerCancelSignInCommand = z.strictObject({
   type: z.literal('mcp-server.cancel-sign-in'),
   serverId: McpServerIdSchema,

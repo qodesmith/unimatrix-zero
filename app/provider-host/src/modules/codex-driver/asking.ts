@@ -78,10 +78,6 @@ function shellWord(text: string) {
   return word
 }
 
-/**
- * Codex wraps a command in the user's shell; unwrapped, a grant matches
- * Claude's.
- */
 export function unwrapped(command: string) {
   const script = SHELL_WRAPPED.exec(command)?.groups?.script
 
@@ -121,8 +117,6 @@ export function createTurnAsking({
   push,
   sandbox,
 }: TurnAskingOptions) {
-  // Under the Sandbox's profile, a command Codex runs outside still can't read
-  // the folders the profile denies (ADR 0018).
   const credentialsDenied = isSandboxed(request, sandbox)
   const toolCalls = new Set<string>()
   const changedPaths = new Map<string, string[]>()
@@ -315,7 +309,6 @@ export function createTurnAsking({
       }
     },
 
-    /** Codex writes an edit it asked about only once it's answered. */
     unansweredEdits() {
       return [...unansweredEdits]
     },

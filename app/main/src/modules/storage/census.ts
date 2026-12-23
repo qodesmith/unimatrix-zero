@@ -106,7 +106,6 @@ export function takeCensus(db: Database) {
 
 export type Census = ReturnType<typeof takeCensus>
 
-/** Sessions a Reply outside also references stay after a delete. */
 export function sessionBytesOf(
   {references, sessionBytes}: Census,
   owner: TurnIds
@@ -130,7 +129,6 @@ function owned(sizes: Map<string, number>, outside: Set<string | null>) {
   return [...sizes].filter(([sha256]) => !outside.has(sha256))
 }
 
-/** A shrunk copy counts as its attachment. */
 export function ownedAttachments({links}: Census, owner: TurnIds) {
   const originals = new Map<string, number>()
   const shrunk = new Map<string, number>()
@@ -172,10 +170,6 @@ export function attachmentIdsOf(db: Database, treeIds: string[]) {
     .map(({id}) => id)
 }
 
-/**
- * A failed Reply's Prompt goes back to its Input as a draft, attachments and
- * all.
- */
 export function draftAttachmentIdsOf(db: Database, promptId: string) {
   return db
     .selectDistinct({id: promptAttachments.attachmentId})

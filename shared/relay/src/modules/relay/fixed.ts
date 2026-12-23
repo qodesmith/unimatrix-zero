@@ -5,7 +5,6 @@ import {z} from 'zod'
 
 const FIXED_FIELDS = ManifestSchema.shape.fixed.unwrap().element.shape
 
-/** Only each entry's issue and version are read, so nothing else is strict. */
 const FixedListSchema = z.looseObject({
   fixed: z
     .array(
@@ -17,7 +16,6 @@ const FixedListSchema = z.looseObject({
     .optional(),
 })
 
-/** Null when it isn't listed or the manifest can't be read. */
 export async function fixedIn(
   fetch: Fetch,
   manifestUrl: string,
@@ -41,7 +39,6 @@ function numbersOf(version: string): number[] {
   return (/^(\d+)\.(\d+)\.(\d+)/.exec(version) ?? []).slice(1).map(Number)
 }
 
-/** Compares `x.y.z` as numbers, so 1.10.0 is newer than 1.9.0. */
 export function isOlder(version: string, than: string): boolean {
   const a = numbersOf(version)
   const b = numbersOf(than)

@@ -121,7 +121,6 @@ await packBundle(info, bundleFile)
 
 fs.writeFileSync(path.join(builtIn, BUNDLE_INFO), `${JSON.stringify(info)}\n`)
 
-// A shell that trusts the release key refuses this bundle (ADR 0016).
 const testKey = fs.readFileSync(TEST_PRIVATE_KEY, 'utf8')
 const signature = signBundle(bundleFile, testKey)
 

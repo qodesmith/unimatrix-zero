@@ -2,7 +2,6 @@ import {z} from 'zod'
 
 export const DESCRIPTION_MAX_LENGTH = 2000
 
-/** Every control character but a line break and a tab. */
 // oxlint-disable-next-line no-control-regex -- control characters are what it matches
 const CONTROL = /[\u0000-\u0008\u000B-\u001F\u007F-\u009F]/g
 

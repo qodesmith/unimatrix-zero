@@ -114,7 +114,6 @@ interface Saved {
   providers?: ProviderStatus[]
   refuses?: CommandType[]
   clashes?: SkillClash[]
-  /** One list per scan, in turn; the last one repeats. */
   ownSkills?: OwnSkill[][]
 }
 

@@ -32,7 +32,6 @@ export interface WindowReading {
   percent: number
 }
 
-/** Reset times are known, so a window empties on time without a new read. */
 function percentAt({usedPercent, resetsAt}: UsageWindow, now: number) {
   return resetsAt !== null && Date.parse(resetsAt) <= now ? 0 : usedPercent
 }
@@ -92,7 +91,6 @@ export function levelOf(percent: number): UsageLevel {
   return percent >= WARN_AT ? 'warn' : 'ok'
 }
 
-/** On usage credits a full window still lets Replies through, so it warns. */
 export function standingOf(usage: Usage, percent: number) {
   const level = levelOf(percent)
   const onCredits = usage.onCredits && level === 'limit'
@@ -103,7 +101,6 @@ export function standingOf(usage: Usage, percent: number) {
   }
 }
 
-/** Never "100%" short of the limit. */
 export function percentText(percent: number) {
   return percent >= LIMIT_AT
     ? 'Limit reached'
@@ -219,7 +216,6 @@ export interface Limit {
   resetsAt: string
 }
 
-/** The Model is usable again only once the last of them resets. */
 function latestLimit(
   usage: Usage | null,
   now: number,

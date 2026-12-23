@@ -1,9 +1,5 @@
 import type {SearchSort} from '@uz/contract/search'
 
-/**
- * A title match outranks any count of matching Turns, each further Turn counts
- * for less, and recent activity nudges between Trees that match about alike.
- */
 const TITLE_WEIGHT = 100
 
 const RECENCY_WEIGHT = 0.5

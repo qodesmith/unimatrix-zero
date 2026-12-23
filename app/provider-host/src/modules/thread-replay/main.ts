@@ -26,7 +26,6 @@ function partText(part: Exchange['reply'][number]) {
   return `${call}\n[${answered}]\n${part.result.content}`
 }
 
-/** Steps are left out: the AI that started a Subagent saw only its result. */
 function subagentText({task, result}: ReplayedSubagent) {
   const started = task === null ? '[Subagent]' : `[Subagent: ${task}]`
 
@@ -106,7 +105,6 @@ export function replayed(
 
 const LABELS_LINE = `A Reply in this conversation may begin with a label such as "${replyLabel('GPT-5')}". The app adds it to each Reply that another AI model wrote: those words are that model’s, not yours, so judge them as you would anyone else’s and disagree where they are wrong. Never write such a label yourself, and don’t mention the labels.`
 
-/** Added each time a session opens; a Reply records only the user's own. */
 export function explainingLabels(systemPrompt: string, thread: Thread) {
   if (thread.every(exchange => exchange.label === null)) return systemPrompt
 

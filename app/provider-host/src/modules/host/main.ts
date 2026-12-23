@@ -405,7 +405,6 @@ function driverFor(
 
 export function startHost(provider: ProviderId) {
   if (process.argv.includes('--fake')) {
-    // The fake runs no vendor program, whatever the manifest names.
     void runHost(
       process.parentPort,
       provider,

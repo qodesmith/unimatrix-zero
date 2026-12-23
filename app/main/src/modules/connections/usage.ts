@@ -92,7 +92,6 @@ export function createUsage({db, publish, now, readUsage}: UsageOptions) {
     applyUsage,
     refresh,
 
-    /** Its figures belong to the account it was signed in as. */
     forget(provider: ProviderId) {
       if (!parsed(rowOf(provider))) return
 

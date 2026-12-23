@@ -6,7 +6,6 @@ interface TreeDeleteInput {
   send: (event: TreeDeleteEvent) => void
 }
 
-/** Main stops streaming Replies first; `TREE_DELETED` unmounts this machine. */
 export async function deleteTree({runDelete, send}: TreeDeleteInput) {
   const outcome = await runDelete()
 

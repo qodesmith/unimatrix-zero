@@ -135,7 +135,6 @@ function entryData(bytes: Uint8Array, entry: Entry) {
   return bytes.subarray(start, end)
 }
 
-/** Each read counts the bytes it really inflates, so lying headers stop too. */
 export function openZip(bytes: Uint8Array): Zip {
   const entries = readDirectory(bytes)
   const cache = new Map<string, Uint8Array>()

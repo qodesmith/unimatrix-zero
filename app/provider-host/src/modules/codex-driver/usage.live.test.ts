@@ -1,4 +1,3 @@
-/** Needs the pinned Codex and a signed-in `CODEX_HOME`, copied to a scratch one. */
 import type {UsageReport} from '@uz/contract/providers'
 
 import {heldIdle} from '#modules/test-idle/main'

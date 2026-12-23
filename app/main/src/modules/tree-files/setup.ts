@@ -70,7 +70,6 @@ function stopAll(platform: NodeJS.Platform, shell: ChildProcess) {
   }
 }
 
-/** Calls `stop` once the Setup command has run too long; returns a cancel. */
 type WhenTooLong = (stop: () => void) => () => void
 
 function afterTimeout(stop: () => void) {

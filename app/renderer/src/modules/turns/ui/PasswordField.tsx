@@ -2,7 +2,6 @@ import {Field, FieldDescription, FieldLabel} from '#shadcn/ui/field'
 import {Input} from '#shadcn/ui/input'
 import {useId} from 'react'
 
-/** The caller keeps the password, and only until it is sent. */
 export function PasswordField({
   value,
   disabled,

@@ -25,7 +25,6 @@ export type AdditionState =
     }
   | {status: 'drafting'; draft: McpServerDraft | null}
   | {status: 'importing'; from: McpImportSource}
-  /** `back`: the server typed by hand that Cancel returns to the form with. */
   | ({status: 'reviewing'; back: McpServerDraft | null} & Addition)
   | ({status: 'adding'; step: Step | 'none'} & Addition)
   | ({status: 'refused'; step: Step; error: string} & Addition)

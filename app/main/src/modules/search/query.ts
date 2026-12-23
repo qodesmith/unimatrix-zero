@@ -20,14 +20,12 @@ const MAX_HITS = 50
 
 const MATCHES_PER_HIT = 30
 
-/** A Tree's Turns as they were written, each Prompt before its Reply. */
 const TREE_ORDER = sql.raw(
   'coalesce(p.created_at, r.created_at), coalesce(d.prompt_id, r.prompt_id), d.kind'
 )
 
 export type SearchRequest = Omit<z.infer<typeof SearchTreesCommand>, 'type'>
 
-/** Each typed word quoted, so FTS5 never reads it as its own syntax. */
 function ftsQuery({terms}: ParsedQuery) {
   return terms.map(term => `"${term.replaceAll('"', '""')}"*`).join(' ')
 }

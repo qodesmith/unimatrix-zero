@@ -27,12 +27,7 @@ export const SkillSchema = z.strictObject({
   name: SkillNameSchema,
   description: z.string(),
   folder: FolderSchema,
-  /**
-   * From the nearest plugin manifest above its real folder: Codex puts it
-   * before the name, and Claude does as `claudePluginName` gives it.
-   */
   namespace: z.string().min(1).nullable(),
-  /** Subfolders not used, because their Skill has this one's name. */
   leftOut: z.array(z.string().min(1)),
 })
 
@@ -42,7 +37,6 @@ export const SkillFolderEntrySchema = z.strictObject({
   id: z.uuid(),
   folder: FolderSchema,
   onInNewTrees: z.boolean(),
-  /** Empty while the folder can't be read. */
   skills: z.array(SkillSchema),
   missing: z.boolean(),
 })
@@ -51,15 +45,12 @@ export type SkillFolderEntry = z.infer<typeof SkillFolderEntrySchema>
 
 export const PluginMcpServerSchema = McpServerDraftSchema.extend({
   id: McpServerIdSchema,
-  /** A local server the user hasn't accepted in this form: off everywhere. */
   toReview: z.boolean(),
-  /** Trees with its switch on: once accepted, a held server is on there. */
   onInTrees: z.number().int().nonnegative(),
 })
 
 export type PluginMcpServer = z.infer<typeof PluginMcpServerSchema>
 
-/** Words a non-developer can read, such as "Hooks, which never run". */
 const UnsupportedSchema = z.array(z.string().min(1))
 
 export const PluginEntrySchema = z.strictObject({
@@ -89,7 +80,6 @@ export const PluginFoundSchema = PluginEntrySchema.pick({
   unsupported: true,
 }).extend({
   mcpServers: z.array(McpServerDraftSchema),
-  /** Parts of its MCP servers the app can't hold. */
   dropped: z.array(z.string().min(1)),
 })
 
@@ -115,7 +105,6 @@ export type PluginSkillRef = z.infer<typeof PluginSkillRefSchema>
 
 export const OWN_SKILL_FOLDERS = ['.agents/skills', '.claude/skills'] as const
 
-/** POSIX-style, from its Working copy's root, such as `.agents/skills/review`. */
 export const OwnSkillPathSchema = z
   .string()
   .regex(/^\.(?:agents|claude)\/skills\/[^/\\\p{Cc}]+$/u)
@@ -123,7 +112,6 @@ export const OwnSkillPathSchema = z
 
 export const OwnSkillSwitchSchema = z.strictObject({
   path: OwnSkillPathSchema,
-  /** As that Skill was last found. */
   name: SkillNameSchema,
   namespace: z.string().min(1).nullable(),
   on: z.boolean(),
@@ -168,7 +156,6 @@ export const SkillClashSchema = z.strictObject({
 
 export type SkillClash = z.infer<typeof SkillClashSchema>
 
-/** Off in the Trees that have only some of its Plugin on. */
 export const NewPluginPartSchema = z.strictObject({
   plugin: z.string().min(1),
   type: z.enum(['skill', 'mcp-server']),

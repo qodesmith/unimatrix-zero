@@ -1,7 +1,6 @@
 import type {Turns} from '#modules/turns/main'
 import type {Prompt, Reply} from '@uz/contract/turns'
 
-/** Oldest first; ids (UUIDv7) break a tie the same way every time. */
 function oldestFirst<T extends {createdAt: string; id: string}>(a: T, b: T) {
   return a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id)
 }

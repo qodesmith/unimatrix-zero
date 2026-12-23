@@ -8,7 +8,6 @@ export type PluginAdditionState =
   | {status: 'failed'; error: string}
   | {status: 'reading'}
   | {status: 'reviewing'; found: PluginFound}
-  /** `reviewed`: whether the review screen is open, and shows a refusal. */
   | {status: 'adding'; found: PluginFound; reviewed: boolean}
   | {status: 'refused'; found: PluginFound; error: string}
 

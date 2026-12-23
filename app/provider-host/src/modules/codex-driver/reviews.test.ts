@@ -18,7 +18,6 @@ const COMMAND = {
   cwd: TREE,
 }
 
-// As Codex 0.163.0 sent them, `[dep:codex-auto-review]`.
 function started(
   action: ReviewAction = COMMAND,
   targetItemId: string | null = TARGET

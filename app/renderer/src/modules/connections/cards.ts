@@ -100,7 +100,6 @@ export function withFailure(
   return {...state, failures: {...state.failures, [provider]: failure}}
 }
 
-/** A `SNAPSHOT` replaces everything, dropping failures it can't know about. */
 export function applyConnectionEvent(
   state: ConnectionsState,
   event: AppEvent
@@ -159,7 +158,6 @@ export function applyConnectionEvent(
   }
 
   if (event.type === 'SIGN_IN_FINISHED') {
-    // A command refused while connecting says nothing once the connect is over.
     const finished = {
       ...state,
       signIn: null,

@@ -60,7 +60,6 @@ function ChangedFileChip({file: {path, change, size}, onOpen}: ChipProps) {
   )
 }
 
-/** No Snapshot holds the file, so the chip opens nothing. */
 function NotVersionedChip({path}: {path: string}) {
   return (
     <Attachment
@@ -115,7 +114,6 @@ export function ChangedFiles({reply, content}: ChangedFilesProps) {
   )
 }
 
-/** No chip opens its file: that takes the User edit's own Snapshot. */
 export function UserEdit({
   prompt,
   className,

@@ -19,7 +19,6 @@ const LABELS: Record<SummaryKind, string> = {
   tree: 'Tree summary',
 }
 
-/** Null keeps the app's default. */
 function changeOf(kind: SummaryKind, text: string | null): SettingsUpdate {
   return {[summaryPromptSetting(kind)]: text}
 }
@@ -35,7 +34,6 @@ export function SummaryPrompts() {
 
           return (
             <SummaryPromptField
-              // A reset or a save elsewhere starts the draft again from it.
               key={`${kind}:${saved}`}
               kind={kind}
               saved={saved}

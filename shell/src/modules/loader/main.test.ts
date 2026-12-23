@@ -84,7 +84,6 @@ async function downloaded(info: BundleInfo, privateKey = TEST_KEY) {
   return asar
 }
 
-/** Reads fine, but isn't what was signed. */
 function swapped(version: string): BundleInfo {
   return {...infoOf(version), commit: 'b'.repeat(40)}
 }

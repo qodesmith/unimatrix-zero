@@ -6,17 +6,11 @@ export const OneShotRequestSchema = z.strictObject({
   model: z.string().min(1),
   prompt: z.string().min(1),
   vendorProgram: SignInRequestSchema,
-  /**
-   * Asked inside a throwaway copy of this session, made at `messageId`. With
-   * none, a fresh session with no tools.
-   */
   fork: z
     .strictObject({
       sessionId: z.string(),
       messageId: z.string(),
-      /** As on a Reply's fork. */
       servedThrough: z.string().min(1).optional(),
-      /** As on `ReplyRequest`: Codex writes their rollouts back too. */
       subagentIds: z.array(z.string().min(1)),
     })
     .optional(),
@@ -38,7 +32,6 @@ export const OneShotFinishedMessage = z.strictObject({
 
 export type OneShotFinished = z.infer<typeof OneShotFinishedMessage>
 
-/** Only for a request with `stream` set. */
 export const OneShotTextMessage = z.strictObject({
   type: z.literal('ONE_SHOT_TEXT'),
   requestId: z.string().min(1),

@@ -2,11 +2,6 @@ import type {App, BrowserWindow} from 'electron'
 
 import {SHELL_EVENTS} from '@uz/contract/launch'
 
-/**
- * Hands `opened` each file the system opens the app with: macOS sends
- * `open-file`, while Windows and Linux start the app, or a second copy of it,
- * with the file among its arguments.
- */
 export function listenForOpenedFiles(
   app: App,
   window: () => BrowserWindow | null,

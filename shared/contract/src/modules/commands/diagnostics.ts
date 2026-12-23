@@ -21,7 +21,6 @@ const DiagnosticsRecordCommand = DescribedErrorSchema.extend({
   ...OpenTreeSchema.shape,
 })
 
-/** Forgets the Band, never the entry in Diagnostics. */
 const DiagnosticsDismissCrashCommand = z.strictObject({
   type: z.literal('diagnostics.dismiss-crash'),
 })

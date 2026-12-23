@@ -173,15 +173,10 @@ function countFromLinkSnapshot(
     .run()
 }
 
-/** A claim read before its Reply is saved, when a send has no id yet. */
 export type PlannedClaim = Omit<Claim, 'replyId' | 'replacedSnapshots'> & {
   replyId: string | null
 }
 
-/**
- * A Reply beside the first Reply in the Linked folder starts from the folder
- * as it was linked, unless its Prompt has a User edit.
- */
 function siblingFilesFrom(
   db: Reader,
   {treeId, replyId, parentReplyId}: PlannedClaim
@@ -240,10 +235,6 @@ export function snapshotToCheckOut(
   )
 }
 
-/**
- * What the Working copy held before the user could change it by hand: the
- * Reply a Thread goes on from, or what a failed Reply it replaces left.
- */
 export type AfterReply =
   | {replacing: false; replyId: string}
   | {replacing: true; held: string | null}

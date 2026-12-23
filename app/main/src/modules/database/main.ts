@@ -35,11 +35,9 @@ export class DatabaseOpenError extends Error {
 interface OpenOptions {
   file: string
   migrationsFolder: string
-  /** Null when the file held no data yet. */
   onMigrating?: (backup: string | null) => void
 }
 
-/** Null once `tell` has told the user why their data can't be opened. */
 export function openAppData(
   userData: string,
   migrationsFolder: string,
@@ -117,10 +115,6 @@ export function openDatabase({
   return db
 }
 
-/**
- * Sees the data as it stands now until `close`, while the app keeps writing on
- * its own connection (WAL).
- */
 export function openReadView(db: Database) {
   const file = db.$client.location()
 

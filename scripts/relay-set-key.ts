@@ -1,4 +1,3 @@
-/** For after a rotation: `bun run deploy` sets the key only when it's missing. */
 import {cloudflare, putKey} from './relay-cloudflare.ts'
 import {deployFolder, run, step} from './relay-run.ts'
 

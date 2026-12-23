@@ -4,7 +4,6 @@ import type {McpServerConfig} from '@uz/contract/mcp-servers'
 
 import {codexTakes, createMcpStatuses, mcpConfigOf} from './mcp-servers'
 
-/** Only catches a server stuck starting: Codex settles each on its own. */
 export const MCP_CHECK_TIMEOUT_MS = 60_000
 
 const STOPPED = 'ChatGPT stopped before it could check this server.'
@@ -12,15 +11,10 @@ const STOPPED = 'ChatGPT stopped before it could check this server.'
 interface McpCheckOptions {
   server: Pick<AppServer, 'request' | 'exited'>
   statuses: Pick<McpStatuses, 'expect' | 'listen'>
-  /** Each one Codex takes. */
   servers: McpServerConfig[]
   timeoutMs: number
 }
 
-/**
- * Codex starts a thread's servers as the thread starts, so a thread kept out
- * of the user's history reads their status.
- */
 async function checkMcpOn({
   server,
   statuses,
@@ -73,10 +67,6 @@ interface McpCheckDeps {
   timeoutMs: number
 }
 
-/**
- * On an app-server of its own, like a sign-in, so its `pending` never hides
- * a status already shown.
- */
 export async function checkMcpServers(
   {open, statuses, timeoutMs}: McpCheckDeps,
   servers: McpServerConfig[]

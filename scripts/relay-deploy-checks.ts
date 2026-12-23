@@ -22,7 +22,6 @@ export type PinVerdict =
   | {kind: 'behind'; lines: string[]}
   | {kind: 'stop'; lines: string[]}
 
-/** An open Dependabot PR has waited out its cooldown, so it goes in first. */
 export function pinVerdict({
   pinned,
   latest,
@@ -68,7 +67,6 @@ export function workerUrlOf(output: string): string | null {
 
 const Switch = z.looseObject({enabled: z.boolean().optional()}).nullish()
 
-/** Read loosely: only what could keep a request is checked. */
 export const WorkerSettingsSchema = z.looseObject({
   logpush: z.boolean().nullish(),
   observability: z
@@ -86,7 +84,6 @@ export const WorkerSettingsSchema = z.looseObject({
   tail_consumers: z.array(z.unknown()).nullish(),
 })
 
-/** What could keep a request, client addresses included (ADR 0017). */
 export function keptRequests(
   settings: z.infer<typeof WorkerSettingsSchema>
 ): string[] {

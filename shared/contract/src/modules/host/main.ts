@@ -119,7 +119,6 @@ export const ThreadSchema = z.array(
     attachments: z.array(HostAttachmentSchema),
     userEdit: z.array(HostChangedFileSchema).min(1).optional(),
     reply: z.array(ReplyPartSchema),
-    /** Replayed as plain text in place of the calls that started them. */
     subagents: z.array(
       SubagentSchema.pick({toolCallId: true, task: true, result: true})
     ),
@@ -166,12 +165,9 @@ export const ReplyRequestSchema = z.strictObject({
    */
   subagentIds: z.array(z.string().min(1)),
   compactionSettings: CompactionSettingsSchema,
-  /** Codex keeps a thread's first System prompt for good; Claude ignores this. */
   systemPromptChanged: z.boolean(),
   tools: TreeToolsSchema,
-  /** Only the servers switched on in the Tree, each passed under its id. */
   mcpServers: z.array(McpServerConfigSchema),
-  /** Only the Skills switched on in the Tree, one per name. */
   skills: z.array(SkillConfigSchema),
   /**
    * Every one, on in this Tree or not: Codex takes one list for all its
@@ -208,7 +204,6 @@ export const ReplyRecordedMessage = z.strictObject({
 
 export type ReplyRecorded = z.infer<typeof ReplyRecordedMessage>
 
-/** The session holds the Prompt as `messageId` even if the Reply never ends. */
 export const PromptRecordedMessage = z.strictObject({
   type: z.literal('PROMPT_RECORDED'),
   treeId: z.uuid(),
@@ -262,7 +257,6 @@ export const HostCommandSchema = z.discriminatedUnion('type', [
     treeId: z.uuid(),
     replyId: z.uuid(),
     session: DeletionCutSchema,
-    /** As on `ReplyRequest`, for the Thread the cut keeps. */
     subagentIds: z.array(z.string().min(1)),
     vendorProgram: SignInRequestSchema,
   }),
@@ -290,12 +284,10 @@ export const HostCommandSchema = z.discriminatedUnion('type', [
     request: SignInRequestSchema,
   }),
   z.strictObject({type: z.literal('sign-in.page-opened')}),
-  /** Keeps the vendor program; answered by `SIGN_OUT_FINISHED`. */
   z.strictObject({
     type: z.literal('sign-out'),
     vendorProgram: SignInRequestSchema,
   }),
-  /** Sent to each host it starts, once main has read the login shell. */
   z.strictObject({
     type: z.literal('login-shell.path'),
     path: z.string().min(1).nullable(),
@@ -323,7 +315,6 @@ export const HostCommandSchema = z.discriminatedUnion('type', [
     type: z.literal('sandbox.probe'),
     vendorProgram: SignInRequestSchema,
   }),
-  /** Answered by `USAGE_READ_FINISHED`; figures come as `USAGE`. */
   z.strictObject({
     type: z.literal('usage.read'),
     requestId: z.string().min(1),
@@ -356,7 +347,6 @@ export const HostModelsChangedMessage = z.strictObject({
 export const SandboxProbedMessage = z.strictObject({
   type: z.literal('SANDBOX_PROBED'),
   sandbox: SandboxAvailabilitySchema,
-  /** Only on the probe a Reply runs before its session (ADR 0018). */
   replyMode: PermissionModeSchema.optional(),
 })
 

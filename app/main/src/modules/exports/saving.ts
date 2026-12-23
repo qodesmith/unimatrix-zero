@@ -18,7 +18,6 @@ const WRITE_FAILURES: Record<
 
 const MessageSchema = z.object({message: z.string()})
 
-/** Turns a failed write into words a non-developer can act on. */
 export async function saving(what: string, write: () => Promise<void>) {
   try {
     await write()

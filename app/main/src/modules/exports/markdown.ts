@@ -30,10 +30,6 @@ interface Exchange {
   reply: Reply | undefined
 }
 
-/**
- * A Thread file labels each Turn with a heading; the outline keeps headings for
- * Branches.
- */
 type Label = (name: string) => string
 
 function threadLabel(name: string) {
@@ -277,7 +273,6 @@ function threadUnits(
 }
 
 export interface OutlineBranch {
-  /** Null for the root. */
   name: string | null
   units: string[]
   branches: OutlineBranch[]
@@ -475,7 +470,6 @@ export function exportFiles(
 
 const WITHOUT_SYSTEM_PROMPT = {includeSystemPrompt: false}
 
-/** The Thread to `replyId` as Markdown units: its header, then each Turn. */
 export function threadTurns(source: ExportSource, replyId: string) {
   return threadUnits(
     source,

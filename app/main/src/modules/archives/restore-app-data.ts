@@ -12,15 +12,10 @@ import {
 } from './format'
 import {UnreadableArchive} from './reader'
 
-/** The built-in ones are every computer's already. */
 function isUserMade(id: string) {
   return z.uuid().safeParse(id).success
 }
 
-/**
- * The app always writes its Settings into an Archive of everything, so one
- * without them is refused.
- */
 export async function readAppData(reader: ArchiveReader) {
   if (reader.manifest.kind !== 'everything') return null
 
@@ -40,10 +35,6 @@ export async function readAppData(reader: ArchiveReader) {
 
 export type AppData = NonNullable<Awaited<ReturnType<typeof readAppData>>>
 
-/**
- * Adds only what this computer lacks, so the archived Settings never name one
- * that's missing and yours stay as they are.
- */
 export function insertLibraryAndThemes(
   tx: Writer,
   {library, themes}: AppData,

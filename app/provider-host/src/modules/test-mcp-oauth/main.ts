@@ -192,7 +192,6 @@ function route(
   }
 }
 
-/** Answers 401 until a request carries the token `/token` gives for any code. */
 export async function startOAuthMcpServer() {
   let base = ''
   const calls: string[] = []

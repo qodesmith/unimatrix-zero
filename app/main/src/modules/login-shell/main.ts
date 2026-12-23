@@ -12,7 +12,6 @@ function definedOnly(base: NodeJS.ProcessEnv): Environment {
   )
 }
 
-/** `env -0` ends each variable with a NUL, which no value can hold. */
 function parseEnv(text: string) {
   return Object.fromEntries(
     text

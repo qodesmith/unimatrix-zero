@@ -33,7 +33,6 @@ function refusalOf(state: WorkInFolderState, move: boolean) {
 
 interface WorkInFolderDialogProps {
   state: WorkInFolderState
-  /** "Move the Tree's files to a folder…", which takes only an empty one. */
   move?: boolean
   onPickEmpty: () => void
   onDismiss: () => void

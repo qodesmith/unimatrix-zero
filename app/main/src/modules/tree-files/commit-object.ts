@@ -27,7 +27,6 @@ export function writeCommit(
   const seconds = Math.floor(now.getTime() / 1000)
   const who = `${IDENTITY.name} <${IDENTITY.email}> ${seconds} ${zone(now)}`
 
-  // Git ends a non-empty message with one newline, unless it has one.
   const ending = message === '' || message.endsWith('\n') ? '' : '\n'
 
   const body = Buffer.from(
@@ -36,7 +35,6 @@ export function writeCommit(
 
   const object = Buffer.concat([Buffer.from(`commit ${body.length}\0`), body])
 
-  // A SHA-256 store names a tree in 64 digits.
   const id = createHash(tree.length === 64 ? 'sha256' : 'sha1')
     .update(object)
     .digest('hex')

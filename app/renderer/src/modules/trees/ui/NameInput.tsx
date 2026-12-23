@@ -7,7 +7,6 @@ interface NameInputProps {
   label: string
   initial: string
   maxLength: number
-  /** Null when the name is unchanged, empty or abandoned. */
   onDone: (name: string | null) => void
 }
 

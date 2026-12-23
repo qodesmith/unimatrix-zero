@@ -15,10 +15,6 @@ type SentEntry = z.infer<typeof SentEntrySchema>
 
 const SentRecordSchema = z.array(SentEntrySchema)
 
-/**
- * Its own file outside Diagnostics, so Clear diagnostics leaves it, and never
- * archived (ADR 0017). A damaged file reads as empty.
- */
 export function sentRecord(file: string) {
   function read(): SentEntry[] {
     try {

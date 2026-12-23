@@ -2,7 +2,6 @@ import {Badge} from '#shadcn/ui/badge'
 import {Tooltip, TooltipContent, TooltipTrigger} from '#shadcn/ui/tooltip'
 import {FolderIcon} from 'lucide-react'
 
-/** Either separator, since main's paths follow its platform. */
 function folderName(folder: string) {
   return folder.split(/[/\\]/u).findLast(name => name !== '') ?? folder
 }

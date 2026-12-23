@@ -81,7 +81,6 @@ function childFolders(folder: string) {
     .toSorted()
 }
 
-/** The first given keeps a name, in any case. */
 export function oncePerName(skills: Skill[], base: string) {
   const byName = new Map<string, Skill>()
 
@@ -96,7 +95,6 @@ export function oncePerName(skills: Skill[], base: string) {
   return [...byName.values()]
 }
 
-/** Names can repeat; null when unreadable. */
 export function childSkillsIn(folder: string): Skill[] | null {
   try {
     return childFolders(folder).flatMap(child => skillIn(child) ?? [])
@@ -105,7 +103,6 @@ export function childSkillsIn(folder: string): Skill[] | null {
   }
 }
 
-/** Names can repeat; null when unreadable. */
 export function skillsIn(folder: string): Skill[] | null {
   const own = skillIn(folder)
 

@@ -24,7 +24,6 @@ function sendShown(
   void bridge().send({type: 'tree-files.show', shown})
 }
 
-/** Main watches the shown Reply's folder while it is a leaf on disk. */
 export function useShowTreeFiles(treeId: string, replyId: string | null) {
   const store = useTreeFilesStore()
 
@@ -75,10 +74,6 @@ export function useCloseTreeFile() {
   }
 }
 
-/**
- * `keepLastShown` keeps the last Reply's list until this one's comes, so open
- * folders and scroll hold.
- */
 export function useTreeFileList(
   treeId: string,
   replyId: string,

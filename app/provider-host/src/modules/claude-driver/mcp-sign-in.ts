@@ -31,7 +31,6 @@ const CANCELED = 'The sign-in was canceled.'
 
 const NOT_SIGNED_IN = 'Claude couldn’t finish signing in to this server.'
 
-/** `claude` 2.1.307's answer to `mcp_authenticate`, which the SDK leaves out. */
 const AuthenticateAnswerSchema = z.looseObject({
   authUrl: z.url().optional(),
   requiresUserAction: z.boolean().optional(),
@@ -42,7 +41,6 @@ interface McpAuthenticating {
   mcpAuthenticate(serverName: string): Promise<unknown>
 }
 
-/** A failure told in words the user can act on. */
 class SignInError extends Error {}
 
 function canAuthenticate(running: Query): running is Query & McpAuthenticating {
@@ -119,7 +117,6 @@ async function authenticate(signing: Signing, openPage: (url: string) => void) {
   else if (requiresUserAction !== false) throw new SignInError(NOT_SIGNED_IN)
 }
 
-/** Nothing marks the end of the browser's sign-in but the server's status. */
 async function signIn(signing: Signing, openPage: (url: string) => void) {
   const server = await settled(signing)
 

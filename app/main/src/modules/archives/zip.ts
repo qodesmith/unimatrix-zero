@@ -39,7 +39,6 @@ function hashing(path: string, done: (file: ArchivedFile) => void) {
   })
 }
 
-/** The manifest goes last: `manifestOf` needs every entry's size and hash. */
 export async function writeZip(
   target: string,
   entries: ArchiveEntry[],

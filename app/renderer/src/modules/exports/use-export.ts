@@ -11,7 +11,6 @@ export type TreeFormat = Exclude<ExportFormat['kind'], 'thread'>
 
 type ExportRequest = Omit<Extract<Command, {type: 'export.preview'}>, 'type'>
 
-/** Built again each time the dialog opens, so it holds the current Turns. */
 export function useExportPreview(request: ExportRequest) {
   return useQuery({
     queryKey: ['export', request],
@@ -26,7 +25,6 @@ export function useExportPreview(request: ExportRequest) {
   })
 }
 
-/** Resolves true once saved, false when the user canceled the picker. */
 export function useExportSave() {
   return useMutation({
     mutationFn: async (request: ExportRequest) => {

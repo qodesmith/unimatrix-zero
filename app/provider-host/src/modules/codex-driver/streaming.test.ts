@@ -149,7 +149,6 @@ const DEFAULT_TOOLS_OFF = {
   'features.apps': false,
 }
 
-/** The id of the `nth` request for `method`, which a re-record can renumber. */
 function idOf(lines: string[], method: string, nth = 0) {
   const asked = lines
     .filter(line => line.includes(`"kind":"in"`))
@@ -1356,7 +1355,6 @@ function retriedTwice() {
       line.includes('"method":"thread/revert"')
     )
 
-    // The Retry's Reply starts at its Skills rescan, before the revert.
     const retry = lines.findLastIndex(
       (line, at) =>
         at < revert && line.includes('"method":"skills/extraRoots/set"')
@@ -1808,7 +1806,6 @@ function sentOut(message: {method: string; params: unknown}) {
   return JSON.stringify({kind: 'out', message})
 }
 
-/** As Codex 0.163.0 sent it when a stand-in API refused its usage limit. */
 function refusedAtLimit() {
   const {primary, secondary} = STARTED.rateLimits()
   const at = {threadId: THREAD_ID, turnId: FIRST_TURN}
@@ -3457,7 +3454,6 @@ it('starts a Reply in a thread only once a cut of it has finished, in the Treeâ€
 
     const resumed = answerTo(lines, 'thread/resume')
 
-    // The cut loads the thread before the Reply rescans its Skills.
     return [
       ...lines.slice(0, rescan),
       ...lines.slice(resume, resumed + 1),

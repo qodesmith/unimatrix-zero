@@ -24,7 +24,6 @@ export type Writer = Parameters<Parameters<Database['transaction']>[0]>[0]
 
 type WorkingCopyRow = typeof workingCopies.$inferSelect
 
-/** This computer's Linked folder, kept because its Thread is in the Archive. */
 export interface KeptLink {
   path: string
   sync: boolean
@@ -41,7 +40,6 @@ function at(iso: string) {
   return new Date(iso)
 }
 
-/** The same text is the same row, whatever id the Archive gave it. */
 function insertSystemPrompts(tx: Writer, tree: ArchivedTree) {
   const ids = new Map<string, string>()
 
@@ -91,7 +89,6 @@ function insertAttachments(tx: Writer, tree: ArchivedTree) {
   }
 }
 
-/** A Prompt goes in after the Reply it follows. */
 function insertTurns(
   tx: Writer,
   tree: ArchivedTree,
@@ -152,10 +149,6 @@ function insertTurns(
   }
 }
 
-/**
- * Working copy folders aren't archived, so each is filled from its Snapshot
- * when its Thread next runs.
- */
 function workingCopyRows(
   tree: ArchivedTree,
   {keptLink, copyFolder}: TreeRowsOptions

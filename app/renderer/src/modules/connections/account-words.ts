@@ -25,7 +25,6 @@ export function signOutWords(provider: ProviderId, count: number) {
   }
 }
 
-/** `count` is null until main has counted the running Replies. */
 export function removeWords(provider: ProviderId, count: number | null) {
   const name = PROVIDER_NAMES[provider]
 

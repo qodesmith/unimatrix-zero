@@ -50,13 +50,11 @@ const LinuxHelperSchema = z.strictObject({
 const ReportsChannelSchema = z.strictObject({
   relay: z.url({protocol: /^https$/}),
   repo: z.string().regex(/^[\w.-]+\/[\w.-]+$/),
-  /** False while the repo is private, so "Sent as #123" never links to a 404. */
   issuesOpen: z.boolean(),
 })
 
 export type ReportsChannel = z.infer<typeof ReportsChannelSchema>
 
-/** `version` is the first app version with the fix (ADR 0007). */
 const FixedSchema = z.strictObject({
   issue: z.int().positive(),
   version: VersionSchema,
@@ -80,10 +78,6 @@ export const ManifestSchema = z.strictObject({
 
 export type Manifest = z.infer<typeof ManifestSchema>
 
-/**
- * Not strict: a newer manifest may add a field or a platform, and an older
- * bundle keeps what it knows.
- */
 const LooseBuildSchema = z.object({
   ...VendorBuildSchema.shape,
   archive: z.object(ArchiveSchema.shape).optional(),
@@ -117,13 +111,8 @@ const LooseReportsChannelSchema = z.object(ReportsChannelSchema.shape)
 
 const LooseFixedSchema = z.object(FixedSchema.shape)
 
-/** An Ed25519 signature, base64. */
 export const SignatureSchema = z.base64().length(88)
 
-/**
- * The `bundle.json` packed in the `.asar`, so the bundle's signature covers it
- * (ADR 0007).
- */
 export const BundleInfoSchema = z.object({
   version: VersionSchema,
   commit: z.string().regex(/^[0-9a-f]{40}$/),
@@ -132,24 +121,17 @@ export const BundleInfoSchema = z.object({
 
 export type BundleInfo = z.infer<typeof BundleInfoSchema>
 
-/**
- * An older shell takes an older bundle, so each lists the vendor programs it
- * runs.
- */
 const ListedBundleSchema = BundleInfoSchema.extend({
   sha256: Sha256Schema,
   size: z.int().positive(),
-  /** Ed25519 over the `.asar`'s bytes, so a bundle checks on its own. */
   signature: SignatureSchema,
   vendorPrograms: LooseVendorProgramsSchema,
   linuxHelpers: LooseLinuxHelpersSchema,
 })
 
-/** The newest shell, which every shell updates to (ADR 0007). */
 const ShellReleaseSchema = z.object({
   generation: z.int().positive(),
   tag: z.string().regex(/^shell-\d+$/),
-  /** Installer file name to its SHA-256. */
   files: z.record(z.string().min(1), Sha256Schema),
 })
 

@@ -17,7 +17,6 @@ const TreeFilesListResult = z.strictObject({
   endsThread: z.boolean(),
 })
 
-/** Main watches the shown Reply's folder while it is a leaf on disk. */
 const TreeFilesShowCommand = z.strictObject({
   type: z.literal('tree-files.show'),
   shown: z.strictObject({treeId: z.uuid(), replyId: z.uuid()}).nullable(),
@@ -47,10 +46,6 @@ const TreeFileOpenWithSchema = z.enum([
 
 export type TreeFileOpenWith = z.infer<typeof TreeFileOpenWithSchema>
 
-/**
- * `default-app` is refused for a file `notOpened`, and `browser` for a program
- * or a file that isn't HTML.
- */
 const TreeFileOpenCommand = z.strictObject({
   type: z.literal('tree-file.open'),
   fileId: TreeFileIdSchema,

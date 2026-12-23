@@ -90,7 +90,6 @@ async function extractAny(
   return {type: 'unsupported'}
 }
 
-/** Never throws: an error is `failed` output. */
 export async function extract(
   bytes: Uint8Array,
   assets?: PdfAssets

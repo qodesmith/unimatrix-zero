@@ -24,15 +24,12 @@ const FONT = new RegExp(
   'iu'
 )
 
-/** Family names only: the app adds its own fallback stack after them. */
 const font = z.string().max(200).regex(FONT)
 
 export const REQUIRED_COLORS = ['background', 'foreground', 'primary'] as const
 
-/** Worked out from the required three when a Theme leaves it out. */
 const blended = color.optional()
 
-/** Unknown keys are dropped, not refused. */
 export const ThemeSetSchema = z.object({
   background: color,
   foreground: color,

@@ -148,7 +148,6 @@ export function createClaudeSignIn(deps: ClaudeSignInDeps) {
         }
       }
 
-      // The page is dead and takes no more codes; a new login opens its own.
       Object.assign(page, {pasted: false, refused: true, url: null})
       login = start()
 
@@ -187,7 +186,6 @@ export function createClaudeSignIn(deps: ClaudeSignInDeps) {
       for (;;) {
         const input = await inbox.next()
 
-        // From a login that was replaced after Claude refused a code.
         if ('run' in input && input.run !== page.run) continue
 
         const {update, end} = react(input)

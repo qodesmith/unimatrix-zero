@@ -139,7 +139,6 @@ function parseVersioned(text: string): Parsed<VersionedTheme> {
   }
 }
 
-/** An error is in words a non-developer can act on. */
 export function parseThemeFile(
   text: string,
   {isShikiTheme}: ParseOptions = {}

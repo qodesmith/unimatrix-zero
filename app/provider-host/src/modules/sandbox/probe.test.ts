@@ -363,7 +363,6 @@ const MANIFEST = path.resolve(
   '../../../../main/src/modules/vendor-programs/dev-manifest.json'
 )
 
-// Only CI's Sandbox probe jobs set these, on a machine each job set up.
 const expected = process.env.UZ_SANDBOX_EXPECTED
 const helpersFolder = process.env.UZ_SANDBOX_HELPERS
 const windowsBuild = process.env.UZ_WINDOWS_BUILD

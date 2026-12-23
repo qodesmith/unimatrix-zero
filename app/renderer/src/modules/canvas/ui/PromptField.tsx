@@ -4,10 +4,6 @@ import {InputGroupTextarea} from '#shadcn/ui/input-group'
 import {cn} from 'cn'
 import {useRef} from 'react'
 
-/**
- * The height the handle last set. Typing grows the field past it, unless the
- * user dragged it shorter than the text.
- */
 export interface FieldSize {
   height: number
   capped: boolean
@@ -67,7 +63,6 @@ export function PromptField({
       y: event.clientY,
       from: el.offsetHeight,
       to: el.offsetHeight,
-      // The canvas scales its nodes by its zoom.
       scale: el.getBoundingClientRect().height / el.offsetHeight,
       textHeight: textHeight(el),
     }

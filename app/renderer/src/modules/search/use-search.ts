@@ -19,7 +19,6 @@ function useSettled(value: string) {
 }
 
 export interface SearchState {
-  /** Null while nothing is typed: the palette shows Recent. */
   hits: SearchHit[] | null
   pending: boolean
   error: string | null

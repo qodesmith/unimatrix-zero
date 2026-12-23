@@ -42,7 +42,6 @@ export async function runWrangler(
   })
 }
 
-/** Stops the script if the command fails. */
 export async function run(
   command: string[],
   {cwd = root, quiet = false, env = {}, input, failure}: RunOptions = {}

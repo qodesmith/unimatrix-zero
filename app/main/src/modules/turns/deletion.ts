@@ -27,10 +27,6 @@ export interface Removal {
   subagentSessions: SubagentSession[]
 }
 
-/**
- * A replacing Reply counts its changes from where the failed one did, and its
- * Prompt keeps the User edit that point holds.
- */
 export interface Replacement extends Removal {
   filesFrom: string | null
   userEdit: unknown[]

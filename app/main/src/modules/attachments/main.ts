@@ -99,7 +99,6 @@ export function createAttachments({
   droppedPath,
   extract,
 }: AttachmentsDeps) {
-  /** The hashes of files written for a row not inserted yet. */
   const adding: string[] = []
 
   const restoring = createRestoring({db, dir, extract})

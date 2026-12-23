@@ -18,7 +18,6 @@ import {createHash} from 'node:crypto'
 
 const {systemPromptLibrary, systemPrompts} = schema
 
-/** Append-only by hash: the same text is always the same row. */
 export function saveSystemPrompt(db: Database, text: string): string {
   const hash = createHash('sha256').update(text).digest('hex')
 
@@ -91,10 +90,6 @@ export function createSystemPrompts(db: Database, settings: SettingsStore) {
       return row ? toEntry(row) : null
     },
 
-    /**
-     * Deleting the default for new Trees puts the Default preset back, and
-     * answers with the Settings saved.
-     */
     delete(id: string): {settings: Settings | null} | null {
       refusePreset(id, 'deleted')
 

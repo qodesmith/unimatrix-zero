@@ -8,7 +8,6 @@ const ENDS_COMMAND = new Set([';', '&', '|', '(', ')', '\n'])
 const SPACE = new Set([' ', '\t'])
 const DOUBLE_QUOTED_ESCAPES = new Set(['$', '`', '"', '\\', '\n'])
 
-/** Words that may come before a command and leave it a command. */
 const LEADS = new Set(['{', '!'])
 
 function breaksWord(char: string) {
@@ -48,7 +47,6 @@ function unquotedDouble(text: string) {
   return out
 }
 
-/** Null where a quote never closes. */
 function readWord(command: string, at: number) {
   let text = ''
   let index = at
@@ -85,7 +83,6 @@ function readRedirect(command: string, at: number) {
   return {heredoc: false, next: at + (long ? 2 : 1)}
 }
 
-/** Past a space, a comment or a line continuation; else undefined. */
 function skipped(command: string, at: number) {
   const char = command[at] ?? ''
 
@@ -100,7 +97,6 @@ function skipped(command: string, at: number) {
   return newline === -1 ? command.length : newline
 }
 
-/** Leaves out the file descriptor of a redirect, as in `2>`. */
 function wordToken(command: string, at: number, tokens: Token[]) {
   const word = readWord(command, at)
 

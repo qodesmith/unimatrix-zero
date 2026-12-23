@@ -7,7 +7,6 @@ function fuseIndexes(keys: string[]) {
   return keys.filter(key => /^\d+$/.test(key))
 }
 
-// The tests run under the pinned Electron, so `execPath` is its binary.
 it('sets every fuse the pinned Electron has', async () => {
   const wire = await getCurrentFuseWire(process.execPath)
 

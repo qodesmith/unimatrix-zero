@@ -36,7 +36,6 @@ async function sizeOf(file: string) {
   }
 }
 
-/** Any of its names will do: they hold the same bytes. */
 async function originalEntry(dir: string, sha256: string, names: string[]) {
   for (const name of names) {
     const file = originalPath(dir, sha256, name)
@@ -50,7 +49,6 @@ async function originalEntry(dir: string, sha256: string, names: string[]) {
   return null
 }
 
-/** Leaves out Extractions: a Restore rebuilds them from the originals. */
 async function attachmentEntries(dir: string, documents: ArchivedTree[]) {
   const names = new Map<string, string[]>()
   const shrunk = new Map<string, ArchiveEntry>()
@@ -111,10 +109,6 @@ function sessionBytes(db: ReadOnlyDatabase, documents: ArchivedTree[]) {
   )
 }
 
-/**
- * Leaves out the bundles and their large files, which `bundleStore` lists only
- * when the Archive is saved.
- */
 export async function planTrees(
   {db, attachmentsDir, treeFiles}: PlanDeps,
   treeIds: string[]

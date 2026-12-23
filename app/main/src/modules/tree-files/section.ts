@@ -3,7 +3,6 @@ import type {PermissionMode} from '@uz/contract/permissions'
 
 export interface WorkingCopyNotes {
   folder: string
-  /** The Tree's first Working copy, and the folder that holds its others. */
   branches: {first: string; others: string}
   linkedFolder: string | null
   instructions: FolderInstructions[]
@@ -119,7 +118,6 @@ function adminSection(platform: NodeJS.Platform) {
   return `# Admin commands\n\n${adminLines(platform)}`
 }
 
-/** `permissionMode` is the effective one the Reply runs under. */
 export function withAppSections(
   systemPrompt: string,
   working: WorkingCopyNotes,

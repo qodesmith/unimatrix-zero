@@ -1,6 +1,5 @@
 import path from 'node:path'
 
-/** `resources` is the installed shell's resources folder, null in a checkout. */
 export function bundleFolders(mainDist: string, resources: string | null) {
   function inApp(...parts: string[]) {
     return path.join(mainDist, '..', '..', ...parts)

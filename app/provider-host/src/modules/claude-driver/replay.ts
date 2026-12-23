@@ -32,7 +32,6 @@ export function checkoutStandIns() {
   ] as const
 }
 
-/** Names a variable the app, the SDK or a live test gave `claude`. */
 export const APP_VARIABLE = new RegExp(
   `^(?:${[
     ...STRIPPED_PREFIXES,
@@ -76,10 +75,6 @@ export interface FakeClaudeOptions {
 
 const OPTIONS_VARIABLE = 'FAKE_CLAUDE_OPTIONS'
 
-/**
- * The nth `claude` started replays the nth of `recordings`. The SDK swaps
- * `configDir` for a temporary one on a resume.
- */
 export function fakeClaudeEnv(
   recordings: string[],
   reports: string,
@@ -129,7 +124,6 @@ export const FakeClaudeRunSchema = z.strictObject({
     .nullable(),
 })
 
-/** Exits on any line, option, variable or `initialize` unlike the recording. */
 const SCRIPT = `
 import fs from 'node:fs'
 import path from 'node:path'

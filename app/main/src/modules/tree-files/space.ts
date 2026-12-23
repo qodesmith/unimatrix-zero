@@ -34,7 +34,6 @@ export function createWorkingCopySpace({
   freeSpace,
   report,
 }: WorkingCopySpaceDeps) {
-  /** A Snapshot it can't size counts as empty: the fill reports why. */
   async function sizeOf(treeId: string, commit: string | null) {
     try {
       return await snapshotSize(git, storeOfTree(userData, treeId), commit)
@@ -45,7 +44,6 @@ export function createWorkingCopySpace({
     }
   }
 
-  /** Null when the new Working copy fits, or the claim fills no folder. */
   async function lackingSpaceFor(claim: PlannedClaim) {
     const commit = snapshotToCheckOut(db, claim)
 

@@ -1,9 +1,5 @@
 import {z} from 'zod'
 
-/**
- * `folder` null asks the user to pick one; `replyId` null takes the Thread of
- * the Tree's newest Reply.
- */
 const TreeWorkInFolderCommand = z.strictObject({
   type: z.literal('tree.work-in-folder'),
   treeId: z.uuid(),
@@ -11,7 +7,6 @@ const TreeWorkInFolderCommand = z.strictObject({
   folder: z.string().min(1).nullable(),
 })
 
-/** Nulls as on `tree.work-in-folder`, but always needs a new or empty folder. */
 const TreeMoveFilesToFolderCommand = z.strictObject({
   type: z.literal('tree.move-files-to-folder'),
   treeId: z.uuid(),

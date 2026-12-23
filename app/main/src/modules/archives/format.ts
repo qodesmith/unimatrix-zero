@@ -54,10 +54,6 @@ const SHRUNK_EXTENSIONS = {
   'image/jpeg': 'jpg',
 } as const satisfies Record<z.infer<typeof ShrunkMediaTypeSchema>, string>
 
-/**
- * `bundle` is absent while its Tree has no Snapshot, and the app-data files are
- * only in an Archive of everything (ADR 0011).
- */
 export const ARCHIVE_PATHS = {
   manifest: 'manifest.json',
   tree: (treeId: string) => `trees/${treeId}/tree.json`,
@@ -82,7 +78,6 @@ const Timestamp = z.iso.datetime()
 
 const ArchivedAttachmentSchema = z.strictObject({
   id: z.uuid(),
-  /** Null for an attached folder, which is kept by its path alone. */
   sha256: Sha256.nullable(),
   name: z.string(),
   mediaType: z.string(),
@@ -103,7 +98,6 @@ const ArchivedPromptSchema = z.strictObject({
   parentReplyId: z.uuid().nullable(),
   text: z.string(),
   userEdit: z.array(z.unknown()),
-  /** In the order the Prompt shows them. */
   attachmentIds: z.array(z.uuid()),
   createdAt: Timestamp,
 })
@@ -232,7 +226,6 @@ export const ArchivedSessionLineSchema = z.discriminatedUnion('kind', [
 
 export type ArchivedSessionLine = z.infer<typeof ArchivedSessionLineSchema>
 
-/** Parsing drops the fields that only this computer's list has. */
 export const ArchivedSystemPromptLibrarySchema = z.array(
   SystemPromptEntrySchema.omit({preset: true}).strip()
 )
@@ -258,10 +251,6 @@ export const ArchiveManifestSchema = z.strictObject({
   version: z.int().positive(),
   kind: z.enum(['tree', 'everything']),
   createdAt: Timestamp,
-  /**
-   * The app's data folder where the Archive was made, which Provider sessions
-   * name in each attachment's path. Null for a version 1 Archive.
-   */
   dataFolder: z.string().nullable(),
   trees: z.array(z.strictObject({id: z.uuid(), title: z.string().nullable()})),
   files: z.array(ArchivedFileSchema),

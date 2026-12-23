@@ -34,7 +34,6 @@ type SwatchToken =
   | 'prompt-foreground'
   | 'radius'
 
-/** The Theme's own tokens, scoped to its swatch, so the token classes draw it. */
 function swatchStyle(tokens: ThemeTokens) {
   const style: CSSProperties & Record<`--${SwatchToken}`, string> = {
     '--background': tokens.background,

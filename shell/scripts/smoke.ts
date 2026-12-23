@@ -1,7 +1,3 @@
-/**
- * A test build marks its bundle good; a release build refuses the same bundle,
- * signed with the test key (ADR 0016).
- */
 import {BundleInfoSchema} from '@uz/contract/manifest'
 import {spawn, spawnSync} from 'node:child_process'
 import fs from 'node:fs'
@@ -83,7 +79,6 @@ function installed(): string {
   return appImage
 }
 
-/** Where a release build keeps its data: fixed, so only CI may clear it. */
 function releaseUserData() {
   const home = os.homedir()
 

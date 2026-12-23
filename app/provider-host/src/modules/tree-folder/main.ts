@@ -98,7 +98,6 @@ export function workingCopySplits(
   ]
 }
 
-/** The Linked folder is another Branch to every Reply outside it. */
 export function isInAnotherBranch(folders: BranchFolders, file: string) {
   const absolute = path.resolve(folders.workingCopy, file)
   const {linkedFolder} = folders

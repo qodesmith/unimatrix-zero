@@ -7,7 +7,6 @@ export interface Reading {
   atOnce: number
 }
 
-/** Only parts at one depth are read together. Rejects on the first that fails. */
 export async function readParts(
   parts: PlannedPart[],
   read: (part: PlannedPart, parentSummary: string | null) => Promise<string>,

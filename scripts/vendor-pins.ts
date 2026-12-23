@@ -218,8 +218,6 @@ function releaseAsset(
   }
 }
 
-// An asset's name carries the build's commit (dugite-native-v2.56.1-238326e-
-// macOS-arm64.tar.gz), so each build is found by the platform at its end.
 function gitBuild(release: GitHubRelease) {
   return (_platform: string, url: string) => {
     const suffix = `-${url.split('-').slice(-2).join('-')}`
@@ -302,7 +300,6 @@ export function bumpedPins(
   const hostPackage = Json.parse(JSON.parse(files.hostPackage))
   const dependencies = Json.parse(hostPackage.dependencies)
 
-  // The SDK drives one claude build, so the two move together.
   const moveSdk = isNewer(settled.sdk.version, pinned.get(SDK))
   const codexVersion = settled.codex.tag_name.replace(/^rust-v/, '')
   const moveCodex = isNewer(codexVersion, pinned.get('codex'))
@@ -347,8 +344,6 @@ export function bumpedPins(
   }
 }
 
-// Rebuilds of one git keep their own version (2.56.0-2), so each unpacks into
-// its own folder.
 export function bumpedGit(manifest: string, settled: GitHubRelease) {
   const parsed = BumpableManifest.parse(JSON.parse(manifest))
   const {git} = parsed.vendorPrograms

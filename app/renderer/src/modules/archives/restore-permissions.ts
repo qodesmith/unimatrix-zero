@@ -44,7 +44,6 @@ export function grantsRestored(preview: RestorePreview, choices: WriteChoices) {
 interface RestoredTree {
   treeId: string
   title: string | null
-  /** Only when the global mode doesn't cover it. */
   wideMode: PermissionMode | null
   grants: ApprovalGrant[]
 }
@@ -84,7 +83,6 @@ export function wideningMode({globalMode}: RestorePreview) {
   return archived !== null && !widerOrEqual(here, archived) ? archived : null
 }
 
-/** A Tree the Restore replaces takes the archived one's mode instead. */
 export function narrowedHere(preview: RestorePreview, choices: WriteChoices) {
   const {here, archived} = preview.globalMode
 
@@ -106,7 +104,6 @@ function idsWhere(
   return trees.flatMap(({treeId}) => (keep(treeId) ? [treeId] : []))
 }
 
-/** Only the choices for Trees each list shows. */
 export function permissionChoices(
   preview: RestorePreview,
   choices: RestoreChoices

@@ -215,7 +215,6 @@ export function createClaudeReplies(deps: ClaudeRepliesDeps) {
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error)
 
-      // Once heard, the only thing that throws is `claude` going away.
       return {failure: heard ? crashed(message) : failureOf(message), heard}
     } finally {
       unstoppable?.()
@@ -295,7 +294,6 @@ export function createClaudeReplies(deps: ClaudeRepliesDeps) {
     }
   }
 
-  /** Exact restore first, then a new session told the Thread (ADR 0001). */
   async function* answer(
     request: ReplyRequest,
     mapper: Mapper,

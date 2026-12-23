@@ -24,7 +24,6 @@ type ContentsCommand = Extract<ArchiveCommand, {target: unknown}>
 export const PICKED_ARCHIVE = '00000000-0000-4000-8000-0000000000f2'
 
 export interface FakeRestore {
-  /** What opening an Archive shows; picking without one is canceled. */
   preview?: RestorePreview
   openError?: string
   restoreError?: string

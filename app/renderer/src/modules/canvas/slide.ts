@@ -1,4 +1,3 @@
-/** A CSS time, like `400ms` or `0.4s`, in ms; 0 when there's none to read. */
 export function durationMs(time: string) {
   const value = Number.parseFloat(time)
 

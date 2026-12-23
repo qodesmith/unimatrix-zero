@@ -70,7 +70,6 @@ function fromEvent(
     id,
     minutes,
     model,
-    // A fraction; tenths keep 0.11 from reading as 11.000000000000002.
     Math.round(utilization * 1000) / 10,
     resetsAt === null || resetsAt === undefined
       ? null
@@ -223,7 +222,6 @@ export function usageOfAnswer({rate_limits: limits}: UsageAnswer): UsageReport {
 export const USAGE_READ =
   'usage_EXPERIMENTAL_MAY_CHANGE_DO_NOT_RELY_ON_THIS_API_YET' satisfies keyof Query
 
-/** What a read brought: null once this SDK no longer has the experimental read. */
 export type UsageRead = {answer: UsageAnswer} | null
 
 export async function askUsage(running: Query): Promise<UsageRead> {

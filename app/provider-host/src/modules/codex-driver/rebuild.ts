@@ -186,10 +186,6 @@ async function newThread(
   return {thread: await open(), dropped: false, replay: true, rebuilt: true}
 }
 
-/**
- * The one way a session is rebuilt from its Thread (ADR 0001). Null `restore`:
- * no session.
- */
 export async function openThread(
   opening: Opening,
   request: ReplyRequest,

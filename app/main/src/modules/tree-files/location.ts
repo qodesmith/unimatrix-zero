@@ -70,7 +70,6 @@ interface CopySource {
   cloneFrom: string | null
 }
 
-/** Named as the file, so the app that opens a copy knows its type. */
 export function createCopies(tempDir: string, blobs: () => GitBlobs) {
   const copying = new Map<string, Promise<string>>()
 

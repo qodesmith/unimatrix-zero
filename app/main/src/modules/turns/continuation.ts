@@ -26,7 +26,6 @@ type ContinuedSession = Extract<
 
 type ReplyRow = typeof replies.$inferSelect
 
-/** A null session means the Provider has nothing of the Thread. */
 export interface Continuation {
   provider: ProviderId
   session: ContinuedSession | null
@@ -182,7 +181,6 @@ function planned(
   }
 }
 
-/** `except` is the Prompt being run again; it doesn't count as an answer. */
 export function continuation(
   db: Database,
   treeId: string,

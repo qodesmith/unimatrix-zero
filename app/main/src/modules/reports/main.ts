@@ -31,7 +31,6 @@ export interface ReportsDeps {
   shellGeneration: number | null
   reader: ReportReader
   vendorVersion: (provider: ProviderId) => string
-  /** The manifest's `reports` field: absent is the kill switch. */
   channel: ReportsChannel | undefined
   fetch: Fetch
   isOnline: () => boolean
@@ -51,7 +50,6 @@ const COMMAND_NAMES = new Set<string>(
   CommandSchema.options.map(command => command.def.shape.type.value)
 )
 
-/** A name an older version wrote that this one no longer has says nothing. */
 function knownCommand(name: string | null) {
   return name !== null && COMMAND_NAMES.has(name) ? name : null
 }
@@ -75,7 +73,6 @@ function errorOf(entry: DiagnosticEntry): ReportError {
   }
 }
 
-/** A Report reaches the relay only on Send (ADR 0017). */
 export function createReports(deps: ReportsDeps) {
   const record = sentRecord(deps.sentFile)
   const version = deps.about.appVersion
@@ -224,7 +221,6 @@ export function createReports(deps: ReportsDeps) {
     }
   }
 
-  /** A Report with no error can't be matched, so it isn't kept. */
   function recordSent(issue: number, {error}: Report) {
     if (error === null) return
 

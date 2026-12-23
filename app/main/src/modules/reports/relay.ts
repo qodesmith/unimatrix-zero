@@ -9,7 +9,6 @@ export type RelayOutcome =
   | {status: 'refused'}
   | {status: 'unreachable'}
 
-/** Long enough for the relay to search and file on GitHub. */
 export const RELAY_TIMEOUT_MS = 20_000
 
 async function answerOf(response: Response): Promise<RelayOutcome> {

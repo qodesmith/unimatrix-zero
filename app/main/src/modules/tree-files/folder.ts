@@ -5,7 +5,6 @@ export function treesFolderOf(userData: string) {
   return path.join(userData, 'trees')
 }
 
-/** Every Working copy but each Tree's first, which is in `trees/`. */
 export function workingCopiesFolderOf(userData: string) {
   return path.join(userData, 'working-copies')
 }
@@ -35,7 +34,6 @@ export function indexedWorkingCopies(store: string) {
   return namesIn(indexesOf(store)).filter(name => !name.includes('.'))
 }
 
-/** A Linked folder's row holds its absolute path. */
 export function folderOf(userData: string, {folder}: {folder: string}) {
   return path.isAbsolute(folder)
     ? folder

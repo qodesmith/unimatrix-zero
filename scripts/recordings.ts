@@ -66,7 +66,6 @@ function stampProblem(file: string, build: string | null, pins: Pins) {
     : `  ${file} was made by ${build}, not the pinned ${program} ${pinned}: ${RE_RECORD}`
 }
 
-/** A live test writes a recording when it names its file, in its own module. */
 export function problemsOf(
   recordings: {file: string; text: string}[],
   liveTests: {file: string; source: string}[],

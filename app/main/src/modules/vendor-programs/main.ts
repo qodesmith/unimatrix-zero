@@ -113,7 +113,6 @@ export function adminFolderFor({userData}: Machine) {
 
 const HELPER_FILES = {bubblewrap: 'bwrap', socat: 'socat'} as const
 
-/** Claude's Sandbox needs both on Linux (ADR 0018). */
 function helpersFor(
   {userData, platform, arch}: Machine,
   {linuxHelpers}: Manifest

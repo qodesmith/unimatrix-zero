@@ -119,7 +119,6 @@ export function snapshotToStart(
   return snapshotToFill(db, treeId, parentReplyId)
 }
 
-/** The parent Reply's Snapshot, or the nearest above when that failed. */
 export function snapshotToFill(
   db: Database,
   treeId: string,

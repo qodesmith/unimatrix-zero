@@ -6,7 +6,6 @@ import type {ReplyRequest} from '@uz/contract/host'
 import {prompted, readContent} from '#modules/prompt-content/main'
 import {replayed} from '#modules/thread-replay/main'
 
-/** What Codex takes: main marks no PDF inline for ChatGPT. */
 export type CodexPart = Exclude<ContentPart, {type: 'document'}>
 
 // Inline as a `data:` URL, never a `localImage`. No `detail`: Codex fits the

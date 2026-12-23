@@ -29,7 +29,6 @@ export class UnreadableArchive extends Error {
   }
 }
 
-/** No JSON document an Archive holds comes near this. */
 const MOST_DOCUMENT_BYTES = 256 * 1024 * 1024
 
 const HeaderSchema = z.looseObject({
@@ -137,10 +136,8 @@ export function parsedJson<Schema extends z.ZodType>(
 
 type Header = z.infer<typeof HeaderSchema>
 
-/** Step `n` takes a manifest from version `n + 1` to the next. */
 const UPGRADES = [
   (manifest: Header): Header => ({...manifest, version: 2, dataFolder: null}),
-  /** Its Trees' own Permission modes and grants default in `ArchivedTreeSchema`. */
   (manifest: Header): Header => ({...manifest, version: 3}),
 ]
 
@@ -243,7 +240,6 @@ export async function readArchive(file: string) {
           .filter(line => line !== '')
       },
 
-      /** Writes beside `target` first, so a failed check leaves nothing. */
       async extract(path: string, target: string) {
         const part = `${target}.part`
 

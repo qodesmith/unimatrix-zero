@@ -10,7 +10,6 @@ import {TREE_TITLE_MAX_LENGTH} from '@uz/contract/trees'
 
 const EXCERPT_LENGTH = 2000
 
-/** A stopped Reply has finished too: its text so far is what it says. */
 const FINISHED: ReadonlySet<FinishedReply['status']> = new Set([
   'complete',
   'stopped',
@@ -49,10 +48,6 @@ function cleanTitle(answer: string) {
   return (line ?? '').replaceAll(EDGE_MARKS, '').slice(0, TREE_TITLE_MAX_LENGTH)
 }
 
-/**
- * Names a Tree after its first Reply, and never again: a failure leaves it
- * untitled, and the user's own title is final.
- */
 export function createTitles({
   trees,
   turnsOf,

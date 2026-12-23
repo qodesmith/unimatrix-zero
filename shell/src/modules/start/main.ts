@@ -52,7 +52,6 @@ async function runMain(
   }
 }
 
-/** No bundle on disk checks against the key: never run one that doesn't. */
 function refuse({tell, exit}: StartEffects) {
   process.stderr.write('uz-shell: no bundle passed verification\n')
   tell(

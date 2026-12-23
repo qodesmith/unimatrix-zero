@@ -16,18 +16,14 @@ export type ReportSettings = z.infer<typeof ReportSettingsSchema>
 
 /** Counts, choices and switches, never a title, a name or a path (ADR 0017). */
 const ReportTreeSchema = z.strictObject({
-  /** The most Turns on one Thread. */
   depth: CountSchema,
   turns: CountSchema,
   forks: CountSchema,
-  /** Null when main recorded it without the window, which alone knows. */
   chatOpen: z.boolean().nullable(),
   linkedFolder: z.boolean(),
-  /** The Tree's own, else the global one. */
   permissionMode: PermissionModeSchema,
   skillsOn: CountSchema,
   mcpServersOn: CountSchema,
-  /** Plugins switched on as a whole. */
   pluginsOn: CountSchema,
 })
 

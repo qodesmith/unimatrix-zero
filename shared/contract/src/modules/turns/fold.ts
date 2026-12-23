@@ -183,7 +183,6 @@ function foldSubagents(subagents: Subagent[], event: SubagentEvent) {
   }))
 }
 
-/** A Subagent the Provider never reported finished ended with its Reply. */
 function endedSubagents(subagents: Subagent[]) {
   return subagents.some(subagent => subagent.status === 'running')
     ? subagents.map(subagent =>
@@ -244,7 +243,6 @@ export function foldReplyEvent<T extends ReplyProgress>(
 
 export type SubagentSteps = Record<string, ReplyPart[]>
 
-/** Only the window keeps steps: a Reply stores its Subagents' rows alone. */
 export function foldSubagentSteps(steps: SubagentSteps, event: ReplyEvent) {
   if (!('subagentId' in event) || event.subagentId === undefined) return steps
 

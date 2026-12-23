@@ -15,10 +15,6 @@ import {
 } from './relay-deploy-checks.ts'
 import {deployFolder, run, runWrangler, step, stop} from './relay-run.ts'
 
-/**
- * Untracked files don't stop the deploy: one ships only by shadowing a tracked
- * file, as `app-token.tsx` would shadow `app-token.ts`.
- */
 async function onMergedMain() {
   const changed = await run(
     ['git', 'status', '--porcelain', '--untracked-files=no'],
@@ -99,7 +95,6 @@ async function checkPin() {
   )
 }
 
-/** A first deploy's `workers.dev` address can take a minute or two to answer. */
 const LIVE_WITHIN_MS = 2 * 60 * 1000
 
 const RETRY_EVERY_MS = 5000

@@ -282,7 +282,6 @@ export function createRestore(deps: RestoreDeps) {
     publish({type: 'THEMES_CHANGED', themes: deps.themes.list()})
   }
 
-  /** A file that can't be read again stays without, as when it was added. */
   async function rebuildExtractions(writing: ArchivedTree[]) {
     try {
       await attachments.rebuildExtractions(writing.map(({id}) => id))

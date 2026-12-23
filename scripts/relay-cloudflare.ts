@@ -20,7 +20,6 @@ export async function relayConfig() {
 export interface Cloudflare {
   token: string
   account: string
-  /** What Wrangler reads to sign in: given to each Wrangler run alone. */
   env: Record<string, string>
 }
 
@@ -51,7 +50,6 @@ export async function keyIsSet({env}: Cloudflare) {
   )
 }
 
-/** The GitHub App's key never touches the disk. */
 export async function putKey({env}: Cloudflare) {
   const key = pkcs8Of(await fromBitwarden(BITWARDEN_ITEMS.githubKey))
 

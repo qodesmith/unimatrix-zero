@@ -2,7 +2,6 @@ import type {Transitions} from '#modules/state-machine/main'
 
 import {machine} from '#modules/state-machine/main'
 
-/** `not-empty`: the Tree has files, and only an empty folder can take them. */
 export type WorkInFolderState =
   | {status: 'idle'}
   | {status: 'linking'}

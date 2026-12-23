@@ -129,10 +129,6 @@ function fileIn(text: string) {
   }
 }
 
-/**
- * The top-level `mcpServers` of `.claude.json`: the user's own scope. Null
- * for a file that isn't in the form Claude Code writes.
- */
 export function readClaudeCode(
   text: string,
   env: Environment

@@ -32,7 +32,6 @@ afterEach(() => {
   fs.rmSync(dir, {recursive: true, force: true})
 })
 
-/** A row as an earlier app, or a hand-edited database, left it. */
 function stored(json: string, createdAt: Date) {
   db.insert(schema.themes).values({json, createdAt}).run()
 }

@@ -198,12 +198,10 @@ export function createWindowsAdmin(deps: WindowsAdminDeps) {
   }
 }
 
-/** Doubled, as PowerShell reads a quote inside single quotes. */
 function quoted(text: string) {
   return `'${text.replaceAll("'", "''")}'`
 }
 
-/** `-Verb RunAs` is what brings up UAC (ADR 0029). */
 export async function elevateHelper(
   program: string,
   pipe: string,
@@ -242,7 +240,6 @@ export async function admitMxcToPipe(program: string, pipe: string) {
   })
 }
 
-/** The program reads the pipe's name from the file beside it. */
 export function writeWindowsAdmin(
   folder: string,
   shipped: string,

@@ -950,7 +950,6 @@ function changesOf(files: {path: string; change: string}[] | undefined) {
   return files?.map(({path: filePath, change}) => ({path: filePath, change}))
 }
 
-/** Holds the first swap's switch of the folder's files, then fails it. */
 function holdSwitch() {
   const held = path.join(userData, 'switch-held')
   const failed = path.join(userData, 'switch-failed')
@@ -1010,7 +1009,6 @@ describe('Put this Thread in the folder', () => {
   it('makes hand edits in the folder a User edit on the Thread that leaves it, its next Reply counting from them', async () => {
     const {project, inFolder, fork} = await twoThreads()
     write(project, {'a.txt': 'A, by hand'})
-    // What the Setup command makes in the new Working copy is no hand edit.
     db.update(schema.trees)
       .set({setupCommand: 'echo made > setup.txt'})
       .where(eq(schema.trees.id, treeId))

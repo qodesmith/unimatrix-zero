@@ -13,7 +13,6 @@ function lineStart(text: string, first: MatchRange | undefined) {
   return space === -1 ? from : from + space + 1
 }
 
-/** A Reply is Markdown: its bold and code marks read as noise in one line. */
 const MARKDOWN_MARKS = /\*\*|__|`/gu
 
 function segment(text: string, marked: boolean) {

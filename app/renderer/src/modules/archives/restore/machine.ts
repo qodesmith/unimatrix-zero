@@ -8,7 +8,6 @@ export type RestoreChoices = Pick<
   RestoreRequest,
   'useArchived' | 'useSettings' | 'keepOwnModes' | 'keepGrants'
 > & {
-  /** Trees here unticked in the narrowing list: they keep their own mode. */
   keepHere: string[]
 }
 

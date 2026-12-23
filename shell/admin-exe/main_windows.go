@@ -104,8 +104,6 @@ func dial(pipe string) (*os.File, error) {
 	return os.NewFile(uintptr(h), pipe), nil
 }
 
-// open waits out a busy pipe: the app's pipe is busy for a moment between one
-// caller and the next.
 func open(pipe string, access uint32) (syscall.Handle, error) {
 	name, err := syscall.UTF16PtrFromString(pipe)
 	if err != nil {

@@ -38,7 +38,6 @@ export function createHub(snapshot: () => Snapshot) {
     connect,
     disconnect,
     publish,
-    /** After each `SNAPSHOT`, for events a window not listening yet needs. */
     whenConnected(listener: () => void) {
       connectedListeners.push(listener)
     },

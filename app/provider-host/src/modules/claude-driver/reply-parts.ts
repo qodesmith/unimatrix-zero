@@ -50,7 +50,6 @@ export function toolResultsOf(
   )
 }
 
-/** What an edit outside the Tree's files writes, or null for any other call. */
 export function notVersionedPaths(part: ToolUse, workingCopy: string) {
   const input = ToolInputSchema.safeParse(part.input)
 

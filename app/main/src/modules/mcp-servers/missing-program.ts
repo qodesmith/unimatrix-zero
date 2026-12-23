@@ -37,10 +37,6 @@ function namesToTry(
   ]
 }
 
-/**
- * A command naming a path is the user's to get right, so only a bare name is
- * checked.
- */
 export function missingProgram(
   transport: McpTransport,
   env: Environment,

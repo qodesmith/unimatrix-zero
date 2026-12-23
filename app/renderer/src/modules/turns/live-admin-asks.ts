@@ -78,7 +78,6 @@ export function adminAsksAfter(
   return next === items ? asks : {...asks, [replyId]: next}
 }
 
-/** A card open here that main no longer lists was answered or dropped meanwhile. */
 export function adminAsksFromSnapshot(
   asks: AdminAsksByReply,
   waiting: AdminAskRequested[],

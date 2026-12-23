@@ -132,7 +132,6 @@ function modelOf({provider, model}: Reply): WantedModel {
   return {provider, model, entry: null}
 }
 
-/** A restored Prompt follows its Retry's Model unless the user picked one. */
 function followRetry(
   byInput: Map<DraftKey, Draft>,
   restored: Map<string, Restored>,
@@ -155,10 +154,6 @@ function followRetry(
   return true
 }
 
-/**
- * A failed Reply's Prompt returns to its Input below any draft; a successful
- * Retry, or a send from another window, takes it back out unless edited.
- */
 export function reconcileDrafts(drafts: Drafts, index: TreeIndex): Drafts {
   const byInput = new Map(drafts.byInput)
   const restored = new Map(drafts.restored)

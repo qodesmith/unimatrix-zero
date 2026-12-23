@@ -30,7 +30,6 @@ export const McpTransportSchema = z.discriminatedUnion('type', [
     url: McpServerUrlSchema,
     headers: ValuesSchema,
   }),
-  /** Claude alone: Codex takes no SSE server. */
   z.strictObject({
     type: z.literal('sse'),
     url: McpServerUrlSchema,
@@ -84,7 +83,6 @@ export const McpImportSourceSchema = z.enum(['claude-code', 'codex'])
 
 export type McpImportSource = z.infer<typeof McpImportSourceSchema>
 
-/** A part of the user's own definition the library can't hold. */
 export const McpDroppedSchema = z.strictObject({
   server: z.string(),
   what: z.string().min(1),

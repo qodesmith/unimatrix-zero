@@ -13,7 +13,6 @@ import {detectEditor} from './editor'
 
 const execFileAsync = promisify(execFile)
 
-/** Resolves once the program starts; it runs on after the app quits. */
 async function launch(program: string, args: string[]) {
   return new Promise<void>((resolve, reject) => {
     const child = spawn(program, args, {

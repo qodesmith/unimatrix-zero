@@ -38,7 +38,6 @@ await toBitwarden(
   privateKey.export({type: 'pkcs8', format: 'pem'}).toString()
 )
 
-// Read back, so the public key is written only once Bitwarden holds its pair.
 if (
   base64Of(createPublicKey(await fromBitwarden(ITEM))) !== base64Of(publicKey)
 ) {

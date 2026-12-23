@@ -1,7 +1,5 @@
 name: Linux helpers
 
-# No maintained source ships bubblewrap and socat static, so this builds them
-# from pinned source (ADR 0018).
 on:
   push:
     paths:
@@ -68,7 +66,6 @@ jobs:
           pattern: linux-helpers-*
           merge-multiple: true
           path: ${{ runner.temp }}/assets
-      # A published release never changes: the manifest pins its files by hash.
       - name: Publish, or show the release this pair already has
         env:
           GH_TOKEN: ${{ github.token }}

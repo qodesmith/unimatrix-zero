@@ -34,7 +34,6 @@ function readDenied(folder: string, platform: NodeJS.Platform) {
   return `Read(/${posix}/**)`
 }
 
-/** Every Branch's Working copy can be read, so the AI can combine them. */
 function sandboxOf(
   folders: SandboxFolders,
   user: UserHome,

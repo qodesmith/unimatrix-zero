@@ -29,7 +29,6 @@ export async function freeOn(folder: string) {
 const RANK = {ok: 0, low: 1, critical: 2} as const
 
 function levelOf({free, total}: Disk) {
-  // Where not even an empty write fits, so every fit check refuses.
   if (!fitsOnDisk(0, free)) return 'critical'
 
   if (free < Math.min(LOW_DISK_BYTES, LOW_DISK_SHARE * total)) return 'low'

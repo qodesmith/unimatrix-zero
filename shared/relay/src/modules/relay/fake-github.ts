@@ -88,10 +88,6 @@ function numberIn(pathname: string, after: string): number {
   return Number(pathname.split(`/${after}/`)[1]?.split('/')[0])
 }
 
-/**
- * A route in `failing` answers 500, but the manifest, on GitHub Pages rather
- * than the API, fails to connect.
- */
 export function fakeGitHub() {
   const issues: FakeIssue[] = []
   const comments: FakeComment[] = []

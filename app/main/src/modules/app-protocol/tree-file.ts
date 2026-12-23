@@ -53,7 +53,6 @@ const TYPE_HEADERS = {
   other: AS_DOWNLOAD,
 } as const satisfies Record<TreeFilePreview, Record<string, string> | null>
 
-/** Images, audio and video go as their own type; text never as a page. */
 function typeHeaders({preview, mediaType}: ServedTreeFile) {
   const fixed = TYPE_HEADERS[preview]
 

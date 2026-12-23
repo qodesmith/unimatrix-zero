@@ -12,7 +12,6 @@ import (
 // A program the command leaves running can keep its output open for good.
 const outputWait = 2 * time.Second
 
-// runCommand's error means the command never started.
 func runCommand(args []string, cwd string, stdout, stderr io.Writer, prepare func(*exec.Cmd)) (int, error) {
 	if info, err := os.Stat(cwd); err != nil || !info.IsDir() {
 		cwd = ""

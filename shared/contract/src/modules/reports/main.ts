@@ -53,7 +53,6 @@ export const ReportSchema = z
     /** Made for this Report alone, never reused. */
     id: z.uuid(),
     ...AboutSchema.shape,
-    /** Null in a dev run, which has no shell. */
     shellGeneration: z.int().positive().nullable(),
     provider: ProviderIdSchema.nullable(),
     vendorVersion: VersionSchema.nullable(),
@@ -61,7 +60,6 @@ export const ReportSchema = z
     lastCommand: CommandNameSchema.nullable(),
     error: ReportErrorSchema.nullable(),
     description: DescriptionSchema.nullable(),
-    /** Both from when the picked problem happened, or from now with none picked. */
     settings: RecordedSettingsSchema,
     tree: ReportedTreeSchema,
   })

@@ -10,7 +10,6 @@ export interface DevRun {
   fakeProvider: boolean
 }
 
-/** `__UZ_DEV__` is false in production, so no packaged main reads these. */
 export function readDevRun(env: NodeJS.ProcessEnv): DevRun | null {
   if (!__UZ_DEV__ || env.UZ_DEV !== '1') return null
   const vitePort = Number(env.UZ_DEV_VITE_PORT)

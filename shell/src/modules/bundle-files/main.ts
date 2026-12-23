@@ -6,5 +6,4 @@ export const BUILT_IN_BUNDLE = 'app.uzbundle'
 
 export const MANIFEST_FILE = 'manifest.json'
 
-/** Beside the built-in copy, and inside every bundle. */
 export const BUNDLE_INFO = 'bundle.json'

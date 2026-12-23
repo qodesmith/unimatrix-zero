@@ -20,10 +20,6 @@ const SDK_DEFAULT = 'default'
 
 export type ReadModels = (vendorProgram: SignInRequest) => Promise<ModelInfo[]>
 
-/**
- * The SDK lists Models only from a running `claude`, so `list` starts one until
- * another has reported them.
- */
 export function createModelList(read: ReadModels) {
   let kept: Model[] | null = null
   let reading: Promise<Model[]> | null = null
