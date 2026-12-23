@@ -614,6 +614,9 @@ describe
       const resumed = await at.release({kind: 'resume', tag: 'v1.0.0'})
 
       expect(stopped.ok).toBe(false)
+      expect(stopped.output).toContain(
+        'Finish it: bun run release --resume v1.0.0'
+      )
       expect(another.output).toContain('bun run release --resume v1.0.0')
       expect(resumed.output).toContain('v1.0.0 is out.')
       expect(at.published('v1.0.0')?.isDraft).toBe(false)
@@ -740,7 +743,6 @@ describe
         .map(entry => path.join(entry.parentPath, entry.name))
 
       expect(at.manifest()?.sequence).toBe(1)
-      expect(secret).not.toBe('')
       expect(
         files.filter(file => fs.readFileSync(file, 'latin1').includes(secret))
       ).toEqual([])

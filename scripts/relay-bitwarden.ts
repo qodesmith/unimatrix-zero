@@ -64,7 +64,9 @@ export async function fromBitwarden(item: string) {
 
   const missing = [
     `Bitwarden has no one Secure Note named "${item}" with its notes filled in.`,
-    'Name the note exactly that (shared/relay/README.md lists them).',
+    item === BITWARDEN_ITEMS.releaseKey
+      ? 'It’s the note `bun run release-key` saved: name it exactly that.'
+      : 'Name the note exactly that (shared/relay/README.md lists them).',
   ]
 
   const value = await run(['bw', 'get', 'notes', item], {

@@ -132,9 +132,14 @@ export async function release(request: ReleaseRequest, config: ReleaseConfig) {
   )
 
   let abortable = true
+  let tagConfirmed = false
 
-  process.on('exit', () => {
+  process.on('exit', code => {
     if (abortable) discard(context, tag)
+
+    if (tagConfirmed && code !== 0) {
+      console.error(`Finish it: bun run release --resume ${tag}`)
+    }
   })
 
   const started = {
@@ -178,6 +183,7 @@ export async function release(request: ReleaseRequest, config: ReleaseConfig) {
   context.kept.write({...record, pushed: true})
   await context.repo.git('push', '--quiet', 'origin', `refs/tags/${tag}`)
   await requireRemoteTag(context, record)
+  tagConfirmed = true
   await publish(context, record, target)
   await finish(context, record, manifest)
 }
