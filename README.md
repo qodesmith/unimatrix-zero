@@ -65,6 +65,24 @@ A disable comment carries its reason after `--`, and one that no longer suppress
 
 oxlint ships new rules most weeks. `reviewed-oxlint-version` in `package.json` names the release whose rule changes someone read, and `bun run lint` fails when the installed oxlint differs. After a bump, read the release notes since that version (`gh release list -R oxc-project/oxc | grep oxlint_v`), turn on what fits, pin tooling's `@oxlint/plugins` to the same version, and update the field.
 
+## Releases
+
+The maintainer makes every release on their Mac (ADR 0016), from a clean checkout of a commit on `origin/main`:
+
+```sh
+bun run release 1.8.2                  # a new version of the app, v1.8.2
+bun run release 1.0.0 --first-release  # the very first one, when no manifest exists
+bun run release shell                  # new installers, shell-N, N being the major version in shell/package.json
+bun run release --resume v1.8.2        # finish one that stopped after its tag was pushed
+```
+
+It shows the commits and the full diff since the last bundle, and builds only once you confirm them. The live tests (`scripts/release-live.ts`) then run the exact `.asar` in a test build on this checkout's own sign-ins, so run `bun run dev` here first, connect Claude and ChatGPT, and quit it. It uploads a draft, has `.github/workflows/smoke.yml` check that draft on all four targets, and only then reads the release key from Bitwarden. The manifest goes to the `gh-pages` branch last, which is when apps see the release.
+
+- It needs `gh` and `bw` logged in. A shell also needs Go, at the version in `shell/git-exe/go.mod`, for its two Windows programs.
+- `minShell` in `shell/package.json` is the oldest shell a bundle runs on. Raise it in the PR that starts using something only a newer shell has, and release that shell first.
+- Each release's files and its bundle's source maps are kept in `unimatrix-zero-releases` in the app-data folder (`~/Library/Application Support` on a Mac). `--resume` needs them, and the source maps read a Report's stack frames.
+- A release that stops before its tag is pushed deletes its draft and its local tag. After a hard kill, the next run does.
+
 ## Tests
 
 Vitest runs in three projects: `node` (contract, main, hosts, shell, scripts, tooling, and each renderer and extractor `.test.ts` except a `.browser.test.ts`), and `renderer` and `extractor` (each in browser mode in Chromium, for a renderer `.test.tsx` and a `.browser.test.ts`). `bun run test` runs all three under Electron's own Node, and `scripts/runtime-match.test.ts` fails if the Node version differs from `electron-runtime.json`. After bumping Electron, run `bun run electron-runtime` to regenerate that file and `.node-version`. The Node and Chromium build targets in `tooling/vite.ts` read it, and `bun run lint` fails when it describes a different Electron than the installed one, or when `@types/node` is for a newer Node than Electron ships.
