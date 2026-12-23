@@ -25,8 +25,11 @@ const ROOT = path.resolve(import.meta.dirname, '..')
 const WAIT_MS = 120_000
 const WORD = 'HERON'
 
+// electron-builder leaves x64, its default, out of the folder's name.
+const MAC_FOLDER = process.arch === 'x64' ? 'mac' : `mac-${process.arch}`
+
 const APP = {
-  darwin: `mac-${process.arch}/Unimatrix Zero.app/Contents/MacOS/Unimatrix Zero`,
+  darwin: `${MAC_FOLDER}/Unimatrix Zero.app/Contents/MacOS/Unimatrix Zero`,
   linux: 'linux-unpacked/unimatrix-zero',
 }
 

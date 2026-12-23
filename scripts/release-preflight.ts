@@ -80,12 +80,19 @@ function isPublic({config}: Context, tag: string) {
 }
 
 async function cleanUpUnfinished(context: Context) {
-  for (const {tag, pushed} of context.kept.unfinished()) {
-    const tagged = (await context.repo.remoteTag(tag)) !== null
+  for (const {tag, commit, pushed} of context.kept.unfinished()) {
+    const remote = await context.repo.remoteTag(tag)
+    const tagged = remote !== null
 
     if (tagged && !pushed) {
       stop([
         `${tag} is on GitHub, but this machine never pushed it. Remove the tag there, then run again.`,
+      ])
+    }
+
+    if (tagged && remote !== commit) {
+      stop([
+        `${tag} on GitHub points at ${remote}, not the ${commit} built here, so someone else pushed it. Remove the tag there, then run again.`,
       ])
     }
 

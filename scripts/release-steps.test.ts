@@ -625,6 +625,16 @@ describe
       expect(output).toContain(
         'v1.0.0 may be on GitHub. Run the release again: it either clears v1.0.0 or says how to finish it.'
       )
+
+      fs.rmSync(path.join(at.home, 'origin.git/hooks/pre-receive'))
+      const theirs = at.git('commit-tree', 'HEAD^{tree}', '-m', 'Theirs')
+      at.git('push', '-q', 'origin', `${theirs}:refs/tags/v1.0.0`)
+      const again = await at.first()
+
+      expect(again.output).toContain(
+        `v1.0.0 on GitHub points at ${theirs}, not the ${at.git('rev-parse', 'HEAD')} built here, so someone else pushed it. Remove the tag there, then run again.`
+      )
+      expect(again.output).not.toContain('--resume')
     })
 
     it('keeps a public release, holds the next one back, and finishes with --resume', async ({
