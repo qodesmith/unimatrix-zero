@@ -1,10 +1,6 @@
 import {VersionSchema} from '@uz/contract/diagnostics'
 import {z} from 'zod'
 
-/**
- * Opens the one Occurrences comment on an issue and holds its counts as
- * JSON, so the next tally reads them back rather than the table.
- */
 const MARKER = '<!-- unimatrix-zero-relay occurrences '
 
 const MARKER_END = ' -->'
@@ -19,7 +15,6 @@ const CountsSchema = z.array(
 
 type Counts = z.infer<typeof CountsSchema>
 
-/** Where a Report came from: its app version, and its platform and arch. */
 export type Occurrence = Pick<Counts[number], 'version' | 'system'>
 
 export function isOccurrences(body: string): boolean {
@@ -60,10 +55,6 @@ function added(counts: Counts, {version, system}: Occurrence): Counts {
   )
 }
 
-/**
- * The Occurrences comment with one more Report counted. `previous` is the
- * comment as it stands, or null for the first tally on the issue.
- */
 export function occurrencesWith(
   previous: string | null,
   occurrence: Occurrence

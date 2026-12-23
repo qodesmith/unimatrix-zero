@@ -50,10 +50,6 @@ export interface FilesContext {
   blobs: () => GitBlobs
   storeOf: (treeId: string) => string
   folderOfReply: (treeId: string, replyId: string) => string | null
-  /**
-   * The tree of the Reply's folder as it is now, taken in the Tree's queue;
-   * null when it has no files or a Working copy no longer holds the Reply.
-   */
   folderNow: (treeId: string, replyId: string) => Promise<string | null>
   settled: (treeId: string) => Promise<void>
   changesCountFrom: (treeId: string, replyId: string) => string | null
@@ -116,7 +112,6 @@ export function createSnapshotFiles(context: FilesContext) {
   ) {
     const linked = context.linkedHead(treeId, replyId)?.linkSnapshot
 
-    // Until a Reply runs there, the folder is shown as it was linked.
     if (linked) {
       return listSnapshot(git, context.storeOf(treeId), {
         commit: linked,
@@ -166,7 +161,6 @@ export function createSnapshotFiles(context: FilesContext) {
     return listFolder(git, context.storeOf(treeId), {tree, base, listed})
   }
 
-  /** Only called for a Reply `replyOnDisk` found on disk. */
   function folderOf(file: Known) {
     const folder = context.folderOfReply(file.treeId, file.replyId)
 
@@ -273,7 +267,6 @@ export function createSnapshotFiles(context: FilesContext) {
       return
     }
 
-    // The user's chosen file, which the dialog already agreed to replace.
     fs.rmSync(target, {force: true})
     await cloneOrCopy(large, target)
     fs.chmodSync(target, 0o644)

@@ -51,7 +51,6 @@ const VENDOR_FOLDERS: Record<VendorSkillFolder, string[]> = {
 interface SkillsOptions {
   db: Database
   home: string
-  /** The login shell's, read once at launch: a Plugin's servers use it. */
   environment: Promise<Environment>
   pickFolder: (buttonLabel: string) => Promise<string | null>
   /** False when no window heard it. */
@@ -84,7 +83,6 @@ export function createSkills({
     }
   }
 
-  /** What rescans found that no window has heard of yet. */
   let untold: Untold = {
     clashes: [],
     newParts: [],
@@ -152,10 +150,6 @@ export function createSkills({
 
   void publishOnceRead()
 
-  /**
-   * Its Skills now, those of its servers no change holds off, and whether one
-   * does.
-   */
   function pluginParts(id: string) {
     const entry = pluginRows.entry(id, loginEnvironment ?? {})
 
@@ -186,7 +180,6 @@ export function createSkills({
     return found
   }
 
-  /** Every Skill in the library, its folder's or Plugin's oldest first. */
   function librarySkills() {
     const ofFolders = folders.scanned().map(({entry, createdAt}) => ({
       createdAt,
@@ -214,7 +207,6 @@ export function createSkills({
 
     libraryChanged,
 
-    /** Null when the user closed the picker. */
     async addFolder(vendor: VendorSkillFolder | null) {
       const folder =
         vendor === null
@@ -232,14 +224,12 @@ export function createSkills({
       return folders.delete(id)
     },
 
-    /** Reads every Plugin's servers again, and tells the library afresh. */
     rescan(): SkillLibrary {
       rescanServers()
 
       return publishLibrary()
     },
 
-    /** Saves nothing; null when the user closed the picker. */
     async readPlugin() {
       const folder = await pickFolder('Add Plugin')
 
@@ -267,7 +257,6 @@ export function createSkills({
       return pluginRows.entry(id, loginEnvironment ?? {})
     },
 
-    /** The servers it now has on, for a status check; null when it's gone. */
     setPluginOnInNewTrees(id: string, on: boolean) {
       return pluginRows.setOnInNewTrees(id, on)
     },
@@ -276,12 +265,10 @@ export function createSkills({
       return pluginRows.delete(id)
     },
 
-    /** The servers it held for review; null when it's gone. */
     acceptChanges(id: string) {
       return pluginRows.acceptChanges(id)
     },
 
-    /** Null when its folder or Plugin left the library. */
     switchable(ref: FolderSkillRef | PluginSkillRef): Switchable | null {
       if ('folderId' in ref) {
         const folder = folders.folderOf(ref.folderId)
@@ -296,7 +283,6 @@ export function createSkills({
       return plugin && pluginSkill(plugin, namedIn(plugin, ref.name))
     },
 
-    /** Null when no scan has found it in the Tree. */
     ownSwitchable(treeId: string, at: string): Switchable | null {
       const row = db
         .select()
@@ -319,10 +305,7 @@ export function createSkills({
 
     pluginOfServer: (serverId: string) => pluginRows.pluginOfServer(serverId),
 
-    /**
-     * Each of its Skills on, or off for one on with its name, and each server
-     * it has in use on.
-     */
+    /** A Skill that's off because one on has its name counts as on. */
     wholeIn(treeId: string, pluginId: string) {
       const parts = pluginParts(pluginId)
 
@@ -345,10 +328,6 @@ export function createSkills({
 
     pluginParts,
 
-    /**
-     * Read before the Tree is saved: each library's "On in new Trees", and of
-     * Skills the Model would call the same, the one added first.
-     */
     newTreeSkills(): NewTreeSkills {
       const taken: Switchable[] = []
 
@@ -373,10 +352,7 @@ export function createSkills({
       }
     },
 
-    /**
-     * The Tree's Skills, and every folder Codex must be told of. Rescans
-     * Plugins first, so a changed local server stays off.
-     */
+    /** Rescans Plugins first, so a changed local server stays off. */
     forReply(
       treeId: string,
       workingCopy: string

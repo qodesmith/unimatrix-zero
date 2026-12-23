@@ -56,11 +56,6 @@ function reply(n: number, promptN: number, size = 5): Reply {
   })
 }
 
-/**
- * T1 → T2 forks into four Branches: Branch 1 (T3 → T4) is too big to read
- * whole and forks again into 1.1 (T11 → T12) and 1.2 (T13 → T14); Branches 2,
- * 3 and 4 (T5, T7, T9) are small.
- */
 const tree: Pick<ExportSource, 'prompts' | 'replies'> = {
   prompts: [
     prompt(1, null, 3),
@@ -202,7 +197,6 @@ function first(markers: string[]) {
   return markers[0] ?? 'none'
 }
 
-/** Each running piece, by the first Turn it reads. */
 function reading() {
   return asked
     .filter(({settled}) => !settled)

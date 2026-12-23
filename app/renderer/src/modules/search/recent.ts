@@ -2,7 +2,6 @@ import type {Tree} from '@uz/contract/trees'
 
 import {RECENT_SEARCH_TREES} from '@uz/contract/layout'
 
-/** Those last opened from search, then the rest by activity. */
 export function recentTrees<T extends Pick<Tree, 'id' | 'lastActiveAt'>>(
   trees: T[],
   fromSearch: string[]

@@ -6,7 +6,6 @@ import {findModel} from '@uz/contract/providers'
 
 import {limitNotice, limitOnModel} from './usage'
 
-/** Every Provider set up in the app, signed in or not. */
 export function useUsageProviders() {
   const {state} = useConnections()
 
@@ -15,10 +14,6 @@ export function useUsageProviders() {
     .map(({provider}) => ({provider, usage: state.usage[provider]}))
 }
 
-/**
- * What the Input says in place of its text box while a reached limit holds its
- * Model.
- */
 export function useLimitNotice(picked: (ModelChoice & {name: string}) | null) {
   const {state} = useConnections()
   const now = useNow()

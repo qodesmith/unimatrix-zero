@@ -41,7 +41,6 @@ import {TreeTitle} from './TreeTitle'
 
 interface TreeRowProps {
   tree: Tree
-  /** Sorted by name. */
   collections: readonly Collection[]
   sort: TreeSort
   isOpen: boolean
@@ -74,7 +73,6 @@ export function TreeRow({
   const detailsId = useId()
   const renameChosen = useRef(false)
   const {ask, dialog} = useTreeDelete([tree.id])
-  // The Thread the Files section follows; main takes the newest otherwise.
   const shownReply = useShownReplyOf(tree.id)
   const workInFolder = useWorkInFolder(tree.id, shownReply)
   const moveFiles = useWorkInFolder(tree.id, shownReply, {move: true})

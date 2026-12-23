@@ -10,7 +10,6 @@ import {createReplyMapper, turnOf} from './replies'
 import {createTurnReviews} from './reviews'
 import {AgentMessageItemSchema} from './wire'
 
-/** Codex reports each Subagent on the thread that started it. */
 const SubAgentActivitySchema = z.looseObject({
   type: z.literal('subAgentActivity'),
   kind: z.string(),
@@ -18,7 +17,6 @@ const SubAgentActivitySchema = z.looseObject({
   model: z.string().nullish().catch(null),
 })
 
-/** A message Codex marks as commentary is never the result. */
 const AnswerSchema = AgentMessageItemSchema.extend({
   phase: z.string().nullish().catch(null),
 })
@@ -67,11 +65,6 @@ interface SubagentsOptions {
   outside: ReturnType<typeof createOutsideSandboxTelling>
 }
 
-/**
- * A Reply's turn and the Subagents it starts, nested ones too. Each Subagent
- * runs on a thread of its own, its id, and each of its turns names the
- * Reply's turn as `rootTurnId`.
- */
 export function createSubagents({
   server,
   ids,
@@ -243,9 +236,9 @@ export function createSubagents({
 
   return {
     /**
-     * Called as each line arrives, ahead of the turn's loop: a Subagent's
-     * approval request has to be claimed then. That can be before
-     * `turn/start`'s answer reaches `begin`, as one read can hold both.
+     * Called as each line arrives, ahead of the turn's loop, for a Subagent's
+     * approval request has to be claimed then, maybe before `turn/start`'s
+     * answer reaches `begin`.
      */
     heard(notification: Notification) {
       if (notification.method !== 'turn/started') return
@@ -265,9 +258,8 @@ export function createSubagents({
     },
 
     /**
-     * Records each turn as it starts or ends. Null for another thread's turn,
-     * and for an item Codex sends after its turn ended, such as a command that
-     * outlived a Stop.
+     * Null for another thread's turn, and for an item Codex sends after its
+     * turn ended, such as a command that outlived a Stop.
      */
     track(notification: Notification): TurnOwner | null {
       if (notification.method === 'turn/started') {
@@ -318,15 +310,10 @@ export function createSubagents({
       return anyRunning()
     },
 
-    /**
-     * Every Subagent with a turn in this Reply, including ones an earlier Reply
-     * started.
-     */
     get ids() {
       return [...subagents.keys()]
     },
 
-    /** Whether a Stop came before the Reply's turn or a Subagent's had ended. */
     get cutShort() {
       return cutShort
     },
@@ -350,7 +337,6 @@ export function createSubagents({
       await reply
     },
 
-    /** Once the Reply has failed, its Subagents' work goes nowhere. */
     abandon() {
       stopping = true
 

@@ -32,7 +32,6 @@ function providerBand(
   return hit ? {kind, provider: hit.provider} : null
 }
 
-/** A user who signed out on purpose knows already. */
 function expiredBand(statuses: ProviderStatus[]): Band | null {
   const hit = statuses.find(
     status => status.status === 'signed-out' && status.signedOutBy === 'expiry'
@@ -71,10 +70,6 @@ function troubleBand(provider: ProviderId, trouble: ProgramTrouble): Band {
   }
 }
 
-/**
- * What's wrong with its program says more than its host running out of
- * restarts.
- */
 function programBand(statuses: ProviderStatus[]): Band | null {
   const troubled = statuses.find(status => status.program !== null)
 
@@ -98,12 +93,7 @@ function diskBand({space, lowDismissed}: DiskState): Band | null {
   }
 }
 
-/**
- * Worst first, and only the worst shows: a crash shows at once until it's
- * dismissed, offline stops every Provider, a sign-in waits on the user, a
- * broken program waits on a fresh download, a critical disk blocks large
- * writes, a restart passes by itself, and a low disk only warns.
- */
+/** Worst first, and only the worst shows. */
 export function bandOf(
   online: boolean,
   statuses: ProviderStatus[],
@@ -129,9 +119,7 @@ interface Words {
   headline: string
   detail: string
   warns: boolean
-  /** The Provider whose program the Band offers to download again. */
   downloadAgain: ProviderId | null
-  /** What "Report a problem…" opens on, when the Band offers it. */
   report: ReportFor | null
 }
 

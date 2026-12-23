@@ -6,7 +6,6 @@ import {codeFence} from '#modules/markdown/main'
 
 import {drawnOf, extensionOf} from './file-kinds'
 
-/** Above this, Shiki would stall the preview. */
 export const HIGHLIGHT_LIMIT_BYTES = 64 * 1024
 
 /** Streamdown draws every `mermaid` block, so Mermaid's text goes as `mmd`. */

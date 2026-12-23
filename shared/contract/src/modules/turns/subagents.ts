@@ -1,9 +1,5 @@
 import type {ReplyPart, Subagent} from './schemas'
 
-/**
- * Codex keeps the task unreadable, so its Subagents go by their place in the
- * Reply.
- */
 function nameOf(subagent: Subagent, at: number) {
   return subagent.task ?? `Subagent ${at + 1}`
 }
@@ -41,12 +37,10 @@ export function subagentRows(subagents: Subagent[]): SubagentRow[] {
 }
 
 export interface SubagentsPlace {
-  /** The content index the block goes before; the content's length puts it last. */
   at: number
   hidden: ReadonlySet<number>
 }
 
-/** Codex starts Subagents with no call in the content, so its block goes last. */
 export function subagentsPlace(
   content: ReplyPart[],
   subagents: Subagent[]

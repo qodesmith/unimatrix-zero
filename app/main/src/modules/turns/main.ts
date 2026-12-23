@@ -129,10 +129,6 @@ export function createTurns({
 
     contextWindow: (model: ModelChoice) => lastContextWindow(db, model),
 
-    /**
-     * Null when the Reply's session isn't on `to`'s Provider, or has nothing of
-     * it.
-     */
     summaryFork(treeId: string, replyId: string, to: ModelChoice) {
       const at = forkAt(db, treeId, replyId)
 
@@ -152,7 +148,6 @@ export function createTurns({
       return plannedRetry(db, retried)
     },
 
-    /** Null when the Reply it answers is gone. */
     sendPrompt({
       treeId,
       parentReplyId,
@@ -338,10 +333,6 @@ export function createTurns({
       hosts.send(provider, {type: 'reply.stop', replyId})
     },
 
-    /**
-     * False once the card no longer waits. Throws when its host can't be
-     * reached, after keeping an Always allow.
-     */
     answerApproval({treeId, replyId, approvalId, answer}: CardAnswer): boolean {
       const waiting = inFlight.waitingApproval(treeId, replyId, approvalId)
 
@@ -373,7 +364,6 @@ export function createTurns({
 
     runningOn: (provider: ProviderId) => inFlight.countOn(provider),
 
-    /** Ends them at once, as their host may be about to go. */
     stopAllOn(provider: ProviderId, why: RunFailure) {
       for (const replyId of inFlight.stopAllOn(provider, why)) {
         try {

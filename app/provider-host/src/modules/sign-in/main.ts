@@ -34,7 +34,6 @@ function noSpace(provider: ProviderId, {bytes, free}: NotEnoughSpace) {
   )
 }
 
-/** The update to end with on a failed download or a cancel; null once ready. */
 export async function* getReady(
   attempt: Pick<Attempt<object>, 'canceled'>,
   download: AsyncIterable<DownloadProgress>,

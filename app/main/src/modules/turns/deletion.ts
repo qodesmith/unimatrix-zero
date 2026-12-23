@@ -27,10 +27,6 @@ export interface Removal {
   subagentSessions: SubagentSession[]
 }
 
-/**
- * A replacing Reply counts its changes from where the failed one did, and its
- * Prompt keeps the User edit that point holds.
- */
 export interface Replacement extends Removal {
   filesFrom: string | null
   userEdit: unknown[]
@@ -126,10 +122,6 @@ export function deleteBelow(db: Database, treeId: string, promptId: string) {
   }
 }
 
-/**
- * The failed exchanges a Prompt sent from `parentReplyId` replaces, and the
- * session a Retry of the first would resume.
- */
 export function failedToReplace(
   db: Database,
   treeId: string,

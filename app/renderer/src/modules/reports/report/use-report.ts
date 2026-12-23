@@ -17,7 +17,6 @@ import {newestFirst, preselected, sendBlocker} from '../problems'
 import {copyReport, sendReport} from './actions'
 import {initialReport, reportTransition} from './machine'
 
-/** How long typing pauses before "Show exact text" catches up. */
 const PREVIEW_DELAY_MS = 400
 
 async function command<C extends Command>(next: C) {
@@ -36,7 +35,6 @@ function useSettled(value: string) {
   return settled
 }
 
-/** Read again each time the dialog opens, so the list is current. */
 function useProblems() {
   return useQuery({
     queryKey: ['reports', 'problems'],
@@ -64,7 +62,6 @@ function useChoice(reportFor: ReportFor) {
   return {problems, choice, chosen, choose: setPicked}
 }
 
-/** Fetched as the picker and the description change, while typing pauses. */
 function usePreview(
   choice: ReportProblemChoice | null,
   description: string,
@@ -97,10 +94,8 @@ function usePreview(
   const fresh = query.isPlaceholderData ? null : query.data
 
   return {
-    /** Null until main answers; its own text is null with nothing to show. */
     shown: query.data ?? null,
     error: query.error?.message ?? null,
-    /** Main checks the record of sent Reports; the list knows it sooner. */
     reported: fresh?.reported ?? chosen?.reported ?? null,
   }
 }

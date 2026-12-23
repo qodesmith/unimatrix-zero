@@ -21,7 +21,6 @@ interface HostHandlersDeps {
   onReady: (provider: ProviderId) => void
 }
 
-/** `deps` is read per message: turns and connections are made after the hosts. */
 export function hostHandlers(deps: () => HostHandlersDeps): HostHandlers {
   return {
     onReplyEvent: (provider, event) => {

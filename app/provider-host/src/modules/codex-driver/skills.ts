@@ -9,9 +9,8 @@ type Skilled = Pick<ReplyRequest, 'skills' | 'skillRoots' | 'workingCopy'> & {
 }
 
 /**
- * `system` follows Built-in Skills. `repo` holds the working copy's own
- * `.agents/skills` and those of every folder above it up to its git repo's
- * root, and only the working copy's own that are on can be in `skills`.
+ * `system` is left out, as it follows Built-in Skills. `repo` also holds the
+ * `.agents/skills` of every folder above the working copy, up to its git root.
  */
 const RULED_SCOPES = new Set(['user', 'admin', 'repo'])
 
@@ -28,9 +27,8 @@ function isUnder(folder: string, parent: string) {
 type Server = Pick<AppServer, 'request'>
 
 /**
- * Each app-server's roots so far: a thread opening in another Tree would drop
- * a Working copy's `.claude/skills` another thread still reads. Off-rules keep
- * each thread to its own.
+ * Roots only accumulate: a thread opening in another Tree would otherwise drop
+ * a Working copy's `.claude/skills` another thread still reads.
  */
 const rootsSent = new WeakMap<Server, Set<string>>()
 
@@ -67,7 +65,6 @@ export async function skillRulesOf(
     await Promise.all(skills.map(async ({folder}) => real(folder)))
   )
 
-  // Their own switch, "Remote plugins", governs them.
   const remotePlugins = await real(
     path.join(vendorProgram.configDir, 'plugins', 'cache')
   )

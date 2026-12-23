@@ -28,10 +28,6 @@ function refreshView(refresh: ReturnType<typeof useUsageRefresh>['state']) {
   }
 }
 
-/**
- * How fresh the figure is, and ⟳ Refresh where the Provider can be read and
- * is signed in.
- */
 export function Freshness({provider}: {provider: ProviderId}) {
   const {state} = useConnections()
   const {state: refresh, refresh: refreshUsage} = useUsageRefresh(provider)

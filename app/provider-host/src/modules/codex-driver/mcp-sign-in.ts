@@ -109,7 +109,6 @@ export async function signInToMcp({
     }
   }
 
-  /** A cancel, a time-out or an exit now only cuts the wait short. */
   async function reconnected() {
     for (;;) {
       const input = await inbox.next()

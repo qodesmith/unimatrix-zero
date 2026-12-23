@@ -14,7 +14,6 @@ interface Pending {
   timer: ReturnType<typeof setTimeout>
 }
 
-/** One host's read the user asked for, shared by every Refresh while it runs. */
 export function createUsageReads(name: string) {
   let pending: Pending | null = null
 

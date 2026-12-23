@@ -6,7 +6,6 @@ interface SignInInput {
   send: (event: SignInEvent) => void
 }
 
-/** Main answers once the user has signed in on the page, or given up. */
 export async function signIn({run, send}: SignInInput) {
   const outcome = await run()
 

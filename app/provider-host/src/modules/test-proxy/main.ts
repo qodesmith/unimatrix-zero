@@ -14,7 +14,6 @@ export async function listenLocally(server: http.Server) {
 // Above a TLS handshake, a WebSocket upgrade and a small request; below a Model request.
 const PROMPT_BYTES = 8000
 
-/** A CONNECT proxy for `HTTPS_PROXY` that cuts off the Provider alone. */
 export async function startProxy() {
   const open = new Set<net.Socket>()
   let refusing = false

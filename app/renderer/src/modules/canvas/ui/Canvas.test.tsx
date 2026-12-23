@@ -532,8 +532,7 @@ async function settledViewport() {
   let last: string | null = null
   let framesAtLast = 0
 
-  // On a loaded runner, two samples with no frame drawn between them can both
-  // land mid-glide.
+  // On a loaded runner, two samples with no frame between can both be mid-glide.
   try {
     await expect
       .poll(
@@ -1374,7 +1373,6 @@ it('shows each Reply’s Context size, its details in a drawer the info button o
   await expect.element(details).toBeVisible()
   const replyTwo = page.getByText('Reply two')
 
-  // The drawer covers the Reply's left, so the click lands on its right.
   await replyTwo.click({
     force: true,
     position: {x: replyTwo.element().getBoundingClientRect().width - 4, y: 4},
@@ -2462,7 +2460,6 @@ it('says so in the slideout by the slideout’s Thread, marking the thumbnail, a
     )
     .toBeVisible()
 
-  // The slid-in slideout covers this Input, so it takes focus without a click.
   inputUnder('Reply four').element().focus()
   await expect
     .element(thumbnailIn(nodeOf('Prompt one'), 'first.png'))

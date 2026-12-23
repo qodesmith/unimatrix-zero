@@ -48,10 +48,6 @@ function shown(computer: ArchiveComputer, treeId: string, ref: string) {
   return git([`--git-dir=${storeOf(computer, treeId)}`, 'show', ref])
 }
 
-/**
- * A Tree with a file named twice, an image and its shrunk copy, a Snapshot
- * holding a large file, a session, a Compaction and an own Skill switch.
- */
 async function budgetTree(computer: ArchiveComputer) {
   const treeId = computer.newTree('Budget')
   const {attachments} = computer
@@ -116,7 +112,6 @@ async function plainTree(computer: ArchiveComputer, title: string) {
   return {treeId, replyId}
 }
 
-/** A Tree whose one Prompt attaches an image with its shrunk copy. */
 async function photoTree(computer: ArchiveComputer) {
   const treeId = computer.newTree('Photo')
 
@@ -185,13 +180,11 @@ function sha256(bytes: Uint8Array) {
   return createHash('sha256').update(bytes).digest('hex')
 }
 
-/** What a test may write in a manifest that this app's schema refuses. */
 type WrittenManifest = Omit<ArchiveManifest, 'dataFolder'> & {
   dataFolder?: string | null
   added?: string
 }
 
-/** Rewrites an Archive's entries, and its manifest to list them. */
 function rewritten(
   file: string,
   change: (entries: Record<string, Uint8Array>) => void,

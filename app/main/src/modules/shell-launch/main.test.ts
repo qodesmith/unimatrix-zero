@@ -35,7 +35,6 @@ function signedManifest(fields: Partial<SignedManifest>) {
   }
 }
 
-/** Electron's `app`, with a shell's loader answering as the shell does. */
 function shellAnswering(launch: Launch) {
   const app = new EventEmitter()
   app.on(SHELL_EVENTS.takeLaunch, (take: (answer: Launch) => void) =>

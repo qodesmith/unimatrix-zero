@@ -127,10 +127,6 @@ function markdownOf({header, text}: Summary) {
   ].join('\n')
 }
 
-/**
- * Writes Summaries outside the Tree. Each one's text lives here only, until
- * the window closes it.
- */
 export function createSummaries({
   exports,
   turns,
@@ -187,7 +183,6 @@ export function createSummaries({
     }
   }
 
-  /** Null when the Tree is gone. */
   async function resolve(
     {treeId, target}: SummaryOf,
     picked: ModelChoice | null
@@ -215,7 +210,6 @@ export function createSummaries({
     }
   }
 
-  /** Whether the state took the event. */
   function send(summary: Summary, event: SummaryRunEvent) {
     const before = summary.state
     summary.state = summaryRunTransition(before, event)
@@ -358,7 +352,6 @@ export function createSummaries({
   }
 
   return {
-    /** Null when the Tree is gone. */
     async plan(
       of: SummaryCommand<'summary.plan'>
     ): Promise<SummaryPlan | null> {
@@ -374,7 +367,6 @@ export function createSummaries({
       )
     },
 
-    /** Null when the Tree is gone; the Summary itself arrives in events. */
     async start({summaryId, model, ...of}: SummaryCommand<'summary.start'>) {
       const resolved = await resolve(of, model)
 
@@ -411,7 +403,6 @@ export function createSummaries({
       summaries.delete(summaryId)
     },
 
-    /** Null when the Summary was closed. */
     async save(summaryId: string) {
       const summary = summaries.get(summaryId)
 

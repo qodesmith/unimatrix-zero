@@ -15,7 +15,6 @@ import {TooltipButton} from './TooltipButton'
 
 interface ContextSizeProps {
   contextSize: number
-  /** 0 at the root; null when the previous Reply never reported one. */
   previousContextSize: number | null
   contextWindow: number | null
   mediaBudgetUse: MediaBudgetUse | null

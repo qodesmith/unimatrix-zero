@@ -47,7 +47,6 @@ jobs:
       - if: steps.bump.outputs.moved
         name: Update the lockfile
         run: bun install
-      # The standalone app-server the app runs can't generate types; the full codex can.
       - if: steps.bump.outputs.moved
         name: Regenerate Codex's protocol types
         env:
@@ -130,8 +129,6 @@ jobs:
           path: ${{ runner.temp }}/bump
           retention-days: 7
 
-  # Its own job and PR, so a broken git build can't hold back a claude or
-  # Codex bump, or the reverse.
   bump-git:
     name: Move the app's own git to its newest release past the release-age wait
     runs-on: ubuntu-latest

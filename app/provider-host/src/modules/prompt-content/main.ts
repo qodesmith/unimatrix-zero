@@ -13,7 +13,6 @@ type InlineFile = HostAttachment & {
   inline: NonNullable<HostAttachment['inline']>
 }
 
-/** A Prompt before its files are read. Adjacent texts are lines. */
 export type Piece =
   | Text
   | {type: 'file'; file: InlineFile}
@@ -55,7 +54,6 @@ function extractionLines({name, extraction}: HostAttachment): Text[] {
   ].map(line => ({type: 'text', text: line}))
 }
 
-/** Main decides what goes inline; nothing here looks at a type or a size. */
 function files(attached: HostAttachment[]): Piece[] {
   return attached.flatMap((file): Piece[] => {
     const {inline} = file
@@ -68,7 +66,6 @@ function files(attached: HostAttachment[]): Piece[] {
   })
 }
 
-/** An earlier Prompt's files: one that can't be read fails nothing. */
 export function earlierFiles(attached: HostAttachment[]): Piece[] {
   return attached.map(file =>
     file.folder
@@ -128,7 +125,6 @@ function withPromptText(attached: Piece[], {text, userEdit}: Prompt) {
   ])
 }
 
-/** The Prompt being sent: a file of its own that can't be read fails it. */
 export function prompted(prompt: Prompt): Piece[] {
   return withPromptText(files(prompt.attachments), prompt)
 }
@@ -230,7 +226,6 @@ async function partsOf(piece: Piece): Promise<ContentPart[]> {
   }
 }
 
-/** Never empty, and no text part is empty unless it is the only part. */
 export async function readContent(pieces: Piece[]): Promise<ContentPart[]> {
   const parts = (await Promise.all(pieces.map(partsOf))).flat()
 

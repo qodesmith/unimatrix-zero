@@ -46,11 +46,6 @@ function kept(entries: DiagnosticEntry[]): DiagnosticEntry[] {
   return fit
 }
 
-/**
- * One entry per line. A line that isn't an entry is dropped on read. Trims
- * whenever an entry has aged out or the file has passed `MAX_BYTES`, down to
- * `TRIM_TO_BYTES`, so a burst of errors doesn't rewrite the file for each one.
- */
 export function entriesFile(folder: string, now: () => Date) {
   const file = path.join(folder, 'diagnostics.jsonl')
   let oldestAt = Infinity

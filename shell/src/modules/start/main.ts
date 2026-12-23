@@ -10,11 +10,9 @@ export interface StartEffects {
   tell: (title: string, message: string) => void
   relaunch: () => void
   exit: (code: number) => void
-  /** Runs the bundle's main by its file URL. */
   load: (url: string) => Promise<void>
 }
 
-/** Runs the chosen bundle's main, or says why nothing can run. */
 export async function start(chosen: Chosen | null, effects: StartEffects) {
   if (!chosen) {
     refuse(effects)
@@ -54,7 +52,6 @@ async function runMain(
   }
 }
 
-/** No bundle on disk checks against the key: never run one that doesn't. */
 function refuse({tell, exit}: StartEffects) {
   process.stderr.write('uz-shell: no bundle passed verification\n')
   tell(

@@ -1,6 +1,6 @@
 /**
- * Splits text into words the way the index's `unicode61` tokenizer does, so a
- * word marked on screen is one the index matched.
+ * Splits words as the index's `unicode61` tokenizer does, so a word marked on
+ * screen is one the index matched.
  */
 const NOT_WORD = /[^\p{L}\p{N}\p{Co}]+/u
 
@@ -13,7 +13,6 @@ const NO_SPACES_SCRIPT =
 const SHORTEST_INDEXED_QUERY = 3
 
 export interface ParsedQuery {
-  /** `prefix`: each word starts a word. `anywhere`: each word appears anywhere. */
   mode: 'prefix' | 'anywhere'
   terms: string[]
 }
@@ -27,7 +26,6 @@ function fold(text: string) {
   return text.normalize('NFD').replaceAll(/\p{M}/gu, '').toLowerCase()
 }
 
-/** Null when nothing in the query can match. */
 export function parseQuery(query: string): ParsedQuery | null {
   const trimmed = query.trim()
 
@@ -44,7 +42,6 @@ export function parseQuery(query: string): ParsedQuery | null {
     : {mode: anywhere ? 'anywhere' : 'prefix', terms: kept}
 }
 
-/** The folded text, and for each of its code units the original range. */
 function folded(text: string) {
   let out = ''
   const starts: number[] = []
@@ -95,7 +92,6 @@ function asciiLowered(text: string) {
   return text.replaceAll(/[A-Z]/gu, char => char.toLowerCase())
 }
 
-/** The scan matches each term as typed, so marks never fold accents or kana. */
 function scanRanges(text: string, terms: string[]) {
   const lowered = asciiLowered(text)
 
@@ -107,7 +103,6 @@ function scanRanges(text: string, terms: string[]) {
   )
 }
 
-/** Every place a word of the query matches, in order and never overlapping. */
 export function findMatches(text: string, query: ParsedQuery): MatchRange[] {
   if (query.mode === 'anywhere') return merged(scanRanges(text, query.terms))
 

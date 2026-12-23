@@ -81,10 +81,6 @@ function childFolders(folder: string) {
     .toSorted()
 }
 
-/**
- * Kept to one per name in any case, the first given, which names the others'
- * folders from `base`.
- */
 export function oncePerName(skills: Skill[], base: string) {
   const byName = new Map<string, Skill>()
 
@@ -99,10 +95,6 @@ export function oncePerName(skills: Skill[], base: string) {
   return [...byName.values()]
 }
 
-/**
- * One per child folder holding `SKILL.md`, names repeated; null when
- * unreadable.
- */
 export function childSkillsIn(folder: string): Skill[] | null {
   try {
     return childFolders(folder).flatMap(child => skillIn(child) ?? [])
@@ -111,10 +103,6 @@ export function childSkillsIn(folder: string): Skill[] | null {
   }
 }
 
-/**
- * Its own Skill when it holds `SKILL.md`, else one per child folder that does,
- * names repeated; null when it can't be read.
- */
 export function skillsIn(folder: string): Skill[] | null {
   const own = skillIn(folder)
 

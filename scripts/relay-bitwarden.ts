@@ -2,7 +2,6 @@ import {z} from 'zod'
 
 import {run, stop} from './relay-run.ts'
 
-/** The Bitwarden items the relay's scripts read, by their exact names. */
 export const BITWARDEN_ITEMS = {
   cloudflareToken: 'Unimatrix Zero relay deploy API token',
   githubKey: 'Unimatrix Zero relay GitHub App private key',
@@ -34,10 +33,7 @@ async function unlock() {
   return opened
 }
 
-/**
- * `bw unlock` asks for the master password itself, and the session reaches `bw`
- * only through its environment.
- */
+/** The session reaches `bw` only through its environment. */
 async function unlocked() {
   if (session) return session
 
@@ -62,10 +58,6 @@ async function unlocked() {
   return session
 }
 
-/**
- * One item's notes: a Secure Note has no password field to read. Stops, naming
- * the item, when it isn't there.
- */
 export async function fromBitwarden(item: string) {
   const env = await unlocked()
 
@@ -88,8 +80,8 @@ export async function fromBitwarden(item: string) {
 const ItemsSchema = z.array(z.looseObject({name: z.string()}))
 
 /**
- * Saves a new Secure Note. The secret reaches `bw` on its input, never in its
- * arguments, and `bw`'s echo of the item is never printed.
+ * The secret reaches `bw` on its input, never in its arguments, and `bw`'s echo
+ * of the item is never printed.
  */
 export async function toBitwarden(item: string, notes: string) {
   const env = await unlocked()

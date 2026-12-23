@@ -5,7 +5,6 @@ import {
 } from '#modules/storage/main'
 import {z} from 'zod'
 
-/** What deleting the target frees: only data nothing else uses. */
 const StorageFigureCommand = z.strictObject({
   type: z.literal('storage.figure'),
   target: StorageTargetSchema,

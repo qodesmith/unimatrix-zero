@@ -8,7 +8,6 @@ import {fontStack, resolveTheme} from './resolve'
 
 const QUERY = '(prefers-color-scheme: dark)'
 
-/** The Theme the window shows, for what reads finished colors (Mermaid, code). */
 const shownTheme = new Store<ShownTheme>(resolveTheme(hearth, 'light'))
 
 export function useShownTheme(): ShownTheme {
@@ -30,7 +29,6 @@ function systemMode(window: Window): ResolvedThemeMode {
   return window.matchMedia(QUERY).matches ? 'dark' : 'light'
 }
 
-/** Shows `theme` once, for the mode main points `prefers-color-scheme` at. */
 export function showTheme(theme: Theme, window: Window = globalThis.window) {
   apply(
     resolveTheme(theme, systemMode(window)),
@@ -38,10 +36,7 @@ export function showTheme(theme: Theme, window: Window = globalThis.window) {
   )
 }
 
-/**
- * Shows `theme` and follows `prefers-color-scheme`, which main points at the
- * mode Setting.
- */
+/** Main points `prefers-color-scheme` at the mode Setting. */
 export function followColorScheme(
   theme: Theme = hearth,
   window: Window = globalThis.window

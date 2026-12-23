@@ -37,17 +37,12 @@ function start(store: SummariesStore, run: Omit<SummaryRun, 'summaryId'>) {
   })
 }
 
-/** For an entry point: it starts a Summary without following its text. */
 export function useStartSummary() {
   const store = useSummariesStore()
 
   return (run: Omit<SummaryRun, 'summaryId'>) => start(store, run)
 }
 
-/**
- * True when starting a Summary now would discard one still running, or text not
- * yet copied or saved.
- */
 export function useStartDiscards() {
   return useSelector(useSummariesStore(), asksToDiscard)
 }

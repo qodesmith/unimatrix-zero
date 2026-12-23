@@ -40,15 +40,10 @@ function publishTrees(treeIds: string[], {trees, publish}: HandlerDeps) {
   }
 }
 
-/** A Plugin's servers are MCP servers too: their notes and statuses change. */
 function publishServers({mcp, publish}: HandlerDeps) {
   publish(mcp.libraryChanged())
 }
 
-/**
- * A part switched off ends its Plugin being on whole; one switched on records
- * it once each part is on, or off for a Skill on with its name.
- */
 export function settlePluginWhole(
   deps: HandlerDeps,
   {treeId, pluginId, on}: {treeId: string; pluginId: string; on: boolean}
@@ -60,7 +55,6 @@ export function settlePluginWhole(
   )
 }
 
-/** On, it switches off every other on Skill the Model calls the same. */
 function switchSkill(
   deps: HandlerDeps,
   {treeId, skill, on}: {treeId: string; skill: Switchable; on: boolean}
@@ -184,7 +178,6 @@ export const skillHandlers = {
       on,
     }),
 
-  /** On, it leaves off each of its Skills the Model calls as one on already. */
   'tree.set-plugin': ({treeId, pluginId, on}, deps) => {
     const parts = orGone(deps.skills.pluginParts(pluginId))
     const switchedOn = on ? deps.skills.switchedOn(treeId) : []

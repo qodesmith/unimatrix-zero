@@ -21,7 +21,6 @@ async function sizeOf(file: string) {
   return stats?.isFile() ? stats.size : null
 }
 
-/** Never follows a link. */
 async function bytesIn(folder: string): Promise<number> {
   const entries = await fs
     .readdir(folder, {recursive: true, withFileTypes: true})
@@ -54,9 +53,8 @@ async function largeFilesIn(store: string) {
 export function createBundling({git, queue, storeOf}: BundleDeps) {
   return {
     /**
-     * Writes the Tree's store to `file` as a git bundle of the app's own refs,
-     * and lists its large files in the same queued step, so no Snapshot lands
-     * between them. False when it has none to write.
+     * Lists the large files in the same queued step, so no Snapshot lands
+     * between them. False when the store has nothing to write.
      */
     async bundleStore(treeId: string, file: string) {
       const store = storeOf(treeId)
@@ -80,7 +78,6 @@ export function createBundling({git, queue, storeOf}: BundleDeps) {
       })
     },
 
-    /** The store's objects, about as large as its bundle. */
     async storeSize(treeId: string) {
       return bytesIn(path.join(storeOf(treeId), 'objects'))
     },

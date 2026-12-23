@@ -19,11 +19,9 @@ interface FolderSyncDeps {
   queue: <T>(treeId: string, work: () => Promise<T>) => Promise<T>
   report: (error: Error) => void
   onFolderChanged: (treeId: string) => void
-  /** Runs in the Tree's queue; false when the Thread already is in the folder. */
   putIn: (treeId: string, replyId: string) => Promise<boolean>
 }
 
-/** The folder follows the Thread the Files section shows. */
 export function createFolderSync({
   db,
   queue,
@@ -31,13 +29,8 @@ export function createFolderSync({
   onFolderChanged,
   putIn,
 }: FolderSyncDeps) {
-  /** The Reply the Files section shows last, for each Tree. */
   const wanted = new Map<string, string>()
 
-  /**
-   * Viewing an earlier Turn never touches the folder, and only a Put the user
-   * confirmed replaces the files of a folder no Thread is in.
-   */
   function follows(treeId: string, replyId: string) {
     const threadInFolder = linkedRow(db, treeId)?.headReplyId ?? null
 
@@ -51,7 +44,6 @@ export function createFolderSync({
     )
   }
 
-  /** Only while sync is on: turning it off clears the failure. */
   function noteFailure(treeId: string, replyId: string, failure: Error) {
     const noted = db
       .update(trees)
@@ -77,7 +69,6 @@ export function createFolderSync({
     }
   }
 
-  /** Waits while a Reply is written in the Tree; `replyFinished` goes on. */
   function catchUp(treeId: string) {
     const replyId = wanted.get(treeId)
 

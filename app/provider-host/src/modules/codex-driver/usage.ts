@@ -20,7 +20,6 @@ function windowOf(id: string, window: Window): UsageWindow {
   }
 }
 
-/** Codex names its windows by slot; their length says which limit each is. */
 export function usageOf(
   {primary, secondary}: RateLimits,
   partial: boolean

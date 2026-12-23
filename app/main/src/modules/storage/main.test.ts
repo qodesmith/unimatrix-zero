@@ -111,7 +111,6 @@ beforeEach(() => {
   storage = newStorage()
 })
 
-/** A new one stands for the next launch: it knows nothing the last one did. */
 function newTreeFiles() {
   return createTreeFiles({
     db,
@@ -432,10 +431,6 @@ describe('the figure for a Tree', () => {
   })
 })
 
-/**
- * Root → R1 (session s1, writes a.txt) → P2 with three attachments → R2
- * (s1, writes b.txt) → P3 → R3 (forked session s2, writes c.txt).
- */
 async function promptFixture() {
   const treeId = newTree()
   const kept = await paste('kept.txt', new TextEncoder().encode('kept'))

@@ -38,7 +38,6 @@ const TREE_ID = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/u
 
 const OWED_GC = 'uz-gc-owed'
 
-/** A gc keeps unreachable objects younger than this. */
 const PRUNE_WINDOW_MS = 60 * 60_000
 
 type Queue = <T>(treeId: string, work: () => Promise<T>) => Promise<T>
@@ -49,7 +48,6 @@ interface RemovalDeps {
   git: Git
   queue: Queue
   report: (error: Error) => void
-  /** The Trees a Restore has staged a store for and not yet put in place. */
   staging: ReadonlySet<string>
 }
 
@@ -60,7 +58,7 @@ export function treeFoldersOf(userData: string, treeId: string) {
   return {first, others, store, largeFiles: largeFilesOf(store)}
 }
 
-/** The Working copies these Replies last ran in; never a Linked folder. */
+/** Never a Linked folder, which is the user's own. */
 export function workingCopiesOf(
   db: Database,
   userData: string,
@@ -163,10 +161,6 @@ async function collectGarbage(git: Git, store: string) {
   }
 }
 
-/**
- * When the store last dropped refs, while a gc still owes it the objects they
- * held: it outlives a quit, so the next launch can finish.
- */
 function owedSince(store: string) {
   try {
     return Number(fs.readFileSync(path.join(store, OWED_GC), 'utf8'))
@@ -185,7 +179,6 @@ async function unlessGitMissing<T>(work: () => Promise<T>, otherwise: T) {
   }
 }
 
-/** A Tree's store is collected at most this often; deletions wait for it. */
 const GC_INTERVAL_MS = 10 * 60_000
 
 export function createRemoval({
@@ -295,19 +288,13 @@ export function createRemoval({
       await queue(treeId, async () => removeTreeFolders(userData, treeId))
     },
 
-    /**
-     * Deletes the refs of Snapshots whose Reply or Prompt is gone, unless a
-     * row still names their commit, then frees what nothing reaches, large
-     * files too. A store still owed a gc gets it even when no ref is gone: an
-     * earlier run can quit before its last gc.
-     */
+    /** Also runs a gc an earlier run quit before, even when no ref is gone. */
     async dropGoneSnapshots(treeId: string) {
       await queue(treeId, async () =>
         unlessGitMissing(async () => dropGoneSnapshots(treeId), undefined)
       )
     },
 
-    /** What only these Turns' Snapshots and User edits hold, as packed. */
     async historyBytesOf(treeId: string, turns: TurnIds) {
       const store = storeOfTree(userData, treeId)
 
@@ -345,10 +332,6 @@ export function createRemoval({
       }, 0)
     },
 
-    /**
-     * The large files only these Turns and the Working copies they head point
-     * to.
-     */
     async ownLargeFilesOf(treeId: string, turns: TurnIds) {
       const store = storeOfTree(userData, treeId)
 

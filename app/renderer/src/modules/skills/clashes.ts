@@ -19,7 +19,6 @@ export function originOf(entry: Entry): SkillOrigin {
     : {type: 'folder', folder: entry.folder}
 }
 
-/** Where else the library holds a Skill that can't be on with this one. */
 export function alsoIn(
   library: SkillLibrary,
   entry: Entry,
@@ -41,7 +40,6 @@ export type TreeSkillSwitches = Pick<
 >
 
 export interface SkillOn {
-  /** As the Model knows it on Codex. */
   name: string
   origin: SkillOrigin
 }
@@ -57,7 +55,6 @@ function libraryOn(
   )
 }
 
-/** The Skill on in the Tree that an off one shares a name with, or null. */
 export function onWithItsName(
   library: SkillLibrary,
   {folderSkills, pluginSkills, ownSkills}: TreeSkillSwitches,
@@ -87,7 +84,6 @@ export function onWithItsName(
   return found ? {name: calledAs(found.skill), origin: found.origin} : null
 }
 
-/** Only a Tree's own Skills: the library's clashes are marked by folder. */
 export function ownOnWithItsName(
   ownSkills: OwnSkillSwitch[],
   skill: NamedSkill

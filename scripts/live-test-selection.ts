@@ -37,7 +37,6 @@ const Fields = z.record(z.string(), z.unknown())
 
 export interface LiveTest {
   file: string
-  /** Outermost first. */
   describes: string[]
   title: string
   code: string
@@ -87,10 +86,6 @@ function blockIn(statement: unknown) {
   return {kind, title: title.success ? title.data.value : null}
 }
 
-/**
- * A test or `describe` whose title isn't a plain string stays in the rest and
- * counts in `untitled`.
- */
 function partsOf(file: string, source: string) {
   const tree = treeOf(file, source)
 

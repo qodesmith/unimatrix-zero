@@ -93,8 +93,8 @@ export function developerFolderFor({userData, platform}: Machine) {
 }
 
 /**
- * Goes last on the `PATH` of `claude` and Codex. It holds the app's `git`
- * wrapper, so it's on `PATH` from the first session (ADR 0026).
+ * Goes last on the `PATH` of `claude` and Codex: it holds the app's `git`
+ * wrapper (ADR 0026).
  */
 export function gitFolderFor(
   machine: Machine,
@@ -113,10 +113,6 @@ export function adminFolderFor({userData}: Machine) {
 
 const HELPER_FILES = {bubblewrap: 'bwrap', socat: 'socat'} as const
 
-/**
- * Linux: bubblewrap and socat, which Claude's Sandbox needs, in one folder per
- * version pair (ADR 0018).
- */
 function helpersFor(
   {userData, platform, arch}: Machine,
   {linuxHelpers}: Manifest
@@ -204,8 +200,8 @@ export function signInRequestFor(
 }
 
 /**
- * Its configuration and every version of its vendor program. Its sign-in data
- * is the vendor program's to delete, as it signs out (ADR 0006).
+ * Its sign-in data is the vendor program's to delete, as it signs out (ADR
+ * 0006).
  */
 export async function removeProviderFiles(
   provider: ProviderId,
@@ -225,7 +221,6 @@ export async function removeProviderFiles(
   }
 }
 
-/** Deletes the copy in place first, whatever state it's in. */
 export async function* downloadAgain(
   target: ProgramTarget | null,
   signal: AbortSignal

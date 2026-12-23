@@ -32,10 +32,6 @@ function statusOf({name, status, error}: Reported): HostMcpServerStatus[] {
   ]
 }
 
-/**
- * Each listener hears the status of the Tree's own servers, never the
- * account's connectors that `claude` lists beside them.
- */
 export function createMcpStatusFeed() {
   const listeners = new Set<Listener>()
   const checks = createMcpChecks()
@@ -52,14 +48,12 @@ export function createMcpStatusFeed() {
     }
   }
 
-  /** Newer than every check running of these servers. */
   function report(servers: Reported[], requested: McpServerConfig[]) {
     for (const server of servers) checks.overtake(server.name)
 
     tell(servers, requested)
   }
 
-  /** Reports for a check, dropping a server something newer has reported. */
   function check(requested: McpServerConfig[]) {
     const fresh = checks.start(requested.map(server => server.id))
 

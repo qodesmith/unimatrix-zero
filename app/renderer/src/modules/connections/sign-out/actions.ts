@@ -20,7 +20,6 @@ export async function signOutNow({signOut, send}: SignOutNowInput) {
   )
 }
 
-/** With no Reply running, the machine signs out without asking. */
 export async function countThenSignOut({count, signOut, send}: CountInput) {
   const counted = await count()
 

@@ -1,7 +1,3 @@
-/**
- * Runs `task` at most `limit` at a time; after a throw, none start and the
- * first error is rethrown once the running ones settle.
- */
 export async function mapLimited<Item, Result>(
   items: readonly Item[],
   limit: number,

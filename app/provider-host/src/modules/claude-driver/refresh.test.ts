@@ -42,7 +42,6 @@ const READ: UsageReport = {
 
 const vendorProgram: SignInRequest = {
   program: {
-    // No such file, so a sign-out's `claude auth logout` fails once the sessions closed.
     path: '/no-such-folder/claude',
     build: {url: 'https://example.com/claude', sha256: '', size: 0},
   },
@@ -58,10 +57,6 @@ interface Opened {
   exit: () => void
 }
 
-/**
- * A `claude` sent no Prompt, which exits once its input ends unless
- * `holdExit`. Each read waits on `answers` when it holds one.
- */
 function fakeClaudes({
   holdExit = false,
   hasRead = true,
@@ -83,7 +78,6 @@ function fakeClaudes({
 
     opened.push(claude)
 
-    // The app never hands a held `claude` a string.
     async function readInput(input: string | AsyncIterable<SDKUserMessage>) {
       for await (const _message of input) claude.prompted += 1
 

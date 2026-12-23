@@ -119,7 +119,6 @@ function RetryControls({
   )
 }
 
-/** The AI never saw a failed exchange, so neither its Prompt nor its text shows. */
 export function FailedChip({reply}: {reply: Reply}) {
   const {failure} = useReply(reply)
   const now = useNow()

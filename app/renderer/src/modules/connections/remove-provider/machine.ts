@@ -2,7 +2,6 @@ import type {Transitions} from '#modules/state-machine/main'
 
 import {machine} from '#modules/state-machine/main'
 
-/** `count` is how many Replies run, null until main has counted them. */
 export type RemoveState =
   | {status: 'closed'}
   | {status: 'asking'; count: number | null}

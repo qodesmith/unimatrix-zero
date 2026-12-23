@@ -9,10 +9,8 @@ type ReviewEvent = Extract<
   {type: 'REVIEW_STARTED' | 'REVIEW_FINISHED'}
 >
 
-/** `claude` names a refusal's category in brackets: `[Undermining Oversight]`. */
 const BRACKETED = /^\[(?<reason>[^\]]+)\]$/u
 
-/** A Reviewer that can't be reached refuses with this reason. */
 const UNAVAILABLE = /^classifier unavailable$/iu
 
 function reasonOf(given: string | undefined, message: string) {
@@ -23,8 +21,8 @@ function reasonOf(given: string | undefined, message: string) {
 }
 
 /**
- * Under Auto, Claude's Reviewer sends nothing when it lets a call through,
- * so only a refusal reaches the Reply (`claude-auto-review`).
+ * Claude's Reviewer sends nothing when it lets a call through, so only a
+ * refusal reaches the Reply.
  */
 export function createClaudeReviews(
   request: Pick<ReplyRequest, 'treeId' | 'replyId' | 'workingCopy'>

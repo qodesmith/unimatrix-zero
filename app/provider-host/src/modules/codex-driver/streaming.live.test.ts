@@ -96,7 +96,6 @@ function byText(a: string | undefined, b: string | undefined) {
   return (a ?? '').localeCompare(b ?? '')
 }
 
-/** Subagents fork the whole thread, so the recordings use the cheapest Model. */
 const CHEAPEST_MODEL = 'gpt-6-luna'
 
 const SUBAGENTS_PROMPT =
@@ -138,7 +137,6 @@ const Typed401 = z.union([
 
 const AuthFile = z.looseObject({tokens: z.looseObject({})})
 
-/** Leaves the account in place, with tokens the server can't take or refresh. */
 function spoilSignIn(home: string) {
   const file = path.join(home, 'auth.json')
   const auth = AuthFile.parse(JSON.parse(fs.readFileSync(file, 'utf8')))
@@ -1098,7 +1096,6 @@ function skillIn(skill: string) {
   return skill
 }
 
-/** Each manifest folder, such as `.codex-plugin`, with the name it gives. */
 function pluginIn(root: string, manifests: Record<string, string>) {
   for (const [manifest, name] of Object.entries(manifests)) {
     fs.mkdirSync(path.join(root, manifest), {recursive: true})
@@ -1111,10 +1108,7 @@ function pluginIn(root: string, manifests: Record<string, string>) {
   return root
 }
 
-/**
- * The tools on offer, not the history, which keeps Codex's Subagent
- * instructions.
- */
+/** Skips the history, which keeps Codex's Subagent instructions. */
 function offersSubagents(body: ResponsesBody) {
   return JSON.stringify(
     body.input.filter(item => item.type === 'additional_tools')
@@ -2222,7 +2216,6 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
     const proxy = await startProxy()
     const home = homeFrom(signedIn)
 
-    // Codex checks the limit as a turn starts, so the padded turn compacts in the next.
     const {reply, closed} = codedReplies(folder, home, {
       args: ['-c', 'model_auto_compact_token_limit=16000'],
       env: {...withEmptyHome(), HTTPS_PROXY: proxy.url},
@@ -2513,7 +2506,6 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
       skillRoots: [
         ...off.skillRoots,
         claudeOwn,
-        // A root that no longer exists, as when its Tree was deleted.
         path.join(linked, '.claude', 'skills', 'gone-word'),
       ],
       skills: [
@@ -2573,7 +2565,6 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
 
       expect(forked.session?.sessionId).not.toBe(b.session.sessionId)
 
-      // Codex found these, so only the off-rules keep them out.
       for (const word of ['stray-word', 'parent-word', 'own-off-word']) {
         expect(answers.some(answer => answer.includes(word))).toBe(true)
       }
@@ -2652,7 +2643,6 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
 
         return child
       },
-      // Codex checks the limit as a turn starts, so the padded turn compacts in the next.
       commandFor: program => ({
         command: program,
         args: ['-c', 'model_auto_compact_token_limit=16000'],
@@ -2765,7 +2755,6 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
     const padding = 'The harbor log lists no ships today. '.repeat(1200)
 
     try {
-      // Codex checks the limit as a turn starts, so the padded turn can't compact.
       const padded = await reply(
         `Reply with the single word TEAL. Ignore the rest of this message. ${padding}`,
         null,
@@ -3016,7 +3005,6 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
     300_000
   )
 
-  // The probe is a shell script, and Windows has no login shell to turn off.
   it.skipIf(process.platform === 'win32')(
     '[dep:codex-no-login-shell] runs a command without a login shell when told to, and finds a program by name in a folder added last to its PATH, where it is still last',
     async () => {
@@ -3378,7 +3366,6 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
         answer: 'stop',
       })
 
-      // Codex drops the request it waits on, and says so once the turn ends.
       const dropped = stopped.lines.flatMap(line => {
         const resolved = ResolvedLine.safeParse(line)
 
@@ -4575,7 +4562,6 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
     )
 
     const home = homeFrom(signedIn)
-    // Without a home that trusts the folder, a setting Codex renamed would pass.
     const trusting = homeFrom(signedIn)
     fs.writeFileSync(
       path.join(trusting, 'config.toml'),
@@ -5073,7 +5059,6 @@ describe.skipIf(!folder)('a live Codex nobody signed in to', () => {
 
     const binary = fs.readFileSync(program)
 
-    // Linux's arguments hold every other platform's, plus `allow_login_shell`.
     const settings = codexArgs('linux')
       .filter(arg => arg !== '-c')
       .map(arg => arg.split('=')[0] ?? '')

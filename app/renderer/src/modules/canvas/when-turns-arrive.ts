@@ -11,8 +11,8 @@ function turnSlidesIn(pane: HTMLElement) {
 }
 
 /**
- * Calls `onArrived` once no Turn is sliding; returns a cancel. React Flow
- * restarts slides as it measures Turns, so it waits for a frame with none.
+ * React Flow restarts slides as it measures Turns, so this waits for a frame
+ * with none.
  */
 export function whenTurnsArrive(pane: HTMLElement, onArrived: () => void) {
   let current = true

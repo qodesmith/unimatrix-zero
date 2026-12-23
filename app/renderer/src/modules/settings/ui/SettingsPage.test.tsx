@@ -212,7 +212,6 @@ function themeChoices() {
   return page.getByRole('radiogroup', {name: 'Theme'})
 }
 
-/** The background of each set a Theme's card draws, light first. */
 function swatchColors(name: string) {
   const swatch = themeChoices()
     .getByRole('radio', {name})

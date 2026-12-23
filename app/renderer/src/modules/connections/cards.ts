@@ -73,7 +73,6 @@ function without<T>(
   )
 }
 
-/** The same state back when the event moves nothing. */
 export function withUsageRefresh(
   state: ConnectionsState,
   provider: ProviderId,
@@ -101,7 +100,6 @@ export function withFailure(
   return {...state, failures: {...state.failures, [provider]: failure}}
 }
 
-/** A `SNAPSHOT` replaces everything, dropping failures it can't know about. */
 export function applyConnectionEvent(
   state: ConnectionsState,
   event: AppEvent
@@ -160,7 +158,6 @@ export function applyConnectionEvent(
   }
 
   if (event.type === 'SIGN_IN_FINISHED') {
-    // A command refused while connecting says nothing once the connect is over.
     const finished = {
       ...state,
       signIn: null,
@@ -196,7 +193,6 @@ export function cardOf(state: ConnectionsState, provider: ProviderId): Card {
     : {kind: 'idle'}
 }
 
-/** Not while signing in, which Cancel ends. */
 export function canRemove(state: ConnectionsState, provider: ProviderId) {
   const status = state.statuses.find(one => one.provider === provider)
 

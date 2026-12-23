@@ -7,7 +7,6 @@ import {lockedSkillNames} from './skills-lock.ts'
 const root = path.resolve(import.meta.dirname, '..')
 const self = path.relative(root, import.meta.path)
 
-// US words that only look like the UK -ise spelling.
 const US_ISE = new Set([
   'advertise',
   'advise',

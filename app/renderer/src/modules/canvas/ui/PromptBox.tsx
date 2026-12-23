@@ -119,7 +119,6 @@ function DeleteControl({label, idle, onClick, children}: DeleteControlProps) {
   )
 }
 
-/** Offered while its Replies stream too: main stops them first. */
 function TreeDelete() {
   const {treeId} = useCanvas()
   const {ask, dialog} = useTreeDelete([treeId])

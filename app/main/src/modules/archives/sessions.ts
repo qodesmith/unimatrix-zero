@@ -21,7 +21,6 @@ function lineOf(line: ArchivedSessionLine) {
   return `${JSON.stringify(line)}\n`
 }
 
-/** The app's copy of a session, as opaque bytes (ADR 0004). */
 export function sessionLines(
   db: ReadOnlyDatabase,
   {provider, sessionId}: ArchivedSession

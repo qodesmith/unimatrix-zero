@@ -19,7 +19,6 @@ import {acceptingIn, changesToReview, toReview} from '../words'
 
 interface ChangesToReviewProps {
   plugin: PluginEntry
-  /** The changes the badge counts; the dialog shows all of the Plugin’s. */
   count: number
 }
 

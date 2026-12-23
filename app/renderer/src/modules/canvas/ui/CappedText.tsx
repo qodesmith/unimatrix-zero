@@ -23,10 +23,7 @@ interface Toggle {
   to: number
 }
 
-/**
- * `nowheel` makes the wheel scroll capped text instead of panning the canvas.
- * A toggle moves the canvas by however far the box's scroll changed.
- */
+/** `nowheel` makes the wheel scroll capped text instead of panning the canvas. */
 export function CappedText({
   limit,
   maxHeightClass,

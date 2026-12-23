@@ -32,7 +32,6 @@ export class NotEnoughSpace extends Error {
   }
 }
 
-/** On the disk of the nearest folder that exists, since `place` may not yet. */
 async function freeSpaceAt(place: string): Promise<number> {
   try {
     const {bavail, bsize} = await fs.statfs(place)
@@ -82,7 +81,6 @@ async function isInPlace(target: ProgramTarget) {
   }
 }
 
-/** False when its files are missing, changed, or can't run. */
 export async function programIsIntact(target: ProgramTarget) {
   if (!(await isInPlace(target))) return false
 
@@ -97,7 +95,6 @@ export async function programIsIntact(target: ProgramTarget) {
   }
 }
 
-/** The next `getProgramReady` then downloads a fresh copy. */
 export async function removeProgram({path: place}: ProgramTarget) {
   await fs.rm(noteOf(place), {force: true})
   // Windows may hold a just-stopped program's files for a moment.

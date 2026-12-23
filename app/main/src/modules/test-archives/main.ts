@@ -51,10 +51,6 @@ interface SendOptions {
   parentReplyId?: string | null
 }
 
-/**
- * One computer's app data: a database, a data folder, and the modules an
- * Archive reads and a Restore writes, removed when the test ends.
- */
 export function archiveComputer() {
   const userData = fs.mkdtempSync(path.join(os.tmpdir(), 'uz-archives-'))
 
@@ -230,7 +226,6 @@ export function archiveComputer() {
     await storage.settled()
   }
 
-  /** Saves an Archive of `target` and returns its path. */
   async function archive(
     target: Parameters<ReturnType<typeof createArchives>['save']>[0]
   ) {
@@ -290,7 +285,6 @@ export function archiveComputer() {
     })
   }
 
-  /** As a drop does: the window gets an id for the file. */
   function drop(file: string) {
     const fileId = crypto.randomUUID()
     dropped.set(fileId, file)

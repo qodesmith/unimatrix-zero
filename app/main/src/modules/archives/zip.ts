@@ -12,11 +12,10 @@ import {OwnFilesUnreadable} from './unreadable'
 export interface ArchiveEntry {
   path: string
   /**
-   * Absent for a session's stream, whose length isn't known up front; yazl
-   * refuses a stream of another length.
+   * Absent when the length isn't known up front: yazl refuses a stream of
+   * another length.
    */
   size?: number
-  /** Text compresses; attachments, bundles and large files mostly don't. */
   compress: boolean
   open: () => Readable
 }
@@ -40,10 +39,6 @@ function hashing(path: string, done: (file: ArchivedFile) => void) {
   })
 }
 
-/**
- * Writes the entries in order, opening each only when its turn comes, then
- * the manifest that `manifestOf` builds from what was written.
- */
 export async function writeZip(
   target: string,
   entries: ArchiveEntry[],

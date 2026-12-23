@@ -9,7 +9,6 @@ export type RelayOutcome =
   | {status: 'refused'}
   | {status: 'unreachable'}
 
-/** Long enough for the relay to search and file on GitHub. */
 export const RELAY_TIMEOUT_MS = 20_000
 
 async function answerOf(response: Response): Promise<RelayOutcome> {
@@ -26,7 +25,6 @@ async function answerOf(response: Response): Promise<RelayOutcome> {
   }
 }
 
-/** A 429 and any answer that isn't an issue number are a refusal. */
 export async function postReport(
   fetch: Fetch,
   relay: string,

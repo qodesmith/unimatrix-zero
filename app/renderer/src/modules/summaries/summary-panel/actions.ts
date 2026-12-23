@@ -5,7 +5,6 @@ type Send = (event: SummaryPanelEvent) => boolean
 
 type Command = Bridge['send']
 
-/** One panel at a time: the Summary it replaces is closed in main. */
 export async function startSummary({
   run,
   replacing,
@@ -53,7 +52,6 @@ export async function stopSummary({
   await command({type: 'summary.stop', summaryId})
 }
 
-/** Resolves once saved, or when the user canceled the picker. */
 export async function saveSummary({
   summaryId,
   command,

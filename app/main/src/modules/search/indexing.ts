@@ -13,14 +13,12 @@ export type Writer = Pick<Database, 'select' | 'insert' | 'update' | 'delete'>
 
 const ContentSchema = z.array(ReplyPartSchema)
 
-/** A failed Reply shows only its Failed chip, so its text is not searched. */
 const SEARCHED_STATUSES = new Set<ReplyStatus>([
   'complete',
   'stopped',
   'interrupted',
 ])
 
-/** Call in the transaction that saves the Prompt and its attachments. */
 export function indexPrompt(tx: Writer, promptId: string) {
   const prompt = tx
     .select({treeId: prompts.treeId, text: prompts.text})
@@ -55,10 +53,6 @@ export function indexPrompt(tx: Writer, promptId: string) {
     .run()
 }
 
-/**
- * Indexes the Reply's visible text once it has finished, and takes a Reply
- * that failed or streams again out of the index.
- */
 export function indexReply(tx: Writer, replyId: string) {
   const reply = tx
     .select({

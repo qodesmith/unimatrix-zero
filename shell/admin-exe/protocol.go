@@ -86,8 +86,6 @@ func parseSettings(data []byte) (settings, error) {
 	return s, nil
 }
 
-// lineWriter sends each message as one Write, so the command's stdout and
-// stderr, which arrive on two goroutines, never mix inside a line.
 type lineWriter struct {
 	mu sync.Mutex
 	w  io.Writer
@@ -153,8 +151,6 @@ func ask(conn io.ReadWriter, cwd string, args []string, stdout, stderr io.Writer
 	}
 }
 
-// answer skips a line it can't read, so a field the app adds later doesn't end
-// the command.
 func answer(line []byte, stdout, stderr io.Writer) (code int, done bool) {
 	var r reply
 	if json.Unmarshal(line, &r) != nil {

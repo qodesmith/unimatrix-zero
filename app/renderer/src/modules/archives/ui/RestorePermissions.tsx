@@ -46,10 +46,6 @@ function LabeledBox({label, checked, disabled, onChange}: LabeledBoxProps) {
   )
 }
 
-/**
- * Restored Trees whose own mode the global mode doesn't cover, or that hold
- * "Always allow in this Tree" grants: each is dropped unless kept.
- */
 export function RestoredPermissions({state, restore}: PermissionsProps) {
   const trees = restoredTrees(state.preview, state)
 
@@ -107,10 +103,6 @@ export function RestoredPermissions({state, restore}: PermissionsProps) {
   )
 }
 
-/**
- * The Trees here the archive's narrower global mode would leave wider, as the
- * narrowing prompt lists them: every box ticked.
- */
 export function NarrowedHere({state, restore}: PermissionsProps) {
   const trees = narrowedHere(state.preview, state)
   const mode = state.preview.globalMode.archived

@@ -11,7 +11,6 @@ export const FAKE_MCP_SERVER_ID = 'fake-tools'
 
 const SERVER = path.join(import.meta.dirname, 'server.ts')
 
-/** Runs on the tests' own runtime: Electron's Node, under `bun run test`. */
 export function fakeMcpServer(callsFile: string): McpServerConfig {
   return {
     id: FAKE_MCP_SERVER_ID,

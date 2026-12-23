@@ -10,7 +10,6 @@ interface ReadyAsksOptions {
   onReady: (provider: ProviderId) => void
 }
 
-/** What main asks a connected Provider's host each time it's ready. */
 export function createReadyAsks({
   hosts,
   requestFor,

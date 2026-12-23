@@ -19,7 +19,6 @@ interface ProviderConnectionsOptions {
   hosts: ProviderHosts
   turns: Pick<Turns, 'runningOn' | 'stopAllOn'>
   machine: Machine
-  /** The fake Provider has no vendor program to download or sign in with. */
   fakeProvider: boolean
   publish: (event: AppEvent) => void
   onReady: (provider: ProviderId) => void

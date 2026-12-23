@@ -39,7 +39,6 @@ const program = process.env.UZ_LIVE_CLAUDE_PROGRAM ?? ''
 const configDir = process.env.UZ_LIVE_CLAUDE_CONFIG ?? ''
 const recording = process.env.UZ_RECORD === 'yes'
 
-/** In the Tree's folder, which a replay swaps for its own. */
 const CALLS = 'mcp-calls.txt'
 
 const PEEK_THEN_POKE = `Call the peek tool of the ${FAKE_MCP_SERVER_ID} MCP server, then its poke tool, once each, one after the other. Then reply with only the two words they returned, separated by a space.`
@@ -173,7 +172,6 @@ function asked(events: Streamed[]) {
 
 const POKE = {kind: 'mcp-tool', server: FAKE_MCP_SERVER_ID, tool: 'poke'}
 
-/** `claude` names its Keychain item after a hash of the config folder. */
 function keychainItemOf(folder: string) {
   return `Claude Code-credentials-${createHash('sha256').update(folder).digest('hex').slice(0, 8)}`
 }

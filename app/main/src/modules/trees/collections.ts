@@ -40,11 +40,6 @@ export function createCollections(db: Database) {
       return row ? toCollection(row) : null
     },
 
-    /**
-     * The ids of the Trees it moved, skipping those gone or already there; a
-     * null `collectionId` is the top level. Null, moving nothing, when the
-     * Collection is gone.
-     */
     moveTrees(ids: string[], collectionId: string | null): string[] | null {
       return db.transaction(tx => {
         const gone =
@@ -76,7 +71,6 @@ export function createCollections(db: Database) {
       })
     },
 
-    /** The ids of the Trees that were in it, or null when it was gone. */
     delete(id: string): string[] | null {
       return db.transaction(tx => {
         const inIt = tx

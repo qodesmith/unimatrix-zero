@@ -76,15 +76,13 @@ export function withGrants(
 }
 
 /**
- * A partial order: Full access is the widest and Supervised the narrowest.
- * Neither Auto nor Auto-accept edits contains the other, so each counts as
- * wider than the other (ADR 0023).
+ * A partial order: neither Auto nor Auto-accept edits contains the other, so
+ * each counts as wider than the other (ADR 0023).
  */
 export function widerOrEqual(a: PermissionMode, b: PermissionMode) {
   return a === b || a === 'full-access' || b === 'supervised'
 }
 
-/** None unless the change from `from` to `to` narrows. */
 export function listedOnNarrowing<
   T extends {permissionMode: PermissionMode | null},
 >(trees: readonly T[], from: PermissionMode, to: PermissionMode): T[] {

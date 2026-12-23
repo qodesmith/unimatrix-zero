@@ -6,7 +6,6 @@ interface PromptDeleteInput {
   send: (event: PromptDeleteEvent) => void
 }
 
-/** Once deleted, the Prompt's box and so its machine are gone. */
 export async function askToDelete({runDelete, send}: PromptDeleteInput) {
   const outcome = await runDelete()
 

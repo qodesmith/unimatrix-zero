@@ -111,7 +111,6 @@ function pickAnother(notice: string) {
   return {selected: null, notice, heldBecause: 'Pick a Model to send'}
 }
 
-/** The wanted Model's Provider is connected; never sends on a fallback. */
 function fromList(wanted: WantedModel, models: Record<ProviderId, Model[]>) {
   const listed = models[wanted.provider]
 
@@ -175,7 +174,6 @@ const HOST_NOT_READY: Partial<
   failed: name => `${name} isn’t running`,
 }
 
-/** A host that isn't ready holds Send; the app never sends later by itself. */
 function heldUntilReady(
   pick: ModelPick,
   statuses: ProviderStatus[]
@@ -225,7 +223,6 @@ interface OfferInput {
   usage: Record<ProviderId, Usage | null>
 }
 
-/** The listed entry named after the concrete Model, never "Default". */
 function namedEntry(listed: Model[], model: Model) {
   const named = findModel(listed, concreteOf(model))
 
@@ -239,10 +236,6 @@ function defaultFirst(listed: Model[]) {
   return fallback ? [fallback, ...usable.filter(one => one !== fallback)] : []
 }
 
-/**
- * What a limited Provider's Input and Failed chip both offer: a Model on the
- * other Provider that its own limits leave usable.
- */
 export function offerFor(
   limited: ProviderId,
   {statuses, models, usage}: OfferInput,

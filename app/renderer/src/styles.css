@@ -5,7 +5,6 @@
 @import 'streamdown/styles.css';
 @import '@xyflow/react/dist/style.css';
 
-/* Streamdown's own markup is styled with Tailwind classes it ships compiled. */
 @source '../node_modules/streamdown/dist/*.js';
 @source '../node_modules/@streamdown/code/dist/*.js';
 @source '../node_modules/@streamdown/mermaid/dist/*.js';
@@ -129,8 +128,7 @@
   opacity: 0;
 }
 
-/* The CSS Custom Highlight API's pseudo-element has no utility: the canvas's
-   `search-marks.ts` registers this name for the matches of an opened search. */
+/* The canvas's `search-marks.ts` registers this name. */
 ::highlight(search-match) {
   background-color: color-mix(in oklab, var(--primary) 25%, transparent);
 }

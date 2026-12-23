@@ -4,10 +4,6 @@ import {InputGroupTextarea} from '#shadcn/ui/input-group'
 import {cn} from 'cn'
 import {useRef} from 'react'
 
-/**
- * The height the handle last set. What is typed grows the field past it,
- * unless the user dragged it shorter than what was typed: then it stays.
- */
 export interface FieldSize {
   height: number
   capped: boolean
@@ -26,7 +22,6 @@ interface Drag {
   textHeight: number
 }
 
-/** The height of what is typed, whatever height the field is held at. */
 function textHeight(el: HTMLTextAreaElement) {
   const {minHeight, maxHeight} = el.style
 
@@ -68,7 +63,6 @@ export function PromptField({
       y: event.clientY,
       from: el.offsetHeight,
       to: el.offsetHeight,
-      // The canvas scales its nodes by its zoom.
       scale: el.getBoundingClientRect().height / el.offsetHeight,
       textHeight: textHeight(el),
     }

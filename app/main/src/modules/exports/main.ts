@@ -37,14 +37,12 @@ export type Exports = ReturnType<typeof createExports>
 
 const DATE = new Intl.DateTimeFormat('en-US', {dateStyle: 'long'})
 
-/** How an Export or a Summary dates itself. */
 export function longDate(at: Date) {
   return DATE.format(at)
 }
 
 const CodeSchema = z.object({code: z.string()})
 
-/** A folder already there keeps its files: the Export takes the next free name. */
 async function newFolder(parent: string, name: string) {
   for (let n = 1; ; n++) {
     const folder = path.join(parent, n === 1 ? name : `${name} ${n}`)
@@ -84,7 +82,6 @@ export function createExports({
     }
   }
 
-  /** Null when the Tree is gone. */
   async function preview(
     treeId: string,
     format: ExportFormat,

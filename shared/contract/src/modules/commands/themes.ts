@@ -19,7 +19,6 @@ const ThemeExportCommand = z.strictObject({
   id: ThemeIdSchema,
 })
 
-/** Only the user's own Themes have uuid ids; a built-in can't be deleted. */
 const ThemeDeleteCommand = z.strictObject({
   type: z.literal('theme.delete'),
   id: z.uuid(),

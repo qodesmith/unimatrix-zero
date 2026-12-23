@@ -26,7 +26,6 @@ const ocean: Theme = {
 
 const OCEAN_ID = '7d0f6a1e-2b1c-4c4e-9a43-5f0e2c1d9b10'
 
-/** Holds main's snapshot until the test sends it. */
 function heldMain() {
   const listeners = new Set<(event: AppEvent) => void>()
 

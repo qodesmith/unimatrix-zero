@@ -7,12 +7,10 @@ import {machine} from '#modules/state-machine/main'
 import {sendBlocker} from '../problems'
 
 export type ReportState =
-  /** `refusal` is main's words when it couldn't build or send the Report. */
   | {status: 'editing'; refusal: string | null}
   | {status: 'sending'; request: ReportRequest}
   | {status: 'sent'; issue: number; link: string | null}
   | {status: 'reported-before'; issue: number}
-  /** The Report stays in the dialog to copy, never queued. */
   | {
       status: 'not-sent'
       request: ReportRequest

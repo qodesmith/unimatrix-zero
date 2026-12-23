@@ -42,7 +42,6 @@ export function createUsageFeed() {
     tell(usageOfRateLimit(message.rate_limit_info, readable))
   }
 
-  /** Rejects when the read fails. */
   async function readOn(reader: UsageReader) {
     report(await reader.usage())
   }

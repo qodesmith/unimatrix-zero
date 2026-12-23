@@ -35,8 +35,8 @@ const HEADERS = {
 }
 
 /**
- * Every file in the extractor's bundle of a type the page loads. It is the
- * gate: `webRequest` never sees a worker's requests to a custom scheme.
+ * This list is the gate: `webRequest` never sees a worker's requests to a
+ * custom scheme.
  */
 export function extractorFiles(distDir: string): ExtractorFiles {
   let entries: fs.Dirent[]

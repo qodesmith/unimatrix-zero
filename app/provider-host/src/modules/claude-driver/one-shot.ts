@@ -72,9 +72,8 @@ async function closeOnExit(running: Running) {
 }
 
 /**
- * Loads the session from the app's copy and keeps nothing of the fork: the SDK
- * refuses `persistSession: false` with a store, and writes its transcript in a
- * temporary config folder it removes once `claude` exits.
+ * The SDK refuses `persistSession: false` with a store, so `append` drops the
+ * fork; its transcript sits in a temporary folder the SDK clears.
  */
 function forkOptions(
   store: SessionStoreClient,

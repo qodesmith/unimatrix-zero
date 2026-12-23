@@ -9,7 +9,6 @@ export interface Running {
   threads: Map<string, LoadedThread>
   writing: number
   wake: (() => void) | undefined
-  /** Closes once nothing writes, rather than when idle. */
   closeSoon: boolean
 }
 
@@ -19,7 +18,6 @@ interface AppServersOptions {
   listen: (notification: Notification) => void
 }
 
-/** One app-server at a time takes new work, and each closes once idle. */
 export function createAppServers({open, whenIdle, listen}: AppServersOptions) {
   let current: Running | null = null
   let starting: Promise<Running> | null = null
@@ -116,10 +114,6 @@ export function createAppServers({open, whenIdle, listen}: AppServersOptions) {
     if (running.writing === 0) close(running)
   }
 
-  /**
-   * An app-server keeps its sign-in in memory. Resolves once the idle one has
-   * exited; one still writing closes once nothing writes there.
-   */
   async function closeAll() {
     const running = current
 

@@ -24,10 +24,6 @@ function draggedTrees(event: DragEvent) {
   }
 }
 
-/**
- * Drop targets for Trees dragged from the list: a Collection, or null for the
- * top level.
- */
 export function useTreeDrop(
   onDrop: (treeIds: string[], collectionId: string | null) => void
 ) {

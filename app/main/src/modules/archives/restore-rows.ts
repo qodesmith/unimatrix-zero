@@ -20,12 +20,10 @@ const {
   workingCopies,
 } = schema
 
-/** The transaction a Restore writes its rows in. */
 export type Writer = Parameters<Parameters<Database['transaction']>[0]>[0]
 
 type WorkingCopyRow = typeof workingCopies.$inferSelect
 
-/** This computer's Linked folder, kept because its Thread is in the Archive. */
 export interface KeptLink {
   path: string
   sync: boolean
@@ -34,7 +32,6 @@ export interface KeptLink {
 
 export interface TreeRowsOptions {
   keptLink: KeptLink | null
-  /** A new Working copy folder for a Thread that leaves the Linked folder. */
   copyFolder: () => string
   now: Date
 }
@@ -43,7 +40,6 @@ function at(iso: string) {
   return new Date(iso)
 }
 
-/** The same text is the same row, whatever id the Archive gave it. */
 function insertSystemPrompts(tx: Writer, tree: ArchivedTree) {
   const ids = new Map<string, string>()
 
@@ -93,7 +89,6 @@ function insertAttachments(tx: Writer, tree: ArchivedTree) {
   }
 }
 
-/** A Prompt goes in after the Reply it follows, its Reply after it. */
 function insertTurns(
   tx: Writer,
   tree: ArchivedTree,
@@ -154,10 +149,6 @@ function insertTurns(
   }
 }
 
-/**
- * Working copy folders aren't archived, so each is filled from its Snapshot
- * when its Thread next runs. A Linked folder stays only as `keptLink`.
- */
 function workingCopyRows(
   tree: ArchivedTree,
   {keptLink, copyFolder}: TreeRowsOptions
@@ -192,10 +183,7 @@ function workingCopyRows(
   ]
 }
 
-/**
- * Every row of an archived Tree under its own ids. The Tree must not be here:
- * "Use archived" deletes this computer's copy first.
- */
+/** The Tree must not be here: "Use archived" deletes this computer's copy first. */
 export function insertTree(
   tx: Writer,
   tree: ArchivedTree,

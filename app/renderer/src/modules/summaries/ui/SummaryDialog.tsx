@@ -28,7 +28,6 @@ interface SummaryDialogProps {
   onOpenChange: (open: boolean) => void
   treeId: string
   target: SummaryTarget
-  /** The panel's title once it starts. */
   title: string
 }
 

@@ -22,7 +22,6 @@ export function isCode(file: string) {
   return PARSED.has(path.extname(file))
 }
 
-/** Null for a file that doesn't parse. */
 export function treeOf(file: string, source: string) {
   const {comments} = parseSync(file, source)
 
@@ -48,14 +47,12 @@ export function treeOf(file: string, source: string) {
   return JSON.stringify([program, directives], (key, value: unknown) => {
     if (key === 'start' || key === 'end') return undefined
 
-    // JSON.stringify throws on a bigint literal's value.
     const big = BigIntValue.safeParse(value)
 
     return big.success ? String(big.data) : value
   })
 }
 
-/** Same tree with types erased, and the same directive comments in order. */
 export function sameCode(file: string, before: string, after: string) {
   if (!isCode(file)) return false
 

@@ -41,7 +41,6 @@ export function totalOf(breakdown: StorageBreakdown) {
   return Object.values(breakdown).reduce((sum, bytes) => sum + bytes, 0)
 }
 
-/** Each figure counts only what deleting its target frees. */
 export function createFigures({
   db,
   userData,
@@ -105,7 +104,6 @@ export function createFigures({
     }
   }
 
-  /** A failed Prompt's attachments stay for its draft. */
   async function promptBreakdown(
     census: Census,
     treeId: string,
@@ -143,7 +141,6 @@ export function createFigures({
   }
 
   return {
-    /** Null when the target is gone. */
     async breakdown(target: StorageTarget): Promise<StorageBreakdown | null> {
       const census = takeCensus(db)
 

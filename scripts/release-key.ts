@@ -1,7 +1,6 @@
 /**
- * Makes the release signing key once (ADR 0007, ADR 0016): the private key
- * goes straight into Bitwarden, and only the public key is written, into the
- * shell's source.
+ * The private key goes straight into Bitwarden, and only the public key is
+ * written (ADR 0007).
  */
 import {createPublicKey, generateKeyPairSync} from 'node:crypto'
 import fs from 'node:fs'
@@ -39,7 +38,6 @@ await toBitwarden(
   privateKey.export({type: 'pkcs8', format: 'pem'}).toString()
 )
 
-// Read back, so the public key is written only once Bitwarden holds its pair.
 if (
   base64Of(createPublicKey(await fromBitwarden(ITEM))) !== base64Of(publicKey)
 ) {

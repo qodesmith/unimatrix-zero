@@ -48,10 +48,6 @@ interface Writing {
   cleanUps: ((status: FinishedStatus) => void)[]
 }
 
-/**
- * A Reply's run around a driver's `write`: `RUN_STARTED` first, exactly one
- * `RUN_FINISHED` last, and a throw failed with its reason.
- */
 export function createReplyRuns(
   write: WriteReply
 ): Pick<ProviderDriver, 'startReply' | 'stop'> {

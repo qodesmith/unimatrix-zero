@@ -84,7 +84,6 @@ function fakeAppServer() {
   return {server, requests, threadStarted, seen, started, exit: exited.resolve}
 }
 
-/** The driver's feed, and a check whose app-server reports to its own. */
 function setUp() {
   const codex = fakeAppServer()
   const feed = createMcpStatuses()

@@ -42,8 +42,7 @@ function realFolder(skillFolder: string) {
 
 /**
  * The name Codex puts before the Skill's: the nearest readable manifest's at or
- * above the folder of its real `SKILL.md`, up to the disk root. Null when there
- * is none.
+ * above the folder of its real `SKILL.md`. Null when there is none.
  */
 export function namespaceAbove(skillFolder: string) {
   let folder = realFolder(skillFolder)

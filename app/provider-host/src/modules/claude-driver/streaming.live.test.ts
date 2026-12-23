@@ -363,7 +363,6 @@ const PLUGIN_NAME = 'review-kit'
 
 const PLUGIN_SKILL_NAME = 'osprey-word'
 
-/** `claude` refuses a Plugin name with a space. */
 const SPACED_PLUGIN_NAME = 'Kite Kit'
 
 const SPACED_PLUGIN_SKILL_NAME = 'kite-word'
@@ -395,7 +394,6 @@ function wordSkill(folder: string, name: string) {
 const LIST_SKILLS =
   'List the name of every skill your Skill tool lists as available, comma-separated, and nothing else. Do not call any tool.'
 
-/** A few of the Skills `claude` ships with. */
 const BUILT_IN_SKILL = /simplify|code-review|update-config|claude-api/
 
 const SECOND_WRITE =
@@ -516,7 +514,6 @@ const AssistantLine = z.looseObject({
   }),
 })
 
-/** `claude` prints a tool call whole once the Model has finished writing it. */
 function toolCallsPrinted(live: Live) {
   return live.printed.filter(line =>
     AssistantLine.safeParse(JSON.parse(line)).data?.message.content.some(
@@ -604,7 +601,6 @@ async function failedOn(live: Live, request: ReplyRequest) {
 
 const PADDING = 'The harbor log lists no ships today. '.repeat(300)
 
-/** The lowered limits stay set for every later `claude`. */
 async function failedCompaction(
   live: Live,
   env: Record<string, string>,
@@ -1494,7 +1490,6 @@ describe.skipIf(!program || !configDir)('a live Claude', () => {
 
       const steps = events.filter(isReplyEvent).reduce(foldSubagentSteps, {})
 
-      // The Subagent's command sleeps 60 s, so a result means the Stop missed it.
       expect(steps[reply.subagents[0]?.id ?? '']).toEqual([
         expect.objectContaining({toolName: 'Bash', result: null}),
       ])
@@ -1544,7 +1539,7 @@ describe.skipIf(!program || !configDir)('a live Claude', () => {
     }
   }, 300_000)
 
-  // claude runs the app's hook before it looks the type up, so the hook would answer first.
+  // The app's hook runs before claude looks the type up, so it would answer first.
   it('[dep:claude-subagents-no-isolation] with the app’s Subagent settings but no hook, has claude itself refuse a Subagent of its `fork` type, so none starts', async () => {
     const tree = newFolder()
 
@@ -2757,8 +2752,7 @@ describe.skipIf(!program || !configDir)('a live Claude', () => {
     expect(after?.tools).not.toContain('WebFetch')
     expect(after?.tools).not.toContain('WebSearch')
     expect(after?.tools).toContain('Skill')
-    // `claude` lists the connectors by the end of a Reply; only an account with
-    // a connector, like the maintainer's, has any.
+    // Needs an account with a connector; listed only by the end of a Reply.
     expect((await live.queries[1]?.mcpServerStatus())?.length).toBeGreaterThan(
       0
     )
@@ -3056,7 +3050,6 @@ describe.skipIf(!program || !configDir)('a live Claude', () => {
       kept
     )
     expect(fs.readdirSync(projects, {recursive: true})).toEqual(filesBefore)
-    // The SDK's temporary config folder, which it empties once `claude` exits.
     await expect
       .poll(() =>
         fs
@@ -3363,7 +3356,6 @@ describe.skipIf(!program || !configDir)('a live Claude', () => {
       })
 
       expect(failed).toMatchObject({
-        // Failed by the refused connection, not on its own (`too_few_groups`).
         compact_error: expect.stringContaining('ECONNRESET'),
       })
 
@@ -3399,7 +3391,6 @@ describe.skipIf(!program || !configDir)('a live Claude', () => {
       })
 
       expect(failed).toMatchObject({
-        // Failed by the 500, not on its own (`too_few_groups`).
         compact_error: expect.stringContaining('API Error: 500'),
       })
       expect(result).toMatchObject({api_error_status: null})

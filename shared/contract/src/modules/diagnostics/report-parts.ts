@@ -5,7 +5,6 @@ import {z} from 'zod'
 
 const CountSchema = z.int().nonnegative()
 
-/** The Settings a Report names, read at the same moment as its Tree. */
 const ReportSettingsSchema = z.strictObject({
   canvasOrientation: CanvasOrientationSchema,
   /** A user's own Theme is `custom`: its name is theirs. */
@@ -15,23 +14,16 @@ const ReportSettingsSchema = z.strictObject({
 
 export type ReportSettings = z.infer<typeof ReportSettingsSchema>
 
-/**
- * A Tree's shape (ADR 0017): counts, choices and switches, never a title, a
- * name or a path.
- */
+/** Counts, choices and switches, never a title, a name or a path (ADR 0017). */
 const ReportTreeSchema = z.strictObject({
-  /** The most Turns on one Thread. */
   depth: CountSchema,
   turns: CountSchema,
   forks: CountSchema,
-  /** Null when main recorded it without the window, which alone knows. */
   chatOpen: z.boolean().nullable(),
   linkedFolder: z.boolean(),
-  /** The Tree's own, else the global one. */
   permissionMode: PermissionModeSchema,
   skillsOn: CountSchema,
   mcpServersOn: CountSchema,
-  /** Plugins switched on as a whole. */
   pluginsOn: CountSchema,
 })
 

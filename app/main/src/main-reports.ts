@@ -35,8 +35,8 @@ export function connectReportReader(
 }
 
 /**
- * "Report a problem…". The record of sent Reports sits in `userData`, outside
- * Diagnostics' `logs`, so Clear diagnostics leaves it (ADR 0017).
+ * The record of sent Reports sits outside Diagnostics' `logs`, so Clear
+ * diagnostics leaves it (ADR 0017).
  */
 export function startReports(
   diagnostics: Diagnostics,

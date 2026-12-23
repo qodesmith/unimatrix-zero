@@ -141,7 +141,6 @@ it('drops at launch an entry more than 14 days old, and keeps one exactly 14 day
 
 const LINE_BYTES = 1024
 
-/** An entry an earlier launch wrote, its line padded to `LINE_BYTES`. */
 function writtenLine(errorClass: string, at: Date) {
   const entry: DiagnosticEntry = {
     at: at.toISOString(),

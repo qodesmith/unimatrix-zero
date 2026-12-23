@@ -17,8 +17,8 @@ export interface Checkout {
   folder: string
   index: string
   /**
-   * The folder whose `.git/info/exclude` applies when not `folder`'s own: a
-   * Branch's copy of the Linked folder has no `.git`.
+   * Whose `.git/info/exclude` applies when not `folder`'s own: a Branch's copy
+   * of the Linked folder has no `.git`.
    */
   excludesFrom?: string | null
 }
@@ -59,10 +59,7 @@ function gitFolderOf(repository: string) {
   return common === '' ? own : path.resolve(own, common)
 }
 
-/**
- * A repository's own excludes, which its `.git` keeps and the store can't
- * see. A parent folder's are never read.
- */
+/** The store can't see a repository's own excludes, which its `.git` keeps. */
 function excludesOf(checkout: Checkout | undefined) {
   if (!checkout) return NOTHING
 
@@ -122,9 +119,8 @@ const WINDOWS_OWN_GITS = ['clangarm64', 'ucrt64'].map(folder =>
 )
 
 /**
- * The Windows build's `cmd\git.exe` is a launcher that starts the build's own
- * `git.exe` as a second process. The AI's commands keep the launcher, which
- * puts the build's other programs on `PATH` (ADR 0024).
+ * The Windows build's `cmd\git.exe` is a launcher that starts a second process.
+ * The AI's commands keep it for the `PATH` it sets (ADR 0024).
  */
 export function withoutLauncher(program: string, platform = process.platform) {
   if (platform !== 'win32') return program
@@ -264,10 +260,7 @@ export type GitEntries = (
   most: number
 ) => Promise<string[]>
 
-/**
- * The NUL-separated entries a command prints, read up to one past `most`, so
- * a folder of millions stops early.
- */
+/** Stops one entry past `most`: a folder can hold millions. */
 export function createGitEntries(
   program: string,
   env: NodeJS.ProcessEnv

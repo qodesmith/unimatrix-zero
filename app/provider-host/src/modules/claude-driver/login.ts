@@ -80,7 +80,6 @@ export function startLogin(
 
 const SIGN_OUT_TIMEOUT_MS = 30_000
 
-/** Fails with what `claude` said, or once it takes longer than `timeoutMs`. */
 export async function signOut(
   {command, args}: ClaudeCommand,
   env: Record<string, string>,

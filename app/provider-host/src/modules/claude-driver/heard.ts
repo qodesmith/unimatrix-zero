@@ -4,7 +4,6 @@ import type {ReplyRequest} from '@uz/contract/host'
 
 export const HEARD_WITHIN_MS = 60_000
 
-/** Calls `giveUp` once `claude` is silent too long; the return cancels it. */
 export type WhenSilent = (giveUp: () => void) => () => void
 
 export interface Silent {

@@ -51,7 +51,6 @@ const SizeRowSchema = z.object({
   bytes: z.number(),
 })
 
-/** The app's copy of each session, keyed by `sessionKey`. */
 export function sessionSizes(db: ReadOnlyDatabase) {
   const rows = db.all(
     sql`SELECT provider, session_id, sum(bytes) AS bytes FROM (
@@ -97,10 +96,9 @@ export interface KeptSession {
 }
 
 /**
- * Deletes the app's copy of every session no Reply references, and returns
- * their ids by Provider, with each of `formerlyReferenced` no Reply references
- * now: a deleted Reply's Subagent copies went with it. Run only while no Reply
- * streams: a new session's data comes before its Reply names it.
+ * Run only while no Reply streams: a new session's data comes before its Reply
+ * names it. Also returns each of `formerlyReferenced` no Reply references now:
+ * a deleted Reply's Subagent copies went with it.
  */
 export function deleteUnreferencedSessions(
   db: Database,

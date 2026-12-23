@@ -72,7 +72,6 @@ export async function ownRepositories(
   return untracked.split('\0').filter(entry => entry.endsWith('/'))
 }
 
-/** A folder comes back as its path and a slash; nested ones' ignores too. */
 export async function ignoredPaths(
   git: Git,
   {store, ...checkout}: VersionedFolder
@@ -214,10 +213,6 @@ interface Saved {
   parent: string | null
 }
 
-/**
- * The tree a Snapshot of the folder would hold now, staged in its own index;
- * writes no commit or ref, and keeps no large file unless `keep`.
- */
 export async function folderTree(
   git: Git,
   {store, ...checkout}: VersionedFolder,
@@ -231,7 +226,6 @@ export async function folderTree(
   return stagedTree(git, store, checkout, keep)
 }
 
-/** Returns `parent` when nothing differs. */
 export async function commitFolder(
   git: Git,
   versioned: VersionedFolder,
@@ -255,7 +249,6 @@ export async function commitFolder(
   return commit
 }
 
-/** Returns `parent` when nothing differs. */
 export async function takeSnapshot(
   git: Git,
   versioned: VersionedFolder,
@@ -268,7 +261,6 @@ export async function takeSnapshot(
   })
 }
 
-/** Returns `parent` when nothing differs. */
 export async function takeUserEditSnapshot(
   git: Git,
   versioned: VersionedFolder,
@@ -305,10 +297,6 @@ export async function dropLinkSnapshot(
   await git({store}, ['update-ref', '-d', linkRef(workingCopyId)])
 }
 
-/**
- * Counts up to one past `most`. Makes the store first, which holds the default
- * excludes.
- */
 export async function countFiles(
   {git, entries}: {git: Git; entries: GitEntries},
   store: string,

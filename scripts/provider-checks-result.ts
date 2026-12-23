@@ -2,14 +2,12 @@ import {z} from 'zod'
 
 export type CheckStatus = 'passed' | 'failed' | 'not run'
 
-/** `not needed`: left out on purpose; passes only when no pin moved. */
 export type LiveCheckStatus = CheckStatus | 'not needed'
 
 const VERDICTS = ['holds', 'stale', 'not reviewed', 'not needed'] as const
 
 export interface Review {
   id: string
-  /** `not reviewed`: the review ran and gave no verdict. */
   verdict: (typeof VERDICTS)[number]
   reason: string
 }
@@ -19,7 +17,6 @@ export interface Result {
   pinChanges: string[]
   gatedFiles: string[]
   checks: {id: string; status: LiveCheckStatus}[]
-  /** Null for a run of every live test. */
   narrowed: {ran: string[]; notNeeded: number} | null
   retried: string[]
   reviews: Review[]

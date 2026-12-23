@@ -32,7 +32,6 @@ export interface WindowReading {
   percent: number
 }
 
-/** Reset times are known, so a window empties on time without a new read. */
 function percentAt({usedPercent, resetsAt}: UsageWindow, now: number) {
   return resetsAt !== null && Date.parse(resetsAt) <= now ? 0 : usedPercent
 }
@@ -69,7 +68,6 @@ function fullest(readings: WindowReading[]) {
   return top
 }
 
-/** Every window that limits every Model, and those that limit just this one. */
 export function tightestWindow(usage: Usage, modelName: string, now: number) {
   return fullest(
     readingsOf(usage, now).filter(({window}) => limits(window, modelName))
@@ -93,7 +91,6 @@ export function levelOf(percent: number): UsageLevel {
   return percent >= WARN_AT ? 'warn' : 'ok'
 }
 
-/** On usage credits a full window still lets Replies through, so it warns. */
 export function standingOf(usage: Usage, percent: number) {
   const level = levelOf(percent)
   const onCredits = usage.onCredits && level === 'limit'
@@ -104,7 +101,6 @@ export function standingOf(usage: Usage, percent: number) {
   }
 }
 
-/** Never "100%" short of the limit. */
 export function percentText(percent: number) {
   return percent >= LIMIT_AT
     ? 'Limit reached'
@@ -147,7 +143,6 @@ export function resetText(resetsAt: string, now: number) {
   return when(resetsAt, now, '')
 }
 
-/** "at 12:40pm", "tomorrow at 12:40pm" or "Mon at 12:40pm". */
 export function atTime(resetsAt: string, now: number) {
   return when(resetsAt, now, 'at')
 }
@@ -184,7 +179,6 @@ export function ago(updatedAt: string, now: number) {
   return days === 1 ? '1 day ago' : `${days} days ago`
 }
 
-/** A reset that has passed, or that the Provider didn't give, says nothing. */
 export function resetOf(window: UsageWindow, now: number) {
   const {resetsAt} = window
 
@@ -203,14 +197,12 @@ function phrase(window: UsageWindow) {
   return limitName(window) ?? 'the limit'
 }
 
-/** "82% of 5-hour", or "5-hour limit reached". */
 export function share({window, percent}: WindowReading) {
   return percent >= LIMIT_AT
     ? `${windowName(window)} limit reached`
     : `${percentText(percent)} of ${phrase(window)}`
 }
 
-/** "82% of 5-hour · resets 6:20pm", the way the Input spells it out. */
 export function summary(reading: WindowReading, now: number) {
   const reset = resetOf(reading.window, now)
 
@@ -224,7 +216,6 @@ export interface Limit {
   resetsAt: string
 }
 
-/** The Model is usable again only once the last of them resets. */
 function latestLimit(
   usage: Usage | null,
   now: number,
@@ -258,7 +249,6 @@ export function limitOnModel(
   return latestLimit(usage, now, window => limits(window, modelName))
 }
 
-/** Only a window that limits every Model holds the whole Provider. */
 export function providerLimit(usage: Usage | null, now: number) {
   return latestLimit(usage, now, ({model}) => model === null)
 }

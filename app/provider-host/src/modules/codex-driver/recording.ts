@@ -30,7 +30,6 @@ const ID =
 
 const USER_AGENT = /"userAgent":"[^"]*"/g
 
-/** The computer's name, as Codex's remote control reports it. */
 const HOST_NAME = JSON.stringify(os.hostname())
 
 function escaped(folder: string) {

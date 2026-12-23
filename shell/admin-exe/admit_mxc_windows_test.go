@@ -19,7 +19,6 @@ var (
 	getSecurityInfo = advapi32.NewProc("GetSecurityInfo")
 )
 
-// listen makes instances the way Node does.
 func listen(t *testing.T, name string, instances int, sa *syscall.SecurityAttributes) {
 	t.Helper()
 
@@ -60,8 +59,6 @@ func daclOf(t *testing.T, name string) string {
 	return daclText(t, sd)
 }
 
-// printed writes a DACL the way Windows prints one, which names some accounts
-// by alias, such as SY for SYSTEM.
 func printed(t *testing.T, sddl string) string {
 	t.Helper()
 
@@ -108,8 +105,6 @@ func TestAdmitMxcLetsAppPackagesReadAndWriteDataOnly(t *testing.T) {
 	}
 }
 
-// The user holds only what the entry for app packages grants, so a dial that
-// asks for more is refused, as it would be under MXC.
 func TestDialAsksForNoMoreThanAppPackagesGet(t *testing.T) {
 	user, err := currentUserSid()
 	if err != nil {

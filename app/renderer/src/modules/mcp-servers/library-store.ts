@@ -6,7 +6,6 @@ import {Store} from '@tanstack/react-store'
 
 export interface McpServersState {
   entries: McpServerEntry[]
-  /** The newest status of each server on each Provider. */
   status: McpServerStatus[]
   missingPrograms: McpMissingProgram[]
 }

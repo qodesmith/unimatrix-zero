@@ -22,9 +22,8 @@ interface AttachmentDirs {
 }
 
 /**
- * Hard-links a kept file into the Tree's folder: the store is hidden from the
- * Sandbox (ADR 0018). A copy gone from the store leaves a path that doesn't
- * open; any other failure throws.
+ * Hard-links into the Tree's folder, as the store is hidden from the Sandbox
+ * (ADR 0018). A copy gone from the store leaves a path that doesn't open.
  */
 function linked({store, treeLinks}: AttachmentDirs, kept: string) {
   const link = path.join(treeLinks, path.relative(store, kept))
@@ -114,9 +113,8 @@ function toHost(
 }
 
 /**
- * Plans the whole Thread at once: each file goes inline by its Provider's rules
- * and media budget, and keeps its path (ADR 0022). Every path the Model is
- * given is a link in the Tree's own folder, made here if it is missing.
+ * Plans the whole Thread at once: its files can share a media budget (ADR
+ * 0022).
  */
 export function hostAttachments(
   db: Pick<Database, 'select'>,

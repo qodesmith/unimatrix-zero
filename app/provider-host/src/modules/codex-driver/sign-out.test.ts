@@ -15,7 +15,6 @@ function signingOut(logout: () => Promise<ResponseOf<'account/logout'>>) {
   const signOut = createCodexSignOut({
     closeAppServers: async () => {
       steps.push('closing')
-      // An app-server takes a while to exit once its input ends.
       await new Promise(resolve => {
         setTimeout(resolve, 0)
       })

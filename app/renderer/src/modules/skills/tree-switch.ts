@@ -19,7 +19,6 @@ export type SkillSwitch = Extract<
 
 type TreeSwitch = SkillSwitch | Extract<Command, {type: 'tree.set-mcp-server'}>
 
-/** Says, in a toast of its own, each Skill it switched or left off. */
 export async function switchSkills(command: SkillSwitch) {
   const outcome = await bridge().send(command)
 

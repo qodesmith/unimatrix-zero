@@ -10,7 +10,6 @@ const EXTENDED = 0x4000
 const NAME_LENGTH = 0x0fff
 const STRICT_UTF8 = new TextDecoder('utf-8', {fatal: true})
 
-/** Version 4 names: the bytes of the last name to drop before the suffix. */
 function varint(data: Buffer, start: number) {
   let at = start
   let byte = data.readUInt8(at++)
@@ -58,10 +57,7 @@ function nameOf(
   }
 }
 
-/**
- * The nested repositories `git add` put in the index as gitlinks, read from
- * the index file itself (ADR 0030).
- */
+/** The gitlinks `git add` made, read from the index file itself (ADR 0030). */
 export function gitlinksIn(index: string, hashBytes: number): string[] {
   const data = fs.readFileSync(index)
   const version = data.readUInt32BE(4)
@@ -92,7 +88,6 @@ export function gitlinksIn(index: string, hashBytes: number): string[] {
   return gitlinks
 }
 
-/** Whether the index held any gitlink, each taken out. */
 export async function takeOutGitlinks(
   git: Git,
   target: {store: string; checkout: Checkout},

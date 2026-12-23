@@ -6,7 +6,6 @@ import {branchFoldersOf, folderOf} from './folder'
 import {instructionsIn} from './instructions'
 import {linkedFolderOf} from './working-copies'
 
-/** What the files section says of a Working copy, read as its Reply starts. */
 export function notesOf(
   db: Database,
   userData: string,

@@ -42,7 +42,6 @@ interface PromptInputProps {
   ref?: Ref<HTMLTextAreaElement>
 }
 
-/** What was typed after `sent` while main took it: the Input keeps that. */
 function unsent(text: string, sent: string) {
   return text.startsWith(sent) ? text.slice(sent.length) : text
 }

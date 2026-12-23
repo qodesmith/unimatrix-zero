@@ -12,10 +12,6 @@ import {
 } from '../window-drop'
 import {RestoreDialog} from './RestoreDialog'
 
-/**
- * Restores an Archive dropped on the window, opened by the system, or picked in
- * Settings.
- */
 export function RestoreProvider({children}: {children: ReactNode}) {
   const restore = useRestore()
   const over = useSyncExternalStore(subscribeFilesOver, filesOver)

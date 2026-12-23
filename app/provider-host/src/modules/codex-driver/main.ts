@@ -134,7 +134,6 @@ export function createCodexDriver({
     platform,
   })
 
-  /** On an app-server of its own: Codex keeps the tokens in `CODEX_HOME`. */
   async function mcpSignIn(
     {server: mcp, vendorProgram}: McpSignInRequest,
     openPage: (url: string) => void,

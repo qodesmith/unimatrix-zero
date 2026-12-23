@@ -54,9 +54,8 @@ export function ownModesHere(db: Reader): RestorePreview['ownModesHere'] {
 }
 
 /**
- * A restored Tree keeps its own mode when the global mode after the Restore
- * covers it, or the user keeps it, and its grants only when the user keeps
- * them (ADR 0023).
+ * A mode wider than the global one after the Restore, and any grants, stay only
+ * when the user keeps them (ADR 0023).
  */
 export function withKeptPermissions(
   tree: ArchivedTree,
@@ -80,9 +79,8 @@ export function withKeptPermissions(
 }
 
 /**
- * Switches the given Trees to the global mode, but only those the narrowing
- * prompt lists for this change and not ones the Restore writes, so a stale list
- * can't widen a Tree. Returns the ids switched.
+ * Skips a Tree the narrowing prompt doesn't list or the Restore writes, so a
+ * stale list can't widen one.
  */
 export function switchTreesToGlobal(
   tx: Writer,

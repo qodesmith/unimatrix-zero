@@ -320,7 +320,6 @@ interface RecordedSubagent {
   model: string | null
   tokens: number | null
   summary: string | null
-  /** Its tool calls by name, and its text, in order. */
   steps: string[]
 }
 
@@ -386,7 +385,6 @@ function addSubagentLine(
   if (speaking && own.success) addSubagentMessage(speaking, own.data)
 }
 
-/** Every Subagent a recording's `claude` started, in the order it started. */
 export function recordedSubagents(name: string) {
   const subagents = new Map<string, RecordedSubagent>()
 
@@ -403,7 +401,6 @@ const MainUsageSchema = z.looseObject({
   event: z.looseObject({type: z.literal('message_delta')}),
 })
 
-/** How many times the Reply's own messages report their usage. */
 export function recordedUsageCount(name: string) {
   return readRecording(name).filter(
     line =>

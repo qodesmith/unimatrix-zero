@@ -19,7 +19,6 @@ interface ReportProblemButtonProps {
   variant?: ComponentProps<typeof Button>['variant']
 }
 
-/** "Report a problem…" and its dialog, which is read afresh each time. */
 export function ReportProblemButton({
   reportFor,
   size,

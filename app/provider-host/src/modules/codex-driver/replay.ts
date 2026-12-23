@@ -124,8 +124,6 @@ export const FakeCodexRunSchema = z.strictObject({
     .nullable(),
 })
 
-// Like `codex`, resumes or forks only a thread with a rollout under `sessions/`, and a revert
-// points its new rollout into the old one. Exits on settings the recording didn't see.
 const SCRIPT = `
 import fs from 'node:fs'
 import path from 'node:path'

@@ -10,7 +10,6 @@ import {useConnectionsStore} from '../use-connections'
 import {askToRefresh} from './actions'
 import {initialUsageRefresh} from './machine'
 
-/** Shared by every ⟳ for the Provider: a failed one shows on each. */
 export function useUsageRefresh(provider: ProviderId) {
   const store = useConnectionsStore()
 

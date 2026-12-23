@@ -107,7 +107,6 @@ export function writeWindowsGitWrapper(
   }
 }
 
-/** Linux's: a Mac runs the developer folder's script instead. */
 export function writeGitWrapper(folder: string, gitProgram: string) {
   writeScript(
     path.join(folder, 'git'),

@@ -29,7 +29,6 @@ function pluginOf({namespace}: SkillConfig) {
   return namespace === null ? null : claudePluginName(namespace)
 }
 
-/** `library`, unless one of the user's Plugins has that name in any case. */
 function libraryName(skills: SkillConfig[]) {
   const taken = new Set(skills.map(skill => pluginOf(skill)?.toLowerCase()))
   let name = LIBRARY_PLUGIN
@@ -41,7 +40,6 @@ function libraryName(skills: SkillConfig[]) {
   return name
 }
 
-/** One per name Claude puts before a Skill's, `library` for none. */
 function pluginsOf(skills: SkillConfig[]): SkillPlugin[] {
   const library = libraryName(skills)
   const byPlugin = new Map<string, SkillConfig[]>()
@@ -93,8 +91,7 @@ function buildPlugin(
 
 /**
  * `claude` runs a plugin folder's hooks and loads its other parts, so it never
- * gets the user's: only links to the Tree's Skills, in plugins of the app's
- * named as Codex names them. `allowed` names each Skill as `claude` does.
+ * gets the user's: only links to the Tree's Skills, in plugins of the app's.
  */
 export function skillSet(
   skills: SkillConfig[],
@@ -124,7 +121,6 @@ export function skillSet(
   } catch (error) {
     fs.rmSync(building, {recursive: true, force: true})
 
-    // Another Reply built the same set first.
     if (!fs.existsSync(set)) throw error
   }
 

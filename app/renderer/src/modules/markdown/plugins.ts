@@ -71,10 +71,6 @@ const math: MathPlugin = {
 
 const pluginsByCodeTheme = new Map<string, PluginConfig>()
 
-/**
- * The code plugin for `theme`'s light and dark code themes, which the page's
- * `data-mode` picks between. A name Shiki doesn't ship takes Hearth's.
- */
 export function pluginsFor(theme: Theme): PluginConfig {
   const themes: [BundledTheme, BundledTheme] = [
     codeTheme(theme, 'light'),
@@ -94,7 +90,6 @@ export function pluginsFor(theme: Theme): PluginConfig {
 
 const DIAGRAM = /^[ \t]*(?:```|~~~)[ \t]*mermaid\b/mu
 
-/** Matches an unfinished fence too. */
 export function hasDiagram(markdown: string) {
   return DIAGRAM.test(markdown)
 }
@@ -180,7 +175,6 @@ export async function loadMermaid(): Promise<CreateMermaid> {
 
 let latest: {key: string; plugin: DiagramPlugin} | null = null
 
-/** Built again only when the colors Mermaid is handed change. */
 export function themedMermaid(
   create: CreateMermaid,
   shown: ShownTheme

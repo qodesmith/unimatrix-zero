@@ -22,7 +22,6 @@ async function renderApp(main: FakeMain) {
   return render(<App />, {wrapper: FullHeight})
 }
 
-/** Main never answers `storage.figure`. */
 function neverFigures(main: FakeMain) {
   globalThis.window.uz = {
     ...main,

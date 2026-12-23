@@ -64,7 +64,6 @@ type DeleteRequest = Parameters<ProviderDriver['deleteSessions']>[0]
 
 type ForgetRequest = Parameters<ProviderDriver['forgetSessions']>[0]
 
-/** A Stop after the Reply's own turn completed still cut its Subagents short. */
 function stoppedIf(cutShort: boolean, finished: RunFinished): RunFinished {
   return cutShort && finished.status === 'complete'
     ? {...finished, status: 'stopped'}
@@ -309,7 +308,6 @@ export function createCodexReplies(deps: CodexRepliesDeps) {
 
         if (asking.took(notification)) continue
 
-        // Other threads' notifications arrive here too, and a resume repeats the last turn's token count.
         const owner = subagents.track(notification)
 
         if (owner === null) continue

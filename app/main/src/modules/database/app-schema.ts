@@ -10,12 +10,9 @@ export const providers = sqliteTable(
     email: text('email').notNull(),
     plan: text('plan').notNull(),
     connectedAt: integer('connected_at', {mode: 'timestamp_ms'}).notNull(),
-    /** Set when the sign-in ends; cleared by signing in again. */
     signedOutAt: integer('signed_out_at', {mode: 'timestamp_ms'}),
-    /** Set with `signedOutAt`: a Reply found it expired, or the user signed out. */
     signedOutBy: text('signed_out_by', {enum: ['expiry', 'user']}),
     models: text('models', {mode: 'json'}).notNull().default([]),
-    /** Null until the signed-in account's usage is first read. */
     usage: text('usage', {mode: 'json'}),
   },
   table => [uniqueIndex('providers_provider').on(table.provider)]

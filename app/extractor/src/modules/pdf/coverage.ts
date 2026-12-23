@@ -105,7 +105,6 @@ function areaOnPage(matrix: Matrix, view: number[]) {
   return width > 0 && height > 0 ? width * height : 0
 }
 
-/** Overlaps count twice. */
 export function imageCoverage(operators: PDFOperatorList, view: number[]) {
   const [left = 0, bottom = 0, right = 0, top = 0] = view
   const pageArea = (right - left) * (top - bottom)

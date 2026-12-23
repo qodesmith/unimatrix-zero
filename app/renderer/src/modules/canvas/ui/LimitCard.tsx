@@ -18,7 +18,6 @@ interface LimitCardProps {
   children: ReactNode
 }
 
-/** Picking a Model only switches it; the draft waits behind the card. */
 export function LimitCard({
   treeId,
   stopReplyId,

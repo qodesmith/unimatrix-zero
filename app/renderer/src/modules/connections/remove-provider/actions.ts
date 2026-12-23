@@ -11,14 +11,12 @@ interface RemoveInput {
   send: (event: RemoveEvent) => void
 }
 
-/** Removing works without the count, so a refusal to count shows nothing. */
 export async function countRunning({count, send}: CountInput) {
   const counted = await count()
 
   if (counted.ok) send({type: 'counted', count: counted.value.count})
 }
 
-/** `PROVIDER_STATUS` puts the tab back to Connect. */
 export async function removeProvider({remove, send}: RemoveInput) {
   const outcome = await remove()
 

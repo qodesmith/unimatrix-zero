@@ -19,7 +19,6 @@ interface ReplyHeaderProps {
   children?: ReactNode
 }
 
-/** Its Context size drawer covers the nearest positioned ancestor. */
 export function ReplyHeader({
   reply,
   className,

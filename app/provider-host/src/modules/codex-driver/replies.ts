@@ -48,7 +48,6 @@ function toolItemOf(item: Item): ToolItem | null {
 
 const NOT_IN_NAMES = /[^\w-]/gu
 
-/** An MCP tool goes by the name Claude gives it, so both read the same. */
 function toolNameOf(item: ToolItem) {
   return item.type === 'mcpToolCall'
     ? `mcp__${item.server.replaceAll(NOT_IN_NAMES, '_')}__${item.tool.replaceAll(NOT_IN_NAMES, '_')}`
@@ -126,10 +125,6 @@ export function turnOf(notification: Notification) {
   return notification.params.turnId
 }
 
-/**
- * A finished message's text replaces what streamed; reasoning is never kept.
- * A Subagent's mapper tags all it can with the Subagent.
- */
 export function createReplyMapper(
   replyIds: ReplyIds,
   workingCopy: string,

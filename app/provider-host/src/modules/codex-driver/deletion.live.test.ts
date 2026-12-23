@@ -1,4 +1,3 @@
-/** Needs a real plan and the env `bun run provider-checks` sets. */
 import type {
   ReplyRecorded,
   SessionRef,

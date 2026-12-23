@@ -17,7 +17,6 @@ function archivedTurns(tree: ArchivedTree) {
   ])
 }
 
-/** Null when the Tree isn't here. */
 function localTurns(db: Reader, treeId: string) {
   const tree = db
     .select({id: trees.id})
@@ -43,7 +42,6 @@ function localTurns(db: Reader, treeId: string) {
   return new Set(ids.map(({id}) => id))
 }
 
-/** The Thread in this computer's Linked folder, when the Archive has it. */
 export function keptLinkOf(db: Reader, tree: ArchivedTree): KeptLink | null {
   const local = db.select().from(trees).where(eq(trees.id, tree.id)).get()
 

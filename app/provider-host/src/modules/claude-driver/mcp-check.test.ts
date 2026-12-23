@@ -66,7 +66,6 @@ function fakeRunning(reads: (Listed[] | Promise<Listed[]>)[]) {
   return {running, seen}
 }
 
-/** Each `claude` started gets the next of `runs`. */
 function fakeClaudes(...runs: ReturnType<typeof fakeRunning>[]) {
   const left = [...runs]
 

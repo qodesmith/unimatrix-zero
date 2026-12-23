@@ -25,7 +25,6 @@ import {holding, newestReply} from './working-copies'
 
 const {trees, replies, workingCopies} = schema
 
-/** Past this, after excludes, a folder is too large to snapshot each Reply. */
 export const MOST_LINKED_FILES = 50_000
 
 const NOT_A_FOLDER = 'That isn’t a folder Unimatrix Zero can open.'
@@ -53,7 +52,6 @@ function tooMany(most: number) {
   return `That folder has more than ${most.toLocaleString('en-US')} files, too many for Unimatrix Zero to keep a copy of each Reply’s files. Pick a smaller folder, such as the folder of one project.`
 }
 
-/** Rebuilt by macOS in every folder it shows; each folder keeps its own. */
 const MAC_FOLDER_FILE = '.DS_Store'
 
 const USERS_GIT = '.git'
@@ -69,7 +67,7 @@ export interface LinkingDeps {
   db: Database
   userData: string
   desktop: Pick<Desktop, 'pickFolder'>
-  /** The app's `git`; throws while it isn't in place. */
+  /** Throws while the app's `git` isn't in place. */
   program: () => string
   queue: <T>(treeId: string, work: () => Promise<T>) => Promise<T>
   report: (error: Error) => void
@@ -111,10 +109,6 @@ function holdsNothingOrGone(folder: string) {
   )
 }
 
-/**
- * The entries of a folder that can take the Thread's files, each the
- * folder's own; null when it holds files, or a `.git` the Thread's do too.
- */
 function ownEntriesOf(folder: string, threadFolder: string | null) {
   const entries = fs.readdirSync(folder)
 
@@ -160,10 +154,6 @@ function refuseTaken(db: Writer, treeId: string, folder: string) {
   }
 }
 
-/**
- * One entry at a time, so a failure part way leaves each whole somewhere.
- * `kept` stays where it is.
- */
 async function moveInto(
   from: string,
   to: string,
@@ -446,7 +436,6 @@ export function createLinking(deps: LinkingDeps) {
       return link({...request, folder}, false)
     },
 
-    /** One way, into a new or empty folder only. */
     moveFilesToFolder: async (request: WorkInFolderRequest) => {
       const folder =
         request.folder ?? (await deps.desktop.pickFolder('Move Here'))

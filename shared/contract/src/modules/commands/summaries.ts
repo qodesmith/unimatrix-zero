@@ -4,7 +4,6 @@ import {z} from 'zod'
 
 const summaryOf = {treeId: z.uuid(), target: SummaryTargetSchema}
 
-/** With `model` null, main picks the default for the target. */
 const SummaryPlanCommand = z.strictObject({
   type: z.literal('summary.plan'),
   ...summaryOf,
@@ -13,19 +12,13 @@ const SummaryPlanCommand = z.strictObject({
 
 const SummaryPlanResult = z.strictObject({
   model: ModelChoiceSchema,
-  /** Roughly how many tokens the AI reads, every part together. */
   tokens: z.int().nonnegative(),
   parts: z.int().positive(),
-  /**
-   * True when the AI reads a fork of the Reply's own session; false when it
-   * reads the conversation as text, which the re-read note warns of.
-   */
   forksSession: z.boolean(),
 })
 
 export type SummaryPlan = z.infer<typeof SummaryPlanResult>
 
-/** A Retry starts again under a new `summaryId`. */
 const SummaryStartCommand = z.strictObject({
   type: z.literal('summary.start'),
   summaryId: z.uuid(),
@@ -44,7 +37,6 @@ const SummarySaveCommand = z.strictObject({
   summaryId: z.uuid(),
 })
 
-/** Stops the run if it's still going, and forgets its text. */
 const SummaryCloseCommand = z.strictObject({
   type: z.literal('summary.close'),
   summaryId: z.uuid(),

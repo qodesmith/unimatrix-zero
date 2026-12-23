@@ -5,7 +5,6 @@ import {FolderIcon} from 'lucide-react'
 
 interface MoveToCollectionItemsProps {
   collections: readonly Collection[]
-  /** Where the Trees already are, if they share one place. */
   current: string | null | undefined
   onMove: (collectionId: string | null) => void
 }

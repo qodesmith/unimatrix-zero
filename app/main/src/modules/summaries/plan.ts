@@ -4,13 +4,9 @@ import type {OneShotFork} from '@uz/contract/host'
 import {outlineUnits} from '#modules/exports/main'
 
 export interface PlannedPart {
-  /** Empty for a fork, which reads the Reply's own session instead. */
   text: string
-  /** The part whose summary this one reads first. */
   parent: number | null
-  /** How many Forks lie above the Branch it reads. */
   depth: number
-  /** The outline's name for the Branch it reads, such as `1.2`. */
   branch: string | null
   fork?: OneShotFork
 }
@@ -41,17 +37,12 @@ function joined(units: string[]) {
   return units.join(BETWEEN)
 }
 
-/**
- * Where to cut `text` so the piece before stays within `room`, at a space if
- * one is near.
- */
 function cutAt(text: string, room: number) {
   const space = text.slice(0, room + 1).search(/\s\S*$/)
 
   return space > 0 ? space : room
 }
 
-/** Packs units in order, keeping each whole unless it alone is too big. */
 function chunked(units: string[], budget: number) {
   const limit = budget * CHARACTERS_PER_TOKEN
   const chunks: string[] = []
@@ -103,7 +94,6 @@ function tokensOf(parts: PlannedPart[]) {
 
 type Placement = Pick<PlannedPart, 'parent' | 'depth' | 'branch'>
 
-/** Each chunk reads the summary of the one before it. */
 function chain(
   parts: PlannedPart[],
   chunks: string[],
@@ -120,10 +110,8 @@ function chain(
 }
 
 interface ThreadToPlan {
-  /** The Thread's Markdown units: its header, then each Turn. */
   units: string[]
   budget: number
-  /** The Reply's own session, when the summary runs on the Reply's own Model. */
   fork: OneShotFork | null
   contextSize: number | null
 }
@@ -148,10 +136,6 @@ export function planThread({
   return {parts, tokens: tokensOf(parts), forksSession: false}
 }
 
-/**
- * Cut at Forks: a Branch that fits is one part; one that doesn't reads its
- * Turns down to its Fork in order, then each of its Branches the same way.
- */
 export function planTree(root: OutlineBranch, budget: number): ReadingPlan {
   const parts: PlannedPart[] = []
 

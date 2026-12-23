@@ -24,7 +24,6 @@ interface ReplySnapshotsDeps {
   report: (error: Error) => void
 }
 
-/** Each Reply's Snapshot: its Working copy's files as the Reply finished. */
 export function createReplySnapshots({
   db,
   git,
@@ -87,7 +86,6 @@ export function createReplySnapshots({
     if (files) publish({type: 'FILES_CHANGED', treeId, replyId, files})
   }
 
-  /** A Snapshot that fails never fails the Reply or the Turns it belongs to. */
   async function snapshotReporting(
     treeId: string,
     replyId: string,

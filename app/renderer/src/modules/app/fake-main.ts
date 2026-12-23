@@ -88,7 +88,6 @@ interface Saved extends FakeSearch {
   skillFolders?: SkillFolderEntry[]
   plugins?: PluginEntry[]
   layout?: Partial<Layout>
-  /** By Reply id. */
   snapshots?: Record<string, FakeSnapshot>
   fileDetails?: Record<string, Partial<TreeFileDetails>>
   pickedFolders?: string[]

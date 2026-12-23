@@ -12,7 +12,6 @@ interface Addition {
   dropped: McpDropped[]
 }
 
-/** The dialog an add came from, which shows its refusal. */
 type Step = 'form' | 'review'
 
 export type AdditionState =
@@ -24,10 +23,8 @@ export type AdditionState =
       file: string | null
       dropped: McpDropped[]
     }
-  /** `draft`: what the form starts with, as the user last typed it. */
   | {status: 'drafting'; draft: McpServerDraft | null}
   | {status: 'importing'; from: McpImportSource}
-  /** `back`: the server typed by hand that Cancel returns to the form with. */
   | ({status: 'reviewing'; back: McpServerDraft | null} & Addition)
   | ({status: 'adding'; step: Step | 'none'} & Addition)
   | ({status: 'refused'; step: Step; error: string} & Addition)

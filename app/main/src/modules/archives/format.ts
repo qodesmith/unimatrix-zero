@@ -12,9 +12,8 @@ export const ARCHIVE_FORMAT_ID = 'unimatrix-zero-archive'
 export const ARCHIVE_FORMAT_VERSION = 3
 
 /**
- * This, the Permission modes and the grants below are written out, not
- * imported from the contract: a new value in the app then fails the typecheck
- * in `document.ts` until the format decides how to hold it.
+ * Written out here, like the modes and grants below, so a new contract value
+ * fails the typecheck in `document.ts` until the format decides how to hold it.
  */
 const ArchivedReplyStatusSchema = z.enum([
   'streaming',
@@ -55,11 +54,6 @@ const SHRUNK_EXTENSIONS = {
   'image/jpeg': 'jpg',
 } as const satisfies Record<z.infer<typeof ShrunkMediaTypeSchema>, string>
 
-/**
- * The manifest is written last. `store.bundle` is absent while its Tree has no
- * Snapshot, and the app-data files are only in an Archive of everything
- * (ADR 0011).
- */
 export const ARCHIVE_PATHS = {
   manifest: 'manifest.json',
   tree: (treeId: string) => `trees/${treeId}/tree.json`,
@@ -84,7 +78,6 @@ const Timestamp = z.iso.datetime()
 
 const ArchivedAttachmentSchema = z.strictObject({
   id: z.uuid(),
-  /** Null for an attached folder, which is kept by its path alone. */
   sha256: Sha256.nullable(),
   name: z.string(),
   mediaType: z.string(),
@@ -105,15 +98,10 @@ const ArchivedPromptSchema = z.strictObject({
   parentReplyId: z.uuid().nullable(),
   text: z.string(),
   userEdit: z.array(z.unknown()),
-  /** Attachment ids, in the order the Prompt shows them. */
   attachmentIds: z.array(z.uuid()),
   createdAt: Timestamp,
 })
 
-/**
- * `content`, `subagents` and `failure` are the app's own JSON, copied as
- * stored.
- */
 const ArchivedReplySchema = z.strictObject({
   id: z.uuid(),
   promptId: z.uuid(),
@@ -172,8 +160,8 @@ const ArchivedSessionSchema = z.strictObject({
 export type ArchivedSession = z.infer<typeof ArchivedSessionSchema>
 
 /**
- * The library Skill, Plugin and MCP server switches point at this computer's
- * library rows, so the Archive leaves them out.
+ * Leaves out the library Skill, Plugin and MCP server switches: they point at
+ * this computer's library rows.
  */
 export const ArchivedTreeSchema = z.strictObject({
   id: z.uuid(),
@@ -191,15 +179,14 @@ export const ArchivedTreeSchema = z.strictObject({
   }),
   setupCommand: z.string().nullable(),
   /**
-   * Null while it follows the global mode. A version 2 Archive has neither
-   * this nor the grants, so each of its Trees follows the global mode.
+   * Null follows the global mode, as for a version 2 Archive, which has neither
+   * this nor the grants.
    */
   permissionMode: ArchivedPermissionModeSchema.nullable().default(null),
   grants: z.array(ArchivedGrantSchema).default([]),
   linkedFolder: z
     .strictObject({path: z.string(), sync: z.boolean()})
     .nullable(),
-  /** Every System prompt text the Tree and its Replies point at, by id. */
   systemPrompts: z.array(z.strictObject({id: z.uuid(), text: z.string()})),
   prompts: z.array(ArchivedPromptSchema),
   replies: z.array(ArchivedReplySchema),
@@ -239,7 +226,6 @@ export const ArchivedSessionLineSchema = z.discriminatedUnion('kind', [
 
 export type ArchivedSessionLine = z.infer<typeof ArchivedSessionLineSchema>
 
-/** Parsing drops the fields that only this computer's list has. */
 export const ArchivedSystemPromptLibrarySchema = z.array(
   SystemPromptEntrySchema.omit({preset: true}).strip()
 )
@@ -248,14 +234,12 @@ export const ArchivedThemesSchema = z.array(
   ThemeEntrySchema.omit({builtIn: true}).strip()
 )
 
-/** Every JSON document an Archive holds but the manifest. */
 export type ArchiveDocument =
   | ArchivedTree
   | Settings
   | z.infer<typeof ArchivedSystemPromptLibrarySchema>
   | z.infer<typeof ArchivedThemesSchema>
 
-/** Every entry but the manifest, hashed as it was written. */
 const ArchivedFileSchema = z.strictObject({
   path: z.string(),
   size: BytesSchema,
@@ -267,10 +251,6 @@ export const ArchiveManifestSchema = z.strictObject({
   version: z.int().positive(),
   kind: z.enum(['tree', 'everything']),
   createdAt: Timestamp,
-  /**
-   * The app's data folder where the Archive was made, which Provider sessions
-   * name in each attachment's path. Null for a version 1 Archive.
-   */
   dataFolder: z.string().nullable(),
   trees: z.array(z.strictObject({id: z.uuid(), title: z.string().nullable()})),
   files: z.array(ArchivedFileSchema),

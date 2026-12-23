@@ -15,11 +15,7 @@ const FINISHED: Record<
   Exclude<SubagentStatus, 'running'>
 > = {completed: 'complete', failed: 'failed', stopped: 'stopped'}
 
-/**
- * Turns `claude`'s task events and a Subagent's own messages into events
- * tagged with its id, so none of it reaches the Reply's content or Context
- * size. `claude` streams no deltas for a Subagent: each message is whole.
- */
+/** `claude` streams no deltas for a Subagent: each message is whole. */
 export function createSubagentMapper(ids: ReplyIds, workingCopy: string) {
   const started = new Set<string>()
   const modeled = new Set<string>()
@@ -135,7 +131,6 @@ export function createSubagentMapper(ids: ReplyIds, workingCopy: string) {
   return {
     onSystem,
 
-    /** One with a `parent_tool_use_id`: a Subagent's own message. */
     onMessage(message: SDKMessage): ContentEvent[] {
       const subagentId = 'agent_id' in message ? message.agent_id : undefined
 

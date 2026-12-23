@@ -8,10 +8,8 @@ import {z} from 'zod'
 
 const DISK_FULL = /ENOSPC|no space left|disk (?:is )?full/i
 
-/** OpenAI's wording, assumed the same for Claude Code; no typed code marks it. */
 const NEEDS_APP_UPDATE = /requires a newer version of (?:Codex|Claude Code)\b/i
 
-/** Codex counts chars as Unicode code points, summed over the request's text. */
 export const RefusalSchema = z.looseObject({
   input_error_code: z.string().optional(),
   max_chars: z.number().int().nonnegative().optional().catch(undefined),
@@ -29,7 +27,6 @@ export class RequestRefused extends Error {
   }
 }
 
-/** A throttle or an overload: the server answered, so the connection is fine. */
 export function isBusyStatus(status: number | null) {
   return status === 429 || status === 529
 }
@@ -74,10 +71,6 @@ const CLAUDE_ACCOUNT_FAILURES: Partial<
   verification_required: 'needs-verification',
 }
 
-/**
- * Typed in Codex's protocol; the pinned Codex sends neither (`signed-out` in
- * codex-driver).
- */
 const UnauthorizedSchema = z.union([
   z.literal('unauthorized'),
   z.record(z.string(), z.looseObject({httpStatusCode: z.literal(401)})),
@@ -103,7 +96,6 @@ function byWording(message: string): RunFailure {
   return {code: 'provider-error', message}
 }
 
-/** A failure that came with no typed fields, such as a throw. */
 export function failureOf(message: string, refusal?: Refusal): RunFailure {
   if (refusal?.input_error_code !== 'input_too_large') return byWording(message)
 

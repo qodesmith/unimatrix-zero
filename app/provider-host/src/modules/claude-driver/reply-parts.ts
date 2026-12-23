@@ -28,7 +28,6 @@ function resultText(content: ToolResultContent) {
     .join('\n')
 }
 
-/** The results in a user message for the tool calls in `known`. */
 export function toolResultsOf(
   {message}: SDKUserMessage,
   known: ReadonlySet<string>,
@@ -51,7 +50,6 @@ export function toolResultsOf(
   )
 }
 
-/** What an edit outside the Tree's files writes, or null for any other call. */
 export function notVersionedPaths(part: ToolUse, workingCopy: string) {
   const input = ToolInputSchema.safeParse(part.input)
 

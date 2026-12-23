@@ -101,7 +101,6 @@ export function createClaudeReplies(deps: ClaudeRepliesDeps) {
     },
   })
 
-  /** On an open `claude`; a new one only when the user asked. */
   async function readUsage(vendorProgram: SignInRequest, asked: boolean) {
     const warmSession = warm.any()
 
@@ -216,7 +215,6 @@ export function createClaudeReplies(deps: ClaudeRepliesDeps) {
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error)
 
-      // Once heard, the only thing that throws is `claude` going away.
       return {failure: heard ? crashed(message) : failureOf(message), heard}
     } finally {
       unstoppable?.()
@@ -296,7 +294,6 @@ export function createClaudeReplies(deps: ClaudeRepliesDeps) {
     }
   }
 
-  /** Exact restore first, then a new session told the Thread (ADR 0001). */
   async function* answer(
     request: ReplyRequest,
     mapper: Mapper,

@@ -13,7 +13,6 @@ import {exists, originalPath, shrunkPath} from './originals'
 
 const {attachments, promptAttachments, prompts} = schema
 
-/** Fills a new file at `target` with the archived bytes. */
 type WriteRestored = (target: string) => Promise<void>
 
 interface RestoringDeps {
@@ -36,7 +35,6 @@ async function writeNew(dir: string, target: string, write: WriteRestored) {
   }
 }
 
-/** A second name is a hard link to the first, or a copy where links fail. */
 async function nameAgain(kept: string, target: string) {
   if (await exists(target)) return
 
@@ -48,7 +46,6 @@ async function nameAgain(kept: string, target: string) {
 }
 
 export function createRestoring({db, dir, extract}: RestoringDeps) {
-  /** Each file under every archived name, as attaching it would have. */
   async function restoreOriginal(
     sha256: string,
     names: string[],
@@ -73,10 +70,6 @@ export function createRestoring({db, dir, extract}: RestoringDeps) {
     await writeNew(dir, shrunkPath(dir, shrunk.sha256, shrunk.mediaType), write)
   }
 
-  /**
-   * An Archive holds no Extraction, so each restored file is read again.
-   * One whose file is gone stays without, as a missing attachment does.
-   */
   async function rebuildExtractions(treeIds: string[]) {
     if (treeIds.length === 0) return
 

@@ -74,10 +74,8 @@ export interface RestoreDeps {
   themes: Pick<Themes, 'list'>
   desktop: Pick<Desktop, 'pickFile'>
   droppedPath: (fileId: string) => string | null
-  /** Gives a path the system opened the app with an id, as a dropped file. */
   register: (file: string) => string | null
   publish: (event: AppEvent) => void
-  /** The Providers' own copies of sessions this computer had, now replaced. */
   forgetSessions: (sessions: ArchivedSession[]) => void
   onFailure: (error: Error) => void
   freeSpace?: (folder: string) => Promise<number>
@@ -102,10 +100,7 @@ async function treesOf(reader: ArchiveReader) {
   return read
 }
 
-/**
- * The files these Trees and the Settings unzip to, each attachment and session
- * once, plus a copy of each store as it is fetched.
- */
+/** Counts each bundle twice: unzipped, and again as its store is fetched. */
 function bytesNeeded(
   reader: ArchiveReader,
   writing: ArchivedTree[],
@@ -162,12 +157,10 @@ async function reading<T>(
   }
 }
 
-/** Shows what a Restore would write, then writes the choices made (ADR 0011). */
 export function createRestore(deps: RestoreDeps) {
   const {db, userData, treeFiles, attachments, publish, now} = deps
   const freeSpace = deps.freeSpace ?? freeOn
   const opened = new Map<string, string>()
-  /** Opened by the system, waiting for the window to ask for its preview. */
   const waiting = new Set<string>()
 
   function announceWaiting() {
@@ -289,7 +282,6 @@ export function createRestore(deps: RestoreDeps) {
     publish({type: 'THEMES_CHANGED', themes: deps.themes.list()})
   }
 
-  /** A file that can't be read again stays without, as when it was added. */
   async function rebuildExtractions(writing: ArchivedTree[]) {
     try {
       await attachments.rebuildExtractions(writing.map(({id}) => id))
@@ -405,7 +397,6 @@ export function createRestore(deps: RestoreDeps) {
   }
 
   return {
-    /** Its `fileId` is null when the user cancels the open dialog. */
     async pick() {
       const file = await deps.desktop.pickFile({
         name: 'Archive',
@@ -415,7 +406,6 @@ export function createRestore(deps: RestoreDeps) {
       return {fileId: file === null ? null : deps.register(file)}
     },
 
-    /** A double-clicked Archive, or one the app was started with. */
     systemOpened(file: string) {
       if (!file.toLowerCase().endsWith(ARCHIVE_EXTENSION)) return
 
@@ -427,7 +417,6 @@ export function createRestore(deps: RestoreDeps) {
       announceWaiting()
     },
 
-    /** A window that connects late still hears of each Archive waiting. */
     windowConnected: announceWaiting,
 
     async open(fileId: string) {

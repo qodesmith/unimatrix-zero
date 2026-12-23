@@ -30,7 +30,6 @@ export {RELOAD_GUARD_MS, watchRendererCrashes} from './renderer-crashes'
 interface DiagnosticsOptions {
   folder: string
   about: About
-  /** Where main's own code lies, as its stack lines name it. */
   roots: string[]
   now: () => Date
 }
@@ -52,7 +51,6 @@ type Recorded = Omit<
 
 const NOT_RECORDED = 'not-recorded'
 
-/** How long a command still says what the user was doing. */
 const LAST_COMMAND_MS = 60_000
 
 const NO_ERROR = {errorClass: null, code: null, causes: [], frames: []}
@@ -63,7 +61,6 @@ const COULDNT_READ = `Diagnostics couldn’t be read. ${TRY_AGAIN}`
 
 const COULDNT_CLEAR = `Diagnostics couldn’t be cleared. ${TRY_AGAIN}`
 
-/** A read or a clear the user asked for fails in words they can act on. */
 function asked<T>(run: () => T, failure: string): T {
   try {
     return run()
@@ -72,7 +69,6 @@ function asked<T>(run: () => T, failure: string): T {
   }
 }
 
-/** Diagnostics never stop main: a write that fails goes to stderr. */
 function tried<T>(run: () => T, fallback: T): T {
   try {
     return run()
@@ -83,7 +79,6 @@ function tried<T>(run: () => T, fallback: T): T {
   }
 }
 
-/** Call as early in the launch as it can run: it marks the launch. */
 export function startDiagnostics({
   folder,
   about,
@@ -186,21 +181,17 @@ export function startDiagnostics({
   return {
     about,
 
-    /** Call once the database is open: until then, entries record no Settings. */
     readFrom(opened: ReportReader) {
       reader = opened
       markSettings()
     },
 
-    /** Keeps the launch marker's Settings current, for an unclean quit. */
     settingsSaved: markSettings,
 
-    /** Every command the window sends, so an entry can say what it was doing. */
     commandSent(type: string) {
       if (tellsWhatUserWasDoing(type)) sent = {type, at: now().getTime()}
     },
 
-    /** The window's last command in the minute before now, if there was one. */
     lastCommand,
 
     entries,
@@ -255,7 +246,7 @@ export function startDiagnostics({
       )
     },
 
-    /** The host's own status shows its Band once restarts run out. */
+    /** Leaves `crash` alone: the host's own status shows its Band. */
     hostCrashed(provider: ProviderId, code: number) {
       record({
         process: 'provider-host',
@@ -291,7 +282,6 @@ export function startDiagnostics({
       )
     },
 
-    /** The launch marker stays: it isn't an entry. */
     clear: () => asked(() => store.clear(), COULDNT_CLEAR),
 
     crash: () => crash,

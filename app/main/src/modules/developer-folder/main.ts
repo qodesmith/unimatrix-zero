@@ -61,10 +61,7 @@ export function writeDeveloperFolder(
   writeScript(path.join(folder, 'usr', 'bin', 'xcrun'), xcrunScript(gitProgram))
 }
 
-/**
- * Writes the folders `claude` and Codex reach the app's `git` through. Call it
- * before any host starts, so the stubs find the script.
- */
+/** Call before any host starts, so the stubs find the script. */
 export function writeProgramFolders(
   machine: Machine,
   gitTarget: ProgramTarget | null,

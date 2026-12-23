@@ -23,7 +23,6 @@ const USER_DATA_FOLDER = 'unimatrix-zero'
 
 const appEvents: NodeJS.EventEmitter = app
 
-/** A test build runs from a harness, in a folder the harness names. */
 const testUserData = __UZ_TEST_BUILD__
   ? process.env.UZ_TEST_USER_DATA
   : undefined
@@ -112,9 +111,8 @@ function answerMain({bundlesDir, info, manifest}: Chosen) {
 }
 
 /**
- * A first launch outside `/Applications` moves the app there, which relaunches
- * it. No bundle runs first: main must register its schemes before `ready`, and
- * the move needs `ready`.
+ * No bundle runs before the move: main must register its schemes before
+ * `ready`, and the move needs `ready`.
  */
 function movesToApplications({first}: Chosen) {
   if (
@@ -142,7 +140,6 @@ function moveToApplications() {
 
   if (moved) return
 
-  // Main can't start in this process, which is past `ready`.
   app.relaunch()
   app.exit(0)
 }

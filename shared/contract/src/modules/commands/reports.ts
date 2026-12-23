@@ -7,7 +7,6 @@ import {z} from 'zod'
 
 import {OpenTreeSchema} from './open-tree'
 
-/** A problem from Diagnostics, by its fingerprint, or none at all. */
 export const ReportProblemChoiceSchema = z.union([
   FingerprintSchema,
   z.literal('none'),
@@ -15,23 +14,14 @@ export const ReportProblemChoiceSchema = z.union([
 
 export type ReportProblemChoice = z.infer<typeof ReportProblemChoiceSchema>
 
-/**
- * What the user picked and wrote, and what only the window knows about the
- * open Tree: main assembles the Report from it.
- */
 const ReportRequestSchema = z.strictObject({
   problem: ReportProblemChoiceSchema,
-  /** Main strips control characters and trims it. */
   description: z.string().max(DESCRIPTION_MAX_LENGTH),
   ...OpenTreeSchema.shape,
 })
 
 export type ReportRequest = z.infer<typeof ReportRequestSchema>
 
-/**
- * A Report with no problem picked holds only what the user wrote, so it can't
- * be made until the description has something left once cleaned.
- */
 export function lacksDescription({
   problem,
   description,
@@ -44,7 +34,6 @@ const NEEDS_DESCRIPTION = {
   path: ['description'],
 }
 
-/** The newest of each distinct problem in Diagnostics, for the picker. */
 const ReportsProblemsCommand = z.strictObject({
   type: z.literal('reports.problems'),
 })
@@ -79,7 +68,6 @@ const ReportProblemSchema = DiagnosticEntrySchema.pick({
   code: true,
 }).extend({
   fingerprint: FingerprintSchema,
-  /** The issue a Report of it from this version went to. */
   reported: IssueSchema.nullable(),
 })
 
@@ -89,16 +77,11 @@ const ReportSendResultSchema = z.discriminatedUnion('status', [
   z.strictObject({
     status: z.literal('sent'),
     issue: IssueSchema,
-    /** Null unless the manifest says the issue can be opened. */
     link: z.url({protocol: /^https$/}).nullable(),
   }),
   z.strictObject({status: z.literal('reported-before'), issue: IssueSchema}),
   z.strictObject({
     status: z.literal('not-sent'),
-    /**
-     * `refused` is the relay's 429 or another refusal, `off` the manifest's
-     * kill switch. Offline, only Copy works.
-     */
     reason: z.enum(['offline', 'unreachable', 'refused', 'off']),
   }),
 ])
@@ -112,7 +95,6 @@ export const REPORT_RESULTS = {
     problems: z.array(ReportProblemSchema),
   }),
   'reports.preview': z.strictObject({
-    /** The exact text, or null while a Report with no error has no description. */
     text: z.string().nullable(),
     reported: IssueSchema.nullable(),
   }),

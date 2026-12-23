@@ -1,6 +1,5 @@
 import {z} from 'zod'
 
-/** What the user was doing, in words a Report's title can start with. */
 export const ReportGroupSchema = z.enum([
   'chat',
   'trees',
@@ -13,7 +12,6 @@ export const ReportGroupSchema = z.enum([
 
 export type ReportGroup = z.infer<typeof ReportGroupSchema>
 
-/** Keyed by the part of a command's type before its first dot. */
 const GROUP_OF_PREFIX = new Map<string, ReportGroup>(
   Object.entries({
     attachment: 'chat',
@@ -52,10 +50,6 @@ export function groupOf(lastCommand: string | null): ReportGroup {
   return GROUP_OF_PREFIX.get(prefix) ?? 'idle-or-background'
 }
 
-/**
- * Whether a command says what the user was doing. A ping, the window recording
- * its own error and the Report dialog's own commands say nothing.
- */
 export function tellsWhatUserWasDoing(type: string): boolean {
   return (
     type !== 'app.ping' &&

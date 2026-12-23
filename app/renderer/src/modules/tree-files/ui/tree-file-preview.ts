@@ -18,7 +18,6 @@ export function headerLine(details: TreeFile) {
     .join(' · ')
 }
 
-/** Main refuses to open a file that isn't a document, or one deleted. */
 export function opensInApp(details: TreeFileDetails) {
   return details.notOpened === null && details.change !== 'deleted'
 }

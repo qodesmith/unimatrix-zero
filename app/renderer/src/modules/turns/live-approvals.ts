@@ -118,7 +118,6 @@ export function approvalsAfter(
   return next === items ? approvals : {...approvals, [replyId]: next}
 }
 
-/** A card open here that main no longer lists was answered or dropped meanwhile. */
 export function approvalsFromSnapshot(
   approvals: ApprovalsByReply,
   waiting: ApprovalRequested[],

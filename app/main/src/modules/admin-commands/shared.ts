@@ -32,10 +32,6 @@ function isInside(folder: string, inner: string) {
   return !relative.startsWith('..') && !path.isAbsolute(relative)
 }
 
-/**
- * A command starts in its Reply's Working copy. One that moved elsewhere can
- * still be placed while a single Reply is streaming.
- */
 export function replyRunningAt<T extends {treeId: string; replyId: string}>(
   streaming: T[],
   folderOfReply: (treeId: string, replyId: string) => string | null,

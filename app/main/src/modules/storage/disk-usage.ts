@@ -3,10 +3,6 @@ import path from 'node:path'
 
 const BLOCK_BYTES = 512n
 
-/**
- * The space a file or folder takes on disk, where the system reports blocks;
- * a file under several names counts once, and no symlink is followed.
- */
 export async function diskUsage(
   target: string,
   seen = new Set<string>()

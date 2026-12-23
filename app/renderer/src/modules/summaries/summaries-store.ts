@@ -17,7 +17,6 @@ export function createSummariesStore(): SummariesStore {
   return new Store<SummaryPanelState>(initialSummaryPanel)
 }
 
-/** Reports whether the panel took the event. */
 export function sendPanel(store: SummariesStore, event: SummaryPanelEvent) {
   const before = store.state
   const after = summaryPanelTransition(before, event)

@@ -16,10 +16,7 @@ type VersionedTheme = z.infer<typeof VersionedSchema>
 
 export type ThemeUpgrade = (older: VersionedTheme) => VersionedTheme
 
-/**
- * Entry `i` upgrades version `i + 1` to `i + 2`, so the format's current
- * version is one more than this list's length.
- */
+/** Entry `i` upgrades version `i + 1` to `i + 2`. */
 const UPGRADES: readonly ThemeUpgrade[] = []
 
 type Parsed<T> = {ok: true; value: T} | {ok: false; error: string}
@@ -142,10 +139,6 @@ function parseVersioned(text: string): Parsed<VersionedTheme> {
   }
 }
 
-/**
- * Reads a Theme file or a stored Theme: upgrades an older version, drops
- * unknown keys, and answers a bad one with words a non-developer can act on.
- */
 export function parseThemeFile(
   text: string,
   {isShikiTheme}: ParseOptions = {}

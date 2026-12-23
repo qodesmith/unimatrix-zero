@@ -3,7 +3,6 @@ import type {ProviderId} from '@uz/contract/providers'
 
 import {PROVIDER_NAMES} from '@uz/contract/providers'
 
-/** Says how to free a Provider that can't take a Reply now. */
 function refuseUnfit(hosts: ReplyHosts, provider: ProviderId, to: string) {
   const name = PROVIDER_NAMES[provider]
 

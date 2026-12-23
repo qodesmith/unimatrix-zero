@@ -55,10 +55,6 @@ export function Notice({title, body, onClose}: NoticeProps) {
   )
 }
 
-/**
- * Holds the notice above the Canvas, so it stays when the Input that told it
- * goes.
- */
 export function SandboxNoticeProvider({children}: {children: ReactNode}) {
   const [notice, setNotice] = useState<SandboxNoticeWords | null>(null)
   const shown = useMemo(() => ({notice, show: setNotice}), [notice])

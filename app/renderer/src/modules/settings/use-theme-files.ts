@@ -9,10 +9,6 @@ import {useUpdateSettings} from './use-settings'
 
 type Message = {kind: 'note' | 'error'; text: string} | null
 
-/**
- * Imports a Theme file and selects it; exports a Theme through main's save
- * dialog.
- */
 export function useThemeFiles() {
   const update = useUpdateSettings()
   const [message, setMessage] = useState<Message>(null)

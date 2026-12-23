@@ -377,8 +377,6 @@ export const NotificationSchema = z.discriminatedUnion('method', [
     'thread/tokenUsage/updated',
     z.looseObject({...inTurn, tokenUsage: ThreadTokenUsageSchema})
   ),
-  // One per retry of a failed request. When Codex gives up, the failure comes
-  // with `turn/completed`.
   notification(
     'error',
     z.looseObject({

@@ -7,7 +7,6 @@ import {setTimeout as delay} from 'node:timers/promises'
 
 import {POLL_MS, openWithServers} from './mcp-sign-in'
 
-/** Only catches a server stuck pending: `claude` settles each on its own. */
 export const MCP_CHECK_TIMEOUT_MS = 60_000
 
 const STOPPED = 'Claude stopped before it could check this server.'
@@ -17,10 +16,6 @@ export type McpCheckDeps = Pick<McpSignInDeps, 'query' | 'env'> & {
   pollMs?: number
 }
 
-/**
- * Gives each server's status as it settles, from a `claude` started for the
- * read alone.
- */
 export async function readMcpStatus(
   deps: McpCheckDeps,
   {servers, vendorProgram}: McpCheckRequest,

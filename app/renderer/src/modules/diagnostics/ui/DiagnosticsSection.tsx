@@ -7,7 +7,6 @@ import {useState} from 'react'
 
 type Note = {said: string | null} | {refused: string}
 
-/** Main renders, copies and saves the text; the window never holds it. */
 export function DiagnosticsSection() {
   const [note, setNote] = useState<Note>({said: null})
 

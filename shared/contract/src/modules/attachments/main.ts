@@ -97,7 +97,6 @@ export function inlineImageSize({size, shrunkSize}: Sized) {
   return shrunkSize ?? size
 }
 
-/** Ignores any media budget; `planInline` applies that. */
 export function inlineForm(
   provider: ProviderId,
   attachment: Sized

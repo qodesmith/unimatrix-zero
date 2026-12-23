@@ -14,7 +14,6 @@ export const WRITING =
 
 const MOVED = 'The folder changed Thread meanwhile. Try again.'
 
-/** What a swap changes in the rows, kept to put them back. */
 export interface Swap {
   treeId: string
   replyId: string

@@ -3,7 +3,6 @@ import type {AppEvent} from '@uz/contract/events'
 import type {SearchHit} from '@uz/contract/search'
 import type {Collection, Tree} from '@uz/contract/trees'
 
-/** Collections, search, and the commands on several Trees at once. */
 export type TreesCommand = Extract<
   Command,
   {type: `collection.${string}` | `trees.${string}` | 'search.trees'}
@@ -18,7 +17,6 @@ export function isTreesCommand(command: Command): command is TreesCommand {
 }
 
 export interface FakeSearch {
-  /** What any search finds. */
   searchHits?: SearchHit[]
 }
 

@@ -70,7 +70,6 @@ function fromEvent(
     id,
     minutes,
     model,
-    // A fraction; tenths keep 0.11 from reading as 11.000000000000002.
     Math.round(utilization * 1000) / 10,
     resetsAt === null || resetsAt === undefined
       ? null
@@ -116,7 +115,6 @@ function eventWindows(info: SDKRateLimitInfo) {
   ]
 }
 
-/** What a Turn's `rate_limit_event` brings. */
 export function usageOfRateLimit(
   info: SDKRateLimitInfo,
   readable: boolean
@@ -206,7 +204,6 @@ function answerWindows(limits: RateLimits) {
   ]
 }
 
-/** The experimental read's answer, as a full report. */
 export function usageOfAnswer({rate_limits: limits}: UsageAnswer): UsageReport {
   const windows = limits ? answerWindows(limits) : []
 
@@ -225,11 +222,10 @@ export function usageOfAnswer({rate_limits: limits}: UsageAnswer): UsageReport {
 export const USAGE_READ =
   'usage_EXPERIMENTAL_MAY_CHANGE_DO_NOT_RELY_ON_THIS_API_YET' satisfies keyof Query
 
-/** What a read brought: null once this SDK no longer has the experimental read. */
 export type UsageRead = {answer: UsageAnswer} | null
 
 export async function askUsage(running: Query): Promise<UsageRead> {
-  // oxlint-disable-next-line anti-slop/no-runtime-typeof -- the SDK types the method as always there, and an upgrade can drop it
+  // oxlint-disable-next-line anti-slop/no-runtime-typeof -- an SDK upgrade can drop the method its types promise
   if (typeof running[USAGE_READ] !== 'function') return null
 
   const parsed = UsageAnswerSchema.safeParse(

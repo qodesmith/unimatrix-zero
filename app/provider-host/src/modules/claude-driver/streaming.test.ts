@@ -163,7 +163,6 @@ function stopsWhere(stopAfterDeltas?: number, stopAtSubagentStep = false) {
       event.subagentId !== undefined)
 }
 
-/** `run` counts `claude`s from 0; with none, it skips for every one. */
 function skipping(reason: string, fields: string[], run?: number) {
   return {skip: fields.map(field => ({field, reason, run}))}
 }
@@ -195,7 +194,6 @@ const COMPACTED_EARLY = skipping(
   ['env.CLAUDE_AUTOCOMPACT_PCT_OVERRIDE']
 )
 
-/** Unlike a one-shot's, a sign-in's `claude` has no turn limit. */
 function signingIn({options}: Parameters<QueryFn>[0]) {
   return options.persistSession === false && options.maxTurns === undefined
 }
@@ -1823,7 +1821,6 @@ it('names a credit balance too low a reached limit, with no reset time', async (
 
 const LIMIT_RESETS = 1_797_429_559
 
-/** What `claude` 2.1.307 sent when a stand-in API refused its five-hour limit. */
 const LIMIT_REFUSAL: RecordedLine[] = [
   {
     kind: 'out',
@@ -3365,7 +3362,6 @@ function toolCallsOf(events: Streamed[]) {
   )
 }
 
-/** Lays out folders as the recording's live Sandbox test had them. */
 async function sandboxSetUp(name: string, recordedHidden: string[] = []) {
   const recordedTree = recordedWorkingCopy(name)
   const treesFolder = folder('uz-claude-trees-')

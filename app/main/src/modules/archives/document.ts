@@ -152,9 +152,8 @@ function systemPromptsOf(db: ReadOnlyDatabase, ids: string[]) {
 }
 
 /**
- * Every Turn of the Tree and what continuing it needs. Read it through one
- * read view (`openReadView`) so a Reply finishing meanwhile can't split it.
- * Null when the Tree is gone.
+ * Read it through one read view (`openReadView`), so a Reply finishing
+ * meanwhile can't split it.
  */
 export function treeDocument(
   db: ReadOnlyDatabase,

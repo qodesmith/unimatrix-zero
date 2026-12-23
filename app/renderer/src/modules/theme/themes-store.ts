@@ -4,7 +4,6 @@ import type {Theme, ThemeEntry, ThemeId, ThemeList} from '@uz/contract/theme'
 import {Store} from '@tanstack/react-store'
 import {HEARTH_ENTRY} from '@uz/contract/theme'
 
-/** Null until main's snapshot arrives. */
 export type ThemesStore = Store<ThemeList | null>
 
 export function createThemesStore(): ThemesStore {

@@ -53,7 +53,6 @@ export function ReviewDialog({
             from.
           </AlertDialogDescription>
         </AlertDialogHeader>
-        {/* Only the servers scroll, so Add stays in view in a short window. */}
         <div className="-mx-6 flex min-h-0 flex-col gap-6 overflow-y-auto px-6">
           <ul className="flex flex-col gap-3 text-sm">
             {servers.map((server, index) => (

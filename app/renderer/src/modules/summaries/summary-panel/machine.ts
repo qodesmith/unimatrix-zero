@@ -27,7 +27,6 @@ export type SummaryPanelState =
     }
   | {status: 'failed'; run: SummaryRun; message: string}
 
-/** `Omit` on each member, keeping the union `status` narrows. */
 type WithoutType<Event> = Event extends unknown ? Omit<Event, 'type'> : never
 
 type Finished = WithoutType<SummaryFinished>
@@ -101,10 +100,6 @@ export const summaryPanelTransition = machine<
   SummaryPanelEvent
 >(transitions)
 
-/**
- * Close asks first while a Summary runs, or when it would lose text not yet
- * copied or saved.
- */
 export function asksToDiscard(state: SummaryPanelState) {
   switch (state.status) {
     case 'running':

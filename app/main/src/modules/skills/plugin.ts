@@ -106,12 +106,10 @@ function readFolder(folder: string, env: Environment) {
   return {found, hasManifest: manifest !== null}
 }
 
-/** What the folder holds now; throws, in plain words, when it can't be read. */
 export function readPlugin(folder: string, env: Environment): PluginFound {
   return readFolder(folder, env).found
 }
 
-/** A folder to add as a Plugin, refused in plain words when it isn't one. */
 export function pluginFound(folder: string, env: Environment): PluginFound {
   const {found, hasManifest} = readFolder(folder, env)
   const empty = found.skills.length === 0 && found.mcpServers.length === 0

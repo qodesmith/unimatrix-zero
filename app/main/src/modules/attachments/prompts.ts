@@ -57,7 +57,6 @@ export function refuseTooManyImages(db: Reader, ids: string[]) {
   }
 }
 
-/** Call in the transaction that saves the Prompt. */
 export function attachToPrompt(tx: Writer, promptId: string, ids: string[]) {
   if (ids.length === 0) return
 

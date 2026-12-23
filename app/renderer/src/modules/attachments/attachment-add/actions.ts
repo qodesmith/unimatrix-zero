@@ -8,7 +8,6 @@ import {formatSize} from '@uz/contract/sizes'
 interface AddInput {
   file: File
   runAdd: (file: File) => Promise<AddOutcome>
-  /** Whether the add took the event: one removed while adding takes none. */
   send: (event: AttachmentAddEvent) => boolean
   onAdded: (attachment: Attachment) => void
 }

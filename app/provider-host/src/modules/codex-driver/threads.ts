@@ -83,10 +83,6 @@ function sandboxProfile(request: Configured, user: UserHome) {
   }
 }
 
-/**
- * Omits keys that default to Codex's own: a resume without one goes back to
- * that default.
- */
 export function configOf(
   request: Configured,
   sandbox: SandboxAvailability,

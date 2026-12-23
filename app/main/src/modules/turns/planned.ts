@@ -20,10 +20,7 @@ function replyGone(db: Database, treeId: string, replyId: string) {
   return row === undefined
 }
 
-/**
- * The Working copy claim a send would make, read before it saves any. Null when
- * the Reply it answers is gone.
- */
+/** Read before the send saves any claim. */
 export function plannedSend(
   db: Database,
   {treeId, parentReplyId}: Pick<NewPrompt, 'treeId' | 'parentReplyId'>
@@ -42,7 +39,6 @@ export function plannedSend(
   }
 }
 
-/** Null when the Reply can't be retried. */
 export function plannedRetry(
   db: Database,
   {treeId, replyId}: {treeId: string; replyId: string}

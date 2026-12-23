@@ -16,16 +16,11 @@ const DiagnosticsClearCommand = z.strictObject({
   type: z.literal('diagnostics.clear'),
 })
 
-/**
- * An error the window caught itself, already reduced to a Report's fields, and
- * the Tree it had open.
- */
 const DiagnosticsRecordCommand = DescribedErrorSchema.extend({
   type: z.literal('diagnostics.record'),
   ...OpenTreeSchema.shape,
 })
 
-/** Forgets the Band, never the entry in Diagnostics. */
 const DiagnosticsDismissCrashCommand = z.strictObject({
   type: z.literal('diagnostics.dismiss-crash'),
 })

@@ -1,6 +1,5 @@
 import {useCallback, useState} from 'react'
 
-/** Which Replies show their Subagents block open in chat mode. */
 export function useOpenSubagents(openChat: (replyId: string) => void) {
   const [subagentsOpenReplyIds, setSubagentsOpenReplyIds] = useState<
     ReadonlySet<string>

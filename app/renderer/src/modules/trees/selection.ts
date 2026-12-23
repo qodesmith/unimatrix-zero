@@ -1,4 +1,3 @@
-/** Trees picked with ⌘/Ctrl- or Shift-click; `anchor` starts a Shift run. */
 export interface Selection {
   ids: readonly string[]
   anchor: string | null

@@ -2,7 +2,6 @@ import {readFile} from 'node:fs/promises'
 import {join} from 'node:path'
 import {z} from 'zod'
 
-// The unpinned `skills` CLI writes this file, so only entry names are read.
 const SkillsLock = z.looseObject({
   skills: z.record(z.string(), z.looseObject({})),
 })

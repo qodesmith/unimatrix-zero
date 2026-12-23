@@ -7,12 +7,10 @@ const API = 'https://api.github.com'
 export type Fetch = typeof globalThis.fetch
 
 export interface GitHubApp {
-  /** The App's client id, or its App id. */
   appId: string
   /** PKCS#8 PEM. GitHub hands out PKCS#1, which the README converts. */
   privateKey: string
   installationId: string
-  /** `owner/name`. */
   repo: string
 }
 
@@ -44,7 +42,6 @@ export type IssueComment = z.infer<typeof CommentSchema>
 
 const COMMENTS_PAGE_SIZE = 100
 
-/** Enough pages for any issue the relay tallies on; it stops at a short page. */
 const COMMENTS_MAX_PAGES = 10
 
 export interface NewIssue {
@@ -61,10 +58,6 @@ const HEADERS = {
   'X-GitHub-Api-Version': '2022-11-28',
 }
 
-/**
- * The calls the relay makes as the GitHub App's installation: it can file
- * issues and comment on this one repo, nothing else (ADR 0017).
- */
 export function gitHub(app: GitHubApp, fetch: Fetch, now: () => number) {
   const repoPath = `/repos/${app.repo}`
   let token: Promise<string> | null = null
@@ -117,7 +110,6 @@ export function gitHub(app: GitHubApp, fetch: Fetch, now: () => number) {
   }
 
   return {
-    /** Issues whose title GitHub's fuzzy search matches to `text`, newest first. */
     async searchTitles(text: string): Promise<IssueHit[]> {
       const query = new URLSearchParams({
         q: `repo:${app.repo} is:issue "${text}" in:title`,

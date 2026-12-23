@@ -19,9 +19,8 @@ export type StagedStore = Awaited<ReturnType<TreeFiles['stageStore']>>
 type Staging = Pick<TreeFiles, 'bundleHeads' | 'stageStore'>
 
 /**
- * The refs the Tree's rows name: a Reply's Snapshot, a User edit, a Linked
- * folder as linked, and a swap's commit a Working copy keeps. Others, such
- * as one a Reply started after the Archive's check added, stay out.
+ * Only refs the Tree's rows name are kept: a Reply started after the Archive's
+ * check may have added others.
  */
 function isKnown(tree: ArchivedTree, ref: string, commit: string) {
   const [kind, id] = ref.slice(OWN_REFS.length).split('/')
@@ -43,10 +42,6 @@ function isKnown(tree: ArchivedTree, ref: string, commit: string) {
   }
 }
 
-/**
- * A bundle git can't read, one missing commits, or one holding an object git
- * refuses isn't the app's.
- */
 async function notTheApps<T>(work: () => Promise<T>) {
   try {
     return await work()
@@ -55,11 +50,7 @@ async function notTheApps<T>(work: () => Promise<T>) {
   }
 }
 
-/**
- * Unzips the Tree's bundle and large files into `folder`, picks the refs to
- * keep and fetches them into a store beside the Tree's. A bundle with any ref
- * outside the app's own is refused whole.
- */
+/** A bundle with any ref outside the app's own is refused whole. */
 export async function stageStore(
   reader: ArchiveReader,
   treeFiles: Staging,
@@ -128,11 +119,6 @@ async function unzipUnder(
   return target
 }
 
-/**
- * Unzips each attachment once by hash, with every name a row gives it, and
- * each shrunk copy into `folder`. A damaged one fails here, before any row is
- * written.
- */
 export async function stageAttachments(
   reader: ArchiveReader,
   trees: ArchivedTree[],

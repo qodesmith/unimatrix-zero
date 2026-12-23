@@ -88,11 +88,6 @@ function numberIn(pathname: string, after: string): number {
   return Number(pathname.split(`/${after}/`)[1]?.split('/')[0])
 }
 
-/**
- * A fake GitHub: it records every request and answers from `issues`,
- * `comments` and `manifest`. A route named in `failing` answers 500; the
- * manifest, on GitHub Pages rather than the API, fails to connect instead.
- */
 export function fakeGitHub() {
   const issues: FakeIssue[] = []
   const comments: FakeComment[] = []
@@ -184,7 +179,6 @@ export function fakeGitHub() {
     return answers[route](url, body)
   }
 
-  /** What was sent to one route, in order. */
   function sentTo(route: Route): SentRequest[] {
     return sent.filter(({method, url}) => routeOf(method, url) === route)
   }

@@ -6,7 +6,6 @@ const WHAT: Record<SummaryKind, string> = {
   tree: 'conversation Tree',
 }
 
-/** What a single part, or a fork of the Reply's session, is asked. */
 export function wholePrompt(part: PlannedPart, summaryPrompt: string) {
   if (part.fork) return summaryPrompt
 
@@ -39,7 +38,6 @@ export function partPrompt(
   ].join('\n\n')
 }
 
-/** The part summaries in Tree order, then the user's Summary prompt. */
 export function combiningPrompt(
   kind: SummaryKind,
   parts: PlannedPart[],

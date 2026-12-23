@@ -1,7 +1,4 @@
 #!/bin/sh
-# Builds static bubblewrap and socat for the machine it runs on, inside the
-# Alpine image the Linux helpers workflow pins.
-#   sh scripts/build-linux-helpers.sh <out folder>
 set -eu
 
 BWRAP_VERSION=0.13.1
@@ -45,7 +42,6 @@ tar xf socat.tar.bz2
 
 (
   cd "socat-$SOCAT_VERSION"
-  # Claude's Sandbox only relays connections between a socket and a port.
   ./configure LDFLAGS=-static --disable-openssl --disable-readline \
     --disable-libwrap --disable-fips
   make socat

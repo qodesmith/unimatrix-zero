@@ -19,7 +19,6 @@ export type SignOutEvent =
 
 export const initialSignOut: SignOutState = {status: 'idle'}
 
-/** Signing out asks first only while Replies run, since it stops them. */
 function counted(_: SignOutState, {count}: {count: number}): SignOutState {
   return count === 0 ? {status: 'signingOut'} : {status: 'asking', count}
 }

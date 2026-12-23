@@ -41,9 +41,7 @@ interface ConnectionsOptions {
     runningOn: (provider: ProviderId) => number
     stopAllOn: (provider: ProviderId, why: RunFailure) => void
   }
-  /** Its configuration folder and every version of its vendor program. */
   removeFiles: (provider: ProviderId) => Promise<void>
-  /** Replaces its vendor program with a fresh copy. */
   downloadProgram: (
     provider: ProviderId,
     signal: AbortSignal
@@ -52,7 +50,6 @@ interface ConnectionsOptions {
   requestFor: (provider: ProviderId) => SignInRequest | null
   openExternal: (url: string) => void
   now: () => Date
-  /** Told once a Provider connects, and each time its host is ready after. */
   onReady: (provider: ProviderId) => void
 }
 
@@ -361,7 +358,6 @@ export function createConnections({
       capabilities.set(provider, reported)
     },
 
-    /** A host started again after a crash stays `restarting` until it's ready. */
     applyHostStatus(provider: ProviderId, status: HostStatus) {
       const stillRestarting =
         status === 'starting' && hostStatuses.get(provider) === 'restarting'
@@ -392,7 +388,6 @@ export function createConnections({
     async signOut(provider: ProviderId) {
       signedInOrThrow(provider)
 
-      // Checked before any Reply stops: its host is what signs it out.
       if (hostStatuses.get(provider) !== 'ready') {
         throw new Error(
           `${PROVIDER_NAMES[provider]} isn’t running, so it can’t sign out now.`
@@ -429,15 +424,13 @@ export function createConnections({
       await usage.refresh(provider, request)
     },
 
-    /** The Trees stay; only the app's link to the Provider goes. */
     async remove(provider: ProviderId) {
       cancelSignIn(provider)
       stopReplies(provider, 'provider-removed')
 
       if (accountOf(provider)) {
-        // Best-effort, as the program owns its sign-in data: an expired one
-        // too. A host that isn't running leaves it to the next sign-in to
-        // this folder.
+        // Best-effort: a host that isn't running leaves its sign-in data to the
+        // next sign-in to this folder.
         await signOutProgram(provider).catch(() => undefined)
       }
 
@@ -455,7 +448,6 @@ export function createConnections({
       }
     },
 
-    /** Refuses at once; `finished` settles once the download ends. */
     downloadAgain(provider: ProviderId) {
       const name = PROVIDER_NAMES[provider]
 

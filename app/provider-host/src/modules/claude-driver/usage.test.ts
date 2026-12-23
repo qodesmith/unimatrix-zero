@@ -12,7 +12,6 @@ import {
   usageOfRateLimit,
 } from './usage'
 
-/** A Max account's answer, trimmed: the code-named keys are all null. */
 const MAX_ANSWER = {
   session: {
     total_cost_usd: 0,
@@ -234,7 +233,6 @@ it('falls back on the one window the event names when it carries no others, and 
   ).toEqual([])
 })
 
-/** What `claude` 2.1.307 sent for a 429 whose headers name no utilization. */
 const REJECTED: SDKRateLimitInfo = {
   status: 'rejected',
   resetsAt: 1_796_871_600,

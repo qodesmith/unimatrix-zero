@@ -5,7 +5,6 @@ import {Store} from '@tanstack/react-store'
 
 export interface DiskState {
   space: DiskSpace
-  /** Lasts until the level leaves 'low', so a later low disk shows again. */
   lowDismissed: boolean
 }
 

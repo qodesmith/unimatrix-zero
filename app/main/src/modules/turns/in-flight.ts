@@ -48,7 +48,6 @@ export interface FinishedReply {
   status: Extract<ReplyEvent, {type: 'RUN_FINISHED'}>['status']
   model: string
   failure: RunFailure | null
-  /** The vendor program sent content, so it started. */
   heard: boolean
 }
 
@@ -286,7 +285,6 @@ export function createInFlight(
     countOn: (provider: ProviderId) =>
       [...entries.values()].filter(entry => entry.provider === provider).length,
 
-    /** Stops the Provider's Replies without its host and returns their ids. */
     stopAllOn(provider: ProviderId, why: RunFailure): string[] {
       const stopping = [...entries.values()].filter(
         entry => entry.provider === provider

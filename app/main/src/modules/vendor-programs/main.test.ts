@@ -15,7 +15,6 @@ import {
 
 const userData = path.join('/data', 'unimatrix-zero')
 
-// Read from the manifest, so a vendor bump leaves these tests standing.
 const claudeVersion = DEV_MANIFEST.vendorPrograms.claude.version
 const codexVersion = DEV_MANIFEST.vendorPrograms.codex.version
 

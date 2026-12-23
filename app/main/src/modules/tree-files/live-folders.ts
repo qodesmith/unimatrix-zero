@@ -38,7 +38,6 @@ type ShownReply = NonNullable<
   Extract<Command, {type: 'tree-files.show'}>['shown']
 >
 
-/** A leaf Reply's folder as it is now, watched while the file tree shows it. */
 export function createLiveFolders({
   db,
   git,
@@ -60,7 +59,6 @@ export function createLiveFolders({
 
   let shown: ShownReply | null = null
 
-  /** The shown leaf's folder as last staged, null when not yet. */
   let known: {tree: string | null} | null = null
 
   const waiting = new Map<string, Promise<string | null>>()
@@ -71,10 +69,6 @@ export function createLiveFolders({
     return shown?.treeId === treeId && shown.replyId === replyId
   }
 
-  /**
-   * Null unless a Working copy holds the Reply at its leaf, on disk, with no
-   * Reply running there: the file tree shows none of a running Reply's folder.
-   */
   function leafCopy(treeId: string, replyId: string) {
     const row = holding(db, treeId, replyId)
 
@@ -202,13 +196,11 @@ export function createLiveFolders({
     })
   }
 
-  /** Says the folder changed only when its staged tree did. */
   async function recheck(treeId: string) {
     if (shown?.treeId !== treeId) return
 
     const {replyId} = shown
 
-    // A Retry runs in the watched folder; listing its Snapshot watches it again.
     if (!leafCopy(treeId, replyId)) {
       watching.stop()
 

@@ -39,11 +39,6 @@ const AbandonedStopSchema = z.looseObject({
   }),
 })
 
-/**
- * Turns one Reply's SDK messages into contract events, a Subagent's tagged
- * with its id. `shown` holds only the current text part, which a tool call
- * ends.
- */
 export function createReplyMapper(ids: ReplyIds, workingCopy: string) {
   let shown = ''
   let atMessageStart = ''
@@ -178,7 +173,6 @@ export function createReplyMapper(ids: ReplyIds, workingCopy: string) {
     return []
   }
 
-  /** The blocks before the first one `claude` threw away stay in the session. */
   function onMessageStop(message: SDKPartialAssistantMessage) {
     messageOpen = false
     const stop = AbandonedStopSchema.safeParse(message)
@@ -189,7 +183,6 @@ export function createReplyMapper(ids: ReplyIds, workingCopy: string) {
     atCut = cutFrom(from, blockStarts[from] ?? shown)
   }
 
-  /** `claude` reports the context window only with the result, per Model. */
   function contextWindowOf(modelUsage: Record<string, ModelUsage>) {
     const entries = Object.values(modelUsage)
 
@@ -314,7 +307,6 @@ export function createReplyMapper(ids: ReplyIds, workingCopy: string) {
       ]
     }
 
-    // The only sign a compaction went through: one blocked or failed sends none.
     if (message.subtype === 'compact_boundary') {
       return [
         {
@@ -337,7 +329,6 @@ export function createReplyMapper(ids: ReplyIds, workingCopy: string) {
 
       if (!('parent_tool_use_id' in message)) return []
 
-      // No stream events come for a Subagent, so none reach the Reply's tokens.
       if (message.parent_tool_use_id !== null) {
         return subagents.onMessage(message)
       }

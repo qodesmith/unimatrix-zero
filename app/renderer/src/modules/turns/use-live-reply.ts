@@ -17,10 +17,7 @@ export function useReplyStore() {
   return store
 }
 
-/**
- * Streamed in this window, else saved. Takes null so a caller's hooks stay in
- * order.
- */
+/** Streamed in this window, else saved. */
 export function useReply(reply: Reply): Reply
 export function useReply(reply: Reply | null): Reply | null
 export function useReply(reply: Reply | null) {
@@ -73,10 +70,7 @@ export function useAdminAsks(replyId: string) {
 
 const NO_STEPS = {}
 
-/**
- * Only this window's stream has them: a stored Reply keeps its Subagents' rows
- * alone.
- */
+/** A stored Reply has none: only this window's stream does. */
 export function useSubagentSteps(replyId: string): SubagentSteps {
   return useSelector(
     useReplyStore(),

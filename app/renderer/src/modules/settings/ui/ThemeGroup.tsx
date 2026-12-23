@@ -34,7 +34,6 @@ type SwatchToken =
   | 'prompt-foreground'
   | 'radius'
 
-/** The Theme's own tokens, scoped to its swatch, so the token classes draw it. */
 function swatchStyle(tokens: ThemeTokens) {
   const style: CSSProperties & Record<`--${SwatchToken}`, string> = {
     '--background': tokens.background,
@@ -77,10 +76,6 @@ function SetSwatch({
   )
 }
 
-/**
- * A Theme with both sets shows its light set on the left and its dark set on
- * the right, so no card depends on the Mode.
- */
 function ThemeSwatch({theme}: {theme: Theme}) {
   const one = onlySet(theme)
 

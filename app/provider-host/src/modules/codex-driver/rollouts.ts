@@ -123,10 +123,6 @@ interface SessionCopy {
   subagentIds: string[]
 }
 
-/**
- * Each Subagent's rollout holds its whole history, even one that forked its
- * parent's.
- */
 export async function saveSession(
   server: Pick<AppServer, 'request'>,
   store: Store,

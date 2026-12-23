@@ -13,10 +13,6 @@ import {expect, it} from 'vitest'
 import {deleteThreads} from './deletion'
 import {createCodexReplies} from './streaming'
 
-/**
- * Refuses as Codex 0.163.0 does: a thread goes only once no fork points into
- * it.
- */
 function fakeCodex({
   threads,
   forks,
@@ -139,7 +135,6 @@ const ANSWERS = new Map(
   } satisfies {[M in Method]?: ResponseOf<M>})
 )
 
-/** Each app-server answers a Reply's turn only by exiting. */
 function fakeAppServers() {
   const deleted: string[] = []
   const exits: (() => void)[] = []

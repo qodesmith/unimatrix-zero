@@ -11,9 +11,8 @@ interface ForgettingDeps {
 }
 
 /**
- * Tells each Provider's host to drop its own copy of the sessions a Restore
- * replaced. A host that isn't up yet hears it as soon as it is, before it
- * resumes any of them from a stale copy on disk.
+ * A host that isn't up yet hears it as soon as it is, before it resumes any of
+ * the sessions from a stale copy on disk.
  */
 export function createForgetting({
   ready,

@@ -4,13 +4,12 @@ import type {PermissionMode} from '@uz/contract/permissions'
 interface SandboxedMode {
   permissionMode: Options['permissionMode']
   autoAllowBashIfSandboxed: boolean
-  /** The ask rule brings a command's retry outside the Sandbox to a card. */
   asksToLeave: boolean
 }
 
 /**
- * Each mode but Full access, as `claude` runs it (ADR 0022). Under Auto the
- * Reviewer decides whether a command leaves the Sandbox, so no ask rule does.
+ * Under Auto the Reviewer decides whether a command leaves the Sandbox, so no
+ * ask rule does (ADR 0022).
  */
 export const SANDBOXED_MODES = {
   auto: {

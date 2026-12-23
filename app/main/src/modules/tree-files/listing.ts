@@ -9,17 +9,13 @@ export interface ListedFile extends Entry {
   change: TreeFile['change']
 }
 
-/**
- * As `changedFiles` decides: a file whose mode alone changed has the same
- * contents, so the Reply left it as it was.
- */
+/** As `changedFiles` decides: a change to the mode alone is no change. */
 function changeOf(entry: Entry, before: Entry | undefined): TreeFile['change'] {
   if (!before) return 'created'
 
   return before.blob === entry.blob ? null : 'edited'
 }
 
-/** `parent` null is no files at all; `own` false lists `commit` unchanged. */
 export async function listSnapshot(
   git: Git,
   store: string,
@@ -54,10 +50,6 @@ function byPath(files: ListedFile[]) {
   )
 }
 
-/**
- * `tree` over the listing of `base`, the Snapshot as the Reply finished: a file
- * the user changed since shows the user's change, every other the Reply's.
- */
 export async function listFolder(
   git: Git,
   store: string,

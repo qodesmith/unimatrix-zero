@@ -33,7 +33,6 @@ const NEEDS_ONLY_CLAUDE_CODE: [RegExp, string][] = [
   ],
 ]
 
-/** `{"mcpServers": {...}}` or a bare `{name: {...}}` map. */
 // oxlint-disable-next-line anti-slop/no-unknown-parameters -- the Plugin's own JSON, parsed here
 function serversOf(value: unknown): RawServers | null {
   const wrapped = WrappedSchema.safeParse(value)

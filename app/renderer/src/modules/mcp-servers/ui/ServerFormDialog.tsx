@@ -34,9 +34,7 @@ import {sseNote} from '../words'
 
 interface ServerFormDialogProps {
   open: boolean
-  /** The entry being edited; a new entry has none. */
   initial?: McpServerDraft
-  /** What a new entry's form starts with. */
   draft?: McpServerDraft
   running: boolean
   error: string | null
@@ -119,7 +117,6 @@ function ServerForm({
         if (draft) onSubmit(draft)
       }}
     >
-      {/* Only the fields scroll, so Add stays in view in a short window. */}
       <div className="-mx-6 flex min-h-0 flex-col gap-6 overflow-y-auto px-6">
         <Field>
           <FieldLabel htmlFor={nameId}>Name</FieldLabel>

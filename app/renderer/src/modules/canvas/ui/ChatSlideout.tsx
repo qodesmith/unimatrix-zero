@@ -58,7 +58,6 @@ export function ChatSlideout({
   const failed = status === 'failed'
   const thread = pathTo(index, end.id)
 
-  // A failed Reply shows only as a chip, its Prompt back in an Input.
   const shown = failed ? thread.slice(0, -2) : thread
 
   const inputAt = failed
@@ -135,7 +134,6 @@ export function ChatSlideout({
       onOpenChange={(next, details) => {
         if (next) return
 
-        // Esc that a stop took, or Esc in a field elsewhere like a Tree's name, isn't the slideout's.
         if (
           details.reason === 'escape-key' &&
           (details.event.defaultPrevented || inFieldElsewhere(details.event))

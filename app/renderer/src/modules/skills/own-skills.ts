@@ -11,17 +11,12 @@ function ownSkillsKey(treeId: string, replyId?: string | null) {
     : ['own-skills', treeId, replyId]
 }
 
-/** A Reply that ended may have written Skills into its Working copy. */
 function rescanAfter(queryClient: QueryClient, event: AppEvent) {
   if (event.type === 'RUN_FINISHED') {
     void queryClient.invalidateQueries({queryKey: ownSkillsKey(event.treeId)})
   }
 }
 
-/**
- * The Skills in the Working copy of the Thread ending at `replyId`, scanned
- * again after each of the Tree's Replies.
- */
 export function useOwnSkills(treeId: string, replyId: string | null) {
   const queryClient = useQueryClient()
 

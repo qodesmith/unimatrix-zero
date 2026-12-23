@@ -58,7 +58,6 @@ export function retryOption(
   }
 }
 
-/** Offline holds both the same way, so it is said once. */
 export function heldOnce(options: RetryOption[]) {
   return options.flatMap((option, at) => {
     const {held} = option
@@ -121,10 +120,6 @@ export function describeFailure(
   return FAILURE_LINES[failure.code](failure, PROVIDER_NAMES[provider], now)
 }
 
-/**
- * Until a limit resets, Retry would only be refused again, so the chip offers
- * a Model on the other Provider instead.
- */
 export function retriesOffered(failure: RunFailure | null, now: number) {
   if (failure?.code === 'too-long') return {retryWith: false, retry: false}
 
@@ -142,7 +137,6 @@ const APP_STOPS: readonly RunFailure['code'][] = [
   'provider-signed-out',
 ]
 
-/** Main puts its own reason on a Reply it stopped. */
 export function stoppedLine(failure: RunFailure | null, provider: ProviderId) {
   return failure && APP_STOPS.includes(failure.code)
     ? describeFailure(failure, provider, Date.now())

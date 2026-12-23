@@ -17,9 +17,9 @@ export const ASK_FILES = {
 }
 
 /**
- * Asks through files and named pipes in a temp folder: a command inside either
- * vendor's Sandbox can reach no socket. The ask's folder is renamed into
- * place, so the app never reads half of one.
+ * Files and named pipes, as a command inside either vendor's Sandbox can reach
+ * no socket. The ask's folder is renamed into place, so the app never reads
+ * half of one.
  */
 function clientScript(asks: string) {
   return `#!/bin/sh

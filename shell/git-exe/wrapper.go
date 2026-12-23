@@ -71,7 +71,6 @@ func afterProgramName(commandLine string) string {
 	return ""
 }
 
-// withSettings matches names without case, as Windows does.
 func withSettings(env []string, s settings) []string {
 	for _, name := range slices.Sorted(maps.Keys(s.Environment)) {
 		env = setVariable(env, name, s.Environment[name])

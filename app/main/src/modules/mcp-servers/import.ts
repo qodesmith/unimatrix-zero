@@ -20,7 +20,6 @@ import {readCodex} from './from-codex'
 
 export interface ImportPlace {
   home: string
-  /** The login shell's, which also says where each vendor keeps its file. */
   env: Environment
 }
 
@@ -30,7 +29,6 @@ interface Source {
   read: (text: string, env: Environment) => [string, ServerFound][] | null
 }
 
-/** The user scope only: a project's own servers stay with the project. */
 const SOURCES: Record<McpImportSource, Source> = {
   'claude-code': {
     vendor: 'Claude Code',
@@ -77,7 +75,6 @@ function serversIn(
   return found
 }
 
-/** Reads the user's own setup and saves nothing; values are copied as text. */
 export async function importMcpServers(
   from: McpImportSource,
   place: ImportPlace

@@ -22,14 +22,13 @@ const NOT_AN_ARCHIVE =
 const TOO_NEW =
   'This archive needs a newer version of the app. Update Unimatrix Zero, then restore it again.'
 
-/** Holds the user's words; its cause is kept for a Report. */
+/** Its message is shown to the user; its cause is kept for a Report. */
 export class UnreadableArchive extends Error {
   constructor(message = NOT_AN_ARCHIVE, cause?: unknown) {
     super(message, {cause})
   }
 }
 
-/** No JSON document an Archive holds comes near this. */
 const MOST_DOCUMENT_BYTES = 256 * 1024 * 1024
 
 const HeaderSchema = z.looseObject({
@@ -81,7 +80,6 @@ async function streamOf(zip: ZipFile, entry: Entry) {
   })
 }
 
-/** Fails the stream when the bytes aren't the ones the manifest names. */
 function checking(expected: {size: number; sha256: string}) {
   const hash = createHash('sha256')
   let size = 0
@@ -117,7 +115,6 @@ async function bytesOf(stream: Readable) {
   return Buffer.concat(chunks)
 }
 
-/** A JSON document the schema refuses isn't the app's. */
 export function parsedJson<Schema extends z.ZodType>(
   text: string,
   schema: Schema
@@ -139,14 +136,11 @@ export function parsedJson<Schema extends z.ZodType>(
 
 type Header = z.infer<typeof HeaderSchema>
 
-/** Step `n` takes a manifest from version `n + 1` to the next. */
 const UPGRADES = [
   (manifest: Header): Header => ({...manifest, version: 2, dataFolder: null}),
-  /** Its Trees' own Permission modes and grants default in `ArchivedTreeSchema`. */
   (manifest: Header): Header => ({...manifest, version: 3}),
 ]
 
-/** An older Archive is brought up to this app's version, one step at a time. */
 function upgraded(header: Header): Header {
   if (header.version > ARCHIVE_FORMAT_VERSION) {
     throw new UnreadableArchive(TOO_NEW)
@@ -175,7 +169,6 @@ function manifestOf(bytes: Buffer): ArchiveManifest {
   return manifest.data
 }
 
-/** Every entry is the manifest or a file it names, at the size it names. */
 function checkListed(manifest: ArchiveManifest, entries: Map<string, Entry>) {
   const listed = new Set(manifest.files.map(({path}) => path))
 
@@ -195,8 +188,8 @@ function checkListed(manifest: ArchiveManifest, entries: Map<string, Entry>) {
 export type ArchiveReader = Awaited<ReturnType<typeof readArchive>>
 
 /**
- * Opens an Archive and checks its manifest against every entry. Each file is
- * checked against its size and SHA-256 as it is read.
+ * Checks the manifest against every entry, but each file's size and SHA-256
+ * only as it is read.
  */
 export async function readArchive(file: string) {
   const zip = await opened(file)
@@ -231,7 +224,6 @@ export async function readArchive(file: string) {
 
       sizeOf: (path: string) => files.get(path)?.size ?? 0,
 
-      /** Null when the Archive has no such file. */
       async json<Schema extends z.ZodType>(path: string, schema: Schema) {
         if (!files.has(path)) return null
 
@@ -248,7 +240,6 @@ export async function readArchive(file: string) {
           .filter(line => line !== '')
       },
 
-      /** Writes beside `target` first, so a failed check leaves nothing. */
       async extract(path: string, target: string) {
         const part = `${target}.part`
 

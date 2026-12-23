@@ -22,7 +22,6 @@ interface ChipProps {
   label: string
   value: string
   choices: Choice[]
-  /** The value that filters nothing, drawn unpressed. */
   idle?: string
   onChange: (value: string) => void
   className?: string

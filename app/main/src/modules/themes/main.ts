@@ -58,7 +58,6 @@ export function createThemes(
       return list().find(entry => entry.id === id)?.theme ?? hearth
     },
 
-    /** A Theme named like one of the user's replaces it and keeps its id. */
     import(theme: Theme, now: Date) {
       refuseBuiltInName(theme)
 

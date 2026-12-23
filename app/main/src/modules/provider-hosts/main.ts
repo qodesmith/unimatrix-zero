@@ -60,7 +60,6 @@ export interface OneShotRun {
   onText?: (delta: string) => void
 }
 
-/** The host's smallest Model unless `model` names another. */
 export type OneShotAsk = Omit<OneShotRequest, 'model' | 'stream'> & {
   model?: string
 }
@@ -81,7 +80,6 @@ export type HostStatus = Extract<
 
 interface ProviderHostsOptions {
   spawn: (provider: ProviderId) => HostProcess
-  /** The login shell's `PATH`, read once at launch and told to every host. */
   loginPath: Promise<string | null>
   onReplyEvent: (provider: ProviderId, event: ReplyEvent) => void
   onPromptRecorded: (provider: ProviderId, recorded: PromptRecorded) => void
@@ -393,7 +391,6 @@ export function createProviderHosts({
       })
     },
 
-    /** Resolves once the vendor program holds no sign-in. One at a time. */
     async signOut(
       provider: ProviderId,
       vendorProgram: SignInRequest
@@ -413,7 +410,6 @@ export function createProviderHosts({
       })
     },
 
-    /** Settles once the host has read every usage window, as the user asked. */
     async readUsage(
       provider: ProviderId,
       vendorProgram: SignInRequest
@@ -434,7 +430,6 @@ export function createProviderHosts({
       )
     },
 
-    /** Resolves once the Provider's vendor program holds the server's tokens. */
     async mcpSignIn(
       provider: ProviderId,
       request: McpSignInRequest,

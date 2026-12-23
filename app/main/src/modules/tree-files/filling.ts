@@ -33,10 +33,6 @@ interface FillingDeps {
   versioned: (row: WorkingCopyRow) => VersionedFolder
 }
 
-/**
- * A new Working copy gets the parent Reply's Snapshot and left-out files,
- * then runs the Tree's setup command.
- */
 export function createFilling({
   db,
   userData,
@@ -54,7 +50,6 @@ export function createFilling({
     return indexIn(storeOf(treeId), id)
   }
 
-  /** The left-out files that didn't come, or null when they can't be named. */
   async function leftOutBrought(
     row: WorkingCopyRow,
     parentReplyId: string | null

@@ -13,17 +13,14 @@ import {useMcpServerStatus, useMissingProgram} from '../use-mcp-servers'
 import {sseNote} from '../words'
 import {MissingProgram} from './MissingProgram'
 
-/** A library entry, or a server a Plugin brings. */
 type Server = Pick<McpServerEntry, 'id' | 'name' | 'transport'>
 
 interface ServerNotesProps {
   server: Server
   switchedOn: boolean
-  /** Null on a row switched off in this Tree. */
   onTurnOff: (() => void) | null
 }
 
-/** What stops a server working in a Tree. */
 export function ServerNotes({
   server: entry,
   switchedOn,
@@ -32,7 +29,6 @@ export function ServerNotes({
   const known = useProviderCapabilities()
   const missingProgram = useMissingProgram()(entry.id)
 
-  // A status is kept per Provider, not per Tree, so it shows only where this Tree has the server on.
   const status = useMcpServerStatus().filter(
     server => switchedOn && server.serverId === entry.id
   )

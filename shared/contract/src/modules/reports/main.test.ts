@@ -74,7 +74,6 @@ function report(fields: Partial<Report> = {}): Report {
   }
 }
 
-/** The fenced JSON block at the end of an issue's body. */
 function jsonBlockOf(body: string): Report {
   const match = /```json\n(?<json>[\s\S]*)\n```\n$/.exec(body)
 

@@ -34,7 +34,6 @@ interface FakeMcpServersInput {
   trees: Tree[]
   publish: (event: AppEvent) => void
   changeTree: ChangeTree
-  /** Null for a library server's switch. */
   switchPluginServer: (
     serverId: string,
     on: boolean

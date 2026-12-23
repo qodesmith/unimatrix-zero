@@ -87,7 +87,6 @@ export const hearth: BuiltInTheme = {
   },
 }
 
-/** Shown when the chosen Theme isn't in the list. */
 export const HEARTH_ENTRY: ThemeEntry = {
   id: 'hearth',
   builtIn: true,

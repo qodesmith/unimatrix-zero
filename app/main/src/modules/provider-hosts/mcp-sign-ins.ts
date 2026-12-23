@@ -13,7 +13,7 @@ interface PendingSignIn {
   openPage: (url: string) => void
 }
 
-/** A host's MCP sign-ins waiting for it: each waits for the user, untimed. */
+/** Untimed: each waits for the user. */
 export function createMcpSignIns() {
   const pending = new Map<string, PendingSignIn>()
 

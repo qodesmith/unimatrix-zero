@@ -13,7 +13,7 @@ GlobalWorkerOptions.workerSrc = workerUrl
 
 const PAGE_IMAGE_COVERAGE = 0.1
 
-/** Where pdf.js finds the files it fetches: each URL ends in a slash. */
+/** Each URL ends in a slash. */
 export interface PdfAssets {
   cMapUrl: string
   iccUrl: string
@@ -87,7 +87,6 @@ export async function readPdf(
       page.cleanup()
     }
 
-    // Headings alone would pass for text the AI could read.
     return {...reading, text: anyText ? pages.join('\n\n') : ''}
   } finally {
     await task.destroy()
