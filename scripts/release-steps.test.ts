@@ -615,6 +615,20 @@ describe
       expect(nothingLeft(at, 'v1.0.0')).toEqual({...NOTHING, keyRead: true})
     })
 
+    it('signs nothing when the checkout changes while the smoke runs', async ({
+      at,
+    }) => {
+      at.write(
+        'bin/gh',
+        `#!/bin/sh\n[ "$1 $2" != "run watch" ] || echo later > "$FAKE_HOME/repo/later.txt"\nexec bun "${path.join(SCRIPTS, 'release-fake-gh.ts')}" "$@"\n`,
+        0o755
+      )
+      const {output} = await at.first()
+
+      expect(output).toContain('isn’t a clean copy')
+      expect(nothingLeft(at, 'v1.0.0')).toEqual(NOTHING)
+    })
+
     it('keeps its record while the draft can’t be deleted, so a later run clears it', async ({
       at,
     }) => {

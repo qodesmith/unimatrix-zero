@@ -124,7 +124,7 @@ interface ListedBundleOptions {
   signature: string
 }
 
-function pinnedPrograms() {
+function devManifest() {
   return ManifestSchema.parse(
     JSON.parse(
       fs.readFileSync(
@@ -139,12 +139,12 @@ function pinnedPrograms() {
 }
 
 export function pinnedReports() {
-  return pinnedPrograms().reports
+  return devManifest().reports
 }
 
 export function listedBundle({info, file, signature}: ListedBundleOptions) {
   const bytes = fs.readFileSync(file)
-  const {vendorPrograms, linuxHelpers} = pinnedPrograms()
+  const {vendorPrograms, linuxHelpers} = devManifest()
 
   return {
     ...info,

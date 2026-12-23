@@ -185,6 +185,8 @@ export async function release(request: ReleaseRequest, config: ReleaseConfig) {
   await smoke(context, record)
 
   step('Signing the manifest')
+  // The manifest lists the vendor programs of the commit checked out.
+  await context.repo.requireUnchanged(commit)
 
   const manifest = await signedManifest(
     context,
