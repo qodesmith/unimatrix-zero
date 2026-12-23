@@ -22,6 +22,7 @@ The layout, and which packages cross between processes, are in [README.md](../..
 ## Make local state a state machine when it has phases
 
 - Make state a machine when it has phases, or when some combinations of its fields are invalid. A single toggle and independent fields stay `useState`.
+- A script whose phases only move forward, in straight-line code, keeps them in one variable typed as a union, read with an exhaustive `switch`. `scripts/release-steps.ts` is the example. Once an event can arrive in more than one phase, it is a machine.
 - A machine has four parts: a state union, events named in the past tense (`opened`, `dismissed`), a pure transition that looks at the state first, and effects outside the machine.
 - Time, ids and random values come in the event (`{type: 'answered', answer, at}`), so the same events always give the same state.
 - Data from the query cache and from main stays out of machine state. The runner reads it beside the machine and sends an event when it changes what the machine should do.
