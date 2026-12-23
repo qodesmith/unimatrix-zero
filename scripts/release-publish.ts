@@ -241,6 +241,6 @@ export async function finish(
 ) {
   step('Publishing the manifest')
   await context.repo.pushManifest(text, record.tag)
-  context.kept.write({...record, pushed: true, sequence})
+  context.kept.write({...record, status: 'out', sequence})
   console.log(`\n${record.tag} is out.`)
 }

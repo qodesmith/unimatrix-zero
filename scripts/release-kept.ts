@@ -9,17 +9,28 @@ import {z} from 'zod'
 
 const RECORD = 'release.json'
 
-const RecordSchema = z.strictObject({
+const ReleaseSchema = z.strictObject({
   tag: z.string(),
   commit: z.string(),
   baseline: z.string().nullable(),
   /** File name to SHA-256. */
   assets: z.record(z.string(), z.string()),
-  /** The tag push was started, so its tag may be on GitHub. */
-  pushed: z.boolean(),
-  /** The manifest that listed it, once that manifest is out. */
-  sequence: z.int().nullable(),
 })
+
+const RecordSchema = z.discriminatedUnion('status', [
+  ReleaseSchema.extend({
+    /**
+     * `pushing`: its tag may be on GitHub. `confirmed`: its tag was seen there,
+     * so its version is never built again (ADR 0016).
+     */
+    status: z.enum(['unpushed', 'pushing', 'confirmed']),
+  }),
+  ReleaseSchema.extend({
+    status: z.literal('out'),
+    /** The manifest that listed it. */
+    sequence: z.int(),
+  }),
+])
 
 export type KeptRelease = z.infer<typeof RecordSchema>
 
@@ -75,10 +86,13 @@ export function keptReleases(kept: string) {
       fs.rmSync(folderOf(tag), {recursive: true, force: true})
     },
 
-    unfinished: () => all().filter(({sequence}) => sequence === null),
+    unfinished: () => all().filter(({status}) => status !== 'out'),
 
     lastSequence: () =>
-      Math.max(0, ...all().map(({sequence}) => sequence ?? 0)),
+      Math.max(
+        0,
+        ...all().map(record => (record.status === 'out' ? record.sequence : 0))
+      ),
 
     hashes: (tag: string) => hashesIn(assetsFolder(tag)),
   }

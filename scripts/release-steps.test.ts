@@ -260,16 +260,24 @@ const NOTHING = {
   keyRead: false,
 }
 
-async function stopBeforeTheManifest(at: World) {
+async function firstRefusing(at: World, ref: string) {
   at.write(
     'origin.git/hooks/pre-receive',
-    '#!/bin/sh\nwhile read -r _ _ ref; do [ "$ref" != refs/heads/gh-pages ] || exit 1; done\n',
+    `#!/bin/sh\nwhile read -r _ _ ref; do [ "$ref" != ${ref} ] || exit 1; done\n`,
     0o755
   )
   const stopped = await at.first()
   fs.rmSync(path.join(at.home, 'origin.git/hooks/pre-receive'))
 
   return stopped
+}
+
+async function stopBeforeTheManifest(at: World) {
+  return firstRefusing(at, 'refs/heads/gh-pages')
+}
+
+async function failTheTagPush(at: World) {
+  return firstRefusing(at, 'refs/tags/v1.0.0')
 }
 
 async function plantUnpushedDraft(at: World) {
@@ -657,18 +665,12 @@ describe
     })
 
     it('says what to do next when the tag push fails', async ({at}) => {
-      at.write(
-        'origin.git/hooks/pre-receive',
-        '#!/bin/sh\nwhile read -r _ _ ref; do [ "$ref" != refs/tags/v1.0.0 ] || exit 1; done\n',
-        0o755
-      )
-      const {output} = await at.first()
+      const {output} = await failTheTagPush(at)
 
       expect(output).toContain(
         'v1.0.0 may be on GitHub. Run the release again: it either clears v1.0.0 or says how to finish it.'
       )
 
-      fs.rmSync(path.join(at.home, 'origin.git/hooks/pre-receive'))
       const theirs = at.git('commit-tree', 'HEAD^{tree}', '-m', 'Theirs')
       at.git('push', '-q', 'origin', `${theirs}:refs/tags/v1.0.0`)
       const again = await at.first()
@@ -704,30 +706,80 @@ describe
       })
     })
 
-    it('never deletes a public release, even when its tag is gone from GitHub', async ({
+    it.for([false, true])(
+      'keeps a release whose tag was deleted after it went public, and finishes it once the tag is back (draft: %s)',
+      async (isDraft, {at}) => {
+        await stopBeforeTheManifest(at)
+        at.git('push', '-q', 'origin', ':refs/tags/v1.0.0')
+        at.write('releases/v1.0.0/state.json', JSON.stringify({isDraft}))
+        const {output} = await at.first()
+
+        expect(output).toContain(
+          'v1.0.0 was pushed, but its tag is gone from GitHub and its manifest isn’t published. Push the tag back with git push origin refs/tags/v1.0.0, then finish it: bun run release --resume v1.0.0'
+        )
+        expect(at.published('v1.0.0')).toEqual({isDraft})
+
+        at.git('push', '-q', 'origin', 'refs/tags/v1.0.0')
+        const resumed = await at.release({kind: 'resume', tag: 'v1.0.0'})
+
+        expect(resumed.output).toContain('v1.0.0 is out.')
+        expect(at.published('v1.0.0')?.isDraft).toBe(false)
+      }
+    )
+
+    it('never builds a version again once its tag was on GitHub, and lets a newer one ship', async ({
       at,
     }) => {
       await stopBeforeTheManifest(at)
       at.git('push', '-q', 'origin', ':refs/tags/v1.0.0')
-      const {output} = await at.first()
+      at.git('tag', '--delete', 'v1.0.0')
+      fs.rmSync(path.join(at.home, 'releases/v1.0.0'), {recursive: true})
+      const again = await at.first()
 
-      expect(output).toContain(
-        'v1.0.0 is public, but its tag is gone from GitHub and its manifest isn’t published. Push the tag back with git push origin refs/tags/v1.0.0, then finish it: bun run release --resume v1.0.0'
+      const newer = await at.release(
+        {kind: 'bundle', version: '1.0.1', firstRelease: true},
+        {typed: at.git('rev-parse', 'HEAD')}
       )
-      expect(at.published('v1.0.0')?.isDraft).toBe(false)
+
+      expect(again.output).toContain(
+        'v1.0.0 was on GitHub and is gone, and a version is never reused. Release a newer version instead.'
+      )
+      expect(at.published('v1.0.0')).toBeNull()
+      expect(newer.output).toContain('v1.0.1 is out.')
     })
 
-    it('clears a pushed release that left neither a tag nor a release on GitHub', async ({
-      at,
-    }) => {
+    it('remembers on --resume that the tag was on GitHub', async ({at}) => {
       await stopBeforeTheManifest(at)
+      const record = path.join(at.home, 'kept/v1.0.0/release.json')
+      fs.writeFileSync(
+        record,
+        fs.readFileSync(record, 'utf8').replace('"confirmed"', '"pushing"')
+      )
+      at.write('view-fails', '')
+      await at.release({kind: 'resume', tag: 'v1.0.0'})
+      fs.rmSync(path.join(at.home, 'view-fails'))
       at.git('push', '-q', 'origin', ':refs/tags/v1.0.0')
       fs.rmSync(path.join(at.home, 'releases/v1.0.0'), {recursive: true})
       const {output} = await at.first()
 
-      expect(output).toContain('Clearing v1.0.0')
-      expect(output).toContain('v1.0.0 is out.')
+      expect(output).toContain('a version is never reused')
     })
+
+    it.for(['draft', 'nothing'])(
+      'clears a release whose tag never reached GitHub, which has: %s',
+      async (left, {at}) => {
+        await failTheTagPush(at)
+
+        if (left === 'nothing') {
+          fs.rmSync(path.join(at.home, 'releases/v1.0.0'), {recursive: true})
+        }
+
+        const {output} = await at.first()
+
+        expect(output).toContain('Clearing v1.0.0')
+        expect(output).toContain('v1.0.0 is out.')
+      }
+    )
 
     it('clears nothing while GitHub won’t say whether a pushed release is a draft', async ({
       at,

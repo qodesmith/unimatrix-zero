@@ -1,4 +1,5 @@
 import type {Context, ReleaseConfig, Target} from './release-context.ts'
+import type {KeptRelease} from './release-kept.ts'
 
 import fs from 'node:fs'
 import os from 'node:os'
@@ -43,9 +44,9 @@ function resumable({kept}: Context, tag: string) {
 
   if (!record) stop([`This machine keeps no build of ${tag}.`])
 
-  if (record.sequence !== null) stop([`${tag} is already out.`])
+  if (record.status === 'out') stop([`${tag} is already out.`])
 
-  if (!record.pushed) {
+  if (record.status === 'unpushed') {
     stop([
       `This machine never pushed ${tag}, so it may not have passed the smoke test. Nothing was signed. Remove the tag from GitHub if it’s there, then run the release again.`,
     ])
@@ -61,6 +62,7 @@ async function resume(context: Context, tag: string) {
 
   step(`Checking what GitHub has of ${tag}`)
   await requireRemoteTag(context, record)
+  context.kept.write({...record, status: 'confirmed'})
   // The manifest lists the vendor programs of the commit checked out.
   await context.repo.requireUnchanged(record.commit)
 
@@ -94,7 +96,11 @@ async function resume(context: Context, tag: string) {
       : current?.bundles.some(({version}) => version === target.version)
 
   if (current && listed) {
-    context.kept.write({...record, sequence: current.sequence})
+    context.kept.write({
+      ...record,
+      status: 'out',
+      sequence: current.sequence,
+    })
     console.log(`The manifest already lists ${tag}.`)
 
     return
@@ -157,13 +163,12 @@ export async function release(request: ReleaseRequest, config: ReleaseConfig) {
     }
   })
 
-  const started = {
+  const started: KeptRelease = {
     tag,
     commit,
     baseline,
     assets: {},
-    pushed: false,
-    sequence: null,
+    status: 'unpushed',
   }
 
   context.kept.write(started)
@@ -197,10 +202,11 @@ export async function release(request: ReleaseRequest, config: ReleaseConfig) {
 
   step(`Pushing ${tag}`)
   phase = 'pushing'
-  context.kept.write({...record, pushed: true})
+  context.kept.write({...record, status: 'pushing'})
   await context.repo.git('push', '--quiet', 'origin', `refs/tags/${tag}`)
   await requireRemoteTag(context, record)
   phase = 'confirmed'
+  context.kept.write({...record, status: 'confirmed'})
   await publish(context, record, target)
   await finish(context, record, manifest)
 }

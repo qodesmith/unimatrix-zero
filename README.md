@@ -80,7 +80,7 @@ It shows the commits and the full diff since the last bundle, and builds only on
 
 - It needs `gh` and `bw` logged in. A shell also needs Go, at the version in `shell/git-exe/go.mod`, for its two Windows programs.
 - `minShell` in `shell/package.json` is the oldest shell a bundle runs on. Raise it in the PR that starts using something only a newer shell has, and release that shell first.
-- Each release's files and its bundle's source maps are kept in `unimatrix-zero-releases` in the app-data folder (`~/Library/Application Support` on a Mac). `--resume` needs them, and the source maps read a Report's stack frames.
+- Each release's files and its bundle's source maps are kept in `unimatrix-zero-releases` in the app-data folder (`~/Library/Application Support` on a Mac). `--resume` needs them, and the source maps read a Report's stack frames. The folder also remembers which versions reached GitHub, so none is built twice: back it up.
 - A release that stops before its tag is pushed deletes its draft and its local tag. After a hard kill, the next run does.
 
 ## Tests

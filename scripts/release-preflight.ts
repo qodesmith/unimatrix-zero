@@ -1,4 +1,5 @@
 import type {Context, Target} from './release-context.ts'
+import type {KeptRelease} from './release-kept.ts'
 import type {SignedManifest} from '@uz/contract/manifest'
 
 import {createInterface} from 'node:readline'
@@ -61,30 +62,59 @@ export async function isDraft(context: Context, tag: string) {
   return ReleaseViewSchema.parse(JSON.parse(view)).isDraft
 }
 
-/** Unlike `isDraft`, takes a release that isn’t there for one nobody can see. */
-function isPublic({config}: Context, tag: string) {
+/** Unlike `isDraft`, has an answer for a release that isn’t there. */
+function visibility({config}: Context, tag: string) {
   const {success, stdout, stderr} = Bun.spawnSync(
     ['gh', 'release', 'view', tag, '--json', 'isDraft'],
     {cwd: config.root}
   )
 
   if (success) {
-    return !ReleaseViewSchema.parse(JSON.parse(stdout.toString())).isDraft
+    return ReleaseViewSchema.parse(JSON.parse(stdout.toString())).isDraft
+      ? 'draft'
+      : 'public'
   }
 
   if (!stderr.toString().includes('release not found')) {
     stop([`gh release view ${tag} --json isDraft failed.`, stderr.toString()])
   }
 
-  return false
+  return 'missing'
 }
 
-async function cleanUpUnfinished(context: Context) {
-  for (const {tag, commit, pushed} of context.kept.unfinished()) {
+/** Stops unless a release whose tag isn’t on GitHub can be cleared. */
+function isClearable(
+  context: Context,
+  {tag, status}: KeptRelease,
+  wanted: string
+) {
+  if (status === 'unpushed') return true
+
+  const seen = visibility(context, tag)
+
+  // GitHub can show a public release as a draft once its tag is deleted.
+  if (seen === 'public' || (seen === 'draft' && status === 'confirmed')) {
+    stop([
+      `${tag} was pushed, but its tag is gone from GitHub and its manifest isn’t published. Push the tag back with git push origin refs/tags/${tag}, then finish it: bun run release --resume ${tag}`,
+    ])
+  }
+
+  if (status === 'confirmed' && tag === wanted) {
+    stop([
+      `${tag} was on GitHub and is gone, and a version is never reused. Release a newer version instead.`,
+    ])
+  }
+
+  return status !== 'confirmed'
+}
+
+async function cleanUpUnfinished(context: Context, wanted: string) {
+  for (const record of context.kept.unfinished()) {
+    const {tag, commit, status} = record
     const remote = await context.repo.remoteTag(tag)
     const tagged = remote !== null
 
-    if (tagged && !pushed) {
+    if (tagged && status === 'unpushed') {
       stop([
         `${tag} is on GitHub, but this machine never pushed it. Remove the tag there, then run again.`,
       ])
@@ -102,11 +132,7 @@ async function cleanUpUnfinished(context: Context) {
       ])
     }
 
-    if (pushed && isPublic(context, tag)) {
-      stop([
-        `${tag} is public, but its tag is gone from GitHub and its manifest isn’t published. Push the tag back with git push origin refs/tags/${tag}, then finish it: bun run release --resume ${tag}`,
-      ])
-    }
+    if (!isClearable(context, record, wanted)) continue
 
     console.log(`Clearing ${tag}, which an earlier run left unfinished.`)
 
@@ -211,7 +237,7 @@ export async function preflight(
   firstRelease: boolean
 ) {
   step('Checking this checkout')
-  await cleanUpUnfinished(context)
+  await cleanUpUnfinished(context, tag)
   const commit = await context.repo.git('rev-parse', 'HEAD')
   await context.repo.requireUnchanged(commit)
   await context.repo.git('fetch', '--quiet', 'origin', 'main')
