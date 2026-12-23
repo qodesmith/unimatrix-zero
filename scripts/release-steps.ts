@@ -134,14 +134,26 @@ export async function release(request: ReleaseRequest, config: ReleaseConfig) {
   let phase: 'unpushed' | 'pushing' | 'confirmed' = 'unpushed'
 
   process.on('exit', code => {
-    if (phase === 'unpushed') {
-      discard(context, tag)
-    } else if (code !== 0) {
-      console.error(
-        phase === 'pushing'
-          ? `${tag} may be on GitHub. Run the release again: it either clears ${tag} or says how to finish it.`
-          : `Finish it: bun run release --resume ${tag}`
-      )
+    switch (phase) {
+      case 'unpushed':
+        discard(context, tag)
+        break
+
+      case 'pushing':
+        if (code !== 0) {
+          console.error(
+            `${tag} may be on GitHub. Run the release again: it either clears ${tag} or says how to finish it.`
+          )
+        }
+
+        break
+
+      case 'confirmed':
+        if (code !== 0) {
+          console.error(`Finish it: bun run release --resume ${tag}`)
+        }
+
+        break
     }
   })
 

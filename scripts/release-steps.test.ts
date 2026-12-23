@@ -10,6 +10,8 @@ import path from 'node:path'
 import {describe, expect, test} from 'vitest'
 import {z} from 'zod'
 
+import {TEST_PRIVATE_KEY, manifestFor} from '../shell/scripts/bundle'
+import {signManifest} from '../shell/src/modules/signature/main'
 import {readManifest} from './release-manifest.ts'
 
 const SCRIPTS = import.meta.dirname
@@ -472,7 +474,19 @@ describe.skipIf(process.platform === 'win32').concurrent('preflight', () => {
   it('stops on a manifest signed by anyone else, even with --first-release', async ({
     at,
   }) => {
-    at.site.body = '{"sequence": 1, "signature": "AAAA"}'
+    at.site.body = signManifest(
+      z.record(z.string(), z.json()).parse(
+        manifestFor({
+          info: {version: '0.9.0', commit: 'a'.repeat(40), minShell: 1},
+          file: TEST_PRIVATE_KEY,
+          signature: `${'A'.repeat(86)}==`,
+          sequence: 1,
+          expires: new Date(0),
+          generation: 1,
+        })
+      ),
+      keyPair().secret
+    )
     const {output} = await at.first()
 
     expect(output).toContain('isn’t signed with the release key')

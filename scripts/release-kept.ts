@@ -15,7 +15,7 @@ const RecordSchema = z.strictObject({
   baseline: z.string().nullable(),
   /** File name to SHA-256. */
   assets: z.record(z.string(), z.string()),
-  /** Its tag may be on GitHub, so its version is spent. */
+  /** The tag push was started, so its tag may be on GitHub. */
   pushed: z.boolean(),
   /** The manifest that listed it, once that manifest is out. */
   sequence: z.int().nullable(),
