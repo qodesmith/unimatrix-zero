@@ -49,6 +49,11 @@ switch (`${topic} ${verb}`) {
     )
     break
   case 'release view':
+    if (has('view-fails')) {
+      console.error('no network')
+      process.exit(1)
+    }
+
     requireRelease()
     console.log(fs.readFileSync(state, 'utf8'))
     break

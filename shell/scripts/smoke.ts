@@ -4,9 +4,9 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import {parseArgs} from 'node:util'
-import {z} from 'zod'
 
 import {BUNDLE_INFO, MANIFEST_FILE} from '../src/modules/bundle-files/main'
+import {readLaunches} from '../src/modules/launches/main'
 import {
   TEST_PRIVATE_KEY,
   infoIn,
@@ -125,19 +125,6 @@ function releaseUserData() {
   )
 }
 
-const LaunchesSchema = z.object({
-  good: z.string().nullable(),
-  sequence: z.int(),
-})
-
-function goodBundle(file: string) {
-  try {
-    return LaunchesSchema.parse(JSON.parse(fs.readFileSync(file, 'utf8'))).good
-  } catch {
-    return null
-  }
-}
-
 async function waitFor<T>(what: string, check: () => T | null): Promise<T> {
   const until = Date.now() + WAIT_MS
 
@@ -221,19 +208,16 @@ process.on('exit', stop)
 const launches = path.join(bundles, 'launches.json')
 
 if (plantedVersion !== null) {
-  const good = await waitFor('the shell’s own bundle to be marked good', () =>
-    goodBundle(launches)
+  const good = await waitFor(
+    'the shell’s own bundle to be marked good',
+    () => readLaunches(bundles)?.good ?? null
   )
 
   if (good === plantedVersion) {
     fail('the shell ran a bundle signed with the test key')
   }
 
-  const {sequence} = LaunchesSchema.parse(
-    JSON.parse(fs.readFileSync(launches, 'utf8'))
-  )
-
-  if (sequence === PLANTED_SEQUENCE) {
+  if (readLaunches(bundles)?.sequence === PLANTED_SEQUENCE) {
     fail('the shell took a manifest signed with the test key')
   }
 
@@ -257,7 +241,7 @@ if (plantedVersion !== null) {
   )
 
   await waitFor(`${version} to be marked good`, () =>
-    goodBundle(launches) === version ? true : null
+    readLaunches(bundles)?.good === version ? true : null
   )
 
   if (!fs.existsSync(path.join(userData, 'data', 'unimatrix.sqlite'))) {

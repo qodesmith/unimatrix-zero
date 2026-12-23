@@ -38,12 +38,24 @@ function targetOf(tag: string): Target {
     : {kind: 'shell'}
 }
 
-async function resume(context: Context, tag: string) {
-  const record = context.kept.read(tag)
+function resumable({kept}: Context, tag: string) {
+  const record = kept.read(tag)
 
   if (!record) stop([`This machine keeps no build of ${tag}.`])
 
   if (record.sequence !== null) stop([`${tag} is already out.`])
+
+  if (!record.pushed) {
+    stop([
+      `This machine never pushed ${tag}, so it may not have passed the smoke test. Nothing was signed. Remove the tag from GitHub if it’s there, then run the release again.`,
+    ])
+  }
+
+  return record
+}
+
+async function resume(context: Context, tag: string) {
+  const record = resumable(context, tag)
 
   const target = targetOf(tag)
 
@@ -65,7 +77,7 @@ async function resume(context: Context, tag: string) {
     ])
   }
 
-  const draft = isDraft(context, tag)
+  const draft = await isDraft(context, tag)
   const fetched = await currentManifest(context)
   const current = fetched?.manifest ?? null
 

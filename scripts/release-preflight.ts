@@ -55,23 +55,23 @@ export function discard({config, kept}: Context, tag: string) {
   return true
 }
 
-export function isDraft({config}: Context, tag: string) {
-  const {success, stdout} = Bun.spawnSync(
-    ['gh', 'release', 'view', tag, '--json', 'isDraft'],
-    {cwd: config.root}
-  )
+export async function isDraft(context: Context, tag: string) {
+  const view = await context.gh(['release', 'view', tag, '--json', 'isDraft'])
 
-  return (
-    success && ReleaseViewSchema.parse(JSON.parse(stdout.toString())).isDraft
-  )
+  return ReleaseViewSchema.parse(JSON.parse(view)).isDraft
 }
 
 async function cleanUpUnfinished(context: Context) {
   for (const {tag, pushed} of context.kept.unfinished()) {
-    if (
-      (await context.repo.remoteTag(tag)) !== null ||
-      (pushed && !isDraft(context, tag))
-    ) {
+    const tagged = (await context.repo.remoteTag(tag)) !== null
+
+    if (tagged && !pushed) {
+      stop([
+        `${tag} is on GitHub, but this machine never pushed it. Remove the tag there, then run again.`,
+      ])
+    }
+
+    if (tagged || (pushed && !(await isDraft(context, tag)))) {
       stop([
         `${tag} is public, but its manifest isn’t. Finish it first: bun run release --resume ${tag}`,
       ])
@@ -91,9 +91,9 @@ async function review(
   step('Review what this release holds')
 
   if (baseline === null) {
-    context.show(['git', '--paginate', 'log', '--oneline', commit])
-    context.show(['git', '--paginate', 'diff', '--stat', EMPTY_TREE, commit])
-    context.show(['git', '--paginate', 'show', `${commit}:bun.lock`])
+    context.page(['git', '--paginate', 'log', '--oneline', commit])
+    context.page(['git', '--paginate', 'diff', '--stat', EMPTY_TREE, commit])
+    context.page(['git', '--paginate', 'show', `${commit}:bun.lock`])
 
     const typed = await ask(`Type the commit id to release ${commit}: `)
 
@@ -109,14 +109,14 @@ async function review(
     ])
   }
 
-  context.show([
+  context.page([
     'git',
     '--paginate',
     'log',
     '--oneline',
     `${baseline}..${commit}`,
   ])
-  context.show(['git', '--paginate', 'diff', baseline, commit])
+  context.page(['git', '--paginate', 'diff', baseline, commit])
 
   if ((await ask('Release these changes? Type yes: ')) !== 'yes') {
     stop(['Nothing was released.'])

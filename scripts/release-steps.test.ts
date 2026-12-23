@@ -270,6 +270,23 @@ async function stopBeforeTheManifest(at: World) {
   return stopped
 }
 
+/**
+ * A hard kill, then a draft and the tag on GitHub that this script didn't put
+ * there.
+ */
+async function plantUnpushedDraft(at: World) {
+  at.write('killed', '')
+  await at.first()
+  fs.rmSync(path.join(at.home, 'killed'))
+  fs.cpSync(
+    path.join(at.home, 'kept/v1.0.0/assets'),
+    path.join(at.home, 'releases/v1.0.0/assets'),
+    {recursive: true}
+  )
+  at.write('releases/v1.0.0/state.json', '{"isDraft": true}')
+  at.git('push', '-q', 'origin', 'refs/tags/v1.0.0')
+}
+
 function closedIssue(
   number: number,
   title: string,
@@ -619,6 +636,46 @@ describe
 
       expect(output).toContain('v1.0.0 is public')
       expect(at.published('v1.0.0')?.isDraft).toBe(false)
+    })
+
+    it('signs nothing on --resume for a tag this machine never pushed', async ({
+      at,
+    }) => {
+      await plantUnpushedDraft(at)
+      const {output} = await at.release({kind: 'resume', tag: 'v1.0.0'})
+
+      expect(output).toContain(
+        'This machine never pushed v1.0.0, so it may not have passed the smoke test. Nothing was signed.'
+      )
+      expect(at.calls()).not.toContain('bw get')
+      expect(at.published('v1.0.0')).toEqual({isDraft: true})
+      expect(at.manifest()).toBeNull()
+    })
+
+    it('neither offers --resume nor clears a tag on GitHub that this machine never pushed', async ({
+      at,
+    }) => {
+      await plantUnpushedDraft(at)
+      const {output} = await at.first()
+
+      expect(output).toContain(
+        'v1.0.0 is on GitHub, but this machine never pushed it. Remove the tag there, then run again.'
+      )
+      expect(output).not.toContain('--resume')
+      expect(at.published('v1.0.0')).toEqual({isDraft: true})
+      expect(at.remoteTag('v1.0.0')).not.toBe('')
+    })
+
+    it('stops --resume when GitHub won’t say whether the release is a draft', async ({
+      at,
+    }) => {
+      await stopBeforeTheManifest(at)
+      at.write('releases/v1.0.0/state.json', '{"isDraft": true}')
+      at.write('view-fails', '')
+      const {output} = await at.release({kind: 'resume', tag: 'v1.0.0'})
+
+      expect(output).toContain('gh release view v1.0.0 --json isDraft failed.')
+      expect(at.manifest()).toBeNull()
     })
 
     it('resumes only from the commit it was built from', async ({at}) => {

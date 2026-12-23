@@ -36,6 +36,14 @@ export function sameHashes(
 export function releaseContext(config: ReleaseConfig) {
   const {root} = config
 
+  /** Straight to the terminal, so a pager and progress lines work. */
+  function inTerminal(command: string[]) {
+    return Bun.spawnSync(command, {
+      cwd: root,
+      stdio: ['inherit', 'inherit', 'inherit'],
+    })
+  }
+
   return {
     config,
     repo: releaseGit(root),
@@ -48,14 +56,17 @@ export function releaseContext(config: ReleaseConfig) {
         ...(input !== undefined && {input}),
       }),
 
-    /** Straight to the terminal, so a pager and progress lines work. */
     show(command: string[]) {
-      const shown = Bun.spawnSync(command, {
-        cwd: root,
-        stdio: ['inherit', 'inherit', 'inherit'],
-      })
+      if (!inTerminal(command).success) stop([`${command.join(' ')} failed.`])
+    },
 
-      if (!shown.success) stop([`${command.join(' ')} failed.`])
+    /** Quitting the pager early kills what feeds it with SIGPIPE. */
+    page(command: string[]) {
+      const {success, signalCode} = inTerminal(command)
+
+      if (!success && signalCode !== 'SIGPIPE') {
+        stop([`${command.join(' ')} failed.`])
+      }
     },
   }
 }

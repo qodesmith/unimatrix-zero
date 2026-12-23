@@ -1,3 +1,7 @@
+/**
+ * The live tests of a release (ADR 0016, step 3): the exact `.asar` runs in a
+ * test-key app on this checkout's own sign-ins, and each Provider answers.
+ */
 import type {Command} from '@uz/contract/commands'
 import type {ChildProcess} from 'node:child_process'
 import type {Page} from 'playwright'
@@ -14,12 +18,9 @@ import {chromium} from 'playwright'
 import {z} from 'zod'
 
 import {infoIn} from '../shell/scripts/bundle'
+import {readLaunches} from '../shell/src/modules/launches/main'
 import {devUserData} from './dev-data'
 
-/**
- * The live tests of a release (ADR 0016, step 3): the exact `.asar` runs in a
- * test-key app on this checkout's own sign-ins, and each Provider answers.
- */
 const ROOT = path.resolve(import.meta.dirname, '..')
 const WAIT_MS = 120_000
 const WORD = 'HERON'
@@ -182,8 +183,6 @@ async function requireReply(
   console.log(`${name} answered.`)
 }
 
-const LaunchesSchema = z.object({good: z.string().nullable()})
-
 if (values.bundle === undefined) fail('give --bundle.')
 
 if (process.platform === 'win32') fail('releases are made on a Mac.')
@@ -231,17 +230,9 @@ const page = await waitFor(
       .find(found => found.url().startsWith('app://unimatrix-zero')) ?? null
 )
 
-await waitFor(`${version} to be marked good`, async () => {
-  try {
-    const {good} = LaunchesSchema.parse(
-      await Bun.file(path.join(bundles, 'launches.json')).json()
-    )
-
-    return good === version ? true : null
-  } catch {
-    return null
-  }
-})
+await waitFor(`${version} to be marked good`, async () =>
+  readLaunches(bundles)?.good === version ? true : null
+)
 
 for (const provider of ProviderIdSchema.options)
   await requireReply(page, provider)
