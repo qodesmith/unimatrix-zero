@@ -91,6 +91,7 @@ esac
     FAKE_HOME: home,
     GIT_CONFIG_GLOBAL: path.join(home, 'gitconfig'),
     GIT_CONFIG_NOSYSTEM: '1',
+    GIT_TRACE: path.join(home, 'git.log'),
     PATH: `${bin}${path.delimiter}${process.env.PATH}`,
   }
 
@@ -114,6 +115,11 @@ esac
   execFileSync('git', ['init', '-q', '--bare', origin])
   execFileSync('git', ['init', '-q', '-b', 'main', repo])
   git('remote', 'add', 'origin', origin)
+  write(
+    'origin.git/hooks/post-receive',
+    '#!/bin/sh\nwhile read -r _ _ ref; do echo "push $ref" >> "$FAKE_HOME/calls.log"; done\n',
+    0o755
+  )
   write('repo/package.json', '{"name": "app", "workspaces": ["local"]}\n')
   write('repo/local/package.json', '{"name": "local", "version": "1.0.0"}\n')
   write('repo/.gitignore', 'node_modules\n')
@@ -308,7 +314,16 @@ describe.skipIf(process.platform === 'win32').concurrent('a release', () => {
     )
 
     const calls = at.calls()
-    const order = ['release create', 'run watch', 'bw get', 'release edit']
+
+    const order = [
+      'release create',
+      'run watch',
+      'bw get',
+      'push refs/tags/v1.0.0',
+      'release edit',
+      'push refs/heads/gh-pages',
+    ]
+
     const places = order.map(call => calls.indexOf(call))
     expect(places).toEqual(places.toSorted((a, b) => a - b))
     expect(places).not.toContain(-1)
@@ -476,6 +491,27 @@ describe.skipIf(process.platform === 'win32').concurrent('preflight', () => {
     expect(at.manifest()?.sequence).toBe(2)
   })
 
+  it('stops when someone puts an older manifest back, or takes it away', async ({
+    at,
+  }) => {
+    await at.first()
+    at.git('fetch', '-q', 'origin', 'gh-pages')
+    const older = at.git('rev-parse', 'FETCH_HEAD')
+    await at.release({kind: 'shell'})
+    at.git('push', '-qf', 'origin', `${older}:refs/heads/gh-pages`)
+    const putBack = await at.next('1.1.0')
+    at.git('push', '-q', 'origin', ':refs/heads/gh-pages')
+
+    const takenAway = await at.release(
+      {kind: 'bundle', version: '1.1.0', firstRelease: true},
+      {typed: at.git('rev-parse', 'HEAD')}
+    )
+
+    expect(putBack.output).toContain('serves an older manifest')
+    expect(takenAway.output).toContain('serves no manifest')
+    expect(at.published('v1.1.0')).toBeNull()
+  })
+
   it('stops on uncommitted changes, and on a commit that isn’t merged', async ({
     at,
   }) => {
@@ -572,6 +608,17 @@ describe
         sequence: 1,
         bundles: [{version: '1.0.0', sha256: sha256('app 1.0.0\n')}],
       })
+    })
+
+    it('never deletes a public release, even when its tag is gone from GitHub', async ({
+      at,
+    }) => {
+      await stopBeforeTheManifest(at)
+      at.git('push', '-q', 'origin', ':refs/tags/v1.0.0')
+      const {output} = await at.first()
+
+      expect(output).toContain('v1.0.0 is public')
+      expect(at.published('v1.0.0')?.isDraft).toBe(false)
     })
 
     it('resumes only from the commit it was built from', async ({at}) => {

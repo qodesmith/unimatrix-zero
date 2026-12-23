@@ -59,11 +59,11 @@ async function publishedBuiltIn(
     ])
   }
 
-  const {version, commit, minShell: needs} = bundle
+  const {version, commit, minShell} = bundle
   fs.writeFileSync(`${file}.sig`, `${bundle.signature}\n`)
   fs.writeFileSync(
     path.join(folder, BUNDLE_INFO),
-    `${JSON.stringify({version, commit, minShell: needs})}\n`
+    `${JSON.stringify({version, commit, minShell})}\n`
   )
 
   fs.writeFileSync(path.join(folder, MANIFEST_FILE), text)

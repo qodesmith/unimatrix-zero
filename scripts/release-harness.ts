@@ -1,8 +1,8 @@
-/** The release steps on a throwaway repo, for `release.test.ts` alone. */
+/** The release steps on a throwaway repo, for `release-steps.test.ts` alone. */
 import path from 'node:path'
 import {z} from 'zod'
 
-import {release} from './release-steps.ts'
+import {ReleaseRequestSchema, release} from './release-steps.ts'
 
 const {home, request, manifestUrl, publicKey, generation, minShell} = z
   .object({
@@ -11,15 +11,7 @@ const {home, request, manifestUrl, publicKey, generation, minShell} = z
     publicKey: z.string(),
     generation: z.int(),
     minShell: z.int(),
-    request: z.discriminatedUnion('kind', [
-      z.object({
-        kind: z.literal('bundle'),
-        version: z.string(),
-        firstRelease: z.boolean(),
-      }),
-      z.object({kind: z.literal('shell')}),
-      z.object({kind: z.literal('resume'), tag: z.string()}),
-    ]),
+    request: ReleaseRequestSchema,
   })
   .parse(JSON.parse(process.argv[2] ?? ''))
 

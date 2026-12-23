@@ -2,6 +2,7 @@ import type {Context, Target} from './release-context.ts'
 import type {SignedManifest} from '@uz/contract/manifest'
 
 import {createInterface} from 'node:readline'
+import {z} from 'zod'
 
 import {unlocked} from './relay-bitwarden.ts'
 import {run, step, stop} from './relay-run.ts'
@@ -10,6 +11,8 @@ import {
   currentManifest,
   newestBundle,
 } from './release-manifest.ts'
+
+const ReleaseViewSchema = z.object({isDraft: z.boolean()})
 
 const EMPTY_TREE = '4b825dc642cb6eb9a060e54bf8d69288fbee4904'
 
@@ -52,9 +55,23 @@ export function discard({config, kept}: Context, tag: string) {
   return true
 }
 
+export function isDraft({config}: Context, tag: string) {
+  const {success, stdout} = Bun.spawnSync(
+    ['gh', 'release', 'view', tag, '--json', 'isDraft'],
+    {cwd: config.root}
+  )
+
+  return (
+    success && ReleaseViewSchema.parse(JSON.parse(stdout.toString())).isDraft
+  )
+}
+
 async function cleanUpUnfinished(context: Context) {
-  for (const {tag} of context.kept.unfinished()) {
-    if ((await context.repo.remoteTag(tag)) !== null) {
+  for (const {tag, pushed} of context.kept.unfinished()) {
+    if (
+      (await context.repo.remoteTag(tag)) !== null ||
+      (pushed && !isDraft(context, tag))
+    ) {
       stop([
         `${tag} is public, but its manifest isn’t. Finish it first: bun run release --resume ${tag}`,
       ])

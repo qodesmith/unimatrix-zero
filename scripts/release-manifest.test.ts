@@ -7,7 +7,6 @@ import {nextManifest} from './release-manifest.ts'
 
 const [template] = manifestFor({
   info: {version: '1.0.0', commit: 'a'.repeat(40), minShell: 1},
-  // Any file: only its hash and size are read.
   file: TEST_PRIVATE_KEY,
   signature: `${'A'.repeat(86)}==`,
   sequence: 1,
@@ -51,16 +50,17 @@ it('lists what the last five releases fixed, an issue fixed twice under the newe
     ['1.2.0', 3],
     ['1.3.0', 4],
     ['1.4.0', 5],
-    ['1.5.0', 2],
+    ['1.5.0', 6],
+    ['1.6.0', 2],
   ] as const) {
     manifest = release(manifest, version, {issue})
   }
 
   expect(manifest?.fixed?.map(({issue, version}) => [issue, version])).toEqual([
-    [2, '1.5.0'],
+    [2, '1.6.0'],
+    [6, '1.5.0'],
     [5, '1.4.0'],
     [4, '1.3.0'],
     [3, '1.2.0'],
-    [1, '1.0.0'],
   ])
 })

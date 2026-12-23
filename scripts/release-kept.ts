@@ -15,13 +15,24 @@ const RecordSchema = z.strictObject({
   baseline: z.string().nullable(),
   /** File name to SHA-256. */
   assets: z.record(z.string(), z.string()),
-  done: z.boolean(),
+  /** Its tag may be on GitHub, so its version is spent. */
+  pushed: z.boolean(),
+  /** The manifest that listed it, once that manifest is out. */
+  sequence: z.int().nullable(),
 })
 
 export type KeptRelease = z.infer<typeof RecordSchema>
 
 export function sha256Of(file: string) {
   return createHash('sha256').update(fs.readFileSync(file)).digest('hex')
+}
+
+export function hashesIn(folder: string) {
+  return Object.fromEntries(
+    fs
+      .readdirSync(folder)
+      .map(name => [name, sha256Of(path.join(folder, name))])
+  )
 }
 
 export function keptReleases(kept: string) {
@@ -41,6 +52,12 @@ export function keptReleases(kept: string) {
       : null
   }
 
+  function all() {
+    if (!fs.existsSync(kept)) return []
+
+    return fs.readdirSync(kept).flatMap(tag => read(tag) ?? [])
+  }
+
   return {
     assetsFolder,
     read,
@@ -58,24 +75,11 @@ export function keptReleases(kept: string) {
       fs.rmSync(folderOf(tag), {recursive: true, force: true})
     },
 
-    unfinished(): KeptRelease[] {
-      if (!fs.existsSync(kept)) return []
+    unfinished: () => all().filter(({sequence}) => sequence === null),
 
-      return fs.readdirSync(kept).flatMap(tag => {
-        const record = read(tag)
+    lastSequence: () =>
+      Math.max(0, ...all().map(({sequence}) => sequence ?? 0)),
 
-        return record && !record.done ? [record] : []
-      })
-    },
-
-    hashes(tag: string) {
-      const folder = assetsFolder(tag)
-
-      return Object.fromEntries(
-        fs
-          .readdirSync(folder)
-          .map(name => [name, sha256Of(path.join(folder, name))])
-      )
-    },
+    hashes: (tag: string) => hashesIn(assetsFolder(tag)),
   }
 }

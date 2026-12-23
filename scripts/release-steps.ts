@@ -8,9 +8,9 @@ import {z} from 'zod'
 import {step, stop} from './relay-run.ts'
 import {build} from './release-build.ts'
 import {releaseContext, sameHashes} from './release-context.ts'
-import {sha256Of} from './release-kept.ts'
+import {hashesIn} from './release-kept.ts'
 import {currentManifest} from './release-manifest.ts'
-import {discard, preflight} from './release-preflight.ts'
+import {discard, isDraft, preflight} from './release-preflight.ts'
 import {
   finish,
   publish,
@@ -20,12 +20,17 @@ import {
   uploadDraft,
 } from './release-publish.ts'
 
-export type ReleaseRequest =
-  | {kind: 'bundle'; version: string; firstRelease: boolean}
-  | {kind: 'shell'}
-  | {kind: 'resume'; tag: string}
+export const ReleaseRequestSchema = z.discriminatedUnion('kind', [
+  z.strictObject({
+    kind: z.literal('bundle'),
+    version: z.string(),
+    firstRelease: z.boolean(),
+  }),
+  z.strictObject({kind: z.literal('shell')}),
+  z.strictObject({kind: z.literal('resume'), tag: z.string()}),
+])
 
-const ReleaseViewSchema = z.object({isDraft: z.boolean()})
+export type ReleaseRequest = z.infer<typeof ReleaseRequestSchema>
 
 function targetOf(tag: string): Target {
   return tag.startsWith('v')
@@ -38,7 +43,7 @@ async function resume(context: Context, tag: string) {
 
   if (!record) stop([`This machine keeps no build of ${tag}.`])
 
-  if (record.done) stop([`${tag} is already out.`])
+  if (record.sequence !== null) stop([`${tag} is already out.`])
 
   const target = targetOf(tag)
 
@@ -50,11 +55,7 @@ async function resume(context: Context, tag: string) {
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'uz-resume-'))
   await context.gh(['release', 'download', tag, '--dir', folder])
 
-  const published = Object.fromEntries(
-    fs
-      .readdirSync(folder)
-      .map(name => [name, sha256Of(path.join(folder, name))])
-  )
+  const published = hashesIn(folder)
 
   fs.rmSync(folder, {recursive: true})
 
@@ -64,10 +65,7 @@ async function resume(context: Context, tag: string) {
     ])
   }
 
-  const {isDraft} = ReleaseViewSchema.parse(
-    JSON.parse(await context.gh(['release', 'view', tag, '--json', 'isDraft']))
-  )
-
+  const draft = isDraft(context, tag)
   const fetched = await currentManifest(context)
   const current = fetched?.manifest ?? null
 
@@ -83,8 +81,8 @@ async function resume(context: Context, tag: string) {
         Object.keys(current.shell.files).length > 0
       : current?.bundles.some(({version}) => version === target.version)
 
-  if (listed) {
-    context.kept.write({...record, done: true})
+  if (current && listed) {
+    context.kept.write({...record, sequence: current.sequence})
     console.log(`The manifest already lists ${tag}.`)
 
     return
@@ -93,7 +91,7 @@ async function resume(context: Context, tag: string) {
   step('Signing the manifest')
   const manifest = await signedManifest(context, record, target, current)
 
-  if (isDraft) await publish(context, record, target)
+  if (draft) await publish(context, record, target)
 
   await finish(context, record, manifest)
 }
@@ -127,18 +125,21 @@ export async function release(request: ReleaseRequest, config: ReleaseConfig) {
     if (abortable) discard(context, tag)
   })
 
-  context.kept.write({tag, commit, baseline, assets: {}, done: false})
+  const started = {
+    tag,
+    commit,
+    baseline,
+    assets: {},
+    pushed: false,
+    sequence: null,
+  }
+
+  context.kept.write(started)
 
   const tested = await build(context, tag, target, fetched)
   await context.repo.requireUnchanged(commit)
 
-  const record = {
-    tag,
-    commit,
-    baseline,
-    assets: context.kept.hashes(tag),
-    done: false,
-  }
+  const record = {...started, assets: context.kept.hashes(tag)}
 
   context.kept.write(record)
   await context.repo.git('tag', tag, commit)
@@ -146,7 +147,6 @@ export async function release(request: ReleaseRequest, config: ReleaseConfig) {
   step('Running the live tests')
   context.show(context.config.commands.liveTests(tested))
 
-  step('Uploading the draft')
   await uploadDraft(context, record, target)
 
   step('Smoke-testing the draft on all four targets')
@@ -163,6 +163,7 @@ export async function release(request: ReleaseRequest, config: ReleaseConfig) {
 
   step(`Pushing ${tag}`)
   abortable = false
+  context.kept.write({...record, pushed: true})
   await context.repo.git('push', '--quiet', 'origin', `refs/tags/${tag}`)
   await requireRemoteTag(context, record)
   await publish(context, record, target)

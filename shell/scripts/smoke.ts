@@ -6,8 +6,14 @@ import path from 'node:path'
 import {parseArgs} from 'node:util'
 import {z} from 'zod'
 
-import {BUNDLE_INFO} from '../src/modules/bundle-files/main'
-import {TEST_PRIVATE_KEY, infoIn, signBundle} from './bundle'
+import {BUNDLE_INFO, MANIFEST_FILE} from '../src/modules/bundle-files/main'
+import {
+  TEST_PRIVATE_KEY,
+  infoIn,
+  manifestFor,
+  signBundle,
+  writeManifest,
+} from './bundle'
 
 const {values} = parseArgs({
   options: {
@@ -30,6 +36,7 @@ const out = path.join(SHELL, 'out', real ? 'release' : 'test')
 
 const PRODUCT_NAME = 'Unimatrix Zero'
 const WAIT_MS = 120_000
+const PLANTED_SEQUENCE = 999
 
 function fail(message: string): never {
   console.error(`Smoke failed: ${message}`)
@@ -118,11 +125,14 @@ function releaseUserData() {
   )
 }
 
-const GoodSchema = z.object({good: z.string().nullable()})
+const LaunchesSchema = z.object({
+  good: z.string().nullable(),
+  sequence: z.int(),
+})
 
 function goodBundle(file: string) {
   try {
-    return GoodSchema.parse(JSON.parse(fs.readFileSync(file, 'utf8'))).good
+    return LaunchesSchema.parse(JSON.parse(fs.readFileSync(file, 'utf8'))).good
   } catch {
     return null
   }
@@ -161,13 +171,26 @@ const plantedVersion =
   values.planted === undefined ? null : plant(values.planted)
 
 function plant(bundle: string) {
-  const {version} = infoIn(bundle)
-  const file = path.join(bundles, `${version}.asar`)
+  const info = infoIn(bundle)
+  const file = path.join(bundles, `${info.version}.asar`)
   fs.mkdirSync(bundles, {recursive: true})
   fs.copyFileSync(bundle, file)
-  signBundle(file, fs.readFileSync(TEST_PRIVATE_KEY, 'utf8'))
+  const testKey = fs.readFileSync(TEST_PRIVATE_KEY, 'utf8')
 
-  return version
+  writeManifest(
+    path.join(userData, MANIFEST_FILE),
+    manifestFor({
+      info,
+      file,
+      signature: signBundle(file, testKey),
+      sequence: PLANTED_SEQUENCE,
+      expires: new Date(Date.now() + 24 * 60 * 60 * 1000),
+      generation: info.minShell,
+    }),
+    testKey
+  )
+
+  return info.version
 }
 
 const app = spawn(executable, [], {
@@ -206,7 +229,15 @@ if (plantedVersion !== null) {
     fail('the shell ran a bundle signed with the test key')
   }
 
-  console.log(`The shell ran its own ${good} and refused the test-key bundle.`)
+  const {sequence} = LaunchesSchema.parse(
+    JSON.parse(fs.readFileSync(launches, 'utf8'))
+  )
+
+  if (sequence === PLANTED_SEQUENCE) {
+    fail('the shell took a manifest signed with the test key')
+  }
+
+  console.log(`The shell ran its own ${good} and refused the test key.`)
 } else if (values.release) {
   await waitFor('the loader to decide', () =>
     fs.existsSync(launches) ? true : null

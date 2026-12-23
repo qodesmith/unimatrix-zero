@@ -1,8 +1,4 @@
 import type {Command} from '@uz/contract/commands'
-/**
- * The live tests of a release (ADR 0016, step 3): the exact `.asar` runs in a
- * test-key app on this checkout's own sign-ins, and each Provider answers.
- */
 import type {ChildProcess} from 'node:child_process'
 import type {Page} from 'playwright'
 
@@ -20,6 +16,10 @@ import {z} from 'zod'
 import {infoIn} from '../shell/scripts/bundle'
 import {devUserData} from './dev-data'
 
+/**
+ * The live tests of a release (ADR 0016, step 3): the exact `.asar` runs in a
+ * test-key app on this checkout's own sign-ins, and each Provider answers.
+ */
 const ROOT = path.resolve(import.meta.dirname, '..')
 const WAIT_MS = 120_000
 const WORD = 'HERON'
@@ -120,7 +120,10 @@ async function snapshotOf(page: Page) {
   )
 }
 
-async function answers(page: Page, provider: z.infer<typeof ProviderIdSchema>) {
+async function requireReply(
+  page: Page,
+  provider: z.infer<typeof ProviderIdSchema>
+) {
   const name = PROVIDER_NAMES[provider]
 
   const model = await waitFor(`${name} to be ready`, async () => {
@@ -240,7 +243,8 @@ await waitFor(`${version} to be marked good`, async () => {
   }
 })
 
-for (const provider of ProviderIdSchema.options) await answers(page, provider)
+for (const provider of ProviderIdSchema.options)
+  await requireReply(page, provider)
 
 await browser.close()
 

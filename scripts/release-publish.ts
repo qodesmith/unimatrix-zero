@@ -177,7 +177,7 @@ export async function signedManifest(
   const text = signManifest(z.record(z.string(), z.json()).parse(manifest), key)
   checkCovers(context, text, record, target)
 
-  return text
+  return {text, sequence: manifest.sequence}
 }
 
 export async function uploadDraft(
@@ -237,10 +237,10 @@ export async function requireRemoteTag(
 export async function finish(
   context: Context,
   record: KeptRelease,
-  manifest: string
+  {text, sequence}: {text: string; sequence: number}
 ) {
   step('Publishing the manifest')
-  await context.repo.pushManifest(manifest, record.tag)
-  context.kept.write({...record, done: true})
+  await context.repo.pushManifest(text, record.tag)
+  context.kept.write({...record, pushed: true, sequence})
   console.log(`\n${record.tag} is out.`)
 }

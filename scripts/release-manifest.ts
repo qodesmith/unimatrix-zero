@@ -58,7 +58,7 @@ export type FetchedManifest = NonNullable<
  * The site can serve an older copy for minutes after a release, and a manifest
  * built on it would drop that release.
  */
-export async function currentManifest({config, repo}: Context) {
+export async function currentManifest({config, repo, kept}: Context) {
   const {manifestUrl, publicKey} = config
   const fetched = await fetchManifest(manifestUrl, publicKey)
   const pushed = await repo.manifestOnPagesBranch()
@@ -66,6 +66,16 @@ export async function currentManifest({config, repo}: Context) {
   if ((fetched?.text.trim() ?? null) !== pushed) {
     stop([
       `${manifestUrl} doesn’t serve the manifest that was pushed last. After a release, wait a few minutes and try again.`,
+    ])
+  }
+
+  const last = kept.lastSequence()
+
+  // Whoever holds the GitHub account can put back or delete a signed manifest,
+  // but can't change what this machine remembers (ADR 0016).
+  if ((fetched?.manifest.sequence ?? 0) < last) {
+    stop([
+      `${manifestUrl} ${fetched ? 'serves an older manifest' : 'serves no manifest'}, but this machine published number ${last}. Nothing was released: find out who changed it.`,
     ])
   }
 
@@ -85,18 +95,20 @@ export function compareReleases(a: string, b: string) {
 
 type ListedBundle = SignedManifest['bundles'][number]
 
+function newestFirst(bundles: ListedBundle[]) {
+  return bundles.toSorted((a, b) => compareReleases(b.version, a.version))
+}
+
 export function newestBundle(bundles: ListedBundle[]) {
-  return bundles.toSorted((a, b) => compareReleases(b.version, a.version))[0]
+  return newestFirst(bundles)[0]
 }
 
 /** An older shell still finds the newest bundle it can run (ADR 0007). */
 function newestPerShell(bundles: ListedBundle[]) {
-  return bundles
-    .toSorted((a, b) => compareReleases(b.version, a.version))
-    .filter(
-      (bundle, index, sorted) =>
-        !sorted.slice(0, index).some(newer => newer.minShell <= bundle.minShell)
-    )
+  return newestFirst(bundles).filter(
+    (bundle, index, sorted) =>
+      !sorted.slice(0, index).some(newer => newer.minShell <= bundle.minShell)
+  )
 }
 
 type Fixed = NonNullable<SignedManifest['fixed']>
