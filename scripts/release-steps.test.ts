@@ -401,6 +401,19 @@ describe.skipIf(process.platform === 'win32').concurrent('a release', () => {
     })
   })
 
+  it('shows the lines of a file that a pushed attribute marks as binary', async ({
+    at,
+  }) => {
+    await at.first()
+    at.commit('hidden.ts', 'the hidden line\n')
+    at.commit('.gitattributes', 'hidden.ts -diff\n.gitattributes -diff\n')
+    at.git('push', '-q', 'origin', 'main')
+    const {output} = await at.next('1.1.0', {typed: 'no'})
+
+    expect(output).toContain('+the hidden line')
+    expect(output).toContain('+hidden.ts -diff')
+  })
+
   it('ships a shell that carries the published bundle, and never as GitHub’s Latest', async ({
     at,
   }) => {
@@ -601,6 +614,19 @@ describe
       expect(at.manifest()?.sequence).toBe(1)
     })
 
+    it('says what to do next when the tag push fails', async ({at}) => {
+      at.write(
+        'origin.git/hooks/pre-receive',
+        '#!/bin/sh\nwhile read -r _ _ ref; do [ "$ref" != refs/tags/v1.0.0 ] || exit 1; done\n',
+        0o755
+      )
+      const {output} = await at.first()
+
+      expect(output).toContain(
+        'v1.0.0 may be on GitHub. Run the release again: it either clears v1.0.0 or says how to finish it.'
+      )
+    })
+
     it('keeps a public release, holds the next one back, and finishes with --resume', async ({
       at,
     }) => {
@@ -633,7 +659,9 @@ describe
       at.git('push', '-q', 'origin', ':refs/tags/v1.0.0')
       const {output} = await at.first()
 
-      expect(output).toContain('v1.0.0 is public')
+      expect(output).toContain(
+        'v1.0.0 is public, but its tag is gone from GitHub and its manifest isn’t published. Push the tag back with git push origin refs/tags/v1.0.0, then finish it: bun run release --resume v1.0.0'
+      )
       expect(at.published('v1.0.0')?.isDraft).toBe(false)
     })
 

@@ -89,9 +89,15 @@ async function cleanUpUnfinished(context: Context) {
       ])
     }
 
-    if (tagged || (pushed && isPublic(context, tag))) {
+    if (tagged) {
       stop([
         `${tag} is public, but its manifest isn’t. Finish it first: bun run release --resume ${tag}`,
+      ])
+    }
+
+    if (pushed && isPublic(context, tag)) {
+      stop([
+        `${tag} is public, but its tag is gone from GitHub and its manifest isn’t published. Push the tag back with git push origin refs/tags/${tag}, then finish it: bun run release --resume ${tag}`,
       ])
     }
 
@@ -134,7 +140,8 @@ async function review(
     '--oneline',
     `${baseline}..${commit}`,
   ])
-  context.page(['git', '--paginate', 'diff', baseline, commit])
+  // A pushed `-diff` attribute or a NUL byte would hide a file’s lines.
+  context.page(['git', '--paginate', 'diff', '--text', baseline, commit])
 
   if ((await ask('Release these changes? Type yes: ')) !== 'yes') {
     stop(['Nothing was released.'])

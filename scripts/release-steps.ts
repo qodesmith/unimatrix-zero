@@ -131,14 +131,17 @@ export async function release(request: ReleaseRequest, config: ReleaseConfig) {
     request.kind === 'bundle' && request.firstRelease
   )
 
-  let abortable = true
-  let tagConfirmed = false
+  let phase: 'unpushed' | 'pushing' | 'confirmed' = 'unpushed'
 
   process.on('exit', code => {
-    if (abortable) discard(context, tag)
-
-    if (tagConfirmed && code !== 0) {
-      console.error(`Finish it: bun run release --resume ${tag}`)
+    if (phase === 'unpushed') {
+      discard(context, tag)
+    } else if (code !== 0) {
+      console.error(
+        phase === 'pushing'
+          ? `${tag} may be on GitHub. Run the release again: it either clears ${tag} or says how to finish it.`
+          : `Finish it: bun run release --resume ${tag}`
+      )
     }
   })
 
@@ -179,11 +182,11 @@ export async function release(request: ReleaseRequest, config: ReleaseConfig) {
   )
 
   step(`Pushing ${tag}`)
-  abortable = false
+  phase = 'pushing'
   context.kept.write({...record, pushed: true})
   await context.repo.git('push', '--quiet', 'origin', `refs/tags/${tag}`)
   await requireRemoteTag(context, record)
-  tagConfirmed = true
+  phase = 'confirmed'
   await publish(context, record, target)
   await finish(context, record, manifest)
 }
