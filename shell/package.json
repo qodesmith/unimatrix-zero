@@ -1,6 +1,7 @@
 {
   "name": "@uz/shell",
   "version": "1.0.0",
+  "minShell": 1,
   "private": true,
   "type": "module",
   "imports": {

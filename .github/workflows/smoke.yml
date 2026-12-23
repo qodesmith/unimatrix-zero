@@ -1,0 +1,130 @@
+name: Smoke
+
+# `bun run release` starts this and finds its run by the id in the name.
+run-name: Smoke ${{ inputs.tag }} ${{ inputs.id }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: The draft release to check, v1.8.2 or shell-3.
+        type: string
+        required: true
+      commit:
+        description: The commit the release was built from.
+        type: string
+        required: true
+      hashes:
+        description: The draft's files as JSON, file name to SHA-256.
+        type: string
+        required: true
+      id:
+        description: Any text that names this run.
+        type: string
+        required: true
+
+permissions: {}
+
+jobs:
+  draft:
+    name: Check the draft's files
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # GitHub shows a draft only to a token that can write. This job holds it, so
+    # it runs no repo or dependency code.
+    permissions:
+      contents: write
+    steps:
+      - name: Download each file and check its hash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+          HASHES: ${{ inputs.hashes }}
+        run: |
+          set -euo pipefail
+          mkdir "$RUNNER_TEMP/draft"
+          cd "$RUNNER_TEMP/draft"
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY"
+
+          jq -r 'to_entries[] | "\(.value)  \(.key)"' <<<"$HASHES" >"$RUNNER_TEMP/expected"
+          sha256sum --check --strict "$RUNNER_TEMP/expected"
+          diff <(jq -r 'keys[]' <<<"$HASHES" | LC_ALL=C sort) <(ls -A | LC_ALL=C sort)
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: draft
+          path: ${{ runner.temp }}/draft/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
+
+  smoke:
+    name: Smoke (${{ matrix.name }})
+    needs: draft
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: mac-arm64
+            os: macos-15
+            installers: unimatrix-zero-mac-arm64.dmg unimatrix-zero-mac-universal.dmg
+          - name: mac-x64
+            os: macos-15-intel
+            installers: unimatrix-zero-mac-x64.dmg unimatrix-zero-mac-universal.dmg
+          - name: windows-x64
+            os: windows-latest
+            installers: unimatrix-zero-win-x64.exe
+          - name: linux-x64
+            os: ubuntu-24.04
+            screen: xvfb-run -a
+            installers: unimatrix-zero-linux-x86_64.AppImage
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    env:
+      DRAFT: node_modules/.cache/uz-draft
+      SCREEN: ${{ matrix.screen }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.commit }}
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+      - if: startsWith(inputs.tag, 'v') && runner.os == 'Windows'
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: shell/git-exe/go.mod
+          cache: false
+      - run: bun install --frozen-lockfile
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: draft
+          path: ${{ env.DRAFT }}
+      - if: startsWith(inputs.tag, 'v') && runner.os == 'Windows'
+        working-directory: shell
+        run: bun run build:git-exe && bun run build:admin-exe
+      - name: Run the draft bundle in a test build
+        if: startsWith(inputs.tag, 'v')
+        shell: bash
+        run: |
+          set -euo pipefail
+          bun run package --test --bundle "$DRAFT/unimatrix-zero.asar"
+          $SCREEN bun run smoke
+      - name: Run each draft installer
+        if: startsWith(inputs.tag, 'shell-')
+        shell: bash
+        env:
+          INSTALLERS: ${{ matrix.installers }}
+        run: |
+          set -euo pipefail
+          planted=node_modules/.cache/uz-planted.asar
+          bun shell/scripts/build-bundle.ts --version 999.0.0 --out "$planted"
+
+          for installer in $INSTALLERS; do
+            $SCREEN bun run smoke --installer "$DRAFT/$installer" --planted "$planted"
+          done

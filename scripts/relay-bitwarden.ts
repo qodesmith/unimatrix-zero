@@ -5,6 +5,7 @@ import {run, stop} from './relay-run.ts'
 export const BITWARDEN_ITEMS = {
   cloudflareToken: 'Unimatrix Zero relay deploy API token',
   githubKey: 'Unimatrix Zero relay GitHub App private key',
+  releaseKey: 'Unimatrix Zero release signing key',
 }
 
 const BitwardenStatusSchema = z.looseObject({
@@ -34,7 +35,7 @@ async function unlock() {
 }
 
 /** The session reaches `bw` only through its environment. */
-async function unlocked() {
+export async function unlocked() {
   if (session) return session
 
   if (!Bun.which('bw')) {

@@ -1,12 +1,18 @@
 import type {BundleInfo, SignedManifest} from '@uz/contract/manifest'
 
-import {createPackageWithOptions} from '@electron/asar'
-import {ManifestSchema, SignedManifestSchema} from '@uz/contract/manifest'
+import {createPackageWithOptions, extractFile} from '@electron/asar'
+import {
+  BundleInfoSchema,
+  ManifestSchema,
+  SignedManifestSchema,
+} from '@uz/contract/manifest'
+import {spawnSync} from 'node:child_process'
 import {createHash} from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 import {z} from 'zod'
 
+import shell from '../package.json' with {type: 'json'}
 import {BUNDLE_INFO} from '../src/modules/bundle-files/main'
 import {signBytes, signManifest} from '../src/modules/signature/main'
 
@@ -27,7 +33,7 @@ export const TEST_PRIVATE_KEY = path.join(
   '../test-key/private.pem'
 )
 
-export async function packBundle(info: BundleInfo, file: string) {
+async function packBundle(info: BundleInfo, file: string) {
   const stage = `${file}.stage`
   fs.rmSync(stage, {recursive: true, force: true})
 
@@ -49,6 +55,62 @@ export async function packBundle(info: BundleInfo, file: string) {
   fs.rmSync(stage, {recursive: true})
 }
 
+function run(command: string, args: string[], cwd: string) {
+  const result = spawnSync(command, args, {cwd, encoding: 'utf8'})
+
+  if (result.status !== 0) {
+    throw new Error(
+      `${command} ${args.join(' ')} failed in ${cwd}:\n${result.stdout}${result.stderr}`
+    )
+  }
+
+  return result.stdout.trim()
+}
+
+export async function buildBundle(version: string, file: string) {
+  console.log('Building the app in production mode…')
+
+  for (const part of [
+    'app/main',
+    'app/preload',
+    'app/renderer',
+    'app/extractor',
+    'app/provider-host',
+  ]) {
+    run(
+      process.execPath,
+      ['x', 'vite', 'build', '--mode', 'production'],
+      path.join(ROOT, part)
+    )
+  }
+
+  await packBundle(
+    BundleInfoSchema.parse({
+      version,
+      commit: run('git', ['rev-parse', 'HEAD'], ROOT),
+      minShell: shell.minShell,
+    }),
+    file
+  )
+}
+
+/** The maps `packBundle` left out, by their path in the bundle. */
+export function copySourceMaps(to: string) {
+  for (const [from, inBundle] of Object.entries(PARTS)) {
+    fs.cpSync(path.join(ROOT, from), path.join(to, inBundle), {
+      recursive: true,
+      filter: source =>
+        source.endsWith('.map') || fs.statSync(source).isDirectory(),
+    })
+  }
+}
+
+export function infoIn(file: string) {
+  return BundleInfoSchema.parse(
+    JSON.parse(extractFile(file, BUNDLE_INFO).toString('utf8'))
+  )
+}
+
 export function signBundle(file: string, privateKeyPem: string) {
   const signature = signBytes(fs.readFileSync(file), privateKeyPem)
   fs.writeFileSync(`${file}.sig`, `${signature}\n`)
@@ -56,20 +118,14 @@ export function signBundle(file: string, privateKeyPem: string) {
   return signature
 }
 
-interface ManifestOptions {
+interface ListedBundleOptions {
   info: BundleInfo
   file: string
   signature: string
-  sequence: number
-  expires: Date
-  generation: number
 }
 
-export function manifestFor(options: ManifestOptions): SignedManifest {
-  const {info, file, signature, sequence, expires, generation} = options
-  const bytes = fs.readFileSync(file)
-
-  const pins = ManifestSchema.parse(
+function pinnedPrograms() {
+  return ManifestSchema.parse(
     JSON.parse(
       fs.readFileSync(
         path.join(
@@ -80,22 +136,44 @@ export function manifestFor(options: ManifestOptions): SignedManifest {
       )
     )
   )
+}
 
+export function pinnedReports() {
+  return pinnedPrograms().reports
+}
+
+export function listedBundle({info, file, signature}: ListedBundleOptions) {
+  const bytes = fs.readFileSync(file)
+  const {vendorPrograms, linuxHelpers} = pinnedPrograms()
+
+  return {
+    ...info,
+    sha256: createHash('sha256').update(bytes).digest('hex'),
+    size: bytes.length,
+    signature,
+    vendorPrograms,
+    linuxHelpers,
+  }
+}
+
+interface ManifestOptions extends ListedBundleOptions {
+  sequence: number
+  expires: Date
+  generation: number
+}
+
+export function manifestFor({
+  sequence,
+  expires,
+  generation,
+  ...bundle
+}: ManifestOptions): SignedManifest {
   return SignedManifestSchema.parse({
     sequence,
     expires: expires.toISOString(),
-    bundles: [
-      {
-        ...info,
-        sha256: createHash('sha256').update(bytes).digest('hex'),
-        size: bytes.length,
-        signature,
-        vendorPrograms: pins.vendorPrograms,
-        linuxHelpers: pins.linuxHelpers,
-      },
-    ],
+    bundles: [listedBundle(bundle)],
     shell: {generation, tag: `shell-${generation}`, files: {}},
-    reports: pins.reports,
+    reports: pinnedReports(),
   })
 }
 
