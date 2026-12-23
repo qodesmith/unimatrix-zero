@@ -44,7 +44,6 @@ export const collections = sqliteTable('collections', {
 export const trees = sqliteTable('trees', {
   id: id(),
   title: text('title'),
-  /** Null while the Tree sits at the top level. */
   collectionId: text('collection_id').references(() => collections.id, {
     onDelete: 'set null',
   }),
@@ -62,14 +61,13 @@ export const trees = sqliteTable('trees', {
   chatgptRemotePlugins: toolSwitch('chatgpt_remote_plugins', false),
   approvalGrants: text('approval_grants', {mode: 'json'}).notNull().default([]),
   setupCommand: text('setup_command'),
-  /** The Tree's own Permission mode; null while it uses the global one. */
+  /** Null while it uses the global one. */
   permissionMode: permissionMode(),
-  /** Absolute path. */
   linkedFolder: text('linked_folder'),
   syncFolder: integer('sync_folder', {mode: 'boolean'})
     .notNull()
     .default(false),
-  /** Why sync last failed to put the Thread ending at `replyId` in the folder. */
+  /** The Thread that failed to sync ends at `replyId`. */
   folderSyncFailure: text('folder_sync_failure', {mode: 'json'}).$type<{
     replyId: string
     message: string
@@ -177,8 +175,8 @@ export const replies = sqliteTable(
     sessionMessageId: text('session_message_id'),
     sessionPromptId: text('session_prompt_id'),
     /**
-     * The first Prompt of deleted Turns still in the session; the next send
-     * cuts there unless its Provider cut first.
+     * First Prompt of deleted Turns still in the session: the next send cuts
+     * there unless its Provider already did.
      */
     sessionDropFrom: text('session_drop_from'),
     contextSize: integer('context_size'),
@@ -189,21 +187,18 @@ export const replies = sqliteTable(
     /** Kept after its Working copy is deleted. */
     workingCopyId: text('working_copy_id'),
     /**
-     * The Snapshot its changed files count from when it isn't the one above
+     * Set when its changed files count from a Snapshot other than the one above
      * it: the Linked folder's as it was linked.
      */
     filesFrom: text('files_from'),
-    /** The effective mode it ran under; null for a Reply from before. */
+    /** Null for a Reply from before Permission modes were recorded. */
     permissionMode: permissionMode(),
     createdAt: createdAt(),
   },
   table => [uniqueIndex('replies_prompt_id').on(table.promptId)]
 )
 
-/**
- * One Thread's folder. It holds the files of `headReplyId`, the last Reply
- * that ran in it, and goes when that Reply is deleted.
- */
+/** Holds the files of `headReplyId`, and goes when that Reply is deleted. */
 export const workingCopies = sqliteTable('working_copies', {
   id: id(),
   treeId: text('tree_id')
@@ -211,23 +206,23 @@ export const workingCopies = sqliteTable('working_copies', {
     .references(() => trees.id, {onDelete: 'cascade'}),
   /** Relative to `userData`, `/`-separated; absolute for the Linked folder. */
   folder: text('folder').notNull(),
-  /** The Tree's Linked folder, which the app never removes or fills. */
+  /** The app never removes or fills a Linked folder. */
   linked: integer('linked', {mode: 'boolean'}).notNull().default(false),
   /**
-   * The Linked folder as linked, until a Reply runs there. A Thread leaving it
-   * with no Snapshot to count hand edits from keeps it here, and its next
-   * Reply starts from it.
+   * The Linked folder as linked, until a Reply runs there. A Thread leaving
+   * with no Snapshot to count hand edits from keeps it, and its next Reply
+   * starts from it.
    */
   linkSnapshot: text('link_snapshot'),
   /**
-   * The Linked folder as its Thread left it, hand edits included: the folder
-   * is filled from it, and the next Prompt's User edit counts to it.
+   * The Linked folder as its Thread left it, hand edits included: fills the
+   * folder again, and the next Prompt's User edit counts to it.
    */
   handEdits: text('hand_edits'),
   headReplyId: text('head_reply_id'),
   /**
-   * Ignored files the folder it was made from had and it didn't get, taken
-   * after the Tree's Setup command ran there.
+   * Ignored files the folder it was made from had and it still lacks once the
+   * Tree's Setup command ran.
    */
   missingFiles: text('missing_files', {mode: 'json'})
     .notNull()

@@ -27,7 +27,6 @@ export interface WalkedThread {
   subagentIds: string[]
 }
 
-/** What the AI is told of a Prompt's User edit: absent with none. */
 export function hostUserEdit(files: ChangedFile[]): {
   userEdit?: HostChangedFile[]
 } {
@@ -40,7 +39,6 @@ function labelFor({provider, model}: ModelChoice, listed: ListedModels) {
   return replyLabel(modelName(listed(provider), model))
 }
 
-/** This Provider's Subagents on the Thread to `replyId`, nested ones too. */
 export function subagentIdsTo(
   db: Database,
   treeId: string,

@@ -4,8 +4,8 @@
   "account_id": "d620f468d43619c8d82195df5286e1d6",
   "compatibility_date": "2026-12-01",
 
-  // Five Reports a minute per address. The binding counts per Cloudflare
-  // location, and its period can only be 10 or 60 seconds.
+  // Counted per address and Cloudflare location. The period can only be 10 or
+  // 60 seconds.
   "ratelimits": [
     {
       "name": "REPORT_LIMITER",
@@ -14,9 +14,8 @@
     },
   ],
 
-  // The relay keeps nothing (ADR 0017): every log, trace and Logpush is off,
-  // since their defaults can capture request metadata, the client address
-  // among it. No tail_consumers, for the same reason.
+  // The relay keeps nothing (ADR 0017): logs, traces and Logpush can capture
+  // the client address, so all stay off, with no tail_consumers.
   "observability": {
     "enabled": false,
     "logs": {"enabled": false, "invocation_logs": false},
@@ -24,9 +23,8 @@
   },
   "logpush": false,
 
-  // None of these is secret: the App id is its Client ID, and only the
-  // App's private key signs anything. That key is the one secret,
-  // GITHUB_APP_PRIVATE_KEY, which `bun run deploy` sets from Bitwarden.
+  // None of these is secret. The one secret, GITHUB_APP_PRIVATE_KEY, is set
+  // from Bitwarden by `bun run deploy`.
   "vars": {
     "GITHUB_APP_ID": "Iv23li5bluUbkiwAAI4d",
     "GITHUB_INSTALLATION_ID": "194068685",

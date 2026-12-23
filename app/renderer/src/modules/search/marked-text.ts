@@ -1,6 +1,5 @@
 import type {MarkedText, MatchRange} from '@uz/contract/search'
 
-/** The whole text, split at each match. */
 export function markedText(text: string, ranges: MatchRange[]): MarkedText {
   const out: MarkedText = []
   let at = 0

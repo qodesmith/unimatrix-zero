@@ -17,7 +17,6 @@ function archivedTurns(tree: ArchivedTree) {
   ])
 }
 
-/** Null when the Tree isn't here. */
 function localTurns(db: Reader, treeId: string) {
   const tree = db
     .select({id: trees.id})

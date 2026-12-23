@@ -32,7 +32,6 @@ const {
 
 type Reader = Pick<Database, 'select'>
 
-/** A Skill a Tree can switch, by the name the Model knows it by. */
 export interface Switchable<Ref extends SkillRef = SkillRef> {
   ref: Ref
   calledAs: string
@@ -54,7 +53,6 @@ export function sameRef(a: SkillRef, b: SkillRef) {
   )
 }
 
-/** The Skills in `on` that can't be on in a Tree with `skill`. */
 export function clashesWith(skill: Switchable, on: Switchable[]) {
   return on.filter(
     other =>
@@ -76,10 +74,6 @@ export function folderSkill(
   }
 }
 
-/**
- * Named as its folder's scan names it now, plainly when it isn't there;
- * `scans` keeps each folder's scan for the next call.
- */
 export function scannedFolderSkill(
   folderId: string,
   name: string,
@@ -96,7 +90,6 @@ export function scannedFolderSkill(
   )
 }
 
-/** One of the Tree's own Skills, named as its last scan found it. */
 export function ownSkill(skill: NamedSkill & {path: string}): Switchable {
   return {
     ref: {path: skill.path},
@@ -118,10 +111,6 @@ export function pluginSkill(
   }
 }
 
-/**
- * Each Skill on in the Tree, with when its folder or Plugin was added to the
- * library.
- */
 function onInTreeAdded(db: Reader, treeId: string) {
   const ofFolders = db
     .select({
@@ -167,7 +156,6 @@ export function onInTree(db: Reader, treeId: string): Switchable[] {
   return onInTreeAdded(db, treeId).map(({skill}) => skill)
 }
 
-/** Its clashes, and what to switch off: of two on with one key, the newer. */
 function settleTree(db: Database, treeId: string) {
   const kept: Switchable[] = []
   const off: Switchable[] = []
@@ -191,10 +179,7 @@ function settleTree(db: Database, treeId: string) {
   return {off, clashes}
 }
 
-/**
- * In each Tree with a Skill of these Plugins on, switches off the newer of
- * any two on with one key. Each clash once, with the Trees it switched.
- */
+/** Of any two on with one key, switches off the newer. */
 export function settleClashes(db: Database, pluginIds: string[]) {
   if (pluginIds.length === 0) return {clashes: [], treeIds: []}
 
@@ -264,9 +249,8 @@ function isOn(db: Database, treeId: string, skill: Switchable) {
 }
 
 /**
- * Switches on each Skill a Plugin gained in every Tree with it on whole, but
- * for one a Skill on there has the name of. A part stays off where only some
- * of the Plugin's are on, and is named once.
+ * A part stays off where only some of the Plugin's are on, and a Skill where
+ * one on there has its name.
  */
 export function takeInGains(db: Database, gained: Gained[]) {
   const clashes = new Map<string, SkillClash>()

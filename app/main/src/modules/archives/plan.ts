@@ -50,11 +50,7 @@ async function originalEntry(dir: string, sha256: string, names: string[]) {
   return null
 }
 
-/**
- * Each attachment once by hash, with every shrunk copy. Extractions stay out:
- * Restore rebuilds them from the originals. One gone from disk is left out and
- * counted.
- */
+/** Leaves out Extractions: a Restore rebuilds them from the originals. */
 async function attachmentEntries(dir: string, documents: ArchivedTree[]) {
   const names = new Map<string, string[]>()
   const shrunk = new Map<string, ArchiveEntry>()
@@ -116,8 +112,8 @@ function sessionBytes(db: ReadOnlyDatabase, documents: ArchivedTree[]) {
 }
 
 /**
- * The Trees' documents and every file they need, but the bundles and their
- * large files, which `bundleStore` lists only when the Archive is saved.
+ * Leaves out the bundles and their large files, which `bundleStore` lists only
+ * when the Archive is saved.
  */
 export async function planTrees(
   {db, attachmentsDir, treeFiles}: PlanDeps,

@@ -13,7 +13,6 @@ import {claudeReplyEnvironment} from './environment'
 
 export const RECORDINGS = path.join(import.meta.dirname, 'recordings')
 
-/** Only a test of Subagents turns them on, so no other recording holds them. */
 export const TOOLS_BUT_SUBAGENTS: TreeTools = {
   ...DEFAULT_TREE_TOOLS,
   subagents: false,

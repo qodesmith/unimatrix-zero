@@ -51,10 +51,8 @@ function useTell(show: Show) {
 }
 
 /**
- * Told once for each Provider whose Sandbox can't run here, under a mode that
- * needs it: when that mode is chosen, or else at the first Reply sent to that
- * Provider under it. The line stays beside that mode while it's picked (ADR
- * 0018).
+ * The notice shows once for each Provider; the line stays beside the mode while
+ * it's picked (ADR 0018).
  */
 export function useSandboxNotice() {
   const {notice, show} = useShownNotice()

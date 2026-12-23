@@ -214,10 +214,7 @@ interface Saved {
   parent: string | null
 }
 
-/**
- * The tree a Snapshot of the folder would hold now, staged in its own index;
- * writes no commit or ref, and keeps no large file unless `keep`.
- */
+/** Writes no commit or ref, and keeps no large file unless `keep`. */
 export async function folderTree(
   git: Git,
   {store, ...checkout}: VersionedFolder,
@@ -255,7 +252,6 @@ export async function commitFolder(
   return commit
 }
 
-/** Returns `parent` when nothing differs. */
 export async function takeSnapshot(
   git: Git,
   versioned: VersionedFolder,
@@ -268,7 +264,6 @@ export async function takeSnapshot(
   })
 }
 
-/** Returns `parent` when nothing differs. */
 export async function takeUserEditSnapshot(
   git: Git,
   versioned: VersionedFolder,
@@ -305,10 +300,7 @@ export async function dropLinkSnapshot(
   await git({store}, ['update-ref', '-d', linkRef(workingCopyId)])
 }
 
-/**
- * Counts up to one past `most`. Makes the store first, which holds the default
- * excludes.
- */
+/** Stops one past `most`. The store holds the default excludes. */
 export async function countFiles(
   {git, entries}: {git: Git; entries: GitEntries},
   store: string,

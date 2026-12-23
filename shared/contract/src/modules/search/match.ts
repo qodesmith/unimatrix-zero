@@ -1,6 +1,6 @@
 /**
- * Splits text into words the way the index's `unicode61` tokenizer does, so a
- * word marked on screen is one the index matched.
+ * Splits words as the index's `unicode61` tokenizer does, so a word marked on
+ * screen is one the index matched.
  */
 const NOT_WORD = /[^\p{L}\p{N}\p{Co}]+/u
 
@@ -107,7 +107,6 @@ function scanRanges(text: string, terms: string[]) {
   )
 }
 
-/** Every place a word of the query matches, in order and never overlapping. */
 export function findMatches(text: string, query: ParsedQuery): MatchRange[] {
   if (query.mode === 'anywhere') return merged(scanRanges(text, query.terms))
 

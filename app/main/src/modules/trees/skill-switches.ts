@@ -81,7 +81,6 @@ export const wholePluginIds = sql<string>`(
   )
 )`
 
-/** The Skills a new Tree starts with: each library's "On in new Trees". */
 export type NewTreeSkills = Pick<
   Tree,
   'folderSkills' | 'pluginSkills' | 'wholePluginIds'
@@ -107,7 +106,6 @@ export function insertNewTreeSkills(
   }
 }
 
-/** One of the Tree's own Skills, by its folder from the Working copy's root. */
 type OwnSkillRef = Pick<OwnSkillSwitch, 'path'>
 
 export type SkillRef = FolderSkillRef | PluginSkillRef | OwnSkillRef

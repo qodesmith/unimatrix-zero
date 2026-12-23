@@ -55,7 +55,6 @@ export function wholeTree(turns: TreeTurns): TurnIds {
   }
 }
 
-/** The Prompt and every Turn below it. */
 export function belowPrompt(turns: TreeTurns, promptId: string): TurnIds {
   const answers = Map.groupBy(turns.replies, reply => reply.promptId)
   const below = Map.groupBy(turns.prompts, prompt => prompt.parentReplyId)
@@ -84,7 +83,6 @@ export function turnBytesOf(turns: TreeTurns, {promptIds, replyIds}: TurnIds) {
   return rows.reduce((sum, {bytes}) => sum + bytes, 0)
 }
 
-/** What every figure reads across Trees, read once for a whole overview. */
 export function takeCensus(db: Database) {
   return {
     references: sessionReferences(db),
@@ -132,10 +130,7 @@ function owned(sizes: Map<string, number>, outside: Set<string | null>) {
   return [...sizes].filter(([sha256]) => !outside.has(sha256))
 }
 
-/**
- * Files only the owner's Prompts carry, each once however many names it has;
- * a shrunk copy counts as its attachment.
- */
+/** A shrunk copy counts as its attachment. */
 export function ownedAttachments({links}: Census, owner: TurnIds) {
   const originals = new Map<string, number>()
   const shrunk = new Map<string, number>()

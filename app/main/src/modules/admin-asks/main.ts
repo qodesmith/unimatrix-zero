@@ -15,9 +15,7 @@ export type AdminAskRequest = Pick<
   Requested,
   'treeId' | 'replyId' | 'command' | 'asksPassword' | 'again'
 > & {
-  /** The words the call was given, which a held password must match. */
   args: readonly string[]
-  /** Aborts when the command that asked is gone, which takes its card away. */
   gone?: AbortSignal
 }
 
@@ -49,10 +47,8 @@ interface AdminAskDeps {
 
 export function createAdminAsks({publish, newId}: AdminAskDeps) {
   const waiting = new Map<string, Waiting>()
-  /** By Reply: a password given on the Approval card of a `uz-admin` command. */
   const held = new Map<string, Held>()
 
-  /** Only for a first ask by a `uz-admin` call the allowed command holds. */
   function takeHeld({replyId, args, asksPassword, again}: AdminAskRequest) {
     const given = held.get(replyId)
 
@@ -127,17 +123,14 @@ export function createAdminAsks({publish, newId}: AdminAskDeps) {
       return true
     },
 
-    /**
-     * Held until that command's `uz-admin` asks, which is longer than a
-     * password typed on the Admin card is (ADR 0029).
-     */
+    /** Held until that command's `uz-admin` asks (ADR 0029). */
     hold(replyId: string, given: Held) {
       held.set(replyId, given)
     },
 
     /**
-     * The held password goes once its command ends. With no tool call to tell
-     * that command by, any of the Reply's ending drops it.
+     * With no tool call to tell the held password's command by, any of the
+     * Reply's ending drops it.
      */
     commandEnded(replyId: string, toolCallId: string | undefined) {
       const given = held.get(replyId)

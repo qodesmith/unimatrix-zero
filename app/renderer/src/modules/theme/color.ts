@@ -47,7 +47,6 @@ export function mix(from: string, to: string, amount: number) {
   })
 }
 
-/** `color` made see-through, so it suits any surface beneath it. */
 export function tint(color: string, alpha: number) {
   return format({...parse(color), alpha})
 }

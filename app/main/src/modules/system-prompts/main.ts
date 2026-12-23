@@ -92,8 +92,8 @@ export function createSystemPrompts(db: Database, settings: SettingsStore) {
     },
 
     /**
-     * Null for an entry the library doesn't have. Deleting the default for new
-     * Trees puts the Default preset back, and answers with the Settings saved.
+     * Deleting the default for new Trees puts the Default preset back, and
+     * answers with the Settings saved.
      */
     delete(id: string): {settings: Settings | null} | null {
       refusePreset(id, 'deleted')
@@ -117,7 +117,6 @@ export function createSystemPrompts(db: Database, settings: SettingsStore) {
       }
     },
 
-    /** The text a Reply was sent with, by the id it keeps. */
     sentText(id: string): string | null {
       return (
         db

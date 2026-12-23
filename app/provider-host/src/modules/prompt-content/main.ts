@@ -55,7 +55,6 @@ function extractionLines({name, extraction}: HostAttachment): Text[] {
   ].map(line => ({type: 'text', text: line}))
 }
 
-/** Main decides what goes inline; nothing here looks at a type or a size. */
 function files(attached: HostAttachment[]): Piece[] {
   return attached.flatMap((file): Piece[] => {
     const {inline} = file

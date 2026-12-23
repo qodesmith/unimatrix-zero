@@ -12,8 +12,7 @@ export const FAKE_CODE = `the-code#${FAKE_STATE}`
 
 /**
  * `claude auth login` with no terminal: a wrong code with a state fails the
- * login; one without is refused and it waits. `FAKE_SIGN_IN_ANSWERS=yes|no`.
- * `claude auth logout` signs out, or with `FAKE_SIGN_OUT=fails|hangs` doesn't.
+ * login; one without is refused and it waits.
  */
 const SCRIPT = `
 const [, , ...args] = process.argv

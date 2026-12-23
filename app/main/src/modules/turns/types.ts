@@ -56,10 +56,6 @@ export interface TurnsDeps {
   now: () => Date
   onTurnsChanged: (treeId: string) => void
   onReplyFinished: (finished: FinishedReply) => void
-  /**
-   * The Tree's Skills and MCP servers as the libraries and its filled Working
-   * copy hold them now.
-   */
   toolLibrariesFor: ToolLibrariesFor
 }
 

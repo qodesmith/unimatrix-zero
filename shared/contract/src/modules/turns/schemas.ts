@@ -18,7 +18,6 @@ export const PromptSchema = z.strictObject({
   parentReplyId: z.uuid().nullable(),
   text: z.string(),
   attachments: z.array(AttachmentSchema),
-  /** The User edit caught as the Prompt was sent: empty with none. */
   userEdit: UserEditSchema,
   createdAt: z.iso.datetime(),
 })
@@ -61,8 +60,8 @@ export type ReplyStatus = z.infer<typeof ReplyStatusSchema>
 const FinishedStatusSchema = ReplyStatusSchema.exclude(['streaming'])
 
 /**
- * Why a Reply failed. On a stopped Reply, the app's own reason for stopping it:
- * `provider-removed` or `provider-signed-out`.
+ * On a stopped Reply, the app's own reason for stopping it: `provider-removed`
+ * or `provider-signed-out`.
  */
 export const RunFailureSchema = z.strictObject({
   code: z.enum([
@@ -82,7 +81,6 @@ export const RunFailureSchema = z.strictObject({
     'org-not-allowed',
     'account-on-hold',
     'needs-verification',
-    /** Its files are missing, damaged or can't run. */
     'program-wont-start',
     'provider-removed',
     'provider-signed-out',
@@ -104,18 +102,16 @@ export const SubagentStatusSchema = z.enum([
 
 export type SubagentStatus = z.infer<typeof SubagentStatusSchema>
 
-/** What a Reply keeps of a Subagent once its stream is gone. */
 export const SubagentSchema = z.strictObject({
   id: z.string(),
-  /** The Subagent that started it; null for one the Reply itself started. */
+  /** Null for one the Reply itself started. */
   parentId: z.string().nullable(),
-  /** The call that started it: the Reply's content shows the block there. */
   toolCallId: z.string().nullable(),
   /** Null where the Provider keeps the task unreadable, as Codex does. */
   task: z.string().nullable(),
   model: z.string().nullable(),
   status: SubagentStatusSchema,
-  /** Its own session's; never part of the Reply's Context size. */
+  /** Never part of the Reply's Context size. */
   tokens: z.number().int().nonnegative().nullable(),
   result: z.string().nullable(),
 })
@@ -405,7 +401,6 @@ export const ReconnectingEvent = z.strictObject({
   busy: z.boolean(),
 })
 
-/** A command the user let out of the Sandbox never ran: a drive was empty. */
 export const OutsideSandboxBlockedEvent = z.strictObject({
   ...replyIds,
   type: z.literal('OUTSIDE_SANDBOX_BLOCKED'),

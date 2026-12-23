@@ -17,10 +17,6 @@ export type McpCheckDeps = Pick<McpSignInDeps, 'query' | 'env'> & {
   pollMs?: number
 }
 
-/**
- * Gives each server's status as it settles, from a `claude` started for the
- * read alone.
- */
 export async function readMcpStatus(
   deps: McpCheckDeps,
   {servers, vendorProgram}: McpCheckRequest,

@@ -5,7 +5,6 @@ type Send = (event: SummaryPanelEvent) => boolean
 
 type Command = Bridge['send']
 
-/** One panel at a time: the Summary it replaces is closed in main. */
 export async function startSummary({
   run,
   replacing,

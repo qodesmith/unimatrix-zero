@@ -11,7 +11,6 @@ function swapRef(id: string) {
   return `refs/uz/swaps/${id}`
 }
 
-/** Returns `parent` when nothing differs. */
 export async function takeSwapSnapshot(
   git: Git,
   versioned: VersionedFolder,

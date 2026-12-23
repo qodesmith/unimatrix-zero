@@ -163,7 +163,6 @@ interface ExportContext {
 }
 
 interface WrittenExchange {
-  /** A System prompt shown here, then the Prompt, then the Reply. */
   units: string[]
   systemPromptId: string | null
 }
@@ -277,9 +276,8 @@ function threadUnits(
   return units
 }
 
-/** The part of the outline from one Prompt down to the Fork it reaches, if any. */
 export interface OutlineBranch {
-  /** As its heading names it, such as `1.2`; null for the root. */
+  /** Null for the root. */
   name: string | null
   units: string[]
   branches: OutlineBranch[]
@@ -486,7 +484,6 @@ export function threadTurns(source: ExportSource, replyId: string) {
   )
 }
 
-/** The outline Export cut at Forks, its header first in the root. */
 export function outlineTree(source: ExportSource) {
   return outlineOf(source, WITHOUT_SYSTEM_PROMPT, indexTree(source))
 }

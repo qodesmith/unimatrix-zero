@@ -45,10 +45,8 @@ export const ReportErrorSchema = DiagnosticEntrySchema.pick({
 export type ReportError = z.infer<typeof ReportErrorSchema>
 
 /**
- * What a Report sends (ADR 0017): versions, enum values, integers, the app's
- * own stack frames, the Tree's shape and the Settings beside it, and the
- * description the user wrote. Never a message, a name, a path or a Setting's
- * free text.
+ * Never a message, a name, a path or a Setting's free text: only `description`
+ * is free text, which the user wrote (ADR 0017).
  */
 export const ReportSchema = z
   .strictObject({
@@ -63,10 +61,7 @@ export const ReportSchema = z
     lastCommand: CommandNameSchema.nullable(),
     error: ReportErrorSchema.nullable(),
     description: DescriptionSchema.nullable(),
-    /**
-     * Both from when the picked problem happened, or from now with none
-     * picked.
-     */
+    /** Both from when the picked problem happened, or from now with none picked. */
     settings: RecordedSettingsSchema,
     tree: ReportedTreeSchema,
   })
@@ -77,7 +72,6 @@ export const ReportSchema = z
 
 export type Report = z.infer<typeof ReportSchema>
 
-/** What the relay answers once it has filed or tallied a Report. */
 export const RelayAnswerSchema = z.strictObject({
   issue: z.int().positive(),
 })
@@ -96,17 +90,13 @@ function titleDetail(error: ReportError): string {
   return detail.slice(0, TITLE_DETAIL_MAX_LENGTH)
 }
 
-/**
- * `<group>: <ErrorClass or code> in <module>#<function> [fp-…]`. The token
- * has no colon, which GitHub's search would read as a qualifier.
- */
+/** The token has no colon, which GitHub's search would read as a qualifier. */
 export function reportTitle({group, error}: Report): string {
   if (error === null) return `${group}: a Report with no error`
 
   return `${group}: ${titleDetail(error)} [${error.fingerprint}]`
 }
 
-/** A Report with no error can't be matched to others, so triage sorts it. */
 export function reportLabels({error}: Report): string[] {
   return error === null ? ['needs-triage', 'no-error'] : ['needs-triage']
 }
@@ -145,10 +135,6 @@ function errorSection(error: ReportError | null): string {
   ].join('\n')
 }
 
-/**
- * The Description section as the issue's body holds it, for the relay's comment
- * when a Report lands on an issue that already exists.
- */
 export function reportDescription({description}: Report): string {
   if (description === null) return '## Description\n\nNone.'
 
@@ -183,10 +169,6 @@ function appSection(report: Report): string {
   ].join('\n')
 }
 
-/**
- * The issue's body: the Report as readable headings, then once whole as a
- * JSON block. The relay renders it again from the object it validated.
- */
 export function reportBody(report: Report): string {
   const parsed = ReportSchema.parse(report)
 

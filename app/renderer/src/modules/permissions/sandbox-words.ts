@@ -18,7 +18,6 @@ function possessive(found: readonly Unsandboxed[]) {
     .join(' and ')
 }
 
-/** What the user can do to bring the Sandbox back, for the reasons they can fix. */
 const NEXT_STEPS: Partial<Record<Unsandboxed['reason'], string>> = {
   'update-windows': 'Update Windows',
   'update-to-windows-11': 'Update to Windows 11',
@@ -42,7 +41,6 @@ export function sandboxLine(found: readonly Unsandboxed[]) {
   return `On this computer, ${possessive(found)} commands aren’t kept to the Tree’s files and off the internet.${nextSteps(found).join('')}`
 }
 
-/** Names only the Providers not yet told, once each (ADR 0018). */
 export function sandboxNoticeFor(
   mode: PermissionMode,
   found: readonly Unsandboxed[],

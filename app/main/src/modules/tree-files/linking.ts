@@ -25,7 +25,6 @@ import {holding, newestReply} from './working-copies'
 
 const {trees, replies, workingCopies} = schema
 
-/** Past this, after excludes, a folder is too large to snapshot each Reply. */
 export const MOST_LINKED_FILES = 50_000
 
 const NOT_A_FOLDER = 'That isn’t a folder Unimatrix Zero can open.'
@@ -69,7 +68,7 @@ export interface LinkingDeps {
   db: Database
   userData: string
   desktop: Pick<Desktop, 'pickFolder'>
-  /** The app's `git`; throws while it isn't in place. */
+  /** Throws while the app's `git` isn't in place. */
   program: () => string
   queue: <T>(treeId: string, work: () => Promise<T>) => Promise<T>
   report: (error: Error) => void
@@ -160,10 +159,7 @@ function refuseTaken(db: Writer, treeId: string, folder: string) {
   }
 }
 
-/**
- * One entry at a time, so a failure part way leaves each whole somewhere.
- * `kept` stays where it is.
- */
+/** One entry at a time, so a failure part way leaves each whole somewhere. */
 async function moveInto(
   from: string,
   to: string,
@@ -446,7 +442,6 @@ export function createLinking(deps: LinkingDeps) {
       return link({...request, folder}, false)
     },
 
-    /** One way, into a new or empty folder only. */
     moveFilesToFolder: async (request: WorkInFolderRequest) => {
       const folder =
         request.folder ?? (await deps.desktop.pickFolder('Move Here'))

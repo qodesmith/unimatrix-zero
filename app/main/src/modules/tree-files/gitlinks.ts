@@ -58,10 +58,7 @@ function nameOf(
   }
 }
 
-/**
- * The nested repositories `git add` put in the index as gitlinks, read from
- * the index file itself (ADR 0030).
- */
+/** The gitlinks `git add` made, read from the index file itself (ADR 0030). */
 export function gitlinksIn(index: string, hashBytes: number): string[] {
   const data = fs.readFileSync(index)
   const version = data.readUInt32BE(4)

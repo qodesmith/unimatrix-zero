@@ -20,7 +20,6 @@ function refuseUnless(condition: boolean) {
   if (!condition) throw new UnreadableArchive()
 }
 
-/** One name inside its own folder, as the app saves attachments. */
 function isPlainName(name: string) {
   return (
     name !== '' &&
@@ -31,7 +30,7 @@ function isPlainName(name: string) {
   )
 }
 
-/** Relative, inside the folder it is joined to, in either separator. */
+/** Relative and inside its folder, in either separator. */
 function isInside(relative: string) {
   if (relative === '') return true
 
@@ -44,7 +43,6 @@ function isInside(relative: string) {
   )
 }
 
-/** The folders the app makes for a Tree's Working copies, and no others. */
 function isOwnFolder(treeId: string, folder: string) {
   return (
     folder === `trees/${treeId}` ||
@@ -96,8 +94,8 @@ function checkTurns(tree: ArchivedTree) {
 }
 
 /**
- * The cross-references a strict schema can't check, and every name the
- * Restore joins to a folder: a hostile Archive could name `../` anywhere.
+ * Checks every name the Restore joins to a folder: a hostile Archive could name
+ * `../` anywhere.
  */
 export function checkTree(tree: ArchivedTree, treeId: string) {
   refuseUnless(tree.id === treeId)

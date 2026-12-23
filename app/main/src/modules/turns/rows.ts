@@ -120,7 +120,6 @@ export function lastModel(db: Database): ModelChoice | null {
   return row ?? null
 }
 
-/** The newest one reported on this Provider and Model, in any Tree. */
 export function lastContextWindow(
   db: Database,
   {provider, model}: ModelChoice
@@ -157,10 +156,6 @@ interface SessionStart {
   permissionMode: PermissionMode | null
 }
 
-/**
- * What a Provider session started under, as its first Reply ran under it;
- * null when no Reply names the session.
- */
 function startedUnder(
   db: Database,
   provider: ProviderId,
@@ -222,7 +217,6 @@ export function treeSystemPrompt(db: Database, treeId: string) {
   return row
 }
 
-/** Absent with none, as a Reply's request leaves it out. */
 export function treeLinkedFolder(db: Database, treeId: string) {
   const folder = db
     .select({folder: trees.linkedFolder})
@@ -352,7 +346,6 @@ const NO_SESSION = {
   sessionDropFrom: null,
 }
 
-/** Where the Reply above drops the failed attempt's Prompt from its session. */
 function attemptCut(db: Database, row: ReplyRow) {
   const prompt = db
     .select({id: prompts.id, parentReplyId: prompts.parentReplyId})
@@ -365,8 +358,8 @@ function attemptCut(db: Database, row: ReplyRow) {
 
 /**
  * Keeps `sessionPromptId` until the Provider drops it: a Retry that fails first
- * still has to cut there. A Retry on the other Provider leaves the session, and
- * the Reply above cuts the failed attempt when the Thread next goes on from it.
+ * still has to cut there. A Retry on the other Provider leaves that cut to the
+ * Reply above.
  */
 export function resetReply(
   db: Database,

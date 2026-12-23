@@ -1,7 +1,5 @@
 #!/bin/sh
-# Builds static bubblewrap and socat for the machine it runs on, inside the
-# Alpine image the Linux helpers workflow pins.
-#   sh scripts/build-linux-helpers.sh <out folder>
+# Runs inside the Alpine image the Linux helpers workflow pins.
 set -eu
 
 BWRAP_VERSION=0.13.1

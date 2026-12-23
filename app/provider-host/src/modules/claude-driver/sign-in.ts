@@ -244,7 +244,6 @@ export function createClaudeSignIn(deps: ClaudeSignInDeps) {
       })
       .catch(() => null)
 
-    // Canceled while the plan was read, which is never cut short.
     if (attempt.canceled()) {
       yield SIGN_IN_CANCELED
 

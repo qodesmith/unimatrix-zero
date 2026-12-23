@@ -24,10 +24,6 @@ export interface Cloudflare {
   env: Record<string, string>
 }
 
-/**
- * The account comes from `wrangler.jsonc`; the token from
- * CLOUDFLARE_API_TOKEN when it's set, otherwise from Bitwarden.
- */
 export async function cloudflare(): Promise<Cloudflare> {
   const {account_id: account} = await relayConfig()
 

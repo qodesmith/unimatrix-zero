@@ -39,8 +39,8 @@ export function contextSizeAt(
 }
 
 /**
- * A Prompt sent here starts a new Branch in its own Working copy, unless every
- * answer already here failed: sending then replaces them in their folder.
+ * When every answer here failed, sending replaces them in their folder instead
+ * of starting a new Branch.
  */
 export function forksAt(index: TreeIndex, reply: Reply | null) {
   if (!reply) return false

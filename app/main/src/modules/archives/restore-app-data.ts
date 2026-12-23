@@ -18,9 +18,8 @@ function isUserMade(id: string) {
 }
 
 /**
- * Settings, the System prompt library and Themes from an Archive of
- * everything. The app always writes its Settings into one, so one without
- * them is refused.
+ * The app always writes its Settings into an Archive of everything, so one
+ * without them is refused.
  */
 export async function readAppData(reader: ArchiveReader) {
   if (reader.manifest.kind !== 'everything') return null
@@ -42,8 +41,8 @@ export async function readAppData(reader: ArchiveReader) {
 export type AppData = NonNullable<Awaited<ReturnType<typeof readAppData>>>
 
 /**
- * Adds each archived System prompt and Theme this computer doesn't have, so
- * the archived Settings never name one that's missing. Yours stay as they are.
+ * Adds only what this computer lacks, so the archived Settings never name one
+ * that's missing and yours stay as they are.
  */
 export function insertLibraryAndThemes(
   tx: Writer,

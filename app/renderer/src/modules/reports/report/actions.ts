@@ -10,7 +10,6 @@ interface ActionInput {
   send: Send
 }
 
-/** Main builds the Report from the picker's value and the description. */
 export async function sendReport({request, command, send}: ActionInput) {
   const outcome = await command({type: 'reports.send', ...request})
 

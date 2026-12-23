@@ -218,9 +218,8 @@ function countFromSibling(tx: Writer, claim: Claim) {
 }
 
 /**
- * The Snapshot a claim checks out into a folder of the app's it fills, in the
- * order `claimWorkingCopy` and the fill pick it; undefined when the claim
- * fills no folder.
+ * Picks in the order `claimWorkingCopy` and the fill do; undefined when the
+ * claim fills no folder.
  */
 export function snapshotToCheckOut(
   db: Database,

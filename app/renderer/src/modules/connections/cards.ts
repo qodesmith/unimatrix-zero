@@ -73,7 +73,6 @@ function without<T>(
   )
 }
 
-/** The same state back when the event moves nothing. */
 export function withUsageRefresh(
   state: ConnectionsState,
   provider: ProviderId,
@@ -196,7 +195,6 @@ export function cardOf(state: ConnectionsState, provider: ProviderId): Card {
     : {kind: 'idle'}
 }
 
-/** Not while signing in, which Cancel ends. */
 export function canRemove(state: ConnectionsState, provider: ProviderId) {
   const status = state.statuses.find(one => one.provider === provider)
 

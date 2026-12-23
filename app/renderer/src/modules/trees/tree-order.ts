@@ -24,7 +24,6 @@ const COMPARE: Record<TreeSort, (a: Tree, b: Tree) => number> = {
   name: (a, b) => byName.compare(treeName(a), treeName(b)),
 }
 
-/** Collections by name, each with its Trees; the rest at the top level. */
 export function arrangeTrees(
   trees: readonly Tree[],
   collections: readonly Collection[],

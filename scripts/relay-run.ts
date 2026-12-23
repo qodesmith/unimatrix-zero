@@ -22,11 +22,9 @@ export function step(name: string) {
 interface RunOptions {
   cwd?: string
   quiet?: boolean
-  /** Added to the environment the command sees, and to nothing else. */
   env?: Record<string, string>
   /** Written to the command's input, so a secret never touches the disk. */
   input?: string
-  /** What to say when it fails, in place of naming the command. */
   failure?: string[]
 }
 
@@ -44,7 +42,7 @@ export async function runWrangler(
   })
 }
 
-/** Runs a command, echoing its output, and stops the script if it fails. */
+/** Stops the script if the command fails. */
 export async function run(
   command: string[],
   {cwd = root, quiet = false, env = {}, input, failure}: RunOptions = {}

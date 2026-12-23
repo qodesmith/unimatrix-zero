@@ -86,10 +86,7 @@ export function createSkillFolders(db: Database) {
       return updated ? entry(updated.id) : null
     },
 
-    /**
-     * Its switches go with it, so its Skills go off in every Tree. Null for a
-     * folder the library doesn't have.
-     */
+    /** Its switches go with it, so its Skills go off in every Tree. */
     delete(id: string): {treeIds: string[]} | null {
       return db.transaction(tx => {
         const treeIds = tx

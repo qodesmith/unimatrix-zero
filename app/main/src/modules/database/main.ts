@@ -17,7 +17,6 @@ export const schema = {...tables, ...toolTables, ...searchTables}
 
 export type Database = NodeSQLiteDatabase & {$client: DatabaseSync}
 
-/** What a read view allows: queries, no writes. */
 export type ReadOnlyDatabase = Pick<Database, 'select' | 'all'>
 
 const KEPT_BACKUPS = 3
@@ -36,10 +35,7 @@ export class DatabaseOpenError extends Error {
 interface OpenOptions {
   file: string
   migrationsFolder: string
-  /**
-   * Before migrating a file on disk, with the backup that puts it back as it
-   * was: null when it held no data yet.
-   */
+  /** Null when the file held no data yet. */
   onMigrating?: (backup: string | null) => void
 }
 
@@ -122,8 +118,8 @@ export function openDatabase({
 }
 
 /**
- * A second, read-only connection that sees the data as it stands now until
- * `close`, while the app keeps writing on its own (WAL). Needs `db` on disk.
+ * Sees the data as it stands now until `close`, while the app keeps writing on
+ * its own connection (WAL).
  */
 export function openReadView(db: Database) {
   const file = db.$client.location()

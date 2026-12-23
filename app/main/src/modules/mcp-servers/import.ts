@@ -77,7 +77,6 @@ function serversIn(
   return found
 }
 
-/** Reads the user's own setup and saves nothing; values are copied as text. */
 export async function importMcpServers(
   from: McpImportSource,
   place: ImportPlace

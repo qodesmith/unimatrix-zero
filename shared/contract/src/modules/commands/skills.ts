@@ -12,7 +12,7 @@ import {
 import {TreeSchema} from '#modules/trees/main'
 import {z} from 'zod'
 
-/** Null `folder` asks the user to pick one; a vendor's is added in one click. */
+/** Null `folder` asks the user to pick one. */
 const SkillFolderAddCommand = z.strictObject({
   type: z.literal('skill-folder.add'),
   folder: z.union([z.null(), VendorSkillFolderSchema]),
@@ -33,7 +33,7 @@ const SkillsRescanCommand = z.strictObject({
   type: z.literal('skills.rescan'),
 })
 
-/** Asks the user for a folder and reads it, saving nothing: `plugin.add` does. */
+/** Asks the user for a folder and saves nothing: `plugin.add` does. */
 const PluginReadCommand = z.strictObject({
   type: z.literal('plugin.read'),
 })
@@ -94,9 +94,8 @@ const TreeSetOwnSkillCommand = z.strictObject({
 })
 
 /**
- * Scans the Working copy of the Thread ending at `replyId` or, when null, the
- * newest Reply's Working copy, or the Linked folder before the first Reply, and
- * records a switch for each Skill no scan found before.
+ * With `replyId` null, scans the newest Reply's Working copy, or the Linked
+ * folder before the first Reply. Records a switch for each newly found Skill.
  */
 const TreeOwnSkillsCommand = z.strictObject({
   type: z.literal('tree.own-skills'),

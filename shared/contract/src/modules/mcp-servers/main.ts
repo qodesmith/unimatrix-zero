@@ -5,9 +5,9 @@ export const MCP_SERVER_NAME_MAX_LENGTH = 100
 const ID_MAX_LENGTH = 40
 
 /**
- * The vendors' name for the server, its tools (`mcp__<id>__<tool>`) and its
- * sign-in, so a rename never changes it. No `_`: `__` splits a tool's name,
- * and vendors' own servers (`codex_apps`, `claude_ai_…`) use it.
+ * Vendors name the server's tools (`mcp__<id>__<tool>`) and sign-in by it, so a
+ * rename never changes it. No `_`: `__` splits a tool's name, and vendors' own
+ * servers (`codex_apps`, `claude_ai_…`) use it.
  */
 export const McpServerIdSchema = z
   .string()

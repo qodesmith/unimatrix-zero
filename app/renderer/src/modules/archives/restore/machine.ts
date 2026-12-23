@@ -148,7 +148,6 @@ const transitions = {
 
       if (next === state.useSettings) return state
 
-      // Like the narrowing prompt, the list starts with every box ticked.
       return {...state, useSettings: next, keepHere: [], error: null}
     },
     keepChosen: (state, {what, treeId, keep}) => {

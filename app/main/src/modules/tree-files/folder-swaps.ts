@@ -248,9 +248,8 @@ export function createFolderSwaps({
   }
 
   /**
-   * Once the rows say the incoming Thread is in the folder, its files go in.
-   * A switch that fails puts the rows and the folder back, unless a Prompt
-   * took the rows meanwhile: its Reply then starts in the folder.
+   * A switch that fails puts the rows and the folder back, unless a Prompt took
+   * the rows meanwhile: its Reply then starts in the folder.
    */
   async function switchIn(
     plan: Swap,

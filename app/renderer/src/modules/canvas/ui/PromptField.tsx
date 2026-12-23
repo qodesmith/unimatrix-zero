@@ -5,8 +5,8 @@ import {cn} from 'cn'
 import {useRef} from 'react'
 
 /**
- * The height the handle last set. What is typed grows the field past it,
- * unless the user dragged it shorter than what was typed: then it stays.
+ * The height the handle last set. Typing grows the field past it, unless the
+ * user dragged it shorter than the text.
  */
 export interface FieldSize {
   height: number
@@ -26,7 +26,6 @@ interface Drag {
   textHeight: number
 }
 
-/** The height of what is typed, whatever height the field is held at. */
 function textHeight(el: HTMLTextAreaElement) {
   const {minHeight, maxHeight} = el.style
 

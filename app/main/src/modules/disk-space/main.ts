@@ -69,7 +69,6 @@ interface DiskSpaceDeps {
   every?: (run: () => Promise<void>) => void
 }
 
-/** A gone Linked folder is skipped. */
 export function createDiskSpace({
   userData,
   trees,

@@ -77,7 +77,7 @@ function day(at: Date) {
   return `${at.getFullYear()}-${month}-${date}`
 }
 
-/** Settings, the System prompt library and Themes: never sign-ins or tokens. */
+/** Never sign-ins or tokens. */
 function appDataEntries({settings, systemPrompts, themes}: ArchivesDeps) {
   return [
     jsonEntry(ARCHIVE_PATHS.settings, settings.read()),
@@ -94,7 +94,6 @@ function appDataEntries({settings, systemPrompts, themes}: ArchivesDeps) {
   ]
 }
 
-/** One Tree, or every Tree plus the app's own data (ADR 0011). */
 export function createArchives(deps: ArchivesDeps) {
   const {userData, treeFiles, desktop, now} = deps
   const freeSpace = deps.freeSpace ?? freeOn
@@ -208,7 +207,6 @@ export function createArchives(deps: ArchivesDeps) {
   }
 
   return {
-    /** Null when the Tree is gone. */
     async contents(target: ArchiveTarget): Promise<ArchiveContents | null> {
       const view = openReadView(deps.db)
 
@@ -231,7 +229,6 @@ export function createArchives(deps: ArchivesDeps) {
       }
     },
 
-    /** Null when the Tree is gone. */
     async save(target: ArchiveTarget) {
       const treeIds = treeIdsOf(target)
 

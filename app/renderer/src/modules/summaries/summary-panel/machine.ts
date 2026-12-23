@@ -101,10 +101,6 @@ export const summaryPanelTransition = machine<
   SummaryPanelEvent
 >(transitions)
 
-/**
- * Close asks first while a Summary runs, or when it would lose text not yet
- * copied or saved.
- */
 export function asksToDiscard(state: SummaryPanelState) {
   switch (state.status) {
     case 'running':

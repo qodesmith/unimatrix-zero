@@ -204,7 +204,6 @@ export function readRecording(name: string) {
     )
   }
 
-  /** Each Subagent in the order Codex reported it, with what its thread sent. */
   function subagents() {
     return sent('item/completed', false).flatMap(params => {
       const started = SubagentStartedSchema.safeParse(params)

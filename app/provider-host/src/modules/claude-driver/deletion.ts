@@ -30,9 +30,8 @@ export function createSessionDeletion({
     )
   }
 
-  // Pinned until every deletion settles, and one request at a time, so the
-  // SDK reads the folder whenever it reads it, and a request never restores
-  // the variable while another runs.
+  // The SDK may read the variable at any point, so it stays set until every
+  // deletion settles, one request at a time.
   async function deleteIn({sessionIds, vendorProgram}: DeleteRequest) {
     const {configDir} = vendorProgram
 

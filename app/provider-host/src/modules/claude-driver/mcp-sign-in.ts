@@ -119,10 +119,7 @@ async function authenticate(signing: Signing, openPage: (url: string) => void) {
   else if (requiresUserAction !== false) throw new SignInError(NOT_SIGNED_IN)
 }
 
-/**
- * `claude` gives the page and waits on `localhost` for the browser to come
- * back; nothing marks the end but the server's status.
- */
+/** Nothing marks the end of the browser's sign-in but the server's status. */
 async function signIn(signing: Signing, openPage: (url: string) => void) {
   const server = await settled(signing)
 

@@ -38,10 +38,7 @@ import {createClaudeReplies} from './streaming'
 import {createUsageFeed} from './usage-feed'
 import {IDLE_CLOSE_MS, MAX_WARM} from './warm'
 
-/**
- * Claude Code's alias for its current Haiku. The SDK lists Models only from a
- * running `claude`, with no size to rank them by.
- */
+/** Claude Code's alias for its current Haiku: the SDK gives no Model sizes. */
 const SMALLEST_MODEL = 'haiku'
 
 async function notYet(): Promise<never> {

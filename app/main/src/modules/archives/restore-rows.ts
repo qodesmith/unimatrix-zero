@@ -20,7 +20,6 @@ const {
   workingCopies,
 } = schema
 
-/** The transaction a Restore writes its rows in. */
 export type Writer = Parameters<Parameters<Database['transaction']>[0]>[0]
 
 type WorkingCopyRow = typeof workingCopies.$inferSelect
@@ -34,7 +33,6 @@ export interface KeptLink {
 
 export interface TreeRowsOptions {
   keptLink: KeptLink | null
-  /** A new Working copy folder for a Thread that leaves the Linked folder. */
   copyFolder: () => string
   now: Date
 }
@@ -93,7 +91,7 @@ function insertAttachments(tx: Writer, tree: ArchivedTree) {
   }
 }
 
-/** A Prompt goes in after the Reply it follows, its Reply after it. */
+/** A Prompt goes in after the Reply it follows. */
 function insertTurns(
   tx: Writer,
   tree: ArchivedTree,
@@ -156,7 +154,7 @@ function insertTurns(
 
 /**
  * Working copy folders aren't archived, so each is filled from its Snapshot
- * when its Thread next runs. A Linked folder stays only as `keptLink`.
+ * when its Thread next runs.
  */
 function workingCopyRows(
   tree: ArchivedTree,
@@ -192,10 +190,7 @@ function workingCopyRows(
   ]
 }
 
-/**
- * Every row of an archived Tree under its own ids. The Tree must not be here:
- * "Use archived" deletes this computer's copy first.
- */
+/** The Tree must not be here: "Use archived" deletes this computer's copy first. */
 export function insertTree(
   tx: Writer,
   tree: ArchivedTree,

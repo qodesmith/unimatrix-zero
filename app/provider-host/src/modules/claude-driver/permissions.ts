@@ -151,10 +151,7 @@ export function actionOf(
   return {kind: 'tool', name: toolName}
 }
 
-/**
- * A Subagent's call is never shown, and the Sandbox network prompt's id names
- * no tool call.
- */
+/** The Sandbox network prompt's id names no tool call. */
 function placeOf(toolName: string, toolUseID: string, agentID?: string) {
   if (agentID) return {subagentId: agentID}
 
@@ -253,6 +250,7 @@ function isInAnotherTreeOf(folders: SandboxFolders, target: string) {
 
 type ReadFolders = SandboxFolders & {configDir: string}
 
+/** On Windows the project key may hold a short name like `RUNNER~1`. */
 function keysOf(folder: string) {
   return fs.existsSync(folder)
     ? [projectKeyOf(folder), projectKeyOf(realPath(folder))]
@@ -276,7 +274,6 @@ function isThisTreesKey(folders: SandboxFolders, key: string) {
   )
 }
 
-/** On Windows the project key may hold a short name like `RUNNER~1`. */
 function isSavedOutput({configDir, ...folders}: ReadFolders, file: string) {
   const [key, , folder] =
     namesBelow(
@@ -331,9 +328,8 @@ function refusal(toolName: string, input: ToolInput, folders: ReadFolders) {
 }
 
 /**
- * A Read deny on the Trees', attachments' or config folder would beat every
- * allow and hide this Tree's own files; the hook refuses those reads (ADR
- * 0018).
+ * Refused here, since a Read deny rule on these folders would beat every allow
+ * and hide this Tree's own files (ADR 0018).
  */
 export function readDecision(
   toolName: string,
@@ -359,10 +355,7 @@ function editTarget(toolName: string, input: ToolInput) {
   return toolName === 'NotebookEdit' ? notebookPath : filePath
 }
 
-/**
- * An edit into another Tree, Branch, attachment or app folder is refused, not
- * carded (ADR 0018).
- */
+/** An edit that's off limits is refused, never carded (ADR 0018). */
 export function editDecision(
   toolName: string,
   input: ToolInput,

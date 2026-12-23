@@ -1,8 +1,7 @@
 name: Linux helpers
 
-# Claude's Sandbox on Linux needs bubblewrap and socat, and no maintained source
-# ships them static, so this builds them from pinned source and publishes each
-# version pair once, as a release the manifest names by hash (ADR 0018).
+# No maintained source ships bubblewrap and socat static, so this builds them
+# from pinned source (ADR 0018).
 on:
   push:
     paths:

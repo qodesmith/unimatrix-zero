@@ -29,7 +29,6 @@ export function readDevRun(env: NodeJS.ProcessEnv): DevRun | null {
 
 const FAKE_PROGRAM_BYTES = 100 * 1024 * 1024
 
-/** The fake Provider has no program: downloading it again takes two seconds. */
 export async function* fakeDownload(
   signal: AbortSignal
 ): AsyncGenerator<DownloadProgress> {

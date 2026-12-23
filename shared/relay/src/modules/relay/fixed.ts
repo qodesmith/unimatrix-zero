@@ -17,10 +17,7 @@ const FixedListSchema = z.looseObject({
     .optional(),
 })
 
-/**
- * The first app version that fixed `issue`, from the manifest's `fixed`
- * list, or null when it isn't listed or the manifest can't be read.
- */
+/** Null when it isn't listed or the manifest can't be read. */
 export async function fixedIn(
   fetch: Fetch,
   manifestUrl: string,

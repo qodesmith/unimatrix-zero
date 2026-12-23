@@ -30,11 +30,9 @@ function pathOf(own: string, skill: {folder: string}) {
 }
 
 /**
- * The Skills in its root's `.agents/skills`, then `.claude/skills`, one per
- * name in each. One whose real folder another before it has is that one, so a
+ * One whose real folder another before it has is that one, so a
  * `.claude/skills` link to an `.agents/skills` folder is listed once and takes
- * no name from a folder beside it. One whose folder's name no Skill path can
- * hold, such as one with a `\` in it, is left out.
+ * no name from a folder beside it.
  */
 export function ownSkillsIn(workingCopy: string): OwnSkill[] {
   const seen = new Set<string>()
@@ -67,10 +65,8 @@ export function ownSkillsIn(workingCopy: string): OwnSkill[] {
 }
 
 /**
- * Records a switch for each Skill no scan found before: on, unless a Skill on
- * in the Tree has its name, the one found first winning between two new ones.
- * A Skill on renamed to the name of another on is switched off, as for a
- * Plugin's. Null when the Tree's switches didn't change.
+ * A new Skill is on unless one on in the Tree has its name, and one renamed to
+ * the name of another on goes off. Null when the Tree's switches didn't change.
  */
 export function recordOwnSkills(
   db: Database,

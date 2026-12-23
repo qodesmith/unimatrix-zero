@@ -51,8 +51,8 @@ export interface FilesContext {
   storeOf: (treeId: string) => string
   folderOfReply: (treeId: string, replyId: string) => string | null
   /**
-   * The tree of the Reply's folder as it is now, taken in the Tree's queue;
-   * null when it has no files or a Working copy no longer holds the Reply.
+   * Taken in the Tree's queue; null when the folder has no files or a Working
+   * copy no longer holds the Reply.
    */
   folderNow: (treeId: string, replyId: string) => Promise<string | null>
   settled: (treeId: string) => Promise<void>
@@ -166,7 +166,6 @@ export function createSnapshotFiles(context: FilesContext) {
     return listFolder(git, context.storeOf(treeId), {tree, base, listed})
   }
 
-  /** Only called for a Reply `replyOnDisk` found on disk. */
   function folderOf(file: Known) {
     const folder = context.folderOfReply(file.treeId, file.replyId)
 

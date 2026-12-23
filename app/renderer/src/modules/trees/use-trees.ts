@@ -91,10 +91,7 @@ export function useTrees() {
     }
   }
 
-  /**
-   * Opens at `turnId` with the query's matches marked there; null opens as
-   * left.
-   */
+  /** A null `turnId` opens the Tree as it was left. */
   async function openFromSearch(
     treeId: string,
     turnId: string | null,
@@ -122,7 +119,6 @@ export function useTrees() {
     await run({type: 'tree.rename', treeId, title})
   }
 
-  /** Opens its name for editing, as renaming does. */
   async function createCollection(name: string) {
     const collection = await run({type: 'collection.create', name})
 

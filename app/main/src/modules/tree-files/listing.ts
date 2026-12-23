@@ -9,10 +9,7 @@ export interface ListedFile extends Entry {
   change: TreeFile['change']
 }
 
-/**
- * As `changedFiles` decides: a file whose mode alone changed has the same
- * contents, so the Reply left it as it was.
- */
+/** As `changedFiles` decides: a change to the mode alone is no change. */
 function changeOf(entry: Entry, before: Entry | undefined): TreeFile['change'] {
   if (!before) return 'created'
 

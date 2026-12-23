@@ -30,7 +30,6 @@ interface UsageOptions {
   ) => Promise<void>
 }
 
-/** Each connected Provider's usage, as it last reported it. */
 export function createUsage({db, publish, now, readUsage}: UsageOptions) {
   const {providers} = schema
 
@@ -76,7 +75,6 @@ export function createUsage({db, publish, now, readUsage}: UsageOptions) {
     publish({type: 'USAGE_UPDATED', provider, usage})
   }
 
-  /** Rejects in words the user reads when the read fails. */
   async function refresh(provider: ProviderId, vendorProgram: SignInRequest) {
     try {
       await readUsage(provider, vendorProgram)

@@ -15,7 +15,7 @@ interface SearchMarks {
   query: string
 }
 
-/** A search result to open at: a new `sequence` opens it again. */
+/** A new `sequence` opens the same result again. */
 export interface SearchMark extends SearchMarks {
   sequence: number
 }
@@ -53,7 +53,6 @@ function scroller(from: Element | null): Element | null {
   return null
 }
 
-/** Brings a mark below the fold of a long message into the slideout's view. */
 function scrollToMark(range: Range) {
   const box = scroller(range.startContainer.parentElement)
 
@@ -67,10 +66,6 @@ function scrollToMark(range: Range) {
   box.scrollBy({top: mark.top - view.top - view.height / 3})
 }
 
-/**
- * Marks the query's matches in one Turn, on the canvas and in the slideout,
- * as they render, until Esc.
- */
 function useSearchMarks(
   marks: SearchMarks | null,
   root: HTMLElement | null,
@@ -108,10 +103,6 @@ function useSearchMarks(
       }
     }
 
-    /**
-     * The first Esc takes the marks away and nothing else. An Esc that stops a
-     * Reply leaves them.
-     */
     function onKeyDown(event: KeyboardEvent) {
       if (
         event.key !== 'Escape' ||
@@ -153,14 +144,9 @@ interface Opener {
   index: TreeIndex
   openAt: (turnId: string) => void
   jumpTo: (replyId: string) => void
-  /** Lifts the canvas's cap on the Turn's height, so no mark is cut off. */
   expand: (turnId: string) => void
 }
 
-/**
- * Opens the slideout on a search result's Turn, once for each `sequence`, and
- * marks its matches.
- */
 export function useSearchMark(
   searchMark: SearchMark | null,
   root: HTMLElement | null,

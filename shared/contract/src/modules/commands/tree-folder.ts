@@ -1,8 +1,8 @@
 import {z} from 'zod'
 
 /**
- * `folder` null asks the user to pick one. The Thread ending at `replyId`
- * goes into it; null takes the Thread of the Tree's newest Reply.
+ * `folder` null asks the user to pick one; `replyId` null takes the Thread of
+ * the Tree's newest Reply.
  */
 const TreeWorkInFolderCommand = z.strictObject({
   type: z.literal('tree.work-in-folder'),
@@ -11,7 +11,7 @@ const TreeWorkInFolderCommand = z.strictObject({
   folder: z.string().min(1).nullable(),
 })
 
-/** Like `tree.work-in-folder`, but always needs a new or empty folder. */
+/** Nulls as on `tree.work-in-folder`, but always needs a new or empty folder. */
 const TreeMoveFilesToFolderCommand = z.strictObject({
   type: z.literal('tree.move-files-to-folder'),
   treeId: z.uuid(),
@@ -24,7 +24,6 @@ export const TreeWorkInFolderResult = z.strictObject({
 })
 
 /**
- * The Thread ending at `replyId` takes the Linked folder from the one in it.
  * `replaceFolderFiles`: the user confirmed replacing the files of a folder no
  * Thread is in, which then aren't kept anywhere.
  */

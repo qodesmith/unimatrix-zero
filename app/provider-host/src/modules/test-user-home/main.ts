@@ -9,9 +9,8 @@ process.once('exit', () => {
 })
 
 /**
- * `env` with `HOME` set to a new, empty folder, so a vendor program finds none
- * of the maintainer's own setup there, such as Codex's `~/.agents/skills`.
- * Recordings then hold the same on every machine.
+ * A new, empty `HOME`, so a vendor program finds none of the maintainer's own
+ * setup there, such as Codex's `~/.agents/skills`.
  */
 export function withEmptyHome(env: NodeJS.ProcessEnv = process.env) {
   const home = fs.realpathSync(

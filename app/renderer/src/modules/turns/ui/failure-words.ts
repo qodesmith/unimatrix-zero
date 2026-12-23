@@ -58,7 +58,6 @@ export function retryOption(
   }
 }
 
-/** Offline holds both the same way, so it is said once. */
 export function heldOnce(options: RetryOption[]) {
   return options.flatMap((option, at) => {
     const {held} = option

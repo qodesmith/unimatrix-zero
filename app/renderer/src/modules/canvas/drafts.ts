@@ -132,10 +132,7 @@ function modelOf({provider, model}: Reply): WantedModel {
   return {provider, model, entry: null}
 }
 
-/**
- * A Retry with runs the Reply again on another Model, which the restored Prompt
- * follows unless the user picked one for it.
- */
+/** A restored Prompt follows its Retry's Model unless the user picked one. */
 function followRetry(
   byInput: Map<DraftKey, Draft>,
   restored: Map<string, Restored>,

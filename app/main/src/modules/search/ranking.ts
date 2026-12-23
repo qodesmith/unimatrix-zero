@@ -30,7 +30,6 @@ function score(tree: Ranked, now: Date) {
   )
 }
 
-/** Newest first; ties keep a stable order by id. */
 function newestFirst(time: (tree: Ranked) => Date) {
   return (a: Ranked, b: Ranked) =>
     time(b).getTime() - time(a).getTime() || b.treeId.localeCompare(a.treeId)

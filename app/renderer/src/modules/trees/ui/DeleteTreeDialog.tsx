@@ -16,7 +16,6 @@ interface DeleteTreeDialogProps {
   open: boolean
   treeIds: readonly string[]
   count?: number
-  /** Whether any of the Trees works in a Linked folder. */
   linkedFolder?: boolean
   deleting?: boolean
   error?: string | null

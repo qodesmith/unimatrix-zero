@@ -69,10 +69,6 @@ function updateSavedPrompt(
   )
 }
 
-/**
- * Main reports a saved Turn's files once it has recorded them, or failed to: a
- * Reply's after it finishes, a Prompt's User edit after it is sent.
- */
 export function addReportedFiles(
   queryClient: QueryClient,
   event: AppEvent

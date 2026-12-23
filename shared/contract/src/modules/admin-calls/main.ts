@@ -48,7 +48,7 @@ function unquotedDouble(text: string) {
   return out
 }
 
-/** One word from `at`, or null where a quote never closes. */
+/** Null where a quote never closes. */
 function readWord(command: string, at: number) {
   let text = ''
   let index = at
@@ -100,7 +100,7 @@ function skipped(command: string, at: number) {
   return newline === -1 ? command.length : newline
 }
 
-/** A word, left out when it is the file descriptor of a redirect, as in `2>`. */
+/** Leaves out the file descriptor of a redirect, as in `2>`. */
 function wordToken(command: string, at: number, tokens: Token[]) {
   const word = readWord(command, at)
 
@@ -178,10 +178,9 @@ function commandsOf(tokens: Token[]) {
 }
 
 /**
- * The arguments of each `uz-admin` call that starts a command in `command`,
- * split into words the way `sh` splits them. Anything this can't read for sure
- * (a quote left open, a here-document) holds no call past that point, so a
- * misread only ever costs an Admin card.
+ * Splits words the way `sh` does. Anything this can't read for sure (a quote
+ * left open, a here-document) holds no call past that point, so a misread only
+ * ever costs an Admin card.
  */
 export function adminCalls(command: string): string[][] {
   return commandsOf(tokensOf(command)).flatMap(words => {

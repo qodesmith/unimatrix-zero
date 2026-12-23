@@ -198,10 +198,7 @@ export const ReplyRetryCommand = z.strictObject({
   type: z.literal('reply.retry'),
   treeId: z.uuid(),
   replyId: z.uuid(),
-  /**
-   * Retry with: runs again on this Model, often on the other Provider, and the
-   * Thread goes on there. Absent, the failed Reply's own Model.
-   */
+  /** Absent, the failed Reply's own Model. */
   model: ModelChoiceSchema.optional(),
 })
 
@@ -218,7 +215,6 @@ export const ImageLoadResult = z.strictObject({
   dataUrl: z.string().startsWith('data:image/'),
 })
 
-/** A pasted file comes by its bytes; a folder is kept as its path alone. */
 export const AttachmentAddCommand = z.strictObject({
   type: z.literal('attachment.add'),
   file: z.discriminatedUnion('type', [

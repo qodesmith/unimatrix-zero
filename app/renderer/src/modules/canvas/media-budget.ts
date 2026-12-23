@@ -27,10 +27,7 @@ export function mediaBudgetUseOf(
 
 const NONE: ReadonlySet<string> = new Set()
 
-/**
- * The ids of a Prompt's inline attachments that Claude's media budget now
- * leaves out of the Thread ending at a Reply.
- */
+/** Attachment ids Claude's media budget now leaves out of the Thread. */
 export function pathOnlyNow(
   index: TreeIndex,
   threadEnd: Reply | null,
@@ -63,8 +60,8 @@ function sentEnd(index: TreeIndex, replyId: string): Reply | null {
 }
 
 /**
- * The active Reply when the Prompt is on its Thread. Off it, the Prompt ends
- * its own Thread, where the budget has left out nothing it sent inline.
+ * Null when the Prompt is off the active Thread: it then ends its own, where
+ * the budget has left out nothing it sent inline.
  */
 export function threadEndFor(
   index: TreeIndex,

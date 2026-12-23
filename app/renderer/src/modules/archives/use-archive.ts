@@ -3,7 +3,6 @@ import type {ArchiveTarget} from '@uz/contract/archives'
 import {bridge} from '#modules/bridge/main'
 import {useMutation, useQuery} from '@tanstack/react-query'
 
-/** What to archive, with the Tree's name for the dialog's title. */
 export type ArchiveOf =
   | (Extract<ArchiveTarget, {kind: 'tree'}> & {treeName: string})
   | Extract<ArchiveTarget, {kind: 'everything'}>

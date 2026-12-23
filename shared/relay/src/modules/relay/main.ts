@@ -7,15 +7,10 @@ import {RelayAnswerSchema, ReportSchema} from '@uz/contract/reports'
 import {fileReport} from './file'
 import {fixedIn} from './fixed'
 
-/** The Workers Rate Limiting binding, as far as the relay uses it. */
 interface RateLimiter {
   limit(options: {key: string}): Promise<{success: boolean}>
 }
 
-/**
- * The Worker's bindings: vars and the limiter from wrangler.jsonc, the App's
- * private key a secret.
- */
 export interface RelayEnv {
   REPORT_LIMITER: RateLimiter
   GITHUB_APP_ID: string
@@ -45,10 +40,7 @@ function answer(issue: number, status: number): Response {
   return Response.json(RelayAnswerSchema.parse({issue}), {status})
 }
 
-/**
- * Files a Report as a GitHub issue (ADR 0017) and answers the issue's
- * number. It keeps nothing and logs nothing.
- */
+/** Keeps nothing and logs nothing (ADR 0017). */
 export async function handleReport(
   request: Request,
   deps: RelayDeps

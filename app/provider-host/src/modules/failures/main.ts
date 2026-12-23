@@ -29,7 +29,6 @@ export class RequestRefused extends Error {
   }
 }
 
-/** A throttle or an overload: the server answered, so the connection is fine. */
 export function isBusyStatus(status: number | null) {
   return status === 429 || status === 529
 }
@@ -103,7 +102,6 @@ function byWording(message: string): RunFailure {
   return {code: 'provider-error', message}
 }
 
-/** A failure that came with no typed fields, such as a throw. */
 export function failureOf(message: string, refusal?: Refusal): RunFailure {
   if (refusal?.input_error_code !== 'input_too_large') return byWording(message)
 

@@ -17,8 +17,8 @@ import {skillSet} from './skill-set'
 import {subagentOptions} from './subagent-options'
 
 /**
- * Named one by one: Claude Code's preset adds tools that outlive the Reply or
- * leave the Tree's folder, such as cron jobs and worktrees.
+ * Claude Code's preset would add tools that outlive the Reply or leave the
+ * Tree's folder.
  */
 const TOOLS = ['Bash', 'Read', 'Write', 'Edit', 'Glob', 'Grep', 'NotebookEdit']
 
@@ -131,14 +131,14 @@ export function replyOptions(
       ...asked.hooks,
       PreToolUse: [...(asked.hooks?.PreToolUse ?? []), ...subagents.hooks],
     },
-    // On, `claude` loads no MCP servers but these, so the account's connectors stay out.
+    // On, `claude` loads only the servers here, not the account's connectors.
     strictMcpConfig: !request.tools.claudeConnectors,
     mcpServers: mcpServersOf(request.mcpServers),
     // Else a Prompt such as `/compact` is run as a `claude` command.
     verbatimPrompts: true,
     includePartialMessages: true,
     thinking: {type: 'adaptive', display: 'summarized'},
-    // On every open, and rendered afresh: else `claude` keeps the first.
+    // Without `snapshot: false`, a resume keeps the session's first prompt.
     systemPrompt: {
       type: 'preset',
       preset: 'claude_code',

@@ -13,7 +13,6 @@ export const IDLE_CLOSE_MS = 10 * 60 * 1000
 
 export const MAX_WARM = 6
 
-/** A flip of a switch `claude` doesn't read keeps a warm session. */
 const CLAUDE_READS: Record<keyof TreeTools, boolean> = {
   webSearch: true,
   subagents: true,
@@ -60,10 +59,7 @@ interface WarmOptions {
   resolveModel: (id: string) => string
 }
 
-/**
- * Idle sessions close when `whenIdle` says, longest idle first past `max`. One
- * writing a Reply never closes, so more than `max` can be open.
- */
+/** Only idle sessions are trimmed, so more than `max` can be open. */
 export function createWarmSessions<Session extends WarmSession>({
   whenIdle,
   max,
@@ -135,10 +131,7 @@ export function createWarmSessions<Session extends WarmSession>({
   }
 
   return {
-    /**
-     * Closes it on any change compared below, so `claude` never runs a session
-     * twice. Another name for its Model keeps it.
-     */
+    /** Closes a session it can't reuse, so `claude` never runs one twice. */
     claim(
       ref: SessionRef,
       {
@@ -220,10 +213,7 @@ export function createWarmSessions<Session extends WarmSession>({
       )
     },
 
-    /**
-     * A `claude` started before a sign-in may still hold the old one. Resolves
-     * once the idle ones have ended.
-     */
+    /** Resolves once the idle ones have ended. */
     closeAll: async () => closeWhere(() => true),
 
     closeIdle: (sessionIds: string[]) => {
@@ -245,7 +235,6 @@ export function createWarmSessions<Session extends WarmSession>({
       close(session, 'abort')
     },
 
-    /** Any open session, one writing a Reply included. */
     any(): Session | undefined {
       return open.values().next().value
     },

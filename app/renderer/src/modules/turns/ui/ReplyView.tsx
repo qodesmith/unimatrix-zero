@@ -116,10 +116,7 @@ export function ReplyView({
 }: {
   reply: Reply
   writtenBy?: boolean
-  /**
-   * Hidden where the canvas shows a chip instead; left out, it opens on its
-   * own.
-   */
+  /** Left out, the block opens on its own. */
   subagentsBlock?: SubagentsOpen | 'hidden'
 }) {
   const blocks = useThinking(reply.id)

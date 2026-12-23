@@ -25,7 +25,6 @@ function writtenPermissions(
   return preview.archivedPermissions.filter(({treeId}) => written.has(treeId))
 }
 
-/** Restored Trees whose own mode the global mode doesn't cover. */
 export function widerRestored(preview: RestorePreview, choices: WriteChoices) {
   const global = globalModeAfter(preview, choices)
 
@@ -79,17 +78,13 @@ export function restoredTrees(
   )
 }
 
-/** The archive's global mode, when it sets one this one doesn't cover. */
 export function wideningMode({globalMode}: RestorePreview) {
   const {here, archived} = globalMode
 
   return archived !== null && !widerOrEqual(here, archived) ? archived : null
 }
 
-/**
- * The Trees here the narrowing prompt would list for the archive's mode. A
- * Tree the Restore replaces takes the archived one's mode instead.
- */
+/** A Tree the Restore replaces takes the archived one's mode instead. */
 export function narrowedHere(preview: RestorePreview, choices: WriteChoices) {
   const {here, archived} = preview.globalMode
 
@@ -111,7 +106,7 @@ function idsWhere(
   return trees.flatMap(({treeId}) => (keep(treeId) ? [treeId] : []))
 }
 
-/** The request's own-mode and grant choices, for the Trees each list shows. */
+/** Only the choices for Trees each list shows. */
 export function permissionChoices(
   preview: RestorePreview,
   choices: RestoreChoices

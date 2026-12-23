@@ -13,7 +13,7 @@ GlobalWorkerOptions.workerSrc = workerUrl
 
 const PAGE_IMAGE_COVERAGE = 0.1
 
-/** Where pdf.js finds the files it fetches: each URL ends in a slash. */
+/** Each URL ends in a slash. */
 export interface PdfAssets {
   cMapUrl: string
   iccUrl: string

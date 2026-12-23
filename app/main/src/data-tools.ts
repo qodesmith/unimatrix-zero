@@ -44,10 +44,6 @@ interface DataToolsDeps {
   droppedFiles: Pick<DroppedFiles, 'pathOf' | 'register'>
 }
 
-/**
- * What the user measures, frees and takes out of the app: Storage, Exports,
- * Summaries and Archives.
- */
 export function createDataTools(deps: DataToolsDeps) {
   const {db, machine, turns, treeFiles, hosts, connections, desktop} = deps
 

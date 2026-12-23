@@ -45,7 +45,6 @@ function Code({children}: {children: string}) {
   )
 }
 
-/** What one "Always allow in this Tree" grant lets the AI do. */
 export function GrantText({grant}: {grant: ApprovalGrant}) {
   const serverName = useMcpServerName()
 

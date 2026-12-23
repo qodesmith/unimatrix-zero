@@ -3,7 +3,6 @@ import type {ReplyRequest} from '@uz/contract/host'
 
 import {z} from 'zod'
 
-/** The one Subagent the AI can start: `claude`'s own types are turned off. */
 const SUBAGENT_TYPE = 'general'
 
 const DESCRIPTION =
@@ -17,10 +16,6 @@ You are doing one part of a larger task. Change only the files your task names: 
 const NO_ISOLATION =
   'Subagents here work in this folder only. Start this one again without isolation.'
 
-/**
- * The hook answers before `claude` looks the type up, so this refuses `fork`
- * even with `CLAUDE_CODE_FORK_SUBAGENT=0`, and a call with no type.
- */
 const ONLY_GENERAL = `The only Subagent type here is "${SUBAGENT_TYPE}". Start this one again with subagent_type "${SUBAGENT_TYPE}".`
 
 const AgentCallSchema = z.looseObject({
@@ -71,10 +66,7 @@ interface SubagentOptions {
   options: Pick<Options, 'agents' | 'disallowedTools' | 'forwardSubagentText'>
 }
 
-/**
- * In the foreground only, so a Reply ends once every Subagent has, and Stop
- * reaches them all.
- */
+/** Foreground only, so a Reply outlasts its Subagents and Stop reaches all. */
 export function subagentOptions({
   tools,
   systemPrompt,

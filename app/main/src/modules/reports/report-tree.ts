@@ -56,11 +56,9 @@ function turnCounts(db: Database, treeId: string) {
 
 export interface ReportReader {
   settings: () => ReportSettings
-  /** Null for a Tree that no longer exists. */
   tree: (treeId: string, chatOpen: boolean | null) => ReportTree | null
 }
 
-/** Reads a Report's Settings and Tree as they are now. */
 export function createReportReader({
   db,
   tree,

@@ -40,7 +40,6 @@ function publishTrees(treeIds: string[], {trees, publish}: HandlerDeps) {
   }
 }
 
-/** A Plugin's servers are MCP servers too: their notes and statuses change. */
 function publishServers({mcp, publish}: HandlerDeps) {
   publish(mcp.libraryChanged())
 }
@@ -60,7 +59,6 @@ export function settlePluginWhole(
   )
 }
 
-/** On, it switches off every other on Skill the Model calls the same. */
 function switchSkill(
   deps: HandlerDeps,
   {treeId, skill, on}: {treeId: string; skill: Switchable; on: boolean}

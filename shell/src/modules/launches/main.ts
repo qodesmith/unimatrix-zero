@@ -7,13 +7,11 @@ import {z} from 'zod'
 
 /** The loader's record of how each bundle's launches went (ADR 0007). */
 const LaunchesSchema = z.object({
-  /** The last known good bundle. */
   good: z.string().nullable(),
-  /** A bundle not yet good, and what to put back if it never gets there. */
+  /** `restore` is what to put back if the bundle never gets to good. */
   trying: z
     .object({version: z.string(), restore: MigratingSchema.nullable()})
     .nullable(),
-  /** Bundles that never got to good: never chosen again. */
   failed: z.array(z.string()),
   /** The highest manifest `sequence` that checked. */
   sequence: z.int().nonnegative(),
@@ -74,7 +72,7 @@ export function settle(launches: Launches | null) {
   }
 }
 
-/** Puts the database file back as `restore` says, as main's own guard does. */
+/** Puts the database file back as main's own guard does. */
 export function putBack({file, backup}: Migrating) {
   const incoming = `${file}.incoming`
 
@@ -87,8 +85,7 @@ export function putBack({file, backup}: Migrating) {
 }
 
 /**
- * Newest first, then the last known good bundle, then the built-in copy. A
- * failed bundle is skipped, unless it is the built-in copy, which is the last
+ * A failed bundle is skipped, unless it is the built-in copy, which is the last
  * resort.
  */
 export function bundleOrder(
@@ -141,7 +138,6 @@ export function recordTrying(bundlesDir: string, version: string) {
   writeLaunches(bundlesDir, {...launches, trying: {version, restore: null}})
 }
 
-/** Main is about to migrate the database for the bundle being tried. */
 export function recordMigrating(
   bundlesDir: string,
   version: string,

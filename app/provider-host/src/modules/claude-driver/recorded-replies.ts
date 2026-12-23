@@ -386,7 +386,6 @@ function addSubagentLine(
   if (speaking && own.success) addSubagentMessage(speaking, own.data)
 }
 
-/** Every Subagent a recording's `claude` started, in the order it started. */
 export function recordedSubagents(name: string) {
   const subagents = new Map<string, RecordedSubagent>()
 
@@ -403,7 +402,6 @@ const MainUsageSchema = z.looseObject({
   event: z.looseObject({type: z.literal('message_delta')}),
 })
 
-/** How many times the Reply's own messages report their usage. */
 export function recordedUsageCount(name: string) {
   return readRecording(name).filter(
     line =>

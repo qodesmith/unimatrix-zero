@@ -25,9 +25,8 @@ function notOnDiskText(endsThread: boolean, folderWaits: boolean) {
 }
 
 /**
- * With sync on, main switches the folder only once the Reply being written
- * finishes, and never while no Thread is in the folder. The folder never
- * goes back to an earlier Turn, so those show no sync notes.
+ * Main switches a synced folder only once the Reply being written finishes,
+ * never while it holds no Thread, and never back to an earlier Turn.
  */
 export function filesNotes(
   {linkedFolder, replyBeingWritten}: FolderState,

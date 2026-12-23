@@ -132,9 +132,8 @@ export function createTurnReviews({ids, workingCopy}: TurnReviewsOptions) {
     },
 
     /**
-     * Nothing Codex sends tells a command the Reviewer let out of the Sandbox
-     * from one it approved inside, so each could have been let out
-     * (`codex-auto-review`).
+     * Codex never says which commands the Reviewer let out of the Sandbox, so
+     * each one it approved could have been (`codex-auto-review`).
      */
     letOut() {
       return [...approvedCommands]

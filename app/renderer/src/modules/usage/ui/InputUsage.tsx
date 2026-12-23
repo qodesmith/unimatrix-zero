@@ -14,7 +14,6 @@ interface InputUsageProps {
   picked: {provider: ProviderId; model: string; name: string} | null
 }
 
-/** The window nearest its limit for the picked Model, spelled out from 80%. */
 export function InputUsage({picked}: InputUsageProps) {
   const {state} = useConnections()
   const now = useNow()

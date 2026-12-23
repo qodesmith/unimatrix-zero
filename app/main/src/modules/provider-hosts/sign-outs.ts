@@ -9,7 +9,6 @@ interface Pending {
   timer: ReturnType<typeof setTimeout>
 }
 
-/** One host's sign-out, waiting for its answer. */
 export function createSignOuts(name: string) {
   let pending: Pending | null = null
 

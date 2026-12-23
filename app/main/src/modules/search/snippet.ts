@@ -4,7 +4,6 @@ const CONTEXT_BEFORE = 40
 
 const LENGTH = 160
 
-/** Where a line around the first match starts: at a word, near it. */
 function lineStart(text: string, first: MatchRange | undefined) {
   if (!first || first.start <= CONTEXT_BEFORE) return 0
 
@@ -24,7 +23,6 @@ function segment(text: string, marked: boolean) {
   }
 }
 
-/** One line of the text around its first match, with every match marked. */
 export function snippetOf(text: string, ranges: MatchRange[]): MarkedText {
   const start = lineStart(text, ranges[0])
   const end = Math.min(text.length, start + LENGTH)

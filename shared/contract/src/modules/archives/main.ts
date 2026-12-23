@@ -8,9 +8,8 @@ import {z} from 'zod'
 export const ARCHIVE_EXTENSION = '.uzarchive'
 
 /**
- * Main's words when an Archive can't read the app's own files. Its refusal has
- * no code of its own, so the window tells it apart by these words and offers
- * "Report a problem…".
+ * The refusal has no code, so the window matches these words to offer "Report a
+ * problem…".
  */
 export const OWN_FILES_UNREADABLE =
   'Unimatrix Zero can’t read some of its own files, so it can’t make this Archive. Restart the app and try again, and if that doesn’t help, report the problem.'
@@ -45,7 +44,6 @@ export const ArchiveContentsSchema = z.strictObject({
   needed: BytesSchema,
   /** On the disk that holds the app's data. */
   free: BytesSchema,
-  /** Attachments whose original is gone from disk. */
   missingAttachments: z.int().nonnegative(),
 })
 
@@ -61,7 +59,6 @@ const TreeTurnsSchema = z.strictObject({
   turns: z.int().nonnegative(),
 })
 
-/** A Tree here whose Turns differ from the archived one's. */
 const DifferentTreeSchema = z.strictObject({
   treeId: z.uuid(),
   title: z.string().nullable(),
@@ -89,7 +86,6 @@ const OwnModeHereSchema = z.strictObject({
   permissionMode: PermissionModeSchema,
 })
 
-/** What a Restore would write, shown before anything is (ADR 0011). */
 export const RestorePreviewSchema = z.strictObject({
   /** Main keeps the file's path under this id; the window never sees it. */
   archiveId: z.uuid(),
@@ -100,7 +96,7 @@ export const RestorePreviewSchema = z.strictObject({
   same: z.array(TreeTurnsSchema),
   /** Only an Archive of everything holds Settings. */
   hasSettings: z.boolean(),
-  /** The global Permission mode here, and the archive's when it holds one. */
+  /** `archived` is null when the Archive holds none. */
   globalMode: z.strictObject({
     here: PermissionModeSchema,
     archived: PermissionModeSchema.nullable(),
@@ -110,8 +106,7 @@ export const RestorePreviewSchema = z.strictObject({
   ownModesHere: z.array(OwnModeHereSchema),
   /**
    * What the Trees not Already here and the Settings unzip to, plus each of
-   * those Trees' store bundles again as it is fetched. A Restore of fewer
-   * Trees needs less.
+   * those Trees' store bundles again as it is fetched.
    */
   needed: BytesSchema,
   /** On the disk that holds the app's data. */

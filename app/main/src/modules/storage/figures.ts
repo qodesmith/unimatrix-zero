@@ -143,7 +143,6 @@ export function createFigures({
   }
 
   return {
-    /** Null when the target is gone. */
     async breakdown(target: StorageTarget): Promise<StorageBreakdown | null> {
       const census = takeCensus(db)
 

@@ -901,7 +901,6 @@ function linesOf(name: string) {
     .filter(Boolean)
 }
 
-/** After `started`, the thread unsubscribed and resumed on the same app-server. */
 function startedThenResumed() {
   const started = linesOf('started.ndjson')
   const resumed = linesOf('resumed.ndjson')
@@ -1809,10 +1808,7 @@ function sentOut(message: {method: string; params: unknown}) {
   return JSON.stringify({kind: 'out', message})
 }
 
-/**
- * The first Turn as Codex 0.163.0 sent it when a stand-in API refused its usage
- * limit.
- */
+/** As Codex 0.163.0 sent it when a stand-in API refused its usage limit. */
 function refusedAtLimit() {
   const {primary, secondary} = STARTED.rateLimits()
   const at = {threadId: THREAD_ID, turnId: FIRST_TURN}
@@ -4365,7 +4361,6 @@ const RecordedLine = z.looseObject({
 
 type RecordedLine = z.infer<typeof RecordedLine>
 
-/** A copy of a recording with its lines moved, changed or left out. */
 function rearranged(
   name: string,
   edit: (lines: string[], parsed: RecordedLine[]) => string[]

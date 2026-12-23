@@ -34,7 +34,6 @@ export function fitsOnDisk(bytes: number, free: number) {
   return spaceNeededFor(bytes) <= free
 }
 
-/** The sentence a refused write starts with, before its next step. */
 export function notEnoughSpaceFor(doing: string, bytes: number, free: number) {
   const needed = formatSize(spaceNeededFor(bytes))
 

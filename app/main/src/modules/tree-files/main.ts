@@ -191,7 +191,7 @@ export function createTreeFiles({
     report,
   })
 
-  /** Takes the parent Reply's missing Snapshot first. Never rejects. */
+  /** Never rejects. */
   function snapshotsBefore(
     row: WorkingCopyRow,
     parentReplyId: string | null
@@ -279,9 +279,8 @@ export function createTreeFiles({
   }
 
   /**
-   * Where the Thread ending at `replyId` works now, null meaning the newest
-   * Reply, or the Linked folder before the first; null when no folder is on
-   * disk.
+   * A null `replyId` means the newest Reply, or the Linked folder before the
+   * first. Returns null when no folder is on disk.
    */
   function threadFolder(treeId: string, replyId: string | null) {
     const headReplyId = replyId ?? newestReply(db, treeId)

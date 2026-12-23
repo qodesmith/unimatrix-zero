@@ -139,7 +139,6 @@ const ANSWERS = new Map(
   } satisfies {[M in Method]?: ResponseOf<M>})
 )
 
-/** Each app-server answers a Reply's turn only by exiting. */
 function fakeAppServers() {
   const deleted: string[] = []
   const exits: (() => void)[] = []

@@ -56,7 +56,7 @@ interface FakeSkillsInput {
   plugins: PluginEntry[]
   trees: Tree[]
   replies: Reply[]
-  /** By Reply id: each one's Working copy. */
+  /** By Reply id. */
   snapshots: Record<string, FakeSnapshot>
   publish: (event: AppEvent) => void
   changeTree: ChangeTree
@@ -64,7 +64,6 @@ interface FakeSkillsInput {
 
 const gone = {ok: false, error: {code: 'not-found', message: 'Gone'}} as const
 
-/** Of Skills that can't both be on, a folder's before a Plugin's. */
 export function skillsForNewTree(
   folders: SkillFolderEntry[],
   plugins: PluginEntry[],
@@ -129,7 +128,6 @@ export function fakeSkills({
     changeTree,
   })
 
-  /** Its Skill switches answer with the Tree and what they switched off. */
   function switchTree(
     treeId: string,
     edit: (tree: Tree) => Tree
@@ -158,10 +156,6 @@ export function fakeSkills({
     })
   }
 
-  /**
-   * Each of its Skills on, or off for one on with its name, and each server it
-   * has in use on.
-   */
   function isWhole(tree: Tree, plugin: PluginEntry) {
     const refs = [...tree.folderSkills, ...tree.pluginSkills]
 
@@ -189,7 +183,6 @@ export function fakeSkills({
     )
   }
 
-  /** A part switched off ends it being on whole; one on records it once whole. */
   function settleWhole(tree: Tree, plugin: PluginEntry, on: boolean): Tree {
     const others = tree.wholePluginIds.filter(id => id !== plugin.id)
 

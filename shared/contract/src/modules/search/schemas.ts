@@ -5,11 +5,10 @@ export const SEARCH_QUERY_MAX_LENGTH = 500
 
 export const SearchFiltersSchema = z.strictObject({
   titlesOnly: z.boolean(),
-  /** `any`, `none` for the top level, or one Collection's id. */
+  /** `none` is the top level. */
   collection: z.union([z.literal('any'), z.literal('none'), z.uuid()]),
-  /** Trees that used this Provider; null for any. */
   provider: ProviderIdSchema.nullable(),
-  /** Trees active today, in the past 7 days or in the past 30. */
+  /** `week` is the past 7 days and `month` the past 30. */
   date: z.enum(['any', 'today', 'week', 'month']),
 })
 
@@ -36,10 +35,8 @@ export const SearchMatchSchema = z.strictObject({
   promptId: z.uuid(),
   /** Null when the match is the Prompt. */
   replyId: z.uuid().nullable(),
-  /** The Reply's; null for a Prompt. */
   provider: ProviderIdSchema.nullable(),
   model: z.string().nullable(),
-  /** One line around the first match. */
   snippet: MarkedTextSchema,
   /** The words matched an attachment's name, which `snippet` holds. */
   inAttachmentName: z.boolean(),
@@ -50,7 +47,6 @@ export type SearchMatch = z.infer<typeof SearchMatchSchema>
 export const SearchHitSchema = z.strictObject({
   treeId: z.uuid(),
   titleMatch: z.boolean(),
-  /** The Providers its Replies came from. */
   providers: z.array(ProviderIdSchema),
   /** Every matching Turn, even past those `matches` lists. */
   matchCount: z.number().int().nonnegative(),

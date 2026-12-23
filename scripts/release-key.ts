@@ -1,7 +1,6 @@
 /**
- * Makes the release signing key once (ADR 0007, ADR 0016): the private key
- * goes straight into Bitwarden, and only the public key is written, into the
- * shell's source.
+ * The private key goes straight into Bitwarden, and only the public key is
+ * written (ADR 0007).
  */
 import {createPublicKey, generateKeyPairSync} from 'node:crypto'
 import fs from 'node:fs'

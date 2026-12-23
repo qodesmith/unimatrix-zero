@@ -9,10 +9,7 @@ type Json = z.infer<typeof JsonSchema>
 
 const FieldsSchema = z.record(z.string(), JsonSchema)
 
-/**
- * A manifest's fields: anything JSON, so an older shell checks a newer
- * manifest.
- */
+/** Anything JSON, so an older shell checks a newer manifest. */
 export type ManifestFields = z.infer<typeof FieldsSchema>
 
 /**
@@ -29,7 +26,6 @@ function canonicalJson(fields: ManifestFields) {
   )
 }
 
-/** A base64 SPKI key, as the shell embeds it. */
 export function publicKeyOf(base64: string): KeyObject {
   return createPublicKey({
     key: Buffer.from(base64, 'base64'),
@@ -55,14 +51,12 @@ export function verifyBytes(
   }
 }
 
-/** The manifest file: its fields, and `signature` over the rest. */
 export function signManifest(fields: ManifestFields, privateKeyPem: string) {
   const signature = signBytes(Buffer.from(canonicalJson(fields)), privateKeyPem)
 
   return `${JSON.stringify({...fields, signature}, null, 2)}\n`
 }
 
-/** The manifest's fields without `signature`, or null when it doesn't check. */
 export function verifiedManifest(
   text: string,
   key: KeyObject

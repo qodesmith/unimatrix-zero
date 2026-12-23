@@ -10,10 +10,8 @@ import {
 import {prompts, replies, trees} from './schema'
 
 /**
- * What search reads: a Tree's title, a Prompt with its attachments' names, or
- * a finished Reply's visible text. The `search_fts` index follows it through
- * triggers (`search-index.ts`). `rowid` is the index's integer key, the one
- * exception to UUIDv7 ids (ADR 0002).
+ * The `search_fts` index follows this through triggers (`search-index.ts`).
+ * `rowid` is its integer key, the one exception to UUIDv7 ids (ADR 0002).
  */
 export const searchDocs = sqliteTable(
   'search_docs',

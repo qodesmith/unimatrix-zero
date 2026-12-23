@@ -5,10 +5,7 @@ function summaryRunning() {
   return document.querySelector('[data-summary-running]') !== null
 }
 
-/**
- * Esc that an open dialog, menu or field takes for itself, leaving the
- * canvas's own uses of Esc alone. The slideout's Input has no use for Esc.
- */
+/** The slideout's Input doesn't count: it has no use for Esc. */
 export function escapeTakenElsewhere(event: KeyboardEvent) {
   if (event.defaultPrevented || overlayOwnsEscape() || summaryRunning()) {
     return true

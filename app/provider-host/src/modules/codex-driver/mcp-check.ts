@@ -66,7 +66,6 @@ async function checkMcpOn({
 }
 
 interface McpCheckDeps {
-  /** Starts an app-server whose servers' statuses go to `statuses` alone. */
   open: (
     statuses: McpStatuses
   ) => Promise<Pick<AppServer, 'request' | 'close' | 'exited'>>

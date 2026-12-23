@@ -55,8 +55,8 @@ export function concreteId(models: Model[], id: string) {
 }
 
 /**
- * A Prompt's `model` is always concrete, but a Retry resends the failed Reply's
- * recorded one, which an older row may hold as an alias or `default`.
+ * A Retry resends the failed Reply's recorded `model`, which an older row may
+ * hold as an alias or `default`.
  */
 export const ModelChoiceSchema = z.strictObject({
   provider: ProviderIdSchema,
@@ -81,15 +81,15 @@ export type Connection = z.infer<typeof ConnectionSchema>
 
 export const UsageWindowSchema = z.strictObject({
   /**
-   * Which of the Provider's limits it is, the same in every report, so a report
-   * that carries only some windows replaces just those.
+   * The same in every report, so a partial report replaces only its own
+   * windows.
    */
   id: z.string().min(1),
-  /** Its length, which names it; null when the Provider doesn't say. */
+  /** Null when the Provider doesn't say. */
   minutes: z.int().positive().nullable(),
   /**
-   * The one Model it limits, as the Provider names it ("Fable"); null for a
-   * window that limits every Model.
+   * As the Provider names it ("Fable"); null for a window that limits every
+   * Model.
    */
   model: z.string().min(1).nullable(),
   usedPercent: z.number().min(0).max(100),
@@ -98,17 +98,13 @@ export const UsageWindowSchema = z.strictObject({
 
 export type UsageWindow = z.infer<typeof UsageWindowSchema>
 
-/** What a Provider host reports: a full read, or what a Turn brought. */
 export const UsageReportSchema = z.strictObject({
   windows: z.array(UsageWindowSchema),
-  /** Carries only the windows it names: the rest keep their last figure. */
+  /** The windows it leaves out keep their last figure. */
   partial: z.boolean(),
-  /** A plan limit is reached and Replies now spend usage credits. */
+  /** Past a plan limit, so Replies now spend usage credits. */
   onCredits: z.boolean(),
-  /**
-   * False once the Provider can't be read on demand, only from what its Turns
-   * bring: Claude without its experimental read.
-   */
+  /** False when only Turns bring figures: Claude without its experimental read. */
   readable: z.boolean(),
 })
 
@@ -123,8 +119,8 @@ export type Usage = z.infer<typeof UsageSchema>
 /** Only picks which notice the user sees (ADR 0018). */
 export const SandboxOffReasonSchema = z.enum([
   /**
-   * Claude on native Windows, and Codex on a Windows Server below MXC's minimum
-   * build: no step the user can take brings it.
+   * Claude on native Windows, or Codex on a Windows Server below MXC's minimum
+   * build.
    */
   'not-on-this-platform',
   /** Codex on Windows 11 below MXC's minimum build. */
@@ -132,8 +128,8 @@ export const SandboxOffReasonSchema = z.enum([
   /** Codex on Windows 10, which MXC never comes to. */
   'update-to-windows-11',
   /**
-   * Codex on Windows with a network drive, or a disc in a drive: MXC can't
-   * open it, and then refuses every command.
+   * Codex on Windows: MXC can't open a network drive, or a disc in a drive, and
+   * then refuses every command.
    */
   'drive-out-of-reach',
   'helpers-missing',
@@ -145,9 +141,9 @@ export const SandboxOffReasonSchema = z.enum([
 export type SandboxOffReason = z.infer<typeof SandboxOffReasonSchema>
 
 /**
- * Codex on Windows: drive letters with nothing in them, such as a disc drive
- * with no disc. MXC refuses a command let out of the Sandbox while one is there
- * (ADR 0018).
+ * Drive letters with nothing in them, such as a disc drive with no disc:
+ * Codex's MXC refuses a command let out of the Sandbox while one is there (ADR
+ * 0018).
  */
 export const EmptyDrivesSchema = z.array(z.string()).nonempty()
 
@@ -160,7 +156,6 @@ function drivesListed(drives: EmptyDrives) {
   return before === '' ? `${last}` : `${before} and ${last}`
 }
 
-/** `Drive D: has nothing in it`, or `Drives D: and E: have nothing in them`. */
 export function emptyDrivesSentence(emptyDrives: EmptyDrives) {
   const drives = drivesListed(emptyDrives)
 
@@ -169,10 +164,6 @@ export function emptyDrivesSentence(emptyDrives: EmptyDrives) {
     : `Drives ${drives} have nothing in them`
 }
 
-/**
- * Whether the Provider's program can run commands inside its Sandbox on this
- * computer (ADR 0018).
- */
 export const SandboxAvailabilitySchema = z.discriminatedUnion('available', [
   z.strictObject({
     available: z.literal(true),
@@ -190,10 +181,6 @@ export const DownloadProgressSchema = z.strictObject({
 
 export type DownloadProgress = z.infer<typeof DownloadProgressSchema>
 
-/**
- * Its vendor program won't start: its files are missing, damaged or can't run.
- * Downloading it again replaces them.
- */
 export const ProgramTroubleSchema = z.discriminatedUnion('state', [
   z.strictObject({state: z.literal('wont-start')}),
   z.strictObject({
@@ -222,10 +209,7 @@ export const ProviderStatusSchema = z.strictObject({
   capabilities: CapabilitiesSchema.nullable(),
   /** Null while disconnected, and until its host has probed this launch. */
   sandbox: SandboxAvailabilitySchema.nullable(),
-  /**
-   * Null unless `status` is `signed-out`: the sign-in expired, or the user
-   * ended it.
-   */
+  /** Null unless `status` is `signed-out`. */
   signedOutBy: z.enum(['expiry', 'user']).nullable(),
   /** Null while its vendor program starts, or nothing has tried it this launch. */
   program: ProgramTroubleSchema.nullable(),

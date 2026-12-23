@@ -14,7 +14,7 @@ export function isSummaryCommand(command: Command): command is SummaryCommand {
 export type FakeSummaryPlan = Partial<
   Pick<SummaryPlan, 'model' | 'parts' | 'forksSession'>
 > & {
-  /** By the Model's id, so a test can plan each picked Model its own way. */
+  /** By the Model's id. */
   tokens?: Record<string, number>
   refusal?: string
 }
@@ -22,7 +22,6 @@ export type FakeSummaryPlan = Partial<
 export interface FakeSummaries {
   plan: FakeSummaryPlan
   startRefusal: string | null
-  /** What Save as Markdown… answers: false when the picker was canceled. */
   saved: CommandOutcome<'summary.save'>
 }
 

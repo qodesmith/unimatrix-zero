@@ -10,7 +10,6 @@ interface SourceOrPreviewProps {
   preview: ReactNode
 }
 
-/** Opens on the Setting's choice; a flip lasts only while the file is open. */
 export function SourceOrPreview({source, preview}: SourceOrPreviewProps) {
   const {openFilesAs} = useSettings()
   const [shown, setShown] = useState(openFilesAs)

@@ -33,7 +33,6 @@ const serversByCreation = [
   asc(sql`${mcpServers}.rowid`),
 ]
 
-/** What a Plugin has that its last scan didn't find. */
 export interface Gained {
   plugin: PluginRow
   skills: string[]
@@ -312,7 +311,6 @@ export function createPluginRows(db: Database) {
     row: (id: string) =>
       db.select().from(plugins).where(eq(plugins.id, id)).get() ?? null,
 
-    /** Null for a library server's. */
     pluginOfServer(serverId: string) {
       return (
         db
@@ -385,7 +383,6 @@ export function createPluginRows(db: Database) {
       })
     },
 
-    /** Null for a Plugin the library doesn't have. */
     delete(id: string): {treeIds: string[]; serverIds: string[]} | null {
       return db.transaction(tx => {
         const servers = serversOf(tx, id)
@@ -425,7 +422,6 @@ export function createPluginRows(db: Database) {
       })
     },
 
-    /** The servers it held for review, now accepted as they are. */
     acceptChanges(id: string): McpServerConfig[] | null {
       if (!db.select().from(plugins).where(eq(plugins.id, id)).get()) {
         return null
@@ -443,7 +439,6 @@ export function createPluginRows(db: Database) {
       return toAccept.map(configOf)
     },
 
-    /** Reads each Plugin's servers again; a server gone from it is deleted. */
     rescan(env: Environment, now: Date): Rescanned {
       return db.transaction(tx =>
         rows(tx)

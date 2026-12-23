@@ -6,7 +6,6 @@ export interface WorkingCopyNotes {
   /** The Tree's first Working copy, and the folder that holds its others. */
   branches: {first: string; others: string}
   linkedFolder: string | null
-  /** The folder's own, read for a Tree with a Linked folder only. */
   instructions: FolderInstructions[]
   missing: string[]
   missingUnknown: boolean

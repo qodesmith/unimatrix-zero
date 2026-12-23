@@ -32,10 +32,6 @@ async function privateKeyOf(pem: string): Promise<CryptoKey> {
   )
 }
 
-/**
- * The GitHub App's JWT, signed RS256 with its PKCS#8 private key, that
- * GitHub exchanges for an installation token.
- */
 export async function appJwt(
   issuer: string,
   privatePem: string,

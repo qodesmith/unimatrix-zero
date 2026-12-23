@@ -4,10 +4,7 @@ import {bridge} from '#modules/bridge/main'
 import {openTreeNow} from '#modules/reports/main'
 import {describeError} from '@uz/contract/diagnostics'
 
-/**
- * Records each error nothing caught, and never prompts. A failed record is
- * dropped: one that threw or rejected would come back here as another error.
- */
+/** Drops a failed record: its own error would come back here as another. */
 export function recordErrors(
   target: EventTarget,
   roots: string[],
@@ -35,7 +32,6 @@ export function recordErrors(
   )
 }
 
-/** The window's own errors, with frames under the app's origin. */
 export function recordWindowErrors(target: EventTarget = globalThis.window) {
   recordErrors(target, [`${globalThis.location.origin}/`], async described => {
     await bridge().send({

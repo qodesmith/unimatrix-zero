@@ -7,12 +7,10 @@ function onInNewTrees() {
   return integer('on_in_new_trees', {mode: 'boolean'}).notNull().default(true)
 }
 
-/** Read afresh at each scan: the app keeps no Skill of its own. */
 export const skillFolders = sqliteTable(
   'skill_folders',
   {
     id: id(),
-    /** Absolute path. */
     folder: text('folder').notNull(),
     onInNewTrees: onInNewTrees(),
     createdAt: createdAt(),
@@ -24,16 +22,13 @@ export const plugins = sqliteTable(
   'plugins',
   {
     id: id(),
-    /** Absolute path. */
     folder: text('folder').notNull(),
-    /** Its manifest's, else its folder's: both kept up to date by a rescan. */
     name: text('name').notNull(),
     /** The last scan's, so the next can tell a Skill that is new. */
     skillNames: text('skill_names', {mode: 'json'})
       .notNull()
       .$type<string[]>()
       .default([]),
-    /** The last scan's Skill namespaces, so the next can tell one renamed. */
     skillNamespaces: text('skill_namespaces', {mode: 'json'})
       .notNull()
       .$type<Record<string, string | null>>()
@@ -50,7 +45,6 @@ export const mcpServers = sqliteTable(
   {
     id: id(),
     serverId: text('server_id').notNull(),
-    /** A Plugin's server is named by its key in the Plugin's MCP config. */
     name: text('name').notNull(),
     transport: text('transport', {mode: 'json'}).notNull().$type<unknown>(),
     onInNewTrees: onInNewTrees(),
@@ -90,8 +84,8 @@ export const treeMcpServers = sqliteTable(
 )
 
 /**
- * A library Skill is on in a Tree while a row holds its folder and name, so one
- * that leaves its folder and comes back is still on.
+ * Keyed by folder and name, so a Skill that leaves its folder and comes back is
+ * still on.
  */
 export const treeSkills = sqliteTable(
   'tree_skills',
@@ -115,9 +109,8 @@ export const treeSkills = sqliteTable(
 )
 
 /**
- * A Skill in a Working copy's own `.agents/skills` or `.claude/skills`, from
- * the first scan that found it: its switch, and its name as last found, so two
- * on in the Tree that no one Working copy holds both of still clash.
+ * `name` is as last found, so two Skills on in the Tree that no one Working
+ * copy holds both of still clash.
  */
 export const treeOwnSkills = sqliteTable(
   'tree_own_skills',

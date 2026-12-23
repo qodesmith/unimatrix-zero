@@ -26,7 +26,6 @@ async function answerOf(response: Response): Promise<RelayOutcome> {
   }
 }
 
-/** A 429 and any answer that isn't an issue number are a refusal. */
 export async function postReport(
   fetch: Fetch,
   relay: string,

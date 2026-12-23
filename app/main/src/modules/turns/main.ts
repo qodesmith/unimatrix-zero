@@ -129,10 +129,6 @@ export function createTurns({
 
     contextWindow: (model: ModelChoice) => lastContextWindow(db, model),
 
-    /**
-     * Null when the Reply's session isn't on `to`'s Provider, or has nothing of
-     * it.
-     */
     summaryFork(treeId: string, replyId: string, to: ModelChoice) {
       const at = forkAt(db, treeId, replyId)
 
@@ -152,7 +148,6 @@ export function createTurns({
       return plannedRetry(db, retried)
     },
 
-    /** Null when the Reply it answers is gone. */
     sendPrompt({
       treeId,
       parentReplyId,

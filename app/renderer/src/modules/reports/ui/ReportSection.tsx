@@ -3,7 +3,6 @@ import {FieldDescription} from '#shadcn/ui/field'
 
 import {ReportProblemButton} from './ReportProblemButton'
 
-/** Settings → Updates & About, for a problem the app didn't catch. */
 export function ReportSection() {
   return (
     <Group

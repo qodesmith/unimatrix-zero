@@ -207,7 +207,6 @@ export function createTurnAsking({
     }
   }
 
-  // A Subagent runs on a thread of its own, which is its id.
   function askedBy({params}: ApprovalRequest) {
     return params.threadId === threadId ? {} : {subagentId: params.threadId}
   }
@@ -290,7 +289,6 @@ export function createTurnAsking({
   }
 
   return {
-    /** Answers without blocking, so the turn reads on while a card waits. */
     took(received: Received): received is Taken {
       if (received.method === 'approval') {
         void answer(received.request)

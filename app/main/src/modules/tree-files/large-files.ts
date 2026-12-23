@@ -51,7 +51,7 @@ export function isStoredLargeFile(name: string) {
   return HASH.test(name)
 }
 
-/** Read-only, named by its hash, in a folder beside the store (ADR 0010). */
+/** The file there is read-only (ADR 0010). */
 export function largeFileIn(store: string, hash: string) {
   return path.join(largeFilesOf(store), hash)
 }
@@ -102,7 +102,6 @@ async function pointersAmong(
   return found
 }
 
-/** The hashes of the large files these objects' pointers name. */
 export async function largeFilesAmong(
   git: Git,
   store: string,

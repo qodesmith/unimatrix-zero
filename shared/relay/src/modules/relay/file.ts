@@ -16,12 +16,11 @@ export interface Filed {
   created: boolean
 }
 
-/** Looks up the version a closed issue was fixed in, or null. */
 export type FixedIn = (issue: number) => Promise<string | null>
 
 /**
  * GitHub's search is fuzzy on hyphens, so a hit counts only when its title
- * holds the exact `[fp-…]` token. A failed search finds nothing.
+ * holds the exact `[fp-…]` token.
  */
 async function newestMatch(
   github: GitHub,
@@ -50,7 +49,6 @@ async function bestEffort(call: () => Promise<void>): Promise<void> {
   }
 }
 
-/** One more Report on `issue`: its Occurrences count, and its description. */
 async function tally(
   github: GitHub,
   issue: number,
@@ -77,7 +75,6 @@ async function tally(
   }
 }
 
-/** A match closed as fixed in F is a regression for a Report at F or newer. */
 async function regressionOf(
   match: IssueHit,
   report: Report,
@@ -93,8 +90,8 @@ async function regressionOf(
 }
 
 /**
- * Files the Report as a new issue, or tallies it on the issue that already
- * holds its fingerprint (ADR 0017, "One bug stays one issue").
+ * A Report whose fingerprint an issue already holds is tallied there, not filed
+ * again (ADR 0017).
  */
 export async function fileReport(
   github: GitHub,

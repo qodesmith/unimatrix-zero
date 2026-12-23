@@ -39,14 +39,12 @@ export interface ReportsDeps {
   newId: () => string
   clipboard: Pick<Clipboard, 'writeText'>
   lastCommand: () => string | null
-  /** The record of sent Reports, outside Diagnostics. */
   sentFile: string
   relayTimeoutMs?: number
 }
 
 export type Reports = ReturnType<typeof createReports>
 
-/** Older problems are left off the picker past this. */
 const MOST_LISTED = 10
 
 const COMMAND_NAMES = new Set<string>(
@@ -77,10 +75,7 @@ function errorOf(entry: DiagnosticEntry): ReportError {
   }
 }
 
-/**
- * "Report a problem…" (ADR 0017): main assembles the Report from the problem
- * the user picked, previews it, and posts it to the relay only on Send.
- */
+/** A Report reaches the relay only on Send (ADR 0017). */
 export function createReports(deps: ReportsDeps) {
   const record = sentRecord(deps.sentFile)
   const version = deps.about.appVersion
@@ -157,7 +152,6 @@ export function createReports(deps: ReportsDeps) {
     }
   }
 
-  /** Null when the problem is no longer in Diagnostics. */
   function assemble({
     problem,
     description,

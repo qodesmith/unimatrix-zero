@@ -19,7 +19,6 @@ export function useThemes(): ThemeList {
   return useSelector(useThemesStore(), state => state ?? BUILT_IN_THEMES)
 }
 
-/** Null until main's snapshot arrives. */
 export function useLoadedThemes(): ThemeList | null {
   return useSelector(useThemesStore(), state => state)
 }

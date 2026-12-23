@@ -55,7 +55,6 @@ function infoOf(version: string, minShell = 1): BundleInfo {
   return {version, commit: 'a'.repeat(40), minShell}
 }
 
-/** An `.asar` holding `bundle.json`, written as a plain file. */
 async function packed(info: BundleInfo) {
   const stage = fs.mkdtempSync(path.join(folder, 'stage-'))
   fs.writeFileSync(path.join(stage, 'bundle.json'), JSON.stringify(info))
@@ -75,7 +74,6 @@ async function shipBuiltIn(info: BundleInfo, privateKey = TEST_KEY) {
   fs.writeFileSync(path.join(builtIn, 'bundle.json'), JSON.stringify(info))
 }
 
-/** A bundle as an update would have left it in `bundles/`. */
 async function downloaded(info: BundleInfo, privateKey = TEST_KEY) {
   const bytes = await packed(info)
   const asar = path.join(bundles, `${info.version}.asar`)
@@ -86,10 +84,7 @@ async function downloaded(info: BundleInfo, privateKey = TEST_KEY) {
   return asar
 }
 
-/**
- * Another bundle claiming the same version: it reads fine, but isn't what was
- * signed.
- */
+/** Reads fine, but isn't what was signed. */
 function swapped(version: string): BundleInfo {
   return {...infoOf(version), commit: 'b'.repeat(40)}
 }

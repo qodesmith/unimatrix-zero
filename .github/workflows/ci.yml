@@ -228,7 +228,6 @@ jobs:
           "UZ_WINDOWS_INSTALLATION=$($version.InstallationType)" >> $env:GITHUB_ENV
       - name: Probe with no network drive or disc
         run: bun run test:node app/provider-host/src/modules/sandbox
-      # A share on the runner itself, since a hosted runner reaches no other.
       - name: Probe with a network drive
         shell: pwsh
         env:
@@ -316,13 +315,11 @@ jobs:
           go-version-file: shell/git-exe/go.mod
           cache: false
       - run: bun install --frozen-lockfile
-      # The Windows shell ships them (ADR 0007).
       - if: runner.os == 'Windows'
         working-directory: shell
         run: bun run build:git-exe && bun run build:admin-exe
-      # Both runs use the real installers, fused as users get them. The test
-      # build opens, migrates, renders and marks its bundle good; the release
-      # build refuses the same bundle, signed with the test key (ADR 0016).
+      # The test build runs its bundle; the release build refuses the same one,
+      # signed with the test key (ADR 0016).
       - run: bun run package --test
       - if: runner.os != 'Linux'
         run: bun run smoke

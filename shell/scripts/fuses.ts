@@ -3,8 +3,8 @@ import type {FuseConfig} from '@electron/fuses'
 import {FuseV1Options, FuseVersion, flipFuses} from '@electron/fuses'
 
 /**
- * Every fuse Electron has, set on purpose (ADR 0014). `strictlyRequireAllFuses`
- * fails the build when an Electron upgrade adds one this list doesn't set.
+ * `strictlyRequireAllFuses` fails the build when an Electron upgrade adds a
+ * fuse this list doesn't set (ADR 0014).
  */
 export const FUSES = {
   version: FuseVersion.V1,
@@ -13,7 +13,6 @@ export const FUSES = {
   [FuseV1Options.RunAsNode]: false,
   [FuseV1Options.EnableNodeOptionsEnvironmentVariable]: false,
   [FuseV1Options.EnableNodeCliInspectArguments]: false,
-  // The shell's own `app.asar` must match the hash the build embedded.
   [FuseV1Options.EnableEmbeddedAsarIntegrityValidation]: true,
   [FuseV1Options.OnlyLoadAppFromAsar]: true,
   // Off: it keeps its key in the macOS Keychain, and the app keeps no

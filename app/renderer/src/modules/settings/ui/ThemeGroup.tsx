@@ -77,10 +77,6 @@ function SetSwatch({
   )
 }
 
-/**
- * A Theme with both sets shows its light set on the left and its dark set on
- * the right, so no card depends on the Mode.
- */
 function ThemeSwatch({theme}: {theme: Theme}) {
   const one = onlySet(theme)
 

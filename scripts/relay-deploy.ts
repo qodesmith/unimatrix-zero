@@ -1,7 +1,3 @@
-/**
- * Deploys the Report relay from the maintainer's machine: only merged code,
- * only a current Wrangler, and only a Worker that keeps nothing (ADR 0017).
- */
 import type {Cloudflare} from './relay-cloudflare.ts'
 
 import path from 'node:path'

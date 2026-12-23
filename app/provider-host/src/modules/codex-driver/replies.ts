@@ -126,10 +126,7 @@ export function turnOf(notification: Notification) {
   return notification.params.turnId
 }
 
-/**
- * A finished message's text replaces what streamed; reasoning is never kept.
- * A Subagent's mapper tags all it can with the Subagent.
- */
+/** A finished message's text replaces what streamed; reasoning is never kept. */
 export function createReplyMapper(
   replyIds: ReplyIds,
   workingCopy: string,

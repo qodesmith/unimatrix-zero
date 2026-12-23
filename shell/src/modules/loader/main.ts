@@ -23,17 +23,15 @@ import wholeFiles from 'original-fs'
 
 interface LoaderOptions {
   userData: string
-  /** The folder the shell ships its built-in copy and manifest in. */
   builtIn: string
   key: KeyObject
-  /** This shell's generation, which a bundle's `minShell` is checked against. */
   generation: number
 }
 
 export interface Chosen {
   asar: string
   info: BundleInfo
-  /** The fields of the newest manifest that checked, or null. */
+  /** Null when no manifest checked. */
   manifest: ManifestFields | null
   bundlesDir: string
   /** No launch was recorded before this one. */
@@ -46,8 +44,8 @@ function bundlesDirOf(userData: string) {
 }
 
 /**
- * Picks the bundle to run, or null when no bundle on disk checks. Every bundle
- * it returns was checked against `key` just now.
+ * Null when no bundle on disk checks. Every bundle it returns was checked
+ * against `key` just now.
  */
 export function chooseBundle(options: LoaderOptions): Chosen | null {
   const bundlesDir = bundlesDirOf(options.userData)
@@ -105,7 +103,6 @@ function onDiskVersions(bundlesDir: string) {
     .map(name => name.slice(0, -'.asar'.length))
 }
 
-/** A bundle whose bytes match its signature and which this shell can run. */
 function checkedBundle(
   asar: string,
   {key, generation}: LoaderOptions
@@ -142,9 +139,8 @@ function readInfo(asar: string) {
 }
 
 /**
- * Copies the built-in copy into `bundles/` once it checks, and returns its
- * version. Its version comes from the `bundle.json` beside it, unsigned: the
- * one inside must match, or `chooseBundle` skips it.
+ * The version comes from the `bundle.json` beside the built-in copy, unsigned:
+ * the one inside must match, or `chooseBundle` skips it.
  */
 function installBuiltIn(bundlesDir: string, options: LoaderOptions) {
   fs.mkdirSync(bundlesDir, {recursive: true})
@@ -196,10 +192,7 @@ function sameInstalled(asar: string, bytes: Buffer, signature: string) {
 
 const SequenceSchema = SignedManifestSchema.pick({sequence: true})
 
-/**
- * The saved manifest or the built-in one, whichever checks with the higher
- * `sequence`. One below a `sequence` already seen is refused.
- */
+/** A manifest below a `sequence` already seen is refused. */
 function newestManifest(
   {sequence}: Launches,
   {userData, builtIn, key}: LoaderOptions

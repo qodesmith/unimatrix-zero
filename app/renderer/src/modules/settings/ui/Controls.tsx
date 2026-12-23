@@ -47,7 +47,6 @@ interface ChoiceProps<T extends number | string> extends Omit<
 > {
   legend: string
   reachNote?: string
-  /** Says why the choice is disabled, or what it does. */
   note?: string
 }
 

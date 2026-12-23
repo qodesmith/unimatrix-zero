@@ -24,7 +24,6 @@ import {formatTokens} from '../format-tokens'
 import {useSubagentSteps} from '../use-live-reply'
 import {ToolCallView} from './ToolCallView'
 
-/** Held by the caller, so the canvas's chip can open it from outside. */
 export interface SubagentsOpen {
   open: boolean
   onOpenChange: (open: boolean) => void

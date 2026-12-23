@@ -33,7 +33,6 @@ function except(...types: AdditionEvent['type'][]) {
   return ALL.filter(event => !types.includes(event.type))
 }
 
-/** The events, other than `types`, that change `state`. */
 function takenBesides(state: AdditionState, ...types: AdditionEvent['type'][]) {
   return except(...types)
     .filter(event => additionTransition(state, event) !== state)

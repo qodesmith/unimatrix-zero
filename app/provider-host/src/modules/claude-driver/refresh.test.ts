@@ -58,10 +58,6 @@ interface Opened {
   exit: () => void
 }
 
-/**
- * A `claude` sent no Prompt, which exits once its input ends unless
- * `holdExit`. Each read waits on `answers` when it holds one.
- */
 function fakeClaudes({
   holdExit = false,
   hasRead = true,
@@ -83,7 +79,6 @@ function fakeClaudes({
 
     opened.push(claude)
 
-    // The app never hands a held `claude` a string.
     async function readInput(input: string | AsyncIterable<SDKUserMessage>) {
       for await (const _message of input) claude.prompted += 1
 

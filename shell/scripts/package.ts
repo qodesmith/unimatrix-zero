@@ -121,8 +121,7 @@ await packBundle(info, bundleFile)
 
 fs.writeFileSync(path.join(builtIn, BUNDLE_INFO), `${JSON.stringify(info)}\n`)
 
-// The release script signs with the release key (ADR 0016); here only the test
-// key exists, so a shell that trusts the release key refuses this bundle.
+// A shell that trusts the release key refuses this bundle (ADR 0016).
 const testKey = fs.readFileSync(TEST_PRIVATE_KEY, 'utf8')
 const signature = signBundle(bundleFile, testKey)
 
@@ -139,10 +138,6 @@ writeManifest(
   testKey
 )
 
-/**
- * Native programs ship in the shell (ADR 0007): Windows' `git.exe` and
- * `uz-admin.exe`.
- */
 function windowsPrograms() {
   return ['git-exe', 'admin-exe'].map(program => {
     const from = path.join(SHELL, program, 'dist')

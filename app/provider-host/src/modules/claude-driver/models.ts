@@ -21,8 +21,8 @@ const SDK_DEFAULT = 'default'
 export type ReadModels = (vendorProgram: SignInRequest) => Promise<ModelInfo[]>
 
 /**
- * The SDK lists Models only from a running `claude`, so the list is the one
- * the newest `claude` the driver ran gave. Before any ran, `list` starts one.
+ * The SDK lists Models only from a running `claude`, so `list` starts one until
+ * another has reported them.
  */
 export function createModelList(read: ReadModels) {
   let kept: Model[] | null = null

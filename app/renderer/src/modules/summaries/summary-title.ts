@@ -17,7 +17,6 @@ function shortened(line: string) {
     : line
 }
 
-/** A Prompt sent with attachments alone is named by its first attachment. */
 export function threadSummaryTitle(
   prompt: Pick<Prompt, 'text' | 'attachments'> | undefined
 ) {

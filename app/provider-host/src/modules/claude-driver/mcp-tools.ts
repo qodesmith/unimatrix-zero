@@ -6,7 +6,6 @@ import type {
 import {z} from 'zod'
 
 export interface SessionMcpTools {
-  /** Whether the tool's server marks it read-only, by its `mcp__` name. */
   isReadOnly(toolName: string): Promise<boolean>
 }
 
@@ -22,10 +21,6 @@ function mcpToolName(server: string, tool: string) {
   return `mcp__${server.replaceAll(NOT_IN_NAMES, '_')}__${tool.replaceAll(NOT_IN_NAMES, '_')}`
 }
 
-/**
- * A session's MCP tools, read from `claude` once `readFrom` names how, and
- * again whenever a tool comes up that the last read didn't list.
- */
 export function createMcpTools(
   report: (servers: McpServerStatus[]) => void
 ): SessionMcpTools & {
@@ -63,10 +58,7 @@ export function createMcpTools(
   }
 }
 
-/**
- * Lets through an MCP tool its server marks read-only, which `claude` would
- * ask about like any other, and leaves the rest to `canUseTool`.
- */
+/** `claude` asks even about an MCP tool its server marks read-only. */
 export function mcpToolsHook(mcpTools: SessionMcpTools): HookCallbackMatcher {
   return {
     matcher: MCP_TOOLS,

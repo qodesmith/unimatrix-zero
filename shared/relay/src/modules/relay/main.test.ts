@@ -358,7 +358,6 @@ describe('finding the issue a Report belongs to', () => {
   })
 })
 
-/** An issue that already holds `sent`'s fingerprint token. */
 function matchFor(sent: Report, fields: Partial<FakeIssue> = {}): FakeIssue {
   return {
     number: 70,
@@ -466,7 +465,6 @@ describe('tallying on the issue that has the fingerprint', () => {
   })
 })
 
-/** `fixed` as the manifest lists it: an issue, its version and maybe more. */
 function closedFixed(appVersion: string, fixed: Json[]) {
   const context = relay()
   const sent = report({appVersion})

@@ -36,13 +36,13 @@ const McpServerDeleteCommand = z.strictObject({
   id: McpServerIdSchema,
 })
 
-/** Reads the user's own setup and saves nothing: `mcp-server.add` does. */
+/** Saves nothing: `mcp-server.add` does. */
 const McpServerImportCommand = z.strictObject({
   type: z.literal('mcp-server.import'),
   from: McpImportSourceSchema,
 })
 
-/** Opens the server's sign-in page; `MCP_SERVER_STATUS` tells how it went. */
+/** `MCP_SERVER_STATUS` tells how it went. */
 const McpServerSignInCommand = z.strictObject({
   type: z.literal('mcp-server.sign-in'),
   serverId: McpServerIdSchema,

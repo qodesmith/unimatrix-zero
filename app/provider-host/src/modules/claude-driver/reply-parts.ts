@@ -28,7 +28,6 @@ function resultText(content: ToolResultContent) {
     .join('\n')
 }
 
-/** The results in a user message for the tool calls in `known`. */
 export function toolResultsOf(
   {message}: SDKUserMessage,
   known: ReadonlySet<string>,

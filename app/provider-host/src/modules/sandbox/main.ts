@@ -17,13 +17,11 @@ export function userHome(platform: NodeJS.Platform): UserHome {
   return {home: os.homedir(), platform}
 }
 
-/** Linux's, which other Unix-like platforms share. */
 const UNIX_CACHES = {
   pnpm: ['.local', 'share', 'pnpm', 'store'],
   os: [['.cache']],
 }
 
-// pip's and pnpm's caches sit in the OS cache folder on macOS and Linux.
 const PLATFORM_CACHES: Partial<Record<NodeJS.Platform, typeof UNIX_CACHES>> = {
   darwin: {pnpm: ['Library', 'pnpm', 'store'], os: [['Library', 'Caches']]},
   win32: {
@@ -62,7 +60,6 @@ const COMMON_CREDENTIALS = [
   ['.gnupg'],
 ]
 
-/** Linux's, which other Unix-like platforms share. */
 const UNIX_CREDENTIALS = [['.local', 'share', 'keyrings']]
 
 const PLATFORM_CREDENTIALS: Partial<

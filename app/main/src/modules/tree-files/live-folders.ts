@@ -202,7 +202,6 @@ export function createLiveFolders({
     })
   }
 
-  /** Says the folder changed only when its staged tree did. */
   async function recheck(treeId: string) {
     if (shown?.treeId !== treeId) return
 

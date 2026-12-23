@@ -32,10 +32,7 @@ export function projectKeyOf(cwd: string) {
   return `${key.slice(0, KEY_LENGTH)}-${djb2(normalized)}`
 }
 
-/**
- * Every session under `projectKey`, whichever folder `claude` ran in. Sessions
- * from before each Tree had its own folder sit under the config folder's key.
- */
+/** Every session under `projectKey`, whichever folder `claude` ran in. */
 export function underOneKey(
   store: SessionStoreClient,
   projectKey: string
@@ -57,10 +54,7 @@ function keyOf({projectKey, sessionId, subpath}: SessionKey) {
     : {projectKey, sessionId, subpath}
 }
 
-/**
- * The SDK's session store over the app's copy, which outlives `claude`'s own.
- * `through` applies to the session's own transcript, not a Subagent's.
- */
+/** `through` applies to the session's own transcript, not a Subagent's. */
 export function appSessionStore(
   store: SessionStoreClient,
   through?: string
@@ -113,10 +107,7 @@ function writeSubagent(stem: string, entries: SessionEntry[]) {
   }
 }
 
-/**
- * The fallback restore (ADR 0004): a plain write, so the files are new and no
- * cleanup sweep takes them.
- */
+/** Written fresh, so no cleanup sweep takes the files (ADR 0004). */
 export async function writeTranscriptBack(
   store: SessionStoreClient,
   place: SessionPlace,
@@ -185,7 +176,6 @@ interface SavingToolResults {
   activeConfigDir: () => string
   projectKey: string
   store: SessionStoreClient
-  /** The paths saved so far, which this adds to. */
   saved: Set<string>
 }
 

@@ -395,7 +395,6 @@ function wordSkill(folder: string, name: string) {
 const LIST_SKILLS =
   'List the name of every skill your Skill tool lists as available, comma-separated, and nothing else. Do not call any tool.'
 
-/** A few of the Skills `claude` ships with. */
 const BUILT_IN_SKILL = /simplify|code-review|update-config|claude-api/
 
 const SECOND_WRITE =
@@ -1544,7 +1543,7 @@ describe.skipIf(!program || !configDir)('a live Claude', () => {
     }
   }, 300_000)
 
-  // claude runs the app's hook before it looks the type up, so the hook would answer first.
+  // The app's hook runs before claude looks the type up, so it would answer first.
   it('[dep:claude-subagents-no-isolation] with the app’s Subagent settings but no hook, has claude itself refuse a Subagent of its `fork` type, so none starts', async () => {
     const tree = newFolder()
 
@@ -2757,8 +2756,7 @@ describe.skipIf(!program || !configDir)('a live Claude', () => {
     expect(after?.tools).not.toContain('WebFetch')
     expect(after?.tools).not.toContain('WebSearch')
     expect(after?.tools).toContain('Skill')
-    // `claude` lists the connectors by the end of a Reply; only an account with
-    // a connector, like the maintainer's, has any.
+    // Needs an account with a connector; listed only by the end of a Reply.
     expect((await live.queries[1]?.mcpServerStatus())?.length).toBeGreaterThan(
       0
     )

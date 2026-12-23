@@ -8,7 +8,6 @@ function carriesFiles(event: DragEvent) {
   return event.dataTransfer?.types.includes('Files') ?? false
 }
 
-/** The Input and the Theme group take dropped files for their own use. */
 function intoTaker({target}: DragEvent) {
   if (!(target instanceof Element)) return false
 
@@ -77,12 +76,10 @@ export function subscribeFilesOver(listener: () => void) {
   }
 }
 
-/** Whether files are dragged over the window, outside a place that takes them. */
 export function filesOver() {
   return over
 }
 
-/** Files dropped on the window outside a place that takes them. */
 export function subscribeFilesDropped(onDrop: (files: File[]) => void) {
   function drop(event: DragEvent) {
     if (!carriesFiles(event) || intoTaker(event)) return

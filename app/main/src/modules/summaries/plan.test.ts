@@ -12,7 +12,6 @@ function id(n: number) {
   return `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`
 }
 
-/** A Turn's text is its marker, said `size` times. */
 function said(marker: string, size: number) {
   return Array.from({length: size}, () => marker).join(' ')
 }
@@ -45,11 +44,6 @@ function reply(n: number, promptN: number, size = 5): Reply {
   })
 }
 
-/**
- * T1 → T2, a Fork: Branch 1 runs T3 → T4 → T7 → T8, a Fork into 1.1 (T9 → T10)
- * and 1.2 (T11 → T12); Branch 2 is T5 → T6. The root segment is too big for
- * one part, and so is Branch 1.
- */
 const source = {
   title: 'Lisbon trip',
   date: 'December 1, 2026',

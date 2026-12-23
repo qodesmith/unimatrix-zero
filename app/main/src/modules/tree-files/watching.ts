@@ -196,7 +196,6 @@ export function createWatching({
     }
   }
 
-  /** Stops watching any other folder. `ignored` lists what git ignores. */
   function watch(treeId: string, folder: string, ignored: readonly string[]) {
     if (watches(treeId, folder)) return
 

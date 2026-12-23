@@ -68,7 +68,6 @@ export function tempFolderNames() {
   }
 }
 
-/** Each temp path left after the whole ones are swapped, with its stand-in. */
 export function shortenedTempPaths(text: string) {
   return [...new Set(text.match(SHORTENED_TEMP))].map(
     found => [found, TEMP_FOLDER_STAND_IN] as const
@@ -157,7 +156,6 @@ export function buildOf(name: string, program: string) {
   return `${name} ${version}`
 }
 
-/** Each private detail that isn't one of `standIns`, as `file:line found`. */
 export function privateDetailsIn(directory: string, standIns: string[]) {
   return fs
     .readdirSync(directory)

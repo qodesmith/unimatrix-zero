@@ -1,7 +1,6 @@
 import {createPrivateKey} from 'node:crypto'
 import {z} from 'zod'
 
-/** Dependabot moves Wrangler weekly, once a release is past its cooldown. */
 const STUCK_AFTER_DAYS = 60
 
 const DAY_MS = 24 * 60 * 60 * 1000
@@ -12,12 +11,9 @@ export const Bumps = z.array(
 
 interface PinFacts {
   pinned: string
-  /** Wrangler's newest release on npm. */
   latest: string
-  /** When the deploy package's lockfile last changed in git. */
   pinMovedAt: Date
   now: Date
-  /** Open Dependabot PRs that move Wrangler. */
   openBumps: z.infer<typeof Bumps>
 }
 
@@ -26,11 +22,7 @@ export type PinVerdict =
   | {kind: 'behind'; lines: string[]}
   | {kind: 'stop'; lines: string[]}
 
-/**
- * Whether Wrangler's pin may deploy. An open Dependabot PR has waited out its
- * cooldown and passed CI, so it goes in first. A pin that hasn't moved in
- * `STUCK_AFTER_DAYS` while newer releases exist means Dependabot has stopped.
- */
+/** An open Dependabot PR has waited out its cooldown, so it goes in first. */
 export function pinVerdict({
   pinned,
   latest,
@@ -70,18 +62,13 @@ export function pinVerdict({
   }
 }
 
-/** The address `wrangler deploy` printed for the Worker. */
 export function workerUrlOf(output: string): string | null {
   return /https:\/\/[\w.-]+\.workers\.dev\b/.exec(output)?.[0] ?? null
 }
 
 const Switch = z.looseObject({enabled: z.boolean().optional()}).nullish()
 
-/**
- * The deployed Worker's settings as Cloudflare's API answers for
- * `GET /accounts/{account}/workers/workers/{name}`, read loosely: only what
- * could keep a request is checked.
- */
+/** Read loosely: only what could keep a request is checked. */
 export const WorkerSettingsSchema = z.looseObject({
   logpush: z.boolean().nullish(),
   observability: z
@@ -99,10 +86,7 @@ export const WorkerSettingsSchema = z.looseObject({
   tail_consumers: z.array(z.unknown()).nullish(),
 })
 
-/**
- * What in the deployed Worker could keep a request, client addresses
- * included (ADR 0017). Empty when everything is off.
- */
+/** What could keep a request, client addresses included (ADR 0017). */
 export function keptRequests(
   settings: z.infer<typeof WorkerSettingsSchema>
 ): string[] {
@@ -110,8 +94,8 @@ export function keptRequests(
   const observing = observability?.enabled === true
   const logging = observability?.logs?.enabled === true
 
-  // Invocation logs are part of Workers Logs, and Cloudflare reports them on
-  // while logs are off: they keep requests only once observability or logs are on.
+  // Cloudflare reports invocation logs on while logs are off: they keep
+  // requests only once observability or logs are on.
   const invocations =
     (observing || logging) && observability.logs?.invocation_logs === true
 
@@ -127,10 +111,7 @@ export function keptRequests(
   return rules.flatMap(([on, line]) => (on ? [line] : []))
 }
 
-/**
- * The key in the PKCS#8 form WebCrypto imports. GitHub hands out PKCS#1
- * (`BEGIN RSA PRIVATE KEY`); either form is read, in memory only.
- */
+/** WebCrypto imports only PKCS#8, and GitHub hands out PKCS#1. */
 export function pkcs8Of(pem: string): string | null {
   try {
     return createPrivateKey(pem)
@@ -143,14 +124,12 @@ export function pkcs8Of(pem: string): string | null {
 
 const SecretListSchema = z.array(z.looseObject({name: z.string()}))
 
-/** Whether `wrangler secret list` names the secret. */
 export function hasSecret(listed: string, name: string) {
   return SecretListSchema.parse(JSON.parse(listed)).some(
     secret => secret.name === name
   )
 }
 
-/** What a status of 0 stands for: the request never got an answer. */
 export const NO_ANSWER = 0
 
 function notLive(status: number) {

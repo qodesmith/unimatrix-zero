@@ -35,7 +35,6 @@ function parentSnapshots(rows: SnapshotRow[]) {
   }
 }
 
-/** What a Reply's changes count from: its `filesFrom`, or the one above. */
 export function changesFrom(rows: SnapshotRow[]) {
   const parentOf = parentSnapshots(rows)
   const byId = new Map(rows.map(row => [row.replyId, row]))
@@ -106,10 +105,6 @@ export function ownFilesFrom(
   )
 }
 
-/**
- * The Snapshot a Working copy started for a Reply begins from: the one its
- * changes count from when that isn't the one above it.
- */
 export function snapshotToStart(
   db: Database,
   treeId: string,
@@ -124,10 +119,7 @@ export function snapshotToStart(
   return snapshotToFill(db, treeId, parentReplyId)
 }
 
-/**
- * The Snapshot a new Working copy starts from: its parent Reply's, or the
- * nearest one above when the parent's failed.
- */
+/** The parent Reply's Snapshot, or the nearest above when that failed. */
 export function snapshotToFill(
   db: Database,
   treeId: string,

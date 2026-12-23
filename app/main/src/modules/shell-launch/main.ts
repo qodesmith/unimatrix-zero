@@ -4,13 +4,9 @@ import type {Manifest, ReportsChannel} from '@uz/contract/manifest'
 import {LaunchSchema, SHELL_EVENTS} from '@uz/contract/launch'
 import {SignedManifestSchema} from '@uz/contract/manifest'
 
-/** Electron's `app`, as the shell and main share it. */
 type AppEvents = Pick<NodeJS.EventEmitter, 'emit'>
 
-/**
- * What the shell's loader says about this launch (ADR 0007). Null in a dev
- * run, which has no loader.
- */
+/** Null in a dev run, which has no loader (ADR 0007). */
 export function takeLaunch(app: AppEvents) {
   const answers: unknown[] = []
 
@@ -34,8 +30,8 @@ export function takeLaunch(app: AppEvents) {
 }
 
 /**
- * Where Reports go: the signed manifest's `reports` in an installed app, so
- * turning the relay off needs no release, and the dev manifest's in a dev run.
+ * An installed app reads the signed manifest, so turning the relay off needs no
+ * release.
  */
 export function reportsChannel(
   launch: ReturnType<typeof takeLaunch>,

@@ -1,9 +1,8 @@
 import type {DatabaseSync} from 'node:sqlite'
 
 /**
- * Keep `search_fts` in step with `search_docs`, so a deleted Tree or Turn
- * leaves the index too. A Drizzle migration that rebuilds `search_docs` drops
- * its triggers, so these are created after every migration rather than in one.
+ * Created after every migration rather than in one: a Drizzle migration that
+ * rebuilds `search_docs` drops its triggers.
  */
 const TRIGGERS = `
 CREATE TRIGGER IF NOT EXISTS search_docs_inserted AFTER INSERT ON search_docs BEGIN

@@ -134,7 +134,6 @@ export function createMcpStatuses() {
     for (const listener of listeners) listener(status)
   }
 
-  /** Newer than every check running of the server. */
   function report(status: HostMcpServerStatus) {
     checks.overtake(status.serverId)
     tell(status)
@@ -182,7 +181,6 @@ export function createMcpStatuses() {
       for (const {id} of servers) known.add(id)
     },
 
-    /** Reports for a check, dropping a server something newer has reported. */
     check(servers: McpServerConfig[]) {
       const fresh = checks.start(servers.map(({id}) => id))
 

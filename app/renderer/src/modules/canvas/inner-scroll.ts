@@ -37,8 +37,8 @@ function scrollsInside(event: WheelEvent, boundary: Element) {
 }
 
 /**
- * Returns a cancel. Listens on the viewport, which sits between the Turns and
- * the pane React Flow pans from.
+ * Listens on the viewport, which sits between the Turns and the pane React Flow
+ * pans from.
  */
 export function letInnerScroll(pane: HTMLElement) {
   const viewport = pane.querySelector('.react-flow__viewport')

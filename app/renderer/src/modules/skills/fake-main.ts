@@ -105,20 +105,16 @@ export function pluginFound(fields: Partial<PluginFound> = {}): PluginFound {
 interface Saved {
   folders?: SkillFolderEntry[]
   plugins?: PluginEntry[]
-  /** What the folder picker gives back: null when the user closes it. */
   picked?: SkillFolderEntry | null
   vendorFolders?: Partial<Record<VendorSkillFolder, SkillFolderEntry>>
-  /** What `plugin.read` finds: null when the user closes the picker. */
   found?: PluginFound | null
-  /** What a rescan finds, in place of the library as it is. */
   rescanned?: SkillLibrary
   status?: McpServerStatus[]
   missingPrograms?: McpMissingProgram[]
   providers?: ProviderStatus[]
   refuses?: CommandType[]
-  /** What each switch of a Tree's Skill or Plugin says it switched off. */
   clashes?: SkillClash[]
-  /** What each scan of the Tree's files finds, in turn; the last one after. */
+  /** One list per scan, in turn; the last one repeats. */
   ownSkills?: OwnSkill[][]
 }
 
@@ -152,7 +148,6 @@ function isLibraryCommand(command: Command): command is LibraryCommand {
   return /^(?:skill-folder|skills|plugin)\./u.test(command.type)
 }
 
-/** A Tree's switches: the components under test hold the Tree. */
 const TREE_SWITCHES = new Set<CommandType>([
   'tree.set-skill',
   'tree.set-plugin',

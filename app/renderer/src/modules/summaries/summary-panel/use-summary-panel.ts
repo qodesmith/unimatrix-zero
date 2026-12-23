@@ -44,10 +44,6 @@ export function useStartSummary() {
   return (run: Omit<SummaryRun, 'summaryId'>) => start(store, run)
 }
 
-/**
- * True when starting a Summary now would discard one still running, or text not
- * yet copied or saved.
- */
 export function useStartDiscards() {
   return useSelector(useSummariesStore(), asksToDiscard)
 }

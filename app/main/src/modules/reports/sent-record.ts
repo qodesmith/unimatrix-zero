@@ -2,7 +2,6 @@ import {FingerprintSchema, VersionSchema} from '@uz/contract/diagnostics'
 import fs from 'node:fs'
 import {z} from 'zod'
 
-/** Oldest dropped past this, so the file stays small. */
 const MOST_KEPT = 100
 
 const SentEntrySchema = z.strictObject({
@@ -17,9 +16,8 @@ type SentEntry = z.infer<typeof SentEntrySchema>
 const SentRecordSchema = z.array(SentEntrySchema)
 
 /**
- * The Reports this app sent, so it sends each fingerprint once per version
- * (ADR 0017). Its own file outside Diagnostics, so Clear diagnostics leaves it,
- * and never archived. A damaged file reads as empty.
+ * Its own file outside Diagnostics, so Clear diagnostics leaves it, and never
+ * archived (ADR 0017). A damaged file reads as empty.
  */
 export function sentRecord(file: string) {
   function read(): SentEntry[] {

@@ -30,7 +30,6 @@ const STOPPED = 'ChatGPT stopped before it answered.'
 type OneShotServer = Pick<AppServer, 'request' | 'listen' | 'close' | 'exited'>
 
 export interface CodexOneShotDeps {
-  /** An app-server of the One-shot's own, closed once it ends. */
   open: (vendorProgram: SignInRequest) => Promise<OneShotServer>
   store: SessionStoreClient
 }

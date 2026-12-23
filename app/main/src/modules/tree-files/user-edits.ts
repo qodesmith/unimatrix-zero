@@ -51,7 +51,6 @@ function snapshotCommitOf(db: Database, replyId: string) {
   return row ? heldAfter(row) : undefined
 }
 
-/** What the user changed by hand in a Working copy between two Replies. */
 export function createUserEdits({
   db,
   git,
@@ -104,10 +103,7 @@ export function createUserEdits({
     return files ? {commit, files} : null
   }
 
-  /**
-   * One that fails is reported, and the Reply goes on with none. One made
-   * after a failed Reply joins the User edit its replacing Prompt kept.
-   */
+  /** After a failed Reply, joins the User edit its replacing Prompt kept. */
   async function catchUserEdit(
     copy: VersionedFolder,
     {

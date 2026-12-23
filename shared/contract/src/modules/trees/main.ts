@@ -48,16 +48,16 @@ export const TreeSchema = z.strictObject({
   pluginSkills: z.array(PluginSkillRefSchema),
   /** Plugins switched on as a whole: what one adds later comes on too. */
   wholePluginIds: z.array(z.uuid()),
-  /** Each of its own Skills any scan has found, on or off. */
+  /** Each one any scan has found, on or off. */
   ownSkills: z.array(OwnSkillSwitchSchema),
   setupCommand: z.string().max(SETUP_COMMAND_MAX_LENGTH).nullable(),
   /** Null while the Tree uses the global one. */
   permissionMode: PermissionModeSchema.nullable(),
   grants: z.array(ApprovalGrantSchema),
   /**
-   * `replyId`: where its Thread ends, null while none is in it. `sync`: it
-   * follows the Thread the Files section shows. `syncFailure`: the Thread sync
-   * last failed to put there, until sync or a Put next succeeds.
+   * `replyId` is null while no Thread is in it. `sync` follows the Thread the
+   * Files section shows. `syncFailure`: the Thread sync last failed to put
+   * there, until sync or a Put next succeeds.
    */
   linkedFolder: z
     .strictObject({

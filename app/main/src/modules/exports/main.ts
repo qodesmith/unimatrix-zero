@@ -37,7 +37,6 @@ export type Exports = ReturnType<typeof createExports>
 
 const DATE = new Intl.DateTimeFormat('en-US', {dateStyle: 'long'})
 
-/** How an Export or a Summary dates itself. */
 export function longDate(at: Date) {
   return DATE.format(at)
 }
@@ -84,7 +83,6 @@ export function createExports({
     }
   }
 
-  /** Null when the Tree is gone. */
   async function preview(
     treeId: string,
     format: ExportFormat,

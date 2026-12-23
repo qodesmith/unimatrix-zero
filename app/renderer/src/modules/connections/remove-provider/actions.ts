@@ -18,7 +18,6 @@ export async function countRunning({count, send}: CountInput) {
   if (counted.ok) send({type: 'counted', count: counted.value.count})
 }
 
-/** `PROVIDER_STATUS` puts the tab back to Connect. */
 export async function removeProvider({remove, send}: RemoveInput) {
   const outcome = await remove()
 

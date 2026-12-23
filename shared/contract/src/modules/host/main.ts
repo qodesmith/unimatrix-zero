@@ -98,8 +98,8 @@ export const ReplySessionSchema = z.discriminatedUnion('type', [
   SessionRefSchema.extend({
     type: z.literal('fork'),
     /**
-     * Set when the session compacted after `messageId`: served whole, it no
-     * longer reaches it.
+     * Set when the session compacted after `messageId`, which it no longer
+     * reaches when served whole.
      */
     servedThrough: z.string().min(1).optional(),
   }),
@@ -153,7 +153,6 @@ export const ReplyRequestSchema = z.strictObject({
   prompt: z.strictObject({
     text: z.string(),
     attachments: z.array(HostAttachmentSchema),
-    /** Hand edits since the last Reply ran in the Working copy. */
     userEdit: z.array(HostChangedFileSchema).min(1).optional(),
     messageId: z.uuid().pipe(UuidPartsSchema),
   }),
@@ -162,8 +161,8 @@ export const ReplyRequestSchema = z.strictObject({
   session: ReplySessionSchema.nullable(),
   thread: ThreadSchema,
   /**
-   * The Subagents of this Provider's Replies on the Thread, nested ones too:
-   * Codex keeps each one's rollout apart from its Reply's session.
+   * Nested ones too: Codex keeps each one's rollout apart from its Reply's
+   * session.
    */
   subagentIds: z.array(z.string().min(1)),
   compactionSettings: CompactionSettingsSchema,
@@ -175,8 +174,8 @@ export const ReplyRequestSchema = z.strictObject({
   /** Only the Skills switched on in the Tree, one per name. */
   skills: z.array(SkillConfigSchema),
   /**
-   * Every library Skill folder and Plugin Skill, on in some Tree or not: Codex
-   * takes one list for all its threads, and off-rules keep each to its own.
+   * Every one, on in this Tree or not: Codex takes one list for all its
+   * threads, and off-rules keep each to its own.
    */
   skillRoots: z.array(z.string().min(1)),
   permissionMode: PermissionModeSchema,
@@ -291,10 +290,7 @@ export const HostCommandSchema = z.discriminatedUnion('type', [
     request: SignInRequestSchema,
   }),
   z.strictObject({type: z.literal('sign-in.page-opened')}),
-  /**
-   * Ends the sign-in and keeps the vendor program; answered by
-   * `SIGN_OUT_FINISHED`.
-   */
+  /** Keeps the vendor program; answered by `SIGN_OUT_FINISHED`. */
   z.strictObject({
     type: z.literal('sign-out'),
     vendorProgram: SignInRequestSchema,
@@ -332,7 +328,6 @@ export const HostCommandSchema = z.discriminatedUnion('type', [
     type: z.literal('usage.read'),
     requestId: z.string().min(1),
     vendorProgram: SignInRequestSchema,
-    /** The user asked, with ⟳ Refresh. */
     asked: z.boolean(),
   }),
   z.strictObject({

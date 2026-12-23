@@ -11,10 +11,7 @@ export type TreeFormat = Exclude<ExportFormat['kind'], 'thread'>
 
 type ExportRequest = Omit<Extract<Command, {type: 'export.preview'}>, 'type'>
 
-/**
- * Built again each time the dialog opens, so it holds the Turns as they are
- * now.
- */
+/** Built again each time the dialog opens, so it holds the current Turns. */
 export function useExportPreview(request: ExportRequest) {
   return useQuery({
     queryKey: ['export', request],

@@ -212,7 +212,6 @@ export async function startOAuthMcpServer() {
       id: OAUTH_MCP_SERVER_ID,
       transport: {type: 'http', url, headers: {}},
     } satisfies McpServerConfig,
-    /** The tools called with the token, in order. */
     calls,
     async close() {
       server.closeAllConnections()

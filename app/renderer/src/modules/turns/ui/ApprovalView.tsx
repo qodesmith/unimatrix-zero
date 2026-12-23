@@ -255,7 +255,6 @@ export function ApprovalView({
 }: {
   treeId: string
   replyId: string
-  /** The Reply's rows, which name the Subagent asking. */
   subagents: Subagent[]
   item: ApprovalItem
 }) {

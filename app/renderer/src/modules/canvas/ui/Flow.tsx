@@ -337,8 +337,8 @@ export function Flow({
 
   const hasFork = index.replies.some(reply => isFork(index, reply.id))
 
-  // The first Fork made here zooms out just enough to show the whole Tree, in
-  // place of the pan to its Reply; a Tree loaded with Forks was fitted on load.
+  // Only the first Fork made here zooms out to the whole Tree: a Tree loaded
+  // with Forks was fitted on load.
   const forkShown = useRef(hasFork)
   const centered = useRef(0)
 

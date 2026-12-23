@@ -49,10 +49,7 @@ function chosen(which: Unlinked) {
     : lt(attachments.createdAt, which.before)
 }
 
-/**
- * Deletes the chosen rows no Prompt carries, then every file no row uses. A
- * file `adding` names is still being saved for a row to come.
- */
+/** A file `adding` names is still being saved for a row to come. */
 export function removeUnlinked(
   db: Database,
   dir: string,

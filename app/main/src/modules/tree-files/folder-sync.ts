@@ -31,7 +31,6 @@ export function createFolderSync({
   onFolderChanged,
   putIn,
 }: FolderSyncDeps) {
-  /** The Reply the Files section shows last, for each Tree. */
   const wanted = new Map<string, string>()
 
   /**

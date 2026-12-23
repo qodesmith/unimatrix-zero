@@ -28,7 +28,6 @@ export type {ServerFound} from './found'
 
 export {wholeServer} from './found'
 
-/** One server written as Claude Code's settings hold it. */
 export {serverFound as claudeCodeServer} from './from-claude-code'
 
 const {mcpServers, treeMcpServers} = schema
@@ -59,10 +58,7 @@ const configColumns = {
 
 type ConfigRow = Pick<ServerRow, 'pluginId' | 'transport' | 'acceptedTransport'>
 
-/**
- * A Plugin's local server the user hasn't accepted in this form: off
- * everywhere.
- */
+/** A Plugin's local server the user hasn't accepted in this form. */
 export function heldForReview({
   pluginId,
   transport,
@@ -85,7 +81,6 @@ function usable(rows: (ConfigRow & {id: string})[]): McpServerConfig[] {
   )
 }
 
-/** Built from the library at each Reply, so an edit reaches every Tree. */
 export function mcpServerConfigs(
   db: Database,
   treeId: string
@@ -128,10 +123,8 @@ export function createMcpServers(db: Database) {
       }
     },
 
-    /** Any server, a Plugin's included. */
     entry,
 
-    /** The library's and every Plugin's. */
     all(): McpServerEntry[] {
       return db
         .select()
@@ -141,7 +134,6 @@ export function createMcpServers(db: Database) {
         .map(toEntry)
     },
 
-    /** Each server switched on in some Tree or on in new Trees, once. */
     inUse(): McpServerConfig[] {
       return usable(
         db
@@ -216,7 +208,6 @@ export function createMcpServers(db: Database) {
       return row ? toEntry(row) : null
     },
 
-    /** Null for an entry the library doesn't have. */
     delete(id: string): {treeIds: string[]} | null {
       return db.transaction(tx => {
         const treeIds = tx
@@ -263,13 +254,12 @@ interface McpOptions {
   db: Database
   publish: (event: AppEvent) => void
   home: string
-  /** The login shell's, read once at launch. */
+  /** The login shell's. */
   environment: Promise<Environment>
   platform: NodeJS.Platform
   vendorProgramFor: (provider: ProviderId) => SignInRequest
   signIn: (provider: ProviderId, request: McpSignInRequest) => Promise<void>
   cancelSignIn: (provider: ProviderId, serverId: string) => void
-  /** Connected, with their host ready. */
   readyProviders: () => ProviderId[]
   checkStatus: (provider: ProviderId, request: McpCheckRequest) => void
 }
@@ -358,7 +348,6 @@ export function createMcp({
 
     cancelSignIn,
 
-    /** Reads each server's status on every ready Provider, with no Prompt. */
     check(servers: McpServerConfig[]) {
       for (const provider of readyProviders()) checkOn(provider, servers)
     },

@@ -117,8 +117,7 @@ export function openSession(query: QueryFn, options: Options): ClaudeSession {
 
   async function abort() {
     running.close()
-    // `close()` returns nothing to wait on. `return()` waits on the same
-    // cleanup, which gives `claude` 2 s to exit before the SDK kills it.
+    // `close()` returns nothing to wait on; `return()` waits for the exit.
     await running.return()
   }
 

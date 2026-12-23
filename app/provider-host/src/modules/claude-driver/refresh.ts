@@ -18,8 +18,7 @@ interface RefreshDeps {
 }
 
 /**
- * The `claude` opened for a read the user asked for with no other open. It
- * closes by ending its input and waiting for `claude` to exit, so a token
+ * Closes by ending `claude`'s input and waiting for its exit, so a token
  * refresh it began completes.
  */
 export function createRefreshSession({open, whenIdle}: RefreshDeps) {
@@ -39,7 +38,6 @@ export function createRefreshSession({open, whenIdle}: RefreshDeps) {
     held.closed.resolve()
   }
 
-  /** Takes no new read; closes once the reads on it end. */
   function retire(held: Held) {
     if (current === held) current = null
 
@@ -47,8 +45,8 @@ export function createRefreshSession({open, whenIdle}: RefreshDeps) {
   }
 
   /**
-   * Takes no new read. A `claude` that opened still waits out its idle time,
-   * so a token refresh it began completes.
+   * A `claude` that opened still waits out its idle time, so a token refresh it
+   * began completes.
    */
   async function fail(held: Held) {
     if (current === held) current = null
@@ -118,7 +116,6 @@ export function createRefreshSession({open, whenIdle}: RefreshDeps) {
       }
     },
 
-    /** Resolves once each has closed, after any read on it ends. */
     async closeAll() {
       const all = [...unclosed]
 

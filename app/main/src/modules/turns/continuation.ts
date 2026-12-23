@@ -207,7 +207,6 @@ export function continuation(
   }
 }
 
-/** Where a thrown-away copy of the Reply's session holds its whole Thread. */
 export function forkAt(db: Database, treeId: string, replyId: string) {
   const plan = planned(db, treeId, replyId)
 

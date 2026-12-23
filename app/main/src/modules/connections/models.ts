@@ -9,7 +9,6 @@ import {z} from 'zod'
 
 const ModelsSchema = z.array(ModelSchema)
 
-/** Each connected Provider's Models, as it last listed them. */
 export function createModels(db: Database, publish: (event: AppEvent) => void) {
   const {providers} = schema
 

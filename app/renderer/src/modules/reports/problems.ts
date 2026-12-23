@@ -10,7 +10,6 @@ import type {ProviderId} from '@uz/contract/providers'
 import {lacksDescription} from '@uz/contract/commands'
 import {PROVIDER_NAMES} from '@uz/contract/providers'
 
-/** Where "Report a problem…" was opened from, which picks its problem. */
 export type ReportFor =
   | {kind: 'something-else'}
   | {kind: 'crash'; process: Crash['process']}
@@ -67,7 +66,6 @@ function whatWentWrong({process, provider, fatal, code}: ReportProblem) {
     : 'Unimatrix Zero quit unexpectedly'
 }
 
-/** The problem in words a non-developer knows, and how long ago it was. */
 export function problemLabel(problem: ReportProblem, now: number) {
   return `${whatWentWrong(problem)} · ${howLongAgo(problem.at, now)}`
 }
@@ -114,10 +112,6 @@ function wanted(
   }
 }
 
-/**
- * The problem the dialog opens on: the one its entry point is about, else the
- * newest, else Something else.
- */
 export function preselected(
   problems: ReportProblem[],
   reportFor: ReportFor
@@ -129,7 +123,6 @@ export function preselected(
   return picked?.fingerprint ?? 'none'
 }
 
-/** Why Send is off: a Report with no problem holds only what the user wrote. */
 export function sendBlocker({
   problem,
   description,

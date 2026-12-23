@@ -96,7 +96,6 @@ function byText(a: string | undefined, b: string | undefined) {
   return (a ?? '').localeCompare(b ?? '')
 }
 
-/** Subagents fork the whole thread, so the recordings use the cheapest Model. */
 const CHEAPEST_MODEL = 'gpt-6-luna'
 
 const SUBAGENTS_PROMPT =
@@ -138,7 +137,6 @@ const Typed401 = z.union([
 
 const AuthFile = z.looseObject({tokens: z.looseObject({})})
 
-/** Leaves the account in place, with tokens the server can't take or refresh. */
 function spoilSignIn(home: string) {
   const file = path.join(home, 'auth.json')
   const auth = AuthFile.parse(JSON.parse(fs.readFileSync(file, 'utf8')))
@@ -1098,7 +1096,6 @@ function skillIn(skill: string) {
   return skill
 }
 
-/** Each manifest folder, such as `.codex-plugin`, with the name it gives. */
 function pluginIn(root: string, manifests: Record<string, string>) {
   for (const [manifest, name] of Object.entries(manifests)) {
     fs.mkdirSync(path.join(root, manifest), {recursive: true})
@@ -1111,10 +1108,7 @@ function pluginIn(root: string, manifests: Record<string, string>) {
   return root
 }
 
-/**
- * The tools on offer, not the history, which keeps Codex's Subagent
- * instructions.
- */
+/** Skips the history, which keeps Codex's Subagent instructions. */
 function offersSubagents(body: ResponsesBody) {
   return JSON.stringify(
     body.input.filter(item => item.type === 'additional_tools')
@@ -2513,7 +2507,6 @@ describe.skipIf(!folder || !signedIn)('a live ChatGPT', () => {
       skillRoots: [
         ...off.skillRoots,
         claudeOwn,
-        // A root that no longer exists, as when its Tree was deleted.
         path.join(linked, '.claude', 'skills', 'gone-word'),
       ],
       skills: [

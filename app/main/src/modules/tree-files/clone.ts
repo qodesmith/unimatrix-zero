@@ -7,7 +7,6 @@ const run = promisify(execFile)
 
 const COPY_ENTRY_BYTES = 10 * 1024 * 1024
 
-/** All the entries one Working copy gets by copying, when it can't clone. */
 const COPY_TOTAL_BYTES = 100 * 1024 * 1024
 
 const COPY_ENTRY_FILES = 1000
@@ -37,10 +36,7 @@ async function isApfs(folder: string) {
   return holding?.type === 'apfs'
 }
 
-/**
- * Linux clones only on some filesystems: one test file tells. It is made in
- * the new folder, on the same device as `from`.
- */
+/** Linux clones only on some filesystems: one test file tells. */
 async function linuxClones(folder: string) {
   const probe = path.join(folder, `.uz-clone-test-${process.pid}`)
   const source = path.join(folder, `.uz-clone-source-${process.pid}`)
@@ -62,7 +58,6 @@ async function linuxClones(folder: string) {
   }
 }
 
-/** Null where this filesystem can't clone from `from` into `to`. */
 export async function clonerFor(
   platform: NodeJS.Platform,
   from: string,

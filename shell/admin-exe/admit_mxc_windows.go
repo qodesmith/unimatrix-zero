@@ -26,9 +26,8 @@ var (
 )
 
 // pipeSecurity keeps read and write for the user, as Node needs them to make
-// each new instance, and for administrators, as the elevated helper runs as
-// the administrator whose password UAC took. A command under MXC runs in an
-// AppContainer and opens the pipe only through the entry for all app
+// each new instance, and for administrators, as the elevated helper may run as
+// another account. A command under MXC gets in only through the entry for app
 // packages, so that entry reads and writes data and nothing more (ADR 0029).
 func pipeSecurity(user string) string {
 	return "D:P(A;;GRGW;;;" + user + ")(A;;GRGW;;;BA)(A;;" + appPackageAccess + ";;;AC)"

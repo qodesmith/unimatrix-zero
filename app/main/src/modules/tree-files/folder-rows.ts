@@ -64,10 +64,7 @@ export function writingIn(db: Reader, treeId: string) {
   return streaming(db, eq(replies.treeId, treeId))
 }
 
-/**
- * A Thread ends at a leaf, or at a Working copy's head. Any other Reply is
- * an earlier Turn, which the folder never goes back to.
- */
+/** A Thread ends at a leaf, or at a Working copy's head. */
 export function endsThread(db: Reader, treeId: string, replyId: string) {
   if (holding(db, treeId, replyId)) return true
 

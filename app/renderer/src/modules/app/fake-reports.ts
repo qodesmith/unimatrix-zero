@@ -44,10 +44,6 @@ function problems(): ReportProblem[] {
   ]
 }
 
-/**
- * Like main when the manifest names no relay: every Report is not sent, and
- * only Copy is left.
- */
 export function fakeReports() {
   return (command: ReportCommand): CommandOutcome<CommandType> => {
     switch (command.type) {

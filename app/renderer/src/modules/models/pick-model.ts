@@ -175,7 +175,6 @@ const HOST_NOT_READY: Partial<
   failed: name => `${name} isn’t running`,
 }
 
-/** A host that isn't ready holds Send; the app never sends later by itself. */
 function heldUntilReady(
   pick: ModelPick,
   statuses: ProviderStatus[]
@@ -239,10 +238,7 @@ function defaultFirst(listed: Model[]) {
   return fallback ? [fallback, ...usable.filter(one => one !== fallback)] : []
 }
 
-/**
- * What a limited Provider's Input and Failed chip both offer: a Model on the
- * other Provider that its own limits leave usable.
- */
+/** A Model on the other Provider that its own limits leave usable. */
 export function offerFor(
   limited: ProviderId,
   {statuses, models, usage}: OfferInput,

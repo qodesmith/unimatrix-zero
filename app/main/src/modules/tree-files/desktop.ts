@@ -9,7 +9,7 @@ export interface Desktop {
   reveal: (file: string) => void
   pickSaveFile: (defaultName: string) => Promise<string | null>
   pickFolder: (buttonLabel: string) => Promise<string | null>
-  /** One file of the kind `filter` names; its extensions have no dot. */
+  /** The extensions have no dot. */
   pickFile: (filter: {
     name: string
     extensions: string[]

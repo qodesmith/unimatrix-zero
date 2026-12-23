@@ -33,10 +33,6 @@ interface FillingDeps {
   versioned: (row: WorkingCopyRow) => VersionedFolder
 }
 
-/**
- * A new Working copy gets the parent Reply's Snapshot and left-out files,
- * then runs the Tree's setup command.
- */
 export function createFilling({
   db,
   userData,

@@ -31,7 +31,7 @@ interface SessionOptions {
   program: string
   env: Record<string, string>
   cwd: string
-  /** Before `claude` closes; left out of the read when it fails. */
+  /** Left out of the read when it fails. */
   readUsage?: boolean
 }
 

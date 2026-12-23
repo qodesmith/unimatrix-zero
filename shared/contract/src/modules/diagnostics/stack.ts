@@ -84,9 +84,8 @@ function frameOf(line: string, roots: string[]): StackFrame | null {
 }
 
 /**
- * The frames from the app's own code, top first: each frame's location starts
- * with one of `roots` and lies outside `node_modules`, and keeps only the part
- * after the root. The message lines are dropped, since only frame lines parse.
+ * Only frames under one of `roots` and outside `node_modules`, each path cut to
+ * the part after the root.
  */
 export function framesOf(stack: string, roots: string[]): StackFrame[] {
   return stack
@@ -105,7 +104,6 @@ function classOf(error: unknown): ErrorClass {
   return parsed.success ? parsed.data : 'Error'
 }
 
-/** `AggregateError` members first, then the `cause` chain. */
 function causesOf(error: unknown): unknown[] {
   if (!(error instanceof Error)) return []
 
@@ -134,10 +132,7 @@ function causeClassesOf(error: unknown): ErrorClass[] {
   return classes
 }
 
-/**
- * What a Report may keep of an error: its class, its causes' classes and the
- * app's own frames. Never its message.
- */
+/** What a Report may keep of an error, never its message. */
 export function describeError(error: unknown, roots: string[]): DescribedError {
   return {
     errorClass: classOf(error),

@@ -24,7 +24,6 @@ interface ReplySnapshotsDeps {
   report: (error: Error) => void
 }
 
-/** Each Reply's Snapshot: its Working copy's files as the Reply finished. */
 export function createReplySnapshots({
   db,
   git,

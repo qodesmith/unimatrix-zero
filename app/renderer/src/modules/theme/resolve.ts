@@ -9,7 +9,6 @@ import {ThemeSetSchema, hearth, onlySet} from '@uz/contract/theme'
 
 import {contrast, flatten, isDarker, mix, tint} from './color'
 
-/** The Theme on screen: the set it shows and every token, worked out. */
 export interface ShownTheme {
   theme: Theme
   set: ResolvedThemeMode
@@ -32,15 +31,11 @@ type Followers =
 const WHITE = '#ffffff'
 const BLACK = '#000000'
 
-/**
- * Three colors can't say what red means in a Theme, so status colors are
- * fixed hues pulled a little toward the foreground to read on its background.
- */
+/** Fixed hues: a Theme's three colors can't say what red means. */
 const STATUS = {destructive: '#d9443a', success: '#4a9a63', warning: '#c58b1b'}
 
 const TOKEN_KEYS = ThemeSetSchema.keyof().options
 
-/** Every color but the ones that copy another, from the set's three. */
 function blend({background, foreground, primary}: ThemeSet) {
   const dark = isDarker(background, foreground)
   const solidPrimary = flatten(primary, background)
@@ -115,10 +110,7 @@ function givenTokens(set: ThemeSet): Partial<ThemeTokens> {
   return tokens
 }
 
-/**
- * A missing radius, font or code theme comes from Hearth's set of the same name
- * (ADR 0009).
- */
+/** A Theme without a radius, font or code theme takes Hearth's (ADR 0009). */
 export function resolveTheme(
   theme: Theme,
   mode: ResolvedThemeMode

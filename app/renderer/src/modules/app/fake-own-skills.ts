@@ -32,7 +32,7 @@ interface FakeOwnSkillsInput {
   plugins: PluginEntry[]
   trees: Tree[]
   replies: Reply[]
-  /** By Reply id: each one's Working copy. */
+  /** By Reply id. */
   snapshots: Record<string, FakeSnapshot>
   changeTree: (
     treeId: string,
@@ -70,7 +70,6 @@ function ownSkillsIn(snapshot: FakeSnapshot | undefined): OwnSkill[] {
   })
 }
 
-/** Of two new Skills with one name, the `.agents/skills` one comes first. */
 function agentsFirst(skills: OwnSkill[]) {
   return skills.toSorted(
     (a, b) =>
@@ -153,7 +152,6 @@ export function fakeOwnSkills({
     )
   }
 
-  /** On, unless a Skill on in the Tree has its name. */
   function recordFound(tree: Tree, skills: OwnSkill[]): Tree {
     const recorded: OwnSkillSwitch[] = [...tree.ownSkills]
 
@@ -197,7 +195,6 @@ export function fakeOwnSkills({
     return {skills}
   }
 
-  /** Switching one on switches off every other on with its name. */
   function setOwnSkill(tree: Tree, path: string, on: boolean) {
     const own = tree.ownSkills.find(each => each.path === path)
 

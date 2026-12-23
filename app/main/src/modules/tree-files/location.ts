@@ -17,8 +17,8 @@ const OUTSIDE_REFUSED =
 const GONE = 'That file is no longer in the Tree’s folder.'
 
 /**
- * The file at `filePath` in a Working copy, refused when it is a link or
- * leads outside the folder by any link on the way: the AI can make links.
+ * Refused when it is a link, or any link on the way leads outside the folder:
+ * the AI can make links.
  */
 export function inWorkingCopy(folder: string, filePath: string) {
   const root = fs.realpathSync(folder)
@@ -70,10 +70,7 @@ interface CopySource {
   cloneFrom: string | null
 }
 
-/**
- * Read-only copies of Snapshot files, named as the file so the app that
- * opens one knows its type.
- */
+/** Named as the file, so the app that opens a copy knows its type. */
 export function createCopies(tempDir: string, blobs: () => GitBlobs) {
   const copying = new Map<string, Promise<string>>()
 

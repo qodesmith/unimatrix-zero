@@ -5,10 +5,7 @@ import {useQuery} from '@tanstack/react-query'
 
 type PlanRequest = Omit<Extract<Command, {type: 'summary.plan'}>, 'type'>
 
-/**
- * Planned again each time the dialog opens, so it counts the Turns as they are
- * now.
- */
+/** Planned again each time the dialog opens, so its Turn count is current. */
 export function useSummaryPlan(request: PlanRequest) {
   return useQuery({
     queryKey: ['summary-plan', request],

@@ -6,7 +6,6 @@ import {fullestWindow, share, standingOf} from '../usage'
 import {useUsageProviders} from '../use-usage'
 import {UsageRing} from './UsageMeters'
 
-/** The collapsed section's header: each Provider's fullest window. */
 export function UsageRings() {
   const now = useNow()
 

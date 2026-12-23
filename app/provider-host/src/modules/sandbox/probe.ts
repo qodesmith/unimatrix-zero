@@ -21,9 +21,7 @@ export interface ProbeDeps {
   platform: NodeJS.Platform
   succeeds: (file: string, args: string[]) => Promise<boolean>
   isExecutable: (file: string) => Promise<boolean>
-  /** What `--help` prints, on either stream; empty when it couldn't run. */
   helpText: (file: string) => Promise<string>
-  /** False when one couldn't be downloaded. */
   downloadMissing: (targets: ProgramTarget[]) => Promise<boolean>
   readText: (file: string) => Promise<string | null>
   windowsBuild: () => Promise<WindowsBuild | null>
@@ -36,14 +34,13 @@ export interface WindowsBuild {
   server: boolean
 }
 
-/** `Win32_LogicalDisk`'s drive types. */
 const NETWORK_DRIVE = 4
 const DISC_DRIVE = 5
 
 const WindowsDriveSchema = z.object({
   DeviceID: z.string(),
   DriveType: z.int(),
-  /** Null for a drive with nothing in it, such as a disc drive with no disc. */
+  /** Null for an empty drive. */
   Size: z.number().nullable(),
 })
 
@@ -174,7 +171,6 @@ async function probeMxc(deps: ProbeDeps): Promise<SandboxAvailability> {
 /** Codex keeps the first `bwrap` on its `PATH` only when its help lists both. */
 const CODEX_BWRAP_FLAGS = ['--as-pid-1', '--perms']
 
-/** The `bwrap` Codex runs, so the probe runs that one too. */
 async function codexBwrap(
   programPath: string,
   searchPath: string | undefined,
@@ -261,8 +257,8 @@ async function readyAll(targets: ProgramTarget[]) {
 const downloading = new Map<string, Promise<boolean>>()
 
 /**
- * Main's probe and each session's can overlap, and two downloads of one helper
- * delete each other's file, so a probe joins the one already running.
+ * Two overlapping downloads of one helper delete each other's file, so a probe
+ * joins the one already running.
  */
 async function downloadMissing(targets: ProgramTarget[]) {
   const key = targets.map(target => target.path).join('\0')
@@ -280,7 +276,6 @@ async function readText(file: string) {
   return fs.readFile(file, 'utf8').catch(() => null)
 }
 
-/** A value line of `reg query`: its name, type and data, four spaces apart. */
 const REG_VALUE = /^ {4}(.+?) {4}REG_\w+ {4}(.*)$/
 
 const CurrentVersionSchema = z.object({
@@ -302,10 +297,7 @@ function regValues(stdout: string) {
   )
 }
 
-/**
- * `os.release()` stops at the build; the revision, and whether it's Windows
- * Server, are only in the registry.
- */
+/** `os.release()` has no revision and can't tell Windows Server apart. */
 async function readWindowsBuild(): Promise<WindowsBuild | null> {
   const build = Number(os.release().split('.')[2])
 
@@ -369,10 +361,6 @@ async function readWindowsDrives(): Promise<WindowsDrive[] | null> {
 
 let buildRead: Promise<WindowsBuild | null> | null = null
 
-/**
- * The build changes only across a restart of Windows, so the host reads it
- * once; a failed read is tried again.
- */
 async function windowsBuild() {
   buildRead ??= readWindowsBuild()
 
@@ -396,7 +384,6 @@ export function probeDeps(platform: NodeJS.Platform): ProbeDeps {
   }
 }
 
-/** Each probe's result reaches every listener, so the Settings line follows it. */
 export function createProbeFeed(
   probe: (vendorProgram: SignInRequest) => Promise<SandboxAvailability>
 ) {

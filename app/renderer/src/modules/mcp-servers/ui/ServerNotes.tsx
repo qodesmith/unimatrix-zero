@@ -13,7 +13,6 @@ import {useMcpServerStatus, useMissingProgram} from '../use-mcp-servers'
 import {sseNote} from '../words'
 import {MissingProgram} from './MissingProgram'
 
-/** A library entry, or a server a Plugin brings. */
 type Server = Pick<McpServerEntry, 'id' | 'name' | 'transport'>
 
 interface ServerNotesProps {
@@ -23,7 +22,6 @@ interface ServerNotesProps {
   onTurnOff: (() => void) | null
 }
 
-/** What stops a server working in a Tree. */
 export function ServerNotes({
   server: entry,
   switchedOn,

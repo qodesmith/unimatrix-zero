@@ -12,10 +12,7 @@ import {signBytes, signManifest} from '../src/modules/signature/main'
 
 const ROOT = path.resolve(import.meta.dirname, '../..')
 
-/**
- * Where each built package goes in the bundle, as main's `bundle-folders`
- * expects.
- */
+/** Main's `bundle-folders` expects this layout. */
 const PARTS = {
   'app/main/dist': 'main/dist',
   'app/main/drizzle': 'main/drizzle',
@@ -30,10 +27,7 @@ export const TEST_PRIVATE_KEY = path.join(
   '../test-key/private.pem'
 )
 
-/**
- * Packs the built packages into one `.asar` with its `bundle.json`. Source maps
- * stay out: they are kept on the maintainer's machine, never shipped.
- */
+/** Source maps stay on the maintainer's machine, never shipped. */
 export async function packBundle(info: BundleInfo, file: string) {
   const stage = `${file}.stage`
   fs.rmSync(stage, {recursive: true, force: true})
@@ -56,7 +50,6 @@ export async function packBundle(info: BundleInfo, file: string) {
   fs.rmSync(stage, {recursive: true})
 }
 
-/** Writes the bundle's detached signature beside it, and returns it. */
 export function signBundle(file: string, privateKeyPem: string) {
   const signature = signBytes(fs.readFileSync(file), privateKeyPem)
   fs.writeFileSync(`${file}.sig`, `${signature}\n`)
@@ -73,7 +66,6 @@ interface ManifestOptions {
   generation: number
 }
 
-/** A manifest listing one bundle, with the vendor programs it was built with. */
 export function manifestFor(options: ManifestOptions): SignedManifest {
   const {info, file, signature, sequence, expires, generation} = options
   const bytes = fs.readFileSync(file)

@@ -7,7 +7,6 @@ import {z} from 'zod'
 
 import {OpenTreeSchema} from './open-tree'
 
-/** A problem from Diagnostics, by its fingerprint, or none at all. */
 export const ReportProblemChoiceSchema = z.union([
   FingerprintSchema,
   z.literal('none'),
@@ -15,10 +14,6 @@ export const ReportProblemChoiceSchema = z.union([
 
 export type ReportProblemChoice = z.infer<typeof ReportProblemChoiceSchema>
 
-/**
- * What the user picked and wrote, and what only the window knows about the
- * open Tree: main assembles the Report from it.
- */
 const ReportRequestSchema = z.strictObject({
   problem: ReportProblemChoiceSchema,
   /** Main strips control characters and trims it. */
@@ -28,10 +23,6 @@ const ReportRequestSchema = z.strictObject({
 
 export type ReportRequest = z.infer<typeof ReportRequestSchema>
 
-/**
- * A Report with no problem picked holds only what the user wrote, so it can't
- * be made until the description has something left once cleaned.
- */
 export function lacksDescription({
   problem,
   description,
@@ -44,7 +35,7 @@ const NEEDS_DESCRIPTION = {
   path: ['description'],
 }
 
-/** The newest of each distinct problem in Diagnostics, for the picker. */
+/** The newest of each distinct problem in Diagnostics. */
 const ReportsProblemsCommand = z.strictObject({
   type: z.literal('reports.problems'),
 })
@@ -97,7 +88,7 @@ const ReportSendResultSchema = z.discriminatedUnion('status', [
     status: z.literal('not-sent'),
     /**
      * `refused` is the relay's 429 or another refusal, `off` the manifest's
-     * kill switch. Offline, only Copy works.
+     * kill switch.
      */
     reason: z.enum(['offline', 'unreachable', 'refused', 'off']),
   }),
@@ -112,7 +103,7 @@ export const REPORT_RESULTS = {
     problems: z.array(ReportProblemSchema),
   }),
   'reports.preview': z.strictObject({
-    /** The exact text, or null while a Report with no error has no description. */
+    /** Null while a Report with no error has no description. */
     text: z.string().nullable(),
     reported: IssueSchema.nullable(),
   }),

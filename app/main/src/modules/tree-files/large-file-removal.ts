@@ -33,12 +33,10 @@ interface TreeStore {
   store: string
 }
 
-/** By hash. */
 function storedLargeFiles(store: string) {
   return namesIn(largeFilesOf(store)).filter(isStoredLargeFile)
 }
 
-/** By hash. */
 async function largeFilesReached(git: Git, store: string, commits: string[]) {
   if (commits.length === 0) return new Set<string>()
 
@@ -122,7 +120,6 @@ async function largeFilesInUseOutside(
   ])
 }
 
-/** Each by its path, once. */
 export async function ownLargeFiles(
   deps: Deps,
   tree: TreeStore,

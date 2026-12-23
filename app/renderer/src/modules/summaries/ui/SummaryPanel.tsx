@@ -20,9 +20,8 @@ type Open = Exclude<SummaryPanelState, {status: 'closed'}>
 type Panel = ReturnType<typeof useSummaryPanel>
 
 /**
- * Takes Esc in the capture phase, marking it handled so the slideout stays
- * open. The canvas leaves Esc alone while `data-summary-running` is on the
- * page, so a streaming Reply keeps going whichever listener runs first.
+ * Capture phase, and marked handled, so the slideout stays open. The canvas
+ * leaves Esc alone on `data-summary-running`, whichever listener runs first.
  */
 function useEscapeStops(running: boolean, stop: () => void) {
   useEffect(() => {

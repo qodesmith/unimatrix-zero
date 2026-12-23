@@ -23,7 +23,6 @@ export function changesToReview(count: number) {
   return count === 1 ? '1 change to review' : `${count} changes to review`
 }
 
-/** What accepting a held server does in the Trees with its switch on. */
 export function acceptingIn(trees: number) {
   switch (trees) {
     case 0:
@@ -41,7 +40,6 @@ export function newPartLine({plugin, type, name}: NewPluginPart) {
   return `The Plugin “${plugin}” now has the ${part} “${name}”. It’s off in each Tree where only some of the Plugin’s parts are on.`
 }
 
-/** A Plugin's folder too, when another of `among` has its name. */
 function whereFrom(origin: SkillOrigin, among: SkillOrigin[]) {
   if (origin.type === 'folder') return origin.folder
 
@@ -67,7 +65,6 @@ function listOf(origins: SkillOrigin[], entry: SkillFolderEntry | PluginEntry) {
   return conjunction(origins.map(origin => whereFrom(origin, among)))
 }
 
-/** Each Skill's name, with where else the library holds one called the same. */
 export function markedNames(
   library: SkillLibrary,
   entry: SkillFolderEntry | PluginEntry
@@ -84,7 +81,6 @@ export function markedNames(
     .join(', ')
 }
 
-/** One sentence per Skill the library already holds under its name. */
 export function alsoInSentences(
   library: SkillLibrary,
   entry: SkillFolderEntry | PluginEntry
@@ -99,7 +95,6 @@ export function alsoInSentences(
   })
 }
 
-/** One sentence per Skill whose name others in the entry share, unused. */
 export function leftOutSentences(entry: SkillFolderEntry | PluginEntry) {
   return entry.skills.flatMap(({name, leftOut}) => {
     const folders = conjunction(leftOut.map(folder => `“${folder}”`))
@@ -119,7 +114,6 @@ export function leftOutSentences(entry: SkillFolderEntry | PluginEntry) {
   })
 }
 
-/** Beside an off Skill that a Skill on in the Tree shares a name with. */
 export function onInsteadLine({name, origin}: SkillOn) {
   return `Off: “${name}” from ${whereFrom(origin, [origin])} is on. Turning this one on turns that one off.`
 }

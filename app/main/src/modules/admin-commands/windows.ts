@@ -203,10 +203,7 @@ function quoted(text: string) {
   return `'${text.replaceAll("'", "''")}'`
 }
 
-/**
- * `-Verb RunAs` is what brings up UAC, which names the helper and shows an
- * unknown publisher: the helper is unsigned (ADR 0029).
- */
+/** `-Verb RunAs` is what brings up UAC (ADR 0029). */
 export async function elevateHelper(
   program: string,
   pipe: string,
@@ -245,7 +242,7 @@ export async function admitMxcToPipe(program: string, pipe: string) {
   })
 }
 
-/** Beside the program, which reads the pipe's name from it. */
+/** The program reads the pipe's name from the file beside it. */
 export function writeWindowsAdmin(
   folder: string,
   shipped: string,

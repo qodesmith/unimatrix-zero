@@ -10,7 +10,6 @@ function recorded(namespaces: Namespaces, name: string) {
   return Object.hasOwn(namespaces, name) ? namespaces[name] : undefined
 }
 
-/** Its Skill as the last scan named it, plainly when it hasn't. */
 export function namedIn(
   plugin: Pick<PluginRow, 'skillNamespaces'>,
   name: string
@@ -22,7 +21,6 @@ export function namespacesOf(skills: Skill[]): Namespaces {
   return Object.fromEntries(skills.map(skill => [skill.name, skill.namespace]))
 }
 
-/** Whether a Skill it held at the last scan and still holds has a new name. */
 export function renamed(
   plugin: Pick<PluginRow, 'skillNames' | 'skillNamespaces'>,
   now: Namespaces

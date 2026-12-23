@@ -94,20 +94,17 @@ export const McpServersChangedEvent = z.strictObject({
   mcpServers: McpServerLibrarySchema,
   /**
    * Every status main still holds, which a window takes in place of its own:
-   * main drops a server's status when its settings change or it is deleted.
+   * main drops a changed or deleted server's.
    */
   mcpServerStatus: z.array(McpServerStatusEvent),
-  /** Checked again at each change, against the `PATH` read at launch. */
+  /** Checked against the `PATH` read at launch. */
   missingPrograms: z.array(McpMissingProgramSchema),
 })
 
 export const SkillsChangedEvent = z.strictObject({
   type: z.literal('SKILLS_CHANGED'),
   skills: SkillLibrarySchema,
-  /**
-   * Skills a rescan switched off, or left off, as a manifest's change or a
-   * Plugin's new Skill gave them a name on.
-   */
+  /** Skills a rescan switched off, or left off, for one with the same name. */
   clashes: z.array(SkillClashSchema),
   newParts: z.array(NewPluginPartSchema),
 })
@@ -137,7 +134,7 @@ export const TreeDeletedEvent = z.strictObject({
   treeId: z.uuid(),
 })
 
-/** The system opened the app with an Archive, such as by a double-click. */
+/** The system opened the app with an Archive. */
 export const ArchiveOpenedEvent = z.strictObject({
   type: z.literal('ARCHIVE_OPENED'),
   fileId: z.uuid(),
@@ -165,7 +162,6 @@ export const SnapshotsNeedNewerLinuxEvent = z.strictObject({
   type: z.literal('SNAPSHOTS_NEED_NEWER_LINUX'),
 })
 
-/** A Reply's own probe found its Provider's Sandbox off (ADR 0018). */
 export const SandboxOffAtReplyEvent = z.strictObject({
   type: z.literal('SANDBOX_OFF_AT_REPLY'),
   provider: ProviderIdSchema,

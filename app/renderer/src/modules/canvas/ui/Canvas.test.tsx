@@ -532,8 +532,7 @@ async function settledViewport() {
   let last: string | null = null
   let framesAtLast = 0
 
-  // On a loaded runner, two samples with no frame drawn between them can both
-  // land mid-glide.
+  // On a loaded runner, two samples with no frame between can both be mid-glide.
   try {
     await expect
       .poll(

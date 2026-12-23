@@ -30,10 +30,7 @@ export function useMissingProgram() {
     missing.find(entry => entry.serverId === serverId)?.program ?? null
 }
 
-/**
- * A library entry's name for a server id, or the id for a server the library
- * doesn't hold, such as a vendor's connector.
- */
+/** Falls back to the id: a vendor's connector isn't in the library. */
 export function useMcpServerName() {
   const entries = useMcpServers()
 

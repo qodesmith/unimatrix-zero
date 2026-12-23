@@ -6,7 +6,6 @@ import {
 } from '#modules/archives/main'
 import {z} from 'zod'
 
-/** What the Archive would hold, with sizes, and the free space to check. */
 const ArchiveContentsCommand = z.strictObject({
   type: z.literal('archive.contents'),
   target: ArchiveTargetSchema,
@@ -18,10 +17,8 @@ const ArchiveSaveCommand = z.strictObject({
   target: ArchiveTargetSchema,
 })
 
-/** Main shows the open dialog and gives the file an id, as a drop does. */
 const ArchivePickCommand = z.strictObject({type: z.literal('archive.pick')})
 
-/** A dropped Archive, or one the system opened the app with. */
 const ArchiveOpenCommand = z.strictObject({
   type: z.literal('archive.open'),
   fileId: z.uuid(),

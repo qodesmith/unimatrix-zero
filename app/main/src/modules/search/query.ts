@@ -36,7 +36,6 @@ function likePattern(term: string) {
   return `%${term.replaceAll(/[%\\_]/gu, '\\$&')}%`
 }
 
-/** Every word of the query in one doc: the title, or one Turn. */
 function everyWordInOneDoc(query: ParsedQuery): SQL {
   if (query.mode === 'prefix') {
     return sql`d.rowid IN (SELECT rowid FROM search_fts WHERE search_fts MATCH ${ftsQuery(query)})`
@@ -105,7 +104,6 @@ type TreeDetails = ReturnType<typeof treeDetails>[number]
 
 const DAYS_BACK = {week: 7, month: 30} as const
 
-/** Today starts at local midnight. */
 function activeSince(date: SearchFilters['date'], now: Date): Date | null {
   if (date === 'any') return null
 
@@ -183,7 +181,6 @@ function toMatch(
   }
 }
 
-/** The Trees whose title or one of whose Turns holds every typed word. */
 export function searchTrees(
   db: Database,
   {query: typed, filters, sort}: SearchRequest,

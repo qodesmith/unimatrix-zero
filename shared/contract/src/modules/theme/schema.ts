@@ -32,7 +32,7 @@ export const REQUIRED_COLORS = ['background', 'foreground', 'primary'] as const
 /** Worked out from the required three when a Theme leaves it out. */
 const blended = color.optional()
 
-/** As a Theme's author writes it. Unknown keys are dropped, not refused. */
+/** Unknown keys are dropped, not refused. */
 export const ThemeSetSchema = z.object({
   background: color,
   foreground: color,
@@ -76,7 +76,6 @@ export const ThemeSetSchema = z.object({
 
 export type ThemeSet = z.infer<typeof ThemeSetSchema>
 
-/** Every token, after blending and the built-in Theme's fallbacks. */
 export type ThemeTokens = Required<ThemeSet>
 
 export const THEME_VERSION = 1
@@ -101,7 +100,6 @@ function themeSchemaOf<Set extends z.ZodType>(
 
 export const ThemeSchema = themeSchemaOf(ThemeSetSchema, z.object)
 
-/** For the import command, which refuses unknown keys instead of dropping them. */
 export const StrictThemeSchema = themeSchemaOf(
   z.strictObject(ThemeSetSchema.shape),
   z.strictObject
@@ -136,7 +134,6 @@ export const ResolvedThemeModeSchema = z.enum(['light', 'dark'])
 
 export type ResolvedThemeMode = z.infer<typeof ResolvedThemeModeSchema>
 
-/** The one set a single-set Theme shows in every mode, else null. */
 export function onlySet(theme: Theme): ResolvedThemeMode | null {
   if (theme.light && theme.dark) return null
 

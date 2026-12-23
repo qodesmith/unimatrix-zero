@@ -54,9 +54,8 @@ async function largeFilesIn(store: string) {
 export function createBundling({git, queue, storeOf}: BundleDeps) {
   return {
     /**
-     * Writes the Tree's store to `file` as a git bundle of the app's own refs,
-     * and lists its large files in the same queued step, so no Snapshot lands
-     * between them. False when it has none to write.
+     * Lists the large files in the same queued step, so no Snapshot lands
+     * between them. False when the store has nothing to write.
      */
     async bundleStore(treeId: string, file: string) {
       const store = storeOf(treeId)

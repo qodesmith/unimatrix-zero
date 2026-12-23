@@ -3,8 +3,8 @@ import type {AppEvent} from '@uz/contract/events'
 import type {Event as ElectronEvent, RenderProcessGoneDetails} from 'electron'
 
 /**
- * A window that crashes again this soon after its reload waits this long
- * before the next one, so a crash at load never spins.
+ * A crash this soon after a reload waits this long before the next one, so a
+ * crash at load never spins.
  */
 export const RELOAD_GUARD_MS = 10_000
 
@@ -24,7 +24,6 @@ interface WatchOptions {
   wait: (ms: number, run: () => void) => void
 }
 
-/** Reloads the window, so the reloaded page's `SNAPSHOT` shows the Band. */
 export function watchRendererCrashes({
   contents,
   diagnostics,

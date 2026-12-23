@@ -116,7 +116,6 @@ function eventWindows(info: SDKRateLimitInfo) {
   ]
 }
 
-/** What a Turn's `rate_limit_event` brings. */
 export function usageOfRateLimit(
   info: SDKRateLimitInfo,
   readable: boolean
@@ -206,7 +205,6 @@ function answerWindows(limits: RateLimits) {
   ]
 }
 
-/** The experimental read's answer, as a full report. */
 export function usageOfAnswer({rate_limits: limits}: UsageAnswer): UsageReport {
   const windows = limits ? answerWindows(limits) : []
 
@@ -229,7 +227,7 @@ export const USAGE_READ =
 export type UsageRead = {answer: UsageAnswer} | null
 
 export async function askUsage(running: Query): Promise<UsageRead> {
-  // oxlint-disable-next-line anti-slop/no-runtime-typeof -- the SDK types the method as always there, and an upgrade can drop it
+  // oxlint-disable-next-line anti-slop/no-runtime-typeof -- an SDK upgrade can drop the method its types promise
   if (typeof running[USAGE_READ] !== 'function') return null
 
   const parsed = UsageAnswerSchema.safeParse(

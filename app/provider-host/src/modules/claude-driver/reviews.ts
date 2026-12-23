@@ -23,8 +23,8 @@ function reasonOf(given: string | undefined, message: string) {
 }
 
 /**
- * Under Auto, Claude's Reviewer sends nothing when it lets a call through,
- * so only a refusal reaches the Reply (`claude-auto-review`).
+ * Claude's Reviewer sends nothing when it lets a call through, so only a
+ * refusal reaches the Reply.
  */
 export function createClaudeReviews(
   request: Pick<ReplyRequest, 'treeId' | 'replyId' | 'workingCopy'>

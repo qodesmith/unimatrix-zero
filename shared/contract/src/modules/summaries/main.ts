@@ -2,7 +2,7 @@ import type {Settings} from '#modules/settings/main'
 
 import {z} from 'zod'
 
-/** `thread`: the root to `replyId`. `tree`: the whole Tree. */
+/** `thread` runs from the root to `replyId`. */
 export const SummaryTargetSchema = z.discriminatedUnion('kind', [
   z.strictObject({kind: z.literal('thread'), replyId: z.uuid()}),
   z.strictObject({kind: z.literal('tree')}),
@@ -37,7 +37,6 @@ export function summaryPromptSetting(kind: SummaryKind) {
   return SETTING_OF[kind]
 }
 
-/** A Summary prompt left unset, or reset, is the app's default. */
 export function summaryPrompt(settings: Settings, kind: SummaryKind) {
   return settings[SETTING_OF[kind]] ?? SUMMARY_PROMPTS[kind]
 }
@@ -49,7 +48,6 @@ export const SummaryProgressEvent = z.strictObject({
   parts: z.int().positive(),
   /** How many parts are being read right now. */
   atOnce: z.int().nonnegative(),
-  /** True once every part is read and the combining pass runs. */
   combining: z.boolean(),
 })
 
@@ -64,8 +62,8 @@ export const SummaryTextEvent = z.strictObject({
 
 export const SummaryFinishedEvent = z.discriminatedUnion('status', [
   /**
-   * `text` is the whole answer, which the panel shows in place of what
-   * streamed: a Provider may stream text it then leaves out of its answer.
+   * The panel shows `text` in place of what streamed: a Provider may stream
+   * text it then leaves out of its answer.
    */
   z.strictObject({
     type: z.literal('SUMMARY_FINISHED'),

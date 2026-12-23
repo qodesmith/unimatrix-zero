@@ -13,12 +13,12 @@ const SummaryPlanCommand = z.strictObject({
 
 const SummaryPlanResult = z.strictObject({
   model: ModelChoiceSchema,
-  /** Roughly how many tokens the AI reads, every part together. */
+  /** An estimate, every part together. */
   tokens: z.int().nonnegative(),
   parts: z.int().positive(),
   /**
-   * True when the AI reads a fork of the Reply's own session; false when it
-   * reads the conversation as text, which the re-read note warns of.
+   * False when the AI reads the conversation as text, which the re-read note
+   * warns of.
    */
   forksSession: z.boolean(),
 })

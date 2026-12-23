@@ -43,7 +43,6 @@ export function openingOf(row: PaletteRow): Opening {
   return {treeId: row.hit.treeId, match: row.match}
 }
 
-/** True when the Tree has more matches than its row shows. */
 export function expandable(hit: SearchHit) {
   return hit.matches.length > 1
 }

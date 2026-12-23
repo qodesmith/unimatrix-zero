@@ -20,7 +20,6 @@ it('signs out of the app’s config folder, never the user’s own, once the war
   const signOut = createClaudeSignOut({
     closeSessions: async () => {
       steps.push('closing')
-      // A `claude` takes a while to exit once its input ends.
       await new Promise(resolve => {
         setTimeout(resolve, 0)
       })

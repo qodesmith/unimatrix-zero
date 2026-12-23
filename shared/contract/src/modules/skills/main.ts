@@ -26,18 +26,13 @@ export const SkillNameSchema = z
 export const SkillSchema = z.strictObject({
   name: SkillNameSchema,
   description: z.string(),
-  /** The folder holding its `SKILL.md`. */
   folder: FolderSchema,
   /**
-   * The name Codex puts before its name, and Claude as `claudePluginName` gives
-   * it: the nearest plugin manifest's above its real folder (`codex-skills`).
-   * Null for none.
+   * From the nearest plugin manifest above its real folder: Codex puts it
+   * before the name, and Claude does as `claudePluginName` gives it.
    */
   namespace: z.string().min(1).nullable(),
-  /**
-   * Subfolders of its library folder or Plugin whose Skill has its name, so
-   * isn't used.
-   */
+  /** Subfolders not used, because their Skill has this one's name. */
   leftOut: z.array(z.string().min(1)),
 })
 
@@ -47,7 +42,7 @@ export const SkillFolderEntrySchema = z.strictObject({
   id: z.uuid(),
   folder: FolderSchema,
   onInNewTrees: z.boolean(),
-  /** Read afresh at each scan; empty while the folder can't be read. */
+  /** Empty while the folder can't be read. */
   skills: z.array(SkillSchema),
   missing: z.boolean(),
 })
@@ -87,7 +82,6 @@ export const SkillLibrarySchema = z.strictObject({
 
 export type SkillLibrary = z.infer<typeof SkillLibrarySchema>
 
-/** What a Plugin folder holds, read before anything is saved. */
 export const PluginFoundSchema = PluginEntrySchema.pick({
   folder: true,
   name: true,
@@ -105,7 +99,6 @@ export const VendorSkillFolderSchema = z.enum(['claude', 'agents'])
 
 export type VendorSkillFolder = z.infer<typeof VendorSkillFolderSchema>
 
-/** A Tree's switch for one of a library folder's Skills. */
 export const FolderSkillRefSchema = z.strictObject({
   folderId: z.uuid(),
   name: SkillNameSchema,
@@ -113,7 +106,6 @@ export const FolderSkillRefSchema = z.strictObject({
 
 export type FolderSkillRef = z.infer<typeof FolderSkillRefSchema>
 
-/** A Tree's switch for one of a Plugin's Skills. */
 export const PluginSkillRefSchema = z.strictObject({
   pluginId: z.uuid(),
   name: SkillNameSchema,
@@ -121,22 +113,17 @@ export const PluginSkillRefSchema = z.strictObject({
 
 export type PluginSkillRef = z.infer<typeof PluginSkillRefSchema>
 
-/** The two folders at a Working copy's root whose Skills are the Tree's own. */
 export const OWN_SKILL_FOLDERS = ['.agents/skills', '.claude/skills'] as const
 
-/**
- * An own Skill's folder from its Working copy's root, POSIX-style, such as
- * `.agents/skills/review`: what its switch is kept by.
- */
+/** POSIX-style, from its Working copy's root, such as `.agents/skills/review`. */
 export const OwnSkillPathSchema = z
   .string()
   .regex(/^\.(?:agents|claude)\/skills\/[^/\\\p{Cc}]+$/u)
   .refine(path => !/\/\.\.?$/u.test(path), 'Not . or ..')
 
-/** A Tree's switch for one of its own Skills, from the first scan that found it. */
 export const OwnSkillSwitchSchema = z.strictObject({
   path: OwnSkillPathSchema,
-  /** As that Skill was last found, named as library Skills are. */
+  /** As that Skill was last found. */
   name: SkillNameSchema,
   namespace: z.string().min(1).nullable(),
   on: z.boolean(),
@@ -144,7 +131,6 @@ export const OwnSkillSwitchSchema = z.strictObject({
 
 export type OwnSkillSwitch = z.infer<typeof OwnSkillSwitchSchema>
 
-/** A Skill in a Working copy's own `.agents/skills` or `.claude/skills`. */
 export const OwnSkillSchema = SkillSchema.pick({
   name: true,
   description: true,
@@ -154,7 +140,6 @@ export const OwnSkillSchema = SkillSchema.pick({
 
 export type OwnSkill = z.infer<typeof OwnSkillSchema>
 
-/** A Skill switched on in the Tree, as a Reply loads it. */
 export const SkillConfigSchema = SkillSchema.pick({
   name: true,
   folder: true,
@@ -175,7 +160,6 @@ export const SkillOriginSchema = z.discriminatedUnion('type', [
 
 export type SkillOrigin = z.infer<typeof SkillOriginSchema>
 
-/** Two Skills the Model would know by one name, so one stays off. */
 export const SkillClashSchema = z.strictObject({
   name: z.string().min(1),
   on: SkillOriginSchema,
@@ -184,7 +168,7 @@ export const SkillClashSchema = z.strictObject({
 
 export type SkillClash = z.infer<typeof SkillClashSchema>
 
-/** A part a Plugin gained, off in the Trees that have only some of it on. */
+/** Off in the Trees that have only some of its Plugin on. */
 export const NewPluginPartSchema = z.strictObject({
   plugin: z.string().min(1),
   type: z.enum(['skill', 'mcp-server']),
@@ -193,11 +177,10 @@ export const NewPluginPartSchema = z.strictObject({
 
 export type NewPluginPart = z.infer<typeof NewPluginPartSchema>
 
-/** Each run of what `claude` refuses in a Plugin's name (`claude-skills`). */
+/** What `claude` refuses in a Plugin's name. */
 const REFUSED_BY_CLAUDE =
   /[@:\s/\\\p{Cc}\p{Cf}\p{Cs}\p{Co}\p{Cn}\u2028\u2029\p{Default_Ignorable_Code_Point}\u2800]+/u
 
-/** Its name as `claude` accepts it: its kebab-case form when it refuses it. */
 export function claudePluginName(name: string) {
   const words = name.split(REFUSED_BY_CLAUDE).filter(word => word !== '')
 
@@ -208,15 +191,15 @@ export function claudePluginName(name: string) {
 
 export type NamedSkill = Pick<Skill, 'name' | 'namespace'>
 
-/** The name the Model knows a Skill by on Codex, which shows it to the user. */
+/** The name Codex knows a Skill by. */
 export function calledAs({name, namespace}: NamedSkill) {
   return namespace === null ? name : `${namespace}:${name}`
 }
 
 /**
- * Two Skills that share a key can't both be on in a Tree: their names on
- * Claude and on Codex, in any case, since a case-insensitive disk can't hold
- * both `Foo` and `foo` in one plugin folder of Claude's.
+ * Two Skills that share a key can't both be on in a Tree. Lowercased, since a
+ * case-insensitive disk can't hold both `Foo` and `foo` in Claude's plugin
+ * folder.
  */
 export function clashKeys(skill: NamedSkill) {
   const onClaude =

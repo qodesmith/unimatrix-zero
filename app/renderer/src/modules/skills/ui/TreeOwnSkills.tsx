@@ -13,7 +13,6 @@ import {OnInsteadNote} from './OnInsteadNote'
 interface TreeOwnSkillsProps {
   treeId: string
   linked: boolean
-  /** The Reply the Files section follows. */
   replyId: string | null
   switches: TreeSkillSwitches
 }

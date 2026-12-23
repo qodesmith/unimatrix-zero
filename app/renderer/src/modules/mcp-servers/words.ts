@@ -19,7 +19,6 @@ function named(known: KnownCapabilities[]) {
   return names.format(known.map(({provider}) => PROVIDER_NAMES[provider]))
 }
 
-/** Null when every Provider known so far can use an SSE server. */
 export function sseNote(known: KnownCapabilities[]) {
   const can = known.filter(({capabilities}) => capabilities.sseMcp)
   const cannot = known.filter(({capabilities}) => !capabilities.sseMcp)

@@ -81,7 +81,7 @@ export type HostStatus = Extract<
 
 interface ProviderHostsOptions {
   spawn: (provider: ProviderId) => HostProcess
-  /** The login shell's `PATH`, read once at launch and told to every host. */
+  /** The login shell's `PATH`. */
   loginPath: Promise<string | null>
   onReplyEvent: (provider: ProviderId, event: ReplyEvent) => void
   onPromptRecorded: (provider: ProviderId, recorded: PromptRecorded) => void
@@ -413,7 +413,7 @@ export function createProviderHosts({
       })
     },
 
-    /** Settles once the host has read every usage window, as the user asked. */
+    /** Settles once the host has read every usage window. */
     async readUsage(
       provider: ProviderId,
       vendorProgram: SignInRequest

@@ -55,10 +55,6 @@ export function indexPrompt(tx: Writer, promptId: string) {
     .run()
 }
 
-/**
- * Indexes the Reply's visible text once it has finished, and takes a Reply
- * that failed or streams again out of the index.
- */
 export function indexReply(tx: Writer, replyId: string) {
   const reply = tx
     .select({

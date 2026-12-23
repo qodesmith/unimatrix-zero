@@ -55,7 +55,6 @@ export function missingAttachmentsLine(missing: number) {
     : `${missing} attachments are missing and won’t be in the Archive.`
 }
 
-/** The refusal that asks the user to report it offers "Report a problem…". */
 export function reportForRefusal(message: string): ReportFor | null {
   return message === OWN_FILES_UNREADABLE
     ? {kind: 'own-files-unreadable'}

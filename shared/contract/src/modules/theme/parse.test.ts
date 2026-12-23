@@ -11,7 +11,6 @@ const ocean = {
   primary: '#4fa3e0',
 }
 
-/** Loose on purpose: the cases write files the schema refuses. */
 type Json = string | number | undefined | Json[] | {[key: string]: Json}
 
 function file(theme: Json) {

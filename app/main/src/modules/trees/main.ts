@@ -187,7 +187,6 @@ export function createTrees(db: Database) {
       )
     },
 
-    /** The Trees it changed: ids gone or with no own mode are skipped. */
     useGlobalPermissionMode(ids: string[]): Tree[] {
       const changed = new Set(
         db
@@ -267,10 +266,6 @@ export function createTrees(db: Database) {
       return get(id)
     },
 
-    /**
-     * Every one of the Plugin's Skills, named here, its MCP servers and its
-     * record of being on whole.
-     */
     setPlugin(
       id: string,
       plugin: {id: string; skillNames: string[]},
