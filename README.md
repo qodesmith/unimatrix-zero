@@ -76,9 +76,10 @@ bun run release shell                  # new installers, shell-N, N being the ma
 bun run release --resume v1.8.2        # finish one that stopped after its tag was pushed
 ```
 
-It shows the commits and the full diff since the last bundle, and builds only once you confirm them. The live tests (`scripts/release-live.ts`) then run the exact `.asar` in a test build on this checkout's own sign-ins, so run `bun run dev` here first, connect Claude and ChatGPT, and quit it. It uploads a draft, has `.github/workflows/smoke.yml` check that draft on all four targets, and only then reads the release key from Bitwarden. The manifest goes to the `gh-pages` branch last, which is when apps see the release.
+It shows the commits and the full diff since the last bundle, and builds only once you confirm them. The live tests (`scripts/release-live.ts`) then run the exact `.asar` in a test build and get a Reply from Claude and from ChatGPT. It uploads a draft, has `.github/workflows/smoke.yml` check that draft on all four targets, and only then reads the release key from Bitwarden. The manifest goes to the `gh-pages` branch last, which is when apps see the release.
 
 - It needs `gh` and `bw` logged in. A shell also needs Go, at the version in `shell/git-exe/go.mod`, for its two Windows programs.
+- The live tests have their own sign-ins, in `unimatrix-zero-live-tests` in the app-data folder, shared by every checkout; they never touch a checkout's dev data. When Claude or ChatGPT isn't connected there, the script says so and waits up to 15 minutes for you to connect it in the app window it opened. Later releases reuse the sign-ins. It asks again when one has expired, or when they were saved by a newer version than the bundle under test.
 - `minShell` in `shell/package.json` is the oldest shell a bundle runs on. Raise it in the PR that starts using something only a newer shell has, and release that shell first.
 - Each release's files and its bundle's source maps are kept in `unimatrix-zero-releases` in the app-data folder (`~/Library/Application Support` on a Mac). `--resume` needs them, and the source maps read a Report's stack frames. The folder also remembers which versions reached GitHub, so none is built twice: back it up.
 - A release that stops before its tag is pushed deletes its draft and its local tag. After a hard kill, the next run does.

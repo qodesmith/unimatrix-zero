@@ -7,6 +7,8 @@ const appDataPath = '/Users/sam/Library/Application Support'
 const KEPT = 'unimatrix-zero-dev-5ec60a61'
 const GONE = 'unimatrix-zero-dev-69af198d'
 const GONE_KEYCHAIN = 'Claude Code-credentials-595e6bdb'
+const LIVE_TESTS = 'unimatrix-zero-live-tests'
+const LIVE_TESTS_KEYCHAIN = 'Claude Code-credentials-9dbf1f17'
 const GONE_FAKE = 'unimatrix-zero-dev-69af198d-fake'
 
 describe('planPrune', () => {
@@ -40,6 +42,17 @@ describe('planPrune', () => {
       {name: GONE, keychain: GONE_KEYCHAIN},
       {name: GONE_FAKE, keychain: null},
     ])
+  })
+
+  it("keeps the live tests' folder, and doesn't list its Claude Keychain entry", () => {
+    const plan = planPrune({
+      appDataPath,
+      checkouts: [],
+      appDataEntries: [LIVE_TESTS],
+      keychainServices: [LIVE_TESTS_KEYCHAIN, GONE_KEYCHAIN],
+    })
+
+    expect(plan).toEqual({folders: [], unmatched: [GONE_KEYCHAIN]})
   })
 })
 

@@ -512,10 +512,10 @@ An entry that goes stale on the app side in a PR that moves no pin and leaves th
 - **Kind:** D
 - **Provider:** Claude
 - **Relies on:** SDK internals: on a resume from the app's copy, the SDK copies the session into a temporary `claude-resume-*` folder and points `CLAUDE_CONFIG_DIR` at it, and on a Mac `claude` finds its sign-in through a Keychain name, `Claude Code-credentials-` plus the first 8 hex of the SHA-256 of `CLAUDE_SECURESTORAGE_CONFIG_DIR`, or of `CLAUDE_CONFIG_DIR` when that's unset.
-- **App side:** `claude-driver`'s environment sets `CLAUDE_SECURESTORAGE_CONFIG_DIR` to the real config folder so the sign-in stays findable, and reads the swapped `CLAUDE_CONFIG_DIR` to put tool results back. `bun run dev-data:prune` computes that name to find a removed worktree's Claude sign-in.
-- **User would see:** Replies resumed from the app's copy fail signed out, or lose their tool results. The maintainer would see `dev-data:prune` leave removed worktrees' sign-ins behind, listed as unmatched.
+- **App side:** `claude-driver`'s environment sets `CLAUDE_SECURESTORAGE_CONFIG_DIR` to the real config folder so the sign-in stays findable, and reads the swapped `CLAUDE_CONFIG_DIR` to put tool results back. `bun run dev-data:prune` computes that name to find a removed worktree's Claude sign-in and to leave the release live tests' sign-in alone. The live tests' folder never moves, because the name is a hash of its path.
+- **User would see:** Replies resumed from the app's copy fail signed out, or lose their tool results. The maintainer would see `dev-data:prune` leave removed worktrees' sign-ins behind and list them as unmatched, with the release live tests' sign-in among them.
 - **Changed by:** upgrade
-- **Check:** `[dep:resume-config-swap-keychain]` in `claude-driver`: a Reply resumed from the app's copy alone, with the transcript gone, completes signed in. The Keychain name's hash has no check: a change shows as `dev-data:prune` listing every dev sign-in as unmatched.
+- **Check:** `[dep:resume-config-swap-keychain]` in `claude-driver`: a Reply resumed from the app's copy alone, with the transcript gone, completes signed in. The Keychain name's hash has no check: a change shows as `dev-data:prune` listing every dev sign-in, and the release live tests' one, as unmatched.
 
 ### The SDK's alpha session store
 
