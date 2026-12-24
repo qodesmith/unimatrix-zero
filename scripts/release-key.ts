@@ -6,10 +6,10 @@ import {createPublicKey, generateKeyPairSync} from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 
-import {fromBitwarden, toBitwarden} from './relay-bitwarden.ts'
+import {BITWARDEN_ITEMS, fromBitwarden, toBitwarden} from './relay-bitwarden.ts'
 import {stop} from './relay-run.ts'
 
-const ITEM = 'Unimatrix Zero release signing key'
+const ITEM = BITWARDEN_ITEMS.releaseKey
 
 const KEYS_FILE = path.resolve(
   import.meta.dirname,

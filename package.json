@@ -24,6 +24,7 @@
     "build": "bun run --filter '@uz/*' build",
     "package": "bun run shell/scripts/package.ts",
     "smoke": "bun run shell/scripts/smoke.ts",
+    "release": "bun run scripts/release.ts",
     "release-key": "bun run scripts/release-key.ts",
     "fmt": "oxfmt",
     "fmt:check": "oxfmt --check",

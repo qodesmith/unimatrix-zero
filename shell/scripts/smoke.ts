@@ -4,19 +4,39 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import {parseArgs} from 'node:util'
-import {z} from 'zod'
 
-import {BUNDLE_INFO} from '../src/modules/bundle-files/main'
+import {BUNDLE_INFO, MANIFEST_FILE} from '../src/modules/bundle-files/main'
+import {readLaunches} from '../src/modules/launches/main'
+import {
+  TEST_PRIVATE_KEY,
+  infoIn,
+  manifestFor,
+  signBundle,
+  writeManifest,
+} from './bundle'
 
 const {values} = parseArgs({
-  options: {release: {type: 'boolean', default: false}},
+  options: {
+    release: {type: 'boolean', default: false},
+    // A shell's published installer, which must run the bundle it carries.
+    installer: {type: 'string'},
+    // The bundle it must refuse, once signed with the test key.
+    planted: {type: 'string'},
+  },
 })
 
+if ((values.installer === undefined) !== (values.planted === undefined)) {
+  fail('--installer and --planted go together')
+}
+
+const real = values.release || values.installer !== undefined
+
 const SHELL = path.resolve(import.meta.dirname, '..')
-const out = path.join(SHELL, 'out', values.release ? 'release' : 'test')
+const out = path.join(SHELL, 'out', real ? 'release' : 'test')
 
 const PRODUCT_NAME = 'Unimatrix Zero'
 const WAIT_MS = 120_000
+const PLANTED_SEQUENCE = 999
 
 function fail(message: string): never {
   console.error(`Smoke failed: ${message}`)
@@ -30,6 +50,10 @@ function only(folder: string, ending: string) {
     fail(`expected one *${ending} in ${folder}, found ${found.length}`)
 
   return path.join(folder, found[0] ?? '')
+}
+
+function installer(ending: string) {
+  return path.resolve(values.installer ?? only(out, ending))
 }
 
 function run(command: string, args: string[]) {
@@ -48,21 +72,26 @@ function installed(): string {
       '-readonly',
       '-mountpoint',
       volume,
-      only(out, '.dmg'),
+      installer('.dmg'),
     ])
     process.on('exit', () => spawnSync('hdiutil', ['detach', volume, '-force']))
 
-    return path.join(
-      volume,
-      `${PRODUCT_NAME}.app`,
-      'Contents',
-      'MacOS',
-      PRODUCT_NAME
-    )
+    const inside = path.join('Contents', 'MacOS', PRODUCT_NAME)
+    const mounted = path.join(volume, `${PRODUCT_NAME}.app`)
+
+    if (values.installer === undefined) return path.join(mounted, inside)
+
+    // Run from the volume, a release app moves itself here and starts again as
+    // a process this script doesn't know.
+    const app = path.join('/Applications', `${PRODUCT_NAME}.app`)
+    fs.rmSync(app, {recursive: true, force: true})
+    run('ditto', [mounted, app])
+
+    return path.join(app, inside)
   }
 
   if (process.platform === 'win32') {
-    run(only(out, '.exe'), ['/S'])
+    run(installer('.exe'), ['/S'])
     const programs = path.join(process.env.LOCALAPPDATA ?? '', 'Programs')
 
     const exe = fs
@@ -73,7 +102,7 @@ function installed(): string {
     return exe ?? fail(`no ${PRODUCT_NAME}.exe under ${programs}`)
   }
 
-  const appImage = only(out, '.AppImage')
+  const appImage = installer('.AppImage')
   fs.chmodSync(appImage, 0o755)
 
   return appImage
@@ -96,16 +125,6 @@ function releaseUserData() {
   )
 }
 
-const GoodSchema = z.object({good: z.string().nullable()})
-
-function goodBundle(file: string) {
-  try {
-    return GoodSchema.parse(JSON.parse(fs.readFileSync(file, 'utf8'))).good
-  } catch {
-    return null
-  }
-}
-
 async function waitFor<T>(what: string, check: () => T | null): Promise<T> {
   const until = Date.now() + WAIT_MS
 
@@ -122,11 +141,11 @@ async function waitFor<T>(what: string, check: () => T | null): Promise<T> {
   return fail(`timed out waiting for ${what}`)
 }
 
-const userData = values.release
+const userData = real
   ? releaseUserData()
   : fs.mkdtempSync(path.join(os.tmpdir(), 'uz-smoke-'))
 
-if (values.release && !process.env.CI) {
+if (real && !process.env.CI) {
   fail(`a release build uses ${userData}, which only CI may clear`)
 }
 
@@ -135,8 +154,34 @@ fs.rmSync(userData, {recursive: true, force: true})
 const executable = installed()
 const bundles = path.join(userData, 'bundles')
 
+const plantedVersion =
+  values.planted === undefined ? null : plant(values.planted)
+
+function plant(bundle: string) {
+  const info = infoIn(bundle)
+  const file = path.join(bundles, `${info.version}.asar`)
+  fs.mkdirSync(bundles, {recursive: true})
+  fs.copyFileSync(bundle, file)
+  const testKey = fs.readFileSync(TEST_PRIVATE_KEY, 'utf8')
+
+  writeManifest(
+    path.join(userData, MANIFEST_FILE),
+    manifestFor({
+      info,
+      file,
+      signature: signBundle(file, testKey),
+      sequence: PLANTED_SEQUENCE,
+      expires: new Date(Date.now() + 24 * 60 * 60 * 1000),
+      generation: info.minShell,
+    }),
+    testKey
+  )
+
+  return info.version
+}
+
 const app = spawn(executable, [], {
-  env: {...process.env, ...(!values.release && {UZ_TEST_USER_DATA: userData})},
+  env: {...process.env, ...(!real && {UZ_TEST_USER_DATA: userData})},
   stdio: ['ignore', 'inherit', 'inherit'],
   detached: process.platform !== 'win32',
 })
@@ -162,7 +207,22 @@ process.on('exit', stop)
 
 const launches = path.join(bundles, 'launches.json')
 
-if (values.release) {
+if (plantedVersion !== null) {
+  const good = await waitFor(
+    'the shell’s own bundle to be marked good',
+    () => readLaunches(bundles)?.good ?? null
+  )
+
+  if (good === plantedVersion) {
+    fail('the shell ran a bundle signed with the test key')
+  }
+
+  if (readLaunches(bundles)?.sequence === PLANTED_SEQUENCE) {
+    fail('the shell took a manifest signed with the test key')
+  }
+
+  console.log(`The shell ran its own ${good} and refused the test key.`)
+} else if (values.release) {
   await waitFor('the loader to decide', () =>
     fs.existsSync(launches) ? true : null
   )
@@ -181,7 +241,7 @@ if (values.release) {
   )
 
   await waitFor(`${version} to be marked good`, () =>
-    goodBundle(launches) === version ? true : null
+    readLaunches(bundles)?.good === version ? true : null
   )
 
   if (!fs.existsSync(path.join(userData, 'data', 'unimatrix.sqlite'))) {

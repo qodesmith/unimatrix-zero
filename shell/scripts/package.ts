@@ -15,8 +15,9 @@ import {
 } from '../src/modules/bundle-files/main'
 import {
   TEST_PRIVATE_KEY,
+  buildBundle,
+  infoIn,
   manifestFor,
-  packBundle,
   signBundle,
   writeManifest,
 } from './bundle'
@@ -40,6 +41,9 @@ const {values} = parseArgs({
     arch: {type: 'string', default: process.arch},
     version: {type: 'string', default: '0.0.0-dev'},
     dir: {type: 'boolean', default: false},
+    bundle: {type: 'string'},
+    'built-in': {type: 'string'},
+    all: {type: 'boolean', default: false},
   },
 })
 
@@ -77,23 +81,22 @@ if (!isKey(PLATFORMS, os)) fail(`--os is darwin, win32 or linux, not ${os}.`)
 if (!isKey(ARCHES, arch))
   fail(`--arch is x64, arm64 or universal, not ${arch}.`)
 
+/** Everything a shell release ships (ADR 0006). */
+const SHIPPED = new Map([
+  ...Platform.MAC.createTarget('dmg', Arch.arm64, Arch.x64, Arch.universal),
+  ...Platform.WINDOWS.createTarget('nsis', Arch.x64),
+  ...Platform.LINUX.createTarget('AppImage', Arch.x64),
+])
+
+const targets = values.all
+  ? SHIPPED
+  : PLATFORMS[os].createTarget(values.dir ? 'dir' : TARGETS[os], ARCHES[arch])
+
 const out = path.join(SHELL, 'out', values.test ? 'test' : 'release')
 const builtIn = path.join(out, 'bundle')
 
-console.log('Building the app in production mode…')
-
-for (const folder of [
-  'app/main',
-  'app/preload',
-  'app/renderer',
-  'app/extractor',
-  'app/provider-host',
-]) {
-  run(
-    process.execPath,
-    ['x', 'vite', 'build', '--mode', 'production'],
-    path.join(ROOT, folder)
-  )
+if (values.bundle !== undefined && values['built-in'] !== undefined) {
+  fail('Give --bundle or --built-in, not both.')
 }
 
 run(
@@ -102,40 +105,40 @@ run(
   SHELL
 )
 
-const info = {
-  version: values.version,
-  commit: spawnSync('git', ['rev-parse', 'HEAD'], {
-    cwd: ROOT,
-    encoding: 'utf8',
-  }).stdout.trim(),
-  minShell: GENERATION,
-}
-
 fs.rmSync(builtIn, {recursive: true, force: true})
 
 fs.mkdirSync(builtIn, {recursive: true})
 
-const bundleFile = path.join(builtIn, BUILT_IN_BUNDLE)
+if (values['built-in'] === undefined) {
+  await embedWithTestKey(values.bundle)
+} else {
+  fs.cpSync(path.resolve(values['built-in']), builtIn, {recursive: true})
+}
 
-await packBundle(info, bundleFile)
+async function embedWithTestKey(prebuilt: string | undefined) {
+  const file = path.join(builtIn, BUILT_IN_BUNDLE)
 
-fs.writeFileSync(path.join(builtIn, BUNDLE_INFO), `${JSON.stringify(info)}\n`)
+  if (prebuilt === undefined) await buildBundle(values.version, file)
+  else fs.copyFileSync(path.resolve(prebuilt), file)
 
-const testKey = fs.readFileSync(TEST_PRIVATE_KEY, 'utf8')
-const signature = signBundle(bundleFile, testKey)
+  const info = infoIn(file)
+  const testKey = fs.readFileSync(TEST_PRIVATE_KEY, 'utf8')
 
-writeManifest(
-  path.join(builtIn, MANIFEST_FILE),
-  manifestFor({
-    info,
-    file: bundleFile,
-    signature,
-    sequence: 1,
-    expires: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
-    generation: GENERATION,
-  }),
-  testKey
-)
+  fs.writeFileSync(path.join(builtIn, BUNDLE_INFO), `${JSON.stringify(info)}\n`)
+
+  writeManifest(
+    path.join(builtIn, MANIFEST_FILE),
+    manifestFor({
+      info,
+      file,
+      signature: signBundle(file, testKey),
+      sequence: 1,
+      expires: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+      generation: GENERATION,
+    }),
+    testKey
+  )
+}
 
 function windowsPrograms() {
   return ['git-exe', 'admin-exe'].map(program => {
@@ -197,19 +200,23 @@ const config: Configuration = {
     hardenedRuntime: false,
     category: 'public.app-category.productivity',
   },
-  ...(os === 'win32' && {win: {extraResources: windowsPrograms()}}),
+  ...(targets.has(Platform.WINDOWS) && {
+    win: {extraResources: windowsPrograms()},
+  }),
   nsis: {oneClick: true, perMachine: false},
   linux: {executableName: LINUX_BINARY, category: 'Utility'},
-  toolsets: {appimage: '1.0.3'},
+  // NSIS 1.2.1 builds the Windows installer on a Mac without Wine (ADR 0016).
+  toolsets: {appimage: '1.0.3', nsis: '1.2.1'},
 }
 
-await build({
+const options = {
   projectDir: SHELL,
-  targets: PLATFORMS[os].createTarget(
-    values.dir ? 'dir' : TARGETS[os],
-    ARCHES[arch]
-  ),
+  targets,
   config,
-})
+  // Left out, electron-builder uploads when the script running it is `release`.
+  publish: 'never',
+}
+
+await build(options)
 
 console.log(`Packaged into ${path.relative(ROOT, out)}`)

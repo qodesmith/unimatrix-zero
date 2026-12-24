@@ -5,6 +5,7 @@ import {run, stop} from './relay-run.ts'
 export const BITWARDEN_ITEMS = {
   cloudflareToken: 'Unimatrix Zero relay deploy API token',
   githubKey: 'Unimatrix Zero relay GitHub App private key',
+  releaseKey: 'Unimatrix Zero release signing key',
 }
 
 const BitwardenStatusSchema = z.looseObject({
@@ -34,7 +35,7 @@ async function unlock() {
 }
 
 /** The session reaches `bw` only through its environment. */
-async function unlocked() {
+export async function unlocked() {
   if (session) return session
 
   if (!Bun.which('bw')) {
@@ -63,7 +64,9 @@ export async function fromBitwarden(item: string) {
 
   const missing = [
     `Bitwarden has no one Secure Note named "${item}" with its notes filled in.`,
-    'Name the note exactly that (shared/relay/README.md lists them).',
+    item === BITWARDEN_ITEMS.releaseKey
+      ? 'It’s the note `bun run release-key` saved: name it exactly that.'
+      : 'Name the note exactly that (shared/relay/README.md lists them).',
   ]
 
   const value = await run(['bw', 'get', 'notes', item], {
