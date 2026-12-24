@@ -2,10 +2,7 @@ import type {Command} from '@uz/contract/commands'
 import type {ProviderId} from '@uz/contract/providers'
 import type {Page} from 'playwright'
 
-import {TreeTurnsResult} from '@uz/contract/commands'
-import {SnapshotEvent} from '@uz/contract/events'
 import {PROVIDER_NAMES, ProviderIdSchema} from '@uz/contract/providers'
-import {TreeSchema} from '@uz/contract/trees'
 import {z} from 'zod'
 
 import {fail} from './release-live-app.ts'
@@ -14,6 +11,36 @@ const WAIT_MS = 120_000
 const PERSON_OR_DOWNLOAD_MINUTES = 15
 const LONG_WAIT_MS = PERSON_OR_DOWNLOAD_MINUTES * 60_000
 const WORD = 'HERON'
+
+// A shell release runs these against the published bundle, whose contract can be
+// older than the checkout's, so each schema holds only what the script reads.
+const Snapshot = z.looseObject({
+  providers: z.array(
+    z.looseObject({
+      provider: z.string(),
+      status: z.string(),
+      program: z
+        .looseObject({state: z.string(), message: z.string().optional()})
+        .nullish(),
+    })
+  ),
+  models: z.record(
+    ProviderIdSchema,
+    z.array(z.looseObject({id: z.string(), isDefault: z.boolean()}))
+  ),
+})
+
+const Tree = z.looseObject({id: z.string()})
+
+const Turns = z.looseObject({
+  replies: z.array(
+    z.looseObject({
+      status: z.string(),
+      content: z.array(z.unknown()),
+      failure: z.looseObject({code: z.string().optional()}).optional(),
+    })
+  ),
+})
 
 export async function waitFor<T>(
   what: string,
@@ -45,20 +72,9 @@ async function send<T>(page: Page, command: Command, result: z.ZodType<T>) {
   return result.parse(outcome.data.value)
 }
 
-async function snapshotOf(page: Page) {
-  return SnapshotEvent.parse(
-    await page.evaluate(`new Promise(resolve => {
-      const stop = window.uz.subscribe(event => {
-        if (event.type !== 'SNAPSHOT') return
-        resolve(event)
-        setTimeout(() => stop())
-      })
-    })`)
-  )
-}
-
-async function lookAt(page: Page, provider: ProviderId) {
-  const {providers, models} = await snapshotOf(page)
+// oxlint-disable-next-line anti-slop/no-unknown-parameters -- the app window boundary: Snapshot parses it below
+export function providerIn(snapshot: unknown, provider: ProviderId) {
+  const {providers, models} = Snapshot.parse(snapshot)
   const found = providers.find(status => status.provider === provider)
   const listed = models[provider]
 
@@ -67,6 +83,18 @@ async function lookAt(page: Page, provider: ProviderId) {
     program: found?.program ?? null,
     model: listed.find(model => model.isDefault) ?? listed[0] ?? null,
   }
+}
+
+async function lookAt(page: Page, provider: ProviderId) {
+  const snapshot = await page.evaluate(`new Promise(resolve => {
+    const stop = window.uz.subscribe(event => {
+      if (event.type !== 'SNAPSHOT') return
+      resolve(event)
+      setTimeout(() => stop())
+    })
+  })`)
+
+  return providerIn(snapshot, provider)
 }
 
 /** Resolves to whether a person had to sign in. */
@@ -143,7 +171,7 @@ async function replyFrom(page: Page, provider: ProviderId) {
 
   if (!model) return fail(`${name} lists no Models`)
 
-  const tree = await send(page, {type: 'tree.create'}, TreeSchema)
+  const tree = await send(page, {type: 'tree.create'}, Tree)
 
   await send(
     page,
@@ -161,7 +189,7 @@ async function replyFrom(page: Page, provider: ProviderId) {
     const {replies} = await send(
       page,
       {type: 'tree.turns', treeId: tree.id},
-      TreeTurnsResult
+      Turns
     )
 
     return replies.find(found => found.status !== 'streaming') ?? null
