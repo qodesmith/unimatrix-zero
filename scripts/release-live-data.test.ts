@@ -54,9 +54,9 @@ describe('resetDatabase', () => {
     saveDatabase(userData)
     database.exec('DELETE FROM providers')
     database.exec("INSERT INTO __drizzle_migrations VALUES ('two')")
+    database.close()
 
     expect(resetDatabase(userData, ['one'])).toBe('saved')
-    database.close()
     expect(providersNow()).toEqual(['claude'])
   })
 
