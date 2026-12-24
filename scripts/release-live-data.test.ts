@@ -67,4 +67,11 @@ describe('resetDatabase', () => {
     expect(resetDatabase(userData, ['one'])).toBe('newer')
     expect(fs.existsSync(path.join(userData, 'data'))).toBe(false)
   })
+
+  it('starts empty on the first run, before any sign-ins are saved', () => {
+    signIn('one').close()
+
+    expect(resetDatabase(userData, ['one'])).toBe('empty')
+    expect(fs.existsSync(path.join(userData, 'data'))).toBe(false)
+  })
 })
