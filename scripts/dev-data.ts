@@ -3,6 +3,7 @@ import os from 'node:os'
 import path from 'node:path'
 
 const DEV_FOLDER_PREFIX = 'unimatrix-zero-dev-'
+const LIVE_TESTS_FOLDER = 'unimatrix-zero-live-tests'
 const CLAUDE_KEYCHAIN = 'Claude Code-credentials'
 
 function shortHash(text: string) {
@@ -31,6 +32,11 @@ export function appData() {
 
 export function devUserData(root: string) {
   return path.join(appData(), devDataFolderName(root, false))
+}
+
+/** One for every checkout, so a release from any of them finds the sign-ins. */
+export function liveTestsUserData() {
+  return path.join(appData(), LIVE_TESTS_FOLDER)
 }
 
 /**
@@ -74,6 +80,10 @@ export function planPrune({
   )
 
   const owned = new Set(devFolders.map(folder => folder.entry))
+
+  if (appDataEntries.includes(LIVE_TESTS_FOLDER)) {
+    owned.add(claudeKeychainOf(appDataPath, LIVE_TESTS_FOLDER))
+  }
 
   return {
     folders: devFolders

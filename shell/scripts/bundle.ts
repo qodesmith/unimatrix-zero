@@ -1,6 +1,10 @@
 import type {BundleInfo, SignedManifest} from '@uz/contract/manifest'
 
-import {createPackageWithOptions, extractFile} from '@electron/asar'
+import {
+  createPackageWithOptions,
+  extractFile,
+  listPackage,
+} from '@electron/asar'
 import {
   BundleInfoSchema,
   ManifestSchema,
@@ -109,6 +113,14 @@ export function infoIn(file: string) {
   return BundleInfoSchema.parse(
     JSON.parse(extractFile(file, BUNDLE_INFO).toString('utf8'))
   )
+}
+
+export function migrationsIn(file: string) {
+  return listPackage(file, {isPack: false}).flatMap(entry => {
+    const name = /^\/main\/drizzle\/([^/]+)\/migration\.sql$/.exec(entry)?.[1]
+
+    return name === undefined ? [] : [name]
+  })
 }
 
 export function signBundle(file: string, privateKeyPem: string) {

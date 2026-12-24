@@ -1,0 +1,200 @@
+/**
+ * What the live tests ask of the open app: each Provider connected, and a
+ * Reply.
+ */
+import type {Command} from '@uz/contract/commands'
+import type {ProviderId} from '@uz/contract/providers'
+import type {Page} from 'playwright'
+
+import {TreeTurnsResult} from '@uz/contract/commands'
+import {SnapshotEvent} from '@uz/contract/events'
+import {PROVIDER_NAMES, ProviderIdSchema} from '@uz/contract/providers'
+import {TreeSchema} from '@uz/contract/trees'
+import {z} from 'zod'
+
+import {fail} from './release-live-app.ts'
+
+const WAIT_MS = 120_000
+const PERSON_OR_DOWNLOAD_MINUTES = 15
+const LONG_WAIT_MS = PERSON_OR_DOWNLOAD_MINUTES * 60_000
+const WORD = 'HERON'
+
+export async function waitFor<T>(what: string, check: () => Promise<T | null>) {
+  const until = Date.now() + WAIT_MS
+
+  while (Date.now() < until) {
+    const found = await check()
+
+    if (found !== null) return found
+
+    await Bun.sleep(500)
+  }
+
+  return fail(`timed out waiting for ${what}`)
+}
+
+const OutcomeSchema = z.object({ok: z.literal(true), value: z.unknown()})
+
+async function send<T>(page: Page, command: Command, result: z.ZodType<T>) {
+  const outcome = OutcomeSchema.safeParse(
+    await page.evaluate(`window.uz.send(${JSON.stringify(command)})`)
+  )
+
+  if (!outcome.success) fail(`the app refused ${command.type}`)
+
+  return result.parse(outcome.data.value)
+}
+
+async function snapshotOf(page: Page) {
+  return SnapshotEvent.parse(
+    await page.evaluate(`new Promise(resolve => {
+      const stop = window.uz.subscribe(event => {
+        if (event.type !== 'SNAPSHOT') return
+        resolve(event)
+        setTimeout(() => stop())
+      })
+    })`)
+  )
+}
+
+async function lookAt(page: Page, provider: ProviderId) {
+  const {providers, models} = await snapshotOf(page)
+  const found = providers.find(status => status.provider === provider)
+  const listed = models[provider]
+
+  return {
+    status: found?.status,
+    program: found?.program ?? null,
+    model: listed.find(model => model.isDefault) ?? listed[0] ?? null,
+  }
+}
+
+/** Resolves to whether a person had to sign in. */
+async function connected(page: Page, provider: ProviderId) {
+  const name = PROVIDER_NAMES[provider]
+  let until = Date.now() + WAIT_MS
+  let asked = false
+
+  while (Date.now() < until) {
+    const {status, model} = await lookAt(page, provider)
+
+    if (status === 'ready' && model) return asked
+
+    if (!asked && (status === 'not-connected' || status === 'signed-out')) {
+      asked = true
+      until = Date.now() + LONG_WAIT_MS
+
+      console.log(
+        `\n${status === 'signed-out' ? 'Sign in to' : 'Connect'} ${name} in the app window that’s open. The tests carry on once it’s connected (waiting up to ${PERSON_OR_DOWNLOAD_MINUTES} minutes).`
+      )
+    }
+
+    await Bun.sleep(500)
+  }
+
+  return fail(
+    asked
+      ? `${name} wasn’t connected within ${PERSON_OR_DOWNLOAD_MINUTES} minutes. Try again when you can sign in.`
+      : `timed out waiting for ${name} to be ready`
+  )
+}
+
+export async function connectAll(page: Page, onSignedIn: () => void) {
+  let asked = false
+
+  for (const provider of ProviderIdSchema.options) {
+    if (await connected(page, provider)) asked = true
+  }
+
+  if (!asked) return
+
+  onSignedIn()
+  console.log('Both Providers are connected.')
+}
+
+/** Only signing in downloads a program, so one a bundle newly pins is missing. */
+async function downloadProgram(page: Page, provider: ProviderId) {
+  const name = PROVIDER_NAMES[provider]
+  console.log(`Downloading the version of ${name} this bundle uses…`)
+  await send(page, {type: 'provider.download-again', provider}, z.unknown())
+
+  const until = Date.now() + LONG_WAIT_MS
+
+  while (Date.now() < until) {
+    const {status, program} = await lookAt(page, provider)
+
+    if (program?.state === 'download-failed') {
+      fail(`${name} didn’t download: ${program.message}`)
+    }
+
+    if (status === 'ready' && program === null) return
+
+    await Bun.sleep(500)
+  }
+
+  fail(`timed out downloading ${name}`)
+}
+
+async function replyFrom(page: Page, provider: ProviderId) {
+  const name = PROVIDER_NAMES[provider]
+  const {model} = await lookAt(page, provider)
+
+  if (!model) return fail(`${name} lists no Models`)
+
+  const tree = await send(page, {type: 'tree.create'}, TreeSchema)
+
+  await send(
+    page,
+    {
+      type: 'prompt.send',
+      treeId: tree.id,
+      parentReplyId: null,
+      text: `Reply with only the word ${WORD}.`,
+      model: {provider, model: model.id},
+    },
+    z.unknown()
+  )
+
+  const reply = await waitFor(`${name}'s Reply`, async () => {
+    const {replies} = await send(
+      page,
+      {type: 'tree.turns', treeId: tree.id},
+      TreeTurnsResult
+    )
+
+    return replies.find(found => found.status !== 'streaming') ?? null
+  })
+
+  await send(page, {type: 'trees.delete', treeIds: [tree.id]}, z.unknown())
+
+  return reply
+}
+
+export async function requireReply(
+  page: Page,
+  provider: ProviderId,
+  onSignedIn: () => void
+) {
+  const name = PROVIDER_NAMES[provider]
+  let reply = await replyFrom(page, provider)
+
+  if (reply.failure?.code === 'program-wont-start') {
+    await downloadProgram(page, provider)
+    reply = await replyFrom(page, provider)
+  }
+
+  if (reply.failure?.code === 'signed-out') {
+    await connectAll(page, onSignedIn)
+    reply = await replyFrom(page, provider)
+  }
+
+  const said = JSON.stringify(reply.content)
+
+  if (reply.status !== 'complete' || !said.includes(WORD)) {
+    fail(
+      `${name}'s Reply is ${reply.status}: ${said} ${JSON.stringify(reply.failure)}`
+    )
+  }
+
+  console.log(`${name} answered.`)
+}
