@@ -131,13 +131,14 @@ export async function connectAll(page: Page, onSignedIn: () => void) {
   let asked = false
 
   for (const provider of ProviderIdSchema.options) {
-    if (await waitUntilConnected(page, provider)) asked = true
+    if (!(await waitUntilConnected(page, provider))) continue
+
+    asked = true
+    // Before the next wait, so a run that ends there keeps this sign-in.
+    onSignedIn()
   }
 
-  if (!asked) return
-
-  onSignedIn()
-  console.log('Both Providers are connected.')
+  if (asked) console.log('Both Providers are connected.')
 }
 
 /** Only signing in downloads a program, so one a bundle newly pins is missing. */
