@@ -1,4 +1,3 @@
-/** The packaged test app the live tests run: opening it and closing it. */
 import type {ChildProcess} from 'node:child_process'
 
 import {spawn} from 'node:child_process'
@@ -16,6 +15,24 @@ export function fail(message: string): never {
   process.exit(1)
 }
 
+function processOf(pid: number) {
+  const {stdout} = Bun.spawnSync([
+    'ps',
+    '-o',
+    'ppid=',
+    '-o',
+    'command=',
+    '-p',
+    String(pid),
+  ])
+
+  const [, parent, command] = /^\s*(\d+)\s+(.*)/.exec(stdout.toString()) ?? []
+
+  return parent === undefined || command === undefined
+    ? null
+    : {parent: Number(parent), command}
+}
+
 /** The test app holding this data folder, from Chromium's `<host>-<pid>` lock. */
 function runningApp(userData: string) {
   let lock: string
@@ -27,37 +44,36 @@ function runningApp(userData: string) {
   }
 
   const pid = Number(lock.slice(lock.lastIndexOf('-') + 1))
-
-  const found = Bun.spawnSync([
-    'ps',
-    '-o',
-    'ppid=',
-    '-o',
-    'command=',
-    '-p',
-    String(pid),
-  ])
-
-  const [, parent, command] =
-    /^\s*(\d+)\s+(.*)/.exec(found.stdout.toString()) ?? []
+  const found = processOf(pid)
 
   // A crash leaves the lock behind, and its pid can go to any other program.
-  if (!command?.includes('/shell/out/test/')) return null
-
-  return {pid, orphaned: parent === '1'}
+  return found?.command.includes('/shell/out/test/')
+    ? {pid, parent: found.parent}
+    : null
 }
 
-/** A run killed outright leaves its app open, holding the data folder. */
+/**
+ * What a killed run left: the app, or the live tests script with the app under
+ * it when only the release was killed. Orphans go to process 1.
+ */
+function leftoverOf({pid, parent}: {pid: number; parent: number}) {
+  if (parent === 1) return pid
+
+  return processOf(parent)?.parent === 1 ? parent : null
+}
+
 export async function closeLeftoverApp(userData: string) {
   const running = runningApp(userData)
 
   if (!running) return
 
-  if (!running.orphaned) {
+  const leftover = leftoverOf(running)
+
+  if (leftover === null) {
     fail('another live test is running on this machine. Wait for it to end.')
   }
 
-  process.kill(running.pid, 'SIGTERM')
+  process.kill(leftover, 'SIGTERM')
 
   const until = Date.now() + CLOSE_MS
 

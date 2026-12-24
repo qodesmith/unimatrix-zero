@@ -1,7 +1,3 @@
-/**
- * What the live tests ask of the open app: each Provider connected, and a
- * Reply.
- */
 import type {Command} from '@uz/contract/commands'
 import type {ProviderId} from '@uz/contract/providers'
 import type {Page} from 'playwright'
@@ -19,8 +15,12 @@ const PERSON_OR_DOWNLOAD_MINUTES = 15
 const LONG_WAIT_MS = PERSON_OR_DOWNLOAD_MINUTES * 60_000
 const WORD = 'HERON'
 
-export async function waitFor<T>(what: string, check: () => Promise<T | null>) {
-  const until = Date.now() + WAIT_MS
+export async function waitFor<T>(
+  what: string,
+  check: () => Promise<T | null>,
+  limitMs = WAIT_MS
+) {
+  const until = Date.now() + limitMs
 
   while (Date.now() < until) {
     const found = await check()
@@ -70,7 +70,7 @@ async function lookAt(page: Page, provider: ProviderId) {
 }
 
 /** Resolves to whether a person had to sign in. */
-async function connected(page: Page, provider: ProviderId) {
+async function waitUntilConnected(page: Page, provider: ProviderId) {
   const name = PROVIDER_NAMES[provider]
   let until = Date.now() + WAIT_MS
   let asked = false
@@ -103,7 +103,7 @@ export async function connectAll(page: Page, onSignedIn: () => void) {
   let asked = false
 
   for (const provider of ProviderIdSchema.options) {
-    if (await connected(page, provider)) asked = true
+    if (await waitUntilConnected(page, provider)) asked = true
   }
 
   if (!asked) return
@@ -118,21 +118,23 @@ async function downloadProgram(page: Page, provider: ProviderId) {
   console.log(`Downloading the version of ${name} this bundle uses…`)
   await send(page, {type: 'provider.download-again', provider}, z.unknown())
 
-  const until = Date.now() + LONG_WAIT_MS
+  await waitFor(
+    `${name} to download`,
+    async () => {
+      const {status, program} = await lookAt(page, provider)
 
-  while (Date.now() < until) {
-    const {status, program} = await lookAt(page, provider)
+      if (program?.state === 'download-failed') {
+        fail(`${name} didn’t download: ${program.message}`)
+      }
 
-    if (program?.state === 'download-failed') {
-      fail(`${name} didn’t download: ${program.message}`)
-    }
+      if (program?.state === 'still-wont-start' || status === 'failed') {
+        fail(`${name} downloaded, but won’t start.`)
+      }
 
-    if (status === 'ready' && program === null) return
-
-    await Bun.sleep(500)
-  }
-
-  fail(`timed out downloading ${name}`)
+      return status === 'ready' && program === null ? true : null
+    },
+    LONG_WAIT_MS
+  )
 }
 
 async function replyFrom(page: Page, provider: ProviderId) {

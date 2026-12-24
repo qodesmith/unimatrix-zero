@@ -38,6 +38,10 @@ if (process.platform === 'win32') fail('releases are made on a Mac.')
 
 const bundle = path.resolve(values.bundle)
 const {version} = infoIn(bundle)
+const migrations = migrationsIn(bundle)
+
+if (migrations.length === 0) fail(`found no migrations in ${version}.`)
+
 const userData = liveTestsUserData()
 
 await closeLeftoverApp(userData)
@@ -64,7 +68,7 @@ await closeLeftoverApp(userData)
 // A record left by an earlier run would let the loader pick another bundle.
 fs.rmSync(bundles, {recursive: true, force: true})
 
-if (resetDatabase(userData, migrationsIn(bundle)) === 'newer') {
+if (resetDatabase(userData, migrations) === 'newer') {
   console.log(
     `The saved sign-ins are from a newer version than ${version}, which can’t open them, so both Providers have to be connected again.`
   )
