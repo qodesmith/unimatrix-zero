@@ -1,11 +1,15 @@
 import type {Command} from '@uz/contract/commands'
 import type {ProviderId} from '@uz/contract/providers'
-import type {Page} from 'playwright'
 
 import {PROVIDER_NAMES, ProviderIdSchema} from '@uz/contract/providers'
 import {z} from 'zod'
 
 import {fail} from './release-live-app.ts'
+
+/** Playwright's page of the app window. */
+interface AppPage {
+  evaluate: (script: string) => Promise<z.core.util.JSONType>
+}
 
 const WAIT_MS = 120_000
 const PERSON_OR_DOWNLOAD_MINUTES = 15
@@ -37,7 +41,7 @@ const Turns = z.looseObject({
     z.looseObject({
       status: z.string(),
       content: z.array(z.unknown()),
-      failure: z.looseObject({code: z.string().optional()}).optional(),
+      failure: z.looseObject({code: z.string().optional()}).nullable(),
     })
   ),
 })
@@ -62,7 +66,7 @@ export async function waitFor<T>(
 
 const OutcomeSchema = z.object({ok: z.literal(true), value: z.unknown()})
 
-async function send<T>(page: Page, command: Command, result: z.ZodType<T>) {
+async function send<T>(page: AppPage, command: Command, result: z.ZodType<T>) {
   const outcome = OutcomeSchema.safeParse(
     await page.evaluate(`window.uz.send(${JSON.stringify(command)})`)
   )
@@ -85,7 +89,7 @@ export function providerIn(snapshot: unknown, provider: ProviderId) {
   }
 }
 
-async function lookAt(page: Page, provider: ProviderId) {
+async function lookAt(page: AppPage, provider: ProviderId) {
   const snapshot = await page.evaluate(`new Promise(resolve => {
     const stop = window.uz.subscribe(event => {
       if (event.type !== 'SNAPSHOT') return
@@ -98,7 +102,7 @@ async function lookAt(page: Page, provider: ProviderId) {
 }
 
 /** Resolves to whether a person had to sign in. */
-async function waitUntilConnected(page: Page, provider: ProviderId) {
+async function waitUntilConnected(page: AppPage, provider: ProviderId) {
   const name = PROVIDER_NAMES[provider]
   let until = Date.now() + WAIT_MS
   let asked = false
@@ -127,7 +131,7 @@ async function waitUntilConnected(page: Page, provider: ProviderId) {
   )
 }
 
-export async function connectAll(page: Page, onSignedIn: () => void) {
+export async function connectAll(page: AppPage, onSignedIn: () => void) {
   let asked = false
 
   for (const provider of ProviderIdSchema.options) {
@@ -142,7 +146,7 @@ export async function connectAll(page: Page, onSignedIn: () => void) {
 }
 
 /** Only signing in downloads a program, so one a bundle newly pins is missing. */
-async function downloadProgram(page: Page, provider: ProviderId) {
+async function downloadProgram(page: AppPage, provider: ProviderId) {
   const name = PROVIDER_NAMES[provider]
   console.log(`Downloading the version of ${name} this bundle uses…`)
   await send(page, {type: 'provider.download-again', provider}, z.unknown())
@@ -166,7 +170,7 @@ async function downloadProgram(page: Page, provider: ProviderId) {
   )
 }
 
-async function replyFrom(page: Page, provider: ProviderId) {
+async function replyFrom(page: AppPage, provider: ProviderId) {
   const name = PROVIDER_NAMES[provider]
   const {model} = await lookAt(page, provider)
 
@@ -202,7 +206,7 @@ async function replyFrom(page: Page, provider: ProviderId) {
 }
 
 export async function requireReply(
-  page: Page,
+  page: AppPage,
   provider: ProviderId,
   onSignedIn: () => void
 ) {
