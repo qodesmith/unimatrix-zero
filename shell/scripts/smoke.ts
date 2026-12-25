@@ -186,6 +186,8 @@ const app = spawn(executable, [], {
   detached: process.platform !== 'win32',
 })
 
+app.on('error', error => fail(`the app didn’t start: ${error.message}`))
+
 function stop() {
   if (app.exitCode !== null || app.pid === undefined) return
 

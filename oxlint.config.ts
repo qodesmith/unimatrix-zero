@@ -168,8 +168,17 @@ const config = {
       },
     },
     {
+      files: ['app/**', 'shared/**', 'shell/src/**'],
+      excludeFiles: ['**/*.test.*', '**/modules/test-*/**'],
+      rules: {
+        'bun/no-console-window-flash': 'error',
+      },
+    },
+    {
       files: ['**/*.test.*'],
       rules: {
+        // Vitest fails the run on an error nothing listens for.
+        'bun/no-unhandled-emitter-errors': 'off',
         'max-lines': 'off',
         'no-empty-function': 'off',
         'typescript/no-unsafe-type-assertion': 'off',
@@ -424,6 +433,8 @@ const config = {
       'error',
       {additionalTestBlockFunctions: ['it', 'it.for']},
     ],
+
+    'bun/no-unhandled-emitter-errors': 'error',
 
     'uz/module-boundaries': 'error',
     'uz/no-excluded-shadcn': 'error',
