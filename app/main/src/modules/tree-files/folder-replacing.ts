@@ -99,8 +99,8 @@ export function replaceFolders(
   try {
     fs.writeFileSync(path.join(aside, REPLACED_MARKER), '')
   } catch {
-    // Without it, a quit before the folder is removed puts the old files back
-    // under the new rows.
+    // Without it, the old files go back under the new rows if the folder is
+    // still here at the next launch, Prompt or Restore.
   }
 }
 

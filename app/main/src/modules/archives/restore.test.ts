@@ -221,6 +221,10 @@ function rewritten(
   return target
 }
 
+afterEach(() => {
+  vi.restoreAllMocks()
+})
+
 describe('restoring a Tree', () => {
   it('brings a deleted Tree back under its own ids: its Turns, each attachment under every name with its shrunk copy, its Snapshots and large files, its exact session and Compaction, its own Skill switches, and an Extraction read again', async () => {
     const computer = archiveComputer()
@@ -1063,10 +1067,6 @@ async function changedTree(computer: ArchiveComputer, title: string) {
 }
 
 describe('a Tree whose files another program is using', () => {
-  afterEach(() => {
-    vi.restoreAllMocks()
-  })
-
   it('gets its archived files once the program lets go', async () => {
     const computer = archiveComputer()
     const {treeId, replyId, file} = await changedTree(computer, 'Budget')
@@ -1181,6 +1181,9 @@ describe('a Tree whose files another program is using', () => {
         folder: fs.mkdtempSync(path.join(os.tmpdir(), 'uz-linked-')),
       })
     ).rejects.toThrow(refused)
+    await expect(
+      computer.treeFiles.putThreadInFolder(treeId, mine)
+    ).rejects.toThrow(refused)
 
     vi.restoreAllMocks()
     computer.treeFiles.clearUnfinishedRestores()
@@ -1256,8 +1259,6 @@ it('leaves a Tree switched to Keep mine alone on another try, after Use archived
     restore.restore({...request, useArchived: [treeId]})
   ).rejects.toThrow(/“Budget”, so it wasn’t fully restored/u)
 
-  vi.restoreAllMocks()
-
   expect(await restore.restore({...request, useArchived: []})).toEqual({
     restored: 0,
   })
@@ -1292,8 +1293,6 @@ it('names every Tree when an attachment stays locked while it is unzipped, and r
     /(?=.*“Photo”)(?=.*“Plain”).*so they weren’t fully restored/u
   )
   expect(computer.trees.list()).toEqual([])
-
-  vi.restoreAllMocks()
 })
 
 it('offers a Tree an earlier Restore left without its files, though its Turns match, and brings them back', async () => {
