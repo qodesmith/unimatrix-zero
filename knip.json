@@ -44,7 +44,7 @@
     }
   },
   "ignoreDependencies": ["electron", "original-fs"],
-  "ignoreBinaries": ["reg", "hdiutil"],
+  "ignoreBinaries": ["reg", "hdiutil", "lint"],
   "ignoreIssues": {
     "app/renderer/package.json": ["subpaths"]
   }

@@ -1,7 +1,4 @@
-import type {OxlintConfig} from 'oxlint'
-
 // oxlint-disable max-lines -- a split list hides which rules are on
-import {defineConfig} from 'oxlint'
 
 const NO_AI_LIBRARY = {
   group: [
@@ -40,14 +37,10 @@ const CAPABILITIES_TABLE = {
     'The UI branches on a status’s capabilities, never on a Provider’s name (PRD §21). Fakes and tests take the table from test-providers.',
 }
 
-type RestrictedImports = NonNullable<
-  OxlintConfig['rules']
->['no-restricted-imports']
-
 function restrictedImports(input: {
   vendorSdk: boolean
   capabilitiesTable: boolean
-}): RestrictedImports {
+}) {
   const {vendorSdk, capabilitiesTable} = input
 
   return [
@@ -63,7 +56,7 @@ function restrictedImports(input: {
   ]
 }
 
-const config: OxlintConfig = {
+const config = {
   ignorePatterns: [
     '**/dist/**',
     '**/.tsout/**',
@@ -426,6 +419,12 @@ const config: OxlintConfig = {
     'promise/param-names': 'error',
     'promise/prefer-catch': 'error',
 
+    // Bun doesn't see that an `it` made with `test.extend(...)` is a test.
+    'vitest/no-standalone-expect': [
+      'error',
+      {additionalTestBlockFunctions: ['it', 'it.for']},
+    ],
+
     'uz/module-boundaries': 'error',
     'uz/no-excluded-shadcn': 'error',
     'uz/no-fixture-assertion': 'error',
@@ -452,4 +451,4 @@ const config: OxlintConfig = {
   },
 }
 
-export default defineConfig(config)
+export default config

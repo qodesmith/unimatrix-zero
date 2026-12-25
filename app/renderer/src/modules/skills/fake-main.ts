@@ -298,34 +298,36 @@ export function fakeMain(saved: Saved = {}) {
     }
   }
 
+  async function send(command: Command) {
+    sent.push(command)
+
+    if (saved.refuses?.includes(command.type)) {
+      return {
+        ok: false,
+        error: {code: 'handler-failed', message: 'The disk is full.'},
+      }
+    }
+
+    if (command.type === 'tree.own-skills') {
+      const skills = ownScans.length > 1 ? ownScans.shift() : ownScans[0]
+
+      return {ok: true, value: {skills: skills ?? []}}
+    }
+
+    if (TREE_SWITCHES.has(command.type)) {
+      return {ok: true, value: {clashes: saved.clashes ?? []}}
+    }
+
+    if (!isLibraryCommand(command)) {
+      throw new Error(`Not faked: ${command.type}`)
+    }
+
+    return answer(command)
+  }
+
   const bridge: Bridge = {
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a test fake: each answer matches its command by hand
-    send: (async (command: Command) => {
-      sent.push(command)
-
-      if (saved.refuses?.includes(command.type)) {
-        return {
-          ok: false,
-          error: {code: 'handler-failed', message: 'The disk is full.'},
-        }
-      }
-
-      if (command.type === 'tree.own-skills') {
-        const skills = ownScans.length > 1 ? ownScans.shift() : ownScans[0]
-
-        return {ok: true, value: {skills: skills ?? []}}
-      }
-
-      if (TREE_SWITCHES.has(command.type)) {
-        return {ok: true, value: {clashes: saved.clashes ?? []}}
-      }
-
-      if (!isLibraryCommand(command)) {
-        throw new Error(`Not faked: ${command.type}`)
-      }
-
-      return answer(command)
-    }) as Bridge['send'],
+    send: send as Bridge['send'],
     subscribe: listener => {
       listeners.add(listener)
       listener({

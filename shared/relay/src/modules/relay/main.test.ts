@@ -128,7 +128,7 @@ function relay(options: {allow?: boolean} = {}) {
     MANIFEST_URL,
   }
 
-  async function send(body: string, method = 'POST') {
+  async function send(body: string, method: 'POST' | 'PUT' = 'POST') {
     const request = new Request('https://relay.example.com/', {
       method,
       body,

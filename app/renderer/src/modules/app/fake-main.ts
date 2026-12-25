@@ -358,58 +358,61 @@ export function fakeMain(saved: Saved = {}) {
     return {ok: true, value: {}} as const
   }
 
+  // oxlint-disable-next-line complexity -- a test fake: one case per kind of command
+  async function send(command: Command) {
+    sent.push(command)
+
+    if (command.type === 'attachment.add') {
+      return {ok: true, value: {attachment: keep(command)}}
+    }
+
+    if (command.type === 'usage.refresh') return usage.refresh(command)
+
+    if (command.type === 'snapshots.download-again') {
+      return {ok: true, value: {}}
+    }
+
+    if (isTreePanelCommand(command)) return answerTreePanel(command)
+
+    if (isTreesCommand(command)) return answerTrees(command)
+
+    if (isMcpServerCommand(command)) return answerMcpServers(command)
+
+    if (isSkillCommand(command)) return answerSkills.answer(command)
+
+    if (command.type === 'reply.answer-admin-ask')
+      return answerAdminAsk(command)
+
+    if (isTreeFileCommand(command)) return answerTreeFile(command)
+
+    if (isLinkedFolderCommand(command)) return answerLinkedFolder(command)
+
+    if (isExportCommand(command)) return answerExport(command)
+
+    if (isArchiveCommand(command)) return answerArchive(command)
+
+    if (isSummaryCommand(command)) return answerSummary(command)
+
+    if (command.type === 'image.load') {
+      return {ok: true, value: {dataUrl: 'data:image/png;base64,'}}
+    }
+
+    if (isLibraryCommand(command)) return changeLibrary(command)
+
+    if (isThemeCommand(command)) return answerTheme(command)
+
+    if (isStorageCommand(command)) return answerStorage(command)
+
+    if (isDiagnosticsCommand(command)) return answerDiagnostics(command)
+
+    if (isReportCommand(command)) return answerReport(command)
+
+    return answer(command)
+  }
+
   const bridge: Bridge = {
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion, complexity -- a test fake: one case per kind of command, each answer matched to its command by hand
-    send: (async (command: Command) => {
-      sent.push(command)
-
-      if (command.type === 'attachment.add') {
-        return {ok: true, value: {attachment: keep(command)}}
-      }
-
-      if (command.type === 'usage.refresh') return usage.refresh(command)
-
-      if (command.type === 'snapshots.download-again') {
-        return {ok: true, value: {}}
-      }
-
-      if (isTreePanelCommand(command)) return answerTreePanel(command)
-
-      if (isTreesCommand(command)) return answerTrees(command)
-
-      if (isMcpServerCommand(command)) return answerMcpServers(command)
-
-      if (isSkillCommand(command)) return answerSkills.answer(command)
-
-      if (command.type === 'reply.answer-admin-ask')
-        return answerAdminAsk(command)
-
-      if (isTreeFileCommand(command)) return answerTreeFile(command)
-
-      if (isLinkedFolderCommand(command)) return answerLinkedFolder(command)
-
-      if (isExportCommand(command)) return answerExport(command)
-
-      if (isArchiveCommand(command)) return answerArchive(command)
-
-      if (isSummaryCommand(command)) return answerSummary(command)
-
-      if (command.type === 'image.load') {
-        return {ok: true, value: {dataUrl: 'data:image/png;base64,'}}
-      }
-
-      if (isLibraryCommand(command)) return changeLibrary(command)
-
-      if (isThemeCommand(command)) return answerTheme(command)
-
-      if (isStorageCommand(command)) return answerStorage(command)
-
-      if (isDiagnosticsCommand(command)) return answerDiagnostics(command)
-
-      if (isReportCommand(command)) return answerReport(command)
-
-      return answer(command)
-    }) as Bridge['send'],
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a test fake: each answer matches its command by hand
+    send: send as Bridge['send'],
     subscribe: listener => {
       listeners.add(listener)
       listener({

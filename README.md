@@ -59,11 +59,11 @@ Every color, radius and font in the UI is a Theme token (ADR 0009): the Hearth l
 
 ## Linting
 
-`oxlint.config.ts` turns on oxlint's `correctness`, `suspicious` and `perf` categories, lists every other rule it sets one entry per rule, and is type-aware, with warnings failing the run. Beside oxlint's own plugins it loads two JS plugins: `uz` (`tooling/oxlint/uz/`: module boundaries, `.tsx` under `ui/`, Theme-token colors, controls from shadcn on Base UI, the shadcn components we keep out, no React Server Components directives (`'use client'`, `'use server'`), and tests that assert on their own fixtures) and `anti-slop` (`tooling/oxlint/anti-slop/`, a copy of [dmmulroy/anti-slop](https://github.com/dmmulroy/anti-slop) installed by the `install-anti-slop` skill; its `UPSTREAM.md` names the source commit). Each `uz` rule has a test beside it that runs the real oxlint over fixtures.
+`bun lint` reads `oxlint.config.ts`, which turns on the `correctness`, `suspicious` and `perf` categories, lists every other rule it sets one entry per rule, and is type-aware, with warnings failing the run. Beside Bun's built-in plugins it loads two JS plugins: `uz` (`tooling/oxlint/uz/`: module boundaries, `.tsx` under `ui/`, Theme-token colors, controls from shadcn on Base UI, the shadcn components we keep out, no React Server Components directives (`'use client'`, `'use server'`), and tests that assert on their own fixtures) and `anti-slop` (`tooling/oxlint/anti-slop/`, a copy of [dmmulroy/anti-slop](https://github.com/dmmulroy/anti-slop) installed by the `install-anti-slop` skill; its `UPSTREAM.md` names the source commit). Each `uz` rule has a test beside it that runs the real `bun lint` over fixtures.
 
 A disable comment carries its reason after `--`, and one that no longer suppresses anything fails the run. The `lint-fixing` skill has the fixes for the rules whose obvious fix is wrong.
 
-oxlint ships new rules most weeks. `reviewed-oxlint-version` in `package.json` names the release whose rule changes someone read, and `bun run lint` fails when the installed oxlint differs. After a bump, read the release notes since that version (`gh release list -R oxc-project/oxc | grep oxlint_v`), turn on what fits, pin tooling's `@oxlint/plugins` to the same version, and update the field.
+The rules come with Bun, so a Bun upgrade can add or change them. When you move `.bun-version`, read the release's lint changes and turn on what fits. `bun lint` runs the package's `lint` script, so to lint alone, or with flags, run `bun lint --no-script`. The custom rules take their types and helpers from `@oxlint/plugins`.
 
 ## Releases
 

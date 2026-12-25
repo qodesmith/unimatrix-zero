@@ -4,9 +4,6 @@ import {tmpdir} from 'node:os'
 import path from 'node:path'
 import {z} from 'zod'
 
-const repo = path.resolve(import.meta.dirname, '../..')
-const oxlint = path.join(repo, 'node_modules/oxlint/bin/oxlint')
-
 const Report = z.looseObject({
   diagnostics: z.array(
     z.looseObject({code: z.string(), message: z.string(), filename: z.string()})
@@ -38,10 +35,9 @@ export function lintFixture(
     writeFileSync(path.join(dir, file), text)
   }
 
-  // Not `process.execPath`: under Electron's Node, oxlint dies with SIGTRAP once it loads a JS plugin.
   const result = spawnSync(
-    'node',
-    [oxlint, '-f', 'json', ...Object.keys(files)],
+    'bun',
+    ['lint', '-f', 'json', ...Object.keys(files)],
     {cwd: dir, encoding: 'utf8'}
   )
 
@@ -50,7 +46,9 @@ export function lintFixture(
   try {
     return Report.parse(JSON.parse(result.stdout)).diagnostics
   } catch {
-    throw new Error(`oxlint gave no report:\n${result.stdout}${result.stderr}`)
+    throw new Error(
+      `bun lint gave no report:\n${result.stdout}${result.stderr}`
+    )
   }
 }
 

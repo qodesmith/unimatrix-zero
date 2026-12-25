@@ -1,6 +1,6 @@
 ---
 name: lint-fixing
-description: 'Use when an oxlint error has a gotcha the obvious fix misses: complexity, max-lines, no-unsafe-type-assertion, promise-function-async, switch-exhaustiveness-check, unbound-method, or any anti-slop rule.'
+description: 'Use when a lint error has a gotcha the obvious fix misses: complexity, max-lines, no-unsafe-type-assertion, promise-function-async, switch-exhaustiveness-check, unbound-method, or any anti-slop rule.'
 ---
 
 # Lint fixing
