@@ -63,7 +63,7 @@ Every color, radius and font in the UI is a Theme token (ADR 0009): the Hearth l
 
 A disable comment carries its reason after `--`, and one that no longer suppresses anything fails the run. The `lint-fixing` skill has the fixes for the rules whose obvious fix is wrong.
 
-The rules come with Bun, so a Bun upgrade can add or change them. When you move `.bun-version`, read the release's lint changes and turn on what fits. `bun run lint:code` runs the linter alone, and takes files and flags. The custom rules take their types and helpers from `@oxlint/plugins`.
+The rules come with Bun, so a Bun upgrade can add or change them. When you move `.bun-version`, read the release's lint changes and turn on what fits. `bun run lint:code` runs the linter alone, and takes files and flags. The custom rules take their types and helpers from `@oxlint/plugins`. Nothing ties its pin to Bun's version: move it when a custom rule or an anti-slop update needs a newer one.
 
 ## Releases
 
