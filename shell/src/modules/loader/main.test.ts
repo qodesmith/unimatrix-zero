@@ -376,6 +376,23 @@ describe('a file another program holds open', () => {
     )
   })
 
+  it('still puts the database back after trying another version while it stayed locked', async () => {
+    await updateDownloaded()
+    await downloaded(infoOf('1.0.5'))
+    updateMigrates()
+    hold(databaseFile())
+
+    expect(choose()?.info.version).toBe('1.0.5')
+
+    recordTrying(bundles, '1.0.5')
+    letGo()
+    choose()
+
+    expect(fs.readFileSync(databaseFile(), 'utf8')).toBe(
+      'before 1.1.0 migrated'
+    )
+  })
+
   it('leaves the database alone once a version opened it as it was', async () => {
     await updateDownloaded()
     updateMigrates()
@@ -386,6 +403,22 @@ describe('a file another program holds open', () => {
     choose()
 
     expect(fs.readFileSync(databaseFile(), 'utf8')).toBe('migrated by 1.1.0')
+  })
+
+  it('keeps the good version when a later write is cut short', async () => {
+    await updateDownloaded()
+    hold(launchesFile())
+    recordGood(bundles, '1.1.0')
+    const write = fs.writeFileSync
+    vi.spyOn(fs, 'writeFileSync').mockImplementation(file => {
+      write(file, '{"good": "1.')
+      throw new Error('disk full')
+    })
+
+    expect(() => {
+      recordTrying(bundles, '1.2.0')
+    }).toThrow('disk full')
+    expect(readLaunches(bundles)?.good).toBe('1.1.0')
   })
 
   it('reads launches.json when an older shell left the incoming file cut short', async () => {

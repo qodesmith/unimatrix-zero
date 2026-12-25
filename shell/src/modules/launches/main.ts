@@ -187,7 +187,10 @@ export function recordTrying(bundlesDir: string, version: string) {
 
   if (version === launches.good) return
 
-  writeLaunches(bundlesDir, {...launches, trying: {version, restore: null}})
+  // A restore still pending here is a `putBack` that failed on this launch.
+  const restore = launches.trying?.restore ?? null
+
+  writeLaunches(bundlesDir, {...launches, trying: {version, restore}})
 }
 
 export function recordMigrating(
