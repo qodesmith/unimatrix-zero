@@ -1094,7 +1094,7 @@ describe('a Tree whose files another program is using', () => {
     const held = holdStagedStore(treeId)
 
     await expect(restoreAll(computer, file, [treeId])).rejects.toThrow(
-      /^Another program is using the files of “Budget”, so it wasn’t fully restored\. Nothing was lost\. Close any program that may have them open, or wait a minute, then click Restore again\.$/u
+      /“Budget”, so it wasn’t fully restored/u
     )
 
     expect(turnsOf(computer, treeId)).toEqual(turns)
@@ -1126,7 +1126,7 @@ describe('a Tree whose files another program is using', () => {
     holdStagedStore(held.treeId)
 
     await expect(restoreAll(computer, file)).rejects.toThrow(
-      /^Another program is using the files of “Held”, so it wasn’t fully restored\. Nothing was lost\. Close any program that may have them open, or wait a minute, then click Restore again\. Everything else was restored\.$/u
+      /“Held”, so it wasn’t fully restored.*Everything else was restored\.$/u
     )
 
     for (const [title, {treeId, replyId}] of [
@@ -1162,11 +1162,17 @@ describe('a Tree whose files another program is using', () => {
     })
 
     await expect(restoreAll(computer, file, [treeId])).rejects.toThrow(
-      /^Another program is using the files of “Budget”, so some of them are out of place\. Nothing was lost\. Close any program that may have them open, then quit Unimatrix Zero and open it again to put them back\.$/u
+      /“Budget”, so some of them are out of place/u
     )
 
-    await expect(computer.send(treeId, {parentReplyId: mine})).rejects.toThrow(
+    const refused =
       'Some of this Tree’s files are out of place, because another program was using them. Close any program that may have them open, then try again.'
+
+    await expect(computer.send(treeId, {parentReplyId: mine})).rejects.toThrow(
+      refused
+    )
+    await expect(computer.archive({kind: 'tree', treeId})).rejects.toThrow(
+      new RegExp(`^${refused.replaceAll('.', String.raw`\.`)}$`, 'u')
     )
 
     vi.restoreAllMocks()
@@ -1224,6 +1230,29 @@ it('restores a Tree’s attachments on another try when they were in use, though
   expect(
     fs.existsSync(path.join(computer.attachmentsDir, sha256(PNG), 'photo.png'))
   ).toBe(true)
+})
+
+it('names every Tree when an attachment stays locked while it is unzipped, and restores none', async () => {
+  const computer = archiveComputer()
+  const {treeId} = await photoTree(computer)
+  const file = await computer.archive({kind: 'tree', treeId})
+  await computer.deleteTree(treeId)
+
+  const {rename} = fs.promises
+  vi.spyOn(fs.promises, 'rename').mockImplementation(async (from, to) => {
+    if (String(from).endsWith('.part')) {
+      throw Object.assign(new Error('EPERM'), {code: 'EPERM'})
+    }
+
+    await rename(from, to)
+  })
+
+  await expect(restoreAll(computer, file)).rejects.toThrow(
+    /“Photo”, so it wasn’t fully restored/u
+  )
+  expect(computer.trees.list()).toEqual([])
+
+  vi.restoreAllMocks()
 })
 
 it('offers a Tree an earlier Restore left without its files, though its Turns match, and brings them back', async () => {

@@ -52,14 +52,18 @@ function kindOf({error}: RestoreFailure) {
 }
 
 /** The one message the user sees for every Tree a Restore couldn't finish. */
-export function restoreFailure(failures: RestoreFailure[], restored: number) {
+export function restoreFailure(
+  failures: RestoreFailure[],
+  restored: {trees: number; settings: boolean}
+) {
   const lines = [leftAside, inUse, replying, unexpected].flatMap(line => {
     const those = failures.filter(failure => kindOf(failure) === line)
 
     return those.length > 0 ? [line(those)] : []
   })
 
-  if (restored > 0) lines.push('Everything else was restored.')
+  if (restored.trees > 0) lines.push('Everything else was restored.')
+  else if (restored.settings) lines.push('The Settings were restored.')
 
   return new Error(lines.join(' '))
 }

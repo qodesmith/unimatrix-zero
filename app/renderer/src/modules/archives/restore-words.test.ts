@@ -139,7 +139,7 @@ describe('the choice for a Tree that differs', () => {
     )
     expect(keepMineLine(linked)).toBe('Leaves your Tree as it is.')
     expect(archivedChoiceLine(linked)).toBe(
-      'Brings back the earlier versions of its files. None of yours are deleted.'
+      'Brings back its earlier Snapshots. None of your files are deleted.'
     )
   })
 

@@ -1,5 +1,6 @@
 import type {Attachments} from '#modules/attachments/main'
 import type {TreeFiles} from '#modules/tree-files/main'
+import type {Missing} from './compare'
 import type {ArchivedTree} from './format'
 import type {ArchiveReader} from './reader'
 
@@ -10,6 +11,7 @@ import path from 'node:path'
 import {checkLargeFile} from './checks'
 import {ARCHIVE_PATHS} from './format'
 import {UnreadableArchive} from './reader'
+import {restoreFailure} from './restore-failures'
 
 const OWN_REFS = 'refs/uz/'
 
@@ -66,7 +68,7 @@ function largeFilesIn(reader: ArchiveReader, treeId: string) {
 }
 
 /** A bundle with any ref outside the app's own is refused whole. */
-export async function stageStore(
+async function stageStore(
   reader: ArchiveReader,
   treeFiles: Staging,
   tree: ArchivedTree,
@@ -106,6 +108,22 @@ export async function stageStore(
   )
 }
 
+/** A locked file costs only its own Tree, so it is returned, not thrown. */
+export async function stagedOrLocked(
+  reader: ArchiveReader,
+  treeFiles: Staging,
+  tree: ArchivedTree,
+  folder: string
+) {
+  try {
+    return await stageStore(reader, treeFiles, tree, folder)
+  } catch (error) {
+    if (error instanceof Error && isLocked(error)) return error
+
+    throw error
+  }
+}
+
 type ShrunkCopy = NonNullable<ArchivedTree['attachments'][number]['shrunk']>
 
 export interface StagedAttachments {
@@ -125,7 +143,7 @@ async function unzipUnder(
   return target
 }
 
-export async function stageAttachments(
+async function stageAttachments(
   reader: ArchiveReader,
   trees: ArchivedTree[],
   folder: string
@@ -171,8 +189,26 @@ export async function stageAttachments(
   return result
 }
 
+/** A file still locked here stops every Tree, before anything is written. */
+export async function stageAttachmentsOrFail(
+  reader: ArchiveReader,
+  trees: ArchivedTree[],
+  folder: string
+) {
+  try {
+    return await stageAttachments(reader, trees, folder)
+  } catch (error) {
+    if (!(error instanceof Error && isLocked(error))) throw error
+
+    throw restoreFailure(
+      trees.map(tree => ({tree, error})),
+      {trees: 0, settings: false}
+    )
+  }
+}
+
 /** What the Archive holds of each Tree and this computer lacks. */
-export async function treesLackingFiles(
+export async function treesLacking(
   reader: ArchiveReader,
   trees: ArchivedTree[],
   {
@@ -203,7 +239,7 @@ export async function treesLackingFiles(
     )
   }
 
-  const lacking = new Map<string, 'files' | 'attachments'>()
+  const lacking = new Map<string, Missing>()
 
   for (const tree of trees) {
     const archived = {

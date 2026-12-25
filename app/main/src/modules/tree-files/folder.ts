@@ -49,7 +49,10 @@ export function branchFoldersOf(userData: string, treeId: string) {
   }
 }
 
-/** Every folder that holds a Tree's files, a Linked folder apart. */
+/**
+ * Every folder that holds a Tree's files, a Linked folder apart. The keys name
+ * the folders inside one a Restore set aside, so they never change.
+ */
 export function treeFoldersOf(userData: string, treeId: string) {
   const {first, others} = branchFoldersOf(userData, treeId)
   const store = storeOfTree(userData, treeId)

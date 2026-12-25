@@ -95,7 +95,7 @@ export function archivedChoiceLine(tree: TreeDifference) {
 
   if (missing === 'files') {
     return keepsLinkedFolder
-      ? 'Brings back the earlier versions of its files. None of yours are deleted.'
+      ? 'Brings back its earlier Snapshots. None of your files are deleted.'
       : 'Brings back its files, which are missing on this computer. Its title and Collection go back to the archived ones.'
   }
 

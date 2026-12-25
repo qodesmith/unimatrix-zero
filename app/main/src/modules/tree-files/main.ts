@@ -19,7 +19,7 @@ import {errorOf, GitMissingError} from './failures'
 import {createSnapshotFiles} from './files'
 import {createFilling} from './filling'
 import {folderOf, indexIn, removeWorkingCopy, storeOfTree} from './folder'
-import {putBackAside} from './folder-replacing'
+import {FilesLeftAside, putBackAside} from './folder-replacing'
 import {createFolderSwaps} from './folder-swaps'
 import {createGit, createGitBlobs} from './git'
 import {createLinking, MOST_LINKED_FILES} from './linking'
@@ -301,12 +301,15 @@ export function createTreeFiles({
     return folder !== null && fs.existsSync(folder) ? folder : null
   }
 
-  /** A Reply started without them would save the Tree as if they were deleted. */
+  /**
+   * A Reply started without them would save the Tree as if they were deleted,
+   * and an Archive would leave them out.
+   */
   function putFilesBack(treeId: string) {
     try {
       putBackAside(userData, treeId)
     } catch (error) {
-      throw new Error(FILES_ASIDE, {cause: error})
+      throw new FilesLeftAside(FILES_ASIDE, {cause: error})
     }
   }
 
@@ -394,7 +397,7 @@ export function createTreeFiles({
   return {
     ...files,
     ...removal,
-    ...createBundling({git, queue, storeOf}),
+    ...createBundling({git, putFilesBack, queue, storeOf}),
     ...createStoreRestore({
       userData,
       git,

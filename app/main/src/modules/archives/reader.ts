@@ -2,6 +2,7 @@ import type {ArchiveManifest} from './format'
 import type {Readable} from 'node:stream'
 import type {Entry, ZipFile} from 'yauzl'
 
+import {onceUnlocked} from '#modules/tree-files/main'
 import {createHash} from 'node:crypto'
 import fs from 'node:fs'
 import {Transform} from 'node:stream'
@@ -248,7 +249,7 @@ export async function readArchive(file: string) {
             await open(path),
             fs.createWriteStream(part, {flags: 'wx'})
           )
-          await fs.promises.rename(part, target)
+          await onceUnlocked(async () => fs.promises.rename(part, target))
         } finally {
           await fs.promises.rm(part, {force: true})
         }

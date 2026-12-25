@@ -20,7 +20,7 @@ import type {Collection} from '@uz/contract/trees'
 import {schema} from '#modules/database/main'
 import {freeOn} from '#modules/disk-space/main'
 import {sessionKey} from '#modules/sessions/main'
-import {errorOf, isLocked, newCopyFolder} from '#modules/tree-files/main'
+import {errorOf, newCopyFolder} from '#modules/tree-files/main'
 import {ARCHIVE_EXTENSION, restoreNotEnoughSpace} from '@uz/contract/archives'
 import {fitsOnDisk} from '@uz/contract/sizes'
 import {eq} from 'drizzle-orm'
@@ -37,9 +37,9 @@ import {ReplyRunning, restoreFailure} from './restore-failures'
 import {
   attachmentsOf,
   restoreAttachmentFiles,
-  stageAttachments,
-  stageStore,
-  treesLackingFiles,
+  stageAttachmentsOrFail,
+  stagedOrLocked,
+  treesLacking,
 } from './restore-files'
 import {
   archivedPermissions,
@@ -135,7 +135,10 @@ export function createRestore(deps: RestoreDeps) {
   const opened = new Map<string, string>()
   const waiting = new Set<string>()
 
-  /** Trees written without all their files, which Restore again must not skip. */
+  /**
+   * The Trees the last Restore of each Archive failed. Restore again must not
+   * skip one written without its Attachments.
+   */
   const unfinished = new Map<string, Set<string>>()
 
   function announceWaiting() {
@@ -175,7 +178,7 @@ export function createRestore(deps: RestoreDeps) {
   }
 
   async function comparedWith(reader: ArchiveReader, archived: ArchivedTree[]) {
-    const lacking = await treesLackingFiles(reader, archived, {
+    const lacking = await treesLacking(reader, archived, {
       treeFiles,
       attachments,
     })
@@ -341,20 +344,6 @@ export function createRestore(deps: RestoreDeps) {
     }
   }
 
-  async function stagedOrLocked(
-    reader: ArchiveReader,
-    tree: ArchivedTree,
-    folder: string
-  ) {
-    try {
-      return await stageStore(reader, treeFiles, tree, folder)
-    } catch (error) {
-      if (error instanceof Error && isLocked(error)) return error
-
-      throw error
-    }
-  }
-
   async function write(reader: ArchiveReader, request: RestoreRequest) {
     const archived = await treesOf(reader)
     const appData = request.useSettings ? await readAppData(reader) : null
@@ -391,11 +380,11 @@ export function createRestore(deps: RestoreDeps) {
       for (const tree of writing) {
         staged.push({
           tree,
-          store: await stagedOrLocked(reader, tree, staging),
+          store: await stagedOrLocked(reader, treeFiles, tree, staging),
         })
       }
 
-      const files = await stageAttachments(reader, writing, staging)
+      const files = await stageAttachmentsOrFail(reader, writing, staging)
 
       // A Reply may have started while the files were staged.
       waitForReply(replacing)
@@ -417,10 +406,10 @@ export function createRestore(deps: RestoreDeps) {
       unfinished.set(request.archiveId, failed)
 
       if (failures.length > 0) {
-        throw restoreFailure(
-          failures,
-          written.filter(({id}) => !failed.has(id)).length
-        )
+        throw restoreFailure(failures, {
+          trees: written.filter(({id}) => !failed.has(id)).length,
+          settings: appData !== null,
+        })
       }
 
       return {restored: written.length}
