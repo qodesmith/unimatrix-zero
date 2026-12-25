@@ -1188,31 +1188,39 @@ it('restores a Tree’s attachments on another try when they were in use, though
   const file = await computer.archive({kind: 'tree', treeId})
   await computer.deleteTree(treeId)
 
+  let held = true
+
   const restore = computer.restoring({
     attachments: {
       ...computer.attachments,
-      restoreOriginal: async () => {
-        throw Object.assign(new Error('EBUSY'), {code: 'EBUSY'})
+      restoreOriginal: async (...args) => {
+        if (held) throw Object.assign(new Error('EBUSY'), {code: 'EBUSY'})
+
+        await computer.attachments.restoreOriginal(...args)
       },
     },
   })
 
   const {archiveId} = await restore.open(computer.drop(file))
 
-  await expect(
-    restore.restore({
-      archiveId,
-      useArchived: [],
-      useSettings: false,
-      ...NO_PERMISSION_CHOICES,
-    })
-  ).rejects.toThrow('Another program is using the files of “Photo”')
+  const request = {
+    archiveId,
+    useArchived: [],
+    useSettings: false,
+    ...NO_PERMISSION_CHOICES,
+  }
+
+  await expect(restore.restore(request)).rejects.toThrow(
+    'Another program is using the files of “Photo”'
+  )
 
   expect(await previewOf(computer, file)).toMatchObject({
-    different: [{treeId, archivedOnly: 0, localOnly: 0}],
+    different: [{treeId, missing: 'attachments'}],
   })
 
-  expect(await restoreAll(computer, file, [treeId])).toEqual({restored: 1})
+  held = false
+
+  expect(await restore.restore(request)).toEqual({restored: 1})
   expect(
     fs.existsSync(path.join(computer.attachmentsDir, sha256(PNG), 'photo.png'))
   ).toBe(true)
@@ -1225,7 +1233,7 @@ it('offers a Tree an earlier Restore left without its files, though its Turns ma
   await computer.treeFiles.removeTree(treeId)
 
   expect(await previewOf(computer, file)).toMatchObject({
-    different: [{treeId, archivedOnly: 0, localOnly: 0}],
+    different: [{treeId, missing: 'files'}],
     same: [],
   })
 

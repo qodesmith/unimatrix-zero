@@ -36,6 +36,7 @@ const EVERYTHING: RestorePreview = {
       archivedOnly: 2,
       localOnly: 1,
       keepsLinkedFolder: true,
+      missing: null,
     },
     {
       treeId: ROME,
@@ -43,6 +44,7 @@ const EVERYTHING: RestorePreview = {
       archivedOnly: 0,
       localOnly: 3,
       keepsLinkedFolder: true,
+      missing: null,
     },
   ],
   same: [

@@ -33,7 +33,7 @@ import {compareTrees, keptLinkOf} from './compare'
 import {ARCHIVE_PATHS, ArchivedTreeSchema} from './format'
 import {readArchive, UnreadableArchive} from './reader'
 import {insertLibraryAndThemes, readAppData} from './restore-app-data'
-import {restoreFailure, WAIT_FOR_REPLY} from './restore-failures'
+import {ReplyRunning, restoreFailure} from './restore-failures'
 import {
   attachmentsOf,
   restoreAttachmentFiles,
@@ -195,9 +195,9 @@ export function createRestore(deps: RestoreDeps) {
     const replacing = new Set(
       different
         .filter(
-          ({treeId, archivedOnly, localOnly}) =>
+          ({treeId, missing}) =>
             useArchived.includes(treeId) ||
-            (archivedOnly + localOnly === 0 && again?.has(treeId))
+            (missing !== null && again?.has(treeId))
         )
         .map(({treeId}) => treeId)
     )
@@ -337,7 +337,7 @@ export function createRestore(deps: RestoreDeps) {
 
   function waitForReply(replacing: string[]) {
     if (deps.turns.streaming().some(({treeId}) => replacing.includes(treeId))) {
-      throw new Error(WAIT_FOR_REPLY)
+      throw new ReplyRunning()
     }
   }
 

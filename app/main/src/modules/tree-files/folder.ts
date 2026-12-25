@@ -1,6 +1,8 @@
 import fs from 'node:fs'
 import path from 'node:path'
 
+import {largeFilesOf} from './large-files'
+
 export function treesFolderOf(userData: string) {
   return path.join(userData, 'trees')
 }
@@ -45,6 +47,14 @@ export function branchFoldersOf(userData: string, treeId: string) {
     first: path.join(treesFolderOf(userData), treeId),
     others: path.join(workingCopiesFolderOf(userData), treeId),
   }
+}
+
+/** Every folder that holds a Tree's files, a Linked folder apart. */
+export function treeFoldersOf(userData: string, treeId: string) {
+  const {first, others} = branchFoldersOf(userData, treeId)
+  const store = storeOfTree(userData, treeId)
+
+  return {first, others, store, 'large-files': largeFilesOf(store)}
 }
 
 export function newFolderName(

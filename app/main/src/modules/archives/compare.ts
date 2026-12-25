@@ -68,13 +68,13 @@ function countMissing(from: Set<string>, other: Set<string>) {
 }
 
 /**
- * A Tree whose files the Archive can bring back is never the same, even when
- * its Turns are.
+ * A Tree whose files or Attachments the Archive can bring back is never the
+ * same, even when its Turns are.
  */
 export function compareTrees(
   db: Reader,
   archived: ArchivedTree[],
-  lackingFiles: ReadonlySet<string>
+  lackingFiles: ReadonlyMap<string, 'files' | 'attachments'>
 ) {
   const compared: Pick<RestorePreview, 'added' | 'different' | 'same'> = {
     added: [],
@@ -95,7 +95,10 @@ export function compareTrees(
     const archivedOnly = countMissing(theirs, ours)
     const localOnly = countMissing(ours, theirs)
 
-    if (archivedOnly === 0 && localOnly === 0 && !lackingFiles.has(tree.id)) {
+    const sameTurns = archivedOnly === 0 && localOnly === 0
+    const missing = sameTurns ? (lackingFiles.get(tree.id) ?? null) : null
+
+    if (sameTurns && missing === null) {
       compared.same.push(treeTurns)
     } else {
       compared.different.push({
@@ -104,6 +107,7 @@ export function compareTrees(
         archivedOnly,
         localOnly,
         keepsLinkedFolder: keptLinkOf(db, tree) !== null,
+        missing,
       })
     }
   }

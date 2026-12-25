@@ -118,12 +118,13 @@ export function createRestoring({db, dir, extract}: RestoringDeps) {
     }
   }
 
-  const restored = {
+  return {
     hasOriginal: async (sha256: string, name: string) =>
       exists(originalPath(dir, sha256, name)),
     hasShrunk: async (sha256: string, mediaType: ShrunkMediaType) =>
       exists(shrunkPath(dir, sha256, mediaType)),
+    restoreOriginal,
+    restoreShrunk,
+    rebuildExtractions,
   }
-
-  return {...restored, restoreOriginal, restoreShrunk, rebuildExtractions}
 }

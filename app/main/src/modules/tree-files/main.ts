@@ -53,7 +53,7 @@ export type {Claim, PlannedClaim} from './working-copies'
 
 export type {TurnIds} from './snapshot-refs'
 
-export {treeFoldersOf, workingCopiesOf} from './removal'
+export {workingCopiesOf} from './removal'
 
 export {fileManagerOf} from './files'
 
@@ -67,7 +67,12 @@ export {isLocked, onceUnlocked} from './locked'
 
 export {withAppSections} from './section'
 
-export {storesFolderOf, treesFolderOf, workingCopiesFolderOf} from './folder'
+export {
+  storesFolderOf,
+  treeFoldersOf,
+  treesFolderOf,
+  workingCopiesFolderOf,
+} from './folder'
 
 export {newCopyFolder} from './folder-rows'
 

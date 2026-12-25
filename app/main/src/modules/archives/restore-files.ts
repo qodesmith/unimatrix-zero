@@ -171,7 +171,7 @@ export async function stageAttachments(
   return result
 }
 
-/** The Trees with a file the Archive holds and this computer lacks. */
+/** What the Archive holds of each Tree and this computer lacks. */
 export async function treesLackingFiles(
   reader: ArchiveReader,
   trees: ArchivedTree[],
@@ -203,7 +203,7 @@ export async function treesLackingFiles(
     )
   }
 
-  const lacking = new Set<string>()
+  const lacking = new Map<string, 'files' | 'attachments'>()
 
   for (const tree of trees) {
     const archived = {
@@ -211,11 +211,12 @@ export async function treesLackingFiles(
       largeFiles: largeFilesIn(reader, tree.id).map(({name}) => name),
     }
 
-    if (
-      treeFiles.lacksFiles(tree.id, archived) ||
+    if (treeFiles.lacksFiles(tree.id, archived)) {
+      lacking.set(tree.id, 'files')
+    } else if (
       (await Promise.all(tree.attachments.map(lacksAttachment))).includes(true)
     ) {
-      lacking.add(tree.id)
+      lacking.set(tree.id, 'attachments')
     }
   }
 

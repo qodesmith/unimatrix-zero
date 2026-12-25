@@ -61,18 +61,16 @@ export function droppedFileRefusal(error: DroppedFileError) {
 
 type TreeDifference = Pick<
   DifferentTree,
-  'archivedOnly' | 'localOnly' | 'keepsLinkedFolder'
+  'archivedOnly' | 'localOnly' | 'keepsLinkedFolder' | 'missing'
 >
 
-/** Main lists a Tree with the same Turns as different only then. */
-function filesAreGone({archivedOnly, localOnly}: TreeDifference) {
-  return archivedOnly === 0 && localOnly === 0
-}
-
 export function keepMineLine(tree: TreeDifference) {
-  const {archivedOnly, keepsLinkedFolder} = tree
+  const {archivedOnly, keepsLinkedFolder, missing} = tree
 
-  if (filesAreGone(tree) && !keepsLinkedFolder)
+  if (missing === 'attachments')
+    return 'Leaves your Tree without some of its Attachments.'
+
+  if (missing === 'files' && !keepsLinkedFolder)
     return 'Leaves your Tree without its files.'
 
   if (archivedOnly === 0) return 'Leaves your Tree as it is.'
@@ -84,9 +82,18 @@ const BACK_TO_ARCHIVED =
   'Its files go back to the archived Snapshots, and its title and Collection to the archived ones.'
 
 export function archivedChoiceLine(tree: TreeDifference) {
-  const {localOnly, keepsLinkedFolder} = tree
+  const {localOnly, keepsLinkedFolder, missing} = tree
 
-  if (filesAreGone(tree)) {
+  if (missing === 'attachments') {
+    const back =
+      'Brings back its Attachments, which are missing on this computer.'
+
+    return keepsLinkedFolder
+      ? `${back} None of yours are deleted.`
+      : `${back} ${BACK_TO_ARCHIVED}`
+  }
+
+  if (missing === 'files') {
     return keepsLinkedFolder
       ? 'Brings back the earlier versions of its files. None of yours are deleted.'
       : 'Brings back its files, which are missing on this computer. Its title and Collection go back to the archived ones.'

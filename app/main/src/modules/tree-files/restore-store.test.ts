@@ -6,7 +6,7 @@ import {createHash, randomUUID} from 'node:crypto'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import {afterEach, beforeEach, expect, inject, it} from 'vitest'
+import {afterEach, beforeEach, expect, inject, it, vi} from 'vitest'
 
 import {storeOfTree} from './folder'
 import {createGit} from './git'
@@ -76,6 +76,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  vi.restoreAllMocks()
   removeFolder(root)
 })
 
@@ -458,4 +459,38 @@ it('puts the Tree’s own files back over the archived ones when a quit came bef
 
   expect(await refsIn(userData)).toEqual([`refs/uz/replies/reply-1 ${mine}`])
   await expect.poll(() => fs.readdirSync(stores)).toEqual([`${treeId}.git`])
+})
+
+it('keeps the restored store at the next launch when removing the replaced one was cut short', async () => {
+  const userData = path.join(root, 'user-data')
+  const archived = await snapshot(userData, 'reply-1', {'a.md': 'old'}, null)
+  const bundle = await bundleOf(userData, 'store.bundle', ['--all'])
+  await snapshot(userData, 'reply-2', {'a.md': 'new'}, archived)
+  const stores = path.dirname(storeOfTree(userData, treeId))
+  const {rm} = fs.promises
+
+  // As a recursive removal does on a locked folder: the rest goes first.
+  vi.spyOn(fs.promises, 'rm').mockImplementation(async (target, options) => {
+    if (!String(target).includes('.replaced-')) return rm(target, options)
+
+    for (const lost of ['replaced', 'objects', 'store/objects']) {
+      await rm(path.join(String(target), lost), {recursive: true, force: true})
+    }
+
+    throw Object.assign(new Error('EACCES'), {code: 'EACCES'})
+  })
+
+  await restoreFrom(treeFilesIn(userData), {
+    bundle,
+    refs: ['refs/uz/replies/reply-1'],
+    largeFiles: [],
+  })
+  vi.restoreAllMocks()
+  treeFilesIn(userData).clearUnfinishedRestores()
+
+  await expect.poll(() => fs.readdirSync(stores)).toEqual([`${treeId}.git`])
+  expect(await refsIn(userData)).toEqual([
+    `refs/uz/replies/reply-1 ${archived}`,
+  ])
+  expect(await contentAt(userData, archived, 'a.md')).toBe('old')
 })

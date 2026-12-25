@@ -11,6 +11,7 @@ import {namesIn, storeOfTree, storesFolderOf} from './folder'
 import {
   asideFoldersOf,
   putBackAside,
+  REPLACED_MARKER,
   replaceFolders,
   treesWithFilesAside,
 } from './folder-replacing'
@@ -150,6 +151,18 @@ async function moveLargeFile(store: string, file: string) {
   }
 }
 
+/**
+ * The marker goes last: a removal cut short without it would have the old
+ * files, by then only part there, put back over the restored ones.
+ */
+async function removeAside(aside: string) {
+  for (const name of namesIn(aside)) {
+    if (name !== REPLACED_MARKER) await removeAll(path.join(aside, name))
+  }
+
+  await removeAll(aside)
+}
+
 export function createStoreRestore({
   userData,
   git,
@@ -163,9 +176,9 @@ export function createStoreRestore({
   }
 
   /** What stays locked is removed at the next launch. */
-  async function discard(folder: string) {
+  async function discard(folder: string, remove = removeAll) {
     try {
-      await removeAll(folder)
+      await remove(folder)
     } catch (error) {
       if (!isLocked(error)) report(errorOf(error))
     }
@@ -251,7 +264,7 @@ export function createStoreRestore({
           })
 
           for (const folder of asideFoldersOf(userData, treeId)) {
-            await discard(folder)
+            await discard(folder, removeAside)
           }
         } finally {
           await discardFresh(treeId)
@@ -277,10 +290,15 @@ export function createStoreRestore({
         }
       })
 
-      for (const folder of [...aside, ...unfinished]) {
+      const left = [
+        ...aside.map(folder => ({folder, remove: removeAside})),
+        ...unfinished.map(folder => ({folder, remove: removeAll})),
+      ]
+
+      for (const {folder, remove} of left) {
         const [treeId = ''] = path.basename(folder).split('.')
 
-        void queue(treeId, async () => discard(folder))
+        void queue(treeId, async () => discard(folder, remove))
       }
     },
   }

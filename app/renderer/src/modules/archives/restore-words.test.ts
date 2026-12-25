@@ -45,6 +45,7 @@ const DIFFERENT = {
       archivedOnly: 2,
       localOnly: 1,
       keepsLinkedFolder: false,
+      missing: null,
     },
   ],
 }
@@ -80,7 +81,12 @@ describe('a drop on the window', () => {
 })
 
 describe('the choice for a Tree that differs', () => {
-  const own = {archivedOnly: 0, localOnly: 0, keepsLinkedFolder: false}
+  const own = {
+    archivedOnly: 0,
+    localOnly: 0,
+    keepsLinkedFolder: false,
+    missing: null,
+  }
 
   it('says Keep mine leaves out the Turns only the Archive has', () => {
     expect(keepMineLine({...own, archivedOnly: 1})).toBe(
@@ -124,15 +130,34 @@ describe('the choice for a Tree that differs', () => {
   })
 
   it('says what a Tree whose Turns match lacks, and what Use archived brings back', () => {
-    const linked = {...own, keepsLinkedFolder: true}
+    const gone = {...own, missing: 'files' as const}
+    const linked = {...gone, keepsLinkedFolder: true}
 
-    expect(keepMineLine(own)).toBe('Leaves your Tree without its files.')
-    expect(archivedChoiceLine(own)).toBe(
+    expect(keepMineLine(gone)).toBe('Leaves your Tree without its files.')
+    expect(archivedChoiceLine(gone)).toBe(
       'Brings back its files, which are missing on this computer. Its title and Collection go back to the archived ones.'
     )
     expect(keepMineLine(linked)).toBe('Leaves your Tree as it is.')
     expect(archivedChoiceLine(linked)).toBe(
       'Brings back the earlier versions of its files. None of yours are deleted.'
+    )
+  })
+
+  it('speaks of Attachments, not files, when only those are missing', () => {
+    const gone = {...own, missing: 'attachments' as const}
+    const linked = {...gone, keepsLinkedFolder: true}
+
+    for (const tree of [gone, linked]) {
+      expect(keepMineLine(tree)).toBe(
+        'Leaves your Tree without some of its Attachments.'
+      )
+    }
+
+    expect(archivedChoiceLine(gone)).toBe(
+      'Brings back its Attachments, which are missing on this computer. Its files go back to the archived Snapshots, and its title and Collection to the archived ones.'
+    )
+    expect(archivedChoiceLine(linked)).toBe(
+      'Brings back its Attachments, which are missing on this computer. None of yours are deleted.'
     )
   })
 })

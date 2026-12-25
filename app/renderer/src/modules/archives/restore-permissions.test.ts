@@ -37,6 +37,7 @@ function preview(
         archivedOnly: 1,
         localOnly: 0,
         keepsLinkedFolder: false,
+        missing: null,
       },
     ],
     same: [],

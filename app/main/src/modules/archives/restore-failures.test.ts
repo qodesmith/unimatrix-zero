@@ -1,6 +1,6 @@
 import {expect, it} from 'vitest'
 
-import {restoreFailure, WAIT_FOR_REPLY} from './restore-failures'
+import {ReplyRunning, restoreFailure} from './restore-failures'
 
 function locked(title: string | null) {
   return {
@@ -27,13 +27,30 @@ it('names every Tree that failed, each kind with its own next step', () => {
   )
 })
 
-it('says only to wait when a Reply is all that stopped it', () => {
-  const failure = {
-    tree: {id: 'budget', title: 'Budget'},
-    error: new Error(WAIT_FOR_REPLY),
-  }
+function replying(title: string) {
+  return {tree: {id: title, title}, error: new ReplyRunning()}
+}
 
-  expect(restoreFailure([failure], 0).message).toBe(
-    'Wait for the Reply to finish, then restore.'
+it('names the Tree a running Reply stopped, and says what else was restored', () => {
+  expect(restoreFailure([replying('Budget')], 2).message).toBe(
+    'A Reply is still running in “Budget”, so it wasn’t restored. Wait for the Reply to finish, then click Restore again. Everything else was restored.'
+  )
+})
+
+it('gives running Replies their own next step among other failures', () => {
+  const {message} = restoreFailure(
+    [
+      replying('Budget'),
+      {
+        tree: {id: 'plan', title: 'Plan'},
+        error: new Error('The disk is full.'),
+      },
+      replying('Trip'),
+    ],
+    0
+  )
+
+  expect(message).toBe(
+    'A Reply is still running in “Budget” and “Trip”, so they weren’t restored. Wait for the Replies to finish, then click Restore again. Something went wrong with “Plan”. Nothing was lost. Click Restore to try again. What went wrong: The disk is full.'
   )
 })

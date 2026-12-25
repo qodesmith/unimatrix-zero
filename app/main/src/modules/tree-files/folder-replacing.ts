@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 
 import {errorOf} from './failures'
-import {branchFoldersOf, namesIn, storeOfTree, storesFolderOf} from './folder'
+import {namesIn, storeOfTree, storesFolderOf, treeFoldersOf} from './folder'
 import {largeFilesOf} from './large-files'
 import {onceUnlockedSync} from './locked'
 
@@ -11,7 +11,7 @@ const ASIDE =
   /^(?<treeId>[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12})\.replaced-[\da-f-]+$/u
 
 /** In a folder set aside: the Tree's rows name the new files, so it can go. */
-const REPLACED_MARKER = 'replaced'
+export const REPLACED_MARKER = 'replaced'
 
 /** The Tree's own files are on disk, but not where it looks for them. */
 export class FilesLeftAside extends Error {}
@@ -21,18 +21,13 @@ interface Move {
   to: string
 }
 
-function placesOf(userData: string, treeId: string) {
-  const {first, others} = branchFoldersOf(userData, treeId)
-  const store = storeOfTree(userData, treeId)
-
-  return {first, others, store, 'large-files': largeFilesOf(store)}
-}
-
 function movesInto(aside: string, userData: string, treeId: string): Move[] {
-  return Object.entries(placesOf(userData, treeId)).map(([name, from]) => ({
-    from,
-    to: path.join(aside, name),
-  }))
+  return Object.entries(treeFoldersOf(userData, treeId)).map(
+    ([name, from]) => ({
+      from,
+      to: path.join(aside, name),
+    })
+  )
 }
 
 function bestEffort(run: () => void) {
@@ -67,7 +62,7 @@ export function replaceFolders(
   {treeId, fresh}: {treeId: string; fresh: string},
   writeRows: () => void
 ) {
-  const {store} = placesOf(userData, treeId)
+  const store = storeOfTree(userData, treeId)
 
   const aside = path.join(
     storesFolderOf(userData),
@@ -98,9 +93,12 @@ export function replaceFolders(
     throw error
   }
 
-  bestEffort(() => {
+  try {
     fs.writeFileSync(path.join(aside, REPLACED_MARKER), '')
-  })
+  } catch {
+    // Without it, a quit before the folder is removed puts the old files back
+    // under the new rows.
+  }
 }
 
 /**
