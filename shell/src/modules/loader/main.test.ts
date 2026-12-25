@@ -19,7 +19,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import wholeFiles from 'original-fs'
-import {afterEach, beforeEach, describe, expect, it} from 'vitest'
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
 import {chooseBundle} from './main'
 
@@ -233,6 +233,123 @@ describe('a bundle that never gets to good', () => {
     recordTrying(bundles, '1.0.0')
 
     expect(choose()?.info.version).toBe('1.0.0')
+  })
+})
+
+describe('a file another program holds open', () => {
+  let letGo = () => {}
+
+  beforeEach(() => {
+    vi.spyOn(process.stderr, 'write').mockReturnValue(true)
+    vi.spyOn(Atomics, 'wait').mockReturnValue('timed-out')
+  })
+
+  afterEach(() => {
+    letGo()
+    vi.restoreAllMocks()
+  })
+
+  /** Only Windows refuses to rename over an open file, so elsewhere it's faked. */
+  function hold(file: string) {
+    if (process.platform === 'win32') {
+      const handle = fs.openSync(file, 'r')
+
+      letGo = () => {
+        fs.closeSync(handle)
+        letGo = () => {}
+      }
+
+      return
+    }
+
+    const rename = fs.renameSync
+
+    const refusing = vi
+      .spyOn(fs, 'renameSync')
+      .mockImplementation((from, to) => {
+        if (to === file) {
+          throw Object.assign(new Error('EPERM'), {code: 'EPERM'})
+        }
+
+        rename(from, to)
+      })
+
+    letGo = () => {
+      refusing.mockRestore()
+      letGo = () => {}
+    }
+  }
+
+  function letGoAfterOneTry() {
+    vi.mocked(Atomics.wait).mockImplementation(() => {
+      letGo()
+
+      return 'timed-out'
+    })
+  }
+
+  const launchesFile = () => path.join(bundles, 'launches.json')
+  const database = () => path.join(userData, 'data', 'unimatrix.sqlite')
+
+  async function updateDownloaded() {
+    await shipBuiltIn(infoOf('1.0.0'))
+    choose()
+    recordGood(bundles, '1.0.0')
+    await downloaded(infoOf('1.1.0'))
+    choose()
+  }
+
+  function updateMigrates() {
+    const backup = path.join(userData, 'data', 'backups', 'unimatrix-1.sqlite')
+    fs.mkdirSync(path.dirname(backup), {recursive: true})
+    fs.writeFileSync(backup, 'before 1.1.0 migrated')
+    recordTrying(bundles, '1.1.0')
+    recordMigrating(bundles, '1.1.0', {file: database(), backup})
+    fs.writeFileSync(database(), 'migrated by 1.1.0')
+  }
+
+  it('marks the version good once launches.json is let go', async () => {
+    await updateDownloaded()
+    updateMigrates()
+    hold(launchesFile())
+    letGoAfterOneTry()
+
+    recordGood(bundles, '1.1.0')
+
+    expect(JSON.parse(fs.readFileSync(launchesFile(), 'utf8'))).toMatchObject({
+      good: '1.1.0',
+      trying: null,
+    })
+  })
+
+  it('keeps a version that opened, and its database, while launches.json stays locked', async () => {
+    await updateDownloaded()
+    updateMigrates()
+    hold(launchesFile())
+
+    recordGood(bundles, '1.1.0')
+
+    expect(choose()?.info.version).toBe('1.1.0')
+    expect(fs.readFileSync(database(), 'utf8')).toBe('migrated by 1.1.0')
+  })
+
+  it('still rolls back an update that never opened, and its database, while launches.json stays locked', async () => {
+    await updateDownloaded()
+    hold(launchesFile())
+    updateMigrates()
+
+    expect(choose()?.info.version).toBe('1.0.0')
+    expect(fs.readFileSync(database(), 'utf8')).toBe('before 1.1.0 migrated')
+  })
+
+  it('puts the database back once it is let go', async () => {
+    await updateDownloaded()
+    updateMigrates()
+    hold(database())
+    letGoAfterOneTry()
+
+    expect(choose()?.info.version).toBe('1.0.0')
+    expect(fs.readFileSync(database(), 'utf8')).toBe('before 1.1.0 migrated')
   })
 })
 
