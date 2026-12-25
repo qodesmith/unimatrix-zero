@@ -9,6 +9,6 @@
 Overwrite, then reformat. With no local changes there is nothing to merge, and the formatter's output is deterministic, so the diff is only what upstream changed.
 
 1. `bunx skills update install-anti-slop` to pull the latest skill.
-2. Move this file aside, delete the folder, and run `node .agents/skills/install-anti-slop/scripts/install.mjs tooling/oxlint/anti-slop`. Deleting first drops files upstream removed.
+2. Move this file aside, delete the folder, and run `node .agents/skills/install-anti-slop/scripts/install.mjs tooling/lint/anti-slop`. Deleting first drops files upstream removed.
 3. Restore this file with the new commit, then run `bun run fmt`.
-4. Review `git diff tooling/oxlint/anti-slop` and turn on any new rules worth having.
+4. Review `git diff tooling/lint/anti-slop` and turn on any new rules worth having.

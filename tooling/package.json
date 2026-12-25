@@ -4,7 +4,7 @@
   "type": "module",
   "exports": {
     "./vite": "./vite.ts",
-    "./oxlint-plugin": "./oxlint/uz/index.ts"
+    "./lint-plugin": "./lint/uz/index.ts"
   },
   "devDependencies": {
     "@oxlint/plugins": "1.95.0",

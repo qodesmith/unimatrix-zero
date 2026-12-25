@@ -63,13 +63,13 @@ const config = {
     '.agents/**',
     '.claude/**',
     'skills-lock.json',
-    'tooling/oxlint/anti-slop/**',
+    'tooling/lint/anti-slop/**',
     'app/provider-host/src/modules/codex-driver/protocol/**',
   ],
 
   jsPlugins: [
-    './tooling/oxlint/uz/index.ts',
-    {name: 'anti-slop', specifier: './tooling/oxlint/anti-slop/index.ts'},
+    './tooling/lint/uz/index.ts',
+    {name: 'anti-slop', specifier: './tooling/lint/anti-slop/index.ts'},
   ],
 
   plugins: [
@@ -155,7 +155,7 @@ const config = {
         '**/drizzle.config.ts',
         'oxlint.config.ts',
         'vitest.config.ts',
-        'tooling/oxlint/uz/index.ts',
+        'tooling/lint/uz/index.ts',
       ],
       rules: {
         'import/no-default-export': 'off',
@@ -186,13 +186,13 @@ const config = {
       },
     },
     {
-      files: ['tooling/oxlint/**'],
+      files: ['tooling/lint/**'],
       rules: {
         'anti-slop/no-runtime-typeof': 'off',
       },
     },
     {
-      files: ['tooling/oxlint/**/*.test.ts'],
+      files: ['tooling/lint/**/*.test.ts'],
       rules: {
         'no-template-curly-in-string': 'off',
       },

@@ -6,7 +6,7 @@
       "project": ["scripts/**/*.ts"]
     },
     "tooling": {
-      "ignore": ["oxlint/anti-slop/**"],
+      "ignore": ["lint/anti-slop/**"],
       "project": ["**/*.ts"]
     },
     "shared/contract": {
