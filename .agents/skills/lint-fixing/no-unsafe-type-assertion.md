@@ -72,3 +72,18 @@ export function keysOf<Key extends string, Value>(
 
 `value as T` inside a generic, where only the caller knows `T`, is already such a helper. A registry lookup is the common case.
 Keep the cast behind `-- caller-typed lookup: only the caller knows what it registered under key`.
+
+## A disable comment on an assertion that spans lines
+
+`bun lint` looks for the comment by the line with `as`, not the line where the expression starts.
+Above the first line, the comment is reported as unused and the error stays.
+Put it right above the `as` line:
+
+```ts
+const narrow = {
+  ...wide,
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the reason
+} as Narrow
+```
+
+For a long function, name it first, so that `send as Bridge['send']` fits on one line with the comment above it.
