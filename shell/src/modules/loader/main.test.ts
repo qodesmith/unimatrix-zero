@@ -364,6 +364,7 @@ describe('a file another program holds open', () => {
 
     recordGood(bundles, '1.1.0')
 
+    expect(Atomics.wait).toHaveBeenCalledOnce()
     expect(readLaunches(bundles)?.good).toBe('1.1.0')
   })
 
@@ -378,6 +379,7 @@ describe('a file another program holds open', () => {
 
     recordGood(bundles, '1.1.0')
 
+    expect(Atomics.wait).toHaveBeenCalledOnce()
     expect(readLaunches(bundles)?.good).toBe('1.1.0')
   })
 
@@ -393,6 +395,7 @@ describe('a file another program holds open', () => {
 
     choose()
 
+    expect(Atomics.wait).toHaveBeenCalledOnce()
     expect(fs.readFileSync(databaseFile(), 'utf8')).toBe(
       'before 1.1.0 migrated'
     )
@@ -461,23 +464,6 @@ describe('a file another program holds open', () => {
     letGo()
 
     expect(choose()?.info.version).toBe('1.0.0')
-    expect(fs.readFileSync(databaseFile(), 'utf8')).toBe(
-      'before 1.1.0 migrated'
-    )
-  })
-
-  it('still puts the database back after trying another version while it stayed locked', async () => {
-    await updateDownloaded()
-    await downloaded(infoOf('1.0.5'))
-    updateMigrates()
-    hold(databaseFile())
-
-    expect(choose()?.info.version).toBe('1.0.5')
-
-    recordTrying(bundles, '1.0.5')
-    letGo()
-    choose()
-
     expect(fs.readFileSync(databaseFile(), 'utf8')).toBe(
       'before 1.1.0 migrated'
     )

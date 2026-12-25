@@ -32,8 +32,9 @@ const WAIT_MS = 100
 const LockedSchema = z.object({code: z.enum(['EPERM', 'EACCES', 'EBUSY'])})
 
 /**
- * Windows refuses to replace or delete a file another program has open, such as
- * an antivirus scan. Each call blocks the process, for a second at most.
+ * Windows refuses to read, replace or delete a file another program has open,
+ * such as an antivirus scan. Each call blocks the process, for a second at
+ * most.
  */
 function onceUnlocked<T>(run: () => T): T {
   for (let tries = 1; ; tries++) {
