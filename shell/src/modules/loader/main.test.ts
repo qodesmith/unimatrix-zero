@@ -19,7 +19,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import wholeFiles from 'original-fs'
-import {afterEach, beforeEach, describe, expect, it} from 'vitest'
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
 import {chooseBundle} from './main'
 
@@ -233,6 +233,296 @@ describe('a bundle that never gets to good', () => {
     recordTrying(bundles, '1.0.0')
 
     expect(choose()?.info.version).toBe('1.0.0')
+  })
+})
+
+function nothingHeld() {}
+
+let letGo = nothingHeld
+
+/** Only Windows refuses to rename over an open file, so elsewhere it's faked. */
+function hold(file: string) {
+  if (process.platform === 'win32') {
+    const handle = fs.openSync(file, 'r')
+
+    letGo = () => {
+      fs.closeSync(handle)
+      letGo = nothingHeld
+    }
+
+    return
+  }
+
+  const rename = fs.renameSync
+
+  const refusing = vi.spyOn(fs, 'renameSync').mockImplementation((from, to) => {
+    if (to === file) {
+      throw Object.assign(new Error('EPERM'), {code: 'EPERM'})
+    }
+
+    rename(from, to)
+  })
+
+  letGo = () => {
+    refusing.mockRestore()
+    letGo = nothingHeld
+  }
+}
+
+function letGoAfterOneTry() {
+  vi.mocked(Atomics.wait).mockImplementation(() => {
+    letGo()
+
+    return 'timed-out'
+  })
+}
+
+/** The returned check throws on its first call for `file`, as a scan would. */
+function busyOnce(file: string) {
+  let busy = true
+
+  return (opened: fs.PathOrFileDescriptor | fs.PathLike) => {
+    if (busy && opened === file) {
+      busy = false
+
+      throw Object.assign(new Error('EBUSY'), {code: 'EBUSY'})
+    }
+  }
+}
+
+function launchesFile() {
+  return path.join(bundles, 'launches.json')
+}
+
+function databaseFile() {
+  return path.join(userData, 'data', 'unimatrix.sqlite')
+}
+
+async function updateDownloaded() {
+  await shipBuiltIn(infoOf('1.0.0'))
+  choose()
+  recordGood(bundles, '1.0.0')
+  await downloaded(infoOf('1.1.0'))
+  choose()
+}
+
+function updateMigrates() {
+  const backup = path.join(userData, 'data', 'backups', 'unimatrix-1.sqlite')
+  fs.mkdirSync(path.dirname(backup), {recursive: true})
+  fs.writeFileSync(backup, 'before 1.1.0 migrated')
+  recordTrying(bundles, '1.1.0')
+  recordMigrating(bundles, '1.1.0', {file: databaseFile(), backup})
+  fs.writeFileSync(databaseFile(), 'migrated by 1.1.0')
+}
+
+describe('a file another program holds open', () => {
+  beforeEach(() => {
+    vi.spyOn(process.stderr, 'write').mockReturnValue(true)
+    vi.spyOn(Atomics, 'wait').mockReturnValue('timed-out')
+  })
+
+  afterEach(() => {
+    letGo()
+    vi.restoreAllMocks()
+  })
+
+  it('marks the version good once launches.json is let go', async () => {
+    await updateDownloaded()
+    updateMigrates()
+    hold(launchesFile())
+    letGoAfterOneTry()
+
+    recordGood(bundles, '1.1.0')
+
+    expect(JSON.parse(fs.readFileSync(launchesFile(), 'utf8'))).toMatchObject({
+      good: '1.1.0',
+      trying: null,
+    })
+  })
+
+  it('reads launches.json again when the first read finds it busy', async () => {
+    await updateDownloaded()
+    const refuse = busyOnce(launchesFile())
+    const read = fs.readFileSync
+    vi.spyOn(fs, 'readFileSync').mockImplementation(file => {
+      refuse(file)
+
+      return read(file, 'utf8')
+    })
+
+    expect(readLaunches(bundles)?.good).toBe('1.0.0')
+  })
+
+  it('writes the record again when the first write finds its file busy', async () => {
+    await updateDownloaded()
+    const refuse = busyOnce(`${launchesFile()}.part`)
+    const write = fs.writeFileSync
+    vi.spyOn(fs, 'writeFileSync').mockImplementation((file, data) => {
+      refuse(file)
+      write(file, data)
+    })
+
+    recordGood(bundles, '1.1.0')
+
+    expect(Atomics.wait).toHaveBeenCalledOnce()
+    expect(readLaunches(bundles)?.good).toBe('1.1.0')
+  })
+
+  it('moves the written record again when the first move finds it busy', async () => {
+    await updateDownloaded()
+    const refuse = busyOnce(`${launchesFile()}.part`)
+    const rename = fs.renameSync
+    vi.spyOn(fs, 'renameSync').mockImplementation((from, to) => {
+      refuse(from)
+      rename(from, to)
+    })
+
+    recordGood(bundles, '1.1.0')
+
+    expect(Atomics.wait).toHaveBeenCalledOnce()
+    expect(readLaunches(bundles)?.good).toBe('1.1.0')
+  })
+
+  it('copies the backup again when the first copy finds it busy', async () => {
+    await updateDownloaded()
+    updateMigrates()
+    const refuse = busyOnce(`${databaseFile()}.incoming`)
+    const copy = fs.copyFileSync
+    vi.spyOn(fs, 'copyFileSync').mockImplementation((from, to) => {
+      refuse(to)
+      copy(from, to)
+    })
+
+    choose()
+
+    expect(Atomics.wait).toHaveBeenCalledOnce()
+    expect(fs.readFileSync(databaseFile(), 'utf8')).toBe(
+      'before 1.1.0 migrated'
+    )
+  })
+
+  it("removes the database's WAL again when the first try finds it busy", async () => {
+    await updateDownloaded()
+    updateMigrates()
+    fs.writeFileSync(`${databaseFile()}-wal`, 'migrated by 1.1.0')
+    const refuse = busyOnce(`${databaseFile()}-wal`)
+    const remove = fs.rmSync
+    vi.spyOn(fs, 'rmSync').mockImplementation((file, options) => {
+      refuse(file)
+      remove(file, options)
+    })
+
+    choose()
+
+    expect(fs.readFileSync(databaseFile(), 'utf8')).toBe(
+      'before 1.1.0 migrated'
+    )
+    expect(fs.existsSync(`${databaseFile()}-wal`)).toBe(false)
+  })
+
+  it('keeps a version that opened, and its database, while launches.json stays locked', async () => {
+    await updateDownloaded()
+    updateMigrates()
+    hold(launchesFile())
+
+    recordGood(bundles, '1.1.0')
+
+    expect(choose()?.info.version).toBe('1.1.0')
+    expect(fs.readFileSync(databaseFile(), 'utf8')).toBe('migrated by 1.1.0')
+  })
+
+  it('still rolls back an update that never opened, and its database, while launches.json stays locked', async () => {
+    await updateDownloaded()
+    hold(launchesFile())
+    updateMigrates()
+
+    expect(choose()?.info.version).toBe('1.0.0')
+    expect(fs.readFileSync(databaseFile(), 'utf8')).toBe(
+      'before 1.1.0 migrated'
+    )
+  })
+
+  it('puts the database back once it is let go', async () => {
+    await updateDownloaded()
+    updateMigrates()
+    hold(databaseFile())
+    letGoAfterOneTry()
+
+    expect(choose()?.info.version).toBe('1.0.0')
+    expect(fs.readFileSync(databaseFile(), 'utf8')).toBe(
+      'before 1.1.0 migrated'
+    )
+  })
+
+  it('puts the database back on a later launch when it stays locked on this one', async () => {
+    await updateDownloaded()
+    updateMigrates()
+    hold(databaseFile())
+
+    expect(choose()?.info.version).toBe('1.0.0')
+
+    letGo()
+
+    expect(choose()?.info.version).toBe('1.0.0')
+    expect(fs.readFileSync(databaseFile(), 'utf8')).toBe(
+      'before 1.1.0 migrated'
+    )
+  })
+
+  it('keeps that backup when the next version migrates before it is let go', async () => {
+    await updateDownloaded()
+    updateMigrates()
+    await downloaded(infoOf('1.2.0'))
+    hold(databaseFile())
+
+    expect(choose()?.info.version).toBe('1.2.0')
+
+    const backup = path.join(userData, 'data', 'backups', 'unimatrix-2.sqlite')
+    fs.writeFileSync(backup, 'migrated by 1.1.0')
+    recordTrying(bundles, '1.2.0')
+    recordMigrating(bundles, '1.2.0', {file: databaseFile(), backup})
+    letGo()
+
+    expect(choose()?.info.version).toBe('1.0.0')
+    expect(fs.readFileSync(databaseFile(), 'utf8')).toBe(
+      'before 1.1.0 migrated'
+    )
+  })
+
+  it('leaves the database alone once a version opened it as it was', async () => {
+    await updateDownloaded()
+    updateMigrates()
+    hold(databaseFile())
+    choose()
+    recordGood(bundles, '1.0.0')
+    letGo()
+    choose()
+
+    expect(fs.readFileSync(databaseFile(), 'utf8')).toBe('migrated by 1.1.0')
+  })
+
+  it('keeps the good version when a later write is cut short', async () => {
+    await updateDownloaded()
+    hold(launchesFile())
+    recordGood(bundles, '1.1.0')
+    const write = fs.writeFileSync
+    vi.spyOn(fs, 'writeFileSync').mockImplementation(file => {
+      write(file, '{"good": "1.')
+      throw new Error('disk full')
+    })
+
+    expect(() => {
+      recordTrying(bundles, '1.2.0')
+    }).toThrow('disk full')
+    expect(readLaunches(bundles)?.good).toBe('1.1.0')
+  })
+
+  it('reads launches.json when an older shell left the incoming file cut short', async () => {
+    await updateDownloaded()
+    recordGood(bundles, '1.1.0')
+    fs.writeFileSync(`${launchesFile()}.incoming`, '{"good": "1.')
+
+    expect(readLaunches(bundles)?.good).toBe('1.1.0')
   })
 })
 
