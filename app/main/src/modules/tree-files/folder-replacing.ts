@@ -10,6 +10,9 @@ import {onceUnlockedSync} from './locked'
 const ASIDE =
   /^(?<treeId>[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12})\.replaced-[\da-f-]+$/u
 
+const FILES_ASIDE =
+  'Some of this Tree’s files are out of place, because another program was using them. Close any program that may have them open, then try again.'
+
 /** In a folder set aside: the Tree's rows name the new files, so it can go. */
 export const REPLACED_MARKER = 'replaced'
 
@@ -133,6 +136,20 @@ export function putBackAside(userData: string, treeId: string): string[] {
   }
 
   return folders
+}
+
+/**
+ * A Reply started without them would save the Tree as if they were deleted,
+ * and an Archive would leave them out.
+ */
+export function filesPutBackIn(userData: string) {
+  return (treeId: string) => {
+    try {
+      putBackAside(userData, treeId)
+    } catch (error) {
+      throw new FilesLeftAside(FILES_ASIDE, {cause: error})
+    }
+  }
 }
 
 export function treesWithFilesAside(userData: string) {

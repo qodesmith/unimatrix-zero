@@ -1174,6 +1174,13 @@ describe('a Tree whose files another program is using', () => {
     await expect(computer.archive({kind: 'tree', treeId})).rejects.toThrow(
       new RegExp(`^${refused.replaceAll('.', String.raw`\.`)}$`, 'u')
     )
+    await expect(
+      computer.treeFiles.workInFolder({
+        treeId,
+        replyId: mine,
+        folder: fs.mkdtempSync(path.join(os.tmpdir(), 'uz-linked-')),
+      })
+    ).rejects.toThrow(refused)
 
     vi.restoreAllMocks()
     computer.treeFiles.clearUnfinishedRestores()
@@ -1232,15 +1239,49 @@ it('restores a Tree’s attachments on another try when they were in use, though
   ).toBe(true)
 })
 
+it('leaves a Tree switched to Keep mine alone on another try, after Use archived failed', async () => {
+  const computer = archiveComputer()
+  const {treeId} = await plainTree(computer, 'Budget')
+  const file = await computer.archive({kind: 'tree', treeId})
+  computer.trees.rename(treeId, 'Mine')
+  await computer.treeFiles.removeTree(treeId)
+  holdStagedStore(treeId)
+
+  const restore = computer.restoring()
+  const {archiveId} = await restore.open(computer.drop(file))
+
+  const request = {archiveId, useSettings: false, ...NO_PERMISSION_CHOICES}
+
+  await expect(
+    restore.restore({...request, useArchived: [treeId]})
+  ).rejects.toThrow(/“Budget”, so it wasn’t fully restored/u)
+
+  vi.restoreAllMocks()
+
+  expect(await restore.restore({...request, useArchived: []})).toEqual({
+    restored: 0,
+  })
+  expect(computer.trees.get(treeId)).toMatchObject({title: 'Mine'})
+  expect((await previewOf(computer, file)).different).toMatchObject([
+    {treeId, missing: 'files'},
+  ])
+})
+
 it('names every Tree when an attachment stays locked while it is unzipped, and restores none', async () => {
   const computer = archiveComputer()
-  const {treeId} = await photoTree(computer)
-  const file = await computer.archive({kind: 'tree', treeId})
-  await computer.deleteTree(treeId)
+  const photo = await photoTree(computer)
+  const plain = await plainTree(computer, 'Plain')
+  const file = await computer.archive({kind: 'everything'})
+
+  for (const {treeId} of [photo, plain]) await computer.deleteTree(treeId)
 
   const {rename} = fs.promises
   vi.spyOn(fs.promises, 'rename').mockImplementation(async (from, to) => {
-    if (String(from).endsWith('.part')) {
+    const attachment = String(from).includes(
+      `${path.sep}attachments${path.sep}`
+    )
+
+    if (attachment && String(from).endsWith('.part')) {
       throw Object.assign(new Error('EPERM'), {code: 'EPERM'})
     }
 
@@ -1248,7 +1289,7 @@ it('names every Tree when an attachment stays locked while it is unzipped, and r
   })
 
   await expect(restoreAll(computer, file)).rejects.toThrow(
-    /“Photo”, so it wasn’t fully restored/u
+    /(?=.*“Photo”)(?=.*“Plain”).*so they weren’t fully restored/u
   )
   expect(computer.trees.list()).toEqual([])
 

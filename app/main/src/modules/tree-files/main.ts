@@ -19,7 +19,7 @@ import {errorOf, GitMissingError} from './failures'
 import {createSnapshotFiles} from './files'
 import {createFilling} from './filling'
 import {folderOf, indexIn, removeWorkingCopy, storeOfTree} from './folder'
-import {FilesLeftAside, putBackAside} from './folder-replacing'
+import {filesPutBackIn} from './folder-replacing'
 import {createFolderSwaps} from './folder-swaps'
 import {createGit, createGitBlobs} from './git'
 import {createLinking, MOST_LINKED_FILES} from './linking'
@@ -80,9 +80,6 @@ const {replies} = schema
 
 const MOVED_WHILE_WAITING =
   'The Tree’s files moved while this Reply waited for them. Retry to try again.'
-
-const FILES_ASIDE =
-  'Some of this Tree’s files are out of place, because another program was using them. Close any program that may have them open, then try again.'
 
 function folderGone(folder: string) {
   return `The folder ${folder} is gone. Put it back, then Retry.`
@@ -150,6 +147,7 @@ export function createTreeFiles({
   }
 
   const {queue, running} = createTreeQueue()
+  const putFilesBack = filesPutBackIn(userData)
 
   function storeOf(treeId: string) {
     return storeOfTree(userData, treeId)
@@ -301,18 +299,6 @@ export function createTreeFiles({
     return folder !== null && fs.existsSync(folder) ? folder : null
   }
 
-  /**
-   * A Reply started without them would save the Tree as if they were deleted,
-   * and an Archive would leave them out.
-   */
-  function putFilesBack(treeId: string) {
-    try {
-      putBackAside(userData, treeId)
-    } catch (error) {
-      throw new FilesLeftAside(FILES_ASIDE, {cause: error})
-    }
-  }
-
   /** Call once the Reply is saved, before it starts. */
   function claimWorkingCopy(claim: Claim, tx?: Writer): ClaimedWorkingCopy {
     putFilesBack(claim.treeId)
@@ -374,6 +360,7 @@ export function createTreeFiles({
     userData,
     desktop,
     program,
+    putFilesBack,
     queue,
     report: caught => report(errorOf(caught)),
     mostFiles: mostLinkedFiles,
@@ -383,6 +370,7 @@ export function createTreeFiles({
     db,
     userData,
     git,
+    putFilesBack,
     queue,
     versioned,
     report,

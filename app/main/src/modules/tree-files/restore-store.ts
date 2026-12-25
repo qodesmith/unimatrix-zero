@@ -192,7 +192,6 @@ export function createStoreRestore({
   }
 
   return {
-    /** Whether any of the Tree's archived files are missing here. */
     lacksFiles(
       treeId: string,
       archived: {store: boolean; largeFiles: string[]}

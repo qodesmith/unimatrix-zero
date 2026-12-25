@@ -136,8 +136,9 @@ export function createRestore(deps: RestoreDeps) {
   const waiting = new Set<string>()
 
   /**
-   * The Trees the last Restore of each Archive failed. Restore again must not
-   * skip one written without its Attachments.
+   * The added Trees the last Restore of each Archive failed. The dialog offers
+   * no choice for them, and Restore again must not skip one written without
+   * its Attachments.
    */
   const unfinished = new Map<string, Set<string>>()
 
@@ -403,7 +404,10 @@ export function createRestore(deps: RestoreDeps) {
       await rebuildExtractions(written)
 
       const failed = new Set(failures.map(({tree}) => tree.id))
-      unfinished.set(request.archiveId, failed)
+      unfinished.set(
+        request.archiveId,
+        failed.difference(new Set(request.useArchived))
+      )
 
       if (failures.length > 0) {
         throw restoreFailure(failures, {
