@@ -10,16 +10,17 @@ import type {Turns} from '#modules/turns/main'
 import type {ArchivedSession, ArchivedTree} from './format'
 import type {ArchiveReader} from './reader'
 import type {AppData} from './restore-app-data'
+import type {RestoreFailure} from './restore-failures'
 import type {StagedAttachments, StagedStore} from './restore-files'
 import type {RestoredSession} from './restore-sessions'
 import type {RestorePreview, RestoreRequest} from '@uz/contract/archives'
 import type {AppEvent} from '@uz/contract/events'
-import type {PermissionMode} from '@uz/contract/permissions'
 import type {Collection} from '@uz/contract/trees'
 
 import {schema} from '#modules/database/main'
 import {freeOn} from '#modules/disk-space/main'
-import {newCopyFolder} from '#modules/tree-files/main'
+import {sessionKey} from '#modules/sessions/main'
+import {errorOf, newCopyFolder} from '#modules/tree-files/main'
 import {ARCHIVE_EXTENSION, restoreNotEnoughSpace} from '@uz/contract/archives'
 import {fitsOnDisk} from '@uz/contract/sizes'
 import {eq} from 'drizzle-orm'
@@ -32,10 +33,13 @@ import {compareTrees, keptLinkOf} from './compare'
 import {ARCHIVE_PATHS, ArchivedTreeSchema} from './format'
 import {readArchive, UnreadableArchive} from './reader'
 import {insertLibraryAndThemes, readAppData} from './restore-app-data'
+import {ReplyRunning, restoreFailure} from './restore-failures'
 import {
+  attachmentsOf,
   restoreAttachmentFiles,
-  stageAttachments,
-  stageStore,
+  stageAttachmentsOrFail,
+  stagedOrLocked,
+  treesLacking,
 } from './restore-files'
 import {
   archivedPermissions,
@@ -45,14 +49,13 @@ import {
 } from './restore-permissions'
 import {insertTree} from './restore-rows'
 import {insertSessions, readSessions, replaceSessions} from './restore-sessions'
+import {bytesNeeded} from './restore-space'
 import {uniqueSessions} from './sessions'
 
 const {trees} = schema
 
 const REOPEN =
   'Unimatrix Zero lost track of that Archive. Open it again to restore it.'
-
-const WAIT_FOR_REPLY = 'Wait for the Reply to finish, then restore.'
 
 export interface RestoreDeps {
   db: Database
@@ -62,11 +65,20 @@ export interface RestoreDeps {
   turns: Pick<Turns, 'streaming'>
   treeFiles: Pick<
     TreeFiles,
-    'bundleHeads' | 'stageStore' | 'dropStagedStore' | 'restoreStore'
+    | 'bundleHeads'
+    | 'stageStore'
+    | 'dropStagedStore'
+    | 'restoreStore'
+    | 'lacksFiles'
   >
   attachments: Pick<
     Attachments,
-    'restoreOriginal' | 'restoreShrunk' | 'rebuildExtractions' | 'makeTreeLinks'
+    | 'hasOriginal'
+    | 'hasShrunk'
+    | 'restoreOriginal'
+    | 'restoreShrunk'
+    | 'rebuildExtractions'
+    | 'makeTreeLinks'
   >
   storage: Pick<Storage, 'replacing'>
   settings: Pick<SettingsStore, 'read' | 'update'>
@@ -100,50 +112,6 @@ async function treesOf(reader: ArchiveReader) {
   return read
 }
 
-/** Counts each bundle twice: unzipped, and again as its store is fetched. */
-function bytesNeeded(
-  reader: ArchiveReader,
-  writing: ArchivedTree[],
-  withSettings: boolean
-) {
-  const files = new Set(
-    withSettings
-      ? [
-          ARCHIVE_PATHS.settings,
-          ARCHIVE_PATHS.systemPromptLibrary,
-          ARCHIVE_PATHS.themes,
-        ]
-      : []
-  )
-
-  const folders = writing.map(({id}) => `trees/${id}/`)
-
-  for (const listed of reader.manifest.files) {
-    if (folders.some(folder => listed.path.startsWith(folder))) {
-      files.add(listed.path)
-    }
-  }
-
-  for (const tree of writing) {
-    for (const {sha256, shrunk} of tree.attachments) {
-      if (sha256 !== null) files.add(ARCHIVE_PATHS.attachment(sha256))
-
-      if (shrunk) {
-        files.add(ARCHIVE_PATHS.shrunk(shrunk.sha256, shrunk.mediaType))
-      }
-    }
-
-    for (const {provider, sessionId} of tree.sessions) {
-      files.add(ARCHIVE_PATHS.session(provider, sessionId))
-    }
-  }
-
-  return [...files, ...writing.map(({id}) => ARCHIVE_PATHS.bundle(id))].reduce(
-    (sum, file) => sum + reader.sizeOf(file),
-    0
-  )
-}
-
 async function reading<T>(
   file: string,
   read: (reader: ArchiveReader) => Promise<T>
@@ -157,11 +125,22 @@ async function reading<T>(
   }
 }
 
+function keyOf({provider, sessionId}: ArchivedSession) {
+  return sessionKey(provider, sessionId)
+}
+
 export function createRestore(deps: RestoreDeps) {
   const {db, userData, treeFiles, attachments, publish, now} = deps
   const freeSpace = deps.freeSpace ?? freeOn
   const opened = new Map<string, string>()
   const waiting = new Set<string>()
+
+  /**
+   * The added Trees the last Restore of each Archive failed. The dialog offers
+   * no choice for them, and Restore again must not skip one written without
+   * its Attachments.
+   */
+  const unfinished = new Map<string, Set<string>>()
 
   function announceWaiting() {
     for (const fileId of waiting) publish({type: 'ARCHIVE_OPENED', fileId})
@@ -170,7 +149,7 @@ export function createRestore(deps: RestoreDeps) {
   async function preview(file: string): Promise<RestorePreview> {
     return reading(file, async reader => {
       const archived = await treesOf(reader)
-      const compared = compareTrees(db, archived)
+      const compared = await comparedWith(reader, archived)
       const here = new Set(compared.same.map(({treeId}) => treeId))
       const appData = await readAppData(reader)
       const hasSettings = appData !== null
@@ -199,14 +178,32 @@ export function createRestore(deps: RestoreDeps) {
     })
   }
 
-  function chosen(archived: ArchivedTree[], useArchived: string[]) {
-    const {added, different} = compareTrees(db, archived)
+  async function comparedWith(reader: ArchiveReader, archived: ArchivedTree[]) {
+    const lacking = await treesLacking(reader, archived, {
+      treeFiles,
+      attachments,
+    })
+
+    return compareTrees(db, archived, lacking)
+  }
+
+  async function chosen(
+    reader: ArchiveReader,
+    archived: ArchivedTree[],
+    {archiveId, useArchived}: RestoreRequest
+  ) {
+    const {added, different} = await comparedWith(reader, archived)
     const adding = new Set(added.map(({treeId}) => treeId))
+    const again = unfinished.get(archiveId)
 
     const replacing = new Set(
       different
+        .filter(
+          ({treeId, missing}) =>
+            useArchived.includes(treeId) ||
+            (missing !== null && again?.has(treeId))
+        )
         .map(({treeId}) => treeId)
-        .filter(treeId => useArchived.includes(treeId))
     )
 
     return {
@@ -216,60 +213,84 @@ export function createRestore(deps: RestoreDeps) {
   }
 
   function writeRows(
-    writing: ArchivedTree[],
+    tree: ArchivedTree,
     replacing: string[],
-    sessions: {archived: ArchivedSession[]; restored: RestoredSession[]},
-    switching: {treeIds: string[]; to: PermissionMode | null}
+    sessions: RestoredSession[]
   ) {
-    const from = deps.settings.read().permissionMode
+    const keptLink = keptLinkOf(db, tree)
+    const own = new Set(tree.sessions.map(keyOf))
 
-    const kept = new Map(writing.map(tree => [tree.id, keptLinkOf(db, tree)]))
-
-    return deps.storage.replacing(replacing, () =>
+    deps.storage.replacing(replacing, () => {
       db.transaction(tx => {
         for (const treeId of replacing) {
           tx.delete(trees).where(eq(trees.id, treeId)).run()
         }
 
-        replaceSessions(tx, sessions.archived)
-
-        for (const tree of writing) {
-          insertTree(tx, tree, {
-            keptLink: kept.get(tree.id) ?? null,
-            copyFolder: () => newCopyFolder(userData, tree.id),
-            now: now(),
-          })
-        }
-
-        insertSessions(tx, sessions.restored)
-
-        return switching.to === null
-          ? []
-          : switchTreesToGlobal(tx, switching.treeIds, {
-              written: writing.map(({id}) => id),
-              from,
-              to: switching.to,
-            })
+        replaceSessions(tx, uniqueSessions(tree.sessions))
+        insertTree(tx, tree, {
+          keptLink,
+          copyFolder: () => newCopyFolder(userData, tree.id),
+          now: now(),
+        })
+        insertSessions(
+          tx,
+          sessions.filter(session => own.has(keyOf(session)))
+        )
       })
-    )
+    })
   }
 
-  async function putBackFiles(
-    writing: ArchivedTree[],
-    staged: {attachments: StagedAttachments; stores: Map<string, StagedStore>}
+  /**
+   * Each Tree on its own, so one that fails costs the others nothing. A Tree
+   * can be both written and failed: its attachments come after its rows, or a
+   * cleanup would take them for unused.
+   */
+  async function writeTrees(
+    staged: {tree: ArchivedTree; store: StagedStore | Error}[],
+    replacing: string[],
+    {files, sessions}: {files: StagedAttachments; sessions: RestoredSession[]}
   ) {
-    await restoreAttachmentFiles(attachments, staged.attachments)
-    attachments.makeTreeLinks(writing.map(({id}) => id))
+    const written: ArchivedTree[] = []
+    const failures: RestoreFailure[] = []
 
-    for (const tree of writing) {
-      const store = staged.stores.get(tree.id)
+    for (const {tree, store} of staged) {
+      const replaced = replacing.filter(id => id === tree.id)
 
-      if (store) await treeFiles.restoreStore(tree.id, store)
+      try {
+        if (store instanceof Error) throw store
+
+        await treeFiles.restoreStore(tree.id, store, {
+          check: () => waitForReply(replaced),
+          writeRows: () => writeRows(tree, replaced, sessions),
+        })
+        written.push(tree)
+        await restoreAttachmentFiles(attachments, attachmentsOf(tree, files))
+        attachments.makeTreeLinks([tree.id])
+      } catch (error) {
+        failures.push({tree, error: errorOf(error)})
+      }
     }
+
+    return {written, failures}
   }
 
-  function useAppData(appData: AppData) {
-    db.transaction(tx => insertLibraryAndThemes(tx, appData, now()))
+  /** Returns the Trees switched to the global mode. */
+  function useAppData(
+    appData: AppData,
+    writing: ArchivedTree[],
+    {switchToGlobal}: RestoreRequest
+  ) {
+    const from = deps.settings.read().permissionMode
+
+    const switched = db.transaction(tx => {
+      insertLibraryAndThemes(tx, appData, now())
+
+      return switchTreesToGlobal(tx, switchToGlobal, {
+        written: writing.map(({id}) => id),
+        from,
+        to: appData.settings.permissionMode,
+      })
+    })
 
     publish({
       type: 'SETTINGS_CHANGED',
@@ -280,13 +301,15 @@ export function createRestore(deps: RestoreDeps) {
       systemPrompts: deps.systemPrompts.list(),
     })
     publish({type: 'THEMES_CHANGED', themes: deps.themes.list()})
+
+    return switched
   }
 
   async function rebuildExtractions(writing: ArchivedTree[]) {
     try {
       await attachments.rebuildExtractions(writing.map(({id}) => id))
     } catch (error) {
-      deps.onFailure(error instanceof Error ? error : new Error(String(error)))
+      deps.onFailure(errorOf(error))
     }
   }
 
@@ -318,14 +341,14 @@ export function createRestore(deps: RestoreDeps) {
 
   function waitForReply(replacing: string[]) {
     if (deps.turns.streaming().some(({treeId}) => replacing.includes(treeId))) {
-      throw new Error(WAIT_FOR_REPLY)
+      throw new ReplyRunning()
     }
   }
 
   async function write(reader: ArchiveReader, request: RestoreRequest) {
     const archived = await treesOf(reader)
     const appData = request.useSettings ? await readAppData(reader) : null
-    const picked = chosen(archived, request.useArchived)
+    const picked = await chosen(reader, archived, request)
     const {replacing} = picked
 
     const globalMode =
@@ -344,55 +367,64 @@ export function createRestore(deps: RestoreDeps) {
 
     waitForReply(replacing)
 
-    const archivedSessions = uniqueSessions(
-      writing.flatMap(tree => tree.sessions)
-    )
-
     // Provider sessions name each attachment by its path under the data
     // folder, so elsewhere they are rebuilt from the Thread instead.
-    const restored =
+    const sessions =
       reader.manifest.dataFolder === userData
         ? await readSessions(reader, writing)
         : []
 
     const staging = await fs.mkdtemp(path.join(userData, '.restoring-'))
-    const stores = new Map<string, StagedStore>()
+    const staged: {tree: ArchivedTree; store: StagedStore | Error}[] = []
 
     try {
       for (const tree of writing) {
-        stores.set(tree.id, await stageStore(reader, treeFiles, tree, staging))
+        staged.push({
+          tree,
+          store: await stagedOrLocked(reader, treeFiles, tree, staging),
+        })
       }
 
-      const files = await stageAttachments(reader, writing, staging)
+      const files = await stageAttachmentsOrFail(reader, writing, staging)
 
       // A Reply may have started while the files were staged.
       waitForReply(replacing)
 
-      const switched = writeRows(
-        writing,
-        replacing,
-        {archived: archivedSessions, restored},
-        {
-          treeIds: request.switchToGlobal,
-          to: appData?.settings.permissionMode ?? null,
-        }
+      const {written, failures} = await writeTrees(staged, replacing, {
+        files,
+        sessions,
+      })
+
+      const switched = appData ? useAppData(appData, writing, request) : []
+
+      deps.forgetSessions(uniqueSessions(written.flatMap(t => t.sessions)))
+
+      announce(written, replacing, switched)
+
+      await rebuildExtractions(written)
+
+      const failed = new Set(failures.map(({tree}) => tree.id))
+      unfinished.set(
+        request.archiveId,
+        failed.difference(new Set(request.useArchived))
       )
 
-      if (appData) useAppData(appData)
-
-      deps.forgetSessions(archivedSessions)
-      await putBackFiles(writing, {attachments: files, stores})
-      announce(writing, replacing, switched)
-
-      await rebuildExtractions(writing)
-
-      return {restored: writing.length}
-    } finally {
-      for (const treeId of stores.keys()) {
-        await treeFiles.dropStagedStore(treeId)
+      if (failures.length > 0) {
+        throw restoreFailure(failures, {
+          trees: written.filter(({id}) => !failed.has(id)).length,
+          settings: appData !== null,
+        })
       }
 
-      await fs.rm(staging, {recursive: true, force: true})
+      return {restored: written.length}
+    } finally {
+      for (const {tree} of staged) {
+        await treeFiles.dropStagedStore(tree.id)
+      }
+
+      await fs
+        .rm(staging, {recursive: true, force: true})
+        .catch(error => deps.onFailure(errorOf(error)))
     }
   }
 

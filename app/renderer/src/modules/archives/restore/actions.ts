@@ -83,7 +83,7 @@ type RestoreInput = RestoreChoices & {
 
 /**
  * Turns aren't refreshed by TREE_CHANGED, so a replaced Tree's are asked for
- * again.
+ * again. A Restore that failed may still have replaced some.
  */
 export async function restoreArchive({
   preview,
@@ -103,16 +103,16 @@ export async function restoreArchive({
     ...permissionChoices(preview, choices),
   })
 
-  if (!outcome.ok) {
-    send({type: 'restoreFailed', error: outcome.error.message})
-
-    return
-  }
-
   const restored = [...useArchived, ...preview.added.map(tree => tree.treeId)]
 
   for (const treeId of restored) {
     void queryClient.invalidateQueries({queryKey: turnsKey(treeId)})
+  }
+
+  if (!outcome.ok) {
+    send({type: 'restoreFailed', error: outcome.error.message})
+
+    return
   }
 
   send({type: 'restored'})

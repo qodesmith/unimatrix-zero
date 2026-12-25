@@ -224,7 +224,7 @@ function TreeChoice({tree, useArchived, disabled, onChange}: TreeChoiceProps) {
     {
       value: 'mine',
       title: 'Keep mine',
-      description: keepMineLine(tree.archivedOnly),
+      description: keepMineLine(tree),
     },
     {
       value: 'archived',

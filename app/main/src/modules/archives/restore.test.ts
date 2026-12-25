@@ -18,7 +18,7 @@ import {createHash} from 'node:crypto'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import {describe, expect, inject, it} from 'vitest'
+import {afterEach, describe, expect, inject, it, vi} from 'vitest'
 
 import {ArchiveManifestSchema} from './format'
 
@@ -220,6 +220,10 @@ function rewritten(
 
   return target
 }
+
+afterEach(() => {
+  vi.restoreAllMocks()
+})
 
 describe('restoring a Tree', () => {
   it('brings a deleted Tree back under its own ids: its Turns, each attachment under every name with its shrunk copy, its Snapshots and large files, its exact session and Compaction, its own Skill switches, and an Extraction read again', async () => {
@@ -1009,4 +1013,302 @@ it('gives an Archive picked in the open dialog an id the window opens it by, and
   picked = null
 
   expect(await restore.pick()).toEqual({fileId: null})
+})
+
+/**
+ * Windows itself refuses to move a folder while a file inside it is open;
+ * elsewhere the refusal is faked.
+ */
+function refuseMove(from: fs.PathLike, move: () => void) {
+  if (process.platform !== 'win32') {
+    throw Object.assign(new Error('EPERM'), {code: 'EPERM'})
+  }
+
+  const open = fs.openSync(path.join(String(from), 'HEAD'), 'r')
+
+  try {
+    move()
+  } finally {
+    fs.closeSync(open)
+  }
+}
+
+function holdStagedStore(treeId: string, times = Infinity) {
+  const rename = fs.renameSync
+  let refused = 0
+
+  const spy = vi.spyOn(fs, 'renameSync').mockImplementation((from, to) => {
+    const held = path.basename(String(from)) === `${treeId}.restoring`
+
+    if (held && refused < times) {
+      refused++
+      refuseMove(from, () => rename(from, to))
+    } else {
+      rename(from, to)
+    }
+  })
+
+  return {refused: () => refused, letGo: () => spy.mockRestore()}
+}
+
+function storesLeft(computer: ArchiveComputer) {
+  return fs.readdirSync(path.join(computer.userData, 'tree-stores')).toSorted()
+}
+
+async function changedTree(computer: ArchiveComputer, title: string) {
+  const {treeId, replyId} = await plainTree(computer, title)
+  const file = await computer.archive({kind: 'tree', treeId})
+  const mine = await computer.send(treeId, {parentReplyId: replyId})
+  const folder = computer.startOf(mine)?.workingCopy ?? ''
+  fs.writeFileSync(path.join(folder, 'notes.md'), 'Only mine')
+  await computer.finish(treeId, mine)
+
+  return {treeId, replyId, file, mine, folder}
+}
+
+describe('a Tree whose files another program is using', () => {
+  it('gets its archived files once the program lets go', async () => {
+    const computer = archiveComputer()
+    const {treeId, replyId, file} = await changedTree(computer, 'Budget')
+    const held = holdStagedStore(treeId, 1)
+
+    expect(await restoreAll(computer, file, [treeId])).toEqual({restored: 1})
+
+    expect(held.refused()).toBe(1)
+    expect(turnsOf(computer, treeId).replies).toMatchObject([{id: replyId}])
+    expect(shown(computer, treeId, `refs/uz/replies/${replyId}:notes.md`)).toBe(
+      'Budget'
+    )
+    expect(storesLeft(computer)).toEqual([`${treeId}.git`])
+  })
+
+  it('keeps its own Turns, Snapshots and Working copy while the program doesn’t, says what to do, and is restored on another try', async () => {
+    const computer = archiveComputer()
+
+    const {treeId, replyId, file, mine, folder} = await changedTree(
+      computer,
+      'Budget'
+    )
+
+    const turns = turnsOf(computer, treeId)
+    const held = holdStagedStore(treeId)
+
+    await expect(restoreAll(computer, file, [treeId])).rejects.toThrow(
+      /“Budget”, so it wasn’t fully restored/u
+    )
+
+    expect(turnsOf(computer, treeId)).toEqual(turns)
+    expect(shown(computer, treeId, `refs/uz/replies/${mine}:notes.md`)).toBe(
+      'Only mine'
+    )
+    expect(fs.readFileSync(path.join(folder, 'notes.md'), 'utf8')).toBe(
+      'Only mine'
+    )
+    expect(storesLeft(computer)).toEqual([`${treeId}.git`])
+
+    held.letGo()
+
+    expect(await restoreAll(computer, file, [treeId])).toEqual({restored: 1})
+    expect(turnsOf(computer, treeId).replies).toMatchObject([{id: replyId}])
+  })
+
+  it('costs the other Trees in the Archive nothing, and the message names it', async () => {
+    const computer = archiveComputer()
+    const first = await plainTree(computer, 'First')
+    const held = await plainTree(computer, 'Held')
+    const last = await plainTree(computer, 'Last')
+    const file = await computer.archive({kind: 'everything'})
+
+    for (const {treeId} of [first, held, last]) {
+      await computer.deleteTree(treeId)
+    }
+
+    holdStagedStore(held.treeId)
+
+    await expect(restoreAll(computer, file)).rejects.toThrow(
+      /“Held”, so it wasn’t fully restored.*Everything else was restored\.$/u
+    )
+
+    for (const [title, {treeId, replyId}] of [
+      ['First', first],
+      ['Last', last],
+    ] as const) {
+      expect(
+        shown(computer, treeId, `refs/uz/replies/${replyId}:notes.md`)
+      ).toBe(title)
+      expect(computer.events).toContainEqual(
+        expect.objectContaining({
+          type: 'TREE_CREATED',
+          tree: expect.objectContaining({id: treeId}),
+        })
+      )
+    }
+
+    expect(turnsOf(computer, held.treeId).replies).toEqual([])
+  })
+
+  it('has its own files put back at the next launch when even they can’t be moved back, and the message says so', async () => {
+    const computer = archiveComputer()
+
+    const {treeId, file, mine, folder} = await changedTree(computer, 'Budget')
+
+    const rename = fs.renameSync
+    vi.spyOn(fs, 'renameSync').mockImplementation((from, to) => {
+      if (/\.restoring$|\.replaced-/u.test(String(from))) {
+        throw Object.assign(new Error('EPERM'), {code: 'EPERM'})
+      }
+
+      rename(from, to)
+    })
+
+    await expect(restoreAll(computer, file, [treeId])).rejects.toThrow(
+      /“Budget”, so some of them are out of place/u
+    )
+
+    const refused =
+      'Some of this Tree’s files are out of place, because another program was using them. Close any program that may have them open, then try again.'
+
+    await expect(computer.send(treeId, {parentReplyId: mine})).rejects.toThrow(
+      refused
+    )
+    await expect(computer.archive({kind: 'tree', treeId})).rejects.toThrow(
+      new RegExp(`^${refused.replaceAll('.', String.raw`\.`)}$`, 'u')
+    )
+    await expect(
+      computer.treeFiles.workInFolder({
+        treeId,
+        replyId: mine,
+        folder: fs.mkdtempSync(path.join(os.tmpdir(), 'uz-linked-')),
+      })
+    ).rejects.toThrow(refused)
+    await expect(
+      computer.treeFiles.putThreadInFolder(treeId, mine)
+    ).rejects.toThrow(refused)
+
+    vi.restoreAllMocks()
+    computer.treeFiles.clearUnfinishedRestores()
+
+    expect(shown(computer, treeId, `refs/uz/replies/${mine}:notes.md`)).toBe(
+      'Only mine'
+    )
+    expect(fs.readFileSync(path.join(folder, 'notes.md'), 'utf8')).toBe(
+      'Only mine'
+    )
+    await expect.poll(() => storesLeft(computer)).toEqual([`${treeId}.git`])
+  })
+})
+
+it('restores a Tree’s attachments on another try when they were in use, though its Turns are already here', async () => {
+  const computer = archiveComputer()
+  const {treeId} = await photoTree(computer)
+  const file = await computer.archive({kind: 'tree', treeId})
+  await computer.deleteTree(treeId)
+
+  let held = true
+
+  const restore = computer.restoring({
+    attachments: {
+      ...computer.attachments,
+      restoreOriginal: async (...args) => {
+        if (held) throw Object.assign(new Error('EBUSY'), {code: 'EBUSY'})
+
+        await computer.attachments.restoreOriginal(...args)
+      },
+    },
+  })
+
+  const {archiveId} = await restore.open(computer.drop(file))
+
+  const request = {
+    archiveId,
+    useArchived: [],
+    useSettings: false,
+    ...NO_PERMISSION_CHOICES,
+  }
+
+  await expect(restore.restore(request)).rejects.toThrow(
+    'Another program is using the files of “Photo”'
+  )
+
+  expect(await previewOf(computer, file)).toMatchObject({
+    different: [{treeId, missing: 'attachments'}],
+  })
+
+  held = false
+
+  expect(await restore.restore(request)).toEqual({restored: 1})
+  expect(
+    fs.existsSync(path.join(computer.attachmentsDir, sha256(PNG), 'photo.png'))
+  ).toBe(true)
+})
+
+it('leaves a Tree switched to Keep mine alone on another try, after Use archived failed', async () => {
+  const computer = archiveComputer()
+  const {treeId} = await plainTree(computer, 'Budget')
+  const file = await computer.archive({kind: 'tree', treeId})
+  computer.trees.rename(treeId, 'Mine')
+  await computer.treeFiles.removeTree(treeId)
+  holdStagedStore(treeId)
+
+  const restore = computer.restoring()
+  const {archiveId} = await restore.open(computer.drop(file))
+
+  const request = {archiveId, useSettings: false, ...NO_PERMISSION_CHOICES}
+
+  await expect(
+    restore.restore({...request, useArchived: [treeId]})
+  ).rejects.toThrow(/“Budget”, so it wasn’t fully restored/u)
+
+  expect(await restore.restore({...request, useArchived: []})).toEqual({
+    restored: 0,
+  })
+  expect(computer.trees.get(treeId)).toMatchObject({title: 'Mine'})
+  expect((await previewOf(computer, file)).different).toMatchObject([
+    {treeId, missing: 'files'},
+  ])
+})
+
+it('names every Tree when an attachment stays locked while it is unzipped, and restores none', async () => {
+  const computer = archiveComputer()
+  const photo = await photoTree(computer)
+  const plain = await plainTree(computer, 'Plain')
+  const file = await computer.archive({kind: 'everything'})
+
+  for (const {treeId} of [photo, plain]) await computer.deleteTree(treeId)
+
+  const {rename} = fs.promises
+  vi.spyOn(fs.promises, 'rename').mockImplementation(async (from, to) => {
+    const attachment = String(from).includes(
+      `${path.sep}attachments${path.sep}`
+    )
+
+    if (attachment && String(from).endsWith('.part')) {
+      throw Object.assign(new Error('EPERM'), {code: 'EPERM'})
+    }
+
+    await rename(from, to)
+  })
+
+  await expect(restoreAll(computer, file)).rejects.toThrow(
+    /(?=.*“Photo”)(?=.*“Plain”).*so they weren’t fully restored/u
+  )
+  expect(computer.trees.list()).toEqual([])
+})
+
+it('offers a Tree an earlier Restore left without its files, though its Turns match, and brings them back', async () => {
+  const computer = archiveComputer()
+  const {treeId, replyId} = await plainTree(computer, 'Budget')
+  const file = await computer.archive({kind: 'tree', treeId})
+  await computer.treeFiles.removeTree(treeId)
+
+  expect(await previewOf(computer, file)).toMatchObject({
+    different: [{treeId, missing: 'files'}],
+    same: [],
+  })
+
+  expect(await restoreAll(computer, file, [treeId])).toEqual({restored: 1})
+  expect(shown(computer, treeId, `refs/uz/replies/${replyId}:notes.md`)).toBe(
+    'Budget'
+  )
+  expect((await previewOf(computer, file)).same).toMatchObject([{treeId}])
 })

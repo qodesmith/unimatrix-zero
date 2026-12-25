@@ -36,6 +36,7 @@ const EVERYTHING: RestorePreview = {
       archivedOnly: 2,
       localOnly: 1,
       keepsLinkedFolder: true,
+      missing: null,
     },
     {
       treeId: ROME,
@@ -43,6 +44,7 @@ const EVERYTHING: RestorePreview = {
       archivedOnly: 0,
       localOnly: 3,
       keepsLinkedFolder: true,
+      missing: null,
     },
   ],
   same: [
@@ -297,7 +299,7 @@ it('restores on Delete, reading Restoring… and staying open until main answers
   expect(main.invalidated()).toEqual([OSLO, ROME])
 })
 
-it('shows main’s words when a restore fails, and restores on another try', async () => {
+it('shows main’s words when a restore fails, refreshes the Turns it may have replaced, and restores on another try', async () => {
   const main = await renderRestore({
     open: {ok: true, value: EVERYTHING},
     restore: [
@@ -313,6 +315,7 @@ it('shows main’s words when a restore fails, and restores on another try', asy
   await expect
     .element(dialog().getByRole('alert'))
     .toHaveTextContent('The disk is full.')
+  expect(main.invalidated()).toEqual([OSLO])
 
   await restoreButton().click()
 

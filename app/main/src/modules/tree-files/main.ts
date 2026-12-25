@@ -19,6 +19,7 @@ import {errorOf, GitMissingError} from './failures'
 import {createSnapshotFiles} from './files'
 import {createFilling} from './filling'
 import {folderOf, indexIn, removeWorkingCopy, storeOfTree} from './folder'
+import {filesPutBackIn} from './folder-replacing'
 import {createFolderSwaps} from './folder-swaps'
 import {createGit, createGitBlobs} from './git'
 import {createLinking, MOST_LINKED_FILES} from './linking'
@@ -52,15 +53,26 @@ export type {Claim, PlannedClaim} from './working-copies'
 
 export type {TurnIds} from './snapshot-refs'
 
-export {treeFoldersOf, workingCopiesOf} from './removal'
+export {workingCopiesOf} from './removal'
 
 export {fileManagerOf} from './files'
 
 export {clearCopies} from './location'
 
+export {errorOf} from './failures'
+
+export {FilesLeftAside} from './folder-replacing'
+
+export {isLocked, onceUnlocked} from './locked'
+
 export {withAppSections} from './section'
 
-export {storesFolderOf, treesFolderOf, workingCopiesFolderOf} from './folder'
+export {
+  storesFolderOf,
+  treeFoldersOf,
+  treesFolderOf,
+  workingCopiesFolderOf,
+} from './folder'
 
 export {newCopyFolder} from './folder-rows'
 
@@ -135,6 +147,7 @@ export function createTreeFiles({
   }
 
   const {queue, running} = createTreeQueue()
+  const putFilesBack = filesPutBackIn(userData)
 
   function storeOf(treeId: string) {
     return storeOfTree(userData, treeId)
@@ -288,6 +301,8 @@ export function createTreeFiles({
 
   /** Call once the Reply is saved, before it starts. */
   function claimWorkingCopy(claim: Claim, tx?: Writer): ClaimedWorkingCopy {
+    putFilesBack(claim.treeId)
+
     const {row, folder, afterReply, gone} = tx
       ? claimIn(tx, claim)
       : db.transaction(own => claimIn(own, claim))
@@ -345,6 +360,7 @@ export function createTreeFiles({
     userData,
     desktop,
     program,
+    putFilesBack,
     queue,
     report: caught => report(errorOf(caught)),
     mostFiles: mostLinkedFiles,
@@ -354,6 +370,7 @@ export function createTreeFiles({
     db,
     userData,
     git,
+    putFilesBack,
     queue,
     versioned,
     report,
@@ -368,13 +385,14 @@ export function createTreeFiles({
   return {
     ...files,
     ...removal,
-    ...createBundling({git, queue, storeOf}),
+    ...createBundling({git, putFilesBack, queue, storeOf}),
     ...createStoreRestore({
       userData,
       git,
       queue,
       forget: live.treeDeleted,
       staging,
+      report,
     }),
     folderOfReply,
     threadFolder,

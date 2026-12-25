@@ -58,6 +58,8 @@ const DifferentTreeSchema = z.strictObject({
   archivedOnly: z.int().nonnegative(),
   localOnly: z.int().nonnegative(),
   keepsLinkedFolder: z.boolean(),
+  /** Set only when the Turns match, and so is all that makes the Tree differ. */
+  missing: z.enum(['files', 'attachments']).nullable(),
 })
 
 const ArchivedPermissionsSchema = z.strictObject({

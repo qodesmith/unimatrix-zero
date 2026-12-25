@@ -9,18 +9,18 @@ import path from 'node:path'
 
 import {errorOf, GitMissingError} from './failures'
 import {
-  branchFoldersOf,
   folderOf,
   indexedWorkingCopies,
   indexIn,
   namesIn,
   storeOfTree,
   storesFolderOf,
+  treeFoldersOf,
   treesFolderOf,
   workingCopiesFolderOf,
 } from './folder'
+import {asideFoldersOf} from './folder-replacing'
 import {ownLargeFiles, removeUnusedLargeFiles} from './large-file-removal'
-import {largeFilesOf} from './large-files'
 import {
   INDEX_REFS,
   inTurns,
@@ -49,13 +49,6 @@ interface RemovalDeps {
   queue: Queue
   report: (error: Error) => void
   staging: ReadonlySet<string>
-}
-
-export function treeFoldersOf(userData: string, treeId: string) {
-  const {first, others} = branchFoldersOf(userData, treeId)
-  const store = storeOfTree(userData, treeId)
-
-  return {first, others, store, largeFiles: largeFilesOf(store)}
 }
 
 /** Never a Linked folder, which is the user's own. */
@@ -98,10 +91,11 @@ export async function removeAll(folder: string) {
  * Call from inside the Tree's queue. Never a Linked folder: the app refuses to
  * link one inside its own.
  */
-export async function removeTreeFolders(userData: string, treeId: string) {
-  const {first, others, store, largeFiles} = treeFoldersOf(userData, treeId)
-
-  for (const folder of [first, others, store, largeFiles]) {
+async function removeTreeFolders(userData: string, treeId: string) {
+  for (const folder of [
+    ...Object.values(treeFoldersOf(userData, treeId)),
+    ...asideFoldersOf(userData, treeId),
+  ]) {
     await removeAll(folder)
   }
 }
@@ -355,9 +349,15 @@ export function createRemoval({
           folder: path.join(workingCopiesFolderOf(userData), name),
         })),
         ...namesIn(storesFolderOf(userData))
-          .filter(name => !staging.has(name.replace(/\.restoring$/u, '')))
+          .filter(
+            name =>
+              !staging.has(name.replace(/\.restoring(?:\.large-files)?$/u, ''))
+          )
           .map(name => ({
-            treeId: name.replace(/\.(?:git|large-files|restoring)$/u, ''),
+            treeId: name.replace(
+              /\.(?:git|large-files|restoring(?:\.large-files)?|replaced-[\da-f-]+)$/u,
+              ''
+            ),
             folder: path.join(storesFolderOf(userData), name),
           })),
       ]

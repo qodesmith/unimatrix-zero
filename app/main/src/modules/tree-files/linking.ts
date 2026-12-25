@@ -69,6 +69,7 @@ export interface LinkingDeps {
   desktop: Pick<Desktop, 'pickFolder'>
   /** Throws while the app's `git` isn't in place. */
   program: () => string
+  putFilesBack: (treeId: string) => void
   queue: <T>(treeId: string, work: () => Promise<T>) => Promise<T>
   report: (error: Error) => void
   mostFiles: number
@@ -371,6 +372,7 @@ export function createLinking(deps: LinkingDeps) {
     refuseTaken(db, treeId, real)
 
     return deps.queue(treeId, async () => {
+      deps.putFilesBack(treeId)
       refuseBusy(db, treeId)
 
       const hasFiles = await treeHasFiles(treeId)
