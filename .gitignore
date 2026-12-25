@@ -33,3 +33,6 @@ report.[0-9]_.[0-9]_.[0-9]_.[0-9]_.json
 .tsout
 
 .vitest
+
+# review-pr's saved answers and drafts
+.pr-reviews

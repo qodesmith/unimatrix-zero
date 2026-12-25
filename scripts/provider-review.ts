@@ -5,6 +5,7 @@ import type {Pins} from './vendor-pins.ts'
 import path from 'node:path'
 import {z} from 'zod'
 
+import {claudeAnswer} from './claude-answer.ts'
 import {LIST} from './provider-dependencies.ts'
 import {INSTALLED_SDK} from './vendor-pins.ts'
 
@@ -22,11 +23,6 @@ const VERDICTS = [
 ] as const
 
 const Answer = z.object({verdict: z.enum(VERDICTS), evidence: z.string()})
-
-const Output = z.looseObject({
-  subtype: z.string(),
-  structured_output: Answer.optional(),
-})
 
 const TOOLS = ['Read', 'Grep', 'Glob', 'Bash(strings:*)', 'Bash(grep:*)']
 
@@ -59,22 +55,6 @@ Decide whether it still holds, on both sides:
 A live check covers what only running the program can show; you settle what reading can. Call the entry stale only on evidence you found: name the file and what it says. When reading can't settle it, it holds. Give the evidence in a few sentences.`
 }
 
-function reviewerEnvironment() {
-  return Object.fromEntries(
-    Object.entries(process.env).filter(
-      ([name]) => !name.startsWith('ANTHROPIC_') && name !== 'CLAUDECODE'
-    )
-  )
-}
-
-function outputOf(stdout: string) {
-  try {
-    return Output.parse(JSON.parse(stdout))
-  } catch {
-    return null
-  }
-}
-
 export async function retriedOnce(
   tryOnce: () => Promise<Review>
 ): Promise<Review> {
@@ -99,66 +79,27 @@ async function attempt(
   builds: Builds,
   root: string
 ): Promise<Review> {
-  const child = Bun.spawn(
-    [
-      'claude',
-      '-p',
-      '--output-format',
-      'json',
-      '--json-schema',
-      // claude rejects Zod's default $schema, draft 2020-12.
-      JSON.stringify(z.toJSONSchema(Answer, {target: 'draft-07'})),
+  const outcome = await claudeAnswer({
+    prompt: promptFor(entry, builds),
+    schema: Answer,
+    flags: [
       '--tools',
       'Read,Grep,Glob,Bash',
       '--allowedTools',
       ...TOOLS,
-      '--permission-mode',
-      'dontAsk',
-      '--no-session-persistence',
       '--add-dir',
       path.dirname(builds.claudeProgram),
       builds.codexFolder,
     ],
-    {
-      cwd: root,
-      env: reviewerEnvironment(),
-      stdin: new Blob([promptFor(entry, builds)]),
-      stdout: 'pipe',
-      stderr: 'pipe',
-      detached: true,
-    }
-  )
+    cwd: root,
+    limitMs: TIME_LIMIT_MS,
+  })
 
-  // The whole group, so a search the reviewer started dies too; the attempt
-  // ends only once the group's pipes close, so a retry never runs beside it.
-  const limit = setTimeout(() => {
-    process.kill(-child.pid, 'SIGKILL')
-  }, TIME_LIMIT_MS)
-
-  const [stdout, stderr] = await Promise.all([
-    new Response(child.stdout).text(),
-    new Response(child.stderr).text(),
-    child.exited,
-  ])
-
-  clearTimeout(limit)
-
-  if (child.signalCode === 'SIGKILL') {
-    return {
-      id: entry.id,
-      verdict: 'not reviewed',
-      reason: `ran past ${TIME_LIMIT_MS / 60_000} minutes`,
-    }
+  if (outcome.kind === 'failed') {
+    return {id: entry.id, verdict: 'not reviewed', reason: outcome.reason}
   }
 
-  const output = outputOf(stdout)
-  const answer = output?.structured_output
-
-  if (!answer) {
-    const why = output?.subtype ?? stderr.trim()
-
-    return {id: entry.id, verdict: 'not reviewed', reason: why || 'no answer'}
-  }
+  const {answer} = outcome
 
   return answer.verdict === 'holds'
     ? {id: entry.id, verdict: 'holds', reason: answer.evidence}
