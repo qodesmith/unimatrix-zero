@@ -4709,14 +4709,14 @@ it('ends a Reply whose own turn finished first only once each Subagent has, leav
     }))
 
     // A recording can hold the first Subagent's end before the second's start.
-    const firstEnds = Math.max(firstEnded, secondStarted)
+    const firstEndsAfter = Math.max(firstEnded, secondStarted)
 
     return lines.flatMap((line, at) => {
       const kept = at === replyEnded || at === firstEnded ? [] : [line]
 
       if (at === secondStarted) kept.push(lines[replyEnded] ?? '')
 
-      if (at === firstEnds) kept.push(lines[firstEnded] ?? '', late)
+      if (at === firstEndsAfter) kept.push(lines[firstEnded] ?? '', late)
 
       return kept
     })
