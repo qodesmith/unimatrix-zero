@@ -4708,14 +4708,17 @@ it('ends a Reply whose own turn finished first only once each Subagent has, leav
       item: {...params.item, id: 'late', text: 'LATE'},
     }))
 
+    // A recording can hold the first Subagent's end before the second's start.
+    const firstEnds = Math.max(firstEnded, secondStarted)
+
     return lines.flatMap((line, at) => {
-      if (at === replyEnded) return []
+      const kept = at === replyEnded || at === firstEnded ? [] : [line]
 
-      if (at === secondStarted) return [line, lines[replyEnded] ?? '']
+      if (at === secondStarted) kept.push(lines[replyEnded] ?? '')
 
-      if (at === firstEnded) return [line, late]
+      if (at === firstEnds) kept.push(lines[firstEnded] ?? '', late)
 
-      return [line]
+      return kept
     })
   })
 
@@ -4748,14 +4751,38 @@ it('ends a Reply whose own turn finished before any Subagent it started had begu
 
   const file = rearranged('subagents.ndjson', (lines, parsed) => {
     const replyEnded = lineOf(parsed, 'turn/completed', threadId)
-    const firstStarted = lineOf(parsed, 'turn/started', first.id)
     const secondStarted = lineOf(parsed, 'turn/started', second.id)
 
+    const early = parsed
+      .slice(0, secondStarted)
+      .filter(line => line.message?.params?.threadId === first.id)
+
+    const asked = new Set(early.flatMap(line => line.message?.id ?? []))
+
+    // The first Subagent's whole turn can come before the second's start.
+    const held = new Set(
+      parsed.flatMap((line, at) => {
+        const {method, id} = line.message ?? {}
+
+        const answers =
+          line.kind === 'in' &&
+          method === undefined &&
+          id !== undefined &&
+          asked.has(id)
+
+        return answers || early.includes(line) ? [at] : []
+      })
+    )
+
     return lines.flatMap((line, at) => {
-      if (at === replyEnded || at === firstStarted) return []
+      if (at === replyEnded || held.has(at)) return []
 
       if (at === secondStarted) {
-        return [lines[replyEnded] ?? '', lines[firstStarted] ?? '', line]
+        return [
+          lines[replyEnded] ?? '',
+          ...[...held].map(each => lines[each] ?? ''),
+          line,
+        ]
       }
 
       return [line]
