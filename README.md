@@ -65,6 +65,24 @@ A disable comment carries its reason after `--`, and one that no longer suppress
 
 oxlint ships new rules most weeks. `reviewed-oxlint-version` in `package.json` names the release whose rule changes someone read, and `bun run lint` fails when the installed oxlint differs. After a bump, read the release notes since that version (`gh release list -R oxc-project/oxc | grep oxlint_v`), turn on what fits, pin tooling's `@oxlint/plugins` to the same version, and update the field.
 
+## Reviewing a PR
+
+```sh
+bun run review-pr 123          # review it, then choose what to post
+bun run review-pr 123 --draft  # only write the draft
+```
+
+It needs `gh` and `claude` logged in, and runs on your Claude subscription. It refuses a PR whose CI hasn't passed, unless you add `--skip-checks`.
+
+1. Agents read the PR side by side, each through one **lens**: correctness, design, interface, performance and accessibility. The last three run only when the PR changes files they judge (`scripts/review-pr-lenses.ts`). Each lens's instructions are in `scripts/review-pr/`.
+2. The script drops a finding that rests on a rule the base branch doesn't hold, and moves one that isn't on a changed line into the review's body.
+3. A different Model tries to prove each finding wrong. Only what survives reaches you.
+4. You keep, drop or edit each finding, then pick approve, request changes or comment. It posts one review as you, and nothing before that.
+
+The agents can read and search a copy of the PR and of the commit it branched from, and nothing else. Rules come from that earlier commit, so a PR can't change how it is reviewed. The PR's code never runs on your machine.
+
+Answers and the draft are kept in `.pr-reviews/<number>/`. Running it again on the same commit reuses them, so a run that hit a usage limit continues where it stopped, and one after `--draft` goes straight to choosing.
+
 ## Releases
 
 The maintainer makes every release on their Mac (ADR 0016), from a clean checkout of a commit on `origin/main`:
