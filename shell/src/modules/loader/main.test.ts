@@ -401,6 +401,7 @@ describe('a file another program holds open', () => {
   it("removes the database's WAL again when the first try finds it busy", async () => {
     await updateDownloaded()
     updateMigrates()
+    fs.writeFileSync(`${databaseFile()}-wal`, 'migrated by 1.1.0')
     const refuse = busyOnce(`${databaseFile()}-wal`)
     const remove = fs.rmSync
     vi.spyOn(fs, 'rmSync').mockImplementation((file, options) => {
@@ -413,6 +414,7 @@ describe('a file another program holds open', () => {
     expect(fs.readFileSync(databaseFile(), 'utf8')).toBe(
       'before 1.1.0 migrated'
     )
+    expect(fs.existsSync(`${databaseFile()}-wal`)).toBe(false)
   })
 
   it('keeps a version that opened, and its database, while launches.json stays locked', async () => {

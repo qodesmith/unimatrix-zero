@@ -49,7 +49,7 @@ function onceUnlocked<T>(run: () => T): T {
 
 /**
  * An `.incoming` file is a write whose last rename failed, so it is newer than
- * `launches.json`. A shell from before that rule may have left one cut short.
+ * `launches.json`. Older shells wrote it directly, so theirs may be cut short.
  */
 export function readLaunches(bundlesDir: string): Launches | null {
   const file = launchesFile(bundlesDir)
