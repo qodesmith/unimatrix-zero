@@ -252,7 +252,6 @@ const config: OxlintConfig = {
     'prefer-rest-params': 'error',
     'preserve-caught-error': 'error',
     radix: 'error',
-    'sort-imports': ['error', {ignoreDeclarationSort: true}],
     'symbol-description': 'error',
     yoda: 'error',
 
