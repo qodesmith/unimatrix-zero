@@ -1,5 +1,5 @@
 import type {GitNews, NoSpace} from './main'
-import type {ProgramTarget, getProgramReady} from '@uz/vendor-program'
+import type {getProgramReady, ProgramTarget} from '@uz/vendor-program'
 
 import {MIB} from '@uz/contract/sizes'
 import {NotEnoughSpace} from '@uz/vendor-program'

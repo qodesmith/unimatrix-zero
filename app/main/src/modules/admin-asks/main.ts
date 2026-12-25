@@ -6,8 +6,7 @@ import {adminCalls} from '@uz/contract/admin-calls'
 type Answer = Extract<Command, {type: 'reply.answer-admin-ask'}>
 
 export type AdminAskResult =
-  | {allowed: true; password: string | null}
-  | {allowed: false}
+  {allowed: true; password: string | null} | {allowed: false}
 
 type Requested = Extract<AppEvent, {type: 'SNAPSHOT'}>['adminAsks'][number]
 

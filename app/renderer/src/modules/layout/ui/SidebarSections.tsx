@@ -19,7 +19,7 @@ import {Fragment, useId, useLayoutEffect, useRef} from 'react'
 import {useGroupRef} from 'react-resizable-panels'
 
 import {settleToggle} from '../settle-toggle'
-import {SECTION_IDS, arrange, resetSplit, resized} from '../sidebar-sections'
+import {arrange, resetSplit, resized, SECTION_IDS} from '../sidebar-sections'
 import {useLayout, useUpdateLayout} from '../use-layout'
 
 export interface SectionContent {

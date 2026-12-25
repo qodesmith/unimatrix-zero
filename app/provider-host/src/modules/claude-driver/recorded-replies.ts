@@ -4,7 +4,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import {z} from 'zod'
 
-import {RECORDINGS, RecordedLineSchema} from './replay'
+import {RecordedLineSchema, RECORDINGS} from './replay'
 
 const ToolInputSchema = z.looseObject({
   command: z.string().optional(),

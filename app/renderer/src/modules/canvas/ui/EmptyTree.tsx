@@ -2,7 +2,7 @@ import type {Viewport} from '@xyflow/react'
 
 import {useLayoutEffect, useRef} from 'react'
 
-import {START_MARGIN, TURN_WIDTH, startZoom} from '../canvas-layout'
+import {START_MARGIN, startZoom, TURN_WIDTH} from '../canvas-layout'
 import {PromptInput} from './PromptInput'
 
 interface EmptyTreeProps {

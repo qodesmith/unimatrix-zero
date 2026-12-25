@@ -4,8 +4,7 @@
 
 export type PaddingType = 'any' | 'never' | 'always'
 export type StatementOption =
-  | StatementMatcher
-  | [StatementMatcher, ...StatementMatcher[]]
+  StatementMatcher | [StatementMatcher, ...StatementMatcher[]]
 export type StatementMatcher = StatementType | SelectorOption
 export type StatementType =
   | '*'

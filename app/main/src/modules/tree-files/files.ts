@@ -27,7 +27,7 @@ import {
   inWorkingCopy,
 } from './location'
 import {openWith, reveal} from './opening'
-import {SAMPLE_BYTES, isLinkMode, mediaTypeOf, previewOf} from './preview'
+import {isLinkMode, mediaTypeOf, previewOf, SAMPLE_BYTES} from './preview'
 import {heldAfter} from './snapshot-rows'
 
 const {replies} = schema

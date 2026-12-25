@@ -42,7 +42,6 @@ import {useId} from 'react'
 
 import {wideningMode} from '../restore-permissions'
 import {
-  USE_SETTINGS_LABEL,
   archivedChoiceLine,
   archivedOnLine,
   archivedTreeName,
@@ -52,6 +51,7 @@ import {
   restoreSpaceLine,
   settingsModeLine,
   turnCount,
+  USE_SETTINGS_LABEL,
 } from '../restore-words'
 import {changesAnything, turnsDeleted} from '../restore/machine'
 import {PreviewGroup} from './PreviewGroup'

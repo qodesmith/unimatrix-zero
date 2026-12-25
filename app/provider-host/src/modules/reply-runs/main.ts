@@ -8,7 +8,7 @@ import type {
 } from '@uz/contract/host'
 import type {ReplyEvent, RunFailure} from '@uz/contract/turns'
 
-import {RequestRefused, failureOf} from '#modules/failures/main'
+import {failureOf, RequestRefused} from '#modules/failures/main'
 
 type RunFinished = Extract<ReplyEvent, {type: 'RUN_FINISHED'}>
 

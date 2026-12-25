@@ -10,7 +10,7 @@ import path from 'node:path'
 import {describe, expect, test} from 'vitest'
 import {z} from 'zod'
 
-import {TEST_PRIVATE_KEY, manifestFor} from '../shell/scripts/bundle'
+import {manifestFor, TEST_PRIVATE_KEY} from '../shell/scripts/bundle'
 import {signManifest} from '../shell/src/modules/signature/main'
 import {readManifest} from './release-manifest.ts'
 

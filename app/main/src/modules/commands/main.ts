@@ -5,7 +5,7 @@ import type {IpcMain, IpcMainInvokeEvent} from 'electron'
 import {BRIDGE_CHANNELS} from '@uz/contract/bridge'
 import {CommandSchema} from '@uz/contract/commands'
 
-import {NotFoundError, handlers} from './handlers'
+import {handlers, NotFoundError} from './handlers'
 
 export interface Sender {
   isTopLevelAppFrame: boolean

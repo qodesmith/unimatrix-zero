@@ -12,8 +12,8 @@ import {z} from 'zod'
 import {
   AgentMessageItemSchema,
   CONTEXT_COMPACTION,
-  ToolItemSchema,
   pathsReached,
+  ToolItemSchema,
 } from './wire'
 
 const TextPartSchema = z.looseObject({

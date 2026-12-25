@@ -1,9 +1,7 @@
 import type {Handlers} from './handlers'
 
 type ConnectionCommand =
-  | `provider.${string}`
-  | `sign-in.${string}`
-  | `usage.${string}`
+  `provider.${string}` | `sign-in.${string}` | `usage.${string}`
 
 export const connectionHandlers = {
   'provider.connect': ({provider}, {connections}) => {

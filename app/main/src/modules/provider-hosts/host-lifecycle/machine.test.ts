@@ -4,9 +4,9 @@ import type {HostEvent, HostState} from './machine'
 import {describe, expect, it} from 'vitest'
 
 import {
-  RESTART_DELAYS_MS,
   childOf,
   hostTransition,
+  RESTART_DELAYS_MS,
   startingHost,
 } from './machine'
 

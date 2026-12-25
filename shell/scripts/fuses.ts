@@ -1,6 +1,6 @@
 import type {FuseConfig} from '@electron/fuses'
 
-import {FuseV1Options, FuseVersion, flipFuses} from '@electron/fuses'
+import {flipFuses, FuseV1Options, FuseVersion} from '@electron/fuses'
 
 export const FUSES = {
   version: FuseVersion.V1,

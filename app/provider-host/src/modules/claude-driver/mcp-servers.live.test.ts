@@ -7,22 +7,22 @@ import type {ApprovalAnswer} from '@uz/contract/turns'
 
 import {heldIdle} from '#modules/test-idle/main'
 import {
-  OAUTH_MCP_SERVER_ID,
   actAsBrowser,
+  OAUTH_MCP_SERVER_ID,
   startOAuthMcpServer,
 } from '#modules/test-mcp-oauth/main'
 import {
+  callsIn,
   EXITING_MCP_SERVER,
   FAKE_MCP_SERVER_ID,
+  fakeMcpServer,
   PEEK_WORD,
   POKE_WORD,
-  callsIn,
-  fakeMcpServer,
 } from '#modules/test-mcp-server/main'
 import {RECORDED_TREE_ID} from '#modules/test-recordings/main'
 import {fakeStore} from '#modules/test-store/main'
 import {isReplyEvent} from '@uz/contract/host'
-import {NEW_REPLY, foldReplyEvent} from '@uz/contract/turns'
+import {foldReplyEvent, NEW_REPLY} from '@uz/contract/turns'
 import {spawn, spawnSync} from 'node:child_process'
 import {createHash} from 'node:crypto'
 import fs from 'node:fs'

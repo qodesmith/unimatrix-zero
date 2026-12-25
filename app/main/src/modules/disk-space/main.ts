@@ -2,7 +2,7 @@ import type {Trees} from '#modules/trees/main'
 import type {AppEvent} from '@uz/contract/events'
 import type {DiskSpace} from '@uz/contract/storage'
 
-import {GIB, fitsOnDisk} from '@uz/contract/sizes'
+import {fitsOnDisk, GIB} from '@uz/contract/sizes'
 import fs from 'node:fs/promises'
 
 const CHECK_EVERY_MS = 60_000

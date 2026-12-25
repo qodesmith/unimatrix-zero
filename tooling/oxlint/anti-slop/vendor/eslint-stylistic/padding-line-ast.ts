@@ -1,10 +1,10 @@
 // Local replacements for the upstream helper imports. See UPSTREAM.md.
 import type {
+  Comment,
   ESTree,
+  Location,
   SourceCode,
   Token as SyntaxToken,
-  Comment,
-  Location,
 } from '@oxlint/plugins'
 
 type Token = SyntaxToken | Comment

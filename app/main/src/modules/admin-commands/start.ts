@@ -2,7 +2,7 @@ import type {UnixAdminDeps} from './unix'
 
 import {randomUUID} from 'node:crypto'
 
-import {SUDO, runAsAdmin} from './as-admin'
+import {runAsAdmin, SUDO} from './as-admin'
 import {writeUnixClient} from './client'
 import {createUnixAdmin} from './unix'
 import {

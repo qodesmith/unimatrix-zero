@@ -1,6 +1,6 @@
 import {expect, it} from 'vitest'
 
-import {IMAGE_SIZE_LIMIT, REDIRECT_LIMIT, createRemoteImages} from './main'
+import {createRemoteImages, IMAGE_SIZE_LIMIT, REDIRECT_LIMIT} from './main'
 
 const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47])
 

@@ -1,4 +1,4 @@
-import {PAGE, makeJpeg, makePdf} from '#modules/test-pdf/main'
+import {makeJpeg, makePdf, PAGE} from '#modules/test-pdf/main'
 import {strToU8, zipSync} from 'fflate'
 import {describe, expect, it} from 'vitest'
 

@@ -2,7 +2,7 @@ import type {SDKMessage} from '@anthropic-ai/claude-agent-sdk'
 import type {ReplyRequest} from '@uz/contract/host'
 import type {ReplyEvent} from '@uz/contract/turns'
 
-import {ToolInputSchema, actionOf} from './permissions'
+import {actionOf, ToolInputSchema} from './permissions'
 
 type ReviewEvent = Extract<
   ReplyEvent,

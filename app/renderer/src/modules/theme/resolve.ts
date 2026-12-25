@@ -5,7 +5,7 @@ import type {
   ThemeTokens,
 } from '@uz/contract/theme'
 
-import {ThemeSetSchema, hearth, onlySet} from '@uz/contract/theme'
+import {hearth, onlySet, ThemeSetSchema} from '@uz/contract/theme'
 
 import {contrast, flatten, isDarker, mix, tint} from './color'
 

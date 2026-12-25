@@ -13,8 +13,8 @@ import type {ClaudeSignInDeps} from './sign-in'
 import type {UsageFeed} from './usage-feed'
 import type {
   ModelInfo,
-  SpawnOptions,
   SpawnedProcess,
+  SpawnOptions,
 } from '@anthropic-ai/claude-agent-sdk'
 import type {
   ProviderDriver,
@@ -69,8 +69,7 @@ interface Sending {
 }
 
 type Answered =
-  | {session: Live; outcome: Outcome}
-  | {session: null; outcome: Silent}
+  {session: Live; outcome: Outcome} | {session: null; outcome: Silent}
 
 function crashed(message: string): RunFailure {
   return {code: 'program-crashed', message}

@@ -31,11 +31,11 @@ import type {TreeTools} from '@uz/contract/tools'
 import type {ApprovalAnswer} from '@uz/contract/turns'
 
 import {
+  attachedFiles,
+  byPathOnly,
   PDF_BASE64,
   PNG_BASE64,
   SHRUNK_BASE64,
-  attachedFiles,
-  byPathOnly,
 } from '#modules/test-attachments/main'
 import {heldIdle} from '#modules/test-idle/main'
 import {FAKE_MCP_SERVER_ID, fakeMcpServer} from '#modules/test-mcp-server/main'
@@ -46,7 +46,7 @@ import {query} from '@anthropic-ai/claude-agent-sdk'
 import {fromPartial} from '@total-typescript/shoehorn'
 import {isReplyEvent} from '@uz/contract/host'
 import {DEFAULT_TREE_TOOLS} from '@uz/contract/tools'
-import {NEW_REPLY, foldReplyEvent, foldSubagentSteps} from '@uz/contract/turns'
+import {foldReplyEvent, foldSubagentSteps, NEW_REPLY} from '@uz/contract/turns'
 import {once} from 'node:events'
 import fs from 'node:fs'
 import os from 'node:os'
@@ -65,12 +65,12 @@ import {
   recordedWorkingCopy,
 } from './recorded-replies'
 import {
-  FakeClaudeRunSchema,
-  RECORDINGS,
-  RecordedLineSchema,
-  TOOLS_BUT_SUBAGENTS,
   fakeClaudeEnv,
+  FakeClaudeRunSchema,
+  RecordedLineSchema,
+  RECORDINGS,
   replayClaude,
+  TOOLS_BUT_SUBAGENTS,
 } from './replay'
 import {projectKeyOf} from './transcripts'
 import {USAGE_READ} from './usage'

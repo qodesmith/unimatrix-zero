@@ -7,8 +7,8 @@ import {gzipSync} from 'node:zlib'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
 import {
-  NotEnoughSpace,
   getProgramReady,
+  NotEnoughSpace,
   programIsIntact,
   programOf,
   removeProgram,

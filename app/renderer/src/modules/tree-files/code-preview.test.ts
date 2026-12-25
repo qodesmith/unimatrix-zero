@@ -3,8 +3,8 @@ import type {TreeFileDetails} from '@uz/contract/tree-files'
 import {expect, it} from 'vitest'
 
 import {
-  HIGHLIGHT_LIMIT_BYTES,
   codeMarkdown,
+  HIGHLIGHT_LIMIT_BYTES,
   sourceLanguage,
 } from './code-preview'
 import {drawnOf} from './file-kinds'

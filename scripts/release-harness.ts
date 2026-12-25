@@ -2,7 +2,7 @@
 import path from 'node:path'
 import {z} from 'zod'
 
-import {ReleaseRequestSchema, release} from './release-steps.ts'
+import {release, ReleaseRequestSchema} from './release-steps.ts'
 
 const {home, request, manifestUrl, publicKey, generation, minShell} = z
   .object({

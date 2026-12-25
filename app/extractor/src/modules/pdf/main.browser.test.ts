@@ -1,4 +1,4 @@
-import {PAGE, makeJpeg, makePdf} from '#modules/test-pdf/main'
+import {makeJpeg, makePdf, PAGE} from '#modules/test-pdf/main'
 import {beforeAll, describe, expect, it} from 'vitest'
 
 import {readPdf} from './main'

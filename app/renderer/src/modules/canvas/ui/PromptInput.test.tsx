@@ -29,12 +29,12 @@ import {LiveReplies} from '#modules/turns/main'
 import {QueryClient, QueryClientProvider} from '@tanstack/react-query'
 import {fromPartial} from '@total-typescript/shoehorn'
 import {
-  ATTACHMENTS_PER_PROMPT,
   ATTACHMENT_SIZE_LIMIT,
   AttachmentMediaTypeSchema,
+  ATTACHMENTS_PER_PROMPT,
+  attachmentUrl,
   INLINE_IMAGE_PIXELS,
   INLINE_TEXT_SIZE_LIMIT,
-  attachmentUrl,
 } from '@uz/contract/attachments'
 import {DEFAULT_LAYOUT} from '@uz/contract/layout'
 import {DEFAULT_SETTINGS} from '@uz/contract/settings'

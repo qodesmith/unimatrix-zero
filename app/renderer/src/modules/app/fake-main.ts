@@ -35,7 +35,7 @@ import type {Prompt, Reply, StreamingReply} from '@uz/contract/turns'
 
 import {DEFAULT_LAYOUT} from '@uz/contract/layout'
 import {DEFAULT_SETTINGS} from '@uz/contract/settings'
-import {PRESETS, defaultEntry} from '@uz/contract/system-prompts'
+import {defaultEntry, PRESETS} from '@uz/contract/system-prompts'
 import {BUILT_IN_THEMES} from '@uz/contract/theme'
 
 import {fakeArchives, isArchiveCommand} from './fake-archives'

@@ -1,7 +1,7 @@
 import type {Command} from '@uz/contract/commands'
 import type {SystemPromptEntry} from '@uz/contract/system-prompts'
 
-import {Refusal, bridge, useCommand} from '#modules/bridge/main'
+import {bridge, Refusal, useCommand} from '#modules/bridge/main'
 import {useDialogCommand} from '#modules/dialog-command/main'
 import {Group, useSettings, useUpdateSettings} from '#modules/settings/main'
 import {Badge} from '#shadcn/ui/badge'
@@ -17,8 +17,8 @@ import {
 } from '#shadcn/ui/select'
 import {Textarea} from '#shadcn/ui/textarea'
 import {
-  SYSTEM_PROMPT_NAME_MAX_LENGTH,
   defaultEntry,
+  SYSTEM_PROMPT_NAME_MAX_LENGTH,
 } from '@uz/contract/system-prompts'
 import {useId, useState} from 'react'
 

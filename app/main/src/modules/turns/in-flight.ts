@@ -16,7 +16,7 @@ import type {
 
 import {schema} from '#modules/database/main'
 import {indexReply} from '#modules/search/main'
-import {NEW_REPLY, foldReplyEvent} from '@uz/contract/turns'
+import {foldReplyEvent, NEW_REPLY} from '@uz/contract/turns'
 import {and, eq} from 'drizzle-orm'
 
 export const PARTIAL_SAVE_MS = 1000

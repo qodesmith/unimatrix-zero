@@ -5,11 +5,11 @@ import {fingerprintOf} from '#modules/diagnostics/main'
 import {describe, expect, it} from 'vitest'
 
 import {
-  ReportSchema,
   cleanDescription,
   groupOf,
   reportBody,
   reportLabels,
+  ReportSchema,
   reportTitle,
   tellsWhatUserWasDoing,
 } from './main'

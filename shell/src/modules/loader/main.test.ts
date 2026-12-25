@@ -7,11 +7,11 @@ import {
   recordTrying,
 } from '#modules/launches/main'
 import {
-  RELEASE_PUBLIC_KEY,
-  TEST_PUBLIC_KEY,
   publicKeyOf,
+  RELEASE_PUBLIC_KEY,
   signBytes,
   signManifest,
+  TEST_PUBLIC_KEY,
 } from '#modules/signature/main'
 import {createPackage} from '@electron/asar'
 import {generateKeyPairSync} from 'node:crypto'

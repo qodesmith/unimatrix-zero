@@ -3,9 +3,7 @@ import type {SDKResultMessage} from '@anthropic-ai/claude-agent-sdk'
 import type {RunFailure} from '@uz/contract/turns'
 
 export type Outcome =
-  | {result: SDKResultMessage}
-  | {failure: RunFailure; heard: boolean}
-  | Silent
+  {result: SDKResultMessage} | {failure: RunFailure; heard: boolean} | Silent
 
 /**
  * How `claude` refuses a session it has no transcript of, or a resume point off

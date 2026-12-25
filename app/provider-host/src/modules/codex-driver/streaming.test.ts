@@ -20,23 +20,23 @@ import type {TreeTools} from '@uz/contract/tools'
 import type {ApprovalAnswer} from '@uz/contract/turns'
 
 import {
-  PNG_BASE64,
-  SHRUNK_BASE64,
   attachedFiles,
   byPathOnly,
+  PNG_BASE64,
+  SHRUNK_BASE64,
 } from '#modules/test-attachments/main'
 import {heldIdle} from '#modules/test-idle/main'
 import {
   FAKE_MCP_SERVER_ID,
+  fakeMcpServer,
   PEEK_WORD,
   POKE_WORD,
-  fakeMcpServer,
 } from '#modules/test-mcp-server/main'
 import {fakeStore} from '#modules/test-store/main'
 import {explainingLabels} from '#modules/thread-replay/main'
 import {isReplyEvent} from '@uz/contract/host'
 import {DEFAULT_TREE_TOOLS} from '@uz/contract/tools'
-import {NEW_REPLY, foldReplyEvent, foldSubagentSteps} from '@uz/contract/turns'
+import {foldReplyEvent, foldSubagentSteps, NEW_REPLY} from '@uz/contract/turns'
 import {once} from 'node:events'
 import fs from 'node:fs'
 import os from 'node:os'
@@ -47,12 +47,12 @@ import {z} from 'zod'
 import {createCodexDriver, spawnCodex} from './main'
 import {readRecording} from './recorded'
 import {
-  FakeCodexRunSchema,
-  RECORDINGS,
-  TREES_FOLDER_STAND_IN,
   fakeCodexEnv,
+  FakeCodexRunSchema,
   mcpStandIns,
+  RECORDINGS,
   replayCodex,
+  TREES_FOLDER_STAND_IN,
 } from './replay'
 import {folderOf} from './rollouts'
 
@@ -4246,8 +4246,7 @@ it('shows no card for an MCP tool once it was always allowed in the Tree, and ac
 
 function mcpConfigsIn(
   config:
-    | z.infer<typeof FakeCodexRunSchema>['threadConfigs'][number]
-    | undefined
+    z.infer<typeof FakeCodexRunSchema>['threadConfigs'][number] | undefined
 ) {
   return Object.entries(config ?? {}).filter(([key]) =>
     key.startsWith('mcp_servers')

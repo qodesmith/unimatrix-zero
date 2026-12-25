@@ -11,7 +11,7 @@ import {fingerprintOf} from '@uz/contract/diagnostics'
 import {reportBody, reportTitle} from '@uz/contract/reports'
 import {beforeAll, describe, expect, it} from 'vitest'
 
-import {MANIFEST_URL, fakeGitHub} from './fake-github'
+import {fakeGitHub, MANIFEST_URL} from './fake-github'
 import {handleReport} from './main'
 
 const NOW = Date.parse('2026-12-16T12:00:00Z')

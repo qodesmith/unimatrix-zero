@@ -11,8 +11,8 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 
 import {
-  EXTRACTED_TEXT_NAME,
   exists,
+  EXTRACTED_TEXT_NAME,
   extractionPath,
   extractionsPath,
   isFolder,

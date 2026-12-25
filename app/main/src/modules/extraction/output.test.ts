@@ -1,7 +1,7 @@
 import {
   EXTRACTED_TEXT_LIMIT,
-  PAGE_IMAGES_PER_PDF,
   PAGE_IMAGE_PIXELS,
+  PAGE_IMAGES_PER_PDF,
 } from '@uz/contract/extraction'
 import {describe, expect, it} from 'vitest'
 

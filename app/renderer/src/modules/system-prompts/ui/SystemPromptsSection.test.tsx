@@ -1,8 +1,8 @@
 import {SettingsProvider} from '#modules/settings/main'
 import {
+  defaultEntry,
   PRESETS,
   SYSTEM_PROMPT_MAX_LENGTH,
-  defaultEntry,
 } from '@uz/contract/system-prompts'
 import {expect, it} from 'vitest'
 import {render} from 'vitest-browser-react'

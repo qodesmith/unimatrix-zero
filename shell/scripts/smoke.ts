@@ -8,10 +8,10 @@ import {parseArgs} from 'node:util'
 import {BUNDLE_INFO, MANIFEST_FILE} from '../src/modules/bundle-files/main'
 import {readLaunches} from '../src/modules/launches/main'
 import {
-  TEST_PRIVATE_KEY,
   infoIn,
   manifestFor,
   signBundle,
+  TEST_PRIVATE_KEY,
   writeManifest,
 } from './bundle'
 

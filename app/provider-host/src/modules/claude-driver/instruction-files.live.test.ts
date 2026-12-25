@@ -4,9 +4,9 @@ import type {StartReplyEvent} from '@uz/contract/host'
 import {heldIdle} from '#modules/test-idle/main'
 import {
   CODE_WORDS,
-  PLAIN_WORD,
   codeWordsIn,
   foldersWithInstructions,
+  PLAIN_WORD,
 } from '#modules/test-instruction-files/main'
 import {listenLocally} from '#modules/test-proxy/main'
 import {fakeStore} from '#modules/test-store/main'

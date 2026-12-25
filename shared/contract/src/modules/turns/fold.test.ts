@@ -2,7 +2,7 @@ import type {ReplyEvent} from './schemas'
 
 import {expect, it} from 'vitest'
 
-import {NEW_REPLY, foldReplyEvent, foldSubagentSteps} from './fold'
+import {foldReplyEvent, foldSubagentSteps, NEW_REPLY} from './fold'
 
 const ids = {
   treeId: '01a16096-00ad-7d3b-8205-6b76ddc26ce0',

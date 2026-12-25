@@ -1,5 +1,5 @@
 import {$} from 'bun'
-import {mkdtemp, readFile, readdir, rm, stat} from 'node:fs/promises'
+import {mkdtemp, readdir, readFile, rm, stat} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
 import {basename, join, relative, sep} from 'node:path'
 import {z} from 'zod'

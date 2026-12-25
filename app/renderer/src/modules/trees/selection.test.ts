@@ -2,7 +2,7 @@ import type {Selection} from './selection'
 
 import {describe, expect, it} from 'vitest'
 
-import {NO_SELECTION, clicked, withoutGone} from './selection'
+import {clicked, NO_SELECTION, withoutGone} from './selection'
 
 const visible = ['a', 'b', 'c', 'd', 'e']
 

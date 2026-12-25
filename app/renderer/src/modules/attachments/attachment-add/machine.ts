@@ -8,8 +8,7 @@ export type AttachmentAddState =
   | {status: 'refused'; name: string; error: string}
 
 export type AttachmentAddEvent =
-  | {type: 'added'}
-  | {type: 'refused'; error: string}
+  {type: 'added'} | {type: 'refused'; error: string}
 
 export function startedAdding(name: string): AttachmentAddState {
   return {status: 'adding', name}

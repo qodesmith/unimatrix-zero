@@ -9,9 +9,9 @@ import type {Prompt} from '@uz/contract/turns'
 import {schema} from '#modules/database/main'
 import {
   ATTACHMENT_SIZE_LIMIT,
+  attachmentKind,
   FOLDER_MEDIA_TYPE,
   INLINE_IMAGE_SIZE_LIMIT,
-  attachmentKind,
 } from '@uz/contract/attachments'
 import {formatSize} from '@uz/contract/sizes'
 import {eq, inArray} from 'drizzle-orm'

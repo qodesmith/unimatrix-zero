@@ -7,14 +7,14 @@ import path from 'node:path'
 import {z} from 'zod'
 
 import {
+  bumpedGit,
+  bumpedPins,
   ClaudeRelease,
   GitHubRelease,
   HOST_PACKAGE,
   MANIFEST,
   SDK,
   SdkPackument,
-  bumpedGit,
-  bumpedPins,
   settledGitHubRelease,
   settledSdkRelease,
 } from './vendor-pins.ts'

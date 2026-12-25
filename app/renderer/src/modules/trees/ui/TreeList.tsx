@@ -20,7 +20,7 @@ import {TreeSortSchema} from '@uz/contract/layout'
 import {ArrowDownUpIcon, FolderPlusIcon, PlusIcon} from 'lucide-react'
 import {useState} from 'react'
 
-import {NO_SELECTION, clicked, withoutGone} from '../selection'
+import {clicked, NO_SELECTION, withoutGone} from '../selection'
 import {arrangeTrees} from '../tree-order'
 import {useTreeDrop} from '../use-tree-drop'
 import {CollectionEntry} from './CollectionEntry'
