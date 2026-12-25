@@ -80,17 +80,25 @@ describe('a drop on the window', () => {
 })
 
 describe('the choice for a Tree that differs', () => {
+  const own = {archivedOnly: 0, localOnly: 0, keepsLinkedFolder: false}
+
   it('says Keep mine leaves out the Turns only the Archive has', () => {
-    expect(keepMineLine(1)).toBe('Leaves out 1 Turn only the Archive has.')
-    expect(keepMineLine(3)).toBe('Leaves out 3 Turns only the Archive has.')
+    expect(keepMineLine({...own, archivedOnly: 1})).toBe(
+      'Leaves out 1 Turn only the Archive has.'
+    )
+    expect(keepMineLine({...own, archivedOnly: 3})).toBe(
+      'Leaves out 3 Turns only the Archive has.'
+    )
   })
 
   it('says Keep mine leaves the Tree as it is when the Archive has no Turns of its own', () => {
-    expect(keepMineLine(0)).toBe('Leaves your Tree as it is.')
+    expect(keepMineLine({...own, localOnly: 1})).toBe(
+      'Leaves your Tree as it is.'
+    )
   })
 
   it('says Use archived deletes the Turns only you have', () => {
-    const linked = {keepsLinkedFolder: true}
+    const linked = {...own, keepsLinkedFolder: true}
 
     expect(archivedChoiceLine({...linked, localOnly: 1})).toBe(
       'Deletes 1 Turn only you have.'
@@ -101,17 +109,30 @@ describe('the choice for a Tree that differs', () => {
   })
 
   it('says Use archived deletes none of yours when you have none of your own and the Tree keeps its Linked folder', () => {
-    expect(archivedChoiceLine({localOnly: 0, keepsLinkedFolder: true})).toBe(
-      'Adds the archived Turns. None of yours are deleted.'
-    )
+    expect(
+      archivedChoiceLine({...own, archivedOnly: 1, keepsLinkedFolder: true})
+    ).toBe('Adds the archived Turns. None of yours are deleted.')
   })
 
   it('says Use archived puts the files back to the archived Snapshots, and the title and Collection, when the Tree doesn’t keep its Linked folder', () => {
-    expect(archivedChoiceLine({localOnly: 0, keepsLinkedFolder: false})).toBe(
+    expect(archivedChoiceLine({...own, archivedOnly: 1})).toBe(
       'Adds the archived Turns. Its files go back to the archived Snapshots, and its title and Collection to the archived ones.'
     )
-    expect(archivedChoiceLine({localOnly: 2, keepsLinkedFolder: false})).toBe(
+    expect(archivedChoiceLine({...own, localOnly: 2})).toBe(
       'Deletes 2 Turns only you have. Its files go back to the archived Snapshots, and its title and Collection to the archived ones.'
+    )
+  })
+
+  it('says what a Tree whose Turns match lacks, and what Use archived brings back', () => {
+    const linked = {...own, keepsLinkedFolder: true}
+
+    expect(keepMineLine(own)).toBe('Leaves your Tree without its files.')
+    expect(archivedChoiceLine(own)).toBe(
+      'Brings back its files, which are missing on this computer. Its title and Collection go back to the archived ones.'
+    )
+    expect(keepMineLine(linked)).toBe('Leaves your Tree as it is.')
+    expect(archivedChoiceLine(linked)).toBe(
+      'Brings back the earlier versions of its files. None of yours are deleted.'
     )
   })
 })

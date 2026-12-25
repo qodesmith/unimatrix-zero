@@ -58,6 +58,12 @@ export {fileManagerOf} from './files'
 
 export {clearCopies} from './location'
 
+export {errorOf} from './failures'
+
+export {FilesLeftAside} from './folder-replacing'
+
+export {isLocked} from './locked'
+
 export {withAppSections} from './section'
 
 export {storesFolderOf, treesFolderOf, workingCopiesFolderOf} from './folder'
@@ -375,6 +381,7 @@ export function createTreeFiles({
       queue,
       forget: live.treeDeleted,
       staging,
+      report,
     }),
     folderOfReply,
     threadFolder,

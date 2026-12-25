@@ -260,6 +260,8 @@ function openWindow(db: Database, diagnostics: Diagnostics) {
     onFolderChanged: treeRows.turnsChanged,
   })
 
+  treeFiles.clearUnfinishedRestores()
+
   serveFiles(protocol, {
     attachment: id => attachments.original(id),
     treeFile: async id => treeFiles.servedFile(id),

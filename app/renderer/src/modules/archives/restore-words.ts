@@ -59,7 +59,22 @@ export function droppedFileRefusal(error: DroppedFileError) {
   return 'This Archive can’t be opened from where it was dragged. Save it to a folder on this computer, then drop it again.'
 }
 
-export function keepMineLine(archivedOnly: number) {
+type TreeDifference = Pick<
+  DifferentTree,
+  'archivedOnly' | 'localOnly' | 'keepsLinkedFolder'
+>
+
+/** Main lists a Tree with the same Turns as different only then. */
+function filesAreGone({archivedOnly, localOnly}: TreeDifference) {
+  return archivedOnly === 0 && localOnly === 0
+}
+
+export function keepMineLine(tree: TreeDifference) {
+  const {archivedOnly, keepsLinkedFolder} = tree
+
+  if (filesAreGone(tree) && !keepsLinkedFolder)
+    return 'Leaves your Tree without its files.'
+
   if (archivedOnly === 0) return 'Leaves your Tree as it is.'
 
   return `Leaves out ${turnCount(archivedOnly)} only the Archive has.`
@@ -68,10 +83,15 @@ export function keepMineLine(archivedOnly: number) {
 const BACK_TO_ARCHIVED =
   'Its files go back to the archived Snapshots, and its title and Collection to the archived ones.'
 
-export function archivedChoiceLine({
-  localOnly,
-  keepsLinkedFolder,
-}: Pick<DifferentTree, 'localOnly' | 'keepsLinkedFolder'>) {
+export function archivedChoiceLine(tree: TreeDifference) {
+  const {localOnly, keepsLinkedFolder} = tree
+
+  if (filesAreGone(tree)) {
+    return keepsLinkedFolder
+      ? 'Brings back the earlier versions of its files. None of yours are deleted.'
+      : 'Brings back its files, which are missing on this computer. Its title and Collection go back to the archived ones.'
+  }
+
   const turns =
     localOnly === 0
       ? 'Adds the archived Turns.'

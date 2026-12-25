@@ -67,7 +67,15 @@ function countMissing(from: Set<string>, other: Set<string>) {
   return [...from].filter(id => !other.has(id)).length
 }
 
-export function compareTrees(db: Reader, archived: ArchivedTree[]) {
+/**
+ * A Tree whose files the Archive can bring back is never the same, even when
+ * its Turns are.
+ */
+export function compareTrees(
+  db: Reader,
+  archived: ArchivedTree[],
+  lostFiles: (treeId: string) => boolean
+) {
   const compared: Pick<RestorePreview, 'added' | 'different' | 'same'> = {
     added: [],
     different: [],
@@ -87,7 +95,7 @@ export function compareTrees(db: Reader, archived: ArchivedTree[]) {
     const archivedOnly = countMissing(theirs, ours)
     const localOnly = countMissing(ours, theirs)
 
-    if (archivedOnly === 0 && localOnly === 0) {
+    if (archivedOnly === 0 && localOnly === 0 && !lostFiles(tree.id)) {
       compared.same.push(treeTurns)
     } else {
       compared.different.push({

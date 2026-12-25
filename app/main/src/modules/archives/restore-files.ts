@@ -3,6 +3,7 @@ import type {TreeFiles} from '#modules/tree-files/main'
 import type {ArchivedTree} from './format'
 import type {ArchiveReader} from './reader'
 
+import {isLocked} from '#modules/tree-files/main'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 
@@ -46,6 +47,9 @@ async function notTheApps<T>(work: () => Promise<T>) {
   try {
     return await work()
   } catch (error) {
+    // A locked file on this computer says nothing about the Archive.
+    if (isLocked(error)) throw error
+
     throw new UnreadableArchive(undefined, error)
   }
 }
@@ -163,6 +167,20 @@ export async function stageAttachments(
   }
 
   return result
+}
+
+export function attachmentsOf(
+  trees: ArchivedTree[],
+  {originals, shrunk}: StagedAttachments
+): StagedAttachments {
+  const all = trees.flatMap(tree => tree.attachments)
+  const kept = new Set(all.map(({sha256}) => sha256))
+  const keptShrunk = new Set(all.map(attachment => attachment.shrunk?.sha256))
+
+  return {
+    originals: originals.filter(({sha256}) => kept.has(sha256)),
+    shrunk: shrunk.filter(({copy}) => keptShrunk.has(copy.sha256)),
+  }
 }
 
 export async function restoreAttachmentFiles(

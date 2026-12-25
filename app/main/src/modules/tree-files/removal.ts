@@ -19,6 +19,7 @@ import {
   treesFolderOf,
   workingCopiesFolderOf,
 } from './folder'
+import {asideFoldersOf} from './folder-replacing'
 import {ownLargeFiles, removeUnusedLargeFiles} from './large-file-removal'
 import {largeFilesOf} from './large-files'
 import {
@@ -101,7 +102,13 @@ export async function removeAll(folder: string) {
 export async function removeTreeFolders(userData: string, treeId: string) {
   const {first, others, store, largeFiles} = treeFoldersOf(userData, treeId)
 
-  for (const folder of [first, others, store, largeFiles]) {
+  for (const folder of [
+    first,
+    others,
+    store,
+    largeFiles,
+    ...asideFoldersOf(userData, treeId),
+  ]) {
     await removeAll(folder)
   }
 }
@@ -355,9 +362,15 @@ export function createRemoval({
           folder: path.join(workingCopiesFolderOf(userData), name),
         })),
         ...namesIn(storesFolderOf(userData))
-          .filter(name => !staging.has(name.replace(/\.restoring$/u, '')))
+          .filter(
+            name =>
+              !staging.has(name.replace(/\.restoring(?:\.large-files)?$/u, ''))
+          )
           .map(name => ({
-            treeId: name.replace(/\.(?:git|large-files|restoring)$/u, ''),
+            treeId: name.replace(
+              /\.(?:git|large-files|restoring(?:\.large-files)?|replaced-[\da-f-]+)$/u,
+              ''
+            ),
             folder: path.join(storesFolderOf(userData), name),
           })),
       ]
