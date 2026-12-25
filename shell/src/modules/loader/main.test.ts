@@ -236,9 +236,73 @@ describe('a bundle that never gets to good', () => {
   })
 })
 
-describe('a file another program holds open', () => {
-  let letGo = () => {}
+function nothingHeld() {}
 
+let letGo = nothingHeld
+
+/** Only Windows refuses to rename over an open file, so elsewhere it's faked. */
+function hold(file: string) {
+  if (process.platform === 'win32') {
+    const handle = fs.openSync(file, 'r')
+
+    letGo = () => {
+      fs.closeSync(handle)
+      letGo = nothingHeld
+    }
+
+    return
+  }
+
+  const rename = fs.renameSync
+
+  const refusing = vi.spyOn(fs, 'renameSync').mockImplementation((from, to) => {
+    if (to === file) {
+      throw Object.assign(new Error('EPERM'), {code: 'EPERM'})
+    }
+
+    rename(from, to)
+  })
+
+  letGo = () => {
+    refusing.mockRestore()
+    letGo = nothingHeld
+  }
+}
+
+function letGoAfterOneTry() {
+  vi.mocked(Atomics.wait).mockImplementation(() => {
+    letGo()
+
+    return 'timed-out'
+  })
+}
+
+function launchesFile() {
+  return path.join(bundles, 'launches.json')
+}
+
+function databaseFile() {
+  return path.join(userData, 'data', 'unimatrix.sqlite')
+}
+
+async function updateDownloaded() {
+  await shipBuiltIn(infoOf('1.0.0'))
+  choose()
+  recordGood(bundles, '1.0.0')
+  await downloaded(infoOf('1.1.0'))
+  choose()
+}
+
+function updateMigrates() {
+  const backup = path.join(userData, 'data', 'backups', 'unimatrix-1.sqlite')
+  fs.mkdirSync(path.dirname(backup), {recursive: true})
+  fs.writeFileSync(backup, 'before 1.1.0 migrated')
+  recordTrying(bundles, '1.1.0')
+  recordMigrating(bundles, '1.1.0', {file: databaseFile(), backup})
+  fs.writeFileSync(databaseFile(), 'migrated by 1.1.0')
+}
+
+describe('a file another program holds open', () => {
   beforeEach(() => {
     vi.spyOn(process.stderr, 'write').mockReturnValue(true)
     vi.spyOn(Atomics, 'wait').mockReturnValue('timed-out')
@@ -248,65 +312,6 @@ describe('a file another program holds open', () => {
     letGo()
     vi.restoreAllMocks()
   })
-
-  /** Only Windows refuses to rename over an open file, so elsewhere it's faked. */
-  function hold(file: string) {
-    if (process.platform === 'win32') {
-      const handle = fs.openSync(file, 'r')
-
-      letGo = () => {
-        fs.closeSync(handle)
-        letGo = () => {}
-      }
-
-      return
-    }
-
-    const rename = fs.renameSync
-
-    const refusing = vi
-      .spyOn(fs, 'renameSync')
-      .mockImplementation((from, to) => {
-        if (to === file) {
-          throw Object.assign(new Error('EPERM'), {code: 'EPERM'})
-        }
-
-        rename(from, to)
-      })
-
-    letGo = () => {
-      refusing.mockRestore()
-      letGo = () => {}
-    }
-  }
-
-  function letGoAfterOneTry() {
-    vi.mocked(Atomics.wait).mockImplementation(() => {
-      letGo()
-
-      return 'timed-out'
-    })
-  }
-
-  const launchesFile = () => path.join(bundles, 'launches.json')
-  const database = () => path.join(userData, 'data', 'unimatrix.sqlite')
-
-  async function updateDownloaded() {
-    await shipBuiltIn(infoOf('1.0.0'))
-    choose()
-    recordGood(bundles, '1.0.0')
-    await downloaded(infoOf('1.1.0'))
-    choose()
-  }
-
-  function updateMigrates() {
-    const backup = path.join(userData, 'data', 'backups', 'unimatrix-1.sqlite')
-    fs.mkdirSync(path.dirname(backup), {recursive: true})
-    fs.writeFileSync(backup, 'before 1.1.0 migrated')
-    recordTrying(bundles, '1.1.0')
-    recordMigrating(bundles, '1.1.0', {file: database(), backup})
-    fs.writeFileSync(database(), 'migrated by 1.1.0')
-  }
 
   it('marks the version good once launches.json is let go', async () => {
     await updateDownloaded()
@@ -330,7 +335,7 @@ describe('a file another program holds open', () => {
     recordGood(bundles, '1.1.0')
 
     expect(choose()?.info.version).toBe('1.1.0')
-    expect(fs.readFileSync(database(), 'utf8')).toBe('migrated by 1.1.0')
+    expect(fs.readFileSync(databaseFile(), 'utf8')).toBe('migrated by 1.1.0')
   })
 
   it('still rolls back an update that never opened, and its database, while launches.json stays locked', async () => {
@@ -339,17 +344,21 @@ describe('a file another program holds open', () => {
     updateMigrates()
 
     expect(choose()?.info.version).toBe('1.0.0')
-    expect(fs.readFileSync(database(), 'utf8')).toBe('before 1.1.0 migrated')
+    expect(fs.readFileSync(databaseFile(), 'utf8')).toBe(
+      'before 1.1.0 migrated'
+    )
   })
 
   it('puts the database back once it is let go', async () => {
     await updateDownloaded()
     updateMigrates()
-    hold(database())
+    hold(databaseFile())
     letGoAfterOneTry()
 
     expect(choose()?.info.version).toBe('1.0.0')
-    expect(fs.readFileSync(database(), 'utf8')).toBe('before 1.1.0 migrated')
+    expect(fs.readFileSync(databaseFile(), 'utf8')).toBe(
+      'before 1.1.0 migrated'
+    )
   })
 })
 

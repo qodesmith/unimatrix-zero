@@ -22,28 +22,85 @@ function launchesFile(bundlesDir: string) {
   return path.join(bundlesDir, 'launches.json')
 }
 
-export function readLaunches(bundlesDir: string): Launches | null {
-  let text: string
+function incomingOf(file: string) {
+  return `${file}.incoming`
+}
 
+const TRIES = 10
+const WAIT_MS = 100
+
+const LockedSchema = z.object({code: z.enum(['EPERM', 'EACCES', 'EBUSY'])})
+
+function isLocked(error: Error) {
+  return LockedSchema.safeParse(error).success
+}
+
+/**
+ * Windows refuses to replace or delete a file another program has open, such as
+ * an antivirus scan. This blocks the process, for a second at most.
+ */
+function onceUnlocked(change: () => void) {
+  for (let tries = 1; ; tries++) {
+    try {
+      change()
+
+      return
+    } catch (error) {
+      if (tries === TRIES || !(error instanceof Error && isLocked(error))) {
+        throw error
+      }
+    }
+
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, WAIT_MS)
+  }
+}
+
+/**
+ * A whole `.incoming` file is a write whose rename failed, so it is newer than
+ * `launches.json`. One cut short by a crash doesn't parse.
+ */
+export function readLaunches(bundlesDir: string): Launches | null {
+  const file = launchesFile(bundlesDir)
+  const incoming = readText(incomingOf(file))
+  const text = readText(file)
+
+  return (
+    (incoming === null ? null : parsed(incoming)) ??
+    (text === null ? null : (parsed(text) ?? FIRST))
+  )
+}
+
+function readText(file: string) {
   try {
-    text = fs.readFileSync(launchesFile(bundlesDir), 'utf8')
+    return fs.readFileSync(file, 'utf8')
   } catch {
     return null
   }
+}
 
+function parsed(text: string): Launches | null {
   try {
     return LaunchesSchema.parse(JSON.parse(text))
   } catch {
-    return FIRST
+    return null
   }
 }
 
 export function writeLaunches(bundlesDir: string, launches: Launches) {
   fs.mkdirSync(bundlesDir, {recursive: true})
   const file = launchesFile(bundlesDir)
-  const incoming = `${file}.incoming`
-  fs.writeFileSync(incoming, `${JSON.stringify(launches, null, 2)}\n`)
-  fs.renameSync(incoming, file)
+  const incoming = incomingOf(file)
+  const text = `${JSON.stringify(launches, null, 2)}\n`
+  onceUnlocked(() => fs.writeFileSync(incoming, text))
+
+  try {
+    onceUnlocked(() => fs.renameSync(incoming, file))
+  } catch (error) {
+    if (!(error instanceof Error && isLocked(error))) throw error
+
+    // `readLaunches` takes the record from the incoming file.
+    process.stderr.write(`launches.json stayed locked: ${String(error)}\n`)
+  }
 }
 
 export function settle(launches: Launches | null) {
@@ -66,14 +123,18 @@ export function settle(launches: Launches | null) {
 
 /** Puts the database file back as main's own guard does. */
 export function putBack({file, backup}: Migrating) {
-  const incoming = `${file}.incoming`
+  const incoming = incomingOf(file)
 
   if (backup) fs.copyFileSync(backup, incoming)
 
-  for (const suffix of ['-wal', '-shm']) fs.rmSync(file + suffix, {force: true})
+  for (const suffix of ['-wal', '-shm']) {
+    onceUnlocked(() => fs.rmSync(file + suffix, {force: true}))
+  }
 
-  if (backup) fs.renameSync(incoming, file)
-  else fs.rmSync(file, {force: true})
+  onceUnlocked(() => {
+    if (backup) fs.renameSync(incoming, file)
+    else fs.rmSync(file, {force: true})
+  })
 }
 
 /**
