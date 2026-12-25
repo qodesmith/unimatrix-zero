@@ -48,7 +48,7 @@
     "shadcn:updates": "bun run scripts/shadcn-updates.ts"
   },
   "devDependencies": {
-    "@types/bun": "^1.4.5",
+    "@types/bun": "^1.5.0",
     "@types/node": "^24.19.2",
     "@uz/contract": "workspace:*",
     "@uz/provider-host": "workspace:*",
