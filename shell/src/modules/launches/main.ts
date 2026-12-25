@@ -202,7 +202,12 @@ export function recordMigrating(
 
   if (launches.trying?.version !== version) return
 
-  writeLaunches(bundlesDir, {...launches, trying: {version, restore}})
+  // A restore already here is from a failed `putBack`: only its backup predates
+  // the failed version's migration.
+  writeLaunches(bundlesDir, {
+    ...launches,
+    trying: {version, restore: launches.trying.restore ?? restore},
+  })
 }
 
 export function recordGood(bundlesDir: string, version: string) {

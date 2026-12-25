@@ -277,6 +277,19 @@ function letGoAfterOneTry() {
   })
 }
 
+/** The returned check throws on its first call for `file`, as a scan would. */
+function busyOnce(file: string) {
+  let busy = true
+
+  return (opened: fs.PathOrFileDescriptor | fs.PathLike) => {
+    if (busy && opened === file) {
+      busy = false
+
+      throw Object.assign(new Error('EBUSY'), {code: 'EBUSY'})
+    }
+  }
+}
+
 function launchesFile() {
   return path.join(bundles, 'launches.json')
 }
@@ -325,6 +338,81 @@ describe('a file another program holds open', () => {
       good: '1.1.0',
       trying: null,
     })
+  })
+
+  it('reads launches.json again when the first read finds it busy', async () => {
+    await updateDownloaded()
+    const refuse = busyOnce(launchesFile())
+    const read = fs.readFileSync
+    vi.spyOn(fs, 'readFileSync').mockImplementation(file => {
+      refuse(file)
+
+      return read(file, 'utf8')
+    })
+
+    expect(readLaunches(bundles)?.good).toBe('1.0.0')
+  })
+
+  it('writes the record again when the first write finds its file busy', async () => {
+    await updateDownloaded()
+    const refuse = busyOnce(`${launchesFile()}.part`)
+    const write = fs.writeFileSync
+    vi.spyOn(fs, 'writeFileSync').mockImplementation((file, data) => {
+      refuse(file)
+      write(file, data)
+    })
+
+    recordGood(bundles, '1.1.0')
+
+    expect(readLaunches(bundles)?.good).toBe('1.1.0')
+  })
+
+  it('moves the written record again when the first move finds it busy', async () => {
+    await updateDownloaded()
+    const refuse = busyOnce(`${launchesFile()}.part`)
+    const rename = fs.renameSync
+    vi.spyOn(fs, 'renameSync').mockImplementation((from, to) => {
+      refuse(from)
+      rename(from, to)
+    })
+
+    recordGood(bundles, '1.1.0')
+
+    expect(readLaunches(bundles)?.good).toBe('1.1.0')
+  })
+
+  it('copies the backup again when the first copy finds it busy', async () => {
+    await updateDownloaded()
+    updateMigrates()
+    const refuse = busyOnce(`${databaseFile()}.incoming`)
+    const copy = fs.copyFileSync
+    vi.spyOn(fs, 'copyFileSync').mockImplementation((from, to) => {
+      refuse(to)
+      copy(from, to)
+    })
+
+    choose()
+
+    expect(fs.readFileSync(databaseFile(), 'utf8')).toBe(
+      'before 1.1.0 migrated'
+    )
+  })
+
+  it("removes the database's WAL again when the first try finds it busy", async () => {
+    await updateDownloaded()
+    updateMigrates()
+    const refuse = busyOnce(`${databaseFile()}-wal`)
+    const remove = fs.rmSync
+    vi.spyOn(fs, 'rmSync').mockImplementation((file, options) => {
+      refuse(file)
+      remove(file, options)
+    })
+
+    choose()
+
+    expect(fs.readFileSync(databaseFile(), 'utf8')).toBe(
+      'before 1.1.0 migrated'
+    )
   })
 
   it('keeps a version that opened, and its database, while launches.json stays locked', async () => {
@@ -388,6 +476,26 @@ describe('a file another program holds open', () => {
     letGo()
     choose()
 
+    expect(fs.readFileSync(databaseFile(), 'utf8')).toBe(
+      'before 1.1.0 migrated'
+    )
+  })
+
+  it('keeps that backup when the next version migrates before it is let go', async () => {
+    await updateDownloaded()
+    updateMigrates()
+    await downloaded(infoOf('1.2.0'))
+    hold(databaseFile())
+
+    expect(choose()?.info.version).toBe('1.2.0')
+
+    const backup = path.join(userData, 'data', 'backups', 'unimatrix-2.sqlite')
+    fs.writeFileSync(backup, 'migrated by 1.1.0')
+    recordTrying(bundles, '1.2.0')
+    recordMigrating(bundles, '1.2.0', {file: databaseFile(), backup})
+    letGo()
+
+    expect(choose()?.info.version).toBe('1.0.0')
     expect(fs.readFileSync(databaseFile(), 'utf8')).toBe(
       'before 1.1.0 migrated'
     )
