@@ -3520,8 +3520,19 @@ it('under Auto, starts claude in its auto mode and shows a Write the Reviewer re
 
 function reviewedCalls(events: Streamed[]) {
   const calls = toolCallsOf(events)
+  const reviews = reviewsOf(events)
 
-  return reviewsOf(events).flatMap(event =>
+  const started = reviews.flatMap(event =>
+    event.type === 'REVIEW_STARTED' ? [event.reviewId] : []
+  )
+
+  const finished = reviews.flatMap(event =>
+    event.type === 'REVIEW_FINISHED' ? [event.reviewId] : []
+  )
+
+  expect(started).toEqual(finished)
+
+  return reviews.flatMap(event =>
     event.type === 'REVIEW_FINISHED'
       ? [
           {

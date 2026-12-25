@@ -59,7 +59,7 @@ export function createClaudeReviews(
   const ids = {treeId: request.treeId, replyId: request.replyId}
   const calls = new Map<string, {name: string; input: unknown}>()
 
-  function reviewed(
+  function reviewEvents(
     toolCallId: string,
     toolName: string,
     outcome: Pick<ReviewFinished, 'decision' | 'reason'>
@@ -99,7 +99,7 @@ export function createClaudeReviews(
           const call = calls.get(id)
 
           return call
-            ? reviewed(id, call.name, {decision: 'approved', reason: null})
+            ? reviewEvents(id, call.name, {decision: 'approved', reason: null})
             : []
         })
       }
@@ -116,7 +116,7 @@ export function createClaudeReviews(
       const reason = reasonOf(message.decision_reason, message.message)
       const unanswered = UNAVAILABLE.test(reason)
 
-      return reviewed(message.tool_use_id, message.tool_name, {
+      return reviewEvents(message.tool_use_id, message.tool_name, {
         decision: unanswered ? 'unanswered' : 'declined',
         reason: unanswered ? null : reason,
       })
