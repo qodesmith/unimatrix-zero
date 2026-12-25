@@ -31,24 +31,16 @@ const WAIT_MS = 100
 
 const LockedSchema = z.object({code: z.enum(['EPERM', 'EACCES', 'EBUSY'])})
 
-function isLocked(error: Error) {
-  return LockedSchema.safeParse(error).success
-}
-
 /**
  * Windows refuses to replace or delete a file another program has open, such as
- * an antivirus scan. This blocks the process, for a second at most.
+ * an antivirus scan. Each call blocks the process, for a second at most.
  */
-function onceUnlocked(change: () => void) {
+function onceUnlocked<T>(run: () => T): T {
   for (let tries = 1; ; tries++) {
     try {
-      change()
-
-      return
+      return run()
     } catch (error) {
-      if (tries === TRIES || !(error instanceof Error && isLocked(error))) {
-        throw error
-      }
+      if (tries === TRIES || !LockedSchema.safeParse(error).success) throw error
     }
 
     Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, WAIT_MS)
@@ -56,8 +48,8 @@ function onceUnlocked(change: () => void) {
 }
 
 /**
- * A whole `.incoming` file is a write whose rename failed, so it is newer than
- * `launches.json`. One cut short by a crash doesn't parse.
+ * An `.incoming` file is a write whose last rename failed, so it is newer than
+ * `launches.json`. A shell from before that rule may have left one cut short.
  */
 export function readLaunches(bundlesDir: string): Launches | null {
   const file = launchesFile(bundlesDir)
@@ -72,7 +64,7 @@ export function readLaunches(bundlesDir: string): Launches | null {
 
 function readText(file: string) {
   try {
-    return fs.readFileSync(file, 'utf8')
+    return onceUnlocked(() => fs.readFileSync(file, 'utf8'))
   } catch {
     return null
   }
@@ -90,20 +82,29 @@ export function writeLaunches(bundlesDir: string, launches: Launches) {
   fs.mkdirSync(bundlesDir, {recursive: true})
   const file = launchesFile(bundlesDir)
   const incoming = incomingOf(file)
+  const part = `${file}.part`
   const text = `${JSON.stringify(launches, null, 2)}\n`
-  onceUnlocked(() => fs.writeFileSync(incoming, text))
+  onceUnlocked(() => fs.writeFileSync(part, text))
+  // `incoming` may hold the only record that a version is good, so a crash must
+  // not cut it short.
+  onceUnlocked(() => fs.renameSync(part, incoming))
 
   try {
     onceUnlocked(() => fs.renameSync(incoming, file))
   } catch (error) {
-    if (!(error instanceof Error && isLocked(error))) throw error
+    if (!LockedSchema.safeParse(error).success) throw error
 
     // `readLaunches` takes the record from the incoming file.
     process.stderr.write(`launches.json stayed locked: ${String(error)}\n`)
   }
 }
 
-export function settle(launches: Launches | null) {
+interface Settled {
+  launches: Launches
+  restore: Migrating | null
+}
+
+export function settle(launches: Launches | null): Settled {
   const record = launches ?? FIRST
   const {trying} = record
 
@@ -125,7 +126,7 @@ export function settle(launches: Launches | null) {
 export function putBack({file, backup}: Migrating) {
   const incoming = incomingOf(file)
 
-  if (backup) fs.copyFileSync(backup, incoming)
+  if (backup) onceUnlocked(() => fs.copyFileSync(backup, incoming))
 
   for (const suffix of ['-wal', '-shm']) {
     onceUnlocked(() => fs.rmSync(file + suffix, {force: true}))

@@ -360,6 +360,41 @@ describe('a file another program holds open', () => {
       'before 1.1.0 migrated'
     )
   })
+
+  it('puts the database back on a later launch when it stays locked on this one', async () => {
+    await updateDownloaded()
+    updateMigrates()
+    hold(databaseFile())
+
+    expect(choose()?.info.version).toBe('1.0.0')
+
+    letGo()
+
+    expect(choose()?.info.version).toBe('1.0.0')
+    expect(fs.readFileSync(databaseFile(), 'utf8')).toBe(
+      'before 1.1.0 migrated'
+    )
+  })
+
+  it('leaves the database alone once a version opened it as it was', async () => {
+    await updateDownloaded()
+    updateMigrates()
+    hold(databaseFile())
+    choose()
+    recordGood(bundles, '1.0.0')
+    letGo()
+    choose()
+
+    expect(fs.readFileSync(databaseFile(), 'utf8')).toBe('migrated by 1.1.0')
+  })
+
+  it('reads launches.json when an older shell left the incoming file cut short', async () => {
+    await updateDownloaded()
+    recordGood(bundles, '1.1.0')
+    fs.writeFileSync(`${launchesFile()}.incoming`, '{"good": "1.')
+
+    expect(readLaunches(bundles)?.good).toBe('1.1.0')
+  })
 })
 
 describe('the manifest it hands main', () => {
