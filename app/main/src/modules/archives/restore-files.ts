@@ -3,7 +3,7 @@ import type {TreeFiles} from '#modules/tree-files/main'
 import type {ArchivedTree} from './format'
 import type {ArchiveReader} from './reader'
 
-import {isLocked} from '#modules/tree-files/main'
+import {isLocked, onceUnlocked} from '#modules/tree-files/main'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 
@@ -54,6 +54,17 @@ async function notTheApps<T>(work: () => Promise<T>) {
   }
 }
 
+function largeFilesIn(reader: ArchiveReader, treeId: string) {
+  return reader.manifest.files.flatMap(listed => {
+    const name = LARGE_FILE_PATH.exec(listed.path)?.groups?.name
+
+    return name !== undefined &&
+      listed.path === ARCHIVE_PATHS.largeFile(treeId, name)
+      ? [{name, listed}]
+      : []
+  })
+}
+
 /** A bundle with any ref outside the app's own is refused whole. */
 export async function stageStore(
   reader: ArchiveReader,
@@ -63,16 +74,7 @@ export async function stageStore(
 ): Promise<StagedStore> {
   const largeFiles: string[] = []
 
-  for (const listed of reader.manifest.files) {
-    const name = LARGE_FILE_PATH.exec(listed.path)?.groups?.name
-
-    if (
-      name === undefined ||
-      listed.path !== ARCHIVE_PATHS.largeFile(tree.id, name)
-    ) {
-      continue
-    }
-
+  for (const {name, listed} of largeFilesIn(reader, tree.id)) {
     checkLargeFile(name, listed.sha256)
     const target = path.join(folder, `${tree.id}-large`, name)
     await fs.mkdir(path.dirname(target), {recursive: true})
@@ -169,11 +171,62 @@ export async function stageAttachments(
   return result
 }
 
-export function attachmentsOf(
+/** The Trees with a file the Archive holds and this computer lacks. */
+export async function treesLackingFiles(
+  reader: ArchiveReader,
   trees: ArchivedTree[],
+  {
+    treeFiles,
+    attachments,
+  }: {
+    treeFiles: Pick<TreeFiles, 'lacksFiles'>
+    attachments: Pick<Attachments, 'hasOriginal' | 'hasShrunk'>
+  }
+) {
+  async function lacksAttachment({
+    sha256,
+    name,
+    shrunk,
+  }: ArchivedTree['attachments'][number]) {
+    if (
+      sha256 !== null &&
+      reader.has(ARCHIVE_PATHS.attachment(sha256)) &&
+      !(await attachments.hasOriginal(sha256, name))
+    ) {
+      return true
+    }
+
+    return (
+      shrunk !== null &&
+      reader.has(ARCHIVE_PATHS.shrunk(shrunk.sha256, shrunk.mediaType)) &&
+      !(await attachments.hasShrunk(shrunk.sha256, shrunk.mediaType))
+    )
+  }
+
+  const lacking = new Set<string>()
+
+  for (const tree of trees) {
+    const archived = {
+      store: reader.has(ARCHIVE_PATHS.bundle(tree.id)),
+      largeFiles: largeFilesIn(reader, tree.id).map(({name}) => name),
+    }
+
+    if (
+      treeFiles.lacksFiles(tree.id, archived) ||
+      (await Promise.all(tree.attachments.map(lacksAttachment))).includes(true)
+    ) {
+      lacking.add(tree.id)
+    }
+  }
+
+  return lacking
+}
+
+export function attachmentsOf(
+  tree: ArchivedTree,
   {originals, shrunk}: StagedAttachments
 ): StagedAttachments {
-  const all = trees.flatMap(tree => tree.attachments)
+  const all = tree.attachments
   const kept = new Set(all.map(({sha256}) => sha256))
   const keptShrunk = new Set(all.map(attachment => attachment.shrunk?.sha256))
 
@@ -189,13 +242,13 @@ export async function restoreAttachmentFiles(
 ) {
   for (const {sha256, names, staged} of originals) {
     await attachments.restoreOriginal(sha256, names, async target =>
-      fs.rename(staged, target)
+      onceUnlocked(async () => fs.rename(staged, target))
     )
   }
 
   for (const {copy, staged} of shrunk) {
     await attachments.restoreShrunk(copy, async target =>
-      fs.rename(staged, target)
+      onceUnlocked(async () => fs.rename(staged, target))
     )
   }
 }

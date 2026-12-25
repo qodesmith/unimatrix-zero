@@ -99,7 +99,7 @@ export async function removeAll(folder: string) {
  * Call from inside the Tree's queue. Never a Linked folder: the app refuses to
  * link one inside its own.
  */
-export async function removeTreeFolders(userData: string, treeId: string) {
+async function removeTreeFolders(userData: string, treeId: string) {
   const {first, others, store, largeFiles} = treeFoldersOf(userData, treeId)
 
   for (const folder of [

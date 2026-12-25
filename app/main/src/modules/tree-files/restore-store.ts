@@ -8,7 +8,12 @@ import readline from 'node:readline'
 
 import {errorOf} from './failures'
 import {namesIn, storeOfTree, storesFolderOf} from './folder'
-import {putBackAside, replaceFolders} from './folder-replacing'
+import {
+  asideFoldersOf,
+  putBackAside,
+  replaceFolders,
+  treesWithFilesAside,
+} from './folder-replacing'
 import {isStoredLargeFile, largeFileIn, largeFilesOf} from './large-files'
 import {cloneOrCopy} from './location'
 import {isLocked, onceUnlocked} from './locked'
@@ -174,7 +179,20 @@ export function createStoreRestore({
   }
 
   return {
-    hasStore: (treeId: string) => storeExists(storeOfTree(userData, treeId)),
+    /** Whether any of the Tree's archived files are missing here. */
+    lacksFiles(
+      treeId: string,
+      archived: {store: boolean; largeFiles: string[]}
+    ) {
+      const store = storeOfTree(userData, treeId)
+
+      return (
+        (archived.store && !storeExists(store)) ||
+        archived.largeFiles.some(
+          hash => !fs.existsSync(largeFileIn(store, hash))
+        )
+      )
+    },
 
     bundleHeads: async (bundle: string) => bundleHeads(git, bundle),
 
@@ -224,14 +242,17 @@ export function createStoreRestore({
 
           for (const file of staged.largeFiles) await moveLargeFile(fresh, file)
 
-          const replaced = await onceUnlocked(() => {
+          await onceUnlocked(() => {
             check()
             forget(treeId)
+            putBackAside(userData, treeId)
 
-            return replaceFolders(userData, {treeId, fresh}, writeRows)
+            replaceFolders(userData, {treeId, fresh}, writeRows)
           })
 
-          await discard(replaced)
+          for (const folder of asideFoldersOf(userData, treeId)) {
+            await discard(folder)
+          }
         } finally {
           await discardFresh(treeId)
         }
@@ -246,7 +267,17 @@ export function createStoreRestore({
         .filter(name => FRESH.test(name))
         .map(name => path.join(stores, name))
 
-      for (const folder of [...putBackAside(userData, report), ...unfinished]) {
+      const aside = [...treesWithFilesAside(userData)].flatMap(treeId => {
+        try {
+          return putBackAside(userData, treeId)
+        } catch (error) {
+          report(errorOf(error))
+
+          return []
+        }
+      })
+
+      for (const folder of [...aside, ...unfinished]) {
         const [treeId = ''] = path.basename(folder).split('.')
 
         void queue(treeId, async () => discard(folder))

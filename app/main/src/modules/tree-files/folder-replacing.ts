@@ -11,7 +11,7 @@ const ASIDE =
   /^(?<treeId>[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12})\.replaced-[\da-f-]+$/u
 
 /** In a folder set aside: the Tree's rows name the new files, so it can go. */
-const REPLACED = 'replaced'
+const REPLACED_MARKER = 'replaced'
 
 /** The Tree's own files are on disk, but not where it looks for them. */
 export class FilesLeftAside extends Error {}
@@ -43,13 +43,15 @@ function bestEffort(run: () => void) {
   }
 }
 
+/** All the moves back share one wait, since it blocks the process. */
 function undo(done: Move[], cause: Error) {
   try {
-    for (const {from, to} of done.toReversed()) {
-      onceUnlockedSync(() => {
-        fs.renameSync(to, from)
-      })
-    }
+    onceUnlockedSync(() => {
+      for (let last = done.at(-1); last; last = done.at(-1)) {
+        fs.renameSync(last.to, last.from)
+        done.pop()
+      }
+    })
   } catch {
     throw new FilesLeftAside(cause.message, {cause})
   }
@@ -57,8 +59,8 @@ function undo(done: Move[], cause: Error) {
 
 /**
  * Synchronous, so no Reply can start between the moves and `writeRows`. When
- * either fails, the Tree has the files it had. Returns the folder that holds
- * the replaced files, for the caller to remove.
+ * either fails, the Tree has the files it had. The caller removes the replaced
+ * ones, which `asideFoldersOf` lists.
  */
 export function replaceFolders(
   userData: string,
@@ -97,46 +99,50 @@ export function replaceFolders(
   }
 
   bestEffort(() => {
-    fs.writeFileSync(path.join(aside, REPLACED), '')
+    fs.writeFileSync(path.join(aside, REPLACED_MARKER), '')
   })
-
-  return aside
 }
 
 /**
- * Puts back what a quit or a locked file left aside, and never over files the
- * Tree has now. Returns the folders to remove.
+ * Puts back what a quit or a locked file left aside. Whatever is in its place
+ * came from the Archive, as no Reply starts in the Tree until this succeeds.
+ * Returns the folders to remove.
  */
-export function putBackAside(
-  userData: string,
-  report: (error: Error) => void
-): string[] {
-  const stores = storesFolderOf(userData)
+export function putBackAside(userData: string, treeId: string): string[] {
+  const folders = asideFoldersOf(userData, treeId)
 
-  return namesIn(stores).flatMap(name => {
-    const treeId = ASIDE.exec(name)?.groups?.treeId
-
-    if (treeId === undefined) return []
-
-    const aside = path.join(stores, name)
-
-    if (fs.existsSync(path.join(aside, REPLACED))) return [aside]
+  for (const aside of folders) {
+    if (fs.existsSync(path.join(aside, REPLACED_MARKER))) continue
 
     try {
-      for (const {from, to} of movesInto(aside, userData, treeId)) {
-        if (!fs.existsSync(to) || fs.existsSync(from)) continue
+      onceUnlockedSync(() => {
+        for (const {from, to} of movesInto(aside, userData, treeId)) {
+          if (!fs.existsSync(to)) continue
 
-        fs.mkdirSync(path.dirname(from), {recursive: true})
-        onceUnlockedSync(() => {
+          if (fs.existsSync(from)) {
+            fs.renameSync(from, `${to}.archived-${randomUUID()}`)
+          }
+
+          fs.mkdirSync(path.dirname(from), {recursive: true})
           fs.renameSync(to, from)
-        })
-      }
+        }
+      })
     } catch (error) {
-      report(errorOf(error))
-    }
+      const cause = errorOf(error)
 
-    return namesIn(aside).length === 0 ? [aside] : []
-  })
+      throw new FilesLeftAside(cause.message, {cause})
+    }
+  }
+
+  return folders
+}
+
+export function treesWithFilesAside(userData: string) {
+  return new Set(
+    namesIn(storesFolderOf(userData)).flatMap(
+      name => ASIDE.exec(name)?.groups?.treeId ?? []
+    )
+  )
 }
 
 export function asideFoldersOf(userData: string, treeId: string) {

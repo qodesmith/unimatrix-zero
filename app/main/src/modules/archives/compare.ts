@@ -74,7 +74,7 @@ function countMissing(from: Set<string>, other: Set<string>) {
 export function compareTrees(
   db: Reader,
   archived: ArchivedTree[],
-  lostFiles: (treeId: string) => boolean
+  lackingFiles: ReadonlySet<string>
 ) {
   const compared: Pick<RestorePreview, 'added' | 'different' | 'same'> = {
     added: [],
@@ -95,7 +95,7 @@ export function compareTrees(
     const archivedOnly = countMissing(theirs, ours)
     const localOnly = countMissing(ours, theirs)
 
-    if (archivedOnly === 0 && localOnly === 0 && !lostFiles(tree.id)) {
+    if (archivedOnly === 0 && localOnly === 0 && !lackingFiles.has(tree.id)) {
       compared.same.push(treeTurns)
     } else {
       compared.different.push({

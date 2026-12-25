@@ -1029,7 +1029,6 @@ function refuseMove(from: fs.PathLike, move: () => void) {
   }
 }
 
-/** Another program holds a file in the Tree's staged store. */
 function holdStagedStore(treeId: string, times = Infinity) {
   const rename = fs.renameSync
   let refused = 0
@@ -1052,7 +1051,6 @@ function storesLeft(computer: ArchiveComputer) {
   return fs.readdirSync(path.join(computer.userData, 'tree-stores')).toSorted()
 }
 
-/** Archived, then given a Reply only this computer has. */
 async function changedTree(computer: ArchiveComputer, title: string) {
   const {treeId, replyId} = await plainTree(computer, title)
   const file = await computer.archive({kind: 'tree', treeId})
@@ -1096,7 +1094,7 @@ describe('a Tree whose files another program is using', () => {
     const held = holdStagedStore(treeId)
 
     await expect(restoreAll(computer, file, [treeId])).rejects.toThrow(
-      /^Another program is using the files of “Budget”, so it wasn’t restored\. Nothing was lost\. Close any program that may have them open, or wait a minute, then click Restore again\.$/u
+      /^Another program is using the files of “Budget”, so it wasn’t fully restored\. Nothing was lost\. Close any program that may have them open, or wait a minute, then click Restore again\.$/u
     )
 
     expect(turnsOf(computer, treeId)).toEqual(turns)
@@ -1128,7 +1126,7 @@ describe('a Tree whose files another program is using', () => {
     holdStagedStore(held.treeId)
 
     await expect(restoreAll(computer, file)).rejects.toThrow(
-      /^Another program is using the files of “Held”, so it wasn’t restored\. Nothing was lost\. Everything else was restored\. Close any program that may have them open, or wait a minute, then click Restore again\.$/u
+      /^Another program is using the files of “Held”, so it wasn’t fully restored\. Nothing was lost\. Close any program that may have them open, or wait a minute, then click Restore again\. Everything else was restored\.$/u
     )
 
     for (const [title, {treeId, replyId}] of [
@@ -1164,7 +1162,11 @@ describe('a Tree whose files another program is using', () => {
     })
 
     await expect(restoreAll(computer, file, [treeId])).rejects.toThrow(
-      /^Another program is using the files of “Budget”, so the app couldn’t finish\. Nothing was lost, but some files are out of place\. Close any program that may have them open, then quit Unimatrix Zero and open it again to put them back\.$/u
+      /^Another program is using the files of “Budget”, so some of them are out of place\. Nothing was lost\. Close any program that may have them open, then quit Unimatrix Zero and open it again to put them back\.$/u
+    )
+
+    await expect(computer.send(treeId, {parentReplyId: mine})).rejects.toThrow(
+      'Some of this Tree’s files are out of place, because another program was using them. Close any program that may have them open, then try again.'
     )
 
     vi.restoreAllMocks()
@@ -1178,6 +1180,42 @@ describe('a Tree whose files another program is using', () => {
     )
     await expect.poll(() => storesLeft(computer)).toEqual([`${treeId}.git`])
   })
+})
+
+it('restores a Tree’s attachments on another try when they were in use, though its Turns are already here', async () => {
+  const computer = archiveComputer()
+  const {treeId} = await photoTree(computer)
+  const file = await computer.archive({kind: 'tree', treeId})
+  await computer.deleteTree(treeId)
+
+  const restore = computer.restoring({
+    attachments: {
+      ...computer.attachments,
+      restoreOriginal: async () => {
+        throw Object.assign(new Error('EBUSY'), {code: 'EBUSY'})
+      },
+    },
+  })
+
+  const {archiveId} = await restore.open(computer.drop(file))
+
+  await expect(
+    restore.restore({
+      archiveId,
+      useArchived: [],
+      useSettings: false,
+      ...NO_PERMISSION_CHOICES,
+    })
+  ).rejects.toThrow('Another program is using the files of “Photo”')
+
+  expect(await previewOf(computer, file)).toMatchObject({
+    different: [{treeId, archivedOnly: 0, localOnly: 0}],
+  })
+
+  expect(await restoreAll(computer, file, [treeId])).toEqual({restored: 1})
+  expect(
+    fs.existsSync(path.join(computer.attachmentsDir, sha256(PNG), 'photo.png'))
+  ).toBe(true)
 })
 
 it('offers a Tree an earlier Restore left without its files, though its Turns match, and brings them back', async () => {

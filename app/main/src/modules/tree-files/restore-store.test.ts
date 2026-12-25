@@ -443,3 +443,19 @@ it('clears what a quit Restore staged and what a finished one replaced at launch
   await expect.poll(() => fs.readdirSync(stores)).toEqual([`${treeId}.git`])
   expect(await refsIn(userData)).toEqual([`refs/uz/replies/reply-1 ${mine}`])
 })
+
+it('puts the Tree’s own files back over the archived ones when a quit came before its rows were written', async () => {
+  const userData = path.join(root, 'user-data')
+  const mine = await snapshot(userData, 'reply-1', {'a.md': 'mine'}, null)
+  const store = storeOfTree(userData, treeId)
+  const stores = path.dirname(store)
+  const aside = path.join(stores, `${treeId}.replaced-${randomUUID()}`)
+  fs.mkdirSync(aside)
+  fs.renameSync(store, path.join(aside, 'store'))
+  await snapshot(userData, 'reply-2', {'a.md': 'archived'}, null)
+
+  treeFilesIn(userData).clearUnfinishedRestores()
+
+  expect(await refsIn(userData)).toEqual([`refs/uz/replies/reply-1 ${mine}`])
+  await expect.poll(() => fs.readdirSync(stores)).toEqual([`${treeId}.git`])
+})

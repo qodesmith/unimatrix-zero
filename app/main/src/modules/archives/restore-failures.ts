@@ -2,35 +2,54 @@ import type {ArchivedTree} from './format'
 
 import {FilesLeftAside, isLocked} from '#modules/tree-files/main'
 
-interface Failure {
-  tree: Pick<ArchivedTree, 'title'>
+export const WAIT_FOR_REPLY = 'Wait for the Reply to finish, then restore.'
+
+export interface RestoreFailure {
+  tree: Pick<ArchivedTree, 'id' | 'title'>
   error: Error
 }
 
-function named(failures: Failure[]) {
+function named(failures: RestoreFailure[]) {
   const names = failures.map(({tree}) => `“${tree.title ?? 'Untitled Tree'}”`)
 
   return new Intl.ListFormat('en-US').format(names)
 }
 
-function inUse(failures: Failure[], others: number) {
+function inUse(failures: RestoreFailure[]) {
   const left = failures.length === 1 ? 'it wasn’t' : 'they weren’t'
-  const rest = others === 0 ? '' : ' Everything else was restored.'
 
-  return `Another program is using the files of ${named(failures)}, so ${left} restored. Nothing was lost.${rest} Close any program that may have them open, or wait a minute, then click Restore again.`
+  return `Another program is using the files of ${named(failures)}, so ${left} fully restored. Nothing was lost. Close any program that may have them open, or wait a minute, then click Restore again.`
 }
 
-function leftAside(failures: Failure[]) {
-  return `Another program is using the files of ${named(failures)}, so the app couldn’t finish. Nothing was lost, but some files are out of place. Close any program that may have them open, then quit Unimatrix Zero and open it again to put them back.`
+function leftAside(failures: RestoreFailure[]) {
+  return `Another program is using the files of ${named(failures)}, so some of them are out of place. Nothing was lost. Close any program that may have them open, then quit Unimatrix Zero and open it again to put them back.`
 }
 
-/** The one error the user sees, for the Trees a Restore couldn't write. */
-export function restoreFailure(failures: Failure[], restored: number) {
-  const aside = failures.filter(({error}) => error instanceof FilesLeftAside)
+function unexpected(failures: RestoreFailure[]) {
+  const reasons = new Set(failures.map(({error}) => error.message))
 
-  if (aside.length > 0) return new Error(leftAside(aside))
+  return `Something went wrong with ${named(failures)}. Nothing was lost. Click Restore to try again. What went wrong: ${[...reasons].join(' ')}`
+}
 
-  const other = failures.find(({error}) => !isLocked(error))
+function kindOf({error}: RestoreFailure) {
+  if (error instanceof FilesLeftAside) return leftAside
 
-  return other?.error ?? new Error(inUse(failures, restored))
+  return isLocked(error) ? inUse : unexpected
+}
+
+/** The one message the user sees for every Tree a Restore couldn't finish. */
+export function restoreFailure(failures: RestoreFailure[], restored: number) {
+  if (failures.every(({error}) => error.message === WAIT_FOR_REPLY)) {
+    return new Error(WAIT_FOR_REPLY)
+  }
+
+  const lines = [leftAside, inUse, unexpected].flatMap(line => {
+    const those = failures.filter(failure => kindOf(failure) === line)
+
+    return those.length > 0 ? [line(those)] : []
+  })
+
+  if (restored > 0) lines.push('Everything else was restored.')
+
+  return new Error(lines.join(' '))
 }
