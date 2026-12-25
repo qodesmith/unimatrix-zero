@@ -20,23 +20,23 @@ import type {TreeTools} from '@uz/contract/tools'
 import type {ApprovalAnswer} from '@uz/contract/turns'
 
 import {
-  PNG_BASE64,
-  SHRUNK_BASE64,
   attachedFiles,
   byPathOnly,
+  PNG_BASE64,
+  SHRUNK_BASE64,
 } from '#modules/test-attachments/main'
 import {heldIdle} from '#modules/test-idle/main'
 import {
   FAKE_MCP_SERVER_ID,
+  fakeMcpServer,
   PEEK_WORD,
   POKE_WORD,
-  fakeMcpServer,
 } from '#modules/test-mcp-server/main'
 import {fakeStore} from '#modules/test-store/main'
 import {explainingLabels} from '#modules/thread-replay/main'
 import {isReplyEvent} from '@uz/contract/host'
 import {DEFAULT_TREE_TOOLS} from '@uz/contract/tools'
-import {NEW_REPLY, foldReplyEvent, foldSubagentSteps} from '@uz/contract/turns'
+import {foldReplyEvent, foldSubagentSteps, NEW_REPLY} from '@uz/contract/turns'
 import {once} from 'node:events'
 import fs from 'node:fs'
 import os from 'node:os'
@@ -47,12 +47,12 @@ import {z} from 'zod'
 import {createCodexDriver, spawnCodex} from './main'
 import {readRecording} from './recorded'
 import {
-  FakeCodexRunSchema,
-  RECORDINGS,
-  TREES_FOLDER_STAND_IN,
   fakeCodexEnv,
+  FakeCodexRunSchema,
   mcpStandIns,
+  RECORDINGS,
   replayCodex,
+  TREES_FOLDER_STAND_IN,
 } from './replay'
 import {folderOf} from './rollouts'
 
@@ -4246,8 +4246,7 @@ it('shows no card for an MCP tool once it was always allowed in the Tree, and ac
 
 function mcpConfigsIn(
   config:
-    | z.infer<typeof FakeCodexRunSchema>['threadConfigs'][number]
-    | undefined
+    z.infer<typeof FakeCodexRunSchema>['threadConfigs'][number] | undefined
 ) {
   return Object.entries(config ?? {}).filter(([key]) =>
     key.startsWith('mcp_servers')
@@ -4709,14 +4708,17 @@ it('ends a Reply whose own turn finished first only once each Subagent has, leav
       item: {...params.item, id: 'late', text: 'LATE'},
     }))
 
+    // A recording can hold the first Subagent's end before the second's start.
+    const firstEndsAfter = Math.max(firstEnded, secondStarted)
+
     return lines.flatMap((line, at) => {
-      if (at === replyEnded) return []
+      const kept = at === replyEnded || at === firstEnded ? [] : [line]
 
-      if (at === secondStarted) return [line, lines[replyEnded] ?? '']
+      if (at === secondStarted) kept.push(lines[replyEnded] ?? '')
 
-      if (at === firstEnded) return [line, late]
+      if (at === firstEndsAfter) kept.push(lines[firstEnded] ?? '', late)
 
-      return [line]
+      return kept
     })
   })
 
@@ -4749,14 +4751,38 @@ it('ends a Reply whose own turn finished before any Subagent it started had begu
 
   const file = rearranged('subagents.ndjson', (lines, parsed) => {
     const replyEnded = lineOf(parsed, 'turn/completed', threadId)
-    const firstStarted = lineOf(parsed, 'turn/started', first.id)
     const secondStarted = lineOf(parsed, 'turn/started', second.id)
 
+    const early = parsed
+      .slice(0, secondStarted)
+      .filter(line => line.message?.params?.threadId === first.id)
+
+    const asked = new Set(early.flatMap(line => line.message?.id ?? []))
+
+    // The first Subagent's whole turn can come before the second's start.
+    const held = new Set(
+      parsed.flatMap((line, at) => {
+        const {method, id} = line.message ?? {}
+
+        const answers =
+          line.kind === 'in' &&
+          method === undefined &&
+          id !== undefined &&
+          asked.has(id)
+
+        return answers || early.includes(line) ? [at] : []
+      })
+    )
+
     return lines.flatMap((line, at) => {
-      if (at === replyEnded || at === firstStarted) return []
+      if (at === replyEnded || held.has(at)) return []
 
       if (at === secondStarted) {
-        return [lines[replyEnded] ?? '', lines[firstStarted] ?? '', line]
+        return [
+          lines[replyEnded] ?? '',
+          ...[...held].map(each => lines[each] ?? ''),
+          line,
+        ]
       }
 
       return [line]

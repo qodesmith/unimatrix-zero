@@ -1,6 +1,6 @@
 import type {CommandOutcome, CommandType} from '@uz/contract/commands'
 
-import {Refusal, bridge} from '#modules/bridge/main'
+import {bridge, Refusal} from '#modules/bridge/main'
 import {Group} from '#modules/settings/main'
 import {Button} from '#shadcn/ui/button'
 import {useState} from 'react'

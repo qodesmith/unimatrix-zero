@@ -4,9 +4,9 @@ import type {Launch} from '@uz/contract/launch'
 import {recordGood, recordMigrating} from '#modules/launches/main'
 import {chooseBundle} from '#modules/loader/main'
 import {
+  publicKeyOf,
   RELEASE_PUBLIC_KEY,
   TEST_PUBLIC_KEY,
-  publicKeyOf,
 } from '#modules/signature/main'
 import {start} from '#modules/start/main'
 import {MigratingSchema, SHELL_EVENTS} from '@uz/contract/launch'

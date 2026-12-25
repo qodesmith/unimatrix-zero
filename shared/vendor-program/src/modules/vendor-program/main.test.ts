@@ -7,8 +7,8 @@ import {gzipSync} from 'node:zlib'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
 import {
-  NotEnoughSpace,
   getProgramReady,
+  NotEnoughSpace,
   programIsIntact,
   programOf,
   removeProgram,
@@ -56,6 +56,16 @@ async function ready(
   signal = new AbortController().signal
 ) {
   return Array.fromAsync(getProgramReady(target, {fetch, signal}))
+}
+
+async function readyWithoutArchive(fetch: typeof globalThis.fetch) {
+  const {signal} = new AbortController()
+
+  for await (const progress of getProgramReady(target, {fetch, signal})) {
+    if (progress.receivedBytes === progress.totalBytes) {
+      await fs.rm(`${target.path}.download`)
+    }
+  }
 }
 
 async function filesIn(dir: string) {
@@ -310,6 +320,13 @@ describe('a folder build', () => {
 
     expect(await ready(fetch)).toEqual([])
     expect(fetch).not.toHaveBeenCalled()
+  })
+
+  it('throws and keeps nothing when the archive vanishes before it is unpacked', async () => {
+    await expect(readyWithoutArchive(serving(archive))).rejects.toThrow(
+      'ENOENT'
+    )
+    expect(await filesIn(folder)).toEqual([])
   })
 
   it('removes the folder and its note', async () => {

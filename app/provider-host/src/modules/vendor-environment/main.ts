@@ -27,11 +27,16 @@ export async function macHasDeveloperTools(
   const {DEVELOPER_DIR: _named, ...env} = base
 
   return new Promise<boolean>(resolve => {
-    execFile(xcodeSelect, ['-p'], {env, timeout: 10_000}, error => {
-      // Only an exit has a numeric code. A hang or failed start counts as
-      // having the tools (ADR 0025).
-      resolve(!Number.isInteger(error?.code))
-    })
+    execFile(
+      xcodeSelect,
+      ['-p'],
+      {env, timeout: 10_000, windowsHide: true},
+      error => {
+        // Only an exit has a numeric code. A hang or failed start counts as
+        // having the tools (ADR 0025).
+        resolve(!Number.isInteger(error?.code))
+      }
+    )
   })
 }
 

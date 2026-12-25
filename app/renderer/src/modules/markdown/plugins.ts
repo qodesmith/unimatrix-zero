@@ -1,5 +1,5 @@
 import type {ShownTheme} from '#modules/theme/main'
-import type {MermaidConfig, createMermaidPlugin} from '@streamdown/mermaid'
+import type {createMermaidPlugin, MermaidConfig} from '@streamdown/mermaid'
 import type {ResolvedThemeMode, Theme} from '@uz/contract/theme'
 import type {BundledLanguage} from 'shiki/langs'
 import type {BundledTheme} from 'shiki/themes'

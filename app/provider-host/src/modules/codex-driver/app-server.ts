@@ -1,4 +1,4 @@
-import type {ApprovalRequest, approvalAnswer} from './approval-wire'
+import type {approvalAnswer, ApprovalRequest} from './approval-wire'
 import type {Method, Notification, ParamsOf, ResponseOf} from './wire'
 import type {SignInRequest} from '@uz/contract/host'
 import type {EventEmitter} from 'node:events'

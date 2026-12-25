@@ -1,6 +1,6 @@
 import {
-  ATTACHMENTS_PER_PROMPT,
   ATTACHMENT_SIZE_LIMIT,
+  ATTACHMENTS_PER_PROMPT,
   AttachmentSchema,
   INLINE_IMAGE_SIZE_LIMIT,
 } from '#modules/attachments/main'
@@ -372,5 +372,4 @@ export const CommandErrorSchema = z.strictObject({
 export type CommandError = z.infer<typeof CommandErrorSchema>
 
 export type CommandOutcome<T extends CommandType> =
-  | {ok: true; value: CommandResult<T>}
-  | {ok: false; error: CommandError}
+  {ok: true; value: CommandResult<T>} | {ok: false; error: CommandError}

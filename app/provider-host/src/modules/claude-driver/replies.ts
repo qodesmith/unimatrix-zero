@@ -13,7 +13,7 @@ import type {ReplyEvent} from '@uz/contract/turns'
 import {claudeFailureOf, isBusyStatus} from '#modules/failures/main'
 import {z} from 'zod'
 
-import {SYNTHETIC_MODEL, notVersionedPaths, toolResultsOf} from './reply-parts'
+import {notVersionedPaths, SYNTHETIC_MODEL, toolResultsOf} from './reply-parts'
 import {createSubagentMapper} from './subagents'
 
 type StreamEvent = SDKPartialAssistantMessage['event']

@@ -1,7 +1,4 @@
-import type {OxlintConfig} from 'oxlint'
-
 // oxlint-disable max-lines -- a split list hides which rules are on
-import {defineConfig} from 'oxlint'
 
 const NO_AI_LIBRARY = {
   group: [
@@ -40,14 +37,10 @@ const CAPABILITIES_TABLE = {
     'The UI branches on a status’s capabilities, never on a Provider’s name (PRD §21). Fakes and tests take the table from test-providers.',
 }
 
-type RestrictedImports = NonNullable<
-  OxlintConfig['rules']
->['no-restricted-imports']
-
 function restrictedImports(input: {
   vendorSdk: boolean
   capabilitiesTable: boolean
-}): RestrictedImports {
+}) {
   const {vendorSdk, capabilitiesTable} = input
 
   return [
@@ -63,20 +56,20 @@ function restrictedImports(input: {
   ]
 }
 
-const config: OxlintConfig = {
+const config = {
   ignorePatterns: [
     '**/dist/**',
     '**/.tsout/**',
     '.agents/**',
     '.claude/**',
     'skills-lock.json',
-    'tooling/oxlint/anti-slop/**',
+    'tooling/lint/anti-slop/**',
     'app/provider-host/src/modules/codex-driver/protocol/**',
   ],
 
   jsPlugins: [
-    './tooling/oxlint/uz/index.ts',
-    {name: 'anti-slop', specifier: './tooling/oxlint/anti-slop/index.ts'},
+    './tooling/lint/uz/index.ts',
+    {name: 'anti-slop', specifier: './tooling/lint/anti-slop/index.ts'},
   ],
 
   plugins: [
@@ -162,7 +155,7 @@ const config: OxlintConfig = {
         '**/drizzle.config.ts',
         'oxlint.config.ts',
         'vitest.config.ts',
-        'tooling/oxlint/uz/index.ts',
+        'tooling/lint/uz/index.ts',
       ],
       rules: {
         'import/no-default-export': 'off',
@@ -175,8 +168,17 @@ const config: OxlintConfig = {
       },
     },
     {
+      files: ['app/**', 'shared/**', 'shell/src/**'],
+      excludeFiles: ['**/*.test.*', '**/modules/test-*/**'],
+      rules: {
+        'bun/no-console-window-flash': 'error',
+      },
+    },
+    {
       files: ['**/*.test.*'],
       rules: {
+        // Vitest fails the run on an error nothing listens for.
+        'bun/no-unhandled-emitter-errors': 'off',
         'max-lines': 'off',
         'no-empty-function': 'off',
         'typescript/no-unsafe-type-assertion': 'off',
@@ -184,13 +186,13 @@ const config: OxlintConfig = {
       },
     },
     {
-      files: ['tooling/oxlint/**'],
+      files: ['tooling/lint/**'],
       rules: {
         'anti-slop/no-runtime-typeof': 'off',
       },
     },
     {
-      files: ['tooling/oxlint/**/*.test.ts'],
+      files: ['tooling/lint/**/*.test.ts'],
       rules: {
         'no-template-curly-in-string': 'off',
       },
@@ -252,7 +254,6 @@ const config: OxlintConfig = {
     'prefer-rest-params': 'error',
     'preserve-caught-error': 'error',
     radix: 'error',
-    'sort-imports': ['error', {ignoreDeclarationSort: true}],
     'symbol-description': 'error',
     yoda: 'error',
 
@@ -427,6 +428,14 @@ const config: OxlintConfig = {
     'promise/param-names': 'error',
     'promise/prefer-catch': 'error',
 
+    // Bun doesn't see that an `it` made with `test.extend(...)` is a test.
+    'vitest/no-standalone-expect': [
+      'error',
+      {additionalTestBlockFunctions: ['it', 'it.for']},
+    ],
+
+    'bun/no-unhandled-emitter-errors': 'error',
+
     'uz/module-boundaries': 'error',
     'uz/no-excluded-shadcn': 'error',
     'uz/no-fixture-assertion': 'error',
@@ -453,4 +462,4 @@ const config: OxlintConfig = {
   },
 }
 
-export default defineConfig(config)
+export default config

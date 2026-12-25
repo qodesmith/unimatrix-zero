@@ -130,7 +130,7 @@ function skipped(file: string) {
     file === self ||
     file === 'bun.lock' ||
     file.endsWith('/bun.lock') ||
-    file.startsWith('tooling/oxlint/anti-slop/') ||
+    file.startsWith('tooling/lint/anti-slop/') ||
     file.startsWith('app/provider-host/src/modules/codex-driver/protocol/') ||
     file.startsWith('app/provider-host/src/modules/codex-driver/recordings/') ||
     file.startsWith(

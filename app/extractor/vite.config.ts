@@ -1,8 +1,8 @@
 import type {Plugin} from 'vite'
 
-import {KEEP_NAMES, chromeTarget} from '@uz/tooling/vite'
+import {chromeTarget, KEEP_NAMES} from '@uz/tooling/vite'
 import {playwright} from '@vitest/browser-playwright'
-import {readFileSync, readdirSync} from 'node:fs'
+import {readdirSync, readFileSync} from 'node:fs'
 import path from 'node:path'
 import {defineConfig} from 'vite'
 

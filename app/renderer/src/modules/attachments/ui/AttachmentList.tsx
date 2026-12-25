@@ -38,7 +38,7 @@ import {
 } from 'lucide-react'
 import {useId} from 'react'
 
-import {PATH_ONLY_NOW, attachmentNotes} from '../model-use'
+import {attachmentNotes, PATH_ONLY_NOW} from '../model-use'
 
 function RemoveAction({label, onClick}: {label: string; onClick: () => void}) {
   return (

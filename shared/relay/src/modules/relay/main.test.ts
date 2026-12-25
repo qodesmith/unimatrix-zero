@@ -11,7 +11,7 @@ import {fingerprintOf} from '@uz/contract/diagnostics'
 import {reportBody, reportTitle} from '@uz/contract/reports'
 import {beforeAll, describe, expect, it} from 'vitest'
 
-import {MANIFEST_URL, fakeGitHub} from './fake-github'
+import {fakeGitHub, MANIFEST_URL} from './fake-github'
 import {handleReport} from './main'
 
 const NOW = Date.parse('2026-12-16T12:00:00Z')
@@ -128,7 +128,7 @@ function relay(options: {allow?: boolean} = {}) {
     MANIFEST_URL,
   }
 
-  async function send(body: string, method = 'POST') {
+  async function send(body: string, method: 'POST' | 'PUT' = 'POST') {
     const request = new Request('https://relay.example.com/', {
       method,
       body,

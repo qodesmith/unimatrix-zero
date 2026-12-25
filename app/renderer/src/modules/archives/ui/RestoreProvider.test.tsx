@@ -57,8 +57,7 @@ const EVERYTHING: RestorePreview = {
 }
 
 type Outcome<T extends Command['type']> =
-  | CommandOutcome<T>
-  | Promise<CommandOutcome<T>>
+  CommandOutcome<T> | Promise<CommandOutcome<T>>
 
 interface Answers {
   open?: Outcome<'archive.open'>

@@ -30,7 +30,7 @@ import path from 'node:path'
 import {checkAttachmentFiles, checkTree} from './checks'
 import {compareTrees, keptLinkOf} from './compare'
 import {ARCHIVE_PATHS, ArchivedTreeSchema} from './format'
-import {UnreadableArchive, readArchive} from './reader'
+import {readArchive, UnreadableArchive} from './reader'
 import {insertLibraryAndThemes, readAppData} from './restore-app-data'
 import {
   restoreAttachmentFiles,

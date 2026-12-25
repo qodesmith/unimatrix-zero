@@ -65,8 +65,7 @@ function CsvTable({text, path}: {text: string; path: string}) {
 }
 
 export type TextView =
-  | {kind: 'markdown' | 'csv'}
-  | {kind: 'code'; language: string}
+  {kind: 'markdown' | 'csv'} | {kind: 'code'; language: string}
 
 function Code({language, start}: {language: string; start: TextStart}) {
   const markdown = codeMarkdown(language, start)

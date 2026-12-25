@@ -2,7 +2,7 @@ import {$} from 'bun'
 import path from 'node:path'
 
 import {finishCheck} from './finish-check.ts'
-import {LIST, entriesOf, problemsOf} from './provider-dependencies.ts'
+import {entriesOf, LIST, problemsOf} from './provider-dependencies.ts'
 
 const root = path.resolve(import.meta.dirname, '..')
 

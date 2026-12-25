@@ -5,3 +5,39 @@ hoist = false
 # `bun add <package>@<version> --minimum-release-age=0`; to rebuild bun.lock
 # within the 3 days, list the package in `minimumReleaseAgeExcludes`.
 minimumReleaseAge = 259200
+
+[fmt]
+arrowParens = "avoid"
+bracketSpacing = false
+semi = false
+singleQuote = true
+trailingComma = "es5"
+ignorePatterns = [
+  ".agents",
+  ".claude",
+  "**/dist",
+  "**/.tsout",
+  "skills-lock.json",
+  "app/provider-host/src/modules/codex-driver/protocol",
+  "bun.lock",
+]
+
+[fmt.jsdoc]
+lineWrappingStyle = "balance"
+preferCodeFences = true
+
+[fmt.sortImports]
+internalPattern = ["^#"]
+groups = [
+  "type",
+  "side_effect_style",
+  "side_effect",
+  "internal",
+  ["external", "builtin"],
+  ["parent", "sibling", "index"],
+  "unknown",
+]
+
+[fmt.sortTailwindcss]
+functions = ["clsx", "cn", "cva", "twMerge"]
+stylesheet = "app/renderer/src/styles.css"

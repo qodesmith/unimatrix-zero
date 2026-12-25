@@ -2,11 +2,11 @@ import {
   AboutSchema,
   CommandNameSchema,
   DiagnosticEntrySchema,
+  fingerprintKeyOf,
+  fingerprintOf,
   FingerprintSchema,
   RecordedSettingsSchema,
   VersionSchema,
-  fingerprintKeyOf,
-  fingerprintOf,
 } from '#modules/diagnostics/main'
 import {ProviderIdSchema} from '#modules/providers/main'
 import {z} from 'zod'

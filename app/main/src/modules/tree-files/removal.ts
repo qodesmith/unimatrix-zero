@@ -7,12 +7,12 @@ import {eq} from 'drizzle-orm'
 import fs from 'node:fs'
 import path from 'node:path'
 
-import {GitMissingError, errorOf} from './failures'
+import {errorOf, GitMissingError} from './failures'
 import {
   branchFoldersOf,
   folderOf,
-  indexIn,
   indexedWorkingCopies,
+  indexIn,
   namesIn,
   storeOfTree,
   storesFolderOf,
@@ -23,12 +23,12 @@ import {ownLargeFiles, removeUnusedLargeFiles} from './large-file-removal'
 import {largeFilesOf} from './large-files'
 import {
   INDEX_REFS,
-  NO_TURNS,
-  REPLY_REFS,
-  USER_EDIT_REFS,
   inTurns,
   namedCommits,
+  NO_TURNS,
+  REPLY_REFS,
   snapshotRefs,
+  USER_EDIT_REFS,
 } from './snapshot-refs'
 import {storeExists} from './store'
 

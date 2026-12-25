@@ -8,9 +8,9 @@ import {useNow} from '#modules/now/main'
 import {useSettingsSheet} from '#modules/settings/main'
 import {SummaryDialog, treeSummaryTitle} from '#modules/summaries/main'
 import {
-  WorkInFolderDialog,
   useShownReplyOf,
   useWorkInFolder,
+  WorkInFolderDialog,
 } from '#modules/tree-files/main'
 import {useTreeStreaming} from '#modules/turns/main'
 import {

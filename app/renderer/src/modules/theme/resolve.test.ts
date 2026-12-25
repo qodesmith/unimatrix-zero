@@ -1,6 +1,6 @@
 import type {Theme, ThemeSet} from '@uz/contract/theme'
 
-import {ThemeSetSchema, hearth} from '@uz/contract/theme'
+import {hearth, ThemeSetSchema} from '@uz/contract/theme'
 import {describe, expect, it} from 'vitest'
 
 import {resolveTheme} from './resolve'

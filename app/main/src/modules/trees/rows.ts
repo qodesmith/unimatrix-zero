@@ -9,14 +9,14 @@ import {eq, getColumns, sql} from 'drizzle-orm'
 import {z} from 'zod'
 
 import {
-  FolderSkillsSchema,
-  OwnSkillsSchema,
-  PluginSkillsSchema,
-  WholePluginIdsSchema,
   folderSkills,
+  FolderSkillsSchema,
   ownSkills,
+  OwnSkillsSchema,
   pluginSkills,
+  PluginSkillsSchema,
   wholePluginIds,
+  WholePluginIdsSchema,
 } from './skill-switches'
 
 const {

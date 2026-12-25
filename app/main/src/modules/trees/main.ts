@@ -16,8 +16,8 @@ import {and, desc, eq, inArray, isNotNull, isNull} from 'drizzle-orm'
 import {createCollections} from './collections'
 import {GrantsSchema, lastActiveAt, selectRows, toTree} from './rows'
 import {
-  NO_SKILLS,
   insertNewTreeSkills,
+  NO_SKILLS,
   setPluginServers,
   setPluginWhole,
   switchPluginSkillsOff,

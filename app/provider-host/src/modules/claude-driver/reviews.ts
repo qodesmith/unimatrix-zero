@@ -2,7 +2,7 @@ import type {SDKMessage} from '@anthropic-ai/claude-agent-sdk'
 import type {ReplyRequest} from '@uz/contract/host'
 import type {ReplyEvent} from '@uz/contract/turns'
 
-import {ToolInputSchema, actionOf} from './permissions'
+import {actionOf, ToolInputSchema} from './permissions'
 
 type ReviewEvent = Extract<
   ReplyEvent,
@@ -21,8 +21,8 @@ function reasonOf(given: string | undefined, message: string) {
 }
 
 /**
- * Claude's Reviewer sends nothing when it lets a call through, so only a
- * refusal reaches the Reply.
+ * Only a refusal reaches the Reply, because nothing here reads the
+ * `tool_result_meta` that reports a call Claude's Reviewer let through.
  */
 export function createClaudeReviews(
   request: Pick<ReplyRequest, 'treeId' | 'replyId' | 'workingCopy'>

@@ -1,10 +1,10 @@
 import type {RecordedLine} from './replay'
-import type {SpawnOptions, SpawnedProcess} from '@anthropic-ai/claude-agent-sdk'
+import type {SpawnedProcess, SpawnOptions} from '@anthropic-ai/claude-agent-sdk'
 
 import {
-  HOME_STAND_IN,
   buildOf,
   claimRecordings,
+  HOME_STAND_IN,
   replaceAcross,
   shortenedTempPaths,
   tempFolderNames,
@@ -16,9 +16,9 @@ import {z} from 'zod'
 
 import {
   APP_VARIABLE,
+  checkoutStandIns,
   CONFIG_FOLDER_STAND_IN,
   RecordedMessageSchema,
-  checkoutStandIns,
 } from './replay'
 import {projectKeyOf} from './transcripts'
 

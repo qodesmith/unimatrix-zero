@@ -5,9 +5,9 @@ import {fromPartial} from '@total-typescript/shoehorn'
 import {expect, it} from 'vitest'
 
 import {
+  askUsage,
   USAGE_READ,
   UsageAnswerSchema,
-  askUsage,
   usageOfAnswer,
   usageOfRateLimit,
 } from './usage'

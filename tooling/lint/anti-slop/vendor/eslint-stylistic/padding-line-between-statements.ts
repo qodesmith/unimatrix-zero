@@ -1,12 +1,12 @@
 // Vendored from ESLint Stylistic; see UPSTREAM.md and LICENSE in this directory.
 import type {
-  ESTree,
+  Comment,
   Context as RuleContext,
+  CreateRule,
+  ESTree,
+  Location,
   SourceCode,
   Token as SyntaxToken,
-  Comment,
-  CreateRule,
-  Location,
 } from '@oxlint/plugins'
 type ASTNode = ESTree.Node
 type Token = SyntaxToken | Comment

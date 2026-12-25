@@ -10,7 +10,7 @@ import {randomUUIDv7} from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 
-import {GitMissingError, errorOf} from './failures'
+import {errorOf, GitMissingError} from './failures'
 import {folderOf, indexIn, removeWorkingCopy, storeOfTree} from './folder'
 import {createGit, createGitEntries} from './git'
 import {snapshotToFill} from './snapshot-rows'
@@ -170,9 +170,11 @@ async function moveInto(
     try {
       fs.renameSync(source, target)
     } catch (error) {
-      if (
-        !(error instanceof Error && 'code' in error && error.code === 'EXDEV')
-      )
+      if (!(
+        error instanceof Error &&
+        'code' in error &&
+        error.code === 'EXDEV'
+      ))
         throw error
 
       await fs.promises.cp(source, target, {

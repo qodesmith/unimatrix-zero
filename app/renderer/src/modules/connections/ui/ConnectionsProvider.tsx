@@ -7,7 +7,7 @@ import {
   applyConnectionsEvent,
   createConnectionsStore,
 } from '../connections-store'
-import {SignInAgainContext, createSignInAgainStore} from '../sign-in-again'
+import {createSignInAgainStore, SignInAgainContext} from '../sign-in-again'
 import {ConnectionsStoreContext} from '../use-connections'
 import {SignInAgainDialog} from './SignInAgainDialog'
 

@@ -10,8 +10,8 @@ import {
   droppedFileRefusal,
   keepMineLine,
   nothingToRestoreLine,
-  restoreSpaceLine,
   restoredLine,
+  restoreSpaceLine,
 } from './restore-words'
 
 afterEach(() => {

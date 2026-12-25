@@ -25,7 +25,7 @@ import {createFolderSync} from './folder-sync'
 import {leftOutOf} from './ignored'
 import {heldAfter, snapshotToFill} from './snapshot-rows'
 import {snapshotSize} from './space'
-import {WRITING, saveSwap, undoSwap} from './swap-rows'
+import {saveSwap, undoSwap, WRITING} from './swap-rows'
 import {
   dropSwapSnapshot,
   refuseOverwrites,

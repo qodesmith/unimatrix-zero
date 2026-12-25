@@ -5,7 +5,7 @@ import type {McpCheckRequest} from '@uz/contract/host'
 
 import {setTimeout as delay} from 'node:timers/promises'
 
-import {POLL_MS, openWithServers} from './mcp-sign-in'
+import {openWithServers, POLL_MS} from './mcp-sign-in'
 
 export const MCP_CHECK_TIMEOUT_MS = 60_000
 

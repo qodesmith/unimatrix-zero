@@ -7,7 +7,7 @@ import type {
 } from '@uz/contract/providers'
 
 import {limitOnModel} from '#modules/usage/main'
-import {PROVIDER_NAMES, concreteOf, findModel} from '@uz/contract/providers'
+import {concreteOf, findModel, PROVIDER_NAMES} from '@uz/contract/providers'
 
 export type WantedModel = ModelChoice & {entry: string | null}
 

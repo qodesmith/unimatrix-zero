@@ -8,8 +8,8 @@ import {Streamdown} from 'streamdown'
 
 import {
   hasDiagram,
-  loadMermaid,
   loadedMermaid,
+  loadMermaid,
   pluginsFor,
   rehypePlugins,
   themedMermaid,

@@ -3,10 +3,10 @@ import type {ArchiveManifest} from './format'
 
 import {schema} from '#modules/database/main'
 import {
+  archiveComputer,
   JPEG,
   PDF,
   PNG,
-  archiveComputer,
   removeWritable,
 } from '#modules/test-archives/main'
 import {GIB, MIB} from '@uz/contract/sizes'

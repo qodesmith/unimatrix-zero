@@ -236,6 +236,7 @@ export function createUnixAdmin(deps: UnixAdminDeps) {
     start() {
       fs.rmSync(deps.asks, {recursive: true, force: true})
       fs.mkdirSync(deps.asks, {mode: 0o700})
+      // oxlint-disable-next-line bun/no-unhandled-emitter-errors -- main's `uncaughtException` handler records it in Diagnostics
       watcher = fs.watch(deps.asks, scan)
     },
 

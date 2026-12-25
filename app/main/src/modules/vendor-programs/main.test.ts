@@ -4,8 +4,8 @@ import path from 'node:path'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
 import {
-  DEV_MANIFEST,
   adminAsksFolderOf,
+  DEV_MANIFEST,
   gitTargetFor,
   needsNewerLinux,
   readGlibcVersion,

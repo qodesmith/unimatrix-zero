@@ -43,7 +43,7 @@ export async function readLoginEnvironment(
     execFile(
       shell,
       ['-l', '-c', `echo ${MARK}; env -0; echo; echo ${MARK}`],
-      {env: base, timeout: 10_000},
+      {env: base, timeout: 10_000, windowsHide: true},
       (error, stdout) => {
         const parts = stdout.split(`${MARK}\n`)
         const block = parts.length >= 3 ? parts.at(-2) : undefined

@@ -1,7 +1,7 @@
 import type {PluginAdditionState} from '../plugin-addition/machine'
 import type {PluginEntry, SkillLibrary} from '@uz/contract/skills'
 
-import {Refusal, bridge, useCommand} from '#modules/bridge/main'
+import {bridge, Refusal, useCommand} from '#modules/bridge/main'
 import {useDialogCommand} from '#modules/dialog-command/main'
 import {whatItRuns} from '#modules/mcp-servers/main'
 import {Group, Toggle} from '#modules/settings/main'
