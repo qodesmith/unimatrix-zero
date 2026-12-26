@@ -6,12 +6,23 @@ import {expect, it} from 'vitest'
 
 const FOLDER = path.join(import.meta.dirname, 'themes')
 
-it.each(fs.readdirSync(FOLDER))('the app takes %s', file => {
-  const text = fs.readFileSync(path.join(FOLDER, file), 'utf8')
+const SHOWN = {
+  card: expect.any(String),
+  border: expect.any(String),
+  prompt: expect.any(String),
+  'prompt-foreground': expect.any(String),
+  'thread-highlight': expect.any(String),
+}
 
-  expect(
-    parseThemeFile(text, {
-      isShikiTheme: name => Object.hasOwn(bundledThemes, name),
-    })
-  ).toMatchObject({ok: true})
-})
+it.each(fs.readdirSync(FOLDER))(
+  'the app takes %s, and it gives every color the gallery shows',
+  file => {
+    const text = fs.readFileSync(path.join(FOLDER, file), 'utf8')
+
+    expect(
+      parseThemeFile(text, {
+        isShikiTheme: name => Object.hasOwn(bundledThemes, name),
+      })
+    ).toMatchObject({ok: true, value: {light: SHOWN, dark: SHOWN}})
+  }
+)

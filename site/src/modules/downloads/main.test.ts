@@ -1,6 +1,10 @@
+import type {Downloads} from './main'
+
+import fs from 'node:fs'
+import path from 'node:path'
 import {describe, expect, it} from 'vitest'
 
-import {detectOs, macBuilds, readDownloads} from './main'
+import {detectOs, macBuilds, readDownloads, statusText} from './main'
 
 const HASH = 'a'.repeat(64)
 
@@ -15,7 +19,10 @@ const files = {
 function manifest(shell: {files: Record<string, string>; tag?: string}) {
   return {
     status: 200,
-    text: JSON.stringify({shell: {generation: 3, tag: 'shell-3', ...shell}}),
+    text: JSON.stringify({
+      shell: {generation: 3, tag: 'shell-3', ...shell},
+      bundles: [{version: '1.9.0'}, {version: '1.10.0'}, {version: '1.2.0'}],
+    }),
   }
 }
 
@@ -52,6 +59,26 @@ describe('detectOs', () => {
 })
 
 describe('readDownloads', () => {
+  it('gives the newest version of the app', () => {
+    expect(readDownloads(manifest({files}))).toMatchObject({version: '1.10.0'})
+  })
+
+  it('finds every file the page links', () => {
+    const page = fs.readFileSync(
+      path.join(import.meta.dirname, '../../../index.html'),
+      'utf8'
+    )
+
+    const linked = Array.from(
+      page.matchAll(/data-file="([^"]+)"/g),
+      ([, name]) => expect.objectContaining({name})
+    )
+
+    expect(readDownloads(manifest({files}))).toMatchObject({
+      files: expect.arrayContaining(linked),
+    })
+  })
+
   it('links each file at the manifest’s shell release, with its hash', () => {
     const sha256 = 'b'.repeat(64)
 
@@ -77,7 +104,7 @@ describe('readDownloads', () => {
       'an installer the page links is missing',
       manifest({files: {'unimatrix-zero-win-x64.exe': HASH}}),
     ],
-  ])('says downloads aren’t ready when %s', (_, response) => {
+  ])('finds nothing ready when %s', (_, response) => {
     expect(readDownloads(response)).toEqual({status: 'not-ready'})
   })
 
@@ -88,7 +115,7 @@ describe('readDownloads', () => {
       'the tag could point elsewhere',
       manifest({files, tag: '../../../someone/else'}),
     ],
-  ])('says it couldn’t check when %s', (_, response) => {
+  ])('fails when %s', (_, response) => {
     expect(readDownloads(response)).toEqual({status: 'failed'})
   })
 })
@@ -99,5 +126,24 @@ describe('macBuilds', () => {
     ['x64', ['x64', 'universal', 'arm64']],
   ])('with %s saved, offers %j', (saved, builds) => {
     expect(macBuilds(saved)).toEqual(builds)
+  })
+})
+
+describe('statusText', () => {
+  it.each<[Downloads, string]>([
+    [
+      {status: 'not-ready'},
+      'Unimatrix Zero isn’t ready to download yet. Please come back soon.',
+    ],
+    [
+      {status: 'failed'},
+      'Couldn’t find the downloads. Check your internet connection, then reload this page. If that doesn’t help, come back later.',
+    ],
+    [
+      {status: 'ready', version: '1.0.0', files: []},
+      'Unimatrix Zero runs on Mac, Windows and Linux computers. Open this page on one of them to install it.',
+    ],
+  ])('tells a phone what to do next when %o', (downloads, words) => {
+    expect(statusText(downloads, null)).toBe(words)
   })
 })

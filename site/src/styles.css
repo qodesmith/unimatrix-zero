@@ -1,3 +1,5 @@
+/* Two static pages with no Tailwind, so the classes here are all the styling. */
+
 *,
 *::before,
 *::after {
@@ -127,6 +129,7 @@ summary:focus-visible {
   margin-top: 2rem;
 }
 
+#version,
 #others h2 {
   color: var(--muted-foreground);
   font-size: 1rem;
@@ -224,11 +227,11 @@ dd {
 }
 
 .swatch .prompt {
-  background: var(--prompt, var(--primary));
-  color: var(--prompt-foreground, var(--primary-foreground));
+  background: var(--prompt);
+  color: var(--prompt-foreground);
 }
 
 .swatch .reply {
-  border: 1px solid var(--thread-highlight, var(--primary));
-  background: var(--card, var(--background));
+  border: 1px solid var(--thread-highlight);
+  background: var(--card);
 }

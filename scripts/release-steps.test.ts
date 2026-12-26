@@ -940,6 +940,7 @@ describe('publishing the site', () => {
     const result = at.publishSite({'manifest.json': '{}'})
 
     expect(result.ok).toBe(false)
+    expect(result.output).toContain('only a release may write that')
     expect(at.pagesManifest()).toBe(released)
   })
 })

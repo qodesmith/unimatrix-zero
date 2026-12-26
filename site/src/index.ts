@@ -3,18 +3,14 @@ import type {Downloads} from '#modules/downloads/main'
 import '@fontsource-variable/figtree/index.css'
 import './styles.css'
 
-import {detectOs, macBuilds, readDownloads} from '#modules/downloads/main'
+import {
+  detectOs,
+  macBuilds,
+  readDownloads,
+  statusText,
+} from '#modules/downloads/main'
 
 const MAC_BUILD_KEY = 'mac-build'
-
-const NOT_READY =
-  'Unimatrix Zero isn’t ready to download yet. Please come back soon.'
-
-const FAILED =
-  'Couldn’t find the downloads. Check your internet connection, then reload this page.'
-
-const OTHER_DEVICE =
-  'Unimatrix Zero runs on Mac, Windows and Linux computers. Open this page on one of them to install it.'
 
 function element(selector: string) {
   const found = document.querySelector<HTMLElement>(selector)
@@ -85,20 +81,11 @@ function showHash(name: string, sha256: string) {
 }
 
 function show(downloads: Downloads) {
-  const status = element('#status')
+  element('#status').textContent = statusText(downloads, os)
 
-  switch (downloads.status) {
-    case 'failed':
-      status.textContent = FAILED
+  if (downloads.status !== 'ready') return
 
-      return
-    case 'not-ready':
-      status.textContent = NOT_READY
-
-      return
-    case 'ready':
-      break
-  }
+  element('#version').textContent = `Version ${downloads.version}`
 
   for (const {name, url, sha256} of downloads.files) {
     element(`[data-file="${name}"]`).setAttribute('href', url)
@@ -107,7 +94,6 @@ function show(downloads: Downloads) {
 
   orderMacBuilds()
   splitByComputer()
-  status.textContent = os === null ? OTHER_DEVICE : ''
   element('#downloads').hidden = false
   element('#hashes').hidden = false
 }

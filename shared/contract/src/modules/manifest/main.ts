@@ -125,7 +125,7 @@ const ListedBundleSchema = BundleInfoSchema.extend({
   linuxHelpers: LooseLinuxHelpersSchema,
 })
 
-export const ShellReleaseSchema = z.object({
+const ShellReleaseSchema = z.object({
   generation: z.int().positive(),
   tag: z.string().regex(/^shell-\d+$/),
   files: z.record(z.string().min(1), Sha256Schema),

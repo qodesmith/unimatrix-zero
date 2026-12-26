@@ -1,4 +1,10 @@
-import {ShellReleaseSchema} from '@uz/contract/manifest'
+import {SignedManifestSchema} from '@uz/contract/manifest'
+import {z} from 'zod'
+
+const PageManifestSchema = z.object({
+  shell: SignedManifestSchema.shape.shell,
+  bundles: z.array(z.object({version: z.string()})).min(1),
+})
 
 export type Os = 'mac' | 'windows' | 'linux'
 
@@ -23,7 +29,7 @@ interface Download {
 }
 
 export type Downloads =
-  | {status: 'ready'; files: Download[]}
+  | {status: 'ready'; version: string; files: Download[]}
   | {status: 'not-ready'}
   | {status: 'failed'}
 
@@ -44,14 +50,18 @@ export function macBuilds(saved: string | null): MacBuild[] {
   )
 }
 
-function shellIn(text: string) {
+function manifestIn(text: string) {
   try {
-    const {shell} = JSON.parse(text)
-
-    return ShellReleaseSchema.safeParse(shell).data ?? null
+    return PageManifestSchema.safeParse(JSON.parse(text)).data ?? null
   } catch {
     return null
   }
+}
+
+function newestVersion(versions: string[]) {
+  const order = new Intl.Collator('en', {numeric: true})
+
+  return versions.toSorted(order.compare).at(-1) ?? ''
 }
 
 interface ManifestResponse {
@@ -62,9 +72,11 @@ interface ManifestResponse {
 export function readDownloads({status, text}: ManifestResponse): Downloads {
   if (status === 404) return {status: 'not-ready'}
 
-  const shell = status === 200 ? shellIn(text) : null
+  const manifest = status === 200 ? manifestIn(text) : null
 
-  if (!shell) return {status: 'failed'}
+  if (!manifest) return {status: 'failed'}
+
+  const {shell, bundles} = manifest
 
   const files: Download[] = []
 
@@ -76,5 +88,25 @@ export function readDownloads({status, text}: ManifestResponse): Downloads {
     files.push({name, url: `${RELEASES}/${shell.tag}/${name}`, sha256})
   }
 
-  return {status: 'ready', files}
+  return {
+    status: 'ready',
+    version: newestVersion(bundles.map(({version}) => version)),
+    files,
+  }
+}
+
+const STATUS_TEXT = {
+  failed:
+    'Couldn’t find the downloads. Check your internet connection, then reload this page. If that doesn’t help, come back later.',
+  'not-ready':
+    'Unimatrix Zero isn’t ready to download yet. Please come back soon.',
+}
+
+const OTHER_DEVICE =
+  'Unimatrix Zero runs on Mac, Windows and Linux computers. Open this page on one of them to install it.'
+
+export function statusText({status}: Downloads, os: Os | null) {
+  if (status !== 'ready') return STATUS_TEXT[status]
+
+  return os === null ? OTHER_DEVICE : ''
 }

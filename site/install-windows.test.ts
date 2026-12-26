@@ -10,7 +10,6 @@ const SCRIPT = path.join(import.meta.dirname, 'public/install.ps1')
 
 const FILE = 'unimatrix-zero-win-x64.exe'
 
-// Any program that ends by itself stands in for the installer.
 const INSTALLER = String.raw`C:\Windows\System32\hostname.exe`
 
 async function install(files: Record<string, string> | null) {
@@ -70,7 +69,9 @@ describe.runIf(process.platform === 'win32')('install.ps1', () => {
   it('never runs a download that doesn’t match', async () => {
     const output = await install({[FILE]: '0'.repeat(64)})
 
-    expect(output).toContain('so nothing was installed. Try again.')
+    expect(output).toContain(
+      "The download doesn't match the file that was released, so nothing was installed. Try again."
+    )
     expect(output).not.toContain('is installed.')
   })
 

@@ -35,7 +35,7 @@ has_curl() {
   command -v curl >/dev/null
 }
 
-# Prints the HTTP status, or nothing when the server can’t be reached.
+# Prints the HTTP status, or nothing or 000 when the server can’t be reached.
 fetch_manifest() {
   if has_curl; then
     curl -sL -o "$work/manifest.json" -w '%{http_code}' "$SITE/manifest.json" || true
@@ -110,8 +110,18 @@ install_mac() {
   rm -rf "$staged"
   ditto "$work/disk/$app" "$staged" ||
     fail "Couldn’t copy Unimatrix Zero into $folder. Check that the disk has space, then try again."
-  rm -rf "${folder:?}/$app"
-  mv "$staged" "$folder/$app"
+
+  if [ -e "$folder/$app" ]; then
+    old="$folder/.unimatrix-zero-old.app"
+    rm -rf "$old"
+    mv "$folder/$app" "$old" 2>/dev/null || {
+      old=
+      fail "Couldn’t replace the Unimatrix Zero in $folder. Another account on this Mac may have installed it. Drag it to the Trash, then try again."
+    }
+  fi
+
+  mv "$staged" "$folder/$app" ||
+    fail "Couldn’t put Unimatrix Zero into $folder. Try again."
   staged=
 
   echo "Unimatrix Zero is in $folder. Open it from there, or from Spotlight."
@@ -162,6 +172,11 @@ ENTRY
 clean_up() {
   [ -z "$mounted" ] || hdiutil detach -quiet "$work/disk" || true
   [ -z "$staged" ] || rm -rf "$staged"
+
+  if [ -n "$old" ]; then
+    if [ -e "$folder/$app" ]; then rm -rf "$old"; else mv "$old" "$folder/$app"; fi
+  fi
+
   rm -rf "$work"
 }
 
@@ -169,6 +184,7 @@ clean_up() {
 main() {
   mounted=
   staged=
+  old=
   work=$(mktemp -d)
   trap clean_up EXIT
   trap 'exit 130' INT

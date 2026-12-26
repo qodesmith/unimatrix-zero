@@ -12,7 +12,7 @@ interface PagesIndex {
   onPages: (args: string[], input?: string) => Promise<string>
 }
 
-function entry(blob: string) {
+function stageManifest(blob: string) {
   return ['update-index', '--add', '--cacheinfo', `100644,${blob},${MANIFEST}`]
 }
 
@@ -79,22 +79,27 @@ export function releaseGit(root: string) {
 
     if (head !== commit || changed !== '') {
       stop([
-        `This checkout isn’t a clean copy of ${commit}, so nothing was released. Commit or set aside your changes, and check that commit out.`,
+        `This checkout isn’t a clean copy of ${commit}, so nothing was published. Commit or set aside your changes, and check that commit out.`,
         ...(changed === '' ? [] : [changed]),
       ])
     }
   }
 
+  function isAncestor(commit: string, of: string) {
+    return succeeds('merge-base', '--is-ancestor', commit, of)
+  }
+
   return {
     git,
     requireUnchanged,
+    isAncestor,
 
     async requireMerged(commit: string) {
       await requireUnchanged(commit)
       await git('fetch', '--quiet', 'origin', 'main')
 
-      if (!succeeds('merge-base', '--is-ancestor', commit, 'FETCH_HEAD')) {
-        stop([`${commit} isn’t on origin/main. Only merged code is released.`])
+      if (!isAncestor(commit, 'FETCH_HEAD')) {
+        stop([`${commit} isn’t on origin/main. Only merged code is published.`])
       }
     },
 
@@ -102,9 +107,6 @@ export function releaseGit(root: string) {
 
     hasLocalTag: (tag: string) =>
       succeeds('rev-parse', '--verify', '--quiet', `refs/tags/${tag}`),
-
-    isAncestor: (commit: string, of: string) =>
-      succeeds('merge-base', '--is-ancestor', commit, of),
 
     async manifestOnPagesBranch() {
       if ((await remoteRef(`refs/heads/${PAGES_BRANCH}`)) === null) return null
@@ -122,7 +124,7 @@ export function releaseGit(root: string) {
 
         const blob = await onPages(['hash-object', '-w', '--stdin'], text)
 
-        await onPages(entry(blob))
+        await onPages(stageManifest(blob))
       })
     },
 
@@ -141,7 +143,7 @@ export function releaseGit(root: string) {
           succeeds('cat-file', '-e', `${parent}:${MANIFEST}`)
         ) {
           await onPages(
-            entry(await onPages(['rev-parse', `${parent}:${MANIFEST}`]))
+            stageManifest(await onPages(['rev-parse', `${parent}:${MANIFEST}`]))
           )
         }
       })

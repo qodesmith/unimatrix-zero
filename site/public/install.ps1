@@ -19,6 +19,8 @@ function Install-UnimatrixZero {
 
     if ($response -and [int]$response.StatusCode -eq 404) {
       Write-Warning $notReady
+    } elseif ($response) {
+      Write-Warning 'unimatrixzero.dev isn''t working right now. Try again later.'
     } else {
       Write-Warning 'Couldn''t reach unimatrixzero.dev. Check your internet connection, then try again.'
     }
@@ -34,7 +36,7 @@ function Install-UnimatrixZero {
     return
   }
 
-  $folder = Join-Path ([IO.Path]::GetTempPath()) "unimatrix-zero-$([Guid]::NewGuid())"
+  $folder = Join-Path $env:TEMP "unimatrix-zero-$([Guid]::NewGuid())"
   $file = Join-Path $folder $name
   $null = New-Item -ItemType Directory $folder
 
@@ -48,7 +50,13 @@ function Install-UnimatrixZero {
       return
     }
 
-    if ((Get-FileHash -Algorithm SHA256 $file).Hash -ne $expected) {
+    # Windows PowerShell started from PowerShell 7 can't find Get-FileHash.
+    $stream = [IO.File]::OpenRead($file)
+    $bytes = [Security.Cryptography.SHA256]::Create().ComputeHash($stream)
+    $stream.Dispose()
+    $actual = [BitConverter]::ToString($bytes).Replace('-', '')
+
+    if ($actual -ne $expected) {
       Write-Warning 'The download doesn''t match the file that was released, so nothing was installed. Try again.'
       return
     }

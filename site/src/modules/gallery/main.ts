@@ -24,11 +24,15 @@ export function galleryThemes(): GalleryTheme[] {
   return Object.entries(texts).map(([file, text]) => {
     const parsed = parseThemeFile(text)
 
+    const url = urls[file]
+
     if (!parsed.ok) throw new Error(`${file}: ${parsed.error}`)
+
+    if (url === undefined) throw new Error(`${file} has no address`)
 
     return {
       theme: parsed.value,
-      url: urls[file] ?? '',
+      url,
       fileName: file.slice(file.lastIndexOf('/') + 1),
     }
   })

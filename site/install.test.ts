@@ -74,7 +74,9 @@ out=; while [ $# -gt 0 ]; do [ "$1" != -o ] || out=$2; shift; done
 echo "$last" >> "${root}/fetched"
 from="${web}/$(basename "$last")"
 case $last in
-  */manifest.json) if [ -e "$from" ]; then cp "$from" "$out"; printf 200; else printf 404; fi ;;
+  */manifest.json) if [ -e "${web}/offline" ]; then printf 000; exit 6; fi
+    if [ -e "${web}/broken" ]; then printf 503; exit 0; fi
+    if [ -e "$from" ]; then cp "$from" "$out"; printf 200; else printf 404; fi ;;
   *) cp "$from" "$out" ;;
 esac`
     )
@@ -140,6 +142,8 @@ mkdir "$2/Unimatrix Zero.app" && cp "$3" "$2/Unimatrix Zero.app/from"`
     log: (name: string) =>
       fs.readFileSync(path.join(root, name), 'utf8').trim().split('\n'),
 
+    apps: () => fs.readdirSync(path.join(home, 'Applications')),
+
     leftovers: () => fs.readdirSync(path.join(root, 'tmp')),
 
     close: () => fs.rmSync(root, {recursive: true, force: true}),
@@ -190,6 +194,33 @@ describe.skipIf(process.platform === 'win32')('install.sh', () => {
       expect(at.leftovers()).toEqual([])
     }
   )
+
+  it('replaces an older app and leaves only the new one', ({on}) => {
+    const at = on(MAC)
+    at.release({[ARM_MAC]: 'old'})
+    at.install()
+    at.release({[ARM_MAC]: 'new'})
+
+    expect(at.install()).toMatchObject({status: 0, stderr: ''})
+    expect(at.read(APP)).toBe('new')
+    expect(at.apps()).toEqual(['Unimatrix Zero.app'])
+  })
+
+  it.for([
+    [
+      'offline',
+      'Couldn’t reach unimatrixzero.dev. Check your internet connection, then try again.\n',
+    ],
+    [
+      'broken',
+      'unimatrixzero.dev isn’t working right now (error 503). Try again later.\n',
+    ],
+  ] as const)('says what to do when the site is %s', ([state, words], {on}) => {
+    const at = on(UBUNTU)
+    at.swap(state, '')
+
+    expect(at.install()).toMatchObject({status: 1, stderr: words})
+  })
 
   it('leaves an open app alone and says to quit it', ({on}) => {
     const at = on({...MAC, appOpen: true})

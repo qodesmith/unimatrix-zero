@@ -31,7 +31,7 @@ A Bun-workspaces monorepo, one private package per process plus the contract:
 shell/              the installed app: a loader that checks and runs a signed app bundle from userData (ADR 0007), and its packaging
 shell/git-exe/      the Windows `git.exe` that runs the app's own `git`, in Go (ADR 0028)
 shell/admin-exe/    the Windows `uz-admin.exe` that runs a command with admin rights once the user allows it, in Go (ADR 0029)
-site/               unimatrixzero.dev: the download page, `install.sh` and the Themes gallery
+site/               unimatrixzero.dev: the download page, `install.sh`, `install.ps1` and the Themes gallery
 app/main/           the hub: SQLite, Provider hosts, the window and the hidden extraction window
 app/preload/        two self-contained CJS files: window.uz = { send, subscribe, registerDroppedFile }, and the extraction window's port
 app/renderer/       React, Tailwind and shadcn, styled only by Theme tokens
@@ -97,7 +97,7 @@ bun run publish-site
 
 - It replaces every file on `gh-pages` except `manifest.json`, which only a release writes. Never deploy the site another way: without the manifest, installed apps stop finding updates and the next release stops.
 - `site/public/CNAME` holds the domain. GitHub Pages drops the custom domain when that file leaves the branch.
-- The download page and `install.sh` read the current `shell-N` tag and hashes from `manifest.json`, so a release needs no site change.
+- The download page and both install scripts read the current `shell-N` tag and hashes from `manifest.json`, so a release needs no site change.
 - A Theme joins the gallery as a `.json` file in `site/src/modules/gallery/themes/`.
 - To see the page with downloads, run `bun run build` in `site/`, put a `manifest.json` in `site/dist/`, and run `bun run preview`.
 
