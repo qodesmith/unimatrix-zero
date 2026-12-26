@@ -202,7 +202,6 @@ function TreeCanvas({
 
   useShowTreeFiles(treeId, replyInView(chatOpen, chatEnd, activeReplyId))
 
-  // A box deleted under the pointer never says the pointer left it.
   const hoveredTurnId =
     hoverTurnId !== null && pathTo(index, hoverTurnId).length > 0
       ? hoverTurnId

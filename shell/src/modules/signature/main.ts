@@ -9,13 +9,9 @@ type Json = z.infer<typeof JsonSchema>
 
 const FieldsSchema = z.record(z.string(), JsonSchema)
 
-/** Anything JSON, so an older shell checks a newer manifest. */
 export type ManifestFields = z.infer<typeof FieldsSchema>
 
-/**
- * Sorted keys and no spaces, so the manifest's bytes on the site may be laid
- * out any way and still check.
- */
+/** Never change this form: shipped shells check signatures against it. */
 function canonicalJson(fields: ManifestFields) {
   return JSON.stringify(fields, (_key, value: Json) =>
     value instanceof Object && !Array.isArray(value)

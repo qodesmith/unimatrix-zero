@@ -2,7 +2,6 @@ import {BytesSchema} from '#modules/sizes/main'
 import {FileManagerSchema} from '#modules/tree-files/main'
 import {z} from 'zod'
 
-/** The order Settings → Storage lists them in. */
 export const STORAGE_CATEGORIES = [
   'turns',
   'providerSessions',

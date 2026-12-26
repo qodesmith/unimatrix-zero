@@ -50,19 +50,16 @@ function nameOf(
       ? data.indexOf(0, nameAt) - nameAt
       : flags & NAME_LENGTH
 
-  // Versions 2 and 3 pad each entry with 1 to 8 NULs to a multiple of 8.
   return {
     name: data.subarray(nameAt, nameAt + length),
     nextAt: at + ((nameAt - at + length + 8) & ~7),
   }
 }
 
-/** The gitlinks `git add` made, read from the index file itself (ADR 0030). */
 export function gitlinksIn(index: string, hashBytes: number): string[] {
   const data = fs.readFileSync(index)
   const version = data.readUInt32BE(4)
 
-  // On a throw, the caller falls back to asking `git`.
   if (data.toString('latin1', 0, 4) !== 'DIRC' || version < 2 || version > 4) {
     throw new Error(`Unreadable index: ${index}`)
   }
@@ -97,7 +94,6 @@ export async function takeOutGitlinks(
 
   if (gitlinks.length === 0) return false
 
-  // `git rm --cached` refuses a gitlink with changes in it.
   await git(
     target,
     ['update-index', '--force-remove', '-z', '--stdin'],

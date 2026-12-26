@@ -15,7 +15,6 @@ function useSettingsStore() {
   return store
 }
 
-/** Renders again only when a field of what `select` returns has changed. */
 export function useSettings<T>(select: (settings: Settings) => T): T {
   return useSelector(useSettingsStore().store, select, {compare: shallow})
 }

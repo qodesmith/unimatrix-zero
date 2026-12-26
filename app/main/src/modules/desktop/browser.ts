@@ -1,6 +1,5 @@
 export type RunProgram = (program: string, args: string[]) => Promise<string>
 
-/** A desktop file's name, which never starts like an option or holds a path. */
 const DESKTOP_ID = /^\w[\w.-]*\.desktop$/u
 
 const NO_BROWSER =
@@ -18,7 +17,7 @@ async function defaultBrowser(run: RunProgram) {
   }
 }
 
-/** `xdg-open` would open whatever app handles HTML, not the browser. */
+/** Not `xdg-open`: it opens whatever app handles HTML. */
 export async function openInLinuxBrowser(run: RunProgram, file: string) {
   const browser = await defaultBrowser(run)
 

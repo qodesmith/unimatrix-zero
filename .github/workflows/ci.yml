@@ -49,8 +49,7 @@ jobs:
       - run: bun install --frozen-lockfile
       - run: bun run build
       - run: bun run test:node
-      # No --with-deps: the runner has Chromium's libraries and its apt mirror
-      # stalls. A screenshot, text-measuring or headed test needs it for fonts.
+      # No --with-deps: the apt mirror stalls, and Chromium runs without it.
       - if: matrix.renderer
         run: bunx playwright install chromium --only-shell
         timeout-minutes: 5
@@ -71,8 +70,7 @@ jobs:
         with:
           node-version-file: .node-version
       - run: bun install --frozen-lockfile
-      # After every step that needs the runner's tools: a later /usr/bin stub run
-      # without DEVELOPER_DIR opens the "install developer tools" dialog (ADR 0025).
+      # Goes after any step that needs these tools: a /usr/bin stub then opens a dialog.
       - name: Move Xcode and the Command Line Tools out of the way
         run: |
           set -euo pipefail
@@ -128,7 +126,6 @@ jobs:
             echo "::error::This container has a git, so this job would test nothing."
             exit 1
           fi
-      # Under plain Node: Electron needs libraries a bare container lacks.
       - run: node node_modules/vitest/vitest.mjs run --project node app/main/src/modules/git-wrapper
         env:
           UZ_NO_GIT: '1'
@@ -242,8 +239,6 @@ jobs:
       issues: read
       pull-requests: read
     steps:
-      # The PR's own head with its history, so the gate can diff it against the
-      # commit an earlier result ran on.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.pull_request.head.sha }}

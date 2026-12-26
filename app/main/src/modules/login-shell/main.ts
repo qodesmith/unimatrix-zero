@@ -25,10 +25,6 @@ function parseEnv(text: string) {
   )
 }
 
-/**
- * The marks skip what a profile prints before `env`, and what a logout file
- * or exit trap prints after it. Windows runs no login shell.
- */
 export async function readLoginEnvironment(
   base: NodeJS.ProcessEnv,
   platform: NodeJS.Platform
@@ -54,7 +50,6 @@ export async function readLoginEnvironment(
   })
 }
 
-/** Windows names its variables in any case, such as `Path`. */
 export function readVariable(env: Environment, name: string): string | null {
   const key =
     name in env

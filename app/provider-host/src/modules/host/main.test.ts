@@ -70,7 +70,6 @@ async function unhandledDuring(run: () => Promise<void>) {
 
   try {
     await run()
-    // Node reports a rejection as unhandled only once the microtasks drain.
     await new Promise(resolve => {
       setTimeout(resolve, 0)
     })

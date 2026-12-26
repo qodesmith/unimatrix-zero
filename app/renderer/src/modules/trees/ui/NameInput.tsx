@@ -12,7 +12,6 @@ interface NameInputProps {
 
 export function NameInput({label, initial, maxLength, onDone}: NameInputProps) {
   const [name, setName] = useState(initial)
-  // Enter and Escape unmount the input, which can also fire a blur.
   const done = useRef(false)
 
   function finish(result: string | null) {

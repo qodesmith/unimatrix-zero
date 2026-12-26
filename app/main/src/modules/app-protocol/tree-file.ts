@@ -65,10 +65,6 @@ type Range = {start: number; end: number} | 'unsatisfiable' | null
 
 const BYTE_RANGE = /^bytes=(\d*)-(\d*)$/u
 
-/**
- * One range only; any other `Range` is ignored, as RFC 9110 allows. An empty
- * file has no byte to range over, so it is served whole.
- */
 function rangeOf(header: string | null, size: number): Range {
   const [, first = '', last = ''] = BYTE_RANGE.exec(header?.trim() ?? '') ?? []
 
@@ -160,10 +156,6 @@ async function treeFileResponse(
   })
 }
 
-/**
- * `uzfile://` serves attachments and the Tree's files by id, never by path
- * (ADR 0014).
- */
 export async function fileSchemeResponse(
   request: Request,
   lookups: FileLookups

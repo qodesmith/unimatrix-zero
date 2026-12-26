@@ -81,10 +81,7 @@ type RestoreInput = RestoreChoices & {
   queryClient: QueryClient
 }
 
-/**
- * Turns aren't refreshed by TREE_CHANGED, so a replaced Tree's are asked for
- * again. A Restore that failed may still have replaced some.
- */
+/** A Restore that failed may still have replaced some Trees. */
 export async function restoreArchive({
   preview,
   command,

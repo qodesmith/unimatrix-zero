@@ -15,7 +15,6 @@ const FINISHED: Record<
   Exclude<SubagentStatus, 'running'>
 > = {completed: 'complete', failed: 'failed', stopped: 'stopped'}
 
-/** `claude` streams no deltas for a Subagent: each message is whole. */
 export function createSubagentMapper(ids: ReplyIds, workingCopy: string) {
   const started = new Set<string>()
   const modeled = new Set<string>()
@@ -53,7 +52,6 @@ export function createSubagentMapper(ids: ReplyIds, workingCopy: string) {
         type: 'SUBAGENT_FINISHED',
         subagentId: message.task_id,
         status,
-        // On a stop `claude` gives the task line here, not a result.
         result: status === 'stopped' ? null : message.summary,
         ...(tokens === undefined ? {} : {tokens}),
       },

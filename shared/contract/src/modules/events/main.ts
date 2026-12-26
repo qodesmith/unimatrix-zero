@@ -91,10 +91,6 @@ export const SystemPromptsChangedEvent = z.strictObject({
 export const McpServersChangedEvent = z.strictObject({
   type: z.literal('MCP_SERVERS_CHANGED'),
   mcpServers: McpServerLibrarySchema,
-  /**
-   * Every status main still holds, which a window takes in place of its own:
-   * main drops a changed or deleted server's.
-   */
   mcpServerStatus: z.array(McpServerStatusEvent),
   missingPrograms: z.array(McpMissingProgramSchema),
 })

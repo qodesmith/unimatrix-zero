@@ -140,7 +140,6 @@ function newStorage(files: TreeFiles = treeFiles) {
   })
 }
 
-/** Git writes objects read-only, and Windows won't delete a read-only file. */
 function removeWritable(folder: string) {
   const entries = fs.readdirSync(folder, {recursive: true, withFileTypes: true})
 
@@ -322,10 +321,6 @@ function snapshotOf(replyId: string) {
   return row?.snapshotCommit ?? ''
 }
 
-/**
- * Git prunes an unreachable object by its loose file's mtime, or by the one a
- * cruft pack's `.mtimes` records after its 12-byte header.
- */
 function ageUnreachable(store: string) {
   const objects = path.join(store, 'objects')
   const longAgo = new Date('2026-01-01T00:00:00.000Z')

@@ -6,10 +6,7 @@ export interface MachineEvent {
   type: string
 }
 
-/**
- * A handler is pure: one that mutates the state and returns it reads as
- * unchanged.
- */
+/** Never mutate the state: a mutated one returned reads as unchanged. */
 export type Transitions<S extends MachineState, E extends MachineEvent> = {
   [K in S['status']]: {
     [T in E['type']]?: (
@@ -19,7 +16,6 @@ export type Transitions<S extends MachineState, E extends MachineEvent> = {
   }
 }
 
-// Method syntax makes the parameters bivariant, so each narrow handler fits one wide signature.
 type Handler<S, E> = {bivariant(state: S, event: E): S}['bivariant']
 
 type Table<S, E> = Record<string, Record<string, Handler<S, E> | undefined>>

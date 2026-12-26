@@ -76,7 +76,6 @@ export function createFigures({
     }
   }
 
-  /** What one Tree's attachment shares only with the others counts too. */
   async function treesBreakdown(
     census: Census,
     treeIds: string[]

@@ -70,7 +70,6 @@ export function attachmentNotes(
   provider: ProviderId | null,
   pathOnly: ReadonlySet<string>
 ) {
-  // Planned together: one Prompt can pass Claude's media budget by itself.
   const forms = provider ? planInline(provider, [attachments]).forms[0] : null
 
   return attachments.map((attachment, at) =>

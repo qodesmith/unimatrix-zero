@@ -123,7 +123,6 @@ export function threadTo(
       attachments: [],
       ...hostUserEdit(UserEditSchema.parse(row.userEdit)),
       reply: ContentSchema.parse(row.content),
-      // A nested Subagent's result reached its parent Subagent, not the AI.
       subagents: subagents
         .filter(({parentId}) => parentId === null)
         .map(({toolCallId, task, result}) => ({toolCallId, task, result})),
@@ -148,10 +147,6 @@ interface Sending {
   attachmentDirs: AttachmentDirs
 }
 
-/**
- * One plan over the whole Thread and the new Prompt: a hand-over gets the new
- * Provider's rules, and Claude's media budget counts every earlier Prompt.
- */
 export function withAttachments(
   db: Pick<Database, 'select'>,
   {thread, promptIds, subagentIds}: WalkedThread,

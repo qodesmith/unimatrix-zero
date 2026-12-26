@@ -18,7 +18,6 @@ async function encoded(
   if (!context) return null
 
   if (type === 'image/jpeg') {
-    // JPEG has no transparency, and a clear pixel would come out black.
     // oxlint-disable-next-line uz/no-hardcoded-colors -- the image's own background, not the app's
     context.fillStyle = '#fff'
     context.fillRect(0, 0, width, height)
@@ -28,7 +27,6 @@ async function encoded(
 
   const blob = await canvas.convertToBlob({type, quality: JPEG_QUALITY})
 
-  // A canvas that can't encode the type asked for answers with a PNG.
   return blob.type === type && blob.size <= INLINE_IMAGE_SIZE_LIMIT
     ? blob
     : null

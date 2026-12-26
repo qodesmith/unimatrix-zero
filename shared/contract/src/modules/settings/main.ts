@@ -25,10 +25,6 @@ export interface CompactionThresholdRange {
   max: number
 }
 
-/**
- * In tokens. Codex's `max` is 90% of its largest Model's raw Context window,
- * past which it clamps.
- */
 export const COMPACTION_THRESHOLD = {
   claude: {min: 100_000, max: 1_000_000},
   chatgpt: {min: 20_000, max: 450_000},

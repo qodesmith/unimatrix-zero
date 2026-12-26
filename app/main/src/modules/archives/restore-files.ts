@@ -21,10 +21,6 @@ export type StagedStore = Awaited<ReturnType<TreeFiles['stageStore']>>
 
 type Staging = Pick<TreeFiles, 'bundleHeads' | 'stageStore'>
 
-/**
- * Only refs the Tree's rows name are kept: a Reply started after the Archive's
- * check may have added others.
- */
 function isKnown(tree: ArchivedTree, ref: string, commit: string) {
   const [kind, id] = ref.slice(OWN_REFS.length).split('/')
 
@@ -49,7 +45,6 @@ async function notTheApps<T>(work: () => Promise<T>) {
   try {
     return await work()
   } catch (error) {
-    // A locked file on this computer says nothing about the Archive.
     if (isLocked(error)) throw error
 
     throw new UnreadableArchive(undefined, error)
@@ -67,7 +62,6 @@ function largeFilesIn(reader: ArchiveReader, treeId: string) {
   })
 }
 
-/** A bundle with any ref outside the app's own is refused whole. */
 async function stageStore(
   reader: ArchiveReader,
   treeFiles: Staging,
@@ -108,7 +102,6 @@ async function stageStore(
   )
 }
 
-/** A locked file costs only its own Tree, so it is returned, not thrown. */
 export async function stagedOrLocked(
   reader: ArchiveReader,
   treeFiles: Staging,
@@ -160,7 +153,6 @@ async function stageAttachments(
   for (const [sha256, named] of names) {
     const archived = ARCHIVE_PATHS.attachment(sha256)
 
-    // Gone from disk when the Archive was made: the row stays, missing.
     if (!reader.has(archived)) continue
 
     result.originals.push({
@@ -189,7 +181,6 @@ async function stageAttachments(
   return result
 }
 
-/** A file still locked here stops every Tree, before anything is written. */
 export async function stageAttachmentsOrFail(
   reader: ArchiveReader,
   trees: ArchivedTree[],
@@ -207,7 +198,6 @@ export async function stageAttachmentsOrFail(
   }
 }
 
-/** What the Archive holds of each Tree and this computer lacks. */
 export async function treesLacking(
   reader: ArchiveReader,
   trees: ArchivedTree[],

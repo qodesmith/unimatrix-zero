@@ -16,7 +16,6 @@ type VersionedTheme = z.infer<typeof VersionedSchema>
 
 export type ThemeUpgrade = (older: VersionedTheme) => VersionedTheme
 
-/** Entry `i` upgrades version `i + 1` to `i + 2`. */
 const UPGRADES: readonly ThemeUpgrade[] = []
 
 type Parsed<T> = {ok: true; value: T} | {ok: false; error: string}

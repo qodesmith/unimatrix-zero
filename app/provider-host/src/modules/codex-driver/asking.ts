@@ -39,8 +39,6 @@ interface TurnAskingOptions {
 
 const ReasonSchema = z.string().min(1)
 
-// Codex sends the Model's `justification`, as `reason`, only with a request
-// to run outside the Sandbox.
 function leavesSandbox({reason}: CommandRequest) {
   return ReasonSchema.safeParse(reason).success
 }
@@ -147,8 +145,7 @@ export function createTurnAsking({
     return toolCalls.has(toolCallId) ? {toolCallId} : {}
   }
 
-  // Off-limits changes are declined, not carded: once allowed, Codex writes
-  // even inside a folder the profile denies (ADR 0018).
+  // Once allowed, Codex writes even in a folder the profile denies.
   function editCard(itemId: string): Card | null {
     if (offLimitsChanges.has(itemId)) return null
 

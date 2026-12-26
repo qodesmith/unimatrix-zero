@@ -469,7 +469,6 @@ it('keeps the restored store at the next launch when removing the replaced one w
   const stores = path.dirname(storeOfTree(userData, treeId))
   const {rm} = fs.promises
 
-  // As a recursive removal does on a locked folder: the rest goes first.
   vi.spyOn(fs.promises, 'rm').mockImplementation(async (target, options) => {
     if (!String(target).includes('.replaced-')) return rm(target, options)
 

@@ -11,10 +11,6 @@ import {OwnFilesUnreadable} from './unreadable'
 
 export interface ArchiveEntry {
   path: string
-  /**
-   * Absent when the length isn't known up front: yazl refuses a stream of
-   * another length.
-   */
   size?: number
   compress: boolean
   open: () => Readable

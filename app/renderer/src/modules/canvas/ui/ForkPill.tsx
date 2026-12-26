@@ -65,11 +65,6 @@ function useFolded(replyId: string | null) {
   )
 }
 
-/**
- * Needs a positioned parent, and the box it peeks under drawn after it. It
- * reaches no lower than the Input's -mt-3, or a hidden Input's stack shows
- * below the card.
- */
 export function FoldedStack({replyId}: {replyId: string | null}) {
   if (!useFolded(replyId)) return null
 

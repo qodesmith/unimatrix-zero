@@ -193,10 +193,6 @@ function endedSubagents(subagents: Subagent[]) {
     : subagents
 }
 
-/**
- * Main and the window run the same fold, so what main saves is what the window
- * displayed.
- */
 export function foldReplyEvent<T extends ReplyProgress>(
   reply: T,
   event: ReplyEvent

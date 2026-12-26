@@ -40,7 +40,7 @@ function answer(issue: number, status: number): Response {
   return Response.json(RelayAnswerSchema.parse({issue}), {status})
 }
 
-/** Keeps nothing and logs nothing (ADR 0017). */
+/** Never log or keep anything, the sender's address above all (ADR 0017). */
 export async function handleReport(
   request: Request,
   deps: RelayDeps
@@ -51,7 +51,6 @@ export async function handleReport(
     return new Response(null, {status: 405, headers: {Allow: 'POST'}})
   }
 
-  // The address is the limiter's key for this request alone: never logged or kept.
   const key = request.headers.get('CF-Connecting-IP') ?? 'unknown'
   const {success} = await env.REPORT_LIMITER.limit({key})
 

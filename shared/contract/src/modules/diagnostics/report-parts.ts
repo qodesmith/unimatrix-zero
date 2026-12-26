@@ -7,14 +7,12 @@ const CountSchema = z.int().nonnegative()
 
 const ReportSettingsSchema = z.strictObject({
   canvasOrientation: CanvasOrientationSchema,
-  /** A user's own Theme is `custom`: its name is theirs. */
   theme: z.union([BuiltInThemeIdSchema, z.literal('custom')]),
   themeMode: ThemeModeSchema,
 })
 
 export type ReportSettings = z.infer<typeof ReportSettingsSchema>
 
-/** Counts, choices and switches, never a title, a name or a path (ADR 0017). */
 const ReportTreeSchema = z.strictObject({
   depth: CountSchema,
   turns: CountSchema,

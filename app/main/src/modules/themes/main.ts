@@ -98,7 +98,6 @@ export function createThemes(
       return deleted
     },
 
-    /** Writes the Theme as its author wrote it, never blended colors (ADR 0009). */
     async export(id: ThemeId): Promise<CommandResult<'theme.export'> | null> {
       const theme = list().find(entry => entry.id === id)?.theme
 

@@ -21,7 +21,6 @@ interface AppServersOptions {
 export function createAppServers({open, whenIdle, listen}: AppServersOptions) {
   let current: Running | null = null
   let starting: Promise<Running> | null = null
-  // Codex refuses a resume elsewhere while a closing app-server still holds the thread.
   const closing = new Set<Promise<void>>()
 
   function forget(running: Running) {
@@ -95,8 +94,6 @@ export function createAppServers({open, whenIdle, listen}: AppServersOptions) {
     })
   }
 
-  // Codex reconnects a server after a sign-in only on the app-server that signed in, and a
-  // resume of a thread a client subscribes to returns it unchanged: resume on a new app-server.
   function mcpSignedIn(serverId: string) {
     const running = current
 
@@ -126,7 +123,6 @@ export function createAppServers({open, whenIdle, listen}: AppServersOptions) {
     await Promise.all(closing)
   }
 
-  // A resume on another app-server would find the thread's writer still here.
   async function unload(threadIds: string[]) {
     const running = current
 

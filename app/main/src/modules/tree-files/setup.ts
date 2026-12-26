@@ -9,7 +9,6 @@ const OUTPUT_KEPT = 80
 
 const OUTPUT_READ = 64 * 1024
 
-/** A login shell, so the command finds what the user's own terminal does. */
 function shellFor(platform: NodeJS.Platform, command: string) {
   if (platform === 'win32') {
     return {
@@ -43,10 +42,7 @@ function tail(output: string) {
     : trimmed
 }
 
-/**
- * Stops what the command started too, which would keep writing in the Working
- * copy. `execFile` never starts its own process group, so the shell is spawned.
- */
+/** Needs `spawn`: `execFile` drops `detached`, so its children would live on. */
 function stopAll(platform: NodeJS.Platform, shell: ChildProcess) {
   const {pid} = shell
 
@@ -80,10 +76,6 @@ function afterTimeout(stop: () => void) {
   }
 }
 
-/**
- * The Tree's Setup command is the user's own, so it runs outside the
- * Sandbox (ADR 0018). Resolves to why it failed, or null.
- */
 export async function runSetup(
   platform: NodeJS.Platform,
   command: string,

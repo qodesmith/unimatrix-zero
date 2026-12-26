@@ -24,7 +24,6 @@ function componentName(file: string) {
   return path.basename(file).replace(/\.tsx?$/, '')
 }
 
-// Uncommitted CSS, config and package edits change what `shadcn add` and the formatter write.
 async function copyUncommitted(tree: string) {
   const patch = await $`git diff HEAD --binary`.cwd(root).quiet()
 

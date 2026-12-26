@@ -50,8 +50,6 @@ export function chooseBundle(options: LoaderOptions): Chosen | null {
     try {
       putBack(restore)
     } catch (error) {
-      // Tried again on the next launch, unless a version opens the database as
-      // it is: `recordGood` clears this.
       launches.trying = recorded?.trying ?? null
       process.stderr.write(
         `Could not put the database back: ${String(error)}\n`
@@ -121,10 +119,7 @@ function checkedBundle(
   return info && info.minShell <= generation ? info : null
 }
 
-/**
- * Electron's `fs` reads inside an `.asar` as a folder; `original-fs` reads and
- * writes the archive as a file.
- */
+/** Electron's `fs` sees an `.asar` as a folder; `original-fs`, as a file. */
 function readInfo(asar: string) {
   try {
     return BundleInfoSchema.parse(
@@ -135,10 +130,6 @@ function readInfo(asar: string) {
   }
 }
 
-/**
- * The version comes from the `bundle.json` beside the built-in copy, unsigned:
- * the one inside must match, or `chooseBundle` skips it.
- */
 function installBuiltIn(bundlesDir: string, options: LoaderOptions) {
   fs.mkdirSync(bundlesDir, {recursive: true})
   const shipped = readBuiltIn(options.builtIn)
@@ -189,7 +180,6 @@ function sameInstalled(asar: string, bytes: Buffer, signature: string) {
 
 const SequenceSchema = SignedManifestSchema.pick({sequence: true})
 
-/** A manifest below a `sequence` already seen is refused. */
 function newestManifest(
   {sequence}: Launches,
   {userData, builtIn, key}: LoaderOptions

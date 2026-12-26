@@ -301,10 +301,6 @@ async function storedSizeOf(commit: string, name: string) {
   return Number(size)
 }
 
-/**
- * NTFS file IDs carry a sequence number in their top bits, so on Windows
- * neighboring files can have IDs that a plain number rounds to one value.
- */
 function withFileIdsPastNumberPrecision() {
   const {lstatSync} = fs
   const ids = new Map<bigint, bigint>()

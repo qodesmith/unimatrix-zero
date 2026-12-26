@@ -6,7 +6,6 @@ import {resolveEntry} from '#modules/zip/main'
 const CONTAINER = 'urn:oasis:names:tc:opendocument:xmlns:container'
 const OPF = 'http://www.idpf.org/2007/opf'
 
-/** HTML's white space: `\s` would also take the no-break space. */
 const SPACE = /[ \t\n\r\f]+/g
 const EDGE_SPACE = /^[ \t\n\r\f]+|[ \t\n\r\f]+$/g
 
@@ -90,7 +89,6 @@ function spine(zip: Zip) {
   })
 }
 
-/** XHTML as XML first; an HTML entity such as `&nbsp;` needs the HTML parser. */
 function parseChapter(bytes: Uint8Array) {
   try {
     return parseXml(bytes)

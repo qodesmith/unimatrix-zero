@@ -77,7 +77,6 @@ const TurnSchema = z.looseObject({
   Pick<Turn, 'id' | 'status'> & {error: Pick<TurnError, 'message'> | null}
 >
 
-/** `planType` may be a plan this Codex doesn't know yet, so it stays a string. */
 const AccountSchema = z.looseObject({
   type: z.string(),
   email: z.string().nullable().optional(),
@@ -279,8 +278,6 @@ export function pathsReached(changes: FileChanges) {
   )
 }
 
-// No `item/completed` comes for a compaction that fails or a hook stops, and
-// the `{id}`-only item can't tell one that installed nothing apart.
 export const CONTEXT_COMPACTION =
   'contextCompaction' satisfies ThreadItem['type']
 
@@ -296,8 +293,6 @@ export const RequestIdSchema = z.union([
   z.number(),
 ]) satisfies z.ZodType<RequestId>
 
-// The Reviewer's payload is UNSTABLE in the protocol, so an action or status
-// this Codex doesn't name still parses (`codex-auto-review`).
 const ReviewActionSchema = z.looseObject({type: z.string()})
 
 const ReviewSchema = z.looseObject({

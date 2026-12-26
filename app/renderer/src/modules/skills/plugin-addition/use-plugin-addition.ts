@@ -14,7 +14,6 @@ export function usePluginAddition(onAdded: (entry: PluginEntry) => void) {
     initial: initialPluginAddition,
   })
 
-  // The async effects send later, so they read the newest state here.
   const latest = useRef(state)
 
   function dispatch(event: PluginAdditionEvent) {

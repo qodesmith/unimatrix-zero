@@ -130,7 +130,6 @@ export function FilesSection({
 
   return (
     <Snapshot
-      // The last list and the open folders are kept within one Tree only.
       key={shown.treeId}
       treeId={shown.treeId}
       replyId={shown.replyId}

@@ -78,7 +78,6 @@ const MOVES_ON: ReadonlySet<ReplyEvent['type']> = new Set([
   'RUN_FINISHED',
 ])
 
-/** A Thinking block stays open across `TOKENS`, which can come mid-thought. */
 function foldThinking(
   blocks: ThinkingBlock[],
   event: ReplyEvent,
@@ -185,7 +184,6 @@ function waitingAfter(waiting: LiveState['waiting'], event: ReplyEvent) {
     : waiting
 }
 
-/** Neither vendor program says when the connection is back; content does. */
 export function markStreamingWaiting(store: ReplyStore) {
   store.setState(state => ({
     ...state,

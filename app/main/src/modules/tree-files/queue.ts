@@ -1,4 +1,3 @@
-/** One Tree's work on its store and folders, in the order it was queued. */
 export function createTreeQueue() {
   const running = new Map<string, Promise<void>>()
 

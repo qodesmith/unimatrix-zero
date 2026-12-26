@@ -7,7 +7,6 @@ import {useEffect, useEffectEvent, useState} from 'react'
 import {escapeTakenElsewhere} from './dialog-open'
 import {replyOf} from './tree'
 
-/** The `::highlight()` name `styles.css` draws. */
 const HIGHLIGHT = 'search-match'
 
 interface SearchMarks {
@@ -127,7 +126,6 @@ function useSearchMarks(
       childList: true,
       characterData: true,
     })
-    // Capture, to reach Esc before the slideout closes on it.
     globalThis.addEventListener('keydown', onKeyDown, true)
 
     return () => {

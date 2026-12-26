@@ -55,7 +55,6 @@ interface PendingOneShot {
 }
 
 export interface OneShotRun {
-  /** Once it aborts, the host cancels the one-shot. Without one it times out. */
   signal?: AbortSignal
   onText?: (delta: string) => void
 }
@@ -283,7 +282,6 @@ export function createProviderHosts({
       case 'starting':
       case 'ready':
         break
-      // Main may have stopped the host while handling the crash.
       case 'stopped':
         break
       default:
@@ -291,7 +289,6 @@ export function createProviderHosts({
     }
   }
 
-  /** Marks the host stopped before killing it, so the exit isn't a crash. */
   function stop(provider: ProviderId) {
     const host = hosts.get(provider)
 

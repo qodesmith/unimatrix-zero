@@ -235,11 +235,6 @@ export function createSubagents({
   }
 
   return {
-    /**
-     * Called as each line arrives, ahead of the turn's loop, for a Subagent's
-     * approval request has to be claimed then, maybe before `turn/start`'s
-     * answer reaches `begin`.
-     */
     heard(notification: Notification) {
       if (notification.method !== 'turn/started') return
 
@@ -257,10 +252,6 @@ export function createSubagents({
       replyTurn = turnId
     },
 
-    /**
-     * Null for another thread's turn, and for an item Codex sends after its
-     * turn ended, such as a command that outlived a Stop.
-     */
     track(notification: Notification): TurnOwner | null {
       if (notification.method === 'turn/started') {
         return turnStarted(notification.params)
@@ -318,7 +309,6 @@ export function createSubagents({
       return cutShort
     },
 
-    /** Codex's interrupt of a turn leaves the Subagents it started running. */
     async stop() {
       stopping = true
 

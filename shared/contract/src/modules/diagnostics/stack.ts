@@ -1,7 +1,6 @@
 /* oxlint-disable anti-slop/no-unknown-parameters -- anything can be thrown: these functions read only its class and frames */
 import {z} from 'zod'
 
-/** A path relative to the app's own code, never one that names the user. */
 const ModulePathSchema = z
   .string()
   .max(200)
@@ -127,7 +126,6 @@ function causeClassesOf(error: unknown): ErrorClass[] {
   return classes
 }
 
-/** What a Report may keep of an error, never its message. */
 export function describeError(error: unknown, roots: string[]): DescribedError {
   return {
     errorClass: classOf(error),

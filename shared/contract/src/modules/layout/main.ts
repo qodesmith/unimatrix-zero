@@ -22,7 +22,6 @@ export const TreeSortSchema = z.enum(['last-active', 'created', 'name'])
 
 export type TreeSort = z.infer<typeof TreeSortSchema>
 
-/** What the app remembers and restores on its own; never a Setting (ADR 0021). */
 export const LayoutSchema = z.strictObject({
   sidebarOpen: z.boolean(),
   sidebarWidth: z.number().min(SIDEBAR_MIN_WIDTH).max(SIDEBAR_MAX_WIDTH),

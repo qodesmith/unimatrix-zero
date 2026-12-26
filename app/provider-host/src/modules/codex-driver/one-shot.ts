@@ -8,10 +8,6 @@ import {createInbox} from '#modules/inbox/main'
 import {writeSessionBack} from './rollouts'
 import {AgentMessageItemSchema} from './wire'
 
-/**
- * Each tool a thread's `config` can take away. The Model's own entry keeps
- * `apply_patch`, which the read-only Sandbox refuses when nothing may ask.
- */
 const NO_TOOLS = {
   web_search: 'disabled',
   'agents.enabled': false,

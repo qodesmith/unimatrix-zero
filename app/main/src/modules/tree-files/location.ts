@@ -16,10 +16,6 @@ const OUTSIDE_REFUSED =
 
 const GONE = 'That file is no longer in the Tree’s folder.'
 
-/**
- * Refused when it is a link, or any link on the way leads outside the folder:
- * the AI can make links.
- */
 export function inWorkingCopy(folder: string, filePath: string) {
   const root = fs.realpathSync(folder)
   const file = path.join(folder, ...filePath.split('/'))
@@ -50,10 +46,6 @@ export function hasExecuteBit(stat: fs.Stats | fs.BigIntStats) {
   return process.platform !== 'win32' && (Number(stat.mode) & 0o111) !== 0
 }
 
-/**
- * Never a link, whose edits would change the version kept. Node never clones
- * on macOS; `cp -c` copies in full where it can't clone.
- */
 export async function cloneOrCopy(from: string, to: string) {
   if (process.platform === 'darwin') {
     await run('/bin/cp', ['-c', from, to])
@@ -64,7 +56,6 @@ export async function cloneOrCopy(from: string, to: string) {
   await fs.promises.copyFile(from, to, fs.constants.COPYFILE_FICLONE)
 }
 
-/** A large file's bytes are in `cloneFrom`, never in its blob. */
 interface CopySource {
   blob: string
   cloneFrom: string | null
@@ -115,7 +106,6 @@ export function createCopies(tempDir: string, blobs: () => GitBlobs) {
   }
 }
 
-/** Run at launch: nothing else uses the copies of an earlier run. */
 export function clearCopies(tempDir: string) {
   if (!fs.existsSync(tempDir)) return
 

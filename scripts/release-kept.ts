@@ -1,7 +1,3 @@
-/**
- * What this machine keeps of each release: its build output, its bundle's
- * source maps, and the record a resume or a clean-up reads.
- */
 import {createHash} from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -13,21 +9,15 @@ const ReleaseSchema = z.strictObject({
   tag: z.string(),
   commit: z.string(),
   baseline: z.string().nullable(),
-  /** File name to SHA-256. */
   assets: z.record(z.string(), z.string()),
 })
 
 const RecordSchema = z.discriminatedUnion('status', [
   ReleaseSchema.extend({
-    /**
-     * `pushing`: its tag may be on GitHub. `confirmed`: its tag was seen there,
-     * so its version is never built again (ADR 0016).
-     */
     status: z.enum(['unpushed', 'pushing', 'confirmed']),
   }),
   ReleaseSchema.extend({
     status: z.literal('out'),
-    /** The manifest that listed it. */
     sequence: z.int(),
   }),
 ])

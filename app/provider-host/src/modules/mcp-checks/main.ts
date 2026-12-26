@@ -1,4 +1,3 @@
-/** Keeps an overtaken check from reporting a status over a fresher one. */
 export function createMcpChecks() {
   const newest = new Map<string, symbol>()
 

@@ -16,10 +16,7 @@ export const INLINE_IMAGES_PER_PROMPT_LIMIT = 80 * MIB
 
 export const INLINE_TEXT_SIZE_LIMIT = 32 * 1024
 
-/**
- * Counted over the whole Thread; kept below `claude`'s own limits, past which
- * it drops the oldest silently.
- */
+/** Keep below `claude`'s own limits, past which it silently drops the oldest. */
 export const CLAUDE_MEDIA_BUDGET = {base64Bytes: 20 * MIB, files: 90}
 
 export const ImageMediaTypeSchema = z.enum([
@@ -33,7 +30,6 @@ export type ImageMediaType = z.infer<typeof ImageMediaTypeSchema>
 
 export const FOLDER_MEDIA_TYPE = 'inode/directory'
 
-/** Main reads it from the file's bytes, never its name or the window. */
 export const AttachmentMediaTypeSchema = z.enum([
   ...ImageMediaTypeSchema.options,
   'application/pdf',
@@ -196,8 +192,6 @@ function withinBudget(
 ): InlinePlan {
   const {forms: planned, used} = filled(prompts, forms)
 
-  // The fill starts at the newest Prompt, so a Prompt filled by itself gets
-  // what it got when it was the newest.
   const pathOnlyNow = forms.map((ofPrompt, promptAt) => {
     const [asNewest] = filled([prompts[promptAt] ?? []], [ofPrompt]).forms
 

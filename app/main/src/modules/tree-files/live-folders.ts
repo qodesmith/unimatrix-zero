@@ -14,7 +14,6 @@ import {folderTree, ignoredPaths, storeExists} from './store'
 import {createWatching} from './watching'
 import {holding, replyRunningIn} from './working-copies'
 
-/** Linux can drop a change without saying so; a list this old stages again. */
 const REUSE_MS = 10_000
 
 interface Staged {
@@ -161,10 +160,6 @@ export function createLiveFolders({
     return tree
   }
 
-  /**
-   * Taken in the Tree's queue, so never while a Snapshot stages the same
-   * index. Null on failure: the files are listed as last saved.
-   */
   async function folderNow(treeId: string, replyId: string) {
     const key = `${treeId}/${replyId}`
     const next = waiting.get(key)
@@ -185,7 +180,6 @@ export function createLiveFolders({
     return taken
   }
 
-  /** A change git doesn't stage is in what it ignores, maybe only now. */
   async function ignoreAgain(treeId: string, replyId: string) {
     await queue(treeId, async () => {
       const copy = isShown(treeId, replyId) ? leafCopy(treeId, replyId) : null

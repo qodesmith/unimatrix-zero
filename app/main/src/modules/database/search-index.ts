@@ -1,9 +1,6 @@
 import type {DatabaseSync} from 'node:sqlite'
 
-/**
- * Created after every migration rather than in one: a Drizzle migration that
- * rebuilds `search_docs` drops its triggers.
- */
+/** Not in a migration: one that rebuilds `search_docs` drops its triggers. */
 const TRIGGERS = `
 CREATE TRIGGER IF NOT EXISTS search_docs_inserted AFTER INSERT ON search_docs BEGIN
   INSERT INTO search_fts (rowid, body, names) VALUES (new.rowid, new.body, new.names);

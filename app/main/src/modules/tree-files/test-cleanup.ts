@@ -1,7 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
 
-/** Git writes objects read-only, and Windows won't delete a read-only file. */
 export function removeFolder(folder: string) {
   const entries = fs.readdirSync(folder, {recursive: true, withFileTypes: true})
 

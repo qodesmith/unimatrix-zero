@@ -6,12 +6,10 @@ import {z} from 'zod'
 
 const FolderSchema = z.string().min(1)
 
-/** Codex's limit. */
 const SKILL_NAME_MAX_LENGTH = 64
 
 const PATH_OR_CONTROL_CHARACTER = /[/\\\p{Cc}]/u
 
-/** A Skill's name names the link that loads it, so it must be a folder name. */
 export const SkillNameSchema = z
   .string()
   .min(1)
@@ -164,7 +162,6 @@ export const NewPluginPartSchema = z.strictObject({
 
 export type NewPluginPart = z.infer<typeof NewPluginPartSchema>
 
-/** What `claude` refuses in a Plugin's name. */
 const REFUSED_BY_CLAUDE =
   /[@:\s/\\\p{Cc}\p{Cf}\p{Cs}\p{Co}\p{Cn}\u2028\u2029\p{Default_Ignorable_Code_Point}\u2800]+/u
 
@@ -178,16 +175,11 @@ export function claudePluginName(name: string) {
 
 export type NamedSkill = Pick<Skill, 'name' | 'namespace'>
 
-/** The name Codex knows a Skill by. */
 export function calledAs({name, namespace}: NamedSkill) {
   return namespace === null ? name : `${namespace}:${name}`
 }
 
-/**
- * Two Skills that share a key can't both be on in a Tree. Lowercased, since a
- * case-insensitive disk can't hold both `Foo` and `foo` in Claude's plugin
- * folder.
- */
+/** Lowercased: a case-insensitive disk can't hold both `Foo` and `foo`. */
 export function clashKeys(skill: NamedSkill) {
   const onClaude =
     skill.namespace === null

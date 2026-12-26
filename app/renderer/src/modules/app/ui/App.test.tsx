@@ -262,7 +262,6 @@ it('says, when the app’s git failed to download, that file history couldn’t 
     vi.useRealTimers()
   })
 
-  // Sonner shows a toast on a zero-delay timer; time stops there, so the slow toast never closes by itself.
   main.publish({type: 'SNAPSHOTS_WAITING'})
   vi.advanceTimersByTime(0)
   main.publish({type: 'SNAPSHOTS_DOWNLOAD_FAILED'})

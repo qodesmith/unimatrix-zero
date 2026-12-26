@@ -25,7 +25,6 @@ async function ask(question: string) {
 
   const answer = await new Promise<string>(resolve => {
     terminal.on('close', () => resolve(''))
-    // Readline keeps Ctrl+C to itself.
     terminal.on('SIGINT', () => process.exit(130))
     terminal.question(question, resolve)
   })
@@ -35,7 +34,6 @@ async function ask(question: string) {
   return answer.trim()
 }
 
-/** Synchronous, so it can run as the process exits. */
 export function discard({config, kept}: Context, tag: string) {
   const {success, stderr} = Bun.spawnSync(
     ['gh', 'release', 'delete', tag, '--yes'],
@@ -62,7 +60,6 @@ export async function isDraft(context: Context, tag: string) {
   return ReleaseViewSchema.parse(JSON.parse(view)).isDraft
 }
 
-/** Unlike `isDraft`, has an answer for a release that isn’t there. */
 function visibility({config}: Context, tag: string) {
   const {success, stdout, stderr} = Bun.spawnSync(
     ['gh', 'release', 'view', tag, '--json', 'isDraft'],
@@ -82,7 +79,6 @@ function visibility({config}: Context, tag: string) {
   return 'missing'
 }
 
-/** Stops unless a release whose tag isn’t on GitHub can be cleared. */
 function isClearable(
   context: Context,
   {tag, status}: KeptRelease,
@@ -173,7 +169,7 @@ async function review(
     '--oneline',
     `${baseline}..${commit}`,
   ])
-  // A pushed `-diff` attribute or a NUL byte would hide a file’s lines.
+  // Without `--text`, a `-diff` attribute or a NUL byte hides a file's lines.
   context.page(['git', '--paginate', 'diff', '--text', baseline, commit])
 
   if ((await ask('Release these changes? Type yes: ')) !== 'yes') {
@@ -273,8 +269,6 @@ export async function preflight(
   const baseline = (current && newestBundle(current.bundles)?.commit) ?? null
   await review(context, baseline, commit)
 
-  // Asked for now, so a mistyped password can't waste a finished smoke. The
-  // key itself is read only after it (ADR 0016).
   await unlocked()
   await context.repo.requireUnchanged(commit)
 

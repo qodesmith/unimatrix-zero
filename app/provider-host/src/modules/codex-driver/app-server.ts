@@ -94,7 +94,6 @@ export async function startAppServer(
     .then(() => undefined)
     .catch(() => undefined)
 
-  // A program that can't start reports an error and never exits.
   const failed = once(child, 'error')
     .then(() => undefined)
     .catch(() => undefined)

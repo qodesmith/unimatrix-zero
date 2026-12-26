@@ -24,7 +24,6 @@ function reasonOf(given: string | undefined, message: string) {
   return BRACKETED.exec(reason)?.groups?.reason ?? reason
 }
 
-/** The SDK's types leave `tool_result_meta` out of the `user` message. */
 const ToolResultMetaSchema = z.looseObject({
   tool_result_meta: z.array(z.unknown()),
 })
@@ -49,10 +48,6 @@ function letThroughIn(message: SDKMessage) {
   })
 }
 
-/**
- * `claude` reports a refusal before the call's result, and a call it let
- * through only with that result, so an approval shows once the call has run.
- */
 export function createClaudeReviews(
   request: Pick<ReplyRequest, 'treeId' | 'replyId' | 'workingCopy'>
 ) {

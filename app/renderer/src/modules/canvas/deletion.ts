@@ -27,10 +27,6 @@ export function activeOf(
     : (newestReply(index)?.id ?? null)
 }
 
-/**
- * Noted before main is asked, so `deleted` turns up in the very render the
- * Turns leave the index: the Turns cache and React state update apart.
- */
 export function useDeletion(index: TreeIndex, chosenReplyId: string | null) {
   const [deletion, setDeletion] = useState<Deletion | null>(null)
 

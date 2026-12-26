@@ -42,7 +42,6 @@ interface Recorded {
   workingCopy?: string
   treesFolder?: string
   hiddenFolders?: string[]
-  /** Machine-specific paths, each with what the recording holds instead. */
   standIns?: [string, string][]
 }
 

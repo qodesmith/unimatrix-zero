@@ -34,10 +34,6 @@ export function connectReportReader(
   return reader
 }
 
-/**
- * The record of sent Reports sits outside Diagnostics' `logs`, so Clear
- * diagnostics leaves it (ADR 0017).
- */
 export function startReports(
   diagnostics: Diagnostics,
   launch: {
@@ -53,8 +49,6 @@ export function startReports(
     reader,
     vendorVersion: provider => vendorVersionFor(provider),
     channel: launch.channel,
-    // Node's fetch, as main's other requests use: `net.fetch` goes through
-    // the window's session, whose hardening cancels any origin it doesn't list.
     fetch: globalThis.fetch,
     isOnline: () => net.isOnline(),
     now: () => new Date(),

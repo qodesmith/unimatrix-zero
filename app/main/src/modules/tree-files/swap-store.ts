@@ -27,10 +27,6 @@ export async function dropSwapSnapshot(git: Git, store: string, id: string) {
   await git({store}, ['update-ref', '-d', swapRef(id)])
 }
 
-/**
- * Replaces the files the folder's index holds with the Snapshot's. What the
- * index doesn't hold stays, unless the Snapshot overwrites it: no copy is kept.
- */
 export async function switchTo(
   git: Git,
   {store, ...checkout}: VersionedFolder,

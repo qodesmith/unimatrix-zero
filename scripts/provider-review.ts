@@ -129,8 +129,6 @@ async function attempt(
     }
   )
 
-  // The whole group, so a search the reviewer started dies too; the attempt
-  // ends only once the group's pipes close, so a retry never runs beside it.
   const limit = setTimeout(() => {
     process.kill(-child.pid, 'SIGKILL')
   }, TIME_LIMIT_MS)

@@ -128,8 +128,6 @@ export function claudeFailureOf(
 
   if (signals.assistantError === 'billing_error') return limitReached(message)
 
-  // A failed Compaction is worth a Retry whatever failed it: a refused
-  // connection and a 500 send the same fields.
   if (terminalReason === 'blocking_limit') {
     return signals.compactionFailed
       ? {code: 'connection-lost', message}

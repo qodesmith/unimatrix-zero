@@ -19,10 +19,6 @@ type Open = Exclude<SummaryPanelState, {status: 'closed'}>
 
 type Panel = ReturnType<typeof useSummaryPanel>
 
-/**
- * Capture phase, and marked handled, so the slideout stays open. The canvas
- * leaves Esc alone on `data-summary-running`, whichever listener runs first.
- */
 function useEscapeStops(running: boolean, stop: () => void) {
   useEffect(() => {
     if (!running) return undefined

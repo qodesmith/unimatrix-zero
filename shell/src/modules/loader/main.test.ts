@@ -44,8 +44,6 @@ beforeEach(() => {
 })
 
 afterEach(() => {
-  // Electron keeps every `.asar` it has read open until the process exits, and
-  // Windows won't remove an open file: the temp folder outlives the test there.
   if (process.platform !== 'win32') {
     wholeFiles.rmSync(folder, {recursive: true, force: true})
   }
@@ -240,7 +238,6 @@ function nothingHeld() {}
 
 let letGo = nothingHeld
 
-/** Only Windows refuses to rename over an open file, so elsewhere it's faked. */
 function hold(file: string) {
   if (process.platform === 'win32') {
     const handle = fs.openSync(file, 'r')
@@ -277,7 +274,6 @@ function letGoAfterOneTry() {
   })
 }
 
-/** The returned check throws on its first call for `file`, as a scan would. */
 function busyOnce(file: string) {
   let busy = true
 

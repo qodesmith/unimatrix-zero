@@ -22,7 +22,6 @@ function temporaryFolder() {
   return fs.mkdtempSync(path.join(os.tmpdir(), 'uz developer folder '))
 }
 
-/** Without `DEVELOPER_DIR`, a Mac with no developer tools opens a dialog. */
 async function stub(
   developerDir: string,
   tool: string,

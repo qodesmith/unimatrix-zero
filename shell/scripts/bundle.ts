@@ -22,7 +22,6 @@ import {signBytes, signManifest} from '../src/modules/signature/main'
 
 const ROOT = path.resolve(import.meta.dirname, '../..')
 
-/** Main's `bundle-folders` expects this layout. */
 const PARTS = {
   'app/main/dist': 'main/dist',
   'app/main/drizzle': 'main/drizzle',
@@ -54,7 +53,6 @@ async function packBundle(info: BundleInfo, file: string) {
   )
 
   fs.rmSync(file, {force: true})
-  // `dot`: the modules Vite kept from `node_modules/.bun`.
   await createPackageWithOptions(stage, file, {dot: true})
   fs.rmSync(stage, {recursive: true})
 }
@@ -98,7 +96,6 @@ export async function buildBundle(version: string, file: string) {
   )
 }
 
-/** The maps `packBundle` left out, by their path in the bundle. */
 export function copySourceMaps(to: string) {
   for (const [from, inBundle] of Object.entries(PARTS)) {
     fs.cpSync(path.join(ROOT, from), path.join(to, inBundle), {

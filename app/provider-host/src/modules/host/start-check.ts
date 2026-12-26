@@ -9,10 +9,6 @@ type RunFinished = Extract<ReplyEvent, {type: 'RUN_FINISHED'}>
 
 export type IsIntact = (program: ProgramTarget) => Promise<boolean>
 
-/**
- * Only for a Reply that failed before any content. Judges by the app's own
- * download, never by the error's wording.
- */
 export async function checkStart(
   finished: RunFinished,
   {vendorProgram: {program}}: ReplyRequest,

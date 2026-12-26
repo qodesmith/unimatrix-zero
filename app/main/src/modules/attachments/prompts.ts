@@ -37,7 +37,6 @@ export function toAttachment(row: AttachmentRow): Attachment {
   }
 }
 
-/** Call before the Prompt is saved; `attachToPrompt` refuses unknown ids. */
 export function refuseTooManyImages(db: Reader, ids: string[]) {
   if (ids.length === 0) return
 

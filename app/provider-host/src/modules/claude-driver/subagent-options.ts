@@ -64,7 +64,6 @@ interface SubagentOptions {
   options: Pick<Options, 'agents' | 'disallowedTools' | 'forwardSubagentText'>
 }
 
-/** Foreground only, so a Reply outlasts its Subagents and Stop reaches all. */
 export function subagentOptions({
   tools,
   systemPrompt,
@@ -93,7 +92,6 @@ export function subagentOptions({
           prompt: subagentPrompt(systemPrompt),
         },
       },
-      // Else a Subagent's messages show only its tool calls.
       forwardSubagentText: true,
     },
   }

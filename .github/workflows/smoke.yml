@@ -1,6 +1,5 @@
 name: Smoke
 
-# `bun run release` starts this and finds its run by the id in the name.
 run-name: Smoke ${{ inputs.tag }} ${{ inputs.id }}
 
 on:
@@ -30,8 +29,7 @@ jobs:
     name: Check the draft's files
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    # GitHub shows a draft only to a token that can write. This job holds it, so
-    # it runs no repo or dependency code.
+    # Holds a write token, so it runs no repo or dependency code.
     permissions:
       contents: write
     steps:

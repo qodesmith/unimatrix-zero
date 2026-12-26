@@ -170,7 +170,6 @@ export function TreeFilePreview({container}: TreeFilePreviewProps) {
         side="left"
         overlay={false}
         showCloseButton={false}
-        // Arrow keys in the Files section move through files, so focus stays there.
         initialFocus={false}
         aria-label="File preview"
         data-file-preview=""

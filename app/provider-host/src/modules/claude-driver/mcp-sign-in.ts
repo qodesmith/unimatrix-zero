@@ -19,10 +19,7 @@ export const MCP_SIGN_IN_TIMEOUT_MS = 10 * 60 * 1000
 
 export const POLL_MS = 500
 
-/**
- * After a 401 a fresh `claude` skips the server as needing a sign-in for 15
- * minutes, whatever tokens it holds by then.
- */
+/** After a 401, `claude` skips the server for 15 min, even with new tokens. */
 const NEEDS_AUTH_CACHE = 'mcp-needs-auth-cache.json'
 
 const TIMED_OUT = 'The sign-in took too long. Try again.'
@@ -183,7 +180,6 @@ export function openWithServers(
     async close() {
       held.resolve()
       running.close()
-      // `close()` returns nothing to wait on; `return()` waits for the exit.
       await running.return().catch(() => undefined)
     },
   }

@@ -115,7 +115,6 @@ async function openWindow({secondThrows = false} = {}) {
       treeToOpen: () => target,
       throwingTreeId: secondThrows ? second.id : null,
     }),
-    // React's default reports to the window here, which fails the Vitest run.
     {createRootOptions: {onUncaughtError: () => atError.push(openTreeNow())}}
   )
   await expect.element(page.getByText('2 Trees')).toBeVisible()

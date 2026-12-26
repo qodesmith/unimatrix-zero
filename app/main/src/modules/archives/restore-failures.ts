@@ -51,7 +51,6 @@ function kindOf({error}: RestoreFailure) {
   return isLocked(error) ? inUse : unexpected
 }
 
-/** The one message the user sees for every Tree a Restore couldn't finish. */
 export function restoreFailure(
   failures: RestoreFailure[],
   restored: {trees: number; settings: boolean}

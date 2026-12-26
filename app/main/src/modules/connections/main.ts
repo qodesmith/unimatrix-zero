@@ -353,7 +353,6 @@ export function createConnections({
       publish(signIn)
     },
 
-    /** Told just before the host is ready, whose status then carries them. */
     applyCapabilities(provider: ProviderId, reported: Capabilities) {
       capabilities.set(provider, reported)
     },
@@ -429,8 +428,6 @@ export function createConnections({
       stopReplies(provider, 'provider-removed')
 
       if (accountOf(provider)) {
-        // Best-effort: a host that isn't running leaves its sign-in data to the
-        // next sign-in to this folder.
         await signOutProgram(provider).catch(() => undefined)
       }
 

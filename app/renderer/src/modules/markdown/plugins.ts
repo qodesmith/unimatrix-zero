@@ -40,7 +40,6 @@ function codeTheme(theme: Theme, mode: ResolvedThemeMode): BundledTheme {
   return fallback
 }
 
-/** Drops `rehype-raw`, so HTML stays text (ADR 0014). */
 function withoutRawHtml(): NonNullable<StreamdownProps['rehypePlugins']> {
   const {sanitize, harden} = defaultRehypePlugins
 
@@ -55,10 +54,7 @@ function withoutRawHtml(): NonNullable<StreamdownProps['rehypePlugins']> {
 
 export const rehypePlugins = withoutRawHtml()
 
-/**
- * Math runs after the sanitizer, so `trust: false` alone guards KaTeX's output
- * (ADR 0014). A single `$` would make "$5 and $10" math.
- */
+/** Math runs after the sanitizer: only `trust: false` guards KaTeX's output. */
 const math: MathPlugin = {
   name: 'katex',
   type: 'math',
@@ -137,16 +133,12 @@ export function mermaidConfig({set, tokens}: ShownTheme): MermaidConfig {
 
 const IMAGE_NODE = /@\{[^}]*\bimg\s*:/u
 
-/**
- * Mermaid's image shape fetches its URL on draw, even in strict mode, so such
- * a diagram is an error (ADR 0014).
- */
+/** Mermaid's image shape fetches its URL on draw, even in strict mode. */
 function withoutImages(plugin: DiagramPlugin): DiagramPlugin {
   return {
     ...plugin,
     getMermaid(config) {
-      // Mermaid is one shared instance: a config makes it take this plugin's
-      // Theme again before each draw, not only on the plugin's first.
+      // Mermaid is one shared instance: without a config it keeps the last Theme.
       const instance = plugin.getMermaid(config ?? {})
 
       return {

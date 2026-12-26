@@ -68,8 +68,6 @@ function startsWithSaved(target: string, saved: Buffer) {
   return fs.readFileSync(target).subarray(0, saved.length).equals(saved)
 }
 
-// Codex rewrites a compressed rollout it resumes as plain `.jsonl`, so a `.zst` beside one is
-// older. A rollout Codex carried past the saved copy is kept, unless a rewind drops it.
 export function writeRolloutsBack(
   codexHome: string,
   files: SessionFile[],
@@ -95,7 +93,6 @@ export function writeRolloutsBack(
   }
 }
 
-/** A revert's rollout carries the thread's id too, before its own. */
 export function removeRollouts(codexHome: string, threadId: string) {
   const sessions = path.join(codexHome, 'sessions')
 
@@ -139,10 +136,6 @@ export async function saveSession(
   }
 }
 
-/**
- * Codex finds a parent's Subagents from rollouts it has indexed: those on disk
- * when it started, and any thread read since.
- */
 export async function writeSessionBack(
   server: Pick<AppServer, 'request'>,
   store: Store,

@@ -72,10 +72,6 @@ export function useSandboxNotice() {
   }
 }
 
-/**
- * A Reply's own probe can find the Sandbox gone after the window last heard,
- * and a Retry never calls `sent` (ADR 0018).
- */
 export function useTellAtReplyProbe(show: Show) {
   const tell = useTell(show)
 

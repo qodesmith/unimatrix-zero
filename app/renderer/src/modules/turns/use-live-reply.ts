@@ -17,7 +17,6 @@ export function useReplyStore() {
   return store
 }
 
-/** Streamed in this window, else saved. */
 export function useReply(reply: Reply): Reply
 export function useReply(reply: Reply | null): Reply | null
 export function useReply(reply: Reply | null) {
@@ -31,7 +30,6 @@ export function useReply(reply: Reply | null) {
   )
 }
 
-/** Apart from `useReply`, whose Reply is a new object at every word. */
 export function useReplyStatus(reply: Reply): ReplyStatus
 export function useReplyStatus(reply: Reply | null): ReplyStatus | null
 export function useReplyStatus(reply: Reply | null) {
@@ -81,7 +79,6 @@ export function useAdminAsks(replyId: string) {
 
 const NO_STEPS = {}
 
-/** A stored Reply has none: only this window's stream does. */
 export function useSubagentSteps(replyId: string): SubagentSteps {
   return useSelector(
     useReplyStore(),

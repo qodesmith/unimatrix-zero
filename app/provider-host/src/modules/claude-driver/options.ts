@@ -16,18 +16,10 @@ import {sandboxSettings} from './sandbox-settings'
 import {skillSet} from './skill-set'
 import {subagentOptions} from './subagent-options'
 
-/**
- * Claude Code's preset would add tools that outlive the Reply or leave the
- * Tree's folder.
- */
 const TOOLS = ['Bash', 'Read', 'Write', 'Edit', 'Glob', 'Grep', 'NotebookEdit']
 
 const WEB_TOOLS = ['WebFetch', 'WebSearch']
 
-/**
- * On a PC with no Git Bash `claude` offers no `Bash`, so without `PowerShell`
- * the AI could run no command at all (ADR 0026).
- */
 function toolsOn(
   platform: NodeJS.Platform,
   tools: TreeTools,
@@ -39,7 +31,6 @@ function toolsOn(
     ...subagentTools,
     ...(platform === 'win32' ? ['PowerShell'] : []),
     ...(tools.webSearch ? WEB_TOOLS : []),
-    // `claude` offers every Skill through this tool alone.
     ...(tools.claudeBuiltInSkills || skills.length > 0 ? ['Skill'] : []),
   ]
 }
@@ -54,12 +45,10 @@ function skillOptions(
 
   return {
     plugins: folders.map(path => ({type: 'local', path})),
-    // Else the Skill tool lists the built-in Skills too.
     ...(tools.claudeBuiltInSkills ? {} : {skills: allowed}),
   }
 }
 
-/** `claude` expands each `${VAR}` in them itself. */
 export function mcpServersOf(
   servers: McpServerConfig[]
 ): Options['mcpServers'] {
@@ -131,7 +120,6 @@ export function replyOptions(
       ...asked.hooks,
       PreToolUse: [...(asked.hooks?.PreToolUse ?? []), ...subagents.hooks],
     },
-    // On, `claude` loads only the servers here, not the account's connectors.
     strictMcpConfig: !request.tools.claudeConnectors,
     mcpServers: mcpServersOf(request.mcpServers),
     // Else a Prompt such as `/compact` is run as a `claude` command.

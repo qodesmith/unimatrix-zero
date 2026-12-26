@@ -33,7 +33,6 @@ function processOf(pid: number) {
     : {parent: Number(parent), command}
 }
 
-/** The test app holding this data folder, from Chromium's `<host>-<pid>` lock. */
 function runningApp(userData: string) {
   let lock: string
 
@@ -52,10 +51,6 @@ function runningApp(userData: string) {
     : null
 }
 
-/**
- * What a killed run left: the app, or the live tests script with the app under
- * it when only the release was killed. Orphans go to process 1.
- */
 function leftoverOf({pid, parent}: {pid: number; parent: number}) {
   if (parent === 1) return pid
 
@@ -112,7 +107,6 @@ export async function openApp(executable: string, userData: string) {
   })
 }
 
-/** Asked to quit, so the app closes its database and its vendor programs. */
 export async function quitApp() {
   const child = app
 

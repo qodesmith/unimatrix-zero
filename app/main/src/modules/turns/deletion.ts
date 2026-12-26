@@ -23,7 +23,6 @@ interface SubagentSession {
 export interface Removal {
   promptIds: string[]
   cut: ReturnType<typeof cutBelow>
-  /** A Reply's own session stays: the Replies above it may share it. */
   subagentSessions: SubagentSession[]
 }
 
@@ -218,11 +217,6 @@ function clearCut(db: Database, replyId: string) {
     .run()
 }
 
-/**
- * A Prompt recorded in the session right after the Reply it answers means the
- * cut is made. A fork leaves the session as it was, unless it was served only
- * through that Reply: then it, and every later fork, holds nothing after it.
- */
 export function clearCutOnPrompt(
   db: Database,
   {treeId, replyId, session}: PromptRecorded

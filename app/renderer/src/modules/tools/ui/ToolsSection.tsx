@@ -37,7 +37,6 @@ export function ToolsSection({openTreeId}: ToolsSectionProps) {
           tools={toolDefaults}
           onChange={changes => void save(changes)}
         />
-        {/* Always rendered, so a screen reader announces the text when it appears. */}
         <FieldDescription role="status">
           {saved &&
             'Saved for new Trees. Trees you already made kept their own.'}

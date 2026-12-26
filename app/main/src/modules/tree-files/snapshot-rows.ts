@@ -8,10 +8,6 @@ const {prompts, replies} = schema
 
 type ReplyRow = typeof replies.$inferSelect
 
-/**
- * What the folder held as a Reply finished: its Snapshot, null when it
- * finished with no files, undefined when that is unknown.
- */
 export function heldAfter({
   snapshotCommit,
   noSnapshot,

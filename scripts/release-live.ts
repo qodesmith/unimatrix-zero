@@ -1,7 +1,3 @@
-/**
- * The live tests of a release (ADR 0016, step 3): the exact `.asar` runs in a
- * test-key app on the live tests' own sign-ins, and each Provider answers.
- */
 import {ProviderIdSchema} from '@uz/contract/providers'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -17,7 +13,6 @@ import {connectAll, requireReply, waitFor} from './release-live-providers.ts'
 
 const ROOT = path.resolve(import.meta.dirname, '..')
 
-// electron-builder leaves x64, its default, out of the folder's name.
 const MAC_FOLDER = process.arch === 'x64' ? 'mac' : `mac-${process.arch}`
 
 const APP = {
@@ -62,10 +57,8 @@ if (!packaged.success) fail('the test app didn’t package.')
 
 const bundles = path.join(userData, 'bundles')
 
-// Again: another checkout's run may have started while this one packaged.
 await closeLeftoverApp(userData)
 
-// A record left by an earlier run would let the loader pick another bundle.
 fs.rmSync(bundles, {recursive: true, force: true})
 
 if (resetDatabase(userData, migrations) === 'newer') {

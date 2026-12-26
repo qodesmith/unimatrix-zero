@@ -85,7 +85,6 @@ export function startLive(
 
   const sessionStore = appSessionStore(appCopy, servedThrough(request.session))
 
-  // The fallback resumes from the transcript written back, not the store.
   const store =
     restore === 'file'
       ? {...sessionStore, load: async () => null, listSubkeys: async () => []}
@@ -105,7 +104,6 @@ export function startLive(
     ...(fork ? {forkSession: true} : {}),
     ...(upTo ? {resumeSessionAt: upTo} : {}),
     sessionStore: store,
-    // So a Reply the app quits in keeps its Prompt.
     sessionStoreFlush: 'eager',
     spawnClaudeCodeProcess: spawnOptions => {
       activeConfigDir = spawnOptions.env.CLAUDE_CONFIG_DIR ?? configDir

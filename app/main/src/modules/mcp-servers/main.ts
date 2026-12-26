@@ -236,7 +236,6 @@ export function createMcpServerStatus(publish: (event: AppEvent) => void) {
       publish(status)
     },
 
-    /** A new entry can take a deleted one's id. */
     forget: (serverId: string) => {
       for (const [key, status] of newest) {
         if (status.serverId === serverId) newest.delete(key)
@@ -329,7 +328,6 @@ export function createMcp({
 
     libraryChanged,
 
-    /** A check can outlive its server's delete, and the id can be reused. */
     statusChanged: (next: McpServerStatus) => {
       if (library.entry(next.serverId)) status.apply(next)
     },

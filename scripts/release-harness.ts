@@ -1,4 +1,3 @@
-/** The release steps on a throwaway repo, for `release-steps.test.ts` alone. */
 import path from 'node:path'
 import {z} from 'zod'
 

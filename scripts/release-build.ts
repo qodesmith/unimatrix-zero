@@ -19,7 +19,6 @@ import {newestBundle} from './release-manifest.ts'
 const INSTALLER = /\.(?:dmg|exe|AppImage)$/
 const INSTALLERS = 5
 
-/** The newest published bundle this shell runs, checked against the manifest. */
 async function publishedBuiltIn(
   context: Context,
   {manifest, text}: FetchedManifest
@@ -94,7 +93,6 @@ async function buildInstallers(context: Context, tag: string, builtIn: string) {
   }
 }
 
-/** Returns the bundle the live tests run. */
 export async function build(
   context: Context,
   tag: string,

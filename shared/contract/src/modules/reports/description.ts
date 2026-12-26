@@ -24,10 +24,6 @@ export function cleanDescription(text: string): string | null {
   return cleaned === '' ? null : cleaned
 }
 
-/**
- * The fence outgrows the longest run of backticks inside, so nothing in `text`
- * can close it early.
- */
 export function fenced(text: string, info: string): string {
   const longest = Math.max(
     0,

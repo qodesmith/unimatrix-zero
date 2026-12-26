@@ -90,8 +90,7 @@ export function SidebarSections(
     }
 
     apply()
-    // A Panel whose constraints changed registers again after this effect,
-    // and the Group checks the layout against the old ones until it has.
+    // The Group checks against old constraints until its Panels register again.
     queueMicrotask(apply)
     const cancelSettle = settleToggle(group)
 

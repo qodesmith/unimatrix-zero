@@ -125,10 +125,6 @@ export function createAdminAsks({publish, newId}: AdminAskDeps) {
       held.set(replyId, given)
     },
 
-    /**
-     * With no tool call to tell the held password's command by, any of the
-     * Reply's ending drops it.
-     */
     commandEnded(replyId: string, toolCallId: string | undefined) {
       const given = held.get(replyId)
 

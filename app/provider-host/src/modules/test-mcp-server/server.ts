@@ -1,4 +1,3 @@
-/** Imports no app module, so a runtime that strips types can run it as is. */
 import fs from 'node:fs'
 import readline from 'node:readline'
 import {z} from 'zod'

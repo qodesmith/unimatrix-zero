@@ -12,7 +12,6 @@ export interface PlannedPart {
 }
 
 export interface ReadingPlan {
-  /** In Tree order, the order the combining pass reads them in. */
   parts: PlannedPart[]
   tokens: number
   forksSession: boolean
@@ -28,7 +27,6 @@ function estimateTokens(text: string) {
   return Math.ceil(text.length / CHARACTERS_PER_TOKEN)
 }
 
-/** Half the window: the rest is room for setup, the prompt and the answer. */
 export function partBudget(contextWindow: number) {
   return Math.floor(contextWindow / 2)
 }

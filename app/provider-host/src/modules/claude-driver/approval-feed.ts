@@ -5,10 +5,6 @@ export type Fed =
   | {kind: 'message'; message: SDKMessage}
   | {kind: 'approval'; event: ApprovalEvent}
 
-/**
- * The SDK calls back as it reads, maybe before the Reply has taken the messages
- * read before, so a card waits until its tool call's message is taken.
- */
 export function createApprovalFeed() {
   const held: ApprovalEvent[] = []
   const taken = new Set<string>()

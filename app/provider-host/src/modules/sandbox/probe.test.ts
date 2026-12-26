@@ -446,8 +446,6 @@ it.runIf(process.platform === 'win32' && expected !== undefined)(
     expect(await deps.windowsDrives()).toContainEqual(
       expect.objectContaining({DriveType: 4})
     )
-    // MXC_BUILD, since the drives are read only on a build MXC runs on, which
-    // the runner's may not be.
     expect(
       await probeCodexSandbox(CODEX_PROGRAM, undefined, {
         ...deps,

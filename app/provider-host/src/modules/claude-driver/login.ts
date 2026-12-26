@@ -18,10 +18,6 @@ export interface Login {
 // oxlint-disable-next-line no-control-regex -- BEL and ESC end a terminal hyperlink
 const LINK = /https:\/\/[^\s\u0007\u001b]+(?=[\s\u0007\u001b])/
 
-/**
- * `claude auth login` opens the browser itself on a local-callback page, and
- * prints a second page that shows a code instead; the code goes to its stdin.
- */
 export function startLogin(
   {command, args}: ClaudeCommand,
   env: Record<string, string>,
@@ -63,7 +59,6 @@ export function startLogin(
     stderr += chunk
   })
 
-  // A write after `claude` exits fails here instead of crashing the host.
   child.stdin.on('error', () => undefined)
   child.on('error', error => exit(null, error.message))
   child.on('close', code => exit(code, stderr))

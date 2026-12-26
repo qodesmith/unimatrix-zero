@@ -113,10 +113,6 @@ function sessionRef({sessionId, messageId}: SessionRef) {
   return {sessionId, messageId}
 }
 
-/**
- * A Reply that began a fork has its Prompt in a session the Reply above was
- * never in.
- */
 function ownPrompt(db: Database, row: ReplyRow): SessionRef | null {
   const {sessionId, sessionPromptId: messageId} = row
 
@@ -229,7 +225,6 @@ export function forkAt(db: Database, treeId: string, replyId: string) {
   }
 }
 
-/** `deleted` runs from the top; a Branch below forks a session of its own. */
 export function cutBelow(
   db: Database,
   treeId: string,
@@ -261,10 +256,6 @@ export function cutBelow(
   }
 }
 
-/**
- * A Prompt answering a Reply its Provider never saved skips the rewind, which
- * would drop that Reply's Prompt.
- */
 export function recovery(
   db: Database,
   treeId: string,
@@ -335,10 +326,7 @@ function promptIn(session: SessionRef, reply: ReplyRow | undefined) {
     : null
 }
 
-/**
- * Always name what to keep: Claude resumes a cut that names nothing at the
- * failed attempt.
- */
+/** Name what to keep, or Claude resumes at the failed attempt. */
 function rewound(
   session: ContinuedSession,
   parent: ReplyRow | undefined,

@@ -108,13 +108,11 @@ export interface ReadyWorkingCopy {
 export interface ClaimedWorkingCopy {
   id: string
   folder: string
-  /** Rejects with a message for the user when the fill fails. */
   ready: Promise<ReadyWorkingCopy> | ReadyWorkingCopy
 }
 
 export type TreeFiles = ReturnType<typeof createTreeFiles>
 
-/** The store of Snapshots beside the Working copies is never named to the AI. */
 export function createTreeFiles({
   db,
   userData,
@@ -203,7 +201,6 @@ export function createTreeFiles({
     report,
   })
 
-  /** Never rejects. */
   function snapshotsBefore(
     row: WorkingCopyRow,
     parentReplyId: string | null
@@ -225,7 +222,6 @@ export function createTreeFiles({
     return {notes: notesOf(db, userData, row), userEdit: userEditOf(replyId)}
   }
 
-  /** A failed "Work in a folder…" can take the copy back while Replies wait. */
   function readyToReuse(
     row: WorkingCopyRow,
     claim: Claim,
@@ -247,7 +243,6 @@ export function createTreeFiles({
     })
   }
 
-  /** Folders go only after the rows are saved. */
   function removeGone(tx: Writer, treeId: string) {
     const gone = removeHeadless(tx, treeId)
 
@@ -299,7 +294,6 @@ export function createTreeFiles({
     return folder !== null && fs.existsSync(folder) ? folder : null
   }
 
-  /** Call once the Reply is saved, before it starts. */
   function claimWorkingCopy(claim: Claim, tx?: Writer): ClaimedWorkingCopy {
     putFilesBack(claim.treeId)
 
@@ -419,10 +413,6 @@ export function createTreeFiles({
       swaps.replyFinished(treeId)
     },
 
-    /**
-     * Run at launch, after streaming Replies are marked interrupted and before
-     * any Reply writes into a folder. Never rejects.
-     */
     async takeMissedSnapshots() {
       const missed = db
         .select({treeId: replies.treeId, replyId: replies.id})

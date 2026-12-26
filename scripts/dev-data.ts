@@ -34,15 +34,10 @@ export function devUserData(root: string) {
   return path.join(appData(), devDataFolderName(root, false))
 }
 
-/** One for every checkout, so a release from any of them finds the sign-ins. */
 export function liveTestsUserData() {
   return path.join(appData(), LIVE_TESTS_FOLDER)
 }
 
-/**
- * `claude` names its Keychain item after a hash of a non-default config folder;
- * the path joins POSIX-style everywhere.
- */
 function claudeKeychainOf(appDataPath: string, folder: string) {
   const configDir = path.posix.join(appDataPath, folder, 'providers', 'claude')
 

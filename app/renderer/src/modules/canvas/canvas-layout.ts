@@ -177,10 +177,6 @@ function exchangeGraph(index: TreeIndex, collapsed: CollapsedReplyIds): Graph {
   return {nodes, edges, children, roots}
 }
 
-/**
- * From structure and measured sizes alone: Branches keep their start order, and
- * a Fork centers over its Branches (ADR 0019).
- */
 export function layoutCanvas(
   index: TreeIndex,
   orientation: CanvasOrientation,

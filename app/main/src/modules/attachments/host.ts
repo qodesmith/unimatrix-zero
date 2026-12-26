@@ -21,10 +21,6 @@ interface AttachmentDirs {
   treeLinks: string
 }
 
-/**
- * Hard-links into the Tree's folder, as the store is hidden from the Sandbox
- * (ADR 0018). A copy gone from the store leaves a path that doesn't open.
- */
 function linked({store, treeLinks}: AttachmentDirs, kept: string) {
   const link = path.join(treeLinks, path.relative(store, kept))
   fs.mkdirSync(path.dirname(link), {recursive: true, mode: 0o700})
@@ -40,7 +36,6 @@ function linked({store, treeLinks}: AttachmentDirs, kept: string) {
   return link
 }
 
-/** Made with the Tree, so Codex's profile names it before any Reply runs. */
 export function makeTreeLinks(links: string, treeId: string) {
   fs.mkdirSync(treeLinksOf(links, treeId), {recursive: true, mode: 0o700})
 }
@@ -55,7 +50,6 @@ function keptOriginal(dir: string, row: AttachmentRow) {
   return originalPath(dir, row.sha256, row.name)
 }
 
-/** The host reads these itself, outside the Sandbox, so they name the store. */
 function inlineImage(dir: string, row: AttachmentRow) {
   const shrunk =
     row.shrunkSha256 !== null && row.shrunkMediaType !== null
@@ -112,10 +106,6 @@ function toHost(
   }
 }
 
-/**
- * Plans the whole Thread at once: its files can share a media budget (ADR
- * 0022).
- */
 export function hostAttachments(
   db: Pick<Database, 'select'>,
   dirs: AttachmentDirs,

@@ -1,6 +1,5 @@
 import {createServer} from 'node:net'
 
-/** Only `EADDRINUSE` is taken; Codex reports other errors when it binds. */
 export async function portFree(port: number) {
   const server = createServer()
   const {promise, resolve} = Promise.withResolvers<boolean>()

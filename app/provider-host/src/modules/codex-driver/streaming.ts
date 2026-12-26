@@ -44,7 +44,6 @@ import {createSubagents} from './subagents'
 import {configOf} from './threads'
 import {usageOf} from './usage'
 
-/** A push for any other bucket carries another limit's windows, not the plan's. */
 const PLAN_LIMIT_ID = 'codex'
 
 export const IDLE_CLOSE_MS = 10 * 60 * 1000
@@ -70,7 +69,6 @@ function stoppedIf(cutShort: boolean, finished: RunFinished): RunFinished {
     : finished
 }
 
-/** A thread keeps the instructions it started with through any resume. */
 function resumable(request: ReplyRequest) {
   return request.systemPromptChanged ? null : request.session
 }
@@ -188,8 +186,6 @@ export function createCodexReplies(deps: CodexRepliesDeps) {
     }
   }
 
-  // The next Reply writes the app's copy back, but leaves alone a longer
-  // rollout on disk, as the one before a Restore often is.
   async function forgetSessions({sessionIds, vendorProgram}: ForgetRequest) {
     const unused = sessionIds.filter(id => !replyingOn.has(id))
 
@@ -271,8 +267,6 @@ export function createCodexReplies(deps: CodexRepliesDeps) {
         threadId: thread.id,
         input,
         model: request.model,
-        // Every turn too: a deletion cut resumes its thread read-only in the
-        // config folder, and a loaded thread may have run under another mode.
         ...turnAccessOf(request, sandbox),
       })
 
@@ -373,8 +367,6 @@ export function createCodexReplies(deps: CodexRepliesDeps) {
     }
   }
 
-  // An app-server that exited while idle answers nothing, so try once more on
-  // a new one. Codex keeps a cut on disk, so the retry doesn't cut again.
   async function* writeHeld(
     request: ReplyRequest,
     run: ReplyRun

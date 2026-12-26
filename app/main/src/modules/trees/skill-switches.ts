@@ -205,7 +205,6 @@ interface Switched {
   pluginId: string
 }
 
-/** Every one of the Plugin's when `names` is null. */
 export function switchPluginSkillsOff(
   db: Writer,
   {treeId, pluginId}: Switched,

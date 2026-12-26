@@ -439,7 +439,6 @@ async function setUp(
       .toBe(true)
   }
 
-  // Windows can't remove a folder while a `codex` still runs in it.
   cleanUps.push(async () => {
     idle.pass()
     await Promise.all(exits)
@@ -2688,7 +2687,6 @@ it('under Supervised, shows a card for a file write in the Tree’s folder at it
       toolCallId: ALLOWED_CHANGE,
       action: {
         kind: 'edit',
-        // The recording was made on a Mac, so on Windows its path mixes separators.
         paths: [`${codex.workingCopy}/allowed.txt`],
         inTreeFiles: true,
       },
@@ -4200,7 +4198,6 @@ it('under Supervised, runs an MCP tool its server marks read-only with no card, 
   expect(codex.reports()[0]?.answers).toEqual([
     {id: 0, result: {action: 'accept', content: null, _meta: null}},
   ])
-  // Codex says ready again later, in this Reply or the next one.
   expect(
     codex.statuses.filter(
       (status, index) => status.status !== codex.statuses[index - 1]?.status
@@ -4708,7 +4705,6 @@ it('ends a Reply whose own turn finished first only once each Subagent has, leav
       item: {...params.item, id: 'late', text: 'LATE'},
     }))
 
-    // A recording can hold the first Subagent's end before the second's start.
     const firstEndsAfter = Math.max(firstEnded, secondStarted)
 
     return lines.flatMap((line, at) => {
@@ -4759,7 +4755,6 @@ it('ends a Reply whose own turn finished before any Subagent it started had begu
 
     const asked = new Set(early.flatMap(line => line.message?.id ?? []))
 
-    // The first Subagent's whole turn can come before the second's start.
     const held = new Set(
       parsed.flatMap((line, at) => {
         const {method, id} = line.message ?? {}
@@ -5017,7 +5012,6 @@ it('stops a Subagent the Reply started whose own turn begins after the Stop, onc
         line.message?.id === parsed[replyInterrupted]?.message?.id
     )
 
-    // The harness awaits the Stop, which waits for the Reply's interrupt to be answered.
     const lateAfter = Math.max(
       lineOf(parsed, 'turn/completed', first.id),
       replyAnswered

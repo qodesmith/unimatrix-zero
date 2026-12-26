@@ -64,7 +64,6 @@ function useInputState(reply: Reply | null, hovered: boolean): InputState {
     : 'hidden'
 }
 
-/** A box stays hidden, and takes no focus, until React Flow measures it. */
 function useMeasured() {
   const nodeId = useNodeId()
 
@@ -74,10 +73,6 @@ function useMeasured() {
   )
 }
 
-/**
- * Slid up behind the box above, not unmounted, so revealing it shifts nothing;
- * it starts a corner's radius inside to fill the corners as they square.
- */
 function ReplyInput({
   reply,
   revealed,
@@ -158,7 +153,6 @@ function useHovered() {
   }
 }
 
-/** `text-base` overrides Card's text-sm so text follows the font size Setting. */
 function replyFrame(status: Reply['status'], joined: boolean) {
   return cn(
     'relative z-10 gap-0 rounded-xl border border-border py-0 text-base shadow-sm ring-0 transition-[border-radius,border-color] duration-slide ease-slide motion-reduce:transition-none',

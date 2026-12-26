@@ -31,7 +31,6 @@ const SummaryStopCommand = z.strictObject({
   summaryId: z.uuid(),
 })
 
-/** Main writes the text it streamed itself, never text the window sends. */
 const SummarySaveCommand = z.strictObject({
   type: z.literal('summary.save'),
   summaryId: z.uuid(),

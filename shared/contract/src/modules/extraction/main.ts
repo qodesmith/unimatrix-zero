@@ -1,7 +1,7 @@
 import {MIB} from '#modules/sizes/main'
 import {z} from 'zod'
 
-/** Raise it when the extractor's output changes: older Extractions are redone. */
+/** Raise it when the extractor's output changes, or old Extractions stay. */
 export const EXTRACTOR_VERSION = 1
 
 export const PAGE_IMAGE_PIXELS = 1600
@@ -35,10 +35,6 @@ export const ExtractionJobSchema = z.strictObject({
 
 export type ExtractionJob = z.infer<typeof ExtractionJobSchema>
 
-/**
- * Hostile: main parses it with this schema, then checks each image's bytes and
- * the text's encoding.
- */
 export const ExtractorOutputSchema = z.discriminatedUnion('type', [
   z.strictObject({
     type: z.literal('read'),

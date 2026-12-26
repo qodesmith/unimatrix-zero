@@ -46,7 +46,6 @@ function oneLine(output: string) {
   return output.trim()
 }
 
-/** A lock left by a Snapshot the app quit in refuses every later Snapshot. */
 function removeLeftovers({index}: Checkout) {
   const folder = path.dirname(index)
   const prefix = `${path.basename(index)}.`
@@ -56,7 +55,6 @@ function removeLeftovers({index}: Checkout) {
   }
 }
 
-/** Git lists a nested repository as its path and a slash, never its files. */
 export async function ownRepositories(
   git: Git,
   store: string,
@@ -103,7 +101,6 @@ export async function ignoredPaths(
   return [...listed.split('\0').filter(entry => entry !== ''), ...nested.flat()]
 }
 
-/** `git add` never drops a file already in the index. */
 async function untrackIgnored(
   git: Git,
   store: string,
@@ -120,7 +117,6 @@ async function untrackIgnored(
     repository,
   ])
 
-  // `git rm` with no pathspec fails.
   if (ignored === '') return
 
   await git(
@@ -137,10 +133,6 @@ async function untrackIgnored(
   )
 }
 
-/**
- * Git stores a nested repository as an empty entry, so its files go into the
- * index once.
- */
 async function stageWithOwnRepositories(
   git: Git,
   store: string,
@@ -165,10 +157,6 @@ async function stageWithOwnRepositories(
   await addAll(git, store, checkout, keep)
 }
 
-/**
- * `git add` refuses a nested repository with no commit, and stores one with a
- * commit as a gitlink, taken out again here (ADR 0030).
- */
 async function stagedTree(
   git: Git,
   store: string,
@@ -237,7 +225,6 @@ export async function commitFolder(
     ? git({store}, ['rev-parse', `${parent}^{tree}`]).then(oneLine)
     : null
 
-  // Its failure waits for staging, so `git add` is never left running.
   void parentTree?.catch(() => undefined)
   const tree = await folderTree(git, versioned, true)
 
@@ -332,7 +319,6 @@ export async function countFiles(
   return count
 }
 
-/** Fills an empty Working copy with a Snapshot, leaving its index in step. */
 export async function checkOut(
   git: Git,
   {store, ...checkout}: VersionedFolder,

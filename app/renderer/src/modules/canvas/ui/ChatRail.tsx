@@ -24,7 +24,6 @@ export function ChatRail({hidden}: {hidden: boolean}) {
           />
         }
       >
-        {/* Wider than the rail, the chevron would overhang the canvas and let it scroll. */}
         <span className="absolute top-1/2 left-1/2 z-10 flex size-4 -translate-1/2 items-center justify-center rounded-full border border-border bg-background text-muted-foreground transition-colors group-hover:border-muted-foreground group-hover:text-foreground">
           <ChevronLeftIcon className="size-3" />
         </span>
