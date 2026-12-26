@@ -66,7 +66,8 @@ function decided(decision: string, reasonType: string) {
 
 it('shows a call Claude’s Reviewer let through as approved at its tool call, with no reason, past an entry it can’t read', () => {
   const reviews = createClaudeReviews({...ids, workingCopy: '/tree'})
-  reviews.seen(writing('w', '/elsewhere/a.txt'))
+  const outside = path.resolve('/elsewhere/a.txt')
+  reviews.seen(writing('w', outside))
 
   expect(
     reviews.seen(finished([{id: 7}, decided('accept', 'classifier')]))
@@ -76,7 +77,7 @@ it('shows a call Claude’s Reviewer let through as approved at its tool call, w
       type: 'REVIEW_STARTED',
       reviewId: 'w',
       toolCallId: 'w',
-      action: {kind: 'edit', paths: ['/elsewhere/a.txt'], inTreeFiles: false},
+      action: {kind: 'edit', paths: [outside], inTreeFiles: false},
     },
     {
       ...ids,
