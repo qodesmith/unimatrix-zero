@@ -232,7 +232,7 @@ One `uz-admin` call waiting for the user's answer: an **Admin card** shows it, a
 _Avoid_: Admin request, elevation request
 
 **Reviewer**:
-The Provider's own AI that, under the Auto Permission mode, decides in the user's place whether the AI may do something that would otherwise need an Approval card. Its decision shows in the Reply as a chip with its reason, and the user cannot overrule it there.
+The **Provider**'s own AI that, under the Auto **Permission mode**, decides whether the AI may do something, in place of the user and the **Approval card**. Its decision shows in the **Reply** as a chip, with its reason when it gives one, and the user cannot overrule it there.
 _Avoid_: Guardian, classifier, auto-review
 
 **Permission mode**:
