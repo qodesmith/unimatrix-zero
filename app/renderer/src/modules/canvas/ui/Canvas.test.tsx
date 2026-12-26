@@ -1,4 +1,5 @@
 /// <reference types="@vitest/browser-playwright" />
+import type {Rendered} from '#modules/test-renders/main'
 import type {Attachment} from '@uz/contract/attachments'
 import type {Bridge} from '@uz/contract/bridge'
 import type {Command} from '@uz/contract/commands'
@@ -3867,7 +3868,7 @@ const {rendersDuring} = await vi.hoisted(
   async () => import('#modules/test-renders/main')
 )
 
-/** Which Turns had their box, their Reply's content or their Input rendered. */
+/** Whether the canvas itself was rendered, and which Turns' parts were. */
 async function turnsRenderedBy(act: () => Promise<void>) {
   const renders = await rendersDuring(async () => {
     await act()
@@ -3875,21 +3876,28 @@ async function turnsRenderedBy(act: () => Promise<void>) {
     await reactCaughtUp()
   })
 
-  function ids(
-    name: string,
-    idOf: (props: Record<string, unknown>) => unknown
-  ) {
-    const found = renders
-      .filter(one => one.name === name)
-      .map(({props}) => idOf(props))
+  function turns(idOf: Record<string, (props: Rendered['props']) => unknown>) {
+    const found = renders.flatMap(({name, props}) => {
+      const id = idOf[name]?.(props)
+
+      return id === undefined ? [] : [id]
+    })
 
     return [...new Set(found)]
   }
 
+  function replyIn(props: Rendered['props']) {
+    return (props.reply as Reply).id
+  }
+
   return {
-    boxes: ids('NodeWrapper', props => props.id),
-    content: ids('ReplyView', props => (props.reply as Reply).id),
-    inputs: ids('PromptInput', props => props.parentReplyId),
+    canvas: renders.some(({name}) => name === 'TreeCanvas'),
+    boxes: turns({NodeWrapper: ({id}) => id, ReplyNode: ({id}) => id}),
+    content: turns({ReplyView: replyIn}),
+    inputs: turns({
+      ReplyInput: replyIn,
+      PromptInput: ({parentReplyId}) => parentReplyId,
+    }),
   }
 }
 
@@ -3931,7 +3939,12 @@ describe('what React renders', () => {
     })
 
     await expect.element(inputUnder('Reply three')).toHaveValue('A thought')
-    expect(rendered).toEqual({boxes: [], content: [], inputs: [uuid(13)]})
+    expect(rendered).toEqual({
+      canvas: false,
+      boxes: [],
+      content: [],
+      inputs: [uuid(13)],
+    })
   })
 
   it('renders only the content of the Reply being written for a streamed word', async () => {
@@ -3942,7 +3955,12 @@ describe('what React renders', () => {
       await expect.element(canvas().getByText('Streamed word')).toBeVisible()
     })
 
-    expect(rendered).toEqual({boxes: [], content: [uuid(15)], inputs: []})
+    expect(rendered).toEqual({
+      canvas: false,
+      boxes: [],
+      content: [uuid(15)],
+      inputs: [],
+    })
   })
 
   it('renders no other Reply when a streaming one grows', async () => {
@@ -3958,6 +3976,7 @@ describe('what React renders', () => {
     })
 
     expect(rendered).toEqual({
+      canvas: false,
       boxes: [uuid(15)],
       content: [uuid(15)],
       inputs: [],
@@ -3975,7 +3994,12 @@ describe('what React renders', () => {
       await expect.poll(highlightedEdges).toContain(edge(11, 3))
     })
 
-    expect(rendered).toEqual({boxes: [uuid(12)], content: [], inputs: []})
+    expect(rendered).toEqual({
+      canvas: true,
+      boxes: [uuid(12)],
+      content: [],
+      inputs: [uuid(12)],
+    })
   })
 
   it('renders no box’s content when a box beside it grows and moves it', async () => {
