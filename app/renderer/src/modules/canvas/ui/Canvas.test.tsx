@@ -4020,7 +4020,14 @@ describe('what React renders', () => {
       })
 
       for (const status of PROVIDERS) {
-        main.publish({type: 'PROVIDER_STATUS', ...status})
+        main.publish({
+          type: 'PROVIDER_STATUS',
+          ...status,
+          program: {
+            state: 'downloading',
+            progress: {receivedBytes: 512, totalBytes: 1024},
+          },
+        })
       }
 
       await reactCaughtUp()

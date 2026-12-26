@@ -12,9 +12,9 @@ export type TurnNode = Node<{box: CanvasBox; stem: Stem}, CanvasBox['kind']>
 
 type LayoutEdge = CanvasLayout['edges'][number]
 
-type Thread = ReadonlySet<string>
+type ThreadTurnIds = ReadonlySet<string>
 
-function isOnThread(edge: LayoutEdge, thread: Thread) {
+function isOnThread(edge: LayoutEdge, thread: ThreadTurnIds) {
   return thread.has(edge.source) && thread.has(edge.target)
 }
 
@@ -77,7 +77,7 @@ export function createFlowNodes() {
   function nodesOf(
     {nodes, edges}: CanvasLayout,
     measured: Record<string, Size>,
-    thread: Thread
+    thread: ThreadTurnIds
   ): TurnNode[] {
     const sources = new Set<string>()
     const threadSources = new Set<string>()
@@ -103,7 +103,7 @@ export function createFlowNodes() {
     return next
   }
 
-  function edgesOf({edges}: CanvasLayout, thread: Thread): Edge[] {
+  function edgesOf({edges}: CanvasLayout, thread: ThreadTurnIds): Edge[] {
     const next = edges.map((edge): Edge => {
       const highlighted = isOnThread(edge, thread)
       const zIndex = highlighted ? 1 : 0

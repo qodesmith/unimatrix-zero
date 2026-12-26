@@ -50,7 +50,6 @@ interface FailedTurns {
   reply: Reply
 }
 
-/** What one box on the canvas shows. */
 export type CanvasBox = PromptTurn | ReplyTurn | ExchangeTurns | FailedTurns
 
 export type CanvasLayoutNode = CanvasBox & {position: Point}

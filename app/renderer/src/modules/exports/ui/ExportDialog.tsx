@@ -24,6 +24,7 @@ import {Label} from '#shadcn/ui/label'
 import {RadioGroup, RadioGroupItem} from '#shadcn/ui/radio-group'
 import {useId, useState} from 'react'
 
+import {previewOf} from '../export-preview'
 import {useExportPreview, useExportSave} from '../use-export'
 
 const TREE_FORMATS = [
@@ -43,16 +44,6 @@ const TREE_FORMATS = [
   title: string
   description: string
 }[]
-
-const PREVIEW_CHARACTERS = 50_000
-
-function previewOf(markdown: string) {
-  if (markdown.length <= PREVIEW_CHARACTERS) return markdown
-
-  const line = markdown.lastIndexOf('\n', PREVIEW_CHARACTERS)
-
-  return markdown.slice(0, line > 0 ? line : PREVIEW_CHARACTERS)
-}
 
 interface ExportDialogProps {
   open: boolean

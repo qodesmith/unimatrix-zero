@@ -274,8 +274,9 @@ it('says nothing of a Summary prompt’s refused save once a newer one is saved'
   await expect.poll(() => main.sent).toHaveLength(1)
 
   refused.resolve()
-  await new Promise(requestAnimationFrame)
-  await new Promise(requestAnimationFrame)
+  const tree = group.getByRole('textbox', {name: 'Tree summary'})
+  await tree.fill('One line.')
+  await expect.element(tree).toHaveValue('One line.')
 
   await expect.element(thread).toHaveValue('Two bullets.')
   expect(group.getByRole('alert').query()).toBeNull()
