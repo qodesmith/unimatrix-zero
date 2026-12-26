@@ -31,4 +31,4 @@ When one rule fires on several lines of a file for the same reason, disable it o
 /* oxlint-disable no-bitwise -- the index file's entries hold bit fields */
 ```
 
-A disable comment that stops suppressing anything fails the lint run, so delete it with the code it covered.
+A disable comment that stops suppressing anything fails the lint run, so delete it with the code it covered. Lint doesn't flag a comment whose rule is off for that file, so when you turn a rule off, grep for its disable comments and delete them.
