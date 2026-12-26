@@ -1521,7 +1521,7 @@ it.each([
 
 function holdBackEmptyTreeObserver() {
   const Native = globalThis.ResizeObserver
-  let held = 0
+  let withheld = 0
 
   class HeldObserver extends Native {
     constructor(callback: ResizeObserverCallback) {
@@ -1530,7 +1530,7 @@ function holdBackEmptyTreeObserver() {
           !document.querySelector('.react-flow') &&
           entries.some(entry => entry.target.querySelector('form'))
 
-        if (fromEmptyTree) held++
+        if (fromEmptyTree) withheld++
         else callback(entries, observer)
       })
     }
@@ -1541,7 +1541,7 @@ function holdBackEmptyTreeObserver() {
     globalThis.ResizeObserver = Native
   })
 
-  return () => held
+  return () => withheld
 }
 
 it.each([
@@ -1552,11 +1552,11 @@ it.each([
   async ({width}) => {
     await page.viewport(width, 800)
     onTestFinished(async () => page.viewport(1280, 800))
-    const held = holdBackEmptyTreeObserver()
+    const withheld = holdBackEmptyTreeObserver()
     await renderCanvas({prompts: [], replies: []})
     const input = page.getByRole('textbox', {name: 'Prompt'})
     await expect.element(input).toBeVisible()
-    await expect.poll(held).toBeGreaterThan(0)
+    await expect.poll(withheld).toBeGreaterThan(0)
     const before = rootInputBox()
 
     await input.fill('Hello?')
