@@ -136,10 +136,7 @@ export function createStarting({
     return savedReply(db, request.replyId)
   }
 
-  /**
-   * Call once the Reply's row is saved: `systemPromptChanged` reads the
-   * session's first Reply, which can be the one a Retry just reset.
-   */
+  /** Call once the Reply's row is saved: the request is worked out from it. */
   function startReply({
     treeId,
     replyId,

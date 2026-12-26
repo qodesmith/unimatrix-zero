@@ -34,7 +34,7 @@ export function sendClaim(
 }
 
 export function retryClaim(
-  {treeId, replyId}: {treeId: string; replyId: string},
+  {treeId, replyId}: Pick<Claim, 'treeId' | 'replyId'>,
   {parentReplyId}: Pick<Recovery, 'parentReplyId'>
 ): Claim {
   return {treeId, replyId, parentReplyId, replaced: [replyId]}
@@ -57,7 +57,7 @@ export function plannedSend(
 
 export function plannedRetry(
   db: Database,
-  retried: {treeId: string; replyId: string}
+  retried: Pick<Claim, 'treeId' | 'replyId'>
 ): PlannedClaim | null {
   const recovered = recovery(db, retried.treeId, retried.replyId)
 
