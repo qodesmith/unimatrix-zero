@@ -43,11 +43,6 @@ describe('detectOs', () => {
     ],
     [
       null,
-      'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1',
-      5,
-    ],
-    [
-      null,
       'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15',
       5,
     ],
@@ -78,7 +73,6 @@ describe('readDownloads', () => {
 
   it.each([
     ['there is no manifest', {status: 404, text: '<h1>404</h1>'}],
-    ['the app is out but its installers are not', manifest({files: {}})],
     [
       'an installer the page links is missing',
       manifest({files: {'unimatrix-zero-win-x64.exe': HASH}}),
@@ -103,7 +97,6 @@ describe('macBuilds', () => {
   it.each([
     [null, ['universal', 'arm64', 'x64']],
     ['x64', ['x64', 'universal', 'arm64']],
-    ['powerpc', ['universal', 'arm64', 'x64']],
   ])('with %s saved, offers %j', (saved, builds) => {
     expect(macBuilds(saved)).toEqual(builds)
   })

@@ -2,6 +2,8 @@
 
 A canvas where one collective conversation splits into individual threads.
 
+**[Download it for Mac, Windows or Linux](https://unimatrixzero.dev)**. The page also shows how to open it the first time, and what to do when [Windows won’t open it](https://unimatrixzero.dev/#windows-wont-open-it).
+
 ## Working on it
 
 Needs [Bun](https://bun.sh) at the version in `.bun-version` and Node at the version in `.node-version` (the Node that the pinned Electron ships). Building the Windows `git.exe` (`bun run build:git-exe` in `shell/`, ADR 0028) or `uz-admin.exe` (`bun run build:admin-exe`, ADR 0029) also needs [Go](https://go.dev/dl/) at the version in `shell/git-exe/go.mod`, which `shell/admin-exe/go.mod` matches; nothing else does.
@@ -29,6 +31,7 @@ A Bun-workspaces monorepo, one private package per process plus the contract:
 shell/              the installed app: a loader that checks and runs a signed app bundle from userData (ADR 0007), and its packaging
 shell/git-exe/      the Windows `git.exe` that runs the app's own `git`, in Go (ADR 0028)
 shell/admin-exe/    the Windows `uz-admin.exe` that runs a command with admin rights once the user allows it, in Go (ADR 0029)
+site/               unimatrixzero.dev: the download page, `install.sh` and the Themes gallery
 app/main/           the hub: SQLite, Provider hosts, the window and the hidden extraction window
 app/preload/        two self-contained CJS files: window.uz = { send, subscribe, registerDroppedFile }, and the extraction window's port
 app/renderer/       React, Tailwind and shadcn, styled only by Theme tokens
@@ -84,9 +87,23 @@ It shows the commits and the full diff since the last bundle, and builds only on
 - Each release's files and its bundle's source maps are kept in `unimatrix-zero-releases` in the app-data folder (`~/Library/Application Support` on a Mac). `--resume` needs them, and the source maps read a Report's stack frames. The folder also remembers which versions reached GitHub, so none is built twice: back it up.
 - A release that stops before its tag is pushed deletes its draft and its local tag. After a hard kill, the next run does.
 
+## The site
+
+`https://unimatrixzero.dev` is the `gh-pages` branch, served by GitHub Pages. The site's source is `site/`, and the maintainer publishes it from a clean checkout of a commit on `origin/main`:
+
+```sh
+bun run publish-site
+```
+
+- It replaces every file on `gh-pages` except `manifest.json`, which only a release writes. Never deploy the site another way: without the manifest, installed apps stop finding updates and the next release stops.
+- `site/public/CNAME` holds the domain. GitHub Pages drops the custom domain when that file leaves the branch.
+- The download page and `install.sh` read the current `shell-N` tag and hashes from `manifest.json`, so a release needs no site change.
+- A Theme joins the gallery as a `.json` file in `site/src/modules/gallery/themes/`.
+- To see the page with downloads, run `bun run build` in `site/`, put a `manifest.json` in `site/dist/`, and run `bun run preview`.
+
 ## Tests
 
-Vitest runs in three projects: `node` (contract, main, hosts, shell, scripts, tooling, and each renderer and extractor `.test.ts` except a `.browser.test.ts`), and `renderer` and `extractor` (each in browser mode in Chromium, for a renderer `.test.tsx` and a `.browser.test.ts`). `bun run test` runs all three under Electron's own Node, and `scripts/runtime-match.test.ts` fails if the Node version differs from `electron-runtime.json`. After bumping Electron, run `bun run electron-runtime` to regenerate that file and `.node-version`. The Node and Chromium build targets in `tooling/vite.ts` read it, and `bun run lint` fails when it describes a different Electron than the installed one, or when `@types/node` is for a newer Node than Electron ships.
+Vitest runs in three projects: `node` (contract, main, hosts, shell, site, scripts, tooling, and each renderer and extractor `.test.ts` except a `.browser.test.ts`), and `renderer` and `extractor` (each in browser mode in Chromium, for a renderer `.test.tsx` and a `.browser.test.ts`). `bun run test` runs all three under Electron's own Node, and `scripts/runtime-match.test.ts` fails if the Node version differs from `electron-runtime.json`. After bumping Electron, run `bun run electron-runtime` to regenerate that file and `.node-version`. The Node and Chromium build targets in `tooling/vite.ts` read it, and `bun run lint` fails when it describes a different Electron than the installed one, or when `@types/node` is for a newer Node than Electron ships.
 
 Before the `node` tests, Vitest downloads the `git` the manifest names for the machine into `node_modules/.cache/uz-test` (once; later runs check it), and the Snapshot tests run that build, the one the app runs (ADR 0024).
 
