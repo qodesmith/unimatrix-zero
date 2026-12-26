@@ -11,6 +11,17 @@ interface EmptyTreeProps {
   onSent: (replyId: string) => void
 }
 
+function placeOf(pane: HTMLElement, box: HTMLElement): Viewport {
+  const from = pane.getBoundingClientRect()
+  const to = box.getBoundingClientRect()
+
+  return {
+    x: to.left - from.left,
+    y: to.top - from.top,
+    zoom: startZoom(from.width),
+  }
+}
+
 export function EmptyTree({treeId, onPlaced, onSent}: EmptyTreeProps) {
   const pane = useRef<HTMLDivElement>(null)
   const box = useRef<HTMLDivElement>(null)
@@ -21,16 +32,10 @@ export function EmptyTree({treeId, onPlaced, onSent}: EmptyTreeProps) {
 
     if (!outer || !inner) return undefined
 
-    const observer = new ResizeObserver(() => {
-      const from = outer.getBoundingClientRect()
-      const to = inner.getBoundingClientRect()
-      onPlaced({
-        x: to.left - from.left,
-        y: to.top - from.top,
-        zoom: startZoom(from.width),
-      })
-    })
+    // The observer first calls back a frame later, and a Prompt can be sent before that.
+    onPlaced(placeOf(outer, inner))
 
+    const observer = new ResizeObserver(() => onPlaced(placeOf(outer, inner)))
     observer.observe(outer)
     observer.observe(inner)
 
