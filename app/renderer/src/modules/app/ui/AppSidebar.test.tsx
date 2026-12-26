@@ -1026,6 +1026,14 @@ function centerOf(element: Element): Point {
   return {x: rect.left + rect.width / 2, y: rect.top + rect.height / 2}
 }
 
+async function press(at: Point) {
+  const mouse = {...at, button: 'left', clickCount: 1} as const
+  await cdp().send('Input.dispatchMouseEvent', {...mouse, type: 'mousePressed'})
+
+  return async () =>
+    cdp().send('Input.dispatchMouseEvent', {...mouse, type: 'mouseReleased'})
+}
+
 async function drag(element: Element, by: Point) {
   const from = centerOf(element)
   const mouse = {button: 'left', clickCount: 1} as const
@@ -1205,11 +1213,26 @@ describe('the sidebar’s width', () => {
 
     await freezeSlides()
     await userEvent.keyboard('{Meta>}b{/Meta}')
-    await holdSlideAt(sidebarPanel(), 399.5)
+    await holdSlide(sidebarPanel(), 0.999)
     await expect.poll(sidebarRight).toBeCloseTo(290, 0)
 
     await drag(widthHandle(), {x: 110, y: 0})
     expect(canvasLeft()).toBe(400)
+  })
+
+  it('jumps to its full width when its edge is pressed partway through sliding open', async () => {
+    await renderApp(fakeMain({layout: {sidebarOpen: false}}))
+    await expect.poll(sidebarRight).toBeLessThanOrEqual(0)
+
+    await freezeSlides()
+    await userEvent.keyboard('{Meta>}b{/Meta}')
+    await holdSlide(sidebarPanel(), 0.5)
+    await expect.poll(sidebarRight).toBeGreaterThan(0)
+    expect(sidebarRight()).toBeLessThan(289)
+
+    const release = await press(centerOf(widthHandle()))
+    expect(sidebarRight()).toBe(290)
+    await release()
   })
 
   it('opens as wide as it was saved', async () => {
@@ -1439,13 +1462,16 @@ function panelGroup(element: Element) {
 }
 
 /** Moves every panel in the slide, since their sizes share one space. */
-async function holdSlideAt(panel: Element, milliseconds: number) {
+async function holdSlide(panel: Element, share: number) {
   await expect.poll(() => flexGrowTransition(panel)).toBeDefined()
 
   for (const sibling of panelGroup(panel).children) {
     const transition = flexGrowTransition(sibling)
+    const end = transition?.effect?.getComputedTiming().endTime
 
-    if (transition) transition.currentTime = milliseconds
+    if (transition && end !== undefined) {
+      transition.currentTime = Number(end) * share
+    }
   }
 }
 
@@ -1579,7 +1605,7 @@ describe('the sidebar’s sections', () => {
 
     await freezeSlides()
     await header('Files').click()
-    await holdSlideAt(sectionPanel('Files'), 199.5)
+    await holdSlide(sectionPanel('Files'), 0.999)
     await expect.poll(() => heightOf('Files')).toBeGreaterThan(180)
     const before = {trees: heightOf('Trees'), files: heightOf('Files')}
 
