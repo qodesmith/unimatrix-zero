@@ -46,10 +46,13 @@ function allow(password: string): AdminAskResult {
   return {allowed: true, password}
 }
 
-function client(args: string[], cwd = tree, programs = '') {
+function client(args: string[], cwd = tree, programs?: string) {
   const child = spawn('/bin/sh', [unixClientFile(base), ...args], {
     cwd,
-    env: {PATH: `${programs}:${process.env.PATH}`, PWD: cwd},
+    env: {
+      PATH: [programs, process.env.PATH].filter(Boolean).join(':'),
+      PWD: cwd,
+    },
   })
 
   let stdout = ''
