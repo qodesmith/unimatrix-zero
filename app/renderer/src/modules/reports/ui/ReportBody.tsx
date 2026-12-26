@@ -10,7 +10,13 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from '#shadcn/ui/collapsible'
-import {DialogClose, DialogFooter} from '#shadcn/ui/dialog'
+import {
+  DialogClose,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '#shadcn/ui/dialog'
 import {Field, FieldDescription, FieldLabel} from '#shadcn/ui/field'
 import {
   Select,
@@ -45,6 +51,29 @@ type Dialog = ReturnType<typeof useReport>
 
 export function ReportBody({reportFor}: {reportFor: ReportFor}) {
   const dialog = useReport(reportFor)
+
+  return (
+    <>
+      <DialogHeader>
+        <DialogTitle>Report a problem</DialogTitle>
+        {offersSend(dialog) && (
+          <DialogDescription>
+            Nothing is sent until you press Send.
+          </DialogDescription>
+        )}
+      </DialogHeader>
+      <Body dialog={dialog} />
+    </>
+  )
+}
+
+function offersSend({state, problems, reported}: Dialog) {
+  if (!problems.isSuccess || reported !== null) return false
+
+  return state.status === 'editing' || state.status === 'sending'
+}
+
+function Body({dialog}: {dialog: Dialog}) {
   const {state, problems} = dialog
 
   if (problems.isError) return <Refusal error={problems.error.message} />
