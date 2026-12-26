@@ -61,7 +61,7 @@ export function createAsksFolder(
     const file = path.join(asks, 'poke')
 
     try {
-      fs.writeFileSync(file, '')
+      fs.writeFileSync(file, '', {flag: 'wx'})
       fs.rmSync(file, {force: true})
     } catch {
       // The scan that follows finds a missing folder; a full disk is no failure.

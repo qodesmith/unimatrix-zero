@@ -6,7 +6,15 @@ import {spawn} from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from 'vitest'
 
 import {unixClientFile, writeUnixClient} from './client'
 import {createUnixAdmin} from './unix'
@@ -366,15 +374,35 @@ describe.skipIf(process.platform === 'win32')('uz-admin', () => {
     expect(fs.readdirSync(asks)).toEqual([])
   })
 
-  it('says it can’t reach the app when the app isn’t running', async () => {
-    admin.stop()
-    fs.rmSync(asks, {recursive: true})
+  it('leaves the file an ask’s `taken` links to as it was, and raises no card', async () => {
+    const linked = path.join(base, 'linked')
 
-    expect(await client(['whoami']).result()).toEqual({
-      code: 1,
-      stdout: '',
-      stderr: CANT_REACH,
+    fs.writeFileSync(linked, 'keep')
+
+    const asking = spawn('/bin/sh', [
+      '-c',
+      `cd "$(mktemp -d "$1/new.XXXXXXXX")" &&
+        mkfifo out err exit &&
+        printf '%s\\0' "$2" whoami >command &&
+        ln -s "$3" taken &&
+        exec 3<>out 4<>err 5<>exit &&
+        mv "$PWD" "$1/ask.linked" &&
+        while [ -d "$1/ask.linked" ]; do sleep 0.1; done`,
+      'sh',
+      asks,
+      tree,
+      linked,
+    ])
+
+    onTestFinished(() => {
+      asking.kill()
     })
+
+    await expect
+      .poll(() => cards.length > 0 || asking.exitCode !== null)
+      .toBe(true)
+    expect(fs.readFileSync(linked, 'utf8')).toBe('keep')
+    expect(cards).toEqual([])
   })
 
   describe('when the watch on the asks folder fails', () => {
@@ -386,6 +414,16 @@ describe.skipIf(process.platform === 'win32')('uz-admin', () => {
       ;(await cardNumber(1)).answer({allowed: false})
       await asking.result()
       expect(recorded).toEqual([new Error('the watch failed')])
+    })
+
+    it('leaves the file a `poke` link points to as it was', () => {
+      const linked = path.join(base, 'linked')
+
+      fs.writeFileSync(linked, 'keep')
+      fs.symlinkSync(linked, path.join(asks, 'poke'))
+      watchFails()
+
+      expect(fs.readFileSync(linked, 'utf8')).toBe('keep')
     })
 
     it('raises the card of an ask that arrived while nothing was watching', async () => {

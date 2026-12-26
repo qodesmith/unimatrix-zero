@@ -93,7 +93,7 @@ function takeAsk(folder: string): Pipes | null {
       exit: open(ASK_FILES.exit),
     }
 
-    fs.writeFileSync(path.join(folder, ASK_FILES.taken), '')
+    fs.writeFileSync(path.join(folder, ASK_FILES.taken), '', {flag: 'wx'})
 
     return pipes
   } catch {
