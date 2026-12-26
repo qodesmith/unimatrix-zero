@@ -47,7 +47,7 @@ function startUnix(
   try {
     writeUnixClient(folder, asks)
   } catch (error) {
-    process.stderr.write(`uz-admin wasn't written: ${String(error)}\n`)
+    recordError(error)
   }
 
   return admin

@@ -140,4 +140,23 @@ describe.skipIf(process.platform === 'win32')('on macOS and Linux', () => {
 
     expect(recorded).toEqual([new Error('EPERM'), new Error('EPERM')])
   })
+
+  it('records the error when the client script can’t be written', () => {
+    const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'uz-admin-start-'))
+    const recorded: unknown[] = []
+
+    fs.mkdirSync(unixClientFile(folder))
+
+    startAdminCommands({
+      folder,
+      system: {asks: path.join(folder, 'asks')},
+      ask: async () => ({allowed: false}),
+      replyAt: () => null,
+      recordError: error => {
+        recorded.push(error)
+      },
+    }).stop()
+
+    expect(recorded).toEqual([expect.objectContaining({code: 'EISDIR'})])
+  })
 })
