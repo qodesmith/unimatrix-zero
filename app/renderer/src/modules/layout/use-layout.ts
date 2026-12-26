@@ -2,7 +2,7 @@ import type {LayoutStore} from './layout-store'
 import type {Layout, LayoutUpdate} from '@uz/contract/layout'
 
 import {bridge} from '#modules/bridge/main'
-import {useSelector} from '@tanstack/react-store'
+import {shallow, useSelector} from '@tanstack/react-store'
 import {createContext, use, useCallback} from 'react'
 
 export const LayoutStoreContext = createContext<LayoutStore | null>(null)
@@ -15,12 +15,9 @@ function useLayoutStore() {
   return store
 }
 
-/** Renders again only when `same` says that what `select` returns has changed. */
-export function useLayout<T>(
-  select: (layout: Layout) => T,
-  same?: (a: T, b: T) => boolean
-): T {
-  return useSelector(useLayoutStore().store, select, {compare: same})
+/** Renders again only when a field of what `select` returns has changed. */
+export function useLayout<T>(select: (layout: Layout) => T): T {
+  return useSelector(useLayoutStore().store, select, {compare: shallow})
 }
 
 /** Read when called, for a handler, so its component follows no change in it. */

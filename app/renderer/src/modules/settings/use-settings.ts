@@ -2,7 +2,7 @@ import type {SettingsStore} from './settings-store'
 import type {Settings, SettingsUpdate} from '@uz/contract/settings'
 
 import {bridge} from '#modules/bridge/main'
-import {useSelector} from '@tanstack/react-store'
+import {shallow, useSelector} from '@tanstack/react-store'
 import {createContext, use, useCallback} from 'react'
 
 export const SettingsStoreContext = createContext<SettingsStore | null>(null)
@@ -15,8 +15,9 @@ function useSettingsStore() {
   return store
 }
 
+/** Renders again only when a field of what `select` returns has changed. */
 export function useSettings<T>(select: (settings: Settings) => T): T {
-  return useSelector(useSettingsStore().store, select)
+  return useSelector(useSettingsStore().store, select, {compare: shallow})
 }
 
 export function useUpdateSettings() {

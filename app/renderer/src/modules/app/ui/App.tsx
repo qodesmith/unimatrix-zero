@@ -50,7 +50,6 @@ import {SidebarInset} from '#shadcn/ui/sidebar'
 import {Toaster} from '#shadcn/ui/sonner'
 import {TooltipProvider} from '#shadcn/ui/tooltip'
 import {QueryClient, QueryClientProvider} from '@tanstack/react-query'
-import {shallow} from '@tanstack/react-store'
 import {useState} from 'react'
 
 import {useFirstLaunch} from '../first-launch/use-first-launch'
@@ -109,10 +108,7 @@ function AppLayout() {
   const firstLaunch = useFirstLaunch(create)
   const [searching, setSearching] = useState(false)
 
-  const recentSearchTreeIds = useLayout(
-    layout => layout.recentSearchTreeIds,
-    shallow
-  )
+  const recentSearchTreeIds = useLayout(layout => layout.recentSearchTreeIds)
 
   const updateLayout = useUpdateLayout()
 
