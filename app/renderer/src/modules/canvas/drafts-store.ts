@@ -17,7 +17,7 @@ type DraftsStore = Store<Drafts>
 export const DraftsContext = createContext<DraftsStore | null>(null)
 
 /** A store, so a key typed in one Input renders that Input alone. */
-export function useDraftsStore(index: TreeIndex): DraftsStore {
+export function useNewDraftsStore(index: TreeIndex): DraftsStore {
   // oxlint-disable-next-line react/hook-use-state -- created once and never replaced
   const [store] = useState(
     () => new Store<Drafts>(reconcileDrafts(NO_DRAFTS, index))
@@ -31,7 +31,7 @@ export function useDraftsStore(index: TreeIndex): DraftsStore {
   return store
 }
 
-function useDrafts() {
+function useDraftsStore() {
   const store = use(DraftsContext)
 
   if (!store) throw new Error('Drafts are kept inside <Canvas> only')
@@ -40,7 +40,7 @@ function useDrafts() {
 }
 
 export function useDraft(at: DraftKey) {
-  const store = useDrafts()
+  const store = useDraftsStore()
   const draft = useSelector(store, ({byInput}) => byInput.get(at))
 
   const setDraft = useCallback(
@@ -54,5 +54,7 @@ export function useDraft(at: DraftKey) {
 }
 
 export function useHoldsPrompt(at: DraftKey) {
-  return useSelector(useDrafts(), ({byInput}) => holdsPrompt(byInput.get(at)))
+  return useSelector(useDraftsStore(), ({byInput}) =>
+    holdsPrompt(byInput.get(at))
+  )
 }

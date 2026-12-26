@@ -34,8 +34,13 @@ it('keeps a PDF open until it is closed', async () => {
   const open = await opener()
   const pdf = await open('/one.pdf', new AbortController().signal)
 
+  const canvas = document.createElement('canvas')
+
   expect(pdf).toMatchObject({pageCount: 1, firstPageRatio: 0.5})
-  expect(terminated).not.toHaveBeenCalled()
+
+  await pdf.drawPage(1, canvas, 200, new AbortController().signal)
+
+  expect(canvas.height / canvas.width).toBe(0.5)
 
   pdf.close()
 

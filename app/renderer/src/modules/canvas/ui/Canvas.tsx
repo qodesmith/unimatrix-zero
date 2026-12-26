@@ -22,7 +22,7 @@ import {useCallback, useMemo, useState} from 'react'
 import {CanvasContext} from '../canvas-context'
 import {useChatSlideout} from '../chat-slideout/use-chat-slideout'
 import {useDeletion} from '../deletion'
-import {DraftsContext, useDraftsStore} from '../drafts-store'
+import {DraftsContext, useNewDraftsStore} from '../drafts-store'
 import {useEscapeStops} from '../escape-stops'
 import {useOpenSubagents} from '../open-subagents'
 import {replyInView} from '../reply-in-view'
@@ -185,7 +185,7 @@ function TreeCanvas({
     toggledReplyId: null,
   }))
 
-  const drafts = useDraftsStore(index)
+  const drafts = useNewDraftsStore(index)
 
   const {deleted, activeReplyId, onDeleteConfirmed} = useDeletion(
     index,
