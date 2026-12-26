@@ -36,7 +36,7 @@ export function createAsksFolder(
     end()
 
     try {
-      fs.rmSync(asks, {recursive: true, force: true})
+      fs.rmSync(asks, {recursive: true, force: true, maxRetries: 3})
     } catch (error) {
       recordError(error)
     }
@@ -99,6 +99,26 @@ export function createAsksFolder(
     void lookUntilHeard()
   }
 
+  /**
+   * Linux's asks folder is in the shared `/tmp`, so another user can make one
+   * where ours was, and an ask in it would raise a card.
+   */
+  function makeOrKeep() {
+    try {
+      fs.mkdirSync(asks, {mode: 0o700})
+    } catch (error) {
+      const found = fs.lstatSync(asks)
+
+      const ours =
+        found.isDirectory() &&
+        found.uid === process.getuid?.() &&
+        // oxlint-disable-next-line no-bitwise -- a file mode is a bit field
+        (found.mode & 0o077) === 0
+
+      if (!ours) throw error
+    }
+  }
+
   // oxlint-disable-next-line anti-slop/no-unknown-parameters -- anything can be thrown; it goes to Diagnostics as it is
   function watchAgain(error: unknown) {
     if (ended) return
@@ -117,8 +137,7 @@ export function createAsksFolder(
     }
 
     try {
-      if (!fs.existsSync(asks)) fs.mkdirSync(asks, {mode: 0o700})
-
+      makeOrKeep()
       watch()
     } catch (watchError) {
       recordError(watchError)

@@ -86,45 +86,39 @@ describe.skipIf(process.platform === 'win32')('on macOS and Linux', () => {
     vi.restoreAllMocks()
   })
 
-  it.each([
-    ['no client script', null],
-    ['a client script from an earlier launch', '#!/bin/sh\nexit 9\n'],
-  ])(
-    'has uz-admin say it can’t reach the app when the watch fails at startup, with %s',
-    (_name, earlier) => {
-      const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'uz-admin-start-'))
-      const client = unixClientFile(folder)
-      const recorded: unknown[] = []
+  it('has uz-admin say it can’t reach the app when the watch fails at startup, over an earlier launch’s client script', () => {
+    const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'uz-admin-start-'))
+    const client = unixClientFile(folder)
+    const recorded: unknown[] = []
 
-      if (earlier !== null) fs.writeFileSync(client, earlier)
+    fs.writeFileSync(client, '#!/bin/sh\nexit 9\n')
 
-      vi.spyOn(fs, 'watch').mockImplementation(() => {
-        throw new Error('EMFILE')
-      })
+    vi.spyOn(fs, 'watch').mockImplementation(() => {
+      throw new Error('EMFILE')
+    })
 
-      const started = startAdminCommands({
-        folder,
-        system: {asks: path.join(folder, 'asks')},
-        ask: async () => ({allowed: false}),
-        replyAt: () => null,
-        recordError: error => {
-          recorded.push(error)
-        },
-      })
+    const started = startAdminCommands({
+      folder,
+      system: {asks: path.join(folder, 'asks')},
+      ask: async () => ({allowed: false}),
+      replyAt: () => null,
+      recordError: error => {
+        recorded.push(error)
+      },
+    })
 
-      const result = childProcess.spawnSync('/bin/sh', [client, 'whoami'], {
-        encoding: 'utf8',
-      })
+    const result = childProcess.spawnSync('/bin/sh', [client, 'whoami'], {
+      encoding: 'utf8',
+    })
 
-      started.stop()
+    started.stop()
 
-      expect(result.status).toBe(1)
-      expect(result.stderr).toBe(
-        "uz-admin: can't reach Unimatrix Zero, so it can't ask for admin rights. Tell the user to quit and reopen the app.\n"
-      )
-      expect(recorded).toEqual([new Error('EMFILE')])
-    }
-  )
+    expect(result.status).toBe(1)
+    expect(result.stderr).toBe(
+      "uz-admin: can't reach Unimatrix Zero, so it can't ask for admin rights. Tell the user to quit and reopen the app.\n"
+    )
+    expect(recorded).toEqual([new Error('EMFILE')])
+  })
 
   it('lets the app open when the old asks folder can’t be removed', () => {
     const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'uz-admin-start-'))

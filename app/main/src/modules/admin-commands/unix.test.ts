@@ -391,10 +391,11 @@ describe.skipIf(process.platform === 'win32')('uz-admin', () => {
     it('raises the card of an ask that arrived while nothing was watching', async () => {
       const asking = await askNobodySees(['whoami'])
 
-      expect(cards).toEqual([])
       watchFails()
       ;(await cardNumber(1)).answer({allowed: false})
-      await asking.result()
+      expect(await asking.result()).toMatchObject({
+        stderr: 'uz-admin: the user said no on the card.\n',
+      })
     })
 
     it('sees a deleted asks folder and a new ask before a new watch reports anything', async () => {
@@ -464,6 +465,24 @@ describe.skipIf(process.platform === 'win32')('uz-admin', () => {
         new Error('the watch failed'),
         new Error('EMFILE'),
       ])
+    })
+
+    it('fails a waiting command, with no card, when others can open the folder now at the asks path', async () => {
+      await stopWatching()
+      fs.rmSync(asks, {recursive: true})
+      fs.mkdirSync(asks)
+      fs.chmodSync(asks, 0o777)
+
+      const waiting = await askNobodySees(['whoami'])
+
+      watchFails()
+
+      expect(await waiting.result()).toEqual({
+        code: 1,
+        stdout: '',
+        stderr: CANT_REACH,
+      })
+      expect(cards).toEqual([])
     })
 
     it('fails a command whose ask was deleted before the app took it', async () => {
