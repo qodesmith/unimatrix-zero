@@ -66,7 +66,6 @@ describe('markdownStart', () => {
     const text = `a${'é'.repeat(40_000)}`
     const {text: shown} = markdownStart({text, shownSize: 80_001})
 
-    expect(text.startsWith(shown)).toBe(true)
-    expect(shown).not.toBe('')
+    expect(shown).toBe(`a${'é'.repeat(32_767)}`)
   })
 })
