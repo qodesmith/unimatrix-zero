@@ -1,12 +1,14 @@
 import type {AdminAsks} from '#modules/admin-asks/main'
 import type {AdminRun, AdminRunResult} from './as-admin'
+import type {AsksFolderDeps} from './asks-folder'
 
 import fs from 'node:fs'
 import net from 'node:net'
 import path from 'node:path'
 
 import {SUDO} from './as-admin'
-import {ASK_FILES, isAsk} from './client'
+import {createAsksFolder} from './asks-folder'
+import {ASK_FILES} from './client'
 import {CLOSED, DENIED, NO_REPLY, shownCommand} from './shared'
 
 const PROMPT = /\[sudo[^\]]*\][^:]*:\s*/gu
@@ -31,20 +33,16 @@ function cantStart(reason: string) {
 const REFUSED = /sudoers|Sorry, user |I'm afraid I can't do that/u
 
 const PASSWORD_TRIES = 3
-const CLIENT_OPENS_MS = 50
-const CLIENT_OPENS_TRIES = 100
 
 // oxlint-disable-next-line no-bitwise -- open(2) flags are a bit field
 const WRITE_NO_WAIT = fs.constants.O_WRONLY | fs.constants.O_NONBLOCK
 const STILL_THERE_MS = 1000
 
-export interface UnixAdminDeps {
-  asks: string
+export interface UnixAdminDeps extends AsksFolderDeps {
   ask: AdminAsks['ask']
   replyAt: (folder: string) => {treeId: string; replyId: string} | null
   run: (run: AdminRun) => Promise<AdminRunResult>
   newMark: () => string
-  wait: (ms: number) => Promise<void>
 }
 
 interface Pipes {
@@ -77,43 +75,40 @@ function openPipe(file: string) {
   return pipe
 }
 
-export function createUnixAdmin(deps: UnixAdminDeps) {
-  const serving = new Map<string, (message: string) => void>()
-  /** An answered ask's folder stays until its client removes it. */
-  const seen = new Set<string>()
-  let watcher: fs.FSWatcher | null = null
-  let stopped = false
+/** The client opens its own ends first, so a pipe with no reader has no client. */
+function takeAsk(folder: string): Pipes | null {
+  const opened: net.Socket[] = []
 
-  async function openForWrite(file: string) {
-    for (let tries = 0; tries < CLIENT_OPENS_TRIES; tries++) {
-      try {
-        return openPipe(file)
-      } catch (error) {
-        const noReader =
-          error instanceof Error && 'code' in error && error.code === 'ENXIO'
+  function open(name: string) {
+    const pipe = openPipe(path.join(folder, name))
+    opened.push(pipe)
 
-        if (!noReader) return null
-      }
+    return pipe
+  }
 
-      await deps.wait(CLIENT_OPENS_MS)
+  try {
+    const pipes = {
+      out: open(ASK_FILES.out),
+      err: open(ASK_FILES.err),
+      exit: open(ASK_FILES.exit),
     }
 
-    return null
-  }
+    fs.writeFileSync(path.join(folder, ASK_FILES.taken), '')
 
-  async function openPipes(folder: string): Promise<Pipes | null> {
-    const [out, err, exit] = await Promise.all(
-      [ASK_FILES.out, ASK_FILES.err, ASK_FILES.exit].map(async name =>
-        openForWrite(path.join(folder, name))
-      )
-    )
-
-    if (out && err && exit) return {out, err, exit}
-
-    for (const pipe of [out, err, exit]) pipe?.destroy()
+    return pipes
+  } catch {
+    for (const pipe of opened) pipe.destroy()
 
     return null
   }
+}
+
+export function createUnixAdmin(deps: UnixAdminDeps) {
+  const serving = new Map<string, (message: string) => void>()
+
+  const asks = createAsksFolder(deps, name => {
+    void serve(name)
+  })
 
   /**
    * The client skips an empty line. One that can't be written means the
@@ -183,7 +178,7 @@ export function createUnixAdmin(deps: UnixAdminDeps) {
   async function serve(name: string) {
     const folder = path.join(deps.asks, name)
     const command = readCommand(folder)
-    const pipes = command && (await openPipes(folder))
+    const pipes = command && takeAsk(folder)
 
     if (!pipes) {
       fs.rmSync(folder, {recursive: true, force: true})
@@ -221,28 +216,13 @@ export function createUnixAdmin(deps: UnixAdminDeps) {
     fs.rmSync(folder, {recursive: true, force: true})
   }
 
-  function scan() {
-    if (stopped) return
-
-    for (const name of fs.readdirSync(deps.asks)) {
-      if (isAsk(name) && !seen.has(name)) {
-        seen.add(name)
-        void serve(name)
-      }
-    }
-  }
-
   return {
     start() {
-      fs.rmSync(deps.asks, {recursive: true, force: true})
-      fs.mkdirSync(deps.asks, {mode: 0o700})
-      // oxlint-disable-next-line bun/no-unhandled-emitter-errors -- main's `uncaughtException` handler records it in Diagnostics
-      watcher = fs.watch(deps.asks, scan)
+      asks.start()
     },
 
     stop() {
-      stopped = true
-      watcher?.close()
+      asks.stop()
 
       for (const [name, fail] of serving) {
         serving.delete(name)

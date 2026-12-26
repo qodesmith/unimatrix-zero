@@ -149,7 +149,7 @@ export function adminAsksFolderOf(userData: string, temp: string, uid: number) {
 
 export function adminSystemFor(machine: Machine, windowsBuilds: string) {
   return machine.platform === 'win32'
-    ? {windows: {builds: windowsBuilds}}
+    ? {windows: {builds: windowsBuilds, arch: machine.arch}}
     : {
         asks: adminAsksFolderOf(
           machine.userData,
