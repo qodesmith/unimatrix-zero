@@ -23,10 +23,7 @@ export type ToolLibraries = Pick<
 >
 
 /** Read once the Working copy is filled, as its own Skills are in it. */
-export type ToolLibrariesFor = (
-  treeId: string,
-  workingCopy: string
-) => ToolLibraries
+type ToolLibrariesFor = (treeId: string, workingCopy: string) => ToolLibraries
 
 export interface TurnsDeps {
   db: Database

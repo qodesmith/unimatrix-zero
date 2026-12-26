@@ -136,6 +136,8 @@ export function threadTo(
   return {thread, promptIds, subagentIds}
 }
 
+export type HostThread = ReturnType<typeof withAttachments>
+
 export interface AttachmentDirs {
   store: string
   links: string

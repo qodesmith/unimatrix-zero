@@ -16,7 +16,6 @@ import {saveGrants, treeGrants} from '#modules/trees/main'
 import {grantsFor, withGrants} from '@uz/contract/permissions'
 import {PROVIDER_NAMES} from '@uz/contract/providers'
 import {eq} from 'drizzle-orm'
-import {randomUUID} from 'node:crypto'
 
 import {continuation, forkAt, recovery} from './continuation'
 import {
@@ -27,7 +26,7 @@ import {
   failedToReplace,
 } from './deletion'
 import {createInFlight} from './in-flight'
-import {plannedRetry, plannedSend} from './planned'
+import {plannedRetry, plannedSend, retryClaim, sendClaim} from './planned'
 import {refuseUnretryable, refuseUnsendable} from './refusals'
 import {
   effectivePermissionMode,
@@ -36,10 +35,7 @@ import {
   lastModel,
   listTurns,
   resetReply,
-  systemPromptChanged,
-  treeLinkedFolder,
   treeSystemPrompt,
-  treeTools,
 } from './rows'
 import {createStarting} from './starting'
 import {subagentIdsTo, threadTo, withAttachments} from './thread'
@@ -75,7 +71,6 @@ export function createTurns({
   toolLibrariesFor,
 }: TurnsDeps) {
   const inFlight = createInFlight(db, publish, onReplyFinished)
-  const hiddenFolders = [...sandboxFolders.hiddenFolders, attachmentDirs.store]
 
   db.transaction(tx => {
     const interrupted = tx
@@ -88,12 +83,16 @@ export function createTurns({
     for (const {id} of interrupted) indexReply(tx, id)
   })
 
-  const {startOnHost} = createStarting({
+  const {startReply} = createStarting({
     db,
     hosts,
     inFlight,
     platform,
     toolLibrariesFor,
+    vendorProgramFor,
+    compactionSettingsFor,
+    sandboxFolders,
+    attachmentDirs,
   })
 
   function promptRecorded(provider: ProviderId, recorded: PromptRecorded) {
@@ -179,7 +178,7 @@ export function createTurns({
       const {
         prompt,
         reply,
-        planned: {thread, subagentIds, attachments, attachmentFolders, copy},
+        planned: {hostThread, copy},
       } = insertExchange(
         db,
         {
@@ -195,13 +194,11 @@ export function createTurns({
           replacing: failed,
         },
         (tx, {promptId, replyId}) => ({
-          ...withAttachments(tx, walked, {...sending, promptId}),
+          hostThread: withAttachments(tx, walked, {...sending, promptId}),
           copy: workingCopyFor(
             {
-              treeId,
+              ...sendClaim({treeId, parentReplyId}, failed),
               replyId,
-              parentReplyId,
-              replaced: failed?.replyIds ?? [],
               replacedSnapshots: failed?.snapshots,
             },
             tx
@@ -209,34 +206,17 @@ export function createTurns({
         })
       )
 
-      const started = startOnHost(
-        provider,
-        {
-          treeId,
-          replyId: reply.id,
-          model,
-          prompt: {text, attachments, messageId: randomUUID()},
-          vendorProgram: vendorProgramFor(provider),
-          workingCopy: copy.folder,
-          session,
-          thread,
-          subagentIds,
-          compactionSettings: compactionSettingsFor(provider),
-          systemPromptChanged: systemPromptChanged(db, provider, session, {
-            systemPromptId: systemPrompt.id,
-            workingCopyId: copy.id,
-            permissionMode: mode,
-          }),
-          tools: treeTools(db, treeId),
-          permissionMode: mode,
-          ...sandboxFolders,
-          ...treeLinkedFolder(db, treeId),
-          hiddenFolders,
-          attachmentFolders,
-          grants: treeGrants(db, treeId),
-        },
-        {systemPromptText: systemPrompt.text, copy}
-      )
+      const started = startReply({
+        treeId,
+        replyId: reply.id,
+        model: picked,
+        text,
+        systemPrompt,
+        permissionMode: mode,
+        session,
+        hostThread,
+        copy,
+      })
 
       onTurnsChanged(treeId)
       publish({type: 'LAST_MODEL_CHANGED', model: picked})
@@ -261,64 +241,36 @@ export function createTurns({
       if (!recovered) return null
 
       const {systemPrompt, text, promptId, session} = recovered
-      const {provider, model} = retryWith ?? recovered
+      const runsOn: ModelChoice = retryWith ?? recovered
+      const {provider} = runsOn
 
       refuseUnretryable(hosts, provider)
 
-      const {thread, subagentIds, attachments, attachmentFolders} =
-        withAttachments(
-          db,
-          threadTo(
-            db,
-            treeId,
-            recovered.parentReplyId,
-            {provider, model},
-            listedModels
-          ),
-          {provider, promptId, treeId, attachmentDirs}
-        )
+      const hostThread = withAttachments(
+        db,
+        threadTo(db, treeId, recovered.parentReplyId, runsOn, listedModels),
+        {provider, promptId, treeId, attachmentDirs}
+      )
 
-      const copy = workingCopyFor({
-        treeId,
-        replyId,
-        parentReplyId: recovered.parentReplyId,
-        replaced: [replyId],
-      })
+      const copy = workingCopyFor(retryClaim({treeId, replyId}, recovered))
 
       const mode = effectivePermissionMode(db, treeId, permissionMode())
       resetReply(db, replyId, {
         permissionMode: mode,
-        model: {provider, model},
+        model: runsOn,
       })
 
-      const started = startOnHost(
-        provider,
-        {
-          treeId,
-          replyId,
-          model,
-          prompt: {text, attachments, messageId: randomUUID()},
-          vendorProgram: vendorProgramFor(provider),
-          workingCopy: copy.folder,
-          session,
-          thread,
-          subagentIds,
-          compactionSettings: compactionSettingsFor(provider),
-          systemPromptChanged: systemPromptChanged(db, provider, session, {
-            systemPromptId: systemPrompt.id,
-            workingCopyId: copy.id,
-            permissionMode: mode,
-          }),
-          tools: treeTools(db, treeId),
-          permissionMode: mode,
-          ...sandboxFolders,
-          ...treeLinkedFolder(db, treeId),
-          hiddenFolders,
-          attachmentFolders,
-          grants: treeGrants(db, treeId),
-        },
-        {systemPromptText: systemPrompt.text, copy}
-      )
+      const started = startReply({
+        treeId,
+        replyId,
+        model: runsOn,
+        text,
+        systemPrompt,
+        permissionMode: mode,
+        session,
+        hostThread,
+        copy,
+      })
 
       if (retryWith) publish({type: 'LAST_MODEL_CHANGED', model: retryWith})
 
