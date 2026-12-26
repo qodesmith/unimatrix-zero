@@ -56,22 +56,23 @@ it('ends pdf.js’s worker when the PDF can’t be read', async () => {
 it('ends pdf.js’s worker when the PDF is closed while pdf.js reads it', async () => {
   const terminated = served(ONE_PAGE)
   const closing = new AbortController()
-
   const post = Worker.prototype.postMessage
 
-  // Its worker never hears of the PDF, so only the close can end this load.
+  // Its worker is never told to start reading, so only the close can end this.
   vi.spyOn(Worker.prototype, 'postMessage').mockImplementation(function (
     this: Worker,
     message: {action?: string},
     options
   ) {
-    if (message.action === 'GetDocRequest') closing.abort()
+    if (message.action === 'Ready') closing.abort()
     else post.call(this, message, options)
   })
+
   const open = await opener()
 
-  // Pdf.js never settles a load whose worker it ended.
-  void open('/one.pdf', closing.signal)
+  await expect(open('/one.pdf', closing.signal)).rejects.toThrow(
+    /aborted|destroyed/i
+  )
 
   await expect.poll(() => terminated).toHaveBeenCalled()
 })
