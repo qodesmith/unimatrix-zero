@@ -1,13 +1,12 @@
-import type {Bridge} from '@uz/contract/bridge'
-import type {Command} from '@uz/contract/commands'
-import type {AppEvent} from '@uz/contract/events'
+import type {CommandType} from '@uz/contract/commands'
 import type {ProviderStatus} from '@uz/contract/providers'
 
-import {CAPABILITIES} from '#modules/test-providers/main'
-import {DEFAULT_LAYOUT} from '@uz/contract/layout'
-import {DEFAULT_SETTINGS} from '@uz/contract/settings'
-import {PRESETS} from '@uz/contract/system-prompts'
-import {BUILT_IN_THEMES} from '@uz/contract/theme'
+import {
+  fakeBridge,
+  providerStatus,
+  refusing,
+  startingState,
+} from '#modules/test-main/main'
 import {expect, it} from 'vitest'
 import {render} from 'vitest-browser-react'
 import {page} from 'vitest/browser'
@@ -22,22 +21,13 @@ const SIGN_OUT =
 const REMOVE =
   'Removes Claude from this app. Your Trees stay. You can download Claude again later.'
 
-function claudeStatus(changes: Partial<ProviderStatus> = {}): ProviderStatus {
-  return {
-    provider: 'claude',
-    status: 'ready',
-    account,
-    capabilities: CAPABILITIES.claude,
-    sandbox: null,
-    signedOutBy: null,
-    program: null,
-    ...changes,
-  }
+function claudeStatus(changes: Partial<ProviderStatus> = {}) {
+  return providerStatus('claude', {account, ...changes})
 }
 
 interface FakeMainOptions {
   running?: number
-  refuse?: Command['type']
+  refuse?: CommandType
 }
 
 function Tabs() {
@@ -48,69 +38,23 @@ async function renderTabs(
   claude: ProviderStatus,
   {running = 0, refuse}: FakeMainOptions = {}
 ) {
-  const sent: Command[] = []
-  const listeners: ((event: AppEvent) => void)[] = []
-
-  const bridge: Bridge = {
-    send: (async (command: Command) => {
-      sent.push(command)
-
-      if (command.type === refuse) {
-        return {
-          ok: false,
-          error: {
-            code: 'handler-failed',
-            message: 'Claude is busy. Try again.',
-          },
-        }
-      }
-
-      return command.type === 'provider.running-replies'
-        ? {ok: true, value: {count: running}}
-        : {ok: true, value: {}}
-    }) as Bridge['send'],
-    subscribe: listener => {
-      listeners.push(listener)
-      listener({
-        type: 'SNAPSHOT',
-        app: {version: '0.0.0'},
-        replies: [],
-        approvals: [],
-        adminAsks: [],
+  const main = fakeBridge({
+    greeting: () =>
+      startingState({
         providers: [
           claude,
-          {
-            provider: 'chatgpt',
-            status: 'not-connected',
-            account: null,
-            capabilities: null,
-            sandbox: null,
-            signedOutBy: null,
-            program: null,
-          },
+          providerStatus('chatgpt', {status: 'not-connected'}),
         ],
-        models: {claude: [], chatgpt: []},
-        usage: {claude: null, chatgpt: null},
-        lastModel: null,
-        signIn: null,
-        settings: DEFAULT_SETTINGS,
-        systemPrompts: {entries: [...PRESETS]},
-        mcpServers: {entries: []},
-        mcpServerStatus: [],
-        missingPrograms: [],
-        skills: {folders: [], plugins: []},
-        layout: DEFAULT_LAYOUT,
-        themes: BUILT_IN_THEMES,
-        disk: {level: 'ok'},
-        crash: null,
-      })
-
-      return () => undefined
+      }),
+    answers: {
+      'provider.running-replies': () => ({ok: true, value: {count: running}}),
+      'provider.sign-out': () => ({ok: true, value: {}}),
+      'provider.remove': () => ({ok: true, value: {}}),
+      ...refusing(refuse ? [refuse] : [], 'Claude is busy. Try again.'),
     },
-    registerDroppedFile: async () => ({ok: true, id: crypto.randomUUID()}),
-  }
+  })
 
-  globalThis.window.uz = bridge
+  globalThis.window.uz = main
 
   await render(
     <ConnectionsProvider>
@@ -118,15 +62,11 @@ async function renderTabs(
     </ConnectionsProvider>
   )
 
-  function tell(event: AppEvent) {
-    for (const listener of listeners) listener(event)
+  function sentOf(type: CommandType) {
+    return main.sent.filter(command => command.type === type)
   }
 
-  function sentOf(type: Command['type']) {
-    return sent.filter(command => command.type === type)
-  }
-
-  return {sentOf, tell}
+  return {sentOf, tell: main.publish}
 }
 
 const signOut = {type: 'provider.sign-out', provider: 'claude'} as const

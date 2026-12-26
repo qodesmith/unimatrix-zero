@@ -1,18 +1,8 @@
-import type {
-  Command,
-  CommandOutcome,
-  CommandResult,
-  CommandType,
-} from '@uz/contract/commands'
+import type {Answers} from '#modules/test-main/main'
+import type {CommandResult} from '@uz/contract/commands'
 import type {TreeFile, TreeFileDetails} from '@uz/contract/tree-files'
 
-export type TreeFileCommand = Extract<Command, {type: `tree-file${string}`}>
-
-export function isTreeFileCommand(
-  command: Command
-): command is TreeFileCommand {
-  return command.type.startsWith('tree-file')
-}
+const GONE = {ok: false, error: {code: 'not-found', message: 'Gone'}} as const
 
 export function treeFile(
   path: string,
@@ -32,7 +22,7 @@ export type FakeSnapshot = CommandResult<'tree-files.list'>
 export function fakeTreeFiles(
   snapshots: Record<string, FakeSnapshot>,
   fileDetails: Record<string, Partial<TreeFileDetails>> = {}
-) {
+): Answers {
   function describe(fileId: string): TreeFileDetails | null {
     for (const snapshot of Object.values(snapshots)) {
       const file = snapshot.files.find(one => one.id === fileId)
@@ -58,46 +48,25 @@ export function fakeTreeFiles(
     return null
   }
 
-  function answerTreeFile(
-    command: TreeFileCommand
-  ): CommandOutcome<CommandType> {
-    if (command.type === 'tree-files.list') {
-      return {
-        ok: true,
-        value: snapshots[command.replyId] ?? {
-          files: [],
-          onDisk: true,
-          endsThread: true,
-        },
-      }
-    }
+  return {
+    'tree-files.list': ({replyId}) => ({
+      ok: true,
+      value: snapshots[replyId] ?? {files: [], onDisk: true, endsThread: true},
+    }),
+    'tree-files.save-copy': () => ({ok: true, value: {saved: true}}),
+    'tree-files.show': () => ({ok: true, value: {}}),
+    'tree-file.describe': ({fileId}) => {
+      const value = describe(fileId)
 
-    if (command.type === 'tree-files.save-copy') {
-      return {ok: true, value: {saved: true}}
-    }
-
-    if (command.type === 'tree-files.show') return {ok: true, value: {}}
-
-    const details = describe(command.fileId)
-
-    if (!details) {
-      return {ok: false, error: {code: 'not-found', message: 'Gone'}}
-    }
-
-    switch (command.type) {
-      case 'tree-file.describe':
-        return {ok: true, value: details}
-      case 'tree-file.save-copy':
-        return {ok: true, value: {saved: true}}
-      case 'tree-file.thumbnail':
-        return {ok: true, value: {dataUrl: null}}
-      case 'tree-file.open':
-      case 'tree-file.reveal':
-        return {ok: true, value: {}}
-      default:
-        throw new Error('Unknown file command.')
-    }
+      return value ? {ok: true, value} : GONE
+    },
+    'tree-file.save-copy': ({fileId}) =>
+      describe(fileId) ? {ok: true, value: {saved: true}} : GONE,
+    'tree-file.thumbnail': ({fileId}) =>
+      describe(fileId) ? {ok: true, value: {dataUrl: null}} : GONE,
+    'tree-file.open': ({fileId}) =>
+      describe(fileId) ? {ok: true, value: {}} : GONE,
+    'tree-file.reveal': ({fileId}) =>
+      describe(fileId) ? {ok: true, value: {}} : GONE,
   }
-
-  return answerTreeFile
 }

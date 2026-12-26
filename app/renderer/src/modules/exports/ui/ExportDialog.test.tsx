@@ -1,7 +1,7 @@
 import type {ExportTarget} from '../use-export'
-import type {Bridge} from '@uz/contract/bridge'
 import type {Command, CommandOutcome} from '@uz/contract/commands'
 
+import {fakeBridge} from '#modules/test-main/main'
 import {QueryClient, QueryClientProvider} from '@tanstack/react-query'
 import {useState} from 'react'
 import {expect, it, onTestFinished, vi} from 'vitest'
@@ -16,54 +16,35 @@ const REPLY = '00000000-0000-4000-8000-000000000002'
 type Save = CommandOutcome<'export.save'>
 
 function fakeMain(saves: Save[] = [], body = '') {
-  const sent: Command[] = []
+  const main = fakeBridge({
+    answers: {
+      'export.save': () => saves.shift() ?? {ok: true, value: {saved: true}},
+      'export.preview': ({format, includeSystemPrompt}) => {
+        const markdown = `# ${format.kind}${includeSystemPrompt ? ' with System prompt' : ''}\n${body}`
 
-  async function send(
-    command: Command
-  ): Promise<CommandOutcome<Command['type']>> {
-    sent.push(command)
+        return {
+          ok: true,
+          value:
+            format.kind === 'per-thread'
+              ? {
+                  folder: 'Lisbon trip',
+                  files: [
+                    {name: '01 - Three days.md', markdown},
+                    {name: '02 - A week.md', markdown},
+                  ],
+                }
+              : {folder: null, files: [{name: 'Lisbon trip.md', markdown}]},
+        }
+      },
+    },
+  })
 
-    if (command.type === 'export.save') {
-      return saves.shift() ?? {ok: true, value: {saved: true}}
-    }
-
-    if (command.type !== 'export.preview') {
-      return {ok: false, error: {code: 'not-found', message: 'Gone'}}
-    }
-
-    const {format, includeSystemPrompt} = command
-    const markdown = `# ${format.kind}${includeSystemPrompt ? ' with System prompt' : ''}\n${body}`
-
-    return {
-      ok: true,
-      value:
-        format.kind === 'per-thread'
-          ? {
-              folder: 'Lisbon trip',
-              files: [
-                {name: '01 - Three days.md', markdown},
-                {name: '02 - A week.md', markdown},
-              ],
-            }
-          : {folder: null, files: [{name: 'Lisbon trip.md', markdown}]},
-    }
-  }
-
-  const bridge: Bridge = {
-    send: send as Bridge['send'],
-    subscribe: () => () => undefined,
-    registerDroppedFile: async () => ({
-      ok: false,
-      error: {code: 'no-path', message: 'No file'},
-    }),
-  }
-
-  globalThis.window.uz = bridge
+  globalThis.window.uz = main
 
   return {
-    sent,
+    sent: main.sent,
     ofType: <T extends Command['type']>(type: T) =>
-      sent.filter(
+      main.sent.filter(
         (command): command is Extract<Command, {type: T}> =>
           command.type === type
       ),

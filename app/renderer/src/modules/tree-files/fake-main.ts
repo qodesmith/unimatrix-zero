@@ -1,9 +1,7 @@
-import type {Bridge} from '@uz/contract/bridge'
-import type {Command, CommandOutcome, CommandType} from '@uz/contract/commands'
-import type {AppEvent} from '@uz/contract/events'
 import type {Settings} from '@uz/contract/settings'
 import type {TreeFileDetails} from '@uz/contract/tree-files'
 
+import {fakeBridge, refusedWith} from '#modules/test-main/main'
 import {DEFAULT_SETTINGS} from '@uz/contract/settings'
 
 export const treeId = '019ab3c0-5e1f-7000-8000-000000000001'
@@ -48,8 +46,6 @@ export function fakeMain({
   refuses,
   settings,
 }: FakeMainOptions) {
-  const sent: Command[] = []
-
   const listed = {
     id: file.id,
     path: file.path,
@@ -57,53 +53,45 @@ export function fakeMain({
     change: file.change,
   }
 
-  function answer(command: Command): CommandOutcome<CommandType> {
-    if (command.type === 'tree-files.list') {
-      const value = {
-        files: [listed],
-        onDisk: onDisk ?? file.onDisk,
-        endsThread: true,
-      }
-
-      return {ok: true, value}
-    }
-
-    if (command.type === 'tree-file.describe') return {ok: true, value: file}
-
-    if (command.type === 'tree-file.thumbnail') {
-      return {ok: true, value: {dataUrl: thumbnail ?? null}}
-    }
-
-    if (refuses !== undefined) {
-      return {ok: false, error: {code: 'handler-failed', message: refuses}}
-    }
-
-    return command.type.endsWith('save-copy')
-      ? {ok: true, value: {saved: true}}
-      : {ok: true, value: {}}
+  function done() {
+    return refuses === undefined
+      ? ({ok: true, value: {}} as const)
+      : refusedWith(refuses)
   }
 
-  async function send(command: Command) {
-    sent.push(command)
-
-    return answer(command)
+  function savedCopy() {
+    return refuses === undefined
+      ? ({ok: true, value: {saved: true}} as const)
+      : refusedWith(refuses)
   }
 
-  const bridge: Bridge = {
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a test fake: each answer matches its command by hand
-    send: send as Bridge['send'],
-    subscribe: (listener: (event: AppEvent) => void) => {
-      if (settings) {
-        listener({
-          type: 'SETTINGS_CHANGED',
-          settings: {...DEFAULT_SETTINGS, ...settings},
-        })
-      }
-
-      return () => undefined
+  return fakeBridge({
+    greeting: () =>
+      settings
+        ? {
+            type: 'SETTINGS_CHANGED',
+            settings: {...DEFAULT_SETTINGS, ...settings},
+          }
+        : null,
+    answers: {
+      'tree-files.list': () => ({
+        ok: true,
+        value: {
+          files: [listed],
+          onDisk: onDisk ?? file.onDisk,
+          endsThread: true,
+        },
+      }),
+      'tree-file.describe': () => ({ok: true, value: file}),
+      'tree-file.thumbnail': () => ({
+        ok: true,
+        value: {dataUrl: thumbnail ?? null},
+      }),
+      'tree-files.show': done,
+      'tree-files.save-copy': savedCopy,
+      'tree-file.open': done,
+      'tree-file.reveal': done,
+      'tree-file.save-copy': savedCopy,
     },
-    registerDroppedFile: async () => ({ok: true, id: crypto.randomUUID()}),
-  }
-
-  return {...bridge, sent}
+  })
 }

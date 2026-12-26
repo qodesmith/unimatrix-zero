@@ -1,4 +1,3 @@
-import type {Bridge} from '@uz/contract/bridge'
 import type {Command} from '@uz/contract/commands'
 import type {AppEvent} from '@uz/contract/events'
 import type {ApprovalAction} from '@uz/contract/permissions'
@@ -7,13 +6,13 @@ import type {ReactNode} from 'react'
 
 import {ConnectionsProvider} from '#modules/connections/main'
 import {McpServersProvider} from '#modules/mcp-servers/main'
-import {CAPABILITIES} from '#modules/test-providers/main'
+import {
+  fakeBridge,
+  providerStatus,
+  startingState,
+} from '#modules/test-main/main'
 import {TreeFilesProvider} from '#modules/tree-files/main'
 import {QueryClient, QueryClientProvider} from '@tanstack/react-query'
-import {DEFAULT_LAYOUT} from '@uz/contract/layout'
-import {DEFAULT_SETTINGS} from '@uz/contract/settings'
-import {PRESETS} from '@uz/contract/system-prompts'
-import {BUILT_IN_THEMES} from '@uz/contract/theme'
 import {beforeEach, expect, it} from 'vitest'
 import {render} from 'vitest-browser-react'
 
@@ -45,68 +44,18 @@ const reply: Reply = {
   createdAt: '2026-10-19T12:00:00.000Z',
 }
 
-const sent: Command[] = []
+let sent: Command[] = []
 
 let answering: {resolve: () => void} | null = null
 
 function fakeMain() {
-  const listeners = new Set<(event: AppEvent) => void>()
-
-  const bridge: Bridge = {
-    send: (async (command: Command) => {
-      sent.push(command)
-
-      if (command.type === 'tree.turns') {
-        return {ok: true, value: {prompts: [], replies: [reply]}}
-      }
-
-      if (command.type === 'reply.answer-approval') {
-        await new Promise<void>(resolve => {
-          answering = {resolve}
-        })
-
-        return {ok: true, value: {}}
-      }
-
-      return {
-        ok: false,
-        error: {code: 'not-found', message: 'Not in this test'},
-      }
-    }) as Bridge['send'],
-    subscribe: listener => {
-      listeners.add(listener)
-      listener({
-        type: 'SNAPSHOT',
-        app: {version: '0.0.0'},
-        replies: [],
-        approvals: [],
-        adminAsks: [],
+  return fakeBridge({
+    greeting: () =>
+      startingState({
         providers: [
-          {
-            provider: 'claude',
-            status: 'ready',
-            account: null,
-            capabilities: CAPABILITIES.claude,
-            sandbox: null,
-            signedOutBy: null,
-            program: null,
-          },
-          {
-            provider: 'chatgpt',
-            status: 'not-connected',
-            account: null,
-            capabilities: null,
-            sandbox: null,
-            signedOutBy: null,
-            program: null,
-          },
+          providerStatus('claude'),
+          providerStatus('chatgpt', {status: 'not-connected'}),
         ],
-        models: {claude: [], chatgpt: []},
-        usage: {claude: null, chatgpt: null},
-        lastModel: null,
-        signIn: null,
-        settings: DEFAULT_SETTINGS,
-        systemPrompts: {entries: [...PRESETS]},
         mcpServers: {
           entries: [
             {
@@ -121,35 +70,26 @@ function fakeMain() {
             },
           ],
         },
-        mcpServerStatus: [],
-        missingPrograms: [],
-        skills: {folders: [], plugins: []},
-        disk: {level: 'ok'},
-        crash: null,
-        layout: DEFAULT_LAYOUT,
-        themes: BUILT_IN_THEMES,
-      })
+      }),
+    answers: {
+      'tree.turns': () => ({ok: true, value: {prompts: [], replies: [reply]}}),
+      'reply.answer-approval': async () => {
+        await new Promise<void>(resolve => {
+          answering = {resolve}
+        })
 
-      return () => listeners.delete(listener)
+        return {ok: true, value: {}}
+      },
     },
-    registerDroppedFile: async () => ({ok: true, id: crypto.randomUUID()}),
-  }
-
-  function publish(...events: AppEvent[]) {
-    for (const event of events) {
-      for (const listener of listeners) listener(event)
-    }
-  }
-
-  return {...bridge, publish}
+  })
 }
 
 let main = fakeMain()
 
 beforeEach(() => {
-  sent.length = 0
   answering = null
   main = fakeMain()
+  ;({sent} = main)
   globalThis.window.uz = main
 })
 

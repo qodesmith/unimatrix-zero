@@ -1,6 +1,6 @@
-import type {Bridge} from '@uz/contract/bridge'
-import type {Command, CommandOutcome, CommandType} from '@uz/contract/commands'
+import type {CommandOutcome, CommandType} from '@uz/contract/commands'
 
+import {fakeBridge} from '#modules/test-main/main'
 import {expect, it} from 'vitest'
 import {render} from 'vitest-browser-react'
 import {page} from 'vitest/browser'
@@ -10,22 +10,24 @@ import {DiagnosticsSection} from './DiagnosticsSection'
 async function renderSection(
   outcomes: {[T in CommandType]?: CommandOutcome<T>[]} = {}
 ) {
-  const sent: Command[] = []
+  const done = {ok: true, value: {}} as const
 
-  const bridge: Bridge = {
-    send: (async (command: Command) => {
-      sent.push(command)
+  const main = fakeBridge({
+    answers: {
+      'diagnostics.copy': () => outcomes['diagnostics.copy']?.shift() ?? done,
+      'diagnostics.export': () =>
+        outcomes['diagnostics.export']?.shift() ?? {
+          ok: true,
+          value: {saved: true},
+        },
+      'diagnostics.clear': () => outcomes['diagnostics.clear']?.shift() ?? done,
+    },
+  })
 
-      return outcomes[command.type]?.shift() ?? {ok: true, value: {}}
-    }) as Bridge['send'],
-    subscribe: () => () => undefined,
-    registerDroppedFile: async () => ({ok: true, id: crypto.randomUUID()}),
-  }
-
-  globalThis.window.uz = bridge
+  globalThis.window.uz = main
   await render(<DiagnosticsSection />)
 
-  return sent
+  return main.sent
 }
 
 function button(name: string) {

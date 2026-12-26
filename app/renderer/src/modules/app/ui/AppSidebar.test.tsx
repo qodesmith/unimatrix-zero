@@ -1,11 +1,11 @@
 /// <reference types="@vitest/browser-playwright" />
 import type {FakeMain, FakeSnapshot} from '../fake-main'
-import type {Bridge} from '@uz/contract/bridge'
-import type {Command} from '@uz/contract/commands'
+import type {CommandType} from '@uz/contract/commands'
 import type {Tree} from '@uz/contract/trees'
 import type {ChangedFile, Prompt, Reply} from '@uz/contract/turns'
 import type {ReactNode} from 'react'
 
+import {refusedWith, refusing, withAnswers} from '#modules/test-main/main'
 import {SYSTEM_PROMPT_MAX_LENGTH} from '@uz/contract/system-prompts'
 import {
   afterEach,
@@ -963,14 +963,13 @@ describe('deleting a Tree', () => {
     const tree = savedTree({title: 'Busy'})
     const main = fakeMain({trees: [tree]})
     const answered = Promise.withResolvers<void>()
-    globalThis.window.uz = {
-      ...main,
-      send: (async (command: Command) => {
-        if (command.type === 'trees.delete') await answered.promise
+    globalThis.window.uz = withAnswers(main, {
+      'trees.delete': async command => {
+        await answered.promise
 
         return main.send(command)
-      }) as Bridge['send'],
-    }
+      },
+    })
     await render(<App />, {wrapper: FullHeight})
 
     await askToDelete('Busy')
@@ -988,16 +987,9 @@ describe('deleting a Tree', () => {
 
   it('says in its dialog why main refused to delete it, and keeps its row', async () => {
     const main = fakeMain({trees: [savedTree({title: 'Kept'})]})
-    globalThis.window.uz = {
-      ...main,
-      send: (async (command: Command) =>
-        command.type === 'trees.delete'
-          ? {
-              ok: false,
-              error: {code: 'handler-failed', message: 'The disk is full.'},
-            }
-          : main.send(command)) as Bridge['send'],
-    }
+    globalThis.window.uz = withAnswers(main, {
+      'trees.delete': () => refusedWith('The disk is full.'),
+    })
     await render(<App />, {wrapper: FullHeight})
 
     await askToDelete('Kept')
@@ -1366,19 +1358,10 @@ describe('working in a folder', () => {
 
   it('shows main’s refusal in plain words, with nothing to pick', async () => {
     const main = fakeMain({trees: [savedTree({title: 'Draft'})]})
-    globalThis.window.uz = {
-      ...main,
-      send: (async (command: Command) =>
-        command.type === 'tree.work-in-folder'
-          ? {
-              ok: false,
-              error: {
-                code: 'handler-failed',
-                message: 'That folder has too many files.',
-              },
-            }
-          : main.send(command)) as Bridge['send'],
-    }
+    globalThis.window.uz = withAnswers(main, {
+      'tree.work-in-folder': () =>
+        refusedWith('That folder has too many files.'),
+    })
     await render(<App />, {wrapper: FullHeight})
 
     await sidebar().getByRole('button', {name: 'Actions for Draft'}).click()
@@ -1891,16 +1874,15 @@ describe('the Files section', () => {
       snapshots: {...saved.snapshots, ...other.snapshots},
     })
 
-    const {send} = main
+    const holding = withAnswers(main, {
+      'tree-files.list': async command => {
+        if (command.treeId === plans.id) await held.promise
 
-    main.send = (async (command: Command) => {
-      if (command.type === 'tree-files.list' && command.treeId === plans.id) {
-        await held.promise
-      }
+        return main.send(command)
+      },
+    })
 
-      return send(command)
-    }) as Bridge['send']
-    await openTreeOf(main, 'Notes')
+    await openTreeOf(holding, 'Notes')
     await expect.poll(fileRows).toHaveLength(3)
     await fileRow('src/').click()
     await expect.poll(fileRows).toHaveLength(4)
@@ -2043,14 +2025,8 @@ function keepInSync() {
   })
 }
 
-function refusing(main: FakeMain, type: Command['type'], message: string) {
-  globalThis.window.uz = {
-    ...main,
-    send: (async (command: Command) =>
-      command.type === type
-        ? {ok: false, error: {code: 'handler-failed', message}}
-        : main.send(command)) as Bridge['send'],
-  }
+function refuse(main: FakeMain, type: CommandType, message: string) {
+  globalThis.window.uz = withAnswers(main, refusing([type], message))
 }
 
 describe('the folder a Tree works in', () => {
@@ -2109,7 +2085,7 @@ describe('the folder a Tree works in', () => {
 
   it('shows main’s refusal to put a Thread in the folder in plain words', async () => {
     const main = fakeMain(workingInFolder())
-    refusing(
+    refuse(
       main,
       'tree.put-thread-in-folder',
       'The folder can’t change while the AI writes a Reply.'
@@ -2283,7 +2259,7 @@ describe('the folder a Tree works in', () => {
 
   it('shows main’s refusal to stop working in the folder', async () => {
     const main = fakeMain(workingInFolder())
-    refusing(
+    refuse(
       main,
       'tree.stop-working-in-folder',
       'The AI is writing a Reply in this Tree.'

@@ -1,10 +1,7 @@
 import type {AppEvent} from '@uz/contract/events'
 
+import {providerStatus, startingState} from '#modules/test-main/main'
 import {CAPABILITIES} from '#modules/test-providers/main'
-import {DEFAULT_LAYOUT} from '@uz/contract/layout'
-import {DEFAULT_SETTINGS} from '@uz/contract/settings'
-import {PRESETS} from '@uz/contract/system-prompts'
-import {BUILT_IN_THEMES} from '@uz/contract/theme'
 import {expect, it} from 'vitest'
 
 import {
@@ -24,47 +21,12 @@ function fold(events: AppEvent[]) {
   return events.reduce(applyConnectionEvent, NOT_LOADED)
 }
 
-const snapshot: AppEvent = {
-  type: 'SNAPSHOT',
-  app: {version: '1.0.0'},
-  replies: [],
-  approvals: [],
-  adminAsks: [],
+const snapshot = startingState({
   providers: [
-    {
-      provider: 'claude',
-      status: 'not-connected',
-      account: null,
-      capabilities: null,
-      sandbox: null,
-      signedOutBy: null,
-      program: null,
-    },
-    {
-      provider: 'chatgpt',
-      status: 'not-connected',
-      account: null,
-      capabilities: null,
-      sandbox: null,
-      signedOutBy: null,
-      program: null,
-    },
+    providerStatus('claude', {status: 'not-connected'}),
+    providerStatus('chatgpt', {status: 'not-connected'}),
   ],
-  models: {claude: [], chatgpt: []},
-  usage: {claude: null, chatgpt: null},
-  lastModel: null,
-  signIn: null,
-  settings: DEFAULT_SETTINGS,
-  systemPrompts: {entries: [...PRESETS]},
-  mcpServers: {entries: []},
-  mcpServerStatus: [],
-  missingPrograms: [],
-  skills: {folders: [], plugins: []},
-  disk: {level: 'ok'},
-  crash: null,
-  layout: DEFAULT_LAYOUT,
-  themes: BUILT_IN_THEMES,
-}
+})
 
 it('shows every card ready to connect once main has answered', () => {
   const state = fold([snapshot])

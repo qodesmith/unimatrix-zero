@@ -1,10 +1,8 @@
-import type {Command, CommandOutcome, CommandType} from '@uz/contract/commands'
+import type {Answers} from '#modules/test-main/main'
 import type {StorageBreakdown} from '@uz/contract/storage'
 import type {Tree} from '@uz/contract/trees'
 
 import {MIB} from '@uz/contract/sizes'
-
-export type StorageCommand = Extract<Command, {type: `storage.${string}`}>
 
 export interface FakeStorage {
   free?: number
@@ -35,11 +33,10 @@ const NONE: StorageBreakdown = {
 
 const APP_ITSELF = MIB
 
-export function isStorageCommand(command: Command): command is StorageCommand {
-  return command.type.startsWith('storage.')
-}
-
-export function fakeStorage(trees: readonly Tree[], saved: FakeStorage = {}) {
+export function fakeStorage(
+  trees: readonly Tree[],
+  saved: FakeStorage = {}
+): Answers {
   function breakdownOf(treeId: string): StorageBreakdown {
     const set = saved.trees?.[treeId]
 
@@ -68,25 +65,20 @@ export function fakeStorage(trees: readonly Tree[], saved: FakeStorage = {}) {
     }
   }
 
-  return function answer(command: StorageCommand): CommandOutcome<CommandType> {
-    if (command.type === 'storage.overview') {
-      return {ok: true, value: overview()}
-    }
+  return {
+    'storage.overview': () => ({ok: true, value: overview()}),
+    'storage.reveal': ({treeId}) =>
+      trees.some(tree => tree.id === treeId) ? {ok: true, value: {}} : GONE,
+    'storage.figure': ({target}) => {
+      if (target.kind === 'prompt') {
+        const bytes = Math.round(bytesOf(target.treeId) / 3)
 
-    if (command.type === 'storage.reveal') {
-      return trees.some(tree => tree.id === command.treeId)
-        ? {ok: true, value: {}}
-        : GONE
-    }
+        return {ok: true, value: {bytes}}
+      }
 
-    const {target} = command
+      const bytes = target.treeIds.reduce((sum, id) => sum + bytesOf(id), 0)
 
-    if (target.kind === 'prompt') {
-      return {ok: true, value: {bytes: Math.round(bytesOf(target.treeId) / 3)}}
-    }
-
-    const bytes = target.treeIds.reduce((sum, id) => sum + bytesOf(id), 0)
-
-    return {ok: true, value: {bytes}}
+      return {ok: true, value: {bytes}}
+    },
   }
 }

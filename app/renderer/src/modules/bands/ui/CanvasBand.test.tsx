@@ -1,21 +1,19 @@
-import type {Bridge} from '@uz/contract/bridge'
-import type {Command, ReportProblem} from '@uz/contract/commands'
+import type {ReportProblem} from '@uz/contract/commands'
 import type {Crash} from '@uz/contract/diagnostics'
-import type {AppEvent} from '@uz/contract/events'
 import type {ProviderStatus} from '@uz/contract/providers'
 import type {DiskSpace} from '@uz/contract/storage'
 
 import {ConnectionsProvider} from '#modules/connections/main'
 import {SettingsProvider, useSettingsSheet} from '#modules/settings/main'
+import {
+  fakeBridge,
+  providerStatus,
+  startingState,
+} from '#modules/test-main/main'
 import {goOffline, goOnline} from '#modules/test-online/main'
-import {CAPABILITIES} from '#modules/test-providers/main'
 import {Button} from '#shadcn/ui/button'
 import {QueryClient, QueryClientProvider} from '@tanstack/react-query'
-import {DEFAULT_LAYOUT} from '@uz/contract/layout'
-import {DEFAULT_SETTINGS} from '@uz/contract/settings'
 import {GIB} from '@uz/contract/sizes'
-import {PRESETS} from '@uz/contract/system-prompts'
-import {BUILT_IN_THEMES} from '@uz/contract/theme'
 import {beforeEach, expect, it, vi} from 'vitest'
 import {render} from 'vitest-browser-react'
 import {page, userEvent} from 'vitest/browser'
@@ -39,15 +37,11 @@ function claudeStatus(
   status: ProviderStatus['status'],
   signedInAs = account
 ): ProviderStatus {
-  return {
-    provider: 'claude',
+  return providerStatus('claude', {
     status,
     account: signedInAs,
-    capabilities: CAPABILITIES.claude,
-    sandbox: null,
     signedOutBy: status === 'signed-out' ? 'expiry' : null,
-    program: null,
-  }
+  })
 }
 
 function SettingsSheetOpen() {
@@ -69,61 +63,30 @@ async function renderBand(
   crash: Crash | null = null,
   problems: ReportProblem[] = []
 ) {
-  const sent: Command[] = []
-  const listeners: ((event: AppEvent) => void)[] = []
-
-  const bridge: Bridge = {
-    send: (async (command: Command) => {
-      sent.push(command)
-
-      if (command.type === 'reports.problems') {
-        return {ok: true, value: {problems}}
-      }
-
-      return {ok: true, value: null}
-    }) as Bridge['send'],
-    subscribe: listener => {
-      listeners.push(listener)
-      listener({
-        type: 'SNAPSHOT',
-        app: {version: '0.0.0'},
-        replies: [],
-        approvals: [],
-        adminAsks: [],
+  const main = fakeBridge({
+    greeting: () =>
+      startingState({
         providers: [
           claude,
-          {
-            provider: 'chatgpt',
-            status: 'not-connected',
-            account: null,
-            capabilities: null,
-            sandbox: null,
-            signedOutBy: null,
-            program: null,
-          },
+          providerStatus('chatgpt', {status: 'not-connected'}),
         ],
-        models: {claude: [], chatgpt: []},
-        usage: {claude: null, chatgpt: null},
-        lastModel: null,
-        signIn: null,
-        settings: DEFAULT_SETTINGS,
-        systemPrompts: {entries: [...PRESETS]},
-        mcpServers: {entries: []},
-        mcpServerStatus: [],
-        missingPrograms: [],
-        skills: {folders: [], plugins: []},
-        layout: DEFAULT_LAYOUT,
-        themes: BUILT_IN_THEMES,
         disk,
         crash,
-      })
-
-      return () => undefined
+      }),
+    answers: {
+      'reports.preview': () => ({
+        ok: true,
+        value: {text: 'A report', reported: null},
+      }),
+      'reports.problems': () => ({ok: true, value: {problems}}),
+      'provider.connect': () => ({ok: true, value: {}}),
+      'provider.download-again': () => ({ok: true, value: {}}),
+      'sign-in.cancel': () => ({ok: true, value: {}}),
+      'diagnostics.dismiss-crash': () => ({ok: true, value: {}}),
     },
-    registerDroppedFile: async () => ({ok: true, id: crypto.randomUUID()}),
-  }
+  })
 
-  globalThis.window.uz = bridge
+  globalThis.window.uz = main
 
   await render(
     <QueryClientProvider client={new QueryClient()}>
@@ -138,11 +101,7 @@ async function renderBand(
     </QueryClientProvider>
   )
 
-  function tell(event: AppEvent) {
-    for (const listener of listeners) listener(event)
-  }
-
-  return {sent, tell}
+  return {sent: main.sent, tell: main.publish}
 }
 
 it('says the app is offline, and goes once the connection is back', async () => {

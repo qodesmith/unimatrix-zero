@@ -1,6 +1,6 @@
-import type {OwnSkillCommand} from './fake-own-skills'
+import type {Answers} from '#modules/test-main/main'
 import type {FakeSnapshot} from './fake-tree-files'
-import type {Command, CommandOutcome, CommandType} from '@uz/contract/commands'
+import type {CommandOutcome} from '@uz/contract/commands'
 import type {AppEvent} from '@uz/contract/events'
 import type {PluginEntry, Skill, SkillFolderEntry} from '@uz/contract/skills'
 import type {Tree} from '@uz/contract/trees'
@@ -8,48 +8,12 @@ import type {Reply} from '@uz/contract/turns'
 
 import {clashKeys} from '@uz/contract/skills'
 
-import {fakeOwnSkills, isOwnSkillCommand} from './fake-own-skills'
-
-const SKILL_COMMANDS = new Set<CommandType>([
-  'skill-folder.add',
-  'skill-folder.set-on-in-new-trees',
-  'skill-folder.delete',
-  'skills.rescan',
-  'plugin.read',
-  'plugin.add',
-  'plugin.set-on-in-new-trees',
-  'plugin.delete',
-  'plugin.accept-changes',
-  'tree.set-skill',
-  'tree.set-plugin',
-  'tree.set-plugin-skill',
-  'tree.set-own-skill',
-  'tree.own-skills',
-])
-
-type LibraryCommand = Extract<
-  Command,
-  {
-    type:
-      | `skill-folder.${string}`
-      | 'skills.rescan'
-      | `plugin.${string}`
-      | 'tree.set-skill'
-      | 'tree.set-plugin'
-      | 'tree.set-plugin-skill'
-  }
->
-
-export type SkillCommand = LibraryCommand | OwnSkillCommand
-
-export function isSkillCommand(command: Command): command is SkillCommand {
-  return SKILL_COMMANDS.has(command.type)
-}
+import {fakeOwnSkills} from './fake-own-skills'
 
 type ChangeTree = (
   treeId: string,
   edit: (tree: Tree) => Tree
-) => CommandOutcome<CommandType>
+) => CommandOutcome<'tree.open'>
 
 interface FakeSkillsInput {
   folders: SkillFolderEntry[]
@@ -118,19 +82,10 @@ export function fakeSkills({
   publish,
   changeTree,
 }: FakeSkillsInput) {
-  const answerOwn = fakeOwnSkills({
-    folders,
-    plugins,
-    trees,
-    replies,
-    snapshots,
-    changeTree,
-  })
-
   function switchTree(
     treeId: string,
     edit: (tree: Tree) => Tree
-  ): CommandOutcome<CommandType> {
+  ): CommandOutcome<'tree.set-skill'> {
     const found = trees.find(tree => tree.id === treeId)
 
     if (!found) return gone
@@ -196,19 +151,18 @@ export function fakeSkills({
     entries: T[],
     id: string,
     edit: (entry: T) => T
-  ): CommandOutcome<CommandType> {
+  ) {
     const index = entries.findIndex(entry => entry.id === id)
     const found = entries[index]
 
     if (!found) return gone
 
-    const next = edit(found)
-    const value: SkillFolderEntry | PluginEntry = next
+    const value = edit(found)
 
-    entries[index] = next
+    entries[index] = value
     changed()
 
-    return {ok: true, value}
+    return {ok: true, value} as const
   }
 
   function remove(entries: {id: string}[], id: string) {
@@ -261,99 +215,60 @@ export function fakeSkills({
     }
   }
 
-  function answerLibrary(command: LibraryCommand): CommandOutcome<CommandType> {
-    switch (command.type) {
-      case 'skill-folder.add':
-        return {ok: true, value: {entry: null}}
-
-      case 'skill-folder.set-on-in-new-trees':
-        return change(folders, command.id, entry => ({
-          ...entry,
-          onInNewTrees: command.on,
-        }))
-
-      case 'skill-folder.delete':
-        return remove(folders, command.id)
-
-      case 'skills.rescan':
-        return {ok: true, value: library()}
-
-      case 'plugin.read':
-        return {ok: true, value: {found: null}}
-
-      case 'plugin.add':
-        return gone
-
-      case 'plugin.set-on-in-new-trees':
-        return change(plugins, command.id, entry => ({
-          ...entry,
-          onInNewTrees: command.on,
-        }))
-
-      case 'plugin.delete':
-        return remove(plugins, command.id)
-
-      case 'plugin.accept-changes':
-        return change(plugins, command.id, entry => ({
-          ...entry,
-          mcpServers: entry.mcpServers.map(server => ({
-            ...server,
-            toReview: false,
-          })),
-        }))
-
-      case 'tree.set-skill': {
-        const {folderId, name, on} = command
-
-        return switchTree(command.treeId, tree => {
-          const others = tree.folderSkills.filter(
-            ref => ref.folderId !== folderId || ref.name !== name
-          )
-
-          return {
-            ...tree,
-            folderSkills: on ? [...others, {folderId, name}] : others,
-          }
-        })
-      }
-
-      case 'tree.set-plugin':
-        return switchTree(command.treeId, tree =>
-          setPlugin(tree, command.pluginId, command.on)
+  const answers: Answers = {
+    ...fakeOwnSkills({folders, plugins, trees, replies, snapshots, changeTree}),
+    'skill-folder.add': () => ({ok: true, value: {entry: null}}),
+    'skill-folder.set-on-in-new-trees': ({id, on}) =>
+      change(folders, id, entry => ({...entry, onInNewTrees: on})),
+    'skill-folder.delete': ({id}) => remove(folders, id),
+    'skills.rescan': () => ({ok: true, value: library()}),
+    'plugin.read': () => ({ok: true, value: {found: null}}),
+    'plugin.add': () => gone,
+    'plugin.set-on-in-new-trees': ({id, on}) =>
+      change(plugins, id, entry => ({...entry, onInNewTrees: on})),
+    'plugin.delete': ({id}) => remove(plugins, id),
+    'plugin.accept-changes': ({id}) =>
+      change(plugins, id, entry => ({
+        ...entry,
+        mcpServers: entry.mcpServers.map(server => ({
+          ...server,
+          toReview: false,
+        })),
+      })),
+    'tree.set-skill': ({treeId, folderId, name, on}) =>
+      switchTree(treeId, tree => {
+        const others = tree.folderSkills.filter(
+          ref => ref.folderId !== folderId || ref.name !== name
         )
 
-      case 'tree.set-plugin-skill': {
-        const {pluginId, name, on} = command
-        const plugin = plugins.find(each => each.id === pluginId)
+        return {
+          ...tree,
+          folderSkills: on ? [...others, {folderId, name}] : others,
+        }
+      }),
+    'tree.set-plugin': ({treeId, pluginId, on}) =>
+      switchTree(treeId, tree => setPlugin(tree, pluginId, on)),
+    'tree.set-plugin-skill': ({treeId, pluginId, name, on}) => {
+      const plugin = plugins.find(each => each.id === pluginId)
 
-        if (!plugin) return gone
+      if (!plugin) return gone
 
-        return switchTree(command.treeId, tree => {
-          const others = tree.pluginSkills.filter(
-            ref => ref.pluginId !== pluginId || ref.name !== name
-          )
+      return switchTree(treeId, tree => {
+        const others = tree.pluginSkills.filter(
+          ref => ref.pluginId !== pluginId || ref.name !== name
+        )
 
-          return settleWhole(
-            {
-              ...tree,
-              pluginSkills: on ? [...others, {pluginId, name}] : others,
-            },
-            plugin,
-            on
-          )
-        })
-      }
-
-      default:
-        throw new Error('Unknown Skill command.')
-    }
+        return settleWhole(
+          {
+            ...tree,
+            pluginSkills: on ? [...others, {pluginId, name}] : others,
+          },
+          plugin,
+          on
+        )
+      })
+    },
   }
 
-  function answer(command: SkillCommand) {
-    return isOwnSkillCommand(command)
-      ? answerOwn(command)
-      : answerLibrary(command)
-  }
-
-  return {answer, switchServer}
+  return {answers, switchServer}
 }

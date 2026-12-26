@@ -1,9 +1,9 @@
 /* oxlint-disable uz/no-hardcoded-colors -- the colors of a user's Theme file, which the app never draws with directly */
-import type {Bridge} from '@uz/contract/bridge'
 import type {Command} from '@uz/contract/commands'
 import type {Settings} from '@uz/contract/settings'
 import type {Theme, ThemeEntry, ThemeList, ThemeSet} from '@uz/contract/theme'
 
+import {refusedWith, withAnswers} from '#modules/test-main/main'
 import {ThemesProvider} from '#modules/theme/main'
 import {SUMMARY_PROMPTS} from '@uz/contract/summaries'
 import {describe, expect, it} from 'vitest'
@@ -207,16 +207,13 @@ it('keeps a Summary prompt main refused to save in its field, saying why, and sa
   const main = await renderSettings()
   const refusals = ['The disk is full.']
 
-  globalThis.window.uz = {
-    ...main,
-    send: (async (command: Command) => {
+  globalThis.window.uz = withAnswers(main, {
+    'settings.update': async command => {
       const message = refusals.shift()
 
-      return message === undefined
-        ? main.send(command)
-        : {ok: false, error: {code: 'handler-failed', message}}
-    }) as Bridge['send'],
-  }
+      return message === undefined ? main.send(command) : refusedWith(message)
+    },
+  })
   await sections().getByRole('button', {name: 'Chat'}).click()
 
   const group = page.getByRole('group', {name: 'Summary prompts'})
@@ -249,19 +246,15 @@ it('says nothing of a Summary prompt’s refused save once a newer one is saved'
   const refused = Promise.withResolvers<void>()
   let saves = 0
 
-  globalThis.window.uz = {
-    ...main,
-    send: (async (command: Command) => {
+  globalThis.window.uz = withAnswers(main, {
+    'settings.update': async command => {
       if (++saves > 1) return main.send(command)
 
       await refused.promise
 
-      return {
-        ok: false,
-        error: {code: 'handler-failed', message: 'The disk is full.'},
-      }
-    }) as Bridge['send'],
-  }
+      return refusedWith('The disk is full.')
+    },
+  })
   await sections().getByRole('button', {name: 'Chat'}).click()
 
   const group = page.getByRole('group', {name: 'Summary prompts'})

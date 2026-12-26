@@ -1,4 +1,3 @@
-import type {Bridge} from '@uz/contract/bridge'
 import type {Command} from '@uz/contract/commands'
 import type {AppEvent} from '@uz/contract/events'
 import type {Reply, Subagent} from '@uz/contract/turns'
@@ -6,16 +5,18 @@ import type {ReactNode} from 'react'
 import type {Locator} from 'vitest/browser'
 
 import {ConnectionsProvider} from '#modules/connections/main'
+import {
+  fakeBridge,
+  providerStatus,
+  refusedWith,
+  startingState,
+  withAnswers,
+} from '#modules/test-main/main'
 import {goOffline, goOnline} from '#modules/test-online/main'
-import {CAPABILITIES} from '#modules/test-providers/main'
 import {followColorScheme} from '#modules/theme/main'
 import {TreeFilesProvider} from '#modules/tree-files/main'
 import {QueryClient, QueryClientProvider} from '@tanstack/react-query'
 import {EventSchema} from '@uz/contract/events'
-import {DEFAULT_LAYOUT} from '@uz/contract/layout'
-import {DEFAULT_SETTINGS} from '@uz/contract/settings'
-import {PRESETS} from '@uz/contract/system-prompts'
-import {BUILT_IN_THEMES} from '@uz/contract/theme'
 import {afterEach, beforeEach, expect, it, onTestFinished, vi} from 'vitest'
 import {render} from 'vitest-browser-react'
 import {userEvent} from 'vitest/browser'
@@ -50,63 +51,17 @@ const reply: Reply = {
   createdAt: '2026-10-19T12:00:00.000Z',
 }
 
-const sent: Command[] = []
+let sent: Command[] = []
 
 let saved: Reply[] = []
 
 function fakeMain() {
-  const listeners = new Set<(event: AppEvent) => void>()
-
-  const bridge: Bridge = {
-    send: (async (command: Command) => {
-      sent.push(command)
-
-      if (command.type === 'tree.turns') {
-        return {ok: true, value: {prompts: [], replies: [...saved]}}
-      }
-
-      if (command.type === 'image.load') {
-        return {
-          ok: true,
-          value: {
-            dataUrl:
-              'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7',
-          },
-        }
-      }
-
-      return {
-        ok: false,
-        error: {code: 'not-found', message: 'Not in this test'},
-      }
-    }) as Bridge['send'],
-    subscribe: listener => {
-      listeners.add(listener)
-      listener({
-        type: 'SNAPSHOT',
-        app: {version: '0.0.0'},
-        replies: [],
-        approvals: [],
-        adminAsks: [],
+  return fakeBridge({
+    greeting: () =>
+      startingState({
         providers: [
-          {
-            provider: 'claude',
-            status: 'ready',
-            account: null,
-            capabilities: CAPABILITIES.claude,
-            sandbox: null,
-            signedOutBy: null,
-            program: null,
-          },
-          {
-            provider: 'chatgpt',
-            status: 'not-connected',
-            account: null,
-            capabilities: null,
-            sandbox: null,
-            signedOutBy: null,
-            program: null,
-          },
+          providerStatus('claude'),
+          providerStatus('chatgpt', {status: 'not-connected'}),
         ],
         models: {
           claude: [
@@ -120,39 +75,29 @@ function fakeMain() {
           ],
           chatgpt: [],
         },
-        usage: {claude: null, chatgpt: null},
-        lastModel: null,
-        signIn: null,
-        settings: DEFAULT_SETTINGS,
-        systemPrompts: {entries: [...PRESETS]},
-        mcpServers: {entries: []},
-        mcpServerStatus: [],
-        missingPrograms: [],
-        skills: {folders: [], plugins: []},
-        disk: {level: 'ok'},
-        crash: null,
-        layout: DEFAULT_LAYOUT,
-        themes: BUILT_IN_THEMES,
-      })
-
-      return () => listeners.delete(listener)
+      }),
+    answers: {
+      'tree.turns': () => ({
+        ok: true,
+        value: {prompts: [], replies: [...saved]},
+      }),
+      'image.load': () => ({
+        ok: true,
+        value: {
+          dataUrl:
+            'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7',
+        },
+      }),
     },
-    registerDroppedFile: async () => ({ok: true, id: crypto.randomUUID()}),
-  }
-
-  function publish(event: AppEvent) {
-    for (const listener of listeners) listener(event)
-  }
-
-  return {...bridge, publish}
+  })
 }
 
 let main = fakeMain()
 
 beforeEach(() => {
-  sent.length = 0
   saved = []
   main = fakeMain()
+  ;({sent} = main)
   globalThis.window.uz = main
 })
 
@@ -449,19 +394,9 @@ it('shows a remote image as a chip, and loads it through main on a click', async
 })
 
 it('says why an image could not load, and offers to try again', async () => {
-  globalThis.window.uz = {
-    ...main,
-    send: (async (command: Command) =>
-      command.type === 'image.load'
-        ? {
-            ok: false,
-            error: {
-              code: 'handler-failed',
-              message: 'The image could not be loaded (404).',
-            },
-          }
-        : main.send(command)) as Bridge['send'],
-  }
+  globalThis.window.uz = withAnswers(main, {
+    'image.load': () => refusedWith('The image could not be loaded (404).'),
+  })
   const screen = await replay()
 
   await screen.getByRole('button', {name: 'Load'}).click()

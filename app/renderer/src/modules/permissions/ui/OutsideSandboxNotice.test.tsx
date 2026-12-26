@@ -39,7 +39,7 @@ function notice() {
 it('tells the user when an empty drive kept a command they let out from running, and saves that Provider beside those already told, until Got it', async () => {
   const main = await renderNotice({outsideSandboxNoticeShownFor: ['claude']})
 
-  main.emit(blocked)
+  main.publish(blocked)
 
   await expect.element(notice()).toBeVisible()
   expect(main.sent).toEqual([

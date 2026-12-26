@@ -1,12 +1,12 @@
 import type {ArchiveOf} from '../use-archive'
 import type {ArchiveContents} from '@uz/contract/archives'
-import type {Bridge} from '@uz/contract/bridge'
 import type {
   Command,
   CommandOutcome,
   ReportProblem,
 } from '@uz/contract/commands'
 
+import {fakeBridge} from '#modules/test-main/main'
 import {QueryClient, QueryClientProvider} from '@tanstack/react-query'
 import {notEnoughSpace, OWN_FILES_UNREADABLE} from '@uz/contract/archives'
 import {GIB, MIB} from '@uz/contract/sizes'
@@ -60,40 +60,24 @@ function fakeMain(
   contents: CommandOutcome<'archive.contents'>,
   saves: (Save | Promise<Save>)[] = []
 ) {
-  const sent: Command[] = []
+  const main = fakeBridge({
+    answers: {
+      'archive.save': async () =>
+        saves.shift() ?? {ok: true, value: {saved: true}},
+      'archive.contents': () => contents,
+      'reports.preview': () => ({
+        ok: true,
+        value: {text: 'A report', reported: null},
+      }),
+      'reports.problems': () => ({ok: true, value: {problems: [UNREADABLE]}}),
+    },
+  })
 
-  async function send(
-    command: Command
-  ): Promise<CommandOutcome<Command['type']>> {
-    sent.push(command)
-
-    if (command.type === 'archive.save') {
-      return saves.shift() ?? {ok: true, value: {saved: true}}
-    }
-
-    if (command.type === 'archive.contents') return contents
-
-    if (command.type === 'reports.problems') {
-      return {ok: true, value: {problems: [UNREADABLE]}}
-    }
-
-    return {ok: false, error: {code: 'not-found', message: 'Gone'}}
-  }
-
-  const bridge: Bridge = {
-    send: send as Bridge['send'],
-    subscribe: () => () => undefined,
-    registerDroppedFile: async () => ({
-      ok: false,
-      error: {code: 'no-path', message: 'No file'},
-    }),
-  }
-
-  globalThis.window.uz = bridge
+  globalThis.window.uz = main
 
   return {
     ofType: <T extends Command['type']>(type: T) =>
-      sent.filter(
+      main.sent.filter(
         (command): command is Extract<Command, {type: T}> =>
           command.type === type
       ),

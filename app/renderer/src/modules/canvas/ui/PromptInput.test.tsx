@@ -1,9 +1,7 @@
 import type {CanvasState} from '../canvas-context'
 import type {Draft} from '../drafts'
 import type {Attachment} from '@uz/contract/attachments'
-import type {Bridge} from '@uz/contract/bridge'
 import type {Command} from '@uz/contract/commands'
-import type {AppEvent} from '@uz/contract/events'
 import type {
   Model,
   ModelChoice,
@@ -21,6 +19,12 @@ import {ConnectionsProvider} from '#modules/connections/main'
 import {LayoutProvider} from '#modules/layout/main'
 import {SandboxNoticeProvider} from '#modules/permissions/main'
 import {SettingsProvider} from '#modules/settings/main'
+import {
+  fakeBridge,
+  providerStatus,
+  refusedWith,
+  startingState,
+} from '#modules/test-main/main'
 import {goOffline, goOnline} from '#modules/test-online/main'
 import {CAPABILITIES} from '#modules/test-providers/main'
 import {LinkedFolderContext} from '#modules/tree-files/main'
@@ -38,8 +42,6 @@ import {
 } from '@uz/contract/attachments'
 import {DEFAULT_LAYOUT} from '@uz/contract/layout'
 import {DEFAULT_SETTINGS} from '@uz/contract/settings'
-import {PRESETS} from '@uz/contract/system-prompts'
-import {BUILT_IN_THEMES} from '@uz/contract/theme'
 import {useState} from 'react'
 import {expect, it, onTestFinished, vi} from 'vitest'
 import {render} from 'vitest-browser-react'
@@ -75,25 +77,9 @@ const MODELS: Record<ProviderId, Model[]> = {
   chatgpt: [model('gpt-5', 'GPT-5', {isDefault: true})],
 }
 
-const READY: ProviderStatus[] = [
-  {
-    provider: 'claude',
-    status: 'ready',
-    account,
-    capabilities: CAPABILITIES.claude,
-    sandbox: null,
-    signedOutBy: null,
-    program: null,
-  },
-  {
-    provider: 'chatgpt',
-    status: 'ready',
-    account,
-    capabilities: CAPABILITIES.chatgpt,
-    sandbox: null,
-    signedOutBy: null,
-    program: null,
-  },
+const READY = [
+  providerStatus('claude', {account}),
+  providerStatus('chatgpt', {account}),
 ]
 
 function attachedReply(provider: ProviderId, modelId: string): Reply {
@@ -181,8 +167,6 @@ function fakeMain({
   permissionMode = DEFAULT_SETTINGS.permissionMode,
   usage = {claude: null, chatgpt: null},
 }: Setup) {
-  const sent: Command[] = []
-  const listeners: ((event: AppEvent) => void)[] = []
   const sends: Sends = {waiting: [], hold: false, refusal: null}
   const attachments = new Map<string, Attachment>()
 
@@ -216,104 +200,71 @@ function fakeMain({
       await promise
     }
 
-    if (files.refusal !== null) {
-      return {
-        ok: false,
-        error: {code: 'handler-failed', message: files.refusal},
-      }
-    }
+    if (files.refusal !== null) return refusedWith(files.refusal)
 
     const attachment = keep(command)
 
     attachments.set(attachment.id, attachment)
     files.added.push(attachment)
 
-    return {ok: true, value: {attachment}}
+    return {ok: true, value: {attachment}} as const
   }
 
-  const bridge: Bridge = {
-    send: (async (command: Command) => {
-      sent.push(command)
-
-      if (command.type === 'attachment.add') return add(command)
-
-      if (command.type === 'tree.work-in-folder') {
-        return {ok: true, value: {outcome: 'linked'}}
-      }
-
-      if (command.type === 'layout.update') {
-        return {ok: true, value: {...DEFAULT_LAYOUT, ...command.changes}}
-      }
-
-      if (command.type !== 'prompt.send') return {ok: true, value: {}}
-
-      if (sends.hold) {
-        const {promise, resolve} = Promise.withResolvers<undefined>()
-        sends.waiting.push(() => resolve(undefined))
-        await promise
-      }
-
-      if (sends.refusal !== null) {
-        return {
-          ok: false,
-          error: {code: 'handler-failed', message: sends.refusal},
-        }
-      }
-
-      const prompt: Prompt = {
-        id: crypto.randomUUID(),
-        treeId,
-        parentReplyId: command.parentReplyId,
-        text: command.text,
-        attachments: (command.attachmentIds ?? []).flatMap(
-          id => attachments.get(id) ?? []
-        ),
-        userEdit: [],
-        createdAt,
-      }
-
-      return {
-        ok: true,
-        value: {
-          prompt,
-          reply: {
-            ...attachedReply(command.model.provider, command.model.model),
-            promptId: prompt.id,
-            status: 'streaming',
-            content: [],
-          },
-          removed: {promptIds: [], replyIds: []},
-        },
-      }
-    }) as Bridge['send'],
-    subscribe: (listener: (event: AppEvent) => void) => {
-      listeners.push(listener)
-      listener({
-        type: 'SNAPSHOT',
-        app: {version: '0.0.0'},
-        replies: [],
-        approvals: [],
-        adminAsks: [],
+  const main = fakeBridge({
+    greeting: () =>
+      startingState({
         providers,
         models,
         usage,
         lastModel,
-        signIn: null,
         settings: {...DEFAULT_SETTINGS, sendKey, reReadNote, permissionMode},
-        systemPrompts: {entries: [...PRESETS]},
-        mcpServers: {entries: []},
-        mcpServerStatus: [],
-        missingPrograms: [],
-        skills: {folders: [], plugins: []},
-        disk: {level: 'ok'},
-        crash: null,
-        layout: DEFAULT_LAYOUT,
-        themes: BUILT_IN_THEMES,
-      })
+      }),
+    answers: {
+      'attachment.add': add,
+      'provider.connect': () => ({ok: true, value: {}}),
+      'reply.stop': () => ({ok: true, value: {}}),
+      'tree.work-in-folder': () => ({ok: true, value: {outcome: 'linked'}}),
+      'layout.update': ({changes}) => ({
+        ok: true,
+        value: {...DEFAULT_LAYOUT, ...changes},
+      }),
+      'prompt.send': async command => {
+        if (sends.hold) {
+          const {promise, resolve} = Promise.withResolvers<undefined>()
+          sends.waiting.push(() => resolve(undefined))
+          await promise
+        }
 
-      return () => undefined
+        if (sends.refusal !== null) return refusedWith(sends.refusal)
+
+        const prompt: Prompt = {
+          id: crypto.randomUUID(),
+          treeId,
+          parentReplyId: command.parentReplyId,
+          text: command.text,
+          attachments: (command.attachmentIds ?? []).flatMap(
+            id => attachments.get(id) ?? []
+          ),
+          userEdit: [],
+          createdAt,
+        }
+
+        return {
+          ok: true,
+          value: {
+            prompt,
+            reply: {
+              ...attachedReply(command.model.provider, command.model.model),
+              promptId: prompt.id,
+              status: 'streaming',
+              content: [],
+            },
+            removed: {promptIds: [], replyIds: []},
+          },
+        }
+      },
     },
-    registerDroppedFile: async (file: File) => {
+    registerDroppedFile: async file => {
       files.registered.push(file)
 
       if (files.noPath) {
@@ -328,13 +279,9 @@ function fakeMain({
 
       return {ok: true, id}
     },
-  }
+  })
 
-  function publish(event: AppEvent) {
-    for (const listener of listeners) listener(event)
-  }
-
-  return {...bridge, sent, sends, files, publish}
+  return {...main, sends, files}
 }
 
 async function renderInput(setup: Setup = {}) {

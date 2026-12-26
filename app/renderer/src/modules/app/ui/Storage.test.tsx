@@ -1,9 +1,9 @@
 /// <reference types="@vitest/browser-playwright" />
 import type {FakeMain} from '../fake-main'
-import type {Bridge} from '@uz/contract/bridge'
 import type {Command} from '@uz/contract/commands'
 import type {ReactNode} from 'react'
 
+import {refusedWith, withAnswers} from '#modules/test-main/main'
 import {MIB} from '@uz/contract/sizes'
 import {describe, expect, it} from 'vitest'
 import {render} from 'vitest-browser-react'
@@ -23,13 +23,9 @@ async function renderApp(main: FakeMain) {
 }
 
 function neverFigures(main: FakeMain) {
-  globalThis.window.uz = {
-    ...main,
-    send: (async (command: Command) =>
-      command.type === 'storage.figure'
-        ? new Promise(() => {})
-        : main.send(command)) as Bridge['send'],
-  }
+  globalThis.window.uz = withAnswers(main, {
+    'storage.figure': async () => new Promise(() => {}),
+  })
 }
 
 function sentOf<T extends Command['type']>(main: FakeMain, type: T) {
@@ -331,22 +327,16 @@ describe('Settings → Storage', () => {
     const main = fakeMain({trees: [savedTree({title: 'Draft'})]})
     const held = Promise.withResolvers<void>()
     let refused = false
-    globalThis.window.uz = {
-      ...main,
-      send: (async (command: Command) => {
-        if (command.type !== 'storage.overview' || refused) {
-          return main.send(command)
-        }
+    globalThis.window.uz = withAnswers(main, {
+      'storage.overview': async command => {
+        if (refused) return main.send(command)
 
         await held.promise
         refused = true
 
-        return {
-          ok: false,
-          error: {code: 'handler-failed', message: 'The disk can’t be read.'},
-        }
-      }) as Bridge['send'],
-    }
+        return refusedWith('The disk can’t be read.')
+      },
+    })
     await render(<App />, {wrapper: FullHeight})
     await openStorage('Draft')
 
