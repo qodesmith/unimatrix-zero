@@ -225,12 +225,12 @@ function openWindow(db: Database, diagnostics: Diagnostics) {
   const machine = thisMachine(app.getPath('userData'))
 
   const adminCommands = startAdminCommands({
-    arch: machine.arch,
     folder: adminFolderFor(machine),
     system: adminSystemFor(machine, bundle.adminExes),
     ask: async request => adminAsks.ask(request),
     replyAt: folder =>
       replyRunningAt(turns.streaming(), treeFiles.folderOfReply, folder),
+    recordError: error => diagnostics.recordError(error),
   })
 
   const gitTarget = gitTargetFor(machine)

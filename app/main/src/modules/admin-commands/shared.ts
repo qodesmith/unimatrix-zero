@@ -8,6 +8,9 @@ export const DENIED = 'uz-admin: the user said no on the card.'
 export const CLOSED =
   'uz-admin: Unimatrix Zero closed before the command finished.'
 
+export const CANT_REACH =
+  "uz-admin: can't reach Unimatrix Zero, so it can't ask for admin rights. Tell the user to quit and reopen the app."
+
 /** Characters that draw nothing, or reorder the text around them. */
 const HIDDEN = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu
 

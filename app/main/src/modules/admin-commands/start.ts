@@ -13,10 +13,12 @@ import {
   writeWindowsAdmin,
 } from './windows'
 
-export interface AdminStart extends Pick<UnixAdminDeps, 'ask' | 'replyAt'> {
-  arch: string
+export interface AdminStart extends Pick<
+  UnixAdminDeps,
+  'ask' | 'replyAt' | 'recordError'
+> {
   folder: string
-  system: {asks: string} | {windows: {builds: string}}
+  system: {asks: string} | {windows: {builds: string; arch: string}}
 }
 
 async function wait(ms: number) {
@@ -25,7 +27,10 @@ async function wait(ms: number) {
   })
 }
 
-function startUnix({folder, ask, replyAt}: AdminStart, asks: string) {
+function startUnix(
+  {folder, ask, replyAt, recordError}: AdminStart,
+  asks: string
+) {
   const admin = createUnixAdmin({
     asks,
     ask,
@@ -33,21 +38,24 @@ function startUnix({folder, ask, replyAt}: AdminStart, asks: string) {
     run: async run => runAsAdmin(SUDO, run),
     newMark: randomUUID,
     wait,
+    now: Date.now,
+    recordError,
   })
 
+  admin.start()
+
   try {
-    admin.start()
     writeUnixClient(folder, asks)
   } catch (error) {
-    process.stderr.write(`uz-admin can't reach the app: ${String(error)}\n`)
+    process.stderr.write(`uz-admin wasn't written: ${String(error)}\n`)
   }
 
   return admin
 }
 
 function startWindows(
-  {folder, arch, ask, replyAt}: AdminStart,
-  builds: string
+  {folder, ask, replyAt}: AdminStart,
+  {builds, arch}: {builds: string; arch: string}
 ) {
   const pipe = String.raw`\\.\pipe\uz-admin-${randomUUID()}`
   // The copy the AI's commands run sits where they can replace it, so UAC is
@@ -83,7 +91,7 @@ export function startAdminCommands(start: AdminStart) {
   const admin =
     'asks' in start.system
       ? startUnix(start, start.system.asks)
-      : startWindows(start, start.system.windows.builds)
+      : startWindows(start, start.system.windows)
 
   return {
     stop() {

@@ -1,13 +1,15 @@
 import type {AdminAsks} from '#modules/admin-asks/main'
 import type {AdminRun, AdminRunResult} from './as-admin'
+import type {AsksFolderDeps} from './asks-folder'
 
 import fs from 'node:fs'
 import net from 'node:net'
 import path from 'node:path'
 
 import {SUDO} from './as-admin'
-import {ASK_FILES, isAsk} from './client'
-import {CLOSED, DENIED, NO_REPLY, shownCommand} from './shared'
+import {createAsksFolder} from './asks-folder'
+import {ASK_FILES} from './client'
+import {CANT_REACH, CLOSED, DENIED, NO_REPLY, shownCommand} from './shared'
 
 const PROMPT = /\[sudo[^\]]*\][^:]*:\s*/gu
 
@@ -38,8 +40,7 @@ const CLIENT_OPENS_TRIES = 100
 const WRITE_NO_WAIT = fs.constants.O_WRONLY | fs.constants.O_NONBLOCK
 const STILL_THERE_MS = 1000
 
-export interface UnixAdminDeps {
-  asks: string
+export interface UnixAdminDeps extends AsksFolderDeps {
   ask: AdminAsks['ask']
   replyAt: (folder: string) => {treeId: string; replyId: string} | null
   run: (run: AdminRun) => Promise<AdminRunResult>
@@ -79,15 +80,16 @@ function openPipe(file: string) {
 
 export function createUnixAdmin(deps: UnixAdminDeps) {
   const serving = new Map<string, (message: string) => void>()
-  /** An answered ask's folder stays until its client removes it. */
-  const seen = new Set<string>()
-  let watcher: fs.FSWatcher | null = null
-  let stopped = false
 
-  async function openForWrite(file: string) {
+  const asks = createAsksFolder(deps, name => {
+    void serve(name)
+  })
+
+  async function openForWrite(ask: string, name: string) {
     for (let tries = 0; tries < CLIENT_OPENS_TRIES; tries++) {
       try {
-        return openPipe(file)
+        // Its path is read on each try, as the asks folder can move meanwhile.
+        return openPipe(path.join(asks.pathOf(ask), name))
       } catch (error) {
         const noReader =
           error instanceof Error && 'code' in error && error.code === 'ENXIO'
@@ -101,10 +103,10 @@ export function createUnixAdmin(deps: UnixAdminDeps) {
     return null
   }
 
-  async function openPipes(folder: string): Promise<Pipes | null> {
+  async function openPipes(ask: string): Promise<Pipes | null> {
     const [out, err, exit] = await Promise.all(
       [ASK_FILES.out, ASK_FILES.err, ASK_FILES.exit].map(async name =>
-        openForWrite(path.join(folder, name))
+        openForWrite(ask, name)
       )
     )
 
@@ -135,6 +137,8 @@ export function createUnixAdmin(deps: UnixAdminDeps) {
     {out, err}: Pipes,
     gone: AbortSignal
   ): Promise<{code: number; message?: string} | null> {
+    if (asks.isLost()) return {code: 1, message: CANT_REACH}
+
     const reply = deps.replyAt(cwd)
 
     if (!reply) return {code: 1, message: NO_REPLY}
@@ -181,12 +185,11 @@ export function createUnixAdmin(deps: UnixAdminDeps) {
   }
 
   async function serve(name: string) {
-    const folder = path.join(deps.asks, name)
-    const command = readCommand(folder)
-    const pipes = command && (await openPipes(folder))
+    const command = readCommand(asks.pathOf(name))
+    const pipes = command && (await openPipes(name))
 
     if (!pipes) {
-      fs.rmSync(folder, {recursive: true, force: true})
+      fs.rmSync(asks.pathOf(name), {recursive: true, force: true})
 
       return
     }
@@ -218,31 +221,16 @@ export function createUnixAdmin(deps: UnixAdminDeps) {
 
     for (const pipe of [pipes.out, pipes.err, pipes.exit]) pipe.destroy()
 
-    fs.rmSync(folder, {recursive: true, force: true})
-  }
-
-  function scan() {
-    if (stopped) return
-
-    for (const name of fs.readdirSync(deps.asks)) {
-      if (isAsk(name) && !seen.has(name)) {
-        seen.add(name)
-        void serve(name)
-      }
-    }
+    fs.rmSync(asks.pathOf(name), {recursive: true, force: true})
   }
 
   return {
     start() {
-      fs.rmSync(deps.asks, {recursive: true, force: true})
-      fs.mkdirSync(deps.asks, {mode: 0o700})
-      // oxlint-disable-next-line bun/no-unhandled-emitter-errors -- main's `uncaughtException` handler records it in Diagnostics
-      watcher = fs.watch(deps.asks, scan)
+      asks.start()
     },
 
     stop() {
-      stopped = true
-      watcher?.close()
+      asks.stop()
 
       for (const [name, fail] of serving) {
         serving.delete(name)

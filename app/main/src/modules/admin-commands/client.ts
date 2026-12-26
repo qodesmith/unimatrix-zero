@@ -1,7 +1,7 @@
 import {quoted, writeScript} from '#modules/git-wrapper/main'
 import path from 'node:path'
 
-import {CLOSED} from './shared'
+import {CANT_REACH, CLOSED} from './shared'
 
 const ASK = /^ask\.[A-Za-z0-9]+$/
 
@@ -31,25 +31,26 @@ if [ $# -eq 0 ]; then
   exit 2
 fi
 
-not_running() {
-  echo "uz-admin: Unimatrix Zero isn't running, so it can't ask for admin rights." >&2
+cant_reach() {
+  echo ${quoted(CANT_REACH)} >&2
   exit 1
 }
 
 umask 077
-new=$(mktemp -d "$asks/new.XXXXXXXX" 2>/dev/null) || not_running
+new=$(mktemp -d "$asks/new.XXXXXXXX" 2>/dev/null) || cant_reach
 ask="$asks/ask.\${new##*/new.}"
-mkfifo "$new/${ASK_FILES.out}" "$new/${ASK_FILES.err}" "$new/${ASK_FILES.exit}" || not_running
-printf '%s\\0' "$PWD" "$@" >"$new/${ASK_FILES.command}" || not_running
-mv "$new" "$ask" || not_running
+mkfifo "$new/${ASK_FILES.out}" "$new/${ASK_FILES.err}" "$new/${ASK_FILES.exit}" || cant_reach
+printf '%s\\0' "$PWD" "$@" >"$new/${ASK_FILES.command}" || cant_reach
+mv "$new" "$ask" || cant_reach
 trap 'rm -rf "$ask"' EXIT
-cat "$ask/${ASK_FILES.out}" &
-cat "$ask/${ASK_FILES.err}" >&2 &
+cat "$ask/${ASK_FILES.out}" 2>/dev/null &
+cat "$ask/${ASK_FILES.err}" >&2 2>/dev/null &
 code=
-while IFS= read -r code && [ -z "$code" ]; do :; done <"$ask/${ASK_FILES.exit}"
+{ while IFS= read -r code && [ -z "$code" ]; do :; done <"$ask/${ASK_FILES.exit}"; } 2>/dev/null
 wait
 
 if [ -z "$code" ]; then
+  [ -d "$ask" ] || cant_reach
   echo ${quoted(CLOSED)} >&2
   exit 1
 fi
