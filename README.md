@@ -65,6 +65,24 @@ A disable comment carries its reason after `--`, and one that no longer suppress
 
 The rules come with Bun, so a Bun upgrade can add or change them. When you move `.bun-version`, read the release's lint changes and turn on what fits. A new default rule is on until `bunfig.toml` turns it off; `bun lint --no-script --doctor` counts the rules that are on. `bun run lint:code` runs the linter alone, and takes files and flags. The custom rules take their types and helpers from `@oxlint/plugins`. Nothing ties its pin to Bun's version: move it when a custom rule or an anti-slop update needs a newer one.
 
+## Reviewing a PR
+
+```sh
+bun run review-pr 123          # review it, then choose what to post
+bun run review-pr 123 --draft  # only write the draft
+```
+
+It needs `gh` and `claude` logged in, and runs on your Claude subscription. It refuses a PR whose CI hasn't passed, unless you add `--skip-checks`.
+
+1. Agents read the PR side by side, each through one **lens**: correctness, design, interface, performance and accessibility. The last three run only when the PR changes files they judge (`scripts/review-pr-lenses.ts`). Each lens's instructions are in `scripts/review-pr/`.
+2. The script drops a finding that rests on a rule the base branch doesn't hold, and moves one that isn't on a changed line into the review's body.
+3. A different Model tries to prove each finding wrong. Only what survives reaches you.
+4. You keep, drop or edit each finding, then pick approve, request changes or comment. It posts one review as you, and nothing before that.
+
+The agents can read and search a copy of the PR and of the commit it branched from, and nothing else. Rules come from that earlier commit, so a PR can't change how it is reviewed. The PR's code never runs on your machine.
+
+Answers and the draft are kept in `.pr-reviews/<number>/`. Running it again on the same commit reuses them, so a run that hit a usage limit continues where it stopped, and one after `--draft` goes straight to choosing.
+
 ## Releases
 
 The maintainer makes every release on their Mac (ADR 0016), from a clean checkout of a commit on `origin/main`:

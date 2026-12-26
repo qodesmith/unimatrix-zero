@@ -41,6 +41,7 @@
     "codex-protocol": "bun run scripts/codex-protocol.ts",
     "vendor-bump": "bun run scripts/vendor-bump.ts",
     "provider-checks": "bun run scripts/provider-checks.ts",
+    "review-pr": "bun run scripts/review-pr.ts",
     "dev-data:prune": "bun run scripts/dev-data-prune.ts",
     "record-fake-reply": "bun run scripts/record-fake-reply.ts",
     "skills:install": "bun run scripts/install-skills.ts",
