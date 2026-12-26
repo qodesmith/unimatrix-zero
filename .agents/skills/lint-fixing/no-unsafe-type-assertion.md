@@ -1,8 +1,8 @@
-# `typescript/no-unsafe-type-assertion`
+# `@typescript-eslint/no-unsafe-type-assertion`
 
 These three make the lint pass without fixing anything, so leave them out:
 
-- `x!`. A different rule, `typescript/no-non-null-assertion`, fires on it.
+- `x!`. A different rule, `@typescript-eslint/no-non-null-assertion`, fires on it.
 - A type argument that says what a call returns, like `querySelector<HTMLInputElement>()`.
 - A type predicate that does not check what it claims. The rule skips the signature, so a `value is T` that returns `true` is never caught.
 

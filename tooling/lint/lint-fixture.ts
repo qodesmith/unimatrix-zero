@@ -42,6 +42,7 @@ export function lintFixture(
   rules: readonly string[],
   files: Readonly<Record<string, string>>
 ): Diagnostic[] {
+  // Bun reports real paths, and the temp folder can be a link or a short name.
   const dir = realpathSync.native(mkdtempSync(path.join(tmpdir(), 'uz-lint-')))
 
   writeFileSync(path.join(dir, 'bunfig.toml'), configFor(rules))

@@ -43,6 +43,8 @@ functions = ["clsx", "cn", "cva", "twMerge"]
 stylesheet = "app/renderer/src/styles.css"
 
 [lint]
+# Leave out `typeAware = true`: it turns on a whole recommended set, and a
+# type-aware rule set by name runs without it.
 maxWarnings = 0
 reportUnusedDisableDirectives = "error"
 plugins = [

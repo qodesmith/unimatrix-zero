@@ -4,7 +4,7 @@
 
 Reaching one means the code wants splitting, and the `lint-fixing` skill has the split.
 
-## Parse rather than assert, and derive types from the schema. Enforced by: typescript/no-unsafe-type-assertion, anti-slop/no-runtime-typeof
+## Parse rather than assert, and derive types from the schema. Enforced by: @typescript-eslint/no-unsafe-type-assertion, anti-slop/no-runtime-typeof
 
 - Data that crosses a process boundary is parsed by its Zod schema, and its type derives from that schema ([ADR 0015](../adr/0015-types-derive-from-schemas-ipc-contract.md)).
   A hand-written type that repeats a schema is a second source of truth, and drifts from it.
