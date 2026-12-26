@@ -1,6 +1,7 @@
 #!/bin/sh
-# Installs Unimatrix Zero on a Mac or on Linux:
-#   curl -fsSL https://unimatrixzero.dev/install.sh | sh
+# Installs Unimatrix Zero.
+#   On a Mac:  curl -fsSL https://unimatrixzero.dev/install.sh | sh
+#   On Linux:  wget -qO- https://unimatrixzero.dev/install.sh | sh
 
 set -eu
 
@@ -29,13 +30,39 @@ sha256_of() {
   fi
 }
 
+# Stock Ubuntu has wget and no curl, and a Mac has curl and no wget.
+has_curl() {
+  command -v curl >/dev/null
+}
+
+# Prints the HTTP status, or nothing when the server can’t be reached.
+fetch_manifest() {
+  if has_curl; then
+    curl -sL -o "$work/manifest.json" -w '%{http_code}' "$SITE/manifest.json" || true
+  else
+    wget -nv -S -O "$work/manifest.json" "$SITE/manifest.json" 2>&1 |
+      sed -nE 's/^ *HTTP\/[0-9.]+ ([0-9]+).*/\1/p' | tail -n 1
+  fi
+}
+
+fetch_file() {
+  if has_curl; then
+    curl -fL --progress-bar -o "$2" "$1"
+  else
+    wget -q --show-progress -O "$2" "$1"
+  fi
+}
+
 # Leaves the checked file at $work/$file.
 download() {
-  status=$(curl -sSL -o "$work/manifest.json" -w '%{http_code}' "$SITE/manifest.json") ||
-    fail 'Couldn’t reach unimatrixzero.dev. Check your internet connection, then try again.'
+  has_curl || command -v wget >/dev/null ||
+    fail 'This script needs curl or wget. Install one of them, then try again.'
+
+  status=$(fetch_manifest)
 
   case $status in
     200) ;;
+    '' | 000) fail 'Couldn’t reach unimatrixzero.dev. Check your internet connection, then try again.' ;;
     404) fail 'Unimatrix Zero isn’t ready to download yet. Try again later.' ;;
     *) fail "unimatrixzero.dev isn’t working right now (error $status). Try again later." ;;
   esac
@@ -49,7 +76,7 @@ download() {
   fi
 
   echo 'Downloading Unimatrix Zero…'
-  curl -fL --progress-bar -o "$work/$file" "$RELEASES/$tag/$file" ||
+  fetch_file "$RELEASES/$tag/$file" "$work/$file" ||
     fail 'The download stopped before it finished. Try again.'
 
   if [ "$(sha256_of "$work/$file")" != "$expected" ]; then
@@ -98,9 +125,15 @@ install_linux() {
   download
 
   bin="$HOME/.local/bin"
-  menu="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
-  mkdir -p "$bin" "$menu"
+  data="${XDG_DATA_HOME:-$HOME/.local/share}"
+  mkdir -p "$bin" "$data/applications" "$data/icons" "$data/mime/packages"
   chmod +x "$work/$file"
+
+  # The app works without its icon and file type, so neither stops the install.
+  (cd "$work" && "./$file" --appimage-extract usr/share >/dev/null 2>&1) || true
+  shared="$work/squashfs-root/usr/share"
+  cp -R "$shared/icons/hicolor" "$data/icons/" 2>/dev/null || true
+  cp "$shared/mime/packages/unimatrix-zero.xml" "$data/mime/packages/" 2>/dev/null || true
 
   # A move within one disk, so a running copy keeps its own file.
   staged="$bin/.unimatrix-zero-new"
@@ -108,14 +141,20 @@ install_linux() {
   mv -f "$staged" "$bin/unimatrix-zero"
   staged=
 
-  cat >"$menu/unimatrix-zero.desktop" <<ENTRY
+  cat >"$data/applications/unimatrix-zero.desktop" <<ENTRY
 [Desktop Entry]
 Type=Application
 Name=Unimatrix Zero
 Exec="$bin/unimatrix-zero" %U
+Icon=unimatrix-zero
 Terminal=false
 Categories=Utility;
+MimeType=application/x-unimatrix-zero-archive;
+StartupWMClass=unimatrix-zero
 ENTRY
+
+  update-mime-database "$data/mime" >/dev/null 2>&1 || true
+  update-desktop-database "$data/applications" >/dev/null 2>&1 || true
 
   echo 'Unimatrix Zero is installed. Open it from your apps menu.'
 }

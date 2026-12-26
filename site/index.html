@@ -146,9 +146,23 @@
               <li>
                 In <b>Files</b>, right-click the file you downloaded and choose
                 <b>Properties</b>.
+                <img
+                  src="/first-launch/linux-menu.png"
+                  width="300"
+                  height="300"
+                  loading="lazy"
+                  alt="The right-click menu in Files, with Properties at the bottom."
+                />
               </li>
               <li>
                 Turn on <b>Executable as Program</b>, and close the window.
+                <img
+                  src="/first-launch/linux-executable.png"
+                  width="320"
+                  height="403"
+                  loading="lazy"
+                  alt="The file’s Properties, with the switch Executable as Program turned on at the bottom."
+                />
               </li>
               <li>Double-click the file. The app opens.</li>
             </ol>
@@ -168,11 +182,14 @@
       <section id="terminal">
         <h2>Using a terminal?</h2>
         <p>
-          On a Mac or on Linux, this command installs Unimatrix Zero without the
+          On a Mac or on Linux, one command installs Unimatrix Zero without the
           steps above. It checks the download first, and running it again
           installs the newest version.
         </p>
+        <h3>On a Mac</h3>
         <pre><code>curl -fsSL https://unimatrixzero.dev/install.sh | sh</code></pre>
+        <h3>On Linux</h3>
+        <pre><code>wget -qO- https://unimatrixzero.dev/install.sh | sh</code></pre>
         <p>
           You can <a href="/install.sh">read the script</a> before you run it.
           On Linux it puts the app in <code>~/.local/bin</code> and adds it to

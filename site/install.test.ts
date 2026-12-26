@@ -16,12 +16,22 @@ interface Computer {
   machine: string
   arm64?: boolean
   appOpen?: boolean
+  noCurl?: boolean
+}
+
+const SYSTEM_TOOLS =
+  'sh cat cp mv rm mkdir mktemp sed tr cut tail chmod basename sha256sum shasum'
+
+function pathTo(tool: string) {
+  return ['/bin', '/usr/bin']
+    .map(folder => path.join(folder, tool))
+    .find(file => fs.existsSync(file))
 }
 
 const MAC = {system: 'Darwin', machine: 'x86_64', arm64: true}
 const UBUNTU = {system: 'Linux', machine: 'x86_64'}
 
-function computer({system, machine, arm64, appOpen}: Computer) {
+function computer({system, machine, arm64, appOpen, noCurl}: Computer) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'uz-install-'))
   const home = path.join(root, 'home with space')
   const bin = path.join(root, 'bin')
@@ -40,9 +50,26 @@ function computer({system, machine, arm64, appOpen}: Computer) {
   tool('uname', `case $1 in -s) echo ${system} ;; -m) echo ${machine} ;; esac`)
   tool('sysctl', arm64 ? 'echo 1' : 'exit 1')
   tool('pgrep', appOpen ? 'exit 0' : 'exit 1')
-  tool(
-    'curl',
-    `for last; do :; done
+
+  if (noCurl) {
+    for (const name of SYSTEM_TOOLS.split(' ')) {
+      const full = pathTo(name)
+
+      if (full !== undefined) tool(name, `exec ${full} "$@"`)
+    }
+
+    tool(
+      'wget',
+      `for last; do :; done
+out=; headers=/dev/null; while [ $# -gt 0 ]; do [ "$1" != -O ] || out=$2; [ "$1" != -S ] || headers=/dev/stderr; shift; done
+from="${web}/$(basename "$last")"
+if [ -e "$from" ]; then echo '  HTTP/1.1 200 OK' > "$headers"; cp "$from" "$out"
+else echo '  HTTP/1.1 404 Not Found' > "$headers"; exit 8; fi`
+    )
+  } else
+    tool(
+      'curl',
+      `for last; do :; done
 out=; while [ $# -gt 0 ]; do [ "$1" != -o ] || out=$2; shift; done
 echo "$last" >> "${root}/fetched"
 from="${web}/$(basename "$last")"
@@ -50,7 +77,7 @@ case $last in
   */manifest.json) if [ -e "$from" ]; then cp "$from" "$out"; printf 200; else printf 404; fi ;;
   *) cp "$from" "$out" ;;
 esac`
-  )
+    )
   tool(
     'hdiutil',
     `echo "$1" >> "${root}/disk"
@@ -91,13 +118,13 @@ mkdir "$2/Unimatrix Zero.app" && cp "$3" "$2/Unimatrix Zero.app/from"`
         .readFileSync(SCRIPT, 'utf8')
         .replace('folder=/Applications', `folder="${root}/no-applications"`)
 
-      const {status, stdout, stderr} = spawnSync('sh', {
+      const {status, stdout, stderr} = spawnSync('/bin/sh', {
         input: script,
         encoding: 'utf8',
         env: {
           HOME: home,
           TMPDIR: path.join(root, 'tmp'),
-          PATH: `${bin}${path.delimiter}${process.env.PATH}`,
+          PATH: noCurl ? bin : `${bin}${path.delimiter}${process.env.PATH}`,
         },
       })
 
@@ -134,6 +161,14 @@ const it = test.extend<{on: typeof computer}>({
   },
 })
 
+const APP_IMAGE = `#!/bin/sh
+if [ "$1" = --appimage-extract ]; then
+  mkdir -p squashfs-root/usr/share/icons/hicolor squashfs-root/usr/share/mime/packages
+  echo icon > squashfs-root/usr/share/icons/hicolor/unimatrix-zero.png
+  echo type > squashfs-root/usr/share/mime/packages/unimatrix-zero.xml
+else echo started "$1"; fi
+`
+
 const APP = 'Applications/Unimatrix Zero.app/from'
 
 describe.skipIf(process.platform === 'win32')('install.sh', () => {
@@ -167,21 +202,41 @@ describe.skipIf(process.platform === 'win32')('install.sh', () => {
     expect(at.read(APP)).toBeNull()
   })
 
-  it('installs a runnable AppImage and a menu entry on Linux', ({on}) => {
-    const at = on(UBUNTU)
-    at.release({[LINUX]: '#!/bin/sh\necho started "$1"\n'})
+  it.for([
+    ['curl', UBUNTU],
+    ['only wget', {...UBUNTU, noCurl: true}],
+  ] as const)(
+    'installs a runnable AppImage, its menu entry, icon and file type on Linux with %s',
+    ([, kind], {on}) => {
+      const at = on(kind)
+      at.release({[LINUX]: APP_IMAGE})
 
-    expect(at.install()).toMatchObject({status: 0, stderr: ''})
+      expect(at.install()).toMatchObject({status: 0, stderr: ''})
 
-    const app = path.join(at.home, '.local/bin/unimatrix-zero')
+      const app = path.join(at.home, '.local/bin/unimatrix-zero')
+      const share = '.local/share'
 
-    expect(spawnSync(app, ['it'], {encoding: 'utf8'}).stdout).toBe(
-      'started it\n'
-    )
-    expect(
-      at.read('.local/share/applications/unimatrix-zero.desktop')
-    ).toContain(`\nExec="${app}" `)
-    expect(at.leftovers()).toEqual([])
+      expect(spawnSync(app, ['it'], {encoding: 'utf8'}).stdout).toBe(
+        'started it\n'
+      )
+      expect(at.read(`${share}/applications/unimatrix-zero.desktop`)).toContain(
+        `\nExec="${app}" `
+      )
+      expect(at.read(`${share}/icons/hicolor/unimatrix-zero.png`)).toBe(
+        'icon\n'
+      )
+      expect(at.read(`${share}/mime/packages/unimatrix-zero.xml`)).toBe(
+        'type\n'
+      )
+      expect(at.leftovers()).toEqual([])
+    }
+  )
+
+  it('says the app isn’t ready when wget finds no manifest', ({on}) => {
+    expect(on({...UBUNTU, noCurl: true}).install()).toMatchObject({
+      status: 1,
+      stderr: 'Unimatrix Zero isn’t ready to download yet. Try again later.\n',
+    })
   })
 
   it('keeps the installed app when the download doesn’t match', ({on}) => {
