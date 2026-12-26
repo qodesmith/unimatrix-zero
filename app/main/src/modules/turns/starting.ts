@@ -24,14 +24,12 @@ import {
 } from './rows'
 import {hostUserEdit} from './thread'
 
-/** What send and Retry each work out their own way. */
 interface StartingReply {
   treeId: string
   replyId: string
   model: ModelChoice
   text: string
   systemPrompt: TreeSystemPrompt
-  /** The mode saved on the Reply, never read again: the Tree's can change. */
   permissionMode: PermissionMode
   session: ReplyRequest['session']
   hostThread: HostThread
@@ -136,7 +134,6 @@ export function createStarting({
     return savedReply(db, request.replyId)
   }
 
-  /** Call once the Reply's row is saved: the request is worked out from it. */
   function startReply({
     treeId,
     replyId,
