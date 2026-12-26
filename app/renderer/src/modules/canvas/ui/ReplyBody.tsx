@@ -1,7 +1,7 @@
 import type {Reply} from '@uz/contract/turns'
 import type {Ref} from 'react'
 
-import {ReplyView, useReply} from '#modules/turns/main'
+import {ReplyView, useReplyStatus} from '#modules/turns/main'
 import {cn} from 'cn'
 import {ChevronRightIcon} from 'lucide-react'
 import {useRef} from 'react'
@@ -21,7 +21,7 @@ const REPLY_COPY = 'size-6 text-muted-foreground'
 
 export function ReplyBody({reply}: {reply: Reply}) {
   const {index, limitTurnHeight, expandedTurnIds, toggleExpanded} = useCanvas()
-  const {status} = useReply(reply)
+  const status = useReplyStatus(reply)
   const bottomChatButton = useRef<HTMLButtonElement>(null)
 
   return (

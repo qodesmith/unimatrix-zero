@@ -1,4 +1,4 @@
-import type {ExportSource, Exports} from '#modules/exports/main'
+import type {Exports, ExportSource} from '#modules/exports/main'
 import type {ProviderHosts} from '#modules/provider-hosts/main'
 import type {SettingsStore} from '#modules/settings/main'
 import type {Desktop} from '#modules/tree-files/main'
@@ -19,7 +19,7 @@ import {
   saving,
   threadTurns,
 } from '#modules/exports/main'
-import {PROVIDER_NAMES, concreteId, modelName} from '@uz/contract/providers'
+import {concreteId, modelName, PROVIDER_NAMES} from '@uz/contract/providers'
 import {summaryPrompt} from '@uz/contract/summaries'
 import fs from 'node:fs/promises'
 

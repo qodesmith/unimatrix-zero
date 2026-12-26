@@ -2,7 +2,7 @@ import type {TreeIndex} from './tree'
 import type {Reply} from '@uz/contract/turns'
 
 import {useSettings} from '#modules/settings/main'
-import {useReply, useReplyRun} from '#modules/turns/main'
+import {useReplyRun, useReplyStatus} from '#modules/turns/main'
 import {useEffect} from 'react'
 
 import {escapeTakenElsewhere} from './dialog-open'
@@ -29,15 +29,13 @@ export function useEscapeStops({
 }: EscapeStops) {
   const replyId = replyInView(chatOpen, chatEnd, activeReplyId)
 
-  const shown = useReply(
+  const status = useReplyStatus(
     replyId === null ? null : (index.replyById.get(replyId) ?? null)
   )
 
-  const status = shown?.status
-
   const streaming = status === 'streaming' ? replyId : null
   const {stop} = useReplyRun(treeId, streaming)
-  const {escStopsReply} = useSettings()
+  const escStopsReply = useSettings(settings => settings.escStopsReply)
   const armed = streaming !== null && escStopsReply
 
   useEffect(() => {

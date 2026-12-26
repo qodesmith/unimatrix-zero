@@ -6,8 +6,7 @@ import {bridge} from '#modules/bridge/main'
 import {shrunkImage} from './shrink-image'
 
 export type AddOutcome =
-  | {ok: true; attachment: Attachment}
-  | {ok: false; error: string}
+  {ok: true; attachment: Attachment} | {ok: false; error: string}
 
 type AddedFile = Extract<Command, {type: 'attachment.add'}>['file']
 

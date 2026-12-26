@@ -1,6 +1,6 @@
 import type {AfterPackContext, Configuration} from 'electron-builder'
 
-import {Arch, Platform, build} from 'electron-builder'
+import {Arch, build, Platform} from 'electron-builder'
 import {spawnSync} from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -14,11 +14,11 @@ import {
   MANIFEST_FILE,
 } from '../src/modules/bundle-files/main'
 import {
-  TEST_PRIVATE_KEY,
   buildBundle,
   infoIn,
   manifestFor,
   signBundle,
+  TEST_PRIVATE_KEY,
   writeManifest,
 } from './bundle'
 import {flipAllFuses} from './fuses'

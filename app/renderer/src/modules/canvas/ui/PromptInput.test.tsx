@@ -24,17 +24,17 @@ import {SettingsProvider} from '#modules/settings/main'
 import {goOffline, goOnline} from '#modules/test-online/main'
 import {CAPABILITIES} from '#modules/test-providers/main'
 import {LinkedFolderContext} from '#modules/tree-files/main'
-import {TreesContext} from '#modules/trees/main'
+import {createTreesStore, TreesContext} from '#modules/trees/main'
 import {LiveReplies} from '#modules/turns/main'
 import {QueryClient, QueryClientProvider} from '@tanstack/react-query'
 import {fromPartial} from '@total-typescript/shoehorn'
 import {
-  ATTACHMENTS_PER_PROMPT,
   ATTACHMENT_SIZE_LIMIT,
   AttachmentMediaTypeSchema,
+  ATTACHMENTS_PER_PROMPT,
+  attachmentUrl,
   INLINE_IMAGE_PIXELS,
   INLINE_TEXT_SIZE_LIMIT,
-  attachmentUrl,
 } from '@uz/contract/attachments'
 import {DEFAULT_LAYOUT} from '@uz/contract/layout'
 import {DEFAULT_SETTINGS} from '@uz/contract/settings'
@@ -356,7 +356,9 @@ async function renderInput(setup: Setup = {}) {
     systemPromptId,
   })
 
-  const trees = [fromPartial<Tree>({id: treeId, permissionMode: treeMode})]
+  const trees = createTreesStore([
+    fromPartial<Tree>({id: treeId, permissionMode: treeMode}),
+  ])
 
   function Providers({children}: {children: ReactNode}) {
     return (

@@ -3,7 +3,7 @@ import type {McpServerDraft, McpServerEntry} from '@uz/contract/mcp-servers'
 
 import {isDeepStrictEqual} from 'node:util'
 
-import {NotFoundError, found} from './not-found'
+import {found, NotFoundError} from './not-found'
 import {settlePluginWhole} from './skills'
 
 type McpServerCommand = `mcp-server.${string}` | 'tree.set-mcp-server'

@@ -10,9 +10,7 @@ export type SummaryRunState =
   | {status: 'failed'}
 
 export type SummaryRunEvent =
-  | {type: 'stopAsked'}
-  | {type: 'answered'}
-  | {type: 'failed'}
+  {type: 'stopAsked'} | {type: 'answered'} | {type: 'failed'}
 
 export const initialSummaryRun: SummaryRunState = {status: 'running'}
 

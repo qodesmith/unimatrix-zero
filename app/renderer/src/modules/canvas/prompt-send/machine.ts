@@ -3,14 +3,10 @@ import type {Transitions} from '#modules/state-machine/main'
 import {machine} from '#modules/state-machine/main'
 
 export type PromptSendState =
-  | {status: 'idle'}
-  | {status: 'sending'}
-  | {status: 'refused'; error: string}
+  {status: 'idle'} | {status: 'sending'} | {status: 'refused'; error: string}
 
 export type PromptSendEvent =
-  | {type: 'submitted'}
-  | {type: 'sent'}
-  | {type: 'refused'; error: string}
+  {type: 'submitted'} | {type: 'sent'} | {type: 'refused'; error: string}
 
 export const initialPromptSend: PromptSendState = {status: 'idle'}
 

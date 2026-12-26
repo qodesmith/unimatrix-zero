@@ -8,10 +8,10 @@ import {parseArgs} from 'node:util'
 import {BUNDLE_INFO, MANIFEST_FILE} from '../src/modules/bundle-files/main'
 import {readLaunches} from '../src/modules/launches/main'
 import {
-  TEST_PRIVATE_KEY,
   infoIn,
   manifestFor,
   signBundle,
+  TEST_PRIVATE_KEY,
   writeManifest,
 } from './bundle'
 
@@ -185,6 +185,8 @@ const app = spawn(executable, [], {
   stdio: ['ignore', 'inherit', 'inherit'],
   detached: process.platform !== 'win32',
 })
+
+app.on('error', error => fail(`the app didn’t start: ${error.message}`))
 
 function stop() {
   if (app.exitCode !== null || app.pid === undefined) return

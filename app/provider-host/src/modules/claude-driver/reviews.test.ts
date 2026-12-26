@@ -37,7 +37,71 @@ function denied(fields: Partial<SDKPermissionDeniedMessage>) {
   })
 }
 
-it('shows a refusal by Claude’s Reviewer as declined by the Reviewer at its tool call, with the category it names, and says nothing of a call it lets through', () => {
+type Entry = {id: number} | ReturnType<typeof decided>
+
+function finished(
+  meta: Entry[] | Record<string, string>,
+  parent: string | null = null
+) {
+  const message = {
+    type: 'user' as const,
+    parent_tool_use_id: parent,
+    message: {content: [{type: 'tool_result' as const, tool_use_id: 'w'}]},
+    tool_result_meta: meta,
+  }
+
+  return fromPartial<SDKMessage>(message)
+}
+
+function decided(decision: string, reasonType: string) {
+  return {
+    id: 'w',
+    permission_decision: {
+      decision,
+      source: 'config',
+      reason_type: reasonType,
+    },
+  }
+}
+
+it('shows a call Claude’s Reviewer let through as approved at its tool call, with no reason, past an entry it can’t read', () => {
+  const reviews = createClaudeReviews({...ids, workingCopy: '/tree'})
+  const outside = path.resolve('/elsewhere/a.txt')
+  reviews.seen(writing('w', outside))
+
+  expect(
+    reviews.seen(finished([{id: 7}, decided('accept', 'classifier')]))
+  ).toEqual([
+    {
+      ...ids,
+      type: 'REVIEW_STARTED',
+      reviewId: 'w',
+      toolCallId: 'w',
+      action: {kind: 'edit', paths: [outside], inTreeFiles: false},
+    },
+    {
+      ...ids,
+      type: 'REVIEW_FINISHED',
+      reviewId: 'w',
+      decision: 'approved',
+      reason: null,
+    },
+  ])
+})
+
+it.each([
+  ['the mode allowed', [decided('accept', 'mode')], null],
+  ['the Reviewer refused', [decided('reject', 'classifier')], null],
+  ['a Subagent made', [decided('accept', 'classifier')], 'agent-call'],
+  ['claude describes in a shape it can’t read', {w: 'accept'}, null],
+])('shows no approval for a call %s', (_which, meta, parent) => {
+  const reviews = createClaudeReviews({...ids, workingCopy: '/tree'})
+  reviews.seen(writing('w', '/elsewhere/a.txt'))
+
+  expect(reviews.seen(finished(meta, parent))).toEqual([])
+})
+
+it('shows a refusal by Claude’s Reviewer as declined by the Reviewer at its tool call, with the category it names', () => {
   const reviews = createClaudeReviews({...ids, workingCopy: '/tree'})
   const zshenv = path.join(os.homedir(), '.zshenv')
 

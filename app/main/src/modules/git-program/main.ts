@@ -1,6 +1,6 @@
 import type {GitDownloadEvent} from './download/machine'
 import type {AppEvent} from '@uz/contract/events'
-import type {ProgramTarget, getProgramReady} from '@uz/vendor-program'
+import type {getProgramReady, ProgramTarget} from '@uz/vendor-program'
 
 import {NotEnoughSpace, programOf} from '@uz/vendor-program'
 
@@ -11,10 +11,7 @@ import {
 } from './download/machine'
 
 export type GitNews =
-  | 'downloading'
-  | 'download-failed'
-  | 'downloaded'
-  | 'needs-newer-linux'
+  'downloading' | 'download-failed' | 'downloaded' | 'needs-newer-linux'
 
 const GIT_NEWS_EVENTS = {
   downloading: 'SNAPSHOTS_WAITING',

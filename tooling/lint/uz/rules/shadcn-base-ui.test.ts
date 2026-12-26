@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest'
 
-import {codesFor, lintFixture} from '../../lint-fixture'
+import {lintFixture, rulesFor} from '../../lint-fixture'
 
 describe('uz/shadcn-base-ui', () => {
   const diagnostics = lintFixture(['uz/shadcn-base-ui'], {
@@ -20,8 +20,8 @@ describe('uz/shadcn-base-ui', () => {
 
   it('fails a plain <button>, <input>, <select> or <textarea> outside shadcn/ui', () => {
     for (const file of ['Button', 'Input', 'Select', 'Textarea'])
-      expect(codesFor(diagnostics, `src/modules/a/ui/${file}.tsx`)).toEqual([
-        'uz(shadcn-base-ui)',
+      expect(rulesFor(diagnostics, `src/modules/a/ui/${file}.tsx`)).toEqual([
+        'uz/shadcn-base-ui',
       ])
   })
 
@@ -33,6 +33,6 @@ describe('uz/shadcn-base-ui', () => {
       'src/modules/a/dynamic.ts',
       'src/shadcn/ui/dialog.tsx',
     ])
-      expect(codesFor(diagnostics, file)).toEqual(['uz(shadcn-base-ui)'])
+      expect(rulesFor(diagnostics, file)).toEqual(['uz/shadcn-base-ui'])
   })
 })

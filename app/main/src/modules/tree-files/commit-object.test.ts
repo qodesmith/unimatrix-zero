@@ -5,7 +5,7 @@ import path from 'node:path'
 import {afterEach, beforeEach, expect, inject, it, vi} from 'vitest'
 
 import {writeCommit} from './commit-object'
-import {IDENTITY, createGit} from './git'
+import {createGit, IDENTITY} from './git'
 import {removeFolder} from './test-cleanup'
 
 const SECONDS = 1_764_675_000

@@ -2,7 +2,7 @@ import {
   DiagnosticEntrySchema,
   FingerprintSchema,
 } from '#modules/diagnostics/main'
-import {DESCRIPTION_MAX_LENGTH, cleanDescription} from '#modules/reports/main'
+import {cleanDescription, DESCRIPTION_MAX_LENGTH} from '#modules/reports/main'
 import {z} from 'zod'
 
 import {OpenTreeSchema} from './open-tree'

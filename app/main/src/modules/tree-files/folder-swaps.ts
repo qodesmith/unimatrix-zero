@@ -25,7 +25,7 @@ import {createFolderSync} from './folder-sync'
 import {leftOutOf} from './ignored'
 import {heldAfter, snapshotToFill} from './snapshot-rows'
 import {snapshotSize} from './space'
-import {WRITING, saveSwap, undoSwap} from './swap-rows'
+import {saveSwap, undoSwap, WRITING} from './swap-rows'
 import {
   dropSwapSnapshot,
   refuseOverwrites,
@@ -69,6 +69,7 @@ interface FolderSwapsDeps {
   db: Database
   userData: string
   git: Git
+  putFilesBack: (treeId: string) => void
   queue: <T>(treeId: string, work: () => Promise<T>) => Promise<T>
   versioned: (row: WorkingCopyRow) => VersionedFolder
   report: (error: Error) => void
@@ -92,6 +93,7 @@ export function createFolderSwaps({
   db,
   userData,
   git,
+  putFilesBack,
   queue,
   versioned,
   report,
@@ -270,6 +272,8 @@ export function createFolderSwaps({
   }
 
   async function putIn(treeId: string, replyId: string, options: PutOptions) {
+    putFilesBack(treeId)
+
     const folder = folderOrRefuse(db, treeId)
 
     if (!replyRow(db, treeId, replyId)) throw new Error(NO_REPLY)

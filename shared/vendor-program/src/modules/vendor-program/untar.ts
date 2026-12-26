@@ -1,6 +1,7 @@
 import {createReadStream} from 'node:fs'
 import fs from 'node:fs/promises'
 import path from 'node:path'
+import {pipeline} from 'node:stream'
 import {createGunzip} from 'node:zlib'
 
 const BLOCK = 512
@@ -115,7 +116,11 @@ export async function untar(
   folder: string,
   signal: AbortSignal
 ) {
-  const reader = byteReader(createReadStream(archive).pipe(createGunzip()))
+  const unzipped = pipeline(createReadStream(archive), createGunzip(), () => {
+    // Reading `unzipped` throws the same error.
+  })
+
+  const reader = byteReader(unzipped)
   let nextPath: string | null = null
 
   await fs.mkdir(folder, {recursive: true})

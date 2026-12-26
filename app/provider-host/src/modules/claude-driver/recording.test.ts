@@ -7,7 +7,7 @@ import {expect, it} from 'vitest'
 
 import {claudeReplyEnvironment} from './environment'
 import {createRecorder} from './recording'
-import {CONFIG_FOLDER_STAND_IN, RECORDINGS, RecordedLineSchema} from './replay'
+import {CONFIG_FOLDER_STAND_IN, RecordedLineSchema, RECORDINGS} from './replay'
 
 it('holds no email, home folder, temp folder or account id but the stand-ins in a committed recording', () => {
   expect(

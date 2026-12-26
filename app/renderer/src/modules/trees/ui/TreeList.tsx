@@ -20,7 +20,7 @@ import {TreeSortSchema} from '@uz/contract/layout'
 import {ArrowDownUpIcon, FolderPlusIcon, PlusIcon} from 'lucide-react'
 import {useState} from 'react'
 
-import {NO_SELECTION, clicked, withoutGone} from '../selection'
+import {clicked, NO_SELECTION, withoutGone} from '../selection'
 import {arrangeTrees} from '../tree-order'
 import {useTreeDrop} from '../use-tree-drop'
 import {CollectionEntry} from './CollectionEntry'
@@ -56,7 +56,7 @@ export function TreeList({
   onRenameCollection,
   onDeleteCollection,
 }: TreeListProps) {
-  const {treeSort: sort} = useLayout()
+  const sort = useLayout(layout => layout.treeSort)
   const [renamingId, setRenamingId] = useState<string | null>(null)
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set())
   const [picked, setPicked] = useState<Selection>(NO_SELECTION)
@@ -242,7 +242,7 @@ const SORT_LABELS: Record<TreeSort, string> = {
 }
 
 export function TreeSortMenu() {
-  const {treeSort} = useLayout()
+  const treeSort = useLayout(layout => layout.treeSort)
   const updateLayout = useUpdateLayout()
 
   return (

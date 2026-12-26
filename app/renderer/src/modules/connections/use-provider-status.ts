@@ -1,13 +1,11 @@
 import type {ProviderId, ProviderStatus} from '@uz/contract/providers'
 
-import {useSelector} from '@tanstack/react-store'
-
-import {useConnectionsStore} from './use-connections'
+import {useConnectionsState} from './use-connections'
 
 export function useProviderStatus(
   provider: ProviderId
 ): ProviderStatus['status'] | null {
-  return useSelector(useConnectionsStore(), state =>
+  return useConnectionsState(state =>
     state.loaded
       ? (state.statuses.find(status => status.provider === provider)?.status ??
         null)

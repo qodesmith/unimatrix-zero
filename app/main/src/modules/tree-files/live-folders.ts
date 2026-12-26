@@ -212,10 +212,10 @@ export function createLiveFolders({
 
     if (!isShown(treeId, replyId)) return
 
-    if (before === null || before.tree !== tree) {
-      publish({type: 'FOLDER_CHANGED', treeId})
-    } else {
+    if (before?.tree === tree) {
       await ignoreAgain(treeId, replyId)
+    } else {
+      publish({type: 'FOLDER_CHANGED', treeId})
     }
   }
 

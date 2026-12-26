@@ -2,11 +2,11 @@ import type {ModelPick, WantedModel} from './pick-model'
 import type {ProviderId} from '@uz/contract/providers'
 import type {Reply} from '@uz/contract/turns'
 
-import {useConnections} from '#modules/connections/main'
+import {useConnectionsState} from '#modules/connections/main'
 import {useNow} from '#modules/now/main'
 import {modelName} from '@uz/contract/providers'
 
-import {offerFor, pickModel, wantedOf} from './pick-model'
+import {offerFor, pickModel, samePickStatuses, wantedOf} from './pick-model'
 
 const NOT_LOADED: ModelPick = {
   groups: [],
@@ -20,28 +20,33 @@ export function useModelPick(
   picked: WantedModel | null,
   attachedTo: Reply | null
 ): ModelPick {
-  const {state} = useConnections()
+  const loaded = useConnectionsState(state => state.loaded)
+  const lastModel = useConnectionsState(state => state.lastModel)
 
-  if (!state.loaded) return NOT_LOADED
+  const statuses = useConnectionsState(
+    state => state.statuses,
+    samePickStatuses
+  )
+
+  const models = useConnectionsState(state => state.models)
+
+  if (!loaded) return NOT_LOADED
 
   return pickModel({
-    wanted: wantedOf(picked, attachedTo, state.lastModel),
-    statuses: state.statuses,
-    models: state.models,
+    wanted: wantedOf(picked, attachedTo, lastModel),
+    statuses,
+    models,
   })
 }
 
 export function useModelName(provider: ProviderId, id: string) {
-  const {state} = useConnections()
-
-  return modelName(state.models[provider], id)
+  return useConnectionsState(state => modelName(state.models[provider], id))
 }
 
 export function useOffer(limited: ProviderId | null) {
-  const {state} = useConnections()
   const now = useNow()
 
-  if (limited === null || !state.loaded) return null
-
-  return offerFor(limited, state, now)
+  return useConnectionsState(state =>
+    limited === null || !state.loaded ? null : offerFor(limited, state, now)
+  )
 }

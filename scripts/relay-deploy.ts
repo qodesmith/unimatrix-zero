@@ -5,12 +5,12 @@ import {z} from 'zod'
 
 import {cloudflare, keyIsSet, putKey, relayConfig} from './relay-cloudflare.ts'
 import {
-  Bumps,
-  NO_ANSWER,
-  WorkerSettingsSchema,
   answersVerdict,
+  Bumps,
   keptRequests,
+  NO_ANSWER,
   pinVerdict,
+  WorkerSettingsSchema,
   workerUrlOf,
 } from './relay-deploy-checks.ts'
 import {deployFolder, run, runWrangler, step, stop} from './relay-run.ts'

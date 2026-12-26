@@ -5,7 +5,7 @@ import type {ProviderId} from '@uz/contract/providers'
 
 import {bridge} from '#modules/bridge/main'
 import {useUnsandboxed} from '#modules/connections/main'
-import {useLayout, useUpdateLayout} from '#modules/layout/main'
+import {useReadLayout, useUpdateLayout} from '#modules/layout/main'
 import {createContext, use, useEffect, useEffectEvent} from 'react'
 
 import {sandboxLine, sandboxNoticeFor, usesSandbox} from './sandbox-words'
@@ -37,11 +37,15 @@ function useShownNotice() {
 }
 
 function useTell(show: Show) {
-  const {sandboxNoticeShownFor} = useLayout()
+  const readLayout = useReadLayout()
   const update = useUpdateLayout()
 
   return (mode: PermissionMode, among: readonly Unsandboxed[]) => {
-    const told = sandboxNoticeFor(mode, among, sandboxNoticeShownFor)
+    const told = sandboxNoticeFor(
+      mode,
+      among,
+      readLayout().sandboxNoticeShownFor
+    )
 
     if (told === null) return
 

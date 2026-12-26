@@ -4,7 +4,7 @@ import type {SkillClash} from '@uz/contract/skills'
 
 import {clashesWith} from '#modules/skills/main'
 
-import {NotFoundError, found} from './not-found'
+import {found, NotFoundError} from './not-found'
 
 type SkillCommand =
   | `skill-folder.${string}`

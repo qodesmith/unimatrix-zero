@@ -5,7 +5,7 @@ import type {
 } from '@anthropic-ai/claude-agent-sdk'
 import type {ReplyRequest} from '@uz/contract/host'
 
-import {ToolInputSchema, actionOf} from './permissions'
+import {actionOf, ToolInputSchema} from './permissions'
 
 export type ReplyIds = Pick<ReplyRequest, 'treeId' | 'replyId'>
 

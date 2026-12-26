@@ -12,9 +12,9 @@ import type {ProviderId} from '@uz/contract/providers'
 
 import {saving} from '#modules/exports/main'
 import {
+  describeError,
   DiagnosticEntrySchema,
   ExitReasonSchema,
-  describeError,
   renderDiagnostics,
 } from '@uz/contract/diagnostics'
 import {tellsWhatUserWasDoing} from '@uz/contract/reports'

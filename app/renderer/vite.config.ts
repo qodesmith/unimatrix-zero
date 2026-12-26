@@ -1,10 +1,11 @@
 import type {Plugin} from 'vite'
 
+import babel from '@rolldown/plugin-babel'
 import tailwindcss from '@tailwindcss/vite'
-import {KEEP_NAMES, chromeTarget} from '@uz/tooling/vite'
-import react from '@vitejs/plugin-react'
+import {chromeTarget, KEEP_NAMES} from '@uz/tooling/vite'
+import react, {reactCompilerPreset} from '@vitejs/plugin-react'
 import {playwright} from '@vitest/browser-playwright'
-import {readFileSync, readdirSync} from 'node:fs'
+import {readdirSync, readFileSync} from 'node:fs'
 import path from 'node:path'
 import {defineConfig} from 'vite'
 
@@ -56,7 +57,12 @@ function pdfjsAssets(): Plugin {
 
 export default defineConfig({
   root: import.meta.dirname,
-  plugins: [react(), tailwindcss(), pdfjsAssets()],
+  plugins: [
+    react(),
+    babel({presets: [reactCompilerPreset()]}),
+    tailwindcss(),
+    pdfjsAssets(),
+  ],
   resolve: {alias: {clsx: cn, 'tailwind-merge': cn}},
   build: {
     outDir: 'dist',

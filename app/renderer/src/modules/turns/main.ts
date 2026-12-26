@@ -18,7 +18,12 @@ export {replyText} from './reply-text'
 
 export {turnsKey} from './saved-turns'
 
-export {useAwaitingAnswer, useReply, useTreeStreaming} from './use-live-reply'
+export {
+  useAwaitingAnswer,
+  useReply,
+  useReplyStatus,
+  useTreeStreaming,
+} from './use-live-reply'
 
 export {useReplyRun} from './reply-run/use-reply-run'
 

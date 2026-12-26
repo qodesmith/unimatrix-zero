@@ -23,8 +23,7 @@ export type QueryFn = (params: {
 }) => Query
 
 type Input =
-  | {kind: 'prompt'; content: ContentPart[]; uuid: UUID}
-  | {kind: 'end'}
+  {kind: 'prompt'; content: ContentPart[]; uuid: UUID} | {kind: 'end'}
 
 type Blocks = Exclude<SDKUserMessage['message']['content'], string>
 

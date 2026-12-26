@@ -1026,6 +1026,14 @@ function centerOf(element: Element): Point {
   return {x: rect.left + rect.width / 2, y: rect.top + rect.height / 2}
 }
 
+async function press(at: Point) {
+  const mouse = {...at, button: 'left', clickCount: 1} as const
+  await cdp().send('Input.dispatchMouseEvent', {...mouse, type: 'mousePressed'})
+
+  return async () =>
+    cdp().send('Input.dispatchMouseEvent', {...mouse, type: 'mouseReleased'})
+}
+
 async function drag(element: Element, by: Point) {
   const from = centerOf(element)
   const mouse = {button: 'left', clickCount: 1} as const
@@ -1164,9 +1172,7 @@ describe('the sidebar’s width', () => {
 
     await expect.poll(sidebarRight).toBeLessThanOrEqual(0)
 
-    await cdp().send('Animation.enable')
-    await setPlaybackRate(0)
-    onTestFinished(async () => setPlaybackRate(1))
+    await freezeSlides()
     await userEvent.keyboard('{Meta>}b{/Meta}')
 
     await expect.poll(() => flexGrowTransition(sidebarPanel())).toBeDefined()
@@ -1193,9 +1199,40 @@ describe('the sidebar’s width', () => {
     await expect.poll(sidebarRight).toBeLessThanOrEqual(0)
     await userEvent.keyboard('{Meta>}b{/Meta}')
     await expect.poll(sidebarRight).toBe(290)
+    await expect
+      .poll(() => panelGroup(widthHandle()).hasAttribute('data-toggling'))
+      .toBe(false)
 
     await drag(widthHandle(), {x: 110, y: 0})
     expect(canvasLeft()).toBe(400)
+  })
+
+  it('follows a drag at once when its edge is pressed before it finishes sliding open', async () => {
+    await renderApp(fakeMain({layout: {sidebarOpen: false}}))
+    await expect.poll(sidebarRight).toBeLessThanOrEqual(0)
+
+    await freezeSlides()
+    await userEvent.keyboard('{Meta>}b{/Meta}')
+    await holdSlide(sidebarPanel(), 0.999)
+    await expect.poll(sidebarRight).toBeCloseTo(290, 0)
+
+    await drag(widthHandle(), {x: 110, y: 0})
+    expect(canvasLeft()).toBe(400)
+  })
+
+  it('jumps to its full width when its edge is pressed partway through sliding open', async () => {
+    await renderApp(fakeMain({layout: {sidebarOpen: false}}))
+    await expect.poll(sidebarRight).toBeLessThanOrEqual(0)
+
+    await freezeSlides()
+    await userEvent.keyboard('{Meta>}b{/Meta}')
+    await holdSlide(sidebarPanel(), 0.5)
+    await expect.poll(sidebarRight).toBeGreaterThan(0)
+    expect(sidebarRight()).toBeLessThan(289)
+
+    const release = await press(centerOf(widthHandle()))
+    expect(sidebarRight()).toBe(290)
+    await release()
   })
 
   it('opens as wide as it was saved', async () => {
@@ -1371,6 +1408,14 @@ function header(name: 'Trees' | 'Files' | 'Usage') {
   return section(name).getByRole('button', {name, exact: true})
 }
 
+function sectionPanel(name: 'Trees' | 'Files' | 'Usage') {
+  const panel = section(name).element().closest('[data-panel]')
+
+  if (!panel) throw new Error(`No ${name} panel`)
+
+  return panel
+}
+
 function dividers() {
   return sidebar()
     .getByRole('separator')
@@ -1400,6 +1445,34 @@ function flexGrowTransition(element: Element) {
 
 async function setPlaybackRate(playbackRate: number) {
   await cdp().send('Animation.setPlaybackRate', {playbackRate})
+}
+
+async function freezeSlides() {
+  await cdp().send('Animation.enable')
+  await setPlaybackRate(0)
+  onTestFinished(async () => setPlaybackRate(1))
+}
+
+function panelGroup(element: Element) {
+  const group = element.closest('[data-group]')
+
+  if (!group) throw new Error('No panel group')
+
+  return group
+}
+
+/** Moves every panel in the slide, since their sizes share one space. */
+async function holdSlide(panel: Element, share: number) {
+  await expect.poll(() => flexGrowTransition(panel)).toBeDefined()
+
+  for (const sibling of panelGroup(panel).children) {
+    const transition = flexGrowTransition(sibling)
+    const end = transition?.effect?.getComputedTiming().endTime
+
+    if (transition && end !== undefined) {
+      transition.currentTime = Number(end) * share
+    }
+  }
 }
 
 function savedSections(main: FakeMain) {
@@ -1512,6 +1585,33 @@ describe('the sidebar’s sections', () => {
       files: {size: 30, collapsed: false},
       usage: {size: 15, collapsed: false},
     })
+  })
+
+  it('follows a divider’s drag at once when it is pressed before a section finishes sliding open', async () => {
+    await renderApp(
+      fakeMain({
+        layout: {
+          sidebarSections: {
+            trees: {size: 55, collapsed: false},
+            files: {size: 30, collapsed: true},
+            usage: {size: 15, collapsed: false},
+          },
+        },
+      })
+    )
+    await expect
+      .element(header('Files'))
+      .toHaveAttribute('aria-expanded', 'false')
+
+    await freezeSlides()
+    await header('Files').click()
+    await holdSlide(sectionPanel('Files'), 0.999)
+    await expect.poll(() => heightOf('Files')).toBeGreaterThan(180)
+    const before = {trees: heightOf('Trees'), files: heightOf('Files')}
+
+    await drag(divider(0), {x: 0, y: -100})
+    expect(heightOf('Trees')).toBeCloseTo(before.trees - 100, 0)
+    expect(heightOf('Files')).toBeCloseTo(before.files + 100, 0)
   })
 
   it('stops each section at its minimum height', async () => {
@@ -1775,6 +1875,50 @@ describe('the Files section', () => {
       .element(page.getByRole('dialog', {name: 'Chat'}))
       .not.toHaveAttribute('data-open')
     await expect.poll(fileRows).toHaveLength(4)
+  })
+
+  it('shows nothing of the last Tree’s files while another Tree’s load, and starts with its folders closed', async () => {
+    const notes = savedTree({title: 'Notes'})
+    const plans = savedTree({title: 'Plans'})
+    const saved = savedThread(notes, earlier, latest)
+    const other = savedThread(plans, {...latest, text: 'Reply elsewhere'})
+    const held = Promise.withResolvers<void>()
+
+    const main = fakeMain({
+      trees: [notes, plans],
+      prompts: [...saved.prompts, ...other.prompts],
+      replies: [...saved.replies, ...other.replies],
+      snapshots: {...saved.snapshots, ...other.snapshots},
+    })
+
+    const {send} = main
+
+    main.send = (async (command: Command) => {
+      if (command.type === 'tree-files.list' && command.treeId === plans.id) {
+        await held.promise
+      }
+
+      return send(command)
+    }) as Bridge['send']
+    await openTreeOf(main, 'Notes')
+    await expect.poll(fileRows).toHaveLength(3)
+    await fileRow('src/').click()
+    await expect.poll(fileRows).toHaveLength(4)
+
+    // Its Turns are kept from the first visit, so the second swaps the Tree in
+    // one render, with its files still loading.
+    await treeRow('Plans').click()
+    await expect.element(page.getByText('Reply elsewhere')).toBeVisible()
+    await treeRow('Notes').click()
+    await expect.element(page.getByText('Reply two')).toBeVisible()
+    await fileRow('src/').click()
+    await expect.poll(fileRows).toHaveLength(4)
+    await treeRow('Plans').click()
+    await expect.element(page.getByText('Reply elsewhere')).toBeVisible()
+    expect(fileRows()).toEqual([])
+
+    held.resolve()
+    await expect.poll(fileRows).toHaveLength(3)
   })
 
   it('says files at an earlier Turn are as they were then, and saves a copy of them', async () => {

@@ -14,7 +14,15 @@ Single-context: one `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/ag
 
 ### Spelling
 
-US English (color, behavior, labeled, organize) everywhere you write: code, docs, commits, issues and PRs. Installed skills under `.agents/skills/` and the vendored `tooling/oxlint/anti-slop/` keep their authors' spelling; `bun run lint` checks everything else.
+US English (color, behavior, labeled, organize) everywhere you write: code, docs, commits, issues and PRs. Installed skills under `.agents/skills/` and the vendored `tooling/lint/anti-slop/` keep their authors' spelling; `bun run lint` checks everything else.
+
+### Checks
+
+- While you edit: `bun run lint:code <files>` runs the linter alone and changes nothing. Leave out the files to lint everything.
+- To autofix: `bun run lint:fix <files>`, and `bun run fmt <files>` to format. If `lint:fix` still reports errors, run it once more before fixing by hand: one run can leave a fix for the next.
+- Before you call work done: `bun run check`.
+
+`bun run lint` is the linter plus the repo's own checks, such as Theme tokens and spelling. It takes no files. Don't run `bun lint` directly: it runs that same script.
 
 ### Code style
 

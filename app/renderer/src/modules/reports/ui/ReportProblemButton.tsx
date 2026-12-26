@@ -2,14 +2,7 @@ import type {ReportFor} from '../problems'
 import type {ComponentProps} from 'react'
 
 import {Button} from '#shadcn/ui/button'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from '#shadcn/ui/dialog'
+import {Dialog, DialogContent, DialogTrigger} from '#shadcn/ui/dialog'
 
 import {ReportBody} from './ReportBody'
 
@@ -30,12 +23,6 @@ export function ReportProblemButton({
         Report a problem…
       </DialogTrigger>
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
-        <DialogHeader>
-          <DialogTitle>Report a problem</DialogTitle>
-          <DialogDescription>
-            Nothing is sent until you press Send.
-          </DialogDescription>
-        </DialogHeader>
         <ReportBody reportFor={reportFor} />
       </DialogContent>
     </Dialog>

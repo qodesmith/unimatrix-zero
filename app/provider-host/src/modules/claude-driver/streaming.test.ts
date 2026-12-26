@@ -31,11 +31,11 @@ import type {TreeTools} from '@uz/contract/tools'
 import type {ApprovalAnswer} from '@uz/contract/turns'
 
 import {
+  attachedFiles,
+  byPathOnly,
   PDF_BASE64,
   PNG_BASE64,
   SHRUNK_BASE64,
-  attachedFiles,
-  byPathOnly,
 } from '#modules/test-attachments/main'
 import {heldIdle} from '#modules/test-idle/main'
 import {FAKE_MCP_SERVER_ID, fakeMcpServer} from '#modules/test-mcp-server/main'
@@ -46,7 +46,7 @@ import {query} from '@anthropic-ai/claude-agent-sdk'
 import {fromPartial} from '@total-typescript/shoehorn'
 import {isReplyEvent} from '@uz/contract/host'
 import {DEFAULT_TREE_TOOLS} from '@uz/contract/tools'
-import {NEW_REPLY, foldReplyEvent, foldSubagentSteps} from '@uz/contract/turns'
+import {foldReplyEvent, foldSubagentSteps, NEW_REPLY} from '@uz/contract/turns'
 import {once} from 'node:events'
 import fs from 'node:fs'
 import os from 'node:os'
@@ -65,12 +65,12 @@ import {
   recordedWorkingCopy,
 } from './recorded-replies'
 import {
-  FakeClaudeRunSchema,
-  RECORDINGS,
-  RecordedLineSchema,
-  TOOLS_BUT_SUBAGENTS,
   fakeClaudeEnv,
+  FakeClaudeRunSchema,
+  RecordedLineSchema,
+  RECORDINGS,
   replayClaude,
+  TOOLS_BUT_SUBAGENTS,
 } from './replay'
 import {projectKeyOf} from './transcripts'
 import {USAGE_READ} from './usage'
@@ -122,7 +122,7 @@ const cleanUps: (() => Promise<void>)[] = []
 const changedSettings: string[] = []
 
 afterEach(async () => {
-  let messages: string[] = []
+  let messages: string[]
 
   try {
     for (const cleanUp of cleanUps.splice(0).toReversed()) await cleanUp()
@@ -3516,6 +3516,98 @@ it('under Auto, starts claude in its auto mode and shows a Write the Reviewer re
   ])
   expect(refused?.result?.isError).toBe(true)
   expect(events.at(-1)).toMatchObject({status: 'complete'})
+})
+
+function reviewedCalls(events: Streamed[]) {
+  const calls = toolCallsOf(events)
+  const reviews = reviewsOf(events)
+
+  const started = reviews.flatMap(event =>
+    event.type === 'REVIEW_STARTED' ? [event] : []
+  )
+
+  const finished = reviews.flatMap(event =>
+    event.type === 'REVIEW_FINISHED' ? [event] : []
+  )
+
+  expect(started.map(event => event.reviewId)).toEqual(
+    finished.map(event => event.reviewId)
+  )
+
+  return finished.map((event, index) => ({
+    args: calls.find(call => call.toolCallId === event.reviewId)?.args,
+    action: started[index]?.action,
+    decision: event.decision,
+    reason: event.reason,
+  }))
+}
+
+it('under Auto, shows a Write and a command outside the Sandbox the Reviewer let through as approved, with no reason, and nothing for a Write the mode allowed or a Read the hook allowed', async () => {
+  const claude = await sandboxSetUp('auto-approved.ndjson')
+
+  const events = await claude.reply('Write notes.txt.', null, {
+    ...claude.sandbox,
+    permissionMode: 'auto',
+  })
+
+  expect(toolCallsOf(events).map(call => call.toolName)).toEqual([
+    'Write',
+    'Bash',
+    'Write',
+    'Read',
+  ])
+  expect(askedIn(events)).toEqual([])
+  expect(reviewedCalls(events)).toEqual([
+    {
+      args: expect.stringContaining('.zshenv-uz-'),
+      action: {
+        kind: 'edit',
+        paths: [expect.stringMatching(/\.zshenv-uz-[\w-]+$/u)],
+        inTreeFiles: false,
+      },
+      decision: 'approved',
+      reason: null,
+    },
+    {
+      args: expect.stringContaining('dangerouslyDisableSandbox'),
+      action: {
+        kind: 'command',
+        command: expect.stringContaining('OSPREY'),
+        outsideSandbox: true,
+      },
+      decision: 'approved',
+      reason: null,
+    },
+  ])
+  expect(events.at(-1)).toMatchObject({status: 'complete'})
+})
+
+it('under Auto, shows one declined review for a command the Reviewer refused to run outside the Sandbox, and one approved for a command inside it', async () => {
+  const claude = await sandboxSetUp('auto-sandboxed.ndjson')
+
+  const events = await claude.reply('Run it.', null, {
+    ...claude.sandbox,
+    permissionMode: 'auto',
+  })
+
+  expect(reviewedCalls(events)).toEqual([
+    {
+      args: expect.stringContaining('.zshenv-uz-'),
+      action: {
+        kind: 'command',
+        command: expect.stringContaining('.zshenv-uz-'),
+        outsideSandbox: true,
+      },
+      decision: 'declined',
+      reason: deniedReasonIn('auto-sandboxed.ndjson'),
+    },
+    {
+      args: expect.stringContaining('HERON'),
+      action: {kind: 'command', command: expect.stringContaining('HERON')},
+      decision: 'approved',
+      reason: null,
+    },
+  ])
 })
 
 function marksOf(calls: ReturnType<typeof toolCallsOf>) {

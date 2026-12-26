@@ -19,7 +19,7 @@ export {useTreeDelete} from './tree-delete/use-tree-delete'
 
 export {useTrees} from './use-trees'
 
-export {TreesContext, useTree} from './trees-context'
+export {createTreesStore, TreesContext, useTreeOwnMode} from './trees-context'
 
 export {nextCollectionName} from './tree-order'
 

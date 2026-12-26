@@ -10,7 +10,7 @@ import type {
 } from '@uz/contract/turns'
 
 import {Store} from '@tanstack/react-store'
-import {NEW_REPLY, foldReplyEvent, foldSubagentSteps} from '@uz/contract/turns'
+import {foldReplyEvent, foldSubagentSteps, NEW_REPLY} from '@uz/contract/turns'
 
 import {adminAsksAfter, adminAsksFromSnapshot} from './live-admin-asks'
 import {

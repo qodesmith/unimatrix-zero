@@ -10,7 +10,7 @@ import {randomUUIDv7} from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 
-import {GitMissingError, errorOf} from './failures'
+import {errorOf, GitMissingError} from './failures'
 import {folderOf, indexIn, removeWorkingCopy, storeOfTree} from './folder'
 import {createGit, createGitEntries} from './git'
 import {snapshotToFill} from './snapshot-rows'
@@ -69,6 +69,7 @@ export interface LinkingDeps {
   desktop: Pick<Desktop, 'pickFolder'>
   /** Throws while the app's `git` isn't in place. */
   program: () => string
+  putFilesBack: (treeId: string) => void
   queue: <T>(treeId: string, work: () => Promise<T>) => Promise<T>
   report: (error: Error) => void
   mostFiles: number
@@ -170,9 +171,11 @@ async function moveInto(
     try {
       fs.renameSync(source, target)
     } catch (error) {
-      if (
-        !(error instanceof Error && 'code' in error && error.code === 'EXDEV')
-      )
+      if (!(
+        error instanceof Error &&
+        'code' in error &&
+        error.code === 'EXDEV'
+      ))
         throw error
 
       await fs.promises.cp(source, target, {
@@ -369,6 +372,7 @@ export function createLinking(deps: LinkingDeps) {
     refuseTaken(db, treeId, real)
 
     return deps.queue(treeId, async () => {
+      deps.putFilesBack(treeId)
       refuseBusy(db, treeId)
 
       const hasFiles = await treeHasFiles(treeId)

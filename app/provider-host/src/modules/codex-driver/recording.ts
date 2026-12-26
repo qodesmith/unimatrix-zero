@@ -2,9 +2,9 @@ import type {CodexCommand, CodexProcess, SpawnCodex} from './app-server'
 import type {RecordedLine} from './replay'
 
 import {
-  HOME_STAND_IN,
   buildOf,
   claimRecordings,
+  HOME_STAND_IN,
   tempFolderNames,
 } from '#modules/test-recordings/main'
 import {otherTreeFolders} from '#modules/tree-folder/main'
@@ -19,8 +19,8 @@ import {PassThrough} from 'node:stream'
 import {
   CODEX_HOME_STAND_IN,
   RecordedMessageSchema,
-  TREES_FOLDER_STAND_IN,
   TREE_FOLDER_STAND_IN,
+  TREES_FOLDER_STAND_IN,
 } from './replay'
 
 const EMAIL = /"email":"[^"]*"/g

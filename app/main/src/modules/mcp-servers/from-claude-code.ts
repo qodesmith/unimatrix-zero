@@ -4,7 +4,7 @@ import type {McpTransport} from '@uz/contract/mcp-servers'
 
 import {z} from 'zod'
 
-import {ValuesSchema, notSet, unusedKeys, wholeServer} from './found'
+import {notSet, unusedKeys, ValuesSchema, wholeServer} from './found'
 
 const FileSchema = z.looseObject({
   mcpServers: z.record(z.string(), z.unknown()).optional(),

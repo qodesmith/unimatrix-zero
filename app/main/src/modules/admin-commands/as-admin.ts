@@ -46,7 +46,12 @@ export async function runAsAdmin(
     const child = spawn(
       sudo,
       ['-S', '-k', '--', '/bin/sh', '-c', WRAPPER, 'uz-admin', mark, ...args],
-      {cwd, env: environment(process.env), stdio: ['pipe', 'pipe', 'pipe']}
+      {
+        cwd,
+        env: environment(process.env),
+        stdio: ['pipe', 'pipe', 'pipe'],
+        windowsHide: true,
+      }
     )
 
     let before = Buffer.alloc(0)

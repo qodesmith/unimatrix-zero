@@ -5,8 +5,7 @@ import {describe, expect, it} from 'vitest'
 import {machine} from './machine'
 
 type Lamp =
-  | {status: 'off'}
-  | {status: 'on'; level: number; label: string | undefined}
+  {status: 'off'} | {status: 'on'; level: number; label: string | undefined}
 
 type LampEvent =
   | {type: 'switchedOn'; level: number}

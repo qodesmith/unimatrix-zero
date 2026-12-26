@@ -3,9 +3,7 @@ import type {Transitions} from '#modules/state-machine/main'
 import {machine} from '#modules/state-machine/main'
 
 export type UsageRefreshState =
-  | {status: 'idle'}
-  | {status: 'refreshing'}
-  | {status: 'failed'; error: string}
+  {status: 'idle'} | {status: 'refreshing'} | {status: 'failed'; error: string}
 
 export type UsageRefreshEvent =
   | {type: 'refreshAsked'}

@@ -17,7 +17,7 @@ import {CommandSchema} from '@uz/contract/commands'
 import {fingerprintOf} from '@uz/contract/diagnostics'
 import {cleanDescription, groupOf} from '@uz/contract/reports'
 
-import {RELAY_TIMEOUT_MS, postReport} from './relay'
+import {postReport, RELAY_TIMEOUT_MS} from './relay'
 import {reportText} from './report-text'
 import {sentRecord} from './sent-record'
 
@@ -160,11 +160,7 @@ export function createReports(deps: ReportsDeps) {
 
     const cleaned = cleanDescription(description)
 
-    if (
-      issued === null ||
-      issued.problem !== problem ||
-      issued.description !== cleaned
-    ) {
+    if (issued?.problem !== problem || issued.description !== cleaned) {
       issued = {id: deps.newId(), problem, description: cleaned}
     }
 

@@ -22,12 +22,12 @@ import {DEFAULT_TREE_TOOLS} from '@uz/contract/tools'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
 import {
+  createProviderHosts,
   ONE_SHOT_TIMEOUT_MS,
   RESTART_DELAYS_MS,
   SIGN_OUT_TIMEOUT_MS,
   STABLE_AFTER_MS,
   USAGE_READ_TIMEOUT_MS,
-  createProviderHosts,
 } from './main'
 
 const capabilities = {

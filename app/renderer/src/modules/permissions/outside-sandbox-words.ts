@@ -1,6 +1,6 @@
 import type {EmptyDrives, ProviderId} from '@uz/contract/providers'
 
-import {PROVIDER_NAMES, emptyDrivesSentence} from '@uz/contract/providers'
+import {emptyDrivesSentence, PROVIDER_NAMES} from '@uz/contract/providers'
 
 export function outsideSandboxNoticeFor(
   provider: ProviderId,

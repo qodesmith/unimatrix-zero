@@ -50,7 +50,7 @@ async function generate(tree: string, names: string[]) {
     if (result.exitCode !== 0) failed.push(name)
   }
 
-  await $`bun x oxfmt ${shadcnDir}`.cwd(tree).quiet().nothrow()
+  await $`bun fmt --no-script ${shadcnDir}`.cwd(tree).quiet().nothrow()
 
   return failed
 }

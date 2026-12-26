@@ -1,18 +1,22 @@
 import type {Command} from '@uz/contract/commands'
-import type {Collection, Tree} from '@uz/contract/trees'
+import type {Collection} from '@uz/contract/trees'
 
 import {bridge} from '#modules/bridge/main'
 import {setOpenTreeForReports} from '#modules/reports/main'
+import {useSelector} from '@tanstack/react-store'
 import {useEffect, useState} from 'react'
 
 import {applyEvent, sortTrees} from './apply-event'
+import {createTreesStore} from './trees-context'
 
 /**
  * Main answers and sends on one ordered channel, so earlier events are already
  * in the `tree.list` answer.
  */
 export function useTrees() {
-  const [trees, setTrees] = useState<Tree[]>([])
+  // oxlint-disable-next-line react/hook-use-state -- created once and never replaced
+  const [store] = useState(createTreesStore)
+  const trees = useSelector(store)
   const [collections, setCollections] = useState<Collection[]>([])
   const [listed, setListed] = useState(false)
   const [openTreeId, setOpenTreeId] = useState<string | null>(null)
@@ -36,7 +40,7 @@ export function useTrees() {
 
   useEffect(() => {
     const unsubscribe = bridge().subscribe(event => {
-      setTrees(current => applyEvent(current, event))
+      store.setState(current => applyEvent(current, event))
 
       if (event.type === 'COLLECTIONS_CHANGED') {
         setCollections(event.collections)
@@ -47,7 +51,7 @@ export function useTrees() {
       const outcome = await bridge().send({type: 'tree.list'})
 
       if (outcome.ok) {
-        setTrees(sortTrees(outcome.value.trees))
+        store.setState(() => sortTrees(outcome.value.trees))
         setCollections(outcome.value.collections)
         setListed(true)
       } else {
@@ -58,7 +62,7 @@ export function useTrees() {
     void load()
 
     return unsubscribe
-  }, [])
+  }, [store])
 
   const openTree = trees.find(tree => tree.id === openTreeId) ?? null
   const panelTree = trees.find(tree => tree.id === panel?.treeId) ?? null
@@ -144,6 +148,7 @@ export function useTrees() {
   }
 
   return {
+    store,
     trees,
     collections,
     renamingCollectionId,

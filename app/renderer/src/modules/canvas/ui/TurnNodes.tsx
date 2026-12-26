@@ -1,30 +1,23 @@
-import type {CanvasLayoutNode} from '../canvas-layout'
+import type {Stem, TurnNode} from '../flow-nodes'
 import type {Prompt, Reply} from '@uz/contract/turns'
-import type {Node, NodeProps} from '@xyflow/react'
+import type {NodeProps} from '@xyflow/react'
 
 import {useSettings} from '#modules/settings/main'
-import {FailedChip, UserEdit, useReply} from '#modules/turns/main'
+import {FailedChip, UserEdit, useReplyStatus} from '#modules/turns/main'
 import {Card} from '#shadcn/ui/card'
-import {Handle, Position} from '@xyflow/react'
+import {Handle, Position, useNodeId, useStore} from '@xyflow/react'
 import {cn} from 'cn'
 import {useEffect, useRef, useState} from 'react'
 
 import {useCanvas} from '../canvas-context'
 import {TURN_WIDTH} from '../canvas-layout'
-import {EMPTY_DRAFT, holdsPrompt} from '../drafts'
+import {useDraft, useHoldsPrompt} from '../drafts-store'
 import {CappedText} from './CappedText'
 import {FoldedStack} from './ForkPill'
 import {PromptBox} from './PromptBox'
 import {PromptInput} from './PromptInput'
 import {ReplyBody} from './ReplyBody'
 import {SentAttachments} from './SentAttachments'
-
-export type Stem = 'none' | 'plain' | 'on-thread'
-
-export type TurnNode = Node<
-  {turn: CanvasLayoutNode; stem: Stem},
-  CanvasLayoutNode['kind']
->
 
 const hiddenHandle = 'size-0! min-h-0! min-w-0! border-0! opacity-0!'
 
@@ -60,16 +53,25 @@ function PromptText({prompt}: {prompt: Prompt}) {
 type InputState = 'none' | 'hidden' | 'revealed'
 
 function useInputState(reply: Reply | null, hovered: boolean): InputState {
-  const {activeReplyId, drafts} = useCanvas()
-  const live = useReply(reply)
+  const {activeReplyId} = useCanvas()
+  const status = useReplyStatus(reply)
+  const holdsDraft = useHoldsPrompt(reply?.id ?? null)
 
-  if (!live || live.status === 'failed') return 'none'
+  if (!reply || status === 'failed') return 'none'
 
-  return activeReplyId === live.id ||
-    holdsPrompt(drafts.get(live.id)) ||
-    hovered
+  return activeReplyId === reply.id || holdsDraft || hovered
     ? 'revealed'
     : 'hidden'
+}
+
+/** A box stays hidden, and takes no focus, until React Flow measures it. */
+function useMeasured() {
+  const nodeId = useNodeId()
+
+  return useStore(
+    ({nodeLookup}) =>
+      nodeId !== null && nodeLookup.get(nodeId)?.measured.width !== undefined
+  )
 }
 
 /**
@@ -85,17 +87,17 @@ function ReplyInput({
   revealed: boolean
   stem?: Stem
 }) {
-  const {treeId, inputToFocus, onInputFocus, onSent, drafts, setDraft} =
-    useCanvas()
-
-  const {id: replyId, status} = useReply(reply)
-  const streaming = status === 'streaming'
+  const {treeId, inputToFocus, onInputFocus, onSent} = useCanvas()
+  const {id: replyId} = reply
+  const {draft, setDraft} = useDraft(replyId)
+  const streaming = useReplyStatus(reply) === 'streaming'
   const textarea = useRef<HTMLTextAreaElement>(null)
 
-  // On every render, since the node stays hidden until React Flow measures it.
+  const takesFocus = useMeasured() && inputToFocus === replyId
+
   useEffect(() => {
-    if (inputToFocus === replyId) textarea.current?.focus({preventScroll: true})
-  })
+    if (takesFocus) textarea.current?.focus({preventScroll: true})
+  }, [takesFocus])
 
   return (
     <div className="relative flow-root">
@@ -134,8 +136,8 @@ function ReplyInput({
               canSend={!streaming}
               onFocus={() => onInputFocus(replyId)}
               onSent={sent => onSent(sent, replyId)}
-              draft={drafts.get(replyId) ?? EMPTY_DRAFT}
-              onDraftChange={draft => setDraft(replyId, draft)}
+              draft={draft}
+              onDraftChange={setDraft}
             />
           </div>
         </div>
@@ -166,18 +168,18 @@ function replyFrame(status: Reply['status'], joined: boolean) {
 }
 
 export function PromptNode({data}: NodeProps<TurnNode>) {
-  const {turn} = data
+  const {box} = data
 
-  if (turn.kind !== 'prompt') return null
+  if (box.kind !== 'prompt') return null
 
   return (
     <div style={{width: TURN_WIDTH}}>
       <Handle type="target" position={Position.Top} className={hiddenHandle} />
       <PromptBox
-        promptId={turn.prompt.id}
+        promptId={box.prompt.id}
         className="rounded-xl border border-border bg-prompt px-3.5 py-2.5 text-prompt-foreground shadow-sm"
       >
-        <PromptText prompt={turn.prompt} />
+        <PromptText prompt={box.prompt} />
       </PromptBox>
       <Handle
         type="source"
@@ -189,23 +191,20 @@ export function PromptNode({data}: NodeProps<TurnNode>) {
 }
 
 export function ReplyNode({data}: NodeProps<TurnNode>) {
-  const {turn} = data
+  const {box} = data
   const {hovered, hoverProps} = useHovered()
 
-  const input = useInputState(
-    turn.kind === 'reply' ? turn.reply : null,
-    hovered
-  )
+  const input = useInputState(box.kind === 'reply' ? box.reply : null, hovered)
 
-  if (turn.kind !== 'reply') return null
+  if (box.kind !== 'reply') return null
 
   return (
     <div style={{width: TURN_WIDTH}} {...hoverProps}>
       <Handle type="target" position={Position.Top} className={hiddenHandle} />
-      <ReplyTurn reply={turn.reply} joined={input === 'revealed'} />
+      <ReplyTurn reply={box.reply} joined={input === 'revealed'} />
       {input !== 'none' && (
         <ReplyInput
-          reply={turn.reply}
+          reply={box.reply}
           revealed={input === 'revealed'}
           stem={data.stem}
         />
@@ -220,7 +219,7 @@ export function ReplyNode({data}: NodeProps<TurnNode>) {
 }
 
 function ReplyTurn({reply, joined}: {reply: Reply; joined: boolean}) {
-  const {status} = useReply(reply)
+  const status = useReplyStatus(reply)
 
   return (
     <div className="relative">
@@ -236,26 +235,26 @@ function ReplyTurn({reply, joined}: {reply: Reply; joined: boolean}) {
 }
 
 export function ExchangeNode({data}: NodeProps<TurnNode>) {
-  const {turn} = data
+  const {box} = data
   const {hovered, hoverProps} = useHovered()
 
   const input = useInputState(
-    turn.kind === 'exchange' ? turn.reply : null,
+    box.kind === 'exchange' ? box.reply : null,
     hovered
   )
 
-  if (turn.kind !== 'exchange') return null
+  if (box.kind !== 'exchange') return null
 
   return (
     <div style={{width: TURN_WIDTH}} {...hoverProps}>
       <Handle type="target" position={Position.Left} className={hiddenHandle} />
       <ExchangeTurns
-        prompt={turn.prompt}
-        reply={turn.reply}
+        prompt={box.prompt}
+        reply={box.reply}
         joined={input === 'revealed'}
       />
-      {turn.reply && input !== 'none' && (
-        <ReplyInput reply={turn.reply} revealed={input === 'revealed'} />
+      {box.reply && input !== 'none' && (
+        <ReplyInput reply={box.reply} revealed={input === 'revealed'} />
       )}
       <Handle
         type="source"
@@ -275,7 +274,7 @@ function ExchangeTurns({
   reply: Reply | null
   joined: boolean
 }) {
-  const status = useReply(reply)?.status ?? 'complete'
+  const status = useReplyStatus(reply) ?? 'complete'
 
   return (
     <div className="relative">
@@ -298,7 +297,8 @@ function ExchangeTurns({
 }
 
 function RootInput({failedReplyId}: {failedReplyId: string}) {
-  const {treeId, onInputFocus, onSent, drafts, setDraft} = useCanvas()
+  const {treeId, onInputFocus, onSent} = useCanvas()
+  const {draft, setDraft} = useDraft(null)
 
   return (
     <div data-revealed="true" className="mt-3">
@@ -307,18 +307,19 @@ function RootInput({failedReplyId}: {failedReplyId: string}) {
         parentReplyId={null}
         onFocus={() => onInputFocus(failedReplyId)}
         onSent={sent => onSent(sent, null)}
-        draft={drafts.get(null) ?? EMPTY_DRAFT}
-        onDraftChange={draft => setDraft(null, draft)}
+        draft={draft}
+        onDraftChange={setDraft}
       />
     </div>
   )
 }
 
 export function FailedNode({data}: NodeProps<TurnNode>) {
-  const {turn} = data
-  const vertical = useSettings().canvasOrientation === 'vertical'
+  const {box} = data
+  const orientation = useSettings(settings => settings.canvasOrientation)
+  const vertical = orientation === 'vertical'
 
-  if (turn.kind !== 'failed') return null
+  if (box.kind !== 'failed') return null
 
   return (
     <div style={{width: TURN_WIDTH}}>
@@ -327,9 +328,9 @@ export function FailedNode({data}: NodeProps<TurnNode>) {
         position={vertical ? Position.Top : Position.Left}
         className={hiddenHandle}
       />
-      <FailedChip reply={turn.reply} />
-      {turn.prompt.parentReplyId === null && (
-        <RootInput failedReplyId={turn.reply.id} />
+      <FailedChip reply={box.reply} />
+      {box.prompt.parentReplyId === null && (
+        <RootInput failedReplyId={box.reply.id} />
       )}
       <Handle
         type="source"

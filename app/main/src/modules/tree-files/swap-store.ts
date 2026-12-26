@@ -5,7 +5,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 
 import {placeLargeFiles} from './large-files'
-import {EMPTY_TREE, commitFolder} from './store'
+import {commitFolder, EMPTY_TREE} from './store'
 
 function swapRef(id: string) {
   return `refs/uz/swaps/${id}`

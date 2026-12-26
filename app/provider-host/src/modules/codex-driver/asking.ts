@@ -8,9 +8,9 @@ import type {SandboxAvailability} from '@uz/contract/providers'
 import {isInWorkingCopy, isOffLimits} from '#modules/tree-folder/main'
 import {z} from 'zod'
 
-import {READ_ACTIONS, approvalAnswer} from './approval-wire'
+import {approvalAnswer, READ_ACTIONS} from './approval-wire'
 import {isSandboxed} from './threads'
-import {McpToolCallItemSchema, ToolItemSchema, pathsReached} from './wire'
+import {McpToolCallItemSchema, pathsReached, ToolItemSchema} from './wire'
 
 export type Received =
   | Notification

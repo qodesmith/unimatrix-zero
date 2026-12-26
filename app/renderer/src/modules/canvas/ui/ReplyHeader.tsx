@@ -2,7 +2,7 @@ import type {Reply} from '@uz/contract/turns'
 import type {ReactNode} from 'react'
 
 import {ThreadInFolderBadge, useLinkedFolder} from '#modules/tree-files/main'
-import {WrittenBy, useAwaitingAnswer, useReply} from '#modules/turns/main'
+import {useAwaitingAnswer, useReply, WrittenBy} from '#modules/turns/main'
 import {Badge} from '#shadcn/ui/badge'
 import {cn} from 'cn'
 

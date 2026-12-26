@@ -2,13 +2,13 @@ import {generateKeyPairSync} from 'node:crypto'
 import {describe, expect, it} from 'vitest'
 
 import {
-  NO_ANSWER,
-  WorkerSettingsSchema,
   answersVerdict,
   hasSecret,
   keptRequests,
+  NO_ANSWER,
   pinVerdict,
   pkcs8Of,
+  WorkerSettingsSchema,
   workerUrlOf,
 } from './relay-deploy-checks.ts'
 

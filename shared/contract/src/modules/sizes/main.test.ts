@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest'
 
-import {GIB, MIB, formatSize, notEnoughSpaceFor} from './main'
+import {formatSize, GIB, MIB, notEnoughSpaceFor} from './main'
 
 describe('formatSize', () => {
   it('says a value of 10 or more as a whole number', () => {

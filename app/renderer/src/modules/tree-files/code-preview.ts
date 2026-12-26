@@ -1,10 +1,11 @@
 import type {Drawn} from './file-kinds'
-import type {TextStart} from './preview-queries'
+import type {TextStart} from './text-start'
 import type {TreeFileDetails} from '@uz/contract/tree-files'
 
 import {codeFence} from '#modules/markdown/main'
 
 import {drawnOf, extensionOf} from './file-kinds'
+import {textStart} from './text-start'
 
 export const HIGHLIGHT_LIMIT_BYTES = 64 * 1024
 
@@ -21,6 +22,14 @@ export function sourceLanguage(
   const drawn = drawnOf(file)
 
   return (drawn && SOURCE_LANGUAGES[drawn]) ?? extensionOf(file.path)
+}
+
+const MARKDOWN_LIMIT_BYTES = 64 * 1024
+
+export function markdownStart(start: TextStart): TextStart {
+  if (start.shownSize <= MARKDOWN_LIMIT_BYTES) return start
+
+  return textStart(new TextEncoder().encode(start.text), MARKDOWN_LIMIT_BYTES)
 }
 
 export function codeMarkdown(language: string, start: TextStart) {

@@ -1,7 +1,7 @@
 import type {SkippedSetting} from '#modules/test-recordings/main'
 import type {McpServerConfig} from '@uz/contract/mcp-servers'
 
-import {SETTINGS_CHECK, machineStandIns} from '#modules/test-recordings/main'
+import {machineStandIns, SETTINGS_CHECK} from '#modules/test-recordings/main'
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'

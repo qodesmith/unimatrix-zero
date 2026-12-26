@@ -6,11 +6,20 @@ import fs from 'node:fs'
 import path from 'node:path'
 import readline from 'node:readline'
 
-import {storeOfTree, storesFolderOf} from './folder'
+import {errorOf} from './failures'
+import {namesIn, storeOfTree, storesFolderOf} from './folder'
+import {
+  asideFoldersOf,
+  putBackAside,
+  REPLACED_MARKER,
+  replaceFolders,
+  treesWithFilesAside,
+} from './folder-replacing'
 import {isStoredLargeFile, largeFileIn, largeFilesOf} from './large-files'
 import {cloneOrCopy} from './location'
-import {removeAll, removeTreeFolders} from './removal'
-import {makeStore} from './store'
+import {isLocked, onceUnlocked} from './locked'
+import {removeAll} from './removal'
+import {makeStore, storeExists} from './store'
 
 /**
  * Names no repository, so git reads no config from beside the bundle (ADR
@@ -20,6 +29,8 @@ const NO_STORE = '/dev/null'
 
 const OWN_REF = /^refs\/uz\/[\w./-]+$/u
 
+const FRESH = /\.restoring(?:\.large-files)?$/u
+
 type Queue = <T>(treeId: string, work: () => Promise<T>) => Promise<T>
 
 interface RestoreDeps {
@@ -28,6 +39,7 @@ interface RestoreDeps {
   queue: Queue
   forget: (treeId: string) => void
   staging: Set<string>
+  report: (error: Error) => void
 }
 
 export interface StoreSource {
@@ -130,13 +142,25 @@ async function moveLargeFile(store: string, file: string) {
   try {
     await fs.promises.rename(file, part).catch(async () => {
       await cloneOrCopy(file, part)
-      await fs.promises.rm(file, {force: true})
+      await onceUnlocked(async () => fs.promises.rm(file, {force: true}))
     })
     await fs.promises.chmod(part, 0o444)
-    await fs.promises.rename(part, kept)
+    await onceUnlocked(async () => fs.promises.rename(part, kept))
   } finally {
     await fs.promises.rm(part, {force: true})
   }
+}
+
+/**
+ * The marker goes last: a removal cut short without it would have the old
+ * files, by then only part there, put back over the restored ones.
+ */
+async function removeAside(aside: string) {
+  for (const name of namesIn(aside)) {
+    if (name !== REPLACED_MARKER) await removeAll(path.join(aside, name))
+  }
+
+  await removeAll(aside)
 }
 
 export function createStoreRestore({
@@ -145,12 +169,43 @@ export function createStoreRestore({
   queue,
   forget,
   staging,
+  report,
 }: RestoreDeps) {
   function freshOf(treeId: string) {
     return path.join(storesFolderOf(userData), `${treeId}.restoring`)
   }
 
+  /** What stays locked is removed at the next launch. */
+  async function discard(folder: string, remove = removeAll) {
+    try {
+      await remove(folder)
+    } catch (error) {
+      if (!isLocked(error)) report(errorOf(error))
+    }
+  }
+
+  async function discardFresh(treeId: string) {
+    const fresh = freshOf(treeId)
+    await discard(fresh)
+    await discard(largeFilesOf(fresh))
+    staging.delete(treeId)
+  }
+
   return {
+    lacksFiles(
+      treeId: string,
+      archived: {store: boolean; largeFiles: string[]}
+    ) {
+      const store = storeOfTree(userData, treeId)
+
+      return (
+        (archived.store && !storeExists(store)) ||
+        archived.largeFiles.some(
+          hash => !fs.existsSync(largeFileIn(store, hash))
+        )
+      )
+    },
+
     bundleHeads: async (bundle: string) => bundleHeads(git, bundle),
 
     async stageStore(treeId: string, from: StoreSource): Promise<StagedStore> {
@@ -160,50 +215,90 @@ export function createStoreRestore({
       staging.add(treeId)
 
       return queue(treeId, async () => {
-        await removeAll(fresh)
-
         try {
+          for (const folder of [fresh, largeFilesOf(fresh)]) {
+            await onceUnlocked(async () => removeAll(folder))
+          }
+
           const made = await fetchInto(git, fresh, from)
 
           return {store: made ? fresh : null, largeFiles: from.largeFiles}
         } catch (error) {
-          await removeAll(fresh)
-          staging.delete(treeId)
+          await discardFresh(treeId)
           throw error
         }
       })
     },
 
     async dropStagedStore(treeId: string) {
+      await queue(treeId, async () => discardFresh(treeId))
+    },
+
+    /**
+     * `writeRows` makes the Tree's rows match the staged files. It runs in the
+     * same tick as the moves, after `check`, and again on each retry. When any
+     * of them fails, the Tree keeps the files it had.
+     */
+    async restoreStore(
+      treeId: string,
+      staged: StagedStore,
+      {check, writeRows}: {check: () => void; writeRows: () => void}
+    ) {
       const fresh = freshOf(treeId)
 
       await queue(treeId, async () => {
-        await removeAll(fresh)
-        staging.delete(treeId)
+        try {
+          if (staged.largeFiles.length > 0) {
+            fs.mkdirSync(largeFilesOf(fresh), {recursive: true, mode: 0o700})
+          }
+
+          for (const file of staged.largeFiles) await moveLargeFile(fresh, file)
+
+          await onceUnlocked(() => {
+            check()
+            forget(treeId)
+            putBackAside(userData, treeId)
+
+            replaceFolders(userData, {treeId, fresh}, writeRows)
+          })
+
+          for (const folder of asideFoldersOf(userData, treeId)) {
+            await discard(folder, removeAside)
+          }
+        } finally {
+          await discardFresh(treeId)
+        }
       })
     },
 
-    async restoreStore(treeId: string, staged: StagedStore) {
-      const store = storeOfTree(userData, treeId)
+    /** Run at launch, before anything reads or writes a Tree's files. */
+    clearUnfinishedRestores() {
+      const stores = storesFolderOf(userData)
 
-      await queue(treeId, async () => {
+      const unfinished = namesIn(stores)
+        .filter(name => FRESH.test(name))
+        .map(name => path.join(stores, name))
+
+      const aside = [...treesWithFilesAside(userData)].flatMap(treeId => {
         try {
-          forget(treeId)
-          await removeTreeFolders(userData, treeId)
+          return putBackAside(userData, treeId)
+        } catch (error) {
+          report(errorOf(error))
 
-          if (staged.store !== null)
-            await fs.promises.rename(staged.store, store)
-        } finally {
-          await removeAll(freshOf(treeId))
-          staging.delete(treeId)
+          return []
         }
-
-        if (staged.largeFiles.length === 0) return
-
-        fs.mkdirSync(largeFilesOf(store), {recursive: true, mode: 0o700})
-
-        for (const file of staged.largeFiles) await moveLargeFile(store, file)
       })
+
+      const left = [
+        ...aside.map(folder => ({folder, remove: removeAside})),
+        ...unfinished.map(folder => ({folder, remove: removeAll})),
+      ]
+
+      for (const {folder, remove} of left) {
+        const [treeId = ''] = path.basename(folder).split('.')
+
+        void queue(treeId, async () => discard(folder, remove))
+      }
     },
   }
 }

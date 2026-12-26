@@ -5,7 +5,6 @@ import {
   Connections,
   ConnectionsProvider,
   ProviderTabs,
-  useConnections,
 } from '#modules/connections/main'
 import {
   LayoutProvider,
@@ -41,8 +40,8 @@ import {
 } from '#modules/tree-files/main'
 import {
   NoTreeOpen,
-  TreeTitle,
   TreesContext,
+  TreeTitle,
   useTrees,
 } from '#modules/trees/main'
 import {LiveReplies} from '#modules/turns/main'
@@ -103,13 +102,14 @@ export function App() {
 
 function AppLayout() {
   const [inset, setInset] = useState<HTMLElement | null>(null)
-  const connections = useConnections()
   const trees = useTrees()
   const {hasTrees, openTree, create} = trees
 
-  const firstLaunch = useFirstLaunch(connections.state, create)
+  const firstLaunch = useFirstLaunch(create)
   const [searching, setSearching] = useState(false)
-  const {recentSearchTreeIds} = useLayout()
+
+  const recentSearchTreeIds = useLayout(layout => layout.recentSearchTreeIds)
+
   const updateLayout = useUpdateLayout()
 
   useSearchShortcut(() => {
@@ -123,7 +123,7 @@ function AppLayout() {
     case 'starting':
       return (
         <main className="h-full overflow-y-auto">
-          <Connections connections={connections} onStart={firstLaunch.start} />
+          <Connections onStart={firstLaunch.start} />
         </main>
       )
     case 'ready':
@@ -133,7 +133,7 @@ function AppLayout() {
   }
 
   return (
-    <TreesContext value={trees.trees}>
+    <TreesContext value={trees.store}>
       <LayoutSidebar
         sidebar={
           <AppSidebar
@@ -141,7 +141,6 @@ function AppLayout() {
             onSearch={() => setSearching(true)}
             connections={
               <ProviderTabs
-                connections={connections}
                 providerSettings={CompactionSettings}
                 usage={ProviderUsage}
               />

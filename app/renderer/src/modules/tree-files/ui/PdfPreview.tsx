@@ -7,6 +7,7 @@ import {useEffect, useRef, useState} from 'react'
 
 import {usePdf} from '../preview-queries'
 
+/** One screen each way: a page further off gives its canvas's memory back. */
 const DRAW_AHEAD = '100% 0px'
 
 interface PageProps {
@@ -18,6 +19,7 @@ interface PageProps {
 function Page({pdf, number, width}: PageProps) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const [near, setNear] = useState(false)
+  const [ratio, setRatio] = useState(`1 / ${pdf.firstPageRatio}`)
 
   useEffect(() => {
     const element = canvas.current
@@ -26,9 +28,18 @@ function Page({pdf, number, width}: PageProps) {
 
     const observer = new IntersectionObserver(
       entries => {
-        if (entries.some(entry => entry.isIntersecting)) setNear(true)
+        const isNear = entries.at(-1)?.isIntersecting === true
+
+        // A released page keeps its height, so nothing below it moves.
+        if (!isNear && element.width > 0) {
+          setRatio(`${element.width} / ${element.height}`)
+        }
+
+        setNear(isNear)
       },
-      {rootMargin: DRAW_AHEAD}
+      // `scrollMargin` reaches past the panel's own scroll box; `rootMargin` only
+      // past the window.
+      {rootMargin: DRAW_AHEAD, scrollMargin: DRAW_AHEAD}
     )
 
     observer.observe(element)
@@ -50,12 +61,23 @@ function Page({pdf, number, width}: PageProps) {
     return () => drawing.abort()
   }, [pdf, number, width, near])
 
+  useEffect(() => {
+    const element = canvas.current
+
+    if (near || !element) return
+
+    element.width = 0
+    element.height = 0
+  }, [near])
+
   return (
     <canvas
       ref={canvas}
+      width={0}
+      height={0}
       aria-label={`Page ${number}`}
       className="w-full rounded-sm border border-border bg-background"
-      style={near ? undefined : {aspectRatio: `1 / ${pdf.firstPageRatio}`}}
+      style={{aspectRatio: `auto ${ratio}`}}
     />
   )
 }

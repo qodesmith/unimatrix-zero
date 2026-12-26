@@ -1,6 +1,5 @@
 import type {Turns} from '#modules/turns/main'
 import type {CanvasState, Collapsed, Expanded} from '../canvas-context'
-import type {Draft, DraftKey} from '../drafts'
 import type {SearchMark} from '../search-marks'
 import type {TreeIndex} from '../tree'
 import type {Focus} from './Flow'
@@ -23,7 +22,7 @@ import {useCallback, useMemo, useState} from 'react'
 import {CanvasContext} from '../canvas-context'
 import {useChatSlideout} from '../chat-slideout/use-chat-slideout'
 import {useDeletion} from '../deletion'
-import {NO_DRAFTS, reconcileDrafts, withDraft} from '../drafts'
+import {DraftsContext, useNewDraftsStore} from '../drafts-store'
 import {useEscapeStops} from '../escape-stops'
 import {useOpenSubagents} from '../open-subagents'
 import {replyInView} from '../reply-in-view'
@@ -149,8 +148,9 @@ function TreeCanvas({
   searchMark,
 }: TreeCanvasProps) {
   const index = useMemo(() => indexTurns(turns), [turns])
-  const settings = useSettings()
-  const {canvasOrientation, limitTurnHeight, contextSizeMeter} = settings
+  const canvasOrientation = useSettings(settings => settings.canvasOrientation)
+  const limitTurnHeight = useSettings(settings => settings.limitTurnHeight)
+  const contextSizeMeter = useSettings(settings => settings.contextSizeMeter)
   const updateSettings = useUpdateSettings()
   // oxlint-disable-next-line react/hook-use-state -- a Tree that starts here keeps its zoom instead of fitting
   const [startedEmpty] = useState(() => isEmpty(index))
@@ -185,18 +185,7 @@ function TreeCanvas({
     toggledReplyId: null,
   }))
 
-  const [draftState, setDraftState] = useState(() =>
-    reconcileDrafts(NO_DRAFTS, index)
-  )
-
-  const [draftsFor, setDraftsFor] = useState(index)
-
-  if (draftsFor !== index) {
-    setDraftsFor(index)
-    setDraftState(current => reconcileDrafts(current, index))
-  }
-
-  const drafts = draftState.byInput
+  const drafts = useNewDraftsStore(index)
 
   const {deleted, activeReplyId, onDeleteConfirmed} = useDeletion(
     index,
@@ -251,10 +240,6 @@ function TreeCanvas({
 
   const {subagentsOpenReplyIds, setSubagentsOpen, openSubagents} =
     useOpenSubagents(openChat)
-
-  const setDraft = useCallback((at: DraftKey, draft: Draft) => {
-    setDraftState(current => withDraft(current, at, draft))
-  }, [])
 
   const onSent = useCallback(
     (replyId: string, parentReplyId: string | null) => {
@@ -343,8 +328,6 @@ function TreeCanvas({
       toggleExpanded,
       collapsedReplyIds: collapsed.ids,
       toggleCollapsed,
-      drafts,
-      setDraft,
       limitTurnHeight,
       contextSizeMeter,
     }),
@@ -365,8 +348,6 @@ function TreeCanvas({
       toggleExpanded,
       collapsed.ids,
       toggleCollapsed,
-      drafts,
-      setDraft,
       limitTurnHeight,
       contextSizeMeter,
     ]
@@ -398,60 +379,62 @@ function TreeCanvas({
 
   return (
     <CanvasContext value={state}>
-      <ReactFlowProvider>
-        <CanvasFrame
-          {...heading}
-          bodyRef={setFrameBody}
-          controls={
-            <CanvasControls
-              orientation={canvasOrientation}
-              onOrientation={onOrientation}
-              streaming={streaming}
-              failed={failed}
-              onJump={jumpTo}
-              onZoomToActive={
-                activeReplyId === null
-                  ? null
-                  : () => {
-                      jumpTo(activeReplyId, 'input')
+      <DraftsContext value={drafts}>
+        <ReactFlowProvider>
+          <CanvasFrame
+            {...heading}
+            bodyRef={setFrameBody}
+            controls={
+              <CanvasControls
+                orientation={canvasOrientation}
+                onOrientation={onOrientation}
+                streaming={streaming}
+                failed={failed}
+                onJump={jumpTo}
+                onZoomToActive={
+                  activeReplyId === null
+                    ? null
+                    : () => {
+                        jumpTo(activeReplyId, 'input')
 
-                      if (!failed.includes(activeReplyId))
-                        setInputToFocus(activeReplyId)
-                    }
-              }
+                        if (!failed.includes(activeReplyId))
+                          setInputToFocus(activeReplyId)
+                      }
+                }
+                showMap={showMap}
+                onToggleMap={() => setShowMap(shown => !shown)}
+              />
+            }
+          >
+            <Flow
+              index={index}
+              orientation={canvasOrientation}
+              thread={thread}
+              collapsed={collapsed}
+              expanded={expanded}
+              focus={focus}
+              fitOnLoad={!startedEmpty}
+              startAt={inputAt}
+              deleted={deleted}
               showMap={showMap}
-              onToggleMap={() => setShowMap(shown => !shown)}
+              onHover={setHoverTurnId}
             />
-          }
-        >
-          <Flow
-            index={index}
-            orientation={canvasOrientation}
-            thread={thread}
-            collapsed={collapsed}
-            expanded={expanded}
-            focus={focus}
-            fitOnLoad={!startedEmpty}
-            startAt={inputAt}
-            deleted={deleted}
-            showMap={showMap}
-            onHover={setHoverTurnId}
-          />
-          <ChatRail hidden={chatOpen} />
-          {chatTurnId !== null && chatEnd && (
-            <ChatSlideout
-              container={frameBody}
-              end={chatEnd}
-              scrollToTurnId={chatTurnId}
-              open={chatOpen}
-              onClose={closeChat}
-              onClosed={chatClosed}
-              onFocus={setChosenReplyId}
-              onSent={sentFromChat}
-            />
-          )}
-        </CanvasFrame>
-      </ReactFlowProvider>
+            <ChatRail hidden={chatOpen} />
+            {chatTurnId !== null && chatEnd && (
+              <ChatSlideout
+                container={frameBody}
+                end={chatEnd}
+                scrollToTurnId={chatTurnId}
+                open={chatOpen}
+                onClose={closeChat}
+                onClosed={chatClosed}
+                onFocus={setChosenReplyId}
+                onSent={sentFromChat}
+              />
+            )}
+          </CanvasFrame>
+        </ReactFlowProvider>
+      </DraftsContext>
     </CanvasContext>
   )
 }

@@ -1,5 +1,5 @@
 import type {ReplyStore} from './live-replies'
-import type {Reply, SubagentSteps} from '@uz/contract/turns'
+import type {Reply, ReplyStatus, SubagentSteps} from '@uz/contract/turns'
 
 import {useSelector} from '@tanstack/react-store'
 import {createContext, use, useMemo} from 'react'
@@ -29,6 +29,17 @@ export function useReply(reply: Reply | null) {
     () => (reply && live ? withProgress(reply, live) : reply),
     [reply, live]
   )
+}
+
+/** Apart from `useReply`, whose Reply is a new object at every word. */
+export function useReplyStatus(reply: Reply): ReplyStatus
+export function useReplyStatus(reply: Reply | null): ReplyStatus | null
+export function useReplyStatus(reply: Reply | null) {
+  const live = useSelector(useReplyStore(), state =>
+    reply === null ? undefined : state.replies[reply.id]?.status
+  )
+
+  return live ?? reply?.status ?? null
 }
 
 export function useTreeStreaming(treeId: string) {

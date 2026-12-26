@@ -4,8 +4,7 @@ import {bridge} from '#modules/bridge/main'
 import {useMutation, useQuery} from '@tanstack/react-query'
 
 export type ExportTarget =
-  | Extract<ExportFormat, {kind: 'thread'}>
-  | {kind: 'tree'; treeName: string}
+  Extract<ExportFormat, {kind: 'thread'}> | {kind: 'tree'; treeName: string}
 
 export type TreeFormat = Exclude<ExportFormat['kind'], 'thread'>
 

@@ -3,7 +3,7 @@ import type {AppEvent} from '@uz/contract/events'
 
 import {Store} from '@tanstack/react-store'
 
-import {NOT_LOADED, applyConnectionEvent} from './cards'
+import {applyConnectionEvent, NOT_LOADED} from './cards'
 
 export type ConnectionsStore = Store<ConnectionsState>
 

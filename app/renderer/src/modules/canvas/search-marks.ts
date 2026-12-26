@@ -119,7 +119,7 @@ function useSearchMarks(
     mark()
 
     const observer = new MutationObserver(() => {
-      frame ||= requestAnimationFrame(mark)
+      if (frame === 0) frame = requestAnimationFrame(mark)
     })
 
     observer.observe(root, {

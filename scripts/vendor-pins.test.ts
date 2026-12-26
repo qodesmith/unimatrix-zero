@@ -3,11 +3,11 @@ import type {Releases} from './vendor-pins.ts'
 import {describe, expect, it} from 'vitest'
 
 import {
-  HOST_PACKAGE,
-  MANIFEST,
-  bumpOf,
   bumpedGit,
   bumpedPins,
+  bumpOf,
+  HOST_PACKAGE,
+  MANIFEST,
   settledGitHubRelease,
   settledSdkRelease,
   unbumpedPrograms,

@@ -1,4 +1,7 @@
-import {useConnections} from '#modules/connections/main'
+import {
+  useConnectionActions,
+  useConnectionsState,
+} from '#modules/connections/main'
 import {useOnline} from '#modules/online/main'
 import {ReportProblemButton} from '#modules/reports/main'
 import {useSettingsSheet} from '#modules/settings/main'
@@ -12,17 +15,13 @@ import {useCrash} from '../use-crash'
 import {useDisk} from '../use-disk'
 
 export function CanvasBand() {
-  const connections = useConnections()
+  const statuses = useConnectionsState(state => state.statuses)
+  const connections = useConnectionActions()
   const disk = useDisk()
   const crash = useCrash()
   const settingsSheet = useSettingsSheet()
 
-  const band = bandOf(
-    useOnline(),
-    connections.state.statuses,
-    disk.state,
-    crash.state
-  )
+  const band = bandOf(useOnline(), statuses, disk.state, crash.state)
 
   if (!band) return null
 

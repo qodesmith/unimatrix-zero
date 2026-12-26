@@ -171,9 +171,11 @@ function fromAnswer(
   model: string | null,
   window: z.infer<typeof AnswerWindowSchema>
 ) {
-  if (!window || window.utilization === null) return []
+  if (!window) return []
 
   const {utilization, resets_at: resetsAt} = window
+
+  if (utilization === null) return []
 
   return [
     windowOf(

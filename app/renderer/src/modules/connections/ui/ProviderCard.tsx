@@ -4,11 +4,11 @@ import type {ProviderId} from '@uz/contract/providers'
 import {Badge} from '#shadcn/ui/badge'
 import {Button} from '#shadcn/ui/button'
 import {
+  Card as CardRoot,
   CardContent,
   CardDescription,
   CardFooter,
   CardHeader,
-  Card as CardRoot,
   CardTitle,
 } from '#shadcn/ui/card'
 import {PROVIDER_NAMES} from '@uz/contract/providers'

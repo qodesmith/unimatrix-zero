@@ -3,9 +3,7 @@ import type {Transitions} from '#modules/state-machine/main'
 import {machine} from '#modules/state-machine/main'
 
 export type SignInState =
-  | {status: 'idle'}
-  | {status: 'waiting'}
-  | {status: 'refused'; error: string}
+  {status: 'idle'} | {status: 'waiting'} | {status: 'refused'; error: string}
 
 export type SignInEvent =
   | {type: 'clicked'}

@@ -7,7 +7,7 @@ import type {
 } from '@uz/contract/providers'
 
 import {limitOnModel} from '#modules/usage/main'
-import {PROVIDER_NAMES, concreteOf, findModel} from '@uz/contract/providers'
+import {concreteOf, findModel, PROVIDER_NAMES} from '@uz/contract/providers'
 
 export type WantedModel = ModelChoice & {entry: string | null}
 
@@ -29,9 +29,33 @@ export function wantedOf(
   )
 }
 
+/**
+ * All a pick reads of a status. `samePickStatuses`, below, compares each field,
+ * so a field added here is added there too.
+ */
+export type PickStatus = Pick<ProviderStatus, 'provider' | 'status'> & {
+  account: object | null
+}
+
+/** By what a pick reads, so a download's progress picks no Model again. */
+export function samePickStatuses(
+  a: readonly PickStatus[],
+  b: readonly PickStatus[]
+) {
+  return (
+    a.length === b.length &&
+    a.every(
+      ({provider, status, account}, at) =>
+        b[at]?.provider === provider &&
+        b[at].status === status &&
+        (b[at].account === null) === (account === null)
+    )
+  )
+}
+
 export interface ModelPickInput {
   wanted: WantedModel | null
-  statuses: ProviderStatus[]
+  statuses: PickStatus[]
   models: Record<ProviderId, Model[]>
 }
 
@@ -57,7 +81,7 @@ export function pickedFrom(provider: ProviderId, model: Model): WantedModel {
   return {provider, model: concreteOf(model), entry: model.id}
 }
 
-function isConnected(status: ProviderStatus) {
+function isConnected(status: PickStatus) {
   return status.account !== null && status.status !== 'signed-out'
 }
 
@@ -174,10 +198,7 @@ const HOST_NOT_READY: Partial<
   failed: name => `${name} isn’t running`,
 }
 
-function heldUntilReady(
-  pick: ModelPick,
-  statuses: ProviderStatus[]
-): ModelPick {
+function heldUntilReady(pick: ModelPick, statuses: PickStatus[]): ModelPick {
   if (!pick.selected || pick.heldBecause !== null) return pick
 
   const {provider} = pick.selected

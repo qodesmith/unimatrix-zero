@@ -6,7 +6,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 
 import {cloneOrCopy, hasExecuteBit} from './location'
-import {PROGRAM_MODE, isLinkMode} from './preview'
+import {isLinkMode, PROGRAM_MODE} from './preview'
 
 const LARGE_FILE_BYTES = 100 * MIB
 

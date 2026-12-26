@@ -1,4 +1,4 @@
-# `typescript/unbound-method`
+# `@typescript-eslint/unbound-method`
 
 The rule reports every method that code passes as a value, even one that never reads `this`.
 It checks the syntax, not the body.

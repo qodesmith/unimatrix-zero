@@ -17,9 +17,7 @@ import {notEnoughSpaceFor} from '@uz/contract/sizes'
 import {NotEnoughSpace} from '@uz/vendor-program'
 
 export type UserInput =
-  | {kind: 'page-opened'}
-  | {kind: 'code'; code: string}
-  | {kind: 'cancel'}
+  {kind: 'page-opened'} | {kind: 'code'; code: string} | {kind: 'cancel'}
 
 export interface Attempt<Input extends object> {
   inbox: Inbox<Input | UserInput>

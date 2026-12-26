@@ -34,12 +34,7 @@ export const MANIFEST_URL = 'https://example.com/manifest.json'
 const API = 'https://api.github.com'
 
 export type Json =
-  | string
-  | number
-  | boolean
-  | null
-  | Json[]
-  | {[key: string]: Json | undefined}
+  string | number | boolean | null | Json[] | {[key: string]: Json | undefined}
 
 function json(value: Json, status = 200): Response {
   return Response.json(value, {status})

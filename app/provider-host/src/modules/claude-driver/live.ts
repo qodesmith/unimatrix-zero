@@ -6,8 +6,8 @@ import type {ClaudeSession, QueryFn} from './session'
 import type {
   ModelInfo,
   Options,
-  SpawnOptions,
   SpawnedProcess,
+  SpawnOptions,
 } from '@anthropic-ai/claude-agent-sdk'
 import type {ReplyRequest, SessionFile} from '@uz/contract/host'
 import type {McpServerConfig} from '@uz/contract/mcp-servers'

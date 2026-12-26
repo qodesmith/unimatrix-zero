@@ -39,7 +39,11 @@ interface CompactionSettingsProps {
 
 export function CompactionSettings({provider}: CompactionSettingsProps) {
   const update = useUpdateSettings()
-  const {auto, threshold} = compactionSettingsFor(useSettings(), provider)
+
+  const {auto, threshold} = compactionSettingsFor(
+    useSettings(all => all),
+    provider
+  )
 
   return (
     <Group

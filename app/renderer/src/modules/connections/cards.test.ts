@@ -8,9 +8,9 @@ import {BUILT_IN_THEMES} from '@uz/contract/theme'
 import {expect, it} from 'vitest'
 
 import {
-  NOT_LOADED,
   applyConnectionEvent,
   cardOf,
+  NOT_LOADED,
   switchedAccount,
   withFailure,
   withUsageRefresh,

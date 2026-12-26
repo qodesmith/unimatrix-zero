@@ -1,4 +1,4 @@
-import {Refusal, bridge} from '#modules/bridge/main'
+import {bridge, Refusal} from '#modules/bridge/main'
 import {useDialogCommand} from '#modules/dialog-command/main'
 import {
   AlertDialog,

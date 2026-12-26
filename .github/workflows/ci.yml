@@ -259,34 +259,6 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
 
-  interaction-limits-renewal:
-    name: Interaction limits renewal is on
-    runs-on: ubuntu-latest
-    permissions:
-      actions: read
-    # GitHub turns off a public repo's scheduled workflows after 60 days with no
-    # activity, and a later push doesn't turn them back on.
-    steps:
-      - env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          workflow=renew-interaction-limits.yml
-
-          if ! state=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/$workflow" --jq .state 2>lookup-error); then
-            if grep -q 'HTTP 404' lookup-error; then
-              echo "::notice::$workflow isn't on main yet, so there is no schedule to check."
-              exit 0
-            fi
-            cat lookup-error >&2
-            exit 1
-          fi
-
-          if [[ $state != active ]]; then
-            echo "::error::$workflow is $state, so the interaction limit stops renewing. Turn it back on with: gh workflow enable $workflow"
-            exit 1
-          fi
-
   packaged-smoke:
     name: Packaged smoke (${{ matrix.name }})
     strategy:
@@ -339,7 +311,6 @@ jobs:
         sandbox-probe-linux,
         sandbox-probe-windows,
         provider-checks,
-        interaction-limits-renewal,
         packaged-smoke,
       ]
     runs-on: ubuntu-latest
@@ -353,6 +324,5 @@ jobs:
           echo "sandbox-probe-linux: ${{ needs.sandbox-probe-linux.result }}"
           echo "sandbox-probe-windows: ${{ needs.sandbox-probe-windows.result }}"
           echo "provider-checks: ${{ needs.provider-checks.result }}"
-          echo "interaction-limits-renewal: ${{ needs.interaction-limits-renewal.result }}"
           echo "packaged-smoke: ${{ needs.packaged-smoke.result }}"
-          test "${{ needs.checks.result }}" = success && test "${{ needs.unit.result }}" = success && test "${{ needs.no-developer-tools.result }}" = success && test "${{ needs.linux-no-git.result }}" = success && test "${{ needs.windows-no-git.result }}" = success && test "${{ needs.sandbox-probe-linux.result }}" = success && test "${{ needs.sandbox-probe-windows.result }}" = success && test "${{ needs.provider-checks.result }}" = success && test "${{ needs.interaction-limits-renewal.result }}" = success && test "${{ needs.packaged-smoke.result }}" = success
+          test "${{ needs.checks.result }}" = success && test "${{ needs.unit.result }}" = success && test "${{ needs.no-developer-tools.result }}" = success && test "${{ needs.linux-no-git.result }}" = success && test "${{ needs.windows-no-git.result }}" = success && test "${{ needs.sandbox-probe-linux.result }}" = success && test "${{ needs.sandbox-probe-windows.result }}" = success && test "${{ needs.provider-checks.result }}" = success && test "${{ needs.packaged-smoke.result }}" = success

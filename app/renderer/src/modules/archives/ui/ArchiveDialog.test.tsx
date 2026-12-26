@@ -8,7 +8,7 @@ import type {
 } from '@uz/contract/commands'
 
 import {QueryClient, QueryClientProvider} from '@tanstack/react-query'
-import {OWN_FILES_UNREADABLE, notEnoughSpace} from '@uz/contract/archives'
+import {notEnoughSpace, OWN_FILES_UNREADABLE} from '@uz/contract/archives'
 import {GIB, MIB} from '@uz/contract/sizes'
 import {useState} from 'react'
 import {beforeEach, expect, it, vi} from 'vitest'

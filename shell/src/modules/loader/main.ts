@@ -50,6 +50,9 @@ export function chooseBundle(options: LoaderOptions): Chosen | null {
     try {
       putBack(restore)
     } catch (error) {
+      // Tried again on the next launch, unless a version opens the database as
+      // it is: `recordGood` clears this.
+      launches.trying = recorded?.trying ?? null
       process.stderr.write(
         `Could not put the database back: ${String(error)}\n`
       )

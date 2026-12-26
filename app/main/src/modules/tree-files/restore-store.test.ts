@@ -6,7 +6,7 @@ import {createHash, randomUUID} from 'node:crypto'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import {afterEach, beforeEach, expect, inject, it} from 'vitest'
+import {afterEach, beforeEach, expect, inject, it, vi} from 'vitest'
 
 import {storeOfTree} from './folder'
 import {createGit} from './git'
@@ -55,11 +55,17 @@ function treeFilesIn(userData: string) {
   })
 }
 
+const NO_ROWS = {check: () => undefined, writeRows: () => undefined}
+
 async function restoreFrom(
   treeFiles: ReturnType<typeof treeFilesIn>,
   from: Parameters<ReturnType<typeof treeFilesIn>['stageStore']>[1]
 ) {
-  await treeFiles.restoreStore(treeId, await treeFiles.stageStore(treeId, from))
+  await treeFiles.restoreStore(
+    treeId,
+    await treeFiles.stageStore(treeId, from),
+    NO_ROWS
+  )
 }
 
 beforeEach(() => {
@@ -70,6 +76,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  vi.restoreAllMocks()
   removeFolder(root)
 })
 
@@ -352,7 +359,7 @@ it('keeps the sweep at launch off a store staged for a Tree whose rows aren’t 
   })
 
   await restoring.removeFoldersWithoutTree()
-  await restoring.restoreStore(treeId, staged)
+  await restoring.restoreStore(treeId, staged, NO_ROWS)
 
   expect(await refsIn(elsewhere)).toEqual([
     `refs/uz/replies/reply-1 ${archived}`,
@@ -368,4 +375,122 @@ it('keeps the sweep at launch off a store staged for a Tree whose rows aren’t 
 
   expect(quit.store).not.toBeNull()
   expect(fs.existsSync(quit.store ?? '')).toBe(false)
+})
+
+it('puts the Tree’s store, large files and Working copies back when its rows can’t be written', async () => {
+  const userData = path.join(root, 'user-data')
+  const mine = await snapshot(userData, 'reply-1', {'a.md': 'mine'}, null)
+  const bundle = await bundleOf(userData, 'store.bundle', ['--all'])
+  const folders = filesOfTree(userData)
+  const store = storeOfTree(userData, treeId)
+  const own = largeFile('my large file')
+  fs.mkdirSync(path.dirname(largeFileIn(store, own.hash)))
+  fs.copyFileSync(own.file, largeFileIn(store, own.hash))
+  const treeFiles = treeFilesIn(userData)
+
+  const staged = await treeFiles.stageStore(treeId, {
+    bundle,
+    refs: ['refs/uz/replies/reply-1'],
+    largeFiles: [largeFile('an archived large file').file],
+  })
+
+  await git({store}, ['update-ref', 'refs/uz/replies/reply-2', mine])
+
+  await expect(
+    treeFiles.restoreStore(treeId, staged, {
+      check: () => undefined,
+      writeRows: () => {
+        throw new Error('The disk is full.')
+      },
+    })
+  ).rejects.toThrow('The disk is full.')
+
+  expect(await refsIn(userData)).toEqual([
+    `refs/uz/replies/reply-1 ${mine}`,
+    `refs/uz/replies/reply-2 ${mine}`,
+  ])
+  expect(folders.map(file => fs.readFileSync(file, 'utf8'))).toEqual([
+    'by hand',
+    'by hand',
+  ])
+  expect(fs.readdirSync(path.dirname(largeFileIn(store, own.hash)))).toEqual([
+    own.hash,
+  ])
+  expect(fs.readdirSync(path.dirname(store)).toSorted()).toEqual([
+    `${treeId}.git`,
+    `${treeId}.large-files`,
+  ])
+})
+
+it('clears what a quit Restore staged and what a finished one replaced at launch, keeping the Tree’s own store', async () => {
+  const userData = path.join(root, 'user-data')
+  const mine = await snapshot(userData, 'reply-1', {'a.md': 'mine'}, null)
+  const stores = path.dirname(storeOfTree(userData, treeId))
+  const replaced = path.join(stores, `${treeId}.replaced-${randomUUID()}`)
+
+  for (const folder of [
+    path.join(stores, `${treeId}.restoring`),
+    path.join(stores, `${treeId}.restoring.large-files`),
+    path.join(replaced, 'store'),
+    path.join(replaced, 'large-files'),
+  ]) {
+    fs.mkdirSync(folder, {recursive: true})
+  }
+
+  fs.writeFileSync(path.join(replaced, 'replaced'), '')
+
+  treeFilesIn(userData).clearUnfinishedRestores()
+
+  await expect.poll(() => fs.readdirSync(stores)).toEqual([`${treeId}.git`])
+  expect(await refsIn(userData)).toEqual([`refs/uz/replies/reply-1 ${mine}`])
+})
+
+it('puts the Tree’s own files back over the archived ones when a quit came before its rows were written', async () => {
+  const userData = path.join(root, 'user-data')
+  const mine = await snapshot(userData, 'reply-1', {'a.md': 'mine'}, null)
+  const store = storeOfTree(userData, treeId)
+  const stores = path.dirname(store)
+  const aside = path.join(stores, `${treeId}.replaced-${randomUUID()}`)
+  fs.mkdirSync(aside)
+  fs.renameSync(store, path.join(aside, 'store'))
+  await snapshot(userData, 'reply-2', {'a.md': 'archived'}, null)
+
+  treeFilesIn(userData).clearUnfinishedRestores()
+
+  expect(await refsIn(userData)).toEqual([`refs/uz/replies/reply-1 ${mine}`])
+  await expect.poll(() => fs.readdirSync(stores)).toEqual([`${treeId}.git`])
+})
+
+it('keeps the restored store at the next launch when removing the replaced one was cut short', async () => {
+  const userData = path.join(root, 'user-data')
+  const archived = await snapshot(userData, 'reply-1', {'a.md': 'old'}, null)
+  const bundle = await bundleOf(userData, 'store.bundle', ['--all'])
+  await snapshot(userData, 'reply-2', {'a.md': 'new'}, archived)
+  const stores = path.dirname(storeOfTree(userData, treeId))
+  const {rm} = fs.promises
+
+  // As a recursive removal does on a locked folder: the rest goes first.
+  vi.spyOn(fs.promises, 'rm').mockImplementation(async (target, options) => {
+    if (!String(target).includes('.replaced-')) return rm(target, options)
+
+    for (const lost of ['replaced', 'objects', 'store/objects']) {
+      await rm(path.join(String(target), lost), {recursive: true, force: true})
+    }
+
+    throw Object.assign(new Error('EACCES'), {code: 'EACCES'})
+  })
+
+  await restoreFrom(treeFilesIn(userData), {
+    bundle,
+    refs: ['refs/uz/replies/reply-1'],
+    largeFiles: [],
+  })
+  vi.restoreAllMocks()
+  treeFilesIn(userData).clearUnfinishedRestores()
+
+  await expect.poll(() => fs.readdirSync(stores)).toEqual([`${treeId}.git`])
+  expect(await refsIn(userData)).toEqual([
+    `refs/uz/replies/reply-1 ${archived}`,
+  ])
+  expect(await contentAt(userData, archived, 'a.md')).toBe('old')
 })

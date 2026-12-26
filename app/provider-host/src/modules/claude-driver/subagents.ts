@@ -8,7 +8,7 @@ import type {
 } from '@anthropic-ai/claude-agent-sdk'
 import type {SubagentStatus} from '@uz/contract/turns'
 
-import {SYNTHETIC_MODEL, notVersionedPaths, toolResultsOf} from './reply-parts'
+import {notVersionedPaths, SYNTHETIC_MODEL, toolResultsOf} from './reply-parts'
 
 const FINISHED: Record<
   SDKTaskNotificationMessage['status'],

@@ -231,10 +231,7 @@ export const SessionCutMessage = z.strictObject({
 export type SessionCutReport = z.infer<typeof SessionCutMessage>
 
 export type StartReplyEvent =
-  | ReplyEvent
-  | PromptRecorded
-  | PromptDropped
-  | ReplyRecorded
+  ReplyEvent | PromptRecorded | PromptDropped | ReplyRecorded
 
 const replyEventTypes = new Set<StartReplyEvent['type']>(
   ReplyEventSchema.options.map(option => option.shape.type.value)

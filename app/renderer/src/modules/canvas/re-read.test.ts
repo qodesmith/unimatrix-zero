@@ -4,7 +4,7 @@ import type {Prompt, Reply} from '@uz/contract/turns'
 import {RE_READ_NOTE_FROM} from '#modules/turns/main'
 import {expect, it} from 'vitest'
 
-import {SETUP_TOKENS, contextSizeAt, forksAt, reReadNote} from './re-read'
+import {contextSizeAt, forksAt, reReadNote, SETUP_TOKENS} from './re-read'
 import {indexTurns} from './tree'
 
 const treeId = '01a16096-00ad-7d3b-8205-6b76ddc26ce0'

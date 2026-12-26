@@ -8,7 +8,7 @@ import type {TreeTools} from '@uz/contract/tools'
 import type {Prompt, Reply} from '@uz/contract/turns'
 import type {SQL} from 'drizzle-orm'
 
-import {attachToPrompt, attachmentsOf} from '#modules/attachments/main'
+import {attachmentsOf, attachToPrompt} from '#modules/attachments/main'
 import {schema} from '#modules/database/main'
 import {indexPrompt, indexReply} from '#modules/search/main'
 import {

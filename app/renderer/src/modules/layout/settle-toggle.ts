@@ -11,13 +11,28 @@ function slides(group: HTMLElement | null) {
 export function settleToggle(group: HTMLElement | null) {
   let current = true
 
+  function endToggle() {
+    group?.removeAttribute('data-toggling')
+  }
+
+  // The Group grabs a divider from a few pixels around it, so the press can
+  // land on a panel. It prevents the default only when it grabs one.
+  function onPointerDown(event: PointerEvent) {
+    if (!event.defaultPrevented) return
+
+    // Removing `data-toggling` alone leaves a running transition to play out.
+    for (const slide of slides(group)) slide.finish()
+
+    endToggle()
+  }
+
   async function settle(): Promise<void> {
     if (!current) return
 
     const running = slides(group)
 
     if (running.length === 0) {
-      group?.removeAttribute('data-toggling')
+      endToggle()
 
       return
     }
@@ -28,9 +43,11 @@ export function settleToggle(group: HTMLElement | null) {
   }
 
   const frame = requestAnimationFrame(() => void settle())
+  group?.addEventListener('pointerdown', onPointerDown)
 
   return () => {
     current = false
     cancelAnimationFrame(frame)
+    group?.removeEventListener('pointerdown', onPointerDown)
   }
 }

@@ -9,7 +9,7 @@ import {useLayoutEffect} from 'react'
 import {useSettings} from '../use-settings'
 
 export function FollowTheme() {
-  const {themeId} = useSettings()
+  const themeId = useSettings(settings => settings.themeId)
   const themes = useLoadedThemes()
   const theme = themes && themeFor(themes, themeId)
 

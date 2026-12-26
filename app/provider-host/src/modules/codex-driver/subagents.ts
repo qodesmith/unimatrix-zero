@@ -1,7 +1,7 @@
 import type {ContentEvent} from '#modules/reply-runs/main'
 import type {AppServer} from './app-server'
 import type {createTurnAsking} from './asking'
-import type {ReplyIds, createOutsideSandboxTelling} from './replies'
+import type {createOutsideSandboxTelling, ReplyIds} from './replies'
 import type {Notification} from './wire'
 
 import {z} from 'zod'

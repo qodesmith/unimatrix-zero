@@ -96,13 +96,15 @@ export function fakeMain(saved: Saved = {}) {
     return {ok: true, value: {}}
   }
 
+  async function send(command: Command) {
+    sent.push(command)
+
+    return answer(command)
+  }
+
   const bridge: Bridge = {
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a test fake: each answer matches its command by hand
-    send: (async (command: Command) => {
-      sent.push(command)
-
-      return answer(command)
-    }) as Bridge['send'],
+    send: send as Bridge['send'],
     subscribe: listener => {
       listeners.add(listener)
       listener({

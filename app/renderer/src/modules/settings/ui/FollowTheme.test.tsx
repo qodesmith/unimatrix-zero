@@ -3,10 +3,10 @@ import type {AppEvent} from '@uz/contract/events'
 import type {Theme} from '@uz/contract/theme'
 
 import {
-  ThemesProvider,
-  rememberTheme,
   rememberedTheme,
+  rememberTheme,
   showTheme,
+  ThemesProvider,
 } from '#modules/theme/main'
 import {DEFAULT_LAYOUT} from '@uz/contract/layout'
 import {DEFAULT_SETTINGS} from '@uz/contract/settings'

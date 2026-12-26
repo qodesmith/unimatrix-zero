@@ -1,9 +1,9 @@
 import type {Collapsed, Expanded} from '../canvas-context'
-import type {CanvasLayout, Size} from '../canvas-layout'
+import type {Size} from '../canvas-layout'
+import type {TurnNode} from '../flow-nodes'
 import type {TreeIndex} from '../tree'
-import type {Stem, TurnNode} from './TurnNodes'
 import type {CanvasOrientation} from '@uz/contract/settings'
-import type {Edge, NodeChange, Viewport} from '@xyflow/react'
+import type {NodeChange, NodeMouseHandler, Viewport} from '@xyflow/react'
 
 import {
   Background,
@@ -23,6 +23,7 @@ import {
 } from 'react'
 
 import {layoutCanvas, startZoom} from '../canvas-layout'
+import {createFlowNodes} from '../flow-nodes'
 import {useFollow} from '../follow'
 import {letInnerScroll} from '../inner-scroll'
 import {useReducedMotion} from '../reduced-motion'
@@ -69,25 +70,6 @@ const nodeTypes = {
   failed: FailedNode,
 }
 
-function isOnThread(
-  edge: CanvasLayout['edges'][number],
-  thread: ReadonlySet<string>
-) {
-  return thread.has(edge.source) && thread.has(edge.target)
-}
-
-function stemOf(
-  nodeId: string,
-  canvasLayout: CanvasLayout,
-  thread: ReadonlySet<string>
-): Stem {
-  const outgoing = canvasLayout.edges.filter(edge => edge.source === nodeId)
-
-  if (outgoing.length === 0) return 'none'
-
-  return outgoing.some(edge => isOnThread(edge, thread)) ? 'on-thread' : 'plain'
-}
-
 interface Held {
   turnId: string
   resizing: Size | null
@@ -104,10 +86,10 @@ function inputOf(pane: HTMLDivElement | null, nodeId: string) {
 }
 
 function hoverIdOf(node: TurnNode) {
-  const {turn} = node.data
+  const {box} = node.data
 
-  return turn.kind === 'exchange' || turn.kind === 'failed'
-    ? (turn.reply?.id ?? turn.prompt.id)
+  return box.kind === 'exchange' || box.kind === 'failed'
+    ? (box.reply?.id ?? box.prompt.id)
     : node.id
 }
 
@@ -290,39 +272,17 @@ export function Flow({
     [orientation]
   )
 
-  const nodes = useMemo<TurnNode[]>(
-    () =>
-      canvasLayout.nodes.map(turn => ({
-        id: turn.id,
-        type: turn.kind,
-        position: turn.position,
-        data: {
-          turn,
-          stem:
-            turn.kind === 'reply'
-              ? stemOf(turn.id, canvasLayout, thread)
-              : 'none',
-        },
-        measured: measured[turn.id],
-        draggable: false,
-        selectable: false,
-      })),
-    [canvasLayout, measured, thread]
+  // oxlint-disable-next-line react/hook-use-state -- created once and never replaced
+  const [flowNodes] = useState(createFlowNodes)
+
+  const nodes = useMemo(
+    () => flowNodes.nodesOf(canvasLayout, measured, thread),
+    [flowNodes, canvasLayout, measured, thread]
   )
 
-  const edges = useMemo<Edge[]>(
-    () =>
-      canvasLayout.edges.map(edge => {
-        const highlighted = isOnThread(edge, thread)
-
-        return {
-          ...edge,
-          type: 'smoothstep',
-          className: highlighted ? 'on-thread' : undefined,
-          zIndex: highlighted ? 1 : 0,
-        }
-      }),
-    [canvasLayout, thread]
+  const edges = useMemo(
+    () => flowNodes.edgesOf(canvasLayout, thread),
+    [flowNodes, canvasLayout, thread]
   )
 
   const [fitted, setFitted] = useState(!fitOnLoad)
@@ -420,6 +380,14 @@ export function Flow({
     canvasWidth,
   ])
 
+  // Stable, since a new handler renders every box again.
+  const onNodeMouseEnter = useCallback<NodeMouseHandler<TurnNode>>(
+    (_event, node) => onHover(hoverIdOf(node)),
+    [onHover]
+  )
+
+  const onNodeMouseLeave = useCallback(() => onHover(null), [onHover])
+
   return (
     <ReactFlow<TurnNode>
       ref={pane}
@@ -443,8 +411,8 @@ export function Flow({
         switchingTo !== null && 'canvas-switching',
         !fitted && 'canvas-fitting'
       )}
-      onNodeMouseEnter={(_event, node) => onHover(hoverIdOf(node))}
-      onNodeMouseLeave={() => onHover(null)}
+      onNodeMouseEnter={onNodeMouseEnter}
+      onNodeMouseLeave={onNodeMouseLeave}
     >
       <Background gap={24} />
       {showMap && (

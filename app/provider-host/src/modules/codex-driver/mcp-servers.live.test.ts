@@ -16,18 +16,18 @@ import {
   startOAuthMcpServer,
 } from '#modules/test-mcp-oauth/main'
 import {
+  callsIn,
   EXITING_MCP_SERVER,
   FAKE_MCP_SERVER_ID,
+  fakeMcpServer,
   PEEK_WORD,
   POKE_WORD,
-  callsIn,
-  fakeMcpServer,
 } from '#modules/test-mcp-server/main'
 import {fakeStore} from '#modules/test-store/main'
 import {withEmptyHome} from '#modules/test-user-home/main'
 import {isReplyEvent} from '@uz/contract/host'
 import {DEFAULT_TREE_TOOLS} from '@uz/contract/tools'
-import {NEW_REPLY, foldReplyEvent} from '@uz/contract/turns'
+import {foldReplyEvent, NEW_REPLY} from '@uz/contract/turns'
 import {spawnSync} from 'node:child_process'
 import {once} from 'node:events'
 import fs from 'node:fs'
@@ -38,7 +38,7 @@ import {z} from 'zod'
 
 import {createCodexDriver, spawnCodex} from './main'
 import {createRecorder} from './recording'
-import {RECORDINGS, mcpStandIns} from './replay'
+import {mcpStandIns, RECORDINGS} from './replay'
 
 const folder = process.env.UZ_LIVE_CODEX_PROGRAM
 const signedIn = process.env.UZ_LIVE_CODEX_HOME

@@ -34,7 +34,7 @@ function Opened({path}: {path: string}) {
   )
 }
 
-const openPdf = vi.fn<(url: string) => Promise<PdfFile>>()
+const openPdf = vi.fn<(url: string, signal: AbortSignal) => Promise<PdfFile>>()
 
 function Providers({children}: {children: ReactNode}) {
   return (
@@ -181,13 +181,60 @@ it('draws a PDF’s pages through pdf.js from the file’s bytes, never in a fra
   const {screen} = await renderPreview(file)
 
   await expect.element(panel().getByLabelText('Page 3')).toBeInTheDocument()
-  expect(openPdf).toHaveBeenCalledWith(treeFileUrl(file.id))
+  expect(openPdf).toHaveBeenCalledWith(
+    treeFileUrl(file.id),
+    expect.any(AbortSignal)
+  )
   await expect.poll(() => drawn).toContain(1)
   expect(framesAndEmbeds()).toHaveLength(0)
 
   await screen.unmount()
 
   expect(pdf.close).toHaveBeenCalled()
+})
+
+it('stops opening a PDF closed while it loads', async () => {
+  openPdf.mockReturnValue(Promise.withResolvers<PdfFile>().promise)
+  await renderPreview(fileDetails('report.pdf', {preview: 'pdf'}))
+  await expect.poll(() => openPdf.mock.lastCall).toBeDefined()
+  const signal = openPdf.mock.lastCall?.[1]
+  expect(signal?.aborted).toBe(false)
+
+  await panel().getByRole('button', {name: 'Close preview'}).click()
+
+  await expect.poll(() => signal?.aborted).toBe(true)
+})
+
+function pageCanvas(number: number) {
+  const drawn = panel().getByLabelText(`Page ${number}`, {exact: true})
+
+  return drawn.element() as HTMLCanvasElement
+}
+
+it('gives back the canvas of a PDF page scrolled far away, keeping its height, and draws it again on the way back', async () => {
+  const firstPageRatio = 1.3
+  const drawnRatio = 0.5
+  openPdf.mockResolvedValue({
+    pageCount: 12,
+    firstPageRatio,
+    drawPage: async (_number, canvas, width) => {
+      canvas.width = width
+      canvas.height = width * drawnRatio
+    },
+    close: () => undefined,
+  })
+  await renderPreview(fileDetails('slides.pdf', {preview: 'pdf'}))
+
+  await expect.poll(() => pageCanvas(1).width).toBeGreaterThan(0)
+  const {height} = pageCanvas(1).getBoundingClientRect()
+
+  pageCanvas(12).scrollIntoView()
+  await expect.poll(() => pageCanvas(12).width).toBeGreaterThan(0)
+  await expect.poll(() => pageCanvas(1).width).toBe(0)
+  expect(pageCanvas(1).getBoundingClientRect().height).toBeCloseTo(height, 0)
+
+  pageCanvas(1).scrollIntoView()
+  await expect.poll(() => pageCanvas(1).width).toBeGreaterThan(0)
 })
 
 it('renders Markdown through the same pipeline as Replies, from the file’s start', async () => {
@@ -230,6 +277,22 @@ it('shows a CSV as a table, its quoted commas and newlines kept in their cells',
   ])
 })
 
+it('shows the first columns of a very wide CSV, saying how many it has', async () => {
+  const names = Array.from({length: 60}, (_, at) => `c${at + 1}`)
+  const text = `${names.join(',')}\n${names.join(',')}\n`
+  served(text)
+  await renderPreview(
+    fileDetails('wide.csv', {preview: 'csv', size: text.length}),
+    opensOnPreview
+  )
+
+  await expect
+    .element(panel().getByText('Showing the first 50 columns of 60.'))
+    .toBeVisible()
+  expect(panel().getByRole('columnheader').elements()).toHaveLength(50)
+  expect(panel().getByRole('cell').elements()).toHaveLength(50)
+})
+
 it('shows page.txt, its language unknown, as it is, in a <pre>', async () => {
   served('<b>not bold</b>\n')
   await renderPreview(fileDetails('page.txt', {preview: 'text', size: 16}))
@@ -253,19 +316,13 @@ function colorCount(element: Element | null) {
   return new Set([...spans].map(span => getComputedStyle(span).color)).size
 }
 
-it('highlights a code file by its extension, below the note when its start is cut off', async () => {
+it('highlights a code file by its extension', async () => {
   const text = 'const answer = 42\nfunction ask() {}'
-  served(`${text}\n${'x'.repeat(TEXT_PREVIEW_BYTES)}`)
-  await renderPreview(
-    fileDetails('src/main.ts', {size: TEXT_PREVIEW_BYTES * 4})
-  )
+  served(text)
+  await renderPreview(fileDetails('src/main.ts', {size: text.length}))
 
   await expect.poll(() => colorCount(codeBlock())).toBeGreaterThan(1)
   await expect.poll(previewText).toBe(text)
-  const note = panel().getByText(/^Showing the first .* of 1 MiB\.$/)
-  await expect.element(note).toBeVisible()
-  const all = panel().element().textContent
-  expect(all.indexOf('Showing the first')).toBeLessThan(all.indexOf('const'))
 })
 
 const FLOW = 'flowchart LR\n  A --> B'
@@ -305,7 +362,7 @@ it('opens a file again on the Setting’s choice after its toggle was flipped', 
   expect(heading.query()).toBeNull()
 })
 
-it('shows a long file’s start up to its last whole line, and opens the rest', async () => {
+it('shows a long file’s start up to its last whole line, below a note, and opens the rest', async () => {
   const line = 'x'.repeat(99)
   const lines = Math.ceil(TEXT_PREVIEW_BYTES / 100)
   const start = `${line}\n`.repeat(lines).slice(0, TEXT_PREVIEW_BYTES)
@@ -321,12 +378,25 @@ it('shows a long file’s start up to its last whole line, and opens the rest', 
   await expect
     .element(panel().getByText(/^Showing the first .* of 1 MiB\.$/))
     .toBeVisible()
+  const all = panel().element().textContent
+  expect(all.indexOf('Showing the first')).toBeLessThan(all.indexOf(line))
 
   await panel().getByRole('button', {name: 'Open to see the rest'}).click()
 
   expect(opened(main)).toEqual([
     {type: 'tree-file.open', fileId: file.id, with: 'default-app'},
   ])
+})
+
+it('shows the start of a long line that follows a short one', async () => {
+  const text = `Trip\n${'x'.repeat(TEXT_PREVIEW_BYTES)}`
+  served(text)
+
+  await renderPreview(fileDetails('log.txt', {size: text.length}))
+
+  await expect
+    .poll(() => panel().element().querySelector('pre')?.textContent)
+    .toBe(text.slice(0, TEXT_PREVIEW_BYTES))
 })
 
 it('runs HTML in a frame that allows scripts and nothing more, with Open in browser beside it', async () => {

@@ -25,7 +25,7 @@ function ModShortcut({keyName}: {keyName: string}) {
 }
 
 export function AppearanceSection() {
-  const settings = useSettings()
+  const settings = useSettings(all => all)
   const update = useUpdateSettings()
   const fontSizeId = useId()
   const onlyOne = onlySet(themeFor(useThemes(), settings.themeId))
@@ -110,7 +110,7 @@ export function AppearanceSection() {
 }
 
 export function ChatSection() {
-  const settings = useSettings()
+  const settings = useSettings(all => all)
   const update = useUpdateSettings()
 
   return (

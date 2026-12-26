@@ -2,7 +2,7 @@ import type {ExtractorOutput} from '@uz/contract/extraction'
 import type {PDFPageProxy} from 'pdfjs-dist'
 
 import {PAGE_IMAGES_PER_PDF} from '@uz/contract/extraction'
-import {GlobalWorkerOptions, getDocument} from 'pdfjs-dist'
+import {getDocument, GlobalWorkerOptions} from 'pdfjs-dist'
 // oxlint-disable-next-line import/default -- Vite's `?url` import is the URL of the worker, emitted as its own file
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
 

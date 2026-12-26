@@ -2,7 +2,7 @@ import type {SignedManifest} from '@uz/contract/manifest'
 
 import {expect, it} from 'vitest'
 
-import {TEST_PRIVATE_KEY, manifestFor} from '../shell/scripts/bundle'
+import {manifestFor, TEST_PRIVATE_KEY} from '../shell/scripts/bundle'
 import {nextManifest} from './release-manifest.ts'
 
 const [template] = manifestFor({

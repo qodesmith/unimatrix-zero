@@ -22,31 +22,90 @@ function launchesFile(bundlesDir: string) {
   return path.join(bundlesDir, 'launches.json')
 }
 
-export function readLaunches(bundlesDir: string): Launches | null {
-  let text: string
+function incomingOf(file: string) {
+  return `${file}.incoming`
+}
 
+const TRIES = 10
+const WAIT_MS = 100
+
+const LockedSchema = z.object({code: z.enum(['EPERM', 'EACCES', 'EBUSY'])})
+
+/**
+ * Windows refuses to read, replace or delete a file another program has open,
+ * such as an antivirus scan. Each call blocks the process, for a second at
+ * most.
+ */
+function onceUnlocked<T>(run: () => T): T {
+  for (let tries = 1; ; tries++) {
+    try {
+      return run()
+    } catch (error) {
+      if (tries === TRIES || !LockedSchema.safeParse(error).success) throw error
+    }
+
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, WAIT_MS)
+  }
+}
+
+/**
+ * An `.incoming` file is a write whose last rename failed, so it is newer than
+ * `launches.json`. Older shells wrote it directly, so theirs may be cut short.
+ */
+export function readLaunches(bundlesDir: string): Launches | null {
+  const file = launchesFile(bundlesDir)
+  const incoming = readText(incomingOf(file))
+  const text = readText(file)
+
+  return (
+    (incoming === null ? null : parsed(incoming)) ??
+    (text === null ? null : (parsed(text) ?? FIRST))
+  )
+}
+
+function readText(file: string) {
   try {
-    text = fs.readFileSync(launchesFile(bundlesDir), 'utf8')
+    return onceUnlocked(() => fs.readFileSync(file, 'utf8'))
   } catch {
     return null
   }
+}
 
+function parsed(text: string): Launches | null {
   try {
     return LaunchesSchema.parse(JSON.parse(text))
   } catch {
-    return FIRST
+    return null
   }
 }
 
 export function writeLaunches(bundlesDir: string, launches: Launches) {
   fs.mkdirSync(bundlesDir, {recursive: true})
   const file = launchesFile(bundlesDir)
-  const incoming = `${file}.incoming`
-  fs.writeFileSync(incoming, `${JSON.stringify(launches, null, 2)}\n`)
-  fs.renameSync(incoming, file)
+  const incoming = incomingOf(file)
+  const part = `${file}.part`
+  const text = `${JSON.stringify(launches, null, 2)}\n`
+  onceUnlocked(() => fs.writeFileSync(part, text))
+  // `incoming` may hold the only record that a version is good, so a crash must
+  // not cut it short.
+  onceUnlocked(() => fs.renameSync(part, incoming))
+
+  try {
+    onceUnlocked(() => fs.renameSync(incoming, file))
+  } catch (error) {
+    if (!LockedSchema.safeParse(error).success) throw error
+
+    // `readLaunches` takes the record from the incoming file.
+    process.stderr.write(`launches.json stayed locked: ${String(error)}\n`)
+  }
 }
 
-export function settle(launches: Launches | null) {
+interface Settled {
+  launches: Launches
+  restore: Migrating | null
+}
+
+export function settle(launches: Launches | null): Settled {
   const record = launches ?? FIRST
   const {trying} = record
 
@@ -66,14 +125,18 @@ export function settle(launches: Launches | null) {
 
 /** Puts the database file back as main's own guard does. */
 export function putBack({file, backup}: Migrating) {
-  const incoming = `${file}.incoming`
+  const incoming = incomingOf(file)
 
-  if (backup) fs.copyFileSync(backup, incoming)
+  if (backup) onceUnlocked(() => fs.copyFileSync(backup, incoming))
 
-  for (const suffix of ['-wal', '-shm']) fs.rmSync(file + suffix, {force: true})
+  for (const suffix of ['-wal', '-shm']) {
+    onceUnlocked(() => fs.rmSync(file + suffix, {force: true}))
+  }
 
-  if (backup) fs.renameSync(incoming, file)
-  else fs.rmSync(file, {force: true})
+  onceUnlocked(() => {
+    if (backup) fs.renameSync(incoming, file)
+    else fs.rmSync(file, {force: true})
+  })
 }
 
 /**
@@ -125,7 +188,10 @@ export function recordTrying(bundlesDir: string, version: string) {
 
   if (version === launches.good) return
 
-  writeLaunches(bundlesDir, {...launches, trying: {version, restore: null}})
+  // A restore still pending here is a `putBack` that failed on this launch.
+  const restore = launches.trying?.restore ?? null
+
+  writeLaunches(bundlesDir, {...launches, trying: {version, restore}})
 }
 
 export function recordMigrating(
@@ -137,7 +203,12 @@ export function recordMigrating(
 
   if (launches.trying?.version !== version) return
 
-  writeLaunches(bundlesDir, {...launches, trying: {version, restore}})
+  // A restore already here is from a failed `putBack`: only its backup predates
+  // the failed version's migration.
+  writeLaunches(bundlesDir, {
+    ...launches,
+    trying: {version, restore: launches.trying.restore ?? restore},
+  })
 }
 
 export function recordGood(bundlesDir: string, version: string) {

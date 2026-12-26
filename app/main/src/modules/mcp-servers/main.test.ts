@@ -14,8 +14,8 @@ import {beforeEach, describe, expect, it, onTestFinished} from 'vitest'
 
 import {
   createMcp,
-  createMcpServerStatus,
   createMcpServers,
+  createMcpServerStatus,
   mcpServerConfigs,
 } from './main'
 

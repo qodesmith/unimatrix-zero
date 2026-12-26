@@ -19,12 +19,12 @@ import {
 import {
   NewCollectionButton,
   NewTreeButton,
+  nextCollectionName,
   StorageSection,
   TreeList,
   TreePanel,
   TreeSortMenu,
   TreeTitle,
-  nextCollectionName,
 } from '#modules/trees/main'
 import {useTreeStreaming} from '#modules/turns/main'
 import {UsageRings, UsageSection} from '#modules/usage/main'
@@ -49,7 +49,10 @@ interface AppSidebarProps {
 export function AppSidebar({trees, onSearch, connections}: AppSidebarProps) {
   const sheet = useSettingsSheet()
   const {openTree, panel} = trees
-  const usageCollapsed = useLayout().sidebarSections.usage.collapsed
+
+  const usageCollapsed = useLayout(
+    layout => layout.sidebarSections.usage.collapsed
+  )
 
   return (
     <>

@@ -79,13 +79,17 @@ export async function openWith(
 
   switch (how) {
     case 'default-app':
-      return desktop.openWithDefaultApp(file)
+      await desktop.openWithDefaultApp(file)
+      break
     case 'browser':
-      return desktop.openInBrowser(file)
+      await desktop.openInBrowser(file)
+      break
     case 'editor':
-      return desktop.openInEditor(file)
+      await desktop.openInEditor(file)
+      break
     case 'quick-look':
-      return desktop.quickLook(file, path.posix.basename(openable.path))
+      desktop.quickLook(file, path.posix.basename(openable.path))
+      break
   }
 }
 

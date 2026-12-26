@@ -19,7 +19,7 @@ import {Fragment, useId, useLayoutEffect, useRef} from 'react'
 import {useGroupRef} from 'react-resizable-panels'
 
 import {settleToggle} from '../settle-toggle'
-import {SECTION_IDS, arrange, resetSplit, resized} from '../sidebar-sections'
+import {arrange, resetSplit, resized, SECTION_IDS} from '../sidebar-sections'
 import {useLayout, useUpdateLayout} from '../use-layout'
 
 export interface SectionContent {
@@ -64,7 +64,7 @@ function headerShare(
 export function SidebarSections(
   props: Record<SidebarSectionId, SectionContent>
 ) {
-  const {sidebarSections: sections} = useLayout()
+  const sections = useLayout(layout => layout.sidebarSections)
   const updateLayout = useUpdateLayout()
   const groupRef = useGroupRef()
   const groupElement = useRef<HTMLDivElement>(null)

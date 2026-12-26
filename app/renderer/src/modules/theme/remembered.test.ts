@@ -3,7 +3,7 @@ import type {Theme} from '@uz/contract/theme'
 import {hearth} from '@uz/contract/theme'
 import {expect, it} from 'vitest'
 
-import {rememberTheme, rememberedTheme} from './remembered'
+import {rememberedTheme, rememberTheme} from './remembered'
 
 const ocean: Theme = {
   version: 1,

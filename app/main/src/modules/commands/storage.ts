@@ -1,6 +1,6 @@
 import type {Handlers} from './handlers'
 
-import {NotFoundError, found} from './not-found'
+import {found, NotFoundError} from './not-found'
 
 type StorageCommand = `storage.${string}`
 

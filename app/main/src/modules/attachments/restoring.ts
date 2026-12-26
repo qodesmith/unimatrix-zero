@@ -3,6 +3,7 @@ import type {Extractor} from './extractions'
 import type {ShrunkMediaType} from './originals'
 
 import {schema} from '#modules/database/main'
+import {onceUnlocked} from '#modules/tree-files/main'
 import {and, eq, inArray, isNotNull, isNull} from 'drizzle-orm'
 import {randomUUID} from 'node:crypto'
 import fs from 'node:fs/promises'
@@ -29,7 +30,7 @@ async function writeNew(dir: string, target: string, write: WriteRestored) {
 
   try {
     await write(temporary)
-    await fs.rename(temporary, target)
+    await onceUnlocked(async () => fs.rename(temporary, target))
   } finally {
     await fs.rm(temporary, {force: true})
   }
@@ -117,5 +118,13 @@ export function createRestoring({db, dir, extract}: RestoringDeps) {
     }
   }
 
-  return {restoreOriginal, restoreShrunk, rebuildExtractions}
+  return {
+    hasOriginal: async (sha256: string, name: string) =>
+      exists(originalPath(dir, sha256, name)),
+    hasShrunk: async (sha256: string, mediaType: ShrunkMediaType) =>
+      exists(shrunkPath(dir, sha256, mediaType)),
+    restoreOriginal,
+    restoreShrunk,
+    rebuildExtractions,
+  }
 }

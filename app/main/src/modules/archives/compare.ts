@@ -10,6 +10,10 @@ const {prompts, replies, trees, workingCopies} = schema
 
 type Reader = Pick<Database, 'select'>
 
+export type Missing = NonNullable<
+  RestorePreview['different'][number]['missing']
+>
+
 function archivedTurns(tree: ArchivedTree) {
   return new Set([
     ...tree.prompts.map(({id}) => id),
@@ -67,7 +71,15 @@ function countMissing(from: Set<string>, other: Set<string>) {
   return [...from].filter(id => !other.has(id)).length
 }
 
-export function compareTrees(db: Reader, archived: ArchivedTree[]) {
+/**
+ * A Tree whose files or Attachments the Archive can bring back is never the
+ * same, even when its Turns are.
+ */
+export function compareTrees(
+  db: Reader,
+  archived: ArchivedTree[],
+  lacking: ReadonlyMap<string, Missing>
+) {
   const compared: Pick<RestorePreview, 'added' | 'different' | 'same'> = {
     added: [],
     different: [],
@@ -87,7 +99,10 @@ export function compareTrees(db: Reader, archived: ArchivedTree[]) {
     const archivedOnly = countMissing(theirs, ours)
     const localOnly = countMissing(ours, theirs)
 
-    if (archivedOnly === 0 && localOnly === 0) {
+    const sameTurns = archivedOnly === 0 && localOnly === 0
+    const missing = sameTurns ? (lacking.get(tree.id) ?? null) : null
+
+    if (sameTurns && missing === null) {
       compared.same.push(treeTurns)
     } else {
       compared.different.push({
@@ -96,6 +111,7 @@ export function compareTrees(db: Reader, archived: ArchivedTree[]) {
         archivedOnly,
         localOnly,
         keepsLinkedFolder: keptLinkOf(db, tree) !== null,
+        missing,
       })
     }
   }

@@ -8,8 +8,8 @@ import {Readable} from 'node:stream'
 import {
   AS_DOWNLOAD,
   AS_TEXT,
-  LOCKED_DOWN,
   attachmentResponse,
+  LOCKED_DOWN,
 } from './attachment-file'
 
 const FILE_HOST = 'unimatrix-zero'

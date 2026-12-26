@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest'
 
-import {codesFor, lintFixture} from '../../lint-fixture'
+import {lintFixture, rulesFor} from '../../lint-fixture'
 
 describe('uz/no-hardcoded-colors', () => {
   const diagnostics = lintFixture(['uz/no-hardcoded-colors'], {
@@ -12,6 +12,6 @@ describe('uz/no-hardcoded-colors', () => {
 
   it('fails a palette class or a color literal', () => {
     for (const file of ['palette.ts', 'hex.ts', 'template.ts'])
-      expect(codesFor(diagnostics, file)).toEqual(['uz(no-hardcoded-colors)'])
+      expect(rulesFor(diagnostics, file)).toEqual(['uz/no-hardcoded-colors'])
   })
 })

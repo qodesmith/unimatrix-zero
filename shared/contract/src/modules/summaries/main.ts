@@ -90,6 +90,4 @@ export const SUMMARY_EVENTS = [
 ] as const
 
 export type SummaryEvent =
-  | SummaryProgress
-  | z.infer<typeof SummaryTextEvent>
-  | SummaryFinished
+  SummaryProgress | z.infer<typeof SummaryTextEvent> | SummaryFinished

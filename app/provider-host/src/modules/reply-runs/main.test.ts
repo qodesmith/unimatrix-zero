@@ -4,7 +4,7 @@ import type {ReplyRequest} from '@uz/contract/host'
 import {DEFAULT_TREE_TOOLS} from '@uz/contract/tools'
 import {expect, it, vi} from 'vitest'
 
-import {ProgramCrashed, createReplyRuns} from './main'
+import {createReplyRuns, ProgramCrashed} from './main'
 
 const ids = {
   treeId: '01a16096-00ad-7d3b-8205-6b76ddc26ce0',

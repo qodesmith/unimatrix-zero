@@ -3,8 +3,8 @@ import type {ExtractorOutput} from '@uz/contract/extraction'
 import {
   EXTRACTED_TEXT_LIMIT,
   ExtractorOutputSchema,
-  PAGE_IMAGES_PER_PDF,
   PAGE_IMAGE_PIXELS,
+  PAGE_IMAGES_PER_PDF,
 } from '@uz/contract/extraction'
 import {MIB} from '@uz/contract/sizes'
 

@@ -4,7 +4,7 @@ import type {
   VendorSkillFolder,
 } from '@uz/contract/skills'
 
-import {Refusal, bridge, useCommand} from '#modules/bridge/main'
+import {bridge, Refusal, useCommand} from '#modules/bridge/main'
 import {useDialogCommand} from '#modules/dialog-command/main'
 import {Group, Toggle} from '#modules/settings/main'
 import {Button} from '#shadcn/ui/button'

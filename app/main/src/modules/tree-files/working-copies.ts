@@ -236,8 +236,7 @@ export function snapshotToCheckOut(
 }
 
 export type AfterReply =
-  | {replacing: false; replyId: string}
-  | {replacing: true; held: string | null}
+  {replacing: false; replyId: string} | {replacing: true; held: string | null}
 
 export function claimWorkingCopy(tx: Writer, userData: string, claim: Claim) {
   const {treeId, replyId, parentReplyId} = claim

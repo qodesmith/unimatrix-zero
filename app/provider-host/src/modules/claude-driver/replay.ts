@@ -1,7 +1,7 @@
 import type {SkippedSetting} from '#modules/test-recordings/main'
 import type {TreeTools} from '@uz/contract/tools'
 
-import {SETTINGS_CHECK, machineStandIns} from '#modules/test-recordings/main'
+import {machineStandIns, SETTINGS_CHECK} from '#modules/test-recordings/main'
 import {STRIPPED_PREFIXES} from '#modules/vendor-environment/main'
 import {DEFAULT_TREE_TOOLS} from '@uz/contract/tools'
 import fs from 'node:fs/promises'

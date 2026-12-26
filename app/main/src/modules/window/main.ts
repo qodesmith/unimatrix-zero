@@ -3,7 +3,7 @@ import type {Theme} from '@uz/contract/theme'
 import type {NativeTheme, Session, WebContents, WebPreferences} from 'electron'
 
 import {onlySet} from '@uz/contract/theme'
-import {BrowserWindow, Menu, clipboard, nativeTheme, shell} from 'electron'
+import {BrowserWindow, clipboard, Menu, nativeTheme, shell} from 'electron'
 
 import {isAppUrl} from './app-url'
 import {offerContextMenu} from './context-menu'

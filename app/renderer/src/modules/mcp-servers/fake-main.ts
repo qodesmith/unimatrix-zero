@@ -174,37 +174,39 @@ export function fakeMain(saved: Saved = {}) {
     return {ok: true, value: saved.imports?.[command.from] ?? nothing}
   }
 
+  async function send(command: Command) {
+    sent.push(command)
+
+    if (saved.refuses?.includes(command.type)) {
+      return {
+        ok: false,
+        error: {code: 'handler-failed', message: 'The disk is full.'},
+      }
+    }
+
+    if (command.type === 'mcp-server.sign-in') {
+      return new Promise<SignInOutcome>(resolve => {
+        finishSignIn = resolve
+      })
+    }
+
+    if (command.type === 'mcp-server.cancel-sign-in') {
+      finishSignIn?.({
+        ok: false,
+        error: {code: 'handler-failed', message: 'Sign-in canceled.'},
+      })
+
+      return {ok: true, value: {}}
+    }
+
+    if (command.type === 'tree.set-mcp-server') return {ok: true, value: {}}
+
+    return answer(command)
+  }
+
   const bridge: Bridge = {
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a test fake: each answer matches its command by hand
-    send: (async (command: Command) => {
-      sent.push(command)
-
-      if (saved.refuses?.includes(command.type)) {
-        return {
-          ok: false,
-          error: {code: 'handler-failed', message: 'The disk is full.'},
-        }
-      }
-
-      if (command.type === 'mcp-server.sign-in') {
-        return new Promise<SignInOutcome>(resolve => {
-          finishSignIn = resolve
-        })
-      }
-
-      if (command.type === 'mcp-server.cancel-sign-in') {
-        finishSignIn?.({
-          ok: false,
-          error: {code: 'handler-failed', message: 'Sign-in canceled.'},
-        })
-
-        return {ok: true, value: {}}
-      }
-
-      if (command.type === 'tree.set-mcp-server') return {ok: true, value: {}}
-
-      return answer(command)
-    }) as Bridge['send'],
+    send: send as Bridge['send'],
     subscribe: listener => {
       listeners.add(listener)
       listener({

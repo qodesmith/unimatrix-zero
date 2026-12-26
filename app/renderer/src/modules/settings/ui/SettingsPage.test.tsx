@@ -1,4 +1,5 @@
 /* oxlint-disable uz/no-hardcoded-colors -- the colors of a user's Theme file, which the app never draws with directly */
+import type {Bridge} from '@uz/contract/bridge'
 import type {Command} from '@uz/contract/commands'
 import type {Settings} from '@uz/contract/settings'
 import type {Theme, ThemeEntry, ThemeList, ThemeSet} from '@uz/contract/theme'
@@ -200,6 +201,85 @@ it('edits the Summary prompts in Chat from the default, saving the change and re
     },
     {type: 'settings.update', changes: {treeSummaryPrompt: null}},
   ])
+})
+
+it('keeps a Summary prompt main refused to save in its field, saying why, and saves it on another try', async () => {
+  const main = await renderSettings()
+  const refusals = ['The disk is full.']
+
+  globalThis.window.uz = {
+    ...main,
+    send: (async (command: Command) => {
+      const message = refusals.shift()
+
+      return message === undefined
+        ? main.send(command)
+        : {ok: false, error: {code: 'handler-failed', message}}
+    }) as Bridge['send'],
+  }
+  await sections().getByRole('button', {name: 'Chat'}).click()
+
+  const group = page.getByRole('group', {name: 'Summary prompts'})
+  const thread = group.getByRole('textbox', {name: 'Thread summary'})
+  const save = group.getByRole('button', {name: 'Save'}).first()
+  await thread.fill('Summarize in three bullets.')
+  await save.click()
+
+  const alert = group.getByRole('alert')
+  await expect
+    .element(alert)
+    .toHaveTextContent(
+      'Your change wasn’t saved, so Summaries still use the prompt from before. The disk is full. Try again.'
+    )
+  await expect.element(thread).toHaveValue('Summarize in three bullets.')
+
+  await save.click()
+
+  await expect.element(alert).not.toBeInTheDocument()
+  expect(main.sent).toEqual([
+    {
+      type: 'settings.update',
+      changes: {threadSummaryPrompt: 'Summarize in three bullets.'},
+    },
+  ])
+})
+
+it('says nothing of a Summary prompt’s refused save once a newer one is saved', async () => {
+  const main = await renderSettings()
+  const refused = Promise.withResolvers<void>()
+  let saves = 0
+
+  globalThis.window.uz = {
+    ...main,
+    send: (async (command: Command) => {
+      if (++saves > 1) return main.send(command)
+
+      await refused.promise
+
+      return {
+        ok: false,
+        error: {code: 'handler-failed', message: 'The disk is full.'},
+      }
+    }) as Bridge['send'],
+  }
+  await sections().getByRole('button', {name: 'Chat'}).click()
+
+  const group = page.getByRole('group', {name: 'Summary prompts'})
+  const thread = group.getByRole('textbox', {name: 'Thread summary'})
+  const save = group.getByRole('button', {name: 'Save'}).first()
+  await thread.fill('Three bullets.')
+  await save.click()
+  await thread.fill('Two bullets.')
+  await save.click()
+  await expect.poll(() => main.sent).toHaveLength(1)
+
+  refused.resolve()
+  const tree = group.getByRole('textbox', {name: 'Tree summary'})
+  await tree.fill('One line.')
+  await expect.element(tree).toHaveValue('One line.')
+
+  await expect.element(thread).toHaveValue('Two bullets.')
+  expect(group.getByRole('alert').query()).toBeNull()
 })
 
 function themeFile(theme: Theme) {

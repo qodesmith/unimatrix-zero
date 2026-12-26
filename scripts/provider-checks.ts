@@ -15,12 +15,12 @@ import {devUserData} from './dev-data.ts'
 import {pickLiveTests, recordingsOf} from './live-test-selection.ts'
 import {mapLimited} from './map-limited.ts'
 import {
-  VitestReport,
   liveOutcome,
   liveTestArgs,
+  VitestReport,
 } from './provider-checks-live.ts'
 import {passed, renderResult} from './provider-checks-result.ts'
-import {LIST, entriesOf, liveCheckOf} from './provider-dependencies.ts'
+import {entriesOf, LIST, liveCheckOf} from './provider-dependencies.ts'
 import {entriesToReview, reviewsOf} from './provider-review-scope.ts'
 import {review} from './provider-review.ts'
 import {
@@ -34,8 +34,8 @@ import {
   HOST_PACKAGE,
   INSTALLED_SDK,
   MANIFEST,
-  SDK,
   pinsOf,
+  SDK,
 } from './vendor-pins.ts'
 
 const root = path.resolve(import.meta.dirname, '..')

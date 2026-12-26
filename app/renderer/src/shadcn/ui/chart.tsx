@@ -376,8 +376,7 @@ function isString(value: unknown): value is string {
 function getPayloadConfigFromPayload(
   config: ChartConfig,
   payload:
-    | RechartsPrimitive.TooltipPayloadEntry
-    | RechartsPrimitive.LegendPayload,
+    RechartsPrimitive.TooltipPayloadEntry | RechartsPrimitive.LegendPayload,
   key: string
 ) {
   const itemValue = new Map(Object.entries(payload)).get(key)

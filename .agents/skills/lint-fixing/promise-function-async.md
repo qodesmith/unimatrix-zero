@@ -1,4 +1,4 @@
-# `typescript/promise-function-async`
+# `@typescript-eslint/promise-function-async`
 
 ## React components
 

@@ -28,9 +28,9 @@ import path from 'node:path'
 import {afterEach, beforeEach, describe, expect, inject, it, vi} from 'vitest'
 
 import {
-  ArchiveManifestSchema,
   ArchivedSessionLineSchema,
   ArchivedTreeSchema,
+  ArchiveManifestSchema,
 } from './format'
 import {createArchives} from './main'
 

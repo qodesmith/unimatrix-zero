@@ -12,6 +12,7 @@ import type {ArchiveContents, ArchiveTarget} from '@uz/contract/archives'
 import {openReadView} from '#modules/database/main'
 import {freeOn} from '#modules/disk-space/main'
 import {safeName, saving} from '#modules/exports/main'
+import {FilesLeftAside} from '#modules/tree-files/main'
 import {ARCHIVE_EXTENSION, notEnoughSpace} from '@uz/contract/archives'
 import {fitsOnDisk} from '@uz/contract/sizes'
 import {treeName} from '@uz/contract/trees'
@@ -57,13 +58,18 @@ export interface ArchivesDeps {
 
 export type Archives = ReturnType<typeof createArchives>
 
-/** `saving` would blame the place picked for a read that failed. */
+/** `saving` would blame the place picked for a Tree’s own files. */
 async function savingArchive(write: () => Promise<void>) {
   try {
     await saving('Archive', write)
   } catch (error) {
-    if (error instanceof Error && error.cause instanceof OwnFilesUnreadable) {
-      throw error.cause
+    const cause = error instanceof Error ? error.cause : null
+
+    if (
+      cause instanceof OwnFilesUnreadable ||
+      cause instanceof FilesLeftAside
+    ) {
+      throw cause
     }
 
     throw error

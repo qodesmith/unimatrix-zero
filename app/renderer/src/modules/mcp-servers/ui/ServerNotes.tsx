@@ -1,7 +1,7 @@
 import type {McpServerEntry} from '@uz/contract/mcp-servers'
 import type {ProviderId} from '@uz/contract/providers'
 
-import {Refusal, bridge} from '#modules/bridge/main'
+import {bridge, Refusal} from '#modules/bridge/main'
 import {useProviderCapabilities} from '#modules/connections/main'
 import {useStateMachine} from '#modules/state-machine/main'
 import {Button} from '#shadcn/ui/button'

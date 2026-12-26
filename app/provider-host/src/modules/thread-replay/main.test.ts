@@ -2,7 +2,7 @@ import type {HostAttachment} from '@uz/contract/attachments'
 import type {Thread} from '@uz/contract/host'
 
 import {readContent} from '#modules/prompt-content/main'
-import {PNG_BASE64, attachedFiles} from '#modules/test-attachments/main'
+import {attachedFiles, PNG_BASE64} from '#modules/test-attachments/main'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'

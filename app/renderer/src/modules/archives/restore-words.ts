@@ -59,7 +59,20 @@ export function droppedFileRefusal(error: DroppedFileError) {
   return 'This Archive can’t be opened from where it was dragged. Save it to a folder on this computer, then drop it again.'
 }
 
-export function keepMineLine(archivedOnly: number) {
+type TreeDifference = Pick<
+  DifferentTree,
+  'archivedOnly' | 'localOnly' | 'keepsLinkedFolder' | 'missing'
+>
+
+export function keepMineLine(tree: TreeDifference) {
+  const {archivedOnly, keepsLinkedFolder, missing} = tree
+
+  if (missing === 'attachments')
+    return 'Leaves your Tree without some of its Attachments.'
+
+  if (missing === 'files' && !keepsLinkedFolder)
+    return 'Leaves your Tree without its files.'
+
   if (archivedOnly === 0) return 'Leaves your Tree as it is.'
 
   return `Leaves out ${turnCount(archivedOnly)} only the Archive has.`
@@ -68,10 +81,24 @@ export function keepMineLine(archivedOnly: number) {
 const BACK_TO_ARCHIVED =
   'Its files go back to the archived Snapshots, and its title and Collection to the archived ones.'
 
-export function archivedChoiceLine({
-  localOnly,
-  keepsLinkedFolder,
-}: Pick<DifferentTree, 'localOnly' | 'keepsLinkedFolder'>) {
+export function archivedChoiceLine(tree: TreeDifference) {
+  const {localOnly, keepsLinkedFolder, missing} = tree
+
+  if (missing === 'attachments') {
+    const back =
+      'Brings back its Attachments, which are missing on this computer.'
+
+    return keepsLinkedFolder
+      ? `${back} None of yours are deleted.`
+      : `${back} ${BACK_TO_ARCHIVED}`
+  }
+
+  if (missing === 'files') {
+    return keepsLinkedFolder
+      ? 'Brings back its earlier Snapshots. None of your files are deleted.'
+      : 'Brings back its files, which are missing on this computer. Its title and Collection go back to the archived ones.'
+  }
+
   const turns =
     localOnly === 0
       ? 'Adds the archived Turns.'

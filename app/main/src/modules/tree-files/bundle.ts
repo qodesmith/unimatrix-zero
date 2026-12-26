@@ -11,6 +11,7 @@ const OWN_REFS = 'refs/uz/'
 
 interface BundleDeps {
   git: Git
+  putFilesBack: (treeId: string) => void
   queue: <T>(treeId: string, work: () => Promise<T>) => Promise<T>
   storeOf: (treeId: string) => string
 }
@@ -50,13 +51,19 @@ async function largeFilesIn(store: string) {
   return found
 }
 
-export function createBundling({git, queue, storeOf}: BundleDeps) {
+export function createBundling({
+  git,
+  putFilesBack,
+  queue,
+  storeOf,
+}: BundleDeps) {
   return {
     /**
      * Lists the large files in the same queued step, so no Snapshot lands
      * between them. False when the store has nothing to write.
      */
     async bundleStore(treeId: string, file: string) {
+      putFilesBack(treeId)
       const store = storeOf(treeId)
 
       if (!storeExists(store)) return false

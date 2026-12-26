@@ -87,7 +87,9 @@ export function createFigures({
     return {
       ...(await turnsBreakdown(census, turns, wholeTree(turns))),
       fileHistory: await diskUsageOf(folders.map(({store}) => store)),
-      largeFiles: await diskUsageOf(folders.map(({largeFiles}) => largeFiles)),
+      largeFiles: await diskUsageOf(
+        folders.map(folder => folder['large-files'])
+      ),
       workingCopies: await diskUsageOf(
         folders.flatMap(({first, others}) => [first, others])
       ),

@@ -4,7 +4,7 @@ import {fontSizeFor} from '../font-size'
 import {useSettings, useUpdateSettings} from '../use-settings'
 
 export function FollowFontSize() {
-  const {fontSize} = useSettings()
+  const fontSize = useSettings(settings => settings.fontSize)
   const update = useUpdateSettings()
   // A held key repeats faster than a render, so each press steps from the last.
   const latestFontSize = useRef(fontSize)
