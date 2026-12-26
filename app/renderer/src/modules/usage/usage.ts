@@ -33,10 +33,12 @@ export function windowName({minutes, model}: UsageWindow) {
   return model === null ? length : `${model} ${length.toLowerCase()}`
 }
 
+export type PickedModel = ModelChoice & {name: string}
+
 /** The Model name that a pick's usage windows are matched by. */
 export function usageNameOf(
   models: Record<ProviderId, Model[]>,
-  picked: ModelChoice & {name: string}
+  picked: PickedModel
 ) {
   return findModel(models[picked.provider], picked.model)?.name ?? picked.name
 }

@@ -9,7 +9,7 @@ import {PROVIDER_NAMES, ProviderIdSchema} from '@uz/contract/providers'
 import {cn} from 'cn'
 
 import {ABOUT} from '../about'
-import {useCanRemove, useCard, useConnect} from '../use-connections'
+import {useCanRemove, useCard, useConnection} from '../use-connections'
 import {AccountActions} from './AccountActions'
 import {Connect} from './ProviderCard'
 
@@ -66,7 +66,7 @@ function Connection({
   provider,
   usage: Usage,
 }: Pick<ProviderTabsProps, 'usage'> & {provider: ProviderId}) {
-  const connection = useConnect(provider)
+  const connection = useConnection(provider)
   const {card} = connection
   const removable = useCanRemove(provider)
 

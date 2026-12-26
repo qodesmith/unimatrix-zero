@@ -15,12 +15,12 @@ import {useState} from 'react'
 
 import {switchedAccount} from '../cards'
 import {useSignInAgainStore} from '../sign-in-again'
-import {useConnect, useConnectionActions} from '../use-connections'
+import {useConnection, useConnectionActions} from '../use-connections'
 import {Connect} from './ProviderCard'
 
 function SignInAgain({provider}: {provider: ProviderId}) {
   const connections = useConnectionActions()
-  const connection = useConnect(provider)
+  const connection = useConnection(provider)
   const {card} = connection
   const name = PROVIDER_NAMES[provider]
 

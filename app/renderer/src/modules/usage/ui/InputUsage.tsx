@@ -1,4 +1,4 @@
-import type {ProviderId} from '@uz/contract/providers'
+import type {PickedModel} from '../usage'
 
 import {useConnectionsState} from '#modules/connections/main'
 import {useNow} from '#modules/now/main'
@@ -10,7 +10,7 @@ import {standingOf, summary, tightestWindow, usageNameOf} from '../usage'
 import {UsageRing} from './UsageMeters'
 
 interface InputUsageProps {
-  picked: {provider: ProviderId; model: string; name: string} | null
+  picked: PickedModel | null
 }
 
 export function InputUsage({picked}: InputUsageProps) {

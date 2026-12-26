@@ -5,11 +5,11 @@ import {ProviderIdSchema} from '@uz/contract/providers'
 import {cn} from 'cn'
 
 import {anyConnected} from '../cards'
-import {useConnect, useConnectionsState} from '../use-connections'
+import {useConnection, useConnectionsState} from '../use-connections'
 import {ProviderCard} from './ProviderCard'
 
 function ConnectionCard({provider}: {provider: ProviderId}) {
-  const connection = useConnect(provider)
+  const connection = useConnection(provider)
 
   return <ProviderCard {...connection} />
 }

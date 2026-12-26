@@ -1,4 +1,4 @@
-import type {ModelChoice} from '@uz/contract/providers'
+import type {PickedModel} from './usage'
 
 import {useConnectionsState} from '#modules/connections/main'
 import {useNow} from '#modules/now/main'
@@ -14,7 +14,7 @@ export function useUsageProviders() {
     .map(({provider}) => ({provider, usage: usage[provider]}))
 }
 
-export function useLimitNotice(picked: (ModelChoice & {name: string}) | null) {
+export function useLimitNotice(picked: PickedModel | null) {
   const now = useNow()
 
   return useConnectionsState(({models, usage}) => {

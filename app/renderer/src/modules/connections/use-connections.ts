@@ -91,7 +91,7 @@ export function useConnectionActions() {
 }
 
 /** What `<ProviderCard>` and `<Connect>` take for one Provider. */
-export function useConnect(provider: ProviderId) {
+export function useConnection(provider: ProviderId) {
   const connections = useConnectionActions()
 
   return {
