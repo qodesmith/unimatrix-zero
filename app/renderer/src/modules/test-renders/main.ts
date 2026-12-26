@@ -36,7 +36,7 @@ function collect(fiber: Fiber | null, into: Rendered[]) {
     }
 
     // React keeps the same children under a component it skipped whole.
-    if (one.alternate === null || one.child !== one.alternate.child) {
+    if (one.child !== one.alternate?.child) {
       collect(one.child, into)
     }
   }
