@@ -4,7 +4,6 @@ export const MCP_SERVER_NAME_MAX_LENGTH = 100
 
 const ID_MAX_LENGTH = 40
 
-/** No `_`: `__` splits tool names, and vendors' own servers use `_`. */
 export const McpServerIdSchema = z
   .string()
   .max(ID_MAX_LENGTH)

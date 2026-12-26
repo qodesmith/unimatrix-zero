@@ -77,7 +77,6 @@ jobs:
               exit 0
             fi
 
-            # A force-push would throw away fixes pushed by hand.
             pushed_by_hand=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$open/commits" \
               --jq ".[] | select(.commit.author.name != \"$bot\") | .sha")
 

@@ -17,7 +17,6 @@ interface RestoreDeps {
   store: SessionStoreClient
 }
 
-/** Codex ignores `config` on resuming a thread a client is subscribed to. */
 async function reload(
   running: Running,
   thread: LoadedThread,
@@ -37,7 +36,6 @@ async function reload(
 }
 
 export function createRestore(deps: RestoreDeps) {
-  // The new rollout points into the old one, maybe past the app's copy.
   async function revert(
     running: Running,
     thread: LoadedThread,

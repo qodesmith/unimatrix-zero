@@ -83,7 +83,6 @@ const dev = readDevRun(process.env)
 
 const {bundle, appVersion, reports} = readThisLaunch(import.meta.dirname)
 
-// Without a listener, Electron opens a modal dialog that blocks main.
 process.on('uncaughtException', error => {
   process.stderr.write(`Uncaught: ${error.stack ?? String(error)}\n`)
 })

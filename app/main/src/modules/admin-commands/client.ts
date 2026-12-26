@@ -20,7 +20,6 @@ export const ASK_FILES = {
 const TRIES_A_SECOND = 10
 const TAKEN_WITHIN_SECONDS = 10
 
-/** Opening a pipe to read blocks until a writer, so open it both ways first. */
 function clientScript(asks: string) {
   return `#!/bin/sh
 # Written by Unimatrix Zero at every launch. Changes made here are lost.

@@ -28,7 +28,6 @@ async function answer(
   return extract(job.data.bytes, assets)
 }
 
-/** Send a copy: a transferred `ArrayBuffer` reaches `MessagePortMain` as null. */
 export async function serveJob(port: JobPort, assets?: PdfAssets) {
   const job = new Promise<unknown>(resolve => {
     port.addEventListener('message', event => {

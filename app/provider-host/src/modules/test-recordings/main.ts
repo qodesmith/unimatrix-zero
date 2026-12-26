@@ -99,7 +99,6 @@ function keysSorted(value) {
   return Object.fromEntries(Object.keys(value).sort().map(key => [key, keysSorted(value[key])]))
 }
 
-// Windows joins a path with backslashes, and every recording was made on a Mac.
 function recordedSeparators(json) {
   return process.platform === 'win32' ? json.replaceAll('\\\\\\\\', '/') : json
 }

@@ -71,7 +71,7 @@ export function createCleanup({
         vendorProgram: vendorProgramFor(provider),
       })
     } catch {
-      // Best-effort: the vendor program keeps its own copy.
+      // Best-effort.
     }
   }
 

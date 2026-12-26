@@ -27,7 +27,6 @@ interface RunOptions {
   failure?: string[]
 }
 
-/** Without `--config`, Wrangler prefers an untracked `wrangler.json`. */
 export async function runWrangler(
   args: string[],
   options: Omit<RunOptions, 'cwd'>

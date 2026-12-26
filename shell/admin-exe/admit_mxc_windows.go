@@ -25,7 +25,6 @@ var (
 	setSecurityInfo = advapi32.NewProc("SetSecurityInfo")
 )
 
-// A command under MXC gets in through the AC entry: never widen its access.
 func pipeSecurity(user string) string {
 	return "D:P(A;;GRGW;;;" + user + ")(A;;GRGW;;;BA)(A;;" + appPackageAccess + ";;;AC)"
 }

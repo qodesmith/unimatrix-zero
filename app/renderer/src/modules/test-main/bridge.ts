@@ -6,7 +6,6 @@ type Answer<C extends Command> = (
   command: C
 ) => CommandOutcome<C['type']> | Promise<CommandOutcome<C['type']>>
 
-/** What main says to each command, checked against that command's result. */
 export type Answers = {
   [T in CommandType]?: Answer<Extract<Command, {type: T}>>
 }
@@ -24,9 +23,7 @@ function answerWith(
 }
 
 interface FakeBridgeInput {
-  /** What a window gets as it subscribes, read then. Without it, nothing. */
   greeting?: () => AppEvent | null
-  /** A command with no answer here throws. */
   answers?: Answers
   registerDroppedFile?: Bridge['registerDroppedFile']
 }
@@ -69,10 +66,6 @@ export function fakeBridge({
   return {...bridge, sent, publish}
 }
 
-/**
- * The same fake with some answers replaced. A command a replacement answers
- * reaches the fake, and its `sent`, only when the replacement sends it on.
- */
 export function withAnswers<M extends Bridge>(main: M, answers: Answers): M {
   return {
     ...main,

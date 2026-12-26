@@ -45,7 +45,6 @@ function runningApp(userData: string) {
   const pid = Number(lock.slice(lock.lastIndexOf('-') + 1))
   const found = processOf(pid)
 
-  // A crash leaves the lock behind, and its pid can go to any other program.
   return found?.command.includes('/shell/out/test/')
     ? {pid, parent: found.parent}
     : null

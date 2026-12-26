@@ -82,7 +82,6 @@ export function nodeBundle({
   }
 }
 
-/** Minified or hashed names would change error fingerprints every release. */
 export const KEEP_NAMES = {
   minify: false,
   rolldownOptions: {

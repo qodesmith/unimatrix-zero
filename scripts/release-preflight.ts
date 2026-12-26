@@ -88,7 +88,6 @@ function isClearable(
 
   const seen = visibility(context, tag)
 
-  // GitHub can show a public release as a draft once its tag is deleted.
   if (seen === 'public' || (seen === 'draft' && status === 'confirmed')) {
     stop([
       `${tag} was pushed, but its tag is gone from GitHub and its manifest isn’t published. Push the tag back with git push origin refs/tags/${tag}, then finish it: bun run release --resume ${tag}`,
@@ -169,7 +168,6 @@ async function review(
     '--oneline',
     `${baseline}..${commit}`,
   ])
-  // Without `--text`, a `-diff` attribute or a NUL byte hides a file's lines.
   context.page(['git', '--paginate', 'diff', '--text', baseline, commit])
 
   if ((await ask('Release these changes? Type yes: ')) !== 'yes') {

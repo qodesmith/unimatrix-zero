@@ -92,7 +92,6 @@ export async function readAccount({
 
     return usage === undefined ? {account, models} : {account, models, usage}
   } finally {
-    // Closing kills `claude` 2 s later, mid token refresh; wait for its exit.
     input.resolve()
     const stuck = new AbortController()
     await Promise.race([

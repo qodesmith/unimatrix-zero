@@ -11,7 +11,6 @@ import {DEFAULT_TREE_TOOLS} from '@uz/contract/tools'
 
 type StartingState = Extract<AppEvent, {type: 'SNAPSHOT'}>
 
-/** What main sends a window of an app with nothing in it. */
 export function startingState(
   fields: Partial<Omit<StartingState, 'type'>> = {}
 ): StartingState {

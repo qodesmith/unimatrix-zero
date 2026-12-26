@@ -31,7 +31,6 @@ const devDataFolder = __UZ_DEV_MAIN_BUNDLE__
   ? process.env.UZ_DEV_DATA_FOLDER
   : undefined
 
-// Must run before the single-instance lock, which is kept per `userData`.
 app.setPath(
   'userData',
   testUserData ??
@@ -108,7 +107,6 @@ function answerMain({bundlesDir, info, manifest}: Chosen) {
   })
 }
 
-/** Run no bundle first: main must register its schemes before `ready`. */
 function movesToApplications({first}: Chosen) {
   if (
     process.platform !== 'darwin' ||
@@ -130,7 +128,7 @@ function moveToApplications() {
   try {
     moved = app.moveToApplicationsFolder()
   } catch {
-    // The user turned down the password prompt for `/Applications`.
+    // The user said no.
   }
 
   if (moved) return

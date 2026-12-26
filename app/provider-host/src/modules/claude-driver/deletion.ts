@@ -12,7 +12,6 @@ interface SessionDeletionDeps {
   home?: string
 }
 
-/** Without `CLAUDE_CONFIG_DIR`, the SDK deletes from the user's `~/.claude`. */
 export function createSessionDeletion({
   remove = deleteSession,
   env = process.env,

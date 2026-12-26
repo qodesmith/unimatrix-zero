@@ -17,7 +17,6 @@ function base64Url(json: string) {
   return Buffer.from(json).toString('base64url')
 }
 
-/** Never a copy of a real one: signing out revokes its refresh token. */
 function madeUpAuth() {
   const claims = {
     email: 'nobody@example.com',

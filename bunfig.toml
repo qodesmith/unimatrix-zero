@@ -40,7 +40,6 @@ functions = ["clsx", "cn", "cva", "twMerge"]
 stylesheet = "app/renderer/src/styles.css"
 
 [lint]
-# Leave out `typeAware = true`: it turns on a whole recommended set.
 maxWarnings = 0
 reportUnusedDisableDirectives = "error"
 plugins = [
@@ -211,7 +210,7 @@ yoda = "error"
 
 "react/button-has-type" = "error"
 "react/checked-requires-onchange-or-readonly" = "error"
-"react/exhaustive-deps" = "off" # replaced by react/exhaustive-effect-dependencies
+"react/exhaustive-deps" = "off"
 "react/hook-use-state" = "error"
 "react/iframe-missing-sandbox" = "error"
 "react/jsx-boolean-value" = ["error", "never"]
@@ -251,7 +250,7 @@ yoda = "error"
 "react/purity" = "error"
 "react/refs" = "error"
 "react/rule-suppression" = "error"
-"react/rules-of-hooks" = "off" # replaced by react/hooks
+"react/rules-of-hooks" = "off"
 "react/self-closing-comp" = "error"
 "react/set-state-in-effect" = "error"
 "react/set-state-in-render" = "error"

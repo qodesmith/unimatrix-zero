@@ -48,7 +48,6 @@ export type {CardAnswer, NewPrompt, ReplyHosts, TurnsDeps} from './types'
 
 export type Turns = ReturnType<typeof createTurns>
 
-/** Create once, before any host starts: it interrupts `streaming` Replies. */
 export function createTurns({
   db,
   publish,
@@ -167,7 +166,6 @@ export function createTurns({
 
       const walked = threadTo(db, treeId, parentReplyId, picked, listedModels)
 
-      // Before insertExchange: once the Prompt is saved, the session forks.
       const session = sessionOn(provider, {treeId, parentReplyId}, failed)
 
       const sending = {provider, treeId, attachmentDirs}
@@ -306,7 +304,7 @@ export function createTurns({
         try {
           hosts.send(provider, {type: 'reply.stop', replyId})
         } catch {
-          // A host that can't be reached writes nothing more.
+          // Best-effort.
         }
       }
     },
@@ -318,7 +316,7 @@ export function createTurns({
         try {
           hosts.send(provider, {type: 'reply.stop', replyId})
         } catch {
-          // A host that can't be reached writes nothing more.
+          // Best-effort.
         }
       }
     },
@@ -347,7 +345,7 @@ export function createTurns({
             vendorProgram: vendorProgramFor(cut.provider),
           })
         } catch {
-          // The next Prompt from that Reply cuts instead.
+          // Best-effort.
         }
       }
 

@@ -317,7 +317,7 @@ export function createMcp({
         vendorProgram: vendorProgramFor(provider),
       })
     } catch {
-      // A host that stopped checks every switched-on server once it is ready.
+      // Checked again when ready.
     }
   }
 

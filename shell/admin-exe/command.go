@@ -32,7 +32,6 @@ func runCommand(args []string, cwd string, stdout, stderr io.Writer, prepare fun
 	return cmd.ProcessState.ExitCode(), nil
 }
 
-// exec would resolve a relative path against System32, not the AI's folder.
 func program(name, cwd string) string {
 	if cwd == "" || filepath.IsAbs(name) || !strings.ContainsAny(name, `/\`) {
 		return name

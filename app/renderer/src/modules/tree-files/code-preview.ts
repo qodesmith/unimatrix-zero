@@ -9,7 +9,6 @@ import {textStart} from './text-start'
 
 export const HIGHLIGHT_LIMIT_BYTES = 64 * 1024
 
-/** Not `mermaid`: Streamdown would draw it instead of showing the source. */
 const SOURCE_LANGUAGES: Partial<Record<Drawn, string>> = {
   html: 'html',
   svg: 'xml',

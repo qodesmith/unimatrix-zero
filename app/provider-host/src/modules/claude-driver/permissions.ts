@@ -156,7 +156,6 @@ function placeOf(toolName: string, toolUseID: string, agentID?: string) {
   return toolName === SANDBOX_NETWORK ? {} : {toolCallId: toolUseID}
 }
 
-/** Never pass on `claude`'s suggestions: one makes the session accept edits. */
 export function askOn(
   asking: SessionApprovals,
   workingCopy: string
@@ -317,7 +316,6 @@ function refusal(toolName: string, input: ToolInput, folders: ReadFolders) {
   return hiddenRefusal(roots, input.file_path, folders)
 }
 
-/** A Read deny rule here would beat every allow and hide this Tree's files. */
 export function readDecision(
   toolName: string,
   input: ToolInput,
@@ -422,7 +420,6 @@ export function permissionOptions(
   return {
     permissionMode: SANDBOXED_MODES[permissionMode].permissionMode,
     canUseTool: askOn(asking, workingCopy),
-    // An allow here skips `canUseTool`.
     hooks: {
       PreToolUse: [
         preToolUse(READS, (toolName, input) =>
