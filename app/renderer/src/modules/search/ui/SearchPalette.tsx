@@ -105,7 +105,7 @@ function PaletteBody({
 
   const [pickedFor, setPickedFor] = useState<string | null>(null)
 
-  const {hits, pending, stale, answered, error} = useSearch(
+  const {hits, pending, stale, answeredSearch, error} = useSearch(
     typed,
     filters,
     sort
@@ -124,10 +124,13 @@ function PaletteBody({
 
   // Cmdk picks the first row as the text changes, while the last hits still
   // show, so the first of the new ones is picked here.
-  if (answered !== pickedFor && (answered !== null || hits === null)) {
-    setPickedFor(answered)
+  if (
+    answeredSearch !== pickedFor &&
+    (answeredSearch !== null || hits === null)
+  ) {
+    setPickedFor(answeredSearch)
 
-    if (rows[0] && answered !== null) setSelected(rowId(rows[0]))
+    if (rows[0] && answeredSearch !== null) setSelected(rowId(rows[0]))
   }
 
   const current = rows.find(row => rowId(row) === selected)

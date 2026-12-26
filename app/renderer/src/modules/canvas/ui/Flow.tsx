@@ -86,10 +86,10 @@ function inputOf(pane: HTMLDivElement | null, nodeId: string) {
 }
 
 function hoverIdOf(node: TurnNode) {
-  const {turn} = node.data
+  const {box} = node.data
 
-  return turn.kind === 'exchange' || turn.kind === 'failed'
-    ? (turn.reply?.id ?? turn.prompt.id)
+  return box.kind === 'exchange' || box.kind === 'failed'
+    ? (box.reply?.id ?? box.prompt.id)
     : node.id
 }
 

@@ -18,25 +18,14 @@ import {
 import {formatSize} from '@uz/contract/sizes'
 
 import {codeMarkdown, markdownStart} from '../code-preview'
-import {delimiterOf, parseDelimited} from '../csv'
+import {
+  CSV_COLUMNS_SHOWN,
+  CSV_ROWS_SHOWN,
+  csvCut,
+  delimiterOf,
+  parseDelimited,
+} from '../csv'
 import {useTextStart} from '../preview-queries'
-
-const CSV_ROWS_SHOWN = 500
-
-const CSV_COLUMNS_SHOWN = 50
-
-function csvCut(rows: number, columns: number) {
-  const cuts = [
-    ...(rows > CSV_ROWS_SHOWN ? [`${CSV_ROWS_SHOWN} rows of ${rows}`] : []),
-    ...(columns > CSV_COLUMNS_SHOWN
-      ? [`${CSV_COLUMNS_SHOWN} columns of ${columns}`]
-      : []),
-  ]
-
-  return cuts.length === 0
-    ? null
-    : `Showing the first ${cuts.join(' and the first ')}.`
-}
 
 function CsvTable({text, path}: {text: string; path: string}) {
   const rows = parseDelimited(text, delimiterOf(path))

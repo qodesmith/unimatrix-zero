@@ -50,9 +50,10 @@ interface FailedTurns {
   reply: Reply
 }
 
-export type Turn = PromptTurn | ReplyTurn | ExchangeTurns | FailedTurns
+/** What one box on the canvas shows. */
+export type CanvasBox = PromptTurn | ReplyTurn | ExchangeTurns | FailedTurns
 
-export type CanvasLayoutNode = Turn & {position: Point}
+export type CanvasLayoutNode = CanvasBox & {position: Point}
 
 interface CanvasLayoutEdge {
   id: string
@@ -76,7 +77,7 @@ export const GAPS: Record<CanvasOrientation, Gap> = {
 }
 
 interface Graph {
-  nodes: Turn[]
+  nodes: CanvasBox[]
   edges: CanvasLayoutEdge[]
   children: Map<string, string[]>
   roots: string[]
@@ -91,7 +92,7 @@ type CollapsedReplyIds = ReadonlySet<string>
 const NONE_COLLAPSED: CollapsedReplyIds = new Set()
 
 function turnGraph(index: TreeIndex, collapsed: CollapsedReplyIds): Graph {
-  const nodes: Turn[] = []
+  const nodes: CanvasBox[] = []
   const edges: CanvasLayoutEdge[] = []
   const children = new Map<string, string[]>()
   const roots: string[] = []
@@ -138,7 +139,7 @@ function turnGraph(index: TreeIndex, collapsed: CollapsedReplyIds): Graph {
 }
 
 function exchangeGraph(index: TreeIndex, collapsed: CollapsedReplyIds): Graph {
-  const nodes: Turn[] = []
+  const nodes: CanvasBox[] = []
   const edges: CanvasLayoutEdge[] = []
   const children = new Map<string, string[]>()
   const roots: string[] = []

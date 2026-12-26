@@ -24,7 +24,7 @@ export interface SearchState {
   /** The hits answer an earlier search than the one typed. */
   stale: boolean
   /** Changes when another search's hits arrive, and never while they load. */
-  answered: string | null
+  answeredSearch: string | null
   error: string | null
 }
 
@@ -64,7 +64,7 @@ export function useSearch(
 
   return {
     stale: searching && !(settled && arrived),
-    answered: searching && arrived ? JSON.stringify(queryKey) : null,
+    answeredSearch: searching && arrived ? JSON.stringify(queryKey) : null,
     hits: searching ? (result.data ?? []) : null,
     pending: searching && (result.isFetching || !settled),
     error: searching && result.isError ? result.error.message : null,

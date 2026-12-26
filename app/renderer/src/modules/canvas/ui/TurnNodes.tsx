@@ -168,18 +168,18 @@ function replyFrame(status: Reply['status'], joined: boolean) {
 }
 
 export function PromptNode({data}: NodeProps<TurnNode>) {
-  const {turn} = data
+  const {box} = data
 
-  if (turn.kind !== 'prompt') return null
+  if (box.kind !== 'prompt') return null
 
   return (
     <div style={{width: TURN_WIDTH}}>
       <Handle type="target" position={Position.Top} className={hiddenHandle} />
       <PromptBox
-        promptId={turn.prompt.id}
+        promptId={box.prompt.id}
         className="rounded-xl border border-border bg-prompt px-3.5 py-2.5 text-prompt-foreground shadow-sm"
       >
-        <PromptText prompt={turn.prompt} />
+        <PromptText prompt={box.prompt} />
       </PromptBox>
       <Handle
         type="source"
@@ -191,23 +191,20 @@ export function PromptNode({data}: NodeProps<TurnNode>) {
 }
 
 export function ReplyNode({data}: NodeProps<TurnNode>) {
-  const {turn} = data
+  const {box} = data
   const {hovered, hoverProps} = useHovered()
 
-  const input = useInputState(
-    turn.kind === 'reply' ? turn.reply : null,
-    hovered
-  )
+  const input = useInputState(box.kind === 'reply' ? box.reply : null, hovered)
 
-  if (turn.kind !== 'reply') return null
+  if (box.kind !== 'reply') return null
 
   return (
     <div style={{width: TURN_WIDTH}} {...hoverProps}>
       <Handle type="target" position={Position.Top} className={hiddenHandle} />
-      <ReplyTurn reply={turn.reply} joined={input === 'revealed'} />
+      <ReplyTurn reply={box.reply} joined={input === 'revealed'} />
       {input !== 'none' && (
         <ReplyInput
-          reply={turn.reply}
+          reply={box.reply}
           revealed={input === 'revealed'}
           stem={data.stem}
         />
@@ -238,26 +235,26 @@ function ReplyTurn({reply, joined}: {reply: Reply; joined: boolean}) {
 }
 
 export function ExchangeNode({data}: NodeProps<TurnNode>) {
-  const {turn} = data
+  const {box} = data
   const {hovered, hoverProps} = useHovered()
 
   const input = useInputState(
-    turn.kind === 'exchange' ? turn.reply : null,
+    box.kind === 'exchange' ? box.reply : null,
     hovered
   )
 
-  if (turn.kind !== 'exchange') return null
+  if (box.kind !== 'exchange') return null
 
   return (
     <div style={{width: TURN_WIDTH}} {...hoverProps}>
       <Handle type="target" position={Position.Left} className={hiddenHandle} />
       <ExchangeTurns
-        prompt={turn.prompt}
-        reply={turn.reply}
+        prompt={box.prompt}
+        reply={box.reply}
         joined={input === 'revealed'}
       />
-      {turn.reply && input !== 'none' && (
-        <ReplyInput reply={turn.reply} revealed={input === 'revealed'} />
+      {box.reply && input !== 'none' && (
+        <ReplyInput reply={box.reply} revealed={input === 'revealed'} />
       )}
       <Handle
         type="source"
@@ -318,11 +315,11 @@ function RootInput({failedReplyId}: {failedReplyId: string}) {
 }
 
 export function FailedNode({data}: NodeProps<TurnNode>) {
-  const {turn} = data
+  const {box} = data
   const orientation = useSettings(settings => settings.canvasOrientation)
   const vertical = orientation === 'vertical'
 
-  if (turn.kind !== 'failed') return null
+  if (box.kind !== 'failed') return null
 
   return (
     <div style={{width: TURN_WIDTH}}>
@@ -331,9 +328,9 @@ export function FailedNode({data}: NodeProps<TurnNode>) {
         position={vertical ? Position.Top : Position.Left}
         className={hiddenHandle}
       />
-      <FailedChip reply={turn.reply} />
-      {turn.prompt.parentReplyId === null && (
-        <RootInput failedReplyId={turn.reply.id} />
+      <FailedChip reply={box.reply} />
+      {box.prompt.parentReplyId === null && (
+        <RootInput failedReplyId={box.reply.id} />
       )}
       <Handle
         type="source"

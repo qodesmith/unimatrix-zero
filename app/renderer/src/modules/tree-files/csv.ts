@@ -68,3 +68,20 @@ export function parseDelimited(text: string, delimiter: ',' | '\t') {
 
   return reading.rows
 }
+
+export const CSV_ROWS_SHOWN = 500
+
+export const CSV_COLUMNS_SHOWN = 50
+
+export function csvCut(rows: number, columns: number) {
+  const cuts = [
+    ...(rows > CSV_ROWS_SHOWN ? [`${CSV_ROWS_SHOWN} rows of ${rows}`] : []),
+    ...(columns > CSV_COLUMNS_SHOWN
+      ? [`${CSV_COLUMNS_SHOWN} columns of ${columns}`]
+      : []),
+  ]
+
+  return cuts.length === 0
+    ? null
+    : `Showing the first ${cuts.join(' and the first ')}.`
+}

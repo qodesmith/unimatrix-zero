@@ -191,6 +191,20 @@ it('previews only the start of a long file, saying so, and copies all of it', as
   await expect.poll(() => written).toEqual([`# thread\n${body}`])
 })
 
+it('says a folder’s long first file is saved whole', async () => {
+  fakeMain([], 'A line of the Thread.\n'.repeat(5000))
+  await renderDialog({kind: 'tree', treeName: 'Lisbon trip'})
+  await page.getByText('One file per Thread').click()
+
+  await expect
+    .element(
+      preview().getByText(
+        'This shows only the start of a long file. Save to folder includes all of it.'
+      )
+    )
+    .toBeVisible()
+})
+
 it('stays open when the user cancels the picker, and shows why a save failed', async () => {
   fakeMain([
     {ok: true, value: {saved: false}},

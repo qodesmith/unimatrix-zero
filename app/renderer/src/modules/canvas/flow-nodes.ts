@@ -1,9 +1,14 @@
-import type {CanvasLayout, CanvasLayoutNode, Size, Turn} from './canvas-layout'
+import type {
+  CanvasBox,
+  CanvasLayout,
+  CanvasLayoutNode,
+  Size,
+} from './canvas-layout'
 import type {Edge, Node} from '@xyflow/react'
 
 export type Stem = 'none' | 'plain' | 'on-thread'
 
-export type TurnNode = Node<{turn: Turn; stem: Stem}, Turn['kind']>
+export type TurnNode = Node<{box: CanvasBox; stem: Stem}, CanvasBox['kind']>
 
 type LayoutEdge = CanvasLayout['edges'][number]
 
@@ -13,15 +18,15 @@ function isOnThread(edge: LayoutEdge, thread: Thread) {
   return thread.has(edge.source) && thread.has(edge.target)
 }
 
-function promptOf(turn: Turn) {
-  return turn.kind === 'reply' ? null : turn.prompt
+function promptOf(box: CanvasBox) {
+  return box.kind === 'reply' ? null : box.prompt
 }
 
-function replyOf(turn: Turn) {
-  return turn.kind === 'prompt' ? null : turn.reply
+function replyOf(box: CanvasBox) {
+  return box.kind === 'prompt' ? null : box.reply
 }
 
-function sameTurn(a: Turn, b: Turn) {
+function sameBox(a: CanvasBox, b: CanvasBox) {
   return (
     a.kind === b.kind &&
     promptOf(a) === promptOf(b) &&
@@ -31,11 +36,11 @@ function sameTurn(a: Turn, b: Turn) {
 
 function nodeAfter(
   last: TurnNode | undefined,
-  {position, ...turn}: CanvasLayoutNode,
+  {position, ...box}: CanvasLayoutNode,
   stem: Stem,
   measured: Size | undefined
 ): TurnNode {
-  const sameData = last?.data.stem === stem && sameTurn(last.data.turn, turn)
+  const sameData = last?.data.stem === stem && sameBox(last.data.box, box)
 
   if (
     sameData &&
@@ -47,10 +52,10 @@ function nodeAfter(
   }
 
   return {
-    id: turn.id,
-    type: turn.kind,
+    id: box.id,
+    type: box.kind,
     position,
-    data: sameData ? last.data : {turn, stem},
+    data: sameData ? last.data : {box, stem},
     measured,
     draggable: false,
     selectable: false,

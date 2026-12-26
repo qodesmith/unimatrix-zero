@@ -41,7 +41,7 @@ export function CompactionSettings({provider}: CompactionSettingsProps) {
   const update = useUpdateSettings()
 
   const {auto, threshold} = compactionSettingsFor(
-    useSettings(settings => settings),
+    useSettings(all => all),
     provider
   )
 
