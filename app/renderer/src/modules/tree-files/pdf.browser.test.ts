@@ -48,7 +48,7 @@ it('ends pdf.js’s worker when the PDF can’t be read', async () => {
 
   await expect(
     open('/broken.pdf', new AbortController().signal)
-  ).rejects.toThrow()
+  ).rejects.toThrow('Invalid PDF structure')
 
   await expect.poll(() => terminated).toHaveBeenCalled()
 })
@@ -67,7 +67,9 @@ it('ends pdf.js’s worker when the PDF is closed while pdf.js reads it', async 
   })
   const open = await opener()
 
-  await expect(open('/one.pdf', closing.signal)).rejects.toThrow()
+  await expect(open('/one.pdf', closing.signal)).rejects.toThrow(
+    /aborted|destroyed/i
+  )
 
   await expect.poll(() => terminated).toHaveBeenCalled()
 })

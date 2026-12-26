@@ -194,7 +194,7 @@ it('draws a PDF’s pages through pdf.js from the file’s bytes, never in a fra
 })
 
 it('stops opening a PDF closed while it loads', async () => {
-  openPdf.mockReturnValue(new Promise(() => undefined))
+  openPdf.mockReturnValue(Promise.withResolvers<PdfFile>().promise)
   await renderPreview(fileDetails('report.pdf', {preview: 'pdf'}))
   await expect.poll(() => openPdf.mock.lastCall).toBeDefined()
   const signal = openPdf.mock.lastCall?.[1]
@@ -204,6 +204,12 @@ it('stops opening a PDF closed while it loads', async () => {
 
   await expect.poll(() => signal?.aborted).toBe(true)
 })
+
+function pageCanvas(number: number) {
+  const drawn = panel().getByLabelText(`Page ${number}`, {exact: true})
+
+  return drawn.element() as HTMLCanvasElement
+}
 
 it('gives back the canvas of a PDF page scrolled far away, keeping its height, and draws it again on the way back', async () => {
   openPdf.mockResolvedValue({
@@ -217,12 +223,6 @@ it('gives back the canvas of a PDF page scrolled far away, keeping its height, a
     close: () => undefined,
   })
   await renderPreview(fileDetails('slides.pdf', {preview: 'pdf'}))
-
-  function pageCanvas(number: number) {
-    const drawn = panel().getByLabelText(`Page ${number}`, {exact: true})
-
-    return drawn.element() as HTMLCanvasElement
-  }
 
   await expect.poll(() => pageCanvas(1).width).toBeGreaterThan(0)
   const {height} = pageCanvas(1).getBoundingClientRect()

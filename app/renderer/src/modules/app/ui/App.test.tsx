@@ -1364,6 +1364,19 @@ function searchInput() {
   return palette().getByRole('combobox', {name: 'Search all Trees'})
 }
 
+function hitOn(tree: Tree) {
+  const exchange = searchExchange(tree, null, 'Where?', 'There.')
+
+  return {
+    treeId: tree.id,
+    titleMatch: true,
+    providers: ['claude'],
+    matchCount: 1,
+    best: replyMatch(exchange, ''),
+    matches: [replyMatch(exchange, '')],
+  }
+}
+
 function option(name: RegExp) {
   return palette().getByRole('option', {name})
 }
@@ -1438,19 +1451,6 @@ describe('search', () => {
     const porto = savedTree({title: 'Porto notes'})
     const main = fakeMain({trees: [lisbon, porto]})
     const held = Promise.withResolvers<void>()
-
-    function hitOn(tree: Tree) {
-      const exchange = searchExchange(tree, null, 'Where?', 'There.')
-
-      return {
-        treeId: tree.id,
-        titleMatch: true,
-        providers: ['claude'],
-        matchCount: 1,
-        best: replyMatch(exchange, ''),
-        matches: [replyMatch(exchange, '')],
-      }
-    }
 
     const hits = [hitOn(lisbon), hitOn(porto)]
 

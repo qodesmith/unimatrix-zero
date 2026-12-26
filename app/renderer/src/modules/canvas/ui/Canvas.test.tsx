@@ -3868,6 +3868,8 @@ const {rendersDuring} = await vi.hoisted(
   async () => import('#modules/test-renders/main')
 )
 
+type TurnOf = (props: Rendered['props']) => string | null | undefined
+
 /** Whether the canvas itself was rendered, and which Turns' parts were. */
 async function turnsRenderedBy(act: () => Promise<void>) {
   const renders = await rendersDuring(async () => {
@@ -3876,7 +3878,7 @@ async function turnsRenderedBy(act: () => Promise<void>) {
     await reactCaughtUp()
   })
 
-  function turns(idOf: Record<string, (props: Rendered['props']) => unknown>) {
+  function turns(idOf: Record<string, TurnOf>) {
     const found = renders.flatMap(({name, props}) => {
       const id = idOf[name]?.(props)
 
@@ -3886,16 +3888,12 @@ async function turnsRenderedBy(act: () => Promise<void>) {
     return [...new Set(found)]
   }
 
-  function replyIn(props: Rendered['props']) {
-    return (props.reply as Reply).id
-  }
-
   return {
     canvas: renders.some(({name}) => name === 'TreeCanvas'),
     boxes: turns({NodeWrapper: ({id}) => id, ReplyNode: ({id}) => id}),
-    content: turns({ReplyView: replyIn}),
+    content: turns({ReplyView: ({reply: shown}) => shown?.id}),
     inputs: turns({
-      ReplyInput: replyIn,
+      ReplyInput: ({reply: above}) => above?.id,
       PromptInput: ({parentReplyId}) => parentReplyId,
     }),
   }
@@ -3903,14 +3901,11 @@ async function turnsRenderedBy(act: () => Promise<void>) {
 
 async function renderStreaming(settings: Partial<Settings> = {}) {
   const tree = forkedTree()
+  const newest = tree.replies.at(-1)
 
-  const {main} = await renderCanvas({
-    ...tree,
-    replies: tree.replies.map(one =>
-      one.id === uuid(15) ? {...one, status: 'streaming' as const} : one
-    ),
-    settings,
-  })
+  if (newest) newest.status = 'streaming'
+
+  const {main} = await renderCanvas({...tree, settings})
 
   await expect.element(page.getByText('Reply four')).toBeVisible()
 

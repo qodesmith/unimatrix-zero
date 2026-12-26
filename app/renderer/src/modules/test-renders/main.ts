@@ -1,32 +1,36 @@
+interface Props {
+  id?: string
+  reply?: {id: string}
+  parentReplyId?: string | null
+}
+
 /** React's own record of a component on screen, by the fields read here. */
 interface Fiber {
-  type: unknown
+  type: {name?: string} | null
   flags: number
-  memoizedProps: Record<string, unknown> | null
+  memoizedProps: Props | null
   alternate: Fiber | null
   child: Fiber | null
   sibling: Fiber | null
 }
 
-/** React's flag on a component it called in the commit. */
-const RENDERED = 1
-
 export interface Rendered {
   name: string
-  props: Record<string, unknown>
+  props: Props
 }
 
 let log: Rendered[] | null = null
 
-function nameOf(type: unknown): string | null {
-  return typeof type === 'function' ? type.name : null
+/** React sets a fiber's lowest flag when it called the component. */
+function wasCalled({flags}: Fiber) {
+  return flags % 2 === 1
 }
 
 function collect(fiber: Fiber | null, into: Rendered[]) {
   for (let one = fiber; one !== null; one = one.sibling) {
-    const name = nameOf(one.type)
+    const name = one.type?.name
 
-    if (name !== null && (one.flags & RENDERED) !== 0) {
+    if (name !== undefined && wasCalled(one)) {
       into.push({name, props: one.memoizedProps ?? {}})
     }
 
