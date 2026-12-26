@@ -7,76 +7,101 @@ import {isAsk} from './client'
 
 const FAILURES_ALLOWED = 3
 const FAILURES_WITHIN_MS = 60_000
+const HEARD_YET_MS = 100
 
 export interface AsksFolderDeps {
   asks: string
   now: () => number
+  wait: (ms: number) => Promise<void>
   recordError: Diagnostics['recordError']
 }
 
 export function createAsksFolder(
-  {asks, now, recordError}: AsksFolderDeps,
+  {asks, now, wait, recordError}: AsksFolderDeps,
   onAsk: (name: string) => void
 ) {
-  const lost = `${asks}.lost`
   /** An answered ask's folder stays until its client removes it. */
   const seen = new Set<string>()
-  let status: 'watching' | 'lost' | 'stopped' = 'watching'
+  let ended = false
   let watcher: fs.FSWatcher | null = null
   let failures: number[] = []
 
-  function tried(run: () => void) {
+  function end() {
+    ended = true
+    watcher?.close()
+  }
+
+  /** With no asks folder, a waiting client and every later one ends. */
+  function giveUp() {
+    end()
+
     try {
-      run()
+      fs.rmSync(asks, {recursive: true, force: true})
     } catch (error) {
       recordError(error)
     }
   }
 
-  function pickUp(folder: string) {
-    for (const name of fs.readdirSync(folder)) {
-      if (isAsk(name) && !seen.has(name)) {
-        seen.add(name)
-        onAsk(name)
-      }
-    }
-  }
-
   function scan() {
-    if (status !== 'watching') return
+    if (ended) return
 
     try {
-      pickUp(asks)
+      for (const name of fs.readdirSync(asks)) {
+        if (isAsk(name) && !seen.has(name)) {
+          seen.add(name)
+          onAsk(name)
+        }
+      }
     } catch (error) {
       watchAgain(error)
     }
   }
 
-  function watch() {
-    watcher = fs.watch(asks, scan)
-    watcher.on('error', watchAgain)
+  function poke() {
+    const file = path.join(asks, 'poke')
+
+    try {
+      fs.writeFileSync(file, '')
+      fs.rmSync(file, {force: true})
+    } catch {
+      // The scan that follows finds a missing folder; a full disk is no failure.
+    }
   }
 
   /**
-   * Moved rather than deleted: a client already waiting on its pipes would
-   * wait forever once nothing can open them, and the move makes every later
-   * client fail at once.
+   * On macOS a new watch misses what happens before it is live, a deleted
+   * folder included, so this looks until the watch reports its first change.
    */
-  function giveUp() {
-    status = 'lost'
+  function watch() {
+    let heard = false
 
-    tried(() => {
-      fs.renameSync(asks, lost)
-      pickUp(lost)
+    const current = fs.watch(asks, () => {
+      heard = true
+      scan()
     })
-    tried(() => {
-      fs.rmSync(asks, {recursive: true, force: true})
-    })
+
+    current.on('error', watchAgain)
+
+    watcher = current
+
+    function settled() {
+      return heard || ended || watcher !== current
+    }
+
+    async function lookUntilHeard() {
+      while (!settled()) {
+        poke()
+        scan()
+        await wait(HEARD_YET_MS)
+      }
+    }
+
+    void lookUntilHeard()
   }
 
   // oxlint-disable-next-line anti-slop/no-unknown-parameters -- anything can be thrown; it goes to Diagnostics as it is
   function watchAgain(error: unknown) {
-    if (status !== 'watching') return
+    if (ended) return
 
     recordError(error)
     watcher?.close()
@@ -95,27 +120,16 @@ export function createAsksFolder(
       if (!fs.existsSync(asks)) fs.mkdirSync(asks, {mode: 0o700})
 
       watch()
-    } catch (again) {
-      recordError(again)
+    } catch (watchError) {
+      recordError(watchError)
       giveUp()
-
-      return
     }
-
-    scan()
   }
 
   return {
-    isLost: () => status === 'lost',
-
-    pathOf: (name: string) => path.join(status === 'lost' ? lost : asks, name),
-
     start() {
       try {
-        for (const old of [asks, lost]) {
-          fs.rmSync(old, {recursive: true, force: true})
-        }
-
+        fs.rmSync(asks, {recursive: true, force: true})
         fs.mkdirSync(asks, {mode: 0o700})
         watch()
       } catch (error) {
@@ -124,12 +138,6 @@ export function createAsksFolder(
       }
     },
 
-    stop() {
-      status = 'stopped'
-      watcher?.close()
-      tried(() => {
-        fs.rmSync(lost, {recursive: true, force: true})
-      })
-    },
+    stop: end,
   }
 }

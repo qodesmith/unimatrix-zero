@@ -29,6 +29,8 @@ let runs: AdminRun[]
 let ran: (run: AdminRun) => AdminRunResult
 let admin: ReturnType<typeof createUnixAdmin>
 let watchers: fs.FSWatcher[]
+let heard: Set<fs.FSWatcher>
+let deaf: boolean
 let recorded: unknown[]
 let time: number
 
@@ -36,10 +38,10 @@ function allow(password: string): AdminAskResult {
   return {allowed: true, password}
 }
 
-function client(args: string[], cwd = tree) {
+function client(args: string[], cwd = tree, programs = '') {
   const child = spawn('/bin/sh', [unixClientFile(base), ...args], {
     cwd,
-    env: {PATH: process.env.PATH, PWD: cwd},
+    env: {PATH: `${programs}:${process.env.PATH}`, PWD: cwd},
   })
 
   let stdout = ''
@@ -92,8 +94,27 @@ function cantWatch() {
   })
 }
 
+async function stopWatching() {
+  const watcher = watchers.at(-1)
+
+  await expect.poll(() => watcher && heard.has(watcher)).toBe(true)
+  watcher?.close()
+}
+
+/** Stands in for the `sleep` between the client's looks at its ask. */
+function sleepRuns(script: string) {
+  const programs = path.join(base, 'programs')
+
+  fs.mkdirSync(programs)
+  fs.writeFileSync(path.join(programs, 'sleep'), `#!/bin/sh\n${script}\n`, {
+    mode: 0o755,
+  })
+
+  return programs
+}
+
 async function askNobodySees(args: string[]) {
-  watchers.at(-1)?.close()
+  await stopWatching()
 
   const asking = client(args)
 
@@ -113,6 +134,8 @@ beforeEach(() => {
   runs = []
   ran = () => ({started: true, exit: 0})
   watchers = []
+  heard = new Set()
+  deaf = false
   recorded = []
   time = 0
 
@@ -120,7 +143,12 @@ beforeEach(() => {
 
   vi.spyOn(fs, 'watch').mockImplementation(
     fromAny((folder: string, listener: () => void) => {
-      const watcher = watch(folder, listener)
+      const watcher = watch(folder, () => {
+        if (deaf) return
+
+        heard.add(watcher)
+        listener()
+      })
 
       watchers.push(watcher)
 
@@ -369,7 +397,20 @@ describe.skipIf(process.platform === 'win32')('uz-admin', () => {
       await asking.result()
     })
 
+    it('sees a deleted asks folder and a new ask before a new watch reports anything', async () => {
+      deaf = true
+      watchFails()
+      fs.rmSync(asks, {recursive: true})
+      await expect.poll(() => fs.existsSync(asks)).toBe(true)
+
+      const asking = client(['whoami'])
+
+      ;(await cardNumber(1)).answer({allowed: false})
+      await asking.result()
+    })
+
     it('makes a deleted asks folder again, so a later command gets its card', async () => {
+      await expect.poll(() => heard.size).toBe(1)
       fs.rmSync(asks, {recursive: true})
       await expect.poll(() => fs.existsSync(asks)).toBe(true)
       expect(fs.statSync(asks).mode.toString(8).slice(-3)).toBe('700')
@@ -416,12 +457,39 @@ describe.skipIf(process.platform === 'win32')('uz-admin', () => {
       watchFails()
 
       expect(await waiting.result()).toEqual(failed)
+      expect(fs.existsSync(asks)).toBe(false)
       expect(await client(['whoami']).result()).toEqual(failed)
       expect(cards).toEqual([])
       expect(recorded).toEqual([
         new Error('the watch failed'),
         new Error('EMFILE'),
       ])
+    })
+
+    it('fails a command whose ask was deleted before the app took it', async () => {
+      const looks = path.join(base, 'looks')
+      const programs = sleepRuns(`echo >>'${looks}'; rm -rf '${asks}'`)
+
+      await stopWatching()
+
+      expect(await client(['whoami'], tree, programs).result()).toEqual({
+        code: 1,
+        stdout: '',
+        stderr: CANT_REACH,
+      })
+      expect(fs.readFileSync(looks, 'utf8')).toBe('\n')
+    })
+
+    it('fails a command the app never takes, though its ask is there', async () => {
+      const programs = sleepRuns('exit 0')
+
+      await stopWatching()
+
+      expect(await client(['whoami'], tree, programs).result()).toEqual({
+        code: 1,
+        stdout: '',
+        stderr: CANT_REACH,
+      })
     })
 
     it('stops trying when the watch keeps failing', async () => {

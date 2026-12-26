@@ -144,6 +144,6 @@ describe.skipIf(process.platform === 'win32')('on macOS and Linux', () => {
       },
     }).stop()
 
-    expect(recorded).toContainEqual(new Error('EPERM'))
+    expect(recorded).toEqual([new Error('EPERM'), new Error('EPERM')])
   })
 })

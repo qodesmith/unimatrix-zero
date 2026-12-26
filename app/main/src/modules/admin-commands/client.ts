@@ -14,12 +14,21 @@ export const ASK_FILES = {
   out: 'out',
   err: 'err',
   exit: 'exit',
+  taken: 'taken',
 }
+
+const TRIES_A_SECOND = 10
+const TAKEN_WITHIN_SECONDS = 10
 
 /**
  * Files and named pipes, as a command inside either vendor's Sandbox can reach
  * no socket. The ask's folder is renamed into place, so the app never reads
  * half of one.
+ *
+ * Opening a pipe to read waits for a writer, forever if the app never comes.
+ * Opening it both ways first (3, 5 and 7) makes the read end (4, 6 and 8) open
+ * at once. With the both-ways ends closed, the first read ends at once unless
+ * the app has the pipe open, even when the asks folder is gone.
  */
 function clientScript(asks: string) {
   return `#!/bin/sh
@@ -39,23 +48,39 @@ cant_reach() {
 umask 077
 new=$(mktemp -d "$asks/new.XXXXXXXX" 2>/dev/null) || cant_reach
 ask="$asks/ask.\${new##*/new.}"
-mkfifo "$new/${ASK_FILES.out}" "$new/${ASK_FILES.err}" "$new/${ASK_FILES.exit}" || cant_reach
-printf '%s\\0' "$PWD" "$@" >"$new/${ASK_FILES.command}" || cant_reach
-mv "$new" "$ask" || cant_reach
-trap 'rm -rf "$ask"' EXIT
-cat "$ask/${ASK_FILES.out}" 2>/dev/null &
-cat "$ask/${ASK_FILES.err}" >&2 2>/dev/null &
-code=
-{ while IFS= read -r code && [ -z "$code" ]; do :; done <"$ask/${ASK_FILES.exit}"; } 2>/dev/null
-wait
+trap 'rm -rf "$new" "$ask"' EXIT
 
-if [ -z "$code" ]; then
-  [ -d "$ask" ] || cant_reach
-  echo ${quoted(CLOSED)} >&2
-  exit 1
-fi
+ask_app() {
+  printf '%s\\0' "$PWD" "$@" >"$new/${ASK_FILES.command}" && mv "$new" "$ask" || return
+  tries=0
+  while [ -d "$ask" ] && [ ! -e "$ask/${ASK_FILES.taken}" ] && [ "$tries" -lt ${TAKEN_WITHIN_SECONDS * TRIES_A_SECOND} ]; do
+    tries=$((tries + 1))
+    sleep ${1 / TRIES_A_SECOND}
+  done
 
-exit "$code"
+  exec 2>&9 3>&- 5>&- 7>&- 9>&-
+  IFS= read -r code <&8 || cant_reach
+  cat <&4 6<&- 8<&- &
+  cat <&6 >&2 4<&- 8<&- &
+  exec 4<&- 6<&-
+  while [ -z "$code" ] && IFS= read -r code; do :; done <&8
+  wait
+
+  if [ -z "$code" ]; then
+    echo ${quoted(CLOSED)} >&2
+    exit 1
+  fi
+
+  exit "$code"
+}
+
+{
+  mkfifo "$new/${ASK_FILES.out}" "$new/${ASK_FILES.err}" "$new/${ASK_FILES.exit}" &&
+    ask_app "$@" 3<>"$new/${ASK_FILES.out}" 4<"$new/${ASK_FILES.out}" \\
+      5<>"$new/${ASK_FILES.err}" 6<"$new/${ASK_FILES.err}" \\
+      7<>"$new/${ASK_FILES.exit}" 8<"$new/${ASK_FILES.exit}"
+} 9>&2 2>/dev/null
+cant_reach
 `
 }
 

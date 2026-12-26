@@ -9,7 +9,7 @@ import path from 'node:path'
 import {SUDO} from './as-admin'
 import {createAsksFolder} from './asks-folder'
 import {ASK_FILES} from './client'
-import {CANT_REACH, CLOSED, DENIED, NO_REPLY, shownCommand} from './shared'
+import {CLOSED, DENIED, NO_REPLY, shownCommand} from './shared'
 
 const PROMPT = /\[sudo[^\]]*\][^:]*:\s*/gu
 
@@ -33,8 +33,6 @@ function cantStart(reason: string) {
 const REFUSED = /sudoers|Sorry, user |I'm afraid I can't do that/u
 
 const PASSWORD_TRIES = 3
-const CLIENT_OPENS_MS = 50
-const CLIENT_OPENS_TRIES = 100
 
 // oxlint-disable-next-line no-bitwise -- open(2) flags are a bit field
 const WRITE_NO_WAIT = fs.constants.O_WRONLY | fs.constants.O_NONBLOCK
@@ -45,7 +43,6 @@ export interface UnixAdminDeps extends AsksFolderDeps {
   replyAt: (folder: string) => {treeId: string; replyId: string} | null
   run: (run: AdminRun) => Promise<AdminRunResult>
   newMark: () => string
-  wait: (ms: number) => Promise<void>
 }
 
 interface Pipes {
@@ -78,44 +75,40 @@ function openPipe(file: string) {
   return pipe
 }
 
+/** The client opens its own ends first, so a pipe with no reader has no client. */
+function takeAsk(folder: string): Pipes | null {
+  const opened: net.Socket[] = []
+
+  function open(name: string) {
+    const pipe = openPipe(path.join(folder, name))
+    opened.push(pipe)
+
+    return pipe
+  }
+
+  try {
+    const pipes = {
+      out: open(ASK_FILES.out),
+      err: open(ASK_FILES.err),
+      exit: open(ASK_FILES.exit),
+    }
+
+    fs.writeFileSync(path.join(folder, ASK_FILES.taken), '')
+
+    return pipes
+  } catch {
+    for (const pipe of opened) pipe.destroy()
+
+    return null
+  }
+}
+
 export function createUnixAdmin(deps: UnixAdminDeps) {
   const serving = new Map<string, (message: string) => void>()
 
   const asks = createAsksFolder(deps, name => {
     void serve(name)
   })
-
-  async function openForWrite(ask: string, name: string) {
-    for (let tries = 0; tries < CLIENT_OPENS_TRIES; tries++) {
-      try {
-        // Its path is read on each try, as the asks folder can move meanwhile.
-        return openPipe(path.join(asks.pathOf(ask), name))
-      } catch (error) {
-        const noReader =
-          error instanceof Error && 'code' in error && error.code === 'ENXIO'
-
-        if (!noReader) return null
-      }
-
-      await deps.wait(CLIENT_OPENS_MS)
-    }
-
-    return null
-  }
-
-  async function openPipes(ask: string): Promise<Pipes | null> {
-    const [out, err, exit] = await Promise.all(
-      [ASK_FILES.out, ASK_FILES.err, ASK_FILES.exit].map(async name =>
-        openForWrite(ask, name)
-      )
-    )
-
-    if (out && err && exit) return {out, err, exit}
-
-    for (const pipe of [out, err, exit]) pipe?.destroy()
-
-    return null
-  }
 
   /**
    * The client skips an empty line. One that can't be written means the
@@ -137,8 +130,6 @@ export function createUnixAdmin(deps: UnixAdminDeps) {
     {out, err}: Pipes,
     gone: AbortSignal
   ): Promise<{code: number; message?: string} | null> {
-    if (asks.isLost()) return {code: 1, message: CANT_REACH}
-
     const reply = deps.replyAt(cwd)
 
     if (!reply) return {code: 1, message: NO_REPLY}
@@ -185,11 +176,12 @@ export function createUnixAdmin(deps: UnixAdminDeps) {
   }
 
   async function serve(name: string) {
-    const command = readCommand(asks.pathOf(name))
-    const pipes = command && (await openPipes(name))
+    const folder = path.join(deps.asks, name)
+    const command = readCommand(folder)
+    const pipes = command && takeAsk(folder)
 
     if (!pipes) {
-      fs.rmSync(asks.pathOf(name), {recursive: true, force: true})
+      fs.rmSync(folder, {recursive: true, force: true})
 
       return
     }
@@ -221,7 +213,7 @@ export function createUnixAdmin(deps: UnixAdminDeps) {
 
     for (const pipe of [pipes.out, pipes.err, pipes.exit]) pipe.destroy()
 
-    fs.rmSync(asks.pathOf(name), {recursive: true, force: true})
+    fs.rmSync(folder, {recursive: true, force: true})
   }
 
   return {
