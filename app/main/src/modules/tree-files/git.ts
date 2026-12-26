@@ -156,7 +156,6 @@ export function createGit(program: string, env: NodeJS.ProcessEnv): Git {
         }
       )
 
-      // Unhandled, a broken pipe from a git that exits early crashes the app.
       child.stdin?.on('error', () => undefined)
       child.stdin?.end(input)
     })

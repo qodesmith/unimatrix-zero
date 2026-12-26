@@ -20,7 +20,6 @@ import {ViewToggle} from './ViewToggle'
 
 type Fit = 'fit' | 'actual'
 
-/** Only ever an `<img>`: a script in an SVG never runs there. */
 function ImagePreview({details}: {details: TreeFileDetails}) {
   const [fit, setFit] = useState<Fit>('fit')
 
@@ -77,7 +76,6 @@ function MediaPreview({details}: {details: TreeFileDetails}) {
   )
 }
 
-/** Never add `allow-same-origin`: the file's scripts are untrusted. */
 function HtmlPreview({details}: {details: TreeFileDetails}) {
   return (
     <iframe

@@ -1,6 +1,5 @@
 import type {DatabaseSync} from 'node:sqlite'
 
-/** Not in a migration: one that rebuilds `search_docs` drops its triggers. */
 const TRIGGERS = `
 CREATE TRIGGER IF NOT EXISTS search_docs_inserted AFTER INSERT ON search_docs BEGIN
   INSERT INTO search_fts (rowid, body, names) VALUES (new.rowid, new.body, new.names);

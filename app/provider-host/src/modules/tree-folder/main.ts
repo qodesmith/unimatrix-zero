@@ -3,7 +3,6 @@ import type {ReplyRequest} from '@uz/contract/host'
 import fs from 'node:fs'
 import path from 'node:path'
 
-// Only `native` returns the letter case on disk.
 export function realPath(target: string): string {
   try {
     return fs.realpathSync.native(target)
@@ -118,7 +117,6 @@ function isInAnotherTreesCopy(folders: BranchFolders, file: string) {
   )
 }
 
-// Attachments are hard links: an edit would change the store and other Trees.
 export function isOffLimits(
   folders: BranchFolders & {
     hiddenFolders: string[]

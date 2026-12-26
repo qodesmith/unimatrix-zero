@@ -18,7 +18,6 @@ export interface Filed {
 
 export type FixedIn = (issue: number) => Promise<string | null>
 
-/** GitHub's search is fuzzy on hyphens, so check for the exact token. */
 async function newestMatch(
   github: GitHub,
   fingerprint: string
@@ -42,7 +41,7 @@ async function bestEffort(call: () => Promise<void>): Promise<void> {
   try {
     await call()
   } catch {
-    // GitHub's secondary limits can refuse a comment; the Report is filed.
+    // The Report is filed.
   }
 }
 

@@ -62,11 +62,10 @@ export function createAsksFolder(
       fs.writeFileSync(file, '', {flag: 'wx'})
       fs.rmSync(file, {force: true})
     } catch {
-      // The scan that follows finds a missing folder; a full disk is no failure.
+      // `scan` handles it.
     }
   }
 
-  /** A new macOS watch misses early changes, so look until it reports one. */
   function watch() {
     let heard = false
 
@@ -94,7 +93,6 @@ export function createAsksFolder(
     void lookUntilHeard()
   }
 
-  /** On Linux this is in shared `/tmp`, where another user could plant one. */
   function makeOrKeep() {
     try {
       fs.mkdirSync(asks, {mode: 0o700})

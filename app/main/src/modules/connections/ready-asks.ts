@@ -34,7 +34,7 @@ export function createReadyAsks({
         try {
           hosts.send(provider, command)
         } catch {
-          // The next time the host is ready asks again.
+          // Asked again when ready.
         }
       }
     }

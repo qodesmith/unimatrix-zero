@@ -1,7 +1,6 @@
 import {MIB} from '#modules/sizes/main'
 import {z} from 'zod'
 
-/** Raise it when the extractor's output changes, or old Extractions stay. */
 export const EXTRACTOR_VERSION = 1
 
 export const PAGE_IMAGE_PIXELS = 1600

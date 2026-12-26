@@ -354,7 +354,6 @@ export const handlers: Handlers = {
     const waiting = turns.waitingApproval(command)
     const action = waiting?.action
 
-    // Hold it before answering: the command may ask for the password at once.
     if (
       adminPassword !== undefined &&
       answer !== 'deny' &&

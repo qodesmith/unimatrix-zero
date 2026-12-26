@@ -214,7 +214,6 @@ function write(message) {
     fs.writeFileSync(thread.path, JSON.stringify({type: 'session_meta', id: thread.id, ...(reverting && {history_base: reverting})}) + '\\n')
   }
   if ('id' in message) reverting = null
-  // A Subagent's thread has a rollout no request named.
   if (message.method === 'turn/completed') {
     const rollout = rolloutOf(message.params.threadId)
     if (rollout) fs.appendFileSync(rollout, JSON.stringify({type: 'turn', id: message.params.turn.id}) + '\\n')
@@ -222,7 +221,6 @@ function write(message) {
   unsent += text + '\\n'
 }
 
-// One write per answer, as a busy pipe can hand the driver every line at once.
 let unsent = ''
 
 function send() {
@@ -289,7 +287,6 @@ process.stdin.on('data', chunk => {
     }
     if (message.method === 'thread/start' || message.method === 'thread/fork' || message.method === 'thread/resume') {
       report.threadModels.push(message.params.model ?? null)
-      // Off-rules name the recording machine's own Skills; the settings check still compares them.
       const {'skills.config': _skillRules, ...config} = message.params.config ?? {}
       report.threadConfigs.push(message.params.config ? config : null)
       report.threadInstructions.push(message.params.developerInstructions ?? null)

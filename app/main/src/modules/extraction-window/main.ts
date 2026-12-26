@@ -91,7 +91,6 @@ function startJob(
   })
   port1.start()
   contents.postMessage(EXTRACTION_PORT_MESSAGE, null, [port2])
-  // Copy, don't transfer: a transferred buffer can arrive as null.
   const job: ExtractionJob = {bytes: bytes.slice()}
   port1.postMessage(job)
 

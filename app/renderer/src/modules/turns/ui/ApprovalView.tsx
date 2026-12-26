@@ -81,7 +81,6 @@ function AskingCard({
   const serverName = useMcpServerName()
   const [answering, setAnswering] = useState(false)
   const asksPassword = action.kind === 'command' && action.asksAdminPassword
-  // The only place the password is kept, and only until it is sent.
   const [password, setPassword] = useState('')
 
   async function answer(chosen: ApprovalAnswer) {

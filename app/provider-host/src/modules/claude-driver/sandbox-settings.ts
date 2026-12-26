@@ -12,7 +12,6 @@ import {SANDBOXED_MODES} from './modes'
 
 const LEAVING_THE_SANDBOX = 'Bash(dangerouslyDisableSandbox:true)'
 
-/** `//` means an absolute path; with one `/` the rule matches nothing. */
 function readDenied(folder: string, platform: NodeJS.Platform) {
   const posix =
     platform === 'win32'
@@ -63,7 +62,6 @@ function sandboxOf(
   }
 }
 
-/** Only the read hook guards the hidden folder that holds `configDir`. */
 export function sandboxSettings(
   request: Pick<ReplyRequest, 'permissionMode' | 'vendorProgram'> &
     SandboxFolders,

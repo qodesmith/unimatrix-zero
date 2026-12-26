@@ -45,7 +45,6 @@ const WindowsDriveSchema = z.object({
 
 export type WindowsDrive = z.infer<typeof WindowsDriveSchema>
 
-/** MXC refuses any profile that denies a path if it can't open every drive. */
 function outOfReach({DriveType, Size}: WindowsDrive) {
   return (
     DriveType === NETWORK_DRIVE || (DriveType === DISC_DRIVE && Size !== null)
@@ -54,7 +53,6 @@ function outOfReach({DriveType, Size}: WindowsDrive) {
 
 const AVAILABLE: SandboxAvailability = {available: true}
 
-// Neither vendor notices that bubblewrap can't run: every command just fails.
 const BWRAP_PROBE = ['--unshare-user', '--ro-bind', '/', '/', 'true']
 
 const APPARMOR_USERNS = '/proc/sys/kernel/apparmor_restrict_unprivileged_userns'
@@ -161,7 +159,6 @@ async function probeMxc(deps: ProbeDeps): Promise<SandboxAvailability> {
   return emptyDrives.length === 0 ? AVAILABLE : {available: true, emptyDrives}
 }
 
-/** Codex skips the first `bwrap` on its `PATH` unless its help lists both. */
 const CODEX_BWRAP_FLAGS = ['--as-pid-1', '--perms']
 
 async function codexBwrap(
@@ -249,7 +246,6 @@ async function readyAll(targets: ProgramTarget[]) {
 
 const downloading = new Map<string, Promise<boolean>>()
 
-/** Two overlapping downloads of one helper delete each other's file. */
 async function downloadMissing(targets: ProgramTarget[]) {
   const key = targets.map(target => target.path).join('\0')
   let running = downloading.get(key)
@@ -315,7 +311,6 @@ const DRIVES = [
   '-NoProfile',
   '-NonInteractive',
   '-Command',
-  // PowerShell 5.1 has no `-AsArray`; `-InputObject` keeps one drive a list.
   'ConvertTo-Json -Compress -InputObject @(Get-CimInstance Win32_LogicalDisk | Select-Object DeviceID, DriveType, Size)',
 ]
 

@@ -18,7 +18,6 @@ export const LOCKED_DOWN = {
   'X-Content-Type-Options': 'nosniff',
 }
 
-/** Never `application/pdf`: Chromium's PDF viewer would show it in a frame. */
 export const AS_DOWNLOAD = {
   'Content-Type': 'application/octet-stream',
   'Content-Disposition': 'attachment',

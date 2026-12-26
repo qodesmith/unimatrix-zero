@@ -47,7 +47,6 @@ function modeAskingOf({permissionMode}: ReplyRequest): Asking {
   }
 }
 
-// With no Sandbox, `on-request` never asks.
 function askingOf(request: ReplyRequest, sandbox: SandboxAvailability): Asking {
   const asking = modeAskingOf(request)
 
@@ -56,7 +55,6 @@ function askingOf(request: ReplyRequest, sandbox: SandboxAvailability): Asking {
     : {...asking, approvalPolicy: 'untrusted'}
 }
 
-// A `sandbox` here would replace the profile in the thread's `config`.
 function threadAccessOf(request: ReplyRequest, sandbox: SandboxAvailability) {
   const asking = askingOf(request, sandbox)
 
@@ -65,7 +63,6 @@ function threadAccessOf(request: ReplyRequest, sandbox: SandboxAvailability) {
     : ({sandbox: 'danger-full-access', ...asking} as const)
 }
 
-/** A `sandboxPolicy` replaces the thread's profile for good. */
 export function turnAccessOf(
   request: ReplyRequest,
   sandbox: SandboxAvailability

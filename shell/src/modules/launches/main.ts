@@ -43,7 +43,6 @@ function onceUnlocked<T>(run: () => T): T {
   }
 }
 
-/** A leftover `.incoming` file is newer than `launches.json`. */
 export function readLaunches(bundlesDir: string): Launches | null {
   const file = launchesFile(bundlesDir)
   const incoming = readText(incomingOf(file))
@@ -78,7 +77,6 @@ export function writeLaunches(bundlesDir: string, launches: Launches) {
   const part = `${file}.part`
   const text = `${JSON.stringify(launches, null, 2)}\n`
   onceUnlocked(() => fs.writeFileSync(part, text))
-  // `incoming` may be the only good record, so never write it in place.
   onceUnlocked(() => fs.renameSync(part, incoming))
 
   try {
@@ -187,7 +185,6 @@ export function recordMigrating(
 
   if (launches.trying?.version !== version) return
 
-  // Keep an earlier restore: only its backup predates the failed migration.
   writeLaunches(bundlesDir, {
     ...launches,
     trying: {version, restore: launches.trying.restore ?? restore},

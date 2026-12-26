@@ -23,7 +23,6 @@ const CredentialsSchema = z.looseObject({claudeAiOauth: z.unknown().optional()})
 
 const ConfigSchema = z.looseObject({oauthAccount: z.unknown().optional()})
 
-/** Never a copy of a real one: signing out revokes its refresh token. */
 const MADE_UP_CREDENTIALS = JSON.stringify({
   claudeAiOauth: {
     accessToken: 'sk-ant-oat01-made-up',

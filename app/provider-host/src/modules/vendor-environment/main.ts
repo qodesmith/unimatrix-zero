@@ -18,7 +18,6 @@ export function vendorEnvironment(base: NodeJS.ProcessEnv) {
   return Object.fromEntries(kept)
 }
 
-// The `/usr/bin` stubs open a dialog. This passes for any `DEVELOPER_DIR`.
 export async function macHasDeveloperTools(
   base: NodeJS.ProcessEnv,
   xcodeSelect = '/usr/bin/xcode-select'
@@ -31,7 +30,6 @@ export async function macHasDeveloperTools(
       ['-p'],
       {env, timeout: 10_000, windowsHide: true},
       error => {
-        // Only an exit has a numeric code: a hang or failed start proves nothing.
         resolve(!Number.isInteger(error?.code))
       }
     )
@@ -79,7 +77,6 @@ function withFolderOnPath(
 ) {
   if (!folder) return base
 
-  // A copy of a Windows environment holds it as `Path`.
   const name =
     Object.keys(base).find(key => key.toUpperCase() === 'PATH') ?? 'PATH'
 

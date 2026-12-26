@@ -326,7 +326,6 @@ function promptIn(session: SessionRef, reply: ReplyRow | undefined) {
     : null
 }
 
-/** Name what to keep, or Claude resumes at the failed attempt. */
 function rewound(
   session: ContinuedSession,
   parent: ReplyRow | undefined,

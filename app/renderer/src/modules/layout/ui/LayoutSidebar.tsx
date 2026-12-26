@@ -58,7 +58,6 @@ export function LayoutSidebar({sidebar, children}: LayoutSidebarProps) {
     }
 
     apply()
-    // The Panel turns collapsible only once it registers again, after this.
     queueMicrotask(apply)
     const cancelSettle = settleToggle(group)
 

@@ -1,6 +1,5 @@
 import {vendorEnvironment} from '#modules/vendor-environment/main'
 
-// Never make `CODEX_HOME` trust a project: its config would load.
 const CODEX_ARGS = [
   '-c',
   'check_for_update_on_startup=false',

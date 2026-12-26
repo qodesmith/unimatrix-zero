@@ -340,7 +340,6 @@ export function createReplyMapper(ids: ReplyIds, workingCopy: string) {
       const contextWindow = contextWindowOf(result.modelUsage)
       const windowField = contextWindow === undefined ? {} : {contextWindow}
 
-      // On a stop, `subtype` and `is_error` vary; only `terminal_reason` tells.
       if (
         result.terminal_reason === 'aborted_streaming' ||
         result.terminal_reason === 'aborted_tools'

@@ -69,7 +69,7 @@ func runElevated(args []string) int {
 			return 0, fmt.Errorf("couldn't read Windows' own PATH: %w", err)
 		}
 
-		// Else the AI could put its own `net` on PATH and have it run as admin.
+		// Else the AI's own `net` on PATH could run as admin.
 		if err := os.Setenv("PATH", path); err != nil {
 			return 0, err
 		}

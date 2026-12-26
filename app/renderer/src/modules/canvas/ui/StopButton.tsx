@@ -27,7 +27,6 @@ export function StopButton({
   const button = useRef<HTMLButtonElement>(null)
   const handOffFocus = useEffectEvent(onGoneWithFocus)
 
-  // Only a layout cleanup runs while the button still holds focus.
   useLayoutEffect(() => {
     const node = button.current
 

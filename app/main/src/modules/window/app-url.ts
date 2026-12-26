@@ -1,4 +1,3 @@
-// Custom schemes get an opaque "null" origin, so compare protocol and host.
 export function isAppUrl(target: string, appUrl: string): boolean {
   const url = URL.parse(target)
   const app = new URL(appUrl)

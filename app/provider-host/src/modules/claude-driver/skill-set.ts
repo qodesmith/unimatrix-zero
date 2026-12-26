@@ -88,7 +88,6 @@ function buildPlugin(
   }
 }
 
-/** Never pass a user's plugin folder: `claude` would run its hooks. */
 export function skillSet(
   skills: SkillConfig[],
   configDir: string,

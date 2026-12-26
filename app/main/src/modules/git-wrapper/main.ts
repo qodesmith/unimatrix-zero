@@ -16,7 +16,6 @@ export function runningBuild(gitProgram: string) {
   const root = path.join(path.dirname(gitProgram), '..')
   const subPrograms = quoted(path.join(root, 'libexec', 'git-core'))
 
-  // Empty `GIT_ASKPASS` blocks `core.askPass`; `GIT_TERMINAL_PROMPT=0` doesn't.
   const beforeProgram = `if [ ! -x "$program" ]; then
   echo "$tool: ${NOT_READY}" >&2
   exit 127

@@ -310,9 +310,7 @@ beforeEach(async () => {
         stopAllOn: (provider, why) => deps.turns.stopAllOn(provider, why),
       },
       removeFiles: async () => undefined,
-      async *downloadProgram() {
-        // Nothing to download.
-      },
+      async *downloadProgram() {},
       publish,
       requestFor: provider =>
         provider === 'claude' ? {program: null, configDir: '/claude'} : null,

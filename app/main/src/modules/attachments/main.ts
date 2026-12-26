@@ -261,10 +261,6 @@ export function createAttachments({
       for (const treeId of treeIds) makeTreeLinks(links, treeId)
     },
 
-    /**
-     * A row no Prompt carries may be in an unsent Input, so it isn't yet
-     * unused.
-     */
     removeUnused(which: Unlinked) {
       removeUnlinked(db, dir, new Set(adding), which)
     },

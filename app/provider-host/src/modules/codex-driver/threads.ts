@@ -42,7 +42,6 @@ export function isSandboxed(
 
 const PROFILE = 'uz'
 
-// Without a denied read, Codex reruns blocked commands unsandboxed, unasked.
 function sandboxProfile(request: Configured, user: UserHome) {
   const {workingCopy, hiddenFolders, attachmentFolders} = request
 
@@ -55,7 +54,6 @@ function sandboxProfile(request: Configured, user: UserHome) {
 
   const writable = [workingCopy, ...packageCaches(user)]
 
-  // MXC runs no command while a denied folder's parent is missing.
   const deniable =
     user.platform === 'win32'
       ? denied.filter(
@@ -92,7 +90,6 @@ export function configOf(
   return {
     ...(threshold === null ? {} : {model_auto_compact_token_limit: threshold}),
     ...(tools.webSearch ? {} : {web_search: 'disabled'}),
-    // Models marked `multi_agent_version: v2` ignore `features.multi_agent`.
     ...(tools.subagents ? {} : {'agents.enabled': false}),
     'skills.bundled.enabled': tools.chatgptBuiltInSkills,
     'features.plugins': tools.chatgptRemotePlugins,

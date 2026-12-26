@@ -55,7 +55,6 @@ export const CommandNameSchema = z
   .max(64)
   .regex(/^[a-z]+(?:-[a-z]+)*(?:\.[a-z]+(?:-[a-z]+)*)+$/)
 
-/** Never add an error's message: it can hold private text (ADR 0017). */
 export const DiagnosticEntrySchema = z.strictObject({
   at: z.iso.datetime(),
   launchedAt: z.iso.datetime(),
@@ -85,7 +84,6 @@ type FingerprintFields = Pick<
   'process' | 'exit' | 'errorClass' | 'code' | 'frames'
 >
 
-/** Must match across releases, so never add a line or column. */
 export function fingerprintKeyOf({
   process,
   exit,

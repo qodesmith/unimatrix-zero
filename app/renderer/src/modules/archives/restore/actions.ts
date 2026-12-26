@@ -81,7 +81,6 @@ type RestoreInput = RestoreChoices & {
   queryClient: QueryClient
 }
 
-/** A Restore that failed may still have replaced some Trees. */
 export async function restoreArchive({
   preview,
   command,

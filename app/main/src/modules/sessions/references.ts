@@ -94,10 +94,6 @@ export interface KeptSession {
   sessionId: string
 }
 
-/**
- * Only while no Reply streams: a session's data comes before its Reply names
- * it.
- */
 export function deleteUnreferencedSessions(
   db: Database,
   formerlyReferenced: KeptSession[] = []
