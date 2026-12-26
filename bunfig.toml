@@ -105,7 +105,8 @@ no-new-func = "error"
 no-object-constructor = "error"
 no-promise-executor-return = "error"
 no-proto = "error"
-# An override replaces the whole list, so each one below repeats what it keeps.
+# An override replaces the whole list, so each one below repeats it.
+# `scripts/check-restricted-imports.ts` fails when a copy differs.
 no-restricted-imports = [
   "error",
   { patterns = [
