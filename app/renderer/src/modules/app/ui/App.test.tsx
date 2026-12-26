@@ -1,15 +1,14 @@
 /// <reference types="@vitest/browser-playwright" />
 import type {FakeMain} from '../fake-main'
-import type {Bridge} from '@uz/contract/bridge'
 import type {Command, CommandOutcome} from '@uz/contract/commands'
 import type {PermissionMode} from '@uz/contract/permissions'
-import type {SearchMatch} from '@uz/contract/search'
+import type {SearchHit, SearchMatch} from '@uz/contract/search'
 import type {Tree} from '@uz/contract/trees'
 import type {Prompt, Reply} from '@uz/contract/turns'
 import type {ReactNode} from 'react'
 
 import {ABOUT} from '#modules/connections/main'
-import {CAPABILITIES} from '#modules/test-providers/main'
+import {providerStatus, refusedWith, withAnswers} from '#modules/test-main/main'
 import {DEFAULT_LAYOUT} from '@uz/contract/layout'
 import {NO_SEARCH_FILTERS} from '@uz/contract/search'
 import {DEFAULT_SETTINGS} from '@uz/contract/settings'
@@ -455,16 +454,9 @@ describe('the Permission mode label beside the Input', () => {
   it('tells nothing of the Sandbox, and saves nothing as told, when main refuses this Tree’s mode', async () => {
     const main = fakeMain({noSandbox: true})
     await openNewTree(main)
-    globalThis.window.uz = {
-      ...main,
-      send: (async (command: Command) =>
-        command.type === 'tree.set-permission-mode'
-          ? {
-              ok: false,
-              error: {code: 'handler-failed', message: 'The Tree is gone.'},
-            }
-          : main.send(command)) as Bridge['send'],
-    }
+    globalThis.window.uz = withAnswers(main, {
+      'tree.set-permission-mode': () => refusedWith('The Tree is gone.'),
+    })
 
     await label('Full access').click()
     await menuMode('Supervised').click()
@@ -485,16 +477,9 @@ describe('the Permission mode label beside the Input', () => {
   it('shows a toast for each refusal, even when two in a row say the same', async () => {
     const main = fakeMain()
     await openNewTree(main)
-    globalThis.window.uz = {
-      ...main,
-      send: (async (command: Command) =>
-        command.type === 'tree.set-permission-mode'
-          ? {
-              ok: false,
-              error: {code: 'handler-failed', message: 'The disk is full.'},
-            }
-          : main.send(command)) as Bridge['send'],
-    }
+    globalThis.window.uz = withAnswers(main, {
+      'tree.set-permission-mode': () => refusedWith('The disk is full.'),
+    })
     const refused = page.getByText('The disk is full.', {exact: true})
 
     await label('Full access').click()
@@ -809,13 +794,9 @@ function noTreeOpen() {
 function heldTreeList(main: FakeMain) {
   const list = Promise.withResolvers<CommandOutcome<'tree.list'>>()
 
-  globalThis.window.uz = {
-    ...main,
-    send: (async (command: Command) =>
-      command.type === 'tree.list'
-        ? list.promise
-        : main.send(command)) as Bridge['send'],
-  }
+  globalThis.window.uz = withAnswers(main, {
+    'tree.list': async () => list.promise,
+  })
 
   return list
 }
@@ -1046,13 +1027,7 @@ describe('connecting a Provider', () => {
     })
     main.publish({
       type: 'PROVIDER_STATUS',
-      provider: 'claude',
-      status: 'ready',
-      account,
-      capabilities: CAPABILITIES.claude,
-      sandbox: null,
-      signedOutBy: null,
-      program: null,
+      ...providerStatus('claude', {account}),
     })
     await expect.element(claudeCard().getByText('Connected')).toBeVisible()
     await expect
@@ -1072,28 +1047,19 @@ describe('connecting a Provider', () => {
     const created = Promise.withResolvers<undefined>()
     let asked = 0
 
-    globalThis.window.uz = {
-      ...main,
-      send: (async (command: Command) => {
-        if (command.type === 'tree.create') {
-          asked += 1
-          await created.promise
-        }
+    globalThis.window.uz = withAnswers(main, {
+      'tree.create': async command => {
+        asked += 1
+        await created.promise
 
         return main.send(command)
-      }) as Bridge['send'],
-    }
+      },
+    })
     await renderApp()
 
     main.publish({
       type: 'PROVIDER_STATUS',
-      provider: 'claude',
-      status: 'ready',
-      account,
-      capabilities: CAPABILITIES.claude,
-      sandbox: null,
-      signedOutBy: null,
-      program: null,
+      ...providerStatus('claude', {account}),
     })
 
     const start = page.getByRole('button', {name: 'Start chatting →'})
@@ -1252,19 +1218,10 @@ describe('connecting a Provider', () => {
 
   it('shows why main refused to connect', async () => {
     const main = fakeMain({firstLaunch: true})
-    globalThis.window.uz = {
-      ...main,
-      send: (async (command: Command) =>
-        command.type === 'provider.connect'
-          ? {
-              ok: false,
-              error: {
-                code: 'handler-failed',
-                message: 'ChatGPT can’t be connected in this version yet.',
-              },
-            }
-          : main.send(command)) as Bridge['send'],
-    }
+    globalThis.window.uz = withAnswers(main, {
+      'provider.connect': () =>
+        refusedWith('ChatGPT can’t be connected in this version yet.'),
+    })
     await renderApp()
 
     await page.getByRole('button', {name: 'Connect ChatGPT'}).click()
@@ -1363,7 +1320,7 @@ function searchInput() {
   return palette().getByRole('combobox', {name: 'Search all Trees'})
 }
 
-function hitOn(tree: Tree) {
+function hitOn(tree: Tree): SearchHit {
   const exchange = searchExchange(tree, null, 'Where?', 'There.')
 
   return {
@@ -1453,18 +1410,15 @@ describe('search', () => {
 
     const hits = [hitOn(lisbon), hitOn(porto)]
 
-    globalThis.window.uz = {
-      ...main,
-      send: (async (command: Command) => {
-        if (command.type !== 'search.trees') return main.send(command)
-
-        if (command.query === 'notes') return {ok: true, value: {hits}}
+    globalThis.window.uz = withAnswers(main, {
+      'search.trees': async ({query}) => {
+        if (query === 'notes') return {ok: true, value: {hits}}
 
         await held.promise
 
         return {ok: true, value: {hits: hits.toReversed()}}
-      }) as Bridge['send'],
-    }
+      },
+    })
     await renderApp()
     await userEvent.keyboard('{Meta>}k{/Meta}')
     await expect.element(searchInput()).toHaveFocus()
@@ -1491,16 +1445,9 @@ describe('search', () => {
 
   it('says in words that a search failed and how to try again', async () => {
     const main = fakeMain({trees: [savedTree({title: 'Trip planning'})]})
-    globalThis.window.uz = {
-      ...main,
-      send: (async (command: Command) =>
-        command.type === 'search.trees'
-          ? {
-              ok: false,
-              error: {code: 'handler-failed', message: 'The disk is full.'},
-            }
-          : main.send(command)) as Bridge['send'],
-    }
+    globalThis.window.uz = withAnswers(main, {
+      'search.trees': () => refusedWith('The disk is full.'),
+    })
     await renderApp()
 
     await userEvent.keyboard('{Meta>}k{/Meta}')

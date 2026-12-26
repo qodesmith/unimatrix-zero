@@ -1,33 +1,9 @@
 import type {Collection, Tree} from '@uz/contract/trees'
 
-import {DEFAULT_TREE_TOOLS} from '@uz/contract/tools'
+import {savedTree} from '#modules/test-main/main'
 import {describe, expect, it} from 'vitest'
 
 import {arrangeTrees, nextCollectionName} from './tree-order'
-
-function savedTree(fields: Partial<Tree>): Tree {
-  return {
-    id: crypto.randomUUID(),
-    title: null,
-    firstLine: null,
-    createdAt: '2026-10-01T12:00:00.000Z',
-    lastActiveAt: '2026-10-01T12:00:00.000Z',
-    unseenFailure: false,
-    collectionId: null,
-    systemPrompt: {id: crypto.randomUUID(), text: ''},
-    tools: DEFAULT_TREE_TOOLS,
-    mcpServerIds: [],
-    folderSkills: [],
-    pluginSkills: [],
-    wholePluginIds: [],
-    ownSkills: [],
-    setupCommand: null,
-    linkedFolder: null,
-    permissionMode: null,
-    grants: [],
-    ...fields,
-  }
-}
 
 function collection(name: string): Collection {
   return {id: crypto.randomUUID(), name, createdAt: '2026-11-01T12:00:00.000Z'}

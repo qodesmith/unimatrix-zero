@@ -1,12 +1,8 @@
-import type {Bridge} from '@uz/contract/bridge'
-import type {Command} from '@uz/contract/commands'
-import type {AppEvent} from '@uz/contract/events'
 import type {Settings} from '@uz/contract/settings'
-import type {Theme, ThemeList} from '@uz/contract/theme'
+import type {ThemeList} from '@uz/contract/theme'
 
-import {DEFAULT_LAYOUT} from '@uz/contract/layout'
+import {fakeBridge, refusedWith, startingState} from '#modules/test-main/main'
 import {DEFAULT_SETTINGS} from '@uz/contract/settings'
-import {PRESETS} from '@uz/contract/system-prompts'
 import {BUILT_IN_THEMES} from '@uz/contract/theme'
 
 export function fakeMain(
@@ -15,109 +11,64 @@ export function fakeMain(
 ) {
   const settings: Settings = {...DEFAULT_SETTINGS, ...saved}
   const themes = [...BUILT_IN_THEMES, ...userThemes]
-  const sent: Command[] = []
-  const listeners = new Set<(event: AppEvent) => void>()
 
-  function importTheme(theme: Theme) {
-    const index = themes.findIndex(entry => entry.theme.name === theme.name)
-    const named = themes[index]
-
-    if (named?.builtIn) {
-      return {
-        ok: false,
-        error: {
-          code: 'handler-failed',
-          message: `${theme.name} is the name of a built-in theme. Give yours another name in the file, then import it again.`,
-        },
-      }
-    }
-
-    const entry = {id: named?.id ?? crypto.randomUUID(), builtIn: false, theme}
-
-    if (named) themes[index] = entry
-    else themes.push(entry)
-
-    for (const listener of listeners) {
-      listener({type: 'THEMES_CHANGED', themes: [...themes]})
-    }
-
-    return {ok: true, value: {entry, replaced: named !== undefined}}
+  function themesChanged(): void {
+    main.publish({type: 'THEMES_CHANGED', themes: [...themes]})
   }
 
-  function deleteTheme(id: string) {
-    const index = themes.findIndex(entry => entry.id === id)
+  const main = fakeBridge({
+    greeting: () =>
+      startingState({settings: {...settings}, themes: [...themes]}),
+    answers: {
+      'settings.update': ({changes}) => {
+        Object.assign(settings, changes)
 
-    if (index === -1) {
-      return {
-        ok: false,
-        error: {
-          code: 'not-found',
-          message: 'That theme is no longer in the list.',
-        },
-      }
-    }
+        return {ok: true, value: {...settings}}
+      },
+      'theme.import': ({theme}) => {
+        const index = themes.findIndex(entry => entry.theme.name === theme.name)
+        const named = themes[index]
 
-    themes.splice(index, 1)
+        if (named?.builtIn) {
+          return refusedWith(
+            `${theme.name} is the name of a built-in theme. Give yours another name in the file, then import it again.`
+          )
+        }
 
-    for (const listener of listeners) {
-      listener({type: 'THEMES_CHANGED', themes: [...themes]})
-    }
+        const entry = {
+          id: named?.id ?? crypto.randomUUID(),
+          builtIn: false,
+          theme,
+        }
 
-    return {ok: true, value: {}}
-  }
+        if (named) themes[index] = entry
+        else themes.push(entry)
 
-  function answer(command: Command) {
-    if (command.type === 'theme.import') return importTheme(command.theme)
+        themesChanged()
 
-    if (command.type === 'theme.export') return {ok: true, value: {saved: true}}
+        return {ok: true, value: {entry, replaced: named !== undefined}}
+      },
+      'theme.export': () => ({ok: true, value: {saved: true}}),
+      'theme.delete': ({id}) => {
+        const index = themes.findIndex(entry => entry.id === id)
 
-    if (command.type === 'theme.delete') return deleteTheme(command.id)
+        if (index === -1) {
+          return {
+            ok: false,
+            error: {
+              code: 'not-found',
+              message: 'That theme is no longer in the list.',
+            },
+          }
+        }
 
-    if (command.type !== 'settings.update') throw new Error('Not faked')
+        themes.splice(index, 1)
+        themesChanged()
 
-    Object.assign(settings, command.changes)
-
-    return {ok: true, value: {...settings}}
-  }
-
-  async function send(command: Command) {
-    sent.push(command)
-
-    return answer(command)
-  }
-
-  const bridge: Bridge = {
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a test fake: it answers Settings and Theme commands alone
-    send: send as Bridge['send'],
-    subscribe: (listener: (event: AppEvent) => void) => {
-      listeners.add(listener)
-      listener({
-        type: 'SNAPSHOT',
-        app: {version: '0.0.0'},
-        replies: [],
-        approvals: [],
-        adminAsks: [],
-        providers: [],
-        models: {claude: [], chatgpt: []},
-        usage: {claude: null, chatgpt: null},
-        lastModel: null,
-        signIn: null,
-        settings: {...settings},
-        systemPrompts: {entries: [...PRESETS]},
-        mcpServers: {entries: []},
-        mcpServerStatus: [],
-        missingPrograms: [],
-        skills: {folders: [], plugins: []},
-        disk: {level: 'ok'},
-        crash: null,
-        layout: DEFAULT_LAYOUT,
-        themes: [...themes],
-      })
-
-      return () => listeners.delete(listener)
+        return {ok: true, value: {}}
+      },
     },
-    registerDroppedFile: async () => ({ok: true, id: crypto.randomUUID()}),
-  }
+  })
 
-  return {...bridge, sent}
+  return main
 }

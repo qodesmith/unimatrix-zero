@@ -1,5 +1,6 @@
+import type {Answers} from '#modules/test-main/main'
 import type {FakeSnapshot} from './fake-tree-files'
-import type {Command, CommandOutcome, CommandType} from '@uz/contract/commands'
+import type {CommandOutcome} from '@uz/contract/commands'
 import type {
   NamedSkill,
   OwnSkill,
@@ -12,20 +13,8 @@ import type {
 import type {Tree} from '@uz/contract/trees'
 import type {Reply} from '@uz/contract/turns'
 
+import {GONE} from '#modules/test-main/main'
 import {calledAs, clashKeys} from '@uz/contract/skills'
-
-export type OwnSkillCommand = Extract<
-  Command,
-  {type: 'tree.own-skills' | 'tree.set-own-skill'}
->
-
-export function isOwnSkillCommand(
-  command: Command
-): command is OwnSkillCommand {
-  return (
-    command.type === 'tree.own-skills' || command.type === 'tree.set-own-skill'
-  )
-}
 
 interface FakeOwnSkillsInput {
   folders: SkillFolderEntry[]
@@ -36,7 +25,7 @@ interface FakeOwnSkillsInput {
   changeTree: (
     treeId: string,
     edit: (tree: Tree) => Tree
-  ) => CommandOutcome<CommandType>
+  ) => CommandOutcome<'tree.open'>
 }
 
 interface SkillOn {
@@ -46,8 +35,6 @@ interface SkillOn {
 }
 
 const SKILL_FILE = /^(\.(?:agents|claude)\/skills\/([^/]+))\/SKILL\.md$/u
-
-const gone = {ok: false, error: {code: 'not-found', message: 'Gone'}} as const
 
 function ownSkillsIn(snapshot: FakeSnapshot | undefined): OwnSkill[] {
   return (snapshot?.files ?? []).flatMap(file => {
@@ -99,7 +86,7 @@ export function fakeOwnSkills({
   replies,
   snapshots,
   changeTree,
-}: FakeOwnSkillsInput) {
+}: FakeOwnSkillsInput): Answers {
   function libraryOn(tree: Tree): SkillOn[] {
     const fromFolders = folders.flatMap(entry =>
       entry.skills
@@ -221,19 +208,17 @@ export function fakeOwnSkills({
     return {tree: next, clashes}
   }
 
-  return function answer(
-    command: OwnSkillCommand
-  ): CommandOutcome<CommandType> {
-    const tree = trees.find(each => each.id === command.treeId)
+  return {
+    'tree.own-skills': ({treeId, replyId}) => {
+      const tree = trees.find(each => each.id === treeId)
 
-    if (!tree) return gone
+      return tree ? {ok: true, value: scan(tree, replyId)} : GONE
+    },
+    'tree.set-own-skill': ({treeId, path, on}) => {
+      const tree = trees.find(each => each.id === treeId)
+      const value = tree && setOwnSkill(tree, path, on)
 
-    if (command.type === 'tree.own-skills') {
-      return {ok: true, value: scan(tree, command.replyId)}
-    }
-
-    const switched = setOwnSkill(tree, command.path, command.on)
-
-    return switched ? {ok: true, value: switched} : gone
+      return value ? {ok: true, value} : GONE
+    },
   }
 }

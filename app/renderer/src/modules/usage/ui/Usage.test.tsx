@@ -1,6 +1,3 @@
-import type {Bridge} from '@uz/contract/bridge'
-import type {Command} from '@uz/contract/commands'
-import type {AppEvent} from '@uz/contract/events'
 import type {
   ProviderId,
   ProviderStatus,
@@ -10,12 +7,13 @@ import type {
 import type {ReactNode} from 'react'
 
 import {ConnectionsProvider} from '#modules/connections/main'
+import {
+  fakeBridge,
+  providerStatus,
+  refusedWith,
+  startingState,
+} from '#modules/test-main/main'
 import {goOffline} from '#modules/test-online/main'
-import {CAPABILITIES} from '#modules/test-providers/main'
-import {DEFAULT_LAYOUT} from '@uz/contract/layout'
-import {DEFAULT_SETTINGS} from '@uz/contract/settings'
-import {PRESETS} from '@uz/contract/system-prompts'
-import {BUILT_IN_THEMES} from '@uz/contract/theme'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 import {render} from 'vitest-browser-react'
 import {page} from 'vitest/browser'
@@ -74,15 +72,10 @@ function status(
 ): ProviderStatus {
   const connected = state !== 'not-connected'
 
-  return {
-    provider,
+  return providerStatus(provider, {
     status: state,
     account: connected ? {email: 'sam@example.com', plan: 'Max'} : null,
-    capabilities: connected ? CAPABILITIES[provider] : null,
-    sandbox: null,
-    signedOutBy: null,
-    program: null,
-  }
+  })
 }
 
 interface Setup {
@@ -91,67 +84,36 @@ interface Setup {
 }
 
 async function renderUsage(ui: ReactNode, {usage, chatgpt}: Setup) {
-  const sent: Command[] = []
-  const listeners: ((event: AppEvent) => void)[] = []
   const refreshes: ((refusal: string | null) => void)[] = []
 
-  const bridge: Bridge = {
-    send: (async (command: Command) => {
-      sent.push(command)
-
-      if (command.type !== 'usage.refresh') return {ok: true, value: {}}
-
-      const {promise, resolve} = Promise.withResolvers<string | null>()
-      refreshes.push(resolve)
-      const refusal = await promise
-
-      return refusal === null
-        ? {ok: true, value: {}}
-        : {ok: false, error: {code: 'handler-failed', message: refusal}}
-    }) as Bridge['send'],
-    subscribe: listener => {
-      listeners.push(listener)
-      listener({
-        type: 'SNAPSHOT',
-        app: {version: '0.0.0'},
-        replies: [],
-        approvals: [],
-        adminAsks: [],
+  const main = fakeBridge({
+    greeting: () =>
+      startingState({
         providers: [
           status('claude'),
           status('chatgpt', chatgpt ?? 'not-connected'),
         ],
-        models: {claude: [], chatgpt: []},
         usage,
-        lastModel: null,
-        signIn: null,
-        settings: DEFAULT_SETTINGS,
-        systemPrompts: {entries: [...PRESETS]},
-        mcpServers: {entries: []},
-        mcpServerStatus: [],
-        missingPrograms: [],
-        skills: {folders: [], plugins: []},
-        layout: DEFAULT_LAYOUT,
-        themes: BUILT_IN_THEMES,
-        disk: {level: 'ok'},
-        crash: null,
-      })
+      }),
+    answers: {
+      'usage.refresh': async () => {
+        const {promise, resolve} = Promise.withResolvers<string | null>()
+        refreshes.push(resolve)
+        const refusal = await promise
 
-      return () => undefined
+        return refusal === null ? {ok: true, value: {}} : refusedWith(refusal)
+      },
     },
-    registerDroppedFile: async () => ({ok: true, id: crypto.randomUUID()}),
-  }
+  })
 
-  globalThis.window.uz = bridge
+  globalThis.window.uz = main
 
   await render(<ConnectionsProvider>{ui}</ConnectionsProvider>)
 
   return {
-    sent,
+    sent: main.sent,
     finishRefresh: (refusal: string | null) => refreshes.shift()?.(refusal),
-    tell: (event: AppEvent) => {
-      for (const listener of listeners) listener(event)
-    },
+    tell: main.publish,
   }
 }
 

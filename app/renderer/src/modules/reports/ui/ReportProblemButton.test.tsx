@@ -1,4 +1,3 @@
-import type {Bridge} from '@uz/contract/bridge'
 import type {
   Command,
   CommandOutcome,
@@ -7,6 +6,7 @@ import type {
 } from '@uz/contract/commands'
 import type {ReactNode} from 'react'
 
+import {fakeBridge} from '#modules/test-main/main'
 import {QueryClient, QueryClientProvider} from '@tanstack/react-query'
 import {beforeEach, expect, it, vi} from 'vitest'
 import {render} from 'vitest-browser-react'
@@ -66,31 +66,26 @@ function preview(command: Extract<Command, {type: 'reports.preview'}>) {
 }
 
 async function openReport(opener: ReactNode, outcomes: Outcomes = {}) {
-  const sent: Command[] = []
+  const main = fakeBridge({
+    answers: {
+      'reports.problems': () =>
+        outcomes['reports.problems']?.shift() ?? {
+          ok: true,
+          value: {problems: [WINDOW_CRASH, REPLY_FAILED]},
+        },
+      'reports.preview': command =>
+        outcomes['reports.preview']?.shift() ?? preview(command),
+      'reports.send': () =>
+        outcomes['reports.send']?.shift() ?? {
+          ok: true,
+          value: {status: 'not-sent', reason: 'off'},
+        },
+      'reports.copy': () =>
+        outcomes['reports.copy']?.shift() ?? {ok: true, value: {}},
+    },
+  })
 
-  async function send(command: Command) {
-    sent.push(command)
-
-    const queued = outcomes[command.type]?.shift()
-
-    if (queued) return queued
-
-    if (command.type === 'reports.problems') {
-      return {ok: true, value: {problems: [WINDOW_CRASH, REPLY_FAILED]}}
-    }
-
-    if (command.type === 'reports.preview') return preview(command)
-
-    return {ok: true, value: {}}
-  }
-
-  const bridge: Bridge = {
-    send: send as Bridge['send'],
-    subscribe: () => () => undefined,
-    registerDroppedFile: async () => ({ok: true, id: crypto.randomUUID()}),
-  }
-
-  globalThis.window.uz = bridge
+  globalThis.window.uz = main
 
   await render(
     <QueryClientProvider client={new QueryClient()}>
@@ -102,7 +97,7 @@ async function openReport(opener: ReactNode, outcomes: Outcomes = {}) {
 
   return {
     ofType: <T extends CommandType>(type: T) =>
-      sent.filter(
+      main.sent.filter(
         (command): command is Extract<Command, {type: T}> =>
           command.type === type
       ),

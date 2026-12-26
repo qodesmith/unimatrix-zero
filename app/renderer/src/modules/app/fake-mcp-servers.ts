@@ -1,4 +1,5 @@
-import type {Command, CommandOutcome, CommandType} from '@uz/contract/commands'
+import type {Answers} from '#modules/test-main/main'
+import type {CommandOutcome} from '@uz/contract/commands'
 import type {AppEvent} from '@uz/contract/events'
 import type {
   McpImportResult,
@@ -7,26 +8,13 @@ import type {
 } from '@uz/contract/mcp-servers'
 import type {Tree} from '@uz/contract/trees'
 
+import {GONE} from '#modules/test-main/main'
 import {newMcpServerId} from '@uz/contract/mcp-servers'
-
-export type McpServerCommand = Extract<
-  Command,
-  {type: `mcp-server.${string}` | 'tree.set-mcp-server'}
->
-
-export function isMcpServerCommand(
-  command: Command
-): command is McpServerCommand {
-  return (
-    command.type.startsWith('mcp-server.') ||
-    command.type === 'tree.set-mcp-server'
-  )
-}
 
 type ChangeTree = (
   treeId: string,
   edit: (tree: Tree) => Tree
-) => CommandOutcome<CommandType>
+) => CommandOutcome<'tree.open'>
 
 interface FakeMcpServersInput {
   entries: McpServerEntry[]
@@ -40,8 +28,6 @@ interface FakeMcpServersInput {
   ) => ((tree: Tree) => Tree) | null
 }
 
-const gone = {ok: false, error: {code: 'not-found', message: 'Gone'}} as const
-
 export function fakeMcpServers({
   entries,
   imports,
@@ -49,7 +35,7 @@ export function fakeMcpServers({
   publish,
   changeTree,
   switchPluginServer,
-}: FakeMcpServersInput) {
+}: FakeMcpServersInput): Answers {
   function changed() {
     publish({
       type: 'MCP_SERVERS_CHANGED',
@@ -62,10 +48,10 @@ export function fakeMcpServers({
   function change(
     id: string,
     changes: Partial<McpServerEntry>
-  ): CommandOutcome<CommandType> {
+  ): CommandOutcome<'mcp-server.update'> {
     const entry = entries.find(found => found.id === id)
 
-    if (!entry) return gone
+    if (!entry) return GONE
 
     Object.assign(entry, changes)
     changed()
@@ -73,10 +59,10 @@ export function fakeMcpServers({
     return {ok: true, value: {...entry}}
   }
 
-  function remove(id: string): CommandOutcome<CommandType> {
+  function remove(id: string): CommandOutcome<'mcp-server.delete'> {
     const index = entries.findIndex(entry => entry.id === id)
 
-    if (index === -1) return gone
+    if (index === -1) return GONE
 
     entries.splice(index, 1)
     changed()
@@ -91,73 +77,46 @@ export function fakeMcpServers({
     return {ok: true, value: {}}
   }
 
-  return (command: McpServerCommand): CommandOutcome<CommandType> => {
-    switch (command.type) {
-      case 'mcp-server.add': {
-        const added = command.servers.map(server => {
-          const taken = new Set(entries.map(entry => entry.id))
+  return {
+    'mcp-server.add': ({servers}) => {
+      const added = servers.map(server => {
+        const taken = new Set(entries.map(entry => entry.id))
 
-          const entry = {
-            ...server,
-            id: newMcpServerId(server.name, taken),
-            onInNewTrees: true,
-          }
-
-          entries.push(entry)
-
-          return entry
-        })
-
-        changed()
-
-        return {ok: true, value: {entries: added}}
-      }
-
-      case 'mcp-server.update': {
-        const {id, name, transport} = command
-
-        return change(id, {name, transport})
-      }
-
-      case 'mcp-server.set-on-in-new-trees':
-        return change(command.id, {onInNewTrees: command.on})
-
-      case 'mcp-server.delete':
-        return remove(command.id)
-
-      case 'mcp-server.import':
-        return {
-          ok: true,
-          value: imports[command.from] ?? {
-            servers: [],
-            dropped: [],
-            file: null,
-          },
+        const entry = {
+          ...server,
+          id: newMcpServerId(server.name, taken),
+          onInNewTrees: true,
         }
 
-      case 'mcp-server.sign-in':
-      case 'mcp-server.cancel-sign-in':
-        return {ok: true, value: {}}
+        entries.push(entry)
 
-      case 'tree.set-mcp-server': {
-        const {serverId, on} = command
+        return entry
+      })
 
-        return changeTree(
-          command.treeId,
-          switchPluginServer(serverId, on) ??
-            (tree => {
-              const others = tree.mcpServerIds.filter(id => id !== serverId)
+      changed()
 
-              return {
-                ...tree,
-                mcpServerIds: on ? [...others, serverId] : others,
-              }
-            })
-        )
-      }
+      return {ok: true, value: {entries: added}}
+    },
+    'mcp-server.update': ({id, name, transport}) =>
+      change(id, {name, transport}),
+    'mcp-server.set-on-in-new-trees': ({id, on}) =>
+      change(id, {onInNewTrees: on}),
+    'mcp-server.delete': ({id}) => remove(id),
+    'mcp-server.import': ({from}) => ({
+      ok: true,
+      value: imports[from] ?? {servers: [], dropped: [], file: null},
+    }),
+    'mcp-server.sign-in': () => ({ok: true, value: {}}),
+    'mcp-server.cancel-sign-in': () => ({ok: true, value: {}}),
+    'tree.set-mcp-server': ({treeId, serverId, on}) =>
+      changeTree(
+        treeId,
+        switchPluginServer(serverId, on) ??
+          (tree => {
+            const others = tree.mcpServerIds.filter(id => id !== serverId)
 
-      default:
-        throw new Error('Unknown MCP server command.')
-    }
+            return {...tree, mcpServerIds: on ? [...others, serverId] : others}
+          })
+      ),
   }
 }

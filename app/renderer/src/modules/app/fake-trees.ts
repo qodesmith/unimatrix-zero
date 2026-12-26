@@ -1,20 +1,9 @@
-import type {Command, CommandOutcome, CommandType} from '@uz/contract/commands'
+import type {Answers} from '#modules/test-main/main'
 import type {AppEvent} from '@uz/contract/events'
 import type {SearchHit} from '@uz/contract/search'
 import type {Collection, Tree} from '@uz/contract/trees'
 
-export type TreesCommand = Extract<
-  Command,
-  {type: `collection.${string}` | `trees.${string}` | 'search.trees'}
->
-
-export function isTreesCommand(command: Command): command is TreesCommand {
-  return (
-    command.type.startsWith('collection.') ||
-    command.type.startsWith('trees.') ||
-    command.type === 'search.trees'
-  )
-}
+import {GONE} from '#modules/test-main/main'
 
 export interface FakeSearch {
   searchHits?: SearchHit[]
@@ -26,14 +15,12 @@ interface FakeTreesInput extends FakeSearch {
   publish: (event: AppEvent) => void
 }
 
-const GONE = {ok: false, error: {code: 'not-found', message: 'Gone'}} as const
-
 export function fakeTrees({
   collections,
   trees,
   publish,
   searchHits = [],
-}: FakeTreesInput) {
+}: FakeTreesInput): Answers {
   function listChanged() {
     publish({type: 'COLLECTIONS_CHANGED', collections: [...collections]})
   }
@@ -56,32 +43,19 @@ export function fakeTrees({
     )
   }
 
-  return function answer(command: TreesCommand): CommandOutcome<CommandType> {
-    if (command.type === 'search.trees') {
-      return {ok: true, value: {hits: searchHits}}
-    }
+  function collectionIndex(id: string) {
+    return collections.findIndex(collection => collection.id === id)
+  }
 
-    if (command.type === 'trees.use-global-permission-mode') {
-      changeTrees(command.treeIds, {permissionMode: null})
+  return {
+    'search.trees': () => ({ok: true, value: {hits: searchHits}}),
+    'trees.use-global-permission-mode': ({treeIds}) => {
+      changeTrees(treeIds, {permissionMode: null})
 
       return {ok: true, value: {}}
-    }
-
-    if (command.type === 'collection.create') {
-      const collection = {
-        id: crypto.randomUUID(),
-        name: command.name,
-        createdAt: new Date().toISOString(),
-      }
-
-      collections.push(collection)
-      listChanged()
-
-      return {ok: true, value: collection}
-    }
-
-    if (command.type === 'trees.delete') {
-      const gone = trees.filter(tree => command.treeIds.includes(tree.id))
+    },
+    'trees.delete': ({treeIds}) => {
+      const gone = trees.filter(tree => treeIds.includes(tree.id))
 
       if (gone.length === 0) return GONE
 
@@ -91,40 +65,56 @@ export function fakeTrees({
       }
 
       return {ok: true, value: {}}
-    }
+    },
+    'trees.move-to-collection': ({treeIds, collectionId}) => {
+      if (collectionId !== null && collectionIndex(collectionId) === -1) {
+        return GONE
+      }
 
-    const index = collections.findIndex(
-      collection => collection.id === command.collectionId
-    )
-
-    const found = collections[index]
-
-    if (command.type === 'trees.move-to-collection') {
-      if (command.collectionId !== null && !found) return GONE
-
-      moveTrees(command.treeIds, command.collectionId)
+      moveTrees(treeIds, collectionId)
 
       return {ok: true, value: {}}
-    }
+    },
+    'collection.create': ({name}) => {
+      const collection = {
+        id: crypto.randomUUID(),
+        name,
+        createdAt: new Date().toISOString(),
+      }
 
-    if (!found) return GONE
+      collections.push(collection)
+      listChanged()
 
-    if (command.type === 'collection.rename') {
-      const collection = {...found, name: command.name}
+      return {ok: true, value: collection}
+    },
+    'collection.rename': ({collectionId, name}) => {
+      const index = collectionIndex(collectionId)
+      const found = collections[index]
+
+      if (!found) return GONE
+
+      const collection = {...found, name}
 
       collections[index] = collection
       listChanged()
 
       return {ok: true, value: collection}
-    }
+    },
+    'collection.delete': ({collectionId}) => {
+      const index = collectionIndex(collectionId)
 
-    collections.splice(index, 1)
-    moveTrees(
-      trees.flatMap(tree => (tree.collectionId === found.id ? [tree.id] : [])),
-      null
-    )
-    listChanged()
+      if (index === -1) return GONE
 
-    return {ok: true, value: {}}
+      collections.splice(index, 1)
+      moveTrees(
+        trees.flatMap(tree =>
+          tree.collectionId === collectionId ? [tree.id] : []
+        ),
+        null
+      )
+      listChanged()
+
+      return {ok: true, value: {}}
+    },
   }
 }

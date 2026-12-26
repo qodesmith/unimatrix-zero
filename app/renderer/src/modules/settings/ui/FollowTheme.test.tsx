@@ -1,16 +1,14 @@
 /* oxlint-disable uz/no-hardcoded-colors -- the colors of a user's Theme file, which the app never draws with directly */
-import type {AppEvent} from '@uz/contract/events'
 import type {Theme} from '@uz/contract/theme'
 
+import {fakeBridge, startingState} from '#modules/test-main/main'
 import {
   rememberedTheme,
   rememberTheme,
   showTheme,
   ThemesProvider,
 } from '#modules/theme/main'
-import {DEFAULT_LAYOUT} from '@uz/contract/layout'
 import {DEFAULT_SETTINGS} from '@uz/contract/settings'
-import {PRESETS} from '@uz/contract/system-prompts'
 import {BUILT_IN_THEMES, hearth} from '@uz/contract/theme'
 import {afterEach, expect, it} from 'vitest'
 import {render} from 'vitest-browser-react'
@@ -27,51 +25,21 @@ const ocean: Theme = {
 const OCEAN_ID = '7d0f6a1e-2b1c-4c4e-9a43-5f0e2c1d9b10'
 
 function heldMain() {
-  const listeners = new Set<(event: AppEvent) => void>()
+  const main = fakeBridge()
 
-  globalThis.window.uz = {
-    send: async () => {
-      throw new Error('Not faked')
-    },
-    subscribe: listener => {
-      listeners.add(listener)
-
-      return () => listeners.delete(listener)
-    },
-    registerDroppedFile: async () => {
-      throw new Error('Not faked')
-    },
-  }
+  globalThis.window.uz = main
 
   return {
     sendSnapshot(themeId: string) {
-      for (const listener of listeners) {
-        listener({
-          type: 'SNAPSHOT',
-          app: {version: '0.0.0'},
-          replies: [],
-          approvals: [],
-          adminAsks: [],
-          providers: [],
-          models: {claude: [], chatgpt: []},
-          usage: {claude: null, chatgpt: null},
-          lastModel: null,
-          signIn: null,
+      main.publish(
+        startingState({
           settings: {...DEFAULT_SETTINGS, themeId},
-          systemPrompts: {entries: [...PRESETS]},
-          mcpServers: {entries: []},
-          mcpServerStatus: [],
-          missingPrograms: [],
-          skills: {folders: [], plugins: []},
-          disk: {level: 'ok'},
-          crash: null,
-          layout: DEFAULT_LAYOUT,
           themes: [
             ...BUILT_IN_THEMES,
             {id: OCEAN_ID, builtIn: false, theme: ocean},
           ],
         })
-      }
+      )
     },
   }
 }

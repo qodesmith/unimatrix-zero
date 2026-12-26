@@ -1,15 +1,7 @@
-import type {
-  Command,
-  CommandOutcome,
-  CommandType,
-  SummaryPlan,
-} from '@uz/contract/commands'
+import type {Answers} from '#modules/test-main/main'
+import type {CommandOutcome, SummaryPlan} from '@uz/contract/commands'
 
-export type SummaryCommand = Extract<Command, {type: `summary.${string}`}>
-
-export function isSummaryCommand(command: Command): command is SummaryCommand {
-  return command.type.startsWith('summary.')
-}
+import {refusedWith} from '#modules/test-main/main'
 
 export type FakeSummaryPlan = Partial<
   Pick<SummaryPlan, 'model' | 'parts' | 'forksSession'>
@@ -31,48 +23,33 @@ export function fakeSummaries(plan: FakeSummaryPlan = {}) {
     saved: {ok: true, value: {saved: true}},
   }
 
-  function answer(command: SummaryCommand): CommandOutcome<CommandType> {
-    switch (command.type) {
-      case 'summary.plan': {
-        const {plan: planned} = fake
+  const answers: Answers = {
+    'summary.plan': command => {
+      const {plan: planned} = fake
 
-        if (planned.refusal !== undefined) {
-          return {
-            ok: false,
-            error: {code: 'handler-failed', message: planned.refusal},
-          }
-        }
+      if (planned.refusal !== undefined) return refusedWith(planned.refusal)
 
-        const model = command.model ??
-          planned.model ?? {provider: 'claude', model: 'fake'}
+      const model = command.model ??
+        planned.model ?? {provider: 'claude', model: 'fake'}
 
-        return {
-          ok: true,
-          value: {
-            model,
-            tokens: planned.tokens?.[model.model] ?? 12_000,
-            parts: planned.parts ?? 1,
-            forksSession: planned.forksSession ?? true,
-          },
-        }
+      return {
+        ok: true,
+        value: {
+          model,
+          tokens: planned.tokens?.[model.model] ?? 12_000,
+          parts: planned.parts ?? 1,
+          forksSession: planned.forksSession ?? true,
+        },
       }
-
-      case 'summary.start':
-        return fake.startRefusal === null
-          ? {ok: true, value: {}}
-          : {
-              ok: false,
-              error: {code: 'handler-failed', message: fake.startRefusal},
-            }
-      case 'summary.save':
-        return fake.saved
-      case 'summary.stop':
-      case 'summary.close':
-        return {ok: true, value: {}}
-      default:
-        throw new Error('Unknown summary command.')
-    }
+    },
+    'summary.start': () =>
+      fake.startRefusal === null
+        ? {ok: true, value: {}}
+        : refusedWith(fake.startRefusal),
+    'summary.save': () => fake.saved,
+    'summary.stop': () => ({ok: true, value: {}}),
+    'summary.close': () => ({ok: true, value: {}}),
   }
 
-  return {summaries: fake, answerSummary: answer}
+  return {summaries: fake, answers}
 }

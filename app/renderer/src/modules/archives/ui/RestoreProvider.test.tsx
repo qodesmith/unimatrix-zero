@@ -1,9 +1,8 @@
 import type {RestorePreview} from '@uz/contract/archives'
-import type {Bridge} from '@uz/contract/bridge'
 import type {Command, CommandOutcome} from '@uz/contract/commands'
-import type {AppEvent} from '@uz/contract/events'
 
 import {McpServersProvider} from '#modules/mcp-servers/main'
+import {fakeBridge} from '#modules/test-main/main'
 import {turnsKey} from '#modules/turns/main'
 import {Toaster} from '#shadcn/ui/sonner'
 import {QueryClient, QueryClientProvider} from '@tanstack/react-query'
@@ -67,40 +66,21 @@ interface Answers {
 }
 
 function fakeMain({open, restore = []}: Answers) {
-  const sent: Command[] = []
-  const listeners = new Set<(event: AppEvent) => void>()
-
-  async function send(command: Command) {
-    sent.push(command)
-
-    if (command.type === 'archive.open') return open
-
-    if (command.type === 'archive.restore') {
-      return restore.shift() ?? {ok: true, value: {restored: 1}}
-    }
-
-    return {ok: false, error: {code: 'not-found', message: 'Gone'}}
-  }
-
-  const bridge: Bridge = {
-    send: send as Bridge['send'],
-    subscribe: listener => {
-      listeners.add(listener)
-
-      return () => listeners.delete(listener)
+  const main = fakeBridge({
+    answers: {
+      ...(open && {'archive.open': async () => open}),
+      'archive.restore': async () =>
+        restore.shift() ?? {ok: true, value: {restored: 1}},
     },
     registerDroppedFile: async () => ({ok: true, id: ARCHIVE_FILE}),
-  }
+  })
 
-  globalThis.window.uz = bridge
+  globalThis.window.uz = main
 
   return {
-    sent,
-    openedBySystem: () => {
-      for (const listener of listeners) {
-        listener({type: 'ARCHIVE_OPENED', fileId: ARCHIVE_FILE})
-      }
-    },
+    sent: main.sent,
+    openedBySystem: () =>
+      main.publish({type: 'ARCHIVE_OPENED', fileId: ARCHIVE_FILE}),
   }
 }
 

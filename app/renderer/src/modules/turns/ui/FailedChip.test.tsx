@@ -1,17 +1,18 @@
-import type {Bridge} from '@uz/contract/bridge'
 import type {Command} from '@uz/contract/commands'
 import type {Model, ProviderStatus} from '@uz/contract/providers'
 import type {Reply, RunFailure} from '@uz/contract/turns'
 import type {ReactNode} from 'react'
 
 import {ConnectionsProvider} from '#modules/connections/main'
+import {
+  fakeBridge,
+  providerStatus,
+  refusedWith,
+  startingState,
+  withAnswers,
+} from '#modules/test-main/main'
 import {goOffline, goOnline} from '#modules/test-online/main'
-import {CAPABILITIES} from '#modules/test-providers/main'
 import {QueryClient, QueryClientProvider} from '@tanstack/react-query'
-import {DEFAULT_LAYOUT} from '@uz/contract/layout'
-import {DEFAULT_SETTINGS} from '@uz/contract/settings'
-import {PRESETS} from '@uz/contract/system-prompts'
-import {BUILT_IN_THEMES} from '@uz/contract/theme'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 import {render} from 'vitest-browser-react'
 
@@ -39,7 +40,7 @@ const reply: Reply = {
   createdAt: '2026-10-19T12:00:00.000Z',
 }
 
-const sent: Command[] = []
+let sent: Command[] = []
 
 let saved: Reply[] = []
 
@@ -55,15 +56,31 @@ function fakeMain(
   claude: ProviderStatus['status'] = 'ready',
   chatgpt: ProviderStatus['status'] = 'not-connected'
 ) {
-  const bridge: Bridge = {
-    send: (async (command: Command) => {
-      sent.push(command)
-
-      if (command.type === 'tree.turns') {
-        return {ok: true, value: {prompts: [], replies: [...saved]}}
-      }
-
-      if (command.type === 'reply.retry') {
+  return fakeBridge({
+    greeting: () =>
+      startingState({
+        providers: [
+          providerStatus('claude', {
+            status: claude,
+            signedOutBy: claude === 'signed-out' ? 'expiry' : null,
+          }),
+          providerStatus('chatgpt', {
+            status: chatgpt,
+            account:
+              chatgpt === 'not-connected'
+                ? null
+                : {email: 'sam@example.com', plan: 'Plus'},
+          }),
+        ],
+        models: {claude: [], chatgpt: [gpt5]},
+      }),
+    answers: {
+      'tree.turns': () => ({
+        ok: true,
+        value: {prompts: [], replies: [...saved]},
+      }),
+      'provider.connect': () => ({ok: true, value: {}}),
+      'reply.retry': ({replyId: retried}) => {
         const again: Reply = {
           ...reply,
           status: 'streaming',
@@ -71,78 +88,20 @@ function fakeMain(
           failure: null,
         }
 
-        saved = saved.map(one => (one.id === command.replyId ? again : one))
+        saved = saved.map(one => (one.id === retried ? again : one))
 
         return {ok: true, value: {reply: again}}
-      }
-
-      return {
-        ok: false,
-        error: {code: 'not-found', message: 'Not in this test'},
-      }
-    }) as Bridge['send'],
-    subscribe: listener => {
-      listener({
-        type: 'SNAPSHOT',
-        app: {version: '0.0.0'},
-        replies: [],
-        approvals: [],
-        adminAsks: [],
-        providers: [
-          {
-            provider: 'claude',
-            status: claude,
-            account: null,
-            capabilities:
-              claude === 'not-connected' ? null : CAPABILITIES.claude,
-            sandbox: null,
-            signedOutBy: claude === 'signed-out' ? 'expiry' : null,
-            program: null,
-          },
-          {
-            provider: 'chatgpt',
-            status: chatgpt,
-            account:
-              chatgpt === 'not-connected'
-                ? null
-                : {email: 'sam@example.com', plan: 'Plus'},
-            capabilities:
-              chatgpt === 'not-connected' ? null : CAPABILITIES.chatgpt,
-            sandbox: null,
-            signedOutBy: null,
-            program: null,
-          },
-        ],
-        models: {claude: [], chatgpt: [gpt5]},
-        usage: {claude: null, chatgpt: null},
-        lastModel: null,
-        signIn: null,
-        settings: DEFAULT_SETTINGS,
-        systemPrompts: {entries: [...PRESETS]},
-        mcpServers: {entries: []},
-        mcpServerStatus: [],
-        missingPrograms: [],
-        skills: {folders: [], plugins: []},
-        disk: {level: 'ok'},
-        crash: null,
-        layout: DEFAULT_LAYOUT,
-        themes: BUILT_IN_THEMES,
-      })
-
-      return () => undefined
+      },
     },
-    registerDroppedFile: async () => ({ok: true, id: crypto.randomUUID()}),
-  }
-
-  return bridge
+  })
 }
 
 let main = fakeMain()
 
 beforeEach(() => {
-  sent.length = 0
   saved = []
   main = fakeMain()
+  ;({sent} = main)
   globalThis.window.uz = main
 })
 
@@ -236,19 +195,9 @@ it('retries a failed Reply in place, and gives way once main runs it again', asy
 })
 
 it('shows why main refused a retry, beside the button', async () => {
-  globalThis.window.uz = {
-    ...main,
-    send: (async (command: Command) =>
-      command.type === 'reply.retry'
-        ? {
-            ok: false,
-            error: {
-              code: 'handler-failed',
-              message: 'Connect Claude to retry.',
-            },
-          }
-        : main.send(command)) as Bridge['send'],
-  }
+  globalThis.window.uz = withAnswers(main, {
+    'reply.retry': () => refusedWith('Connect Claude to retry.'),
+  })
   const screen = await renderSaved(failed(lost))
 
   await screen.getByRole('button', {name: 'Retry'}).click()
@@ -278,6 +227,7 @@ it('holds Retry while offline, saying so, and frees it once the connection is ba
 
 it('holds Retry while Claude is signed out, saying how to free it, and opens sign-in from those words', async () => {
   main = fakeMain('signed-out')
+  ;({sent} = main)
   globalThis.window.uz = main
   const screen = await renderSaved(failed(lost))
 
@@ -296,6 +246,7 @@ it('holds Retry while Claude is signed out, saying how to free it, and opens sig
 
 function withChatgpt(status: ProviderStatus['status']) {
   main = fakeMain('ready', status)
+  ;({sent} = main)
   globalThis.window.uz = main
 }
 

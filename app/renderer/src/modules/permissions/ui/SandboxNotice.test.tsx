@@ -30,7 +30,7 @@ function notice() {
 it('tells the user when a Reply’s own probe finds a Provider’s Sandbox off, under that Reply’s mode, and saves that Provider beside those already told', async () => {
   const main = await renderNotice({sandboxNoticeShownFor: ['claude']})
 
-  main.emit({
+  main.publish({
     type: 'SANDBOX_OFF_AT_REPLY',
     provider: 'chatgpt',
     reason: 'drive-out-of-reach',

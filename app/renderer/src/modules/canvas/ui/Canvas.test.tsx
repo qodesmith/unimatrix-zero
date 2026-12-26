@@ -1,7 +1,6 @@
 /// <reference types="@vitest/browser-playwright" />
 import type {Rendered} from '#modules/test-renders/main'
 import type {Attachment} from '@uz/contract/attachments'
-import type {Bridge} from '@uz/contract/bridge'
 import type {Command} from '@uz/contract/commands'
 import type {AppEvent} from '@uz/contract/events'
 import type {ProviderId, ProviderStatus, Usage} from '@uz/contract/providers'
@@ -19,15 +18,18 @@ import {SandboxNoticeProvider} from '#modules/permissions/main'
 import {ReportProblemButton} from '#modules/reports/main'
 import {SettingsProvider} from '#modules/settings/main'
 import {SummariesProvider, SummaryPanel} from '#modules/summaries/main'
-import {CAPABILITIES} from '#modules/test-providers/main'
+import {
+  fakeBridge,
+  providerStatus,
+  refusedWith,
+  startingState,
+} from '#modules/test-main/main'
 import {LinkedFolderContext, TreeFilesProvider} from '#modules/tree-files/main'
 import {LiveReplies} from '#modules/turns/main'
 import {QueryClient, QueryClientProvider} from '@tanstack/react-query'
 import {attachmentUrl} from '@uz/contract/attachments'
 import {DEFAULT_LAYOUT} from '@uz/contract/layout'
 import {DEFAULT_SETTINGS} from '@uz/contract/settings'
-import {PRESETS} from '@uz/contract/system-prompts'
-import {BUILT_IN_THEMES} from '@uz/contract/theme'
 import {useLayoutEffect, useState} from 'react'
 import {describe, expect, it, onTestFinished, vi} from 'vitest'
 import {render} from 'vitest-browser-react'
@@ -112,26 +114,16 @@ function forkedTree(): Saved {
   }
 }
 
-const PROVIDERS: ProviderStatus[] = [
-  {
-    provider: 'claude',
-    status: 'ready',
-    account: {email: 'sam@example.com', plan: 'Max'},
-    capabilities: CAPABILITIES.claude,
-    sandbox: null,
-    signedOutBy: null,
-    program: null,
-  },
-  {
-    provider: 'chatgpt',
-    status: 'not-connected',
-    account: null,
-    capabilities: null,
-    sandbox: null,
-    signedOutBy: null,
-    program: null,
-  },
+const PROVIDERS = [
+  providerStatus('claude', {account: {email: 'sam@example.com', plan: 'Max'}}),
+  providerStatus('chatgpt', {status: 'not-connected'}),
 ]
+
+function doneUnless(refusal: string | null) {
+  return refusal === null
+    ? ({ok: true, value: {}} as const)
+    : refusedWith(refusal)
+}
 
 function fakeMain(saved: Saved) {
   const prompts = [...saved.prompts]
@@ -167,8 +159,6 @@ function fakeMain(saved: Saved) {
   }
 
   const settings: Settings = {...DEFAULT_SETTINGS, ...saved.settings}
-  const sent: Command[] = []
-  const listeners = new Set<(event: AppEvent) => void>()
   const stops = {refusal: null as string | null}
   const deletes = {refusal: null as string | null}
   const turnsLoads = {held: null as Promise<void> | null}
@@ -204,17 +194,8 @@ function fakeMain(saved: Saved) {
     return {promptIds, replyIds}
   }
 
-  function publish(event: AppEvent) {
-    for (const listener of listeners) listener(event)
-  }
-
-  function snapshot(): AppEvent {
-    return {
-      type: 'SNAPSHOT',
-      app: {version: '0.0.0'},
-      replies: [],
-      approvals: [],
-      adminAsks: [],
+  function snapshot() {
+    return startingState({
       providers: saved.providers ?? PROVIDERS,
       models: {
         claude: [
@@ -236,44 +217,33 @@ function fakeMain(saved: Saved) {
         chatgpt: [],
       },
       usage: saved.usage ?? {claude: null, chatgpt: null},
-      lastModel: null,
-      signIn: null,
       settings: {...settings},
-      systemPrompts: {entries: [...PRESETS]},
-      mcpServers: {entries: []},
-      mcpServerStatus: [],
-      missingPrograms: [],
-      skills: {folders: [], plugins: []},
-      disk: {level: 'ok'},
-      crash: null,
-      layout: DEFAULT_LAYOUT,
-      themes: BUILT_IN_THEMES,
-    }
+    })
   }
 
-  const bridge: Bridge = {
-    // oxlint-disable-next-line complexity -- a fake main: one case per command it answers
-    send: (async (command: Command) => {
-      sent.push(command)
+  function settingsChanged(): void {
+    main.publish({type: 'SETTINGS_CHANGED', settings: {...settings}})
+  }
 
-      if (command.type === 'tree.turns') {
+  const main = fakeBridge({
+    greeting: snapshot,
+    answers: {
+      'tree.turns': async () => {
         await turnsLoads.held
 
         return {ok: true, value: {prompts: [...prompts], replies: [...replies]}}
-      }
-
-      if (command.type === 'attachment.add') {
-        return {ok: true, value: {attachment: keep(command.file)}}
-      }
-
-      if (command.type === 'settings.update') {
-        Object.assign(settings, command.changes)
-        publish({type: 'SETTINGS_CHANGED', settings: {...settings}})
+      },
+      'attachment.add': ({file}) => ({
+        ok: true,
+        value: {attachment: keep(file)},
+      }),
+      'settings.update': ({changes}) => {
+        Object.assign(settings, changes)
+        settingsChanged()
 
         return {ok: true, value: {...settings}}
-      }
-
-      if (command.type === 'prompt.send') {
+      },
+      'prompt.send': command => {
         const failedThere = prompts.filter(
           one =>
             one.parentReplyId === command.parentReplyId &&
@@ -314,17 +284,22 @@ function fakeMain(saved: Saved) {
         replies.push(started)
 
         return {ok: true, value: {prompt: sentPrompt, reply: started, removed}}
-      }
-
-      if (command.type === 'reports.problems') {
-        return {ok: true, value: {problems: []}}
-      }
-
-      if (command.type === 'reports.preview') {
-        return {ok: true, value: {text: 'A report', reported: null}}
-      }
-
-      if (command.type === 'summary.plan') {
+      },
+      'layout.update': ({changes}) => ({
+        ok: true,
+        value: {...DEFAULT_LAYOUT, ...changes},
+      }),
+      'tree-files.show': () => ({ok: true, value: {}}),
+      'export.preview': () => ({
+        ok: true,
+        value: {folder: null, files: [{name: 'Tree.md', markdown: '# Tree'}]},
+      }),
+      'reports.problems': () => ({ok: true, value: {problems: []}}),
+      'reports.preview': () => ({
+        ok: true,
+        value: {text: 'A report', reported: null},
+      }),
+      'summary.plan': command => {
         const model = command.model ?? {provider: 'claude', model: 'fake'}
 
         return {
@@ -336,44 +311,23 @@ function fakeMain(saved: Saved) {
             forksSession: model.model === 'fake',
           },
         }
-      }
-
-      if (command.type.startsWith('summary.')) return {ok: true, value: {}}
-
-      if (command.type === 'reply.stop') {
-        return stops.refusal === null
-          ? {ok: true, value: {}}
-          : {ok: false, error: {code: 'handler-failed', message: stops.refusal}}
-      }
-
-      if (command.type === 'prompt.delete') {
-        if (deletes.refusal !== null) {
-          return {
-            ok: false,
-            error: {code: 'handler-failed', message: deletes.refusal},
-          }
-        }
-
-        return {ok: true, value: cutFrom(command.promptId)}
-      }
-
-      if (command.type === 'storage.figure') {
+      },
+      'summary.start': () => ({ok: true, value: {}}),
+      'summary.stop': () => ({ok: true, value: {}}),
+      'summary.close': () => ({ok: true, value: {}}),
+      'reply.stop': () => doneUnless(stops.refusal),
+      'prompt.delete': ({promptId}) =>
+        deletes.refusal === null
+          ? {ok: true, value: cutFrom(promptId)}
+          : refusedWith(deletes.refusal),
+      'storage.figure': async () => {
         await figures.held
 
         return {ok: true, value: {bytes: 3 * 1024 * 1024}}
-      }
-
-      if (command.type === 'trees.delete') {
-        return deletes.refusal === null
-          ? {ok: true, value: {}}
-          : {
-              ok: false,
-              error: {code: 'handler-failed', message: deletes.refusal},
-            }
-      }
-
-      if (command.type === 'reply.retry') {
-        const where = replies.findIndex(one => one.id === command.replyId)
+      },
+      'trees.delete': () => doneUnless(deletes.refusal),
+      'reply.retry': ({replyId}) => {
+        const where = replies.findIndex(one => one.id === replyId)
         const failed = replies[where]
 
         if (!failed) {
@@ -390,15 +344,7 @@ function fakeMain(saved: Saved) {
         replies[where] = again
 
         return {ok: true, value: {reply: again}}
-      }
-
-      return {ok: false, error: {code: 'not-found', message: 'Not here'}}
-    }) as Bridge['send'],
-    subscribe: listener => {
-      listeners.add(listener)
-      listener(snapshot())
-
-      return () => listeners.delete(listener)
+      },
     },
     registerDroppedFile: async file => {
       const id = crypto.randomUUID()
@@ -407,12 +353,10 @@ function fakeMain(saved: Saved) {
 
       return {ok: true, id}
     },
-  }
+  })
 
   return {
-    ...bridge,
-    sent,
-    publish,
+    ...main,
     snapshot,
     replies,
     stops,
@@ -1603,15 +1547,10 @@ it('keeps the Sandbox notice told at an empty Tree’s first Reply on screen onc
     replies: [],
     settings: {permissionMode: 'supervised'},
     providers: [
-      {
-        provider: 'claude',
-        status: 'ready',
+      providerStatus('claude', {
         account: {email: 'sam@example.com', plan: 'Max'},
-        capabilities: CAPABILITIES.claude,
         sandbox: {available: false, reason: 'blocked-by-apparmor'},
-        signedOutBy: null,
-        program: null,
-      },
+      }),
     ],
   })
 

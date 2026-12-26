@@ -1,10 +1,6 @@
 import type {AppEvent} from '@uz/contract/events'
 
-import {CAPABILITIES} from '#modules/test-providers/main'
-import {DEFAULT_LAYOUT} from '@uz/contract/layout'
-import {DEFAULT_SETTINGS} from '@uz/contract/settings'
-import {PRESETS} from '@uz/contract/system-prompts'
-import {BUILT_IN_THEMES} from '@uz/contract/theme'
+import {providerStatus, startingState} from '#modules/test-main/main'
 import {expect, it} from 'vitest'
 
 import {
@@ -24,47 +20,12 @@ function fold(events: AppEvent[]) {
   return events.reduce(applyConnectionEvent, NOT_LOADED)
 }
 
-const snapshot: AppEvent = {
-  type: 'SNAPSHOT',
-  app: {version: '1.0.0'},
-  replies: [],
-  approvals: [],
-  adminAsks: [],
+const snapshot = startingState({
   providers: [
-    {
-      provider: 'claude',
-      status: 'not-connected',
-      account: null,
-      capabilities: null,
-      sandbox: null,
-      signedOutBy: null,
-      program: null,
-    },
-    {
-      provider: 'chatgpt',
-      status: 'not-connected',
-      account: null,
-      capabilities: null,
-      sandbox: null,
-      signedOutBy: null,
-      program: null,
-    },
+    providerStatus('claude', {status: 'not-connected'}),
+    providerStatus('chatgpt', {status: 'not-connected'}),
   ],
-  models: {claude: [], chatgpt: []},
-  usage: {claude: null, chatgpt: null},
-  lastModel: null,
-  signIn: null,
-  settings: DEFAULT_SETTINGS,
-  systemPrompts: {entries: [...PRESETS]},
-  mcpServers: {entries: []},
-  mcpServerStatus: [],
-  missingPrograms: [],
-  skills: {folders: [], plugins: []},
-  disk: {level: 'ok'},
-  crash: null,
-  layout: DEFAULT_LAYOUT,
-  themes: BUILT_IN_THEMES,
-}
+})
 
 it('shows every card ready to connect once main has answered', () => {
   const state = fold([snapshot])
@@ -99,16 +60,7 @@ it('follows the steps of connecting, then shows the account', () => {
       outcome: 'connected',
       account,
     },
-    {
-      type: 'PROVIDER_STATUS',
-      provider: 'claude',
-      status: 'ready',
-      account,
-      capabilities: CAPABILITIES.claude,
-      sandbox: null,
-      signedOutBy: null,
-      program: null,
-    },
+    {type: 'PROVIDER_STATUS', ...providerStatus('claude', {account})},
   ])
 
   expect(cardOf(connected, 'claude')).toEqual({kind: 'connected', account})
@@ -305,13 +257,11 @@ it("forgets a Provider's failed Refresh when its own new figure comes, not anoth
 
 const signedOut: AppEvent = {
   type: 'PROVIDER_STATUS',
-  provider: 'claude',
-  status: 'signed-out',
-  account,
-  capabilities: CAPABILITIES.claude,
-  sandbox: null,
-  signedOutBy: 'expiry',
-  program: null,
+  ...providerStatus('claude', {
+    status: 'signed-out',
+    account,
+    signedOutBy: 'expiry',
+  }),
 }
 
 it('offers to sign a signed-out Provider in again, follows the steps, then shows the failure or the account', () => {

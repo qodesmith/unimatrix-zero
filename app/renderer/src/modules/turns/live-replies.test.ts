@@ -3,11 +3,8 @@ import type {AppEvent} from '@uz/contract/events'
 import type {ApprovalAction} from '@uz/contract/permissions'
 import type {Prompt, Reply} from '@uz/contract/turns'
 
+import {startingState} from '#modules/test-main/main'
 import {QueryObserver} from '@tanstack/react-query'
-import {DEFAULT_LAYOUT} from '@uz/contract/layout'
-import {DEFAULT_SETTINGS} from '@uz/contract/settings'
-import {PRESETS} from '@uz/contract/system-prompts'
-import {BUILT_IN_THEMES} from '@uz/contract/theme'
 import {expect, it} from 'vitest'
 
 import {markStreamingWaiting} from './live-replies'
@@ -396,30 +393,7 @@ it('keeps a Reply waiting across a snapshot only while the snapshot still stream
 
   if (!kept) throw new Error('The Reply is not streaming')
 
-  live.replay([
-    {
-      type: 'SNAPSHOT',
-      app: {version: '0.0.0'},
-      replies: [kept],
-      approvals: [],
-      adminAsks: [],
-      providers: [],
-      models: {claude: [], chatgpt: []},
-      usage: {claude: null, chatgpt: null},
-      lastModel: null,
-      signIn: null,
-      settings: DEFAULT_SETTINGS,
-      systemPrompts: {entries: [...PRESETS]},
-      mcpServers: {entries: []},
-      mcpServerStatus: [],
-      missingPrograms: [],
-      skills: {folders: [], plugins: []},
-      disk: {level: 'ok'},
-      crash: null,
-      layout: DEFAULT_LAYOUT,
-      themes: BUILT_IN_THEMES,
-    },
-  ])
+  live.replay([startingState({replies: [kept]})])
 
   expect(live.store.state.waiting).toEqual({[ids.replyId]: 'reconnecting'})
 })
@@ -544,29 +518,8 @@ function snapshotOf(
   replies: Extract<AppEvent, {type: 'SNAPSHOT'}>['replies'],
   approvals: Extract<AppEvent, {type: 'SNAPSHOT'}>['approvals'],
   adminAsks: Extract<AppEvent, {type: 'SNAPSHOT'}>['adminAsks'] = []
-): AppEvent {
-  return {
-    type: 'SNAPSHOT',
-    app: {version: '0.0.0'},
-    replies,
-    approvals,
-    adminAsks,
-    providers: [],
-    models: {claude: [], chatgpt: []},
-    usage: {claude: null, chatgpt: null},
-    lastModel: null,
-    signIn: null,
-    settings: DEFAULT_SETTINGS,
-    systemPrompts: {entries: [...PRESETS]},
-    mcpServers: {entries: []},
-    mcpServerStatus: [],
-    missingPrograms: [],
-    skills: {folders: [], plugins: []},
-    disk: {level: 'ok'},
-    crash: null,
-    layout: DEFAULT_LAYOUT,
-    themes: BUILT_IN_THEMES,
-  }
+) {
+  return startingState({replies, approvals, adminAsks})
 }
 
 it('shows the cards still waiting to a window that opens while they wait, at their tool call', () => {

@@ -1,15 +1,11 @@
-import type {Command, CommandOutcome, CommandType} from '@uz/contract/commands'
+import type {Answers} from '#modules/test-main/main'
+import type {CommandOutcome} from '@uz/contract/commands'
 import type {AppEvent} from '@uz/contract/events'
 import type {Settings} from '@uz/contract/settings'
 import type {Theme, ThemeList} from '@uz/contract/theme'
 
+import {refusedWith} from '#modules/test-main/main'
 import {DEFAULT_SETTINGS} from '@uz/contract/settings'
-
-export type ThemeCommand = Extract<Command, {type: `theme.${string}`}>
-
-export function isThemeCommand(command: Command): command is ThemeCommand {
-  return command.type.startsWith('theme.')
-}
 
 function sameName(a: Theme, b: Theme) {
   return a.name.trim().toLowerCase() === b.name.trim().toLowerCase()
@@ -21,19 +17,19 @@ interface FakeThemesInput {
   publish: (event: AppEvent) => void
 }
 
-export function fakeThemes({themes, settings, publish}: FakeThemesInput) {
+export function fakeThemes({
+  themes,
+  settings,
+  publish,
+}: FakeThemesInput): Answers {
   function importTheme(theme: Theme): CommandOutcome<'theme.import'> {
     const index = themes.findIndex(entry => sameName(entry.theme, theme))
     const named = themes[index]
 
     if (named?.builtIn) {
-      return {
-        ok: false,
-        error: {
-          code: 'handler-failed',
-          message: `${named.theme.name} is the name of a built-in theme. Give yours another name in the file, then import it again.`,
-        },
-      }
+      return refusedWith(
+        `${named.theme.name} is the name of a built-in theme. Give yours another name in the file, then import it again.`
+      )
     }
 
     const entry = {id: named?.id ?? crypto.randomUUID(), builtIn: false, theme}
@@ -70,11 +66,9 @@ export function fakeThemes({themes, settings, publish}: FakeThemesInput) {
     return {ok: true, value: {}}
   }
 
-  return function answer(command: ThemeCommand): CommandOutcome<CommandType> {
-    if (command.type === 'theme.import') return importTheme(command.theme)
-
-    if (command.type === 'theme.delete') return deleteTheme(command.id)
-
-    return {ok: true, value: {saved: true}}
+  return {
+    'theme.import': ({theme}) => importTheme(theme),
+    'theme.export': () => ({ok: true, value: {saved: true}}),
+    'theme.delete': ({id}) => deleteTheme(id),
   }
 }

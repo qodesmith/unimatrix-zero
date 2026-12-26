@@ -1,12 +1,12 @@
+import type {Answers} from '#modules/test-main/main'
 import type {RestorePreview} from '@uz/contract/archives'
-import type {Command, CommandOutcome, CommandType} from '@uz/contract/commands'
+import type {Command} from '@uz/contract/commands'
 import type {Tree} from '@uz/contract/trees'
 
+import {refusedWith} from '#modules/test-main/main'
 import {ARCHIVE_EXTENSION} from '@uz/contract/archives'
 import {GIB, MIB} from '@uz/contract/sizes'
 import {treeName} from '@uz/contract/trees'
-
-export type ArchiveCommand = Extract<Command, {type: `archive.${string}`}>
 
 const PER_TREE = {
   turns: 96 * 1024,
@@ -19,7 +19,7 @@ const APP_DATA = 40 * 1024
 
 const FREE = 120 * GIB
 
-type ContentsCommand = Extract<ArchiveCommand, {target: unknown}>
+type Target = Extract<Command, {type: 'archive.contents'}>['target']
 
 export const PICKED_ARCHIVE = '00000000-0000-4000-8000-0000000000f2'
 
@@ -32,43 +32,16 @@ export interface FakeRestore {
 const NOT_AN_ARCHIVE =
   'This file isn’t an Archive Unimatrix Zero can restore. It may be damaged, or it may not be an Archive. Pick a .uzarchive file the app saved.'
 
-function refused(message: string): CommandOutcome<CommandType> {
-  return {ok: false, error: {code: 'handler-failed', message}}
-}
-
-function answerRestore(
-  command: Exclude<ArchiveCommand, ContentsCommand>,
-  {preview, openError, restoreError}: FakeRestore
-): CommandOutcome<CommandType> {
-  if (command.type === 'archive.pick') {
-    return {ok: true, value: {fileId: preview ? PICKED_ARCHIVE : null}}
-  }
-
-  if (command.type === 'archive.open') {
-    if (openError !== undefined) return refused(openError)
-
-    return preview ? {ok: true, value: preview} : refused(NOT_AN_ARCHIVE)
-  }
-
-  if (restoreError !== undefined) return refused(restoreError)
-
-  const added = preview?.added.length ?? 0
-
-  return {
-    ok: true,
-    value: {restored: added + command.useArchived.length},
-  }
-}
-
-export function isArchiveCommand(command: Command): command is ArchiveCommand {
-  return command.type.startsWith('archive.')
-}
+const TREE_GONE = {
+  ok: false,
+  error: {code: 'not-found', message: 'That Tree is gone.'},
+} as const
 
 export function fakeArchives(
   trees: readonly Tree[],
-  restore: FakeRestore = {}
-) {
-  function contents(target: ContentsCommand['target']) {
+  {preview, openError, restoreError}: FakeRestore = {}
+): Answers {
+  function contents(target: Target) {
     if (target.kind === 'everything') {
       const n = trees.length
 
@@ -110,20 +83,29 @@ export function fakeArchives(
     }
   }
 
-  return function answer(command: ArchiveCommand): CommandOutcome<CommandType> {
-    if (!('target' in command)) return answerRestore(command, restore)
+  return {
+    'archive.contents': ({target}) => {
+      const value = contents(target)
 
-    const found = contents(command.target)
+      return value ? {ok: true, value} : TREE_GONE
+    },
+    'archive.save': ({target}) =>
+      contents(target) ? {ok: true, value: {saved: true}} : TREE_GONE,
+    'archive.pick': () => ({
+      ok: true,
+      value: {fileId: preview ? PICKED_ARCHIVE : null},
+    }),
+    'archive.open': () => {
+      if (openError !== undefined) return refusedWith(openError)
 
-    if (!found) {
-      return {
-        ok: false,
-        error: {code: 'not-found', message: 'That Tree is gone.'},
-      }
-    }
+      return preview ? {ok: true, value: preview} : refusedWith(NOT_AN_ARCHIVE)
+    },
+    'archive.restore': ({useArchived}) => {
+      if (restoreError !== undefined) return refusedWith(restoreError)
 
-    if (command.type === 'archive.save') return {ok: true, value: {saved: true}}
+      const added = preview?.added.length ?? 0
 
-    return {ok: true, value: found}
+      return {ok: true, value: {restored: added + useArchived.length}}
+    },
   }
 }

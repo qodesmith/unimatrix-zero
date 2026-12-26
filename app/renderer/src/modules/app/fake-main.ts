@@ -1,22 +1,9 @@
-import type {ArchiveCommand, FakeRestore} from './fake-archives'
-import type {DiagnosticsCommand} from './fake-diagnostics'
-import type {ExportCommand} from './fake-exports'
-import type {LinkedFolderCommand} from './fake-linked-folder'
-import type {McpServerCommand} from './fake-mcp-servers'
-import type {ReportCommand} from './fake-reports'
-import type {SkillCommand} from './fake-skills'
-import type {FakeStorage, StorageCommand} from './fake-storage'
-import type {
-  FakeSummaries,
-  FakeSummaryPlan,
-  SummaryCommand,
-} from './fake-summaries'
-import type {ThemeCommand} from './fake-themes'
-import type {FakeSnapshot, TreeFileCommand} from './fake-tree-files'
-import type {TreePanelCommand} from './fake-tree-panel'
-import type {FakeSearch, TreesCommand} from './fake-trees'
-import type {Bridge} from '@uz/contract/bridge'
-import type {Command, CommandOutcome, CommandType} from '@uz/contract/commands'
+import type {FakeRestore} from './fake-archives'
+import type {FakeStorage} from './fake-storage'
+import type {FakeSummaries, FakeSummaryPlan} from './fake-summaries'
+import type {FakeSnapshot} from './fake-tree-files'
+import type {FakeSearch} from './fake-trees'
+import type {CommandOutcome} from '@uz/contract/commands'
 import type {AppEvent} from '@uz/contract/events'
 import type {Layout} from '@uz/contract/layout'
 import type {
@@ -33,35 +20,41 @@ import type {TreeFileDetails} from '@uz/contract/tree-files'
 import type {Collection, Tree} from '@uz/contract/trees'
 import type {Prompt, Reply, StreamingReply} from '@uz/contract/turns'
 
+import {
+  fakeBridge,
+  GONE,
+  savedTree,
+  startingState,
+  TREE_SAVED_AT as receivedAt,
+} from '#modules/test-main/main'
 import {DEFAULT_LAYOUT} from '@uz/contract/layout'
 import {DEFAULT_SETTINGS} from '@uz/contract/settings'
 import {defaultEntry, PRESETS} from '@uz/contract/system-prompts'
 import {BUILT_IN_THEMES} from '@uz/contract/theme'
 
-import {fakeArchives, isArchiveCommand} from './fake-archives'
+import {fakeArchives} from './fake-archives'
 import {fakeAttachments} from './fake-attachments'
-import {fakeDiagnostics, isDiagnosticsCommand} from './fake-diagnostics'
-import {fakeExports, isExportCommand} from './fake-exports'
-import {fakeLinkedFolder, isLinkedFolderCommand} from './fake-linked-folder'
-import {fakeMcpServers, isMcpServerCommand} from './fake-mcp-servers'
+import {fakeDiagnostics} from './fake-diagnostics'
+import {fakeExports} from './fake-exports'
+import {fakeLinkedFolder} from './fake-linked-folder'
+import {fakeMcpServers} from './fake-mcp-servers'
 import {fakeProviders} from './fake-providers'
-import {fakeReports, isReportCommand} from './fake-reports'
-import {receivedAt, savedTree} from './fake-saved-tree'
-import {fakeSkills, isSkillCommand, skillsForNewTree} from './fake-skills'
-import {fakeStorage, isStorageCommand} from './fake-storage'
-import {fakeSummaries, isSummaryCommand} from './fake-summaries'
-import {fakeSystemPrompts, isLibraryCommand} from './fake-system-prompts'
-import {fakeThemes, isThemeCommand} from './fake-themes'
-import {fakeTreeFiles, isTreeFileCommand} from './fake-tree-files'
-import {fakeTreePanel, isTreePanelCommand} from './fake-tree-panel'
-import {fakeTrees, isTreesCommand} from './fake-trees'
+import {fakeReports} from './fake-reports'
+import {fakeSkills, skillsForNewTree} from './fake-skills'
+import {fakeStorage} from './fake-storage'
+import {fakeSummaries} from './fake-summaries'
+import {fakeSystemPrompts} from './fake-system-prompts'
+import {fakeThemes} from './fake-themes'
+import {fakeTreeFiles} from './fake-tree-files'
+import {fakeTreePanel} from './fake-tree-panel'
+import {fakeTrees} from './fake-trees'
 import {fakeUsage} from './fake-usage'
 
 export type {FakeSnapshot} from './fake-tree-files'
 
 export {treeFile} from './fake-tree-files'
 
-export {receivedAt, savedTree} from './fake-saved-tree'
+export {savedTree, TREE_SAVED_AT as receivedAt} from '#modules/test-main/main'
 
 export const account = {email: 'sam@example.com', plan: 'Max'}
 
@@ -113,14 +106,12 @@ export function fakeMain(saved: Saved = {}) {
   const mcpServers = [...(saved.mcpServers ?? [])]
   const skillFolders = [...(saved.skillFolders ?? [])]
   const plugins = [...(saved.plugins ?? [])]
-  const sent: Command[] = []
-  const listeners = new Set<(event: AppEvent) => void>()
   const pickedFolders = [...(saved.pickedFolders ?? [])]
   const themes = [...BUILT_IN_THEMES, ...(saved.themes ?? [])]
   const {dropped, keep, attachmentsOf} = fakeAttachments()
 
-  function publish(event: AppEvent) {
-    for (const listener of listeners) listener(event)
+  function publish(event: AppEvent): void {
+    main.publish(event)
   }
 
   function change(index: number, tree: Tree) {
@@ -133,35 +124,21 @@ export function fakeMain(saved: Saved = {}) {
   function changeTree(
     treeId: string,
     edit: (tree: Tree) => Tree
-  ): CommandOutcome<CommandType> {
+  ): CommandOutcome<'tree.open'> {
     const index = trees.findIndex(tree => tree.id === treeId)
     const found = trees[index]
 
-    if (!found) return {ok: false, error: {code: 'not-found', message: 'Gone'}}
+    if (!found) return GONE
 
     return {ok: true, value: change(index, edit(found))}
   }
 
   const snapshots = saved.snapshots ?? {}
-  const answerTreeFile = fakeTreeFiles(snapshots, saved.fileDetails)
+  const summaries = fakeSummaries(saved.summaryPlan)
+  const usage = fakeUsage(saved, publish)
+  const systemPrompts = fakeSystemPrompts({library, settings, publish})
 
-  const answerTreePanel = fakeTreePanel(changeTree)
-
-  const answerExport = fakeExports(trees)
-
-  const answerArchive = fakeArchives(trees, saved.restore)
-
-  const answerStorage = fakeStorage(trees, saved.storage)
-
-  const answerDiagnostics = fakeDiagnostics(publish)
-
-  const answerReport = fakeReports()
-
-  const {summaries, answerSummary} = fakeSummaries(saved.summaryPlan)
-
-  const answerTrees = fakeTrees({...saved, collections, trees, publish})
-
-  const answerSkills = fakeSkills({
+  const skills = fakeSkills({
     folders: skillFolders,
     plugins,
     trees,
@@ -171,274 +148,173 @@ export function fakeMain(saved: Saved = {}) {
     changeTree,
   })
 
-  const answerMcpServers = fakeMcpServers({
-    entries: mcpServers,
-    imports: saved.mcpImports ?? {},
-    trees,
-    publish,
-    changeTree,
-    switchPluginServer: answerSkills.switchServer,
-  })
-
-  const answerLinkedFolder = fakeLinkedFolder({
-    pickedFolders,
-    notEmptyFolders: saved.notEmptyFolders ?? [],
-    changeTree,
-  })
-
-  const answerTheme = fakeThemes({themes, settings, publish})
-
-  const usage = fakeUsage(saved, publish)
-
-  const {systemPrompts, changeLibrary} = fakeSystemPrompts({
-    library,
-    settings,
-    publish,
-  })
-
-  function answer(
-    command: Exclude<
-      Command,
-      | {
-          type:
-            | 'attachment.add'
-            | 'snapshots.download-again'
-            | 'image.load'
-            | 'reply.answer-admin-ask'
-        }
-      | TreePanelCommand
-      | TreesCommand
-      | McpServerCommand
-      | SkillCommand
-      | {type: `system-prompt.${string}`}
-      | TreeFileCommand
-      | LinkedFolderCommand
-      | ExportCommand
-      | ArchiveCommand
-      | SummaryCommand
-      | ThemeCommand
-      | StorageCommand
-      | DiagnosticsCommand
-      | ReportCommand
-    >
-  ): CommandOutcome<CommandType> {
-    if ('provider' in command) return {ok: true, value: {}}
-
-    if (command.type === 'app.ping') {
-      return {ok: true, value: {nonce: command.nonce, receivedAt}}
-    }
-
-    if (command.type === 'tree.list') {
-      return {
-        ok: true,
-        value: {trees: trees.toReversed(), collections: [...collections]},
-      }
-    }
-
-    if (command.type === 'settings.update') {
-      Object.assign(settings, command.changes)
-      publish({type: 'SETTINGS_CHANGED', settings: {...settings}})
-
-      return {ok: true, value: {...settings}}
-    }
-
-    if (command.type === 'layout.update') {
-      Object.assign(layout, command.changes)
-      publish({type: 'LAYOUT_CHANGED', layout: {...layout}})
-
-      return {ok: true, value: {...layout}}
-    }
-
-    if (command.type === 'tree.create') {
-      const tree = savedTree({
-        systemPrompt: {
-          id: crypto.randomUUID(),
-          text: defaultEntry(library, settings.defaultSystemPromptId).text,
-        },
-        tools: {...settings.toolDefaults},
-        ...skillsForNewTree(
-          skillFolders,
-          plugins,
-          mcpServers.flatMap(entry => (entry.onInNewTrees ? [entry.id] : []))
-        ),
-      })
-
-      trees.push(tree)
-      publish({type: 'TREE_CREATED', tree})
-
-      return {ok: true, value: tree}
-    }
-
-    const index = trees.findIndex(tree => tree.id === command.treeId)
-    const found = trees[index]
-
-    if (!found) return {ok: false, error: {code: 'not-found', message: 'Gone'}}
-
-    if (command.type === 'tree.open') {
-      return {
-        ok: true,
-        value: found.unseenFailure
-          ? change(index, {...found, unseenFailure: false})
-          : found,
-      }
-    }
-
-    if (command.type === 'tree.turns') {
-      const {treeId} = command
-
-      return {
-        ok: true,
-        value: {
-          prompts: prompts.filter(prompt => prompt.treeId === treeId),
-          replies: replies.filter(reply => reply.treeId === treeId),
-        },
-      }
-    }
-
-    if (command.type === 'prompt.send') {
-      const prompt = {
-        id: crypto.randomUUID(),
-        treeId: command.treeId,
-        parentReplyId: command.parentReplyId,
-        text: command.text,
-        attachments: attachmentsOf(command.attachmentIds),
-        userEdit: [],
-        createdAt: receivedAt,
-      }
-
-      const reply: Reply = {
-        id: crypto.randomUUID(),
-        treeId: command.treeId,
-        promptId: prompt.id,
-        provider: command.model.provider,
-        model: command.model.model,
-        systemPromptId: found.systemPrompt.id,
-        status: 'streaming',
-        content: [],
-        contextSize: null,
-        contextWindow: null,
-        failure: null,
-        compacted: false,
-        rebuilt: false,
-        subagents: [],
-        files: [],
-        createdAt: receivedAt,
-      }
-
-      prompts.push(prompt)
-      replies.push(reply)
-
-      return {
-        ok: true,
-        value: {prompt, reply, removed: {promptIds: [], replyIds: []}},
-      }
-    }
-
-    if (command.type === 'tree.set-system-prompt') {
-      const systemPrompt = {id: crypto.randomUUID(), text: command.text}
-
-      return {ok: true, value: change(index, {...found, systemPrompt})}
-    }
-
-    if (command.type === 'tree.rename') {
-      return {ok: true, value: change(index, {...found, title: command.title})}
-    }
-
-    return {ok: false, error: {code: 'not-found', message: 'Gone'}}
-  }
-
-  function answerAdminAsk({
-    decision,
-    ...ask
-  }: Extract<Command, {type: 'reply.answer-admin-ask'}>) {
-    const outcome = decision.answer === 'allow' ? 'allowed' : 'denied'
-
-    publish({...ask, type: 'ADMIN_ASK_RESOLVED', answer: outcome})
-
-    return {ok: true, value: {}} as const
-  }
-
-  // oxlint-disable-next-line complexity -- a test fake: one case per kind of command
-  async function send(command: Command) {
-    sent.push(command)
-
-    if (command.type === 'attachment.add') {
-      return {ok: true, value: {attachment: keep(command)}}
-    }
-
-    if (command.type === 'usage.refresh') return usage.refresh(command)
-
-    if (command.type === 'snapshots.download-again') {
-      return {ok: true, value: {}}
-    }
-
-    if (isTreePanelCommand(command)) return answerTreePanel(command)
-
-    if (isTreesCommand(command)) return answerTrees(command)
-
-    if (isMcpServerCommand(command)) return answerMcpServers(command)
-
-    if (isSkillCommand(command)) return answerSkills.answer(command)
-
-    if (command.type === 'reply.answer-admin-ask')
-      return answerAdminAsk(command)
-
-    if (isTreeFileCommand(command)) return answerTreeFile(command)
-
-    if (isLinkedFolderCommand(command)) return answerLinkedFolder(command)
-
-    if (isExportCommand(command)) return answerExport(command)
-
-    if (isArchiveCommand(command)) return answerArchive(command)
-
-    if (isSummaryCommand(command)) return answerSummary(command)
-
-    if (command.type === 'image.load') {
-      return {ok: true, value: {dataUrl: 'data:image/png;base64,'}}
-    }
-
-    if (isLibraryCommand(command)) return changeLibrary(command)
-
-    if (isThemeCommand(command)) return answerTheme(command)
-
-    if (isStorageCommand(command)) return answerStorage(command)
-
-    if (isDiagnosticsCommand(command)) return answerDiagnostics(command)
-
-    if (isReportCommand(command)) return answerReport(command)
-
-    return answer(command)
-  }
-
-  const bridge: Bridge = {
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a test fake: each answer matches its command by hand
-    send: send as Bridge['send'],
-    subscribe: listener => {
-      listeners.add(listener)
-      listener({
-        type: 'SNAPSHOT',
-        app: {version: '0.0.0'},
+  const main = fakeBridge({
+    greeting: () =>
+      startingState({
         replies: saved.streaming ?? [],
-        approvals: [],
-        adminAsks: [],
         providers: fakeProviders(account, saved),
         models: saved.models ?? {claude: [fakeModel], chatgpt: []},
         usage: structuredClone(usage.usage),
-        lastModel: null,
-        signIn: null,
         settings: {...settings},
-        systemPrompts: systemPrompts(),
+        systemPrompts: systemPrompts.systemPrompts(),
         mcpServers: {entries: structuredClone(mcpServers)},
-        mcpServerStatus: [],
-        missingPrograms: [],
         skills: structuredClone({folders: skillFolders, plugins}),
-        disk: {level: 'ok'},
-        crash: null,
         layout: {...layout},
         themes: structuredClone(themes),
-      })
+      }),
+    answers: {
+      ...fakeTreePanel(changeTree),
+      ...fakeTrees({...saved, collections, trees, publish}),
+      ...fakeMcpServers({
+        entries: mcpServers,
+        imports: saved.mcpImports ?? {},
+        trees,
+        publish,
+        changeTree,
+        switchPluginServer: skills.switchServer,
+      }),
+      ...skills.answers,
+      ...fakeTreeFiles(snapshots, saved.fileDetails),
+      ...fakeLinkedFolder({
+        pickedFolders,
+        notEmptyFolders: saved.notEmptyFolders ?? [],
+        changeTree,
+      }),
+      ...fakeExports(trees),
+      ...fakeArchives(trees, saved.restore),
+      ...summaries.answers,
+      ...systemPrompts.answers,
+      ...fakeThemes({themes, settings, publish}),
+      ...fakeStorage(trees, saved.storage),
+      ...fakeDiagnostics(publish),
+      ...fakeReports(),
+      'provider.connect': () => ({ok: true, value: {}}),
+      'sign-in.open-page': () => ({ok: true, value: {}}),
+      'sign-in.code': () => ({ok: true, value: {}}),
+      'sign-in.cancel': () => ({ok: true, value: {}}),
+      'usage.refresh': usage.refresh,
+      'attachment.add': command => ({
+        ok: true,
+        value: {attachment: keep(command)},
+      }),
+      'image.load': () => ({
+        ok: true,
+        value: {dataUrl: 'data:image/png;base64,'},
+      }),
+      'reply.stop': () => ({ok: true, value: {}}),
+      'snapshots.download-again': () => ({ok: true, value: {}}),
+      'reply.answer-admin-ask': ({decision, ...ask}) => {
+        publish({
+          ...ask,
+          type: 'ADMIN_ASK_RESOLVED',
+          answer: decision.answer === 'allow' ? 'allowed' : 'denied',
+        })
 
-      return () => listeners.delete(listener)
+        return {ok: true, value: {}}
+      },
+      'tree.list': () => ({
+        ok: true,
+        value: {trees: trees.toReversed(), collections: [...collections]},
+      }),
+      'settings.update': ({changes}) => {
+        Object.assign(settings, changes)
+        publish({type: 'SETTINGS_CHANGED', settings: {...settings}})
+
+        return {ok: true, value: {...settings}}
+      },
+      'layout.update': ({changes}) => {
+        Object.assign(layout, changes)
+        publish({type: 'LAYOUT_CHANGED', layout: {...layout}})
+
+        return {ok: true, value: {...layout}}
+      },
+      'tree.create': () => {
+        const tree = savedTree({
+          systemPrompt: {
+            id: crypto.randomUUID(),
+            text: defaultEntry(library, settings.defaultSystemPromptId).text,
+          },
+          tools: {...settings.toolDefaults},
+          ...skillsForNewTree(
+            skillFolders,
+            plugins,
+            mcpServers.flatMap(entry => (entry.onInNewTrees ? [entry.id] : []))
+          ),
+        })
+
+        trees.push(tree)
+        publish({type: 'TREE_CREATED', tree})
+
+        return {ok: true, value: tree}
+      },
+      'tree.open': ({treeId}) => {
+        const found = trees.find(tree => tree.id === treeId)
+
+        if (!found) return GONE
+
+        return found.unseenFailure
+          ? changeTree(treeId, tree => ({...tree, unseenFailure: false}))
+          : {ok: true, value: found}
+      },
+      'tree.turns': ({treeId}) =>
+        trees.some(tree => tree.id === treeId)
+          ? {
+              ok: true,
+              value: {
+                prompts: prompts.filter(prompt => prompt.treeId === treeId),
+                replies: replies.filter(reply => reply.treeId === treeId),
+              },
+            }
+          : GONE,
+      'tree.rename': ({treeId, title}) =>
+        changeTree(treeId, tree => ({...tree, title})),
+      'tree.set-system-prompt': ({treeId, text}) =>
+        changeTree(treeId, tree => ({
+          ...tree,
+          systemPrompt: {id: crypto.randomUUID(), text},
+        })),
+      'prompt.send': command => {
+        const found = trees.find(tree => tree.id === command.treeId)
+
+        if (!found) return GONE
+
+        const prompt = {
+          id: crypto.randomUUID(),
+          treeId: command.treeId,
+          parentReplyId: command.parentReplyId,
+          text: command.text,
+          attachments: attachmentsOf(command.attachmentIds),
+          userEdit: [],
+          createdAt: receivedAt,
+        }
+
+        const reply: Reply = {
+          id: crypto.randomUUID(),
+          treeId: command.treeId,
+          promptId: prompt.id,
+          provider: command.model.provider,
+          model: command.model.model,
+          systemPromptId: found.systemPrompt.id,
+          status: 'streaming',
+          content: [],
+          contextSize: null,
+          contextWindow: null,
+          failure: null,
+          compacted: false,
+          rebuilt: false,
+          subagents: [],
+          files: [],
+          createdAt: receivedAt,
+        }
+
+        prompts.push(prompt)
+        replies.push(reply)
+
+        return {
+          ok: true,
+          value: {prompt, reply, removed: {promptIds: [], replyIds: []}},
+        }
+      },
     },
     registerDroppedFile: async file => {
       const id = crypto.randomUUID()
@@ -447,17 +323,15 @@ export function fakeMain(saved: Saved = {}) {
 
       return {ok: true, id}
     },
-  }
+  })
 
   return {
-    ...bridge,
-    sent,
+    ...main,
     trees,
     collections,
     replies,
     layout,
     snapshots,
-    summaries: summaries satisfies FakeSummaries,
-    publish,
+    summaries: summaries.summaries satisfies FakeSummaries,
   }
 }

@@ -1,6 +1,4 @@
-import type {Bridge} from '@uz/contract/bridge'
-import type {Command, CommandOutcome, CommandType} from '@uz/contract/commands'
-import type {AppEvent} from '@uz/contract/events'
+import type {CommandOutcome, CommandType} from '@uz/contract/commands'
 import type {McpMissingProgram} from '@uz/contract/mcp-servers'
 import type {McpServerStatus, ProviderStatus} from '@uz/contract/providers'
 import type {
@@ -15,11 +13,14 @@ import type {
   VendorSkillFolder,
 } from '@uz/contract/skills'
 
-import {CAPABILITIES} from '#modules/test-providers/main'
-import {DEFAULT_LAYOUT} from '@uz/contract/layout'
-import {DEFAULT_SETTINGS} from '@uz/contract/settings'
-import {PRESETS} from '@uz/contract/system-prompts'
-import {BUILT_IN_THEMES} from '@uz/contract/theme'
+import {
+  fakeBridge,
+  GONE,
+  providerStatus,
+  refusing,
+  savedTree,
+  startingState,
+} from '#modules/test-main/main'
 
 export function skill(name: string, fields: Partial<Skill> = {}): Skill {
   return {
@@ -117,63 +118,17 @@ interface Saved {
   ownSkills?: OwnSkill[][]
 }
 
-const BOTH_KNOWN: ProviderStatus[] = [
-  {
-    provider: 'claude',
-    status: 'ready',
-    account: null,
-    capabilities: CAPABILITIES.claude,
-    sandbox: null,
-    signedOutBy: null,
-    program: null,
-  },
-  {
-    provider: 'chatgpt',
-    status: 'ready',
-    account: null,
-    capabilities: CAPABILITIES.chatgpt,
-    sandbox: null,
-    signedOutBy: null,
-    program: null,
-  },
-]
-
-type LibraryCommand = Extract<
-  Command,
-  {type: `skill-folder.${string}` | 'skills.rescan' | `plugin.${string}`}
->
-
-function isLibraryCommand(command: Command): command is LibraryCommand {
-  return /^(?:skill-folder|skills|plugin)\./u.test(command.type)
-}
-
-const TREE_SWITCHES = new Set<CommandType>([
-  'tree.set-skill',
-  'tree.set-plugin',
-  'tree.set-plugin-skill',
-  'tree.set-own-skill',
-  'tree.set-mcp-server',
-])
-
-const gone = {ok: false, error: {code: 'not-found', message: 'Gone'}} as const
-
 export function fakeMain(saved: Saved = {}) {
   const folders = [...(saved.folders ?? [])]
   const plugins = [...(saved.plugins ?? [])]
   const ownScans = [...(saved.ownSkills ?? [])]
-  const sent: Command[] = []
-  const listeners = new Set<(event: AppEvent) => void>()
 
   function library() {
     return structuredClone({folders, plugins})
   }
 
-  function publish(event: AppEvent) {
-    for (const listener of listeners) listener(event)
-  }
-
-  function changed() {
-    publish({
+  function changed(): void {
+    main.publish({
       type: 'SKILLS_CHANGED',
       skills: library(),
       clashes: [],
@@ -183,7 +138,7 @@ export function fakeMain(saved: Saved = {}) {
 
   function addFolder(
     entry: SkillFolderEntry | null | undefined
-  ): CommandOutcome<CommandType> {
+  ): CommandOutcome<'skill-folder.add'> {
     if (entry) {
       folders.push(entry)
       changed()
@@ -192,7 +147,7 @@ export function fakeMain(saved: Saved = {}) {
     return {ok: true, value: {entry: entry ?? null}}
   }
 
-  function addPlugin(folder: string): CommandOutcome<CommandType> {
+  function addPlugin(folder: string): CommandOutcome<'plugin.add'> {
     const found = saved.found ?? pluginFound({folder})
 
     const entry: PluginEntry = {
@@ -221,26 +176,24 @@ export function fakeMain(saved: Saved = {}) {
     entries: T[],
     id: string,
     edit: (entry: T) => T
-  ): CommandOutcome<CommandType> {
+  ) {
     const index = entries.findIndex(entry => entry.id === id)
     const found = entries[index]
 
-    if (!found) return gone
+    if (!found) return GONE
 
-    const next = edit(found)
+    const value = edit(found)
 
-    entries[index] = next
+    entries[index] = value
     changed()
 
-    const value: SkillFolderEntry | PluginEntry = next
-
-    return {ok: true, value}
+    return {ok: true, value} as const
   }
 
   function remove(entries: {id: string}[], id: string) {
     const index = entries.findIndex(entry => entry.id === id)
 
-    if (index === -1) return gone
+    if (index === -1) return GONE
 
     entries.splice(index, 1)
     changed()
@@ -248,119 +201,66 @@ export function fakeMain(saved: Saved = {}) {
     return {ok: true, value: {}} as const
   }
 
-  function answer(command: LibraryCommand): CommandOutcome<CommandType> {
-    switch (command.type) {
-      case 'skill-folder.add':
-        return addFolder(
-          command.folder === null
-            ? saved.picked
-            : saved.vendorFolders?.[command.folder]
-        )
+  function switched({treeId}: {treeId: string}) {
+    return {
+      ok: true,
+      value: {tree: savedTree({id: treeId}), clashes: saved.clashes ?? []},
+    } as const
+  }
 
-      case 'skill-folder.set-on-in-new-trees':
-        return change(folders, command.id, entry => ({
-          ...entry,
-          onInNewTrees: command.on,
-        }))
-
-      case 'skill-folder.delete':
-        return remove(folders, command.id)
-
-      case 'skills.rescan':
-        return {ok: true, value: saved.rescanned ?? library()}
-
-      case 'plugin.read':
-        return {ok: true, value: {found: saved.found ?? null}}
-
-      case 'plugin.add':
-        return addPlugin(command.folder)
-
-      case 'plugin.set-on-in-new-trees':
-        return change(plugins, command.id, entry => ({
-          ...entry,
-          onInNewTrees: command.on,
-        }))
-
-      case 'plugin.delete':
-        return remove(plugins, command.id)
-
-      case 'plugin.accept-changes':
-        return change(plugins, command.id, entry => ({
+  const main = fakeBridge({
+    greeting: () =>
+      startingState({
+        providers: saved.providers ?? [
+          providerStatus('claude'),
+          providerStatus('chatgpt'),
+        ],
+        mcpServerStatus: [...(saved.status ?? [])],
+        missingPrograms: [...(saved.missingPrograms ?? [])],
+        skills: library(),
+      }),
+    answers: {
+      'skill-folder.add': ({folder}) =>
+        addFolder(
+          folder === null ? saved.picked : saved.vendorFolders?.[folder]
+        ),
+      'skill-folder.set-on-in-new-trees': ({id, on}) =>
+        change(folders, id, entry => ({...entry, onInNewTrees: on})),
+      'skill-folder.delete': ({id}) => remove(folders, id),
+      'skills.rescan': () => ({ok: true, value: saved.rescanned ?? library()}),
+      'plugin.read': () => ({ok: true, value: {found: saved.found ?? null}}),
+      'plugin.add': ({folder}) => addPlugin(folder),
+      'plugin.set-on-in-new-trees': ({id, on}) =>
+        change(plugins, id, entry => ({...entry, onInNewTrees: on})),
+      'plugin.delete': ({id}) => remove(plugins, id),
+      'plugin.accept-changes': ({id}) =>
+        change(plugins, id, entry => ({
           ...entry,
           mcpServers: entry.mcpServers.map(server => ({
             ...server,
             toReview: false,
           })),
-        }))
+        })),
+      'tree.own-skills': () => {
+        const skills = ownScans.length > 1 ? ownScans.shift() : ownScans[0]
 
-      default:
-        throw new Error('Unknown library command.')
-    }
-  }
-
-  async function send(command: Command) {
-    sent.push(command)
-
-    if (saved.refuses?.includes(command.type)) {
-      return {
-        ok: false,
-        error: {code: 'handler-failed', message: 'The disk is full.'},
-      }
-    }
-
-    if (command.type === 'tree.own-skills') {
-      const skills = ownScans.length > 1 ? ownScans.shift() : ownScans[0]
-
-      return {ok: true, value: {skills: skills ?? []}}
-    }
-
-    if (TREE_SWITCHES.has(command.type)) {
-      return {ok: true, value: {clashes: saved.clashes ?? []}}
-    }
-
-    if (!isLibraryCommand(command)) {
-      throw new Error(`Not faked: ${command.type}`)
-    }
-
-    return answer(command)
-  }
-
-  const bridge: Bridge = {
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a test fake: each answer matches its command by hand
-    send: send as Bridge['send'],
-    subscribe: listener => {
-      listeners.add(listener)
-      listener({
-        type: 'SNAPSHOT',
-        app: {version: '0.0.0'},
-        replies: [],
-        approvals: [],
-        adminAsks: [],
-        providers: saved.providers ?? BOTH_KNOWN,
-        models: {claude: [], chatgpt: []},
-        usage: {claude: null, chatgpt: null},
-        lastModel: null,
-        signIn: null,
-        settings: {...DEFAULT_SETTINGS},
-        systemPrompts: {entries: [...PRESETS]},
-        mcpServers: {entries: []},
-        mcpServerStatus: [...(saved.status ?? [])],
-        missingPrograms: [...(saved.missingPrograms ?? [])],
-        skills: library(),
-        disk: {level: 'ok'},
-        crash: null,
-        layout: DEFAULT_LAYOUT,
-        themes: BUILT_IN_THEMES,
-      })
-
-      return () => listeners.delete(listener)
+        return {ok: true, value: {skills: skills ?? []}}
+      },
+      'tree.set-skill': switched,
+      'tree.set-plugin': switched,
+      'tree.set-plugin-skill': switched,
+      'tree.set-own-skill': switched,
+      'tree.set-mcp-server': ({treeId}) => ({
+        ok: true,
+        value: savedTree({id: treeId}),
+      }),
+      ...refusing(saved.refuses ?? [], 'The disk is full.'),
     },
-    registerDroppedFile: async () => ({ok: true, id: crypto.randomUUID()}),
-  }
+  })
 
   function sentBesidesRescan() {
-    return sent.filter(command => command.type !== 'skills.rescan')
+    return main.sent.filter(command => command.type !== 'skills.rescan')
   }
 
-  return {...bridge, sent, sentBesidesRescan, publish, plugins}
+  return {...main, sentBesidesRescan, plugins}
 }

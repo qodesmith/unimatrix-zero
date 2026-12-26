@@ -1,22 +1,11 @@
-import type {Command, CommandOutcome, CommandType} from '@uz/contract/commands'
+import type {Answers} from '#modules/test-main/main'
+import type {Command, CommandOutcome} from '@uz/contract/commands'
 import type {Tree} from '@uz/contract/trees'
 
-import {TREE_FOLDER_COMMANDS} from '@uz/contract/commands'
-
-type LinkedFolderType =
-  (typeof TREE_FOLDER_COMMANDS)[number]['shape']['type']['value']
-
-export type LinkedFolderCommand = Extract<Command, {type: LinkedFolderType}>
-
-const LINKED_FOLDER_TYPES = new Set<CommandType>(
-  TREE_FOLDER_COMMANDS.map(schema => schema.shape.type.value)
-)
-
-export function isLinkedFolderCommand(
-  command: Command
-): command is LinkedFolderCommand {
-  return LINKED_FOLDER_TYPES.has(command.type)
-}
+type LinkCommand = Extract<
+  Command,
+  {type: 'tree.work-in-folder' | 'tree.move-files-to-folder'}
+>
 
 interface FakeLinkedFolderInput {
   pickedFolders: string[]
@@ -24,20 +13,15 @@ interface FakeLinkedFolderInput {
   changeTree: (
     treeId: string,
     edit: (tree: Tree) => Tree
-  ) => CommandOutcome<CommandType>
+  ) => CommandOutcome<'tree.open'>
 }
 
 export function fakeLinkedFolder({
   pickedFolders,
   notEmptyFolders,
   changeTree,
-}: FakeLinkedFolderInput) {
-  function link(
-    command: Extract<
-      LinkedFolderCommand,
-      {type: 'tree.work-in-folder' | 'tree.move-files-to-folder'}
-    >
-  ): CommandOutcome<CommandType> {
+}: FakeLinkedFolderInput): Answers {
+  function link(command: LinkCommand): CommandOutcome<LinkCommand['type']> {
     const folder = command.folder ?? pickedFolders.shift() ?? null
 
     if (folder === null) return {ok: true, value: {outcome: 'canceled'}}
@@ -70,37 +54,28 @@ export function fakeLinkedFolder({
     )
   }
 
-  return function answerLinkedFolder(
-    command: LinkedFolderCommand
-  ): CommandOutcome<CommandType> {
-    switch (command.type) {
-      case 'tree.work-in-folder':
-      case 'tree.move-files-to-folder':
-        return link(command)
-      case 'tree.set-folder-sync':
-        return editFolder(command.treeId, folder => ({
-          ...folder,
-          sync: command.sync,
-          syncFailure: command.sync ? folder.syncFailure : null,
-        }))
-      case 'tree.put-thread-in-folder': {
-        const put = editFolder(command.treeId, folder => ({
-          ...folder,
-          replyId: command.replyId,
-          syncFailure: null,
-        }))
+  return {
+    'tree.work-in-folder': link,
+    'tree.move-files-to-folder': link,
+    'tree.set-folder-sync': ({treeId, sync}) =>
+      editFolder(treeId, folder => ({
+        ...folder,
+        sync,
+        syncFailure: sync ? folder.syncFailure : null,
+      })),
+    'tree.put-thread-in-folder': ({treeId, replyId}) => {
+      const put = editFolder(treeId, folder => ({
+        ...folder,
+        replyId,
+        syncFailure: null,
+      }))
 
-        return put.ok ? {ok: true, value: {}} : put
-      }
+      return put.ok ? {ok: true, value: {}} : put
+    },
+    'tree.stop-working-in-folder': ({treeId}) => {
+      const stopped = editFolder(treeId, () => null)
 
-      case 'tree.stop-working-in-folder': {
-        const stopped = editFolder(command.treeId, () => null)
-
-        return stopped.ok ? {ok: true, value: {}} : stopped
-      }
-
-      default:
-        throw new Error('Unknown Linked folder command.')
-    }
+      return stopped.ok ? {ok: true, value: {}} : stopped
+    },
   }
 }

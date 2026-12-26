@@ -1,41 +1,36 @@
-import type {Command, CommandOutcome, CommandType} from '@uz/contract/commands'
+import type {Answers} from '#modules/test-main/main'
 import type {Tree} from '@uz/contract/trees'
 
+import {GONE} from '#modules/test-main/main'
 import {treeName} from '@uz/contract/trees'
 
-export type ExportCommand = Extract<
-  Command,
-  {type: 'export.preview' | 'export.save'}
->
+export function fakeExports(trees: readonly Tree[]): Answers {
+  return {
+    'export.save': ({treeId}) =>
+      trees.some(tree => tree.id === treeId)
+        ? {ok: true, value: {saved: true}}
+        : GONE,
+    'export.preview': ({treeId, format, includeSystemPrompt}) => {
+      const found = trees.find(tree => tree.id === treeId)
 
-export function isExportCommand(command: Command): command is ExportCommand {
-  return command.type === 'export.preview' || command.type === 'export.save'
-}
+      if (!found) return GONE
 
-export function fakeExports(trees: readonly Tree[]) {
-  return function answer(command: ExportCommand): CommandOutcome<CommandType> {
-    const found = trees.find(tree => tree.id === command.treeId)
+      const title = treeName(found)
+      const markdown = `# ${title} as ${format.kind}${includeSystemPrompt ? ', with its System prompt' : ''}\n`
 
-    if (!found) return {ok: false, error: {code: 'not-found', message: 'Gone'}}
-
-    if (command.type === 'export.save') return {ok: true, value: {saved: true}}
-
-    const {format, includeSystemPrompt} = command
-    const title = treeName(found)
-    const markdown = `# ${title} as ${format.kind}${includeSystemPrompt ? ', with its System prompt' : ''}\n`
-
-    return {
-      ok: true,
-      value:
-        format.kind === 'per-thread'
-          ? {
-              folder: title,
-              files: [
-                {name: '01 - First.md', markdown},
-                {name: '02 - Second.md', markdown},
-              ],
-            }
-          : {folder: null, files: [{name: 'Export.md', markdown}]},
-    }
+      return {
+        ok: true,
+        value:
+          format.kind === 'per-thread'
+            ? {
+                folder: title,
+                files: [
+                  {name: '01 - First.md', markdown},
+                  {name: '02 - Second.md', markdown},
+                ],
+              }
+            : {folder: null, files: [{name: 'Export.md', markdown}]},
+      }
+    },
   }
 }

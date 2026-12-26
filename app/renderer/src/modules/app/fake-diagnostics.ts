@@ -1,27 +1,16 @@
-import type {Command, CommandOutcome, CommandType} from '@uz/contract/commands'
+import type {Answers} from '#modules/test-main/main'
 import type {AppEvent} from '@uz/contract/events'
 
-export type DiagnosticsCommand = Extract<
-  Command,
-  {type: `diagnostics.${string}`}
->
-
-export function isDiagnosticsCommand(
-  command: Command
-): command is DiagnosticsCommand {
-  return command.type.startsWith('diagnostics.')
-}
-
-export function fakeDiagnostics(publish: (event: AppEvent) => void) {
-  return (command: DiagnosticsCommand): CommandOutcome<CommandType> => {
-    if (command.type === 'diagnostics.export') {
-      return {ok: true, value: {saved: true}}
-    }
-
-    if (command.type === 'diagnostics.dismiss-crash') {
+export function fakeDiagnostics(publish: (event: AppEvent) => void): Answers {
+  return {
+    'diagnostics.copy': () => ({ok: true, value: {}}),
+    'diagnostics.export': () => ({ok: true, value: {saved: true}}),
+    'diagnostics.clear': () => ({ok: true, value: {}}),
+    'diagnostics.record': () => ({ok: true, value: {}}),
+    'diagnostics.dismiss-crash': () => {
       publish({type: 'CRASH_CHANGED', crash: null})
-    }
 
-    return {ok: true, value: {}}
+      return {ok: true, value: {}}
+    },
   }
 }
