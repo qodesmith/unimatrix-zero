@@ -125,7 +125,7 @@ const changedSettings: string[] = []
 afterEach(async () => {
   vi.useRealTimers()
 
-  let messages: string[] = []
+  let messages: string[]
 
   try {
     for (const cleanUp of cleanUps.splice(0).toReversed()) await cleanUp()

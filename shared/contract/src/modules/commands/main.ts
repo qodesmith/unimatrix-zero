@@ -309,6 +309,7 @@ export type Command = z.infer<typeof CommandSchema>
 
 export type CommandType = Command['type']
 
+// oxlint-disable-next-line typescript/no-unused-vars -- `CommandResult` reads its type, and `satisfies` keeps a schema for every command
 const resultSchemas = {
   'app.ping': AppPingResult,
   'tree.create': TreeSchema,

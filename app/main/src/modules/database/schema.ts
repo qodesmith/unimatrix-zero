@@ -6,7 +6,7 @@ import {createdAt, id} from './columns'
 
 export {layout, providers, settings, themes} from './app-schema'
 
-export * from './sessions-schema'
+export {sessionEntries, sessionFiles} from './sessions-schema'
 
 const PERMISSION_MODES = [
   'full-access',

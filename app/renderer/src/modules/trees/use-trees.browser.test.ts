@@ -37,7 +37,7 @@ function Canvas({treeId, throws}: {treeId: string; throws: boolean}) {
 
   return createElement(
     'button',
-    {onClick: () => setChatOpen(true)},
+    {type: 'button', onClick: () => setChatOpen(true)},
     `Chat in ${treeId}`
   )
 }
@@ -60,7 +60,7 @@ function TestWindow({treeToOpen, throwingTreeId}: TestWindowProps) {
     ...OPENERS.map(name =>
       createElement(
         'button',
-        {key: name, onClick: () => void run[name]()},
+        {key: name, type: 'button', onClick: () => void run[name]()},
         name
       )
     ),

@@ -1,6 +1,6 @@
-# `typescript/switch-exhaustiveness-check`
+# `@typescript-eslint/switch-exhaustiveness-check`
 
-This rule replaces `eslint/default-case`, which was syntactic only and could not tell an exhaustive switch from a leaky one.
+This rule replaces `default-case`, which was syntactic only and could not tell an exhaustive switch from a leaky one.
 This one is type aware, so when it fires the switch is genuinely incomplete.
 
 ## `Cases not matched: "x"`
