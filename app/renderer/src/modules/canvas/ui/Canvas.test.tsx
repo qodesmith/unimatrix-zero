@@ -3516,12 +3516,14 @@ it('opens Summarize up to here… and Export Thread… for a Reply from its ⋯ 
   ).toHaveLength(4)
 
   await copyIn('Reply two', 'Reply actions').click()
-  expect(
-    page
-      .getByRole('menuitem')
-      .elements()
-      .map(item => item.textContent)
-  ).toEqual(['Summarize up to here…', 'Export Thread…'])
+  await expect
+    .poll(() =>
+      page
+        .getByRole('menuitem')
+        .elements()
+        .map(item => item.textContent)
+    )
+    .toEqual(['Summarize up to here…', 'Export Thread…'])
   await page.getByRole('menuitem', {name: 'Export Thread…'}).click()
 
   await expect

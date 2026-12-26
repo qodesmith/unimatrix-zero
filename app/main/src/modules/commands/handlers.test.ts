@@ -27,6 +27,7 @@ let root: string
 let userData: string
 let free: number
 let freeAsked: string[]
+let whileChecking: () => void
 let hostCommands: HostCommand[]
 let snapshots: Promise<void>[]
 let treeFiles: TreeFiles
@@ -42,6 +43,7 @@ beforeEach(() => {
   db = openDatabase({file: ':memory:', migrationsFolder})
   free = 100 * GIB
   freeAsked = []
+  whileChecking = () => undefined
   hostCommands = []
   snapshots = []
 
@@ -58,6 +60,7 @@ beforeEach(() => {
     onWaitingForGit: () => undefined,
     freeSpace: async folder => {
       freeAsked.push(folder)
+      whileChecking()
 
       return free
     },
@@ -217,6 +220,29 @@ it('sends on in a Working copy it reuses without asking what is free', async () 
   await finish(await send(first))
 
   expect(freeAsked).toEqual([])
+})
+
+it('sends in the Working copy of a Reply that failed while the free space was checked, which it replaces', async () => {
+  const first = await send(null)
+  await finish(first)
+  const failing = await send(first)
+  const folder = await folderOf(failing)
+  whileChecking = () => {
+    turns.hostEvent('claude', {
+      type: 'RUN_FINISHED',
+      status: 'failed',
+      treeId,
+      replyId: failing,
+    })
+  }
+
+  const replacing = await send(first)
+
+  expect(turns.list(treeId).replies.map(({id}) => id)).toEqual([
+    first,
+    replacing,
+  ])
+  expect(await folderOf(replacing)).toBe(folder)
 })
 
 it('refuses a Retry that must fill a new Working copy while 1 GiB isn’t free, saying so, and leaves the Reply failed', async () => {

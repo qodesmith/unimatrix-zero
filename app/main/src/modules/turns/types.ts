@@ -22,10 +22,7 @@ export type ToolLibraries = Pick<
   'skills' | 'skillRoots' | 'mcpServers'
 >
 
-export type ToolLibrariesFor = (
-  treeId: string,
-  workingCopy: string
-) => ToolLibraries
+type ToolLibrariesFor = (treeId: string, workingCopy: string) => ToolLibraries
 
 export interface TurnsDeps {
   db: Database
