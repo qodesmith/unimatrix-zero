@@ -1,6 +1,12 @@
-import type {ProviderId, Usage, UsageWindow} from '@uz/contract/providers'
+import type {
+  Model,
+  ModelChoice,
+  ProviderId,
+  Usage,
+  UsageWindow,
+} from '@uz/contract/providers'
 
-import {PROVIDER_NAMES} from '@uz/contract/providers'
+import {findModel, PROVIDER_NAMES} from '@uz/contract/providers'
 
 const HOUR = 60
 const DAY = 24 * HOUR
@@ -25,6 +31,14 @@ export function windowName({minutes, model}: UsageWindow) {
   const length = lengthName(minutes)
 
   return model === null ? length : `${model} ${length.toLowerCase()}`
+}
+
+/** The Model name that a pick's usage windows are matched by. */
+export function usageNameOf(
+  models: Record<ProviderId, Model[]>,
+  picked: ModelChoice & {name: string}
+) {
+  return findModel(models[picked.provider], picked.model)?.name ?? picked.name
 }
 
 export interface WindowReading {

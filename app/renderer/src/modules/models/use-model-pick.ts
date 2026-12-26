@@ -1,5 +1,5 @@
-import type {ModelPick, WantedModel} from './pick-model'
-import type {ProviderId, ProviderStatus} from '@uz/contract/providers'
+import type {ModelPick, PickStatus, WantedModel} from './pick-model'
+import type {ProviderId} from '@uz/contract/providers'
 import type {Reply} from '@uz/contract/turns'
 
 import {useConnectionsState} from '#modules/connections/main'
@@ -17,7 +17,7 @@ const NOT_LOADED: ModelPick = {
 }
 
 /** By what a pick reads, so a download's progress picks no Model again. */
-function samePick(a: readonly ProviderStatus[], b: readonly ProviderStatus[]) {
+function samePick(a: readonly PickStatus[], b: readonly PickStatus[]) {
   return (
     a.length === b.length &&
     a.every(

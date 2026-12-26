@@ -37,7 +37,7 @@ export function useCard(provider: ProviderId) {
   return useConnectionsState(state => cardOf(state, provider))
 }
 
-export function useWaitingFor(provider: ProviderId) {
+function useWaitingFor(provider: ProviderId) {
   return useConnectionsState(state => waitingFor(state, provider))
 }
 
@@ -88,4 +88,19 @@ export function useConnectionActions() {
       },
     }
   }, [store, signInAgainStore])
+}
+
+/** What `<ProviderCard>` and `<Connect>` take for one Provider. */
+export function useConnect(provider: ProviderId) {
+  const connections = useConnectionActions()
+
+  return {
+    provider,
+    card: useCard(provider),
+    waitingFor: useWaitingFor(provider),
+    connect: () => void connections.connect(provider),
+    cancel: () => void connections.cancel(provider),
+    openPage: () => void connections.openPage(provider),
+    submitCode: (code: string) => void connections.submitCode(provider, code),
+  }
 }

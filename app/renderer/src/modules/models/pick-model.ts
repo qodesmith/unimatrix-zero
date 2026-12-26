@@ -29,9 +29,14 @@ export function wantedOf(
   )
 }
 
+/** All a pick reads of a status, so what compares two lists can't miss a field. */
+export type PickStatus = Pick<ProviderStatus, 'provider' | 'status'> & {
+  account: object | null
+}
+
 export interface ModelPickInput {
   wanted: WantedModel | null
-  statuses: ProviderStatus[]
+  statuses: PickStatus[]
   models: Record<ProviderId, Model[]>
 }
 
@@ -57,7 +62,7 @@ export function pickedFrom(provider: ProviderId, model: Model): WantedModel {
   return {provider, model: concreteOf(model), entry: model.id}
 }
 
-function isConnected(status: ProviderStatus) {
+function isConnected(status: PickStatus) {
   return status.account !== null && status.status !== 'signed-out'
 }
 
@@ -174,10 +179,7 @@ const HOST_NOT_READY: Partial<
   failed: name => `${name} isn’t running`,
 }
 
-function heldUntilReady(
-  pick: ModelPick,
-  statuses: ProviderStatus[]
-): ModelPick {
+function heldUntilReady(pick: ModelPick, statuses: PickStatus[]): ModelPick {
   if (!pick.selected || pick.heldBecause !== null) return pick
 
   const {provider} = pick.selected

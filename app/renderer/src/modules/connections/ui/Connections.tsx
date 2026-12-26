@@ -5,28 +5,13 @@ import {ProviderIdSchema} from '@uz/contract/providers'
 import {cn} from 'cn'
 
 import {anyConnected} from '../cards'
-import {
-  useCard,
-  useConnectionActions,
-  useConnectionsState,
-  useWaitingFor,
-} from '../use-connections'
+import {useConnect, useConnectionsState} from '../use-connections'
 import {ProviderCard} from './ProviderCard'
 
 function ConnectionCard({provider}: {provider: ProviderId}) {
-  const connections = useConnectionActions()
+  const signIn = useConnect(provider)
 
-  return (
-    <ProviderCard
-      provider={provider}
-      card={useCard(provider)}
-      waitingFor={useWaitingFor(provider)}
-      connect={() => void connections.connect(provider)}
-      cancel={() => void connections.cancel(provider)}
-      openPage={() => void connections.openPage(provider)}
-      submitCode={code => void connections.submitCode(provider, code)}
-    />
-  )
+  return <ProviderCard {...signIn} />
 }
 
 export function Connections({onStart}: {onStart?: () => void}) {

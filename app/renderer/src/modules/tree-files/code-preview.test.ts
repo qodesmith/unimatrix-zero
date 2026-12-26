@@ -55,11 +55,8 @@ describe('markdownStart', () => {
     const size = new TextEncoder().encode(text).length
     const {text: shown, shownSize} = markdownStart({text, shownSize: size})
 
-    expect(text.startsWith(shown)).toBe(true)
-    expect(shown.endsWith('é')).toBe(true)
-    expect(text.charAt(shown.length)).toBe('\n')
-    expect(shownSize).toBe(new TextEncoder().encode(shown).length)
-    expect(shownSize).toBeLessThan(size)
+    expect(shown).toBe(line.repeat(648).slice(0, -1))
+    expect(shownSize).toBe(65_447)
 
     const short = {text: line, shownSize: 101}
     expect(markdownStart(short)).toBe(short)

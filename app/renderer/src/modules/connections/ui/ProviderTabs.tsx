@@ -9,12 +9,7 @@ import {PROVIDER_NAMES, ProviderIdSchema} from '@uz/contract/providers'
 import {cn} from 'cn'
 
 import {ABOUT} from '../about'
-import {
-  useCanRemove,
-  useCard,
-  useConnectionActions,
-  useWaitingFor,
-} from '../use-connections'
+import {useCanRemove, useCard, useConnect} from '../use-connections'
 import {AccountActions} from './AccountActions'
 import {Connect} from './ProviderCard'
 
@@ -71,9 +66,8 @@ function Connection({
   provider,
   usage: Usage,
 }: Pick<ProviderTabsProps, 'usage'> & {provider: ProviderId}) {
-  const connections = useConnectionActions()
-  const card = useCard(provider)
-  const waitingFor = useWaitingFor(provider)
+  const signIn = useConnect(provider)
+  const {card} = signIn
   const removable = useCanRemove(provider)
 
   return (
@@ -81,15 +75,7 @@ function Connection({
       {card.kind === 'connected' ? (
         <Account provider={provider} card={card} />
       ) : (
-        <Connect
-          provider={provider}
-          card={card}
-          waitingFor={waitingFor}
-          connect={() => void connections.connect(provider)}
-          cancel={() => void connections.cancel(provider)}
-          openPage={() => void connections.openPage(provider)}
-          submitCode={code => void connections.submitCode(provider, code)}
-        />
+        <Connect {...signIn} />
       )}
       {card.kind === 'connected' && <Usage provider={provider} />}
       <AccountActions

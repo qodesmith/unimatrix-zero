@@ -15,13 +15,13 @@ import {useState} from 'react'
 
 import {switchedAccount} from '../cards'
 import {useSignInAgainStore} from '../sign-in-again'
-import {useCard, useConnectionActions, useWaitingFor} from '../use-connections'
+import {useConnect, useConnectionActions} from '../use-connections'
 import {Connect} from './ProviderCard'
 
 function SignInAgain({provider}: {provider: ProviderId}) {
   const connections = useConnectionActions()
-  const card = useCard(provider)
-  const waitingFor = useWaitingFor(provider)
+  const signIn = useConnect(provider)
+  const {card} = signIn
   const name = PROVIDER_NAMES[provider]
 
   // oxlint-disable-next-line react/hook-use-state -- the account signed out when the dialog opened, kept to spot a switch
@@ -66,15 +66,7 @@ function SignInAgain({provider}: {provider: ProviderId}) {
             </DialogFooter>
           </>
         ) : (
-          <Connect
-            provider={provider}
-            card={card}
-            waitingFor={waitingFor}
-            connect={() => void connections.connect(provider)}
-            cancel={() => void connections.cancel(provider)}
-            openPage={() => void connections.openPage(provider)}
-            submitCode={code => void connections.submitCode(provider, code)}
-          />
+          <Connect {...signIn} />
         )}
       </DialogContent>
     </Dialog>

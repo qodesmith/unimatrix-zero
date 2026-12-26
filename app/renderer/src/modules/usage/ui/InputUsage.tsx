@@ -3,11 +3,10 @@ import type {ProviderId} from '@uz/contract/providers'
 import {useConnectionsState} from '#modules/connections/main'
 import {useNow} from '#modules/now/main'
 import {Tooltip, TooltipContent, TooltipTrigger} from '#shadcn/ui/tooltip'
-import {findModel} from '@uz/contract/providers'
 import {cn} from 'cn'
 
 import {TEXT_TONE} from '../tones'
-import {standingOf, summary, tightestWindow} from '../usage'
+import {standingOf, summary, tightestWindow, usageNameOf} from '../usage'
 import {UsageRing} from './UsageMeters'
 
 interface InputUsageProps {
@@ -22,10 +21,7 @@ export function InputUsage({picked}: InputUsageProps) {
   )
 
   const name = useConnectionsState(state =>
-    picked
-      ? (findModel(state.models[picked.provider], picked.model)?.name ??
-        picked.name)
-      : ''
+    picked ? usageNameOf(state.models, picked) : ''
   )
 
   const reading = usage && tightestWindow(usage, name, now)
