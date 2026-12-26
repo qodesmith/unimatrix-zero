@@ -1,8 +1,6 @@
 import type {ProviderStatus} from '@uz/contract/providers'
 
-import {useSelector} from '@tanstack/react-store'
-
-import {useConnectionsStore} from './use-connections'
+import {useConnectionsState} from './use-connections'
 
 export type KnownCapabilities = Pick<ProviderStatus, 'provider'> & {
   capabilities: NonNullable<ProviderStatus['capabilities']>
@@ -17,7 +15,5 @@ export function knownCapabilities(
 }
 
 export function useProviderCapabilities(): KnownCapabilities[] {
-  return knownCapabilities(
-    useSelector(useConnectionsStore(), state => state.statuses)
-  )
+  return knownCapabilities(useConnectionsState(state => state.statuses))
 }

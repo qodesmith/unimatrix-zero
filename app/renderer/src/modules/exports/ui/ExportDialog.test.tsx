@@ -15,7 +15,7 @@ const REPLY = '00000000-0000-4000-8000-000000000002'
 
 type Save = CommandOutcome<'export.save'>
 
-function fakeMain(saves: Save[] = []) {
+function fakeMain(saves: Save[] = [], body = '') {
   const sent: Command[] = []
 
   async function send(
@@ -32,7 +32,7 @@ function fakeMain(saves: Save[] = []) {
     }
 
     const {format, includeSystemPrompt} = command
-    const markdown = `# ${format.kind}${includeSystemPrompt ? ' with System prompt' : ''}\n`
+    const markdown = `# ${format.kind}${includeSystemPrompt ? ' with System prompt' : ''}\n${body}`
 
     return {
       ok: true,
@@ -168,6 +168,41 @@ it('copies a Thread’s Markdown, with the System prompt once it’s ticked', as
     format: {kind: 'thread', replyId: REPLY},
     includeSystemPrompt: true,
   })
+})
+
+it('previews only the start of a long file, saying so, and copies all of it', async () => {
+  const written = fakeClipboard()
+  const body = 'A line of the Thread.\n'.repeat(5000)
+  fakeMain([], body)
+  await renderDialog({kind: 'thread', replyId: REPLY})
+
+  await expect
+    .element(
+      preview().getByText(
+        'This shows only the start of a long file. Copy and Save include all of it.'
+      )
+    )
+    .toBeVisible()
+  const drawn = preview().element().querySelector('pre')?.textContent ?? ''
+  expect(drawn.length).toBeLessThan(body.length)
+
+  await page.getByRole('button', {name: 'Copy'}).click()
+
+  await expect.poll(() => written).toEqual([`# thread\n${body}`])
+})
+
+it('says a folder’s long first file is saved whole', async () => {
+  fakeMain([], 'A line of the Thread.\n'.repeat(5000))
+  await renderDialog({kind: 'tree', treeName: 'Lisbon trip'})
+  await page.getByText('One file per Thread').click()
+
+  await expect
+    .element(
+      preview().getByText(
+        'This shows only the start of a long file. Save to folder includes all of it.'
+      )
+    )
+    .toBeVisible()
 })
 
 it('stays open when the user cancels the picker, and shows why a save failed', async () => {

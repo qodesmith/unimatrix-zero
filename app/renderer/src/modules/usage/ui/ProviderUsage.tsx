@@ -1,13 +1,13 @@
 import type {ProviderId} from '@uz/contract/providers'
 
-import {useConnections} from '#modules/connections/main'
+import {useConnectionsState} from '#modules/connections/main'
 import {useId} from 'react'
 
 import {Freshness} from './Freshness'
 import {WindowList} from './WindowList'
 
 export function ProviderUsage({provider}: {provider: ProviderId}) {
-  const {state} = useConnections()
+  const usage = useConnectionsState(state => state.usage[provider])
   const headingId = useId()
 
   return (
@@ -18,7 +18,7 @@ export function ProviderUsage({provider}: {provider: ProviderId}) {
         </h3>
         <Freshness provider={provider} />
       </div>
-      <WindowList usage={state.usage[provider]} countdowns />
+      <WindowList usage={usage} countdowns />
     </section>
   )
 }

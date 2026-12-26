@@ -1,4 +1,3 @@
-import type {Draft, DraftKey} from './drafts'
 import type {TreeIndex} from './tree'
 import type {Reply} from '@uz/contract/turns'
 
@@ -31,8 +30,6 @@ export interface CanvasState {
   toggleExpanded: (turnId: string) => void
   collapsedReplyIds: ReadonlySet<string>
   toggleCollapsed: (replyId: string) => void
-  drafts: ReadonlyMap<DraftKey, Draft>
-  setDraft: (at: DraftKey, draft: Draft) => void
   limitTurnHeight: boolean
   contextSizeMeter: boolean
 }

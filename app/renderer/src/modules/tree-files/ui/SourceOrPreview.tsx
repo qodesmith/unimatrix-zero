@@ -11,7 +11,7 @@ interface SourceOrPreviewProps {
 }
 
 export function SourceOrPreview({source, preview}: SourceOrPreviewProps) {
-  const {openFilesAs} = useSettings()
+  const openFilesAs = useSettings(settings => settings.openFilesAs)
   const [shown, setShown] = useState(openFilesAs)
 
   return (

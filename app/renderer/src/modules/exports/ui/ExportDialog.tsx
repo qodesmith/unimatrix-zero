@@ -24,6 +24,7 @@ import {Label} from '#shadcn/ui/label'
 import {RadioGroup, RadioGroupItem} from '#shadcn/ui/radio-group'
 import {useId, useState} from 'react'
 
+import {previewOf} from '../export-preview'
 import {useExportPreview, useExportSave} from '../use-export'
 
 const TREE_FORMATS = [
@@ -172,6 +173,7 @@ function Preview({preview}: {preview: ReturnType<typeof useExportPreview>}) {
 
   const {folder, files} = preview.data
   const [first] = files
+  const shown = previewOf(first.markdown)
 
   return (
     <section aria-label="Preview" className="flex min-h-0 flex-col gap-2">
@@ -181,8 +183,15 @@ function Preview({preview}: {preview: ReturnType<typeof useExportPreview>}) {
           : `${files.length} files in a folder named “${folder}”. The first: ${first.name}`}
       </p>
       <pre className="min-h-0 flex-1 overflow-auto rounded-md border bg-muted p-3 text-xs whitespace-pre-wrap">
-        {first.markdown}
+        {shown}
       </pre>
+      {shown.length < first.markdown.length && (
+        <p className="text-sm text-muted-foreground">
+          {folder === null
+            ? 'This shows only the start of a long file. Copy and Save include all of it.'
+            : 'This shows only the start of a long file. Save to folder includes all of it.'}
+        </p>
+      )}
     </section>
   )
 }

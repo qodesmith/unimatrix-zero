@@ -1,4 +1,5 @@
 /// <reference types="@vitest/browser-playwright" />
+import type {Rendered} from '#modules/test-renders/main'
 import type {Attachment} from '@uz/contract/attachments'
 import type {Bridge} from '@uz/contract/bridge'
 import type {Command} from '@uz/contract/commands'
@@ -28,7 +29,7 @@ import {DEFAULT_SETTINGS} from '@uz/contract/settings'
 import {PRESETS} from '@uz/contract/system-prompts'
 import {BUILT_IN_THEMES} from '@uz/contract/theme'
 import {useLayoutEffect, useState} from 'react'
-import {expect, it, onTestFinished, vi} from 'vitest'
+import {describe, expect, it, onTestFinished, vi} from 'vitest'
 import {render} from 'vitest-browser-react'
 import {cdp, page, userEvent} from 'vitest/browser'
 
@@ -3861,4 +3862,208 @@ it('shows a finished Reply’s one Subagent as a chip on its Exchange card', asy
   await expect
     .element(nodeOf('Reply one').getByRole('button', {name: '1 subagent'}))
     .toBeVisible()
+})
+
+const {hasBeenCalled, rendersDuring} = await vi.hoisted(
+  async () => import('#modules/test-renders/main')
+)
+
+type TurnOf = (props: Rendered['props']) => string | null | undefined
+
+/** So a renamed component fails here, not passes as one that never renders. */
+function assertKnown(name: string) {
+  if (!hasBeenCalled(name)) {
+    throw new Error(`React never called a component named ${name}.`)
+  }
+}
+
+/** Whether the canvas itself was rendered, and which Turns' parts were. */
+async function turnsRenderedBy(act: () => Promise<void>) {
+  const renders = await rendersDuring(async () => {
+    await act()
+    await new Promise(requestAnimationFrame)
+    await reactCaughtUp()
+  })
+
+  function turns(idOf: Record<string, TurnOf>) {
+    Object.keys(idOf).forEach(assertKnown)
+
+    const found = renders.flatMap(({name, props}) => {
+      const id = idOf[name]?.(props)
+
+      return id === undefined ? [] : [id]
+    })
+
+    return [...new Set(found)]
+  }
+
+  assertKnown('TreeCanvas')
+
+  return {
+    canvas: renders.some(({name}) => name === 'TreeCanvas'),
+    boxes: turns({NodeWrapper: ({id}) => id, ReplyNode: ({id}) => id}),
+    content: turns({ReplyView: ({reply: shown}) => shown?.id}),
+    inputs: turns({
+      ReplyInput: ({reply: above}) => above?.id,
+      PromptInput: ({parentReplyId}) => parentReplyId,
+    }),
+  }
+}
+
+async function renderStreaming(settings: Partial<Settings> = {}) {
+  const tree = forkedTree()
+  const newest = tree.replies.at(-1)
+
+  if (newest) newest.status = 'streaming'
+
+  const {main} = await renderCanvas({...tree, settings})
+
+  await expect.element(page.getByText('Reply four')).toBeVisible()
+
+  function write(delta: string) {
+    main.publish({treeId, replyId: uuid(15), type: 'TEXT_DELTA', delta})
+  }
+
+  write('Streamed')
+  await expect.element(canvas().getByText('Streamed')).toBeVisible()
+  await hoverAway()
+  await settledViewport()
+
+  return write
+}
+
+describe('what React renders', () => {
+  it('renders only the Input typed in, and no Reply’s content', async () => {
+    await renderCanvas(forkedTree())
+    await expect.element(page.getByText('Reply five')).toBeVisible()
+    await inputUnder('Reply three').fill('A')
+    await hoverAway()
+    await settledViewport()
+
+    const rendered = await turnsRenderedBy(async () => {
+      await userEvent.keyboard(' thought')
+    })
+
+    await expect.element(inputUnder('Reply three')).toHaveValue('A thought')
+    expect(rendered).toEqual({
+      canvas: false,
+      boxes: [],
+      content: [],
+      inputs: [uuid(13)],
+    })
+  })
+
+  it('renders only the content of the Reply being written for a streamed word', async () => {
+    const write = await renderStreaming()
+
+    const rendered = await turnsRenderedBy(async () => {
+      write(' word')
+      await expect.element(canvas().getByText('Streamed word')).toBeVisible()
+    })
+
+    expect(rendered).toEqual({
+      canvas: false,
+      boxes: [],
+      content: [uuid(15)],
+      inputs: [],
+    })
+  })
+
+  it('renders no other Reply when a streaming one grows', async () => {
+    const write = await renderStreaming()
+    const before = nodeOf('Streamed').element().getBoundingClientRect().height
+
+    const rendered = await turnsRenderedBy(async () => {
+      write('\n\nTwo\n\nThree')
+      await expect
+        .poll(() => nodeOf('Streamed').element().getBoundingClientRect().height)
+        .toBeGreaterThan(before)
+      await settledViewport()
+    })
+
+    expect(rendered).toEqual({
+      canvas: false,
+      boxes: [uuid(15)],
+      content: [uuid(15)],
+      inputs: [],
+    })
+  })
+
+  it('renders only the boxes whose Thread highlight changed when one is hovered, and no Reply’s content', async () => {
+    await renderCanvas(forkedTree())
+    await expect.element(page.getByText('Reply five')).toBeVisible()
+    await hoverAway()
+    await settledViewport()
+
+    const rendered = await turnsRenderedBy(async () => {
+      await page.getByText('Prompt three').hover()
+      await expect.poll(highlightedEdges).toContain(edge(11, 3))
+    })
+
+    expect(rendered).toMatchObject({
+      boxes: [uuid(12)],
+      content: [],
+      inputs: [uuid(12)],
+    })
+  })
+
+  it('renders no Input when the sidebar, a Provider nobody picked or a program’s download changes', async () => {
+    const {main} = await renderCanvas(forkedTree())
+    await expect.element(page.getByText('Reply five')).toBeVisible()
+    await hoverAway()
+    await settledViewport()
+
+    const rendered = await turnsRenderedBy(async () => {
+      main.publish({
+        type: 'LAYOUT_CHANGED',
+        layout: {...DEFAULT_LAYOUT, sidebarOpen: false},
+      })
+      main.publish({
+        type: 'USAGE_UPDATED',
+        provider: 'chatgpt',
+        usage: {
+          readable: true,
+          windows: [],
+          onCredits: false,
+          updatedAt: createdAt,
+        },
+      })
+
+      for (const status of PROVIDERS) {
+        main.publish({
+          type: 'PROVIDER_STATUS',
+          ...status,
+          program: {
+            state: 'downloading',
+            progress: {receivedBytes: 512, totalBytes: 1024},
+          },
+        })
+      }
+
+      await reactCaughtUp()
+    })
+
+    expect(rendered).toEqual({
+      canvas: false,
+      boxes: [],
+      content: [],
+      inputs: [],
+    })
+  })
+
+  it('renders no box’s content when a box beside it grows and moves it', async () => {
+    const write = await renderStreaming({canvasOrientation: 'horizontal'})
+
+    const rendered = await turnsRenderedBy(async () => {
+      write('\n\nTwo\n\nThree')
+      await expect
+        .element(canvas().getByText('Three', {exact: true}))
+        .toBeVisible()
+      await settledViewport()
+    })
+
+    expect(rendered.boxes).toContain(uuid(3))
+    expect(rendered.content).toEqual([uuid(15)])
+    expect(rendered.inputs).toEqual([])
+  })
 })

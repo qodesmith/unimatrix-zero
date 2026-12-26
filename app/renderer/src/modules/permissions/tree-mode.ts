@@ -10,7 +10,7 @@ import {useSandboxNotice} from './use-sandbox-notice'
 export type TreeModeChoice = PermissionMode | 'global'
 
 export function useTreeMode(treeId: string, ownMode: PermissionMode | null) {
-  const {permissionMode: globalMode} = useSettings()
+  const globalMode = useSettings(settings => settings.permissionMode)
   const command = useCommand()
   const sandbox = useSandboxNotice()
 

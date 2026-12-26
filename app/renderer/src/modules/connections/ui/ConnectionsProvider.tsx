@@ -11,10 +11,6 @@ import {createSignInAgainStore, SignInAgainContext} from '../sign-in-again'
 import {ConnectionsStoreContext} from '../use-connections'
 import {SignInAgainDialog} from './SignInAgainDialog'
 
-/**
- * Each subscription makes main send a `SNAPSHOT`, which every listener takes as
- * a fresh start.
- */
 export function ConnectionsProvider({children}: {children: ReactNode}) {
   // oxlint-disable-next-line react/hook-use-state -- created once and never replaced
   const [store] = useState(createConnectionsStore)

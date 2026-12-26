@@ -1,7 +1,12 @@
 import type {Prompt, Reply} from '@uz/contract/turns'
 import type {Ref} from 'react'
 
-import {FailedChip, ReplyView, UserEdit, useReply} from '#modules/turns/main'
+import {
+  FailedChip,
+  ReplyView,
+  UserEdit,
+  useReplyStatus,
+} from '#modules/turns/main'
 import {Bubble, BubbleContent} from '#shadcn/ui/bubble'
 import {Message, MessageContent} from '#shadcn/ui/message'
 import {Sheet, SheetContent} from '#shadcn/ui/sheet'
@@ -12,7 +17,7 @@ import {useEffect, useLayoutEffect, useRef, useState} from 'react'
 import {atBottom} from '../at-bottom'
 import {useCanvas} from '../canvas-context'
 import {filePreviewOpen} from '../dialog-open'
-import {EMPTY_DRAFT} from '../drafts'
+import {useDraft} from '../drafts-store'
 import {pathTo} from '../tree'
 import {CopyButton, ReplyCopyButton} from './CopyButton'
 import {PromptInput} from './PromptInput'
@@ -54,7 +59,7 @@ export function ChatSlideout({
   const opener = useRef<HTMLElement | null>(null)
   const pinned = useRef(true)
 
-  const {status} = useReply(end)
+  const status = useReplyStatus(end)
   const failed = status === 'failed'
   const thread = pathTo(index, end.id)
 
@@ -261,7 +266,7 @@ function ChatPrompt({prompt, threadEnd}: {prompt: Prompt; threadEnd?: Reply}) {
 }
 
 function ChatReply({reply}: {reply: Reply}) {
-  const {status} = useReply(reply)
+  const status = useReplyStatus(reply)
   const {subagentsOpenReplyIds, setSubagentsOpen} = useCanvas()
 
   return (
@@ -312,13 +317,13 @@ interface ChatInputProps {
 }
 
 function ChatInput({ref, parentReplyId, onFocus, onSent}: ChatInputProps) {
-  const {treeId, index, drafts, setDraft} = useCanvas()
+  const {treeId, index} = useCanvas()
+  const {draft, setDraft} = useDraft(parentReplyId)
 
   const attached =
     parentReplyId === null ? null : index.replyById.get(parentReplyId)
 
-  const live = useReply(attached ?? null)
-  const streaming = live?.status === 'streaming'
+  const streaming = useReplyStatus(attached ?? null) === 'streaming'
 
   return (
     <footer className="shrink-0 border-t border-border">
@@ -334,8 +339,8 @@ function ChatInput({ref, parentReplyId, onFocus, onSent}: ChatInputProps) {
           }
           onFocus={onFocus}
           onSent={onSent}
-          draft={drafts.get(parentReplyId) ?? EMPTY_DRAFT}
-          onDraftChange={draft => setDraft(parentReplyId, draft)}
+          draft={draft}
+          onDraftChange={setDraft}
         />
       </div>
     </footer>

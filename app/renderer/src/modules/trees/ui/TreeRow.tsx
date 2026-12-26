@@ -213,7 +213,7 @@ export function TreeRow({
         onOpenChange={setSummarizing}
         treeId={tree.id}
         target={{kind: 'tree'}}
-        title={treeSummaryTitle(treeName(tree))}
+        titleOf={() => treeSummaryTitle(treeName(tree))}
       />
     </SidebarMenuItem>
   )

@@ -4,9 +4,7 @@ import type {
   SandboxAvailability,
 } from '@uz/contract/providers'
 
-import {useSelector} from '@tanstack/react-store'
-
-import {useConnectionsStore} from './use-connections'
+import {useConnectionsState} from './use-connections'
 
 export interface Unsandboxed {
   provider: ProviderId
@@ -19,8 +17,19 @@ export function unsandboxed(statuses: readonly ProviderStatus[]) {
   )
 }
 
+function sameUnsandboxed(a: readonly Unsandboxed[], b: readonly Unsandboxed[]) {
+  return (
+    a.length === b.length &&
+    a.every(
+      ({provider, reason}, at) =>
+        b[at]?.provider === provider && b[at].reason === reason
+    )
+  )
+}
+
 export function useUnsandboxed(): Unsandboxed[] {
-  return unsandboxed(
-    useSelector(useConnectionsStore(), state => state.statuses)
+  return useConnectionsState(
+    state => unsandboxed(state.statuses),
+    sameUnsandboxed
   )
 }

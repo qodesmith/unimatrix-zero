@@ -64,7 +64,7 @@ function headerShare(
 export function SidebarSections(
   props: Record<SidebarSectionId, SectionContent>
 ) {
-  const {sidebarSections: sections} = useLayout()
+  const sections = useLayout(layout => layout.sidebarSections)
   const updateLayout = useUpdateLayout()
   const groupRef = useGroupRef()
   const groupElement = useRef<HTMLDivElement>(null)

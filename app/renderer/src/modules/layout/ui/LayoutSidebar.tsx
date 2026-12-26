@@ -30,12 +30,12 @@ interface LayoutSidebarProps {
 }
 
 export function LayoutSidebar({sidebar, children}: LayoutSidebarProps) {
-  const layout = useLayout()
+  const open = useLayout(layout => layout.sidebarOpen)
+  const width = useLayout(layout => layout.sidebarWidth)
   const updateLayout = useUpdateLayout()
   const panelRef = usePanelRef()
   const groupElement = useRef<HTMLDivElement>(null)
-  const wasOpen = useRef(layout.sidebarOpen)
-  const {sidebarOpen: open, sidebarWidth: width} = layout
+  const wasOpen = useRef(open)
 
   const style: CSSProperties & Record<'--sidebar-width', string> = {
     '--sidebar-width': `${width}px`,

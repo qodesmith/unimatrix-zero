@@ -7,14 +7,18 @@ export function treeSummaryTitle(treeName: string) {
 }
 
 function shortened(line: string) {
-  const characters = Array.from(
-    new Intl.Segmenter().segment(line),
-    ({segment}) => segment
-  )
+  let characters = 0
 
-  return characters.length > TITLE_CHARACTERS_MAX
-    ? `${characters.slice(0, TITLE_CHARACTERS_MAX).join('').trimEnd()}…`
-    : line
+  // One at a time, since the line can be a whole pasted file.
+  for (const {index} of new Intl.Segmenter().segment(line)) {
+    if (characters === TITLE_CHARACTERS_MAX) {
+      return `${line.slice(0, index).trimEnd()}…`
+    }
+
+    characters++
+  }
+
+  return line
 }
 
 export function threadSummaryTitle(

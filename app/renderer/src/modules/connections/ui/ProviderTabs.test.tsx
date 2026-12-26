@@ -12,7 +12,7 @@ import {expect, it} from 'vitest'
 import {render} from 'vitest-browser-react'
 import {page} from 'vitest/browser'
 
-import {ConnectionsProvider, ProviderTabs, useConnections} from '../main'
+import {ConnectionsProvider, ProviderTabs} from '../main'
 
 const account = {email: 'sam@example.com', plan: 'Max'}
 
@@ -41,13 +41,7 @@ interface FakeMainOptions {
 }
 
 function Tabs() {
-  return (
-    <ProviderTabs
-      connections={useConnections()}
-      providerSettings={() => null}
-      usage={() => null}
-    />
-  )
+  return <ProviderTabs providerSettings={() => null} usage={() => null} />
 }
 
 async function renderTabs(

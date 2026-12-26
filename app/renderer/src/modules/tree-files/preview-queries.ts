@@ -1,3 +1,4 @@
+import type {TextStart} from './text-start'
 import type {FileAt} from './tree-files-store'
 import type {TreeFile} from '@uz/contract/tree-files'
 
@@ -7,6 +8,7 @@ import {treeFileUrl} from '@uz/contract/tree-files'
 import {use, useEffect} from 'react'
 
 import {PdfOpener} from './pdf'
+import {textStart} from './text-start'
 import {treeFilesKey} from './tree-files-store'
 
 export const TEXT_PREVIEW_BYTES = 256 * 1024
@@ -31,11 +33,6 @@ export function useTreeFileDetails(at: FileAt, file: TreeFile) {
   })
 }
 
-export interface TextStart {
-  text: string
-  shownSize: number
-}
-
 async function readStart(file: TreeFile): Promise<TextStart> {
   const response = await fetch(treeFileUrl(file.id), {
     headers: {Range: `bytes=0-${TEXT_PREVIEW_BYTES - 1}`},
@@ -48,11 +45,9 @@ async function readStart(file: TreeFile): Promise<TextStart> {
     TEXT_PREVIEW_BYTES
   )
 
-  const cut = file.size > bytes.length
-  const end = cut ? bytes.lastIndexOf(0x0a) : -1
-  const shown = end === -1 ? bytes : bytes.subarray(0, end)
+  if (file.size > bytes.length) return textStart(bytes, TEXT_PREVIEW_BYTES)
 
-  return {text: new TextDecoder().decode(shown), shownSize: shown.length}
+  return {text: new TextDecoder().decode(bytes), shownSize: bytes.length}
 }
 
 export function useTextStart(at: FileAt, file: TreeFile) {
@@ -81,7 +76,7 @@ export function usePdf(file: TreeFile) {
 
   const query = useQuery({
     queryKey: ['tree-file-pdf', file.id],
-    queryFn: async () => openPdf(treeFileUrl(file.id)),
+    queryFn: async ({signal}) => openPdf(treeFileUrl(file.id), signal),
     gcTime: 0,
     staleTime: Number.POSITIVE_INFINITY,
     retry: false,

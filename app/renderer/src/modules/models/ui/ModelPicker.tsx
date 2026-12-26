@@ -1,7 +1,7 @@
 import type {ModelPick, WantedModel} from '../pick-model'
 import type {Ref} from 'react'
 
-import {ProviderMark, useConnections} from '#modules/connections/main'
+import {ProviderMark, useConnectionActions} from '#modules/connections/main'
 import {InputGroupButton} from '#shadcn/ui/input-group'
 import {
   Select,
@@ -34,7 +34,7 @@ export function ModelPicker({
   className,
   triggerRef,
 }: ModelPickerProps) {
-  const {openSignInAgain} = useConnections()
+  const {openSignInAgain} = useConnectionActions()
   const {selected, groups, signInAgain} = pick
 
   return (
