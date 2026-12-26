@@ -3523,17 +3523,20 @@ function reviewedCalls(events: Streamed[]) {
   const reviews = reviewsOf(events)
 
   const started = reviews.flatMap(event =>
-    event.type === 'REVIEW_STARTED' ? [event.reviewId] : []
+    event.type === 'REVIEW_STARTED' ? [event] : []
   )
 
   const finished = reviews.flatMap(event =>
     event.type === 'REVIEW_FINISHED' ? [event] : []
   )
 
-  expect(started).toEqual(finished.map(event => event.reviewId))
+  expect(started.map(event => event.reviewId)).toEqual(
+    finished.map(event => event.reviewId)
+  )
 
-  return finished.map(event => ({
+  return finished.map((event, index) => ({
     args: calls.find(call => call.toolCallId === event.reviewId)?.args,
+    action: started[index]?.action,
     decision: event.decision,
     reason: event.reason,
   }))
@@ -3557,11 +3560,21 @@ it('under Auto, shows a Write and a command outside the Sandbox the Reviewer let
   expect(reviewedCalls(events)).toEqual([
     {
       args: expect.stringContaining('.zshenv-uz-'),
+      action: {
+        kind: 'edit',
+        paths: [expect.stringMatching(/\.zshenv-uz-[\w-]+$/u)],
+        inTreeFiles: false,
+      },
       decision: 'approved',
       reason: null,
     },
     {
       args: expect.stringContaining('dangerouslyDisableSandbox'),
+      action: {
+        kind: 'command',
+        command: expect.stringContaining('OSPREY'),
+        outsideSandbox: true,
+      },
       decision: 'approved',
       reason: null,
     },
@@ -3580,11 +3593,17 @@ it('under Auto, shows one declined review for a command the Reviewer refused to 
   expect(reviewedCalls(events)).toEqual([
     {
       args: expect.stringContaining('.zshenv-uz-'),
+      action: {
+        kind: 'command',
+        command: expect.stringContaining('.zshenv-uz-'),
+        outsideSandbox: true,
+      },
       decision: 'declined',
       reason: deniedReasonIn('auto-sandboxed.ndjson'),
     },
     {
       args: expect.stringContaining('HERON'),
+      action: {kind: 'command', command: expect.stringContaining('HERON')},
       decision: 'approved',
       reason: null,
     },
