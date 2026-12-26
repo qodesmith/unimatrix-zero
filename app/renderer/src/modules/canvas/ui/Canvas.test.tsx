@@ -1469,6 +1469,31 @@ it('counts the Replies being written and the failed ones, and jumps to them', as
   await expect.poll(viewport).not.toBe(before)
 })
 
+function rootInputBox() {
+  const form = page
+    .getByRole('textbox', {name: 'Prompt'})
+    .element()
+    .closest('form')
+
+  if (!form) throw new Error('The Input is not drawn')
+
+  return form.getBoundingClientRect()
+}
+
+async function expectRootPromptAt(before: DOMRect) {
+  await expect.element(canvas().getByText('Hello?')).toBeVisible()
+  await expect.element(canvas().getByText('Writing…')).toBeVisible()
+  const held = await settledViewport()
+
+  // Centering can land the Input on a half pixel the canvas rounds away.
+  const placed = nodeOf('Hello?').element().getBoundingClientRect()
+  expect(Math.abs(placed.left - before.left)).toBeLessThanOrEqual(0.5)
+  expect(Math.abs(placed.top - before.top)).toBeLessThanOrEqual(0.5)
+  expect(Math.abs(placed.width - before.width)).toBeLessThanOrEqual(0.5)
+
+  return held
+}
+
 it.each([
   {pane: 'wide', width: 1280},
   {pane: 'narrow', width: 464},
@@ -1480,9 +1505,7 @@ it.each([
     const {main} = await renderCanvas({prompts: [], replies: []})
     const input = page.getByRole('textbox', {name: 'Prompt'})
     await expect.element(input).toBeVisible()
-    const before = input.element().closest('form')?.getBoundingClientRect()
-
-    if (!before) throw new Error('The Input is not drawn')
+    const before = rootInputBox()
 
     const stop = samplePainted()
     await input.fill('Hello?')
@@ -1490,15 +1513,8 @@ it.each([
     await expect
       .poll(() => main.sent.filter(command => command.type === 'prompt.send'))
       .toEqual([expect.objectContaining({parentReplyId: null, text: 'Hello?'})])
-    await expect.element(canvas().getByText('Hello?')).toBeVisible()
-    await expect.element(canvas().getByText('Writing…')).toBeVisible()
-    const held = await settledViewport()
 
-    // Centering can land the Input on a half pixel the canvas rounds away.
-    const placed = nodeOf('Hello?').element().getBoundingClientRect()
-    expect(Math.abs(placed.left - before.left)).toBeLessThanOrEqual(0.5)
-    expect(Math.abs(placed.top - before.top)).toBeLessThanOrEqual(0.5)
-    expect(Math.abs(placed.width - before.width)).toBeLessThanOrEqual(0.5)
+    const held = await expectRootPromptAt(before)
     expect(stop()).toEqual([held])
   }
 )
@@ -1528,28 +1544,6 @@ function holdBackEmptyTreeObserver() {
   return () => held
 }
 
-function rootInputBox() {
-  const form = page
-    .getByRole('textbox', {name: 'Prompt'})
-    .element()
-    .closest('form')
-
-  if (!form) throw new Error('The Input is not drawn')
-
-  return form.getBoundingClientRect()
-}
-
-async function expectRootPromptAt(before: DOMRect, text: string) {
-  await expect.element(canvas().getByText(text)).toBeVisible()
-  await expect.element(canvas().getByText('Writing…')).toBeVisible()
-  await settledViewport()
-
-  const placed = nodeOf(text).element().getBoundingClientRect()
-  expect(Math.abs(placed.left - before.left)).toBeLessThanOrEqual(0.5)
-  expect(Math.abs(placed.top - before.top)).toBeLessThanOrEqual(0.5)
-  expect(Math.abs(placed.width - before.width)).toBeLessThanOrEqual(0.5)
-}
-
 it.each([
   {pane: 'wide', width: 1280},
   {pane: 'narrow', width: 464},
@@ -1568,7 +1562,7 @@ it.each([
     await input.fill('Hello?')
     await userEvent.keyboard('{Enter}')
 
-    await expectRootPromptAt(before, 'Hello?')
+    await expectRootPromptAt(before)
   }
 )
 
