@@ -10,7 +10,7 @@ import {
   summaryPrompt,
   summaryPromptSetting,
 } from '@uz/contract/summaries'
-import {useId, useState} from 'react'
+import {useId, useRef, useState} from 'react'
 
 import {useSettings, useUpdateSettings} from '../use-settings'
 import {Group} from './Controls'
@@ -59,15 +59,19 @@ function SummaryPromptField({kind, saved, isDefault}: SummaryPromptFieldProps) {
   // Null while the field shows what is saved.
   const [typed, setTyped] = useState<string | null>(null)
   const [refusal, setRefusal] = useState<string | null>(null)
+  const newestSave = useRef(0)
   const trimmed = (typed ?? saved).trim()
 
   async function save(text: string | null) {
     const before = typed
+    const sequence = ++newestSave.current
     setRefusal(null)
 
     if (text === null) setTyped(null)
 
     const outcome = await update(changeOf(kind, text))
+
+    if (sequence !== newestSave.current) return
 
     if (outcome.ok) {
       setTyped(current => (current === before ? null : current))

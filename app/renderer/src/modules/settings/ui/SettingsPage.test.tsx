@@ -244,6 +244,43 @@ it('keeps a Summary prompt main refused to save in its field, saying why, and sa
   ])
 })
 
+it('says nothing of a Summary prompt’s refused save once a newer one is saved', async () => {
+  const main = await renderSettings()
+  const refused = Promise.withResolvers<void>()
+  let saves = 0
+
+  globalThis.window.uz = {
+    ...main,
+    send: (async (command: Command) => {
+      if (++saves > 1) return main.send(command)
+
+      await refused.promise
+
+      return {
+        ok: false,
+        error: {code: 'handler-failed', message: 'The disk is full.'},
+      }
+    }) as Bridge['send'],
+  }
+  await sections().getByRole('button', {name: 'Chat'}).click()
+
+  const group = page.getByRole('group', {name: 'Summary prompts'})
+  const thread = group.getByRole('textbox', {name: 'Thread summary'})
+  const save = group.getByRole('button', {name: 'Save'}).first()
+  await thread.fill('Three bullets.')
+  await save.click()
+  await thread.fill('Two bullets.')
+  await save.click()
+  await expect.poll(() => main.sent).toHaveLength(1)
+
+  refused.resolve()
+  await new Promise(requestAnimationFrame)
+  await new Promise(requestAnimationFrame)
+
+  await expect.element(thread).toHaveValue('Two bullets.')
+  expect(group.getByRole('alert').query()).toBeNull()
+})
+
 function themeFile(theme: Theme) {
   return new File([JSON.stringify(theme)], 'theme.json', {
     type: 'application/json',
