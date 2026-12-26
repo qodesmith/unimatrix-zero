@@ -129,9 +129,23 @@
               <li>
                 Windows says <b>Windows protected your PC</b>. Click
                 <b>More info</b>.
+                <img
+                  src="/first-launch/windows-more-info.png"
+                  width="320"
+                  height="300"
+                  loading="lazy"
+                  alt="The message Windows protected your PC, with the link More info under its text."
+                />
               </li>
               <li>
                 Click <b>Run anyway</b>. The app installs and opens by itself.
+                <img
+                  src="/first-launch/windows-run-anyway.png"
+                  width="320"
+                  height="300"
+                  loading="lazy"
+                  alt="The same message after More info, with the button Run anyway at the bottom."
+                />
               </li>
             </ol>
             <p>
@@ -176,18 +190,43 @@
 
       <section id="windows-wont-open-it">
         <h2>Windows won’t open it?</h2>
-        SAC
+        <p>
+          Some Windows 11 computers have <b>Smart App Control</b> on. It blocks
+          every app like this one, and it can’t make an exception for a single
+          app. To use Unimatrix Zero, you have to turn it off:
+        </p>
+        <ol>
+          <li>
+            Open <b>Settings</b>, and search it for <b>Windows Security</b>.
+          </li>
+          <li>
+            Click <b>App &amp; browser control</b>, then
+            <b>Smart App Control settings</b>.
+          </li>
+          <li>Choose <b>Off</b>, and open the file you downloaded again.</li>
+        </ol>
+        <p>
+          Smart App Control protects your computer from every unknown app, not
+          only this one, so turn it off only if you’re comfortable without it.
+          With recent Windows updates you can usually turn it back on later. On
+          some computers that takes a reset of Windows:
+          <a
+            href="https://support.microsoft.com/en-us/windows/security/threat-malware-protection/smart-app-control-frequently-asked-questions"
+            >Microsoft explains when</a
+          >.
+        </p>
       </section>
 
       <section id="terminal">
         <h2>Using a terminal?</h2>
         <p>
-          On a Mac or on Linux, one command installs Unimatrix Zero without the
-          steps above. It checks the download first, and running it again
-          installs the newest version.
+          One command installs Unimatrix Zero without the steps above. It checks
+          the download first, and running it again installs the newest version.
         </p>
         <h3>On a Mac</h3>
         <pre><code>curl -fsSL https://unimatrixzero.dev/install.sh | sh</code></pre>
+        <h3>On Windows, in PowerShell</h3>
+        <pre><code>irm https://unimatrixzero.dev/install.ps1 | iex</code></pre>
         <h3>On Linux</h3>
         <pre><code>wget -qO- https://unimatrixzero.dev/install.sh | sh</code></pre>
         <p>

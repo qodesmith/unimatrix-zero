@@ -1,0 +1,78 @@
+# Installs Unimatrix Zero on Windows:
+#   irm https://unimatrixzero.dev/install.ps1 | iex
+# ASCII only: Windows PowerShell 5.1 garbles anything else it reads from the web.
+
+function Install-UnimatrixZero {
+  $ErrorActionPreference = 'Stop'
+  # Its progress bar makes Windows PowerShell download many times slower.
+  $ProgressPreference = 'SilentlyContinue'
+
+  $site = 'https://unimatrixzero.dev'
+  $releases = 'https://github.com/qodesmith/unimatrix-zero/releases/download'
+  $name = 'unimatrix-zero-win-x64.exe'
+  $notReady = 'Unimatrix Zero isn''t ready to download yet. Try again later.'
+
+  try {
+    $manifest = Invoke-RestMethod -UseBasicParsing "$site/manifest.json"
+  } catch {
+    $response = $_.Exception.Response
+
+    if ($response -and [int]$response.StatusCode -eq 404) {
+      Write-Warning $notReady
+    } else {
+      Write-Warning 'Couldn''t reach unimatrixzero.dev. Check your internet connection, then try again.'
+    }
+
+    return
+  }
+
+  $tag = $manifest.shell.tag
+  $expected = $manifest.shell.files.$name
+
+  if ($tag -notmatch '^shell-\d+$' -or -not $expected) {
+    Write-Warning $notReady
+    return
+  }
+
+  $folder = Join-Path ([IO.Path]::GetTempPath()) "unimatrix-zero-$([Guid]::NewGuid())"
+  $file = Join-Path $folder $name
+  $null = New-Item -ItemType Directory $folder
+
+  try {
+    Write-Host 'Downloading Unimatrix Zero. This can take a few minutes.'
+
+    try {
+      Invoke-WebRequest -UseBasicParsing "$releases/$tag/$name" -OutFile $file
+    } catch {
+      Write-Warning 'The download stopped before it finished. Try again.'
+      return
+    }
+
+    if ((Get-FileHash -Algorithm SHA256 $file).Hash -ne $expected) {
+      Write-Warning 'The download doesn''t match the file that was released, so nothing was installed. Try again.'
+      return
+    }
+
+    try {
+      # Not -Wait: it would also wait for the app the installer opens.
+      $installer = Start-Process $file -PassThru
+      # Without a read of Handle, ExitCode stays empty.
+      $null = $installer.Handle
+      $installer.WaitForExit()
+    } catch {
+      Write-Warning "Windows didn't open the installer. See $site/#windows-wont-open-it"
+      return
+    }
+
+    if ($installer.ExitCode -ne 0) {
+      Write-Warning 'The installer stopped before it finished. Try again.'
+      return
+    }
+
+    Write-Host 'Unimatrix Zero is installed. Open it from the Start menu.'
+  } finally {
+    Remove-Item -Recurse -Force $folder -ErrorAction SilentlyContinue
+  }
+}
+
+Install-UnimatrixZero
