@@ -3527,22 +3527,16 @@ function reviewedCalls(events: Streamed[]) {
   )
 
   const finished = reviews.flatMap(event =>
-    event.type === 'REVIEW_FINISHED' ? [event.reviewId] : []
+    event.type === 'REVIEW_FINISHED' ? [event] : []
   )
 
-  expect(started).toEqual(finished)
+  expect(started).toEqual(finished.map(event => event.reviewId))
 
-  return reviews.flatMap(event =>
-    event.type === 'REVIEW_FINISHED'
-      ? [
-          {
-            args: calls.find(call => call.toolCallId === event.reviewId)?.args,
-            decision: event.decision,
-            reason: event.reason,
-          },
-        ]
-      : []
-  )
+  return finished.map(event => ({
+    args: calls.find(call => call.toolCallId === event.reviewId)?.args,
+    decision: event.decision,
+    reason: event.reason,
+  }))
 }
 
 it('under Auto, shows a Write and a command outside the Sandbox the Reviewer let through as approved, with no reason, and nothing for a Write the mode allowed or a Read the hook allowed', async () => {
