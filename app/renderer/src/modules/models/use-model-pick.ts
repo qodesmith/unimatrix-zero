@@ -1,4 +1,4 @@
-import type {ModelPick, PickStatus, WantedModel} from './pick-model'
+import type {ModelPick, WantedModel} from './pick-model'
 import type {ProviderId} from '@uz/contract/providers'
 import type {Reply} from '@uz/contract/turns'
 
@@ -6,7 +6,7 @@ import {useConnectionsState} from '#modules/connections/main'
 import {useNow} from '#modules/now/main'
 import {modelName} from '@uz/contract/providers'
 
-import {offerFor, pickModel, wantedOf} from './pick-model'
+import {offerFor, pickModel, samePickStatuses, wantedOf} from './pick-model'
 
 const NOT_LOADED: ModelPick = {
   groups: [],
@@ -14,19 +14,6 @@ const NOT_LOADED: ModelPick = {
   notice: null,
   signInAgain: null,
   heldBecause: '',
-}
-
-/** By what a pick reads, so a download's progress picks no Model again. */
-function samePickStatuses(a: readonly PickStatus[], b: readonly PickStatus[]) {
-  return (
-    a.length === b.length &&
-    a.every(
-      ({provider, status, account}, at) =>
-        b[at]?.provider === provider &&
-        b[at].status === status &&
-        (b[at].account === null) === (account === null)
-    )
-  )
 }
 
 export function useModelPick(
