@@ -88,12 +88,16 @@ export function onWithItsName(
   skill: NamedSkill
 ): SkillOn | null {
   const keys = clashKeys(skill)
+  const byKey = entriesByKeyOf(library)
+  const holders = new Set(keys.flatMap(key => [...(byKey.get(key) ?? [])]))
+  const folders = library.folders.filter(entry => holders.has(entry))
+  const plugins = library.plugins.filter(entry => holders.has(entry))
 
   const on = [
-    ...libraryOn(library.folders, (entry, name) =>
+    ...libraryOn(folders, (entry, name) =>
       folderSkills.some(ref => ref.folderId === entry.id && ref.name === name)
     ),
-    ...libraryOn(library.plugins, (entry, name) =>
+    ...libraryOn(plugins, (entry, name) =>
       pluginSkills.some(ref => ref.pluginId === entry.id && ref.name === name)
     ),
     ...ownSkills
@@ -111,12 +115,14 @@ export function onWithItsName(
   return found ? {name: calledAs(found.skill), origin: found.origin} : null
 }
 
+const noLibrary: SkillLibrary = {folders: [], plugins: []}
+
 export function ownOnWithItsName(
   ownSkills: OwnSkillSwitch[],
   skill: NamedSkill
 ) {
   return onWithItsName(
-    {folders: [], plugins: []},
+    noLibrary,
     {folderSkills: [], pluginSkills: [], ownSkills},
     skill
   )

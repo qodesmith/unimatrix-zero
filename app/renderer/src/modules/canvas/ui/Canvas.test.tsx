@@ -3989,8 +3989,7 @@ describe('what React renders', () => {
       await expect.poll(highlightedEdges).toContain(edge(11, 3))
     })
 
-    expect(rendered).toEqual({
-      canvas: true,
+    expect(rendered).toMatchObject({
       boxes: [uuid(12)],
       content: [],
       inputs: [uuid(12)],

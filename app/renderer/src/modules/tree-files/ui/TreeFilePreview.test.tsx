@@ -212,13 +212,14 @@ function pageCanvas(number: number) {
 }
 
 it('gives back the canvas of a PDF page scrolled far away, keeping its height, and draws it again on the way back', async () => {
+  const firstPageRatio = 1.3
+  const drawnRatio = 0.5
   openPdf.mockResolvedValue({
     pageCount: 12,
-    firstPageRatio: 1.3,
-    // Each page is wider than it is tall, unlike what the first page says.
+    firstPageRatio,
     drawPage: async (_number, canvas, width) => {
       canvas.width = width
-      canvas.height = width / 2
+      canvas.height = width * drawnRatio
     },
     close: () => undefined,
   })
