@@ -1164,9 +1164,7 @@ describe('the sidebar’s width', () => {
 
     await expect.poll(sidebarRight).toBeLessThanOrEqual(0)
 
-    await cdp().send('Animation.enable')
-    await setPlaybackRate(0)
-    onTestFinished(async () => setPlaybackRate(1))
+    await freezeSlides()
     await userEvent.keyboard('{Meta>}b{/Meta}')
 
     await expect.poll(() => flexGrowTransition(sidebarPanel())).toBeDefined()
@@ -1193,6 +1191,22 @@ describe('the sidebar’s width', () => {
     await expect.poll(sidebarRight).toBeLessThanOrEqual(0)
     await userEvent.keyboard('{Meta>}b{/Meta}')
     await expect.poll(sidebarRight).toBe(290)
+    await expect
+      .poll(() => panelGroup(widthHandle()).hasAttribute('data-toggling'))
+      .toBe(false)
+
+    await drag(widthHandle(), {x: 110, y: 0})
+    expect(canvasLeft()).toBe(400)
+  })
+
+  it('follows a drag at once when its edge is pressed before it finishes sliding open', async () => {
+    await renderApp(fakeMain({layout: {sidebarOpen: false}}))
+    await expect.poll(sidebarRight).toBeLessThanOrEqual(0)
+
+    await freezeSlides()
+    await userEvent.keyboard('{Meta>}b{/Meta}')
+    await holdSlideAt(sidebarPanel(), 399.5)
+    await expect.poll(sidebarRight).toBeCloseTo(290, 0)
 
     await drag(widthHandle(), {x: 110, y: 0})
     expect(canvasLeft()).toBe(400)
@@ -1371,6 +1385,14 @@ function header(name: 'Trees' | 'Files' | 'Usage') {
   return section(name).getByRole('button', {name, exact: true})
 }
 
+function sectionPanel(name: 'Trees' | 'Files' | 'Usage') {
+  const panel = section(name).element().closest('[data-panel]')
+
+  if (!panel) throw new Error(`No ${name} panel`)
+
+  return panel
+}
+
 function dividers() {
   return sidebar()
     .getByRole('separator')
@@ -1400,6 +1422,31 @@ function flexGrowTransition(element: Element) {
 
 async function setPlaybackRate(playbackRate: number) {
   await cdp().send('Animation.setPlaybackRate', {playbackRate})
+}
+
+async function freezeSlides() {
+  await cdp().send('Animation.enable')
+  await setPlaybackRate(0)
+  onTestFinished(async () => setPlaybackRate(1))
+}
+
+function panelGroup(element: Element) {
+  const group = element.closest('[data-group]')
+
+  if (!group) throw new Error('No panel group')
+
+  return group
+}
+
+/** Moves every panel in the slide, since their sizes share one space. */
+async function holdSlideAt(panel: Element, milliseconds: number) {
+  await expect.poll(() => flexGrowTransition(panel)).toBeDefined()
+
+  for (const sibling of panelGroup(panel).children) {
+    const transition = flexGrowTransition(sibling)
+
+    if (transition) transition.currentTime = milliseconds
+  }
 }
 
 function savedSections(main: FakeMain) {
@@ -1512,6 +1559,33 @@ describe('the sidebar’s sections', () => {
       files: {size: 30, collapsed: false},
       usage: {size: 15, collapsed: false},
     })
+  })
+
+  it('follows a divider’s drag at once when it is pressed before a section finishes sliding open', async () => {
+    await renderApp(
+      fakeMain({
+        layout: {
+          sidebarSections: {
+            trees: {size: 55, collapsed: false},
+            files: {size: 30, collapsed: true},
+            usage: {size: 15, collapsed: false},
+          },
+        },
+      })
+    )
+    await expect
+      .element(header('Files'))
+      .toHaveAttribute('aria-expanded', 'false')
+
+    await freezeSlides()
+    await header('Files').click()
+    await holdSlideAt(sectionPanel('Files'), 199.5)
+    await expect.poll(() => heightOf('Files')).toBeGreaterThan(180)
+    const before = {trees: heightOf('Trees'), files: heightOf('Files')}
+
+    await drag(divider(0), {x: 0, y: -100})
+    expect(heightOf('Trees')).toBeCloseTo(before.trees - 100, 0)
+    expect(heightOf('Files')).toBeCloseTo(before.files + 100, 0)
   })
 
   it('stops each section at its minimum height', async () => {
