@@ -20,7 +20,6 @@ export function recordErrors(
   }
 
   target.addEventListener('error', event => {
-    // Chromium's ResizeObserver loop warning arrives with no error, often once a frame.
     const thrown = 'error' in event ? event.error : undefined
 
     if (thrown === null || thrown === undefined) return

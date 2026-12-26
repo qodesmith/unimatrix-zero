@@ -14,7 +14,6 @@ const radius = z.string().refine(value => {
   return (unit === 'rem' || unit === 'px') && Number(amount) <= MAX_RADIUS[unit]
 })
 
-/** CSS refuses these as a bare family name, which drops the whole stack. */
 const KEYWORD = String.raw`\s*(?:inherit|initial|unset|revert|revert-layer|default)\s*(?:,|$)`
 
 const FAMILY = String.raw`(?:'[^'\\;{}]+'|"[^"\\;{}]+"|(?!${KEYWORD})[\p{L}\d _-]+)`

@@ -29,15 +29,10 @@ export function wantedOf(
   )
 }
 
-/**
- * All a pick reads of a status. `samePickStatuses`, below, compares each field,
- * so a field added here is added there too.
- */
 export type PickStatus = Pick<ProviderStatus, 'provider' | 'status'> & {
   account: object | null
 }
 
-/** By what a pick reads, so a download's progress picks no Model again. */
 export function samePickStatuses(
   a: readonly PickStatus[],
   b: readonly PickStatus[]
@@ -76,7 +71,6 @@ export interface ModelPick {
 
 const LOADING = 'Loading Models…'
 
-/** Resolved now, so a later move of the alias or default leaves it be. */
 export function pickedFrom(provider: ProviderId, model: Model): WantedModel {
   return {provider, model: concreteOf(model), entry: model.id}
 }

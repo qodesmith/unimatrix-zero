@@ -1,4 +1,3 @@
-/** Red, green and blue from 0 to 255, alpha from 0 to 1. */
 interface Rgba {
   red: number
   green: number
@@ -67,7 +66,6 @@ function luminance(hex: string) {
   return 0.2126 * linear(red) + 0.7152 * linear(green) + 0.0722 * linear(blue)
 }
 
-/** The WCAG contrast ratio of two opaque colors. */
 export function contrast(a: string, b: string) {
   const [lighter, darker] = [luminance(a), luminance(b)].toSorted(
     (x, y) => y - x

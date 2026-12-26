@@ -11,7 +11,6 @@ export async function listenLocally(server: http.Server) {
   return `http://127.0.0.1:${port}`
 }
 
-// Above a TLS handshake, a WebSocket upgrade and a small request; below a Model request.
 const PROMPT_BYTES = 8000
 
 export async function startProxy() {
@@ -44,7 +43,6 @@ export async function startProxy() {
 
     upstream.on('data', () => {
       if (resettingStreams && sent > PROMPT_BYTES) {
-        // Lets the chunk through first, so the answer has started to flow.
         setImmediate(() => {
           client.resetAndDestroy()
           upstream.resetAndDestroy()
@@ -77,7 +75,6 @@ export async function startProxy() {
         refusing = false
       }, ms)
     },
-    // Codex can miss a reset on a reused WebSocket for 300 s, so open ones are reset too.
     resetStreams() {
       resettingStreams = true
       cutConnections()

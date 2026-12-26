@@ -34,7 +34,6 @@ export interface SessionApprovals {
   current: ReplyApprovals | null
 }
 
-/** Reads never ask, in any mode: `default` asks for one outside `cwd`. */
 const READS = 'Read|Glob|Grep'
 
 const EDITS = 'Write|Edit|NotebookEdit'
@@ -151,17 +150,13 @@ export function actionOf(
   return {kind: 'tool', name: toolName}
 }
 
-/** The Sandbox network prompt's id names no tool call. */
 function placeOf(toolName: string, toolUseID: string, agentID?: string) {
   if (agentID) return {subagentId: agentID}
 
   return toolName === SANDBOX_NETWORK ? {} : {toolCallId: toolUseID}
 }
 
-/**
- * `claude`'s own suggestions are never passed back: one for a Write turns the
- * whole session to accepting edits.
- */
+/** Never pass on `claude`'s suggestions: one makes the session accept edits. */
 export function askOn(
   asking: SessionApprovals,
   workingCopy: string
@@ -250,17 +245,12 @@ function isInAnotherTreeOf(folders: SandboxFolders, target: string) {
 
 type ReadFolders = SandboxFolders & {configDir: string}
 
-/** On Windows the project key may hold a short name like `RUNNER~1`. */
 function keysOf(folder: string) {
   return fs.existsSync(folder)
     ? [projectKeyOf(folder), projectKeyOf(realPath(folder))]
     : []
 }
 
-/**
- * A session forked from another Branch names that Branch's saved outputs, so
- * the key of every Working copy of this Tree counts.
- */
 function isThisTreesKey(folders: SandboxFolders, key: string) {
   const [first, others] = workingCopySplits(folders)
 
@@ -327,10 +317,7 @@ function refusal(toolName: string, input: ToolInput, folders: ReadFolders) {
   return hiddenRefusal(roots, input.file_path, folders)
 }
 
-/**
- * Refused here, since a Read deny rule on these folders would beat every allow
- * and hide this Tree's own files (ADR 0018).
- */
+/** A Read deny rule here would beat every allow and hide this Tree's files. */
 export function readDecision(
   toolName: string,
   input: ToolInput,

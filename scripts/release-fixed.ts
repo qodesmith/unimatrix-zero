@@ -60,7 +60,6 @@ function closingCommit({timelineItems}: Issue) {
   return closer?.oid ?? closer?.mergeCommit?.oid ?? null
 }
 
-/** The relay puts a Report's fingerprint in brackets in its issue's title. */
 function fingerprintsOf(issues: Issue[]) {
   const found = issues.flatMap(({title}) => {
     const parsed = FingerprintSchema.safeParse(/\[([^\]]+)\]$/.exec(title)?.[1])
@@ -71,10 +70,6 @@ function fingerprintsOf(issues: Issue[]) {
   return [...new Set(found)]
 }
 
-/**
- * GitHub names a closer only when a commit or a PR closed the issue with a
- * closing keyword, so one closed by hand adds nothing (ADR 0007).
- */
 export async function fixedBy(
   root: string,
   commits: Set<string>,

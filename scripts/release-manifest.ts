@@ -12,7 +12,6 @@ import {stop} from './relay-run.ts'
 const DAY_MS = 24 * 60 * 60 * 1000
 const VALID_DAYS = 30
 
-/** ADR 0007: `fixed` covers only the last few releases. */
 const FIXED_RELEASES = 5
 
 export function readManifest(text: string, publicKey: string) {
@@ -22,7 +21,6 @@ export function readManifest(text: string, publicKey: string) {
   return parsed.success ? parsed.data : null
 }
 
-/** Null only for a 404: any other trouble stops the release (ADR 0016). */
 async function fetchManifest(url: string, publicKey: string) {
   let response: Response
 
@@ -54,10 +52,6 @@ export type FetchedManifest = NonNullable<
   Awaited<ReturnType<typeof fetchManifest>>
 >
 
-/**
- * The site can serve an older copy for minutes after a release, and a manifest
- * built on it would drop that release.
- */
 export async function currentManifest({config, repo, kept}: Context) {
   const {manifestUrl, publicKey} = config
   const fetched = await fetchManifest(manifestUrl, publicKey)
@@ -71,8 +65,6 @@ export async function currentManifest({config, repo, kept}: Context) {
 
   const last = kept.lastSequence()
 
-  // Whoever holds the GitHub account can put back or delete a signed manifest,
-  // but can't change what this machine remembers.
   if ((fetched?.manifest.sequence ?? 0) < last) {
     stop([
       `${manifestUrl} ${fetched ? 'serves an older manifest' : 'serves no manifest'}, but this machine published number ${last}. Nothing was released: find out who changed it.`,
@@ -103,7 +95,6 @@ export function newestBundle(bundles: ListedBundle[]) {
   return newestFirst(bundles)[0]
 }
 
-/** An older shell still finds the newest bundle it can run (ADR 0007). */
 function newestPerShell(bundles: ListedBundle[]) {
   return newestFirst(bundles).filter(
     (bundle, index, sorted) =>

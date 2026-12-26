@@ -5,10 +5,6 @@ import type {RunFailure} from '@uz/contract/turns'
 export type Outcome =
   {result: SDKResultMessage} | {failure: RunFailure; heard: boolean} | Silent
 
-/**
- * How `claude` refuses a session it has no transcript of, or a resume point off
- * the session's newest chain; it writes nothing to the session either time.
- */
 const SESSION_LOST =
   /No conversation found with session ID|No message found with message\.uuid of/
 

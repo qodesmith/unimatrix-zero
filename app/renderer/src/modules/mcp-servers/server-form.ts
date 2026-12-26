@@ -11,7 +11,6 @@ export interface ServerFields {
   name: string
   kind: McpTransport['type']
   command: string
-  /** One argument per line. */
   args: string
   url: string
   env: Pair[]

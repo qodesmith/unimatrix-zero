@@ -125,7 +125,7 @@ export function openReadView(db: Database) {
   try {
     client.exec('PRAGMA busy_timeout = 5000')
     client.exec('BEGIN')
-    // A transaction fixes what it sees at its first read.
+    // `BEGIN` alone fixes nothing: the view is set at the first read.
     client.prepare('SELECT 1 FROM sqlite_master LIMIT 1').get()
   } catch (error) {
     client.close()
@@ -153,10 +153,7 @@ function appliedMigrations(client: DatabaseSync): string[] {
     .map(row => String(row.name))
 }
 
-/**
- * Drizzle wraps each migration in a transaction, where `PRAGMA foreign_keys` is
- * a no-op, so a table rebuild would cascade-delete child rows (ADR 0003).
- */
+/** `foreign_keys` is a no-op in a transaction; on, a rebuild deletes child rows. */
 function runGuarded(
   client: DatabaseSync,
   run: () => void,
@@ -202,7 +199,6 @@ function backUp(client: DatabaseSync, file: string): string {
   const backup = path.join(folder, `unimatrix-${next}.sqlite`)
   client.prepare('VACUUM INTO ?').run(backup)
 
-  // Versions before numbered backups named them by UUIDv7, so those are older.
   const oldestFirst = [
     ...names.filter(name => UUID_BACKUP_NAME.test(name)).toSorted(),
     ...numbered.map(({name}) => name),

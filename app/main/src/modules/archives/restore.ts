@@ -135,11 +135,6 @@ export function createRestore(deps: RestoreDeps) {
   const opened = new Map<string, string>()
   const waiting = new Set<string>()
 
-  /**
-   * The added Trees the last Restore of each Archive failed. The dialog offers
-   * no choice for them, and Restore again must not skip one written without
-   * its Attachments.
-   */
   const unfinished = new Map<string, Set<string>>()
 
   function announceWaiting() {
@@ -240,11 +235,6 @@ export function createRestore(deps: RestoreDeps) {
     })
   }
 
-  /**
-   * Each Tree on its own, so one that fails costs the others nothing. A Tree
-   * can be both written and failed: its attachments come after its rows, or a
-   * cleanup would take them for unused.
-   */
   async function writeTrees(
     staged: {tree: ArchivedTree; store: StagedStore | Error}[],
     replacing: string[],
@@ -274,7 +264,6 @@ export function createRestore(deps: RestoreDeps) {
     return {written, failures}
   }
 
-  /** Returns the Trees switched to the global mode. */
   function useAppData(
     appData: AppData,
     writing: ArchivedTree[],
@@ -367,8 +356,7 @@ export function createRestore(deps: RestoreDeps) {
 
     waitForReply(replacing)
 
-    // Provider sessions name each attachment by its path under the data
-    // folder, so elsewhere they are rebuilt from the Thread instead.
+    // Sessions hold absolute attachment paths, so they only fit the same folder.
     const sessions =
       reader.manifest.dataFolder === userData
         ? await readSessions(reader, writing)
@@ -387,7 +375,6 @@ export function createRestore(deps: RestoreDeps) {
 
       const files = await stageAttachmentsOrFail(reader, writing, staging)
 
-      // A Reply may have started while the files were staged.
       waitForReply(replacing)
 
       const {written, failures} = await writeTrees(staged, replacing, {

@@ -94,7 +94,6 @@ function watchFails() {
 
   if (!watcher) throw new Error('nothing is watching')
 
-  // A watcher Node reports an error on is closed already.
   watcher.close()
   watcher.emit('error', new Error('the watch failed'))
 }
@@ -112,7 +111,6 @@ async function stopWatching() {
   watcher?.close()
 }
 
-/** Stands in for the `sleep` between the client's looks at its ask. */
 function sleepRuns(script: string) {
   const programs = path.join(base, 'programs')
 

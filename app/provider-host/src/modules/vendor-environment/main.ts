@@ -18,8 +18,7 @@ export function vendorEnvironment(base: NodeJS.ProcessEnv) {
   return Object.fromEntries(kept)
 }
 
-// Unlike the `/usr/bin` stubs, opens no dialog. Passes for any `DEVELOPER_DIR`,
-// so it runs without one.
+// The `/usr/bin` stubs open a dialog. This passes for any `DEVELOPER_DIR`.
 export async function macHasDeveloperTools(
   base: NodeJS.ProcessEnv,
   xcodeSelect = '/usr/bin/xcode-select'
@@ -32,8 +31,7 @@ export async function macHasDeveloperTools(
       ['-p'],
       {env, timeout: 10_000, windowsHide: true},
       error => {
-        // Only an exit has a numeric code. A hang or failed start counts as
-        // having the tools (ADR 0025).
+        // Only an exit has a numeric code: a hang or failed start proves nothing.
         resolve(!Number.isInteger(error?.code))
       }
     )
@@ -98,7 +96,6 @@ function withFolderOnPath(
   }
 }
 
-/** Last, so the user's own program of the same name wins (ADR 0026). */
 export function withFolderLast(
   base: NodeJS.ProcessEnv,
   folder: string | undefined
@@ -106,10 +103,6 @@ export function withFolderLast(
   return withFolderOnPath(base, folder, 'last')
 }
 
-/**
- * First, so `claude` runs the app's bubblewrap and socat rather than none or
- * the user's own (ADR 0018).
- */
 export function withFolderFirst(
   base: NodeJS.ProcessEnv,
   folder: string | undefined

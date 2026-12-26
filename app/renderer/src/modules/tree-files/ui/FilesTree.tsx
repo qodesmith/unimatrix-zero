@@ -70,7 +70,6 @@ export function FilesTree({files, onOpen}: FilesTreeProps) {
   })
 
   const shown = useRef(files)
-  // Kept across Snapshots that lack a folder, so it is open again when it comes back.
   const opened = useRef(new Set<string>())
 
   useEffect(() => {
@@ -101,7 +100,6 @@ export function FilesTree({files, onOpen}: FilesTreeProps) {
   return (
     <FileTree
       model={model}
-      // The selected row isn't selected again, so a click reopens a closed preview.
       onClick={(event: MouseEvent<HTMLElement>) => {
         const path = clickedFile(event.nativeEvent)
 

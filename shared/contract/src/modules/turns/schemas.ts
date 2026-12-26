@@ -275,10 +275,6 @@ export const ApprovalResolvedEvent = z.strictObject({
   answer: ApprovalAnswerSchema,
 })
 
-/**
- * `asksPassword` is false on Windows, where UAC asks next. The password never
- * appears in an event.
- */
 export const AdminAskRequestedEvent = z.strictObject({
   ...replyEvent,
   type: z.literal('ADMIN_ASK_REQUESTED'),

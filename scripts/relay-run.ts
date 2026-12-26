@@ -23,15 +23,11 @@ interface RunOptions {
   cwd?: string
   quiet?: boolean
   env?: Record<string, string>
-  /** Written to the command's input, so a secret never touches the disk. */
   input?: string
   failure?: string[]
 }
 
-/**
- * Every Wrangler run names its config: left to look, Wrangler takes an
- * untracked `wrangler.json` before the tracked `wrangler.jsonc`.
- */
+/** Without `--config`, Wrangler prefers an untracked `wrangler.json`. */
 export async function runWrangler(
   args: string[],
   options: Omit<RunOptions, 'cwd'>

@@ -2,12 +2,6 @@ import type {AppEvent} from '@uz/contract/events'
 
 type Listener = (event: AppEvent) => void
 
-/**
- * Shares the window's one subscription among its listeners. Main answers each
- * ask with a `SNAPSHOT` in order with its other events, so a listener that
- * waits for one then misses nothing, and the listeners before it keep the state
- * they have.
- */
 export function createEventFeed(askForSnapshot: () => void) {
   const joined = new Set<{listener: Listener}>()
   const waiting = new Set<{listener: Listener}>()

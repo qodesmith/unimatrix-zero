@@ -35,7 +35,6 @@ type Reader = Pick<Database, 'select'>
 export interface Switchable<Ref extends SkillRef = SkillRef> {
   ref: Ref
   calledAs: string
-  /** Two Skills that share one can't both be on in a Tree. */
   keys: string[]
   origin: SkillOrigin
 }

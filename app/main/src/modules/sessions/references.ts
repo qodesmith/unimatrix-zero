@@ -15,7 +15,6 @@ const ReferenceRowSchema = z.object({
   session_id: z.string(),
 })
 
-/** A Codex Subagent's rollout is a session of its own, keyed by its id. */
 export function sessionReferences(db: Pick<Database, 'all'>, treeId?: string) {
   const ofTree = treeId === undefined ? sql`` : sql`AND r.tree_id = ${treeId}`
 
@@ -96,9 +95,8 @@ export interface KeptSession {
 }
 
 /**
- * Run only while no Reply streams: a new session's data comes before its Reply
- * names it. Also returns each of `formerlyReferenced` no Reply references now:
- * a deleted Reply's Subagent copies went with it.
+ * Only while no Reply streams: a session's data comes before its Reply names
+ * it.
  */
 export function deleteUnreferencedSessions(
   db: Database,

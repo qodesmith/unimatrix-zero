@@ -34,10 +34,6 @@ const PLATFORM_CACHES: Partial<Record<NodeJS.Platform, typeof UNIX_CACHES>> = {
   },
 }
 
-/**
- * Writable, or `bun add` fails inside the Sandbox before it reaches the network
- * (ADR 0018).
- */
 export function packageCaches({home, platform}: UserHome) {
   const {pnpm, os: osCaches} = PLATFORM_CACHES[platform] ?? UNIX_CACHES
 

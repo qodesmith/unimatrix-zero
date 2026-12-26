@@ -1,9 +1,6 @@
 import {vendorEnvironment} from '#modules/vendor-environment/main'
 
-/**
- * The sign-in stays under `configDir` while the SDK resumes from a temporary
- * folder; without it, a Mac's `claude` looks there and isn't signed in.
- */
+/** The SDK resumes from a temp folder, where a Mac `claude` isn't signed in. */
 export function claudeEnvironment(base: NodeJS.ProcessEnv, configDir: string) {
   return {
     ...vendorEnvironment(base),

@@ -36,12 +36,10 @@ interface PlacedReply {
 }
 
 export interface WindowsAdminDeps {
-  /** Its random name is the secret: only a command the AI runs is told it. */
   pipe: string
   ask: AdminAsks['ask']
   replyAt: (folder: string) => PlacedReply | null
   elevate: (nonce: string) => Promise<boolean>
-  /** Node's `net` can't set a pipe's security, which a command under MXC needs. */
   admitMxc: (pipe: string) => Promise<void>
   newNonce: () => string
   wait: (ms: number) => Promise<void>
@@ -103,7 +101,6 @@ export function createWindowsAdmin(deps: WindowsAdminDeps) {
         return
       }
 
-      // Two UAC prompts look the same, so one card and its prompt at a time.
       queue = queue
         .then(async () => serve(socket, first, reply))
         .catch(() => {
@@ -255,12 +252,10 @@ export function writeWindowsAdmin(
   try {
     fs.copyFileSync(shipped, path.join(folder, WINDOWS_ADMIN_PROGRAM))
   } catch (error) {
-    // One left running from the last launch holds the old file.
     process.stderr.write(`uz-admin.exe wasn't replaced: ${String(error)}\n`)
   }
 }
 
-/** Folder names match what `bun run build:admin-exe` writes. */
 export function shippedAdminExe(builds: string, arch: string) {
   return path.join(builds, `win32-${arch}`, WINDOWS_ADMIN_PROGRAM)
 }

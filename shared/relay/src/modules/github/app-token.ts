@@ -1,7 +1,5 @@
-/** GitHub takes a JWT that ends no more than 10 minutes after it starts. */
 const JWT_LIFETIME_SECONDS = 9 * 60
 
-/** Started a minute back, in case GitHub's clock is behind ours. */
 const CLOCK_DRIFT_SECONDS = 60
 
 function base64Url(bytes: Uint8Array): string {

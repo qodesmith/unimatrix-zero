@@ -18,10 +18,6 @@ export const TreeWorkInFolderResult = z.strictObject({
   outcome: z.enum(['linked', 'canceled', 'not-empty']),
 })
 
-/**
- * `replaceFolderFiles`: the user confirmed replacing the files of a folder no
- * Thread is in, which then aren't kept anywhere.
- */
 const TreePutThreadInFolderCommand = z.strictObject({
   type: z.literal('tree.put-thread-in-folder'),
   treeId: z.uuid(),

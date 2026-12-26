@@ -179,7 +179,6 @@ function rewrites(test: LiveTest, recording: string) {
   )
 }
 
-/** Also every one the PR changed: else a hand edit no test names passes. */
 export function recordingsOf(input: {
   tests: LiveTest[]
   recordings: string[]

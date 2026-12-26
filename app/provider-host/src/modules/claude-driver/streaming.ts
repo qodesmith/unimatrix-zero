@@ -151,7 +151,6 @@ export function createClaudeReplies(deps: ClaudeRepliesDeps) {
         stop.promise,
       ])
 
-      // A Stop can lose the race to a `filesOf` with nothing to wait for.
       if ('silent' in ready || stop.asked) return {silent: 'stopped'}
 
       const [files, env, probed] = ready
@@ -180,7 +179,6 @@ export function createClaudeReplies(deps: ClaudeRepliesDeps) {
       const first = await firstHeard(messages, run, deps.whenSilent)
 
       if ('silent' in first) {
-        // Else a `claude` only slow to start goes on to write the Reply.
         void session.interrupt().catch(() => undefined)
 
         return first
@@ -388,7 +386,6 @@ export function createClaudeReplies(deps: ClaudeRepliesDeps) {
 
   return {
     ...createReplyRuns(write),
-    /** `claude` cuts with `resumeSessionAt` when the next Prompt resumes. */
     cutSession: async () => false,
     readUsage,
     mcpSignedIn: warm.closeHolding,

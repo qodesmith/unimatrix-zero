@@ -18,10 +18,6 @@ function entriesOf(output: string) {
     .map(entry => entry.replace(/\/$/, ''))
 }
 
-/**
- * The files a Snapshot leaves out, relative to `folder`: ignored files, and
- * each repository's own `.git`. An empty index lists every file as untracked.
- */
 async function leftOut(
   git: Git,
   {store, ...checkout}: VersionedFolder

@@ -26,10 +26,6 @@ function cantStart(reason: string) {
   return `uz-admin: the app couldn’t start the command in its folder (${reason}), so it didn’t run. Tell the user in plain words.`
 }
 
-/**
- * `sudo`'s and `sudo-rs`'s refusals. Not anchored to a line's start: one can
- * follow the password prompt.
- */
 const REFUSED = /sudoers|Sorry, user |I'm afraid I can't do that/u
 
 const PASSWORD_TRIES = 3
@@ -75,7 +71,6 @@ function openPipe(file: string) {
   return pipe
 }
 
-/** The client opens its own ends first, so a pipe with no reader has no client. */
 function takeAsk(folder: string): Pipes | null {
   const opened: net.Socket[] = []
 
@@ -110,10 +105,6 @@ export function createUnixAdmin(deps: UnixAdminDeps) {
     void serve(name)
   })
 
-  /**
-   * The client skips an empty line. One that can't be written means the
-   * command that asked is gone.
-   */
   async function watch(exit: net.Socket, gone: AbortController) {
     exit.on('close', () => {
       gone.abort()

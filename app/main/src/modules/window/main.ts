@@ -19,7 +19,6 @@ interface WindowOptions {
   packaged: boolean
 }
 
-/** Explicit values, never Electron's defaults, for every window (ADR 0014). */
 export const LOCKED_DOWN_PREFERENCES = {
   contextIsolation: true,
   sandbox: true,
@@ -48,7 +47,6 @@ export function createWindow({
     height: 820,
     minWidth: 768,
     minHeight: 480,
-    // Under 768 px of page, shadcn's Sidebar turns into a slide-over panel.
     useContentSize: true,
     show: false,
     title: 'Unimatrix Zero',
@@ -73,10 +71,7 @@ export function createWindow({
   return window
 }
 
-/**
- * Under Wayland a hidden window never paints this app's page, so
- * `ready-to-show` never comes. Linux shows the window once the page has loaded.
- */
+/** On Wayland a hidden window never paints, so `ready-to-show` never fires. */
 export function showWhenReady(
   window: BrowserWindow,
   platform: NodeJS.Platform
@@ -105,7 +100,6 @@ function lockNavigation(contents: WebContents, appUrl: string) {
   contents.on('will-attach-webview', event => event.preventDefault())
 }
 
-/** Stops WebRTC's UDP; its TCP needs `hardenSession`'s proxy. */
 export function lockWebRtc(contents: WebContents) {
   contents.setWebRTCIPHandlingPolicy('disable_non_proxied_udp')
 }
@@ -116,10 +110,6 @@ export function setAppMenu() {
   )
 }
 
-/**
- * Call before the window opens: `prefers-color-scheme`, the title bar, menus
- * and dialogs follow `themeSource`, so a single-set Theme sets it.
- */
 export function followTheme(
   theme: Theme,
   mode: ThemeMode,
@@ -132,13 +122,8 @@ export function openLink(url: string) {
   if (isOpenableExternally(url)) void shell.openExternal(url)
 }
 
-/**
- * Blocks http and ws except `allowedOrigins`, whatever the CSP says, and every
- * download: `uzfile://` serves a file it doesn't preview as one.
- */
 export function hardenSession(session: Session, allowedOrigins: string[]) {
-  // The CSP and request filter don't cover WebRTC; this closed-port proxy does.
-  // Chromium never proxies loopback, so Vite's HMR socket still connects.
+  // The CSP and request filter miss WebRTC; this closed-port proxy blocks it.
   void session.setProxy({
     mode: 'fixed_servers',
     proxyRules: 'http://127.0.0.1:9',

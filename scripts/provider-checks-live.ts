@@ -8,10 +8,6 @@ import {tagsIn} from './provider-dependencies.ts'
 
 const REGEX_SYNTAX = /[$()*+.?[\\\]^{|}]/g
 
-/**
- * Vitest matches `-t` against the titles joined by ` > `, and its JSON report
- * joins them with spaces in `fullName`.
- */
 function fullNameOf(test: LiveTest, separator: ' > ' | ' ') {
   return [...test.describes, test.title].join(separator)
 }
@@ -24,10 +20,6 @@ function titlePattern(picked: LiveTest[]) {
   return `^(?:${names.join('|')})$`
 }
 
-/**
- * `picked` is null for a run of every live test. Retrying a test that records
- * is safe only while its recorder uses `claimRecordings`.
- */
 export function liveTestArgs(report: string, picked: LiveTest[] | null) {
   return [
     'run',

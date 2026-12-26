@@ -126,7 +126,6 @@ export function createCleanup({
   return {
     clean,
 
-    /** Everything a deletion leaves, as at launch, when no Input holds a draft. */
     sweep(launchedAt: Date) {
       step(async () => treeFiles.removeFoldersWithoutTree())
       step(() => attachments.removeLinksWithoutTree())

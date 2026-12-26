@@ -11,7 +11,6 @@ export const CLOSED =
 export const CANT_REACH =
   "uz-admin: can't reach Unimatrix Zero, so it can't ask for admin rights. Tell the user to quit and reopen the app."
 
-/** Characters that draw nothing, or reorder the text around them. */
 const HIDDEN = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu
 
 const QUOTED = /[\s"\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u

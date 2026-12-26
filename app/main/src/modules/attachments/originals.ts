@@ -25,7 +25,6 @@ export function extractionsPath(dir: string) {
   return path.join(dir, 'extractions')
 }
 
-/** Complete once it exists: it is written elsewhere and renamed into place. */
 export function extractionPath(dir: string, sha256: string, version: number) {
   return path.join(extractionsPath(dir), sha256, `v${version}`)
 }
@@ -46,7 +45,6 @@ export async function isFolder(filePath: string) {
   }
 }
 
-/** Reads at most `limit + 1` bytes, so a file too large is refused unread. */
 export async function readDropped(filePath: string, limit: number) {
   const name = path.basename(filePath).trim()
 

@@ -8,11 +8,6 @@ export type OptimisticStore<T extends object> = ReturnType<
   typeof createOptimisticStore<T>
 >
 
-/**
- * Shows what main last confirmed, with every change it hasn't answered yet on
- * top. So a refusal takes back only its own keys, and an older answer never
- * undoes a newer change.
- */
 export function createOptimisticStore<T extends object>(initial: T) {
   const store = new Store<T>(initial)
   let confirmed = initial

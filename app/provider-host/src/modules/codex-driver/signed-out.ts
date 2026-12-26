@@ -7,11 +7,6 @@ const EXPIRED_SIGN_IN_FAILS_AS = new Set<RunFailure['code']>([
   'provider-error',
 ])
 
-/**
- * Codex fails a turn on an expired sign-in as a lost connection, with no typed
- * 401, and then has no account. Reading it never refreshes: that would spend
- * the rotating refresh token for nothing.
- */
 export async function signedOutIf(
   server: Pick<AppServer, 'request'>,
   finished: RunFinished

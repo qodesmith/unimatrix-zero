@@ -1062,7 +1062,6 @@ async function drag(element: Element, by: Point) {
   })
 }
 
-/** Playwright's `dblClick` refuses an element with no width, as the handle is. */
 async function doubleClick(element: Element) {
   const at = {...centerOf(element), button: 'left'} as const
 
@@ -1461,7 +1460,6 @@ function panelGroup(element: Element) {
   return group
 }
 
-/** Moves every panel in the slide, since their sizes share one space. */
 async function holdSlide(panel: Element, share: number) {
   await expect.poll(() => flexGrowTransition(panel)).toBeDefined()
 
@@ -1865,7 +1863,6 @@ describe('the Files section', () => {
 
     await expect.poll(fileRows).toEqual([['notes.md', 'added']])
 
-    // The slideout covers this Input, so it takes focus without a click.
     turnNode('Reply two')
       .getByRole('textbox', {name: 'Prompt'})
       .element()
@@ -1905,8 +1902,6 @@ describe('the Files section', () => {
     await fileRow('src/').click()
     await expect.poll(fileRows).toHaveLength(4)
 
-    // Its Turns are kept from the first visit, so the second swaps the Tree in
-    // one render, with its files still loading.
     await treeRow('Plans').click()
     await expect.element(page.getByText('Reply elsewhere')).toBeVisible()
     await treeRow('Notes').click()

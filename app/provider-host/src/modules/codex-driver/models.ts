@@ -2,10 +2,6 @@ import type {AppServer} from './app-server'
 import type {ResponseOf} from './wire'
 import type {Model} from '@uz/contract/providers'
 
-/**
- * Each entry's `model` is the slug `thread/start` and `turn/start` take, and
- * the one their answers name, so a Reply records the id the picker showed.
- */
 export async function readModels(server: AppServer) {
   const models: Model[] = []
   let cursor: string | null = null

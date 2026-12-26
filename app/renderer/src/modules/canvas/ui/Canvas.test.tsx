@@ -425,10 +425,6 @@ function fakeMain(saved: Saved) {
 
 const probe = {render: async () => {}}
 
-/**
- * An update made outside React shares a lane with every other such update, so
- * its commit also commits those queued before it and flushes pending effects.
- */
 function RenderProbe() {
   const [rendered, setRendered] = useState<{done: () => void} | null>(null)
 
@@ -534,7 +530,6 @@ async function settledViewport() {
   let last: string | null = null
   let framesAtLast = 0
 
-  // On a loaded runner, two samples with no frame between can both be mid-glide.
   try {
     await expect
       .poll(
@@ -878,7 +873,6 @@ it('zooms out just enough to show the whole Tree on its first Fork, and keeps th
 
   await sendInto('Reply one', 'Another way')
   await expect.poll(zoomOf).toBeLessThan(zoom)
-  // A glide's zoom dips on the way, so only the zoom it ends at counts.
   await settledViewport()
   expect(zoomOf()).toBeLessThan(zoom)
   const fitted = zoomOf()
@@ -1255,7 +1249,6 @@ it('keeps the text at the canvas’s top edge where it is as Show less caps a Re
 
   const before = read.getBoundingClientRect().top
 
-  // Below the window: a pointer click would scroll it into view first.
   less.element().dispatchEvent(new MouseEvent('click', {bubbles: true}))
   await expect
     .element(page.getByRole('button', {name: 'Show more'}))
@@ -1486,7 +1479,6 @@ async function expectRootPromptAt(before: DOMRect) {
   await expect.element(canvas().getByText('Writing…')).toBeVisible()
   const held = await settledViewport()
 
-  // Centering can land the Input on a half pixel the canvas rounds away.
   const placed = nodeOf('Hello?').element().getBoundingClientRect()
   expect(Math.abs(placed.left - before.left)).toBeLessThanOrEqual(0.5)
   expect(Math.abs(placed.top - before.top)).toBeLessThanOrEqual(0.5)
@@ -1568,7 +1560,6 @@ it.each([
 )
 
 it.each([
-  // Wide enough that the Input moves but keeps its size.
   {change: 'the pane narrows', width: 1000, text: ''},
   {change: 'the Input grows', width: 1280, text: 'One\nTwo\nThree\nFour'},
 ])(
@@ -1941,7 +1932,6 @@ it('shows the connections after an orientation switch where no Turn moves, with 
   await page.getByRole('button', {name: 'Vertical'}).click()
   await expect.poll(connectionsShown).toBe(true)
 
-  // `expect.poll` would advance the frozen timers.
   await freezeAnimationsAndTimers()
   await page.getByRole('button', {name: 'Horizontal'}).click()
   await everyFrameUntil(() => nodesOfKind('exchange') === 1)
@@ -1980,7 +1970,6 @@ it('opens, widens and closes the slideout without sliding, fading or growing whe
   await renderCanvas(forkedTree())
   await expect.element(page.getByText('Reply five')).toBeVisible()
 
-  // Held at its start, a transition the slideout starts is still there to see.
   await freezeAnimations()
   await openChatAt('Reply four')
   await expect.element(slideout()).toBeInTheDocument()
@@ -2843,7 +2832,6 @@ it('stops a streaming Reply off the Active Thread from its card’s bottom row, 
   const {main} = await renderCanvas(saved)
   await expect.element(page.getByText('Prompt five')).toBeVisible()
 
-  // In layout pixels: the canvas may still be zooming to fit.
   const card = document.querySelector<HTMLElement>(`[data-turn="${uuid(13)}"]`)
 
   if (!card) throw new Error('Reply three has no card')
@@ -3013,7 +3001,6 @@ it('keeps the slideout on the newest text of a streaming Reply until the user sc
   await expect
     .element(slideout().getByText('The last line'))
     .toBeInTheDocument()
-  // Resize observers run after a frame's animation callbacks.
   await new Promise(requestAnimationFrame)
   await new Promise(requestAnimationFrame)
   expect(scroller.scrollTop).toBe(0)
@@ -3063,7 +3050,6 @@ it('keeps a streaming Reply’s bottom on the canvas as it grows, until the user
   expect(bottomOf(streaming)).toBeLessThanOrEqual(bottomOf(pane))
   expect(streaming.getBoundingClientRect().top).toBeLessThan(0)
 
-  // Faked so d3-zoom’s wheel-idle timer can’t end the gesture while the test waits.
   vi.useFakeTimers({toFake: ['setTimeout', 'clearTimeout']})
   onTestFinished(() => {
     vi.useRealTimers()
@@ -3131,7 +3117,6 @@ it('lets a streaming Reply go when Show more, pressed from the keyboard, lets ou
   box.scrollTop = 150
   const before = lineTop('Line 12')
 
-  // A pointer press on the canvas lets the Reply go before the click lands.
   canvas().getByRole('button', {name: 'Show more'}).element().focus()
   await userEvent.keyboard('{Enter}')
   await expect
@@ -3872,14 +3857,12 @@ const {hasBeenCalled, rendersDuring} = await vi.hoisted(
 
 type TurnOf = (props: Rendered['props']) => string | null | undefined
 
-/** So a renamed component fails here, not passes as one that never renders. */
 function assertKnown(name: string) {
   if (!hasBeenCalled(name)) {
     throw new Error(`React never called a component named ${name}.`)
   }
 }
 
-/** Whether the canvas itself was rendered, and which Turns' parts were. */
 async function turnsRenderedBy(act: () => Promise<void>) {
   const renders = await rendersDuring(async () => {
     await act()

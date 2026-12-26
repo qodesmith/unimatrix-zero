@@ -1,7 +1,3 @@
-/**
- * The private key goes straight into Bitwarden, and only the public key is
- * written (ADR 0007).
- */
 import {createPublicKey, generateKeyPairSync} from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'

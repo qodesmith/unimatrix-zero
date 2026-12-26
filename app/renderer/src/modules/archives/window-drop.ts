@@ -50,10 +50,6 @@ const LISTENERS = [
   ['dragend', onDragDone],
 ] as const
 
-/**
- * Capture, so a taker that stops the drag's propagation still hides the
- * overlay.
- */
 export function subscribeFilesOver(listener: () => void) {
   if (listeners.size === 0) {
     for (const [type, handler] of LISTENERS) {

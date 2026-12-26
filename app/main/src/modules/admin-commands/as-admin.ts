@@ -3,22 +3,18 @@ import type {Writable} from 'node:stream'
 import {spawn} from 'node:child_process'
 import fs from 'node:fs'
 
-/**
- * Prints the mark so the app can tell `sudo`'s lines from the command's, and
- * gives the command no stdin, so it can never read the password (ADR 0029).
- */
+/** No stdin for the command, so it can never read the password. */
 const WRAPPER = 'mark=$1; shift; printf %s "$mark" >&2; exec "$@" </dev/null'
 
 export const SUDO = '/usr/bin/sudo'
 
-/** No folder a user can write to: the card names a program, not its path. */
+/** Runs as root: never add a folder a user can write to. */
 const SYSTEM_PATH = '/usr/sbin:/usr/bin:/sbin:/bin'
 
 export interface AdminRun {
   args: string[]
   cwd: string
   password: string
-  /** Random, so the command can't print it first. */
   mark: string
   stdout: Writable
   stderr: Writable
@@ -34,10 +30,7 @@ function environment({HOME, USER, LOGNAME, LANG}: NodeJS.ProcessEnv) {
   return {PATH: SYSTEM_PATH, HOME, USER, LOGNAME, LANG}
 }
 
-/**
- * `-k` makes `sudo` ask every time and remember nothing, so an Allow covers
- * only this command. Nothing but the password ever goes to `sudo`'s stdin.
- */
+/** `-k` stops `sudo` remembering, so an Allow covers only this command. */
 export async function runAsAdmin(
   sudo: string,
   {args, cwd, password, mark, stdout, stderr}: AdminRun
@@ -69,8 +62,7 @@ export async function runAsAdmin(
       // `sudo` may end without reading: its exit says what happened.
     })
     child.stdin.end(`${password}\n`)
-    // Not `pipe`: it pauses on a client that's gone, and a root command then
-    // hangs on a full pipe (ADR 0029).
+    // Not `pipe`: it pauses if the client is gone, which hangs a root command.
     child.stdout.on('data', (chunk: Buffer) => {
       stdout.write(chunk)
     })

@@ -2,12 +2,10 @@ const MARKER = 0xff
 
 const START_OF_SCAN = 0xda
 
-/** Markers with no length after them: TEM and RST0–RST7. */
 function standsAlone(marker: number) {
   return marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)
 }
 
-/** SOF0–SOF15, less DHT, JPG and DAC, which share the range. */
 function isStartOfFrame(marker: number) {
   return (
     marker >= 0xc0 &&

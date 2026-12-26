@@ -2,7 +2,6 @@ import fs from 'node:fs'
 import path from 'node:path'
 import {z} from 'zod'
 
-/** In Codex's order (`codex-skills`). */
 const MANIFESTS = [
   '.codex-plugin/plugin.json',
   '.claude-plugin/plugin.json',
@@ -15,7 +14,6 @@ function isFile(file: string) {
   return fs.statSync(file, {throwIfNoEntry: false})?.isFile() ?? false
 }
 
-/** Codex reads only the first manifest present; null when it can't be read. */
 function nameIn(folder: string) {
   const manifest = MANIFESTS.map(file => path.join(folder, file)).find(isFile)
 
@@ -40,10 +38,6 @@ function realFolder(skillFolder: string) {
   }
 }
 
-/**
- * The name Codex puts before the Skill's: the nearest readable manifest's at or
- * above the folder of its real `SKILL.md`. Null when there is none.
- */
 export function namespaceAbove(skillFolder: string) {
   let folder = realFolder(skillFolder)
 

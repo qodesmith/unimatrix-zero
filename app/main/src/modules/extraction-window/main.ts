@@ -18,10 +18,6 @@ const REFUSED_URLS = [
   'ftp://*/*',
 ]
 
-/**
- * A session that serves the extractor's bundle and refuses everything else:
- * the network, files, permissions and downloads (ADR 0014).
- */
 export function extractionSession(distDir: string) {
   const extraction = session.fromPartition(PARTITION)
 
@@ -55,7 +51,6 @@ function lockDown(contents: WebContents) {
   contents.setWindowOpenHandler(() => ({action: 'deny'}))
 }
 
-/** A listener that throws would reach `uncaughtException`: it fails instead. */
 function safely(events: WindowEvents, run: () => void) {
   try {
     run()
@@ -96,8 +91,7 @@ function startJob(
   })
   port1.start()
   contents.postMessage(EXTRACTION_PORT_MESSAGE, null, [port2])
-  // A copy, not a transfer, which can arrive as null; and a tight one, as a
-  // dropped file's bytes are a view on a buffer of the size limit.
+  // Copy, don't transfer: a transferred buffer can arrive as null.
   const job: ExtractionJob = {bytes: bytes.slice()}
   port1.postMessage(job)
 

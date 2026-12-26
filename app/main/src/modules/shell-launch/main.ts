@@ -28,10 +28,6 @@ export function takeLaunch(app: AppEvents) {
   }
 }
 
-/**
- * An installed app reads the signed manifest, so turning the relay off needs no
- * release.
- */
 export function reportsChannel(
   launch: ReturnType<typeof takeLaunch>,
   devManifest: Manifest
@@ -43,7 +39,6 @@ export function tellMigrating(app: AppEvents, migrating: Migrating) {
   app.emit(SHELL_EVENTS.migrating, migrating)
 }
 
-/** The database opened, migrations ran and the window rendered. */
 export function tellGood(app: AppEvents) {
   app.emit(SHELL_EVENTS.good)
 }

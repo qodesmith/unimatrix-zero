@@ -93,7 +93,6 @@ function diskBand({space, lowDismissed}: DiskState): Band | null {
   }
 }
 
-/** Worst first, and only the worst shows. */
 export function bandOf(
   online: boolean,
   statuses: ProviderStatus[],

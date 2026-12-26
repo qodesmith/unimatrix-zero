@@ -23,7 +23,6 @@ function toolSwitch(name: string, existing: boolean) {
   return integer(name, {mode: 'boolean'}).notNull().default(existing)
 }
 
-/** Append-only: a Tree and each Reply point at the text they run under. */
 export const systemPrompts = sqliteTable(
   'system_prompts',
   {
@@ -171,22 +170,13 @@ export const replies = sqliteTable(
     sessionId: text('session_id'),
     sessionMessageId: text('session_message_id'),
     sessionPromptId: text('session_prompt_id'),
-    /**
-     * First Prompt of deleted Turns still in the session: the next send cuts
-     * there unless its Provider already did.
-     */
     sessionDropFrom: text('session_drop_from'),
     contextSize: integer('context_size'),
     contextWindow: integer('context_window'),
     rebuilt: integer('rebuilt', {mode: 'boolean'}).notNull().default(false),
     snapshotCommit: text('snapshot_commit'),
     noSnapshot: text('no_snapshot', {enum: ['no-files', 'failed']}),
-    /** Kept after its Working copy is deleted. */
     workingCopyId: text('working_copy_id'),
-    /**
-     * Set when its changed files count from a Snapshot other than the one above
-     * it: the Linked folder's as it was linked.
-     */
     filesFrom: text('files_from'),
     permissionMode: permissionMode(),
     createdAt: createdAt(),
@@ -199,19 +189,9 @@ export const workingCopies = sqliteTable('working_copies', {
   treeId: text('tree_id')
     .notNull()
     .references(() => trees.id, {onDelete: 'cascade'}),
-  /** Relative to `userData`, `/`-separated; absolute for the Linked folder. */
   folder: text('folder').notNull(),
   linked: integer('linked', {mode: 'boolean'}).notNull().default(false),
-  /**
-   * The Linked folder as linked, until a Reply runs there. A Thread leaving
-   * with no Snapshot to count hand edits from keeps it, and its next Reply
-   * starts from it.
-   */
   linkSnapshot: text('link_snapshot'),
-  /**
-   * The Linked folder as its Thread left it, hand edits included: fills the
-   * folder again, and the next Prompt's User edit counts to it.
-   */
   handEdits: text('hand_edits'),
   headReplyId: text('head_reply_id'),
   missingFiles: text('missing_files', {mode: 'json'})
@@ -229,7 +209,6 @@ export const workingCopies = sqliteTable('working_copies', {
   createdAt: createdAt(),
 })
 
-/** Keyed to the session, which keeps the Compaction after its Reply goes. */
 export const compactions = sqliteTable('compactions', {
   id: id(),
   provider: text('provider', {enum: ['claude', 'chatgpt']}).notNull(),

@@ -71,7 +71,6 @@ function workingCopiesHeadedBy(
     .filter(({headReplyId}) => replyIds.has(headReplyId ?? ''))
 }
 
-/** Git doesn't count a Working copy's index as reachable. */
 async function largeFilesIndexed(
   git: Git,
   store: string,
@@ -102,7 +101,6 @@ async function largeFilesInUseOutside(
   {db, git}: Deps,
   {treeId, store}: TreeStore
 ) {
-  // A running gc's index refs would bring back the indexes `except` leaves out.
   const commits = [
     ...refs.flatMap(({ref, commit}) =>
       inTurns(except, ref) || ref.startsWith(INDEX_REFS) ? [] : [commit]
@@ -160,7 +158,6 @@ export async function removeUnusedLargeFiles(deps: Deps, tree: TreeStore) {
   for (const hash of stored.filter(name => !used.has(name))) {
     const file = largeFileIn(tree.store, hash)
 
-    // The app keeps each copy read-only, and Windows won't delete one.
     if (process.platform === 'win32') {
       await fs.promises.chmod(file, 0o600).catch(() => undefined)
     }

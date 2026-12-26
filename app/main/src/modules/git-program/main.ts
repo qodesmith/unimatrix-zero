@@ -72,7 +72,6 @@ export function createGitProgram({
     } catch (error) {
       if (!waitedOn) send({type: 'failed-unheard'})
       else if (send({type: 'failed'})) {
-        // Not `tellOnce`: a Snapshot or a Try again waited on this attempt, so its failure is news.
         if (error instanceof NotEnoughSpace) {
           tell('download-failed', {bytes: error.bytes, free: error.free})
         } else tell('download-failed')

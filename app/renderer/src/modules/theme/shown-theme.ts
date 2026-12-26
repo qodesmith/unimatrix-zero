@@ -36,7 +36,6 @@ export function showTheme(theme: Theme, window: Window = globalThis.window) {
   )
 }
 
-/** Main points `prefers-color-scheme` at the mode Setting. */
 export function followColorScheme(
   theme: Theme = hearth,
   window: Window = globalThis.window

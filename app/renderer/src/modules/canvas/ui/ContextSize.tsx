@@ -50,7 +50,6 @@ function signed(tokens: number) {
   return tokens < 0 ? `−${formatTokens(-tokens)}` : `+${formatTokens(tokens)}`
 }
 
-/** Its drawer, blur included, covers the nearest positioned ancestor. */
 export function ContextSize({
   contextSize,
   previousContextSize,
@@ -68,7 +67,6 @@ export function ContextSize({
   function closeOnEscape(event: KeyboardEvent) {
     if (event.key !== 'Escape' || event.defaultPrevented) return
 
-    // Esc closes the drawer alone, not the slideout around it.
     event.preventDefault()
     close()
   }
@@ -117,7 +115,6 @@ export function ContextSize({
   )
 }
 
-/** Hidden by `invisible` after the slide, so a closed drawer takes no focus. */
 function ContextSizeDrawer({
   open,
   onClose,

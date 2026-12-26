@@ -111,10 +111,6 @@ function parentMap(root: Node) {
   return parents
 }
 
-/**
- * Arrays don't count: `const spies = [vi.spyOn(console, 'log')]` appears only
- * inside `expect`, yet the unit writes each spy's calls.
- */
 function literalBindings(root: Node, into: Map<string, boolean>) {
   for (const node of walk(root)) {
     if (node.type !== 'VariableDeclaration' || node.kind !== 'const') continue

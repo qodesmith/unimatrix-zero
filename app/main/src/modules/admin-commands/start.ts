@@ -58,8 +58,7 @@ function startWindows(
   {builds, arch}: {builds: string; arch: string}
 ) {
   const pipe = String.raw`\\.\pipe\uz-admin-${randomUUID()}`
-  // The copy the AI's commands run sits where they can replace it, so UAC is
-  // asked for the one the app shipped.
+  // Elevate only the shipped copy: the AI's commands can replace the other.
   const shipped = shippedAdminExe(builds, arch)
 
   writeWindowsAdmin(folder, shipped, pipe)
@@ -86,7 +85,6 @@ function startWindows(
   return admin
 }
 
-/** Before any host starts, so the first admin command finds the app ready. */
 export function startAdminCommands(start: AdminStart) {
   const admin =
     'asks' in start.system

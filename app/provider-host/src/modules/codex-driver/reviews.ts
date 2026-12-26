@@ -16,8 +16,6 @@ type ReviewEvent = Extract<
 
 type Decision = Extract<ReviewEvent, {type: 'REVIEW_FINISHED'}>['decision']
 
-// `aborted` comes with a Stop; a timeout, or a review the turn ends without,
-// reads as declined for want of an answer (ADR 0022).
 const DECISIONS = new Map<string, Decision>([
   ['approved', 'approved'],
   ['denied', 'declined'],
@@ -34,7 +32,6 @@ const NetworkSchema = z.looseObject({host: z.string().min(1)})
 
 const McpToolSchema = z.looseObject({server: z.string(), toolName: z.string()})
 
-/** The payload is UNSTABLE, so an action is read by the fields it carries. */
 function actionOf(action: ReviewAction, workingCopy: string): ApprovalAction {
   const command = CommandSchema.safeParse(action)
 
@@ -131,10 +128,6 @@ export function createTurnReviews({ids, workingCopy}: TurnReviewsOptions) {
       ]
     },
 
-    /**
-     * Codex never says which commands the Reviewer let out of the Sandbox, so
-     * each one it approved could have been (`codex-auto-review`).
-     */
     letOut() {
       return [...approvedCommands]
     },

@@ -29,11 +29,6 @@ function pathOf(own: string, skill: {folder: string}) {
   return `${own}/${path.basename(skill.folder)}`
 }
 
-/**
- * One whose real folder another before it has is that one, so a
- * `.claude/skills` link to an `.agents/skills` folder is listed once and takes
- * no name from a folder beside it.
- */
 export function ownSkillsIn(workingCopy: string): OwnSkill[] {
   const seen = new Set<string>()
 

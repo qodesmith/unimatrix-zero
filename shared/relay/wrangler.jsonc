@@ -4,8 +4,6 @@
   "account_id": "d620f468d43619c8d82195df5286e1d6",
   "compatibility_date": "2026-12-01",
 
-  // Counted per address and Cloudflare location. The period can only be 10 or
-  // 60 seconds.
   "ratelimits": [
     {
       "name": "REPORT_LIMITER",
@@ -14,8 +12,7 @@
     },
   ],
 
-  // The relay keeps nothing (ADR 0017): logs, traces and Logpush can capture
-  // the client address, so all stay off, with no tail_consumers.
+  // Logs, traces and Logpush can capture the client address: keep all off.
   "observability": {
     "enabled": false,
     "logs": {"enabled": false, "invocation_logs": false},
@@ -23,8 +20,6 @@
   },
   "logpush": false,
 
-  // None of these is secret. The one secret, GITHUB_APP_PRIVATE_KEY, is set
-  // from Bitwarden by `bun run deploy`.
   "vars": {
     "GITHUB_APP_ID": "Iv23li5bluUbkiwAAI4d",
     "GITHUB_INSTALLATION_ID": "194068685",

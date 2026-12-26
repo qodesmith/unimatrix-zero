@@ -151,10 +151,6 @@ function systemPromptsOf(db: ReadOnlyDatabase, ids: string[]) {
     .all()
 }
 
-/**
- * Read it through one read view (`openReadView`), so a Reply finishing
- * meanwhile can't split it.
- */
 export function treeDocument(
   db: ReadOnlyDatabase,
   treeId: string

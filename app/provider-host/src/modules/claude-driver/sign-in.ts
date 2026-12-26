@@ -248,7 +248,6 @@ export function createClaudeSignIn(deps: ClaudeSignInDeps) {
       return
     }
 
-    // No plan at all, not even "Claude API", means it wasn't read.
     if (read?.account.subscriptionType === undefined) {
       yield signInFailed(
         'failed',

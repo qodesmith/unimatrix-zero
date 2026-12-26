@@ -20,7 +20,6 @@ export function ThreadInFolderBadge({folder}: {folder: string}) {
   )
 }
 
-/** Cut from the start, so the folder's own name stays. */
 export function LinkedFolderPath({folder}: {folder: string}) {
   return (
     <Tooltip>

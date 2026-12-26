@@ -38,7 +38,6 @@ function textIn(message: OneShotMessage) {
     : ''
 }
 
-/** Leaves `running` open: leaving a `for await` early would close it. */
 async function resultOf(running: Running, onText: (delta: string) => void) {
   for (;;) {
     const step = await running.next()
@@ -53,7 +52,7 @@ async function resultOf(running: Running, onText: (delta: string) => void) {
   }
 }
 
-/** Waits for `claude` to exit by itself, as it may be refreshing its token. */
+/** Killing `claude` early could cut off a token refresh. */
 async function closeOnExit(running: Running) {
   const stuck = new AbortController()
 
@@ -71,10 +70,6 @@ async function closeOnExit(running: Running) {
   if (!exited) running.close()
 }
 
-/**
- * The SDK refuses `persistSession: false` with a store, so `append` drops the
- * fork; its transcript sits in a temporary folder the SDK clears.
- */
 function forkOptions(
   store: SessionStoreClient,
   configDir: string,

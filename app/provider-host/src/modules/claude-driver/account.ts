@@ -16,7 +16,6 @@ const EXIT_TIMEOUT_MS = 30_000
 
 const PREFIX = 'Claude '
 
-/** `accountInfo()` names a paid plan "Claude <name>", and no plan "Claude API". */
 const NO_PLAN = 'Claude API'
 
 export function planOf(subscriptionType: string): string | null {

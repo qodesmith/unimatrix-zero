@@ -173,11 +173,6 @@ function commandsOf(tokens: Token[]) {
   return commands
 }
 
-/**
- * Splits words the way `sh` does. Anything this can't read for sure (a quote
- * left open, a here-document) holds no call past that point, so a misread only
- * ever costs an Admin card.
- */
 export function adminCalls(command: string): string[][] {
   return commandsOf(tokensOf(command)).flatMap(words => {
     const start = words.findIndex(word => !LEADS.has(word))

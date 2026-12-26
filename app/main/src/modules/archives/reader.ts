@@ -23,7 +23,6 @@ const NOT_AN_ARCHIVE =
 const TOO_NEW =
   'This archive needs a newer version of the app. Update Unimatrix Zero, then restore it again.'
 
-/** Its message is shown to the user; its cause is kept for a Report. */
 export class UnreadableArchive extends Error {
   constructor(message = NOT_AN_ARCHIVE, cause?: unknown) {
     super(message, {cause})
@@ -188,10 +187,6 @@ function checkListed(manifest: ArchiveManifest, entries: Map<string, Entry>) {
 
 export type ArchiveReader = Awaited<ReturnType<typeof readArchive>>
 
-/**
- * Checks the manifest against every entry, but each file's size and SHA-256
- * only as it is read.
- */
 export async function readArchive(file: string) {
   const zip = await opened(file)
 

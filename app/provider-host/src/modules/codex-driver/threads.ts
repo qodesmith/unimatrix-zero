@@ -42,23 +42,20 @@ export function isSandboxed(
 
 const PROFILE = 'uz'
 
-// A denied read is what stops Codex rerunning a blocked command outside the
-// Sandbox unasked (ADR 0018). `:workspace` writes in `cwd` and temp, offline.
+// Without a denied read, Codex reruns blocked commands unsandboxed, unasked.
 function sandboxProfile(request: Configured, user: UserHome) {
   const {workingCopy, hiddenFolders, attachmentFolders} = request
 
   const denied = [
     ...credentialFolders(user),
     ...hiddenFolders,
-    // A command the user lets out of the Sandbox keeps only the denied
-    // folders, so denying the folder of every Tree would hide this one too.
     ...workingCopySplits(request).flatMap(split => otherTreeFolders(split)),
     ...otherTreeFolders(attachmentFolders),
   ]
 
   const writable = [workingCopy, ...packageCaches(user)]
 
-  // MXC starts no command at all while a denied folder's parent folder is missing.
+  // MXC runs no command while a denied folder's parent is missing.
   const deniable =
     user.platform === 'win32'
       ? denied.filter(
@@ -95,8 +92,7 @@ export function configOf(
   return {
     ...(threshold === null ? {} : {model_auto_compact_token_limit: threshold}),
     ...(tools.webSearch ? {} : {web_search: 'disabled'}),
-    // Not `features.multi_agent`, which Models marked `multi_agent_version: v2`
-    // ignore. A thread started with this never gets Subagents back.
+    // Models marked `multi_agent_version: v2` ignore `features.multi_agent`.
     ...(tools.subagents ? {} : {'agents.enabled': false}),
     'skills.bundled.enabled': tools.chatgptBuiltInSkills,
     'features.plugins': tools.chatgptRemotePlugins,

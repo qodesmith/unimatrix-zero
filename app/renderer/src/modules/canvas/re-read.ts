@@ -7,10 +7,6 @@ import {PROVIDER_NAMES} from '@uz/contract/providers'
 
 import {branchesOf, previousReply} from './tree'
 
-/**
- * Tokens of the vendor program's own instructions a new session carries before
- * the Thread, measured from a first Reply to a one-line Prompt, rounded up.
- */
 export const SETUP_TOKENS: Record<ProviderId, number> = {
   claude: 10_000,
   chatgpt: 13_000,

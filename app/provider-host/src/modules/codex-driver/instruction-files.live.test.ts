@@ -82,7 +82,6 @@ function answeredOk(response: http.ServerResponse) {
   )
 }
 
-// Codex learns the Model's tools from `/models`, so serve the signed-in home's cached list.
 async function startRecordingApi(source: string) {
   const {etag = 'stand-in', models} = ModelsCache.parse(
     JSON.parse(fs.readFileSync(path.join(source, 'models_cache.json'), 'utf8'))
@@ -117,7 +116,6 @@ async function startRecordingApi(source: string) {
     void handle(request, response)
   })
 
-  // Refusing the WebSocket upgrade makes Codex send its requests over HTTP.
   api.on('upgrade', (_request, socket) =>
     socket.end('HTTP/1.1 426 Upgrade Required\r\n\r\n')
   )

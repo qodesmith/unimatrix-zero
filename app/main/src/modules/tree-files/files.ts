@@ -190,10 +190,6 @@ export function createSnapshotFiles(context: FilesContext) {
     return fs.existsSync(kept) ? kept : null
   }
 
-  /**
-   * A large file's bytes are in its kept copy or, until a Snapshot keeps it,
-   * in the Tree's folder.
-   */
   function largeBytesOf(file: Known) {
     if (file.largeHash === null) return null
 
@@ -325,10 +321,6 @@ export function createSnapshotFiles(context: FilesContext) {
       }
     },
 
-    /**
-     * For `uzfile://`: a stored file or a read-only copy, never a Working
-     * copy's own file.
-     */
     async servedFile(id: TreeFileId) {
       const file = knownFile(id)?.file
 

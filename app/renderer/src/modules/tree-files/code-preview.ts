@@ -9,7 +9,7 @@ import {textStart} from './text-start'
 
 export const HIGHLIGHT_LIMIT_BYTES = 64 * 1024
 
-/** Streamdown draws every `mermaid` block, so Mermaid's text goes as `mmd`. */
+/** Not `mermaid`: Streamdown would draw it instead of showing the source. */
 const SOURCE_LANGUAGES: Partial<Record<Drawn, string>> = {
   html: 'html',
   svg: 'xml',

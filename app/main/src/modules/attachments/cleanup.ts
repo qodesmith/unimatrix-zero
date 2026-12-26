@@ -49,7 +49,6 @@ function chosen(which: Unlinked) {
     : lt(attachments.createdAt, which.before)
 }
 
-/** A file `adding` names is still being saved for a row to come. */
 export function removeUnlinked(
   db: Database,
   dir: string,
@@ -92,10 +91,6 @@ export function removeUnlinked(
   }
 }
 
-/**
- * Synchronous, so no Prompt sent meanwhile has a link made and then removed:
- * a link keeps its file's space taken.
- */
 export function pruneTreeLinks(db: Database, links: string, treeId: string) {
   const folder = treeLinksOf(links, treeId)
 

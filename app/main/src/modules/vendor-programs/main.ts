@@ -14,7 +14,6 @@ import devManifest from './dev-manifest.json'
 
 export const DEV_MANIFEST: Manifest = ManifestSchema.parse(devManifest)
 
-/** What the pinned `git` reports: a dugite-native rebuild is pinned as 2.56.0-2. */
 export const DEV_GIT_VERSION = DEV_MANIFEST.vendorPrograms.git.version.replace(
   /-\d+$/,
   ''
@@ -48,7 +47,6 @@ export function thisMachine(userData: string): Machine {
   }
 }
 
-/** Dugite-native's Linux builds need glibc 2.34 or newer (ADR 0024). */
 export function needsNewerLinux({platform, glibcVersion}: Machine) {
   if (platform !== 'linux' || glibcVersion === undefined) return false
 
@@ -92,10 +90,6 @@ export function developerFolderFor({userData, platform}: Machine) {
   return platform === 'darwin' ? path.join(userData, 'developer') : null
 }
 
-/**
- * Goes last on the `PATH` of `claude` and Codex: it holds the app's `git`
- * wrapper (ADR 0026).
- */
 export function gitFolderFor(
   machine: Machine,
   manifest: Manifest = DEV_MANIFEST
@@ -139,10 +133,6 @@ function helpersFor(
   }
 }
 
-/**
- * MacOS and Linux. Temp is writable inside either vendor's Sandbox (ADR 0018);
- * the name keeps two copies of the app from sharing it.
- */
 export function adminAsksFolderOf(userData: string, temp: string, uid: number) {
   return path.join(temp, `uz-admin-${uid}-${path.basename(userData)}`)
 }
@@ -199,10 +189,6 @@ export function signInRequestFor(
   }
 }
 
-/**
- * Its sign-in data is the vendor program's to delete, as it signs out (ADR
- * 0006).
- */
 export async function removeProviderFiles(
   provider: ProviderId,
   userData: string
@@ -211,7 +197,6 @@ export async function removeProviderFiles(
     path.join(providersFolderOf(userData), provider),
     path.join(userData, 'vendor', provider),
   ]) {
-    // Windows may hold a just-stopped program's files for a moment.
     await fs.rm(folder, {
       recursive: true,
       force: true,

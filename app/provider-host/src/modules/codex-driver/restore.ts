@@ -37,8 +37,7 @@ async function reload(
 }
 
 export function createRestore(deps: RestoreDeps) {
-  // The new rollout points into the old one, maybe past the app's copy, so
-  // save the old one again.
+  // The new rollout points into the old one, maybe past the app's copy.
   async function revert(
     running: Running,
     thread: LoadedThread,

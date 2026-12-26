@@ -29,10 +29,6 @@ interface Job {
   result: ExtractionResult | null
 }
 
-/**
- * One window per job, destroyed however the job ends: the first message
- * decides, and nothing the window does can make this throw.
- */
 export async function runExtraction(
   bytes: Uint8Array,
   open: OpenExtractionWindow

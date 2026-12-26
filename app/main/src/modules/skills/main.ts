@@ -53,7 +53,6 @@ interface SkillsOptions {
   home: string
   environment: Promise<Environment>
   pickFolder: (buttonLabel: string) => Promise<string | null>
-  /** False when no window heard it. */
   publish: (event: AppEvent) => boolean
   mcp: Pick<Mcp, 'library' | 'libraryChanged' | 'forgetStatus' | 'check'>
   onTreeChanged: (treeId: string) => void
@@ -100,7 +99,6 @@ export function createSkills({
     return event.skills
   }
 
-  /** Tells all but the Skill library itself; true when something changed. */
   function rescanServers() {
     if (!loginEnvironment) return false
 
@@ -305,7 +303,6 @@ export function createSkills({
 
     pluginOfServer: (serverId: string) => pluginRows.pluginOfServer(serverId),
 
-    /** A Skill that's off because one on has its name counts as on. */
     wholeIn(treeId: string, pluginId: string) {
       const parts = pluginParts(pluginId)
 
@@ -352,7 +349,6 @@ export function createSkills({
       }
     },
 
-    /** Rescans Plugins first, so a changed local server stays off. */
     forReply(
       treeId: string,
       workingCopy: string
@@ -400,7 +396,6 @@ export function createSkills({
             ...scanned.flatMap(plugin =>
               plugin.skills.map(skill => skill.folder)
             ),
-            // Codex reads only `.agents/skills` from the Working copy.
             ...ownOn.flatMap(skill =>
               skill.path.startsWith('.claude/') ? [skill.folder] : []
             ),

@@ -9,7 +9,6 @@ import (
 	"time"
 )
 
-// A program the command leaves running can keep its output open for good.
 const outputWait = 2 * time.Second
 
 func runCommand(args []string, cwd string, stdout, stderr io.Writer, prepare func(*exec.Cmd)) (int, error) {
@@ -33,8 +32,7 @@ func runCommand(args []string, cwd string, stdout, stderr io.Writer, prepare fun
 	return cmd.ProcessState.ExitCode(), nil
 }
 
-// program resolves a relative path such as `.\fix.bat` against the folder the
-// AI ran it in: exec would look in this program's own, which is System32.
+// exec would resolve a relative path against System32, not the AI's folder.
 func program(name, cwd string) string {
 	if cwd == "" || filepath.IsAbs(name) || !strings.ContainsAny(name, `/\`) {
 		return name

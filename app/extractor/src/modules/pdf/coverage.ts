@@ -26,10 +26,6 @@ interface GraphicsState {
 
 const IDENTITY: Matrix = [1, 0, 0, 1, 0, 0]
 
-/**
- * `getOperatorList()` skips the optimizer, so merged operators
- * (`paintImageXObjectRepeat`, groups) never appear.
- */
 const IMAGES = new Set<number>([
   OPS.paintImageXObject,
   OPS.paintInlineImageXObject,

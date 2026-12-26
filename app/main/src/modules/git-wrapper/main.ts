@@ -12,13 +12,11 @@ const NOT_READY =
 const NO_LIBCURL =
   "git: if this needed an https:// address, it can't work on this computer, which lacks the libcurl.so.4 library."
 
-/** Needs `$program` and `$tool` set. */
 export function runningBuild(gitProgram: string) {
   const root = path.join(path.dirname(gitProgram), '..')
   const subPrograms = quoted(path.join(root, 'libexec', 'git-core'))
 
-  // An empty `GIT_ASKPASS` blocks `core.askPass` too; `GIT_TERMINAL_PROMPT=0`
-  // does not. The text ends on a `\`, so the next line must run `"$program"`.
+  // Empty `GIT_ASKPASS` blocks `core.askPass`; `GIT_TERMINAL_PROMPT=0` doesn't.
   const beforeProgram = `if [ ! -x "$program" ]; then
   echo "$tool: ${NOT_READY}" >&2
   exit 127
@@ -55,11 +53,9 @@ export function writeScript(file: string, script: string) {
 
   fs.mkdirSync(path.dirname(file), {recursive: true})
   fs.writeFileSync(writing, script, {mode: 0o755})
-  // Renamed over the old one, so a call running now reads a whole script.
   fs.renameSync(writing, file)
 }
 
-/** Folder names match what `scripts/build-windows-exe.ts` writes. */
 export function shippedGitExe(builds: string, arch: string) {
   return path.join(builds, `win32-${arch}`, 'git.exe')
 }
@@ -99,7 +95,6 @@ export function writeWindowsGitWrapper(
   try {
     fs.renameSync(writing, exe)
   } catch (error) {
-    // A `git` left running from the last launch holds the old one.
     fs.rmSync(writing, {force: true})
     process.stderr.write(
       `The app's git.exe wasn't replaced: ${String(error)}\n`

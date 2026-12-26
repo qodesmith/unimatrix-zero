@@ -200,7 +200,6 @@ async function earlierFileParts(file: HostAttachment): Promise<ContentPart[]> {
   try {
     return [line, await inlinePart({...file, inline})]
   } catch {
-    // An image's shrunk copy may be gone while its original reads.
     return inline.type === 'image' && inline.path !== file.path
       ? [line]
       : [goneLine(file.name)]

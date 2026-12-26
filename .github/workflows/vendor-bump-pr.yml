@@ -32,8 +32,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions: {}
-    # A PR opened with the default token starts no CI. This job holds the app's
-    # token instead, so it runs no repo or dependency code.
+    # Holds the app's token, so it runs no repo or dependency code.
     steps:
       - id: app-token
         uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
@@ -73,14 +72,12 @@ jobs:
               jq --slurp "$PINS" <(git show "$1:$manifest") <(git show "$1:$host_package")
             }
 
-            # Compares this PR's pins, not the whole manifest, which the other bump PR also moves.
-            # An empty ref reads the index, which holds the bump.
             if [[ $(pins_at FETCH_HEAD) == "$(pins_at '')" ]]; then
               echo "#$open already moves the pins to these releases." >>"$GITHUB_STEP_SUMMARY"
               exit 0
             fi
 
-            # A force-push would throw away re-recordings and fixes pushed by hand.
+            # A force-push would throw away fixes pushed by hand.
             pushed_by_hand=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$open/commits" \
               --jq ".[] | select(.commit.author.name != \"$bot\") | .sha")
 

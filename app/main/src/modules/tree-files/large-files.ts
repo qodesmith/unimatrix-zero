@@ -20,7 +20,6 @@ const SIZE_DIGITS = 16
 const POINTER =
   /^Unimatrix Zero large file\nsha256 (?<hash>[\da-f]{64})\nsize (?<size>\d{16})\n$/u
 
-/** Every pointer is as long as every other, so a size alone finds them. */
 function pointerOf({hash, size}: LargeFile) {
   return `Unimatrix Zero large file\nsha256 ${hash}\nsize ${String(size).padStart(SIZE_DIGITS, '0')}\n`
 }
@@ -67,7 +66,6 @@ export async function startOfFile(file: string, bytes: number) {
   }
 }
 
-/** Text output can't be cut by byte count, so each header is found by name. */
 async function pointersAmong(
   git: Git,
   store: string,
@@ -225,7 +223,7 @@ async function hashOf(file: string) {
   return hash.digest('hex')
 }
 
-/** The copy is hashed, not the file, which the AI may still be writing. */
+/** Hash the copy, not the file: the AI may still be writing the file. */
 async function keepCopyOf(store: string, file: string): Promise<LargeFile> {
   const folder = largeFilesOf(store)
   fs.mkdirSync(folder, {recursive: true, mode: 0o700})
@@ -248,10 +246,6 @@ async function keepCopyOf(store: string, file: string): Promise<LargeFile> {
   }
 }
 
-/**
- * Only a Snapshot keeps the file: the live file tree stages a file the AI may
- * still be writing.
- */
 async function hashFor(
   store: string,
   {file, stat}: {file: string; stat: fs.BigIntStats},
@@ -344,10 +338,6 @@ async function stagePointers(
   )
 }
 
-/**
- * `git add --all`, but the index holds a pointer for a file of 100 MB or
- * more, which git then lists as changed every time.
- */
 export async function addAll(
   git: Git,
   store: string,

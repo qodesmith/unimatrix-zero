@@ -24,10 +24,6 @@ interface RawChange {
   blob: string
 }
 
-/**
- * In `diff-tree --stdin -z` output, the next pair's name line shares a field
- * with its first file's record.
- */
 function parseDiffs(output: string): RawChange[][] {
   const perPair: RawChange[][] = []
   const fields = output.split('\0')

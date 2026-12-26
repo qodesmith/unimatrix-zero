@@ -130,7 +130,6 @@ export function createWarmSessions<Session extends WarmSession>({
   }
 
   return {
-    /** Closes a session it can't reuse, so `claude` never runs one twice. */
     claim(
       ref: SessionRef,
       {
@@ -202,17 +201,12 @@ export function createWarmSessions<Session extends WarmSession>({
       trim()
     },
 
-    /**
-     * `claude` signs in to an MCP server in a process of its own, so a session
-     * started before may never use the sign-in.
-     */
     closeHolding: (serverId: string) => {
       void closeWhere(session =>
         session.mcpServers.some(server => server.id === serverId)
       )
     },
 
-    /** Resolves once the idle ones have ended. */
     closeAll: async () => closeWhere(() => true),
 
     closeIdle: (sessionIds: string[]) => {

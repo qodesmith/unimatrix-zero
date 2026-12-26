@@ -40,7 +40,6 @@ async function emptyTree(objectFormat: string) {
   ).trim()
 }
 
-/** Removes git's object, so `writeCommit` can't pass by finding it there. */
 function gitsCommit(tree: string, message: string, zone: string) {
   const date = `${SECONDS} ${zone}`
 

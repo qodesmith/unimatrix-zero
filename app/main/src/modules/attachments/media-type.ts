@@ -34,7 +34,6 @@ function isText(bytes: Uint8Array) {
   }
 }
 
-/** From the bytes alone: a name or the window can say anything. */
 export function sniffMediaType(bytes: Uint8Array): FileMediaType {
   const signed = SIGNATURES.find(([, prefix]) => startsWith(bytes, prefix))
 

@@ -27,10 +27,6 @@ export interface Ending {
 export class ProgramCrashed extends Error {}
 
 export interface ReplyRun {
-  /**
-   * Stop now interrupts the vendor program this way; one asked before is passed
-   * on at once. Call the returned function once that no longer stops it.
-   */
   stoppable(interrupt: () => Promise<void>): () => void
   afterward(cleanUp: (status: FinishedStatus) => void): void
 }

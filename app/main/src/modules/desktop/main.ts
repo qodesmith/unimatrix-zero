@@ -132,10 +132,7 @@ export function createDesktop(window: () => BrowserWindow | null): Desktop {
       return picked.canceled ? null : (picked.filePaths[0] ?? null)
     },
 
-    /**
-     * MacOS only: on Windows a thumbnail can run another program's handler
-     * inside the app.
-     */
+    /** On Windows a thumbnail can run another program's handler inside the app. */
     async thumbnail(file) {
       if (process.platform !== 'darwin') return null
 

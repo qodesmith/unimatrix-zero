@@ -22,7 +22,6 @@ export type ToolLibraries = Pick<
   'skills' | 'skillRoots' | 'mcpServers'
 >
 
-/** Read once the Working copy is filled, as its own Skills are in it. */
 type ToolLibrariesFor = (treeId: string, workingCopy: string) => ToolLibraries
 
 export interface TurnsDeps {
@@ -30,15 +29,7 @@ export interface TurnsDeps {
   publish: (event: AppEvent) => void
   hosts: ReplyHosts
   vendorProgramFor: (provider: ProviderId) => SignInRequest
-  /**
-   * Waits for `ready`, so it never writes into a Snapshot being taken or a
-   * folder still being filled.
-   */
-  workingCopyFor: (
-    claim: Claim,
-    /** The transaction that saves the Reply, so a folder not made saves nothing. */
-    tx?: Writer
-  ) => ClaimedWorkingCopy
+  workingCopyFor: (claim: Claim, tx?: Writer) => ClaimedWorkingCopy
   onRepliesDeleted: (treeId: string) => void
   compactionSettingsFor: (provider: ProviderId) => CompactionSettings
   permissionMode: () => PermissionMode

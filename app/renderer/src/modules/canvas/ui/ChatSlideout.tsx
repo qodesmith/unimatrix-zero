@@ -52,7 +52,6 @@ export function ChatSlideout({
   const {index} = useCanvas()
   const [full, setFull] = useState(false)
   const panel = useRef<HTMLDivElement>(null)
-  // The portal draws the body a render after the slideout mounts.
   const [scroller, setScroller] = useState<HTMLDivElement | null>(null)
   const content = useRef<HTMLDivElement>(null)
   const input = useRef<HTMLTextAreaElement>(null)
@@ -82,7 +81,6 @@ export function ChatSlideout({
   function returnFocus() {
     const {activeElement} = document
 
-    // The closing panel is inert, which drops focus to the body: count the body as the slideout's.
     const elsewhere =
       activeElement !== document.body &&
       !activeElement?.closest('[data-slideout]')
@@ -171,7 +169,6 @@ export function ChatSlideout({
         aria-label="Chat"
         inert={!open}
         data-slideout=""
-        // Base UI plays no enter for a popup that mounts open, so `starting:` slides it in.
         className={cn(
           'absolute z-10 max-w-full gap-0 bg-background bg-clip-border text-base text-foreground transition-[translate,opacity,width,box-shadow] data-[side=right]:sm:max-w-full starting:translate-x-[2.5rem] starting:opacity-0',
           full

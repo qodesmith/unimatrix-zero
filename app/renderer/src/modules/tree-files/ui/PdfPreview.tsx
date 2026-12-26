@@ -7,7 +7,6 @@ import {useEffect, useRef, useState} from 'react'
 
 import {usePdf} from '../preview-queries'
 
-/** One screen each way: a page further off gives its canvas's memory back. */
 const DRAW_AHEAD = '100% 0px'
 
 interface PageProps {
@@ -30,15 +29,12 @@ function Page({pdf, number, width}: PageProps) {
       entries => {
         const isNear = entries.at(-1)?.isIntersecting === true
 
-        // A released page keeps its height, so nothing below it moves.
         if (!isNear && element.width > 0) {
           setRatio(`${element.width} / ${element.height}`)
         }
 
         setNear(isNear)
       },
-      // `scrollMargin` reaches past the panel's own scroll box; `rootMargin` only
-      // past the window.
       {rootMargin: DRAW_AHEAD, scrollMargin: DRAW_AHEAD}
     )
 

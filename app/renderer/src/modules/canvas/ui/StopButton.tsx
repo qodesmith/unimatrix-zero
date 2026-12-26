@@ -27,7 +27,7 @@ export function StopButton({
   const button = useRef<HTMLButtonElement>(null)
   const handOffFocus = useEffectEvent(onGoneWithFocus)
 
-  // A layout cleanup runs while the button is still in the page, holding focus.
+  // Only a layout cleanup runs while the button still holds focus.
   useLayoutEffect(() => {
     const node = button.current
 
@@ -48,7 +48,6 @@ export function StopButton({
         className={className}
         disabled={stopping}
         focusableWhenDisabled
-        // A click takes no focus, so focus stays where it was, such as in the Input.
         onMouseDown={event => event.preventDefault()}
         onClick={stop}
       >

@@ -893,7 +893,6 @@ it('under Auto, brings a call the Reviewer hands over to the usual card, at its 
         events.push(event)
 
         if (event.type === 'APPROVAL_REQUESTED') {
-          // Once the card waits for its answer.
           queueMicrotask(() => approvals.answer(event.approvalId, 'allow-once'))
         }
       }

@@ -9,10 +9,8 @@ const devMainBundle = path.resolve(
   '../app/main/dist/main.mjs'
 )
 
-/** The shell generation is its version's major: 3.0.0 is `shell-3` (ADR 0007). */
 const generation = Number(shell.version.split('.')[0])
 
-/** Only a `test` build trusts the checked-in test key (ADR 0016). */
 export default defineConfig(({mode}) => {
   const packaged = mode === 'production' || mode === 'test'
 

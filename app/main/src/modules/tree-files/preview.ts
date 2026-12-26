@@ -47,10 +47,7 @@ const TEXT_KINDS = new Map<string, TreeFilePreview>([
   ['htm', 'html'],
 ])
 
-/**
- * The types Open hands to their app, decided by name on every platform:
- * Windows keeps no execute bit, and a `.bat` or a `.lnk` would run.
- */
+/** Never add a type that can run: Windows has no execute bit to catch it. */
 const DOCUMENTS = new Set(
   [
     'doc docx xls xlsx ppt pptx pages numbers key',
@@ -99,7 +96,6 @@ function kindOf(name: string, sample: Buffer, size: number) {
 
   if (!isText(sample, sample.byteLength >= size)) return media ?? 'other'
 
-  // An SVG is text, and runs only as an image.
   if (extension === 'svg') return 'image'
 
   return TEXT_KINDS.get(extension) ?? 'text'

@@ -8,13 +8,11 @@ const SETTLE_MS = 250
 
 const MAX_WAIT_MS = 1000
 
-/** The user's own `.git` changes with every `git status`, and no file with it. */
 const UNWATCHED = new Set([
   '.git',
   ...DEFAULT_EXCLUDES.filter(entry => !entry.endsWith('/')),
 ])
 
-/** Git matches these to a folder only. */
 const UNWATCHED_FOLDERS = new Set(
   DEFAULT_EXCLUDES.filter(entry => entry.endsWith('/')).map(entry =>
     entry.slice(0, -1)
@@ -29,7 +27,6 @@ function isFolder(folder: string, parts: readonly string[]) {
   return stats?.isDirectory() ?? false
 }
 
-/** The watcher names a path with the platform's separator, git with a slash. */
 function ignoring(folder: string, paths: ReadonlySet<string>) {
   return (name: string) => {
     const parts = name.split(/[\\/]/u)
@@ -66,15 +63,10 @@ export interface FolderWatcher {
 }
 
 export interface FolderEvents {
-  /**
-   * On Linux a folder this ignores is never watched; elsewhere it only filters
-   * events.
-   */
   ignored: (name: string) => boolean
   changed: (name: string | null) => void
 }
 
-/** Throws at once on a folder that is gone, or on Linux's watch limits. */
 export type WatchFolder = (
   folder: string,
   events: FolderEvents
@@ -114,7 +106,6 @@ export function createWatching({
 }: WatchingDeps) {
   let watched: Watched | null = null
 
-  /** Goes up with each change seen, and each time watching stops. */
   let changes = 0
 
   function stop() {
@@ -154,7 +145,6 @@ export function createWatching({
     const {changedNow, stopTimer} = settling(treeId)
     const isIgnored = ignoring(folder, ignored)
 
-    // Linux's watcher still reports a folder it watched before it was ignored.
     const watcher = watchFolder(folder, {
       ignored: isIgnored,
       changed: name => {

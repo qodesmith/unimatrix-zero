@@ -81,7 +81,6 @@ describe('what a push since a result needs', () => {
 const execFileAsync = promisify(execFile)
 
 async function repo() {
-  // Vitest names a test by its real path, and macOS's temp folder is a link.
   const root = await fs.realpath(
     await fs.mkdtemp(path.join(os.tmpdir(), 'changes-since-'))
   )
@@ -96,7 +95,6 @@ async function repo() {
         cwd: root,
         env: {
           ...process.env,
-          // Git for Windows can't open `os.devNull` (`\\.\nul`), but maps this.
           GIT_CONFIG_GLOBAL: '/dev/null',
           GIT_CONFIG_NOSYSTEM: '1',
         },

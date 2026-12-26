@@ -177,10 +177,6 @@ function startedUnder(
   return row ?? null
 }
 
-/**
- * True too when the session started in another Working copy or under another
- * Permission mode: the System prompt sent with it named that folder and mode.
- */
 export function systemPromptChanged(
   db: Database,
   provider: ProviderId,
@@ -354,11 +350,7 @@ function attemptCut(db: Database, row: ReplyRow) {
   return prompt ? cutBelow(db, row.treeId, prompt, [row]) : null
 }
 
-/**
- * Keeps `sessionPromptId` until the Provider drops it: a Retry that fails first
- * still has to cut there. A Retry on the other Provider leaves that cut to the
- * Reply above.
- */
+/** Keeps `sessionPromptId`: a Retry that fails early still has to cut there. */
 export function resetReply(
   db: Database,
   replyId: string,

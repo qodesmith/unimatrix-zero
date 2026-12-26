@@ -283,7 +283,6 @@ export function createSummaries({
           })
           break
         case 'failed': {
-          // A host that went down says so in words meant for developers.
           const said = hosts.ready(model.provider)
             ? message
             : `${PROVIDER_NAMES[model.provider]} stopped while writing it.`

@@ -1,7 +1,3 @@
-/**
- * The live tests' own data folder. The Provider sign-ins stay in place, since
- * Claude's Keychain item is named after their path; only the database is reset.
- */
 import fs from 'node:fs'
 import path from 'node:path'
 import {DatabaseSync} from 'node:sqlite'
@@ -29,7 +25,6 @@ function migrationsAppliedTo(file: string) {
   }
 }
 
-/** A bundle refuses a database holding a migration it lacks. */
 export function resetDatabase(userData: string, bundleMigrations: string[]) {
   const saved = path.join(userData, SAVED)
   const folder = databaseFolder(userData)
@@ -48,7 +43,6 @@ export function resetDatabase(userData: string, bundleMigrations: string[]) {
   return 'saved'
 }
 
-/** Safe while the app is open: `VACUUM INTO` also reads what's in the WAL. */
 export function saveDatabase(userData: string) {
   const saved = path.join(userData, SAVED)
   const incoming = `${saved}.incoming`

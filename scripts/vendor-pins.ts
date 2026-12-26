@@ -28,7 +28,6 @@ export function pinsOf(manifest: string, hostPackage: string) {
 
   return new Map([
     ...Object.entries(vendorPrograms)
-      // CI's own tests run a new `git`, so its bump skips the gate (ADR 0024).
       .filter(([name]) => name !== 'git')
       .map(([name, {version}]) => [name, version] as const),
     [SDK, dependencies[SDK]] as const,
@@ -88,8 +87,6 @@ export interface Releases {
 
 export type GitHubRelease = z.infer<typeof GitHubRelease>
 
-// Zod's output puts the keys a schema names first, so each schema names them
-// in the file's order, and the bump rewrites no more of the file than it moves.
 const Json = z.record(z.string(), z.unknown())
 
 const Program = z.looseObject({
@@ -239,7 +236,6 @@ function publishedBy(time: string | undefined, settledBy: Date) {
   return Date.parse(time ?? '') <= settledBy.getTime()
 }
 
-// GitHub lists releases newest first.
 export function settledGitHubRelease(
   repo: string,
   releases: GitHubRelease[],
@@ -258,8 +254,6 @@ export function settledGitHubRelease(
   return release
 }
 
-// npm's latest tag can move back off a bad release, so nothing above it is
-// picked.
 export function settledSdkRelease(
   packument: z.infer<typeof SdkPackument>,
   settledBy: Date

@@ -18,9 +18,7 @@ import {
 const {values} = parseArgs({
   options: {
     release: {type: 'boolean', default: false},
-    // A shell's published installer, which must run the bundle it carries.
     installer: {type: 'string'},
-    // The bundle it must refuse, once signed with the test key.
     planted: {type: 'string'},
   },
 })
@@ -81,8 +79,6 @@ function installed(): string {
 
     if (values.installer === undefined) return path.join(mounted, inside)
 
-    // Run from the volume, a release app moves itself here and starts again as
-    // a process this script doesn't know.
     const app = path.join('/Applications', `${PRODUCT_NAME}.app`)
     fs.rmSync(app, {recursive: true, force: true})
     run('ditto', [mounted, app])
@@ -198,7 +194,6 @@ function stop() {
   }
 
   try {
-    // The AppImage's runtime starts the app as its child.
     process.kill(-app.pid, 'SIGKILL')
   } catch {
     app.kill('SIGKILL')

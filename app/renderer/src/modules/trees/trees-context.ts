@@ -19,7 +19,6 @@ export function useTree(treeId: string) {
   return useSelector(use(TreesContext), trees => treeIn(trees, treeId))
 }
 
-/** Null while the Tree follows the global mode. */
 export function useTreeOwnMode(treeId: string) {
   return useSelector(
     use(TreesContext),

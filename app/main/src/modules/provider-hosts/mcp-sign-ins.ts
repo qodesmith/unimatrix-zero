@@ -13,7 +13,6 @@ interface PendingSignIn {
   openPage: (url: string) => void
 }
 
-/** Untimed: each waits for the user. */
 export function createMcpSignIns() {
   const pending = new Map<string, PendingSignIn>()
 
@@ -36,7 +35,6 @@ export function createMcpSignIns() {
       })
     },
 
-    /** The host ends each of the server's sign-ins, which then finish failed. */
     cancel(post: (command: HostCommand) => void, serverId: string) {
       for (const [requestId, signIn] of pending) {
         if (signIn.serverId === serverId) {

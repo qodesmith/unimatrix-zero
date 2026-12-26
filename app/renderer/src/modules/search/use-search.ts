@@ -21,9 +21,7 @@ function useSettled(value: string) {
 export interface SearchState {
   hits: SearchHit[] | null
   pending: boolean
-  /** The hits answer an earlier search than the one typed. */
   stale: boolean
-  /** Changes when another search's hits arrive, and never while they load. */
   answeredSearch: string | null
   error: string | null
 }

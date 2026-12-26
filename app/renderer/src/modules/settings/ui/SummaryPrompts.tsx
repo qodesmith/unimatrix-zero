@@ -56,7 +56,6 @@ interface SummaryPromptFieldProps {
 function SummaryPromptField({kind, saved, isDefault}: SummaryPromptFieldProps) {
   const id = useId()
   const update = useUpdateSettings()
-  // Null while the field shows what is saved.
   const [typed, setTyped] = useState<string | null>(null)
   const [refusal, setRefusal] = useState<string | null>(null)
   const newestSave = useRef(0)

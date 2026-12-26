@@ -3,7 +3,6 @@ import {z} from 'zod'
 
 import {OpenTreeSchema} from './open-tree'
 
-/** Main renders the text from its own entries, never text the window sends. */
 const DiagnosticsCopyCommand = z.strictObject({
   type: z.literal('diagnostics.copy'),
 })

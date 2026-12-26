@@ -233,7 +233,6 @@ async function setUp(
 ) {
   const fake = await replayClaude()
   cleanUps.push(fake.cleanUp)
-  // The app keeps the Tree's Skill sets beside the config folder.
   const configDir = path.join(folder('uz-claude-providers-'), 'claude')
   fs.mkdirSync(configDir)
   const reports = folder('uz-claude-reports-')
@@ -413,7 +412,6 @@ async function setUp(
       .toBe(true)
   }
 
-  // Windows can't remove a folder while a `claude` still runs in it.
   cleanUps.push(async () => {
     idle.pass()
     await Promise.all(exits)
@@ -2212,7 +2210,6 @@ it('never gives up on a claude once it is heard, however long it then takes', as
 
   const replying = claude.reply(FIRST_PROMPT, null, {messageId})
 
-  // `claude` stores the Prompt only after its `init`.
   await expect
     .poll(() =>
       claude.store
@@ -2597,7 +2594,6 @@ function listedOnly() {
 
 const NEWER_MODEL = {id: 'claude-newer', name: 'Newer', resolvesTo: null}
 
-/** A re-record may give both `claude`s the same Models, which tells no change. */
 function listingMore() {
   const newer = `{"value":"${NEWER_MODEL.id}","displayName":"${NEWER_MODEL.name}"}`
 
@@ -3061,7 +3057,6 @@ it('under Supervised, asks about a Write in the Tree’s files at its tool call 
   const notes = path.join(claude.workingCopy, 'notes.txt')
   const [recordedWrite] = recordedReply('approved.ndjson', 0).toolCalls
 
-  // The recording was made on a Mac, so on Windows its path mixes separators.
   const asWritten = inFolder(
     'approved.ndjson',
     recordedWrite?.input,

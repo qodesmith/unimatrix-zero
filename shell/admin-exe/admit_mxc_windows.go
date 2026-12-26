@@ -25,16 +25,11 @@ var (
 	setSecurityInfo = advapi32.NewProc("SetSecurityInfo")
 )
 
-// pipeSecurity keeps read and write for the user, as Node needs them to make
-// each new instance, and for administrators, as the elevated helper may run as
-// another account. A command under MXC gets in only through the entry for app
-// packages, so that entry reads and writes data and nothing more (ADR 0029).
+// A command under MXC gets in through the AC entry: never widen its access.
 func pipeSecurity(user string) string {
 	return "D:P(A;;GRGW;;;" + user + ")(A;;GRGW;;;BA)(A;;" + appPackageAccess + ";;;AC)"
 }
 
-// admitMxc sets the security of a pipe the app already serves. Every instance
-// of a pipe shares it, including the ones Node makes later.
 func admitMxc(pipe string) error {
 	user, err := currentUserSid()
 	if err != nil {

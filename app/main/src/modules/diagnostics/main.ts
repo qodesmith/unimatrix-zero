@@ -36,10 +36,6 @@ interface DiagnosticsOptions {
 
 export type Diagnostics = ReturnType<typeof startDiagnostics>
 
-/**
- * The app folder as main's stack lines start: a `file://` URL for an ES
- * module, a path otherwise.
- */
 export function rootsOf(appFolder: string) {
   return [`${pathToFileURL(appFolder).href}/`, `${appFolder}${path.sep}`]
 }
@@ -246,7 +242,6 @@ export function startDiagnostics({
       )
     },
 
-    /** Leaves `crash` alone: the host's own status shows its Band. */
     hostCrashed(provider: ProviderId, code: number) {
       record({
         process: 'provider-host',
@@ -273,7 +268,6 @@ export function startDiagnostics({
 
     text,
 
-    /** Reads before `saving`, whose advice fits only a failed write. */
     async save(file: string) {
       const written = text()
 

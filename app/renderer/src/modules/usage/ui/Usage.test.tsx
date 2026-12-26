@@ -26,7 +26,6 @@ import {UsageSection} from './UsageSection'
 
 const MINUTE = 60_000
 
-/** Local times, so the words don't depend on the machine's time zone. */
 const NOW = new Date(2026, 11, 15, 12, 0).getTime()
 const AT_6_20PM = new Date(2026, 11, 15, 18, 20).toISOString()
 const FRIDAY_6_20PM = new Date(2026, 11, 18, 18, 20).toISOString()

@@ -50,19 +50,12 @@ export const ErrorCodeSchema = z.enum([
 
 export type ErrorCode = z.infer<typeof ErrorCodeSchema>
 
-/**
- * The reports module checks it against the IPC contract's own list before it
- * leaves the app.
- */
 export const CommandNameSchema = z
   .string()
   .max(64)
   .regex(/^[a-z]+(?:-[a-z]+)*(?:\.[a-z]+(?:-[a-z]+)*)+$/)
 
-/**
- * Never holds an error's message (ADR 0017). `at` and `launchedAt` stay on this
- * computer.
- */
+/** Never add an error's message: it can hold private text (ADR 0017). */
 export const DiagnosticEntrySchema = z.strictObject({
   at: z.iso.datetime(),
   launchedAt: z.iso.datetime(),
@@ -81,7 +74,6 @@ export const DiagnosticEntrySchema = z.strictObject({
   causes: DescribedErrorSchema.shape.causes,
   frames: DescribedErrorSchema.shape.frames,
   lastCommand: CommandNameSchema.nullable(),
-  /** An entry an older version wrote lacks this and `tree`. */
   settings: RecordedSettingsSchema.default('not-recorded'),
   tree: RecordedTreeSchema.default('not-recorded'),
 })
@@ -93,10 +85,7 @@ type FingerprintFields = Pick<
   'process' | 'exit' | 'errorClass' | 'code' | 'frames'
 >
 
-/**
- * Must stay the same across releases, so it never holds a line or a column (ADR
- * 0017).
- */
+/** Must match across releases, so never add a line or column. */
 export function fingerprintKeyOf({
   process,
   exit,
@@ -146,7 +135,6 @@ export const AboutSchema = z.strictObject({
 
 export type About = z.infer<typeof AboutSchema>
 
-/** Clock times never leave the app: `launch` numbers the launches, oldest first. */
 const ExportedEntrySchema = DiagnosticEntrySchema.omit({
   at: true,
   launchedAt: true,

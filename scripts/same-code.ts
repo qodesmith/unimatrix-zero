@@ -25,8 +25,6 @@ export function isCode(file: string) {
 export function treeOf(file: string, source: string) {
   const {comments} = parseSync(file, source)
 
-  // `onlyRemoveTypeImports` keeps an import the code never uses, as
-  // `verbatimModuleSyntax` does when the repo builds.
   const erased = transformSync(file, source, {
     jsx: 'preserve',
     tsconfig: false,

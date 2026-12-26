@@ -4,10 +4,6 @@ function slides(group: HTMLElement | null) {
     .filter(animation => animation.playState !== 'finished')
 }
 
-/**
- * Waits a frame so the panels' transitions have started, then until none runs:
- * a panel resized mid-slide cancels its transition and starts another.
- */
 export function settleToggle(group: HTMLElement | null) {
   let current = true
 
@@ -15,12 +11,9 @@ export function settleToggle(group: HTMLElement | null) {
     group?.removeAttribute('data-toggling')
   }
 
-  // The Group grabs a divider from a few pixels around it, so the press can
-  // land on a panel. It prevents the default only when it grabs one.
   function onPointerDown(event: PointerEvent) {
     if (!event.defaultPrevented) return
 
-    // Removing `data-toggling` alone leaves a running transition to play out.
     for (const slide of slides(group)) slide.finish()
 
     endToggle()

@@ -35,7 +35,6 @@ export function createReplySnapshots({
     publish({type: 'FILES_NOT_SAVED', treeId, replyId})
   }
 
-  /** A Retry already running writes its own once it finishes. */
   function save(
     replyId: string,
     saved: Pick<typeof replies.$inferInsert, 'snapshotCommit' | 'noSnapshot'>
@@ -48,10 +47,6 @@ export function createReplySnapshots({
       .get()
   }
 
-  /**
-   * Only the Working copy that held the Reply's files when the Snapshot was
-   * queued can save them: a Reply that runs there next waits for the queue.
-   */
   async function snapshot(
     treeId: string,
     replyId: string,

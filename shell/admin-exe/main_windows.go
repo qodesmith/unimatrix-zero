@@ -69,8 +69,7 @@ func runElevated(args []string) int {
 			return 0, fmt.Errorf("couldn't read Windows' own PATH: %w", err)
 		}
 
-		// The command and what it starts look programs up there alone, so the
-		// card's `net` is never a program of that name the AI put on PATH.
+		// Else the AI could put its own `net` on PATH and have it run as admin.
 		if err := os.Setenv("PATH", path); err != nil {
 			return 0, err
 		}
@@ -94,7 +93,6 @@ func runAdmitMxc(args []string) int {
 	return 0
 }
 
-// dial asks for no more than the pipe grants a command inside MXC.
 func dial(pipe string) (*os.File, error) {
 	h, err := open(pipe, syscall.GENERIC_READ|fileWriteData)
 	if err != nil {

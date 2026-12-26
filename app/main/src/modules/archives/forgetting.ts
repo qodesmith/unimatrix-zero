@@ -10,10 +10,6 @@ interface ForgettingDeps {
   vendorProgramFor: (provider: ProviderId) => ForgetCommand['vendorProgram']
 }
 
-/**
- * A host that isn't up yet hears it as soon as it is, before it resumes any of
- * the sessions from a stale copy on disk.
- */
 export function createForgetting({
   ready,
   send,

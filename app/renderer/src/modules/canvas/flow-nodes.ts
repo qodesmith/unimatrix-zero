@@ -66,10 +66,6 @@ function byId<T extends {id: string}>(all: readonly T[]) {
   return new Map(all.map(one => [one.id, one]))
 }
 
-/**
- * React Flow renders a box again whenever its node is a new object, so a node
- * or an edge that nothing changed stays the object it was.
- */
 export function createFlowNodes() {
   let lastNodes = new Map<string, TurnNode>()
   let lastEdges = new Map<string, Edge>()

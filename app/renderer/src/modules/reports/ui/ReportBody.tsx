@@ -258,7 +258,6 @@ function Footer({
   )
 }
 
-/** Copy alone: only collaborators may open issues on the repo (ADR 0017). */
 function NotSent({
   dialog,
   reason,

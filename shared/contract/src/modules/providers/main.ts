@@ -54,10 +54,6 @@ export function concreteId(models: Model[], id: string) {
   return listed ? concreteOf(listed) : id
 }
 
-/**
- * A Retry resends the failed Reply's recorded `model`, which an older row may
- * hold as an alias or `default`.
- */
 export const ModelChoiceSchema = z.strictObject({
   provider: ProviderIdSchema,
   model: z.string().min(1),
@@ -80,16 +76,8 @@ export const ConnectionSchema = z.discriminatedUnion('status', [
 export type Connection = z.infer<typeof ConnectionSchema>
 
 export const UsageWindowSchema = z.strictObject({
-  /**
-   * The same in every report, so a partial report replaces only its own
-   * windows.
-   */
   id: z.string().min(1),
   minutes: z.int().positive().nullable(),
-  /**
-   * As the Provider names it ("Fable"); null for a window that limits every
-   * Model.
-   */
   model: z.string().min(1).nullable(),
   usedPercent: z.number().min(0).max(100),
   resetsAt: z.iso.datetime().nullable(),

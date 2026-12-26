@@ -8,10 +8,6 @@ type Skilled = Pick<ReplyRequest, 'skills' | 'skillRoots' | 'workingCopy'> & {
   vendorProgram: Pick<ReplyRequest['vendorProgram'], 'configDir'>
 }
 
-/**
- * `system` is left out, as it follows Built-in Skills. `repo` also holds the
- * `.agents/skills` of every folder above the working copy, up to its git root.
- */
 const RULED_SCOPES = new Set(['user', 'admin', 'repo'])
 
 async function real(folder: string) {
@@ -26,10 +22,6 @@ function isUnder(folder: string, parent: string) {
 
 type Server = Pick<AppServer, 'request'>
 
-/**
- * Roots only accumulate: a thread opening in another Tree would otherwise drop
- * a Working copy's `.claude/skills` another thread still reads.
- */
 const rootsSent = new WeakMap<Server, Set<string>>()
 
 function rootsFor(server: Server, skillRoots: string[]) {
@@ -44,10 +36,6 @@ function rootsFor(server: Server, skillRoots: string[]) {
 
 export type SkillRules = Awaited<ReturnType<typeof skillRulesOf>>
 
-/**
- * Codex keeps one list of extra roots for all its threads and forgets a
- * thread's off-rules, so every thread opening sends both again.
- */
 export async function skillRulesOf(
   server: Server,
   {skills, skillRoots, workingCopy, vendorProgram}: Skilled

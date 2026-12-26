@@ -3,7 +3,6 @@ import type {ArchiveReader} from './reader'
 
 import {ARCHIVE_PATHS} from './format'
 
-/** Counts each bundle twice: unzipped, and again as its store is fetched. */
 export function bytesNeeded(
   reader: ArchiveReader,
   writing: ArchivedTree[],

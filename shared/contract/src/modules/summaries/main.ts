@@ -58,10 +58,6 @@ export const SummaryTextEvent = z.strictObject({
 })
 
 export const SummaryFinishedEvent = z.discriminatedUnion('status', [
-  /**
-   * The panel shows `text` in place of what streamed: a Provider may stream
-   * text it then leaves out of its answer.
-   */
   z.strictObject({
     type: z.literal('SUMMARY_FINISHED'),
     summaryId: z.uuid(),

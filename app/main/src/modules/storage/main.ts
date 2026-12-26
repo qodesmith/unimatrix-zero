@@ -88,11 +88,6 @@ export function createStorage({
       )
     },
 
-    /**
-     * The attachments and sessions are read before `remove`, as their links go
-     * with the rows. A failed Prompt's attachments stay for its draft, or until
-     * the next launch.
-     */
     deleting<T>(target: StorageTarget, remove: () => T): T {
       const treeIds =
         target.kind === 'trees' ? [...new Set(target.treeIds)] : [target.treeId]

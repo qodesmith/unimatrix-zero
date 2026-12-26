@@ -355,7 +355,6 @@ function trimEnds(text: string) {
   return text.replaceAll(/^[\s.]+|[\s.]+$/g, '')
 }
 
-/** Linux allows 255 bytes a name: room left for ` 2`, `01 - ` and `.md`. */
 function withinBytes(text: string) {
   if (Buffer.byteLength(text) <= NAME_BYTES) return text
 

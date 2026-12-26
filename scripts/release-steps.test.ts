@@ -16,7 +16,6 @@ import {readManifest} from './release-manifest.ts'
 
 const SCRIPTS = import.meta.dirname
 
-// Electron's `fs` would open the fake `.asar` as an archive.
 process.noAsar = true
 
 const ReleaseState = z.object({
@@ -312,7 +311,6 @@ function closedIssue(
   }
 }
 
-// `bun run release` runs on the maintainer's Mac alone (ADR 0016).
 describe.skipIf(process.platform === 'win32').concurrent('a release', () => {
   it('ships the first bundle: tag, release, then a manifest signed for the bytes that were tested', async ({
     at,

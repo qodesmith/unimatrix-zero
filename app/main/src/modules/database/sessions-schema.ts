@@ -16,7 +16,6 @@ function sessionKey() {
   }
 }
 
-/** Each entry as the vendor program wrote it, never parsed or edited (ADR 0004). */
 export const sessionEntries = sqliteTable(
   'session_entries',
   {

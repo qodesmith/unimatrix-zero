@@ -9,7 +9,6 @@ export interface ListedFile extends Entry {
   change: TreeFile['change']
 }
 
-/** As `changedFiles` decides: a change to the mode alone is no change. */
 function changeOf(entry: Entry, before: Entry | undefined): TreeFile['change'] {
   if (!before) return 'created'
 

@@ -40,7 +40,6 @@ async function isAncestor(root: string, from: string, head: string) {
 
     return true
   } catch (error) {
-    // 1 is "not an ancestor", and 128 a commit the checkout doesn't have.
     const code = GitExit.safeParse(error).data?.code
 
     if (code === 1 || code === 128) return false
@@ -61,10 +60,6 @@ function isCodexProtocol(file: string) {
   return file.startsWith(`${CODEX_PROTOCOL}/`)
 }
 
-/**
- * Drops each file whose two versions hold the same code. A Codex protocol type
- * stays, since the Codex live test compares its text.
- */
 export async function codeChanged(
   root: string,
   from: string,

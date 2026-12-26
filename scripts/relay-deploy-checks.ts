@@ -91,8 +91,6 @@ export function keptRequests(
   const observing = observability?.enabled === true
   const logging = observability?.logs?.enabled === true
 
-  // Cloudflare reports invocation logs on while logs are off: they keep
-  // requests only once observability or logs are on.
   const invocations =
     (observing || logging) && observability.logs?.invocation_logs === true
 
@@ -108,7 +106,6 @@ export function keptRequests(
   return rules.flatMap(([on, line]) => (on ? [line] : []))
 }
 
-/** WebCrypto imports only PKCS#8, and GitHub hands out PKCS#1. */
 export function pkcs8Of(pem: string): string | null {
   try {
     return createPrivateKey(pem)
@@ -137,10 +134,6 @@ function answersWrongly(status: number, right: number) {
   return status !== right && !notLive(status)
 }
 
-/**
- * A brand-new `workers.dev` address answers 404, or not at all, and can go live
- * between the GET and the POST: that is "not live yet", not the relay failing.
- */
 export function answersVerdict(
   get: number,
   post: number

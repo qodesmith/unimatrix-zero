@@ -83,7 +83,7 @@ const dev = readDevRun(process.env)
 
 const {bundle, appVersion, reports} = readThisLaunch(import.meta.dirname)
 
-// Electron's default opens a modal dialog that main waits behind.
+// Without a listener, Electron opens a modal dialog that blocks main.
 process.on('uncaughtException', error => {
   process.stderr.write(`Uncaught: ${error.stack ?? String(error)}\n`)
 })
@@ -277,7 +277,6 @@ function openWindow(db: Database, diagnostics: Diagnostics) {
     publish: hub.publish,
   })
 
-  // Before any host starts, so a Reply left streaming is marked interrupted.
   const turns = createTurns({
     db,
     publish: hub.publish,
@@ -315,7 +314,6 @@ function openWindow(db: Database, diagnostics: Diagnostics) {
     if (await gitProgram.tryAgain()) await treeFiles.takeMissedSnapshots()
   }
 
-  // Waits for git, or missed Snapshots would be recorded as waiting.
   void gitProgram.prepare().then(async () => treeFiles.takeMissedSnapshots())
 
   const connections = createProviderConnections({
@@ -425,8 +423,6 @@ function openWindow(db: Database, diagnostics: Diagnostics) {
 async function start() {
   await app.whenReady()
 
-  // First once Electron is ready, before the database opens, so a crash from
-  // here on is found on the next launch.
   const diagnostics = startMainDiagnostics(bundle.appFolder, appVersion)
 
   const db = openAppData(
@@ -444,9 +440,7 @@ async function start() {
   }
 
   openThenQuitWork(app, () => openWindow(db, diagnostics), [
-    // After openWindow's will-quit, which saves Replies still streaming.
     () => db.$client.close(),
-    // Last, so a crash in the quit work above is found on the next launch.
     () => diagnostics.quitCleanly(),
   ])
 }

@@ -81,10 +81,6 @@ export function positionOf(db: Database, sessionId: string, uuid: string) {
   return entry?.position ?? null
 }
 
-/**
- * `onAppended` runs in the transaction that stores the entries: if it throws,
- * they aren't stored.
- */
 export function createSessions(
   db: Database,
   onAppended: (provider: ProviderId, sessionId: string, uuids: string[]) => void
@@ -148,10 +144,7 @@ export function createSessions(
     )
   }
 
-  /**
-   * `through` gives the session as of that entry, minus entries with no `uuid`:
-   * one can point Claude at a later entry.
-   */
+  /** With `through`, drops entries with no `uuid`: one can point Claude past it. */
   function load(
     provider: ProviderId,
     key: SessionKey,

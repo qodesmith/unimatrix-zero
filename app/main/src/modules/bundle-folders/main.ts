@@ -5,7 +5,6 @@ export function bundleFolders(mainDist: string, resources: string | null) {
     return path.join(mainDist, '..', '..', ...parts)
   }
 
-  // Native programs ship in the shell, not the bundle (ADR 0007).
   function shipped(program: string) {
     return resources
       ? path.join(resources, program)

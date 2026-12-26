@@ -48,10 +48,7 @@ export type {CardAnswer, NewPrompt, ReplyHosts, TurnsDeps} from './types'
 
 export type Turns = ReturnType<typeof createTurns>
 
-/**
- * Create once per launch, before any host starts: it marks Replies the last
- * quit left `streaming` as `interrupted`.
- */
+/** Create once, before any host starts: it interrupts `streaming` Replies. */
 export function createTurns({
   db,
   publish,
@@ -362,10 +359,6 @@ export function createTurns({
 
     hostPromptRecorded: promptRecorded,
 
-    /**
-     * Records the Prompt in the step that stores it, so a quit never leaves its
-     * Reply naming the last attempt's Prompt.
-     */
     hostSessionAppended(
       provider: ProviderId,
       sessionId: string,

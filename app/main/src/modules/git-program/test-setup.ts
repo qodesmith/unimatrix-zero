@@ -37,7 +37,6 @@ export async function setup(project: TestProject) {
   try {
     for await (const _progress of ready);
   } catch (error) {
-    // Vitest fails to print an error thrown here, so its reason goes first.
     process.stderr.write(`The tests' git isn't ready: ${String(error)}\n`)
     throw error
   }

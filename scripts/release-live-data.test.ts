@@ -23,7 +23,6 @@ function openDatabase() {
   return new DatabaseSync(path.join(folder, 'unimatrix.sqlite'))
 }
 
-/** Left open in WAL mode, as the app has it when the script saves. */
 function signIn(migration: string) {
   const database = openDatabase()
   database.exec('PRAGMA journal_mode = WAL')

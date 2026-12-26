@@ -12,10 +12,7 @@ interface SessionDeletionDeps {
   home?: string
 }
 
-/**
- * The SDK's `deleteSession` takes no config folder: it reads the host's
- * `CLAUDE_CONFIG_DIR`, falling back to the user's own `~/.claude`.
- */
+/** Without `CLAUDE_CONFIG_DIR`, the SDK deletes from the user's `~/.claude`. */
 export function createSessionDeletion({
   remove = deleteSession,
   env = process.env,
@@ -30,8 +27,6 @@ export function createSessionDeletion({
     )
   }
 
-  // The SDK may read the variable at any point, so it stays set until every
-  // deletion settles, one request at a time.
   async function deleteIn({sessionIds, vendorProgram}: DeleteRequest) {
     const {configDir} = vendorProgram
 

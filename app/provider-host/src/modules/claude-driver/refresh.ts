@@ -40,10 +40,6 @@ export function createRefreshSession({open, whenIdle}: RefreshDeps) {
     held.closeSoon = true
   }
 
-  /**
-   * A `claude` that opened still waits out its idle time, so a token refresh it
-   * began completes.
-   */
   async function fail(held: Held) {
     if (current === held) current = null
 

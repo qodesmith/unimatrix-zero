@@ -40,7 +40,6 @@ export function retryClaim(
   return {treeId, replyId, parentReplyId, replaced: [replyId]}
 }
 
-/** Read before the send saves any claim. */
 export function plannedSend(
   db: Database,
   {treeId, parentReplyId}: Pick<NewPrompt, 'treeId' | 'parentReplyId'>

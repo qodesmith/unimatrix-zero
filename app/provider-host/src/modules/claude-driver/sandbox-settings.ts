@@ -10,16 +10,9 @@ import os from 'node:os'
 
 import {SANDBOXED_MODES} from './modes'
 
-/**
- * Even a Bash allow rule then brings the retry outside the Sandbox to
- * `canUseTool`, where no grant for the command covers it (ADR 0018).
- */
 const LEAVING_THE_SANDBOX = 'Bash(dangerouslyDisableSandbox:true)'
 
-/**
- * `//` names an absolute path; with one `/` the rule matches nothing. On
- * Windows `claude` matches `C:\Users` as `/c/Users`.
- */
+/** `//` means an absolute path; with one `/` the rule matches nothing. */
 function readDenied(folder: string, platform: NodeJS.Platform) {
   const posix =
     platform === 'win32'
@@ -70,10 +63,7 @@ function sandboxOf(
   }
 }
 
-/**
- * Deny rules beat the read hook, except for the hidden folder holding
- * `claude`'s config folder, which only the hook guards.
- */
+/** Only the read hook guards the hidden folder that holds `configDir`. */
 export function sandboxSettings(
   request: Pick<ReplyRequest, 'permissionMode' | 'vendorProgram'> &
     SandboxFolders,

@@ -28,7 +28,6 @@ function temporaryFolder() {
   return fs.mkdtempSync(path.join(os.tmpdir(), 'uz git folder '))
 }
 
-/** `PATH` under whichever name the environment holds it: Windows has `Path`. */
 function withLast(folder: string) {
   const name =
     Object.keys(process.env).find(key => key.toUpperCase() === 'PATH') ?? 'PATH'
@@ -355,8 +354,6 @@ describe.runIf(noGit && process.platform === 'win32')(
         env: withLast(folder),
       })
 
-      // One line: no other `git` is found. The temp folder may come as a
-      // short name (RUNNER~1) that `where` prints long, so compare real paths.
       expect(fs.realpathSync.native(found.stdout.trim())).toBe(
         fs.realpathSync.native(path.join(folder, 'git.exe'))
       )

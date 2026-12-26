@@ -30,7 +30,6 @@ export function createModels(db: Database, publish: (event: AppEvent) => void) {
     publish({type: 'MODELS_CHANGED', provider, models})
   }
 
-  /** Keeps `needsAppUpdate` marks across relists: no list reports them. */
   function applyModels(provider: ProviderId, models: Model[]) {
     const gated = new Set(
       modelsOf(provider).flatMap(model =>

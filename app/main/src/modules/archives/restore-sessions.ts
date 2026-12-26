@@ -53,10 +53,6 @@ function sameSession(
   return and(eq(table.provider, provider), eq(table.sessionId, sessionId))
 }
 
-/**
- * This computer's copy of each session gives way to the archived one, so a
- * Reply the user kept doesn't land off its session's newest chain.
- */
 export function replaceSessions(tx: Writer, sessions: ArchivedSession[]) {
   for (const session of sessions) {
     tx.delete(sessionEntries).where(sameSession(sessionEntries, session)).run()

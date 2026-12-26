@@ -18,7 +18,7 @@ declare const __UZ_DEV_MAIN_BUNDLE__: string | null
 declare const __UZ_TEST_BUILD__: boolean
 declare const __UZ_SHELL_GENERATION__: number
 
-/** Fixed for good: every Tree and bundle lives under it (ADR 0012). */
+/** Never rename: every user's Trees and bundles live under it. */
 const USER_DATA_FOLDER = 'unimatrix-zero'
 
 const appEvents: NodeJS.EventEmitter = app
@@ -31,15 +31,13 @@ const devDataFolder = __UZ_DEV_MAIN_BUNDLE__
   ? process.env.UZ_DEV_DATA_FOLDER
   : undefined
 
-// Before anything reads `userData`, and before the single-instance lock, which
-// is kept per `userData`.
+// Must run before the single-instance lock, which is kept per `userData`.
 app.setPath(
   'userData',
   testUserData ??
     path.join(app.getPath('appData'), devDataFolder ?? USER_DATA_FOLDER)
 )
 
-/** MacOS may open the app with a file before main runs, so the shell keeps it. */
 const openedFiles: string[] = []
 
 function keepOpened(event: Electron.Event, file: string) {
@@ -110,10 +108,7 @@ function answerMain({bundlesDir, info, manifest}: Chosen) {
   })
 }
 
-/**
- * No bundle runs before the move: main must register its schemes before
- * `ready`, and the move needs `ready`.
- */
+/** Run no bundle first: main must register its schemes before `ready`. */
 function movesToApplications({first}: Chosen) {
   if (
     process.platform !== 'darwin' ||

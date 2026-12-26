@@ -11,7 +11,6 @@ import {developerFolderFor, gitFolderFor} from '#modules/vendor-programs/main'
 import {programOf} from '@uz/vendor-program'
 import path from 'node:path'
 
-/** Worded for the AI, so it finds another way rather than urge an install. */
 const NOT_INSTALLED = `  *)
     echo "$tool isn't on this Mac, and the user can't install it. Find another way that doesn't need $tool." >&2
     exit 127
@@ -38,7 +37,6 @@ ${NOT_INSTALLED}
 ${lines}`
 }
 
-/** A stub in `/usr/bin` runs this as `xcrun <tool> <args...>`. */
 function xcrunScript(gitProgram: string | null) {
   return `#!/bin/sh
 # Written by Unimatrix Zero at every launch. Changes made here are lost.
@@ -50,10 +48,6 @@ ${gitProgram ? runningGit(gitProgram) : NO_GIT}
 `
 }
 
-/**
- * Answers every stub in `/usr/bin`, so none opens the install dialog (ADR
- * 0025). `gitProgram` may not exist yet: the script looks on every call.
- */
 export function writeDeveloperFolder(
   folder: string,
   gitProgram: string | null
@@ -61,7 +55,6 @@ export function writeDeveloperFolder(
   writeScript(path.join(folder, 'usr', 'bin', 'xcrun'), xcrunScript(gitProgram))
 }
 
-/** Call before any host starts, so the stubs find the script. */
 export function writeProgramFolders(
   machine: Machine,
   gitTarget: ProgramTarget | null,

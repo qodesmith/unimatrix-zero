@@ -1,6 +1,5 @@
 import {overlayOwnsEscape} from '#modules/overlays/main'
 
-/** A running Summary takes Esc to stop it, whichever listener runs first. */
 function summaryRunning() {
   return document.querySelector('[data-summary-running]') !== null
 }

@@ -287,10 +287,6 @@ describe.skipIf(!program || !configDir)(
       }
     }, 300_000)
 
-    /**
-     * A scratch config folder keeps the tokens out of the dev sign-in's
-     * Keychain item; its signed-out `claude` fails the Reply after `init`.
-     */
     it('[dep:claude-mcp-authenticate] signs in to an MCP server behind OAuth through a page the app opens, clears the needs-sign-in cache, and a Reply then finds the server connected', async () => {
       const scratch = newFolder()
       const tree = newFolder()

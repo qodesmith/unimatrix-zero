@@ -24,7 +24,6 @@ export const CONFIG_FOLDER_STAND_IN = '/config-folder'
 
 const REPO = path.resolve(import.meta.dirname, '../../../../..')
 
-/** In the order a recorder swaps them. */
 export function checkoutStandIns() {
   return [
     [process.execPath, '/test-runtime'],
@@ -66,10 +65,6 @@ export interface FakeClaudeOptions {
   silentFrom?: {run: number; prompt: number}
   holdAfterFirstDelta?: string
   standIns?: [string, string][]
-  /**
-   * A flag (`--tools`), a JSON flag's key (`--settings.sandbox`), a variable
-   * (`env.DISABLE_UPDATES`) or an `initialize` field; `*` is all.
-   */
   skip?: SkippedSetting[]
 }
 

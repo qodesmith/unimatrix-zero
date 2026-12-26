@@ -79,10 +79,6 @@ export const treeMcpServers = sqliteTable(
   ]
 )
 
-/**
- * Keyed by folder and name, so a Skill that leaves its folder and comes back is
- * still on.
- */
 export const treeSkills = sqliteTable(
   'tree_skills',
   {
@@ -104,10 +100,6 @@ export const treeSkills = sqliteTable(
   ]
 )
 
-/**
- * `name` is as last found, so two Skills on in the Tree that no one Working
- * copy holds both of still clash.
- */
 export const treeOwnSkills = sqliteTable(
   'tree_own_skills',
   {

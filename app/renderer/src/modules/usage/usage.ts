@@ -35,7 +35,6 @@ export function windowName({minutes, model}: UsageWindow) {
 
 export type PickedModel = ModelChoice & {name: string}
 
-/** The Model name that a pick's usage windows are matched by. */
 export function usageNameOf(
   models: Record<ProviderId, Model[]>,
   picked: PickedModel

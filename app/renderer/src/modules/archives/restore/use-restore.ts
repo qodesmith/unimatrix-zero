@@ -32,7 +32,6 @@ export function useRestore() {
     initial: initialRestore,
   })
 
-  // A pick sends after the open dialog closes, when `state` may be stale.
   const latest = useRef(state)
 
   function send(event: RestoreEvent) {

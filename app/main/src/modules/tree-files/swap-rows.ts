@@ -24,7 +24,6 @@ export interface Swap {
   leaving: typeof workingCopies.$inferInsert | null
 }
 
-/** A Prompt sent while the swap read the folder can change its rows. */
 function refuseChanged(tx: Writer, swap: Swap, folder: string) {
   const now = linkedRow(tx, swap.treeId)
 
@@ -75,10 +74,6 @@ export function saveSwap(db: Database, swap: Swap, folder: string) {
   })
 }
 
-/**
- * Only while no Prompt took the rows since: a Reply then runs where they
- * now say, and its Working copy is filled again. Returns whether it did.
- */
 export function undoSwap(db: Database, swap: Swap) {
   return db.transaction(tx => {
     const leaving = swap.leaving?.id

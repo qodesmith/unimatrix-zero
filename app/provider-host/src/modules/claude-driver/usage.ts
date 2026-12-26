@@ -30,7 +30,6 @@ function windowOf(
   }
 }
 
-// `unifiedWindows` is in no type: it's the only place an event names both windows.
 const UnifiedWindowSchema = z
   .looseObject({utilization: z.number(), resetsAt: z.number().nullish()})
   .nullish()
@@ -101,7 +100,6 @@ function reportedWindows(info: SDKRateLimitInfo) {
     : []
 }
 
-// A refusal often carries no figure for the window it names.
 function eventWindows(info: SDKRateLimitInfo) {
   const windows = reportedWindows(info)
   const {status, rateLimitType, resetsAt} = info
@@ -141,7 +139,6 @@ const ModelScopedSchema = z.looseObject({
   resets_at: z.string().nullable().catch(null),
 })
 
-// Experimental, so each part is read on its own and a changed one drops out.
 export const UsageAnswerSchema = z.looseObject({
   rate_limits: z
     .looseObject({

@@ -474,7 +474,6 @@ describe('serving a file to the window', () => {
       () => fs.symlinkSync(path.join(outside('a.txt'), 'a.txt'), copy),
       () => fs.mkdirSync(copy),
     ]) {
-      // Windows won't remove a read-only file.
       fs.chmodSync(copy, 0o600)
       fs.rmSync(copy, {force: true})
       stand()
@@ -558,7 +557,6 @@ describe('opening a file', () => {
     ).toBe('was here')
   })
 
-  // Windows keeps no executable bit.
   it.skipIf(process.platform === 'win32')(
     'never opens a program, in its app or the browser, at any Turn',
     async () => {
@@ -633,7 +631,6 @@ describe('opening a file', () => {
     ])
   })
 
-  // Windows keeps no executable bit.
   it.skipIf(process.platform === 'win32')(
     'never opens a file marked as a program in the Tree’s folder since its Snapshot',
     async () => {
@@ -792,7 +789,6 @@ describe('saving a copy', () => {
     const second = await send(first)
     aiWrites('a.txt', 'one more')
     aiDeletes('gone.txt')
-    // No slash or drive in the target, which Windows would rewrite.
     fs.symlinkSync('elsewhere.txt', path.join(folder(), 'link'))
     await finish(second)
     await replyWriting(second, {'later.txt': 'four'})

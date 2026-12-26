@@ -5,7 +5,6 @@ import type {McpServerConfig, McpTransport} from '@uz/contract/mcp-servers'
 
 import {createMcpChecks} from '#modules/mcp-checks/main'
 
-/** `writes` asks before every tool its server doesn't mark read-only. */
 const APPROVAL = {default_tools_approval_mode: 'writes'} as const
 
 function serverConfigOf(transport: McpTransport) {
@@ -26,8 +25,7 @@ export function codexTakes({transport}: McpServerConfig) {
   return serverConfigOf(transport) !== null
 }
 
-// One dotted key per server: a whole `mcp_servers` table would replace the
-// one in `config.toml` rather than add to it.
+// A whole `mcp_servers` table would replace the one in `config.toml`.
 export function mcpConfigOf(servers: McpServerConfig[]) {
   return Object.fromEntries(
     servers.flatMap(({id, transport}) => {
@@ -75,8 +73,6 @@ function failureMessage(error: string | null) {
   return kept === '' ? NOT_STARTED : kept
 }
 
-// Codex says only that a server failed, telling the user to run a sign-in
-// command, so ask it whether the server wants one.
 async function needsSignIn(
   server: Pick<AppServer, 'request'>,
   {threadId, name, failureReason}: StartupStatus

@@ -15,12 +15,10 @@ function useLayoutStore() {
   return store
 }
 
-/** Renders again only when a field of what `select` returns has changed. */
 export function useLayout<T>(select: (layout: Layout) => T): T {
   return useSelector(useLayoutStore().store, select, {compare: shallow})
 }
 
-/** Read when called, for a handler, so its component follows no change in it. */
 export function useReadLayout() {
   const {store} = useLayoutStore()
 

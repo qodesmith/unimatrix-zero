@@ -31,7 +31,6 @@ export function namesIn(folder: string) {
   return fs.existsSync(folder) ? fs.readdirSync(folder) : []
 }
 
-/** Skips `<id>.lock` and the like: a Snapshot the app quit in leaves them. */
 export function indexedWorkingCopies(store: string) {
   return namesIn(indexesOf(store)).filter(name => !name.includes('.'))
 }
@@ -49,10 +48,7 @@ export function branchFoldersOf(userData: string, treeId: string) {
   }
 }
 
-/**
- * Every folder that holds a Tree's files, a Linked folder apart. The keys name
- * the folders inside one a Restore set aside, so they never change.
- */
+/** The keys name folders on disk in a cut-short Restore: never rename them. */
 export function treeFoldersOf(userData: string, treeId: string) {
   const {first, others} = branchFoldersOf(userData, treeId)
   const store = storeOfTree(userData, treeId)
@@ -72,10 +68,6 @@ export function newFolderName(
   }
 }
 
-/**
- * Moved aside at once, so a new Working copy can take its place while it is
- * still being removed.
- */
 export async function removeWorkingCopy(userData: string, folder: string) {
   const from = folderOf(userData, {folder})
 

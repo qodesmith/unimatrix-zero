@@ -6,7 +6,6 @@ type AdminAskRequested = Extract<ReplyEvent, {type: 'ADMIN_ASK_REQUESTED'}>
 
 type AdminAskResolved = Extract<ReplyEvent, {type: 'ADMIN_ASK_RESOLVED'}>
 
-/** Holds no password: that stays in the card's own field until it is sent. */
 export interface AdminAskItem {
   id: string
   command: string

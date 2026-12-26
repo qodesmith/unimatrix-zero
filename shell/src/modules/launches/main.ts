@@ -31,11 +31,6 @@ const WAIT_MS = 100
 
 const LockedSchema = z.object({code: z.enum(['EPERM', 'EACCES', 'EBUSY'])})
 
-/**
- * Windows refuses to read, replace or delete a file another program has open,
- * such as an antivirus scan. Each call blocks the process, for a second at
- * most.
- */
 function onceUnlocked<T>(run: () => T): T {
   for (let tries = 1; ; tries++) {
     try {
@@ -48,10 +43,7 @@ function onceUnlocked<T>(run: () => T): T {
   }
 }
 
-/**
- * An `.incoming` file is a write whose last rename failed, so it is newer than
- * `launches.json`. Older shells wrote it directly, so theirs may be cut short.
- */
+/** A leftover `.incoming` file is newer than `launches.json`. */
 export function readLaunches(bundlesDir: string): Launches | null {
   const file = launchesFile(bundlesDir)
   const incoming = readText(incomingOf(file))
@@ -86,8 +78,7 @@ export function writeLaunches(bundlesDir: string, launches: Launches) {
   const part = `${file}.part`
   const text = `${JSON.stringify(launches, null, 2)}\n`
   onceUnlocked(() => fs.writeFileSync(part, text))
-  // `incoming` may hold the only record that a version is good, so a crash must
-  // not cut it short.
+  // `incoming` may be the only good record, so never write it in place.
   onceUnlocked(() => fs.renameSync(part, incoming))
 
   try {
@@ -95,7 +86,6 @@ export function writeLaunches(bundlesDir: string, launches: Launches) {
   } catch (error) {
     if (!LockedSchema.safeParse(error).success) throw error
 
-    // `readLaunches` takes the record from the incoming file.
     process.stderr.write(`launches.json stayed locked: ${String(error)}\n`)
   }
 }
@@ -123,7 +113,6 @@ export function settle(launches: Launches | null): Settled {
   }
 }
 
-/** Puts the database file back as main's own guard does. */
 export function putBack({file, backup}: Migrating) {
   const incoming = incomingOf(file)
 
@@ -139,10 +128,6 @@ export function putBack({file, backup}: Migrating) {
   })
 }
 
-/**
- * A failed bundle is skipped, unless it is the built-in copy, which is the last
- * resort.
- */
 export function bundleOrder(
   onDisk: string[],
   {good, failed}: Launches,
@@ -188,7 +173,6 @@ export function recordTrying(bundlesDir: string, version: string) {
 
   if (version === launches.good) return
 
-  // A restore still pending here is a `putBack` that failed on this launch.
   const restore = launches.trying?.restore ?? null
 
   writeLaunches(bundlesDir, {...launches, trying: {version, restore}})
@@ -203,8 +187,7 @@ export function recordMigrating(
 
   if (launches.trying?.version !== version) return
 
-  // A restore already here is from a failed `putBack`: only its backup predates
-  // the failed version's migration.
+  // Keep an earlier restore: only its backup predates the failed migration.
   writeLaunches(bundlesDir, {
     ...launches,
     trying: {version, restore: launches.trying.restore ?? restore},

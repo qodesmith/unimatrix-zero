@@ -111,7 +111,6 @@ export function Flow({
   const canvasWidth = useStore(state => state.width)
   const reducedMotion = useReducedMotion()
   const panMs = useMemo(() => (reducedMotion ? 0 : slideMs()), [reducedMotion])
-  // Per orientation: the same id is a Prompt box in one and an Exchange card in the other.
   const [sizes, setSizes] = useState<Sizes>(NO_SIZES)
   const measured = sizes[orientation]
 
@@ -144,8 +143,6 @@ export function Flow({
     canvasLayout.nodes.every(node => measured[node.id] !== undefined)
 
   const [laidOutFor, setLaidOutFor] = useState(orientation)
-  // An orientation, not a flag, so a switch that lands as the last one ends
-  // still restarts the wait.
   const [switchingTo, setSwitchingTo] = useState<CanvasOrientation | null>(null)
 
   if (laidOutFor !== orientation) {
@@ -173,8 +170,6 @@ export function Flow({
   const lastDeleted = useRef(deleted)
   const held = useRef<Held | null>(null)
 
-  // Declared before the effect that moves the viewport for the held Turn, so it
-  // runs first in the render the Turns go.
   useLayoutEffect(() => {
     if (lastDeleted.current === deleted) return
 
@@ -380,7 +375,6 @@ export function Flow({
     canvasWidth,
   ])
 
-  // Stable, since a new handler renders every box again.
   const onNodeMouseEnter = useCallback<NodeMouseHandler<TurnNode>>(
     (_event, node) => onHover(hoverIdOf(node)),
     [onHover]
