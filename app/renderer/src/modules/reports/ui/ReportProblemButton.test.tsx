@@ -125,6 +125,10 @@ function button(name: string) {
   return dialog().getByRole('button', {name, exact: true})
 }
 
+function sendNotice() {
+  return dialog().getByText('Nothing is sent until you press Send.')
+}
+
 function sentAs(link: string | null) {
   return {ok: true, value: {status: 'sent', issue: 57, link}} as const
 }
@@ -162,6 +166,7 @@ it('opens on the problem it was asked about, lists the rest newest first, and se
     .getByRole('option', {name: 'A Reply from ChatGPT failed · 2 minutes ago'})
     .click()
 
+  await expect.element(sendNotice()).toBeVisible()
   await description().fill('It froze')
   await button('Send').click()
 
@@ -171,6 +176,7 @@ it('opens on the problem it was asked about, lists the rest newest first, and se
       'href',
       'https://github.com/qodesmith/unimatrix-zero/issues/57'
     )
+  await expect.element(sendNotice()).not.toBeInTheDocument()
   expect(main.ofType('reports.send')).toEqual([
     {
       type: 'reports.send',
@@ -285,6 +291,7 @@ it('keeps a Report the relay refused, to copy, and offers no GitHub issue', asyn
     .element(dialog().getByRole('alert'))
     .toHaveTextContent('Couldn’t send the report. Try again later.')
   await expect.element(button('Send')).not.toBeInTheDocument()
+  await expect.element(sendNotice()).not.toBeInTheDocument()
   await expect.element(button('Open a GitHub issue')).not.toBeInTheDocument()
 
   await button('Copy').click()
@@ -311,6 +318,7 @@ it('says a problem was reported before, with no Send, when main’s preview says
     .element(dialog().getByRole('status'))
     .toHaveTextContent('You’ve reported this before (#99).')
   await expect.element(button('Send')).not.toBeInTheDocument()
+  await expect.element(sendNotice()).not.toBeInTheDocument()
 })
 
 it('shows the exact text main will send, and again once the description changes', async () => {
