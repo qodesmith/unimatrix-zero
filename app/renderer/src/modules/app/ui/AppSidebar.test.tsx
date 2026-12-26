@@ -1905,14 +1905,16 @@ describe('the Files section', () => {
     await fileRow('src/').click()
     await expect.poll(fileRows).toHaveLength(4)
 
+    // Its Turns are kept from the first visit, so the second swaps the Tree in
+    // one render, with its files still loading.
     await treeRow('Plans').click()
     await expect.element(page.getByText('Reply elsewhere')).toBeVisible()
-    await expect
-      .poll(() => sentOf(main, 'tree-files.show').at(-1))
-      .toEqual({
-        type: 'tree-files.show',
-        shown: {treeId: plans.id, replyId: other.replies[0]?.id},
-      })
+    await treeRow('Notes').click()
+    await expect.element(page.getByText('Reply two')).toBeVisible()
+    await fileRow('src/').click()
+    await expect.poll(fileRows).toHaveLength(4)
+    await treeRow('Plans').click()
+    await expect.element(page.getByText('Reply elsewhere')).toBeVisible()
     expect(fileRows()).toEqual([])
 
     held.resolve()
