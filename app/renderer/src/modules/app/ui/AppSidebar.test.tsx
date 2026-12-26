@@ -1877,6 +1877,48 @@ describe('the Files section', () => {
     await expect.poll(fileRows).toHaveLength(4)
   })
 
+  it('shows nothing of the last Tree’s files while another Tree’s load, and starts with its folders closed', async () => {
+    const notes = savedTree({title: 'Notes'})
+    const plans = savedTree({title: 'Plans'})
+    const saved = savedThread(notes, earlier, latest)
+    const other = savedThread(plans, {...latest, text: 'Reply elsewhere'})
+    const held = Promise.withResolvers<void>()
+
+    const main = fakeMain({
+      trees: [notes, plans],
+      prompts: [...saved.prompts, ...other.prompts],
+      replies: [...saved.replies, ...other.replies],
+      snapshots: {...saved.snapshots, ...other.snapshots},
+    })
+
+    const {send} = main
+
+    main.send = (async (command: Command) => {
+      if (command.type === 'tree-files.list' && command.treeId === plans.id) {
+        await held.promise
+      }
+
+      return send(command)
+    }) as Bridge['send']
+    await openTreeOf(main, 'Notes')
+    await expect.poll(fileRows).toHaveLength(3)
+    await fileRow('src/').click()
+    await expect.poll(fileRows).toHaveLength(4)
+
+    await treeRow('Plans').click()
+    await expect.element(page.getByText('Reply elsewhere')).toBeVisible()
+    await expect
+      .poll(() => sentOf(main, 'tree-files.show').at(-1))
+      .toEqual({
+        type: 'tree-files.show',
+        shown: {treeId: plans.id, replyId: other.replies[0]?.id},
+      })
+    expect(fileRows()).toEqual([])
+
+    held.resolve()
+    await expect.poll(fileRows).toHaveLength(3)
+  })
+
   it('says files at an earlier Turn are as they were then, and saves a copy of them', async () => {
     const tree = savedTree({title: 'Notes'})
     const main = fakeMain(savedThread(tree, earlier, latest))

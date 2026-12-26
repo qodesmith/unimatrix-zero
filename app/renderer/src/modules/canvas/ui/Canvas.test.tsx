@@ -4002,6 +4002,43 @@ describe('what React renders', () => {
     })
   })
 
+  it('renders no Input when the sidebar, a Provider nobody picked or a program’s download changes', async () => {
+    const {main} = await renderCanvas(forkedTree())
+    await expect.element(page.getByText('Reply five')).toBeVisible()
+    await hoverAway()
+    await settledViewport()
+
+    const rendered = await turnsRenderedBy(async () => {
+      main.publish({
+        type: 'LAYOUT_CHANGED',
+        layout: {...DEFAULT_LAYOUT, sidebarOpen: false},
+      })
+      main.publish({
+        type: 'USAGE_UPDATED',
+        provider: 'chatgpt',
+        usage: {
+          readable: true,
+          windows: [],
+          onCredits: false,
+          updatedAt: createdAt,
+        },
+      })
+
+      for (const status of PROVIDERS) {
+        main.publish({type: 'PROVIDER_STATUS', ...status})
+      }
+
+      await reactCaughtUp()
+    })
+
+    expect(rendered).toEqual({
+      canvas: false,
+      boxes: [],
+      content: [],
+      inputs: [],
+    })
+  })
+
   it('renders no box’s content when a box beside it grows and moves it', async () => {
     const write = await renderStreaming({canvasOrientation: 'horizontal'})
 

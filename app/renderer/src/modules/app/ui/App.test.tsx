@@ -4,6 +4,7 @@ import type {Bridge} from '@uz/contract/bridge'
 import type {Command, CommandOutcome} from '@uz/contract/commands'
 import type {PermissionMode} from '@uz/contract/permissions'
 import type {SearchMatch} from '@uz/contract/search'
+import type {Tree} from '@uz/contract/trees'
 import type {Prompt, Reply} from '@uz/contract/turns'
 import type {ReactNode} from 'react'
 
@@ -1430,6 +1431,63 @@ describe('search', () => {
       type: 'layout.update',
       changes: {recentSearchTreeIds: [older.id, searched.id]},
     })
+  })
+
+  it('picks the top result once new ones arrive, and opens none of the last ones on Enter while they load', async () => {
+    const lisbon = savedTree({title: 'Lisbon notes'})
+    const porto = savedTree({title: 'Porto notes'})
+    const main = fakeMain({trees: [lisbon, porto]})
+    const held = Promise.withResolvers<void>()
+
+    function hitOn(tree: Tree) {
+      const exchange = searchExchange(tree, null, 'Where?', 'There.')
+
+      return {
+        treeId: tree.id,
+        titleMatch: true,
+        providers: ['claude'],
+        matchCount: 1,
+        best: replyMatch(exchange, ''),
+        matches: [replyMatch(exchange, '')],
+      }
+    }
+
+    const hits = [hitOn(lisbon), hitOn(porto)]
+
+    globalThis.window.uz = {
+      ...main,
+      send: (async (command: Command) => {
+        if (command.type !== 'search.trees') return main.send(command)
+
+        if (command.query === 'notes') return {ok: true, value: {hits}}
+
+        await held.promise
+
+        return {ok: true, value: {hits: hits.toReversed()}}
+      }) as Bridge['send'],
+    }
+    await renderApp()
+    await userEvent.keyboard('{Meta>}k{/Meta}')
+    await expect.element(searchInput()).toHaveFocus()
+    await searchInput().fill('notes')
+    await expect
+      .element(option(/Lisbon notes/))
+      .toHaveAttribute('aria-selected', 'true')
+
+    await searchInput().fill('notes p')
+    await userEvent.keyboard('{Enter}')
+    await expect.element(palette()).toBeVisible()
+    expect(sentOf(main, 'tree.open')).toEqual([])
+
+    held.resolve()
+    await expect
+      .element(option(/Porto notes/))
+      .toHaveAttribute('aria-selected', 'true')
+    await userEvent.keyboard('{Enter}')
+
+    await expect
+      .element(page.getByRole('heading', {name: 'Porto notes'}))
+      .toBeVisible()
   })
 
   it('says in words that a search failed and how to try again', async () => {

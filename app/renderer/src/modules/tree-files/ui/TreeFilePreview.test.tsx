@@ -34,7 +34,7 @@ function Opened({path}: {path: string}) {
   )
 }
 
-const openPdf = vi.fn<(url: string) => Promise<PdfFile>>()
+const openPdf = vi.fn<(url: string, signal: AbortSignal) => Promise<PdfFile>>()
 
 function Providers({children}: {children: ReactNode}) {
   return (
@@ -181,13 +181,59 @@ it('draws a PDF’s pages through pdf.js from the file’s bytes, never in a fra
   const {screen} = await renderPreview(file)
 
   await expect.element(panel().getByLabelText('Page 3')).toBeInTheDocument()
-  expect(openPdf).toHaveBeenCalledWith(treeFileUrl(file.id))
+  expect(openPdf).toHaveBeenCalledWith(
+    treeFileUrl(file.id),
+    expect.any(AbortSignal)
+  )
   await expect.poll(() => drawn).toContain(1)
   expect(framesAndEmbeds()).toHaveLength(0)
 
   await screen.unmount()
 
   expect(pdf.close).toHaveBeenCalled()
+})
+
+it('stops opening a PDF closed while it loads', async () => {
+  openPdf.mockReturnValue(new Promise(() => undefined))
+  await renderPreview(fileDetails('report.pdf', {preview: 'pdf'}))
+  await expect.poll(() => openPdf.mock.lastCall).toBeDefined()
+  const signal = openPdf.mock.lastCall?.[1]
+  expect(signal?.aborted).toBe(false)
+
+  await panel().getByRole('button', {name: 'Close preview'}).click()
+
+  await expect.poll(() => signal?.aborted).toBe(true)
+})
+
+it('gives back the canvas of a PDF page scrolled far away, keeping its height, and draws it again on the way back', async () => {
+  openPdf.mockResolvedValue({
+    pageCount: 12,
+    firstPageRatio: 1.3,
+    // Each page is wider than it is tall, unlike what the first page says.
+    drawPage: async (_number, canvas, width) => {
+      canvas.width = width
+      canvas.height = width / 2
+    },
+    close: () => undefined,
+  })
+  await renderPreview(fileDetails('slides.pdf', {preview: 'pdf'}))
+
+  function pageCanvas(number: number) {
+    const drawn = panel().getByLabelText(`Page ${number}`, {exact: true})
+
+    return drawn.element() as HTMLCanvasElement
+  }
+
+  await expect.poll(() => pageCanvas(1).width).toBeGreaterThan(0)
+  const {height} = pageCanvas(1).getBoundingClientRect()
+
+  pageCanvas(12).scrollIntoView()
+  await expect.poll(() => pageCanvas(12).width).toBeGreaterThan(0)
+  await expect.poll(() => pageCanvas(1).width).toBe(0)
+  expect(pageCanvas(1).getBoundingClientRect().height).toBeCloseTo(height, 0)
+
+  pageCanvas(1).scrollIntoView()
+  await expect.poll(() => pageCanvas(1).width).toBeGreaterThan(0)
 })
 
 it('renders Markdown through the same pipeline as Replies, from the file’s start', async () => {
@@ -228,6 +274,22 @@ it('shows a CSV as a table, its quoted commas and newlines kept in their cells',
     ['Sam, Jr.', 'Lisbon\nPT'],
     ['Ana', 'Porto'],
   ])
+})
+
+it('shows the first columns of a very wide CSV, saying how many it has', async () => {
+  const names = Array.from({length: 60}, (_, at) => `c${at + 1}`)
+  const text = `${names.join(',')}\n${names.join(',')}\n`
+  served(text)
+  await renderPreview(
+    fileDetails('wide.csv', {preview: 'csv', size: text.length}),
+    opensOnPreview
+  )
+
+  await expect
+    .element(panel().getByText('Showing the first 50 columns of 60.'))
+    .toBeVisible()
+  expect(panel().getByRole('columnheader').elements()).toHaveLength(50)
+  expect(panel().getByRole('cell').elements()).toHaveLength(50)
 })
 
 it('shows page.txt, its language unknown, as it is, in a <pre>', async () => {
