@@ -17,28 +17,41 @@ import {
 } from '#shadcn/ui/table'
 import {formatSize} from '@uz/contract/sizes'
 
-import {codeMarkdown} from '../code-preview'
+import {codeMarkdown, markdownStart} from '../code-preview'
 import {delimiterOf, parseDelimited} from '../csv'
 import {useTextStart} from '../preview-queries'
 
 const CSV_ROWS_SHOWN = 500
 
+const CSV_COLUMNS_SHOWN = 50
+
+function csvCut(rows: number, columns: number) {
+  const cuts = [
+    ...(rows > CSV_ROWS_SHOWN ? [`${CSV_ROWS_SHOWN} rows of ${rows}`] : []),
+    ...(columns > CSV_COLUMNS_SHOWN
+      ? [`${CSV_COLUMNS_SHOWN} columns of ${columns}`]
+      : []),
+  ]
+
+  return cuts.length === 0
+    ? null
+    : `Showing the first ${cuts.join(' and the first ')}.`
+}
+
 function CsvTable({text, path}: {text: string; path: string}) {
   const rows = parseDelimited(text, delimiterOf(path))
   const [header = [], ...body] = rows
   const shown = body.slice(0, CSV_ROWS_SHOWN)
+  const columns = rows.reduce((most, row) => Math.max(most, row.length), 0)
+  const cut = csvCut(body.length, columns)
 
   return (
     <div className="flex flex-col gap-2">
-      {body.length > shown.length && (
-        <p className="text-xs text-muted-foreground">
-          Showing the first {CSV_ROWS_SHOWN} rows of {body.length}.
-        </p>
-      )}
+      {cut && <p className="text-xs text-muted-foreground">{cut}</p>}
       <Table className="text-xs">
         <TableHeader>
           <TableRow>
-            {header.map((cell, column) => (
+            {header.slice(0, CSV_COLUMNS_SHOWN).map((cell, column) => (
               // oxlint-disable-next-line react/no-array-index-key -- a column is its place in the row
               <TableHead key={column} scope="col">
                 {cell}
@@ -50,7 +63,7 @@ function CsvTable({text, path}: {text: string; path: string}) {
           {shown.map((row, line) => (
             // oxlint-disable-next-line react/no-array-index-key -- a row is its place in the file
             <TableRow key={line}>
-              {row.map((cell, column) => (
+              {row.slice(0, CSV_COLUMNS_SHOWN).map((cell, column) => (
                 // oxlint-disable-next-line react/no-array-index-key -- a column is its place in the row
                 <TableCell key={column} className="whitespace-pre-wrap">
                   {cell}
@@ -114,13 +127,16 @@ export function TextPreview({at, details, view, onOpen}: TextPreviewProps) {
 
   if (start.isError) return <Refusal error={start.error.message} />
 
+  const shown =
+    view.kind === 'markdown' ? markdownStart(start.data) : start.data
+
   let cut: ReactNode = null
 
-  if (start.data.shownSize < details.size) {
+  if (shown.shownSize < details.size) {
     cut = (
       <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-muted px-3 py-2 text-xs text-muted-foreground">
         <p>
-          Showing the first {formatSize(start.data.shownSize)} of{' '}
+          Showing the first {formatSize(shown.shownSize)} of{' '}
           {formatSize(details.size)}.
         </p>
         {onOpen && (
@@ -135,7 +151,7 @@ export function TextPreview({at, details, view, onOpen}: TextPreviewProps) {
   return (
     <div className="flex flex-col gap-3">
       {cut}
-      <Body view={view} path={details.path} start={start.data} />
+      <Body view={view} path={details.path} start={shown} />
     </div>
   )
 }

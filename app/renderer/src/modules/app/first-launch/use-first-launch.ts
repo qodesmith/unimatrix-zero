@@ -1,22 +1,20 @@
-import type {ConnectionsState} from '#modules/connections/main'
-
-import {anyConnected} from '#modules/connections/main'
+import {anyConnected, useConnectionsState} from '#modules/connections/main'
 import {useStateMachine} from '#modules/state-machine/main'
 
 import {startChatting} from './actions'
 import {firstLaunchTransition, initialFirstLaunch} from './machine'
 
-export function useFirstLaunch(
-  connections: ConnectionsState,
-  createTree: () => Promise<void>
-) {
+export function useFirstLaunch(createTree: () => Promise<void>) {
+  const loaded = useConnectionsState(state => state.loaded)
+  const connected = useConnectionsState(anyConnected)
+
   const [firstLaunch, send] = useStateMachine({
     transition: firstLaunchTransition,
     initial: initialFirstLaunch,
   })
 
-  if (firstLaunch.status === 'loading' && connections.loaded) {
-    send({type: 'loaded', anyConnected: anyConnected(connections)})
+  if (firstLaunch.status === 'loading' && loaded) {
+    send({type: 'loaded', anyConnected: connected})
   }
 
   function start() {

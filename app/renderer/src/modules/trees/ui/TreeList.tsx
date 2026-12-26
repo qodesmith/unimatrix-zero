@@ -56,7 +56,7 @@ export function TreeList({
   onRenameCollection,
   onDeleteCollection,
 }: TreeListProps) {
-  const {treeSort: sort} = useLayout()
+  const sort = useLayout(layout => layout.treeSort)
   const [renamingId, setRenamingId] = useState<string | null>(null)
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set())
   const [picked, setPicked] = useState<Selection>(NO_SELECTION)
@@ -242,7 +242,7 @@ const SORT_LABELS: Record<TreeSort, string> = {
 }
 
 export function TreeSortMenu() {
-  const {treeSort} = useLayout()
+  const treeSort = useLayout(layout => layout.treeSort)
   const updateLayout = useUpdateLayout()
 
   return (

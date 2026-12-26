@@ -13,13 +13,18 @@ interface ToolsSectionProps {
 }
 
 export function ToolsSection({openTreeId}: ToolsSectionProps) {
-  const {toolDefaults} = useSettings()
+  const toolDefaults = useSettings(settings => settings.toolDefaults)
   const update = useUpdateSettings()
   const [saved, setSaved] = useState(false)
 
   async function save(changes: Partial<TreeTools>) {
     setSaved(false)
-    setSaved(await update({toolDefaults: {...toolDefaults, ...changes}}))
+
+    const outcome = await update({
+      toolDefaults: {...toolDefaults, ...changes},
+    })
+
+    setSaved(outcome.ok)
   }
 
   return (

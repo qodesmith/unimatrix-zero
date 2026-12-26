@@ -28,7 +28,7 @@ interface SummaryDialogProps {
   onOpenChange: (open: boolean) => void
   treeId: string
   target: SummaryTarget
-  title: string
+  titleOf: () => string
 }
 
 export function SummaryDialog({
@@ -55,7 +55,7 @@ export function SummaryDialog({
 function SummaryForm({
   treeId,
   target,
-  title,
+  titleOf,
   onStarted,
 }: Omit<SummaryDialogProps, 'open' | 'onOpenChange'> & {
   onStarted: () => void
@@ -63,7 +63,7 @@ function SummaryForm({
   const [picked, setPicked] = useState<WantedModel | null>(null)
   const start = useStartSummary()
   const discards = useStartDiscards()
-  const {reReadNote} = useSettings()
+  const reReadNote = useSettings(settings => settings.reReadNote)
 
   const first = useSummaryPlan({treeId, target, model: null})
 
@@ -123,7 +123,7 @@ function SummaryForm({
               target,
               model: {provider: model.provider, model: model.model},
               modelName: pick.selected?.name ?? model.model,
-              title,
+              title: titleOf(),
             })
             onStarted()
           }}

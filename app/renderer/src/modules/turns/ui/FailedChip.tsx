@@ -2,7 +2,10 @@ import type {RetryOption} from './failure-words'
 import type {ProviderId} from '@uz/contract/providers'
 import type {Reply, RunFailure} from '@uz/contract/turns'
 
-import {useConnections, useProviderStatus} from '#modules/connections/main'
+import {
+  useConnectionActions,
+  useProviderStatus,
+} from '#modules/connections/main'
 import {useOffer} from '#modules/models/main'
 import {useNow} from '#modules/now/main'
 import {useOnline} from '#modules/online/main'
@@ -25,7 +28,7 @@ interface HeldWordsProps {
 }
 
 function HeldWords({provider, words, opensSignIn}: HeldWordsProps) {
-  const {openSignInAgain} = useConnections()
+  const {openSignInAgain} = useConnectionActions()
 
   if (!opensSignIn) {
     return <span className="text-xs text-muted-foreground">{words}</span>

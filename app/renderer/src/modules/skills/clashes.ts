@@ -19,18 +19,45 @@ export function originOf(entry: Entry): SkillOrigin {
     : {type: 'folder', folder: entry.folder}
 }
 
+type EntriesByKey = ReadonlyMap<string, ReadonlySet<Entry>>
+
+/** By library, which the store replaces rather than changes. */
+const entriesByKey = new WeakMap<SkillLibrary, EntriesByKey>()
+
+function entriesByKeyOf(library: SkillLibrary): EntriesByKey {
+  const known = entriesByKey.get(library)
+
+  if (known) return known
+
+  const byKey = new Map<string, Set<Entry>>()
+
+  for (const entry of [...library.folders, ...library.plugins]) {
+    for (const key of entry.skills.flatMap(clashKeys)) {
+      const entries = byKey.get(key) ?? new Set()
+      byKey.set(key, entries.add(entry))
+    }
+  }
+
+  entriesByKey.set(library, byKey)
+
+  return byKey
+}
+
 export function alsoIn(
   library: SkillLibrary,
   entry: Entry,
   skill: Skill
 ): SkillOrigin[] {
-  const keys = clashKeys(skill)
+  const byKey = entriesByKeyOf(library)
+
+  const holders = clashKeys(skill).map(key => byKey.get(key))
+
+  function shares(other: Entry) {
+    return other.id !== entry.id && holders.some(entries => entries?.has(other))
+  }
 
   return [...library.folders, ...library.plugins].flatMap(other =>
-    other.id !== entry.id &&
-    other.skills.some(each => clashKeys(each).some(key => keys.includes(key)))
-      ? [originOf(other)]
-      : []
+    shares(other) ? [originOf(other)] : []
   )
 }
 

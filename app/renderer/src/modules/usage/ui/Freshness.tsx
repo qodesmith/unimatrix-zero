@@ -1,7 +1,7 @@
 import type {ProviderId} from '@uz/contract/providers'
 
 import {
-  useConnections,
+  useConnectionsState,
   useProviderStatus,
   useUsageRefresh,
 } from '#modules/connections/main'
@@ -29,12 +29,11 @@ function refreshView(refresh: ReturnType<typeof useUsageRefresh>['state']) {
 }
 
 export function Freshness({provider}: {provider: ProviderId}) {
-  const {state} = useConnections()
   const {state: refresh, refresh: refreshUsage} = useUsageRefresh(provider)
   const online = useOnline()
   const now = useNow()
   const signedOut = useProviderStatus(provider) === 'signed-out'
-  const usage = state.usage[provider]
+  const usage = useConnectionsState(state => state.usage[provider])
   const {refreshing, error} = refreshView(refresh)
   const refreshFailed = error !== null
   const fresh = freshness(usage, {online, refreshFailed}, now)

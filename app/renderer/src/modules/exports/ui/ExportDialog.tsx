@@ -44,6 +44,16 @@ const TREE_FORMATS = [
   description: string
 }[]
 
+const PREVIEW_CHARACTERS = 50_000
+
+function previewOf(markdown: string) {
+  if (markdown.length <= PREVIEW_CHARACTERS) return markdown
+
+  const line = markdown.lastIndexOf('\n', PREVIEW_CHARACTERS)
+
+  return markdown.slice(0, line > 0 ? line : PREVIEW_CHARACTERS)
+}
+
 interface ExportDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -172,6 +182,7 @@ function Preview({preview}: {preview: ReturnType<typeof useExportPreview>}) {
 
   const {folder, files} = preview.data
   const [first] = files
+  const shown = previewOf(first.markdown)
 
   return (
     <section aria-label="Preview" className="flex min-h-0 flex-col gap-2">
@@ -181,8 +192,15 @@ function Preview({preview}: {preview: ReturnType<typeof useExportPreview>}) {
           : `${files.length} files in a folder named “${folder}”. The first: ${first.name}`}
       </p>
       <pre className="min-h-0 flex-1 overflow-auto rounded-md border bg-muted p-3 text-xs whitespace-pre-wrap">
-        {first.markdown}
+        {shown}
       </pre>
+      {shown.length < first.markdown.length && (
+        <p className="text-sm text-muted-foreground">
+          {folder === null
+            ? 'This shows only the start of a long file. Copy and Save include all of it.'
+            : 'This shows only the start of a long file. Save to folder includes all of it.'}
+        </p>
+      )}
     </section>
   )
 }

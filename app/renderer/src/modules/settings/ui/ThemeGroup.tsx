@@ -142,7 +142,7 @@ function carriesFiles(event: DragEvent) {
 }
 
 export function ThemeGroup() {
-  const {themeId} = useSettings()
+  const themeId = useSettings(settings => settings.themeId)
   const update = useUpdateSettings()
   const themes = useThemes()
   const files = useThemeFiles()

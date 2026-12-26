@@ -1,7 +1,7 @@
 import type {AppEvent} from '@uz/contract/events'
 
 import {bridge} from '#modules/bridge/main'
-import {useLayout, useUpdateLayout} from '#modules/layout/main'
+import {useReadLayout, useUpdateLayout} from '#modules/layout/main'
 import {useEffect, useEffectEvent, useState} from 'react'
 
 import {outsideSandboxNoticeFor} from './outside-sandbox-words'
@@ -13,7 +13,7 @@ type OutsideSandboxBlocked = Extract<
 
 export function useOutsideSandboxNotice() {
   const [body, setBody] = useState<string | null>(null)
-  const {outsideSandboxNoticeShownFor} = useLayout()
+  const readLayout = useReadLayout()
   const update = useUpdateLayout()
 
   const blocked = useEffectEvent(
@@ -21,7 +21,7 @@ export function useOutsideSandboxNotice() {
       const told = outsideSandboxNoticeFor(
         provider,
         emptyDrives,
-        outsideSandboxNoticeShownFor
+        readLayout().outsideSandboxNoticeShownFor
       )
 
       if (told === null) return

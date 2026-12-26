@@ -36,7 +36,7 @@ export function PermissionsSection({
   TreeTitle,
   onOpenTreePanel,
 }: PermissionsSectionProps) {
-  const {permissionMode} = useSettings()
+  const permissionMode = useSettings(settings => settings.permissionMode)
   const update = useUpdateSettings()
   const toGlobal = useCommand()
   const [narrowing, setNarrowing] = useState<Narrowing | null>(null)
@@ -45,7 +45,9 @@ export function PermissionsSection({
   async function changeGlobal(mode: PermissionMode) {
     const wide = listedOnNarrowing(trees, permissionMode, mode)
 
-    if (!(await update({permissionMode: mode}))) return
+    const outcome = await update({permissionMode: mode})
+
+    if (!outcome.ok) return
 
     sandbox.chosen(mode)
 

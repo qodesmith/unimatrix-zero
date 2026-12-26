@@ -81,7 +81,7 @@ export function usePdf(file: TreeFile) {
 
   const query = useQuery({
     queryKey: ['tree-file-pdf', file.id],
-    queryFn: async () => openPdf(treeFileUrl(file.id)),
+    queryFn: async ({signal}) => openPdf(treeFileUrl(file.id), signal),
     gcTime: 0,
     staleTime: Number.POSITIVE_INFINITY,
     retry: false,

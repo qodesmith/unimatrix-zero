@@ -2,7 +2,7 @@ import type {Reply} from '@uz/contract/turns'
 
 import {ExportDialog} from '#modules/exports/main'
 import {SummaryDialog, threadSummaryTitle} from '#modules/summaries/main'
-import {useReply} from '#modules/turns/main'
+import {useReplyStatus} from '#modules/turns/main'
 import {Button} from '#shadcn/ui/button'
 import {
   DropdownMenu,
@@ -23,7 +23,7 @@ export function ReplyMenu({
   reply: Reply
   className?: string
 }) {
-  const {status} = useReply(reply)
+  const status = useReplyStatus(reply)
   const [exporting, setExporting] = useState(false)
   const [summarizing, setSummarizing] = useState(false)
   const prompt = use(CanvasContext)?.index.promptById.get(reply.promptId)
@@ -65,7 +65,7 @@ export function ReplyMenu({
         onOpenChange={setSummarizing}
         treeId={reply.treeId}
         target={{kind: 'thread', replyId: reply.id}}
-        title={threadSummaryTitle(prompt)}
+        titleOf={() => threadSummaryTitle(prompt)}
       />
     </>
   )

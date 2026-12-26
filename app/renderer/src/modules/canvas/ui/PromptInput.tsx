@@ -9,7 +9,7 @@ import {useOnline} from '#modules/online/main'
 import {PermissionModeLabel, useTreeMode} from '#modules/permissions/main'
 import {useSettings} from '#modules/settings/main'
 import {WorkInFolderDialog} from '#modules/tree-files/main'
-import {useTree} from '#modules/trees/main'
+import {useTreeOwnMode} from '#modules/trees/main'
 import {InputUsage} from '#modules/usage/main'
 import {FieldError} from '#shadcn/ui/field'
 import {
@@ -128,12 +128,10 @@ function SendOrStop({
   )
 }
 
-function useOwnMode(treeId: string) {
-  return useTree(treeId)?.permissionMode ?? null
-}
-
 function TreePermissionModeLabel({treeId}: {treeId: string}) {
-  return <PermissionModeLabel treeId={treeId} ownMode={useOwnMode(treeId)} />
+  return (
+    <PermissionModeLabel treeId={treeId} ownMode={useTreeOwnMode(treeId)} />
+  )
 }
 
 export function PromptInput({
@@ -148,8 +146,8 @@ export function PromptInput({
   ref,
 }: PromptInputProps) {
   const promptSend = usePromptSend(treeId, parentReplyId)
-  const {sendKey} = useSettings()
-  const tellSent = useTreeMode(treeId, useOwnMode(treeId)).sent
+  const sendKey = useSettings(settings => settings.sendKey)
+  const tellSent = useTreeMode(treeId, useTreeOwnMode(treeId)).sent
   const form = useRef<HTMLFormElement>(null)
   const [ownDraft, setOwnDraft] = useState(EMPTY_DRAFT)
   const [fieldSize, setFieldSize] = useState<FieldSize | null>(null)
@@ -162,6 +160,14 @@ export function PromptInput({
 
   const reReadNote = useReReadNote(attachedTo, selected)
   const folderChip = useFolderChip(treeId, parentReplyId)
+
+  function updateDraft(changes: Partial<Draft>) {
+    const next = {...latest.current, ...changes}
+
+    latest.current = next
+    setOwnDraft(next)
+    onDraftChange?.(next)
+  }
 
   const adds = useAttachmentAdds(attachment =>
     updateDraft({attachments: [...latest.current.attachments, attachment]})
@@ -185,14 +191,6 @@ export function PromptInput({
   useEffect(() => {
     latest.current = current
   }, [current])
-
-  function updateDraft(changes: Partial<Draft>) {
-    const next = {...latest.current, ...changes}
-
-    latest.current = next
-    setOwnDraft(next)
-    onDraftChange?.(next)
-  }
 
   function send() {
     if (held || !selected || empty) return

@@ -1,17 +1,18 @@
+import type {OptimisticStore} from '#modules/optimistic-store/main'
 import type {AppEvent} from '@uz/contract/events'
 import type {Settings} from '@uz/contract/settings'
 
-import {Store} from '@tanstack/react-store'
+import {createOptimisticStore} from '#modules/optimistic-store/main'
 import {DEFAULT_SETTINGS} from '@uz/contract/settings'
 
-export type SettingsStore = Store<Settings>
+export type SettingsStore = OptimisticStore<Settings>
 
 export function createSettingsStore(): SettingsStore {
-  return new Store<Settings>(DEFAULT_SETTINGS)
+  return createOptimisticStore<Settings>(DEFAULT_SETTINGS)
 }
 
-export function applySettingsEvent(store: SettingsStore, event: AppEvent) {
+export function applySettingsEvent(settings: SettingsStore, event: AppEvent) {
   if (event.type === 'SNAPSHOT' || event.type === 'SETTINGS_CHANGED') {
-    store.setState(() => event.settings)
+    settings.confirm(event.settings)
   }
 }

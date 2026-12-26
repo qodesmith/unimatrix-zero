@@ -49,9 +49,9 @@ export function useShownTreeFiles() {
 }
 
 export function useShownReplyOf(treeId: string) {
-  const shown = useShownTreeFiles()
-
-  return shown?.treeId === treeId ? shown.replyId : null
+  return useSelector(useTreeFilesStore(), ({shown}) =>
+    shown?.treeId === treeId ? shown.replyId : null
+  )
 }
 
 export function usePreviewedFile() {

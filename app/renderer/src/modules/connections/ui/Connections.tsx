@@ -1,19 +1,36 @@
-import type {ConnectionsControls} from '../use-connections'
+import type {ProviderId} from '@uz/contract/providers'
 
 import {Button} from '#shadcn/ui/button'
 import {ProviderIdSchema} from '@uz/contract/providers'
 import {cn} from 'cn'
 
-import {anyConnected, cardOf, waitingFor} from '../cards'
+import {anyConnected} from '../cards'
+import {
+  useCard,
+  useConnectionActions,
+  useConnectionsState,
+  useWaitingFor,
+} from '../use-connections'
 import {ProviderCard} from './ProviderCard'
 
-interface ConnectionsProps {
-  connections: ConnectionsControls
-  onStart?: () => void
+function ConnectionCard({provider}: {provider: ProviderId}) {
+  const connections = useConnectionActions()
+
+  return (
+    <ProviderCard
+      provider={provider}
+      card={useCard(provider)}
+      waitingFor={useWaitingFor(provider)}
+      connect={() => void connections.connect(provider)}
+      cancel={() => void connections.cancel(provider)}
+      openPage={() => void connections.openPage(provider)}
+      submitCode={code => void connections.submitCode(provider, code)}
+    />
+  )
 }
 
-export function Connections({connections, onStart}: ConnectionsProps) {
-  const {state} = connections
+export function Connections({onStart}: {onStart?: () => void}) {
+  const connected = useConnectionsState(anyConnected)
 
   return (
     <div
@@ -43,20 +60,11 @@ export function Connections({connections, onStart}: ConnectionsProps) {
         )}
       >
         {ProviderIdSchema.options.map(provider => (
-          <ProviderCard
-            key={provider}
-            provider={provider}
-            card={cardOf(state, provider)}
-            waitingFor={waitingFor(state, provider)}
-            connect={() => void connections.connect(provider)}
-            cancel={() => void connections.cancel(provider)}
-            openPage={() => void connections.openPage(provider)}
-            submitCode={code => void connections.submitCode(provider, code)}
-          />
+          <ConnectionCard key={provider} provider={provider} />
         ))}
       </div>
       {onStart && (
-        <Button size="lg" disabled={!anyConnected(state)} onClick={onStart}>
+        <Button size="lg" disabled={!connected} onClick={onStart}>
           Start chatting →
         </Button>
       )}

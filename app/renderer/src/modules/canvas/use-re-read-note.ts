@@ -11,7 +11,7 @@ export function useReReadNote(
   attachedTo: Reply | null,
   to: ModelChoice | null
 ) {
-  const {reReadNote: shown} = useSettings()
+  const shown = useSettings(settings => settings.reReadNote)
   const canvas = use(CanvasContext)
 
   if (!shown || !canvas) return null

@@ -21,6 +21,10 @@ function useSettled(value: string) {
 export interface SearchState {
   hits: SearchHit[] | null
   pending: boolean
+  /** The hits answer an earlier search than the one typed. */
+  stale: boolean
+  /** Changes when another search's hits arrive, and never while they load. */
+  answered: string | null
   error: string | null
 }
 
@@ -32,8 +36,10 @@ export function useSearch(
   const query = useSettled(typed.trim())
   const searching = typed.trim() !== ''
 
+  const queryKey = ['search', query, filters, sort]
+
   const result = useQuery({
-    queryKey: ['search', query, filters, sort],
+    queryKey,
     queryFn: async () => {
       const outcome = await bridge().send({
         type: 'search.trees',
@@ -53,9 +59,14 @@ export function useSearch(
     gcTime: 0,
   })
 
+  const settled = typed.trim() === query
+  const arrived = result.isSuccess && !result.isPlaceholderData
+
   return {
+    stale: searching && !(settled && arrived),
+    answered: searching && arrived ? JSON.stringify(queryKey) : null,
     hits: searching ? (result.data ?? []) : null,
-    pending: searching && (result.isFetching || typed.trim() !== query),
+    pending: searching && (result.isFetching || !settled),
     error: searching && result.isError ? result.error.message : null,
   }
 }

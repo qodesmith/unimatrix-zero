@@ -1,6 +1,7 @@
 import type {SettingsUpdate} from '@uz/contract/settings'
 import type {SummaryKind} from '@uz/contract/summaries'
 
+import {Refusal} from '#modules/bridge/main'
 import {Button} from '#shadcn/ui/button'
 import {Field, FieldLabel} from '#shadcn/ui/field'
 import {Textarea} from '#shadcn/ui/textarea'
@@ -24,7 +25,7 @@ function changeOf(kind: SummaryKind, text: string | null): SettingsUpdate {
 }
 
 export function SummaryPrompts() {
-  const settings = useSettings()
+  const settings = useSettings(all => all)
 
   return (
     <Group legend="Summary prompts" reachNote="Every Summary made from now on.">
@@ -34,7 +35,7 @@ export function SummaryPrompts() {
 
           return (
             <SummaryPromptField
-              key={`${kind}:${saved}`}
+              key={kind}
               kind={kind}
               saved={saved}
               isDefault={settings[summaryPromptSetting(kind)] === null}
@@ -55,8 +56,30 @@ interface SummaryPromptFieldProps {
 function SummaryPromptField({kind, saved, isDefault}: SummaryPromptFieldProps) {
   const id = useId()
   const update = useUpdateSettings()
-  const [draft, setDraft] = useState(saved)
-  const trimmed = draft.trim()
+  // Null while the field shows what is saved.
+  const [typed, setTyped] = useState<string | null>(null)
+  const [refusal, setRefusal] = useState<string | null>(null)
+  const trimmed = (typed ?? saved).trim()
+
+  async function save(text: string | null) {
+    const before = typed
+    setRefusal(null)
+
+    if (text === null) setTyped(null)
+
+    const outcome = await update(changeOf(kind, text))
+
+    if (outcome.ok) {
+      setTyped(current => (current === before ? null : current))
+
+      return
+    }
+
+    setTyped(current => current ?? before)
+    setRefusal(
+      `Your change wasn’t saved, so Summaries still use the prompt from before. ${outcome.error.message} Try again.`
+    )
+  }
 
   return (
     <Field>
@@ -64,18 +87,17 @@ function SummaryPromptField({kind, saved, isDefault}: SummaryPromptFieldProps) {
       <Textarea
         id={id}
         className="max-h-80"
-        value={draft}
-        onChange={event => setDraft(event.target.value)}
+        value={typed ?? saved}
+        onChange={event => setTyped(event.target.value)}
       />
+      <Refusal error={refusal} />
       <div className="flex gap-2">
         <Button
           size="sm"
           disabled={trimmed === '' || trimmed === saved}
-          onClick={() => {
-            const text = trimmed === SUMMARY_PROMPTS[kind] ? null : trimmed
-
-            void update(changeOf(kind, text))
-          }}
+          onClick={() =>
+            void save(trimmed === SUMMARY_PROMPTS[kind] ? null : trimmed)
+          }
         >
           Save
         </Button>
@@ -83,7 +105,7 @@ function SummaryPromptField({kind, saved, isDefault}: SummaryPromptFieldProps) {
           variant="outline"
           size="sm"
           disabled={isDefault}
-          onClick={() => void update(changeOf(kind, null))}
+          onClick={() => void save(null)}
         >
           Reset to default
         </Button>

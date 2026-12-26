@@ -6,4 +6,4 @@ export {SidebarSections} from './ui/SidebarSections'
 
 export {SidebarToggle} from './ui/SidebarToggle'
 
-export {useLayout, useUpdateLayout} from './use-layout'
+export {useLayout, useReadLayout, useUpdateLayout} from './use-layout'

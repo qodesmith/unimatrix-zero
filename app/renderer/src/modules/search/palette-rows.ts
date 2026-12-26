@@ -11,13 +11,14 @@ export interface Opening {
   match: SearchMatch | null
 }
 
-export function paletteRows(
-  hits: SearchHit[] | null,
-  recent: Tree[],
+export function recentRows(recent: Tree[]): PaletteRow[] {
+  return recent.map(tree => ({kind: 'recent', tree}))
+}
+
+export function hitRows(
+  hits: SearchHit[],
   expanded: ReadonlySet<string>
 ): PaletteRow[] {
-  if (hits === null) return recent.map(tree => ({kind: 'recent', tree}))
-
   return hits.flatMap<PaletteRow>(hit => [
     {kind: 'hit', hit},
     ...(expanded.has(hit.treeId)

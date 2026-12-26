@@ -49,7 +49,10 @@ interface AppSidebarProps {
 export function AppSidebar({trees, onSearch, connections}: AppSidebarProps) {
   const sheet = useSettingsSheet()
   const {openTree, panel} = trees
-  const usageCollapsed = useLayout().sidebarSections.usage.collapsed
+
+  const usageCollapsed = useLayout(
+    layout => layout.sidebarSections.usage.collapsed
+  )
 
   return (
     <>

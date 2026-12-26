@@ -1,5 +1,4 @@
 import type {Card} from '../cards'
-import type {ConnectionsControls} from '../use-connections'
 import type {ProviderId} from '@uz/contract/providers'
 import type {ComponentType} from 'react'
 
@@ -10,80 +9,95 @@ import {PROVIDER_NAMES, ProviderIdSchema} from '@uz/contract/providers'
 import {cn} from 'cn'
 
 import {ABOUT} from '../about'
-import {canRemove, cardOf, waitingFor} from '../cards'
+import {
+  useCanRemove,
+  useCard,
+  useConnectionActions,
+  useWaitingFor,
+} from '../use-connections'
 import {AccountActions} from './AccountActions'
 import {Connect} from './ProviderCard'
 
 interface ProviderTabsProps {
-  connections: ConnectionsControls
   providerSettings: ComponentType<{provider: ProviderId}>
   usage: ComponentType<{provider: ProviderId}>
 }
 
 export function ProviderTabs({
-  connections,
   providerSettings: ProviderSettings,
   usage: Usage,
 }: ProviderTabsProps) {
-  const {state} = connections
-
   return (
     <Tabs defaultValue={ProviderIdSchema.options[0]} className="gap-6">
       <TabsList variant="line" className="w-full justify-start border-b">
         {ProviderIdSchema.options.map(provider => (
-          <TabsTrigger
-            key={provider}
-            value={provider}
-            className="flex-none px-3"
-          >
-            <span aria-hidden>{ABOUT[provider].mark}</span>
-            {PROVIDER_NAMES[provider]}
-            <span
-              aria-hidden
-              className={cn(
-                'size-2 rounded-full',
-                cardOf(state, provider).kind === 'connected'
-                  ? 'bg-success'
-                  : 'bg-muted-foreground/40'
-              )}
-            />
-          </TabsTrigger>
+          <ProviderTab key={provider} provider={provider} />
         ))}
       </TabsList>
-      {ProviderIdSchema.options.map(provider => {
-        const card = cardOf(state, provider)
-
-        return (
-          <TabsContent
-            key={provider}
-            value={provider}
-            className="flex flex-col gap-6"
-          >
-            {card.kind === 'connected' ? (
-              <Account provider={provider} card={card} />
-            ) : (
-              <Connect
-                provider={provider}
-                card={card}
-                waitingFor={waitingFor(state, provider)}
-                connect={() => void connections.connect(provider)}
-                cancel={() => void connections.cancel(provider)}
-                openPage={() => void connections.openPage(provider)}
-                submitCode={code => void connections.submitCode(provider, code)}
-              />
-            )}
-            {card.kind === 'connected' && <Usage provider={provider} />}
-            <AccountActions
-              provider={provider}
-              signOut={card.kind === 'connected'}
-              remove={canRemove(state, provider)}
-            />
-            <Separator />
-            <ProviderSettings provider={provider} />
-          </TabsContent>
-        )
-      })}
+      {ProviderIdSchema.options.map(provider => (
+        <TabsContent
+          key={provider}
+          value={provider}
+          className="flex flex-col gap-6"
+        >
+          <Connection provider={provider} usage={Usage} />
+          <Separator />
+          <ProviderSettings provider={provider} />
+        </TabsContent>
+      ))}
     </Tabs>
+  )
+}
+
+function ProviderTab({provider}: {provider: ProviderId}) {
+  const connected = useCard(provider).kind === 'connected'
+
+  return (
+    <TabsTrigger value={provider} className="flex-none px-3">
+      <span aria-hidden>{ABOUT[provider].mark}</span>
+      {PROVIDER_NAMES[provider]}
+      <span
+        aria-hidden
+        className={cn(
+          'size-2 rounded-full',
+          connected ? 'bg-success' : 'bg-muted-foreground/40'
+        )}
+      />
+    </TabsTrigger>
+  )
+}
+
+function Connection({
+  provider,
+  usage: Usage,
+}: Pick<ProviderTabsProps, 'usage'> & {provider: ProviderId}) {
+  const connections = useConnectionActions()
+  const card = useCard(provider)
+  const waitingFor = useWaitingFor(provider)
+  const removable = useCanRemove(provider)
+
+  return (
+    <>
+      {card.kind === 'connected' ? (
+        <Account provider={provider} card={card} />
+      ) : (
+        <Connect
+          provider={provider}
+          card={card}
+          waitingFor={waitingFor}
+          connect={() => void connections.connect(provider)}
+          cancel={() => void connections.cancel(provider)}
+          openPage={() => void connections.openPage(provider)}
+          submitCode={code => void connections.submitCode(provider, code)}
+        />
+      )}
+      {card.kind === 'connected' && <Usage provider={provider} />}
+      <AccountActions
+        provider={provider}
+        signOut={card.kind === 'connected'}
+        remove={removable}
+      />
+    </>
   )
 }
 

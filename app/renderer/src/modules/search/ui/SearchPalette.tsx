@@ -16,7 +16,13 @@ import {Kbd} from '#shadcn/ui/kbd'
 import {NO_SEARCH_FILTERS, parseQuery} from '@uz/contract/search'
 import {useState} from 'react'
 
-import {expandable, openingOf, paletteRows, rowId} from '../palette-rows'
+import {
+  expandable,
+  hitRows,
+  openingOf,
+  recentRows,
+  rowId,
+} from '../palette-rows'
 import {recentTrees} from '../recent'
 import {useSearch} from '../use-search'
 import {PaletteFilters} from './PaletteFilters'
@@ -97,15 +103,32 @@ function PaletteBody({
   const [selected, setSelected] = useState('')
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set())
 
-  const {hits, pending, error} = useSearch(typed, filters, sort)
+  const [pickedFor, setPickedFor] = useState<string | null>(null)
+
+  const {hits, pending, stale, answered, error} = useSearch(
+    typed,
+    filters,
+    sort
+  )
+
   const treeById = new Map(trees.map(tree => [tree.id, tree]))
   const collectionById = new Map(collections.map(one => [one.id, one]))
 
-  const rows = paletteRows(
-    hits?.filter(hit => treeById.has(hit.treeId)) ?? null,
-    recentTrees(trees, recentIds),
-    expanded
-  )
+  const rows =
+    hits === null
+      ? recentRows(recentTrees(trees, recentIds))
+      : hitRows(
+          hits.filter(hit => treeById.has(hit.treeId)),
+          expanded
+        )
+
+  // Cmdk picks the first row as the text changes, while the last hits still
+  // show, so the first of the new ones is picked here.
+  if (answered !== pickedFor && (answered !== null || hits === null)) {
+    setPickedFor(answered)
+
+    if (rows[0] && answered !== null) setSelected(rowId(rows[0]))
+  }
 
   const current = rows.find(row => rowId(row) === selected)
   const query = parseQuery(typed)
@@ -127,6 +150,12 @@ function PaletteBody({
   }
 
   function onKeyDown(event: KeyboardEvent) {
+    if (event.key === 'Enter' && stale) {
+      event.preventDefault()
+
+      return
+    }
+
     const hit = hitOf(current)
 
     if (!hit) return

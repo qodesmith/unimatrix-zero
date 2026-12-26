@@ -1,31 +1,30 @@
 import type {ModelChoice} from '@uz/contract/providers'
 
-import {useConnections} from '#modules/connections/main'
+import {useConnectionsState} from '#modules/connections/main'
 import {useNow} from '#modules/now/main'
 import {findModel} from '@uz/contract/providers'
 
 import {limitNotice, limitOnModel} from './usage'
 
 export function useUsageProviders() {
-  const {state} = useConnections()
+  const statuses = useConnectionsState(state => state.statuses)
+  const usage = useConnectionsState(state => state.usage)
 
-  return state.statuses
+  return statuses
     .filter(({status}) => status !== 'not-connected')
-    .map(({provider}) => ({provider, usage: state.usage[provider]}))
+    .map(({provider}) => ({provider, usage: usage[provider]}))
 }
 
 export function useLimitNotice(picked: (ModelChoice & {name: string}) | null) {
-  const {state} = useConnections()
   const now = useNow()
 
-  if (!picked) return null
+  return useConnectionsState(({models, usage}) => {
+    if (!picked) return null
 
-  const {provider} = picked
+    const {provider} = picked
+    const name = findModel(models[provider], picked.model)?.name ?? picked.name
+    const limit = limitOnModel(usage[provider], name, now)
 
-  const name =
-    findModel(state.models[provider], picked.model)?.name ?? picked.name
-
-  const limit = limitOnModel(state.usage[provider], name, now)
-
-  return limit && limitNotice(provider, limit, now)
+    return limit && limitNotice(provider, limit, now)
+  })
 }

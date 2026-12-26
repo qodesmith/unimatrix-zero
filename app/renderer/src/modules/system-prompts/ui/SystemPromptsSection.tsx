@@ -38,7 +38,11 @@ export function SystemPromptsSection() {
 
 function DefaultForNewTrees() {
   const entries = useLibrary()
-  const {defaultSystemPromptId} = useSettings()
+
+  const defaultSystemPromptId = useSettings(
+    settings => settings.defaultSystemPromptId
+  )
+
   const update = useUpdateSettings()
   const picked = defaultEntry(entries, defaultSystemPromptId)
 
@@ -136,7 +140,10 @@ function OwnEntry({entry}: {entry: SystemPromptEntry}) {
   const [text, setText] = useState(entry.text)
   const command = useCommand()
   const deletion = useDialogCommand()
-  const {defaultSystemPromptId} = useSettings()
+
+  const defaultSystemPromptId = useSettings(
+    settings => settings.defaultSystemPromptId
+  )
 
   const unchanged = name.trim() === entry.name && text === entry.text
 
