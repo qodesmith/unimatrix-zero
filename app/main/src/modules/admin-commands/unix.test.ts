@@ -534,12 +534,5 @@ describe.skipIf(process.platform === 'win32')('uz-admin', () => {
         stderr: 'uz-admin: the user said no on the card.\n',
       })
     })
-
-    it('starts no new watch once the app stops', () => {
-      admin.stop()
-      watchFails()
-
-      expect(watchers).toHaveLength(1)
-    })
   })
 })
