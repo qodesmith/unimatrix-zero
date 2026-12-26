@@ -485,6 +485,21 @@ describe.skipIf(process.platform === 'win32')('uz-admin', () => {
       expect(cards).toEqual([])
     })
 
+    it('fails a waiting command, with no card, when another user owns the folder now at the asks path', async () => {
+      const waiting = await askNobodySees(['whoami'])
+      const another = fs.statSync(asks).uid + 1
+
+      vi.spyOn(process, 'getuid').mockReturnValue(another)
+      watchFails()
+
+      expect(await waiting.result()).toEqual({
+        code: 1,
+        stdout: '',
+        stderr: CANT_REACH,
+      })
+      expect(cards).toEqual([])
+    })
+
     it('fails a command whose ask was deleted before the app took it', async () => {
       const looks = path.join(base, 'looks')
       const programs = sleepRuns(`echo >>'${looks}'; rm -rf '${asks}'`)
