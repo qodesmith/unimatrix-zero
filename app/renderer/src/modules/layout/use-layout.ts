@@ -15,8 +15,12 @@ function useLayoutStore() {
   return store
 }
 
-export function useLayout<T>(select: (layout: Layout) => T): T {
-  return useSelector(useLayoutStore().store, select)
+/** Renders again only when `same` says that what `select` returns has changed. */
+export function useLayout<T>(
+  select: (layout: Layout) => T,
+  same?: (a: T, b: T) => boolean
+): T {
+  return useSelector(useLayoutStore().store, select, {compare: same})
 }
 
 /** Read when called, for a handler, so its component follows no change in it. */

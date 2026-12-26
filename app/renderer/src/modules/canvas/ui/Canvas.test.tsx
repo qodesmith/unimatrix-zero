@@ -3864,11 +3864,18 @@ it('shows a finished Reply’s one Subagent as a chip on its Exchange card', asy
     .toBeVisible()
 })
 
-const {rendersDuring} = await vi.hoisted(
+const {hasBeenCalled, rendersDuring} = await vi.hoisted(
   async () => import('#modules/test-renders/main')
 )
 
 type TurnOf = (props: Rendered['props']) => string | null | undefined
+
+/** So a renamed component fails here, not passes as one that never renders. */
+function assertKnown(name: string) {
+  if (!hasBeenCalled(name)) {
+    throw new Error(`React never called a component named ${name}.`)
+  }
+}
 
 /** Whether the canvas itself was rendered, and which Turns' parts were. */
 async function turnsRenderedBy(act: () => Promise<void>) {
@@ -3879,6 +3886,8 @@ async function turnsRenderedBy(act: () => Promise<void>) {
   })
 
   function turns(idOf: Record<string, TurnOf>) {
+    Object.keys(idOf).forEach(assertKnown)
+
     const found = renders.flatMap(({name, props}) => {
       const id = idOf[name]?.(props)
 
@@ -3887,6 +3896,8 @@ async function turnsRenderedBy(act: () => Promise<void>) {
 
     return [...new Set(found)]
   }
+
+  assertKnown('TreeCanvas')
 
   return {
     canvas: renders.some(({name}) => name === 'TreeCanvas'),

@@ -20,8 +20,8 @@ import {Connect} from './ProviderCard'
 
 function SignInAgain({provider}: {provider: ProviderId}) {
   const connections = useConnectionActions()
-  const signIn = useConnect(provider)
-  const {card} = signIn
+  const connection = useConnect(provider)
+  const {card} = connection
   const name = PROVIDER_NAMES[provider]
 
   // oxlint-disable-next-line react/hook-use-state -- the account signed out when the dialog opened, kept to spot a switch
@@ -66,7 +66,7 @@ function SignInAgain({provider}: {provider: ProviderId}) {
             </DialogFooter>
           </>
         ) : (
-          <Connect {...signIn} />
+          <Connect {...connection} />
         )}
       </DialogContent>
     </Dialog>

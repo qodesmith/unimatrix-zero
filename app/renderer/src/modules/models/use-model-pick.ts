@@ -17,7 +17,7 @@ const NOT_LOADED: ModelPick = {
 }
 
 /** By what a pick reads, so a download's progress picks no Model again. */
-function samePick(a: readonly PickStatus[], b: readonly PickStatus[]) {
+function samePickStatuses(a: readonly PickStatus[], b: readonly PickStatus[]) {
   return (
     a.length === b.length &&
     a.every(
@@ -35,7 +35,12 @@ export function useModelPick(
 ): ModelPick {
   const loaded = useConnectionsState(state => state.loaded)
   const lastModel = useConnectionsState(state => state.lastModel)
-  const statuses = useConnectionsState(state => state.statuses, samePick)
+
+  const statuses = useConnectionsState(
+    state => state.statuses,
+    samePickStatuses
+  )
+
   const models = useConnectionsState(state => state.models)
 
   if (!loaded) return NOT_LOADED

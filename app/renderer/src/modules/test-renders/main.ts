@@ -20,6 +20,7 @@ export interface Rendered {
 }
 
 let log: Rendered[] | null = null
+const calledNames = new Set<string>()
 
 /** React sets a fiber's lowest flag when it called the component. */
 function wasCalled({flags}: Fiber) {
@@ -52,7 +53,13 @@ Object.assign(globalThis, {
     inject: () => 1,
     onCommitFiberUnmount: () => undefined,
     onCommitFiberRoot: (_renderer: number, root: {current: Fiber}) => {
-      if (log !== null) collect(root.current, log)
+      const called: Rendered[] = []
+      collect(root.current, called)
+
+      for (const one of called) {
+        calledNames.add(one.name)
+        log?.push(one)
+      }
     },
   },
 })
@@ -69,4 +76,9 @@ export async function rendersDuring(act: () => Promise<void>) {
   }
 
   return during
+}
+
+/** Whether React has ever called a component of this name in this file. */
+export function hasBeenCalled(name: string) {
+  return calledNames.has(name)
 }

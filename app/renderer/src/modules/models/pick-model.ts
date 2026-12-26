@@ -29,7 +29,10 @@ export function wantedOf(
   )
 }
 
-/** All a pick reads of a status, so what compares two lists can't miss a field. */
+/**
+ * All a pick reads of a status. `samePickStatuses` compares each field, so a
+ * field added here is added there too.
+ */
 export type PickStatus = Pick<ProviderStatus, 'provider' | 'status'> & {
   account: object | null
 }

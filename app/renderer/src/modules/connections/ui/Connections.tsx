@@ -9,9 +9,9 @@ import {useConnect, useConnectionsState} from '../use-connections'
 import {ProviderCard} from './ProviderCard'
 
 function ConnectionCard({provider}: {provider: ProviderId}) {
-  const signIn = useConnect(provider)
+  const connection = useConnect(provider)
 
-  return <ProviderCard {...signIn} />
+  return <ProviderCard {...connection} />
 }
 
 export function Connections({onStart}: {onStart?: () => void}) {

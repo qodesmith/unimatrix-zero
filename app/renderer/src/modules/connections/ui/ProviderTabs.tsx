@@ -66,8 +66,8 @@ function Connection({
   provider,
   usage: Usage,
 }: Pick<ProviderTabsProps, 'usage'> & {provider: ProviderId}) {
-  const signIn = useConnect(provider)
-  const {card} = signIn
+  const connection = useConnect(provider)
+  const {card} = connection
   const removable = useCanRemove(provider)
 
   return (
@@ -75,7 +75,7 @@ function Connection({
       {card.kind === 'connected' ? (
         <Account provider={provider} card={card} />
       ) : (
-        <Connect {...signIn} />
+        <Connect {...connection} />
       )}
       {card.kind === 'connected' && <Usage provider={provider} />}
       <AccountActions
