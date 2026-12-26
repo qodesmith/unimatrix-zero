@@ -7,7 +7,7 @@ import {createHash} from 'node:crypto'
 import fs from 'node:fs'
 import {Transform} from 'node:stream'
 import {pipeline} from 'node:stream/promises'
-import yauzl from 'yauzl'
+import {open as openZip} from 'yauzl'
 import {z} from 'zod'
 
 import {
@@ -39,7 +39,7 @@ const HeaderSchema = z.looseObject({
 
 async function opened(file: string) {
   return new Promise<ZipFile>((resolve, reject) => {
-    yauzl.open(
+    openZip(
       file,
       {lazyEntries: true, autoClose: false, strictFileNames: true},
       (error, zip) => {

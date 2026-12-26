@@ -234,7 +234,6 @@ esac
 type World = Awaited<ReturnType<typeof world>>
 
 const it = test.extend<{at: World}>({
-  // oxlint-disable-next-line no-empty-pattern -- Vitest reads the fixtures a test asks for from this pattern
   at: async ({}, use) => {
     const at = await world()
     await use(at)

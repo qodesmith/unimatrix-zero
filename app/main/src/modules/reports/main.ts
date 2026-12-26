@@ -160,11 +160,7 @@ export function createReports(deps: ReportsDeps) {
 
     const cleaned = cleanDescription(description)
 
-    if (
-      issued === null ||
-      issued.problem !== problem ||
-      issued.description !== cleaned
-    ) {
+    if (issued?.problem !== problem || issued.description !== cleaned) {
       issued = {id: deps.newId(), problem, description: cleaned}
     }
 
