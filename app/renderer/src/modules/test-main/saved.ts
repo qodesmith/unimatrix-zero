@@ -9,12 +9,12 @@ import {PRESETS} from '@uz/contract/system-prompts'
 import {BUILT_IN_THEMES} from '@uz/contract/theme'
 import {DEFAULT_TREE_TOOLS} from '@uz/contract/tools'
 
-type Snapshot = Extract<AppEvent, {type: 'SNAPSHOT'}>
+type StartingState = Extract<AppEvent, {type: 'SNAPSHOT'}>
 
 /** What main sends a window of an app with nothing in it. */
 export function startingState(
-  fields: Partial<Omit<Snapshot, 'type'>> = {}
-): Snapshot {
+  fields: Partial<Omit<StartingState, 'type'>> = {}
+): StartingState {
   return {
     type: 'SNAPSHOT',
     app: {version: '0.0.0'},
@@ -27,7 +27,7 @@ export function startingState(
     lastModel: null,
     signIn: null,
     settings: structuredClone(DEFAULT_SETTINGS),
-    systemPrompts: {entries: [...PRESETS]},
+    systemPrompts: {entries: structuredClone([...PRESETS])},
     themes: structuredClone(BUILT_IN_THEMES),
     mcpServers: {entries: []},
     mcpServerStatus: [],
@@ -66,7 +66,6 @@ export function savedTree(fields: Partial<Tree> = {}): Tree {
   }
 }
 
-/** Ready unless `fields` says otherwise. One not connected has no capabilities. */
 export function providerStatus(
   provider: ProviderId,
   fields: Partial<Omit<ProviderStatus, 'provider'>> = {}
@@ -76,7 +75,7 @@ export function providerStatus(
     status: 'ready',
     account: null,
     capabilities:
-      fields.status === 'not-connected' ? null : CAPABILITIES[provider],
+      fields.status === 'not-connected' ? null : {...CAPABILITIES[provider]},
     sandbox: null,
     signedOutBy: null,
     program: null,

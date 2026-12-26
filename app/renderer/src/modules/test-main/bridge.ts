@@ -80,6 +80,11 @@ export function withAnswers<M extends Bridge>(main: M, answers: Answers): M {
   }
 }
 
+export const GONE = {
+  ok: false,
+  error: {code: 'not-found', message: 'Gone'},
+} as const
+
 export function refusedWith(message: string) {
   return {ok: false, error: {code: 'handler-failed', message}} as const
 }

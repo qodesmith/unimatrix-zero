@@ -3,6 +3,8 @@ import type {AppEvent} from '@uz/contract/events'
 import type {SearchHit} from '@uz/contract/search'
 import type {Collection, Tree} from '@uz/contract/trees'
 
+import {GONE} from '#modules/test-main/main'
+
 export interface FakeSearch {
   searchHits?: SearchHit[]
 }
@@ -12,8 +14,6 @@ interface FakeTreesInput extends FakeSearch {
   trees: Tree[]
   publish: (event: AppEvent) => void
 }
-
-const GONE = {ok: false, error: {code: 'not-found', message: 'Gone'}} as const
 
 export function fakeTrees({
   collections,

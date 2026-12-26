@@ -22,6 +22,7 @@ import type {Prompt, Reply, StreamingReply} from '@uz/contract/turns'
 
 import {
   fakeBridge,
+  GONE,
   savedTree,
   startingState,
   TREE_SAVED_AT as receivedAt,
@@ -56,8 +57,6 @@ export {treeFile} from './fake-tree-files'
 export {savedTree, TREE_SAVED_AT as receivedAt} from '#modules/test-main/main'
 
 export const account = {email: 'sam@example.com', plan: 'Max'}
-
-const gone = {ok: false, error: {code: 'not-found', message: 'Gone'}} as const
 
 const fakeModel: Model = {
   id: 'fake',
@@ -129,7 +128,7 @@ export function fakeMain(saved: Saved = {}) {
     const index = trees.findIndex(tree => tree.id === treeId)
     const found = trees[index]
 
-    if (!found) return gone
+    if (!found) return GONE
 
     return {ok: true, value: change(index, edit(found))}
   }
@@ -251,7 +250,7 @@ export function fakeMain(saved: Saved = {}) {
       'tree.open': ({treeId}) => {
         const found = trees.find(tree => tree.id === treeId)
 
-        if (!found) return gone
+        if (!found) return GONE
 
         return found.unseenFailure
           ? changeTree(treeId, tree => ({...tree, unseenFailure: false}))
@@ -266,7 +265,7 @@ export function fakeMain(saved: Saved = {}) {
                 replies: replies.filter(reply => reply.treeId === treeId),
               },
             }
-          : gone,
+          : GONE,
       'tree.rename': ({treeId, title}) =>
         changeTree(treeId, tree => ({...tree, title})),
       'tree.set-system-prompt': ({treeId, text}) =>
@@ -277,7 +276,7 @@ export function fakeMain(saved: Saved = {}) {
       'prompt.send': command => {
         const found = trees.find(tree => tree.id === command.treeId)
 
-        if (!found) return gone
+        if (!found) return GONE
 
         const prompt = {
           id: crypto.randomUUID(),

@@ -15,6 +15,7 @@ import type {
 
 import {
   fakeBridge,
+  GONE,
   providerStatus,
   refusing,
   savedTree,
@@ -117,8 +118,6 @@ interface Saved {
   ownSkills?: OwnSkill[][]
 }
 
-const gone = {ok: false, error: {code: 'not-found', message: 'Gone'}} as const
-
 export function fakeMain(saved: Saved = {}) {
   const folders = [...(saved.folders ?? [])]
   const plugins = [...(saved.plugins ?? [])]
@@ -181,7 +180,7 @@ export function fakeMain(saved: Saved = {}) {
     const index = entries.findIndex(entry => entry.id === id)
     const found = entries[index]
 
-    if (!found) return gone
+    if (!found) return GONE
 
     const value = edit(found)
 
@@ -194,7 +193,7 @@ export function fakeMain(saved: Saved = {}) {
   function remove(entries: {id: string}[], id: string) {
     const index = entries.findIndex(entry => entry.id === id)
 
-    if (index === -1) return gone
+    if (index === -1) return GONE
 
     entries.splice(index, 1)
     changed()

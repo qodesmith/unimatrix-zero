@@ -8,6 +8,7 @@ import type {
 } from '@uz/contract/mcp-servers'
 import type {Tree} from '@uz/contract/trees'
 
+import {GONE} from '#modules/test-main/main'
 import {newMcpServerId} from '@uz/contract/mcp-servers'
 
 type ChangeTree = (
@@ -26,8 +27,6 @@ interface FakeMcpServersInput {
     on: boolean
   ) => ((tree: Tree) => Tree) | null
 }
-
-const gone = {ok: false, error: {code: 'not-found', message: 'Gone'}} as const
 
 export function fakeMcpServers({
   entries,
@@ -52,7 +51,7 @@ export function fakeMcpServers({
   ): CommandOutcome<'mcp-server.update'> {
     const entry = entries.find(found => found.id === id)
 
-    if (!entry) return gone
+    if (!entry) return GONE
 
     Object.assign(entry, changes)
     changed()
@@ -63,7 +62,7 @@ export function fakeMcpServers({
   function remove(id: string): CommandOutcome<'mcp-server.delete'> {
     const index = entries.findIndex(entry => entry.id === id)
 
-    if (index === -1) return gone
+    if (index === -1) return GONE
 
     entries.splice(index, 1)
     changed()

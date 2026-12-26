@@ -26,7 +26,6 @@ import {
   startingState,
 } from '#modules/test-main/main'
 import {goOffline, goOnline} from '#modules/test-online/main'
-import {CAPABILITIES} from '#modules/test-providers/main'
 import {LinkedFolderContext} from '#modules/tree-files/main'
 import {createTreesStore, TreesContext} from '#modules/trees/main'
 import {LiveReplies} from '#modules/turns/main'
@@ -514,24 +513,12 @@ it('offers to sign in again beside a signed-out Provider’s Model, holding Send
   const main = await renderInput({
     attachedTo: attachedReply('claude', 'haiku'),
     providers: [
-      {
-        provider: 'claude',
+      providerStatus('claude', {
         status: 'signed-out',
         account,
-        capabilities: CAPABILITIES.claude,
-        sandbox: null,
         signedOutBy: 'expiry',
-        program: null,
-      },
-      {
-        provider: 'chatgpt',
-        status: 'ready',
-        account,
-        capabilities: CAPABILITIES.chatgpt,
-        sandbox: null,
-        signedOutBy: null,
-        program: null,
-      },
+      }),
+      providerStatus('chatgpt', {account}),
     ],
   })
 
@@ -1446,24 +1433,14 @@ it('keeps sizing the Prompt field to what is typed after a click on its handle t
 })
 
 const UNSANDBOXED: ProviderStatus[] = [
-  {
-    provider: 'claude',
-    status: 'ready',
+  providerStatus('claude', {
     account,
-    capabilities: CAPABILITIES.claude,
     sandbox: {available: false, reason: 'blocked-by-apparmor'},
-    signedOutBy: null,
-    program: null,
-  },
-  {
-    provider: 'chatgpt',
-    status: 'ready',
+  }),
+  providerStatus('chatgpt', {
     account,
-    capabilities: CAPABILITIES.chatgpt,
     sandbox: {available: false, reason: 'blocked-by-apparmor'},
-    signedOutBy: null,
-    program: null,
-  },
+  }),
 ]
 
 it('tells the user once, at the first Reply sent to a Provider whose Sandbox can’t run under a mode that uses it, naming only that Provider', async () => {

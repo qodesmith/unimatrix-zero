@@ -1,7 +1,7 @@
 import type {Settings} from '@uz/contract/settings'
 import type {SystemPromptEntry} from '@uz/contract/system-prompts'
 
-import {fakeBridge, startingState} from '#modules/test-main/main'
+import {fakeBridge, GONE, startingState} from '#modules/test-main/main'
 import {DEFAULT_SETTINGS} from '@uz/contract/settings'
 import {PRESETS} from '@uz/contract/system-prompts'
 
@@ -9,8 +9,6 @@ interface Saved {
   settings?: Partial<Settings>
   own?: SystemPromptEntry[]
 }
-
-const gone = {ok: false, error: {code: 'not-found', message: 'Gone'}} as const
 
 export function ownEntry(fields: Partial<SystemPromptEntry> = {}) {
   return {
@@ -66,7 +64,7 @@ export function fakeMain(saved: Saved = {}) {
       'system-prompt.update': ({id, name, text}) => {
         const index = ownIndex(id)
 
-        if (index === -1) return gone
+        if (index === -1) return GONE
 
         const entry = {id, name, text, preset: false}
 
@@ -78,7 +76,7 @@ export function fakeMain(saved: Saved = {}) {
       'system-prompt.delete': ({id}) => {
         const index = ownIndex(id)
 
-        if (index === -1) return gone
+        if (index === -1) return GONE
 
         library.splice(index, 1)
         libraryChanged()

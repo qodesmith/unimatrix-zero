@@ -24,7 +24,6 @@ import {
   refusedWith,
   startingState,
 } from '#modules/test-main/main'
-import {CAPABILITIES} from '#modules/test-providers/main'
 import {LinkedFolderContext, TreeFilesProvider} from '#modules/tree-files/main'
 import {LiveReplies} from '#modules/turns/main'
 import {QueryClient, QueryClientProvider} from '@tanstack/react-query'
@@ -1557,15 +1556,10 @@ it('keeps the Sandbox notice told at an empty Tree’s first Reply on screen onc
     replies: [],
     settings: {permissionMode: 'supervised'},
     providers: [
-      {
-        provider: 'claude',
-        status: 'ready',
+      providerStatus('claude', {
         account: {email: 'sam@example.com', plan: 'Max'},
-        capabilities: CAPABILITIES.claude,
         sandbox: {available: false, reason: 'blocked-by-apparmor'},
-        signedOutBy: null,
-        program: null,
-      },
+      }),
     ],
   })
 

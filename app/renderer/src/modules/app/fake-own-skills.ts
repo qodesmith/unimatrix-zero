@@ -13,6 +13,7 @@ import type {
 import type {Tree} from '@uz/contract/trees'
 import type {Reply} from '@uz/contract/turns'
 
+import {GONE} from '#modules/test-main/main'
 import {calledAs, clashKeys} from '@uz/contract/skills'
 
 interface FakeOwnSkillsInput {
@@ -34,8 +35,6 @@ interface SkillOn {
 }
 
 const SKILL_FILE = /^(\.(?:agents|claude)\/skills\/([^/]+))\/SKILL\.md$/u
-
-const gone = {ok: false, error: {code: 'not-found', message: 'Gone'}} as const
 
 function ownSkillsIn(snapshot: FakeSnapshot | undefined): OwnSkill[] {
   return (snapshot?.files ?? []).flatMap(file => {
@@ -213,13 +212,13 @@ export function fakeOwnSkills({
     'tree.own-skills': ({treeId, replyId}) => {
       const tree = trees.find(each => each.id === treeId)
 
-      return tree ? {ok: true, value: scan(tree, replyId)} : gone
+      return tree ? {ok: true, value: scan(tree, replyId)} : GONE
     },
     'tree.set-own-skill': ({treeId, path, on}) => {
       const tree = trees.find(each => each.id === treeId)
       const value = tree && setOwnSkill(tree, path, on)
 
-      return value ? {ok: true, value} : gone
+      return value ? {ok: true, value} : GONE
     },
   }
 }

@@ -2,7 +2,7 @@ import type {Answers} from '#modules/test-main/main'
 import type {CommandResult} from '@uz/contract/commands'
 import type {TreeFile, TreeFileDetails} from '@uz/contract/tree-files'
 
-const GONE = {ok: false, error: {code: 'not-found', message: 'Gone'}} as const
+import {GONE} from '#modules/test-main/main'
 
 export function treeFile(
   path: string,

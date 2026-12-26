@@ -6,6 +6,7 @@ import type {PluginEntry, Skill, SkillFolderEntry} from '@uz/contract/skills'
 import type {Tree} from '@uz/contract/trees'
 import type {Reply} from '@uz/contract/turns'
 
+import {GONE} from '#modules/test-main/main'
 import {clashKeys} from '@uz/contract/skills'
 
 import {fakeOwnSkills} from './fake-own-skills'
@@ -24,8 +25,6 @@ interface FakeSkillsInput {
   publish: (event: AppEvent) => void
   changeTree: ChangeTree
 }
-
-const gone = {ok: false, error: {code: 'not-found', message: 'Gone'}} as const
 
 export function skillsForNewTree(
   folders: SkillFolderEntry[],
@@ -88,7 +87,7 @@ export function fakeSkills({
   ): CommandOutcome<'tree.set-skill'> {
     const found = trees.find(tree => tree.id === treeId)
 
-    if (!found) return gone
+    if (!found) return GONE
 
     const tree = edit(found)
 
@@ -155,7 +154,7 @@ export function fakeSkills({
     const index = entries.findIndex(entry => entry.id === id)
     const found = entries[index]
 
-    if (!found) return gone
+    if (!found) return GONE
 
     const value = edit(found)
 
@@ -168,7 +167,7 @@ export function fakeSkills({
   function remove(entries: {id: string}[], id: string) {
     const index = entries.findIndex(entry => entry.id === id)
 
-    if (index === -1) return gone
+    if (index === -1) return GONE
 
     entries.splice(index, 1)
     changed()
@@ -223,7 +222,7 @@ export function fakeSkills({
     'skill-folder.delete': ({id}) => remove(folders, id),
     'skills.rescan': () => ({ok: true, value: library()}),
     'plugin.read': () => ({ok: true, value: {found: null}}),
-    'plugin.add': () => gone,
+    'plugin.add': () => GONE,
     'plugin.set-on-in-new-trees': ({id, on}) =>
       change(plugins, id, entry => ({...entry, onInNewTrees: on})),
     'plugin.delete': ({id}) => remove(plugins, id),
@@ -251,7 +250,7 @@ export function fakeSkills({
     'tree.set-plugin-skill': ({treeId, pluginId, name, on}) => {
       const plugin = plugins.find(each => each.id === pluginId)
 
-      if (!plugin) return gone
+      if (!plugin) return GONE
 
       return switchTree(treeId, tree => {
         const others = tree.pluginSkills.filter(

@@ -1,7 +1,12 @@
 import type {Settings} from '@uz/contract/settings'
 import type {Tree} from '@uz/contract/trees'
 
-import {fakeBridge, refusedWith, startingState} from '#modules/test-main/main'
+import {
+  fakeBridge,
+  GONE,
+  refusedWith,
+  startingState,
+} from '#modules/test-main/main'
 import {DEFAULT_SETTINGS} from '@uz/contract/settings'
 
 interface FakeMainOptions {
@@ -29,9 +34,7 @@ export function fakeMain(options: FakeMainOptions = {}) {
       'tree.set-tools': ({treeId, changes}) => {
         const found = trees.find(tree => tree.id === treeId)
 
-        if (!found) {
-          return {ok: false, error: {code: 'not-found', message: 'Gone'}}
-        }
+        if (!found) return GONE
 
         return {
           ok: true,

@@ -3,9 +3,8 @@ import type {AppEvent} from '@uz/contract/events'
 import type {Settings} from '@uz/contract/settings'
 import type {SystemPromptEntry} from '@uz/contract/system-prompts'
 
+import {GONE} from '#modules/test-main/main'
 import {DEFAULT_SETTINGS} from '@uz/contract/settings'
-
-const gone = {ok: false, error: {code: 'not-found', message: 'Gone'}} as const
 
 interface FakeSystemPromptsInput {
   library: SystemPromptEntry[]
@@ -42,7 +41,7 @@ export function fakeSystemPrompts({
     'system-prompt.update': ({id, name, text}) => {
       const index = ownIndex(id)
 
-      if (index === -1) return gone
+      if (index === -1) return GONE
 
       const entry = {id, name, text, preset: false}
 
@@ -54,7 +53,7 @@ export function fakeSystemPrompts({
     'system-prompt.delete': ({id}) => {
       const index = ownIndex(id)
 
-      if (index === -1) return gone
+      if (index === -1) return GONE
 
       library.splice(index, 1)
       changed()

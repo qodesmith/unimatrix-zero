@@ -1,7 +1,6 @@
 import type {AppEvent} from '@uz/contract/events'
 
 import {providerStatus, startingState} from '#modules/test-main/main'
-import {CAPABILITIES} from '#modules/test-providers/main'
 import {expect, it} from 'vitest'
 
 import {
@@ -61,16 +60,7 @@ it('follows the steps of connecting, then shows the account', () => {
       outcome: 'connected',
       account,
     },
-    {
-      type: 'PROVIDER_STATUS',
-      provider: 'claude',
-      status: 'ready',
-      account,
-      capabilities: CAPABILITIES.claude,
-      sandbox: null,
-      signedOutBy: null,
-      program: null,
-    },
+    {type: 'PROVIDER_STATUS', ...providerStatus('claude', {account})},
   ])
 
   expect(cardOf(connected, 'claude')).toEqual({kind: 'connected', account})
@@ -267,13 +257,11 @@ it("forgets a Provider's failed Refresh when its own new figure comes, not anoth
 
 const signedOut: AppEvent = {
   type: 'PROVIDER_STATUS',
-  provider: 'claude',
-  status: 'signed-out',
-  account,
-  capabilities: CAPABILITIES.claude,
-  sandbox: null,
-  signedOutBy: 'expiry',
-  program: null,
+  ...providerStatus('claude', {
+    status: 'signed-out',
+    account,
+    signedOutBy: 'expiry',
+  }),
 }
 
 it('offers to sign a signed-out Provider in again, follows the steps, then shows the failure or the account', () => {

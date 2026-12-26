@@ -2,14 +2,13 @@ import type {Answers} from '#modules/test-main/main'
 import type {StorageBreakdown} from '@uz/contract/storage'
 import type {Tree} from '@uz/contract/trees'
 
+import {GONE} from '#modules/test-main/main'
 import {MIB} from '@uz/contract/sizes'
 
 export interface FakeStorage {
   free?: number
   trees?: Record<string, Partial<StorageBreakdown>>
 }
-
-const GONE = {ok: false, error: {code: 'not-found', message: 'Gone'}} as const
 
 const SOME: StorageBreakdown = {
   turns: 64 * 1024,

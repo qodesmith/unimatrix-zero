@@ -1,9 +1,8 @@
 import type {Answers} from '#modules/test-main/main'
 import type {Tree} from '@uz/contract/trees'
 
+import {GONE} from '#modules/test-main/main'
 import {treeName} from '@uz/contract/trees'
-
-const GONE = {ok: false, error: {code: 'not-found', message: 'Gone'}} as const
 
 export function fakeExports(trees: readonly Tree[]): Answers {
   return {
