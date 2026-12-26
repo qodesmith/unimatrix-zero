@@ -316,19 +316,13 @@ function colorCount(element: Element | null) {
   return new Set([...spans].map(span => getComputedStyle(span).color)).size
 }
 
-it('highlights a code file by its extension, below the note when its start is cut off', async () => {
+it('highlights a code file by its extension', async () => {
   const text = 'const answer = 42\nfunction ask() {}'
-  served(`${text}\n${'x'.repeat(TEXT_PREVIEW_BYTES)}`)
-  await renderPreview(
-    fileDetails('src/main.ts', {size: TEXT_PREVIEW_BYTES * 4})
-  )
+  served(text)
+  await renderPreview(fileDetails('src/main.ts', {size: text.length}))
 
   await expect.poll(() => colorCount(codeBlock())).toBeGreaterThan(1)
   await expect.poll(previewText).toBe(text)
-  const note = panel().getByText(/^Showing the first .* of 1 MiB\.$/)
-  await expect.element(note).toBeVisible()
-  const all = panel().element().textContent
-  expect(all.indexOf('Showing the first')).toBeLessThan(all.indexOf('const'))
 })
 
 const FLOW = 'flowchart LR\n  A --> B'
@@ -368,7 +362,7 @@ it('opens a file again on the Setting’s choice after its toggle was flipped', 
   expect(heading.query()).toBeNull()
 })
 
-it('shows a long file’s start up to its last whole line, and opens the rest', async () => {
+it('shows a long file’s start up to its last whole line, below a note, and opens the rest', async () => {
   const line = 'x'.repeat(99)
   const lines = Math.ceil(TEXT_PREVIEW_BYTES / 100)
   const start = `${line}\n`.repeat(lines).slice(0, TEXT_PREVIEW_BYTES)
@@ -384,12 +378,25 @@ it('shows a long file’s start up to its last whole line, and opens the rest', 
   await expect
     .element(panel().getByText(/^Showing the first .* of 1 MiB\.$/))
     .toBeVisible()
+  const all = panel().element().textContent
+  expect(all.indexOf('Showing the first')).toBeLessThan(all.indexOf(line))
 
   await panel().getByRole('button', {name: 'Open to see the rest'}).click()
 
   expect(opened(main)).toEqual([
     {type: 'tree-file.open', fileId: file.id, with: 'default-app'},
   ])
+})
+
+it('shows the start of a long line that follows a short one', async () => {
+  const text = `Trip\n${'x'.repeat(TEXT_PREVIEW_BYTES)}`
+  served(text)
+
+  await renderPreview(fileDetails('log.txt', {size: text.length}))
+
+  await expect
+    .poll(() => panel().element().querySelector('pre')?.textContent)
+    .toBe(text.slice(0, TEXT_PREVIEW_BYTES))
 })
 
 it('runs HTML in a frame that allows scripts and nothing more, with Open in browser beside it', async () => {

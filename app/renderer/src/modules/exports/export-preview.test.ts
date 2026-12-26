@@ -14,3 +14,9 @@ it('cuts a long file at its last whole line under the limit', () => {
 
   expect(previewOf(markdown)).toBe(`# Trip\n${line.repeat(499)}`.slice(0, -1))
 })
+
+it('cuts a long line after a short one at the limit, without breaking a character', () => {
+  const markdown = `# Trip\n\n${'a'.repeat(49_991)}${'😀'.repeat(10)}`
+
+  expect(previewOf(markdown)).toBe(`# Trip\n\n${'a'.repeat(49_991)}`)
+})

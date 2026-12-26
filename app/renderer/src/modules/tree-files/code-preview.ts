@@ -1,10 +1,11 @@
 import type {Drawn} from './file-kinds'
-import type {TextStart} from './preview-queries'
+import type {TextStart} from './text-start'
 import type {TreeFileDetails} from '@uz/contract/tree-files'
 
 import {codeFence} from '#modules/markdown/main'
 
 import {drawnOf, extensionOf} from './file-kinds'
+import {textStart} from './text-start'
 
 export const HIGHLIGHT_LIMIT_BYTES = 64 * 1024
 
@@ -25,19 +26,10 @@ export function sourceLanguage(
 
 const MARKDOWN_LIMIT_BYTES = 64 * 1024
 
-/** The part of a long Markdown file that is drawn, up to its last whole line. */
 export function markdownStart(start: TextStart): TextStart {
   if (start.shownSize <= MARKDOWN_LIMIT_BYTES) return start
 
-  const bytes = new TextEncoder().encode(start.text)
-  const line = bytes.lastIndexOf(0x0a, MARKDOWN_LIMIT_BYTES)
-  const shown = bytes.subarray(0, line > 0 ? line : MARKDOWN_LIMIT_BYTES)
-
-  return {
-    // `stream` leaves out a character the limit cut in two.
-    text: new TextDecoder().decode(shown, {stream: true}),
-    shownSize: shown.length,
-  }
+  return textStart(new TextEncoder().encode(start.text), MARKDOWN_LIMIT_BYTES)
 }
 
 export function codeMarkdown(language: string, start: TextStart) {

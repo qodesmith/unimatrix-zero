@@ -1,4 +1,4 @@
-import type {TextStart} from '../preview-queries'
+import type {TextStart} from '../text-start'
 import type {FileAt} from '../tree-files-store'
 import type {TreeFileDetails} from '@uz/contract/tree-files'
 import type {ReactNode} from 'react'

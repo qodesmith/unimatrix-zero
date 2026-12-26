@@ -68,4 +68,13 @@ describe('markdownStart', () => {
 
     expect(shown).toBe(`a${'é'.repeat(32_767)}`)
   })
+
+  it('cuts a long line after a short one at the limit', () => {
+    const text = `# Trip\n\n${'x'.repeat(90_000)}`
+
+    expect(markdownStart({text, shownSize: 90_008})).toEqual({
+      text: `# Trip\n\n${'x'.repeat(65_528)}`,
+      shownSize: 65_536,
+    })
+  })
 })
