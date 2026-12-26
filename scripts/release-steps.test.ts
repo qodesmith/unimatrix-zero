@@ -1,7 +1,7 @@
 import type {ReleaseRequest} from './release-steps.ts'
 import type {Server} from 'node:http'
 
-import {execFileSync, spawn} from 'node:child_process'
+import {execFileSync, spawn, spawnSync} from 'node:child_process'
 import {createHash, generateKeyPairSync} from 'node:crypto'
 import fs from 'node:fs'
 import http from 'node:http'
@@ -190,6 +190,33 @@ esac
     git,
     commit,
     release,
+
+    publishSite(files: Record<string, string>) {
+      fs.rmSync(path.join(home, 'site'), {recursive: true, force: true})
+
+      for (const [file, text] of Object.entries(files)) {
+        write(path.join('site', file), text)
+      }
+
+      const {status, stderr} = spawnSync(
+        'bun',
+        [
+          '-e',
+          `import {releaseGit} from ${JSON.stringify(path.join(SCRIPTS, 'release-git.ts'))}
+           await releaseGit(process.cwd()).pushSite(${JSON.stringify(path.join(home, 'site'))}, 'abc')`,
+        ],
+        {cwd: repo, env, encoding: 'utf8'}
+      )
+
+      return {ok: status === 0, output: stderr}
+    },
+
+    pages: () =>
+      git('--git-dir', origin, 'ls-tree', '-r', '--name-only', 'gh-pages')
+        .split('\n')
+        .toSorted(),
+
+    pagesManifest: onSite,
 
     first: async () =>
       release(
@@ -877,3 +904,42 @@ describe
       ).toEqual([])
     })
   })
+
+describe('publishing the site', () => {
+  it('keeps the released manifest as it was and drops files the site no longer has', async ({
+    at,
+  }) => {
+    await at.first()
+    const released = at.pagesManifest()
+
+    at.publishSite({'index.html': 'one', 'old.js': 'old', '.nojekyll': ''})
+    at.publishSite({'index.html': 'two', 'themes/index.html': 'themes'})
+
+    expect(at.pagesManifest()).toBe(released)
+    expect(at.pages()).toEqual([
+      'index.html',
+      'manifest.json',
+      'themes/index.html',
+    ])
+  })
+
+  it('works before the first release, which then keeps the site', async ({
+    at,
+  }) => {
+    at.publishSite({'index.html': 'one', '.nojekyll': ''})
+    expect(at.pagesManifest()).toBeNull()
+
+    await at.first()
+
+    expect(at.pages()).toEqual(['.nojekyll', 'index.html', 'manifest.json'])
+  })
+
+  it('refuses a site that would bring its own manifest', async ({at}) => {
+    await at.first()
+    const released = at.pagesManifest()
+    const result = at.publishSite({'manifest.json': '{}'})
+
+    expect(result.ok).toBe(false)
+    expect(at.pagesManifest()).toBe(released)
+  })
+})

@@ -7,6 +7,15 @@ import {run, stop} from './relay-run.ts'
 const PAGES_BRANCH = 'gh-pages'
 const MANIFEST = 'manifest.json'
 
+interface PagesIndex {
+  parent: string | null
+  onPages: (args: string[], input?: string) => Promise<string>
+}
+
+function entry(blob: string) {
+  return ['update-index', '--add', '--cacheinfo', `100644,${blob},${MANIFEST}`]
+}
+
 export function releaseGit(root: string) {
   async function git(...args: string[]) {
     return run(['git', ...args], {cwd: root, quiet: true})
@@ -22,8 +31,72 @@ export function releaseGit(root: string) {
     return /^[0-9a-f]+/.exec(listed)?.[0] ?? null
   }
 
+  /** The push isn't forced, so it fails if a release got there first. */
+  async function commitToPages(
+    message: string,
+    fill: (pages: PagesIndex) => Promise<void>
+  ) {
+    const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'uz-pages-'))
+    const env = {GIT_INDEX_FILE: path.join(scratch, 'index')}
+    const parent = await remoteRef(`refs/heads/${PAGES_BRANCH}`)
+
+    async function onPages(args: string[], input?: string) {
+      return run(['git', ...args], {
+        cwd: root,
+        quiet: true,
+        env,
+        ...(input !== undefined && {input}),
+      })
+    }
+
+    if (parent !== null) {
+      await git('fetch', '--quiet', 'origin', PAGES_BRANCH)
+    }
+
+    await fill({parent, onPages})
+
+    const commit = await onPages([
+      'commit-tree',
+      await onPages(['write-tree']),
+      ...(parent === null ? [] : ['-p', parent]),
+      '-m',
+      message,
+    ])
+
+    fs.rmSync(scratch, {recursive: true})
+
+    await git(
+      'push',
+      '--quiet',
+      'origin',
+      `${commit}:refs/heads/${PAGES_BRANCH}`
+    )
+  }
+
+  async function requireUnchanged(commit: string) {
+    const head = await git('rev-parse', 'HEAD')
+    const changed = await git('status', '--porcelain')
+
+    if (head !== commit || changed !== '') {
+      stop([
+        `This checkout isn’t a clean copy of ${commit}, so nothing was released. Commit or set aside your changes, and check that commit out.`,
+        ...(changed === '' ? [] : [changed]),
+      ])
+    }
+  }
+
   return {
     git,
+    requireUnchanged,
+
+    async requireMerged(commit: string) {
+      await requireUnchanged(commit)
+      await git('fetch', '--quiet', 'origin', 'main')
+
+      if (!succeeds('merge-base', '--is-ancestor', commit, 'FETCH_HEAD')) {
+        stop([`${commit} isn’t on origin/main. Only merged code is released.`])
+      }
+    },
 
     remoteTag: async (tag: string) => remoteRef(`refs/tags/${tag}`),
 
@@ -32,18 +105,6 @@ export function releaseGit(root: string) {
 
     isAncestor: (commit: string, of: string) =>
       succeeds('merge-base', '--is-ancestor', commit, of),
-
-    async requireUnchanged(commit: string) {
-      const head = await git('rev-parse', 'HEAD')
-      const changed = await git('status', '--porcelain')
-
-      if (head !== commit || changed !== '') {
-        stop([
-          `This checkout isn’t a clean copy of ${commit}, so nothing was released. Commit or set aside your changes, and check that commit out.`,
-          ...(changed === '' ? [] : [changed]),
-        ])
-      }
-    },
 
     async manifestOnPagesBranch() {
       if ((await remoteRef(`refs/heads/${PAGES_BRANCH}`)) === null) return null
@@ -56,49 +117,34 @@ export function releaseGit(root: string) {
     },
 
     async pushManifest(text: string, tag: string) {
-      const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'uz-pages-'))
-      const env = {GIT_INDEX_FILE: path.join(scratch, 'index')}
-      const parent = await remoteRef(`refs/heads/${PAGES_BRANCH}`)
+      await commitToPages(`Release ${tag}`, async ({parent, onPages}) => {
+        if (parent !== null) await onPages(['read-tree', parent])
 
-      async function onPages(args: string[], input?: string) {
-        return run(['git', ...args], {
-          cwd: root,
-          quiet: true,
-          env,
-          ...(input !== undefined && {input}),
-        })
+        const blob = await onPages(['hash-object', '-w', '--stdin'], text)
+
+        await onPages(entry(blob))
+      })
+    },
+
+    async pushSite(folder: string, commit: string) {
+      if (fs.existsSync(path.join(folder, MANIFEST))) {
+        stop([
+          `${folder} holds a ${MANIFEST}, and only a release may write that. Delete it, then try again.`,
+        ])
       }
 
-      if (parent !== null) {
-        await git('fetch', '--quiet', 'origin', PAGES_BRANCH)
-        await onPages(['read-tree', parent])
-      }
+      await commitToPages(`Site from ${commit}`, async ({parent, onPages}) => {
+        await onPages(['--work-tree', folder, 'add', '--all', '--force', ':/'])
 
-      const blob = await onPages(['hash-object', '-w', '--stdin'], text)
-
-      await onPages([
-        'update-index',
-        '--add',
-        '--cacheinfo',
-        `100644,${blob},${MANIFEST}`,
-      ])
-
-      const commit = await onPages([
-        'commit-tree',
-        await onPages(['write-tree']),
-        ...(parent === null ? [] : ['-p', parent]),
-        '-m',
-        `Release ${tag}`,
-      ])
-
-      fs.rmSync(scratch, {recursive: true})
-
-      await git(
-        'push',
-        '--quiet',
-        'origin',
-        `${commit}:refs/heads/${PAGES_BRANCH}`
-      )
+        if (
+          parent !== null &&
+          succeeds('cat-file', '-e', `${parent}:${MANIFEST}`)
+        ) {
+          await onPages(
+            entry(await onPages(['rev-parse', `${parent}:${MANIFEST}`]))
+          )
+        }
+      })
     },
   }
 }

@@ -171,6 +171,17 @@
         "zod": "^4.6.7",
       },
     },
+    "site": {
+      "name": "@uz/site",
+      "dependencies": {
+        "@fontsource-variable/figtree": "^5.3.0",
+        "@uz/contract": "workspace:*",
+      },
+      "devDependencies": {
+        "shiki": "^4.4.3",
+        "vite": "^8.3.8",
+      },
+    },
     "tooling": {
       "name": "@uz/tooling",
       "devDependencies": {
@@ -767,6 +778,8 @@
     "@uz/renderer": ["@uz/renderer@workspace:app/renderer"],
 
     "@uz/shell": ["@uz/shell@workspace:shell"],
+
+    "@uz/site": ["@uz/site@workspace:site"],
 
     "@uz/tooling": ["@uz/tooling@workspace:tooling"],
 

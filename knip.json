@@ -39,6 +39,10 @@
       "ignore": ["src/modules/codex-driver/protocol/**"],
       "project": ["src/**/*.ts"]
     },
+    "site": {
+      "entry": ["index.html", "themes/index.html"],
+      "project": ["src/**/*.ts"]
+    },
     "shell": {
       "project": ["src/**/*.ts", "scripts/**/*.ts"]
     }

@@ -1,0 +1,21 @@
+{
+  "name": "@uz/site",
+  "private": true,
+  "type": "module",
+  "imports": {
+    "#modules/*": "./src/modules/*.ts"
+  },
+  "scripts": {
+    "dev": "vite --configLoader runner",
+    "build": "vite build --configLoader runner",
+    "preview": "vite preview --configLoader runner"
+  },
+  "dependencies": {
+    "@fontsource-variable/figtree": "^5.3.0",
+    "@uz/contract": "workspace:*"
+  },
+  "devDependencies": {
+    "shiki": "^4.4.3",
+    "vite": "^8.3.8"
+  }
+}

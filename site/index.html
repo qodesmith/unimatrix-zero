@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Download Unimatrix Zero</title>
+    <meta
+      name="description"
+      content="A canvas where one conversation with an AI splits into individual threads. For Mac, Windows and Linux."
+    />
+    <script type="module" src="/src/index.ts"></script>
+  </head>
+  <body>
+    <header class="bar">
+      <a class="name" href="/">Unimatrix Zero</a>
+      <nav>
+        <a href="/themes/">Themes</a>
+        <a href="https://github.com/qodesmith/unimatrix-zero">GitHub</a>
+      </nav>
+    </header>
+
+    <main>
+      <section class="hero">
+        <h1>One conversation, many threads</h1>
+        <p class="lead">
+          Unimatrix Zero is a canvas where a conversation with an AI splits into
+          individual threads. It works with the Claude or ChatGPT plan you
+          already pay for.
+        </p>
+
+        <p id="status" class="note" role="status">Finding your download…</p>
+        <noscript>
+          <p class="note">
+            This page needs JavaScript to find your download. You can also
+            <a href="https://github.com/qodesmith/unimatrix-zero/releases"
+              >pick a file on GitHub</a
+            >, from the newest release named “shell”.
+          </p>
+        </noscript>
+
+        <div id="downloads" hidden>
+          <div id="yours">
+            <div class="choices" data-os="mac">
+              <a
+                data-mac-build="universal"
+                data-file="unimatrix-zero-mac-universal.dmg"
+                >Download for Mac</a
+              >
+              <a data-mac-build="arm64" data-file="unimatrix-zero-mac-arm64.dmg"
+                >Mac with Apple Silicon only (smaller)</a
+              >
+              <a data-mac-build="x64" data-file="unimatrix-zero-mac-x64.dmg"
+                >Mac with Intel only (smaller)</a
+              >
+            </div>
+            <div class="choices" data-os="windows">
+              <a data-file="unimatrix-zero-win-x64.exe">Download for Windows</a>
+            </div>
+            <div class="choices" data-os="linux">
+              <a data-file="unimatrix-zero-linux-x86_64.AppImage"
+                >Download for Linux</a
+              >
+            </div>
+          </div>
+          <div id="others" hidden>
+            <h2>For another computer</h2>
+          </div>
+        </div>
+      </section>
+
+      <section>
+        <h2>Opening it the first time</h2>
+        <p>
+          Unimatrix Zero is free and made without a paid developer account, so
+          your computer asks you to confirm before it opens the app.
+        </p>
+
+        <div id="steps">
+          <details data-os="mac">
+            <summary>On a Mac</summary>
+            <ol>
+              <li>
+                Open the file you downloaded, and drag
+                <b>Unimatrix Zero</b> into <b>Applications</b>.
+              </li>
+              <li>
+                Open <b>Unimatrix Zero</b> from Applications. Your Mac says it
+                was not opened. Click <b>Done</b>.
+              </li>
+              <li>
+                Open <b>System Settings</b>, click
+                <b>Privacy &amp; Security</b>, and scroll down to
+                <b>Security</b>. Next to the line about Unimatrix Zero, click
+                <b>Open Anyway</b>.
+              </li>
+              <li>
+                Click <b>Open Anyway</b> once more, and enter your Mac’s
+                password if it asks. The app opens, and your Mac doesn’t ask
+                again.
+              </li>
+            </ol>
+          </details>
+
+          <details data-os="windows">
+            <summary>On Windows</summary>
+            <ol>
+              <li>Open the file you downloaded.</li>
+              <li>
+                Windows says <b>Windows protected your PC</b>. Click
+                <b>More info</b>.
+              </li>
+              <li>
+                Click <b>Run anyway</b>. The app installs and opens by itself.
+              </li>
+            </ol>
+            <p>
+              No <b>Run anyway</b> button? See
+              <a href="#windows-wont-open-it">Windows won’t open it?</a>
+            </p>
+          </details>
+
+          <details data-os="linux">
+            <summary>On Linux</summary>
+            <ol>
+              <li>
+                In <b>Files</b>, right-click the file you downloaded and choose
+                <b>Properties</b>.
+              </li>
+              <li>
+                Turn on <b>Executable as Program</b>, and close the window.
+              </li>
+              <li>Double-click the file. The app opens.</li>
+            </ol>
+            <p>
+              To have it in your apps menu, use
+              <a href="#terminal">the install command</a> instead.
+            </p>
+          </details>
+        </div>
+      </section>
+
+      <section id="windows-wont-open-it">
+        <h2>Windows won’t open it?</h2>
+        SAC
+      </section>
+
+      <section id="terminal">
+        <h2>Using a terminal?</h2>
+        <p>
+          On a Mac or on Linux, this command installs Unimatrix Zero without the
+          steps above. It checks the download first, and running it again
+          installs the newest version.
+        </p>
+        <pre><code>curl -fsSL https://unimatrixzero.dev/install.sh | sh</code></pre>
+        <p>
+          You can <a href="/install.sh">read the script</a> before you run it.
+          On Linux it puts the app in <code>~/.local/bin</code> and adds it to
+          your apps menu.
+        </p>
+        <details id="hashes" hidden>
+          <summary>SHA-256 of each file</summary>
+          <dl></dl>
+        </details>
+      </section>
+    </main>
+  </body>
+</html>

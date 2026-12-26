@@ -1,0 +1,224 @@
+import {spawnSync} from 'node:child_process'
+import {createHash} from 'node:crypto'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import {describe, expect, test} from 'vitest'
+
+const SCRIPT = path.join(import.meta.dirname, 'public/install.sh')
+
+const ARM_MAC = 'unimatrix-zero-mac-arm64.dmg'
+const INTEL_MAC = 'unimatrix-zero-mac-x64.dmg'
+const LINUX = 'unimatrix-zero-linux-x86_64.AppImage'
+
+interface Computer {
+  system: string
+  machine: string
+  arm64?: boolean
+  appOpen?: boolean
+}
+
+const MAC = {system: 'Darwin', machine: 'x86_64', arm64: true}
+const UBUNTU = {system: 'Linux', machine: 'x86_64'}
+
+function computer({system, machine, arm64, appOpen}: Computer) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'uz-install-'))
+  const home = path.join(root, 'home with space')
+  const bin = path.join(root, 'bin')
+  const web = path.join(root, 'web')
+
+  for (const folder of [home, bin, web, path.join(root, 'tmp')]) {
+    fs.mkdirSync(folder)
+  }
+
+  function tool(name: string, body: string) {
+    fs.writeFileSync(path.join(bin, name), `#!/bin/sh\n${body}\n`, {
+      mode: 0o755,
+    })
+  }
+
+  tool('uname', `case $1 in -s) echo ${system} ;; -m) echo ${machine} ;; esac`)
+  tool('sysctl', arm64 ? 'echo 1' : 'exit 1')
+  tool('pgrep', appOpen ? 'exit 0' : 'exit 1')
+  tool(
+    'curl',
+    `for last; do :; done
+out=; while [ $# -gt 0 ]; do [ "$1" != -o ] || out=$2; shift; done
+echo "$last" >> "${root}/fetched"
+from="${web}/$(basename "$last")"
+case $last in
+  */manifest.json) if [ -e "$from" ]; then cp "$from" "$out"; printf 200; else printf 404; fi ;;
+  *) cp "$from" "$out" ;;
+esac`
+  )
+  tool(
+    'hdiutil',
+    `echo "$1" >> "${root}/disk"
+[ "$1" = attach ] || exit 0
+while [ "$1" != -mountpoint ]; do shift; done
+mkdir "$2/Unimatrix Zero.app" && cp "$3" "$2/Unimatrix Zero.app/from"`
+  )
+  tool('ditto', 'cp -R "$1" "$2"')
+
+  return {
+    home,
+
+    release(files: Record<string, string>, tag = 'shell-3') {
+      const hashes = Object.fromEntries(
+        Object.entries(files).map(([name, text]) => [
+          name,
+          createHash('sha256').update(text).digest('hex'),
+        ])
+      )
+
+      for (const [name, text] of Object.entries(files)) {
+        fs.writeFileSync(path.join(web, name), text)
+      }
+
+      fs.writeFileSync(
+        path.join(web, 'manifest.json'),
+        JSON.stringify({shell: {generation: 3, tag, files: hashes}}, null, 2)
+      )
+    },
+
+    swap(name: string, text: string) {
+      fs.writeFileSync(path.join(web, name), text)
+    },
+
+    install() {
+      // Never the real /Applications.
+      const script = fs
+        .readFileSync(SCRIPT, 'utf8')
+        .replace('folder=/Applications', `folder="${root}/no-applications"`)
+
+      const {status, stdout, stderr} = spawnSync('sh', {
+        input: script,
+        encoding: 'utf8',
+        env: {
+          HOME: home,
+          TMPDIR: path.join(root, 'tmp'),
+          PATH: `${bin}${path.delimiter}${process.env.PATH}`,
+        },
+      })
+
+      return {status, stdout, stderr}
+    },
+
+    read(file: string) {
+      const full = path.join(home, file)
+
+      return fs.existsSync(full) ? fs.readFileSync(full, 'utf8') : null
+    },
+
+    log: (name: string) =>
+      fs.readFileSync(path.join(root, name), 'utf8').trim().split('\n'),
+
+    leftovers: () => fs.readdirSync(path.join(root, 'tmp')),
+
+    close: () => fs.rmSync(root, {recursive: true, force: true}),
+  }
+}
+
+const it = test.extend<{on: typeof computer}>({
+  on: async ({}, use) => {
+    const made: ReturnType<typeof computer>[] = []
+
+    await use(kind => {
+      const at = computer(kind)
+      made.push(at)
+
+      return at
+    })
+
+    for (const at of made) at.close()
+  },
+})
+
+const APP = 'Applications/Unimatrix Zero.app/from'
+
+describe.skipIf(process.platform === 'win32')('install.sh', () => {
+  it.for([
+    ['Apple Silicon, even under Rosetta', MAC, ARM_MAC],
+    ['Intel', {...MAC, arm64: false}, INTEL_MAC],
+  ] as const)(
+    'installs the build for %s from the manifest’s release',
+    ([, kind, file], {on}) => {
+      const at = on(kind)
+      at.release({[ARM_MAC]: ARM_MAC, [INTEL_MAC]: INTEL_MAC})
+
+      expect(at.install()).toMatchObject({status: 0, stderr: ''})
+      expect(at.read(APP)).toBe(file)
+      expect(at.log('fetched')[1]).toBe(
+        `https://github.com/qodesmith/unimatrix-zero/releases/download/shell-3/${file}`
+      )
+      expect(at.log('disk')).toEqual(['attach', 'detach'])
+      expect(at.leftovers()).toEqual([])
+    }
+  )
+
+  it('leaves an open app alone and says to quit it', ({on}) => {
+    const at = on({...MAC, appOpen: true})
+    at.release({[ARM_MAC]: 'new'})
+
+    expect(at.install()).toMatchObject({
+      status: 1,
+      stderr: 'Unimatrix Zero is open. Quit it, then try again.\n',
+    })
+    expect(at.read(APP)).toBeNull()
+  })
+
+  it('installs a runnable AppImage and a menu entry on Linux', ({on}) => {
+    const at = on(UBUNTU)
+    at.release({[LINUX]: '#!/bin/sh\necho started "$1"\n'})
+
+    expect(at.install()).toMatchObject({status: 0, stderr: ''})
+
+    const app = path.join(at.home, '.local/bin/unimatrix-zero')
+
+    expect(spawnSync(app, ['it'], {encoding: 'utf8'}).stdout).toBe(
+      'started it\n'
+    )
+    expect(
+      at.read('.local/share/applications/unimatrix-zero.desktop')
+    ).toContain(`\nExec="${app}" `)
+    expect(at.leftovers()).toEqual([])
+  })
+
+  it('keeps the installed app when the download doesn’t match', ({on}) => {
+    const at = on(UBUNTU)
+    at.release({[LINUX]: 'good'})
+    at.install()
+    at.swap(LINUX, 'tampered')
+
+    expect(at.install()).toMatchObject({
+      status: 1,
+      stderr:
+        'The download doesn’t match the file that was released, so nothing was installed. Try again.\n',
+    })
+    expect(at.read('.local/bin/unimatrix-zero')).toBe('good')
+  })
+
+  it.for([
+    ['there is no manifest', null],
+    ['the installers aren’t out', {}],
+  ] as const)('says the app isn’t ready when %s', ([, files], {on}) => {
+    const at = on(UBUNTU)
+
+    if (files) at.release(files)
+
+    expect(at.install()).toMatchObject({
+      status: 1,
+      stderr: 'Unimatrix Zero isn’t ready to download yet. Try again later.\n',
+    })
+  })
+
+  it('says which processor Linux needs', ({on}) => {
+    const at = on({...UBUNTU, machine: 'aarch64'})
+
+    expect(at.install()).toMatchObject({
+      status: 1,
+      stderr:
+        'Unimatrix Zero needs a computer with an Intel or AMD (x86_64) processor on Linux.\n',
+    })
+  })
+})
