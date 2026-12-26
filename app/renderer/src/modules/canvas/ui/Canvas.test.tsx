@@ -7,7 +7,7 @@ import type {ProviderId, ProviderStatus, Usage} from '@uz/contract/providers'
 import type {Settings} from '@uz/contract/settings'
 import type {Tree} from '@uz/contract/trees'
 import type {Prompt, Reply} from '@uz/contract/turns'
-import type {ReactNode} from 'react'
+import type {ComponentProps, ReactNode} from 'react'
 import type {Locator} from 'vitest/browser'
 
 import {BandsProvider} from '#modules/bands/main'
@@ -33,6 +33,7 @@ import {render} from 'vitest-browser-react'
 import {cdp, page, userEvent} from 'vitest/browser'
 
 import {Canvas} from './Canvas'
+import {EmptyTree} from './EmptyTree'
 
 const treeId = '01a16096-00ad-7d3b-8205-6b76ddc26ce0'
 const SYSTEM_PROMPT_ID = '019ab3c0-5e1f-7000-8000-000000000001'
@@ -1499,6 +1500,114 @@ it.each([
     expect(Math.abs(placed.top - before.top)).toBeLessThanOrEqual(0.5)
     expect(Math.abs(placed.width - before.width)).toBeLessThanOrEqual(0.5)
     expect(stop()).toEqual([held])
+  }
+)
+
+function holdBackEmptyTreeObserver() {
+  const Native = globalThis.ResizeObserver
+  let held = 0
+
+  class HeldObserver extends Native {
+    constructor(callback: ResizeObserverCallback) {
+      super((entries, observer) => {
+        const fromEmptyTree =
+          !document.querySelector('.react-flow') &&
+          entries.some(entry => entry.target.querySelector('form'))
+
+        if (fromEmptyTree) held++
+        else callback(entries, observer)
+      })
+    }
+  }
+
+  globalThis.ResizeObserver = HeldObserver
+  onTestFinished(() => {
+    globalThis.ResizeObserver = Native
+  })
+
+  return () => held
+}
+
+function rootInputBox() {
+  const form = page
+    .getByRole('textbox', {name: 'Prompt'})
+    .element()
+    .closest('form')
+
+  if (!form) throw new Error('The Input is not drawn')
+
+  return form.getBoundingClientRect()
+}
+
+async function expectRootPromptAt(before: DOMRect, text: string) {
+  await expect.element(canvas().getByText(text)).toBeVisible()
+  await expect.element(canvas().getByText('Writing…')).toBeVisible()
+  await settledViewport()
+
+  const placed = nodeOf(text).element().getBoundingClientRect()
+  expect(Math.abs(placed.left - before.left)).toBeLessThanOrEqual(0.5)
+  expect(Math.abs(placed.top - before.top)).toBeLessThanOrEqual(0.5)
+  expect(Math.abs(placed.width - before.width)).toBeLessThanOrEqual(0.5)
+}
+
+it.each([
+  {pane: 'wide', width: 1280},
+  {pane: 'narrow', width: 464},
+])(
+  'puts an empty Tree’s root Prompt where its Input was when the Prompt is sent before the resize observer first calls back, on a $pane pane',
+  async ({width}) => {
+    await page.viewport(width, 800)
+    onTestFinished(async () => page.viewport(1280, 800))
+    const held = holdBackEmptyTreeObserver()
+    await renderCanvas({prompts: [], replies: []})
+    const input = page.getByRole('textbox', {name: 'Prompt'})
+    await expect.element(input).toBeVisible()
+    await expect.poll(held).toBeGreaterThan(0)
+    const before = rootInputBox()
+
+    await input.fill('Hello?')
+    await userEvent.keyboard('{Enter}')
+
+    await expectRootPromptAt(before, 'Hello?')
+  }
+)
+
+it.each([
+  // Wide enough that the Input moves but keeps its size.
+  {change: 'the pane narrows', width: 1000, text: ''},
+  {change: 'the Input grows', width: 1280, text: 'One\nTwo\nThree\nFour'},
+])(
+  'reports where an empty Tree’s Input is again once $change',
+  async ({width, text}) => {
+    onTestFinished(async () => page.viewport(1280, 800))
+    globalThis.window.uz = fakeMain({prompts: [], replies: []})
+    const onPlaced = vi.fn<ComponentProps<typeof EmptyTree>['onPlaced']>()
+
+    const {container} = await render(
+      <div style={{height: 600}}>
+        <EmptyTree treeId={treeId} onPlaced={onPlaced} onSent={() => {}} />
+      </div>,
+      {wrapper: Providers}
+    )
+
+    function inputAt() {
+      const pane = container.getBoundingClientRect()
+      const box = rootInputBox()
+
+      return {x: box.left - pane.left, y: box.top - pane.top}
+    }
+
+    const input = page.getByRole('textbox', {name: 'Prompt'})
+    await expect.element(input).toBeVisible()
+    const opened = inputAt()
+
+    await page.viewport(width, 800)
+    await input.fill(text)
+
+    await expect.poll(inputAt).not.toEqual(opened)
+    await expect
+      .poll(() => onPlaced.mock.lastCall?.[0])
+      .toMatchObject(inputAt())
   }
 )
 
