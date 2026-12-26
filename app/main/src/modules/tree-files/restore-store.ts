@@ -21,10 +21,7 @@ import {isLocked, onceUnlocked} from './locked'
 import {removeAll} from './removal'
 import {makeStore, storeExists} from './store'
 
-/**
- * Names no repository, so git reads no config from beside the bundle (ADR
- * 0014).
- */
+/** Not a repository, so git reads no config from beside an untrusted bundle. */
 const NO_STORE = '/dev/null'
 
 const OWN_REF = /^refs\/uz\/[\w./-]+$/u
@@ -45,7 +42,6 @@ interface RestoreDeps {
 export interface StoreSource {
   bundle: string | null
   refs: string[]
-  /** Each named by its SHA-256, which the caller has checked. */
   largeFiles: string[]
 }
 
@@ -76,7 +72,6 @@ async function headerOf(bundle: string) {
   return header
 }
 
-/** Each line after the signature that starts with `-` names a prerequisite. */
 async function bundleHeads(git: Git, bundle: string) {
   const file = path.resolve(bundle)
   const listed = await git({store: NO_STORE}, ['bundle', 'list-heads', file])
@@ -109,10 +104,6 @@ function refuseUnknown({refs, largeFiles}: StoreSource) {
   }
 }
 
-/**
- * Only objects and the refs asked for land, each checked as it comes (ADR
- * 0014).
- */
 async function fetchInto(git: Git, store: string, {bundle, refs}: StoreSource) {
   if (bundle === null || refs.length === 0) return false
 
@@ -151,10 +142,7 @@ async function moveLargeFile(store: string, file: string) {
   }
 }
 
-/**
- * The marker goes last: a removal cut short without it would have the old
- * files, by then only part there, put back over the restored ones.
- */
+/** Marker last: without it, a cut-short removal puts partial old files back. */
 async function removeAside(aside: string) {
   for (const name of namesIn(aside)) {
     if (name !== REPLACED_MARKER) await removeAll(path.join(aside, name))
@@ -175,7 +163,6 @@ export function createStoreRestore({
     return path.join(storesFolderOf(userData), `${treeId}.restoring`)
   }
 
-  /** What stays locked is removed at the next launch. */
   async function discard(folder: string, remove = removeAll) {
     try {
       await remove(folder)
@@ -234,11 +221,6 @@ export function createStoreRestore({
       await queue(treeId, async () => discardFresh(treeId))
     },
 
-    /**
-     * `writeRows` makes the Tree's rows match the staged files. It runs in the
-     * same tick as the moves, after `check`, and again on each retry. When any
-     * of them fails, the Tree keeps the files it had.
-     */
     async restoreStore(
       treeId: string,
       staged: StagedStore,
@@ -271,7 +253,6 @@ export function createStoreRestore({
       })
     },
 
-    /** Run at launch, before anything reads or writes a Tree's files. */
     clearUnfinishedRestores() {
       const stores = storesFolderOf(userData)
 

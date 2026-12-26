@@ -23,7 +23,6 @@ const ExportPreviewCommand = z.strictObject({
   ...exportOf,
 })
 
-/** Main writes the Export it builds itself, never text the window sends. */
 const ExportSaveCommand = z.strictObject({
   type: z.literal('export.save'),
   ...exportOf,

@@ -105,8 +105,7 @@ func (l *lineWriter) send(message any) error {
 	return err
 }
 
-// stream never reports a failed send: os/exec would stop reading the command's
-// output, and a command that has admin rights would then hang on a full pipe.
+// A reported failure would stop os/exec reading, and the command would hang.
 type stream struct {
 	lines *lineWriter
 	err   bool
@@ -189,7 +188,7 @@ func elevated(conn io.ReadWriter, nonce string, run runner) int {
 		return 1
 	}
 
-	// One read, then writes only: the pipe's handle does one thing at a time.
+	// Never read again once writing starts: the pipe's handle does one at a time.
 	line, _ := bufio.NewReader(conn).ReadBytes('\n')
 
 	var c command

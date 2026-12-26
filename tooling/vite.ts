@@ -23,10 +23,6 @@ interface NodeBundleOptions {
   mode: string
   define?: Record<string, string>
   plugins?: Plugin[]
-  /**
-   * One file, for a sandboxed preload. Everything else keeps a file per module,
-   * so a stack frame names the module it came from in every release.
-   */
   oneFile?: boolean
 }
 
@@ -76,8 +72,6 @@ export function nodeBundle({
             preserveModulesRoot: path.join(root, 'src'),
             entryFileNames: `[name].${ext}`,
           }),
-          // An ES bundle has no `require`, which a CommonJS dependency such
-          // as `yaml` calls for Node's own modules.
           ...(format === 'es' && {
             banner:
               "import {createRequire as uzCreateRequire} from 'node:module'; const require = uzCreateRequire(import.meta.url);",
@@ -88,10 +82,7 @@ export function nodeBundle({
   }
 }
 
-/**
- * A page's build: unminified, a file per module and no hashes, so a window
- * error's stack names the same module and function in every release (ADR 0017).
- */
+/** Minified or hashed names would change error fingerprints every release. */
 export const KEEP_NAMES = {
   minify: false,
   rolldownOptions: {
@@ -104,7 +95,6 @@ export const KEEP_NAMES = {
   },
 } satisfies UserConfig['build']
 
-/** A sandboxed preload can only `require('electron')`. */
 export function selfContainedPreload(): Plugin {
   return {
     name: 'uz:self-contained-preload',

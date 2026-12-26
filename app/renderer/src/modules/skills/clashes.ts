@@ -21,7 +21,6 @@ export function originOf(entry: Entry): SkillOrigin {
 
 type EntriesByKey = ReadonlyMap<string, ReadonlySet<Entry>>
 
-/** By library, which the store replaces rather than changes. */
 const entriesByKey = new WeakMap<SkillLibrary, EntriesByKey>()
 
 function entriesByKeyOf(library: SkillLibrary): EntriesByKey {

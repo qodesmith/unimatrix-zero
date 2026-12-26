@@ -97,7 +97,6 @@ export async function programIsIntact(target: ProgramTarget) {
 
 export async function removeProgram({path: place}: ProgramTarget) {
   await fs.rm(noteOf(place), {force: true})
-  // Windows may hold a just-stopped program's files for a moment.
   await fs.rm(place, {
     recursive: true,
     force: true,
@@ -125,10 +124,6 @@ async function unpackInPlace(
   }
 }
 
-/**
- * Moved or unpacked into place only once its size and hash match; anything else
- * throws and leaves nothing behind.
- */
 export async function* getProgramReady(
   target: ProgramTarget,
   {signal, fetch = globalThis.fetch, freeSpace = freeSpaceAt}: ReadyOptions

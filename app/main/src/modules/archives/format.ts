@@ -11,10 +11,6 @@ export const ARCHIVE_FORMAT_ID = 'unimatrix-zero-archive'
 
 export const ARCHIVE_FORMAT_VERSION = 3
 
-/**
- * Written out here, like the modes and grants below, so a new contract value
- * fails the typecheck in `document.ts` until the format decides how to hold it.
- */
 const ArchivedReplyStatusSchema = z.enum([
   'streaming',
   'complete',
@@ -129,7 +125,6 @@ const ArchivedReplySchema = z.strictObject({
 
 const ArchivedWorkingCopySchema = z.strictObject({
   id: z.uuid(),
-  /** Relative to the app's data folder, or absolute for the Linked folder. */
   folder: z.string(),
   linked: z.boolean(),
   linkSnapshot: z.string().nullable(),
@@ -159,10 +154,6 @@ const ArchivedSessionSchema = z.strictObject({
 
 export type ArchivedSession = z.infer<typeof ArchivedSessionSchema>
 
-/**
- * Leaves out the library Skill, Plugin and MCP server switches: they point at
- * this computer's library rows.
- */
 export const ArchivedTreeSchema = z.strictObject({
   id: z.uuid(),
   title: z.string().nullable(),
@@ -178,10 +169,6 @@ export const ArchivedTreeSchema = z.strictObject({
     chatgptRemotePlugins: z.boolean(),
   }),
   setupCommand: z.string().nullable(),
-  /**
-   * Null follows the global mode, as for a version 2 Archive, which has neither
-   * this nor the grants.
-   */
   permissionMode: ArchivedPermissionModeSchema.nullable().default(null),
   grants: z.array(ArchivedGrantSchema).default([]),
   linkedFolder: z
@@ -206,7 +193,6 @@ export const ArchivedTreeSchema = z.strictObject({
 
 export type ArchivedTree = z.infer<typeof ArchivedTreeSchema>
 
-/** Each session's bytes are base64, never parsed (ADR 0004). */
 export const ArchivedSessionLineSchema = z.discriminatedUnion('kind', [
   z.strictObject({
     kind: z.literal('entry'),

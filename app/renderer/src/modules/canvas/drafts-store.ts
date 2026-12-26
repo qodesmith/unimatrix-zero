@@ -16,14 +16,12 @@ type DraftsStore = Store<Drafts>
 
 export const DraftsContext = createContext<DraftsStore | null>(null)
 
-/** A store, so a key typed in one Input renders that Input alone. */
 export function useNewDraftsStore(index: TreeIndex): DraftsStore {
   // oxlint-disable-next-line react/hook-use-state -- created once and never replaced
   const [store] = useState(
     () => new Store<Drafts>(reconcileDrafts(NO_DRAFTS, index))
   )
 
-  // Before paint, so a failed Prompt is back in its Input as its chip shows.
   useLayoutEffect(() => {
     store.setState(drafts => reconcileDrafts(drafts, index))
   }, [store, index])

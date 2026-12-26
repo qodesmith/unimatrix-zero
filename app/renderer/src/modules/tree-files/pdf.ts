@@ -53,10 +53,7 @@ async function readPdf(
   }
 }
 
-/**
- * Pdf.js reads the bytes, never the URL: Chromium's own viewer would show a
- * PDF that reached a frame, and pdf.js's URL loader can't range over `uzfile:`.
- */
+/** Pass bytes, not the URL: pdf.js's URL loader can't range over `uzfile:`. */
 async function openPdf(url: string, signal: AbortSignal): Promise<PdfFile> {
   const response = await fetch(url, {signal})
 
@@ -76,7 +73,7 @@ async function openPdf(url: string, signal: AbortSignal): Promise<PdfFile> {
     cMapPacked: true,
     iccUrl: assetsAt('iccs'),
     standardFontDataUrl: assetsAt('standard_fonts'),
-    // The window's CSP compiles no wasm, so pdf.js loads its JS decoders from here.
+    // The CSP compiles no wasm; pdf.js still loads its JS decoders from here.
     useWasm: false,
     wasmUrl: assetsAt('wasm'),
   })

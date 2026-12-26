@@ -8,8 +8,6 @@ import {replayed} from '#modules/thread-replay/main'
 
 export type CodexPart = Exclude<ContentPart, {type: 'document'}>
 
-// Inline as a `data:` URL, never a `localImage`. No `detail`: Codex fits the
-// image itself, and `low` would drop it.
 function dataUrl(part: Extract<CodexPart, {type: 'image'}>) {
   return `data:${part.mediaType};base64,${part.base64}`
 }

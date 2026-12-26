@@ -20,7 +20,6 @@ function replyGone(db: Database, treeId: string, replyId: string) {
   return row === undefined
 }
 
-/** Read before the send saves any claim. */
 export function plannedSend(
   db: Database,
   {treeId, parentReplyId}: Pick<NewPrompt, 'treeId' | 'parentReplyId'>

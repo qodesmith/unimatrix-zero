@@ -33,7 +33,6 @@ export function releaseGit(root: string) {
     isAncestor: (commit: string, of: string) =>
       succeeds('merge-base', '--is-ancestor', commit, of),
 
-    /** The commit must stay as reviewed, with nothing changed on top. */
     async requireUnchanged(commit: string) {
       const head = await git('rev-parse', 'HEAD')
       const changed = await git('status', '--porcelain')
@@ -56,7 +55,6 @@ export function releaseGit(root: string) {
         : null
     },
 
-    /** Commits onto the site's branch without checking it out. */
     async pushManifest(text: string, tag: string) {
       const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'uz-pages-'))
       const env = {GIT_INDEX_FILE: path.join(scratch, 'index')}

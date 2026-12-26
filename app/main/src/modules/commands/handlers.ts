@@ -354,8 +354,7 @@ export const handlers: Handlers = {
     const waiting = turns.waitingApproval(command)
     const action = waiting?.action
 
-    // Before the answer goes out: the command may reach `uz-admin` at once,
-    // which asks main for the password.
+    // Hold it before answering: the command may ask for the password at once.
     if (
       adminPassword !== undefined &&
       answer !== 'deny' &&
@@ -374,7 +373,6 @@ export const handlers: Handlers = {
     try {
       answered = turns.answerApproval(command)
     } finally {
-      // The grant is kept even when the host can't be reached.
       if (waiting && answer === 'always-allow') {
         publish({type: 'TREE_CHANGED', tree: found(trees.get(treeId))})
       }

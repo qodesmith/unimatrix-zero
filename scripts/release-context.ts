@@ -6,7 +6,6 @@ export const BUNDLE_ASSET = 'unimatrix-zero.asar'
 
 export interface ReleaseConfig {
   root: string
-  /** Where this machine keeps every release's build output and source maps. */
   kept: string
   manifestUrl: string
   publicKey: string
@@ -36,7 +35,6 @@ export function sameHashes(
 export function releaseContext(config: ReleaseConfig) {
   const {root} = config
 
-  /** Straight to the terminal, so a pager and progress lines work. */
   function inTerminal(command: string[]) {
     return Bun.spawnSync(command, {
       cwd: root,
@@ -60,7 +58,6 @@ export function releaseContext(config: ReleaseConfig) {
       if (!inTerminal(command).success) stop([`${command.join(' ')} failed.`])
     },
 
-    /** Quitting the pager early kills what feeds it with SIGPIPE. */
     page(command: string[]) {
       const {success, signalCode} = inTerminal(command)
 

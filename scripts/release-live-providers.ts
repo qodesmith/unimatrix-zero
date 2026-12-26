@@ -6,7 +6,6 @@ import {z} from 'zod'
 
 import {fail} from './release-live-app.ts'
 
-/** Playwright's page of the app window. */
 interface AppPage {
   evaluate: (script: string) => Promise<z.core.util.JSONType>
 }
@@ -16,8 +15,6 @@ const PERSON_OR_DOWNLOAD_MINUTES = 15
 const LONG_WAIT_MS = PERSON_OR_DOWNLOAD_MINUTES * 60_000
 const WORD = 'HERON'
 
-// A shell release runs these against the published bundle, whose contract can be
-// older than the checkout's, so each schema holds only what the script reads.
 const Snapshot = z.looseObject({
   providers: z.array(
     z.looseObject({
@@ -101,7 +98,6 @@ async function lookAt(page: AppPage, provider: ProviderId) {
   return providerIn(snapshot, provider)
 }
 
-/** Resolves to whether a person had to sign in. */
 async function waitUntilConnected(page: AppPage, provider: ProviderId) {
   const name = PROVIDER_NAMES[provider]
   let until = Date.now() + WAIT_MS
@@ -138,14 +134,12 @@ export async function connectAll(page: AppPage, onSignedIn: () => void) {
     if (!(await waitUntilConnected(page, provider))) continue
 
     asked = true
-    // Before the next wait, so a run that ends there keeps this sign-in.
     onSignedIn()
   }
 
   if (asked) console.log('Both Providers are connected.')
 }
 
-/** Only signing in downloads a program, so one a bundle newly pins is missing. */
 async function downloadProgram(page: AppPage, provider: ProviderId) {
   const name = PROVIDER_NAMES[provider]
   console.log(`Downloading the version of ${name} this bundle uses…`)

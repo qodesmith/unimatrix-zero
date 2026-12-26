@@ -18,10 +18,7 @@ export interface Filed {
 
 export type FixedIn = (issue: number) => Promise<string | null>
 
-/**
- * GitHub's search is fuzzy on hyphens, so a hit counts only when its title
- * holds the exact `[fp-…]` token.
- */
+/** GitHub's search is fuzzy on hyphens, so check for the exact token. */
 async function newestMatch(
   github: GitHub,
   fingerprint: string

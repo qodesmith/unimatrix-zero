@@ -7,7 +7,6 @@ import {eq} from 'drizzle-orm'
 
 const {compactions} = schema
 
-/** Only Claude reports a boundary entry, so only its sessions match. */
 export function compactedAfter(db: Database, sessionId: string, uuid: string) {
   const at = positionOf(db, sessionId, uuid)
 
@@ -32,10 +31,7 @@ export function targetOf(session: Exclude<ReplySession, {type: 'continue'}>) {
     : session.messageId
 }
 
-/**
- * Claude can't find an entry from before a Compaction in the whole session, so
- * a send whose `target` is one forks through it, even for a rewind or a cut.
- */
+/** Claude can't find an entry from before a Compaction, except through a fork. */
 export function reaching<Session extends ReplySession>(
   db: Database,
   session: Session,

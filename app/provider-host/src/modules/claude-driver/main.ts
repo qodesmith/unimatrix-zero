@@ -103,7 +103,6 @@ export function createClaudeDriver({
   probe = async vendorProgram =>
     probeClaudeSandbox(vendorProgram, probeDeps(platform)),
 }: ClaudeDriverOptions): ProviderDriver {
-  // Every `claude` runs `git` as it starts, a one-shot's with no tools too.
   async function hostEnv(vendorProgram: SignInRequest) {
     return withFolderFirst(
       await withAppFolders(env, vendorProgram, hasDeveloperTools),

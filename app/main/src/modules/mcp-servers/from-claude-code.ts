@@ -32,10 +32,6 @@ const WORDS = {
 
 const REFERENCE = /\$\{([^}]+)\}/gu
 
-/**
- * Claude Code's own `${VAR}` and `${VAR:-default}`. A variable with no value
- * and no default stays as written.
- */
 function expander(env: Environment) {
   const missing = new Set<string>()
 

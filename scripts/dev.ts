@@ -13,8 +13,6 @@ const root = path.resolve(import.meta.dirname, '..')
 
 const worktree = checkoutHash(root)
 
-// fetch refuses the Fetch spec's "bad ports", so main can't proxy to Vite on
-// one. These are the ones inside the ranges below.
 const fetchBlockedPorts = new Set([
   6000, 6566, 6665, 6666, 6667, 6668, 6669, 6679, 6697, 10080,
 ])
@@ -49,8 +47,6 @@ async function firstBuild(watcher: RolldownWatcher) {
   })
 }
 
-// Listen as soon as each watcher exists: a bundle can finish before the next
-// watcher is created, and a late listener misses its BUNDLE_END.
 const firstBuilds: Promise<void>[] = []
 
 async function watchBundle(dir: string): Promise<RolldownWatcher> {

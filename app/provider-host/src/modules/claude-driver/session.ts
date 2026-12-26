@@ -66,7 +66,6 @@ export interface ClaudeSession {
   readonly ended: boolean
   send(content: ContentPart[], uuid: UUID): AsyncGenerator<SDKMessage>
   interrupt(): Promise<void>
-  /** Waits for `claude` to exit by itself, to finish writing; else stops it. */
   close(): Promise<void>
   abort(): Promise<void>
   models(): Promise<ModelInfo[]>
@@ -116,7 +115,6 @@ export function openSession(query: QueryFn, options: Options): ClaudeSession {
 
   async function abort() {
     running.close()
-    // `close()` returns nothing to wait on; `return()` waits for the exit.
     await running.return()
   }
 
@@ -142,7 +140,6 @@ export function openSession(query: QueryFn, options: Options): ClaudeSession {
 
         const message = step.value
 
-        // The previous Prompt's `completed` comes after its `result`.
         if ('command_uuid' in message && message.command_uuid !== uuid) continue
 
         if (message.type === 'system' && message.subtype === 'init') {

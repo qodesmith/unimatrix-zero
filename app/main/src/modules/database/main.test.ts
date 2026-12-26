@@ -23,7 +23,6 @@ beforeEach(() => {
 })
 
 afterEach(() => {
-  // Windows can't remove a folder while a database in it is still open.
   for (const db of opened) if (db.$client.isOpen) db.$client.close()
   opened = []
   fs.rmSync(folder, {recursive: true, force: true})

@@ -6,10 +6,6 @@ const WAIT_MS = 100
 
 const LockedSchema = z.object({code: z.enum(['EPERM', 'EACCES', 'EBUSY'])})
 
-/**
- * Windows refuses to move or delete a file another program has open, such as an
- * antivirus scan, and any folder above it.
- */
 // oxlint-disable-next-line anti-slop/no-unknown-parameters -- what a `catch` gives
 export function isLocked(error: unknown) {
   return LockedSchema.safeParse(error).success
@@ -27,7 +23,6 @@ export async function onceUnlocked<T>(run: () => Promise<T> | T): Promise<T> {
   }
 }
 
-/** Blocks the process, for a second at most. */
 export function onceUnlockedSync(run: () => void) {
   for (let tries = 1; ; tries++) {
     try {

@@ -33,7 +33,6 @@ export function createSettings(
       const stored = rows.find(candidate => candidate.key === key)?.value
       const fallback = DEFAULT_SETTINGS[key]
 
-      // An object saved before a field joined it takes that field's default.
       const value =
         isPlainObject(fallback) && isPlainObject(stored)
           ? {...fallback, ...stored}

@@ -54,10 +54,6 @@ export function inTurns({promptIds, replyIds}: TurnIds, ref: string) {
   )
 }
 
-/**
- * A Reply can count its changes from another's Snapshot, and a Working copy
- * keeps the folder it left: those commits stay while their row does.
- */
 export function namedCommits(db: Database, treeId: string, except: TurnIds) {
   const fromReplies = db
     .select({

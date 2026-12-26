@@ -1,10 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
 
-/**
- * Read by the app in place of the vendor programs, which read none
- * (`claude-no-claude-md`, `codex-no-project-docs`).
- */
 const INSTRUCTION_FILES = ['CLAUDE.md', 'AGENTS.md']
 
 const MOST_INSTRUCTION_BYTES = 32 * 1024

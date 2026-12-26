@@ -138,8 +138,7 @@ export function TreeRow({
         <DropdownMenuContent
           align="end"
           className="w-auto"
-          // Rename unmounts this trigger, so Base UI would return focus to an
-          // older element still on the page and blur the rename input.
+          // Rename unmounts the trigger: returned focus would blur the rename input.
           finalFocus={() => !renameChosen.current}
         >
           <DropdownMenuItem

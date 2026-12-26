@@ -57,7 +57,6 @@ export function CollectionEntry({
   }
 
   return (
-    // The header holds the hover group, so hovering a Tree inside leaves it be.
     <li
       {...dropTarget}
       className="rounded-md data-drop-target:bg-sidebar-accent/60 data-drop-target:ring-1 data-drop-target:ring-sidebar-ring"

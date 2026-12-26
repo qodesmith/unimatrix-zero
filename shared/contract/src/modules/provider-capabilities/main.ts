@@ -1,9 +1,5 @@
 import type {Capabilities, ProviderId} from '#modules/providers/main'
 
-/**
- * In the renderer only `test-providers` may import it: the UI branches on a
- * status's capabilities, never on a Provider's name.
- */
 export const PROVIDER_CAPABILITIES: Record<ProviderId, Capabilities> = {
   claude: {
     pdfAttachments: true,

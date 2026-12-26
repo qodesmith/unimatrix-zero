@@ -77,10 +77,6 @@ export function createReports(deps: ReportsDeps) {
   const record = sentRecord(deps.sentFile)
   const version = deps.about.appVersion
 
-  /**
-   * Kept for the same problem and description until a send succeeds, so the
-   * preview shows the id it sends.
-   */
   let issued: {
     id: string
     problem: ReportProblemChoice
@@ -122,7 +118,6 @@ export function createReports(deps: ReportsDeps) {
     return deps.reader.tree(treeId, chatOpen) ?? 'none-open'
   }
 
-  /** A picked problem never takes the Settings or the Tree from now. */
   function fromProblem(problem: ReportProblemChoice, openTree: OpenTree) {
     if (problem === 'none') {
       return {
@@ -228,7 +223,6 @@ export function createReports(deps: ReportsDeps) {
         at: deps.now().toISOString(),
       })
     } catch (failure) {
-      // The issue is filed: the relay tallies a second send of it.
       process.stderr.write(`Sent Reports: ${String(failure)}\n`)
     }
   }

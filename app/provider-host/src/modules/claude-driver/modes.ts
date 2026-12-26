@@ -7,10 +7,6 @@ interface SandboxedMode {
   asksToLeave: boolean
 }
 
-/**
- * Under Auto the Reviewer decides whether a command leaves the Sandbox, so no
- * ask rule does (ADR 0022).
- */
 export const SANDBOXED_MODES = {
   auto: {
     permissionMode: 'auto',

@@ -68,7 +68,6 @@ const PERMISSION_MODE_LINES: Record<PermissionMode, string> = {
     'The user’s Permission mode is Supervised: reading files and commands that only read run without asking, and the user is asked before every edit and any other command.',
 }
 
-/** Fixed app text, never a Setting. It must not name the hidden store. */
 function filesSection(
   working: WorkingCopyNotes,
   permissionMode: PermissionMode
@@ -86,7 +85,6 @@ function filesSection(
   ].join('\n\n')
 }
 
-/** A Provider dependency on the Model (`plain-words-for-the-user`). */
 const USER_SECTION = [
   '# The user',
   'The user may not be a developer: they may have no terminal and may not know developer terms. Do what you can yourself. When you can’t, explain in plain words and give a step they can take without a terminal.',
@@ -94,7 +92,6 @@ const USER_SECTION = [
   'Don’t promise to do something yourself once the user signs in elsewhere, such as in GitHub Desktop: the git you run may not see that sign-in.',
 ].join('\n\n')
 
-/** The program the AI runs, which `admin-commands` puts on `PATH`. */
 const ADMIN_COMMAND = 'uz-admin'
 
 const ASKS_EACH_TIME =
@@ -113,7 +110,6 @@ function adminLines(platform: NodeJS.Platform) {
   return `${how} they type their computer’s password there, and the command’s output comes back to you. \`sudo\` fails here, and so does a script that runs \`sudo\` inside itself: run each of its admin steps through \`${ADMIN_COMMAND}\` instead. The command gets no input, so give it the flag that answers its questions, such as \`-y\`. ${WAIT_FOR_THE_USER} ${ASKS_EACH_TIME}`
 }
 
-/** A Provider dependency on the Model (`admin-commands-go-through-the-card`). */
 function adminSection(platform: NodeJS.Platform) {
   return `# Admin commands\n\n${adminLines(platform)}`
 }

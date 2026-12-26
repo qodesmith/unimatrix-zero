@@ -11,7 +11,6 @@ const RELS =
 const PACKAGE_RELS =
   'http://schemas.openxmlformats.org/package/2006/relationships'
 
-/** Leaves out `rPh`, the phonetic reading printed beside Japanese text. */
 function richText(node: Element) {
   return [
     ...childElements(node, SHEET, 't'),

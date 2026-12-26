@@ -1,4 +1,3 @@
-/** The standalone `codex-app-server` can't generate types; the full `codex` can. */
 import {spawnSync} from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'

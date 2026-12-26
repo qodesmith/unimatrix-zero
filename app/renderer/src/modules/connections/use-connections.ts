@@ -25,7 +25,6 @@ export function useConnectionsStore() {
   return store
 }
 
-/** Renders again only when `same` says that what `select` returns has changed. */
 export function useConnectionsState<T>(
   select: (state: ConnectionsState) => T,
   same: (a: T, b: T) => boolean = shallow
@@ -45,7 +44,6 @@ export function useCanRemove(provider: ProviderId) {
   return useConnectionsState(state => canRemove(state, provider))
 }
 
-/** Reads no state, so a caller never renders again for a change in it. */
 export function useConnectionActions() {
   const store = useConnectionsStore()
   const signInAgainStore = useSignInAgainStore()
@@ -90,7 +88,6 @@ export function useConnectionActions() {
   }, [store, signInAgainStore])
 }
 
-/** What `<ProviderCard>` and `<Connect>` take for one Provider. */
 export function useConnection(provider: ProviderId) {
   const connections = useConnectionActions()
 

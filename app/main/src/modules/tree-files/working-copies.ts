@@ -80,7 +80,6 @@ export interface Claim {
   replyId: string
   parentReplyId: string | null
   replaced: string[]
-  /** The Snapshots of the Replies a Prompt replaces, read before they go. */
   replacedSnapshots?: Pick<
     typeof replies.$inferSelect,
     'id' | 'snapshotCommit' | 'noSnapshot'
@@ -212,10 +211,6 @@ function countFromSibling(tx: Writer, claim: Claim) {
     .run()
 }
 
-/**
- * Picks in the order `claimWorkingCopy` and the fill do; undefined when the
- * claim fills no folder.
- */
 export function snapshotToCheckOut(
   db: Database,
   claim: PlannedClaim
@@ -284,10 +279,6 @@ export function claimWorkingCopy(tx: Writer, userData: string, claim: Claim) {
   }
 }
 
-/**
- * Null where hand edits can't be told apart: a Linked folder no Reply ran in
- * yet holds the user's own files, and a Retry's failed writes look like theirs.
- */
 function afterReplyIn(
   found: WorkingCopyRow | null,
   {parentReplyId, replacedSnapshots = []}: Claim

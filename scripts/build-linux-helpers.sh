@@ -2,12 +2,9 @@
 set -eu
 
 BWRAP_VERSION=0.13.1
-# Published in bubblewrap's release notes.
 BWRAP_SHA256=0e85c8702248b8dd64144f594147553650cdd0e4c951690345faace79c217c4d
 
 SOCAT_VERSION=1.8.1.3
-# Debian's signed .dsc for 1.8.1.3-1 and upstream's own tarball both have it.
-# Upstream serves only plain HTTP, so the source comes from Debian's snapshots.
 SOCAT_SHA256=25bc6476292b2e614220989c77b0b6fca87bb2525d9747b31a6639b1fb602418
 SOCAT_URL=https://snapshot.debian.org/file/f513bde6e2aac573a4eca57824cfe2fd1de6c578
 

@@ -97,10 +97,6 @@ export const ReplySessionSchema = z.discriminatedUnion('type', [
   SessionRefSchema.extend({type: z.literal('continue')}),
   SessionRefSchema.extend({
     type: z.literal('fork'),
-    /**
-     * Set when the session compacted after `messageId`, which it no longer
-     * reaches when served whole.
-     */
     servedThrough: z.string().min(1).optional(),
   }),
   SessionRefSchema.extend({type: z.literal('rewind')}),
@@ -159,32 +155,18 @@ export const ReplyRequestSchema = z.strictObject({
   workingCopy: z.string().min(1),
   session: ReplySessionSchema.nullable(),
   thread: ThreadSchema,
-  /**
-   * Nested ones too: Codex keeps each one's rollout apart from its Reply's
-   * session.
-   */
   subagentIds: z.array(z.string().min(1)),
   compactionSettings: CompactionSettingsSchema,
   systemPromptChanged: z.boolean(),
   tools: TreeToolsSchema,
   mcpServers: z.array(McpServerConfigSchema),
   skills: z.array(SkillConfigSchema),
-  /**
-   * Every one, on in this Tree or not: Codex takes one list for all its
-   * threads, and off-rules keep each to its own.
-   */
   skillRoots: z.array(z.string().min(1)),
   permissionMode: PermissionModeSchema,
   hiddenFolders: z.array(z.string().min(1)),
-  /**
-   * A Tree's first Working copy is `<treesFolder>/<treeId>`, and its others
-   * are inside `<workingCopiesFolder>/<treeId>`.
-   */
   treesFolder: z.string().min(1),
   workingCopiesFolder: z.string().min(1),
-  /** Another Branch's Working copy unless it is `workingCopy`. */
   linkedFolder: z.string().min(1).optional(),
-  /** Hard links to each Tree's attachments; `own` is this Tree's in `all`. */
   attachmentFolders: z.strictObject({
     own: z.string().min(1),
     all: z.string().min(1),

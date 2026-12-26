@@ -5,7 +5,6 @@ import type {SessionEntry, SessionFile, SessionFolder} from '@uz/contract/host'
 import fs from 'node:fs'
 import path from 'node:path'
 
-/** Where the SDK stops a project key and adds a hash of the whole path. */
 const KEY_LENGTH = 200
 
 function djb2(text: string) {
@@ -105,7 +104,6 @@ function writeSubagent(stem: string, entries: SessionEntry[]) {
   }
 }
 
-/** Written fresh, so no cleanup sweep takes the files (ADR 0004). */
 export async function writeTranscriptBack(
   store: SessionStoreClient,
   place: SessionPlace,

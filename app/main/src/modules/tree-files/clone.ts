@@ -13,10 +13,7 @@ const COPY_ENTRY_FILES = 1000
 
 export type Cloner = (from: string, to: string) => Promise<boolean>
 
-/**
- * Node never clones on macOS, and `cp -c` falls back to a full copy without a
- * word off APFS, so the volume is checked first.
- */
+/** Off APFS, `cp -c` silently makes a full copy, so check the volume first. */
 async function isApfs(folder: string) {
   const {stdout} = await run('/sbin/mount', [])
   const real = fs.realpathSync(folder)

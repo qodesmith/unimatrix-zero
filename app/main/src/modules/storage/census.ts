@@ -12,7 +12,6 @@ import {and, eq, inArray, sql} from 'drizzle-orm'
 
 const {attachments, promptAttachments, prompts, replies} = schema
 
-/** UTF-8 bytes, as SQLite keeps text. */
 function bytesOf(column: Column) {
   return sql`coalesce(length(CAST(${column} AS BLOB)), 0)`
 }

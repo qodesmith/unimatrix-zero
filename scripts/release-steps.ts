@@ -63,7 +63,6 @@ async function resume(context: Context, tag: string) {
   step(`Checking what GitHub has of ${tag}`)
   await requireRemoteTag(context, record)
   context.kept.write({...record, status: 'confirmed'})
-  // The manifest lists the vendor programs of the commit checked out.
   await context.repo.requireUnchanged(record.commit)
 
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'uz-resume-'))
@@ -190,7 +189,6 @@ export async function release(request: ReleaseRequest, config: ReleaseConfig) {
   await smoke(context, record)
 
   step('Signing the manifest')
-  // The manifest lists the vendor programs of the commit checked out.
   await context.repo.requireUnchanged(commit)
 
   const manifest = await signedManifest(

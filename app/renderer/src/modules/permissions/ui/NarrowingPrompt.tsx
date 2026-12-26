@@ -27,7 +27,6 @@ interface NarrowingPromptProps {
   onClose: () => void
 }
 
-/** Mounted while it shows, so each narrowing starts with every box ticked. */
 export function NarrowingPrompt({
   newGlobalMode,
   trees,

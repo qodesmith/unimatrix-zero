@@ -151,7 +151,6 @@ describe.skipIf(!program || !configDir)('a live Claude', () => {
       await replyIn(workingCopy, prompt, api.url, settingSources)
       const sent = api.bodies.slice(from)
 
-      // `claude` attaches a nested CLAUDE.md only after a read reaches the Model.
       expect(sent.some(body => body.includes(PLAIN_WORD))).toBe(true)
 
       return sent.join('\n')

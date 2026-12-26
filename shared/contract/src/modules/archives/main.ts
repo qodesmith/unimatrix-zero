@@ -17,7 +17,6 @@ export const ArchiveTargetSchema = z.discriminatedUnion('kind', [
 
 export type ArchiveTarget = z.infer<typeof ArchiveTargetSchema>
 
-/** The order the Archive dialog lists them in. */
 const ArchivePartsSchema = z.strictObject({
   turns: BytesSchema,
   attachments: BytesSchema,
@@ -58,7 +57,6 @@ const DifferentTreeSchema = z.strictObject({
   archivedOnly: z.int().nonnegative(),
   localOnly: z.int().nonnegative(),
   keepsLinkedFolder: z.boolean(),
-  /** Set only when the Turns match, and so is all that makes the Tree differ. */
   missing: z.enum(['files', 'attachments']).nullable(),
 })
 

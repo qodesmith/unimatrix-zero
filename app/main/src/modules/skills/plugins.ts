@@ -77,7 +77,6 @@ function takenIds(db: Writer) {
   )
 }
 
-/** `seen`: the user saw it as it is now, when adding the Plugin. */
 function insertServer(
   db: Writer,
   plugin: Pick<PluginRow, 'id' | 'name' | 'onInNewTrees'>,

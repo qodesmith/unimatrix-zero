@@ -32,7 +32,6 @@ export function EmptyTree({treeId, onPlaced, onSent}: EmptyTreeProps) {
 
     if (!outer || !inner) return undefined
 
-    // The observer first calls back a frame later, and a Prompt can be sent before that.
     onPlaced(placeOf(outer, inner))
 
     const observer = new ResizeObserver(() => onPlaced(placeOf(outer, inner)))

@@ -9,12 +9,10 @@ export interface SessionMcpTools {
   isReadOnly(toolName: string): Promise<boolean>
 }
 
-/** A matcher with more than letters, digits, `_` and `|` is a pattern. */
 const MCP_TOOLS = 'mcp__.*'
 
 const HookInputSchema = z.looseObject({tool_name: z.string()})
 
-/** `claude` makes each other character of a server's or a tool's name `_`. */
 const NOT_IN_NAMES = /[^\w-]/gu
 
 function mcpToolName(server: string, tool: string) {
@@ -57,7 +55,6 @@ export function createMcpTools(
   }
 }
 
-/** `claude` asks even about an MCP tool its server marks read-only. */
 export function mcpToolsHook(mcpTools: SessionMcpTools): HookCallbackMatcher {
   return {
     matcher: MCP_TOOLS,

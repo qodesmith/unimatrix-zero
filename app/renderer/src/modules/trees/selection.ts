@@ -24,7 +24,6 @@ interface Click {
 }
 
 interface View {
-  /** Every Tree row on screen, top to bottom. */
   visible: readonly string[]
   openTreeId: string | null
 }

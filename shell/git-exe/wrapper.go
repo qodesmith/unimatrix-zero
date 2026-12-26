@@ -50,14 +50,11 @@ func parseSettings(data []byte) (settings, error) {
 	return s, nil
 }
 
-// childCommandLine keeps the arguments exactly as typed, as Git for Windows'
-// own git.exe does: splitting and quoting them again could change one.
+// Splitting and quoting the arguments again could change one.
 func childCommandLine(program, commandLine string) string {
 	return `"` + program + `"` + afterProgramName(commandLine)
 }
 
-// afterProgramName follows Windows' rule for the first token only: quoted, it
-// ends at the next quote; unquoted, at the first space or tab.
 func afterProgramName(commandLine string) string {
 	if rest, quoted := strings.CutPrefix(commandLine, `"`); quoted {
 		_, after, _ := strings.Cut(rest, `"`)
@@ -112,8 +109,6 @@ func setVariable(env []string, name, value string) []string {
 	return append(env, name+"="+value)
 }
 
-// nameOf allows a leading "=": Windows keeps each drive's folder in a
-// variable such as "=C:".
 func nameOf(entry string) string {
 	if entry == "" {
 		return ""

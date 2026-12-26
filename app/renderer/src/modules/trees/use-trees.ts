@@ -9,10 +9,6 @@ import {useEffect, useState} from 'react'
 import {applyEvent, sortTrees} from './apply-event'
 import {createTreesStore} from './trees-context'
 
-/**
- * Main answers and sends on one ordered channel, so earlier events are already
- * in the `tree.list` answer.
- */
 export function useTrees() {
   // oxlint-disable-next-line react/hook-use-state -- created once and never replaced
   const [store] = useState(createTreesStore)
@@ -33,7 +29,6 @@ export function useTrees() {
     string | null
   >(null)
 
-  // Kept on close, so the Tree panel keeps its Tree while it slides out.
   const [panel, setPanel] = useState<{treeId: string; open: boolean} | null>(
     null
   )

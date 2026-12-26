@@ -183,7 +183,6 @@ function workingCopyRows(
   ]
 }
 
-/** The Tree must not be here: "Use archived" deletes this computer's copy first. */
 export function insertTree(
   tx: Writer,
   tree: ArchivedTree,

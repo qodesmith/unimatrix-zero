@@ -20,7 +20,6 @@ import {
 } from './originals'
 import {extractionOf} from './prompts'
 
-/** Never throws: a failure comes back as `failed`. */
 export type Extractor = (bytes: Uint8Array) => Promise<ExtractionResult>
 
 type ReadResult = Extract<ExtractionResult, {type: 'read'}>
@@ -132,10 +131,6 @@ async function extracted(
   }
 }
 
-/**
- * Null when the bytes are none of the formats. Never throws, so a file that
- * can't be read still attaches.
- */
 export async function extractionFor(
   deps: ExtractionDeps,
   file: {sha256: string; bytes: Uint8Array}

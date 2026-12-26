@@ -4,10 +4,6 @@ import {hearth, parseThemeFile} from '@uz/contract/theme'
 
 const KEY = 'uz:shown-theme'
 
-/**
- * The window paints before main's snapshot names the chosen Theme. A copy only:
- * the Theme itself lives in SQLite.
- */
 export function rememberedTheme(
   storage: Pick<Storage, 'getItem'> = localStorage
 ): Theme {

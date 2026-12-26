@@ -70,7 +70,6 @@ function SidebarProvider({
   const [uncontrolledOpen, setUncontrolledOpen] = React.useState(defaultOpen)
   const open = openProp ?? uncontrolledOpen
 
-  // No cookie: shadcn's only serves server rendering, which this app lacks.
   const setOpen = React.useCallback(
     (value: boolean) => {
       if (setOpenProp) {

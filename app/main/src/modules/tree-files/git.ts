@@ -3,7 +3,6 @@ import fs from 'node:fs'
 import path from 'node:path'
 import {pipeline} from 'node:stream/promises'
 
-/** Empty on every platform; on Windows `/dev/null/<hook>` is a real path. */
 const NOTHING = '/dev/null'
 
 const MAX_OUTPUT_BYTES = 256 * 1024 * 1024
@@ -16,10 +15,6 @@ export const IDENTITY = {
 export interface Checkout {
   folder: string
   index: string
-  /**
-   * Whose `.git/info/exclude` applies when not `folder`'s own: a Branch's copy
-   * of the Linked folder has no `.git`.
-   */
   excludesFrom?: string | null
 }
 
@@ -40,10 +35,6 @@ function firstLine(file: string) {
   }
 }
 
-/**
- * A git worktree's or a submodule's `.git` is a file naming its git folder,
- * whose `commondir` names the folder it shares with the main repository.
- */
 function gitFolderOf(repository: string) {
   const dotGit = path.join(repository, '.git')
 
@@ -59,7 +50,6 @@ function gitFolderOf(repository: string) {
   return common === '' ? own : path.resolve(own, common)
 }
 
-/** The store can't see a repository's own excludes, which its `.git` keeps. */
 function excludesOf(checkout: Checkout | undefined) {
   if (!checkout) return NOTHING
 
@@ -72,7 +62,7 @@ function excludesOf(checkout: Checkout | undefined) {
   return isFile(file) ? file : NOTHING
 }
 
-/** `core.hooksPath` names the program file, which holds no hooks (ADR 0014). */
+/** `hooksPath` is a file: on Windows, `/dev/null/<hook>` is a real path. */
 function isolation(program: string, checkout?: Checkout) {
   return [
     '-c',
@@ -86,7 +76,6 @@ function isolation(program: string, checkout?: Checkout) {
   ]
 }
 
-/** Variables alone name the store, so no `.git` lands in a Working copy. */
 function isolated(
   env: NodeJS.ProcessEnv,
   program: string,
@@ -118,10 +107,6 @@ const WINDOWS_OWN_GITS = ['clangarm64', 'ucrt64'].map(folder =>
   path.join(folder, 'bin', 'git.exe')
 )
 
-/**
- * The Windows build's `cmd\git.exe` is a launcher that starts a second process.
- * The AI's commands keep it for the `PATH` it sets (ADR 0024).
- */
 export function withoutLauncher(program: string, platform = process.platform) {
   if (platform !== 'win32') return program
 
@@ -132,10 +117,6 @@ export function withoutLauncher(program: string, platform = process.platform) {
   )
 }
 
-/**
- * Mac and Linux builds look in `/libexec/git-core` unless told; Windows finds
- * its own.
- */
 function ownSubPrograms(program: string) {
   if (process.platform === 'win32') return {}
 
@@ -175,8 +156,7 @@ export function createGit(program: string, env: NodeJS.ProcessEnv): Git {
         }
       )
 
-      // Unhandled, the broken pipe from a git that exits before reading its
-      // input would crash the app; the exit callback reports why.
+      // Unhandled, a broken pipe from a git that exits early crashes the app.
       child.stdin?.on('error', () => undefined)
       child.stdin?.end(input)
     })
@@ -211,7 +191,6 @@ function spawned(
   return {child, exited, stderr: () => Buffer.concat(stderr).toString('utf8')}
 }
 
-/** `createGit` reads output as text, which would garble a binary file. */
 export function createGitBlobs(
   program: string,
   env: NodeJS.ProcessEnv
@@ -260,7 +239,6 @@ export type GitEntries = (
   most: number
 ) => Promise<string[]>
 
-/** Stops one entry past `most`: a folder can hold millions. */
 export function createGitEntries(
   program: string,
   env: NodeJS.ProcessEnv
@@ -272,7 +250,6 @@ export function createGitEntries(
     const entries: string[] = []
     let rest = ''
 
-    // Keeps a name whose bytes span two chunks whole.
     run.child.stdout.setEncoding('utf8')
 
     for await (const chunk of run.child.stdout) {

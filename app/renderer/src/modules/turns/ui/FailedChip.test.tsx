@@ -306,7 +306,6 @@ function retries() {
 }
 
 describe('a Reply refused for a reached limit', () => {
-  /** Local times, so the words don't depend on the machine's time zone. */
   const NOW = new Date(2026, 9, 19, 12, 0).getTime()
 
   const refused = failed({

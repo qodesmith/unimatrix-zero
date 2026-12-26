@@ -7,17 +7,12 @@ const NO_TREE: OpenTree = {treeId: null, chatOpen: false}
 
 const openTree = new Store<OpenTree>(NO_TREE)
 
-/**
- * Call it before the Tree's canvas renders: a canvas that throws on its first
- * render never runs its effects.
- */
 export function setOpenTreeForReports(treeId: string) {
   openTree.setState(current =>
     current.treeId === treeId ? current : {treeId, chatOpen: false}
   )
 }
 
-/** A canvas's effects can run after another Tree is chosen: leave that one be. */
 function changeFromCanvas(
   treeId: string,
   change: (current: OpenTree) => OpenTree
@@ -29,7 +24,6 @@ function changeFromCanvas(
   )
 }
 
-/** A Tree deleted and then restored comes back without being chosen again. */
 export function useTreeOpenForReports(treeId: string) {
   useEffect(() => {
     changeFromCanvas(treeId, current => ({...current, treeId}))

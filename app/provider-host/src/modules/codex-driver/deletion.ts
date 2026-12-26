@@ -12,11 +12,6 @@ async function deleted(server: Pick<AppServer, 'request'>, threadId: string) {
   }
 }
 
-/**
- * Codex refuses to delete a thread while a fork points into it, so each round
- * tries again those refused, until a round deletes none. A thread Codex no
- * longer has, or won't delete for another reason, counts as done.
- */
 export async function deleteThreads(
   server: Pick<AppServer, 'request'>,
   threadIds: string[]

@@ -22,7 +22,6 @@ it('records with an error the Tree the canvas shows and whether chat mode is ope
     },
   })
 
-  // Its own target: Vitest fails the run on an error the window reports.
   const target = new EventTarget()
   recordWindowErrors(target)
 

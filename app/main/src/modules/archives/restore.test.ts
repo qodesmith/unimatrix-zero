@@ -1015,10 +1015,6 @@ it('gives an Archive picked in the open dialog an id the window opens it by, and
   expect(await restore.pick()).toEqual({fileId: null})
 })
 
-/**
- * Windows itself refuses to move a folder while a file inside it is open;
- * elsewhere the refusal is faked.
- */
 function refuseMove(from: fs.PathLike, move: () => void) {
   if (process.platform !== 'win32') {
     throw Object.assign(new Error('EPERM'), {code: 'EPERM'})

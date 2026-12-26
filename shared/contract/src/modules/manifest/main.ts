@@ -43,10 +43,6 @@ const LinuxHelperSchema = z.strictObject({
   }),
 })
 
-/**
- * With the field absent, every Report uses the fallback: that is the kill
- * switch (ADR 0017).
- */
 const ReportsChannelSchema = z.strictObject({
   relay: z.url({protocol: /^https$/}),
   repo: z.string().regex(/^[\w.-]+\/[\w.-]+$/),
@@ -135,12 +131,8 @@ const ShellReleaseSchema = z.object({
   files: z.record(z.string().min(1), Sha256Schema),
 })
 
-/**
- * Signed with the release key, and not strict: an older bundle reads a newer
- * manifest (ADR 0007, ADR 0016).
- */
+/** Never strict: older bundles must read newer manifests. */
 export const SignedManifestSchema = z.object({
-  /** Never goes backward: a lower one is refused. */
   sequence: z.int().nonnegative(),
   expires: z.iso.datetime({offset: true}),
   bundles: z.array(ListedBundleSchema).min(1),

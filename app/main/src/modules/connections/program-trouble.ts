@@ -100,7 +100,6 @@ export function createProgramTrouble({
       await entry.ended
     },
 
-    /** Settles once a download under way has stopped writing its files. */
     async forget(provider: ProviderId) {
       const entry = downloads.get(provider)
       entry?.abort.abort()

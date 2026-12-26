@@ -32,8 +32,6 @@ type Asking = Pick<
   'approvalPolicy' | 'approvalsReviewer'
 >
 
-// Every mode but Full access names its Reviewer: a turn's choice holds for
-// its thread from then on (ADR 0022).
 function modeAskingOf({permissionMode}: ReplyRequest): Asking {
   switch (permissionMode) {
     case 'full-access':
@@ -49,8 +47,7 @@ function modeAskingOf({permissionMode}: ReplyRequest): Asking {
   }
 }
 
-// Where the Sandbox can't run, `on-request` has nothing to ask about, and
-// losing the Sandbox must not also remove the cards (ADR 0018).
+// With no Sandbox, `on-request` never asks.
 function askingOf(request: ReplyRequest, sandbox: SandboxAvailability): Asking {
   const asking = modeAskingOf(request)
 
@@ -68,10 +65,7 @@ function threadAccessOf(request: ReplyRequest, sandbox: SandboxAvailability) {
     : ({sandbox: 'danger-full-access', ...asking} as const)
 }
 
-/**
- * A `sandboxPolicy` replaces the thread's profile for good, so a sandboxed turn
- * sends none.
- */
+/** A `sandboxPolicy` replaces the thread's profile for good. */
 export function turnAccessOf(
   request: ReplyRequest,
   sandbox: SandboxAvailability

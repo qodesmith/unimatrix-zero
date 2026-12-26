@@ -16,10 +16,6 @@ afterEach(() => {
   fs.rmSync(root, {recursive: true, force: true})
 })
 
-/**
- * NTFS file IDs carry a sequence number in their top bits, so on Windows
- * neighboring files can have IDs that a plain number rounds to one value.
- */
 function withFileIdsPastNumberPrecision() {
   const {lstat} = fs.promises
   const ids = new Map<bigint, bigint>()

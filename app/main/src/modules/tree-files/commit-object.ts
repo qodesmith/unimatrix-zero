@@ -6,7 +6,6 @@ import {deflateSync} from 'node:zlib'
 import {IDENTITY} from './git'
 
 function zone(date: Date) {
-  // `Date` gives the offset west of UTC; git writes it east.
   const offsetMinutes = -date.getTimezoneOffset()
   const sign = offsetMinutes < 0 ? '-' : '+'
   const minutes = Math.abs(offsetMinutes)
@@ -15,10 +14,6 @@ function zone(date: Date) {
   return `${sign}${hours}${String(minutes % 60).padStart(2, '0')}`
 }
 
-/**
- * What `git commit-tree <tree> -m <message>` writes, without a git process
- * (ADR 0030). `update-ref` checks it is there before naming it.
- */
 export function writeCommit(
   store: string,
   {tree, message}: {tree: string; message: string},
@@ -45,9 +40,7 @@ export function writeCommit(
   if (fs.existsSync(file)) return id
 
   fs.mkdirSync(folder, {recursive: true})
-  // Git's own prefix, so `git gc` clears one the app quit before renaming.
   const temporary = path.join(folder, `tmp_obj_${randomUUID()}`)
-  // Read-only only once in place: Windows won't delete a read-only file.
   fs.writeFileSync(temporary, deflateSync(object))
 
   try {

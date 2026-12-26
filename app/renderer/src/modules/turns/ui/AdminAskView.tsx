@@ -31,7 +31,6 @@ function AskingCard({
   const formId = useId()
   // The only place the password is kept, and only until it is sent.
   const [password, setPassword] = useState('')
-  // Stays held once main takes the answer, until ADMIN_ASK_RESOLVED replaces the card.
   const [answering, setAnswering] = useState(false)
 
   async function answer(decision: Decision) {
@@ -54,7 +53,6 @@ function AskingCard({
       size="sm"
       role="group"
       aria-label="Admin card"
-      // Inset: the Reply's scroll box clips a ring drawn outside the card.
       className="ring-0 inset-ring inset-ring-primary/50"
     >
       <CardHeader>

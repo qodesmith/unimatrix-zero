@@ -53,10 +53,6 @@ export function ownModesHere(db: Reader): RestorePreview['ownModesHere'] {
     )
 }
 
-/**
- * A mode wider than the global one after the Restore, and any grants, stay only
- * when the user keeps them (ADR 0023).
- */
 export function withKeptPermissions(
   tree: ArchivedTree,
   {
@@ -78,10 +74,6 @@ export function withKeptPermissions(
   }
 }
 
-/**
- * Skips a Tree the narrowing prompt doesn't list or the Restore writes, so a
- * stale list can't widen one.
- */
 export function switchTreesToGlobal(
   tx: Writer,
   treeIds: string[],

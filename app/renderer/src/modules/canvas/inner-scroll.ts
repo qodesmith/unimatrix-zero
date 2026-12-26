@@ -16,7 +16,6 @@ function canScroll(element: Element, horizontal: boolean, delta: number) {
   return delta < 0 ? position > 0 : position < end - 1
 }
 
-/** A pinch arrives as a wheel with `ctrlKey`, and is never a scroll. */
 function scrollsInside(event: WheelEvent, boundary: Element) {
   if (event.ctrlKey) return false
 
@@ -36,10 +35,6 @@ function scrollsInside(event: WheelEvent, boundary: Element) {
   return false
 }
 
-/**
- * Listens on the viewport, which sits between the Turns and the pane React Flow
- * pans from.
- */
 export function letInnerScroll(pane: HTMLElement) {
   const viewport = pane.querySelector('.react-flow__viewport')
 

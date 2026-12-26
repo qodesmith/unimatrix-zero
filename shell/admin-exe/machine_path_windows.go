@@ -9,8 +9,7 @@ import (
 
 const environmentKey = `SYSTEM\CurrentControlSet\Control\Session Manager\Environment`
 
-// machinePath is Windows' own PATH, without the folders an account adds to its
-// own, which that account can write to (ADR 0029).
+// Leaves out the account's own PATH folders, which a non-admin can write to.
 func machinePath() (string, error) {
 	keyName, err := syscall.UTF16PtrFromString(environmentKey)
 	if err != nil {

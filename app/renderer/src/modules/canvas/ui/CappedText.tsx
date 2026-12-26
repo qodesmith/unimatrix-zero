@@ -23,7 +23,6 @@ interface Toggle {
   to: number
 }
 
-/** `nowheel` makes the wheel scroll capped text instead of panning the canvas. */
 export function CappedText({
   limit,
   maxHeightClass,
@@ -44,7 +43,6 @@ export function CappedText({
   const capped = limit && !expanded
   const toggles = limit && (overflows || expanded)
 
-  // On every render, since a toggle is waiting only for the one it causes.
   useLayoutEffect(() => {
     const outer = box.current
     const {current} = toggle

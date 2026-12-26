@@ -9,10 +9,6 @@ type Send = (event: AppEvent) => void
 
 export type Hub = ReturnType<typeof createHub>
 
-/**
- * A window gets a `SNAPSHOT`, then every later event. Main is single-threaded,
- * so no event is missed or doubled between the two.
- */
 export function createHub(snapshot: () => Snapshot) {
   const windows = new Map<number, Send>()
   const connectedListeners: (() => void)[] = []

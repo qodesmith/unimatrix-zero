@@ -120,10 +120,6 @@ function draftOf(name: string, found: ServerFound) {
       }
 }
 
-/**
- * `.mcp.json`, then the manifest's `mcpServers`: a later name replaces an
- * earlier one. `${CLAUDE_PLUGIN_ROOT}` and `${PLUGIN_ROOT}` are the folder.
- */
 export function pluginServers(
   folder: string,
   // oxlint-disable-next-line anti-slop/no-unknown-parameters -- the manifest's `mcpServers`, any of its forms

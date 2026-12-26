@@ -34,7 +34,6 @@ async function checkMcpOn({
 
   const timer = setTimeout(settled.resolve, timeoutMs)
 
-  // An exit can reject this before anything awaits it; without the catch that's an unhandled rejection.
   settled.promise.catch(() => undefined)
   void server.exited.then(() => settled.reject(new Error(STOPPED)))
   let threadId: string | null = null

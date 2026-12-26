@@ -40,7 +40,7 @@ function refusedHop(requested: URL, next: URL) {
   return new Error('The image moved to an address that is not a web address.')
 }
 
-/** Checks each hop first: `redirect: 'follow'` would request it unchecked. */
+/** Not `redirect: 'follow'`: it would request each hop unchecked. */
 async function follow(
   fetch: typeof globalThis.fetch,
   url: string,
@@ -73,7 +73,6 @@ async function follow(
   throw new Error('The image redirected too many times.')
 }
 
-/** Counts while reading: a server may omit or lie about the size. */
 async function readWithin(body: ReadableStream<Uint8Array>) {
   const chunks: Uint8Array[] = []
   let total = 0
@@ -117,10 +116,6 @@ async function fetchImage(
   return {dataUrl: `data:${mediaType};base64,${bytes.toBase64()}`}
 }
 
-/**
- * Node's fetch, not the window session's, so the session's http block has no
- * exception and no cookie or referrer goes along (ADR 0014).
- */
 export function createRemoteImages(
   fetch: typeof globalThis.fetch,
   {timeoutMs = TIMEOUT_MS}: {timeoutMs?: number} = {}

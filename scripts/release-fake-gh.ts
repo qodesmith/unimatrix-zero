@@ -1,4 +1,3 @@
-/** `gh` as the release script's tests see it, keeping its releases in a folder. */
 import {randomUUID} from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'

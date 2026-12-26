@@ -7,13 +7,11 @@ const EMAIL = /[\w.%+-]+@[\w-]+(?:\.[\w-]+)+/g
 
 const HOME = /(?:\/(?:Users|home)\/|-(?:Users|home)-)[^/"\\\s-]+/g
 
-// The backslashes match a key inside JSON that a recorded string holds.
 const ID =
   /(?:account_?id|user_?id|installation_?id|(?:organization|account)_?uuid)\\*":\\*"([^"\\]*)/gi
 
 const MAC_TEMP = /\/var\/folders\/|-var-folders-/g
 
-// A Model can write a temp path shortened, which no swap of the whole path finds.
 const SHORTENED_TEMP = /(?:\/private)?\/var\/folders\/[^\s"\\]*/g
 
 const VERSION = /\d+\.\d+\.\d+[\w.+-]*/
@@ -26,16 +24,11 @@ export const RECORDED_TREE_ID = '11111111-1111-4111-8111-111111111111'
 
 const claims = new Map<string, symbol>()
 
-/**
- * A later recorder's claim wins, so a retried test's first try can't overwrite
- * the retry's.
- */
 export function claimRecordings(files: string[]) {
   const claim = Symbol('recorder')
 
   for (const file of files) claims.set(path.resolve(file), claim)
 
-  // Synchronous, so no claim is taken between the check and the write.
   return function write(file: string, text: string) {
     if (claims.get(path.resolve(file)) !== claim) return
 
@@ -48,7 +41,6 @@ function asProjectKey(folder: string) {
   return folder.replaceAll(/[^a-zA-Z0-9]/g, '-')
 }
 
-/** The real path first, since the other can sit inside it. */
 function tempFolders() {
   return [fs.realpathSync(os.tmpdir()), os.tmpdir()]
 }
@@ -73,7 +65,6 @@ export function shortenedTempPaths(text: string) {
   )
 }
 
-/** In the order a recorder swaps them. */
 export function machineStandIns() {
   return [
     ...tempFolders().map(folder => [folder, TEMP_FOLDER_STAND_IN] as const),

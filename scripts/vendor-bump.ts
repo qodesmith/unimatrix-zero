@@ -1,7 +1,3 @@
-/**
- * Prints only the pins it moved, one per line: the weekly bump reads its
- * stdout.
- */
 import fs from 'node:fs'
 import path from 'node:path'
 import {z} from 'zod'

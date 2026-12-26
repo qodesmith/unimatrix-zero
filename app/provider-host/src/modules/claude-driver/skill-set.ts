@@ -12,7 +12,6 @@ interface SkillPlugin {
   skills: SkillConfig[]
 }
 
-/** A case-insensitive file system holds one link per name in any case. */
 function oncePerName(skills: SkillConfig[]) {
   const byName = new Map<string, SkillConfig>()
 
@@ -89,10 +88,7 @@ function buildPlugin(
   }
 }
 
-/**
- * `claude` runs a plugin folder's hooks and loads its other parts, so it never
- * gets the user's: only links to the Tree's Skills, in plugins of the app's.
- */
+/** Never pass a user's plugin folder: `claude` would run its hooks. */
 export function skillSet(
   skills: SkillConfig[],
   configDir: string,

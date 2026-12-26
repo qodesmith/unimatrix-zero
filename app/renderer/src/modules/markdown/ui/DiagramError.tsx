@@ -8,10 +8,6 @@ import {
 } from '#shadcn/ui/collapsible'
 import {ChevronRightIcon} from 'lucide-react'
 
-/**
- * Streamdown's Mermaid error panel ships Tailwind's reds; colors are Theme
- * tokens (ADR 0009).
- */
 export function DiagramError({chart, error}: MermaidErrorComponentProps) {
   return (
     <Alert variant="destructive" className="px-2 py-1 text-xs">

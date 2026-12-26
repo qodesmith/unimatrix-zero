@@ -262,8 +262,8 @@ export function createAttachments({
     },
 
     /**
-     * A row no Prompt carries may be in an Input not sent yet: only one made
-     * before launch, or carried by a deleted Prompt, is known unused.
+     * A row no Prompt carries may be in an unsent Input, so it isn't yet
+     * unused.
      */
     removeUnused(which: Unlinked) {
       removeUnlinked(db, dir, new Set(adding), which)

@@ -9,7 +9,6 @@ interface ClaudeSignOutDeps {
   logOut: (command: ClaudeCommand, env: Record<string, string>) => Promise<void>
 }
 
-/** A warm `claude` keeps its token in memory, so each idle one closes first. */
 export function createClaudeSignOut(deps: ClaudeSignOutDeps) {
   return async (vendorProgram: SignInRequest) => {
     const {program, configDir} = vendorProgram

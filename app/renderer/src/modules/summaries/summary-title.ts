@@ -9,7 +9,6 @@ export function treeSummaryTitle(treeName: string) {
 function shortened(line: string) {
   let characters = 0
 
-  // One at a time, since the line can be a whole pasted file.
   for (const {index} of new Intl.Segmenter().segment(line)) {
     if (characters === TITLE_CHARACTERS_MAX) {
       return `${line.slice(0, index).trimEnd()}…`

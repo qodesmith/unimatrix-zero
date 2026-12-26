@@ -129,8 +129,6 @@ beforeEach(() => {
 
 afterEach(async () => {
   treeFiles.stopWatching()
-  // A swap sync started may still be switching files, and fails once `root`
-  // is gone.
   await Promise.allSettled(snapshots)
   await treeFiles.withChangedFiles(treeId, [])
   removeFolder(root)
@@ -655,8 +653,6 @@ it.skipIf(process.platform === 'win32' || process.getuid?.() === 0)(
 
     const linking = workIn(empty, first)
 
-    // Checked every event loop turn: expect.poll's interval can miss the link
-    // before its move fails.
     while (linkedFolder() === null) {
       await new Promise(resolve => {
         setImmediate(resolve)
@@ -1242,7 +1238,6 @@ describe('Keep the folder in sync with the selected Thread', () => {
   it('puts the Thread the file tree shows in the folder, waiting for a Reply being written, and is off by default', async () => {
     const {project, inFolder, fork} = await twoThreads()
     treeFiles.showFiles({treeId, replyId: fork})
-    // Settles once the Tree's queued work has.
     await treeFiles.withChangedFiles(treeId, [])
 
     expect(linkedFolder()?.sync).toBe(false)
@@ -1251,7 +1246,6 @@ describe('Keep the folder in sync with the selected Thread', () => {
     treeFiles.setFolderSync(treeId, true)
 
     expect(linkedFolder()?.sync).toBe(true)
-    // The rows change before the files do; this fires once both have.
     await expect.poll(() => foldersChanged).toEqual([treeId])
     expect(linkedFolder()?.replyId).toBe(fork)
     expect(textsIn(project)['b.txt']).toBe('B')
@@ -1259,7 +1253,6 @@ describe('Keep the folder in sync with the selected Thread', () => {
     const next = send(inFolder)
     await started(next)
     treeFiles.showFiles({treeId, replyId: next})
-    // Queued behind any swap the line above started.
     await treeFiles.putThreadInFolder(treeId, fork)
 
     expect(linkedFolder()?.replyId).toBe(fork)

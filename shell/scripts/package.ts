@@ -28,7 +28,6 @@ const SHELL = path.resolve(import.meta.dirname, '..')
 
 const PRODUCT_NAME = 'Unimatrix Zero'
 
-/** Fixed for good (ADR 0012). */
 const APP_ID = 'com.qodesmith.unimatrixzero'
 const LINUX_BINARY = 'unimatrix-zero'
 
@@ -81,7 +80,6 @@ if (!isKey(PLATFORMS, os)) fail(`--os is darwin, win32 or linux, not ${os}.`)
 if (!isKey(ARCHES, arch))
   fail(`--arch is x64, arm64 or universal, not ${arch}.`)
 
-/** Everything a shell release ships (ADR 0006). */
 const SHIPPED = new Map([
   ...Platform.MAC.createTarget('dmg', Arch.arm64, Arch.x64, Arch.universal),
   ...Platform.WINDOWS.createTarget('nsis', Arch.x64),
@@ -181,7 +179,7 @@ const config: Configuration = {
   files: ['package.json', 'dist/**/*', '!dist/**/*.map'],
   asar: true,
   extraResources: [{from: builtIn, to: 'bundle'}],
-  // No version: the download page and `install.sh` link one name (ADR 0007).
+  // No version: the download page and `install.sh` link this exact name.
   artifactName: `${LINUX_BINARY}-\${os}-\${arch}.\${ext}`,
   afterPack,
   fileAssociations: [
@@ -194,8 +192,7 @@ const config: Configuration = {
     },
   ],
   mac: {
-    // Ad-hoc (ADR 0006): with the hardened runtime on, an ad-hoc signature
-    // can't load Electron's own frameworks.
+    // A hardened app signed ad hoc can't load Electron's own frameworks.
     identity: '-',
     hardenedRuntime: false,
     category: 'public.app-category.productivity',
@@ -205,7 +202,6 @@ const config: Configuration = {
   }),
   nsis: {oneClick: true, perMachine: false},
   linux: {executableName: LINUX_BINARY, category: 'Utility'},
-  // NSIS 1.2.1 builds the Windows installer on a Mac without Wine (ADR 0016).
   toolsets: {appimage: '1.0.3', nsis: '1.2.1'},
 }
 
@@ -213,7 +209,6 @@ const options = {
   projectDir: SHELL,
   targets,
   config,
-  // Left out, electron-builder uploads when the script running it is `release`.
   publish: 'never',
 }
 

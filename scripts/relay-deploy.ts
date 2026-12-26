@@ -118,7 +118,6 @@ async function statusOf(url: string, init?: RequestInit) {
   }
 }
 
-/** Neither request reaches GitHub: the method and the schema turn them away. */
 async function checkAnswers(url: string) {
   const giveUpAt = Date.now() + LIVE_WITHIN_MS
   let waited = false

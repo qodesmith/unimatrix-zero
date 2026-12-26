@@ -92,10 +92,6 @@ function checkTurns(tree: ArchivedTree) {
   }
 }
 
-/**
- * Checks every name the Restore joins to a folder: a hostile Archive could name
- * `../` anywhere.
- */
 export function checkTree(tree: ArchivedTree, treeId: string) {
   refuseUnless(tree.id === treeId)
   checkAttachments(tree)
@@ -130,10 +126,6 @@ export function checkLargeFile(name: string, sha256: string) {
   refuseUnless(SHA256.test(name) && name === sha256)
 }
 
-/**
- * A Restore writes an attachment under the hash in its name, where the user's
- * next copy of that file would find it.
- */
 export function checkAttachmentFiles(files: ArchiveManifest['files']) {
   for (const {path: listed, sha256} of files) {
     const groups = ATTACHMENT_FILE.exec(listed)?.groups

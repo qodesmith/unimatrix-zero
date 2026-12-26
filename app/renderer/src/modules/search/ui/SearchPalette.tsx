@@ -33,7 +33,6 @@ interface SearchPaletteProps {
   onOpenChange: (open: boolean) => void
   trees: Tree[]
   collections: Collection[]
-  /** Trees last opened from search, newest first. */
   recentIds: string[]
   onOpenResult: (opening: Opening, query: string) => void
 }
@@ -122,8 +121,6 @@ function PaletteBody({
           expanded
         )
 
-  // Cmdk picks the first row as the text changes, while the last hits still
-  // show, so the first of the new ones is picked here.
   if (
     answeredSearch !== pickedFor &&
     (answeredSearch !== null || hits === null)

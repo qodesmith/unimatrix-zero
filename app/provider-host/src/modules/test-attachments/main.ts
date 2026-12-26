@@ -156,7 +156,6 @@ function wordPng(word: string) {
   ])
 }
 
-/** `word` may use only E, H, N, O and R. The file name hides the word. */
 export function pngShowing(folder: string, word: string): HostAttachment {
   const file = keep(folder, 'word.png', wordPng(word))
 

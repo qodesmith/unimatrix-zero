@@ -20,16 +20,7 @@ export const ASK_FILES = {
 const TRIES_A_SECOND = 10
 const TAKEN_WITHIN_SECONDS = 10
 
-/**
- * Files and named pipes, as a command inside either vendor's Sandbox can reach
- * no socket. The ask's folder is renamed into place, so the app never reads
- * half of one.
- *
- * Opening a pipe to read waits for a writer, forever if the app never comes.
- * Opening it both ways first (3, 5 and 7) makes the read end (4, 6 and 8) open
- * at once. With the both-ways ends closed, the first read ends at once unless
- * the app has the pipe open, even when the asks folder is gone.
- */
+/** Opening a pipe to read blocks until a writer, so open it both ways first. */
 function clientScript(asks: string) {
   return `#!/bin/sh
 # Written by Unimatrix Zero at every launch. Changes made here are lost.

@@ -16,7 +16,6 @@ export type PermissionMode = z.infer<typeof PermissionModeSchema>
 export const ApprovalGrantSchema = z.discriminatedUnion('kind', [
   z.strictObject({kind: z.literal('edits-in-tree')}),
   z.strictObject({kind: z.literal('edit'), path: z.string().min(1)}),
-  /** Covers only the form it was given for: inside the Sandbox or out. */
   z.strictObject({
     kind: z.literal('command'),
     command: z.string(),
@@ -75,10 +74,6 @@ export function withGrants(
   return all
 }
 
-/**
- * A partial order: neither Auto nor Auto-accept edits contains the other, so
- * each counts as wider than the other (ADR 0023).
- */
 export function widerOrEqual(a: PermissionMode, b: PermissionMode) {
   return a === b || a === 'full-access' || b === 'supervised'
 }

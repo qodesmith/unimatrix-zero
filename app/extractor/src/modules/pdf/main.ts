@@ -13,7 +13,6 @@ GlobalWorkerOptions.workerSrc = workerUrl
 
 const PAGE_IMAGE_COVERAGE = 0.1
 
-/** Each URL ends in a slash. */
 export interface PdfAssets {
   cMapUrl: string
   iccUrl: string
@@ -59,7 +58,7 @@ export async function readPdf(
   assets?: PdfAssets
 ): Promise<PdfReading> {
   const task = getDocument({
-    // pdf.js transfers `data` to its worker, which would empty the caller's bytes.
+    // A copy: pdf.js transfers `data`, which would empty the caller's bytes.
     data: bytes.slice(),
     ...assets,
     cMapPacked: true,

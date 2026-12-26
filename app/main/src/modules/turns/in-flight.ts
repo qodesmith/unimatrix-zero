@@ -23,7 +23,6 @@ export const PARTIAL_SAVE_MS = 1000
 
 const {compactions, replies} = schema
 
-/** Parts before the last are done; the last is done once a tool answers it. */
 function finishedParts({content}: ReplyProgress) {
   const last = content.at(-1)
   const lastDone = last?.type === 'tool-call' && last.result !== null
@@ -60,7 +59,6 @@ interface Entry {
   approvals: Map<string, ApprovalRequested>
 }
 
-/** Saves before it publishes, so no window shows what main won't save. */
 export function createInFlight(
   db: Database,
   publish: (event: AppEvent) => void,
@@ -104,7 +102,6 @@ export function createInFlight(
     entry.saveTimer ??= setTimeout(() => save(entry), PARTIAL_SAVE_MS)
   }
 
-  /** A Subagent compacts its own transcript, not the session's: no record. */
   function recordCompaction(
     entry: Entry,
     event: Extract<ReplyEvent, {type: 'CONTEXT_COMPACTED'}>
@@ -310,10 +307,6 @@ export function createInFlight(
       }
     },
 
-    /**
-     * Stops the Tree's Replies without their hosts and returns them. Windows
-     * hear each end, but `onFinished` does not: the Tree is being deleted.
-     */
     endIn(treeId: string): {provider: ProviderId; replyId: string}[] {
       const ending = [...entries.values()].filter(
         entry => entry.reply.treeId === treeId

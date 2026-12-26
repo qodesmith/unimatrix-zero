@@ -71,7 +71,6 @@ export function createFilling({
     }
 
     try {
-      // Its files may be half written.
       if (replyRunningIn(db, source.id)) return await leftOutOf(git, from)
 
       return await bringLeftOut(git, from, {
@@ -109,8 +108,6 @@ export function createFilling({
         ? null
         : await runSetup(desktop.platform, command, folder)
 
-    // After the Tree stopped working in its folder, `row.missingFiles` names
-    // the ignored files that folder had.
     const missingFiles = [
       ...new Set([...row.missingFiles, ...(leftBehind ?? [])]),
     ].filter(entry => !fs.existsSync(path.join(folder, ...entry.split('/'))))

@@ -19,7 +19,6 @@ const APP_SCHEME = 'app'
 const APP_DEV_SCHEME = 'app-dev'
 const APP_HOST = 'unimatrix-zero'
 
-/** Must run before `app.whenReady()`. */
 export function registerAppSchemes() {
   protocol.registerSchemesAsPrivileged([
     {
@@ -42,7 +41,6 @@ export function registerAppSchemes() {
         secure: true,
         supportFetchAPI: true,
         stream: true,
-        // The window fetches text and PDFs from it, cross-origin.
         corsEnabled: true,
       },
     },
@@ -53,7 +51,6 @@ export function registerAppSchemes() {
   ])
 }
 
-/** Only on the extraction window's session. */
 export function serveExtractor(target: Protocol, distDir: string) {
   const files = extractorFiles(distDir)
   target.handle(EXTRACTOR_SCHEME, async request =>

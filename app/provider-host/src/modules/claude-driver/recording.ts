@@ -237,10 +237,6 @@ function appVariables(env: SpawnOptions['env'], configDir: string) {
   )
 }
 
-/**
- * Records each `claude` into `files` in start order once it exits, unless a
- * later recorder has claimed the file. The SDK swaps `configDir` on a resume.
- */
 export function createRecorder(
   spawn: (options: SpawnOptions) => SpawnedProcess,
   files: string[],

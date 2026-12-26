@@ -13,10 +13,8 @@ const ASIDE =
 const FILES_ASIDE =
   'Some of this Tree’s files are out of place, because another program was using them. Close any program that may have them open, then try again.'
 
-/** In a folder set aside: the Tree's rows name the new files, so it can go. */
 export const REPLACED_MARKER = 'replaced'
 
-/** The Tree's own files are on disk, but not where it looks for them. */
 export class FilesLeftAside extends Error {}
 
 interface Move {
@@ -41,7 +39,6 @@ function bestEffort(run: () => void) {
   }
 }
 
-/** All the moves back share one wait, since it blocks the process. */
 function undo(done: Move[], cause: Error) {
   try {
     onceUnlockedSync(() => {
@@ -55,11 +52,7 @@ function undo(done: Move[], cause: Error) {
   }
 }
 
-/**
- * Synchronous, so no Reply can start between the moves and `writeRows`. When
- * either fails, the Tree has the files it had. The caller removes the replaced
- * ones, which `asideFoldersOf` lists.
- */
+/** Keep synchronous: no Reply may start between the moves and `writeRows`. */
 export function replaceFolders(
   userData: string,
   {treeId, fresh}: {treeId: string; fresh: string},
@@ -104,11 +97,6 @@ export function replaceFolders(
   }
 }
 
-/**
- * Puts back what a quit or a locked file left aside. Whatever is in its place
- * came from the Archive, as no Reply starts in the Tree until this succeeds.
- * Returns the folders to remove.
- */
 export function putBackAside(userData: string, treeId: string): string[] {
   const folders = asideFoldersOf(userData, treeId)
 
@@ -138,10 +126,6 @@ export function putBackAside(userData: string, treeId: string): string[] {
   return folders
 }
 
-/**
- * A Reply started without them would save the Tree as if they were deleted,
- * and an Archive would leave them out.
- */
 export function filesPutBackIn(userData: string) {
   return (treeId: string) => {
     try {

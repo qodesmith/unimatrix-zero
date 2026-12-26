@@ -24,10 +24,6 @@ const NOT_A_DOCUMENT_REFUSED =
 const NOT_IN_FOLDER =
   'At this Turn the file isn’t in the Tree’s folder, so it can only be opened as a copy.'
 
-/**
- * Its app and the browser can run a program; the editor and Quick Look never
- * do.
- */
 function programRefusal(how: TreeFileOpenWith, program: boolean) {
   return (how === 'default-app' || how === 'browser') && program
     ? PROGRAM_REFUSED

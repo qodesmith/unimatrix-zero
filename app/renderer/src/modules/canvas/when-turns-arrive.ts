@@ -10,10 +10,6 @@ function turnSlidesIn(pane: HTMLElement) {
   )
 }
 
-/**
- * React Flow restarts slides as it measures Turns, so this waits for a frame
- * with none.
- */
 export function whenTurnsArrive(pane: HTMLElement, onArrived: () => void) {
   let current = true
   let frame = 0

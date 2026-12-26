@@ -5,10 +5,6 @@ import {
 } from '#modules/theme/main'
 import {z} from 'zod'
 
-/**
- * The window reads the file and checks its Shiki names, which main can't; main
- * checks the rest again.
- */
 const ThemeImportCommand = z.strictObject({
   type: z.literal('theme.import'),
   theme: StrictThemeSchema,

@@ -58,10 +58,6 @@ export function createBundling({
   storeOf,
 }: BundleDeps) {
   return {
-    /**
-     * Lists the large files in the same queued step, so no Snapshot lands
-     * between them. False when the store has nothing to write.
-     */
     async bundleStore(treeId: string, file: string) {
       putFilesBack(treeId)
       const store = storeOf(treeId)

@@ -22,7 +22,6 @@ const WRONG_PASSWORD = [
   'Bitwarden stayed locked. Check your master password and run this again.',
 ]
 
-/** `bw` can crash on a prompt it can't show and still exit 0, with no session. */
 async function unlock() {
   const opened = await run(['bw', 'unlock', '--raw'], {
     quiet: true,
@@ -34,7 +33,6 @@ async function unlock() {
   return opened
 }
 
-/** The session reaches `bw` only through its environment. */
 export async function unlocked() {
   if (session) return session
 
@@ -82,10 +80,7 @@ export async function fromBitwarden(item: string) {
 
 const ItemsSchema = z.array(z.looseObject({name: z.string()}))
 
-/**
- * The secret reaches `bw` on its input, never in its arguments, and `bw`'s echo
- * of the item is never printed.
- */
+/** Never pass the secret as an argument or print `bw`'s echo of the item. */
 export async function toBitwarden(item: string, notes: string) {
   const env = await unlocked()
 

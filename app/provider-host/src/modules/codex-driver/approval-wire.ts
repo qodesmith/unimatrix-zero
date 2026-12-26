@@ -22,7 +22,6 @@ function serverRequest<M extends ServerRequest['method'], P extends z.ZodType>(
   })
 }
 
-/** A string, so a kind a later Codex adds reads as no read. */
 const CommandActionSchema = z.looseObject({type: z.string()})
 
 export const READ_ACTIONS: readonly string[] = [
@@ -78,7 +77,6 @@ export const ApprovalRequestSchema = z.discriminatedUnion('method', [
 
 export type ApprovalRequest = z.infer<typeof ApprovalRequestSchema>
 
-/** Never `acceptForSession`: the app keeps the Tree's grants itself. */
 export function approvalAnswer(request: ApprovalRequest, allowed: boolean) {
   if (request.method === 'mcpServer/elicitation/request') {
     return {

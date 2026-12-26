@@ -9,10 +9,6 @@ import {
 
 import {prompts, replies, trees} from './schema'
 
-/**
- * The `search_fts` index follows this through triggers (`search-index.ts`).
- * `rowid` is its integer key, the one exception to UUIDv7 ids (ADR 0002).
- */
 export const searchDocs = sqliteTable(
   'search_docs',
   {

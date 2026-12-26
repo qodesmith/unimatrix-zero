@@ -67,7 +67,6 @@ export interface LinkingDeps {
   db: Database
   userData: string
   desktop: Pick<Desktop, 'pickFolder'>
-  /** Throws while the app's `git` isn't in place. */
   program: () => string
   putFilesBack: (treeId: string) => void
   queue: <T>(treeId: string, work: () => Promise<T>) => Promise<T>
@@ -187,10 +186,6 @@ async function moveInto(
   }
 }
 
-/**
- * The folder's own `.git` is never written: the store and its indexes are the
- * app's.
- */
 export function createLinking(deps: LinkingDeps) {
   const {db, userData, program} = deps
 
@@ -322,7 +317,6 @@ export function createLinking(deps: LinkingDeps) {
     }
   }
 
-  /** `kept` is what the folder held before files were brought in, if any were. */
   async function undoLink(
     treeId: string,
     row: {id: string; folder: string},

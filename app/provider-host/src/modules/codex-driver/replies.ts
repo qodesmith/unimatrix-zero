@@ -143,8 +143,6 @@ export function createReplyMapper(
   let last: string | null = null
   let retryErrorInfo: unknown
 
-  // After a lost connection, `codex` starts the message over as a new one and
-  // never finishes the old, at times without notifying that it retried.
   function dropUnfinished() {
     const message = last === null ? undefined : messages.get(last)
 
@@ -265,8 +263,6 @@ export function createReplyMapper(
     return message.success ? onMessage(message.data.id, message.data.text) : []
   }
 
-  // Codex sends no `item/completed` for a command its Sandbox refused, yet the
-  // turn completes.
   function failUnfinished(turn: CodexTurn): ContentEvent[] {
     if (turn.status !== 'completed') return []
 
@@ -367,8 +363,6 @@ export function createReplyMapper(
       ]
     },
 
-    // Codex sends no `item/completed` for an edit whose approval request a
-    // Stop dropped. A cut-off edit may have changed its files; this one didn't.
     neverAllowed(edits: string[]): ContentEvent[] {
       return failEach(edits, NEVER_ALLOWED)
     },
@@ -410,11 +404,6 @@ export function createReplyMapper(
 
 type ReplyMapper = ReturnType<typeof createReplyMapper>
 
-/**
- * MXC refuses a command let out of the Sandbox while a drive is empty, and
- * Codex never finishes it (ADR 0018). A Reply tells that once, its Subagents
- * included.
- */
 export function createOutsideSandboxTelling(
   replyIds: ReplyIds,
   sandbox: SandboxAvailability

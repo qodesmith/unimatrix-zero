@@ -58,7 +58,6 @@ export interface ArchivesDeps {
 
 export type Archives = ReturnType<typeof createArchives>
 
-/** `saving` would blame the place picked for a Tree’s own files. */
 async function savingArchive(write: () => Promise<void>) {
   try {
     await saving('Archive', write)
@@ -83,7 +82,6 @@ function day(at: Date) {
   return `${at.getFullYear()}-${month}-${date}`
 }
 
-/** Never sign-ins or tokens. */
 function appDataEntries({settings, systemPrompts, themes}: ArchivesDeps) {
   return [
     jsonEntry(ARCHIVE_PATHS.settings, settings.read()),
@@ -244,7 +242,6 @@ export function createArchives(deps: ArchivesDeps) {
         throw new Error('Wait for the Reply to finish, then archive.')
       }
 
-      // Taken while nothing streams, so no session holds more than its Tree knows.
       const view = openReadView(deps.db)
 
       try {

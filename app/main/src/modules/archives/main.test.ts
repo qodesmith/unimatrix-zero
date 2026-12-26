@@ -138,7 +138,6 @@ beforeEach(() => {
   })
 })
 
-/** Git writes objects read-only, and Windows won't delete a read-only file. */
 function removeWritable(folder: string) {
   const entries = fs.readdirSync(folder, {recursive: true, withFileTypes: true})
 
@@ -296,7 +295,6 @@ function checkpointAfterWrite(treeId: string) {
     .where(eq(schema.trees.id, treeId))
     .run()
 
-  // A reader still open keeps this write's frames, so the log can't be emptied.
   return db.$client.prepare('PRAGMA wal_checkpoint(TRUNCATE)').get()
 }
 

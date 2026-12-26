@@ -39,13 +39,8 @@ export interface ProviderDriver {
   ): Promise<SandboxAvailability>
   onSandboxProbed(listener: (probed: SandboxProbed) => void): void
   smallestModel(): Promise<string | null>
-  /**
-   * Reports through `onUsage`, and rejects when the read fails. Unless the user
-   * `asked`, a driver may skip a read that would start a vendor program.
-   */
   readUsage(vendorProgram: SignInRequest, asked: boolean): Promise<void>
   onUsage(listener: (report: UsageReport) => void): void
-  /** Ends with `RUN_FINISHED`, even after `stop`. */
   startReply(request: ReplyRequest): AsyncIterable<StartReplyEvent>
   stop(replyId: string): Promise<void>
   answerApproval(approvalId: string, answer: ApprovalAnswer): Promise<void>
@@ -53,27 +48,15 @@ export interface ProviderDriver {
     session: SessionRef
     atMessageId: string
   }): Promise<SessionRef>
-  /**
-   * True once the session no longer holds `dropFrom`; false when the cut waits
-   * for the next Reply.
-   */
   cutSession(input: {
     session: DeletionCut
     subagentIds: string[]
     vendorProgram: SignInRequest
   }): Promise<boolean>
-  /**
-   * Best-effort, through the vendor's official API: skips a session it no
-   * longer has or won't delete yet. Never touches the app's copy.
-   */
   deleteSessions(input: {
     sessionIds: string[]
     vendorProgram: SignInRequest
   }): Promise<void>
-  /**
-   * The app's copy of each session was replaced: the next Reply resumes from
-   * it, not from the vendor program's. Skips a session a Reply is writing now.
-   */
   forgetSessions(input: {
     sessionIds: string[]
     vendorProgram: SignInRequest

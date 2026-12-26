@@ -44,13 +44,9 @@ export const ReportErrorSchema = DiagnosticEntrySchema.pick({
 
 export type ReportError = z.infer<typeof ReportErrorSchema>
 
-/**
- * Never a message, a name, a path or a Setting's free text: only `description`
- * is free text, which the user wrote (ADR 0017).
- */
+/** Published: no message, name, path or Setting's free text (ADR 0017). */
 export const ReportSchema = z
   .strictObject({
-    /** Made for this Report alone, never reused. */
     id: z.uuid(),
     ...AboutSchema.shape,
     shellGeneration: z.int().positive().nullable(),
@@ -88,7 +84,6 @@ function titleDetail(error: ReportError): string {
   return detail.slice(0, TITLE_DETAIL_MAX_LENGTH)
 }
 
-/** The token has no colon, which GitHub's search would read as a qualifier. */
 export function reportTitle({group, error}: Report): string {
   if (error === null) return `${group}: a Report with no error`
 

@@ -1,12 +1,8 @@
-/**
- * Splits words as the index's `unicode61` tokenizer does, so a word marked on
- * screen is one the index matched.
- */
+/** Must split words as the index's `unicode61` tokenizer does. */
 const NOT_WORD = /[^\p{L}\p{N}\p{Co}]+/u
 
 const NOT_WORD_BEFORE = '(?<![\\p{L}\\p{N}\\p{Co}])'
 
-/** The index splits Chinese and Japanese into no words, so these scan instead. */
 const NO_SPACES_SCRIPT =
   /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u
 
@@ -87,7 +83,7 @@ function merged(ranges: MatchRange[]) {
   return out
 }
 
-/** Lowercases only A to Z, as `LIKE` does, so offsets stay the same. */
+/** Only A to Z: `toLowerCase` on the whole text can shift offsets. */
 function asciiLowered(text: string) {
   return text.replaceAll(/[A-Z]/gu, char => char.toLowerCase())
 }

@@ -20,7 +20,6 @@ export function createAsksFolder(
   {asks, now, wait, recordError}: AsksFolderDeps,
   onAsk: (name: string) => void
 ) {
-  /** An answered ask's folder stays until its client removes it. */
   const seen = new Set<string>()
   let ended = false
   let watcher: fs.FSWatcher | null = null
@@ -31,7 +30,6 @@ export function createAsksFolder(
     watcher?.close()
   }
 
-  /** With no asks folder, a waiting client and every later one ends. */
   function giveUp() {
     end()
 
@@ -68,10 +66,7 @@ export function createAsksFolder(
     }
   }
 
-  /**
-   * On macOS a new watch misses what happens before it is live, a deleted
-   * folder included, so this looks until the watch reports its first change.
-   */
+  /** A new macOS watch misses early changes, so look until it reports one. */
   function watch() {
     let heard = false
 
@@ -99,10 +94,7 @@ export function createAsksFolder(
     void lookUntilHeard()
   }
 
-  /**
-   * Linux's asks folder is in the shared `/tmp`, so another user can make one
-   * where ours was, and an ask in it would raise a card.
-   */
+  /** On Linux this is in shared `/tmp`, where another user could plant one. */
   function makeOrKeep() {
     try {
       fs.mkdirSync(asks, {mode: 0o700})

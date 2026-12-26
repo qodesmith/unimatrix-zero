@@ -51,7 +51,6 @@ interface RemovalDeps {
   staging: ReadonlySet<string>
 }
 
-/** Never a Linked folder, which is the user's own. */
 export function workingCopiesOf(
   db: Database,
   userData: string,
@@ -67,7 +66,6 @@ export function workingCopiesOf(
     .map(row => folderOf(userData, row))
 }
 
-/** Git writes objects read-only, and Windows won't delete a read-only file. */
 export async function removeAll(folder: string) {
   if (process.platform === 'win32' && fs.existsSync(folder)) {
     const entries = await fs.promises.readdir(folder, {
@@ -87,10 +85,6 @@ export async function removeAll(folder: string) {
   await fs.promises.rm(folder, {recursive: true, force: true})
 }
 
-/**
- * Call from inside the Tree's queue. Never a Linked folder: the app refuses to
- * link one inside its own.
- */
 async function removeTreeFolders(userData: string, treeId: string) {
   for (const folder of [
     ...Object.values(treeFoldersOf(userData, treeId)),
@@ -125,10 +119,7 @@ async function deleteRefs(git: Git, store: string, refs: string[]) {
   )
 }
 
-/**
- * Git doesn't count a Working copy's index as reachable, so a gc could drop
- * blobs only it names: a ref to each index's tree keeps them.
- */
+/** Git gc ignores Working copies' indexes, so temporary refs keep their blobs. */
 async function collectGarbage(git: Git, store: string) {
   try {
     for (const [at, id] of indexedWorkingCopies(store).entries()) {
@@ -193,7 +184,6 @@ export function createRemoval({
     ).catch(caught => report(errorOf(caught)))
   }
 
-  /** A gc keeps the newest objects of refs just dropped: a later one frees them. */
   async function collect(treeId: string) {
     const startedAt = Date.now()
     collectedAt.set(treeId, startedAt)
@@ -259,7 +249,6 @@ export function createRemoval({
       ({ref, commit}) => !inTurns(live, ref) && !named.has(commit)
     )
 
-    // A gc that fails, as on a full disk, still frees the large files.
     try {
       if (gone.length > 0) {
         await deleteRefs(
@@ -282,7 +271,6 @@ export function createRemoval({
       await queue(treeId, async () => removeTreeFolders(userData, treeId))
     },
 
-    /** Also runs a gc an earlier run quit before, even when no ref is gone. */
     async dropGoneSnapshots(treeId: string) {
       await queue(treeId, async () =>
         unlessGitMissing(async () => dropGoneSnapshots(treeId), undefined)
@@ -337,7 +325,7 @@ export function createRemoval({
       )
     },
 
-    /** Read before the rows: a new Tree's row comes before its folders. */
+    /** Read folders before rows, or a Tree created in between loses its files. */
     async removeFoldersWithoutTree() {
       const found = [
         ...namesIn(treesFolderOf(userData)).map(name => ({

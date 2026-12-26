@@ -59,7 +59,6 @@ export function tagsIn(source: string) {
   return [...source.matchAll(TAG)].map(([, id = '']) => id)
 }
 
-/** The id an entry's Check names, null for a reason, or '' for neither. */
 export function liveCheckOf(entry: Entry) {
   const check = entry.fields.Check ?? ''
 

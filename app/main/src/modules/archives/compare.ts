@@ -71,10 +71,6 @@ function countMissing(from: Set<string>, other: Set<string>) {
   return [...from].filter(id => !other.has(id)).length
 }
 
-/**
- * A Tree whose files or Attachments the Archive can bring back is never the
- * same, even when its Turns are.
- */
 export function compareTrees(
   db: Reader,
   archived: ArchivedTree[],

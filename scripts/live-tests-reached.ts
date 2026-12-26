@@ -1,4 +1,3 @@
-// Runs under Electron as Node, as Vitest does: call it through `liveTestsReached`.
 import type {Reached} from './changes-since.ts'
 
 import path from 'node:path'
@@ -15,8 +14,6 @@ async function liveTestsImporting(file: string) {
       project: ['node'],
       reporters: [],
       related: [path.join(root, file)],
-      // Vitest's default re-runs every test on any `package.json` or Vite
-      // config change; the gate's own rules already cover those.
       forceRerunTriggers: [],
     },
     {},

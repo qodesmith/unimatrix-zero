@@ -29,10 +29,6 @@ interface Cut {
   toolCalls: string[]
 }
 
-/**
- * Not in the SDK's types: how `claude` ends a message cut off mid-stream, on
- * the `stream_event` beside its `message_stop`.
- */
 const AbandonedStopSchema = z.looseObject({
   abandoned_blocks: z.looseObject({
     from_block_index: z.number().int().nonnegative(),
@@ -127,7 +123,6 @@ export function createReplyMapper(ids: ReplyIds, workingCopy: string) {
     const {event} = message
 
     if (event.type === 'message_start') {
-      // A message that never stopped was cut off and is being sent again.
       const cut = messageOpen ? cutFrom(0, atMessageStart) : atCut
       const resent = cut === null ? [] : cutBack(cut)
       messageOpen = true
@@ -233,7 +228,6 @@ export function createReplyMapper(ids: ReplyIds, workingCopy: string) {
     )
   }
 
-  /** A streamed call's input is whole only here, in its finished message. */
   function editsNotVersioned(content: AssistantPart[]): ContentEvent[] {
     return content.flatMap(part => {
       if (part.type !== 'tool_use' || !toolCalls.has(part.id)) return []
@@ -346,8 +340,7 @@ export function createReplyMapper(ids: ReplyIds, workingCopy: string) {
       const contextWindow = contextWindowOf(result.modelUsage)
       const windowField = contextWindow === undefined ? {} : {contextWindow}
 
-      // A stopped turn’s result comes with either subtype and either
-      // `is_error`, partial text or not; only `terminal_reason` tells.
+      // On a stop, `subtype` and `is_error` vary; only `terminal_reason` tells.
       if (
         result.terminal_reason === 'aborted_streaming' ||
         result.terminal_reason === 'aborted_tools'

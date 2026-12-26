@@ -16,10 +16,6 @@ interface EscapeStops {
   chatEnd: Reply | null
 }
 
-/**
- * Captures Esc before the slideout closes on it. Says whether Esc would stop a
- * Reply now.
- */
 export function useEscapeStops({
   treeId,
   index,

@@ -23,7 +23,6 @@ if (folder === undefined || !isProgram(folder)) {
 const root = path.resolve(import.meta.dirname, '..')
 const source = path.join(root, 'shell', folder)
 
-// Not `shell/dist`, which the shell's own build empties.
 const out = path.join(source, 'dist')
 
 const pinned = /^go (\S+)$/m.exec(
@@ -38,7 +37,6 @@ const install = `Install Go ${pinned} from https://go.dev/dl/ and put its bin fo
 
 const go = Bun.which('go') ?? fail(`go isn't on PATH. ${install}`)
 
-// `local`, so go never fetches another version in place of the one checked.
 const env = {
   ...process.env,
   GOTOOLCHAIN: 'local',
@@ -66,7 +64,6 @@ for (const [target, arch] of Object.entries(GOARCH)) {
     [
       'build',
       '-trimpath',
-      // Otherwise go stamps the commit, and a changed file, into the program.
       '-buildvcs=false',
       '-ldflags=-s -w -buildid=',
       '-o',

@@ -120,7 +120,6 @@ export function createUserEdits({
 
     const prompt = promptOf(db, replyId)
 
-    // A failed Snapshot's writes can't be told from the user's.
     if (from === undefined || !prompt) return
 
     try {
@@ -144,10 +143,6 @@ export function createUserEdits({
     }
   }
 
-  /**
-   * Queued after the Snapshot of `afterReply`. A copy filled from
-   * `row.handEdits` holds those, and they are the User edit.
-   */
   async function userEditBefore(
     row: WorkingCopyRow,
     {treeId, replyId}: Claim,
@@ -177,10 +172,6 @@ interface UserEdit {
   files: ChangedFile[]
 }
 
-/**
- * Two User edits as one, each file's change counted from before the first.
- * A failed Reply's writes between them can hide whether a file was there.
- */
 function joined(before: ChangedFile[], after: ChangedFile[]) {
   const files = new Map(before.map(file => [file.path, file]))
 

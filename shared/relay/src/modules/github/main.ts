@@ -8,7 +8,6 @@ export type Fetch = typeof globalThis.fetch
 
 export interface GitHubApp {
   appId: string
-  /** PKCS#8 PEM. GitHub hands out PKCS#1, which the README converts. */
   privateKey: string
   installationId: string
   repo: string

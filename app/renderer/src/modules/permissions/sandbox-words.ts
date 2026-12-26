@@ -34,7 +34,6 @@ function nextSteps(found: readonly Unsandboxed[]) {
   })
 }
 
-/** Plain words only: the reason picks the words, and is never named (ADR 0018). */
 export function sandboxLine(found: readonly Unsandboxed[]) {
   if (found.length === 0) return null
 
@@ -60,7 +59,6 @@ export function sandboxNoticeFor(
   }
 }
 
-/** Says no more than both Providers keep to with the Sandbox off. */
 export function stillAsks(mode: SandboxMode) {
   switch (mode) {
     case 'auto':

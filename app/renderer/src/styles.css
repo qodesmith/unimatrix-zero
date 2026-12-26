@@ -11,7 +11,6 @@
 
 @custom-variant dark (&:where([data-mode='dark'], [data-mode='dark'] *));
 
-/* Spacing stays in pixels, so the font size Setting grows text, not the layout. */
 @theme {
   --spacing: 4px;
 }
@@ -108,7 +107,6 @@
   z-index: 1000 !important;
 }
 
-/* Edges jump when orientation switches, so they hide until the Turns arrive. */
 @media (prefers-reduced-motion: no-preference) {
   .canvas-switching .react-flow__node {
     transition: transform var(--transition-duration-slide) var(--ease-slide);
@@ -122,13 +120,11 @@
   transition: none;
 }
 
-/* Opacity, not visibility: React Flow marks each measured node visible, which
-   overrides a hidden parent. */
+/* Opacity, not visibility: React Flow marks each measured node visible. */
 .canvas-fitting .react-flow__viewport {
   opacity: 0;
 }
 
-/* The canvas's `search-marks.ts` registers this name. */
 ::highlight(search-match) {
   background-color: color-mix(in oklab, var(--primary) 25%, transparent);
 }

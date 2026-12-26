@@ -1,9 +1,6 @@
 import {z} from 'zod'
 
-/**
- * A shell runs bundles released long after it, so these never change (ADR
- * 0007).
- */
+/** Never change these: shipped shells run newer bundles. */
 export const SHELL_EVENTS = {
   takeLaunch: 'uz:take-launch',
   takeOpenedFiles: 'uz:take-opened-files',
@@ -21,7 +18,6 @@ export type Launch = z.infer<typeof LaunchSchema>
 
 export const MigratingSchema = z.object({
   file: z.string(),
-  /** Null when the database was new, so putting it back deletes it. */
   backup: z.string().nullable(),
 })
 

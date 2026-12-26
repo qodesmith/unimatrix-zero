@@ -79,7 +79,6 @@ function AskingCard({
 
   const command = useCommand()
   const serverName = useMcpServerName()
-  // Stays held once main takes the answer, until APPROVAL_RESOLVED replaces the card.
   const [answering, setAnswering] = useState(false)
   const asksPassword = action.kind === 'command' && action.asksAdminPassword
   // The only place the password is kept, and only until it is sent.
@@ -108,7 +107,6 @@ function AskingCard({
       size="sm"
       role="group"
       aria-label="Approval card"
-      // Inset: the Reply's scroll box clips a ring drawn outside the card.
       className="ring-0 inset-ring inset-ring-primary/50"
     >
       <CardHeader>
