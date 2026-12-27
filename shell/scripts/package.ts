@@ -179,7 +179,6 @@ const config: Configuration = {
   files: ['package.json', 'dist/**/*', '!dist/**/*.map'],
   asar: true,
   extraResources: [{from: builtIn, to: 'bundle'}],
-  // No version: the download page and `install.sh` link this exact name.
   artifactName: `${LINUX_BINARY}-\${os}-\${arch}.\${ext}`,
   afterPack,
   fileAssociations: [
@@ -192,7 +191,6 @@ const config: Configuration = {
     },
   ],
   mac: {
-    // A hardened app signed ad hoc can't load Electron's own frameworks.
     identity: '-',
     hardenedRuntime: false,
     category: 'public.app-category.productivity',

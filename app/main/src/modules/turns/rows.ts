@@ -350,7 +350,6 @@ function attemptCut(db: Database, row: ReplyRow) {
   return prompt ? cutBelow(db, row.treeId, prompt, [row]) : null
 }
 
-/** Keeps `sessionPromptId`: a Retry that fails early still has to cut there. */
 export function resetReply(
   db: Database,
   replyId: string,

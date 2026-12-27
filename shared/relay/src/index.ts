@@ -5,7 +5,6 @@ import {handleReport} from '#modules/relay/main'
 async function send(
   ...[input, init]: Parameters<typeof globalThis.fetch>
 ): Promise<Response> {
-  // Called bare: Workers refuse a `fetch` whose `this` isn't the global.
   return fetch(input, init)
 }
 

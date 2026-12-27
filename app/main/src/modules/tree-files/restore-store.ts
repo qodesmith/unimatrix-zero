@@ -21,7 +21,6 @@ import {isLocked, onceUnlocked} from './locked'
 import {removeAll} from './removal'
 import {makeStore, storeExists} from './store'
 
-/** Not a repository, so git reads no config from beside an untrusted bundle. */
 const NO_STORE = '/dev/null'
 
 const OWN_REF = /^refs\/uz\/[\w./-]+$/u
@@ -65,7 +64,6 @@ async function headerOf(bundle: string) {
     lines.close()
     input.destroy()
 
-    // Windows can't remove the bundle's folder while the file is still open.
     if (!input.closed) await once(input, 'close')
   }
 
@@ -142,7 +140,6 @@ async function moveLargeFile(store: string, file: string) {
   }
 }
 
-/** Marker last: without it, a cut-short removal puts partial old files back. */
 async function removeAside(aside: string) {
   for (const name of namesIn(aside)) {
     if (name !== REPLACED_MARKER) await removeAll(path.join(aside, name))

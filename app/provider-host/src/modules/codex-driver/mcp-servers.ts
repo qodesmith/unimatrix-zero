@@ -25,7 +25,6 @@ export function codexTakes({transport}: McpServerConfig) {
   return serverConfigOf(transport) !== null
 }
 
-// A whole `mcp_servers` table would replace the one in `config.toml`.
 export function mcpConfigOf(servers: McpServerConfig[]) {
   return Object.fromEntries(
     servers.flatMap(({id, transport}) => {

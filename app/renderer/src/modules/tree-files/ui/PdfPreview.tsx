@@ -51,7 +51,7 @@ function Page({pdf, number, width}: PageProps) {
     const drawing = new AbortController()
 
     pdf.drawPage(number, element, width, drawing.signal).catch(() => {
-      // A canceled draw, or a page pdf.js can't draw: it stays blank.
+      // Stays blank.
     })
 
     return () => drawing.abort()

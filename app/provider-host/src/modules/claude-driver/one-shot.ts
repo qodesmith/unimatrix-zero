@@ -52,7 +52,6 @@ async function resultOf(running: Running, onText: (delta: string) => void) {
   }
 }
 
-/** Killing `claude` early could cut off a token refresh. */
 async function closeOnExit(running: Running) {
   const stuck = new AbortController()
 
@@ -115,7 +114,6 @@ export async function runClaudeOneShot(
         ? forkOptions(deps.store, configDir, fork)
         : {persistSession: false}),
       maxTurns: 1,
-      // Else an `@path` quoted from a Prompt or Reply is read in as a file.
       verbatimPrompts: true,
       includePartialMessages: true,
       model,

@@ -144,7 +144,6 @@ export function createSessions(
     )
   }
 
-  /** With `through`, drops entries with no `uuid`: one can point Claude past it. */
   function load(
     provider: ProviderId,
     key: SessionKey,

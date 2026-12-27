@@ -133,7 +133,6 @@ export function removeTreeLinks(links: string, treeId: string) {
   remove(treeLinksOf(links, treeId))
 }
 
-/** Read before the rows: a new Tree's row comes before its folder. */
 export function removeLinksWithoutTree(db: Database, links: string) {
   const names = namesIn(links)
 

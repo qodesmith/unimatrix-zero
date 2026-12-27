@@ -19,7 +19,6 @@ export const MCP_SIGN_IN_TIMEOUT_MS = 10 * 60 * 1000
 
 export const POLL_MS = 500
 
-/** After a 401, `claude` skips the server for 15 min, even with new tokens. */
 const NEEDS_AUTH_CACHE = 'mcp-needs-auth-cache.json'
 
 const TIMED_OUT = 'The sign-in took too long. Try again.'

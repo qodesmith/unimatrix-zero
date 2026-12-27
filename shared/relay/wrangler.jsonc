@@ -12,7 +12,6 @@
     },
   ],
 
-  // Logs, traces and Logpush can capture the client address: keep all off.
   "observability": {
     "enabled": false,
     "logs": {"enabled": false, "invocation_logs": false},

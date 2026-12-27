@@ -40,7 +40,6 @@ function refusedHop(requested: URL, next: URL) {
   return new Error('The image moved to an address that is not a web address.')
 }
 
-/** Not `redirect: 'follow'`: it would request each hop unchecked. */
 async function follow(
   fetch: typeof globalThis.fetch,
   url: string,

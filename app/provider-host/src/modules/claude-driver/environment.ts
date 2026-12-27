@@ -1,6 +1,5 @@
 import {vendorEnvironment} from '#modules/vendor-environment/main'
 
-/** The SDK resumes from a temp folder, where a Mac `claude` isn't signed in. */
 export function claudeEnvironment(base: NodeJS.ProcessEnv, configDir: string) {
   return {
     ...vendorEnvironment(base),
@@ -10,7 +9,6 @@ export function claudeEnvironment(base: NodeJS.ProcessEnv, configDir: string) {
   }
 }
 
-/** `claude` reads a usage-limit wait of `0` as no cap, so the cap is 1 ms. */
 export function claudeReplyEnvironment(
   base: NodeJS.ProcessEnv,
   configDir: string

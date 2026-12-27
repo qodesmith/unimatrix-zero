@@ -29,7 +29,6 @@ function AskingCard({
   const {command: adminCommand, asksPassword} = ask
   const command = useCommand()
   const formId = useId()
-  // The only place the password is kept, and only until it is sent.
   const [password, setPassword] = useState('')
   const [answering, setAnswering] = useState(false)
 

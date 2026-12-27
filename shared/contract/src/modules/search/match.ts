@@ -1,4 +1,3 @@
-/** Must split words as the index's `unicode61` tokenizer does. */
 const NOT_WORD = /[^\p{L}\p{N}\p{Co}]+/u
 
 const NOT_WORD_BEFORE = '(?<![\\p{L}\\p{N}\\p{Co}])'
@@ -83,7 +82,6 @@ function merged(ranges: MatchRange[]) {
   return out
 }
 
-/** Only A to Z: `toLowerCase` on the whole text can shift offsets. */
 function asciiLowered(text: string) {
   return text.replaceAll(/[A-Z]/gu, char => char.toLowerCase())
 }

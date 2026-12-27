@@ -122,11 +122,9 @@ export function replyOptions(
     },
     strictMcpConfig: !request.tools.claudeConnectors,
     mcpServers: mcpServersOf(request.mcpServers),
-    // Else a Prompt such as `/compact` is run as a `claude` command.
     verbatimPrompts: true,
     includePartialMessages: true,
     thinking: {type: 'adaptive', display: 'summarized'},
-    // Without `snapshot: false`, a resume keeps the session's first prompt.
     systemPrompt: {
       type: 'preset',
       preset: 'claude_code',

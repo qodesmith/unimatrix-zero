@@ -54,7 +54,6 @@ function withoutRawHtml(): NonNullable<StreamdownProps['rehypePlugins']> {
 
 export const rehypePlugins = withoutRawHtml()
 
-/** Math runs after the sanitizer: only `trust: false` guards KaTeX's output. */
 const math: MathPlugin = {
   name: 'katex',
   type: 'math',
@@ -99,7 +98,6 @@ export function loadedMermaid() {
   return createMermaid
 }
 
-/** Mermaid's color parser reads opaque colors only. */
 export function mermaidConfig({set, tokens}: ShownTheme): MermaidConfig {
   const fontFamily = fontStack(tokens.font)
 
@@ -133,12 +131,10 @@ export function mermaidConfig({set, tokens}: ShownTheme): MermaidConfig {
 
 const IMAGE_NODE = /@\{[^}]*\bimg\s*:/u
 
-/** Mermaid's image shape fetches its URL on draw, even in strict mode. */
 function withoutImages(plugin: DiagramPlugin): DiagramPlugin {
   return {
     ...plugin,
     getMermaid(config) {
-      // Mermaid is one shared instance: without a config it keeps the last Theme.
       const instance = plugin.getMermaid(config ?? {})
 
       return {

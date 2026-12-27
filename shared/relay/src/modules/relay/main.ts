@@ -40,7 +40,6 @@ function answer(issue: number, status: number): Response {
   return Response.json(RelayAnswerSchema.parse({issue}), {status})
 }
 
-/** Never log or keep anything, the sender's address above all (ADR 0017). */
 export async function handleReport(
   request: Request,
   deps: RelayDeps

@@ -145,7 +145,6 @@ export function createTurnAsking({
     return toolCalls.has(toolCallId) ? {toolCallId} : {}
   }
 
-  // Once allowed, Codex writes even in a folder the profile denies.
   function editCard(itemId: string): Card | null {
     if (offLimitsChanges.has(itemId)) return null
 

@@ -22,7 +22,6 @@ const APP = {
 
 const {values} = parseArgs({options: {bundle: {type: 'string'}}})
 
-// Left to the default, a signal skips the `exit` handler that closes the app.
 process.on('SIGINT', () => process.exit(130))
 
 process.on('SIGTERM', () => process.exit(143))

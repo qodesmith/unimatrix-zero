@@ -179,7 +179,6 @@ export function calledAs({name, namespace}: NamedSkill) {
   return namespace === null ? name : `${namespace}:${name}`
 }
 
-/** Lowercased: a case-insensitive disk can't hold both `Foo` and `foo`. */
 export function clashKeys(skill: NamedSkill) {
   const onClaude =
     skill.namespace === null

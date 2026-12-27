@@ -6,7 +6,6 @@ export interface MachineEvent {
   type: string
 }
 
-/** Never mutate the state: a mutated one returned reads as unchanged. */
 export type Transitions<S extends MachineState, E extends MachineEvent> = {
   [K in S['status']]: {
     [T in E['type']]?: (

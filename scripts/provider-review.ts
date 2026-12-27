@@ -106,7 +106,6 @@ async function attempt(
       '--output-format',
       'json',
       '--json-schema',
-      // claude rejects Zod's default $schema, draft 2020-12.
       JSON.stringify(z.toJSONSchema(Answer, {target: 'draft-07'})),
       '--tools',
       'Read,Grep,Glob,Bash',

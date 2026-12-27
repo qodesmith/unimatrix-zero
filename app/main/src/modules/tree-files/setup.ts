@@ -42,7 +42,6 @@ function tail(output: string) {
     : trimmed
 }
 
-/** Needs `spawn`: `execFile` drops `detached`, so its children would live on. */
 function stopAll(platform: NodeJS.Platform, shell: ChildProcess) {
   const {pid} = shell
 
@@ -62,7 +61,7 @@ function stopAll(platform: NodeJS.Platform, shell: ChildProcess) {
   try {
     process.kill(-pid, 'SIGKILL')
   } catch {
-    // The group already exited.
+    // Already exited.
   }
 }
 

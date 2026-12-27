@@ -58,7 +58,6 @@ function startWindows(
   {builds, arch}: {builds: string; arch: string}
 ) {
   const pipe = String.raw`\\.\pipe\uz-admin-${randomUUID()}`
-  // Elevate only the shipped copy: the AI's commands can replace the other.
   const shipped = shippedAdminExe(builds, arch)
 
   writeWindowsAdmin(folder, shipped, pipe)

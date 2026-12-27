@@ -58,7 +58,6 @@ export async function readPdf(
   assets?: PdfAssets
 ): Promise<PdfReading> {
   const task = getDocument({
-    // A copy: pdf.js transfers `data`, which would empty the caller's bytes.
     data: bytes.slice(),
     ...assets,
     cMapPacked: true,

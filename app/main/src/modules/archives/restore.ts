@@ -356,7 +356,6 @@ export function createRestore(deps: RestoreDeps) {
 
     waitForReply(replacing)
 
-    // Sessions hold absolute attachment paths, so they only fit the same folder.
     const sessions =
       reader.manifest.dataFolder === userData
         ? await readSessions(reader, writing)

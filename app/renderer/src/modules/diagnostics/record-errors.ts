@@ -4,7 +4,6 @@ import {bridge} from '#modules/bridge/main'
 import {openTreeNow} from '#modules/reports/main'
 import {describeError} from '@uz/contract/diagnostics'
 
-/** Drops a failed record: its own error would come back here as another. */
 export function recordErrors(
   target: EventTarget,
   roots: string[],
@@ -15,7 +14,7 @@ export function recordErrors(
     try {
       record(describeError(thrown, roots)).catch(() => undefined)
     } catch {
-      // Dropped, as above.
+      // Dropped.
     }
   }
 

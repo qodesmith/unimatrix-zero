@@ -125,7 +125,6 @@ export function openReadView(db: Database) {
   try {
     client.exec('PRAGMA busy_timeout = 5000')
     client.exec('BEGIN')
-    // `BEGIN` alone fixes nothing: the view is set at the first read.
     client.prepare('SELECT 1 FROM sqlite_master LIMIT 1').get()
   } catch (error) {
     client.close()
@@ -153,7 +152,6 @@ function appliedMigrations(client: DatabaseSync): string[] {
     .map(row => String(row.name))
 }
 
-/** `foreign_keys` is a no-op in a transaction; on, a rebuild deletes child rows. */
 function runGuarded(
   client: DatabaseSync,
   run: () => void,

@@ -131,7 +131,6 @@ const ShellReleaseSchema = z.object({
   files: z.record(z.string().min(1), Sha256Schema),
 })
 
-/** Never strict: older bundles must read newer manifests. */
 export const SignedManifestSchema = z.object({
   sequence: z.int().nonnegative(),
   expires: z.iso.datetime({offset: true}),

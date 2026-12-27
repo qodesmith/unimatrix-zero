@@ -120,7 +120,6 @@
   transition: none;
 }
 
-/* Opacity, not visibility: React Flow marks each measured node visible. */
 .canvas-fitting .react-flow__viewport {
   opacity: 0;
 }

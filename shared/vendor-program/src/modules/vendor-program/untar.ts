@@ -117,7 +117,7 @@ export async function untar(
   signal: AbortSignal
 ) {
   const unzipped = pipeline(createReadStream(archive), createGunzip(), () => {
-    // Reading `unzipped` throws the same error.
+    // Reading `unzipped` throws it.
   })
 
   const reader = byteReader(unzipped)

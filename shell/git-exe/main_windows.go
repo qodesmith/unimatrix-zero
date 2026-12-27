@@ -40,8 +40,6 @@ func run() int {
 	cmd.Stdout = os.Stdout
 	cmd.Stderr = os.Stderr
 
-	// Not signal.Ignore: on Windows that leaves Ctrl+C to the default handler,
-	// which ends this process. Caught, it waits for git, which handles it.
 	signal.Notify(make(chan os.Signal, 1), os.Interrupt)
 
 	err = cmd.Run()

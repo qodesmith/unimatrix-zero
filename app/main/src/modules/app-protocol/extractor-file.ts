@@ -34,7 +34,6 @@ const HEADERS = {
   'X-Content-Type-Options': 'nosniff',
 }
 
-/** The only gate: `webRequest` never sees a worker's custom-scheme requests. */
 export function extractorFiles(distDir: string): ExtractorFiles {
   let entries: fs.Dirent[]
 

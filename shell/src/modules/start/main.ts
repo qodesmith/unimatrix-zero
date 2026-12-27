@@ -33,7 +33,6 @@ async function runMain(
   } catch (error) {
     process.stderr.write(`uz-shell: ${info.version} failed: ${String(error)}\n`)
 
-    // The next launch would choose a good bundle again, so don't relaunch.
     const rolledBack =
       info.version !== builtInVersion &&
       readLaunches(bundlesDir)?.trying?.version === info.version

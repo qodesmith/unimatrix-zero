@@ -71,7 +71,6 @@ export function createWindow({
   return window
 }
 
-/** On Wayland a hidden window never paints, so `ready-to-show` never fires. */
 export function showWhenReady(
   window: BrowserWindow,
   platform: NodeJS.Platform
@@ -123,7 +122,6 @@ export function openLink(url: string) {
 }
 
 export function hardenSession(session: Session, allowedOrigins: string[]) {
-  // The CSP and request filter miss WebRTC; this closed-port proxy blocks it.
   void session.setProxy({
     mode: 'fixed_servers',
     proxyRules: 'http://127.0.0.1:9',

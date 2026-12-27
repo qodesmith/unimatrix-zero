@@ -41,7 +41,6 @@ function capped(name: string) {
 }
 
 export function safeName(raw: string, mediaType: AttachmentMediaType) {
-  // `win32` everywhere: it splits on both separators.
   const name = path.win32
     .basename(raw.trim())
     .replaceAll(CONTROL_CHARACTERS, '')

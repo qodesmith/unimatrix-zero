@@ -31,7 +31,6 @@ export function targetOf(session: Exclude<ReplySession, {type: 'continue'}>) {
     : session.messageId
 }
 
-/** Claude can't find an entry from before a Compaction, except through a fork. */
 export function reaching<Session extends ReplySession>(
   db: Database,
   session: Session,

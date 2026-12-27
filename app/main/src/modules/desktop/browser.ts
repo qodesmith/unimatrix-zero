@@ -17,7 +17,6 @@ async function defaultBrowser(run: RunProgram) {
   }
 }
 
-/** Not `xdg-open`: it opens whatever app handles HTML. */
 export async function openInLinuxBrowser(run: RunProgram, file: string) {
   const browser = await defaultBrowser(run)
 

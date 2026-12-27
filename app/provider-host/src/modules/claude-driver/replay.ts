@@ -144,9 +144,6 @@ const lines = fs.readFileSync(recording, 'utf8')
   .split('\\n').filter(Boolean).map(line => JSON.parse(line))
 const [start, ...steps] = lines
 
-// claude writes a turn's last lines on its own, and the SDK, with a hook or
-// canUseTool, closes the input only once they come. A recording can hold them
-// after the next Prompt, which a test that ends sooner never sends.
 function endsLastTurn(step, prompt) {
   const message = step?.kind === 'out' ? step.message : null
   return (message?.type === 'command_lifecycle' && message.command_uuid !== prompt.uuid) ||
@@ -190,7 +187,6 @@ if (resume) {
 save()
 
 ${SETTINGS_CHECK}
-// Ids and the Model, which a replay doesn't compare.
 const NOT_COMPARED = ['--model', '--resume', '--resume-session-at']
 const PROMPT_TEXT = ['systemPrompt', 'appendSystemPrompt']
 
@@ -253,7 +249,6 @@ const renamed = new Map()
 let promptUuid = null
 let at = 0
 
-/** A Prompt sent with a \`uuid\` is stored under it, as \`claude\` does. */
 function rename(entry) {
   if (promptUuid && entry.type === 'user' && entry.uuid) {
     renamed.set(entry.uuid, promptUuid)

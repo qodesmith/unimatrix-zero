@@ -35,7 +35,7 @@ function bestEffort(run: () => void) {
   try {
     run()
   } catch {
-    // The next launch clears what is left.
+    // Best-effort.
   }
 }
 
@@ -92,8 +92,7 @@ export function replaceFolders(
   try {
     fs.writeFileSync(path.join(aside, REPLACED_MARKER), '')
   } catch {
-    // Without it, the old files go back under the new rows if the folder is
-    // still here at the next launch, Prompt or Restore.
+    // Best-effort.
   }
 }
 

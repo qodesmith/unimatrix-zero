@@ -13,7 +13,6 @@ const COPY_ENTRY_FILES = 1000
 
 export type Cloner = (from: string, to: string) => Promise<boolean>
 
-/** Off APFS, `cp -c` silently makes a full copy, so check the volume first. */
 async function isApfs(folder: string) {
   const {stdout} = await run('/sbin/mount', [])
   const real = fs.realpathSync(folder)

@@ -16,7 +16,6 @@ export const INLINE_IMAGES_PER_PROMPT_LIMIT = 80 * MIB
 
 export const INLINE_TEXT_SIZE_LIMIT = 32 * 1024
 
-/** Keep below `claude`'s own limits, past which it silently drops the oldest. */
 export const CLAUDE_MEDIA_BUDGET = {base64Bytes: 20 * MIB, files: 90}
 
 export const ImageMediaTypeSchema = z.enum([

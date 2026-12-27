@@ -50,7 +50,6 @@ func parseSettings(data []byte) (settings, error) {
 	return s, nil
 }
 
-// Splitting and quoting the arguments again could change one.
 func childCommandLine(program, commandLine string) string {
 	return `"` + program + `"` + afterProgramName(commandLine)
 }

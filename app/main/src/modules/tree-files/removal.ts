@@ -325,7 +325,6 @@ export function createRemoval({
       )
     },
 
-    /** Read folders before rows, or a Tree created in between loses its files. */
     async removeFoldersWithoutTree() {
       const found = [
         ...namesIn(treesFolderOf(userData)).map(name => ({

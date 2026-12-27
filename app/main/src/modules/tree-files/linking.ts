@@ -81,7 +81,7 @@ function realFolder(folder: string) {
 
     return real
   } catch {
-    // Gone, a file, or not ours to read: refused below either way.
+    // Refused below.
   }
 
   throw new Error(NOT_A_FOLDER)

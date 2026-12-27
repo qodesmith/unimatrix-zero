@@ -119,7 +119,6 @@ function checkedBundle(
   return info && info.minShell <= generation ? info : null
 }
 
-/** Electron's `fs` sees an `.asar` as a folder; `original-fs`, as a file. */
 function readInfo(asar: string) {
   try {
     return BundleInfoSchema.parse(
