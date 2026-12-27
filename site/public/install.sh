@@ -90,6 +90,16 @@ refuse_open_app() {
   fi
 }
 
+refuse_replacing() {
+  fail "Couldn’t replace the Unimatrix Zero in $folder. Another account on this Mac may have installed it. Drag it to the Trash, then try again."
+}
+
+# The folder an earlier install left is hidden, so Finder has to be told to show it.
+remove_leftover() {
+  rm -rf "$1" 2>/dev/null ||
+    fail "Couldn’t remove $1, which an earlier install left behind. To see it, press Command-Shift-Period in Finder. Drag it to the Trash, then try again."
+}
+
 install_mac() {
   app='Unimatrix Zero.app'
   folder=/Applications
@@ -102,6 +112,11 @@ install_mac() {
 
   refuse_open_app
 
+  # An admin can rename another account's app and then not be able to delete it.
+  if [ -e "$folder/$app" ] && [ ! -w "$folder/$app" ]; then
+    refuse_replacing
+  fi
+
   file=$(mac_file)
   download
 
@@ -112,8 +127,9 @@ install_mac() {
   mounted=1
 
   # Copied beside the old app first, so a full disk never leaves half an app.
-  staged="$folder/.unimatrix-zero-new.app"
-  rm -rf "$staged"
+  new="$folder/.unimatrix-zero-new.app"
+  remove_leftover "$new"
+  staged=$new
   ditto "$work/disk/$app" "$staged" ||
     fail "Couldn’t copy Unimatrix Zero into $folder. Check that the disk has space, then try again."
 
@@ -121,12 +137,10 @@ install_mac() {
   refuse_open_app
 
   if [ -e "$folder/$app" ]; then
-    old="$folder/.unimatrix-zero-old.app"
-    rm -rf "$old"
-    mv "$folder/$app" "$old" 2>/dev/null || {
-      old=
-      fail "Couldn’t replace the Unimatrix Zero in $folder. Another account on this Mac may have installed it. Drag it to the Trash, then try again."
-    }
+    previous="$folder/.unimatrix-zero-old.app"
+    remove_leftover "$previous"
+    mv "$folder/$app" "$previous" 2>/dev/null || refuse_replacing
+    old=$previous
   fi
 
   mv "$staged" "$folder/$app" ||

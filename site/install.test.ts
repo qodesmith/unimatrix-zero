@@ -383,6 +383,43 @@ describe.skipIf(process.platform === 'win32')('install.sh', () => {
     expect(at.read(APP)).toBe('old')
   })
 
+  it('leaves alone an app it could rename but not delete', ({on}) => {
+    const at = on(MAC)
+    at.release({[ARM_MAC]: 'old'})
+    at.install()
+    at.release({[ARM_MAC]: 'new'})
+
+    const app = path.join(at.home, 'Applications/Unimatrix Zero.app')
+    fs.chmodSync(app, 0o555)
+
+    try {
+      expect(at.install()).toMatchObject({
+        status: 1,
+        stderr: `Couldn’t replace the Unimatrix Zero in ${at.home}/Applications. Another account on this Mac may have installed it. Drag it to the Trash, then try again.\n`,
+      })
+      expect(at.read(APP)).toBe('old')
+      expect(at.apps()).toEqual(['Unimatrix Zero.app'])
+    } finally {
+      fs.chmodSync(app, 0o755)
+    }
+  })
+
+  it.for(['.unimatrix-zero-new.app', '.unimatrix-zero-old.app'])(
+    'names the hidden %s when it can’t remove it',
+    (leftover, {on}) => {
+      const at = on(MAC)
+      at.release({[ARM_MAC]: 'old'})
+      at.install()
+      at.breaks('rm', leftover)
+
+      expect(at.install()).toMatchObject({
+        status: 1,
+        stderr: `Couldn’t remove ${at.home}/Applications/${leftover}, which an earlier install left behind. To see it, press Command-Shift-Period in Finder. Drag it to the Trash, then try again.\n`,
+      })
+      expect(at.read(APP)).toBe('old')
+    }
+  )
+
   it('leaves an app opened during the download alone', ({on}) => {
     const at = on(MAC)
     at.release({[ARM_MAC]: 'old'})

@@ -34,7 +34,7 @@ export type Downloads =
   | {status: 'failed'}
 
 export function detectOs(userAgent: string, touchPoints: number): Os | null {
-  if (/Android|CrOS/.test(userAgent)) return null
+  if (userAgent.includes('Android')) return null
 
   if (userAgent.includes('Windows NT')) return 'windows'
 

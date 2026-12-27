@@ -147,4 +147,10 @@ describe('statusText', () => {
   ])('tells a phone what to do next when %o', (downloads, words) => {
     expect(statusText(downloads, null)).toBe(words)
   })
+
+  it('says nothing to a computer whose downloads are ready', () => {
+    expect(
+      statusText({status: 'ready', version: '1.0.0', files: []}, 'mac')
+    ).toBe('')
+  })
 })
