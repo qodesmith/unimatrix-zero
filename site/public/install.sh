@@ -84,6 +84,12 @@ download() {
   fi
 }
 
+refuse_open_app() {
+  if pgrep -xq 'Unimatrix Zero'; then
+    fail 'Unimatrix Zero is open. Quit it, then try again.'
+  fi
+}
+
 install_mac() {
   app='Unimatrix Zero.app'
   folder=/Applications
@@ -94,14 +100,13 @@ install_mac() {
       fail "Couldn’t put Unimatrix Zero into $folder. Check that the disk has space, then try again."
   fi
 
-  if pgrep -xq 'Unimatrix Zero'; then
-    fail 'Unimatrix Zero is open. Quit it, then try again.'
-  fi
+  refuse_open_app
 
   file=$(mac_file)
   download
 
-  mkdir "$work/disk"
+  mkdir "$work/disk" ||
+    fail 'Couldn’t make a temporary folder. Check that the disk has space, then try again.'
   hdiutil attach -quiet -nobrowse -readonly -mountpoint "$work/disk" "$work/$file" ||
     fail 'Couldn’t open the download. Try again.'
   mounted=1
@@ -111,6 +116,9 @@ install_mac() {
   rm -rf "$staged"
   ditto "$work/disk/$app" "$staged" ||
     fail "Couldn’t copy Unimatrix Zero into $folder. Check that the disk has space, then try again."
+
+  # Again, because the download can take minutes.
+  refuse_open_app
 
   if [ -e "$folder/$app" ]; then
     old="$folder/.unimatrix-zero-old.app"
@@ -157,7 +165,7 @@ install_linux() {
     fail "Couldn’t put Unimatrix Zero into $bin. Check that the disk has space, then try again."
   staged=
 
-  cat >"$data/applications/unimatrix-zero.desktop" <<ENTRY
+  cat >"$data/applications/unimatrix-zero.desktop" <<ENTRY || fail "Unimatrix Zero is in $bin, but it couldn’t be added to your apps menu. Check that the disk has space, then try again."
 [Desktop Entry]
 Type=Application
 Name=Unimatrix Zero
@@ -191,7 +199,8 @@ main() {
   mounted=
   staged=
   old=
-  work=$(mktemp -d)
+  work=$(mktemp -d) ||
+    fail 'Couldn’t make a temporary folder. Check that the disk has space, then try again.'
   trap clean_up EXIT
   trap 'exit 130' INT
   trap 'exit 143' TERM

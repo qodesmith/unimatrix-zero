@@ -126,6 +126,12 @@ exec ${pathTo(name) ?? 'false'} "$@"`
       )
     },
 
+    // The download is done once `hdiutil` has run.
+    openWhileDownloading() {
+      fs.rmSync(path.join(root, 'disk'), {force: true})
+      tool('pgrep', `[ -e "${root}/disk" ]`)
+    },
+
     swap(name: string, text: string) {
       fs.writeFileSync(path.join(web, name), text)
     },
@@ -135,7 +141,6 @@ exec ${pathTo(name) ?? 'false'} "$@"`
     },
 
     install() {
-      // Never the real /Applications.
       const script = replaced(
         fs.readFileSync(SCRIPT, 'utf8'),
         'folder=/Applications',
@@ -375,6 +380,71 @@ describe.skipIf(process.platform === 'win32')('install.sh', () => {
       stderr: `Couldn’t replace the Unimatrix Zero in ${at.home}/Applications. Another account on this Mac may have installed it. Drag it to the Trash, then try again.\n`,
     })
     expect(at.read(APP)).toBe('old')
+  })
+
+  it('leaves an app opened during the download alone', ({on}) => {
+    const at = on(MAC)
+    at.release({[ARM_MAC]: 'old'})
+    at.install()
+    at.release({[ARM_MAC]: 'new'})
+    at.openWhileDownloading()
+
+    expect(at.install()).toMatchObject({
+      status: 1,
+      stderr: 'Unimatrix Zero is open. Quit it, then try again.\n',
+    })
+    expect(at.read(APP)).toBe('old')
+    expect(at.apps()).toEqual(['Unimatrix Zero.app'])
+  })
+
+  it('puts the old app back when the new one can’t take its place', ({on}) => {
+    const at = on(MAC)
+    at.release({[ARM_MAC]: 'old'})
+    at.install()
+    at.release({[ARM_MAC]: 'new'})
+    at.breaks('mv', '.unimatrix-zero-new.app')
+
+    expect(at.install()).toMatchObject({
+      status: 1,
+      stderr: `Couldn’t put Unimatrix Zero into ${at.home}/Applications. Try again.\n`,
+    })
+    expect(at.read(APP)).toBe('old')
+    expect(at.apps()).toEqual(['Unimatrix Zero.app'])
+  })
+
+  it.for([
+    ['at the start', 'mktemp', ''],
+    ['for the download to open in', 'mkdir', '/disk'],
+  ] as const)(
+    'says what to do when it can’t make a temporary folder %s',
+    ([, name, argument], {on}) => {
+      const at = on(MAC)
+      at.release({[ARM_MAC]: 'new'})
+      at.breaks(name, argument)
+
+      expect(at.install()).toMatchObject({
+        status: 1,
+        stderr:
+          'Couldn’t make a temporary folder. Check that the disk has space, then try again.\n',
+      })
+    }
+  )
+
+  it('says where the app is when it can’t add it to the menu', ({on}) => {
+    const at = on(UBUNTU)
+    at.release({[LINUX]: APP_IMAGE})
+    fs.mkdirSync(
+      path.join(at.home, '.local/share/applications/unimatrix-zero.desktop'),
+      {recursive: true}
+    )
+
+    const {status, stderr} = at.install()
+
+    expect(status).toBe(1)
+    // The shell's own complaint comes first.
+    expect(stderr).toContain(
+      `Unimatrix Zero is in ${at.home}/.local/bin, but it couldn’t be added to your apps menu. Check that the disk has space, then try again.\n`
+    )
   })
 
   it.for([

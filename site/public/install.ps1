@@ -83,7 +83,7 @@ function Install-UnimatrixZero {
       return
     }
 
-    Write-Host 'Unimatrix Zero is installed. Open it from the Start menu.'
+    Write-Host 'Unimatrix Zero is installed and open. Next time, open it from the Start menu.'
   } catch {
     Write-Warning "Something went wrong, so Unimatrix Zero wasn't installed. Download it from $site instead."
   } finally {

@@ -97,7 +97,7 @@ describe.runIf(process.platform === 'win32')('install.ps1', () => {
     const {output} = await install(listing(fs.readFileSync(INSTALLER)))
 
     expect(output).toContain(
-      'Unimatrix Zero is installed. Open it from the Start menu.'
+      'Unimatrix Zero is installed and open. Next time, open it from the Start menu.'
     )
   })
 
@@ -107,7 +107,7 @@ describe.runIf(process.platform === 'win32')('install.ps1', () => {
     expect(output).toContain(
       "The download doesn't match the file that was released, so nothing was installed. Try again."
     )
-    expect(output).not.toContain('is installed.')
+    expect(output).not.toContain('is installed')
   })
 
   it.each([

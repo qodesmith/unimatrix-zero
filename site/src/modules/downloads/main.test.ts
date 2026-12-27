@@ -63,7 +63,7 @@ describe('readDownloads', () => {
     expect(readDownloads(manifest({files}))).toMatchObject({version: '1.10.0'})
   })
 
-  it('finds every file the page links', () => {
+  it('finds the files the page links, and no others', () => {
     const page = fs.readFileSync(
       path.join(import.meta.dirname, '../../../index.html'),
       'utf8'
@@ -71,12 +71,13 @@ describe('readDownloads', () => {
 
     const linked = Array.from(
       page.matchAll(/data-file="([^"]+)"/g),
-      ([, name]) => expect.objectContaining({name})
+      ([, name]) => name
     )
 
-    expect(readDownloads(manifest({files}))).toMatchObject({
-      files: expect.arrayContaining(linked),
-    })
+    const downloads = readDownloads(manifest({files}))
+    const found = 'files' in downloads ? downloads.files : []
+
+    expect(new Set(found.map(({name}) => name))).toEqual(new Set(linked))
   })
 
   it('links each file at the manifest’s shell release, with its hash', () => {
