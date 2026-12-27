@@ -103,8 +103,10 @@ remove_leftover() {
 install_mac() {
   app='Unimatrix Zero.app'
   folder=/Applications
+  kept=
 
   if [ ! -w "$folder" ]; then
+    [ ! -e "$folder/$app" ] || kept="$folder/$app"
     folder="$HOME/Applications"
     mkdir -p "$folder" ||
       fail "Couldn’t put Unimatrix Zero into $folder. Check that the disk has space, then try again."
@@ -148,6 +150,10 @@ install_mac() {
   staged=
 
   echo "Unimatrix Zero is in $folder. Open it from there, or from Spotlight."
+
+  if [ -n "$kept" ]; then
+    echo "Another copy, which may be older, is still at $kept. Only an administrator of this Mac can remove it."
+  fi
 }
 
 install_linux() {

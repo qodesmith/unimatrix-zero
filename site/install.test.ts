@@ -52,6 +52,7 @@ function computer(kind: Computer) {
   const home = path.join(root, 'home with space')
   const bin = path.join(root, 'bin')
   const web = path.join(root, 'web')
+  const shared = path.join(root, 'shared applications')
 
   for (const folder of [home, bin, web, path.join(root, 'tmp')]) {
     fs.mkdirSync(folder)
@@ -110,6 +111,7 @@ mkdir "$2/Unimatrix Zero.app" && cp "$3" "$2/Unimatrix Zero.app/from"`
 
   return {
     home,
+    shared,
 
     release(files: Record<string, string>) {
       const hashes = Object.fromEntries(
@@ -169,7 +171,7 @@ case "$*" in *"${ending}") kill -INT $PPID ;; esac`
       const script = replaced(
         fs.readFileSync(SCRIPT, 'utf8'),
         'folder=/Applications',
-        `folder="${root}/no-applications"`
+        `folder="${shared}"`
       )
 
       const {status, stdout, stderr} = spawnSync('/bin/sh', {
@@ -257,6 +259,27 @@ describe.skipIf(process.platform === 'win32')('install.sh', () => {
 
     expect(at.install()).toMatchObject({status: 0, stderr: ''})
     expect(at.log('disk').at(-1)).toBe('unmounted')
+  })
+
+  it('names the copy it can’t replace in the shared Applications folder', ({
+    on,
+  }) => {
+    const at = on(MAC)
+    const copy = path.join(at.shared, 'Unimatrix Zero.app')
+    at.release({[ARM_MAC]: 'new'})
+    fs.mkdirSync(copy, {recursive: true})
+    fs.chmodSync(at.shared, 0o555)
+
+    const result = at.install()
+    fs.chmodSync(at.shared, 0o755)
+
+    expect(result).toMatchObject({
+      status: 0,
+      stdout: `Downloading Unimatrix Zero…\nUnimatrix Zero is in ${at.home}/Applications. Open it from there, or from Spotlight.\nAnother copy, which may be older, is still at ${copy}. Only an administrator of this Mac can remove it.\n`,
+      stderr: '',
+    })
+    expect(at.read(APP)).toBe('new')
+    expect(fs.existsSync(copy)).toBe(true)
   })
 
   it('replaces an older app and leaves only the new one', ({on}) => {
