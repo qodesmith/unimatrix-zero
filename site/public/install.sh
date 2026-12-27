@@ -198,14 +198,16 @@ ENTRY
 }
 
 clean_up() {
-  [ -z "$mounted" ] || hdiutil detach -quiet "$work/disk" || true
+  # A cleanup step that fails mustn’t skip the rest or fail a finished install.
+  set +e
+  [ -z "$mounted" ] || hdiutil detach -quiet "$work/disk" || hdiutil detach -quiet -force "$work/disk"
   [ -z "$staged" ] || rm -rf "$staged"
 
   if [ -n "$old" ]; then
     if [ -e "$folder/$app" ]; then rm -rf "$old"; else mv "$old" "$folder/$app"; fi
   fi
 
-  rm -rf "$work"
+  rm -rf "$work" 2>/dev/null
 }
 
 # Called on the last line, so a half-downloaded script runs nothing.

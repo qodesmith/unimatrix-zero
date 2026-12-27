@@ -18,6 +18,7 @@ interface Computer {
   arm64?: boolean
   appOpen?: boolean
   noCurl?: boolean
+  busyImage?: boolean
 }
 
 const SYSTEM_TOOLS =
@@ -32,6 +33,12 @@ function pathTo(tool: string) {
 const MAC = {system: 'Darwin', machine: 'x86_64', arm64: true}
 const UBUNTU = {system: 'Linux', machine: 'x86_64'}
 
+// Until it is forced, the image stays mounted: read-only, so \`rm\` fails in it.
+function detachBusy(log: string) {
+  return `for last; do :; done
+  case "$*" in *-force*) chmod 755 "$last"; echo unmounted >> "${log}" ;; *) chmod 555 "$last"; exit 1 ;; esac`
+}
+
 // A reworded script would otherwise install into the real /Applications.
 function replaced(script: string, from: string, to: string) {
   if (!script.includes(from)) throw new Error(`install.sh has no ${from}`)
@@ -39,7 +46,8 @@ function replaced(script: string, from: string, to: string) {
   return script.replace(from, to)
 }
 
-function computer({system, machine, arm64, appOpen, noCurl}: Computer) {
+function computer(kind: Computer) {
+  const {system, machine, arm64, appOpen, noCurl, busyImage} = kind
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'uz-install-'))
   const home = path.join(root, 'home with space')
   const bin = path.join(root, 'bin')
@@ -91,7 +99,10 @@ esac`
   tool(
     'hdiutil',
     `echo "$1" >> "${root}/disk"
-[ "$1" = attach ] || exit 0
+if [ "$1" = detach ]; then
+  ${busyImage ? detachBusy(`${root}/disk`) : ''}
+  exit 0
+fi
 while [ "$1" != -mountpoint ]; do shift; done
 mkdir "$2/Unimatrix Zero.app" && cp "$3" "$2/Unimatrix Zero.app/from"`
   )
@@ -226,7 +237,11 @@ describe.skipIf(process.platform === 'win32')('install.sh', () => {
       const at = on(kind)
       at.release({[ARM_MAC]: ARM_MAC, [INTEL_MAC]: INTEL_MAC})
 
-      expect(at.install()).toMatchObject({status: 0, stderr: ''})
+      expect(at.install()).toMatchObject({
+        status: 0,
+        stdout: `Downloading Unimatrix Zero…\nUnimatrix Zero is in ${at.home}/Applications. Open it from there, or from Spotlight.\n`,
+        stderr: '',
+      })
       expect(at.read(APP)).toBe(file)
       expect(at.log('fetched')[1]).toBe(
         `https://github.com/qodesmith/unimatrix-zero/releases/download/shell-3/${file}`
@@ -235,6 +250,14 @@ describe.skipIf(process.platform === 'win32')('install.sh', () => {
       expect(at.leftovers()).toEqual([])
     }
   )
+
+  it('finishes cleanly when the disk image is busy', ({on}) => {
+    const at = on({...MAC, busyImage: true})
+    at.release({[ARM_MAC]: 'new'})
+
+    expect(at.install()).toMatchObject({status: 0, stderr: ''})
+    expect(at.log('disk').at(-1)).toBe('unmounted')
+  })
 
   it('replaces an older app and leaves only the new one', ({on}) => {
     const at = on(MAC)
@@ -283,7 +306,12 @@ describe.skipIf(process.platform === 'win32')('install.sh', () => {
       const at = on(kind)
       at.release({[LINUX]: APP_IMAGE})
 
-      expect(at.install()).toMatchObject({status: 0, stderr: ''})
+      expect(at.install()).toMatchObject({
+        status: 0,
+        stdout:
+          'Downloading Unimatrix Zero…\nUnimatrix Zero is installed. Open it from your apps menu.\n',
+        stderr: '',
+      })
 
       const app = path.join(at.home, '.local/bin/unimatrix-zero')
       const share = '.local/share'
