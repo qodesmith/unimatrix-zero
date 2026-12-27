@@ -113,4 +113,7 @@ async function findDownloads(): Promise<Downloads> {
 
 showYourSteps()
 
+// Set here, so that it never shows with JavaScript off.
+element('#status').textContent = 'Finding your download…'
+
 show(await findDownloads())

@@ -90,7 +90,8 @@ install_mac() {
 
   if [ ! -w "$folder" ]; then
     folder="$HOME/Applications"
-    mkdir -p "$folder"
+    mkdir -p "$folder" ||
+      fail "Couldn’t put Unimatrix Zero into $folder. Check that the disk has space, then try again."
   fi
 
   if pgrep -xq 'Unimatrix Zero'; then
@@ -136,7 +137,10 @@ install_linux() {
 
   bin="$HOME/.local/bin"
   data="${XDG_DATA_HOME:-$HOME/.local/share}"
-  mkdir -p "$bin" "$data/applications" "$data/icons" "$data/mime/packages"
+  mkdir -p "$bin" ||
+    fail "Couldn’t put Unimatrix Zero into $bin. Check that the disk has space, then try again."
+  mkdir -p "$data/applications" "$data/icons" "$data/mime/packages" ||
+    fail "Couldn’t put Unimatrix Zero into $data. Check that the disk has space, then try again."
   chmod +x "$work/$file"
 
   # The app works without its icon and file type, so neither stops the install.
@@ -147,8 +151,10 @@ install_linux() {
 
   # A move within one disk, so a running copy keeps its own file.
   staged="$bin/.unimatrix-zero-new"
-  mv "$work/$file" "$staged"
-  mv -f "$staged" "$bin/unimatrix-zero"
+  mv "$work/$file" "$staged" ||
+    fail "Couldn’t put Unimatrix Zero into $bin. Check that the disk has space, then try again."
+  mv -f "$staged" "$bin/unimatrix-zero" ||
+    fail "Couldn’t put Unimatrix Zero into $bin. Check that the disk has space, then try again."
   staged=
 
   cat >"$data/applications/unimatrix-zero.desktop" <<ENTRY

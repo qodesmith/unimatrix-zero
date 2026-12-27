@@ -31,6 +31,13 @@ function pathTo(tool: string) {
 const MAC = {system: 'Darwin', machine: 'x86_64', arm64: true}
 const UBUNTU = {system: 'Linux', machine: 'x86_64'}
 
+// A reworded script would otherwise install into the real /Applications.
+function replaced(script: string, from: string, to: string) {
+  if (!script.includes(from)) throw new Error(`install.sh has no ${from}`)
+
+  return script.replace(from, to)
+}
+
 function computer({system, machine, arm64, appOpen, noCurl}: Computer) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'uz-install-'))
   const home = path.join(root, 'home with space')
@@ -77,7 +84,7 @@ case $last in
   */manifest.json) if [ -e "${web}/offline" ]; then printf 000; exit 6; fi
     if [ -e "${web}/broken" ]; then printf 503; exit 0; fi
     if [ -e "$from" ]; then cp "$from" "$out"; printf 200; else printf 404; fi ;;
-  *) cp "$from" "$out" ;;
+  *) cp "$from" "$out" 2>/dev/null ;;
 esac`
     )
   tool(
@@ -110,15 +117,30 @@ mkdir "$2/Unimatrix Zero.app" && cp "$3" "$2/Unimatrix Zero.app/from"`
       )
     },
 
+    // Makes `name` fail when its arguments hold `argument`.
+    breaks(name: string, argument = '') {
+      tool(
+        name,
+        `case "$*" in *"${argument}"*) exit 1 ;; esac
+exec ${pathTo(name) ?? 'false'} "$@"`
+      )
+    },
+
     swap(name: string, text: string) {
       fs.writeFileSync(path.join(web, name), text)
     },
 
+    remove(name: string) {
+      fs.rmSync(path.join(web, name))
+    },
+
     install() {
       // Never the real /Applications.
-      const script = fs
-        .readFileSync(SCRIPT, 'utf8')
-        .replace('folder=/Applications', `folder="${root}/no-applications"`)
+      const script = replaced(
+        fs.readFileSync(SCRIPT, 'utf8'),
+        'folder=/Applications',
+        `folder="${root}/no-applications"`
+      )
 
       const {status, stdout, stderr} = spawnSync('/bin/sh', {
         input: script,
@@ -305,6 +327,87 @@ describe.skipIf(process.platform === 'win32')('install.sh', () => {
       status: 1,
       stderr:
         'Unimatrix Zero needs a computer with an Intel or AMD (x86_64) processor on Linux.\n',
+    })
+  })
+
+  it('says to try again when the download stops', ({on}) => {
+    const at = on(UBUNTU)
+    at.release({[LINUX]: 'new'})
+    at.remove(LINUX)
+
+    expect(at.install()).toMatchObject({
+      status: 1,
+      stderr: 'The download stopped before it finished. Try again.\n',
+    })
+  })
+
+  it.for([
+    [
+      'the download won’t open',
+      'hdiutil',
+      () => 'Couldn’t open the download. Try again.',
+    ],
+    [
+      'the app can’t be copied',
+      'ditto',
+      (home: string) =>
+        `Couldn’t copy Unimatrix Zero into ${home}/Applications. Check that the disk has space, then try again.`,
+    ],
+  ] as const)('says what to do when %s', ([, name, words], {on}) => {
+    const at = on(MAC)
+    at.release({[ARM_MAC]: 'new'})
+    at.breaks(name)
+
+    expect(at.install()).toMatchObject({
+      status: 1,
+      stderr: `${words(at.home)}\n`,
+    })
+  })
+
+  it('says to remove an app it can’t replace', ({on}) => {
+    const at = on(MAC)
+    at.release({[ARM_MAC]: 'old'})
+    at.install()
+    at.breaks('mv', '.unimatrix-zero-old.app')
+
+    expect(at.install()).toMatchObject({
+      status: 1,
+      stderr: `Couldn’t replace the Unimatrix Zero in ${at.home}/Applications. Another account on this Mac may have installed it. Drag it to the Trash, then try again.\n`,
+    })
+    expect(at.read(APP)).toBe('old')
+  })
+
+  it.for([
+    [
+      'make the Applications folder',
+      MAC,
+      'mkdir',
+      '/Applications',
+      'Applications',
+    ],
+    ['make the programs folder', UBUNTU, 'mkdir', '.local/bin', '.local/bin'],
+    ['make the menu folders', UBUNTU, 'mkdir', 'mime/packages', '.local/share'],
+    ['move the download', UBUNTU, 'mv', '.AppImage', '.local/bin'],
+    ['swap in the new app', UBUNTU, 'mv', '-f', '.local/bin'],
+  ] as const)(
+    'names the folder when it can’t %s',
+    ([, kind, name, argument, folder], {on}) => {
+      const at = on(kind)
+      at.release({[ARM_MAC]: 'new', [LINUX]: APP_IMAGE})
+      at.breaks(name, argument)
+
+      expect(at.install()).toMatchObject({
+        status: 1,
+        stderr: `Couldn’t put Unimatrix Zero into ${at.home}/${folder}. Check that the disk has space, then try again.\n`,
+      })
+    }
+  )
+
+  it('sends any other system to the download page', ({on}) => {
+    expect(on({system: 'FreeBSD', machine: 'x86_64'}).install()).toMatchObject({
+      status: 1,
+      stderr:
+        'This script installs Unimatrix Zero on Mac and Linux. For Windows, download it from https://unimatrixzero.dev.\n',
     })
   })
 })

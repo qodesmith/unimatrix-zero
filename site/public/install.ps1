@@ -12,6 +12,12 @@ function Install-UnimatrixZero {
   $name = 'unimatrix-zero-win-x64.exe'
   $notReady = 'Unimatrix Zero isn''t ready to download yet. Try again later.'
 
+  # An App Control policy sets this, and it refuses the .NET calls below.
+  if ($ExecutionContext.SessionState.LanguageMode -ne 'FullLanguage') {
+    Write-Warning "This PC doesn't let this script run. Download Unimatrix Zero from $site instead. If Windows won't open it, see $site/#windows-wont-open-it"
+    return
+  }
+
   try {
     $manifest = Invoke-RestMethod -UseBasicParsing "$site/manifest.json"
   } catch {
@@ -38,9 +44,9 @@ function Install-UnimatrixZero {
 
   $folder = Join-Path $env:TEMP "unimatrix-zero-$([Guid]::NewGuid())"
   $file = Join-Path $folder $name
-  $null = New-Item -ItemType Directory $folder
 
   try {
+    $null = New-Item -ItemType Directory $folder
     Write-Host 'Downloading Unimatrix Zero. This can take a few minutes.'
 
     try {
@@ -78,6 +84,8 @@ function Install-UnimatrixZero {
     }
 
     Write-Host 'Unimatrix Zero is installed. Open it from the Start menu.'
+  } catch {
+    Write-Warning "Something went wrong, so Unimatrix Zero wasn't installed. Download it from $site instead."
   } finally {
     Remove-Item -Recurse -Force $folder -ErrorAction SilentlyContinue
   }
