@@ -1,9 +1,9 @@
-import {SignedManifestSchema} from '@uz/contract/manifest'
+import {BundleInfoSchema, SignedManifestSchema} from '@uz/contract/manifest'
 import {z} from 'zod'
 
 const PageManifestSchema = z.object({
   shell: SignedManifestSchema.shape.shell,
-  bundles: z.array(z.object({version: z.string()})).min(1),
+  bundles: z.array(BundleInfoSchema.pick({version: true})).min(1),
 })
 
 export type Os = 'mac' | 'windows' | 'linux'

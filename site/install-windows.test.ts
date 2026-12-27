@@ -6,6 +6,7 @@ import path from 'node:path'
 import {describe, expect, it} from 'vitest'
 import {z} from 'zod'
 
+// Not in public/ beside the script: Vite publishes every file there.
 const SCRIPT = path.join(import.meta.dirname, 'public/install.ps1')
 
 const FILE = 'unimatrix-zero-win-x64.exe'

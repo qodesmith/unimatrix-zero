@@ -5,6 +5,7 @@ import os from 'node:os'
 import path from 'node:path'
 import {describe, expect, test} from 'vitest'
 
+// Not in public/ beside the script: Vite publishes every file there.
 const SCRIPT = path.join(import.meta.dirname, 'public/install.sh')
 
 const ARM_MAC = 'unimatrix-zero-mac-arm64.dmg'
