@@ -139,8 +139,8 @@ install_mac() {
   if [ -e "$folder/$app" ]; then
     previous="$folder/.unimatrix-zero-old.app"
     remove_leftover "$previous"
-    mv "$folder/$app" "$previous" 2>/dev/null || refuse_replacing
     old=$previous
+    mv "$folder/$app" "$previous" 2>/dev/null || refuse_replacing
   fi
 
   mv "$staged" "$folder/$app" ||

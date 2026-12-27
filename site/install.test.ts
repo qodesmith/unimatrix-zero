@@ -100,7 +100,7 @@ mkdir "$2/Unimatrix Zero.app" && cp "$3" "$2/Unimatrix Zero.app/from"`
   return {
     home,
 
-    release(files: Record<string, string>, tag = 'shell-3') {
+    release(files: Record<string, string>) {
       const hashes = Object.fromEntries(
         Object.entries(files).map(([name, text]) => [
           name,
@@ -114,7 +114,11 @@ mkdir "$2/Unimatrix Zero.app" && cp "$3" "$2/Unimatrix Zero.app/from"`
 
       fs.writeFileSync(
         path.join(web, 'manifest.json'),
-        JSON.stringify({shell: {generation: 3, tag, files: hashes}}, null, 2)
+        JSON.stringify(
+          {shell: {generation: 3, tag: 'shell-3', files: hashes}},
+          null,
+          2
+        )
       )
     },
 
@@ -124,6 +128,15 @@ mkdir "$2/Unimatrix Zero.app" && cp "$3" "$2/Unimatrix Zero.app/from"`
         name,
         `case "$*" in *"${argument}"*) exit 1 ;; esac
 exec ${pathTo(name) ?? 'false'} "$@"`
+      )
+    },
+
+    // Sends Ctrl-C to the script once `name` has run with `ending` last.
+    interruptsAfter(name: string, ending: string) {
+      tool(
+        name,
+        `${pathTo(name) ?? 'false'} "$@" || exit
+case "$*" in *"${ending}") kill -INT $PPID ;; esac`
       )
     },
 
@@ -446,6 +459,18 @@ describe.skipIf(process.platform === 'win32')('install.sh', () => {
       status: 1,
       stderr: `Couldn’t put Unimatrix Zero into ${at.home}/Applications. Try again.\n`,
     })
+    expect(at.read(APP)).toBe('old')
+    expect(at.apps()).toEqual(['Unimatrix Zero.app'])
+  })
+
+  it('puts the old app back when Ctrl-C lands as it’s moved aside', ({on}) => {
+    const at = on(MAC)
+    at.release({[ARM_MAC]: 'old'})
+    at.install()
+    at.release({[ARM_MAC]: 'new'})
+    at.interruptsAfter('mv', '.unimatrix-zero-old.app')
+
+    expect(at.install()).toMatchObject({status: 130})
     expect(at.read(APP)).toBe('old')
     expect(at.apps()).toEqual(['Unimatrix Zero.app'])
   })
