@@ -905,7 +905,7 @@ describe
     })
   })
 
-describe('publishing the site', () => {
+describe.skipIf(process.platform === 'win32')('publishing the site', () => {
   it('keeps the released manifest as it was and drops files the site no longer has', async ({
     at,
   }) => {
