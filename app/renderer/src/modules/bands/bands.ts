@@ -109,7 +109,12 @@ export function bandOf(
   crash: Crash | null,
   update: Update
 ): Band | null {
-  if (crash) return {kind: 'crash', ...crash}
+  if (crash) {
+    // Try again alone can't say why the fix didn't download.
+    return crash.fixedIn !== null && update.status === 'failed'
+      ? {kind: 'update-failed', failure: update.failure}
+      : {kind: 'crash', ...crash}
+  }
 
   if (!online) return {kind: 'offline'}
 

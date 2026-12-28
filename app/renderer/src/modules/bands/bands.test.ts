@@ -365,6 +365,23 @@ it('shows a failed update over low disk space, and under a Provider that is rest
   ).toMatchObject({kind: 'restarting'})
 })
 
+it('says why the update that fixes a crash failed, in place of the crash', () => {
+  const crash = {process: 'main', reported: null} as const
+
+  expect(
+    bandOf(
+      true,
+      statuses('ready'),
+      ok,
+      {...crash, fixedIn: '1.9.0'},
+      failedUpdate
+    )
+  ).toEqual({kind: 'update-failed', failure: failedUpdate.failure})
+  expect(
+    bandOf(true, statuses('ready'), ok, {...crash, fixedIn: null}, failedUpdate)
+  ).toMatchObject({kind: 'crash'})
+})
+
 function failedWords(failure: UpdateFailure) {
   const {headline, detail} = wordsOf({kind: 'update-failed', failure})
 
