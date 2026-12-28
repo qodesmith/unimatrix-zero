@@ -118,7 +118,7 @@ async function first(signal?: AbortSignal) {
   })
 }
 
-it('gets the newest bundle and its manifest before the first window', async () => {
+it('gets a newer bundle and its manifest on a first launch', async () => {
   expect(await first()).toBe(true)
   expect(wholeFiles.readFileSync(path.join(bundlesDir, '1.1.0.asar'))).toEqual(
     bytes

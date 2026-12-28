@@ -69,6 +69,9 @@ it('takes the pill from Update available through Download to Restart to update',
   })
 
   await expect
+    .element(pill().getByRole('status'))
+    .toHaveTextContent('Update available')
+  await expect
     .element(pill().getByRole('link', {name: 'What’s new'}))
     .toHaveAttribute(
       'href',
