@@ -45,6 +45,19 @@ export function tellMigrating(app: AppEvents, migrating: Migrating) {
   app.emit(SHELL_EVENTS.migrating, migrating)
 }
 
-export function tellGood(app: AppEvents) {
-  app.emit(SHELL_EVENTS.good)
+/**
+ * The shell listens for "good" once a launch, so when recording it fails, a
+ * later tell can't fix that: the shell may still roll back, and `onGood` must
+ * not run.
+ */
+export function goodTeller(app: AppEvents, onGood: () => void) {
+  let told = false
+
+  return () => {
+    const first = !told
+    told = true
+    app.emit(SHELL_EVENTS.good)
+
+    if (first) onGood()
+  }
 }
