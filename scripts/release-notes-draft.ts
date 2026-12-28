@@ -87,12 +87,6 @@ export async function draftNotes(
   const file = notesFile(version)
   const full = path.join(context.config.root, file)
 
-  if (!force && fs.existsSync(full)) {
-    stop([
-      `${file} already exists. Edit it, or replace it with a new draft: bun run release:notes ${version} --force`,
-    ])
-  }
-
   step('Checking the manifest')
   const fetched = await currentManifest(context)
   const newest = fetched && newestBundle(fetched.manifest.bundles)
@@ -100,6 +94,12 @@ export async function draftNotes(
   if (!newest) {
     stop([
       'There is no manifest yet, and the first release needs no notes file.',
+    ])
+  }
+
+  if (!force && fs.existsSync(full)) {
+    stop([
+      `${file} already exists. Edit it, or replace it with a new draft: bun run release:notes ${version} --force`,
     ])
   }
 

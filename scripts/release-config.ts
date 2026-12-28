@@ -8,6 +8,10 @@ import {appData} from './dev-data.ts'
 
 const root = path.resolve(import.meta.dirname, '..')
 
+export function isVersion(text: string) {
+  return /^\d+\.\d+\.\d+$/.test(text)
+}
+
 export const releaseConfig: ReleaseConfig = {
   root,
   kept: path.join(appData(), 'unimatrix-zero-releases'),

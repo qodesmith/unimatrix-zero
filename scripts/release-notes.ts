@@ -1,7 +1,7 @@
 import {parseArgs} from 'node:util'
 
 import {stop} from './relay-run.ts'
-import {releaseConfig} from './release-config.ts'
+import {isVersion, releaseConfig} from './release-config.ts'
 import {releaseContext} from './release-context.ts'
 import {draftNotes} from './release-notes-draft.ts'
 
@@ -12,7 +12,7 @@ const {values, positionals} = parseArgs({
 
 const [version = ''] = positionals
 
-if (!/^\d+\.\d+\.\d+$/.test(version)) {
+if (!isVersion(version)) {
   stop([
     'bun run release:notes 1.8.2          draft release-notes/v1.8.2.md with Claude',
     'bun run release:notes 1.8.2 --force  replace the file that is there',

@@ -71,7 +71,7 @@ async function world() {
   write('calls.log', '')
   write('issues.json', '[]')
   write('prs.json', '{}')
-  write('claude-answers', 'You can rename a Chat.\n')
+  write('claude-answers', 'You can rename a Tree.\n')
   write('key.pem', keys.secret)
   write(
     'bin/gh',
@@ -160,7 +160,7 @@ cat "$FAKE_HOME/claude-answers"
 
   const manifestUrl = await listen(server)
 
-  async function release(
+  async function run(
     request: ReleaseRequest | NotesRequest,
     {typed = 'yes', generation = 1, minShell = 1, searched = env.PATH} = {}
   ) {
@@ -205,7 +205,8 @@ cat "$FAKE_HOME/claude-answers"
     write,
     git,
     commit,
-    release,
+    release: async (request: ReleaseRequest, options = {}) =>
+      run(request, options),
 
     publishSite(files: Record<string, string>) {
       fs.rmSync(path.join(home, 'site'), {recursive: true, force: true})
@@ -235,16 +236,16 @@ cat "$FAKE_HOME/claude-answers"
     pagesManifest: onSite,
 
     first: async () =>
-      release(
+      run(
         {kind: 'bundle', version: '1.0.0', firstRelease: true},
         {typed: git('rev-parse', 'HEAD')}
       ),
 
     next: async (version: string, options = {}) =>
-      release({kind: 'bundle', version, firstRelease: false}, options),
+      run({kind: 'bundle', version, firstRelease: false}, options),
 
     draft: async (version: string, {force = false, ...options} = {}) =>
-      release({kind: 'notes', version, force}, options),
+      run({kind: 'notes', version, force}, options),
 
     /** A PATH with this machine's own `claude` left out of it. */
     withoutClaude() {
@@ -928,7 +929,7 @@ describe
     it('are the exact text of the version’s file, shown before the release is confirmed', async ({
       at,
     }) => {
-      const notes = '\n- You can rename a Chat.\n- “Undo” works again.\n\n'
+      const notes = '\n- You can rename a Tree.\n- “Undo” works again.\n\n'
       await at.first()
       at.commit('release-notes/v1.1.0.md', notes)
       at.git('push', '-q', 'origin', 'main')
@@ -1001,7 +1002,7 @@ describe
 
       const rename = {
         number: 7,
-        title: 'Rename a Chat',
+        title: 'Rename a Tree',
         body: 'Double-click its title.',
         merged: true,
       }
@@ -1020,10 +1021,10 @@ describe
       const asked = at.read('claude-asked')
       expect(ok).toBe(true)
       expect(at.read('repo/release-notes/v1.1.0.md')).toBe(
-        'You can rename a Chat.\n'
+        'You can rename a Tree.\n'
       )
       expect(
-        asked.split('Rename a Chat\n\nDouble-click its title.')
+        asked.split('Rename a Tree\n\nDouble-click its title.')
       ).toHaveLength(2)
       expect(asked).toContain('Change open.txt')
       expect(asked).toContain('Change alone.txt')
@@ -1080,7 +1081,7 @@ describe
       expect(kept).toBe('Mine.\n')
       expect(asked).toBe(false)
       expect(at.read('repo/release-notes/v1.1.0.md')).toBe(
-        'You can rename a Chat.\n'
+        'You can rename a Tree.\n'
       )
     })
 
@@ -1114,13 +1115,14 @@ describe
     )
 
     it('says the first release needs no notes file', async ({at}) => {
+      at.write('repo/release-notes/v1.0.0.md', 'Mine.\n')
       const {ok, output} = await at.draft('1.0.0')
 
       expect(ok).toBe(false)
       expect(output).toContain(
         'There is no manifest yet, and the first release needs no notes file.'
       )
-      expect(at.has('repo/release-notes')).toBe(false)
+      expect(at.read('repo/release-notes/v1.0.0.md')).toBe('Mine.\n')
     })
   })
 

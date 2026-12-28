@@ -1,7 +1,7 @@
 import {parseArgs} from 'node:util'
 
 import {stop} from './relay-run.ts'
-import {releaseConfig} from './release-config.ts'
+import {isVersion, releaseConfig} from './release-config.ts'
 import {release} from './release-steps.ts'
 
 const USAGE = [
@@ -29,7 +29,7 @@ function requestOf() {
 
   if (what === 'shell' && !firstRelease) return {kind: 'shell'} as const
 
-  if (what !== undefined && /^\d+\.\d+\.\d+$/.test(what)) {
+  if (what !== undefined && isVersion(what)) {
     return {kind: 'bundle', version: what, firstRelease} as const
   }
 
