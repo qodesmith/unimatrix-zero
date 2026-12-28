@@ -176,6 +176,7 @@ function plant(bundle: string) {
   return info.version
 }
 
+// Sorts below the test build's default version, 0.0.0-dev.
 const oldBundle = path.join(bundles, '0.0.0-a.asar')
 const oldFiles = [oldBundle, `${oldBundle}.sig`]
 
