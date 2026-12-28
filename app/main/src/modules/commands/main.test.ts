@@ -26,6 +26,7 @@ import {createSystemPrompts} from '#modules/system-prompts/main'
 import {createThemes} from '#modules/themes/main'
 import {createTreeRows, createTrees} from '#modules/trees/main'
 import {createTurns} from '#modules/turns/main'
+import {createUpdates} from '#modules/updates/main'
 import {fromPartial} from '@total-typescript/shoehorn'
 import {
   AttachmentAddResult,
@@ -361,11 +362,11 @@ beforeEach(async () => {
       shellGeneration: 3,
       reader: reportReader,
       vendorVersion: () => '2.1.307',
-      channel: {
+      channel: () => ({
         relay: 'https://relay.example.workers.dev/reports',
         repo: 'qodesmith/unimatrix-zero',
         issuesOpen: true,
-      },
+      }),
       fetch: async url => {
         relayed.push(url)
 
@@ -377,7 +378,16 @@ beforeEach(async () => {
       clipboard: {writeText: async () => undefined},
       lastCommand: () => diagnostics.lastCommand(),
       sentFile: path.join(attachmentsDir, 'sent-reports.json'),
+      fixed: () => [],
     }),
+    updates: createUpdates({
+      find: async () => ({update: null, blocked: null}),
+      checksOn: () => false,
+      onChange: () => undefined,
+      restart: () => undefined,
+      every: () => undefined,
+    }),
+    whatsNew: {current: () => null, shown() {}, close() {}},
     desktop: {
       pickSaveFile: async name => {
         offeredNames.push(name)
@@ -4034,6 +4044,25 @@ describe('Reports', () => {
       })
     ).toEqual({ok: true, value: {status: 'reported-before', issue: 41}})
     expect(relayed).toEqual(['https://relay.example.workers.dev/reports'])
+  })
+
+  it('tells the window a crash is reported once its Report is sent', async () => {
+    diagnostics.rendererCrashed('crashed', 139)
+
+    await send({
+      type: 'reports.send',
+      problem: diagnostics.crash()?.fingerprint ?? '',
+      description: '',
+      treeId: null,
+      chatOpen: false,
+    })
+
+    expect(published).toEqual([
+      {
+        type: 'CRASH_CHANGED',
+        crash: {process: 'renderer', reported: 41, fixedIn: null},
+      },
+    ])
   })
 
   it('carries the open Tree’s shape: its Turns counted, its own Permission mode, its MCP servers on and chat mode as the window says', async () => {

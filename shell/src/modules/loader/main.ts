@@ -1,13 +1,8 @@
 import type {Launches} from '#modules/launches/main'
-import type {ManifestFields} from '#modules/signature/main'
+import type {ManifestFields} from '@uz/app-bundle/signature'
 import type {BundleInfo} from '@uz/contract/manifest'
 import type {KeyObject} from 'node:crypto'
 
-import {
-  BUILT_IN_BUNDLE,
-  BUNDLE_INFO,
-  MANIFEST_FILE,
-} from '#modules/bundle-files/main'
 import {
   bundleOrder,
   putBack,
@@ -15,7 +10,13 @@ import {
   settle,
   writeLaunches,
 } from '#modules/launches/main'
-import {verifiedManifest, verifyBytes} from '#modules/signature/main'
+import {
+  BUILT_IN_BUNDLE,
+  BUNDLE_INFO,
+  bundlesDirOf,
+  MANIFEST_FILE,
+} from '@uz/app-bundle'
+import {verifiedManifest, verifyBytes} from '@uz/app-bundle/signature'
 import {BundleInfoSchema, SignedManifestSchema} from '@uz/contract/manifest'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -33,12 +34,9 @@ export interface Chosen {
   info: BundleInfo
   manifest: ManifestFields | null
   bundlesDir: string
+  failed: string[]
   first: boolean
   builtInVersion: string | null
-}
-
-function bundlesDirOf(userData: string) {
-  return path.join(userData, 'bundles')
 }
 
 export function chooseBundle(options: LoaderOptions): Chosen | null {
@@ -81,6 +79,7 @@ export function chooseBundle(options: LoaderOptions): Chosen | null {
       info,
       manifest: manifest?.fields ?? null,
       bundlesDir,
+      failed: launches.failed,
       first: recorded === null,
       builtInVersion,
     }

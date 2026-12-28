@@ -45,6 +45,7 @@ import {
   useTrees,
 } from '#modules/trees/main'
 import {LiveReplies} from '#modules/turns/main'
+import {UpdatesProvider, WhatsNewDialog} from '#modules/updates/main'
 import {ProviderUsage} from '#modules/usage/main'
 import {SidebarInset} from '#shadcn/ui/sidebar'
 import {Toaster} from '#shadcn/ui/sonner'
@@ -77,9 +78,12 @@ export function App() {
                           <SummariesProvider>
                             <TooltipProvider>
                               <RestoreProvider>
-                                <BandsProvider>
-                                  <AppLayout />
-                                </BandsProvider>
+                                <UpdatesProvider>
+                                  <BandsProvider>
+                                    <AppLayout />
+                                  </BandsProvider>
+                                  <WhatsNewDialog />
+                                </UpdatesProvider>
                               </RestoreProvider>
                             </TooltipProvider>
                           </SummariesProvider>

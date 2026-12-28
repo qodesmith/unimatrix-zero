@@ -1,5 +1,4 @@
 import type {Diagnostics} from './main'
-import type {AppEvent} from '@uz/contract/events'
 import type {Event as ElectronEvent, RenderProcessGoneDetails} from 'electron'
 
 export const RELOAD_GUARD_MS = 10_000
@@ -14,8 +13,8 @@ interface WindowContents {
 
 interface WatchOptions {
   contents: WindowContents
-  diagnostics: Pick<Diagnostics, 'rendererCrashed' | 'crash'>
-  publish: (event: AppEvent) => void
+  diagnostics: Pick<Diagnostics, 'rendererCrashed'>
+  publishCrash: () => void
   now: () => Date
   wait: (ms: number, run: () => void) => void
 }
@@ -23,7 +22,7 @@ interface WatchOptions {
 export function watchRendererCrashes({
   contents,
   diagnostics,
-  publish,
+  publishCrash,
   now,
   wait,
 }: WatchOptions) {
@@ -40,7 +39,7 @@ export function watchRendererCrashes({
     if (reason === 'clean-exit') return
 
     diagnostics.rendererCrashed(reason, exitCode)
-    publish({type: 'CRASH_CHANGED', crash: diagnostics.crash()})
+    publishCrash()
 
     if (waiting) return
 

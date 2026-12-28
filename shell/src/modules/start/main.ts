@@ -1,10 +1,9 @@
 import type {Chosen} from '#modules/loader/main'
 
 import {readLaunches, recordTrying} from '#modules/launches/main'
+import {DOWNLOAD_PAGE} from '@uz/contract/updates'
 import path from 'node:path'
 import {pathToFileURL} from 'node:url'
-
-const DOWNLOAD_PAGE = 'https://unimatrixzero.dev'
 
 export interface StartEffects {
   tell: (title: string, message: string) => void

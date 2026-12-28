@@ -46,6 +46,13 @@ export function useTreeStreaming(treeId: string) {
   )
 }
 
+export function useAnyReplyStreaming() {
+  return useSelector(
+    useReplyStore(),
+    state => Object.keys(state.replies).length > 0
+  )
+}
+
 const NO_BLOCKS: never[] = []
 
 export function useThinking(replyId: string) {

@@ -8,10 +8,20 @@ export const SHELL_EVENTS = {
   good: 'uz:bundle-good',
 } as const
 
+export const UpdateSourceSchema = z.object({
+  manifestUrl: z.url(),
+  releasesUrl: z.url(),
+  publicKey: z.string(),
+})
+
+export type UpdateSource = z.infer<typeof UpdateSourceSchema>
+
 export const LaunchSchema = z.object({
   version: z.string(),
   generation: z.int().positive(),
   manifest: z.unknown().nullable(),
+  updates: UpdateSourceSchema,
+  failed: z.array(z.string()),
 })
 
 export type Launch = z.infer<typeof LaunchSchema>

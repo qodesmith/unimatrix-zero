@@ -38,11 +38,16 @@ import {
   StreamingReplySchema,
   UserEditedEvent,
 } from '#modules/turns/main'
+import {
+  AppInfoSchema,
+  UpdateSchema,
+  WhatsNewSchema,
+} from '#modules/updates/main'
 import {z} from 'zod'
 
 export const SnapshotEvent = z.strictObject({
   type: z.literal('SNAPSHOT'),
-  app: z.strictObject({version: z.string()}),
+  app: AppInfoSchema,
   replies: z.array(StreamingReplySchema),
   approvals: z.array(ApprovalRequestedEvent),
   adminAsks: z.array(AdminAskRequestedEvent),
@@ -61,6 +66,13 @@ export const SnapshotEvent = z.strictObject({
   layout: LayoutSchema,
   disk: DiskSpaceSchema,
   crash: CrashSchema.nullable(),
+  update: UpdateSchema,
+  whatsNew: WhatsNewSchema.nullable(),
+})
+
+export const UpdateChangedEvent = z.strictObject({
+  type: z.literal('UPDATE_CHANGED'),
+  update: UpdateSchema,
 })
 
 export const CrashChangedEvent = z.strictObject({
@@ -171,6 +183,7 @@ export const EventSchema = z.discriminatedUnion('type', [
   SettingsChangedEvent,
   DiskSpaceChangedEvent,
   CrashChangedEvent,
+  UpdateChangedEvent,
   SystemPromptsChangedEvent,
   ThemesChangedEvent,
   McpServersChangedEvent,

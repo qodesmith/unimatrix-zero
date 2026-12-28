@@ -1,5 +1,6 @@
 import type {AfterPackContext, Configuration} from 'electron-builder'
 
+import {BUILT_IN_BUNDLE, BUNDLE_INFO, MANIFEST_FILE} from '@uz/app-bundle'
 import {Arch, build, Platform} from 'electron-builder'
 import {spawnSync} from 'node:child_process'
 import fs from 'node:fs'
@@ -8,11 +9,6 @@ import {parseArgs} from 'node:util'
 
 import runtime from '../../electron-runtime.json' with {type: 'json'}
 import shell from '../package.json' with {type: 'json'}
-import {
-  BUILT_IN_BUNDLE,
-  BUNDLE_INFO,
-  MANIFEST_FILE,
-} from '../src/modules/bundle-files/main'
 import {
   buildBundle,
   infoIn,
@@ -175,7 +171,7 @@ const config: Configuration = {
   productName: PRODUCT_NAME,
   electronVersion: runtime.electron,
   directories: {app: SHELL, output: out},
-  extraMetadata: {name: LINUX_BINARY, main: 'dist/index.cjs'},
+  extraMetadata: {name: LINUX_BINARY, main: 'dist/index.mjs'},
   files: ['package.json', 'dist/**/*', '!dist/**/*.map'],
   asar: true,
   extraResources: [{from: builtIn, to: 'bundle'}],

@@ -31,7 +31,11 @@ const tree = {
 function setUp() {
   return createHub(() => ({
     type: 'SNAPSHOT',
-    app: {version: '1.0.0'},
+    app: {
+      version: '1.0.0',
+      shell: null,
+      programs: {claude: '', codex: '', git: ''},
+    },
     replies: [],
     approvals: [],
     adminAsks: [],
@@ -50,6 +54,8 @@ function setUp() {
     layout: DEFAULT_LAYOUT,
     disk: {level: 'ok'},
     crash: null,
+    update: {status: 'none'},
+    whatsNew: null,
   }))
 }
 

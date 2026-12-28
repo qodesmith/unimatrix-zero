@@ -1,3 +1,6 @@
+import type {ReportFor} from '#modules/reports/main'
+import type {Band} from '../bands'
+
 import {
   useConnectionActions,
   useConnectionsState,
@@ -5,10 +8,12 @@ import {
 import {useOnline} from '#modules/online/main'
 import {ReportProblemButton} from '#modules/reports/main'
 import {useSettingsSheet} from '#modules/settings/main'
+import {UpdateButton, useUpdate} from '#modules/updates/main'
 import {Button} from '#shadcn/ui/button'
 import {PROVIDER_NAMES} from '@uz/contract/providers'
 import {cn} from 'cn'
 import {XIcon} from 'lucide-react'
+import {useState} from 'react'
 
 import {bandOf, wordsOf} from '../bands'
 import {useCrash} from '../use-crash'
@@ -21,11 +26,26 @@ export function CanvasBand() {
   const crash = useCrash()
   const settingsSheet = useSettingsSheet()
 
-  const band = bandOf(useOnline(), statuses, disk.state, crash.state)
+  const update = useUpdate()
+
+  const band = bandOf(
+    useOnline(),
+    statuses,
+    disk.state,
+    crash.state,
+    update.state
+  )
 
   if (!band) return null
 
+  const dismissals: Partial<Record<Band['kind'], () => void>> = {
+    crash: crash.dismiss,
+    'low-disk': disk.dismissLow,
+    'update-failed': update.dismissFailure,
+  }
+
   const {headline, detail, warns, downloadAgain, report} = wordsOf(band)
+  const dismiss = dismissals[band.kind]
   const isDisk = band.kind === 'low-disk' || band.kind === 'critical-disk'
 
   return (
@@ -55,7 +75,22 @@ export function CanvasBand() {
           Download {PROVIDER_NAMES[downloadAgain]} again
         </Button>
       )}
-      {report !== null && <ReportProblemButton reportFor={report} size="xs" />}
+      {(band.kind === 'update-failed' ||
+        (band.kind === 'crash' && band.fixedIn !== null)) && (
+        <UpdateButton size="xs" />
+      )}
+      {band.kind === 'crash' &&
+        band.fixedIn !== null &&
+        update.state.status === 'none' && (
+          <Button
+            variant="link"
+            size="xs"
+            onClick={() => settingsSheet.show('Updates & About')}
+          >
+            See updates →
+          </Button>
+        )}
+      <BandReport report={report} />
       {isDisk && (
         <Button
           variant="link"
@@ -65,16 +100,32 @@ export function CanvasBand() {
           See what’s using space →
         </Button>
       )}
-      {(band.kind === 'low-disk' || band.kind === 'crash') && (
+      {dismiss && (
         <Button
           variant="ghost"
           size="icon-xs"
           aria-label="Dismiss"
-          onClick={band.kind === 'crash' ? crash.dismiss : disk.dismissLow}
+          onClick={dismiss}
         >
           <XIcon />
         </Button>
       )}
     </div>
+  )
+}
+
+function BandReport({report}: {report: ReportFor | null}) {
+  const [openReport, setOpenReport] = useState<ReportFor | null>(null)
+  // Sending marks the crash reported, which would unmount the open dialog.
+  const reportFor = openReport ?? report
+
+  if (reportFor === null) return null
+
+  return (
+    <ReportProblemButton
+      reportFor={reportFor}
+      size="xs"
+      onOpenChange={open => setOpenReport(open ? reportFor : null)}
+    />
   )
 }

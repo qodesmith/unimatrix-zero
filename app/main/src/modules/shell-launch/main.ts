@@ -1,5 +1,9 @@
 import type {Migrating} from '@uz/contract/launch'
-import type {Manifest, ReportsChannel} from '@uz/contract/manifest'
+import type {
+  Manifest,
+  ReportsChannel,
+  SignedManifest,
+} from '@uz/contract/manifest'
 
 import {LaunchSchema, SHELL_EVENTS} from '@uz/contract/launch'
 import {SignedManifestSchema} from '@uz/contract/manifest'
@@ -24,12 +28,14 @@ export function takeLaunch(app: AppEvents) {
   return {
     version: parsed.data.version,
     generation: parsed.data.generation,
+    updates: parsed.data.updates,
+    failed: parsed.data.failed,
     manifest: manifest.success ? manifest.data : null,
   }
 }
 
 export function reportsChannel(
-  launch: ReturnType<typeof takeLaunch>,
+  launch: {manifest: SignedManifest | null} | null,
   devManifest: Manifest
 ): ReportsChannel | undefined {
   return launch ? launch.manifest?.reports : devManifest.reports

@@ -41,6 +41,7 @@ import {TREE_FILE_COMMANDS, TREE_FILE_RESULTS} from './tree-files'
 import {TREE_FOLDER_COMMANDS, TreeWorkInFolderResult} from './tree-folder'
 import {TREE_LIST_COMMANDS, TREE_LIST_RESULTS} from './tree-list'
 import {TREE_PERMISSION_COMMANDS} from './tree-permissions'
+import {UPDATE_COMMANDS, UPDATE_RESULTS} from './updates'
 
 export type {
   ExportFile,
@@ -284,6 +285,7 @@ export const CommandSchema = z.discriminatedUnion('type', [
   ...STORAGE_COMMANDS,
   ...DIAGNOSTICS_COMMANDS,
   ...REPORT_COMMANDS,
+  ...UPDATE_COMMANDS,
   PromptSendCommand,
   PromptDeleteCommand,
   ReplyStopCommand,
@@ -333,6 +335,7 @@ const resultSchemas = {
   ...STORAGE_RESULTS,
   ...DIAGNOSTICS_RESULTS,
   ...REPORT_RESULTS,
+  ...UPDATE_RESULTS,
   'prompt.send': PromptSendResult,
   'prompt.delete': PromptDeleteResult,
   'reply.stop': Done,

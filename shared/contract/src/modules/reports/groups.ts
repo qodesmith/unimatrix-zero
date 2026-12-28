@@ -39,6 +39,7 @@ const GROUP_OF_PREFIX = new Map<string, ReportGroup>(
     settings: 'settings',
     storage: 'settings',
     theme: 'settings',
+    updates: 'settings',
     archive: 'archives-and-exports',
     export: 'archives-and-exports',
   } satisfies Record<string, ReportGroup>)

@@ -22,8 +22,15 @@ export const reportHandlers = {
   'reports.preview': (request, {reports}) =>
     problemFound(reports.preview(request)),
 
-  'reports.send': async (request, {reports}) =>
-    problemFound(await reports.send(request)),
+  'reports.send': async (request, {reports, diagnostics, publish}) => {
+    const sent = problemFound(await reports.send(request))
+    publish({
+      type: 'CRASH_CHANGED',
+      crash: reports.aboutCrash(diagnostics.crash()),
+    })
+
+    return sent
+  },
 
   'reports.copy': async (request, {reports}) => {
     problemFound(await reports.copy(request))

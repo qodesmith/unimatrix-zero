@@ -1,18 +1,18 @@
 import type {Context, Target} from './release-context.ts'
 import type {FetchedManifest} from './release-manifest.ts'
 
+import {
+  BUILT_IN_BUNDLE,
+  BUNDLE_ASSET,
+  BUNDLE_INFO,
+  MANIFEST_FILE,
+} from '@uz/app-bundle'
+import {publicKeyOf, verifyBytes} from '@uz/app-bundle/signature'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 
-import {
-  BUILT_IN_BUNDLE,
-  BUNDLE_INFO,
-  MANIFEST_FILE,
-} from '../shell/src/modules/bundle-files/main'
-import {publicKeyOf, verifyBytes} from '../shell/src/modules/signature/main'
 import {step, stop} from './relay-run.ts'
-import {BUNDLE_ASSET} from './release-context.ts'
 import {sha256Of} from './release-kept.ts'
 import {newestBundle} from './release-manifest.ts'
 

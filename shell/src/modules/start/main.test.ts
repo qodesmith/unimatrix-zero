@@ -26,6 +26,7 @@ function chosenOf(version: string, builtInVersion = '1.0.0'): Chosen {
     bundlesDir: folder,
     info: {version, commit: 'a'.repeat(40), minShell: 1},
     manifest: null,
+    failed: [],
     first: false,
     builtInVersion,
   }

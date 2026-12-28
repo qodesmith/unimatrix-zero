@@ -1,3 +1,4 @@
+import {BUNDLE_INFO, MANIFEST_FILE} from '@uz/app-bundle'
 import {BundleInfoSchema} from '@uz/contract/manifest'
 import {spawn, spawnSync} from 'node:child_process'
 import fs from 'node:fs'
@@ -5,7 +6,6 @@ import os from 'node:os'
 import path from 'node:path'
 import {parseArgs} from 'node:util'
 
-import {BUNDLE_INFO, MANIFEST_FILE} from '../src/modules/bundle-files/main'
 import {readLaunches} from '../src/modules/launches/main'
 import {
   infoIn,

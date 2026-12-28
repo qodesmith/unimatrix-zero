@@ -11,6 +11,8 @@ import {
   startingState,
 } from '#modules/test-main/main'
 import {goOffline, goOnline} from '#modules/test-online/main'
+import {LiveReplies} from '#modules/turns/main'
+import {UpdatesProvider} from '#modules/updates/main'
 import {Button} from '#shadcn/ui/button'
 import {QueryClient, QueryClientProvider} from '@tanstack/react-query'
 import {GIB} from '@uz/contract/sizes'
@@ -79,10 +81,16 @@ async function renderBand(
         value: {text: 'A report', reported: null},
       }),
       'reports.problems': () => ({ok: true, value: {problems}}),
+      'reports.send': () => ({
+        ok: true,
+        value: {status: 'sent', issue: 57, link: null},
+      }),
       'provider.connect': () => ({ok: true, value: {}}),
       'provider.download-again': () => ({ok: true, value: {}}),
       'sign-in.cancel': () => ({ok: true, value: {}}),
       'diagnostics.dismiss-crash': () => ({ok: true, value: {}}),
+      'updates.download': () => ({ok: true, value: {}}),
+      'updates.dismiss-failure': () => ({ok: true, value: {}}),
     },
   })
 
@@ -92,10 +100,14 @@ async function renderBand(
     <QueryClientProvider client={new QueryClient()}>
       <SettingsProvider>
         <ConnectionsProvider>
-          <BandsProvider>
-            <CanvasBand />
-            <SettingsSheetOpen />
-          </BandsProvider>
+          <LiveReplies>
+            <UpdatesProvider>
+              <BandsProvider>
+                <CanvasBand />
+                <SettingsSheetOpen />
+              </BandsProvider>
+            </UpdatesProvider>
+          </LiveReplies>
         </ConnectionsProvider>
       </SettingsProvider>
     </QueryClientProvider>
@@ -208,7 +220,7 @@ it('dismisses a crash band, telling main, and shows the next band', async () => 
   const main = await renderBand(
     claudeStatus('ready'),
     {level: 'low', free: 3 * GIB},
-    {process: 'main'}
+    {process: 'main', reported: null, fixedIn: null}
   )
 
   await expect
@@ -273,7 +285,7 @@ it('offers to report a crash, opening on the newest crash of the process that cr
   await renderBand(
     claudeStatus('ready'),
     {level: 'ok'},
-    {process: 'renderer'},
+    {process: 'renderer', reported: null, fixedIn: null},
     [crashOf('main', 'fp-00000001', 1), crashOf('renderer', 'fp-00000002', 3)]
   )
 
@@ -286,4 +298,70 @@ it('offers to report a crash, opening on the newest crash of the process that cr
         .getByText('The window crashed · 3 minutes ago', {exact: true})
     )
     .toBeVisible()
+})
+
+it('keeps a Report’s dialog open once sending it marks the crash reported', async () => {
+  const main = await renderBand(
+    claudeStatus('ready'),
+    {level: 'ok'},
+    {process: 'renderer', reported: null, fixedIn: null},
+    [crashOf('renderer', 'fp-00000002', 3)]
+  )
+
+  await page.getByRole('button', {name: 'Report a problem…'}).click()
+  const dialog = page.getByRole('dialog', {name: 'Report a problem'})
+  await dialog.getByRole('button', {name: 'Send', exact: true}).click()
+  main.tell({
+    type: 'CRASH_CHANGED',
+    crash: {process: 'renderer', reported: 57, fixedIn: null},
+  })
+
+  await expect
+    .element(
+      page.getByText('Your Trees are safe. You’ve reported this before (#57).')
+    )
+    .toBeInTheDocument()
+  await expect.element(dialog.getByText('Sent as #57.')).toBeVisible()
+})
+
+it('offers a failed update again, or dismisses it', async () => {
+  const main = await renderBand(claudeStatus('ready'))
+  main.tell({
+    type: 'UPDATE_CHANGED',
+    update: {
+      status: 'failed',
+      version: '1.9.0',
+      failure: {reason: 'unverified'},
+    },
+  })
+
+  await page.getByRole('button', {name: 'Try again'}).click()
+  await page.getByRole('button', {name: 'Dismiss'}).click()
+
+  expect(main.sent).toEqual([
+    {type: 'updates.download'},
+    {type: 'updates.dismiss-failure'},
+  ])
+})
+
+it('offers the update on a crash a newer version fixes, and Settings → Updates & About until one is found', async () => {
+  const main = await renderBand(
+    claudeStatus('ready'),
+    {level: 'ok'},
+    {process: 'main', reported: null, fixedIn: '1.9.0'}
+  )
+
+  await page.getByRole('button', {name: 'See updates →'}).click()
+  await expect
+    .element(page.getByText('Settings open on Updates & About'))
+    .toBeVisible()
+  await page.getByRole('button', {name: 'Close'}).click()
+
+  main.tell({
+    type: 'UPDATE_CHANGED',
+    update: {status: 'available', version: '1.9.0'},
+  })
+
+  await page.getByRole('button', {name: 'Download'}).click()
+  expect(main.sent).toEqual([{type: 'updates.download'}])
 })

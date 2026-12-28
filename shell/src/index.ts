@@ -1,15 +1,18 @@
 import type {Chosen} from '#modules/loader/main'
-import type {Launch} from '@uz/contract/launch'
+import type {Launch, UpdateSource} from '@uz/contract/launch'
 
+import {getFirstBundle} from '#modules/first-bundle/main'
 import {recordGood, recordMigrating} from '#modules/launches/main'
 import {chooseBundle} from '#modules/loader/main'
+import {start} from '#modules/start/main'
+import {MANIFEST_FILE} from '@uz/app-bundle'
 import {
   publicKeyOf,
   RELEASE_PUBLIC_KEY,
   TEST_PUBLIC_KEY,
-} from '#modules/signature/main'
-import {start} from '#modules/start/main'
+} from '@uz/app-bundle/signature'
 import {MigratingSchema, SHELL_EVENTS} from '@uz/contract/launch'
+import {DOWNLOAD_PAGE} from '@uz/contract/updates'
 import {app, dialog} from 'electron'
 import path from 'node:path'
 import {pathToFileURL} from 'node:url'
@@ -37,6 +40,16 @@ app.setPath(
     path.join(app.getPath('appData'), devDataFolder ?? USER_DATA_FOLDER)
 )
 
+const testUpdates = __UZ_TEST_BUILD__ ? process.env.UZ_TEST_UPDATES : undefined
+
+const updates: UpdateSource = {
+  manifestUrl: `${testUpdates ?? DOWNLOAD_PAGE}/${MANIFEST_FILE}`,
+  releasesUrl: testUpdates
+    ? `${testUpdates}/releases`
+    : 'https://github.com/qodesmith/unimatrix-zero/releases/download',
+  publicKey: __UZ_TEST_BUILD__ ? TEST_PUBLIC_KEY : RELEASE_PUBLIC_KEY,
+}
+
 const openedFiles: string[] = []
 
 function keepOpened(event: Electron.Event, file: string) {
@@ -57,28 +70,41 @@ appEvents.once(
 if (!app.requestSingleInstanceLock()) {
   app.quit()
 } else if (__UZ_DEV_MAIN_BUNDLE__) {
-  void import(pathToFileURL(__UZ_DEV_MAIN_BUNDLE__).href)
+  await import(pathToFileURL(__UZ_DEV_MAIN_BUNDLE__).href)
 } else {
-  launch()
+  // Electron holds `ready` back until this module has run, and main must
+  // register its schemes before `ready`.
+  await launch()
 }
 
-function launch() {
-  const chosen = chooseBundle({
+async function launch() {
+  const options = {
     userData: app.getPath('userData'),
     builtIn: path.join(process.resourcesPath, 'bundle'),
-    key: publicKeyOf(__UZ_TEST_BUILD__ ? TEST_PUBLIC_KEY : RELEASE_PUBLIC_KEY),
+    key: publicKeyOf(updates.publicKey),
     generation: __UZ_SHELL_GENERATION__,
-  })
+  }
+
+  let chosen = chooseBundle(options)
 
   if (chosen) {
     if (movesToApplications(chosen)) return
 
+    if (await getFirstBundle(chosen, {...options, source: updates})) {
+      chosen = chooseBundle(options) ?? chosen
+    }
+
     answerMain(chosen)
   }
 
-  void start(chosen, {
+  await start(chosen, {
     tell: (title, message) => dialog.showErrorBox(title, message),
-    relaunch: () => app.relaunch(),
+    relaunch: () => {
+      const {APPIMAGE: appImage} = process.env
+
+      // An AppImage's own executable is gone once it quits.
+      app.relaunch(appImage ? {execPath: appImage} : {})
+    },
     exit: code => app.exit(code),
     load: async url => {
       await import(url)
@@ -86,12 +112,14 @@ function launch() {
   })
 }
 
-function answerMain({bundlesDir, info, manifest}: Chosen) {
+function answerMain({bundlesDir, failed, info, manifest}: Chosen) {
   appEvents.on(SHELL_EVENTS.takeLaunch, (take: (launch: Launch) => void) => {
     take({
       version: info.version,
       generation: __UZ_SHELL_GENERATION__,
       manifest,
+      updates,
+      failed,
     })
   })
 

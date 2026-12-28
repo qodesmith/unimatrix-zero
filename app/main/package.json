@@ -10,6 +10,7 @@
     "db:generate": "drizzle-kit generate"
   },
   "dependencies": {
+    "@uz/app-bundle": "workspace:*",
     "@uz/contract": "workspace:*",
     "@uz/vendor-program": "workspace:*",
     "drizzle-orm": "1.0.0-rc.5",

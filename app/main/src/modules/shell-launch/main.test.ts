@@ -35,7 +35,17 @@ function signedManifest(fields: Partial<SignedManifest>) {
   }
 }
 
-function shellAnswering(launch: Launch) {
+function shellAnswering(answered: Omit<Launch, 'updates' | 'failed'>) {
+  const launch: Launch = {
+    ...answered,
+    updates: {
+      manifestUrl: 'https://updates.example/manifest.json',
+      releasesUrl: 'https://updates.example/releases',
+      publicKey: 'key',
+    },
+    failed: [],
+  }
+
   const app = new EventEmitter()
   app.on(SHELL_EVENTS.takeLaunch, (take: (answer: Launch) => void) =>
     take(launch)

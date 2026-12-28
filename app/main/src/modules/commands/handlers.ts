@@ -18,6 +18,8 @@ import type {Themes} from '#modules/themes/main'
 import type {Desktop, TreeFiles} from '#modules/tree-files/main'
 import type {Trees} from '#modules/trees/main'
 import type {Turns} from '#modules/turns/main'
+import type {Updates} from '#modules/updates/main'
+import type {WhatsNewStore} from '#modules/whats-new/main'
 import type {Command, CommandResult, CommandType} from '@uz/contract/commands'
 import type {AppEvent} from '@uz/contract/events'
 import type {Clipboard} from 'electron'
@@ -35,6 +37,7 @@ import {storageHandlers} from './storage'
 import {summaryHandlers} from './summaries'
 import {systemPromptHandlers} from './system-prompts'
 import {themeHandlers} from './themes'
+import {updateHandlers} from './updates'
 
 export {NotFoundError} from './not-found'
 
@@ -101,6 +104,8 @@ export interface HandlerDeps {
   downloadGitAgain: () => void
   diagnostics: Diagnostics
   reports: Reports
+  updates: Updates
+  whatsNew: WhatsNewStore
   desktop: Pick<Desktop, 'pickSaveFile'>
   clipboard: Pick<Clipboard, 'writeText'>
   publish: (event: AppEvent) => void
@@ -467,6 +472,7 @@ export const handlers: Handlers = {
   ...archiveHandlers,
   ...diagnosticsHandlers,
   ...reportHandlers,
+  ...updateHandlers,
 
   ...summaryHandlers,
 

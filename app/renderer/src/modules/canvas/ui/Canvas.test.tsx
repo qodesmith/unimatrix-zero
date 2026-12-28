@@ -26,6 +26,7 @@ import {
 } from '#modules/test-main/main'
 import {LinkedFolderContext, TreeFilesProvider} from '#modules/tree-files/main'
 import {LiveReplies} from '#modules/turns/main'
+import {UpdatesProvider} from '#modules/updates/main'
 import {QueryClient, QueryClientProvider} from '@tanstack/react-query'
 import {attachmentUrl} from '@uz/contract/attachments'
 import {DEFAULT_LAYOUT} from '@uz/contract/layout'
@@ -399,11 +400,13 @@ function Providers({children}: {children: ReactNode}) {
                 <LiveReplies>
                   <TreeFilesProvider>
                     <SummariesProvider>
-                      <BandsProvider>
-                        <RenderProbe />
-                        <div style={{height: '100vh'}}>{children}</div>
-                        <SummaryPanel />
-                      </BandsProvider>
+                      <UpdatesProvider>
+                        <BandsProvider>
+                          <RenderProbe />
+                          <div style={{height: '100vh'}}>{children}</div>
+                          <SummaryPanel />
+                        </BandsProvider>
+                      </UpdatesProvider>
                     </SummariesProvider>
                   </TreeFilesProvider>
                 </LiveReplies>

@@ -1,3 +1,4 @@
+import type {RecordedCrash} from '#modules/diagnostics/main'
 import type {Fetch} from './relay'
 import type {ReportReader} from './report-tree'
 import type {
@@ -7,12 +8,13 @@ import type {
   ReportRequest,
   ReportSendResult,
 } from '@uz/contract/commands'
-import type {About, DiagnosticEntry} from '@uz/contract/diagnostics'
-import type {ReportsChannel} from '@uz/contract/manifest'
+import type {About, Crash, DiagnosticEntry} from '@uz/contract/diagnostics'
+import type {Fixed, ReportsChannel} from '@uz/contract/manifest'
 import type {ProviderId} from '@uz/contract/providers'
 import type {Report, ReportError} from '@uz/contract/reports'
 import type {Clipboard} from 'electron'
 
+import {compareVersions} from '@uz/app-bundle'
 import {CommandSchema} from '@uz/contract/commands'
 import {fingerprintOf} from '@uz/contract/diagnostics'
 import {cleanDescription, groupOf} from '@uz/contract/reports'
@@ -31,7 +33,8 @@ export interface ReportsDeps {
   shellGeneration: number | null
   reader: ReportReader
   vendorVersion: (provider: ProviderId) => string
-  channel: ReportsChannel | undefined
+  channel: () => ReportsChannel | undefined
+  fixed: () => Fixed[]
   fetch: Fetch
   isOnline: () => boolean
   now: () => Date
@@ -185,7 +188,7 @@ export function createReports(deps: ReportsDeps) {
 
     if (!deps.isOnline()) return {status: 'not-sent', reason: 'offline'}
 
-    const {channel} = deps
+    const channel = deps.channel()
 
     if (!channel) return {status: 'not-sent', reason: 'off'}
 
@@ -213,12 +216,10 @@ export function createReports(deps: ReportsDeps) {
   }
 
   function recordSent(issue: number, {error}: Report) {
-    if (error === null) return
-
     try {
       record.add({
         issue,
-        fingerprint: error.fingerprint,
+        fingerprint: error?.fingerprint ?? null,
         version,
         at: deps.now().toISOString(),
       })
@@ -237,8 +238,34 @@ export function createReports(deps: ReportsDeps) {
     return report
   }
 
+  function fixedIn(fingerprint: string) {
+    const fix = deps
+      .fixed()
+      .find(
+        fixed =>
+          fixed.fingerprints.includes(fingerprint) &&
+          compareVersions(fixed.version, version) > 0
+      )
+
+    return fix?.version ?? null
+  }
+
   return {
     problems,
+
+    aboutCrash(crash: RecordedCrash | null): Crash | null {
+      return (
+        crash && {
+          process: crash.process,
+          reported: reportedIssue(crash.fingerprint),
+          fixedIn: fixedIn(crash.fingerprint),
+        }
+      )
+    },
+
+    fixed: () => record.fixedBy(deps.fixed(), version),
+
+    forget: (issues: number[]) => record.forget(issues),
 
     preview(request: ReportRequest) {
       const report = assemble(request)

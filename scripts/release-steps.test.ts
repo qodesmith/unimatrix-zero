@@ -1,6 +1,7 @@
 import type {ReleaseRequest} from './release-steps.ts'
 import type {Server} from 'node:http'
 
+import {signManifest} from '@uz/app-bundle/signature'
 import {execFileSync, spawn, spawnSync} from 'node:child_process'
 import {createHash, generateKeyPairSync} from 'node:crypto'
 import fs from 'node:fs'
@@ -11,7 +12,6 @@ import {describe, expect, test} from 'vitest'
 import {z} from 'zod'
 
 import {manifestFor, TEST_PRIVATE_KEY} from '../shell/scripts/bundle'
-import {signManifest} from '../shell/src/modules/signature/main'
 import {readManifest} from './release-manifest.ts'
 
 const SCRIPTS = import.meta.dirname

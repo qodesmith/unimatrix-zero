@@ -24,7 +24,10 @@ export interface Machine {
   platform: NodeJS.Platform
   arch: string
   glibcVersion?: string
+  developerCopies?: Partial<Record<ProviderId, string>>
 }
+
+export type ProgramList = Pick<Manifest, 'vendorPrograms' | 'linuxHelpers'>
 
 const ProcessReportSchema = z.object({
   header: z.object({glibcVersionRuntime: z.string()}),
@@ -38,12 +41,20 @@ export function readGlibcVersion() {
   return parsed.success ? parsed.data.header.glibcVersionRuntime : undefined
 }
 
+function developerCopiesIn({
+  UZ_CLAUDE_PROGRAM: claude,
+  UZ_CODEX_PROGRAM: chatgpt,
+}: NodeJS.ProcessEnv): Machine['developerCopies'] {
+  return {...(claude && {claude}), ...(chatgpt && {chatgpt})}
+}
+
 export function thisMachine(userData: string): Machine {
   return {
     userData,
     platform: process.platform,
     arch: process.arch,
     glibcVersion: readGlibcVersion(),
+    developerCopies: developerCopiesIn(process.env),
   }
 }
 
@@ -62,7 +73,7 @@ const PROGRAMS = {
 
 export function vendorVersionFor(
   provider: ProviderId,
-  manifest: Manifest = DEV_MANIFEST
+  manifest: ProgramList = DEV_MANIFEST
 ) {
   return manifest.vendorPrograms[PROGRAMS[provider]].version
 }
@@ -75,7 +86,7 @@ function buildFor({builds}: VendorProgram, {platform, arch}: Machine) {
 
 export function gitTargetFor(
   machine: Machine,
-  manifest: Manifest = DEV_MANIFEST
+  manifest: ProgramList = DEV_MANIFEST
 ): ProgramTarget | null {
   if (needsNewerLinux(machine)) return null
 
@@ -92,7 +103,7 @@ export function developerFolderFor({userData, platform}: Machine) {
 
 export function gitFolderFor(
   machine: Machine,
-  manifest: Manifest = DEV_MANIFEST
+  manifest: ProgramList = DEV_MANIFEST
 ) {
   if (!gitTargetFor(machine, manifest)) return null
 
@@ -107,21 +118,23 @@ export function adminFolderFor({userData}: Machine) {
 
 const HELPER_FILES = {bubblewrap: 'bwrap', socat: 'socat'} as const
 
+function linuxHelpersFolder({bubblewrap, socat}: ProgramList['linuxHelpers']) {
+  return `bubblewrap-${bubblewrap.version}-socat-${socat.version}`
+}
+
 function helpersFor(
   {userData, platform, arch}: Machine,
-  {linuxHelpers}: Manifest
+  {linuxHelpers}: ProgramList
 ): SignInRequest['helpers'] {
   const target = `${platform}-${arch}`
 
   if (target !== 'linux-x64' && target !== 'linux-arm64') return undefined
 
-  const {bubblewrap, socat} = linuxHelpers
-
   const folder = path.join(
     userData,
     'vendor',
     'linux-helpers',
-    `bubblewrap-${bubblewrap.version}-socat-${socat.version}`
+    linuxHelpersFolder(linuxHelpers)
   )
 
   return {
@@ -156,7 +169,7 @@ export function providersFolderOf(userData: string) {
 export function signInRequestFor(
   provider: ProviderId,
   machine: Machine,
-  manifest: Manifest = DEV_MANIFEST
+  manifest: ProgramList = DEV_MANIFEST
 ): SignInRequest {
   const {userData, platform} = machine
   const developerDir = developerFolderFor(machine)
@@ -179,6 +192,15 @@ export function signInRequestFor(
   const build = buildFor(program, machine)
 
   if (!build) return {program: null, ...folders}
+
+  const developerCopy = machine.developerCopies?.[provider]
+
+  if (developerCopy !== undefined) {
+    return {
+      program: {path: developerCopy, build, developerCopy: true},
+      ...folders,
+    }
+  }
 
   const folder = path.join(userData, 'vendor', provider, program.version)
   const file = platform === 'win32' ? `${name}.exe` : name
@@ -203,6 +225,52 @@ export async function removeProviderFiles(
       maxRetries: 5,
       retryDelay: 200,
     })
+  }
+}
+
+export function programsFor(
+  providers: ProviderId[],
+  machine: Machine,
+  list: ProgramList
+): ProgramTarget[] {
+  const programs = [gitTargetFor(machine, list)]
+
+  for (const provider of providers) {
+    const {program, helpers} = signInRequestFor(provider, machine, list)
+    programs.push(program, ...(helpers?.programs ?? []))
+  }
+
+  return programs.filter(target => target !== null)
+}
+
+export async function removeOldPrograms(
+  {userData}: Pick<Machine, 'userData'>,
+  {vendorPrograms, linuxHelpers}: ProgramList = DEV_MANIFEST
+) {
+  const current = {
+    claude: vendorPrograms.claude.version,
+    chatgpt: vendorPrograms.codex.version,
+    git: vendorPrograms.git.version,
+    'linux-helpers': linuxHelpersFolder(linuxHelpers),
+  }
+
+  for (const [program, version] of Object.entries(current)) {
+    const folder = path.join(userData, 'vendor', program)
+
+    const kept = new Set(
+      ['', '.sha256', '.download', '.unpack'].map(ending => version + ending)
+    )
+
+    const names = await fs.readdir(folder).catch(() => [])
+
+    for (const name of names.filter(found => !kept.has(found))) {
+      await fs.rm(path.join(folder, name), {
+        recursive: true,
+        force: true,
+        maxRetries: 5,
+        retryDelay: 200,
+      })
+    }
   }
 }
 

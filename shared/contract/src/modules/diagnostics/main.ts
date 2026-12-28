@@ -181,6 +181,8 @@ export function renderDiagnostics(
 
 export const CrashSchema = z.strictObject({
   process: FailedProcessSchema.exclude(['provider-host']),
+  reported: z.int().positive().nullable(),
+  fixedIn: VersionSchema.nullable(),
 })
 
 export type Crash = z.infer<typeof CrashSchema>

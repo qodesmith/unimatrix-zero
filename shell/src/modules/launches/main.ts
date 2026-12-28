@@ -1,5 +1,6 @@
 import type {Migrating} from '@uz/contract/launch'
 
+import {compareVersions, isLocked, onceUnlocked} from '@uz/app-bundle'
 import {MigratingSchema} from '@uz/contract/launch'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -24,23 +25,6 @@ function launchesFile(bundlesDir: string) {
 
 function incomingOf(file: string) {
   return `${file}.incoming`
-}
-
-const TRIES = 10
-const WAIT_MS = 100
-
-const LockedSchema = z.object({code: z.enum(['EPERM', 'EACCES', 'EBUSY'])})
-
-function onceUnlocked<T>(run: () => T): T {
-  for (let tries = 1; ; tries++) {
-    try {
-      return run()
-    } catch (error) {
-      if (tries === TRIES || !LockedSchema.safeParse(error).success) throw error
-    }
-
-    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, WAIT_MS)
-  }
 }
 
 export function readLaunches(bundlesDir: string): Launches | null {
@@ -82,7 +66,7 @@ export function writeLaunches(bundlesDir: string, launches: Launches) {
   try {
     onceUnlocked(() => fs.renameSync(incoming, file))
   } catch (error) {
-    if (!LockedSchema.safeParse(error).success) throw error
+    if (!isLocked(error)) throw error
 
     process.stderr.write(`launches.json stayed locked: ${String(error)}\n`)
   }
@@ -141,29 +125,6 @@ export function bundleOrder(
   )
 
   return [...new Set(order)]
-}
-
-const VERSION = /^(\d+)\.(\d+)\.(\d+)(?:-([\w.]+))?/
-
-function compareVersions(a: string, b: string) {
-  const [, ...left] = VERSION.exec(a) ?? []
-  const [, ...right] = VERSION.exec(b) ?? []
-
-  for (let index = 0; index < 3; index++) {
-    const difference = Number(left[index]) - Number(right[index])
-
-    if (difference !== 0) return difference
-  }
-
-  const [leftPre, rightPre] = [left[3], right[3]]
-
-  if (leftPre === rightPre) return 0
-
-  if (leftPre === undefined) return 1
-
-  if (rightPre === undefined) return -1
-
-  return leftPre < rightPre ? -1 : 1
 }
 
 export function recordTrying(bundlesDir: string, version: string) {
