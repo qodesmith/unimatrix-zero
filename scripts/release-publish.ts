@@ -82,12 +82,6 @@ export async function smoke(
   stop(['The smoke run never appeared on GitHub.'])
 }
 
-function notesOf(context: Context, target: Target) {
-  return target.kind === 'bundle'
-    ? `Unimatrix Zero ${target.version}. The app updates to it by itself.`
-    : `Installers for shell ${context.config.generation}. The app itself is in the \`v*\` releases.`
-}
-
 function checkCovers(
   context: Context,
   text: string,
@@ -184,7 +178,7 @@ export async function signedManifest(
 export async function uploadDraft(
   context: Context,
   {tag, commit, assets}: KeptRelease,
-  target: Target
+  notes: string
 ) {
   step('Uploading the draft')
   await context.gh(
@@ -203,7 +197,7 @@ export async function uploadDraft(
       '--notes-file',
       '-',
     ],
-    notesOf(context, target)
+    notes
   )
 }
 

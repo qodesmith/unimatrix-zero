@@ -5,6 +5,7 @@ import type {Pins} from './vendor-pins.ts'
 import path from 'node:path'
 import {z} from 'zod'
 
+import {claudeEnvironment} from './claude-environment.ts'
 import {LIST} from './provider-dependencies.ts'
 import {INSTALLED_SDK} from './vendor-pins.ts'
 
@@ -57,14 +58,6 @@ Decide whether it still holds, on both sides:
 - App side: the code in this repo still does what "App side" says, so the entry still describes something.
 
 A live check covers what only running the program can show; you settle what reading can. Call the entry stale only on evidence you found: name the file and what it says. When reading can't settle it, it holds. Give the evidence in a few sentences.`
-}
-
-function reviewerEnvironment() {
-  return Object.fromEntries(
-    Object.entries(process.env).filter(
-      ([name]) => !name.startsWith('ANTHROPIC_') && name !== 'CLAUDECODE'
-    )
-  )
 }
 
 function outputOf(stdout: string) {
@@ -120,7 +113,7 @@ async function attempt(
     ],
     {
       cwd: root,
-      env: reviewerEnvironment(),
+      env: claudeEnvironment(),
       stdin: new Blob([promptFor(entry, builds)]),
       stdout: 'pipe',
       stderr: 'pipe',

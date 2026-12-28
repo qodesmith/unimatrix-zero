@@ -12,6 +12,7 @@ import {
   currentManifest,
   newestBundle,
 } from './release-manifest.ts'
+import {notesOf} from './release-notes-file.ts'
 
 const ReleaseViewSchema = z.object({isDraft: z.boolean()})
 
@@ -135,10 +136,15 @@ async function cleanUpUnfinished(context: Context, wanted: string) {
   }
 }
 
+function showNotes(notes: string) {
+  console.log(`\nThe release notes:\n${notes}\n`)
+}
+
 async function review(
   context: Context,
   baseline: string | null,
-  commit: string
+  commit: string,
+  notes: string
 ) {
   step('Review what this release holds')
 
@@ -146,6 +152,8 @@ async function review(
     context.page(['git', '--paginate', 'log', '--oneline', commit])
     context.page(['git', '--paginate', 'diff', '--stat', EMPTY_TREE, commit])
     context.page(['git', '--paginate', 'show', `${commit}:bun.lock`])
+
+    showNotes(notes)
 
     const typed = await ask(`Type the commit id to release ${commit}: `)
 
@@ -155,11 +163,7 @@ async function review(
     return
   }
 
-  if (!context.repo.isAncestor(baseline, commit)) {
-    stop([
-      `The last bundle’s commit ${baseline} isn’t in this history, so there is nothing to compare with.`,
-    ])
-  }
+  context.repo.requireAncestor(baseline, commit)
 
   context.page([
     'git',
@@ -169,6 +173,8 @@ async function review(
     `${baseline}..${commit}`,
   ])
   context.page(['git', '--paginate', 'diff', '--text', baseline, commit])
+
+  showNotes(notes)
 
   if ((await ask('Release these changes? Type yes: ')) !== 'yes') {
     stop(['Nothing was released.'])
@@ -260,10 +266,11 @@ export async function preflight(
   }
 
   const baseline = (current && newestBundle(current.bundles)?.commit) ?? null
-  await review(context, baseline, commit)
+  const notes = notesOf(context, target, firstRelease)
+  await review(context, baseline, commit, notes)
 
   await unlocked()
   await context.repo.requireUnchanged(commit)
 
-  return {commit, baseline, fetched}
+  return {commit, baseline, fetched, notes}
 }

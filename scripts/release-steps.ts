@@ -129,7 +129,7 @@ export async function release(request: ReleaseRequest, config: ReleaseConfig) {
       ? `v${target.version}`
       : `shell-${config.generation}`
 
-  const {commit, baseline, fetched} = await preflight(
+  const {commit, baseline, fetched, notes} = await preflight(
     context,
     tag,
     target,
@@ -183,7 +183,7 @@ export async function release(request: ReleaseRequest, config: ReleaseConfig) {
   step('Running the live tests')
   context.show(context.config.commands.liveTests(tested))
 
-  await uploadDraft(context, record, target)
+  await uploadDraft(context, record, notes)
 
   step('Smoke-testing the draft on all four targets')
   await smoke(context, record)

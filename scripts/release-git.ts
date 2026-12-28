@@ -89,10 +89,18 @@ export function releaseGit(root: string) {
     return succeeds('merge-base', '--is-ancestor', commit, of)
   }
 
+  function requireAncestor(baseline: string, commit: string) {
+    if (!isAncestor(baseline, commit)) {
+      stop([
+        `The last bundle’s commit ${baseline} isn’t in this history, so there is nothing to compare with.`,
+      ])
+    }
+  }
+
   return {
     git,
     requireUnchanged,
-    isAncestor,
+    requireAncestor,
 
     async requireMerged(commit: string) {
       await requireUnchanged(commit)
