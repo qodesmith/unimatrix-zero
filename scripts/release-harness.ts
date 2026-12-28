@@ -1,6 +1,10 @@
+import type {ReleaseConfig} from './release-context.ts'
+
 import path from 'node:path'
 import {z} from 'zod'
 
+import {releaseContext} from './release-context.ts'
+import {draftNotes} from './release-notes-draft.ts'
 import {release, ReleaseRequestSchema} from './release-steps.ts'
 
 const {home, request, manifestUrl, publicKey, generation, minShell} = z
@@ -10,7 +14,14 @@ const {home, request, manifestUrl, publicKey, generation, minShell} = z
     publicKey: z.string(),
     generation: z.int(),
     minShell: z.int(),
-    request: ReleaseRequestSchema,
+    request: z.union([
+      ReleaseRequestSchema,
+      z.strictObject({
+        kind: z.literal('notes'),
+        version: z.string(),
+        force: z.boolean(),
+      }),
+    ]),
   })
   .parse(JSON.parse(process.argv[2] ?? ''))
 
@@ -20,7 +31,7 @@ function script(text: string, ...args: string[]) {
   return ['sh', '-euc', text, 'sh', ...args]
 }
 
-await release(request, {
+const config: ReleaseConfig = {
   root: path.join(home, 'repo'),
   kept: path.join(home, 'kept'),
   manifestUrl,
@@ -51,4 +62,8 @@ await release(request, {
         home
       ),
   },
-})
+}
+
+await (request.kind === 'notes'
+  ? draftNotes(releaseContext(config), request)
+  : release(request, config))

@@ -11,11 +11,11 @@ Every release artifact, app bundles and shells for all three OSes alike, is buil
 ## Consequences
 
 - **The manifest records each bundle's source commit**, beside its version, SHA-256, `minShell` and detached Ed25519 signature; the `.asar` is never modified by signing. That commit is the review baseline, which an attacker can't move the way they can move a tag. With no manifest the script runs only with `--first-release`, showing the full commit list, a `git diff --stat` of the whole tree and `bun.lock`, and confirmed by typing the HEAD commit id; a manifest that can't be fetched or fails verification stops the release rather than falling back to first-release mode.
-- **The release order**, the same for `v*` bundles and `shell-N` shells:
-  1. Preflight: clean tree, HEAD already on `origin/main`, `bun install --frozen-lockfile` changes nothing, manifest fetched and verified, then the commit list and full diff since the baseline (`bun.lock` included), confirmed by the maintainer.
+- **The release order**, the same for `v*` bundles and `shell-N` shells. Before it, a `v*` release after the first needs its notes merged as `release-notes/v<version>.md`, written by hand or drafted with `bun run release:notes <version>`. The draft is a separate command so that the release itself never runs a Model, and Claude gets no tools and no files because PR text is untrusted.
+  1. Preflight: clean tree, HEAD already on `origin/main`, `bun install --frozen-lockfile` changes nothing, manifest fetched and verified, the notes file there and not blank, then the commit list, the full diff since the baseline (`bun.lock` included) and the notes, confirmed by the maintainer.
   2. Build locally and create the tag locally only.
   3. Live tests against the exact `.asar`, loaded through a manifest signed with the test key.
-  4. Upload drafts (`gh release create <tag> --draft --target <sha>`); a draft doesn't create the tag on GitHub.
+  4. Upload drafts (`gh release create <tag> --draft --target <sha>`) with the notes; a draft doesn't create the tag on GitHub.
   5. `gh workflow run smoke.yml` with the tag, commit and SHA-256s, then `gh run watch --exit-status`. The workflow checks each draft asset against the hashes it was given, builds its own manifest signed with the test key, and runs the test-build shell (bundles) or the real artifacts (shells) on Mac arm64, Mac x64, Windows x64 and Linux x64. Workflows don't trigger on draft releases, hence the manual dispatch.
   6. Only after the smoke passes: read the key from Bitwarden into memory, sign the real manifest, and check it covers the SHA-256s that were smoke-tested.
   7. Push the tag and check the remote tag resolves to the expected commit.

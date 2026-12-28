@@ -59,7 +59,8 @@ Decide whether it still holds, on both sides:
 A live check covers what only running the program can show; you settle what reading can. Call the entry stale only on evidence you found: name the file and what it says. When reading can't settle it, it holds. Give the evidence in a few sentences.`
 }
 
-function reviewerEnvironment() {
+/** The maintainer's own sign-in, never an API key from their shell. */
+export function claudeEnvironment() {
   return Object.fromEntries(
     Object.entries(process.env).filter(
       ([name]) => !name.startsWith('ANTHROPIC_') && name !== 'CLAUDECODE'
@@ -120,7 +121,7 @@ async function attempt(
     ],
     {
       cwd: root,
-      env: reviewerEnvironment(),
+      env: claudeEnvironment(),
       stdin: new Blob([promptFor(entry, builds)]),
       stdout: 'pipe',
       stderr: 'pipe',

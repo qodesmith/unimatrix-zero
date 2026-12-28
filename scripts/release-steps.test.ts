@@ -45,6 +45,12 @@ async function listen(server: Server) {
   })
 }
 
+interface NotesRequest {
+  kind: 'notes'
+  version: string
+  force: boolean
+}
+
 interface Site {
   status: number
   body: string | null
@@ -69,6 +75,8 @@ async function world() {
   write('gitconfig', '[user]\nname = Sam\nemail = sam@example.com\n')
   write('calls.log', '')
   write('issues.json', '[]')
+  write('prs.json', '{}')
+  write('claude-answers', 'You can rename a Chat.\n')
   write('key.pem', keys.secret)
   write(
     'bin/gh',
@@ -83,6 +91,19 @@ case "$1" in
   status) echo '{"status":"unlocked"}' ;;
   get) cat "$FAKE_HOME/key.pem" ;;
 esac
+`,
+    0o755
+  )
+  write(
+    'bin/claude',
+    `#!/bin/sh
+echo "claude" >> "$FAKE_HOME/calls.log"
+printf '%s\\n' "$@" > "$FAKE_HOME/claude-args"
+pwd > "$FAKE_HOME/claude-folder"
+ls -A > "$FAKE_HOME/claude-sees"
+cat > "$FAKE_HOME/claude-asked"
+cat "$FAKE_HOME/claude-answers"
+[ ! -e "$FAKE_HOME/claude-fails" ]
 `,
     0o755
   )
@@ -145,8 +166,8 @@ esac
   const manifestUrl = await listen(server)
 
   async function release(
-    request: ReleaseRequest,
-    {typed = 'yes', generation = 1, minShell = 1} = {}
+    request: ReleaseRequest | NotesRequest,
+    {typed = 'yes', generation = 1, minShell = 1, searched = env.PATH} = {}
   ) {
     const child = spawn(
       'bun',
@@ -161,7 +182,7 @@ esac
           request,
         }),
       ],
-      {env, stdio: ['pipe', 'pipe', 'pipe']}
+      {env: {...env, PATH: searched}, stdio: ['pipe', 'pipe', 'pipe']}
     )
 
     let output = ''
@@ -227,6 +248,26 @@ esac
     next: async (version: string, options = {}) =>
       release({kind: 'bundle', version, firstRelease: false}, options),
 
+    draft: async (version: string, {force = false, ...options} = {}) =>
+      release({kind: 'notes', version, force}, options),
+
+    /** A PATH with this machine's own `claude` left out of it. */
+    withoutClaude() {
+      const tools = path.join(home, 'tools')
+      fs.rmSync(path.join(bin, 'claude'))
+      fs.mkdirSync(tools)
+
+      for (const tool of ['bun', 'git']) {
+        const found = execFileSync('sh', ['-c', `command -v ${tool}`], {
+          encoding: 'utf8',
+        }).trim()
+
+        fs.symlinkSync(found, path.join(tools, tool))
+      }
+
+      return [bin, tools].join(path.delimiter)
+    },
+
     manifest: () => {
       const text = onSite()
 
@@ -242,6 +283,8 @@ esac
     },
 
     has: (file: string) => fs.existsSync(path.join(home, file)),
+
+    read: (file: string) => fs.readFileSync(path.join(home, file), 'utf8'),
 
     remoteTag: (tag: string) =>
       git('ls-remote', 'origin', `refs/tags/${tag}`).split('\t')[0],
@@ -393,6 +436,7 @@ describe.skipIf(process.platform === 'win32').concurrent('a release', () => {
   }) => {
     const before = at.git('rev-parse', 'HEAD')
     await at.first()
+    at.commit('release-notes/v1.1.0.md', 'Fewer crashes.\n')
     const byCommit = at.commit('fix.txt', 'the reviewed line\n')
     const byPr = at.commit('more.txt', 'more\n')
     at.git('push', '-q', 'origin', 'main')
@@ -439,6 +483,7 @@ describe.skipIf(process.platform === 'win32').concurrent('a release', () => {
     at,
   }) => {
     await at.first()
+    at.commit('release-notes/v1.1.0.md', 'Fewer crashes.\n')
     at.commit('hidden.ts', 'the hidden line\n')
     at.commit('.gitattributes', 'hidden.ts -diff\n.gitattributes -diff\n')
     at.git('push', '-q', 'origin', 'main')
@@ -615,6 +660,8 @@ describe.skipIf(process.platform === 'win32').concurrent('preflight', () => {
     at,
   }) => {
     await at.first()
+    at.commit('release-notes/v1.1.0.md', 'Fewer crashes.\n')
+    at.git('push', '-q', 'origin', 'main')
     const refused = await at.next('1.1.0', {typed: 'no'})
     const reused = await at.next('1.0.0')
 
@@ -877,6 +924,208 @@ describe
       expect(output).toContain('aren’t the ones built here')
       expect(at.calls()).not.toContain('bw get')
       expect(at.manifest()).toBeNull()
+    })
+  })
+
+describe
+  .skipIf(process.platform === 'win32')
+  .concurrent('the release notes', () => {
+    it('are the exact text of the version’s file, shown before the release is confirmed', async ({
+      at,
+    }) => {
+      const notes = '\n- You can rename a Chat.\n- “Undo” works again.\n\n'
+      await at.first()
+      at.commit('release-notes/v1.1.0.md', notes)
+      at.git('push', '-q', 'origin', 'main')
+      const refused = await at.next('1.1.0', {typed: 'no'})
+      const {ok} = await at.next('1.1.0')
+
+      const [shown = ''] = refused.output.split('Release these changes?')
+      expect(shown).toContain(`The release notes:\n${notes}`)
+      expect(ok).toBe(true)
+      expect(at.read('releases/v1.1.0/notes.md')).toBe(notes)
+      expect(at.calls()).not.toContain('claude')
+    })
+
+    it('stop the release before its review when the file is missing or blank', async ({
+      at,
+    }) => {
+      await at.first()
+      const missing = await at.next('1.1.0')
+      at.commit('release-notes/v1.1.0.md', ' \n')
+      at.git('push', '-q', 'origin', 'main')
+      const blank = await at.next('1.1.0')
+
+      expect(missing.output).toContain(
+        'release-notes/v1.1.0.md is missing. Write it by hand, or draft it with bun run release:notes 1.1.0. Merge it, then run the release again.'
+      )
+      expect(blank.output).toContain(
+        'release-notes/v1.1.0.md is blank. Write it by hand, or draft it with bun run release:notes 1.1.0 --force. Merge it, then run the release again.'
+      )
+      expect(missing.output + blank.output).not.toContain('Review what')
+      expect(at.has('kept/v1.1.0')).toBe(false)
+      expect(at.git('tag', '--list', 'v1.1.0')).toBe('')
+    })
+
+    it('need no file for the first release or a shell', async ({at}) => {
+      await at.first()
+      await at.release({kind: 'shell'})
+
+      expect(at.read('releases/v1.0.0/notes.md')).toBe(
+        'Unimatrix Zero 1.0.0. The app updates to it by itself.'
+      )
+      expect(at.read('releases/shell-1/notes.md')).toBe(
+        'Installers for shell 1. The app itself is in the `v*` releases.'
+      )
+    })
+
+    it('stay as they are on GitHub after --resume', async ({at}) => {
+      await stopBeforeTheManifest(at)
+      at.write('releases/v1.0.0/state.json', '{"isDraft": true}')
+      at.write('releases/v1.0.0/notes.md', 'Edited on GitHub.')
+      const {output} = await at.release({kind: 'resume', tag: 'v1.0.0'})
+
+      expect(output).toContain('v1.0.0 is out.')
+      expect(at.published('v1.0.0')?.isDraft).toBe(false)
+      expect(at.read('releases/v1.0.0/notes.md')).toBe('Edited on GitHub.')
+    })
+  })
+
+describe
+  .skipIf(process.platform === 'win32')
+  .concurrent('drafting the release notes', () => {
+    it('gives Claude the PRs merged since the last bundle, and commits nothing', async ({
+      at,
+    }) => {
+      const before = at.git('rev-parse', 'HEAD')
+      await at.first()
+      const byPr = at.commit('rename.txt', 'one\n')
+      const samePr = at.commit('rename.txt', 'two\n')
+      const openPr = at.commit('open.txt', 'open\n')
+      const head = at.commit('alone.txt', 'alone\n')
+
+      const rename = {
+        number: 7,
+        title: 'Rename a Chat',
+        body: 'Double-click its title.',
+        merged: true,
+      }
+
+      at.write(
+        'prs.json',
+        JSON.stringify({
+          [before]: [{...rename, number: 6, title: 'Already released'}],
+          [byPr]: [rename],
+          [samePr]: [rename],
+          [openPr]: [{...rename, number: 8, title: 'Unmerged', merged: false}],
+        })
+      )
+      const {ok} = await at.draft('1.1.0')
+
+      const asked = at.read('claude-asked')
+      expect(ok).toBe(true)
+      expect(at.read('repo/release-notes/v1.1.0.md')).toBe(
+        'You can rename a Chat.\n'
+      )
+      expect(
+        asked.split('Rename a Chat\n\nDouble-click its title.')
+      ).toHaveLength(2)
+      expect(asked).toContain('Change open.txt')
+      expect(asked).toContain('Change alone.txt')
+      expect(asked).not.toContain('Change rename.txt')
+      expect(asked).not.toContain('Already released')
+      expect(asked).not.toContain('Unmerged')
+      expect(at.git('rev-parse', 'HEAD')).toBe(head)
+      expect(at.git('diff', '--cached', '--name-only')).toBe('')
+    })
+
+    it('gives Claude no tools, and no way for a PR to attach a file', async ({
+      at,
+    }) => {
+      await at.first()
+      const commit = at.commit('more.txt', 'more\n')
+      at.write(
+        'prs.json',
+        JSON.stringify({
+          [commit]: [
+            {
+              number: 7,
+              title: 'See @/etc/passwd',
+              body: 'And @~/.ssh/id_ed25519',
+              merged: true,
+            },
+          ],
+        })
+      )
+      await at.draft('1.1.0')
+
+      const args = at.read('claude-args').split('\n')
+      expect(args[args.indexOf('--tools') + 1]).toBe('')
+      expect(args).toContain('--strict-mcp-config')
+      expect(args).not.toContain('--mcp-config')
+      expect(args).toContain('--restricted')
+      expect(at.read('claude-asked')).toContain('/etc/passwd')
+      expect(at.read('claude-asked')).not.toContain('@')
+      expect(at.read('claude-sees')).toBe('')
+      expect(fs.existsSync(at.read('claude-folder').trim())).toBe(false)
+    })
+
+    it('replaces a file that exists only with --force', async ({at}) => {
+      await at.first()
+      at.write('repo/release-notes/v1.1.0.md', 'Mine.\n')
+      const refused = await at.draft('1.1.0')
+      const kept = at.read('repo/release-notes/v1.1.0.md')
+      const asked = at.calls().includes('claude')
+      await at.draft('1.1.0', {force: true})
+
+      expect(refused.ok).toBe(false)
+      expect(refused.output).toContain(
+        'release-notes/v1.1.0.md already exists. Edit it, or replace it with a new draft: bun run release:notes 1.1.0 --force'
+      )
+      expect(kept).toBe('Mine.\n')
+      expect(asked).toBe(false)
+      expect(at.read('repo/release-notes/v1.1.0.md')).toBe(
+        'You can rename a Chat.\n'
+      )
+    })
+
+    it.for([
+      ['missing', '`claude` isn’t installed, or isn’t on your PATH.'],
+      ['failing', '`claude` failed.\nPlease run /login'],
+      ['empty-handed', '`claude` answered with nothing.'],
+    ] as const)(
+      'keeps the file and says what to do when claude is %s',
+      async ([how, why], {at}) => {
+        await at.first()
+        at.write('repo/release-notes/v1.1.0.md', 'Mine.\n')
+        at.write(
+          'claude-answers',
+          how === 'failing' ? 'Please run /login' : ' \n'
+        )
+
+        if (how === 'failing') at.write('claude-fails', '')
+
+        const {ok, output} = await at.draft('1.1.0', {
+          force: true,
+          ...(how === 'missing' && {searched: at.withoutClaude()}),
+        })
+
+        expect(ok).toBe(false)
+        expect(output).toContain(
+          `${why}\nNo draft was written. You can write release-notes/v1.1.0.md by hand instead.`
+        )
+        expect(at.read('repo/release-notes/v1.1.0.md')).toBe('Mine.\n')
+      }
+    )
+
+    it('says the first release needs no notes file', async ({at}) => {
+      const {ok, output} = await at.draft('1.0.0')
+
+      expect(ok).toBe(false)
+      expect(output).toContain(
+        'There is no manifest yet, and the first release needs no notes file.'
+      )
+      expect(at.has('repo/release-notes')).toBe(false)
     })
   })
 

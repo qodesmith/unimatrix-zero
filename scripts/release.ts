@@ -1,13 +1,8 @@
-import {RELEASE_PUBLIC_KEY} from '@uz/app-bundle/signature'
-import path from 'node:path'
 import {parseArgs} from 'node:util'
 
-import shell from '../shell/package.json' with {type: 'json'}
-import {appData} from './dev-data.ts'
 import {stop} from './relay-run.ts'
+import {releaseConfig} from './release-config.ts'
 import {release} from './release-steps.ts'
-
-const root = path.resolve(import.meta.dirname, '..')
 
 const USAGE = [
   'bun run release 1.8.2                  a new version of the app',
@@ -45,37 +40,4 @@ process.on('SIGINT', () => process.exit(130))
 
 process.on('SIGTERM', () => process.exit(143))
 
-await release(requestOf(), {
-  root,
-  kept: path.join(appData(), 'unimatrix-zero-releases'),
-  manifestUrl: 'https://unimatrixzero.dev/manifest.json',
-  publicKey: RELEASE_PUBLIC_KEY,
-  generation: Number(shell.version.split('.')[0]),
-  minShell: shell.minShell,
-  installersFolder: path.join(root, 'shell/out/release'),
-  commands: {
-    buildBundle: (version, out, maps) => [
-      'bun',
-      'shell/scripts/build-bundle.ts',
-      '--version',
-      version,
-      '--out',
-      out,
-      '--source-maps',
-      maps,
-    ],
-    prepareInstallers: ['git-exe', 'admin-exe'].map(program => [
-      'bun',
-      'scripts/build-windows-exe.ts',
-      program,
-    ]),
-    buildInstallers: builtIn => [
-      'bun',
-      'shell/scripts/package.ts',
-      '--all',
-      '--built-in',
-      builtIn,
-    ],
-    liveTests: bundle => ['bun', 'scripts/release-live.ts', '--bundle', bundle],
-  },
-})
+await release(requestOf(), releaseConfig)
