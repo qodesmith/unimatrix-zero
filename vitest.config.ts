@@ -21,6 +21,7 @@ export default defineConfig({
             'app/preload/**/*.test.ts',
             'app/provider-host/**/*.test.ts',
             'shell/**/*.test.ts',
+            'site/**/*.test.ts',
             'app/renderer/src/**/*.test.ts',
             'app/extractor/src/**/*.test.ts',
           ],

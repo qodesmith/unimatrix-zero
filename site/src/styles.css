@@ -1,0 +1,237 @@
+/* Two static pages with no Tailwind, so the classes here are all the styling. */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+body {
+  margin: 0;
+  background: var(--background);
+  color: var(--foreground);
+  font:
+    1.0625rem/1.6 var(--font),
+    ui-sans-serif,
+    system-ui,
+    sans-serif;
+}
+
+.bar,
+main {
+  max-width: 46rem;
+  margin: 0 auto;
+  padding: 1.25rem;
+}
+
+.bar,
+nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.25rem;
+}
+
+.bar {
+  justify-content: space-between;
+}
+
+.bar a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.bar a:hover {
+  text-decoration: underline;
+}
+
+.name {
+  font-weight: 600;
+}
+
+h1 {
+  margin: 2.5rem 0 0.75rem;
+  font-size: clamp(2rem, 7vw, 3rem);
+  line-height: 1.1;
+  text-wrap: balance;
+}
+
+h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1.375rem;
+  line-height: 1.3;
+}
+
+h3 {
+  margin: 1.25rem 0 0.25rem;
+  font-size: 1rem;
+}
+
+section + section {
+  margin-top: 3.5rem;
+}
+
+a {
+  color: var(--primary);
+}
+
+a:focus-visible,
+summary:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 3px;
+}
+
+.lead {
+  font-size: 1.1875rem;
+}
+
+.note {
+  padding: 0.75rem 1rem;
+  border-radius: var(--radius);
+  background: var(--prompt);
+  color: var(--prompt-foreground);
+}
+
+.note:empty {
+  display: none;
+}
+
+.choices {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+
+#yours .choices + .choices {
+  margin-top: 1rem;
+}
+
+#yours .choices > :first-child {
+  margin-bottom: 0.25rem;
+  padding: 0.8rem 1.75rem;
+  border-radius: var(--radius);
+  background: var(--primary);
+  color: var(--primary-foreground);
+  font-size: 1.1875rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+#yours .choices > :first-child:hover {
+  filter: brightness(1.08);
+}
+
+#others {
+  margin-top: 2rem;
+}
+
+#version,
+#others h2 {
+  color: var(--muted-foreground);
+  font-size: 1rem;
+}
+
+#others .choices + .choices {
+  margin-top: 0.5rem;
+}
+
+details {
+  margin-top: 0.75rem;
+  padding: 0.75rem 1.125rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--card);
+}
+
+summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+li + li {
+  margin-top: 0.75rem;
+}
+
+li img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin-top: 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: calc(var(--radius) - 2px);
+}
+
+pre {
+  overflow-x: auto;
+  padding: 0.875rem 1.125rem;
+  border-radius: var(--radius);
+  background: var(--muted);
+}
+
+code,
+dd {
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  font-size: 0.9em;
+}
+
+dd {
+  margin: 0 0 0.75rem;
+  overflow-wrap: anywhere;
+}
+
+#gallery {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
+  gap: 1rem;
+  padding: 0;
+  list-style: none;
+}
+
+#gallery li {
+  margin: 0;
+  padding: 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--card);
+}
+
+#gallery h2 {
+  margin-top: 0.75rem;
+}
+
+.swatches {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.swatch {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--background);
+  color: var(--foreground);
+  font-size: 0.875rem;
+}
+
+.swatch span {
+  padding: 0.25rem 0.625rem;
+  border-radius: min(var(--radius), 0.75rem);
+}
+
+.swatch .prompt {
+  background: var(--prompt);
+  color: var(--prompt-foreground);
+}
+
+.swatch .reply {
+  border: 1px solid var(--thread-highlight);
+  background: var(--card);
+}

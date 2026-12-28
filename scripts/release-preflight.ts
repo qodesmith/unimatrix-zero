@@ -233,12 +233,7 @@ export async function preflight(
   step('Checking this checkout')
   await cleanUpUnfinished(context, tag)
   const commit = await context.repo.git('rev-parse', 'HEAD')
-  await context.repo.requireUnchanged(commit)
-  await context.repo.git('fetch', '--quiet', 'origin', 'main')
-
-  if (!context.repo.isAncestor(commit, 'FETCH_HEAD')) {
-    stop([`${commit} isn’t on origin/main. Only merged code is released.`])
-  }
+  await context.repo.requireMerged(commit)
 
   await run(['bun', 'install', '--frozen-lockfile'], {
     cwd: context.config.root,

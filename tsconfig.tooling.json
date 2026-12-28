@@ -8,6 +8,7 @@
     "tooling",
     "vitest.config.ts",
     "shell/vite.config.ts",
+    "site/vite.config.ts",
     "shell/scripts",
     "shell/package.json",
     "app/*/vite.config.ts",

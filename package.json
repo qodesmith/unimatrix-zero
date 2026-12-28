@@ -4,6 +4,7 @@
   "type": "module",
   "workspaces": [
     "shell",
+    "site",
     "app/*",
     "shared/*",
     "tooling"
@@ -24,6 +25,7 @@
     "package": "bun run shell/scripts/package.ts",
     "smoke": "bun run shell/scripts/smoke.ts",
     "release": "bun run scripts/release.ts",
+    "publish-site": "bun run scripts/publish-site.ts",
     "release-key": "bun run scripts/release-key.ts",
     "fmt": "bun fmt",
     "fmt:check": "bun fmt --check",

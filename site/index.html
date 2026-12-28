@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Download Unimatrix Zero</title>
+    <meta
+      name="description"
+      content="A canvas where one conversation with an AI splits into individual threads. For Mac, Windows and Linux."
+    />
+    <script type="module" src="/src/index.ts"></script>
+  </head>
+  <body>
+    <header class="bar">
+      <a class="name" href="/">Unimatrix Zero</a>
+      <nav>
+        <a href="/themes/">Themes</a>
+        <a href="https://github.com/qodesmith/unimatrix-zero">GitHub</a>
+      </nav>
+    </header>
+
+    <main>
+      <section>
+        <h1>One conversation, many threads</h1>
+        <p class="lead">
+          Unimatrix Zero is a canvas where a conversation with an AI splits into
+          individual threads. It works with the Claude or ChatGPT plan you
+          already pay for.
+        </p>
+
+        <p id="status" class="note" role="status"></p>
+        <noscript>
+          <p class="note">
+            This page needs JavaScript to find your download. You can also
+            <a href="https://github.com/qodesmith/unimatrix-zero/releases"
+              >pick a file on GitHub</a
+            >, from the newest release named “shell”. If there isn’t one,
+            Unimatrix Zero isn’t ready to download yet.
+          </p>
+        </noscript>
+
+        <div id="downloads" hidden>
+          <div id="yours">
+            <div class="choices" data-os="mac">
+              <a
+                data-mac-build="universal"
+                data-file="unimatrix-zero-mac-universal.dmg"
+                >Download for Mac</a
+              >
+              <a data-mac-build="arm64" data-file="unimatrix-zero-mac-arm64.dmg"
+                >Download for Mac (Apple Silicon only, smaller)</a
+              >
+              <a data-mac-build="x64" data-file="unimatrix-zero-mac-x64.dmg"
+                >Download for Mac (Intel only, smaller)</a
+              >
+            </div>
+            <div class="choices" data-os="windows">
+              <a data-file="unimatrix-zero-win-x64.exe">Download for Windows</a>
+            </div>
+            <div class="choices" data-os="linux">
+              <a data-file="unimatrix-zero-linux-x86_64.AppImage"
+                >Download for Linux</a
+              >
+            </div>
+          </div>
+          <p id="version"></p>
+          <div id="others" hidden>
+            <h2>For another computer</h2>
+          </div>
+        </div>
+      </section>
+
+      <section>
+        <h2>Opening it the first time</h2>
+        <p>
+          Unimatrix Zero is free and made without a paid developer account, so
+          your computer asks you to confirm before it opens the app.
+        </p>
+
+        <div id="steps">
+          <details data-os="mac">
+            <summary>On a Mac</summary>
+            <ol>
+              <li>
+                Open the file you downloaded, and drag
+                <b>Unimatrix Zero</b> into <b>Applications</b>.
+              </li>
+              <li>
+                Open <b>Unimatrix Zero</b> from Applications. Your Mac says it
+                was not opened. Click <b>Done</b>, not the blue button.
+                <img
+                  src="/first-launch/mac-not-opened.png"
+                  width="260"
+                  height="284"
+                  loading="lazy"
+                  alt="The message “Unimatrix Zero” Not Opened, with the buttons Move to Trash and Done."
+                />
+              </li>
+              <li>
+                Open <b>System Settings</b>, click
+                <b>Privacy &amp; Security</b>, and scroll down to
+                <b>Security</b>. Next to “Unimatrix Zero” was blocked to protect
+                your Mac, click <b>Open Anyway</b>.
+                <img
+                  src="/first-launch/mac-privacy-security.png"
+                  width="480"
+                  height="175"
+                  loading="lazy"
+                  alt="The Security part of Privacy &amp; Security, with the button Open Anyway beside Unimatrix Zero."
+                />
+              </li>
+              <li>
+                Click <b>Open Anyway</b> again, and not the blue button. Then
+                enter your Mac’s password. If someone else manages this Mac, it
+                needs their name and password.
+                <img
+                  src="/first-launch/mac-confirm.png"
+                  width="260"
+                  height="350"
+                  loading="lazy"
+                  alt="The question Open “Unimatrix Zero”?, with the buttons Move to Trash, Open Anyway and Done."
+                />
+              </li>
+            </ol>
+          </details>
+
+          <details data-os="windows">
+            <summary>On Windows</summary>
+            <ol>
+              <li>Open the file you downloaded.</li>
+              <li>
+                Windows says <b>Windows protected your PC</b>. Click
+                <b>More info</b>.
+                <img
+                  src="/first-launch/windows-more-info.png"
+                  width="320"
+                  height="300"
+                  loading="lazy"
+                  alt="The message Windows protected your PC, with the link More info under its text."
+                />
+              </li>
+              <li>
+                Click <b>Run anyway</b>. The app installs and opens by itself.
+                <img
+                  src="/first-launch/windows-run-anyway.png"
+                  width="320"
+                  height="300"
+                  loading="lazy"
+                  alt="The same message after More info, with the button Run anyway at the bottom."
+                />
+              </li>
+            </ol>
+            <p>
+              No <b>Run anyway</b> button? See
+              <a href="#windows-wont-open-it">Windows won’t open it?</a>
+            </p>
+          </details>
+
+          <details data-os="linux">
+            <summary>On Linux</summary>
+            <ol>
+              <li>
+                In <b>Files</b>, right-click the file you downloaded and choose
+                <b>Properties</b>.
+                <img
+                  src="/first-launch/linux-menu.png"
+                  width="300"
+                  height="300"
+                  loading="lazy"
+                  alt="The right-click menu in Files, with Properties at the bottom."
+                />
+              </li>
+              <li>
+                Turn on <b>Executable as Program</b>, and close the window.
+                <img
+                  src="/first-launch/linux-executable.png"
+                  width="320"
+                  height="403"
+                  loading="lazy"
+                  alt="The file’s Properties, with the switch Executable as Program turned on at the bottom."
+                />
+              </li>
+              <li>Double-click the file. The app opens.</li>
+            </ol>
+            <p>
+              To have it in your apps menu, use
+              <a href="#terminal">the install command</a> instead.
+            </p>
+          </details>
+        </div>
+      </section>
+
+      <section id="windows-wont-open-it">
+        <h2>Windows won’t open it?</h2>
+        <p>
+          Some Windows 11 computers have <b>Smart App Control</b> on. It blocks
+          every app like this one, and it can’t make an exception for a single
+          app. To use Unimatrix Zero, you have to turn it off:
+        </p>
+        <ol>
+          <li>
+            Open <b>Settings</b>, and search it for <b>Windows Security</b>.
+          </li>
+          <li>
+            Click <b>App &amp; browser control</b>, then
+            <b>Smart App Control settings</b>.
+          </li>
+          <li>Choose <b>Off</b>, and open the file you downloaded again.</li>
+        </ol>
+        <p>
+          Smart App Control protects your computer from every unknown app, not
+          only this one, so turn it off only if you’re comfortable without it.
+          With recent Windows updates you can usually turn it back on later. On
+          some computers that takes a reset of Windows:
+          <a
+            href="https://support.microsoft.com/en-us/windows/security/threat-malware-protection/smart-app-control-frequently-asked-questions"
+            >Microsoft explains when</a
+          >.
+        </p>
+      </section>
+
+      <section id="terminal">
+        <h2>Using a terminal?</h2>
+        <p>
+          One command installs Unimatrix Zero without the steps above. It checks
+          the download first, and running it again installs the newest version.
+        </p>
+        <h3>On a Mac</h3>
+        <pre><code>curl -fsSL https://unimatrixzero.dev/install.sh | sh</code></pre>
+        <h3>On Windows, in PowerShell</h3>
+        <pre><code>irm https://unimatrixzero.dev/install.ps1 | iex</code></pre>
+        <h3>On Linux</h3>
+        <pre><code>wget -qO- https://unimatrixzero.dev/install.sh | sh</code></pre>
+        <p>
+          You can read the script before you run it:
+          <a href="/install.sh">Mac and Linux</a> or
+          <a href="/install.ps1">Windows</a>. On Linux it puts the app in
+          <code>~/.local/bin</code> and adds it to your apps menu.
+        </p>
+        <details id="hashes" hidden>
+          <summary>SHA-256 of each file</summary>
+          <dl></dl>
+        </details>
+      </section>
+    </main>
+  </body>
+</html>
