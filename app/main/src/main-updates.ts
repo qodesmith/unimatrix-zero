@@ -115,9 +115,11 @@ export function startUpdates({
       resources,
       version: launch.version,
     })
+    // Once a launch: a later run would delete what an update just downloaded.
+    void removeOld()
   })
 
-  let good = false
+  let started = false
 
   function crash() {
     return reports.aboutCrash(diagnostics.crash())
@@ -149,12 +151,10 @@ export function startUpdates({
       tellGood()
       whatsNew.shown()
 
-      // Once a launch: a later run would delete what an update just downloaded.
-      if (good || !launch) return
+      if (started || !launch) return
 
-      good = true
+      started = true
       updates.start()
-      void removeOld()
     },
   }
 }
