@@ -15,6 +15,7 @@ import {
   describeError,
   DiagnosticEntrySchema,
   ExitReasonSchema,
+  fingerprintOf,
   renderDiagnostics,
 } from '@uz/contract/diagnostics'
 import {tellsWhatUserWasDoing} from '@uz/contract/reports'
@@ -32,6 +33,11 @@ interface DiagnosticsOptions {
   about: About
   roots: string[]
   now: () => Date
+}
+
+export interface RecordedCrash {
+  process: Crash['process']
+  fingerprint: string
 }
 
 export type Diagnostics = ReturnType<typeof startDiagnostics>
@@ -89,7 +95,7 @@ export function startDiagnostics({
   }, undefined)
 
   const launchedAt = now().toISOString()
-  let crash: Crash | null = null
+  let crash: RecordedCrash | null = null
   let reader: ReportReader | null = null
 
   function settingsNow(): DiagnosticEntry['settings'] {
@@ -125,6 +131,8 @@ export function startDiagnostics({
   const unclean = tried(() => replaceMarker(folder, marker()), null)
 
   if (unclean) {
+    const exit = {reason: 'unclean-quit', code: null} as const
+
     append({
       at: unclean.launchedAt,
       launchedAt: unclean.launchedAt,
@@ -132,13 +140,16 @@ export function startDiagnostics({
       process: 'main',
       provider: null,
       fatal: true,
-      exit: {reason: 'unclean-quit', code: null},
+      exit,
       ...NO_ERROR,
       lastCommand: null,
       settings: unclean.settings,
       tree: NOT_RECORDED,
     })
-    crash = {process: 'main'}
+    crash = {
+      process: 'main',
+      fingerprint: fingerprintOf({process: 'main', exit, ...NO_ERROR}),
+    }
   }
 
   let sent: {type: string; at: number} | null = null
@@ -253,17 +264,22 @@ export function startDiagnostics({
     },
 
     rendererCrashed(reason: string, exitCode: number) {
+      const exit = {
+        reason: ExitReasonSchema.catch('abnormal-exit').parse(reason),
+        code: Number.isInteger(exitCode) ? exitCode : null,
+      }
+
       record({
         process: 'renderer',
         provider: null,
         fatal: true,
-        exit: {
-          reason: ExitReasonSchema.catch('abnormal-exit').parse(reason),
-          code: Number.isInteger(exitCode) ? exitCode : null,
-        },
+        exit,
         ...NO_ERROR,
       })
-      crash = {process: 'renderer'}
+      crash = {
+        process: 'renderer',
+        fingerprint: fingerprintOf({process: 'renderer', exit, ...NO_ERROR}),
+      }
     },
 
     text,

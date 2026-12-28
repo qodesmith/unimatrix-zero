@@ -17,7 +17,7 @@ export default defineConfig(({mode}) => {
   return nodeBundle({
     root: import.meta.dirname,
     entry: {index: 'src/index.ts'},
-    format: 'cjs',
+    format: 'es',
     mode: packaged ? 'production' : mode,
     define: {
       __UZ_DEV_MAIN_BUNDLE__: packaged ? 'null' : JSON.stringify(devMainBundle),

@@ -4,6 +4,7 @@ import {z} from 'zod'
 const ProgramTargetSchema = z.strictObject({
   path: z.string().min(1),
   build: VendorBuildSchema,
+  developerCopy: z.literal(true).optional(),
 })
 
 export const SignInRequestSchema = z.strictObject({

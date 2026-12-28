@@ -24,6 +24,8 @@ export function takeLaunch(app: AppEvents) {
   return {
     version: parsed.data.version,
     generation: parsed.data.generation,
+    updates: parsed.data.updates,
+    failed: parsed.data.failed,
     manifest: manifest.success ? manifest.data : null,
   }
 }

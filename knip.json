@@ -17,6 +17,9 @@
       "entry": ["src/index.ts"],
       "project": ["src/**/*.ts"]
     },
+    "shared/app-bundle": {
+      "project": ["src/**/*.ts"]
+    },
     "shared/vendor-program": {
       "project": ["src/**/*.ts"]
     },

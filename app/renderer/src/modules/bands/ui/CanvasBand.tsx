@@ -1,3 +1,5 @@
+import type {Band} from '../bands'
+
 import {
   useConnectionActions,
   useConnectionsState,
@@ -5,6 +7,7 @@ import {
 import {useOnline} from '#modules/online/main'
 import {ReportProblemButton} from '#modules/reports/main'
 import {useSettingsSheet} from '#modules/settings/main'
+import {UpdateButton, useUpdate} from '#modules/updates/main'
 import {Button} from '#shadcn/ui/button'
 import {PROVIDER_NAMES} from '@uz/contract/providers'
 import {cn} from 'cn'
@@ -21,11 +24,26 @@ export function CanvasBand() {
   const crash = useCrash()
   const settingsSheet = useSettingsSheet()
 
-  const band = bandOf(useOnline(), statuses, disk.state, crash.state)
+  const update = useUpdate()
+
+  const band = bandOf(
+    useOnline(),
+    statuses,
+    disk.state,
+    crash.state,
+    update.state
+  )
 
   if (!band) return null
 
+  const dismissals: Partial<Record<Band['kind'], () => void>> = {
+    crash: crash.dismiss,
+    'low-disk': disk.dismissLow,
+    'update-failed': update.dismissFailure,
+  }
+
   const {headline, detail, warns, downloadAgain, report} = wordsOf(band)
+  const dismiss = dismissals[band.kind]
   const isDisk = band.kind === 'low-disk' || band.kind === 'critical-disk'
 
   return (
@@ -55,6 +73,10 @@ export function CanvasBand() {
           Download {PROVIDER_NAMES[downloadAgain]} again
         </Button>
       )}
+      {(band.kind === 'update-failed' ||
+        (band.kind === 'crash' && band.fixedIn !== null)) && (
+        <UpdateButton size="xs" />
+      )}
       {report !== null && <ReportProblemButton reportFor={report} size="xs" />}
       {isDisk && (
         <Button
@@ -65,12 +87,12 @@ export function CanvasBand() {
           See what’s using space →
         </Button>
       )}
-      {(band.kind === 'low-disk' || band.kind === 'crash') && (
+      {dismiss && (
         <Button
           variant="ghost"
           size="icon-xs"
           aria-label="Dismiss"
-          onClick={band.kind === 'crash' ? crash.dismiss : disk.dismissLow}
+          onClick={dismiss}
         >
           <XIcon />
         </Button>

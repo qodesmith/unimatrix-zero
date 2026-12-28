@@ -1,5 +1,6 @@
 import type {Migrating} from '@uz/contract/launch'
 
+import {compareVersions} from '@uz/app-bundle'
 import {MigratingSchema} from '@uz/contract/launch'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -141,29 +142,6 @@ export function bundleOrder(
   )
 
   return [...new Set(order)]
-}
-
-const VERSION = /^(\d+)\.(\d+)\.(\d+)(?:-([\w.]+))?/
-
-function compareVersions(a: string, b: string) {
-  const [, ...left] = VERSION.exec(a) ?? []
-  const [, ...right] = VERSION.exec(b) ?? []
-
-  for (let index = 0; index < 3; index++) {
-    const difference = Number(left[index]) - Number(right[index])
-
-    if (difference !== 0) return difference
-  }
-
-  const [leftPre, rightPre] = [left[3], right[3]]
-
-  if (leftPre === rightPre) return 0
-
-  if (leftPre === undefined) return 1
-
-  if (rightPre === undefined) return -1
-
-  return leftPre < rightPre ? -1 : 1
 }
 
 export function recordTrying(bundlesDir: string, version: string) {

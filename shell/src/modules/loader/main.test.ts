@@ -6,14 +6,14 @@ import {
   recordMigrating,
   recordTrying,
 } from '#modules/launches/main'
+import {createPackage} from '@electron/asar'
 import {
   publicKeyOf,
   RELEASE_PUBLIC_KEY,
   signBytes,
   signManifest,
   TEST_PUBLIC_KEY,
-} from '#modules/signature/main'
-import {createPackage} from '@electron/asar'
+} from '@uz/app-bundle/signature'
 import {generateKeyPairSync} from 'node:crypto'
 import fs from 'node:fs'
 import os from 'node:os'

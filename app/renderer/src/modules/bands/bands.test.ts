@@ -1,15 +1,18 @@
 import type {ReportFor} from '#modules/reports/main'
 import type {Band} from './bands'
+import type {DiskState} from './disk-store'
+import type {Crash} from '@uz/contract/diagnostics'
 import type {AppEvent} from '@uz/contract/events'
 import type {ProviderId, ProviderStatus} from '@uz/contract/providers'
 import type {DiskSpace} from '@uz/contract/storage'
+import type {Update, UpdateFailure} from '@uz/contract/updates'
 
 import {CAPABILITIES} from '#modules/test-providers/main'
 import {fromPartial} from '@total-typescript/shoehorn'
 import {GIB} from '@uz/contract/sizes'
 import {expect, it} from 'vitest'
 
-import {bandOf, wordsOf} from './bands'
+import {bandOf as worstBand, wordsOf} from './bands'
 import {applyCrashEvent, createCrashStore} from './crash-store'
 import {applyDiskEvent, createDiskStore, dismissLowDisk} from './disk-store'
 
@@ -45,6 +48,22 @@ function withClaude(
     {...statusOf('claude', 'ready'), ...changes},
     statusOf('chatgpt', chatgpt),
   ]
+}
+
+const failedUpdate: Update = {
+  status: 'failed',
+  version: '1.9.0',
+  failure: {reason: 'unfinished', noSpace: null},
+}
+
+function bandOf(
+  online: boolean,
+  providers: ProviderStatus[],
+  disk: DiskState,
+  crash: Crash | null,
+  update: Update = {status: 'none'}
+) {
+  return worstBand(online, providers, disk, crash, update)
 }
 
 const wontStart = {program: {state: 'wont-start'}} as const
@@ -119,10 +138,15 @@ it('puts a sign-in over a critical disk, a critical disk over a restart, and a r
 it('shows a crash first, over offline, and the next worst band once the crash is dismissed', () => {
   const crash = createCrashStore()
 
-  applyCrashEvent(crash, {...launched, crash: {process: 'renderer'}})
+  applyCrashEvent(crash, {
+    ...launched,
+    crash: {process: 'renderer', reported: null, fixedIn: null},
+  })
   expect(bandOf(false, statuses('signed-out'), ok, crash.state)).toEqual({
     kind: 'crash',
     process: 'renderer',
+    reported: null,
+    fixedIn: null,
   })
 
   applyCrashEvent(crash, {type: 'CRASH_CHANGED', crash: null})
@@ -292,13 +316,13 @@ it.each([
     null,
   ],
   [
-    {kind: 'crash', process: 'renderer'},
+    {kind: 'crash', process: 'renderer', reported: null, fixedIn: null},
     'The window stopped unexpectedly and was reloaded.',
     'Your Trees are safe.',
     null,
   ],
   [
-    {kind: 'crash', process: 'main'},
+    {kind: 'crash', process: 'main', reported: null, fixedIn: null},
     'Unimatrix Zero quit unexpectedly last time.',
     'Your Trees are safe.',
     null,
@@ -313,11 +337,11 @@ it.each([
 
 it.each([
   [
-    {kind: 'crash', process: 'renderer'},
+    {kind: 'crash', process: 'renderer', reported: null, fixedIn: null},
     {kind: 'crash', process: 'renderer'},
   ],
   [
-    {kind: 'crash', process: 'main'},
+    {kind: 'crash', process: 'main', reported: null, fixedIn: null},
     {kind: 'crash', process: 'main'},
   ],
   [
@@ -331,3 +355,45 @@ it.each([
     expect(wordsOf(band).report).toEqual(report)
   }
 )
+
+it('shows a failed update over low disk space, and under a Provider that is restarting', () => {
+  expect(
+    bandOf(true, statuses('ready'), diskAt(low).state, null, failedUpdate)
+  ).toEqual({kind: 'update-failed', failure: failedUpdate.failure})
+  expect(
+    bandOf(true, statuses('restarting'), ok, null, failedUpdate)
+  ).toMatchObject({kind: 'restarting'})
+})
+
+function failedWords(failure: UpdateFailure) {
+  const {headline, detail} = wordsOf({kind: 'update-failed', failure})
+
+  return `${headline} ${detail}`
+}
+
+it('says how an update failed, that the app still works, and what to do', () => {
+  expect(failedWords({reason: 'unfinished', noSpace: null})).toBe(
+    'The update didn’t finish downloading. The version you have still works. Check your connection and try again.'
+  )
+  expect(
+    failedWords({reason: 'unfinished', noSpace: {bytes: GIB, free: GIB / 2}})
+  ).toBe(
+    'The update didn’t finish downloading. The version you have still works. The update needs 2 GiB free, with 1 GiB to spare, and only 512 MiB is free. Free up some space and try again.'
+  )
+  expect(failedWords({reason: 'unverified'})).toBe(
+    'The update didn’t pass its safety check. The version you have still works.'
+  )
+})
+
+it('offers no Report for a crash already reported or fixed in a newer version, and says which', () => {
+  const crashed = {kind: 'crash', process: 'main'} as const
+
+  expect(wordsOf({...crashed, reported: 57, fixedIn: null})).toMatchObject({
+    detail: 'Your Trees are safe. You’ve reported this before (#57).',
+    report: null,
+  })
+  expect(wordsOf({...crashed, reported: 57, fixedIn: '1.9.0'})).toMatchObject({
+    detail: 'Your Trees are safe. This is fixed in version 1.9.0.',
+    report: null,
+  })
+})

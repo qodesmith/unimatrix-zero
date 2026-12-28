@@ -1,8 +1,8 @@
+import {RELEASE_PUBLIC_KEY} from '@uz/app-bundle/signature'
 import path from 'node:path'
 import {parseArgs} from 'node:util'
 
 import shell from '../shell/package.json' with {type: 'json'}
-import {RELEASE_PUBLIC_KEY} from '../shell/src/modules/signature/main'
 import {appData} from './dev-data.ts'
 import {stop} from './relay-run.ts'
 import {release} from './release-steps.ts'

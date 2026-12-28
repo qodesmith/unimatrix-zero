@@ -14,7 +14,11 @@ bun run dev          # the window, served through app-dev://, rebuilding on chan
 bun run check        # format, lint, typecheck, knip and tests: what CI runs
 ```
 
-Each worktree gets its own ports and data folder (`unimatrix-zero-dev-<hash>` under the OS app-data folder), so two checkouts run side by side and sign in separately. One of those ports is a Chrome DevTools Protocol port, printed at startup, so an agent can attach to the window and inspect it. `bun run dev --fake` connects every Provider through the fake driver and keeps its data in `unimatrix-zero-dev-<hash>-fake`.
+Each worktree gets its own ports and data folder (`unimatrix-zero-dev-<hash>` under the OS app-data folder), so two checkouts run side by side and sign in separately. One of those ports is a Chrome DevTools Protocol port, printed at startup, so an agent can attach to the window and inspect it. `bun run dev --fake` connects every Provider through the fake driver and keeps its data in `unimatrix-zero-dev-<hash>-fake`. Its **Check now** in Settings → Updates & About finds a made-up update.
+
+`UZ_CLAUDE_PROGRAM` (the `claude` file) and `UZ_CODEX_PROGRAM` (the folder that holds `bin/codex-app-server`) make the app run your own copy of a vendor program, which it neither checks nor deletes (ADR 0008).
+
+To try a real update, `UZ_TEST_UPDATES=<origin>` points a `bun run package --test` build at a server of your own, with `/manifest.json` and `/releases/v<version>/unimatrix-zero.asar` signed with the test key.
 
 On Ubuntu 24.04, `bun run dev` aborts with "The SUID sandbox helper binary was found, but is not configured correctly" until Electron's helper is root's. Ubuntu restricts the user namespaces Electron would use otherwise. Run this once after `bun install`, and again when the Electron version changes:
 
@@ -39,6 +43,7 @@ app/extractor/      the extraction window's page: office files and PDFs to text,
 app/provider-host/  one utility process per Provider: claude and chatgpt entries
 shared/contract/    Zod schemas for commands and events; every type derives from them. Also `machine()`, the state machine helper every process shares
 shared/relay/       the Cloudflare Worker that files Reports as GitHub issues, validating them with the contract's schema (ADR 0017)
+shared/app-bundle/  checks, finds and downloads signed app bundles and their manifest (ADR 0007); the shell, main and the release script share it
 shared/vendor-program/  downloads a manifest build, checks it and unpacks it, and holds the settings that keep the app's `git` from asking for a login; main and the Provider hosts share it
 tooling/            the shared Vite build helper and the repo's own lint rules
 scripts/            dev loop, test runner, runtime pinning
@@ -48,7 +53,7 @@ Main's SQLite schema lives in `app/main/src/modules/database/schema.ts`, with th
 
 The search index's table lives beside it in `search-schema.ts`. Drizzle can't describe the FTS5 index itself, so its migration is hand-written (`db:generate --custom`), and `database/search-index.ts` recreates the index's triggers each time the database opens, since a Drizzle migration that rebuilds `search_docs` drops them.
 
-`tsc -b` project references keep main, the Provider hosts, the renderer and the extractor from importing each other: only `@uz/contract` is shared, plus `@uz/vendor-program` between main and the Provider hosts, which both download programs and keep the app's `git` from asking for a login.
+`tsc -b` project references keep main, the Provider hosts, the renderer and the extractor from importing each other: only `@uz/contract` is shared, plus `@uz/app-bundle` between main and the shell, and `@uz/vendor-program` between main and the Provider hosts, which both download programs and keep the app's `git` from asking for a login.
 
 ### Modules
 

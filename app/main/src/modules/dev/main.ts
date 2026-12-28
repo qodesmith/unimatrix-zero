@@ -39,3 +39,13 @@ export async function* fakeDownload(
     await wait(100, undefined, {signal})
   }
 }
+
+export const fakeUpdate = {
+  version: '99.0.0',
+  async download(onPercent: (percent: number) => void) {
+    for (let percent = 0; percent <= 100; percent += 5) {
+      onPercent(percent)
+      await wait(150)
+    }
+  },
+}

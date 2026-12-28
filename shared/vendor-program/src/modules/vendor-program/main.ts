@@ -32,6 +32,8 @@ export class NotEnoughSpace extends Error {
   }
 }
 
+export class ProgramMismatch extends Error {}
+
 async function freeSpaceAt(place: string): Promise<number> {
   try {
     const {bavail, bsize} = await fs.statfs(place)
@@ -47,6 +49,16 @@ async function freeSpaceAt(place: string): Promise<number> {
 
     return freeSpaceAt(parent)
   }
+}
+
+export async function requireSpace(
+  place: string,
+  bytes: number,
+  freeSpace = freeSpaceAt
+) {
+  const free = await freeSpace(place)
+
+  if (!fitsOnDisk(bytes, free)) throw new NotEnoughSpace(bytes, free)
 }
 
 async function sha256Of(file: string) {
@@ -71,6 +83,12 @@ async function isInPlace(target: ProgramTarget) {
   const {path: place, build} = target
 
   try {
+    if (target.developerCopy) {
+      await fs.access(programOf(target))
+
+      return true
+    }
+
     if (!build.archive) return (await sha256Of(place)) === build.sha256
 
     await fs.access(programOf(target))
@@ -95,7 +113,12 @@ export async function programIsIntact(target: ProgramTarget) {
   }
 }
 
-export async function removeProgram({path: place}: ProgramTarget) {
+export async function removeProgram({
+  path: place,
+  developerCopy,
+}: ProgramTarget) {
+  if (developerCopy) return
+
   await fs.rm(noteOf(place), {force: true})
   await fs.rm(place, {
     recursive: true,
@@ -131,11 +154,12 @@ export async function* getProgramReady(
   if (await isInPlace(target)) return
 
   const {build} = target
-  const free = await freeSpace(target.path)
 
-  if (!fitsOnDisk(build.size, free)) {
-    throw new NotEnoughSpace(build.size, free)
+  if (target.developerCopy) {
+    throw new Error(`There’s no program at ${programOf(target)}.`)
   }
+
+  await requireSpace(target.path, build.size, freeSpace)
 
   const partial = `${target.path}.download`
   await fs.mkdir(path.dirname(target.path), {recursive: true})
@@ -161,7 +185,9 @@ export async function* getProgramReady(
         received += chunk.byteLength
 
         if (received > build.size) {
-          throw new Error('The download is larger than the manifest says.')
+          throw new ProgramMismatch(
+            'The download is larger than the manifest says.'
+          )
         }
 
         hash.update(chunk)
@@ -176,8 +202,10 @@ export async function* getProgramReady(
       await file.close()
     }
 
-    if (received !== build.size || hash.digest('hex') !== build.sha256) {
-      throw new Error('The download does not match the manifest.')
+    if (received < build.size) throw new Error('The download was cut short.')
+
+    if (hash.digest('hex') !== build.sha256) {
+      throw new ProgramMismatch('The download does not match the manifest.')
     }
 
     if (build.archive) {

@@ -8,7 +8,9 @@ import {
   DEV_MANIFEST,
   gitTargetFor,
   needsNewerLinux,
+  programsFor,
   readGlibcVersion,
+  removeOldPrograms,
   removeProviderFiles,
   signInRequestFor,
 } from './main'
@@ -230,5 +232,72 @@ describe('removing a Provider’s files', () => {
     await expect(
       removeProviderFiles('claude', dataFolder)
     ).resolves.toBeUndefined()
+  })
+})
+
+describe('moving to another bundle’s programs', () => {
+  let folder: string
+
+  beforeEach(async () => {
+    folder = await fs.mkdtemp(path.join(os.tmpdir(), 'uz-old-programs-'))
+  })
+
+  afterEach(async () => {
+    await fs.rm(folder, {recursive: true, force: true})
+  })
+
+  it('deletes every other version, and keeps this one, its note and a download under way', async () => {
+    const vendor = path.join(folder, 'vendor')
+    const gitVersion = DEV_MANIFEST.vendorPrograms.git.version
+
+    const kept = [
+      path.join(vendor, 'chatgpt', codexVersion),
+      path.join(vendor, 'chatgpt', `${codexVersion}.sha256`),
+      path.join(vendor, 'claude', claudeVersion),
+      path.join(vendor, 'git', `${gitVersion}.download`),
+    ]
+
+    const old = [
+      path.join(vendor, 'chatgpt', '0.0.1'),
+      path.join(vendor, 'chatgpt', '0.0.1.sha256'),
+      path.join(vendor, 'claude', '0.0.1'),
+      path.join(vendor, 'linux-helpers', 'bubblewrap-0-socat-0'),
+    ]
+
+    for (const place of [...kept, ...old]) {
+      await fs.mkdir(place, {recursive: true})
+    }
+
+    await removeOldPrograms({userData: folder})
+
+    const left = await fs.readdir(vendor, {recursive: true})
+    expect(
+      left
+        .filter(name => name.includes(path.sep))
+        .map(name => path.join(vendor, name))
+        .toSorted()
+    ).toEqual(kept.toSorted())
+  })
+
+  it('gets git and only the connected Providers’ programs', () => {
+    const machine = {userData, platform: 'darwin', arch: 'arm64'} as const
+
+    expect(
+      programsFor(['claude'], machine, DEV_MANIFEST).map(target => target.path)
+    ).toEqual([
+      gitTargetFor(machine)?.path,
+      signInRequestFor('claude', machine).program?.path,
+    ])
+  })
+
+  it('runs a developer’s own copy in place of the app’s', () => {
+    const {program} = signInRequestFor('claude', {
+      userData,
+      platform: 'darwin',
+      arch: 'arm64',
+      developerCopies: {claude: '/work/claude'},
+    })
+
+    expect(program).toMatchObject({path: '/work/claude', developerCopy: true})
   })
 })

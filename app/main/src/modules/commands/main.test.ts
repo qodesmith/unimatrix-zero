@@ -26,6 +26,7 @@ import {createSystemPrompts} from '#modules/system-prompts/main'
 import {createThemes} from '#modules/themes/main'
 import {createTreeRows, createTrees} from '#modules/trees/main'
 import {createTurns} from '#modules/turns/main'
+import {createUpdates} from '#modules/updates/main'
 import {fromPartial} from '@total-typescript/shoehorn'
 import {
   AttachmentAddResult,
@@ -377,7 +378,16 @@ beforeEach(async () => {
       clipboard: {writeText: async () => undefined},
       lastCommand: () => diagnostics.lastCommand(),
       sentFile: path.join(attachmentsDir, 'sent-reports.json'),
+      fixed: () => [],
     }),
+    updates: createUpdates({
+      find: async () => null,
+      checksOn: () => false,
+      onChange: () => undefined,
+      restart: () => undefined,
+      every: () => undefined,
+    }),
+    whatsNew: {current: () => null, shown() {}, close() {}},
     desktop: {
       pickSaveFile: async name => {
         offeredNames.push(name)

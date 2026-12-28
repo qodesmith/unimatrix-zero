@@ -8,9 +8,7 @@ import {replyRunningAt, startAdminCommands} from '#modules/admin-commands/main'
 import {
   hmrOrigin,
   originOf,
-  proxyDevServer,
   registerAppSchemes,
-  serveBundle,
   serveFiles,
 } from '#modules/app-protocol/main'
 import {createAttachments} from '#modules/attachments/main'
@@ -38,7 +36,7 @@ import {createRemoteImages} from '#modules/remote-images/main'
 import {createSearch} from '#modules/search/main'
 import {createSessions} from '#modules/sessions/main'
 import {createSettings} from '#modules/settings/main'
-import {tellGood, tellMigrating} from '#modules/shell-launch/main'
+import {tellMigrating} from '#modules/shell-launch/main'
 import {createSkills} from '#modules/skills/main'
 import {createSystemPrompts} from '#modules/system-prompts/main'
 import {createThemes} from '#modules/themes/main'
@@ -72,16 +70,19 @@ import path from 'node:path'
 import {createDataTools} from './data-tools'
 import {hostHandlers} from './host-handlers'
 import {startMainDiagnostics} from './main-diagnostics'
-import {connectReportReader, startReports} from './main-reports'
+import {connectReportReader} from './main-reports'
+import {startUpdates} from './main-updates'
 import {listenForOpenedFiles} from './opened-files'
 import {createProviderConnections} from './provider-connections'
 import {openThenQuitWork} from './quit-work'
 import {sandboxFoldersOf} from './sandbox-folders'
+import {serveWindow} from './serve-window'
 import {readThisLaunch} from './this-launch'
 
 const dev = readDevRun(process.env)
 
-const {bundle, appVersion, reports} = readThisLaunch(import.meta.dirname)
+const thisLaunch = readThisLaunch(import.meta.dirname)
+const {bundle, appVersion} = thisLaunch
 
 process.on('uncaughtException', error => {
   process.stderr.write(`Uncaught: ${error.stack ?? String(error)}\n`)
@@ -96,12 +97,7 @@ function openWindow(db: Database, diagnostics: Diagnostics) {
   const windowSession = session.defaultSession
   hardenSession(windowSession, dev ? [hmrOrigin({port: dev.vitePort})] : [])
 
-  const url = dev
-    ? proxyDevServer(protocol, {
-        port: dev.vitePort,
-        scriptNonce: dev.scriptNonce,
-      })
-    : serveBundle(protocol, bundle.rendererDist)
+  const url = serveWindow(dev, bundle.rendererDist)
 
   function fromAppWindow(event: Parameters<typeof isTopLevelAppFrame>[0]) {
     return isTopLevelAppFrame(event, url)
@@ -122,7 +118,7 @@ function openWindow(db: Database, diagnostics: Diagnostics) {
 
   const hub = createHub(() => ({
     type: 'SNAPSHOT',
-    app: {version: appVersion},
+    app: thisLaunch.about,
     replies: turns.streaming(),
     approvals: turns.waitingApprovals(),
     adminAsks: adminAsks.waiting(),
@@ -135,7 +131,7 @@ function openWindow(db: Database, diagnostics: Diagnostics) {
     skills: skills.list(),
     layout: layout.read(),
     disk: diskSpace.current(),
-    crash: diagnostics.crash(),
+    ...updating.snapshot(),
   }))
 
   const mcp = createMcp({
@@ -353,8 +349,19 @@ function openWindow(db: Database, diagnostics: Diagnostics) {
       droppedFiles,
     })
 
+  const updating = startUpdates({
+    ...thisLaunch,
+    machine,
+    fakeProvider: dev?.fakeProvider ?? false,
+    checksOn: () => settings.read().updateChecks,
+    connected: () => connections.connectedProviders(),
+    publish: hub.publish,
+    diagnostics,
+    reportReader,
+  })
+
   hub.whenConnected(() => restore.windowConnected())
-  hub.whenConnected(() => tellGood(app))
+  hub.whenConnected(() => updating.windowConnected())
 
   function hostReady(provider: ProviderId) {
     forgetting.hostReady(provider)
@@ -389,7 +396,7 @@ function openWindow(db: Database, diagnostics: Diagnostics) {
         void downloadGitAgain()
       },
       diagnostics,
-      reports: startReports(diagnostics, reports, reportReader),
+      ...updating.commands,
       desktop,
       clipboard,
       publish: hub.publish,
@@ -408,7 +415,7 @@ function openWindow(db: Database, diagnostics: Diagnostics) {
   watchRendererCrashes({
     contents: appWindow.webContents,
     diagnostics,
-    publish: hub.publish,
+    publishCrash: updating.publishCrash,
     now: () => new Date(),
     wait: (ms, run) => setTimeout(run, ms),
   })

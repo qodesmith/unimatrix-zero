@@ -392,3 +392,20 @@ describe('a folder build', () => {
     expect(await filesIn(folder)).toEqual([])
   })
 })
+
+it('runs a developer’s copy unchecked, and never downloads over it or deletes it', async () => {
+  const mine = path.join(folder, 'claude')
+  const developerCopy = {path: mine, build, developerCopy: true} as const
+  const fetch = serving(bytes)
+
+  target = developerCopy
+  await expect(ready(fetch)).rejects.toThrow(`There’s no program at ${mine}.`)
+
+  await fs.writeFile(mine, 'mine', {mode: 0o755})
+  await ready(fetch)
+  await removeProgram(developerCopy)
+
+  expect(await programIsIntact(developerCopy)).toBe(true)
+  expect(await fs.readFile(mine, 'utf8')).toBe('mine')
+  expect(fetch).not.toHaveBeenCalled()
+})

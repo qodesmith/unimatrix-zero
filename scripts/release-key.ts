@@ -9,7 +9,7 @@ const ITEM = BITWARDEN_ITEMS.releaseKey
 
 const KEYS_FILE = path.resolve(
   import.meta.dirname,
-  '../shell/src/modules/signature/keys.ts'
+  '../shared/app-bundle/src/modules/signature/keys.ts'
 )
 
 const PLACEHOLDER = "RELEASE_PUBLIC_KEY = ''"

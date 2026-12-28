@@ -1,12 +1,9 @@
 import type {Context} from './release-context.ts'
 import type {SignedManifest} from '@uz/contract/manifest'
 
+import {publicKeyOf, verifiedManifest} from '@uz/app-bundle/signature'
 import {SignedManifestSchema} from '@uz/contract/manifest'
 
-import {
-  publicKeyOf,
-  verifiedManifest,
-} from '../shell/src/modules/signature/main'
 import {stop} from './relay-run.ts'
 
 const DAY_MS = 24 * 60 * 60 * 1000

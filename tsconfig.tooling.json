@@ -15,5 +15,9 @@
     "electron-runtime.json"
   ],
   "exclude": ["tooling/lint/anti-slop"],
-  "references": [{"path": "./app/provider-host"}, {"path": "./shell"}]
+  "references": [
+    {"path": "./app/provider-host"},
+    {"path": "./shell"},
+    {"path": "./shared/app-bundle"}
+  ]
 }

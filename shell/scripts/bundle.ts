@@ -5,6 +5,8 @@ import {
   extractFile,
   listPackage,
 } from '@electron/asar'
+import {BUNDLE_INFO} from '@uz/app-bundle'
+import {signBytes, signManifest} from '@uz/app-bundle/signature'
 import {
   BundleInfoSchema,
   ManifestSchema,
@@ -17,8 +19,6 @@ import path from 'node:path'
 import {z} from 'zod'
 
 import shell from '../package.json' with {type: 'json'}
-import {BUNDLE_INFO} from '../src/modules/bundle-files/main'
-import {signBytes, signManifest} from '../src/modules/signature/main'
 
 const ROOT = path.resolve(import.meta.dirname, '../..')
 

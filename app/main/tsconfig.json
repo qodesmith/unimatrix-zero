@@ -4,6 +4,7 @@
   "include": ["src", "src/**/*.json"],
   "references": [
     {"path": "../../shared/contract"},
+    {"path": "../../shared/app-bundle"},
     {"path": "../../shared/vendor-program"}
   ]
 }

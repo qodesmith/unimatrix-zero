@@ -2,6 +2,7 @@
   "files": [],
   "references": [
     {"path": "./shared/contract"},
+    {"path": "./shared/app-bundle"},
     {"path": "./shared/vendor-program"},
     {"path": "./shared/relay"},
     {"path": "./app/main"},

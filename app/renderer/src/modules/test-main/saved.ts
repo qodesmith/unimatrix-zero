@@ -16,7 +16,11 @@ export function startingState(
 ): StartingState {
   return {
     type: 'SNAPSHOT',
-    app: {version: '0.0.0'},
+    app: {
+      version: '0.0.0',
+      shell: null,
+      programs: {claude: '2.1.307', codex: '0.163.0', git: '2.55.0-1'},
+    },
     replies: [],
     approvals: [],
     adminAsks: [],
@@ -35,6 +39,8 @@ export function startingState(
     layout: structuredClone(DEFAULT_LAYOUT),
     disk: {level: 'ok'},
     crash: null,
+    update: {status: 'none'},
+    whatsNew: null,
     ...fields,
   }
 }

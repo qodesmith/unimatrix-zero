@@ -1,3 +1,6 @@
+import type {Fixed} from '@uz/contract/manifest'
+
+import {compareVersions} from '@uz/app-bundle'
 import {FingerprintSchema, VersionSchema} from '@uz/contract/diagnostics'
 import fs from 'node:fs'
 import {z} from 'zod'
@@ -15,6 +18,18 @@ type SentEntry = z.infer<typeof SentEntrySchema>
 
 const SentRecordSchema = z.array(SentEntrySchema)
 
+function fixes(fix: Fixed, sent: SentEntry, version: string) {
+  const sameProblem =
+    [fix.issue, ...fix.duplicates].includes(sent.issue) ||
+    fix.fingerprints.includes(sent.fingerprint)
+
+  return (
+    sameProblem &&
+    compareVersions(sent.version, fix.version) < 0 &&
+    compareVersions(fix.version, version) <= 0
+  )
+}
+
 export function sentRecord(file: string) {
   function read(): SentEntry[] {
     try {
@@ -22,6 +37,12 @@ export function sentRecord(file: string) {
     } catch {
       return []
     }
+  }
+
+  function write(entries: SentEntry[]) {
+    const temporary = `${file}.tmp`
+    fs.writeFileSync(temporary, JSON.stringify(entries, null, 2))
+    fs.renameSync(temporary, file)
   }
 
   return {
@@ -34,13 +55,21 @@ export function sentRecord(file: string) {
     },
 
     add(entry: SentEntry) {
-      const temporary = `${file}.tmp`
+      write([...read(), entry].slice(-MOST_KEPT))
+    },
 
-      fs.writeFileSync(
-        temporary,
-        JSON.stringify([...read(), entry].slice(-MOST_KEPT), null, 2)
-      )
-      fs.renameSync(temporary, file)
+    fixedBy(fixed: Fixed[], version: string) {
+      const issues = read()
+        .filter(entry => fixed.some(fix => fixes(fix, entry, version)))
+        .map(({issue}) => issue)
+
+      return [...new Set(issues)]
+    },
+
+    forget(issues: number[]) {
+      if (issues.length === 0) return
+
+      write(read().filter(({issue}) => !issues.includes(issue)))
     },
   }
 }

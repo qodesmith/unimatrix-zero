@@ -5,7 +5,6 @@ import type {
   ReportTree,
   StackFrame,
 } from '@uz/contract/diagnostics'
-import type {AppEvent} from '@uz/contract/events'
 import type {Event as ElectronEvent, RenderProcessGoneDetails} from 'electron'
 
 import {fromPartial} from '@total-typescript/shoehorn'
@@ -97,7 +96,7 @@ it('records a launch that never quit cleanly once, as a main crash from that lau
 
   const next = launch('1.3.0')
 
-  expect(next.crash()).toEqual({process: 'main'})
+  expect(next.crash()).toMatchObject({process: 'main'})
   expect(exported(next)).toEqual([
     expect.objectContaining({
       appVersion: '1.2.0',
@@ -255,7 +254,7 @@ it('leaves out of Export an entry that turned 14 days old while the app stayed o
 
 function watchedWindow() {
   const diagnostics = launch()
-  const published: AppEvent[] = []
+  const published: (string | undefined)[] = []
 
   const listeners: ((
     event: ElectronEvent,
@@ -275,8 +274,8 @@ function watchedWindow() {
       },
     },
     diagnostics,
-    publish: event => {
-      published.push(event)
+    publishCrash: () => {
+      published.push(diagnostics.crash()?.process)
     },
     now: () => clock,
     wait: (ms, run) => {
@@ -309,10 +308,11 @@ it('records a renderer crash, shows its Band and reloads the window', () => {
       exit: {reason: 'crashed', code: 11},
     }),
   ])
-  expect(window.diagnostics.crash()).toEqual({process: 'renderer'})
-  expect(window.published).toEqual([
-    {type: 'CRASH_CHANGED', crash: {process: 'renderer'}},
-  ])
+  expect(window.diagnostics.crash()).toEqual({
+    process: 'renderer',
+    fingerprint: exported(window.diagnostics)[0]?.fingerprint,
+  })
+  expect(window.published).toEqual(['renderer'])
   expect(window.reloads()).toBe(1)
 })
 
@@ -537,7 +537,7 @@ it('still finds an unclean quit an older version’s launch marker left', () => 
 
   const diagnostics = launch()
 
-  expect(diagnostics.crash()).toEqual({process: 'main'})
+  expect(diagnostics.crash()).toMatchObject({process: 'main'})
   expect(recordedParts(diagnostics)).toEqual([
     {settings: 'not-recorded', tree: 'not-recorded'},
   ])

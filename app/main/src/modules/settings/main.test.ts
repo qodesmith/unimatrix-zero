@@ -25,6 +25,7 @@ it('keeps a change across reopening and leaves the other Settings alone', () => 
     sendKey: 'mod-enter',
     reReadNote: false,
     escStopsReply: false,
+    updateChecks: false,
     threadSummaryPrompt: 'Sum up this Thread.',
     treeSummaryPrompt: 'Sum up this Tree.',
     openFilesAs: 'preview',

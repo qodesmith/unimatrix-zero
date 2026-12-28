@@ -73,6 +73,7 @@ function reports(overrides: Partial<ReportsDeps> = {}) {
     reader: {settings: () => SETTINGS_NOW, tree: () => null},
     vendorVersion: provider => (provider === 'claude' ? '2.1.307' : '0.163.0'),
     channel: undefined,
+    fixed: () => [],
     fetch: async () => {
       throw new Error('No relay in this test.')
     },
@@ -610,4 +611,56 @@ it('still says it sent a Report it couldn’t record, since the issue is filed',
   }).send(request(fingerprint, ''))
 
   expect(sent).toMatchObject({status: 'sent', issue: 78})
+})
+
+it('names the sent Reports a version fixes: by issue, duplicate or fingerprint, never one sent from that version or fixed later', () => {
+  writeSent([
+    {issue: 1, fingerprint: 'fp-00000001', version: '1.1.0'},
+    {issue: 2, fingerprint: 'fp-00000002', version: '1.1.0'},
+    {issue: 3, fingerprint: 'fp-00000003', version: '1.1.0'},
+    {issue: 4, fingerprint: 'fp-00000004', version: '1.2.0'},
+    {issue: 5, fingerprint: 'fp-00000005', version: '1.1.0'},
+    {issue: 6, fingerprint: 'fp-00000006', version: '1.1.0'},
+  ])
+
+  const updated = reports({
+    fixed: () => [
+      {issue: 1, version: '1.2.0', fingerprints: [], duplicates: [2]},
+      {
+        issue: 90,
+        version: '1.2.0',
+        fingerprints: ['fp-00000003', 'fp-00000004'],
+        duplicates: [],
+      },
+      {issue: 5, version: '1.3.0', fingerprints: [], duplicates: []},
+    ],
+  })
+
+  expect(updated.fixed()).toEqual([1, 2, 3])
+
+  updated.forget([1, 2, 3])
+  expect(updated.fixed()).toEqual([])
+  expect(
+    updated.aboutCrash({process: 'main', fingerprint: 'fp-00000004'})?.reported
+  ).toBe(4)
+})
+
+function fixedAt(version: string) {
+  return () => [
+    {issue: 7, version, fingerprints: ['fp-00000007'], duplicates: []},
+  ]
+}
+
+it('says a crash was reported from this version, and which newer version fixes it', () => {
+  writeSent([{issue: 7, fingerprint: 'fp-00000007', version: '1.2.0'}])
+  const crash = {process: 'main', fingerprint: 'fp-00000007'} as const
+
+  expect(reports({fixed: fixedAt('1.3.0')}).aboutCrash(crash)).toEqual({
+    process: 'main',
+    reported: 7,
+    fixedIn: '1.3.0',
+  })
+  expect(
+    reports({fixed: fixedAt('1.2.0')}).aboutCrash(crash)?.fixedIn
+  ).toBeNull()
 })

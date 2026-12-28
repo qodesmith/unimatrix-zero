@@ -96,6 +96,14 @@ export function createConnections({
     return row ?? null
   }
 
+  function connectedProviders() {
+    return db
+      .select({provider: providers.provider})
+      .from(providers)
+      .all()
+      .map(({provider}) => provider)
+  }
+
   function signedOutBy(provider: ProviderId) {
     const row = db
       .select({at: providers.signedOutAt, by: providers.signedOutBy})
@@ -283,13 +291,10 @@ export function createConnections({
       )
     },
 
+    connectedProviders,
+
     startConnected() {
-      for (const {provider} of db
-        .select({provider: providers.provider})
-        .from(providers)
-        .all()) {
-        hosts.connect(provider)
-      }
+      for (const provider of connectedProviders()) hosts.connect(provider)
     },
 
     connect(provider: ProviderId) {

@@ -107,6 +107,8 @@ const LooseReportsChannelSchema = z.object(ReportsChannelSchema.shape)
 
 const LooseFixedSchema = z.object(FixedSchema.shape)
 
+export type Fixed = z.infer<typeof LooseFixedSchema>
+
 export const SignatureSchema = z.base64().length(88)
 
 export const BundleInfoSchema = z.object({
@@ -124,6 +126,8 @@ const ListedBundleSchema = BundleInfoSchema.extend({
   vendorPrograms: LooseVendorProgramsSchema,
   linuxHelpers: LooseLinuxHelpersSchema,
 })
+
+export type ListedBundle = z.infer<typeof ListedBundleSchema>
 
 const ShellReleaseSchema = z.object({
   generation: z.int().positive(),

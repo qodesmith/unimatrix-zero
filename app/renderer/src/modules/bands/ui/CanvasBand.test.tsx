@@ -11,6 +11,8 @@ import {
   startingState,
 } from '#modules/test-main/main'
 import {goOffline, goOnline} from '#modules/test-online/main'
+import {LiveReplies} from '#modules/turns/main'
+import {UpdatesProvider} from '#modules/updates/main'
 import {Button} from '#shadcn/ui/button'
 import {QueryClient, QueryClientProvider} from '@tanstack/react-query'
 import {GIB} from '@uz/contract/sizes'
@@ -83,6 +85,8 @@ async function renderBand(
       'provider.download-again': () => ({ok: true, value: {}}),
       'sign-in.cancel': () => ({ok: true, value: {}}),
       'diagnostics.dismiss-crash': () => ({ok: true, value: {}}),
+      'updates.download': () => ({ok: true, value: {}}),
+      'updates.dismiss-failure': () => ({ok: true, value: {}}),
     },
   })
 
@@ -92,10 +96,14 @@ async function renderBand(
     <QueryClientProvider client={new QueryClient()}>
       <SettingsProvider>
         <ConnectionsProvider>
-          <BandsProvider>
-            <CanvasBand />
-            <SettingsSheetOpen />
-          </BandsProvider>
+          <LiveReplies>
+            <UpdatesProvider>
+              <BandsProvider>
+                <CanvasBand />
+                <SettingsSheetOpen />
+              </BandsProvider>
+            </UpdatesProvider>
+          </LiveReplies>
         </ConnectionsProvider>
       </SettingsProvider>
     </QueryClientProvider>
@@ -208,7 +216,7 @@ it('dismisses a crash band, telling main, and shows the next band', async () => 
   const main = await renderBand(
     claudeStatus('ready'),
     {level: 'low', free: 3 * GIB},
-    {process: 'main'}
+    {process: 'main', reported: null, fixedIn: null}
   )
 
   await expect
@@ -273,7 +281,7 @@ it('offers to report a crash, opening on the newest crash of the process that cr
   await renderBand(
     claudeStatus('ready'),
     {level: 'ok'},
-    {process: 'renderer'},
+    {process: 'renderer', reported: null, fixedIn: null},
     [crashOf('main', 'fp-00000001', 1), crashOf('renderer', 'fp-00000002', 3)]
   )
 
@@ -286,4 +294,40 @@ it('offers to report a crash, opening on the newest crash of the process that cr
         .getByText('The window crashed · 3 minutes ago', {exact: true})
     )
     .toBeVisible()
+})
+
+it('offers a failed update again, or dismisses it', async () => {
+  const main = await renderBand(claudeStatus('ready'))
+  main.tell({
+    type: 'UPDATE_CHANGED',
+    update: {
+      status: 'failed',
+      version: '1.9.0',
+      failure: {reason: 'unverified'},
+    },
+  })
+
+  await page.getByRole('button', {name: 'Try again'}).click()
+  await page.getByRole('button', {name: 'Dismiss'}).click()
+
+  expect(main.sent).toEqual([
+    {type: 'updates.download'},
+    {type: 'updates.dismiss-failure'},
+  ])
+})
+
+it('offers the update on a crash a newer version fixes', async () => {
+  const main = await renderBand(
+    claudeStatus('ready'),
+    {level: 'ok'},
+    {process: 'main', reported: null, fixedIn: '1.9.0'}
+  )
+
+  main.tell({
+    type: 'UPDATE_CHANGED',
+    update: {status: 'available', version: '1.9.0'},
+  })
+
+  await page.getByRole('button', {name: 'Download'}).click()
+  expect(main.sent).toEqual([{type: 'updates.download'}])
 })

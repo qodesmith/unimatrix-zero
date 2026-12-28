@@ -27,6 +27,11 @@ import {
   TreeTitle,
 } from '#modules/trees/main'
 import {useTreeStreaming} from '#modules/turns/main'
+import {
+  UpdatePill,
+  UpdatesSection,
+  VersionsSection,
+} from '#modules/updates/main'
 import {UsageRings, UsageSection} from '#modules/usage/main'
 import {Alert, AlertDescription} from '#shadcn/ui/alert'
 import {Sheet, SheetContent, SheetTrigger} from '#shadcn/ui/sheet'
@@ -132,6 +137,7 @@ export function AppSidebar({trees, onSearch, connections}: AppSidebarProps) {
         )}
       </SidebarContent>
       <SidebarFooter>
+        <UpdatePill />
         <SidebarMenu>
           <SidebarMenuItem>
             <Sheet open={sheet.open} onOpenChange={sheet.setOpen}>
@@ -161,6 +167,8 @@ export function AppSidebar({trees, onSearch, connections}: AppSidebarProps) {
                   archive={<ArchiveSection />}
                   about={
                     <>
+                      <UpdatesSection />
+                      <VersionsSection />
                       <ReportSection />
                       <DiagnosticsSection />
                     </>

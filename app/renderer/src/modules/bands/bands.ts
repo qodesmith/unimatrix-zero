@@ -6,12 +6,15 @@ import type {
   ProviderId,
   ProviderStatus,
 } from '@uz/contract/providers'
+import type {Update, UpdateFailure} from '@uz/contract/updates'
 
+import {updateFailedWords} from '#modules/updates/main'
 import {PROVIDER_NAMES} from '@uz/contract/providers'
 import {formatSize} from '@uz/contract/sizes'
 
 export type Band =
-  | {kind: 'crash'; process: Crash['process']}
+  | ({kind: 'crash'} & Crash)
+  | {kind: 'update-failed'; failure: UpdateFailure}
   | {kind: 'offline'}
   | {kind: 'signed-out'; provider: ProviderId}
   | {kind: 'wont-start'; provider: ProviderId}
@@ -93,13 +96,20 @@ function diskBand({space, lowDismissed}: DiskState): Band | null {
   }
 }
 
+function updateBand(update: Update): Band | null {
+  return update.status === 'failed'
+    ? {kind: 'update-failed', failure: update.failure}
+    : null
+}
+
 export function bandOf(
   online: boolean,
   statuses: ProviderStatus[],
   disk: DiskState,
-  crash: Crash | null
+  crash: Crash | null,
+  update: Update
 ): Band | null {
-  if (crash) return {kind: 'crash', process: crash.process}
+  if (crash) return {kind: 'crash', ...crash}
 
   if (!online) return {kind: 'offline'}
 
@@ -110,8 +120,27 @@ export function bandOf(
     programBand(statuses) ??
     (diskWarning?.kind === 'critical-disk' ? diskWarning : null) ??
     providerBand(statuses, 'restarting') ??
+    updateBand(update) ??
     diskWarning
   )
+}
+
+function aboutCrash({process, reported, fixedIn}: Crash) {
+  const report: ReportFor = {kind: 'crash', process}
+
+  if (fixedIn !== null) {
+    return {
+      detail: `Your Trees are safe. This is fixed in version ${fixedIn}.`,
+      report: null,
+    }
+  }
+
+  return reported === null
+    ? {detail: 'Your Trees are safe.', report}
+    : {
+        detail: `Your Trees are safe. You’ve reported this before (#${reported}).`,
+        report: null,
+      }
 }
 
 interface Words {
@@ -130,10 +159,16 @@ export function wordsOf(band: Band): Words {
           band.process === 'renderer'
             ? 'The window stopped unexpectedly and was reloaded.'
             : 'Unimatrix Zero quit unexpectedly last time.',
-        detail: 'Your Trees are safe.',
         warns: true,
         downloadAgain: null,
-        report: {kind: 'crash', process: band.process},
+        ...aboutCrash(band),
+      }
+    case 'update-failed':
+      return {
+        ...updateFailedWords(band.failure),
+        warns: true,
+        downloadAgain: null,
+        report: null,
       }
     case 'offline':
       return {

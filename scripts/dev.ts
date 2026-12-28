@@ -99,7 +99,7 @@ function startElectron() {
     [
       electronPath,
       `--remote-debugging-port=${debugPort}`,
-      fromRoot('shell/dist/index.cjs'),
+      fromRoot('shell/dist/index.mjs'),
     ],
     {
       stdio: ['ignore', 'inherit', 'inherit'],

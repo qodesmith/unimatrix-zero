@@ -2,8 +2,6 @@ import {run, stop} from './relay-run.ts'
 import {releaseGit} from './release-git.ts'
 import {keptReleases} from './release-kept.ts'
 
-export const BUNDLE_ASSET = 'unimatrix-zero.asar'
-
 export interface ReleaseConfig {
   root: string
   kept: string

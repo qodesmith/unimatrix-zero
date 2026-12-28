@@ -842,7 +842,10 @@ describe('with no Tree open', () => {
     await renderApp()
     await expect.element(noTreeOpen().getByText('No Tree open')).toBeVisible()
 
-    main.publish({type: 'CRASH_CHANGED', crash: {process: 'renderer'}})
+    main.publish({
+      type: 'CRASH_CHANGED',
+      crash: {process: 'renderer', reported: null, fixedIn: null},
+    })
 
     await expect
       .element(page.getByRole('status'))
