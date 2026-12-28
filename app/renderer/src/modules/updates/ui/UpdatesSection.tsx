@@ -90,6 +90,8 @@ function CheckWords({check}: {check: CheckState}) {
           Get it from <DownloadPageLink />.
         </>
       )
+    case 'failed-here':
+      return 'The newest version didn’t start on this computer. The version you have still works, and the next update will replace it.'
     default:
       throw new Error('Unknown check state.')
   }

@@ -8,7 +8,7 @@ import {
 import {useOnline} from '#modules/online/main'
 import {ReportProblemButton} from '#modules/reports/main'
 import {useSettingsSheet} from '#modules/settings/main'
-import {DownloadPageLink, UpdateButton, useUpdate} from '#modules/updates/main'
+import {UpdateButton, useUpdate} from '#modules/updates/main'
 import {Button} from '#shadcn/ui/button'
 import {PROVIDER_NAMES} from '@uz/contract/providers'
 import {cn} from 'cn'
@@ -82,9 +82,13 @@ export function CanvasBand() {
       {band.kind === 'crash' &&
         band.fixedIn !== null &&
         update.state.status === 'none' && (
-          <span>
-            Get it from <DownloadPageLink />
-          </span>
+          <Button
+            variant="link"
+            size="xs"
+            onClick={() => settingsSheet.show('Updates & About')}
+          >
+            See updates →
+          </Button>
         )}
       <BandReport report={report} />
       {isDisk && (

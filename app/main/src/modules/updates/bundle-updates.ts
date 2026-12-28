@@ -43,6 +43,14 @@ async function missingOf(programs: ProgramTarget[]) {
   return missing
 }
 
+function blockedBy(newer: ListedBundle[], generation: number) {
+  if (newer.length === 0) return null
+
+  return newer.some(({minShell}) => minShell > generation)
+    ? 'needs-reinstall'
+    : 'failed-here'
+}
+
 export function bundleUpdates({
   source,
   userData,
@@ -134,9 +142,14 @@ export function bundleUpdates({
       })
 
       return {
-        needsReinstall:
-          !bundle &&
-          bundles.some(listed => compareVersions(listed.version, version) > 0),
+        blocked: bundle
+          ? null
+          : blockedBy(
+              bundles.filter(
+                listed => compareVersions(listed.version, version) > 0
+              ),
+              generation
+            ),
         update: bundle
           ? {
               version: bundle.version,

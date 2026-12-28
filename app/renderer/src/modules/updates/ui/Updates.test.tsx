@@ -149,6 +149,7 @@ it('answers Check now, with main’s words when it can’t check', async () => {
   const answers = [
     {ok: true, value: {outcome: 'latest'}} as const,
     {ok: true, value: {outcome: 'needs-reinstall'}} as const,
+    {ok: true, value: {outcome: 'failed-here'}} as const,
     refusedWith('Couldn’t check for updates.'),
   ]
 
@@ -168,6 +169,13 @@ it('answers Check now, with main’s words when it can’t check', async () => {
     .element(page.getByRole('status'))
     .toHaveTextContent(
       'A newer version is out, but this copy of the app can’t update to it. Get it from unimatrixzero.dev.'
+    )
+
+  await checkNow.click()
+  await expect
+    .element(page.getByRole('status'))
+    .toHaveTextContent(
+      'The newest version didn’t start on this computer. The version you have still works, and the next update will replace it.'
     )
 
   await checkNow.click()

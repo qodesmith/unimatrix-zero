@@ -19,8 +19,8 @@ export interface FoundUpdate {
 
 export interface Found {
   update: FoundUpdate | null
-  /** A newer version is out that this install can't run. */
-  needsReinstall: boolean
+  /** Why a newer version that is out can't be offered. */
+  blocked: 'needs-reinstall' | 'failed-here' | null
 }
 
 interface UpdatesDeps {
@@ -81,13 +81,13 @@ export function createUpdates({
   }
 
   async function look(): Promise<CheckOutcome> {
-    const {update, needsReinstall} = await find()
+    const {update, blocked} = await find()
 
     if (update && send({type: 'found', version: update.version})) found = update
 
     if (state.status !== 'none') return 'found'
 
-    return needsReinstall ? 'needs-reinstall' : 'latest'
+    return blocked ?? 'latest'
   }
 
   function lookUnasked() {

@@ -381,7 +381,7 @@ beforeEach(async () => {
       fixed: () => [],
     }),
     updates: createUpdates({
-      find: async () => ({update: null, needsReinstall: false}),
+      find: async () => ({update: null, blocked: null}),
       checksOn: () => false,
       onChange: () => undefined,
       restart: () => undefined,

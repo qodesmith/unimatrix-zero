@@ -134,16 +134,22 @@ describe('finding an update', () => {
     expect(requests).toEqual(['/manifest.json'])
   })
 
-  it('finds nothing when this is the newest version, or the newest one already failed to open here', async () => {
+  it('finds nothing when this is the newest version, and says why when the newest one can’t run here', async () => {
     serve()
 
     expect(await updates({version: '1.1.0'}).find()).toEqual({
       update: null,
-      needsReinstall: false,
+      blocked: null,
     })
     expect(await updates({failed: ['1.1.0']}).find()).toEqual({
       update: null,
-      needsReinstall: true,
+      blocked: 'failed-here',
+    })
+
+    serve(manifestOf(2, [listed('2.0.0', 2), listed('1.1.0')]))
+    expect(await updates({failed: ['1.1.0']}).find()).toEqual({
+      update: null,
+      blocked: 'needs-reinstall',
     })
   })
 

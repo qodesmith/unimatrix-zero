@@ -72,7 +72,7 @@ export function startUpdates({
     find: async () => {
       if (bundles) return bundles.find()
 
-      if (fakeProvider) return {update: fakeUpdate, needsReinstall: false}
+      if (fakeProvider) return {update: fakeUpdate, blocked: null}
 
       throw new Error('A dev run has no updates: use --fake for a made-up one.')
     },

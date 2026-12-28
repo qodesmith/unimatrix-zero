@@ -99,7 +99,12 @@ async function launch() {
 
   await start(chosen, {
     tell: (title, message) => dialog.showErrorBox(title, message),
-    relaunch: () => app.relaunch(),
+    relaunch: () => {
+      const {APPIMAGE: appImage} = process.env
+
+      // An AppImage's own executable is gone once it quits.
+      app.relaunch(appImage ? {execPath: appImage} : {})
+    },
     exit: code => app.exit(code),
     load: async url => {
       await import(url)

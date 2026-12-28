@@ -2,8 +2,6 @@ export {updateFailedWords} from './words'
 
 export {useUpdate} from './use-updates'
 
-export {DownloadPageLink} from './ui/ExternalLink'
-
 export {UpdatesProvider} from './ui/UpdatesProvider'
 
 export {UpdateButton} from './ui/UpdateButton'

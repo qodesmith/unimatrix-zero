@@ -24,7 +24,7 @@ function setUp(download: () => Promise<void> = async () => undefined) {
 
   const find = vi.fn<() => Promise<Found>>(async () => ({
     update: {version: '1.1.0', download, hasPrograms: async () => complete},
-    needsReinstall: false,
+    blocked: null,
   }))
 
   const updates = createUpdates({

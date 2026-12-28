@@ -8,6 +8,7 @@ export type CheckState =
   | {status: 'checking'}
   | {status: 'up-to-date'}
   | {status: 'needs-reinstall'}
+  | {status: 'failed-here'}
   | {status: 'refused'; message: string}
 
 export type CheckEvent =
@@ -25,6 +26,7 @@ const ANSWERS = {
   found: initialCheck,
   latest: {status: 'up-to-date'},
   'needs-reinstall': {status: 'needs-reinstall'},
+  'failed-here': {status: 'failed-here'},
 } as const satisfies Record<string, CheckState>
 
 const transitions = {
@@ -35,6 +37,7 @@ const transitions = {
   },
   'up-to-date': {asked},
   'needs-reinstall': {asked},
+  'failed-here': {asked},
   refused: {asked},
 } satisfies Transitions<CheckState, CheckEvent>
 
