@@ -16,7 +16,8 @@ import {
   vi,
 } from 'vitest'
 
-import {unixClientFile, writeUnixClient} from './client'
+import {writeUnixClient} from './client'
+import {runUnixClient} from './test-client'
 import {createUnixAdmin} from './unix'
 
 const CANT_REACH =
@@ -47,36 +48,13 @@ function allow(password: string): AdminAskResult {
 }
 
 function client(args: string[], cwd = tree, programs?: string) {
-  const child = spawn('/bin/sh', [unixClientFile(base), ...args], {
+  return runUnixClient(base, args, {
     cwd,
     env: {
       PATH: [programs, process.env.PATH].filter(Boolean).join(':'),
       PWD: cwd,
     },
   })
-
-  let stdout = ''
-  let stderr = ''
-
-  child.stdout.on('data', chunk => {
-    stdout += String(chunk)
-  })
-  child.stderr.on('data', chunk => {
-    stderr += String(chunk)
-  })
-
-  const ended = new Promise<{code: number | null}>(resolve => {
-    child.on('close', code => {
-      resolve({code})
-    })
-  })
-
-  return {
-    child,
-    async result() {
-      return {...(await ended), stdout, stderr}
-    },
-  }
 }
 
 async function cardNumber(count: number) {

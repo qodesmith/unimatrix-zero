@@ -9,6 +9,7 @@ import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
 import {unixClientFile} from './client'
 import {startAdminCommands} from './start'
+import {runUnixClient} from './test-client'
 import {shippedAdminExe} from './windows'
 
 describe('on Windows', () => {
@@ -86,7 +87,7 @@ describe.skipIf(process.platform === 'win32')('on macOS and Linux', () => {
     vi.restoreAllMocks()
   })
 
-  it('has uz-admin say it can’t reach the app when the watch fails at startup, over an earlier launch’s client script', () => {
+  it('has uz-admin say it can’t reach the app when the watch fails at startup, over an earlier launch’s client script', async () => {
     const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'uz-admin-start-'))
     const client = unixClientFile(folder)
     const recorded: unknown[] = []
@@ -107,13 +108,11 @@ describe.skipIf(process.platform === 'win32')('on macOS and Linux', () => {
       },
     })
 
-    const result = childProcess.spawnSync('/bin/sh', [client, 'whoami'], {
-      encoding: 'utf8',
-    })
+    const result = await runUnixClient(folder, ['whoami']).result()
 
     started.stop()
 
-    expect(result.status).toBe(1)
+    expect(result.code).toBe(1)
     expect(result.stderr).toBe(
       "uz-admin: can't reach Unimatrix Zero, so it can't ask for admin rights. Tell the user to quit and reopen the app.\n"
     )
