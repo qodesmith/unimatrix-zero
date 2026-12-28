@@ -265,7 +265,6 @@ describe('downloading an update', () => {
 
       const updated = found?.download(() => undefined)
 
-      // Nothing is listed as missing while the app's own download runs.
       expect(programsFor).not.toHaveBeenCalled()
 
       fs.writeFileSync(own.path, bytes, {mode: 0o755})
