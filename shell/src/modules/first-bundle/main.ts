@@ -29,10 +29,15 @@ export async function getFirstBundle(
   }: FirstBundleOptions
 ) {
   // Not `first`: a Mac app that moved itself to Applications has launched before.
-  if (readLaunches(bundlesDir)?.good) return false
+  const launches = readLaunches(bundlesDir)
+
+  if (launches?.good) return false
 
   try {
     const {text, manifest} = await fetchManifest(source, signal)
+
+    // A stale answer must not replace a newer saved manifest (ADR 0007).
+    if (manifest.sequence < (launches?.sequence ?? 0)) return false
 
     const newest = newestBundle(manifest.bundles, {
       generation,

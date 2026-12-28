@@ -1,7 +1,7 @@
 import type {Chosen} from '#modules/loader/main'
 import type {AddressInfo} from 'node:net'
 
-import {readLaunches, recordGood} from '#modules/launches/main'
+import {recordGood, writeLaunches} from '#modules/launches/main'
 import {
   signBytes,
   signManifest,
@@ -139,10 +139,22 @@ it('gives up once the wait is over, leaving the built-in copy to run', async () 
   expect(fs.existsSync(path.join(bundlesDir, '1.1.0.asar'))).toBe(false)
 })
 
+it('keeps the newer manifest when the site serves an older one', async () => {
+  writeLaunches(bundlesDir, {
+    good: null,
+    trying: null,
+    failed: [],
+    sequence: 6,
+  })
+
+  expect(await first()).toBe(false)
+  expect(requests).toEqual(['/manifest.json'])
+  expect(fs.existsSync(path.join(userData, 'manifest.json'))).toBe(false)
+})
+
 it('asks for nothing once any bundle has opened', async () => {
   recordGood(bundlesDir, '1.0.0')
 
-  expect(readLaunches(bundlesDir)?.good).toBe('1.0.0')
   expect(await first()).toBe(false)
   expect(requests).toEqual([])
 })
