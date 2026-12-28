@@ -69,6 +69,17 @@ it('puts the Codex folder for ChatGPT under userData, beside its own configurati
   })
 })
 
+it('runs a developer’s own copy in place of the app’s', () => {
+  const {program} = signInRequestFor('claude', {
+    userData,
+    platform: 'darwin',
+    arch: 'arm64',
+    developerCopies: {claude: '/work/claude'},
+  })
+
+  expect(program).toMatchObject({path: '/work/claude', developerCopy: true})
+})
+
 it('names the app’s bubblewrap and socat for this Linux’s architecture to Claude, in one folder per version pair, which Codex and the other platforms don’t need', () => {
   const {bubblewrap, socat} = DEV_MANIFEST.linuxHelpers
 
@@ -288,16 +299,5 @@ describe('moving to another bundle’s programs', () => {
       gitTargetFor(machine)?.path,
       signInRequestFor('claude', machine).program?.path,
     ])
-  })
-
-  it('runs a developer’s own copy in place of the app’s', () => {
-    const {program} = signInRequestFor('claude', {
-      userData,
-      platform: 'darwin',
-      arch: 'arm64',
-      developerCopies: {claude: '/work/claude'},
-    })
-
-    expect(program).toMatchObject({path: '/work/claude', developerCopy: true})
   })
 })
