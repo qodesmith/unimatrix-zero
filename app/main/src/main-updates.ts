@@ -127,7 +127,7 @@ export function startUpdates({
     publish({type: 'CRASH_CHANGED', crash: crash()})
   }
 
-  async function removePrograms() {
+  async function removeOld() {
     try {
       await removeOldPrograms(machine)
     } catch (error) {
@@ -154,7 +154,7 @@ export function startUpdates({
 
       good = true
       updates.start()
-      void removePrograms()
+      void removeOld()
     },
   }
 }

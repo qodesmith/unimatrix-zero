@@ -177,25 +177,26 @@ describe('the bundle it runs', () => {
 describe('a bundle that never gets to good', () => {
   it('rolls back to the last good bundle and puts the database back', async () => {
     await shipBuiltIn(infoOf('1.0.0'))
+    await downloaded(infoOf('1.1.0'))
     choose()
-    recordGood(bundles, '1.0.0')
+    recordGood(bundles, '1.1.0')
     const database = path.join(userData, 'data', 'unimatrix.sqlite')
     const backup = path.join(userData, 'data', 'backups', 'unimatrix-1.sqlite')
     fs.mkdirSync(path.dirname(backup), {recursive: true})
-    fs.writeFileSync(backup, 'before 1.1.0 migrated')
-    await downloaded(infoOf('1.1.0'))
+    fs.writeFileSync(backup, 'before 1.2.0 migrated')
+    await downloaded(infoOf('1.2.0'))
+
+    expect(choose()?.info.version).toBe('1.2.0')
+
+    recordTrying(bundles, '1.2.0')
+    recordMigrating(bundles, '1.2.0', {file: database, backup})
+    fs.writeFileSync(database, 'migrated by 1.2.0')
+    fs.writeFileSync(`${database}-wal`, 'migrated by 1.2.0')
 
     expect(choose()?.info.version).toBe('1.1.0')
-
-    recordTrying(bundles, '1.1.0')
-    recordMigrating(bundles, '1.1.0', {file: database, backup})
-    fs.writeFileSync(database, 'migrated by 1.1.0')
-    fs.writeFileSync(`${database}-wal`, 'migrated by 1.1.0')
-
-    expect(choose()?.info.version).toBe('1.0.0')
-    expect(fs.readFileSync(database, 'utf8')).toBe('before 1.1.0 migrated')
+    expect(fs.readFileSync(database, 'utf8')).toBe('before 1.2.0 migrated')
     expect(fs.existsSync(`${database}-wal`)).toBe(false)
-    expect(choose()?.info.version).toBe('1.0.0')
+    expect(choose()?.info.version).toBe('1.1.0')
   })
 
   it('keeps the database when its backup is gone, and still runs the last good bundle', async () => {

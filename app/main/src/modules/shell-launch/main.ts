@@ -46,9 +46,8 @@ export function tellMigrating(app: AppEvents, migrating: Migrating) {
 }
 
 /**
- * The shell listens for "good" once a launch, so when recording it fails, a
- * later tell can't fix that: the shell may still roll back, and `onGood` must
- * not run.
+ * The shell records "good" once a launch. If that fails it may still roll
+ * back, so `onGood` never runs, even on a later tell.
  */
 export function goodTeller(app: AppEvents, onGood: () => void) {
   let told = false
