@@ -116,7 +116,7 @@ export function startUpdates({
       version: launch.version,
     })
     // Once a launch: a later run would delete what an update just downloaded.
-    void removePrograms()
+    void cleanUpOldPrograms()
   })
 
   let started = false
@@ -129,7 +129,7 @@ export function startUpdates({
     publish({type: 'CRASH_CHANGED', crash: crash()})
   }
 
-  async function removePrograms() {
+  async function cleanUpOldPrograms() {
     try {
       await removeOldPrograms(machine)
     } catch (error) {
