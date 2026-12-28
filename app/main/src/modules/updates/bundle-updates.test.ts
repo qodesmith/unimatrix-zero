@@ -240,6 +240,7 @@ describe('downloading an update', () => {
   it.each([
     ['whose hash is wrong', {sha256: '0'.repeat(64)}],
     ['signed with another key', {signature: `${'A'.repeat(86)}==`}],
+    ['larger than the manifest says', {size: 5}],
   ])('refuses a bundle %s', async (_what, fields) => {
     serve(manifestOf(2, [{...listed('1.1.0'), ...fields}]))
     const {update: found} = await updates().find()

@@ -10,15 +10,17 @@ interface ReportProblemButtonProps {
   reportFor: ReportFor
   size?: ComponentProps<typeof Button>['size']
   variant?: ComponentProps<typeof Button>['variant']
+  onOpenChange?: (open: boolean) => void
 }
 
 export function ReportProblemButton({
   reportFor,
   size,
   variant,
+  onOpenChange,
 }: ReportProblemButtonProps) {
   return (
-    <Dialog>
+    <Dialog onOpenChange={open => onOpenChange?.(open)}>
       <DialogTrigger render={<Button size={size} variant={variant} />}>
         Report a problem…
       </DialogTrigger>

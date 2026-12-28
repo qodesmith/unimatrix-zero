@@ -81,6 +81,10 @@ async function renderBand(
         value: {text: 'A report', reported: null},
       }),
       'reports.problems': () => ({ok: true, value: {problems}}),
+      'reports.send': () => ({
+        ok: true,
+        value: {status: 'sent', issue: 57, link: null},
+      }),
       'provider.connect': () => ({ok: true, value: {}}),
       'provider.download-again': () => ({ok: true, value: {}}),
       'sign-in.cancel': () => ({ok: true, value: {}}),
@@ -294,6 +298,30 @@ it('offers to report a crash, opening on the newest crash of the process that cr
         .getByText('The window crashed · 3 minutes ago', {exact: true})
     )
     .toBeVisible()
+})
+
+it('keeps a Report’s dialog open once sending it marks the crash reported', async () => {
+  const main = await renderBand(
+    claudeStatus('ready'),
+    {level: 'ok'},
+    {process: 'renderer', reported: null, fixedIn: null},
+    [crashOf('renderer', 'fp-00000002', 3)]
+  )
+
+  await page.getByRole('button', {name: 'Report a problem…'}).click()
+  const dialog = page.getByRole('dialog', {name: 'Report a problem'})
+  await dialog.getByRole('button', {name: 'Send', exact: true}).click()
+  main.tell({
+    type: 'CRASH_CHANGED',
+    crash: {process: 'renderer', reported: 57, fixedIn: null},
+  })
+
+  await expect
+    .element(
+      page.getByText('Your Trees are safe. You’ve reported this before (#57).')
+    )
+    .toBeInTheDocument()
+  await expect.element(dialog.getByText('Sent as #57.')).toBeVisible()
 })
 
 it('offers a failed update again, or dismisses it', async () => {

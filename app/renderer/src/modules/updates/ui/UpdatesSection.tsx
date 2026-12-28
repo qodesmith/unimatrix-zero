@@ -11,6 +11,7 @@ import {
 import {useStateMachine} from '#modules/state-machine/main'
 import {Button} from '#shadcn/ui/button'
 
+import {checkNow} from '../check/actions'
 import {checkTransition, initialCheck} from '../check/machine'
 import {useUpdate} from '../use-updates'
 import {releasePageOf, updateFailedWords} from '../words'
@@ -27,15 +28,14 @@ export function UpdatesSection() {
     initial: initialCheck,
   })
 
-  async function checkNow() {
-    send({type: 'asked'})
-    const outcome = await bridge().send({type: 'updates.check'})
+  function start() {
+    if (checkTransition(check, {type: 'asked'}) === check) return
 
-    send(
-      outcome.ok
-        ? {type: 'answered', outcome: outcome.value.outcome}
-        : {type: 'refused', message: outcome.error.message}
-    )
+    send({type: 'asked'})
+    void checkNow({
+      check: async () => bridge().send({type: 'updates.check'}),
+      send,
+    })
   }
 
   return (
@@ -52,7 +52,7 @@ export function UpdatesSection() {
             <Button
               variant="outline"
               disabled={check.status === 'checking'}
-              onClick={() => void checkNow()}
+              onClick={start}
             >
               Check now
             </Button>

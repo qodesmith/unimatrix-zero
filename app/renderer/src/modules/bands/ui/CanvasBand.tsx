@@ -1,3 +1,4 @@
+import type {ReportFor} from '#modules/reports/main'
 import type {Band} from '../bands'
 
 import {
@@ -12,6 +13,7 @@ import {Button} from '#shadcn/ui/button'
 import {PROVIDER_NAMES} from '@uz/contract/providers'
 import {cn} from 'cn'
 import {XIcon} from 'lucide-react'
+import {useState} from 'react'
 
 import {bandOf, wordsOf} from '../bands'
 import {useCrash} from '../use-crash'
@@ -84,7 +86,7 @@ export function CanvasBand() {
             Get it from <DownloadPageLink />
           </span>
         )}
-      {report !== null && <ReportProblemButton reportFor={report} size="xs" />}
+      <BandReport report={report} />
       {isDisk && (
         <Button
           variant="link"
@@ -105,5 +107,21 @@ export function CanvasBand() {
         </Button>
       )}
     </div>
+  )
+}
+
+function BandReport({report}: {report: ReportFor | null}) {
+  const [openReport, setOpenReport] = useState<ReportFor | null>(null)
+  // Sending marks the crash reported, which would unmount the open dialog.
+  const reportFor = openReport ?? report
+
+  if (reportFor === null) return null
+
+  return (
+    <ReportProblemButton
+      reportFor={reportFor}
+      size="xs"
+      onOpenChange={open => setOpenReport(open ? reportFor : null)}
+    />
   )
 }
