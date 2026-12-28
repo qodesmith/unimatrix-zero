@@ -86,8 +86,8 @@ function CheckWords({check}: {check: CheckState}) {
     case 'needs-reinstall':
       return (
         <>
-          A newer version is out, but this install can’t update to it. Get it
-          from <DownloadPageLink />.
+          A newer version is out, but this copy of the app can’t update to it.
+          Get it from <DownloadPageLink />.
         </>
       )
     default:

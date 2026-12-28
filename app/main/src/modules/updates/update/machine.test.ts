@@ -20,6 +20,9 @@ const downloading: Update = {
 const ready: Update = {status: 'ready', version: '1.1.0'}
 const failed: Update = {status: 'failed', version: '1.1.0', failure}
 
+// @ts-expect-error a failed update holds its reason
+void ({status: 'failed', version: '1.1.0'} satisfies Update)
+
 const EVENTS: UpdateEvent[] = [
   {type: 'found', version: '1.1.0'},
   {type: 'found', version: '1.2.0'},

@@ -164,7 +164,7 @@ it('answers Check now, with main’s words when it can’t check', async () => {
   await expect
     .element(page.getByRole('status'))
     .toHaveTextContent(
-      'A newer version is out, but this install can’t update to it. Get it from unimatrixzero.dev.'
+      'A newer version is out, but this copy of the app can’t update to it. Get it from unimatrixzero.dev.'
     )
 
   await checkNow.click()

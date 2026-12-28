@@ -10,6 +10,9 @@ const upToDate: CheckState = {status: 'up-to-date'}
 const reinstall: CheckState = {status: 'needs-reinstall'}
 const refused: CheckState = {status: 'refused', message: 'Offline.'}
 
+// @ts-expect-error a refused check holds its words
+void ({status: 'refused'} satisfies CheckState)
+
 const EVENTS: CheckEvent[] = [
   {type: 'asked'},
   {type: 'answered', outcome: 'found'},
