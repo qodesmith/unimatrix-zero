@@ -19,4 +19,8 @@ if (!/^\d+\.\d+\.\d+$/.test(version)) {
   ])
 }
 
-await draftNotes(releaseContext(releaseConfig), {version, force: values.force})
+await draftNotes(releaseContext(releaseConfig), {
+  kind: 'notes',
+  version,
+  force: values.force,
+})

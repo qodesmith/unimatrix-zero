@@ -1,3 +1,4 @@
+import type {NotesRequest} from './release-notes-draft.ts'
 import type {ReleaseRequest} from './release-steps.ts'
 import type {Server} from 'node:http'
 
@@ -43,12 +44,6 @@ async function listen(server: Server) {
       resolve(`http://127.0.0.1:${address.port}/manifest.json`)
     })
   })
-}
-
-interface NotesRequest {
-  kind: 'notes'
-  version: string
-  force: boolean
 }
 
 interface Site {

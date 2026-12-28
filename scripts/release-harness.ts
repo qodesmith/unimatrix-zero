@@ -4,7 +4,7 @@ import path from 'node:path'
 import {z} from 'zod'
 
 import {releaseContext} from './release-context.ts'
-import {draftNotes} from './release-notes-draft.ts'
+import {draftNotes, NotesRequestSchema} from './release-notes-draft.ts'
 import {release, ReleaseRequestSchema} from './release-steps.ts'
 
 const {home, request, manifestUrl, publicKey, generation, minShell} = z
@@ -14,14 +14,7 @@ const {home, request, manifestUrl, publicKey, generation, minShell} = z
     publicKey: z.string(),
     generation: z.int(),
     minShell: z.int(),
-    request: z.union([
-      ReleaseRequestSchema,
-      z.strictObject({
-        kind: z.literal('notes'),
-        version: z.string(),
-        force: z.boolean(),
-      }),
-    ]),
+    request: z.union([ReleaseRequestSchema, NotesRequestSchema]),
   })
   .parse(JSON.parse(process.argv[2] ?? ''))
 

@@ -85,7 +85,7 @@ bun run release shell                  # new installers, shell-N, N being the ma
 bun run release --resume v1.8.2        # finish one that stopped after its tag was pushed
 ```
 
-Every new version needs `release-notes/v<version>.md`, merged before the release: plain words that tell a non-developer what changed since the last one. The app's **What's new** links open them. Write the file by hand, or let `bun run release:notes` draft it from the PRs merged since the last bundle, with your own `claude`. It commits nothing, and replaces a file that exists only with `--force`. The first release and a shell need no file.
+Every new version needs `release-notes/v<version>.md`, merged before the release: plain words that tell a non-developer what changed since the last one. The app's **What's new** links open them. Write the file by hand, or let `bun run release:notes` draft it from the PRs merged since the last bundle, with your own `claude`. Edit the draft and run `bun run fmt` before you merge it. The command commits nothing, and replaces a file that exists only with `--force`. The first release and a shell need no file.
 
 The release shows the commits, the full diff since the last bundle and the notes, and builds only once you confirm them. The live tests (`scripts/release-live.ts`) then run the exact `.asar` in a test build and get a Reply from Claude and from ChatGPT. It uploads a draft, has `.github/workflows/smoke.yml` check that draft on all four targets, and only then reads the release key from Bitwarden. The manifest goes to the `gh-pages` branch last, which is when apps see the release.
 

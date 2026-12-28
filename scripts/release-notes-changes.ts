@@ -75,8 +75,8 @@ async function mergedPullRequests(context: Context, commits: Commit[]) {
 }
 
 /**
- * What each merged PR since the baseline says, oldest first, or a commit's own
- * message when it has no PR.
+ * Each merged PR's text once, oldest first; a commit with no PR gives its
+ * message.
  */
 export async function changesSinceBundle(context: Context, baseline: string) {
   const commits = await commitsSince(context, baseline)

@@ -3,12 +3,21 @@ import type {Context} from './release-context.ts'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import {z} from 'zod'
 
-import {claudeEnvironment} from './provider-review.ts'
+import {claudeEnvironment} from './claude-environment.ts'
 import {step, stop} from './relay-run.ts'
 import {currentManifest, newestBundle} from './release-manifest.ts'
 import {changesSinceBundle} from './release-notes-changes.ts'
 import {notesFile} from './release-notes-file.ts'
+
+export const NotesRequestSchema = z.strictObject({
+  kind: z.literal('notes'),
+  version: z.string(),
+  force: z.boolean(),
+})
+
+export type NotesRequest = z.infer<typeof NotesRequestSchema>
 
 function promptFor(version: string, changes: string[]) {
   return `Write the release notes for version ${version} of Unimatrix Zero, a desktop app for chatting with AI on a canvas. The people who read them use the app and aren't developers.
@@ -73,7 +82,7 @@ async function askClaude(prompt: string, file: string) {
 
 export async function draftNotes(
   context: Context,
-  {version, force}: {version: string; force: boolean}
+  {version, force}: NotesRequest
 ) {
   const file = notesFile(version)
   const full = path.join(context.config.root, file)
@@ -108,5 +117,7 @@ export async function draftNotes(
 
   fs.mkdirSync(path.dirname(full), {recursive: true})
   fs.writeFileSync(full, `${answer}\n`)
-  console.log(`\n${answer}\n\nWrote ${file}. Edit it, then merge it.`)
+  console.log(
+    `\n${answer}\n\nWrote ${file}. Edit it, run bun run fmt, then merge it.`
+  )
 }
