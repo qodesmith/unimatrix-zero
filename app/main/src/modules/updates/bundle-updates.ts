@@ -28,6 +28,8 @@ interface BundleUpdatesOptions {
   manifest: SignedManifest | null
   programsFor: (bundle: ListedBundle) => ProgramTarget[]
   onManifest: () => void
+  /** Settles once the downloads the app starts without a click are over. */
+  ownDownloads: () => Promise<void>
   getProgram?: typeof getProgramReady
 }
 
@@ -50,6 +52,7 @@ export function bundleUpdates({
   manifest: saved,
   programsFor,
   onManifest,
+  ownDownloads,
   getProgram = getProgramReady,
 }: BundleUpdatesOptions) {
   let newest = saved
@@ -60,6 +63,10 @@ export function bundleUpdates({
   ) {
     const {signal} = new AbortController()
     const bundlesDir = bundlesDirOf(userData)
+
+    // Two downloads of one program would write over each other.
+    await ownDownloads()
+
     const programs = await missingOf(programsFor(bundle))
 
     const total = programs.reduce(

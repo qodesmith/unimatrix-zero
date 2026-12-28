@@ -24,8 +24,5 @@ export function readThisLaunch(mainDist: string) {
         git: git.version,
       },
     },
-    reports: {
-      shellGeneration: launch?.generation ?? null,
-    },
   }
 }

@@ -352,6 +352,7 @@ function openWindow(db: Database, diagnostics: Diagnostics) {
   const updating = startUpdates({
     ...thisLaunch,
     machine,
+    ownDownloads: async () => gitProgram.prepare(),
     fakeProvider: dev?.fakeProvider ?? false,
     checksOn: () => settings.read().updateChecks,
     connected: () => connections.connectedProviders(),

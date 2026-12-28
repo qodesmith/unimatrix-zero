@@ -19,11 +19,9 @@ import path from 'node:path'
 
 import {startReports} from './main-reports'
 
-interface UpdatesOptions extends Pick<
-  ThisLaunch,
-  'launch' | 'appVersion' | 'reports'
-> {
+interface UpdatesOptions extends Pick<ThisLaunch, 'launch' | 'appVersion'> {
   machine: Machine
+  ownDownloads: () => Promise<void>
   fakeProvider: boolean
   checksOn: () => boolean
   connected: () => ProviderId[]
@@ -47,8 +45,8 @@ function restart() {
 export function startUpdates({
   launch,
   appVersion,
-  reports: reportsLaunch,
   machine,
+  ownDownloads,
   fakeProvider,
   checksOn,
   connected,
@@ -67,6 +65,7 @@ export function startUpdates({
       manifest: launch.manifest,
       programsFor: bundle => programsFor(connected(), machine, bundle),
       onManifest: publishCrash,
+      ownDownloads,
     })
 
   const updates = createUpdates({
@@ -86,7 +85,7 @@ export function startUpdates({
   const reports = startReports(
     diagnostics,
     {
-      shellGeneration: reportsLaunch.shellGeneration,
+      shellGeneration: launch?.generation ?? null,
       channel: () =>
         reportsChannel(bundles && {manifest: bundles.manifest()}, DEV_MANIFEST),
       fixed: () => bundles?.manifest()?.fixed ?? [],

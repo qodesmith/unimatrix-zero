@@ -115,6 +115,7 @@ function updates(options: Partial<Options> = {}) {
     manifest: null,
     programsFor: () => [],
     onManifest,
+    ownDownloads: async () => undefined,
     ...options,
   })
 }
@@ -236,6 +237,45 @@ describe('downloading an update', () => {
     await expect(found?.download(() => undefined)).rejects.toThrow('offline')
     expect(installed()).toEqual([])
   })
+
+  it.skipIf(process.platform === 'win32')(
+    'waits for the app’s own download of a vendor program instead of getting it a second time',
+    async () => {
+      serve()
+      const bytes = Buffer.from('the program')
+
+      const own: ProgramTarget = {
+        path: path.join(userData, 'git'),
+        build: {
+          url: 'https://example.com/git',
+          sha256: createHash('sha256').update(bytes).digest('hex'),
+          size: bytes.length,
+        },
+      }
+
+      const downloading = Promise.withResolvers<void>()
+      const programsFor = vi.fn<() => ProgramTarget[]>(() => [own])
+      const getProgram = vi.fn<NonNullable<Options['getProgram']>>()
+
+      const {update: found} = await updates({
+        ownDownloads: async () => downloading.promise,
+        programsFor,
+        getProgram,
+      }).find()
+
+      const updated = found?.download(() => undefined)
+
+      // Nothing is listed as missing while the app's own download runs.
+      expect(programsFor).not.toHaveBeenCalled()
+
+      fs.writeFileSync(own.path, bytes, {mode: 0o755})
+      downloading.resolve()
+      await updated
+
+      expect(getProgram).not.toHaveBeenCalled()
+      expect(installed()).toEqual(['1.1.0.asar', '1.1.0.asar.sig'])
+    }
+  )
 
   it.skipIf(process.platform === 'win32')(
     'gets a vendor program again that lost its permission to run',
