@@ -29,7 +29,7 @@ const transitions = {
     downloaded: ({version}) => ({status: 'ready', version}),
     failed: ({version}, {failure}) => ({status: 'failed', version, failure}),
   },
-  ready: {},
+  ready: {started},
   failed: {
     found: (state, event) =>
       event.version === state.version ? state : available(state, event),

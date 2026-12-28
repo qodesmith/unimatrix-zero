@@ -15,19 +15,23 @@ interface FirstBundleOptions {
   userData: string
   generation: number
   source: UpdateSource
-  waitMs?: number
+  signal?: AbortSignal
 }
 
 /** True once a newer bundle than the chosen one is in place. */
 export async function getFirstBundle(
   {bundlesDir, failed, info}: Chosen,
-  {userData, generation, source, waitMs = WAIT_MS}: FirstBundleOptions
+  {
+    userData,
+    generation,
+    source,
+    signal = AbortSignal.timeout(WAIT_MS),
+  }: FirstBundleOptions
 ) {
   // Not `first`: a Mac app that moved itself to Applications has launched before.
   if (readLaunches(bundlesDir)?.good) return false
 
   try {
-    const signal = AbortSignal.timeout(waitMs)
     const {text, manifest} = await fetchManifest(source, signal)
 
     const newest = newestBundle(manifest.bundles, {

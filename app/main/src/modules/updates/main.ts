@@ -1,4 +1,5 @@
 import type {UpdateEvent} from './update/machine'
+import type {CommandResult} from '@uz/contract/commands'
 import type {Update, UpdateFailure} from '@uz/contract/updates'
 
 import {UnverifiedUpdate} from '@uz/app-bundle/download'
@@ -13,15 +14,24 @@ const CHECK_EVERY_MS = 4 * 60 * 60 * 1000
 export interface FoundUpdate {
   version: string
   download: (onPercent: (percent: number) => void) => Promise<void>
+  hasPrograms: () => Promise<boolean>
+}
+
+export interface Found {
+  update: FoundUpdate | null
+  /** A newer version is out that this install can't run. */
+  needsReinstall: boolean
 }
 
 interface UpdatesDeps {
-  find: () => Promise<FoundUpdate | null>
+  find: () => Promise<Found>
   checksOn: () => boolean
   onChange: (update: Update) => void
   restart: () => void
   every: (ms: number, run: () => void) => void
 }
+
+type CheckOutcome = CommandResult<'updates.check'>['outcome']
 
 export type Updates = ReturnType<typeof createUpdates>
 
@@ -70,12 +80,14 @@ export function createUpdates({
     return true
   }
 
-  async function look() {
-    const update = await find()
+  async function look(): Promise<CheckOutcome> {
+    const {update, needsReinstall} = await find()
 
     if (update && send({type: 'found', version: update.version})) found = update
 
-    return state.status !== 'none'
+    if (state.status !== 'none') return 'found'
+
+    return needsReinstall ? 'needs-reinstall' : 'latest'
   }
 
   function lookUnasked() {
@@ -102,12 +114,14 @@ export function createUpdates({
 
     async check() {
       try {
-        return {found: await look()}
+        return {outcome: await look()}
       } catch (error) {
         report(error)
 
         throw new Error(
-          'Couldn’t check for updates. Check your connection and try again.',
+          error instanceof UnverifiedUpdate
+            ? 'This update couldn’t be verified. Reinstall from unimatrixzero.dev.'
+            : 'Couldn’t check for updates. Check your connection and try again.',
           {cause: error}
         )
       }
@@ -121,8 +135,12 @@ export function createUpdates({
       send({type: 'dismissed'})
     },
 
-    restart() {
-      if (state.status === 'ready') restart()
+    async restart() {
+      if (!found || state.status !== 'ready') return
+
+      // A Provider connected since the download needs its program too.
+      if (await found.hasPrograms()) restart()
+      else if (send({type: 'started'})) void run(found)
     },
   }
 }

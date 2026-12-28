@@ -38,7 +38,7 @@ export function startReports(
   diagnostics: Diagnostics,
   launch: {
     shellGeneration: number | null
-    channel: ReportsChannel | undefined
+    channel: () => ReportsChannel | undefined
     fixed: () => Fixed[]
   },
   reader: ReportReader

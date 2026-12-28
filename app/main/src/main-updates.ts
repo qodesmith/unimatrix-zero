@@ -32,9 +32,11 @@ function restart() {
   const {APPIMAGE: appImage} = process.env
 
   // An AppImage's own executable is gone once it quits.
-  app.relaunch(
-    appImage ? {execPath: appImage, args: process.argv.slice(1)} : undefined
-  )
+  app.relaunch({
+    ...(appImage && {execPath: appImage}),
+    // A file that opened this launch would open again.
+    args: process.argv.slice(1).filter(arg => arg.startsWith('-')),
+  })
   app.quit()
 }
 
@@ -67,7 +69,7 @@ export function startUpdates({
     find: async () => {
       if (bundles) return bundles.find()
 
-      if (fakeProvider) return fakeUpdate
+      if (fakeProvider) return {update: fakeUpdate, needsReinstall: false}
 
       throw new Error('A dev run has no updates: use --fake for a made-up one.')
     },
@@ -79,7 +81,12 @@ export function startUpdates({
 
   const reports = startReports(
     diagnostics,
-    {...reportsLaunch, fixed: () => bundles?.manifest()?.fixed ?? []},
+    {
+      shellGeneration: reportsLaunch.shellGeneration,
+      channel: () =>
+        bundles ? bundles.manifest()?.reports : reportsLaunch.channel,
+      fixed: () => bundles?.manifest()?.fixed ?? [],
+    },
     reportReader
   )
 

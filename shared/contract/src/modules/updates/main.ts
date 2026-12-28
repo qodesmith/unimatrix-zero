@@ -4,10 +4,6 @@ import {z} from 'zod'
 
 export const DOWNLOAD_PAGE = 'https://unimatrixzero.dev'
 
-export function releasePageOf(version: string) {
-  return `https://github.com/qodesmith/unimatrix-zero/releases/tag/v${version}`
-}
-
 export const AppInfoSchema = z.strictObject({
   version: z.string(),
   shell: z.int().positive().nullable(),

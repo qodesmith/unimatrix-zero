@@ -8,10 +8,10 @@ import {
   DialogHeader,
   DialogTitle,
 } from '#shadcn/ui/dialog'
-import {releasePageOf} from '@uz/contract/updates'
 import {useRef} from 'react'
 
 import {useWhatsNew} from '../use-updates'
+import {releasePageOf} from '../words'
 import {ExternalLink} from './ExternalLink'
 
 export function WhatsNewDialog() {

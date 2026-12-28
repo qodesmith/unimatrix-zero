@@ -39,7 +39,7 @@ it.each<[Update, (Update | typeof same)[]]>([
     downloading,
     [same, same, same, {...downloading, percent: 40}, ready, failed, same],
   ],
-  [ready, [same, same, same, same, same, same, same]],
+  [ready, [same, same, downloading, same, same, same, same]],
   [failed, [same, newer, downloading, same, same, same, available]],
 ])('moves $status as each event asks, and ignores the rest', (state, next) => {
   for (const [index, event] of EVENTS.entries()) {

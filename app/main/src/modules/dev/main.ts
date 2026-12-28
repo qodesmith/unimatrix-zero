@@ -42,6 +42,7 @@ export async function* fakeDownload(
 
 export const fakeUpdate = {
   version: '99.0.0',
+  hasPrograms: async () => true,
   async download(onPercent: (percent: number) => void) {
     for (let percent = 0; percent <= 100; percent += 5) {
       onPercent(percent)

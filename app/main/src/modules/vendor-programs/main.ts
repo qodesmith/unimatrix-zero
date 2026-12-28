@@ -27,7 +27,6 @@ export interface Machine {
   developerCopies?: Partial<Record<ProviderId, string>>
 }
 
-/** The programs and helpers a bundle lists in the manifest. */
 export type ProgramList = Pick<Manifest, 'vendorPrograms' | 'linuxHelpers'>
 
 const ProcessReportSchema = z.object({

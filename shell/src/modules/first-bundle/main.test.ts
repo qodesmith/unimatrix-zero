@@ -64,6 +64,7 @@ let bundlesDir: string
 let server: http.Server
 let answersBundle: boolean
 let requests: string[]
+let waited: AbortController
 
 beforeEach(async () => {
   vi.spyOn(process.stderr, 'write').mockReturnValue(true)
@@ -71,11 +72,13 @@ beforeEach(async () => {
   bundlesDir = path.join(userData, 'bundles')
   answersBundle = true
   requests = []
+  waited = new AbortController()
   server = http.createServer((request, response) => {
     requests.push(request.url ?? '')
 
     if (request.url === '/manifest.json') response.end(manifest)
     else if (answersBundle) response.end(bytes)
+    else waited.abort()
   })
   await new Promise<void>(resolve => {
     server.listen(0, '127.0.0.1', resolve)
@@ -89,7 +92,7 @@ afterEach(() => {
   wholeFiles.rmSync(userData, {recursive: true, force: true})
 })
 
-async function first(waitMs?: number) {
+async function first(signal?: AbortSignal) {
   const {port} = server.address() as AddressInfo
   const origin = `http://127.0.0.1:${port}`
 
@@ -111,7 +114,7 @@ async function first(waitMs?: number) {
       releasesUrl: `${origin}/releases`,
       publicKey: TEST_PUBLIC_KEY,
     },
-    waitMs,
+    signal,
   })
 }
 
@@ -128,7 +131,7 @@ it('gets the newest bundle and its manifest before the first window', async () =
 it('gives up once the wait is over, leaving the built-in copy to run', async () => {
   answersBundle = false
 
-  expect(await first(300)).toBe(false)
+  expect(await first(waited.signal)).toBe(false)
   expect(requests).toEqual([
     '/manifest.json',
     '/releases/v1.1.0/unimatrix-zero.asar',

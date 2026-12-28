@@ -1,31 +1,48 @@
-import {releasePageOf} from '@uz/contract/updates'
+import type {ReactNode} from 'react'
 
 import {useUpdate} from '../use-updates'
+import {releasePageOf} from '../words'
 import {ExternalLink} from './ExternalLink'
 import {UpdateButton} from './UpdateButton'
 
 export function UpdatePill() {
   const {state} = useUpdate()
 
-  // The band above the canvas says what failed.
-  if (state.status === 'none' || state.status === 'failed') return null
+  switch (state.status) {
+    case 'none':
+    case 'failed':
+      return null
+    case 'available':
+      return (
+        <Pill>
+          <p role="status" className="w-full font-medium">
+            Update available
+          </p>
+          <UpdateButton size="xs" />
+          <ExternalLink href={releasePageOf(state.version)}>
+            What’s new
+          </ExternalLink>
+        </Pill>
+      )
+    case 'downloading':
+    case 'ready':
+      return (
+        <Pill>
+          <UpdateButton size="xs" />
+        </Pill>
+      )
+    default:
+      throw new Error('Unknown update state.')
+  }
+}
 
+function Pill({children}: {children: ReactNode}) {
   return (
     <section
       aria-label="Update"
       className="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-lg border bg-background px-3 py-2 text-xs"
     >
-      {state.status === 'available' && (
-        <p role="status" className="w-full font-medium">
-          Update available
-        </p>
-      )}
-      <UpdateButton size="xs" />
-      {state.status === 'available' && (
-        <ExternalLink href={releasePageOf(state.version)}>
-          What’s new
-        </ExternalLink>
-      )}
+      {children}
     </section>
   )
 }

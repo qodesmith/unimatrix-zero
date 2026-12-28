@@ -316,12 +316,16 @@ it('offers a failed update again, or dismisses it', async () => {
   ])
 })
 
-it('offers the update on a crash a newer version fixes', async () => {
+it('offers the update on a crash a newer version fixes, and the download page until one is found', async () => {
   const main = await renderBand(
     claudeStatus('ready'),
     {level: 'ok'},
     {process: 'main', reported: null, fixedIn: '1.9.0'}
   )
+
+  await expect
+    .element(page.getByRole('link', {name: 'unimatrixzero.dev'}))
+    .toBeVisible()
 
   main.tell({
     type: 'UPDATE_CHANGED',

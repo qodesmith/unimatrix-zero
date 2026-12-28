@@ -6,4 +6,6 @@ export {
   MANIFEST_FILE,
 } from './files'
 
+export {isLocked, onceUnlocked} from './locked'
+
 export {compareVersions} from './versions'

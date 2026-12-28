@@ -31,7 +31,7 @@ async function renderUpdates(
   const main = fakeBridge({
     greeting: () => startingState(fields),
     answers: {
-      'updates.check': () => ({ok: true, value: {found: false}}),
+      'updates.check': () => ({ok: true, value: {outcome: 'latest'}}),
       'updates.download': done,
       'updates.restart': done,
       'updates.close-whats-new': done,
@@ -112,7 +112,7 @@ it('asks before a restart that would stop a Reply', async () => {
   await expect
     .element(page.getByRole('alertdialog'))
     .toHaveAccessibleDescription(
-      'Restarting stops it. What it wrote so far is kept.'
+      'Restarting cuts it off. You keep the text so far, but the AI won’t remember writing it.'
     )
   expect(main.sent).toEqual([])
 
@@ -144,7 +144,8 @@ it('sends a user whose update couldn’t be verified to the download page', asyn
 
 it('answers Check now, with main’s words when it can’t check', async () => {
   const answers = [
-    {ok: true, value: {found: false}} as const,
+    {ok: true, value: {outcome: 'latest'}} as const,
+    {ok: true, value: {outcome: 'needs-reinstall'}} as const,
     refusedWith('Couldn’t check for updates.'),
   ]
 
@@ -158,6 +159,13 @@ it('answers Check now, with main’s words when it can’t check', async () => {
   await expect
     .element(page.getByRole('status'))
     .toHaveTextContent('You have the latest version.')
+
+  await checkNow.click()
+  await expect
+    .element(page.getByRole('status'))
+    .toHaveTextContent(
+      'A newer version is out, but this install can’t update to it. Get it from unimatrixzero.dev.'
+    )
 
   await checkNow.click()
   await expect

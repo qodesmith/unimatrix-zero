@@ -129,15 +129,21 @@ describe('finding an update', () => {
   it('finds the newest bundle this shell can run, though the manifest has expired, and downloads nothing', async () => {
     serve(manifestOf(2, [listed('2.0.0', 2), listed('1.2.0'), listed('1.1.0')]))
 
-    expect((await updates().find())?.version).toBe('1.2.0')
+    expect((await updates().find()).update?.version).toBe('1.2.0')
     expect(requests).toEqual(['/manifest.json'])
   })
 
   it('finds nothing when this is the newest version, or the newest one already failed to open here', async () => {
     serve()
 
-    expect(await updates({version: '1.1.0'}).find()).toBeNull()
-    expect(await updates({failed: ['1.1.0']}).find()).toBeNull()
+    expect(await updates({version: '1.1.0'}).find()).toEqual({
+      update: null,
+      needsReinstall: false,
+    })
+    expect(await updates({failed: ['1.1.0']}).find()).toEqual({
+      update: null,
+      needsReinstall: true,
+    })
   })
 
   it('saves a newer manifest for the loader and tells the app', async () => {
@@ -154,7 +160,9 @@ describe('finding an update', () => {
     serve(manifestOf(2))
     const saved = manifestOf(3, [listed('1.3.0')])
 
-    expect((await updates({manifest: saved}).find())?.version).toBe('1.3.0')
+    expect((await updates({manifest: saved}).find()).update?.version).toBe(
+      '1.3.0'
+    )
     expect(fs.existsSync(path.join(userData, 'manifest.json'))).toBe(false)
   })
 
@@ -166,6 +174,12 @@ describe('finding an update', () => {
     await expect(updates().find()).rejects.toThrow(UnverifiedUpdate)
     expect(fs.existsSync(path.join(userData, 'manifest.json'))).toBe(false)
   })
+})
+
+it('takes a hotel’s sign-in page for no connection, not a bad manifest', async () => {
+  served.set('/manifest.json', '<html>Sign in to the Wi-Fi</html>')
+
+  await expect(updates().find()).rejects.toThrow(SyntaxError)
 })
 
 describe('downloading an update', () => {
@@ -183,7 +197,7 @@ describe('downloading an update', () => {
     let before: string[] = []
     const percents: number[] = []
 
-    const found = await updates({
+    const {update: found} = await updates({
       programsFor: () => [program],
       async *getProgram({build: {size}}) {
         before = installed()
@@ -211,7 +225,7 @@ describe('downloading an update', () => {
   it('leaves nothing for the next launch to run when a vendor program fails', async () => {
     serve()
 
-    const found = await updates({
+    const {update: found} = await updates({
       programsFor: () => [program],
       // oxlint-disable-next-line require-yield -- fails before any progress
       async *getProgram() {
@@ -228,7 +242,7 @@ describe('downloading an update', () => {
     ['signed with another key', {signature: `${'A'.repeat(86)}==`}],
   ])('refuses a bundle %s', async (_what, fields) => {
     serve(manifestOf(2, [{...listed('1.1.0'), ...fields}]))
-    const found = await updates().find()
+    const {update: found} = await updates().find()
 
     await expect(found?.download(() => undefined)).rejects.toThrow(
       UnverifiedUpdate
@@ -239,7 +253,7 @@ describe('downloading an update', () => {
   it('calls a bundle cut short unfinished, not unsafe', async () => {
     serve()
     served.set('/releases/v1.1.0/unimatrix-zero.asar', Buffer.from('the b'))
-    const found = await updates().find()
+    const {update: found} = await updates().find()
 
     await expect(found?.download(() => undefined)).rejects.toThrow(
       'The download was cut short.'

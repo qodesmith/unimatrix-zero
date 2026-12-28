@@ -40,7 +40,8 @@ export function RestartButton({
         <AlertDialogHeader>
           <AlertDialogTitle>Restart while a Reply is running?</AlertDialogTitle>
           <AlertDialogDescription>
-            Restarting stops it. What it wrote so far is kept.
+            Restarting cuts it off. You keep the text so far, but the AI won’t
+            remember writing it.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>

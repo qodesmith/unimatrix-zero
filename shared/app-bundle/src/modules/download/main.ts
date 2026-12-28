@@ -5,6 +5,7 @@ import {
   BUNDLE_ASSET,
   compareVersions,
   MANIFEST_FILE,
+  onceUnlocked,
 } from '#modules/app-bundle/main'
 import {
   publicKeyOf,
@@ -32,6 +33,9 @@ export async function fetchManifest(
 
   const text = await response.text()
 
+  // A hotel's sign-in page answers too: that is no manifest, not a bad one.
+  JSON.parse(text)
+
   const parsed = SignedManifestSchema.safeParse(
     verifiedManifest(text, publicKeyOf(publicKey))
   )
@@ -46,7 +50,7 @@ export async function fetchManifest(
 export function saveManifest(userData: string, text: string) {
   const file = path.join(userData, MANIFEST_FILE)
   fs.writeFileSync(`${file}.part`, text)
-  fs.renameSync(`${file}.part`, file)
+  onceUnlocked(() => fs.renameSync(`${file}.part`, file))
 }
 
 interface NewestOptions {
@@ -137,7 +141,7 @@ export async function downloadBundle(
   return {
     install() {
       fs.writeFileSync(`${asar}.sig`, `${signature}\n`)
-      wholeFiles.renameSync(incoming, asar)
+      onceUnlocked(() => wholeFiles.renameSync(incoming, asar))
     },
     discard() {
       fs.rmSync(incoming, {force: true})

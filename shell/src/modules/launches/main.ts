@@ -1,6 +1,6 @@
 import type {Migrating} from '@uz/contract/launch'
 
-import {compareVersions} from '@uz/app-bundle'
+import {compareVersions, isLocked, onceUnlocked} from '@uz/app-bundle'
 import {MigratingSchema} from '@uz/contract/launch'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -25,23 +25,6 @@ function launchesFile(bundlesDir: string) {
 
 function incomingOf(file: string) {
   return `${file}.incoming`
-}
-
-const TRIES = 10
-const WAIT_MS = 100
-
-const LockedSchema = z.object({code: z.enum(['EPERM', 'EACCES', 'EBUSY'])})
-
-function onceUnlocked<T>(run: () => T): T {
-  for (let tries = 1; ; tries++) {
-    try {
-      return run()
-    } catch (error) {
-      if (tries === TRIES || !LockedSchema.safeParse(error).success) throw error
-    }
-
-    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, WAIT_MS)
-  }
 }
 
 export function readLaunches(bundlesDir: string): Launches | null {
@@ -83,7 +66,7 @@ export function writeLaunches(bundlesDir: string, launches: Launches) {
   try {
     onceUnlocked(() => fs.renameSync(incoming, file))
   } catch (error) {
-    if (!LockedSchema.safeParse(error).success) throw error
+    if (!isLocked(error)) throw error
 
     process.stderr.write(`launches.json stayed locked: ${String(error)}\n`)
   }

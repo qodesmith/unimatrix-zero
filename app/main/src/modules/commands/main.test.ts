@@ -362,11 +362,11 @@ beforeEach(async () => {
       shellGeneration: 3,
       reader: reportReader,
       vendorVersion: () => '2.1.307',
-      channel: {
+      channel: () => ({
         relay: 'https://relay.example.workers.dev/reports',
         repo: 'qodesmith/unimatrix-zero',
         issuesOpen: true,
-      },
+      }),
       fetch: async url => {
         relayed.push(url)
 
@@ -381,7 +381,7 @@ beforeEach(async () => {
       fixed: () => [],
     }),
     updates: createUpdates({
-      find: async () => null,
+      find: async () => ({update: null, needsReinstall: false}),
       checksOn: () => false,
       onChange: () => undefined,
       restart: () => undefined,

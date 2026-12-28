@@ -17,8 +17,8 @@ export const updateHandlers = {
     return {}
   },
 
-  'updates.restart': (_command, {updates}) => {
-    updates.restart()
+  'updates.restart': async (_command, {updates}) => {
+    await updates.restart()
 
     return {}
   },

@@ -1,5 +1,7 @@
 import type {ReactNode} from 'react'
 
+import {DOWNLOAD_PAGE} from '@uz/contract/updates'
+
 export function ExternalLink({
   href,
   children,
@@ -17,4 +19,8 @@ export function ExternalLink({
       {children}
     </a>
   )
+}
+
+export function DownloadPageLink() {
+  return <ExternalLink href={DOWNLOAD_PAGE}>unimatrixzero.dev</ExternalLink>
 }

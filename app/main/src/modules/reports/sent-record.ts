@@ -9,7 +9,7 @@ const MOST_KEPT = 100
 
 const SentEntrySchema = z.strictObject({
   issue: z.int().positive(),
-  fingerprint: FingerprintSchema,
+  fingerprint: FingerprintSchema.nullable(),
   version: VersionSchema,
   at: z.iso.datetime(),
 })
@@ -21,7 +21,7 @@ const SentRecordSchema = z.array(SentEntrySchema)
 function fixes(fix: Fixed, sent: SentEntry, version: string) {
   const sameProblem =
     [fix.issue, ...fix.duplicates].includes(sent.issue) ||
-    fix.fingerprints.includes(sent.fingerprint)
+    (sent.fingerprint !== null && fix.fingerprints.includes(sent.fingerprint))
 
   return (
     sameProblem &&

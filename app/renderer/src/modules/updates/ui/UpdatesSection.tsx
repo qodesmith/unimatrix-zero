@@ -1,4 +1,5 @@
-import type {Update} from '@uz/contract/updates'
+import type {CheckState} from '../check/machine'
+import type {Update, UpdateFailure} from '@uz/contract/updates'
 
 import {bridge, Refusal} from '#modules/bridge/main'
 import {
@@ -7,38 +8,34 @@ import {
   useSettings,
   useUpdateSettings,
 } from '#modules/settings/main'
+import {useStateMachine} from '#modules/state-machine/main'
 import {Button} from '#shadcn/ui/button'
-import {DOWNLOAD_PAGE, releasePageOf} from '@uz/contract/updates'
-import {useState} from 'react'
 
+import {checkTransition, initialCheck} from '../check/machine'
 import {useUpdate} from '../use-updates'
-import {updateFailedWords} from '../words'
-import {ExternalLink} from './ExternalLink'
+import {releasePageOf, updateFailedWords} from '../words'
+import {DownloadPageLink, ExternalLink} from './ExternalLink'
 import {UpdateButton} from './UpdateButton'
-
-type Check =
-  | {status: 'idle'}
-  | {status: 'checking'}
-  | {status: 'up-to-date'}
-  | {status: 'refused'; message: string}
 
 export function UpdatesSection() {
   const {state} = useUpdate()
   const updateChecks = useSettings(settings => settings.updateChecks)
   const updateSettings = useUpdateSettings()
-  const [check, setCheck] = useState<Check>({status: 'idle'})
+
+  const [check, send] = useStateMachine({
+    transition: checkTransition,
+    initial: initialCheck,
+  })
 
   async function checkNow() {
-    setCheck({status: 'checking'})
+    send({type: 'asked'})
     const outcome = await bridge().send({type: 'updates.check'})
 
-    if (!outcome.ok) {
-      setCheck({status: 'refused', message: outcome.error.message})
-
-      return
-    }
-
-    setCheck({status: outcome.value.found ? 'idle' : 'up-to-date'})
+    send(
+      outcome.ok
+        ? {type: 'answered', outcome: outcome.value.outcome}
+        : {type: 'refused', message: outcome.error.message}
+    )
   }
 
   return (
@@ -61,8 +58,7 @@ export function UpdatesSection() {
             </Button>
           </div>
           <p role="status" className="text-sm text-muted-foreground">
-            {check.status === 'checking' && 'Checking…'}
-            {check.status === 'up-to-date' && 'You have the latest version.'}
+            <CheckWords check={check} />
           </p>
           <Refusal error={check.status === 'refused' ? check.message : null} />
         </>
@@ -78,29 +74,61 @@ export function UpdatesSection() {
   )
 }
 
+function CheckWords({check}: {check: CheckState}) {
+  switch (check.status) {
+    case 'idle':
+    case 'refused':
+      return null
+    case 'checking':
+      return 'Checking…'
+    case 'up-to-date':
+      return 'You have the latest version.'
+    case 'needs-reinstall':
+      return (
+        <>
+          A newer version is out, but this install can’t update to it. Get it
+          from <DownloadPageLink />.
+        </>
+      )
+    default:
+      throw new Error('Unknown check state.')
+  }
+}
+
 function Words({update}: {update: Exclude<Update, {status: 'none'}>}) {
-  if (update.status !== 'failed') {
+  switch (update.status) {
+    case 'available':
+      return <Version version={update.version} state="is available" />
+    case 'downloading':
+      return <Version version={update.version} state="is on its way" />
+    case 'ready':
+      return <Version version={update.version} state="is ready" />
+    case 'failed':
+      return <Failed failure={update.failure} />
+    default:
+      throw new Error('Unknown update state.')
+  }
+}
+
+function Version({version, state}: {version: string; state: string}) {
+  return (
+    <>
+      Version {version} {state}.{' '}
+      <ExternalLink href={releasePageOf(version)}>What’s new</ExternalLink>
+    </>
+  )
+}
+
+function Failed({failure}: {failure: UpdateFailure}) {
+  if (failure.reason === 'unverified') {
     return (
       <>
-        Version {update.version} is{' '}
-        {update.status === 'ready' ? 'ready' : 'available'}.{' '}
-        <ExternalLink href={releasePageOf(update.version)}>
-          What’s new
-        </ExternalLink>
+        This update couldn’t be verified. Reinstall from <DownloadPageLink />.
       </>
     )
   }
 
-  if (update.failure.reason === 'unverified') {
-    return (
-      <>
-        This update couldn’t be verified. Reinstall from{' '}
-        <ExternalLink href={DOWNLOAD_PAGE}>unimatrixzero.dev</ExternalLink>.
-      </>
-    )
-  }
-
-  const {headline, detail} = updateFailedWords(update.failure)
+  const {headline, detail} = updateFailedWords(failure)
 
   return `${headline} ${detail}`
 }

@@ -33,7 +33,7 @@ export interface ReportsDeps {
   shellGeneration: number | null
   reader: ReportReader
   vendorVersion: (provider: ProviderId) => string
-  channel: ReportsChannel | undefined
+  channel: () => ReportsChannel | undefined
   fixed: () => Fixed[]
   fetch: Fetch
   isOnline: () => boolean
@@ -188,7 +188,7 @@ export function createReports(deps: ReportsDeps) {
 
     if (!deps.isOnline()) return {status: 'not-sent', reason: 'offline'}
 
-    const {channel} = deps
+    const channel = deps.channel()
 
     if (!channel) return {status: 'not-sent', reason: 'off'}
 
@@ -216,12 +216,10 @@ export function createReports(deps: ReportsDeps) {
   }
 
   function recordSent(issue: number, {error}: Report) {
-    if (error === null) return
-
     try {
       record.add({
         issue,
-        fingerprint: error.fingerprint,
+        fingerprint: error?.fingerprint ?? null,
         version,
         at: deps.now().toISOString(),
       })

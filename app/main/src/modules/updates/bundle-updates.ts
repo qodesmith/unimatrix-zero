@@ -1,9 +1,9 @@
-import type {FoundUpdate} from './main'
+import type {Found} from './main'
 import type {UpdateSource} from '@uz/contract/launch'
 import type {ListedBundle, SignedManifest} from '@uz/contract/manifest'
 import type {ProgramTarget} from '@uz/vendor-program'
 
-import {bundlesDirOf} from '@uz/app-bundle'
+import {bundlesDirOf, compareVersions} from '@uz/app-bundle'
 import {
   downloadBundle,
   fetchManifest,
@@ -102,7 +102,7 @@ export function bundleUpdates({
   return {
     manifest: () => newest,
 
-    async find(): Promise<FoundUpdate | null> {
+    async find(): Promise<Found> {
       const {text, manifest} = await fetchManifest(
         source,
         AbortSignal.timeout(MANIFEST_WAIT_MS)
@@ -115,18 +115,27 @@ export function bundleUpdates({
         onManifest()
       }
 
-      const bundle = newestBundle(newest.bundles, {
+      const {bundles} = newest
+
+      const bundle = newestBundle(bundles, {
         generation,
         newerThan: version,
         failed,
       })
 
-      return bundle
-        ? {
-            version: bundle.version,
-            download: async onPercent => download(bundle, onPercent),
-          }
-        : null
+      return {
+        needsReinstall:
+          !bundle &&
+          bundles.some(listed => compareVersions(listed.version, version) > 0),
+        update: bundle
+          ? {
+              version: bundle.version,
+              download: async onPercent => download(bundle, onPercent),
+              hasPrograms: async () =>
+                (await missingOf(programsFor(bundle))).length === 0,
+            }
+          : null,
+      }
     },
   }
 }

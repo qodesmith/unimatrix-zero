@@ -11,7 +11,9 @@ export const UPDATE_COMMANDS = [
 const Done = z.strictObject({})
 
 export const UPDATE_RESULTS = {
-  'updates.check': z.strictObject({found: z.boolean()}),
+  'updates.check': z.strictObject({
+    outcome: z.enum(['found', 'latest', 'needs-reinstall']),
+  }),
   'updates.download': Done,
   'updates.dismiss-failure': Done,
   'updates.restart': Done,
