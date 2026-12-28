@@ -88,6 +88,7 @@ it('downloads only once asked, and restarts only once the update is ready', asyn
 
 it.each([
   [new ProgramMismatch('changed'), {reason: 'unverified'}],
+  [new UnverifiedUpdate('tampered'), {reason: 'unverified'}],
   [
     new NotEnoughSpace(10, 5),
     {reason: 'unfinished', noSpace: {bytes: 10, free: 5}},

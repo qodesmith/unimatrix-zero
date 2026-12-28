@@ -13,6 +13,7 @@ import {
 import {
   getProgramReady,
   programIsIntact,
+  removeProgram,
   requireSpace,
 } from '@uz/vendor-program'
 
@@ -85,6 +86,8 @@ export function bundleUpdates({
 
     try {
       for (const program of programs) {
+        await removeProgram(program)
+
         for await (const {receivedBytes} of getProgram(program, {signal})) {
           received(receivedBytes)
         }

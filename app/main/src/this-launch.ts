@@ -1,5 +1,5 @@
 import {bundleFolders} from '#modules/bundle-folders/main'
-import {reportsChannel, takeLaunch} from '#modules/shell-launch/main'
+import {takeLaunch} from '#modules/shell-launch/main'
 import {DEV_MANIFEST} from '#modules/vendor-programs/main'
 import {app} from 'electron'
 
@@ -25,7 +25,6 @@ export function readThisLaunch(mainDist: string) {
       },
     },
     reports: {
-      channel: reportsChannel(launch, DEV_MANIFEST),
       shellGeneration: launch?.generation ?? null,
     },
   }

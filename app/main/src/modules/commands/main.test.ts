@@ -4046,6 +4046,25 @@ describe('Reports', () => {
     expect(relayed).toEqual(['https://relay.example.workers.dev/reports'])
   })
 
+  it('tells the window a crash is reported once its Report is sent', async () => {
+    diagnostics.rendererCrashed('crashed', 139)
+
+    await send({
+      type: 'reports.send',
+      problem: diagnostics.crash()?.fingerprint ?? '',
+      description: '',
+      treeId: null,
+      chatOpen: false,
+    })
+
+    expect(published).toEqual([
+      {
+        type: 'CRASH_CHANGED',
+        crash: {process: 'renderer', reported: 41, fixedIn: null},
+      },
+    ])
+  })
+
   it('carries the open Tree’s shape: its Turns counted, its own Permission mode, its MCP servers on and chat mode as the window says', async () => {
     const tree = await createTree()
     const root = await sendPrompt(tree.id, null)

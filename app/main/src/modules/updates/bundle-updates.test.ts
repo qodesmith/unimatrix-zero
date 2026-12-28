@@ -237,6 +237,35 @@ describe('downloading an update', () => {
     expect(installed()).toEqual([])
   })
 
+  it.skipIf(process.platform === 'win32')(
+    'gets a vendor program again that lost its permission to run',
+    async () => {
+      serve()
+      const bytes = Buffer.from('the program')
+      served.set('/claude', bytes)
+      const {port} = server.address() as AddressInfo
+
+      const broken: ProgramTarget = {
+        path: path.join(userData, 'claude'),
+        build: {
+          url: `http://127.0.0.1:${port}/claude`,
+          sha256: createHash('sha256').update(bytes).digest('hex'),
+          size: bytes.length,
+        },
+      }
+
+      fs.writeFileSync(broken.path, bytes, {mode: 0o644})
+
+      const {update: found} = await updates({
+        programsFor: () => [broken],
+      }).find()
+
+      await found?.download(() => undefined)
+
+      await expect(found?.hasPrograms()).resolves.toBe(true)
+    }
+  )
+
   it.each([
     ['whose hash is wrong', {sha256: '0'.repeat(64)}],
     ['signed with another key', {signature: `${'A'.repeat(86)}==`}],

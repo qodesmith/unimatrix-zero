@@ -6,9 +6,13 @@ import type {AppEvent} from '@uz/contract/events'
 import type {ProviderId} from '@uz/contract/providers'
 
 import {fakeUpdate} from '#modules/dev/main'
-import {tellGood} from '#modules/shell-launch/main'
+import {reportsChannel, tellGood} from '#modules/shell-launch/main'
 import {bundleUpdates, createUpdates} from '#modules/updates/main'
-import {programsFor, removeOldPrograms} from '#modules/vendor-programs/main'
+import {
+  DEV_MANIFEST,
+  programsFor,
+  removeOldPrograms,
+} from '#modules/vendor-programs/main'
 import {createWhatsNew} from '#modules/whats-new/main'
 import {app} from 'electron'
 import path from 'node:path'
@@ -84,7 +88,7 @@ export function startUpdates({
     {
       shellGeneration: reportsLaunch.shellGeneration,
       channel: () =>
-        bundles ? bundles.manifest()?.reports : reportsLaunch.channel,
+        reportsChannel(bundles && {manifest: bundles.manifest()}, DEV_MANIFEST),
       fixed: () => bundles?.manifest()?.fixed ?? [],
     },
     reportReader
