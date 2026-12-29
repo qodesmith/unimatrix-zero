@@ -45,6 +45,18 @@ export function tellMigrating(app: AppEvents, migrating: Migrating) {
   app.emit(SHELL_EVENTS.migrating, migrating)
 }
 
-export function tellGood(app: AppEvents) {
-  app.emit(SHELL_EVENTS.good)
+/**
+ * The shell records "good" once a launch. If that fails it may still roll
+ * back, so `onGood` never runs, even on a later tell.
+ */
+export function goodTeller(app: AppEvents, onGood: () => void) {
+  let told = false
+
+  return () => {
+    const first = !told
+    told = true
+    app.emit(SHELL_EVENTS.good)
+
+    if (first) onGood()
+  }
 }

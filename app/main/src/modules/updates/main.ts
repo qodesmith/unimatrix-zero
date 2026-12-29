@@ -9,6 +9,8 @@ import {initialUpdate, updateTransition} from './update/machine'
 
 export {bundleUpdates} from './bundle-updates'
 
+export {removeOldBundles} from './old-bundles'
+
 const CHECK_EVERY_MS = 4 * 60 * 60 * 1000
 
 export interface FoundUpdate {

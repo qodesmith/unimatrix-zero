@@ -14,6 +14,7 @@ export function readThisLaunch(mainDist: string) {
   return {
     launch,
     bundle: bundleFolders(mainDist, launch ? process.resourcesPath : null),
+    resources: process.resourcesPath,
     appVersion,
     about: {
       version: appVersion,

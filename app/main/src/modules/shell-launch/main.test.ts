@@ -6,7 +6,7 @@ import {SHELL_EVENTS} from '@uz/contract/launch'
 import {EventEmitter} from 'node:events'
 import {describe, expect, it} from 'vitest'
 
-import {reportsChannel, takeLaunch} from './main'
+import {goodTeller, reportsChannel, takeLaunch} from './main'
 
 const RELAY = {
   relay: 'https://relay.example',
@@ -115,5 +115,39 @@ describe('where Reports go', () => {
     expect(reportsChannel(launch, {...DEV_MANIFEST, reports: RELAY})).toEqual(
       RELAY
     )
+  })
+})
+
+describe('once the window has rendered', () => {
+  it('lets the last good bundle go only after the shell has marked this one good, and once a launch', () => {
+    const app = new EventEmitter()
+    const happened: string[] = []
+    app.on(SHELL_EVENTS.good, () => happened.push('marked good'))
+    const tellGood = goodTeller(app, () => happened.push('let go'))
+
+    tellGood()
+
+    expect(happened).toEqual(['marked good', 'let go'])
+
+    tellGood()
+
+    expect(happened.filter(event => event === 'let go')).toHaveLength(1)
+  })
+
+  it('keeps the last good bundle when the shell couldn’t mark this one good, even after the window reloads', () => {
+    const app = new EventEmitter()
+    let letGo = false
+    app.once(SHELL_EVENTS.good, () => {
+      throw new Error('ENOSPC')
+    })
+
+    const tellGood = goodTeller(app, () => {
+      letGo = true
+    })
+
+    expect(tellGood).toThrow('ENOSPC')
+    tellGood()
+
+    expect(letGo).toBe(false)
   })
 })

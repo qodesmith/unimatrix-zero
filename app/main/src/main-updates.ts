@@ -6,8 +6,12 @@ import type {AppEvent} from '@uz/contract/events'
 import type {ProviderId} from '@uz/contract/providers'
 
 import {fakeUpdate} from '#modules/dev/main'
-import {reportsChannel, tellGood} from '#modules/shell-launch/main'
-import {bundleUpdates, createUpdates} from '#modules/updates/main'
+import {goodTeller, reportsChannel} from '#modules/shell-launch/main'
+import {
+  bundleUpdates,
+  createUpdates,
+  removeOldBundles,
+} from '#modules/updates/main'
 import {
   DEV_MANIFEST,
   programsFor,
@@ -19,7 +23,10 @@ import path from 'node:path'
 
 import {startReports} from './main-reports'
 
-interface UpdatesOptions extends Pick<ThisLaunch, 'launch' | 'appVersion'> {
+interface UpdatesOptions extends Pick<
+  ThisLaunch,
+  'launch' | 'appVersion' | 'resources'
+> {
   machine: Machine
   ownDownloads: () => Promise<void>
   fakeProvider: boolean
@@ -45,6 +52,7 @@ function restart() {
 export function startUpdates({
   launch,
   appVersion,
+  resources,
   machine,
   ownDownloads,
   fakeProvider,
@@ -99,7 +107,19 @@ export function startUpdates({
     reports,
   })
 
-  let good = false
+  const tellGood = goodTeller(app, () => {
+    if (!launch) return
+
+    removeOldBundles({
+      userData: machine.userData,
+      resources,
+      version: launch.version,
+    })
+    // Once a launch: a later run would delete what an update just downloaded.
+    void cleanUpOldPrograms()
+  })
+
+  let started = false
 
   function crash() {
     return reports.aboutCrash(diagnostics.crash())
@@ -109,7 +129,7 @@ export function startUpdates({
     publish({type: 'CRASH_CHANGED', crash: crash()})
   }
 
-  async function removeOld() {
+  async function cleanUpOldPrograms() {
     try {
       await removeOldPrograms(machine)
     } catch (error) {
@@ -128,15 +148,13 @@ export function startUpdates({
     }),
 
     windowConnected() {
-      tellGood(app)
+      tellGood()
       whatsNew.shown()
 
-      // Once a launch: a later run would delete what an update just downloaded.
-      if (good || !launch) return
+      if (started || !launch) return
 
-      good = true
+      started = true
       updates.start()
-      void removeOld()
     },
   }
 }

@@ -176,6 +176,16 @@ function plant(bundle: string) {
   return info.version
 }
 
+// Sorts below the test build's default version, 0.0.0-dev.
+const oldBundle = path.join(bundles, '0.0.0-a.asar')
+const oldFiles = [oldBundle, `${oldBundle}.sig`]
+
+if (!real) {
+  fs.mkdirSync(bundles, {recursive: true})
+
+  for (const file of oldFiles) fs.writeFileSync(file, 'an older bundle')
+}
+
 const app = spawn(executable, [], {
   env: {...process.env, ...(!real && {UZ_TEST_USER_DATA: userData})},
   stdio: ['ignore', 'inherit', 'inherit'],
@@ -241,12 +251,16 @@ if (plantedVersion !== null) {
     readLaunches(bundles)?.good === version ? true : null
   )
 
+  await waitFor('the older bundle to be deleted', () =>
+    oldFiles.some(file => fs.existsSync(file)) ? null : true
+  )
+
   if (!fs.existsSync(path.join(userData, 'data', 'unimatrix.sqlite'))) {
     fail('the database was never created')
   }
 
   console.log(
-    `The test build opened, migrated, rendered and marked ${version} good.`
+    `The test build opened, migrated, rendered, marked ${version} good and deleted the older bundle.`
   )
 }
 
